@@ -145,13 +145,6 @@
 
 // Pair / unit operand: use $(#ov($o p$))$ in math mode
 
-// ── Paths (P) & Places (p) ─────────────────────────────────────────────────
-// P ::= [.] | *P | P.f
-// p ::= P[x]
-
-// ── Top-level Declarations (D) ─────────────────────────────────────────────
-// D ::= fn f ⟨ρ⃗, τ⃗⟩ (x⃗_arg : τ⃗) (x⃗_local : τ⃗) (x_ret : τ) { s }
-
 // ══════════════════════════════════════════════════════════════════════════════
 // Full syntax
 // ══════════════════════════════════════════════════════════════════════════════
@@ -246,7 +239,7 @@ $
 
 *Top-level declarations:*
 $
-  D ::=& &"               "& "top-level declaration" \
+  cal(D) ::=& &"               "& "top-level declaration" \
     & #kw("fn") f chevron.l #ov($rho$), #ov($tau$) chevron.r
       (#ov($x$)_(#kw("arg")) : #ov($tau$))
       (#ov($x$)_(#kw("local")) : #ov($tau$))
@@ -257,6 +250,15 @@ $
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
     && "type declaration" \
 $
+
+*Crate:*
+$
+  cal(C) ::=& &"               "& "crate" \
+    & [] && "empty" \
+    & cal(D) :: cal(C) && "declaration" \
+$
+
+From now onwards, we implicitly assume a crate $cal(C)$.
 
 == Environments
 
@@ -408,7 +410,6 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
   caption: [Compatibility rules],
 )
 
-
 === Equivalence and subtyping
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping. For instance, #tmutb($alpha$, $tau_0$, $tau_1$) is equivalent to #tmutb($beta$, $tau_0$, $tau_1$) if and only if $Gamma tack.r alpha = beta$.
@@ -548,6 +549,10 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   ),
   caption: [Equivalence and subtyping (derived rules)],
 )
+
+=== Projected type
+
+TODO: define the relation "projected type" $$
 
 = Questions
 
