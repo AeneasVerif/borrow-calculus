@@ -48,7 +48,7 @@
 #let tshrl(l, t) = $\^#l #kw("shr") #t$
 
 /// ADT type: Adt⟨α⃗, τ⃗⟩
-#let tadt(l, t) = $#kw("Adt") chevron.l #l, #t chevron.r$
+#let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
 
 /// Constructor application: Cons τ⃗
 #let tcons(t) = $#kw("Cons") #t$
@@ -168,7 +168,7 @@ $
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
     & #tshrb($alpha$, $tau$) && "shared borrow" \
     & #tbox($tau$) && "box" \
-    & #tadt[$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
+    & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
     & #tbot && "bottom (invalid) value" \
@@ -187,7 +187,7 @@ What makes the type system special is the types for borrows, loans, bottom, and 
 - #tmutl($alpha$, $tau$): the place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
 - #tshrl($alpha$, $tau$): similarly, a shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
 - #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
-- #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
+- #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic. This lifetime doesn't have a treatment different from other lifetimes at the exception that:
 - we start the execution with #lfrozen(lstatic) in the lifetime context, meaning we can never end it
@@ -319,11 +319,94 @@ The rules are:
 == Typing relations
 
 We define three different relations between types:
-- $~$: compatible: this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
+- $lt.tilde$: compatible: this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
 - $<=$: subtype
 - $equiv$: equivalent type
 
 === Compatibility
+
+// TODO: define the compatibility rule. This one essentially checks that types
+// are equivalent modulo erasing lifetimes (i.e., we compare the types but
+// ignore lifetimes because those do not have an effect on the size of the
+// compiled type). There is one subtlety: a constructor is compatible with an
+// ADT if the ADT can expand to a constructor (i.e., in order to prove
+// cons ≲ ADT we need to substitute the parameters of the ADT on the proper
+// constructor, under the assumption that the constructor is for this ADT,
+// then continue the comparison from there).
+
+Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memory layout, ignoring lifetimes. There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Literal],
+      $$,
+      $tau_"lit" lt.tilde tau_"lit"$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Var],
+      $$,
+      $a lt.tilde a$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Tuple],
+      $forall i. quad tau_i lt.tilde tau_i'$,
+      $(#ov($tau$)) lt.tilde (#ov($tau'$))$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-MutBrw],
+      $tau_1 lt.tilde tau_1' quad tau_2 lt.tilde tau_2'$,
+      $#tmutb($alpha$, $tau_1$, $tau_2$) lt.tilde #tmutb($beta$, $tau_1'$, $tau_2'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-ShrBrw],
+      $tau lt.tilde tau'$,
+      $#tshrb($alpha$, $tau$) lt.tilde #tshrb($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Box],
+      $tau lt.tilde tau'$,
+      $#tbox($tau$) lt.tilde #tbox($tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Adt],
+      $forall i. quad tau_i lt.tilde tau_i'$,
+      $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] lt.tilde #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-MutLoan],
+      $tau lt.tilde tau'$,
+      $#tmutl($alpha$, $tau$) lt.tilde #tmutl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-ShrLoan],
+      $tau lt.tilde tau'$,
+      $#tshrl($alpha$, $tau$) lt.tilde #tshrl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Bot],
+      $$,
+      $#tbot lt.tilde #tbot$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Cons],
+      $forall i. quad tau_i lt.tilde tau_i'$,
+      $#tcons($#ov($tau$)$) lt.tilde #tcons($#ov($tau'$)$)$,
+    )) $,
+    [],
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Compat-Cons-Adt],
+      $C_i in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($tau$)' = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($tau$)] quad forall j. quad
+      sigma_j lt.tilde tau'_j$,
+      $#tcons($#ov($sigma$)$) lt.tilde #tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$]$,
+    )) $),
+  ),
+  caption: [Compatibility rules],
+)
 
 
 === Equivalence and subtyping
@@ -384,7 +467,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     $ #prooftree(rule(
       name: smallcaps[Sub-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
-      $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
+      $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Sub-Cons],
@@ -455,7 +538,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     $ #prooftree(rule(
       name: smallcaps[Eq-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
-      $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
+      $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Eq-Cons],
