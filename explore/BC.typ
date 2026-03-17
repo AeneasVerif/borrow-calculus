@@ -6,6 +6,10 @@
 
 #set figure(gap: 1em)
 #set page(numbering: "1")
+#set heading(numbering: "1.1.1")
+#show heading.where(level: 1): set text(size: 18pt)
+#show heading.where(level: 2): set text(size: 14pt)
+#show heading.where(level: 3): set text(size: 12pt)
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -144,8 +148,6 @@
 /// ADT constructor: C(op⃗)
 #let econs(C, ops) = $#C (#ops)$
 
-// Pair / unit operand: use $(#ov($o p$))$ in math mode
-
 // ── Capabilities (k) ─────────────────────────────────────────────────────────
 #let kmut = $#kw("mut")$
 #let kimmut = $#kw("immut")$
@@ -235,7 +237,7 @@ $
     & #ecopy($p$) && "scalar copy" \
     & #ktrue | #kfalse | n_(sans("i32")) | n_(sans("u32")) | ... && "literal constants" \
     & C(#ov($o p$)) && "ADT constructor" \
-    & (#ov($o p$)) && "pair (len = 2) or unit (len = 0)" \
+    & (#ov($o p$)) && "tuple (len > 0) or unit (len = 0)" \
 $
 
 *Paths:*
@@ -269,7 +271,8 @@ $
 
 From now onwards, we implicitly assume a crate $cal(C)$.
 
-= Environments
+= Semantics
+== Environments
 
 *Environment*:
 $
@@ -330,14 +333,14 @@ The rules are:
   caption: [Lifetime constraint rules],
 )
 
-= Typing relations
+== Typing relations
 
 We define three different relations between types:
 - $lt.tilde$: compatible: this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
 - $<=$: subtype
 - $equiv$: equivalent type
 
-= Compatibility
+=== Compatibility
 
 // TODO: define the compatibility rule. This one essentially checks that types
 // are equivalent modulo erasing lifetimes (i.e., we compare the types but
@@ -422,7 +425,7 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
   caption: [Compatibility rules],
 )
 
-= Equivalence and subtyping
+=== Equivalence and subtyping
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping. For instance, #tmutb($alpha$, $tau_0$, $tau_1$) is equivalent to #tmutb($beta$, $tau_0$, $tau_1$) if and only if $Gamma tack.r alpha = beta$.
 
@@ -562,7 +565,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   caption: [Equivalence and subtyping (derived rules)],
 )
 
-= Type projections
+=== Type projections
 
 // TODO: define the relation "projected type" Γ ⊢ P(τ) : τ' (after applying
 // a path on a type τ we get type τ'). Define it as a set of rules. The
@@ -619,7 +622,8 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
   caption: [Type projection rules],
 )
 
-= Environment path
+== Places, paths, accesses
+=== Environment path
 
 // TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
 // that means "project into a loan" (go into a loan). Then update the access rules accordingly.
@@ -642,7 +646,7 @@ We use notation $pi[.]$ for $Q[.]$ (that is, a sequence of projections).
 In the case of the Borrow Calculus, $P$ (place projections) and $Q$ (environment path projections) differ only by the $#ploan$ projection.
 They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
-= Access (read/write)
+=== Access (read/write)
 
 // TODO (done): define the access judgements
 // - the place access judgement Ω ⊢ P[x] ⇒^k π states that P[x] is accessible with capability k, and the access path is π.
@@ -815,18 +819,18 @@ These are defined via auxiliary projection judgements on types.
   caption: [Write rules],
 )
 
+== Operand
 
-= Operand
 
-= Rvalue
+== Rvalue
 
-= Assignment
+== Assignment
 
-= Reorganization
+== Reorganization
 
-= Statement Evaluation
+== Statement Evaluation
 
-= Borrow-checking a function
+== Borrow-checking a function
 
 = Questions
 
