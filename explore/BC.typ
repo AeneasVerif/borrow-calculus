@@ -155,6 +155,13 @@
 #let kmut = $#kw("mut")$
 #let kimmut = $#kw("immut")$
 
+// ── Modifiers ───────────────────────────────────────────────────────────────
+#let mcopy = kw("copy")
+
+// ── Predicates ──────────────────────────────────────────────────────────────
+/// Copyable predicate: copy(τ)
+#let pcopy(t) = $#kw("copyable") (#t)$
+
 // ── Environment path projections ────────────────────────────────────────────
 /// "dive into a loan" projection
 #let ploan = $hat(space)$
@@ -239,9 +246,16 @@ $
   o p ::=& &"               "& "operand" \
     & #emove($p$) && "ownership transfer" \
     & #ecopy($p$) && "scalar copy" \
-    & #ktrue | #kfalse | n_(sans("i32")) | n_(sans("u32")) | ... && "literal constants" \
+    & l i t && "literal" \
     & C(#ov($o p$)) && "ADT constructor" \
     & (#ov($o p$)) && "tuple (len > 0) or unit (len = 0)" \
+$
+
+*Literals:*
+$
+  l i t ::=& &"               "& "literal" \
+    & #ktrue | #kfalse && "boolean" \
+    & n_(sans("i32")) | n_(sans("u32")) | ... && "numeric" \
 $
 
 *Paths:*
@@ -261,9 +275,9 @@ $
       (x_(#kw("ret")) : tau)
       \{ s \}
     && "function declaration" \
-    & #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
+    & #mcopy^? #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
-    && "type declaration" \
+    && "(potentially copyable) type declaration" \
 $
 
 *Crate:*
@@ -291,7 +305,7 @@ The type that a variable maps to represents a predicate over values and changes 
 *Notations:*
 We use notation $Omega[x]$ for the type mapped to by $x$ in $Omega$ (this implicitly assumes that $x in Omega$), and notation $Omega[x := tau]$ for the environment where the mapping of $x$ is replaced with $tau$. We also use $Omega[x : tau]$ to indicate that $x$ has type $tau$ ($tau$ is the type in the binder, not the type mapped to by $x$). For instance: $Omega[x : tau] = tau'$ is equivalent to $x : tau arrow.r tau' in Omega$.
 
-*Lifetime environment* $Gamma$: a set of lifetime declarations, frozen lifetimes, and lifetime constraints.
+*Lifetime context* $Gamma$: a set of lifetime declarations, frozen lifetimes, and lifetime constraints.
 $
   Gamma ::=& &"               "& "lifetime environment entries" \
     & alpha && "live lifetime" \
@@ -659,8 +673,9 @@ They will further diverge once we introduce HLPL (High-Level Pointer Language).
 // We can only project fields of constructors (we can't project the field of a non-expanded ADT).
 
 An access is controled by a capability $k in {#kmut, #kimmut}$.
-The place access judgement $Omega tack.r P[x] =>^k pi$ states that place $P[x]$ is accessible with capability $k$, and the access resolves to environment path $pi$.
-It is defined in terms of an auxiliary _projection access_ judgement $P[tau] =>^k Q[.]$ that takes a place $P$ and a type $tau$, and produces an environment path projection $Q$.
+The place access judgement $Omega tack.r p =>^k tau, pi$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
+It is defined in terms of an auxiliary _projection access_ judgement $P[tau] =>^k tau', Q[.]$ that takes a place $P$ and a type $tau$, and produces the
+accessed type $tau'$ and an environment path projectino $Q$.
 We can dive into shared borrows only with the #kimmut capability.
 Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Q$).
 Mutable loans block access entirely.
@@ -673,44 +688,50 @@ We can only project fields of constructors (not of a non-expanded ADT).
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[AccessPlace],
-      $Omega[x] = tau quad P[tau] =>^k Q[.]$,
-      $Omega tack.r P[x] =>^k Q[x]$,
+      $Omega[x] = tau quad P[tau] =>^k tau', Q[.]$,
+      $Omega tack.r P[x] =>^k tau', Q[x]$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Base],
       $$,
-      $[.](tau) =>^k [.]$,
+      $[.](tau) =>^k tau, [.]$,
     )) $,
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-Box],
-      $P[tau] =>^k Q[.]$,
-      $P[*(#tbox($tau$))] =>^k Q[*.]$,
-    )) $,
+      $P[tau] =>^k tau', Q[.]$,
+      $P[*(#tbox($tau$))] =>^k tau', Q[*.]$,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-MutBrw],
-      $P[tau_a] =>^k Q[.]$,
-      $P[*(#tmutb[$rho$][$tau_p$][$tau_a$])] =>^k Q[*.]$,
-    )) $,
+      $P[tau_a] =>^k tau', Q[.]$,
+      $P[*(#tmutb[$rho$][$tau_p$][$tau_a$])] =>^k tau', Q[*.]$,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-ShrBrw],
-      $P[tau] =>^#kimmut Q[.]$,
-      $P[*(#tshrb[$rho$][$tau$])] =>^#kimmut Q[*.]$,
-    )) $,
+      $P[tau] =>^#kimmut tau', Q[.]$,
+      $P[*(#tshrb[$rho$][$tau$])] =>^#kimmut tau', Q[*.]$,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-ShrLoan],
-      $P != [.] quad P[tau] =>^#kimmut Q[.]$,
-      $P[#tshrl[$rho$][$tau$]] =>^#kimmut Q[#ploan .]$,
-    )) $,
+      $P != [.] quad P[tau] =>^#kimmut tau', Q[.]$,
+      $P[#tshrl[$rho$][$tau$]] =>^#kimmut tau', Q[#ploan .]$,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Tuple],
-      $P[tau_i] =>^k Q[.]$,
-      $P[(#ov($tau$)).i] =>^k Q[.i]$,
-    )) $,
+      $P[tau_i] =>^k tau', Q[.]$,
+      $P[(#ov($tau$)).i] =>^k tau', Q[.i]$,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Cons],
-      $P[tau_f] =>^k Q[.]$,
-      $P[(#tcons($#ov($tau$)$)) . f] =>^k Q[.f]$,
-    )) $,
+      $P[tau_f] =>^k tau', Q[.]$,
+      $P[(#tcons($#ov($tau$)$)) . f] =>^k tau', Q[.f]$,
+    )) $),
   ),
   caption: [Access rules],
 )
@@ -794,16 +815,18 @@ These are defined via auxiliary projection judgements on types.
       $$,
       $[.](tau) <- tau' => tau'$,
     )) $,
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-MutBrw],
       $Q[tau_a] <- tau' => tau''$,
       $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] <- tau' => #tmutb[$rho$][$tau_p$][$tau''$]$,
-    )) $,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-ShrBrw],
       $Q[tau] <- tau' => tau''$,
       $Q[*(#tshrb[$rho$][$tau$])] <- tau' => #tshrb[$rho$][$tau''$]$,
-    )) $,
+    )) $),
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-Box],
       $Q[tau] <- tau' => tau''$,
@@ -825,6 +848,105 @@ These are defined via auxiliary projection judgements on types.
 
 == Operand
 
+// TODO (done): define a copyable predicate (about types). Use a set of rules in a figure.
+// Are copyable: literals, shared borrows, tuples of copyable types, copyable ADTs.
+// An ADT is copyable if the type declaration has the copy modifier in front of it
+// (update the grammar to add the possibility of adding the `copy` modifier — introduce mcopy for that).
+
+// TODO (done): define the evaluation rules for the operands.
+// Judgement shape: Ω, Γ ⊢ op ⇓ τ, Ω', Γ'
+// - move p: read place p with capability mut → path π, read Ω at π → τ,
+//   no bottom/loan/reserved borrow in τ, write bottom at π → Ω'
+// - copy: read place p with capability immut → path π, read Ω at π → τ, τ is copyable
+// - literal: evaluate to the literal's type, preserving Ω and Γ
+// - ADT constructor: evaluate operands one by one, threading Ω and Γ
+// - tuple: similar to ADT constructor
+
+We define the evaluation of operands with the judgement $Omega, Gamma tack.r o p arrow.b.double tau, Omega', Gamma'$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
+
+This requires a predicate on types to determine whether they are copyable.
+
+=== Copyable types
+
+We define the $#pcopy($tau$)$ predicate for _copyable_ types.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Copy-Literal],
+      $$,
+      $#pcopy($tau_"lit"$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Copy-ShrBrw],
+      $$,
+      $#pcopy($#tshrb($alpha$, $tau$)$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Copy-Tuple],
+      $forall i. quad #pcopy($tau_i$)$,
+      $#pcopy($(#ov($tau$))$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Copy-Adt],
+      $#kw("copy") #kw("type") T ... in cal(C) quad forall i. quad #pcopy($tau_i$)$,
+      $#pcopy($#tadt[$T$][$#ov($alpha$)$][$#ov($tau$)$]$)$,
+    )) $,
+  ),
+  caption: [Copyable types],
+)
+
+where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), ...).
+
+=== Absence of loans, bottom, reserved borrows
+
+=== Operand evaluation rules
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Op-Move],
+      $Omega tack.r p =>^#kmut tau, pi quad #kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad Omega tack.r pi <- bot => Omega'$,
+      $Omega, Gamma tack.r #emove($p$) arrow.b.double tau, Omega', Gamma$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Op-Copy],
+      $Omega tack.r p =>^#kimmut tau, pi quad #pcopy($tau$)$,
+      $Omega, Gamma tack.r #ecopy($p$) arrow.b.double tau, Omega, Gamma$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Op-Literal],
+      $$,
+      $Omega, Gamma tack.r l i t arrow.b.double tau_(l i t), Omega, Gamma$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Op-Cons],
+      $forall i. quad Omega_(i-1), Gamma_(i-1) tack.r o p_i arrow.b.double tau_i, Omega_i, Gamma_i$,
+      $Omega_0, Gamma_0 tack.r C(o p_1, ..., o p_n) arrow.b.double #tcons($tau_1, ..., tau_n$), Omega_n, Gamma_n$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Op-Tuple],
+      $forall i. quad Omega_(i-1), Gamma_(i-1) tack.r o p_i arrow.b.double tau_i, Omega_i, Gamma_i$,
+      $Omega_0, Gamma_0 tack.r (o p_1, ..., o p_n) arrow.b.double (tau_1, ..., tau_n), Omega_n, Gamma_n$,
+    )) $),
+  ),
+  caption: [Operand evaluation rules],
+)
+
+In the rules, "no ⊥, loan, reserved borrow ∈ τ" means that τ does not contain any
+occurrence of ⊥, mutable loan (^ρ mut τ), shared loan (^ρ shr τ),
+or reserved borrow (&ρ res τ) anywhere in its structure.
 
 == Rvalue
 
