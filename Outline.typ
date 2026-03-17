@@ -32,12 +32,14 @@
 #let tbox(t) = $#raw("Box") #t$
 #let tadt(l, t) = $#raw("Adt")<#l, #t>$
 #let tcons(t) = $#raw("Cons") #t$
-#let tbot(t) = $bot (#t)$
+#let tbot = $bot$
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic. This lifetime doesn't have a treatment different from other lifetimes at the exception that:
 - we start the execution with #lfrozen(lstatic) in the lifetime context, meaning we can never end it
 - whenever we see `'static` in a type we substitute it with our #lstatic identifier
 - we allow forgetting $alpha <= #lstatic$ constraints (all lifetimes end before #lstatic ends)
+
+*TODO:* we need "simple" types to type the values in the environment
 
 Types:
 $
@@ -52,12 +54,13 @@ $
     & #raw("fn")<overline(alpha),overline(tau)>(overline(tau)) arrow.r tau && "arrow type" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
-    & #tbot($tau$) && "bottom (invalid) value of type" tau\
+    & #tbot && "bottom (invalid) value"\
     & #tcons($overline(tau)$) && "ADT constructor" \
 $
 where:
 $
   alpha, beta "lifetimes" \
+  #lerased "erased lifetime" \
   #lstatic "static lifetime"
 $
 
@@ -67,25 +70,32 @@ The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $ta
 What really makes our type system special is the types for loans, bottom, and for ADT constructors:
 - #tmutl($alpha$, $tau$) states that the place (or value?) is mutably loaned for lifetime $alpha$ and that we will get access to a value of type $tau$ upon ending the loan.
 - #tshrl($alpha$, $tau$): similarly, this represents a shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
-- #tbot($tau$): TODO
-- #tcons($overline(tau)$): TODO
+- #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
+- #tcons($overline(tau)$): constructor application. We need this in addition to #tadt[$overline(alpha)$][$overline(tau)$] to properly handle projections.
 
 We do not model traits, that we see as an orthogonal problem.
 
-TODO: move.
+*Remark:*
 Importantly, lifetimes are to be seen as an overapproximation of the duration validity of loans: we can end borrows anytime (under some conditions over the borrowed values) but can end a loan only when all borrows of the same lifetime have ended. Intuitively: if we have a loan of lifetime $alpha$, we have to consider that the underneath value is borrowed for as long as there exists a borrow for $alpha$.
 
 Statements: TODO
 
 We define three different relations between types:
-- $~$: compatible
+- $~$: "compatible": this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
 - $<=$: subtype
-- $equiv$: equivalent
+- $equiv$: equivalent type
+
+*Important:*
+When writing some type $tau$ to a place P, we need to check two things:
+- the "simple" type $tau$ is compatible with the simple type of the place P. The simple type of the place P is derived from the type of the variable (all variable have a type).
+- $tau$ is a subtype of the type at P
+
+*Remark:* do we need anonymous values? Probably in HLPL. If yes, anonymous values should also have a simple type.
 
 Those are better understood with examples:
 - (TODO: are we characterizing a class of strong updates?) when assigning to a local value which is not below a mutable borrow (TODO: box? adt?), we request that the types are compatible. Compatible essentially means that they will be compiled the same way. For instance, when type-checking the assignment below we only request that $#tmutl($alpha_1$, tu32)$ and $#tmutl($alpha_0$, tu32)$ are compatible, which they are:
 $
-  &x arrow tu32 \
+  &x : tu32 arrow tu32 \
   &p arrow #stmutb($alpha_0$,tu32) \
   &#raw("p = &mut x") \
   &x arrow #tmutl($alpha_1$, tu32) \
@@ -99,7 +109,7 @@ $
   &p arrow #stmutb($alpha$, stmutb($beta_0$,tu32)) \
   &#raw("*p = move x") \
   & beta_0 <= beta_1 \
-  &x arrow #tbot(stmutb(lerased,tu32)) \
+  &x arrow #tbot \
   &p arrow #stmutb($alpha$, stmutb($beta_0$,tu32)) \
 $
 
