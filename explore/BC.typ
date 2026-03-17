@@ -145,6 +145,14 @@
 
 // Pair / unit operand: use $(#ov($o p$))$ in math mode
 
+// ── Capabilities (k) ─────────────────────────────────────────────────────────
+#let kmut = $#kw("mut")$
+#let kimmut = $#kw("immut")$
+
+// ── Environment path projections ────────────────────────────────────────────
+/// "dive into a loan" projection
+#let ploan = $hat(space)$
+
 // ══════════════════════════════════════════════════════════════════════════════
 // Full syntax
 // ══════════════════════════════════════════════════════════════════════════════
@@ -266,11 +274,14 @@ From now onwards, we implicitly assume a crate $cal(C)$.
 $
   Omega ::=& &"               "& "environment" \
     & [] && "empty" \
-    & x : tau arrow.r tau :: Omega && "binding" \
+    & x : tau arrow.r tau' :: Omega && "binding" \
 $
 
 An environment is a list of bindings from variable to type. Importantly, the variables also have a type that never changes and that we use for the "compatbility" relation below (when writing to a place, we need to check that the types are compatible in that they have the same size for instance).
 The type that a variable maps to represents a predicate over values and changes during the evaluation.
+
+*Notations:*
+We use notation $Omega[x]$ for the type mapped to by $x$ in $Omega$ (this implicitly assumes that $x in Omega$), and notation $Omega[x] arrow.l tau$ for the environment where the mapping of $x$ is replaced with $tau$. We also use $Omega[x : tau]$ to indicate that $x$ has type $tau$ ($tau$ is the type in the binder, not the type mapped to by $x$). For instance: $Omega[x : tau] = tau'$ is equivalent to $x : tau arrow.r tau' in Omega$.
 
 *Lifetime environment* $Gamma$: a set of lifetime declarations, frozen lifetimes, and lifetime constraints.
 $
@@ -575,37 +586,138 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-MutBrw],
       $Gamma tack.r P(tau_"actual") : tau'$,
-      $Gamma tack.r (*P)(#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$)) : tau'$,
+      $Gamma tack.r P(*(#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))) : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-ShrBrw],
       $Gamma tack.r P(tau) : tau'$,
-      $Gamma tack.r (*P)(#tshrb($alpha$, $tau$)) : tau'$,
+      $Gamma tack.r P(*(#tshrb($alpha$, $tau$))) : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-Box],
       $Gamma tack.r P(tau) : tau'$,
-      $Gamma tack.r (*P)(#tbox($tau$)) : tau'$,
+      $Gamma tack.r P(*(#tbox($tau$))) : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Tuple],
       $Gamma tack.r P(tau_i) : tau'$,
-      $Gamma tack.r (P.i)((#ov($tau$))) : tau'$,
+      $Gamma tack.r P((#ov($tau$)).i) : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Cons],
       $Gamma tack.r P(tau_f) : tau'$,
-      $Gamma tack.r (P.f)(#tcons($#ov($tau$)$)) : tau'$,
+      $Gamma tack.r P((tcons(#ov($tau$))) . f) : tau'$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Adt],
-      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r (P.f)(#tcons($#ov($sigma$)$)) : tau''$,
-      $Gamma tack.r (P.f)(#tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$]) : tau''$,
+      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r P(tcons(#ov($sigma$)) . f) : tau''$,
+      $Gamma tack.r P(tadt(Tau, #ov($rho'$), #ov($tau'$)) . f) : tau''$,
     )) $),
   ),
   caption: [Type projection rules],
 )
+
+= Environment path
+
+// TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
+// that means "project into a loan" (go into a loan). Then update the access rules accordingly.
+
+An environment path (not to be confused with the Rust notion of _place_) designates an element in an environment.
+It extends places with a $#ploan$ projection that means "project into a loan".
+It is defined as:
+$
+  Q ::=& &"               "& "environment path projection" \
+    & [.] && "base case" \
+    & *Q && "deref" \
+    & Q.f && "field selection" \
+    & #ploan Q && "dive into a loan" \
+$
+$
+  pi ::= Q[x]
+$
+
+We use notation $pi[.]$ for $Q[.]$ (that is, a sequence of projections).
+In the case of the Borrow Calculus, $P$ (place projections) and $Q$ (environment path projections) differ only by the $#ploan$ projection.
+They will further diverge once we introduce HLPL (High-Level Pointer Language).
+
+= Access (read/write)
+
+// TODO (done): define the access judgements
+// - the place access judgement Ω ⊢ P[x] ⇒^k π states that P[x] is accessible with capability k, and the access path is π.
+// - this judgement should be defined in terms of an auxiliary projection access judgement that projects a type (not a full place)
+// Importantly: we can dive into shared borrows and loans only if we have the immut capability.
+// We can only project fields of constructors (we can't project the field of a non-expanded ADT).
+
+An access is controled by a capability $k in {#kmut, #kimmut}$.
+The place access judgement $Omega tack.r P[x] =>^k pi$ states that place $P[x]$ is accessible with capability $k$, and the access resolves to environment path $pi$.
+It is defined in terms of an auxiliary _projection access_ judgement $P[tau] =>^k Q[.]$ that takes a place $P$ and a type $tau$, and produces an environment path projection $Q$.
+We can dive into shared borrows only with the #kimmut capability.
+Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Q$).
+Mutable loans block access entirely.
+We can only project fields of constructors (not of a non-expanded ADT).
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[AccessPlace],
+      $Omega[x] = tau quad P[tau] =>^k Q[.]$,
+      $Omega tack.r P[x] =>^k Q[x]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Base],
+      $$,
+      $[.](tau) =>^k [.]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Deref-Box],
+      $P[tau] =>^k Q[.]$,
+      $P[*(#tbox($tau$))] =>^k Q[*.]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Deref-MutBrw],
+      $P[tau_a] =>^k Q[.]$,
+      $P[*(#tmutb[$rho$][$tau_p$][$tau_a$])] =>^k Q[*.]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Deref-ShrBrw],
+      $P[tau] =>^#kimmut Q[.]$,
+      $P[*(#tshrb[$rho$][$tau$])] =>^#kimmut Q[*.]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-ShrLoan],
+      $P != [.] quad P[tau] =>^#kimmut Q[.]$,
+      $P[#tshrl[$rho$][$tau$]] =>^#kimmut Q[#ploan .]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Field-Tuple],
+      $P[tau_i] =>^k Q[.]$,
+      $P[(#ov($tau$)).i] =>^k Q[.i]$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[AccessProj-Field-Cons],
+      $P[tau_f] =>^k Q[.]$,
+      $P[(#tcons($#ov($tau$)$)) . f] =>^k Q[.f]$,
+    )) $,
+  ),
+  caption: [Access rules],
+)
+
+
+= Operand
+
+= Rvalue
+
+= Assignment
+
+= Reorganization
+
+= Statement Evaluation
+
+= Borrow-checking a function
 
 = Questions
 
