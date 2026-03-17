@@ -4,6 +4,8 @@
 // Extracted from the thesis figure "The Low-Level Borrow Calculus: Syntax"
 // (manuscript: main_text/aeneas-merged.tex, macros: llbc-rules.tex & mydefinitions.tex)
 
+#set figure(gap: 1em)
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /// Render a keyword in code style.
@@ -255,3 +257,200 @@ $
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
     && "type declaration" \
 $
+
+== Environments
+
+*Environment*:
+$
+  Omega ::=& &"               "& "environment" \
+    & [] && "empty" \
+    & x : tau arrow.r tau :: Omega && "binding" \
+$
+
+An environment is a list of bindings from variable to type. Importantly, the variables also have a type that never changes and that we use for the "compatbility" relation below (when writing to a place, we need to check that the types are compatible in that they have the same size for instance).
+The type that a variable maps to represents a predicate over values and changes during the evaluation.
+
+*Lifetime environment* $Gamma$: a set of lifetime declarations, frozen lifetimes, and lifetime constraints.
+$
+  Gamma ::=& &"               "& "lifetime environment entries" \
+    & alpha && "live lifetime" \
+    & #lfrozen($alpha$) && "frozen lifetime (cannot be ended)" \
+    & alpha <= beta && "lifetime constraint" \
+$
+We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$, and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
+
+*Lifetime constraints judgements:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
+We use $Gamma tack.r alpha >= beta$ as syntactic sugar for $Gamma tack.r beta <= alpha$.
+The relation $<=$ is a partial order and $=$ is an equivalence relation defined as $Gamma tack.r alpha = beta ::= alpha <= beta and beta <= alpha$.
+
+The rules are:
+
+#import "@preview/curryst:0.6.0": rule, prooftree
+
+#figure(
+  grid(
+    columns: 3,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Refl],
+      $alpha in Gamma$,
+      $Gamma tack.r alpha <= alpha$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Assum],
+      $(alpha <= beta) in Gamma$,
+      $Gamma tack.r alpha <= beta$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Trans],
+      $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= gamma$,
+      $Gamma tack.r alpha <= gamma$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Eq],
+      $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= alpha$,
+      $Gamma tack.r alpha = beta$,
+    )) $
+  ),
+  caption: [Lifetime constraint rules],
+)
+
+== Typing relations
+
+We define three different relations between types:
+- $~$: "compatible": this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
+- $<=$: subtype
+- $equiv$: equivalent type
+
+// TODO: define the subtype and equivalent type relations. Equivalence is simple:
+// it is the equality but modulo a lifetime environment (for instance:
+// &α mut (τ₀|τ₁) is equivalent to &β mut (τ₀|τ₁) if Γ ⊢ α = β)
+
+=== Equivalence and subtyping
+
+Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping. For instance, #tmutb($alpha$, $tau_0$, $tau_1$) is equivalent to #tmutb($beta$, $tau_0$, $tau_1$) if and only if $Gamma tack.r alpha = beta$.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Typ-Equiv],
+      $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_1$,
+      $Gamma tack.r tau_1 equiv tau_2$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Refl],
+      $$,
+      $Gamma tack.r tau <= tau$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-MutBrw],
+      $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 = tau_2'$,
+      $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-ShrBrw],
+      $Gamma tack.r beta <= alpha quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
+    )) $,
+    grid.cell(colspan: 2, align: left, text(red)[_TODO: double-check the loan rules_]),
+    $ #prooftree(rule(
+      name: smallcaps[Sub-MutLoan],
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau' quad Gamma tack.r tau' <= tau$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-ShrLoan],
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) <= #tshrl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Box],
+      $Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #tbox($tau$) <= #tbox($tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Tuple],
+      $forall i. quad Gamma tack.r tau_i <= tau_i'$,
+      $Gamma tack.r (#ov($tau$)) <= (#ov($tau'$))$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Bot],
+      $$,
+      $Gamma tack.r tau <= #tbot$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Adt],
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
+      $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
+    )) $,
+  ),
+  caption: [Equivalence and subtyping rules (definitions)],
+)
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Trans],
+      $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_3$,
+      $Gamma tack.r tau_1 <= tau_3$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Refl],
+      $$,
+      $Gamma tack.r tau equiv tau$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Sym],
+      $Gamma tack.r tau_1 equiv tau_2$,
+      $Gamma tack.r tau_2 equiv tau_1$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Trans],
+      $Gamma tack.r tau_1 equiv tau_2 quad Gamma tack.r tau_2 equiv tau_3$,
+      $Gamma tack.r tau_1 equiv tau_3$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-MutBrw],
+      $Gamma tack.r alpha = beta quad Gamma tack.r tau_1 equiv tau_1' quad Gamma tack.r tau_2 equiv tau_2'$,
+      $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) equiv #tmutb($beta$, $tau_1'$, $tau_2'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-ShrBrw],
+      $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
+      $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tshrb($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-MutLoan],
+      $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) equiv #tmutl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-ShrLoan],
+      $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) equiv #tshrl($beta$, $tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Box],
+      $Gamma tack.r tau equiv tau'$,
+      $Gamma tack.r #tbox($tau$) equiv #tbox($tau'$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Tuple],
+      $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
+      $Gamma tack.r (#ov($tau$)) equiv (#ov($tau'$))$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Adt],
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
+      $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
+    )) $,
+  ),
+  caption: [Equivalence and subtyping (derived rules)],
+)
