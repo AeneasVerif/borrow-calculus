@@ -319,13 +319,12 @@ The rules are:
 == Typing relations
 
 We define three different relations between types:
-- $~$: "compatible": this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
+- $~$: compatible: this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
 - $<=$: subtype
 - $equiv$: equivalent type
 
-// TODO: define the subtype and equivalent type relations. Equivalence is simple:
-// it is the equality but modulo a lifetime environment (for instance:
-// &α mut (τ₀|τ₁) is equivalent to &β mut (τ₀|τ₁) if Γ ⊢ α = β)
+=== Compatibility
+
 
 === Equivalence and subtyping
 
@@ -387,9 +386,16 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Sub-Cons],
+      $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
+      $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
+    )) $,
   ),
   caption: [Equivalence and subtyping rules (definitions)],
 )
+
+#v(1em)
 
 #figure(
   grid(
@@ -451,6 +457,15 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Eq-Cons],
+      $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
+      $Gamma tack.r #tcons($#ov($tau$)$) equiv #tcons($#ov($tau'$)$)$,
+    )) $,
   ),
   caption: [Equivalence and subtyping (derived rules)],
 )
+
+= Questions
+
+- do we need to add a type inside bottom? I think it should be fine because of the compatibility relation.
