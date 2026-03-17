@@ -46,6 +46,9 @@
 /// Shared borrow: &α shr τ
 #let tshrb(l, t) = $\&#l #kw("shr") #t$
 
+/// Reserved borrow: &α res τ
+#let tresb(l, t) = $\&#l #kw("res") #t$
+
 /// Mutable loan: ^α mut τ
 #let tmutl(l, t) = $\^#l #kmut #t$
 
@@ -171,6 +174,7 @@ $
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
     & #tshrb($alpha$, $tau$) && "shared borrow" \
+    & #tresb($alpha$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
