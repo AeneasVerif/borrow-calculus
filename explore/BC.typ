@@ -30,23 +30,41 @@
 /// int32 literal type
 #let tint32 = kw("int32")
 
-/// Mutable borrow type: &^ρ mut τ
-#let tmbrw(rho, tau) = $\&^#rho #kmut #tau$
+/// Simple mutable borrow: &α mut τ
+#let stmutb(l, t) = $\&#l #kmut #t$
 
-/// Immutable (shared) borrow type: &^ρ τ
-#let tbrw(rho, tau) = $\&^#rho #tau$
+/// Mutable borrow with promise/actual: &α mut (τ_promise | τ_actual)
+#let tmutb(l, promise, actual) = $\&#l #kmut (#promise | #actual)$
 
-/// Sum type: τ₀ + τ₁
-#let tsum(t0, t1) = $#t0 + #t1$
+/// Shared borrow: &α shr τ
+#let tshrb(l, t) = $\&#l #kw("shr") #t$
+
+/// Mutable loan: ^α mut τ
+#let tmutl(l, t) = $\^#l #kmut #t$
+
+/// Shared loan: ^α shr τ
+#let tshrl(l, t) = $\^#l #kw("shr") #t$
+
+/// ADT type: Adt⟨α⃗, τ⃗⟩
+#let tadt(l, t) = $#kw("Adt") chevron.l #l, #t chevron.r$
+
+/// Constructor application: Cons τ⃗
+#let tcons(t) = $#kw("Cons") #t$
 
 /// Boxed type: Box τ
 #let tbox(t) = $#kw("Box") #t$
 
-/// Equirecursive type: μ X. τ
-#let trec(X, tau) = $mu #X . #tau$
+/// Bottom (invalid) value type
+#let tbot = $bot$
 
-// Tuple / unit: use $(#ov($tau$))$ in math mode
-//   pair when len(τ⃗) = 2, unit when len(τ⃗) = 0
+/// Frozen lifetime: frozen(α)
+#let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
+
+/// Static lifetime
+#let lstatic = `'static`
+
+/// Erased lifetime
+#let lerased = `'_`
 
 // ── Statements (s) ──────────────────────────────────────────────────────────
 // s ::= ...
@@ -63,8 +81,8 @@
 /// Case analysis: match p with C⃗ → s⃗
 #let ematch(p, cases) = $#kw("match") #p #kw("with") #cases$
 
-/// Free: free p
-#let efree(p) = $#kw("free") #p$
+/// Drop: drop p
+#let edrop(p) = $#kw("drop") #p$
 
 /// Function exit
 #let ereturn = kw("return")
@@ -120,11 +138,8 @@
 #let ktrue = kw("true")
 #let kfalse = kw("false")
 
-/// Left sum constructor: Left op
-#let eleft(op) = $#kw("Left") #op$
-
-/// Right sum constructor: Right op
-#let eright(op) = $#kw("Right") #op$
+/// ADT constructor: C(op⃗)
+#let econs(C, ops) = $#C (#ops)$
 
 // Pair / unit operand: use $(#ov($o p$))$ in math mode
 
@@ -140,20 +155,44 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 = The Borrow Calculus
+== Grammar
 
-Types:
+*Types:*
 $
-  tau ::=& &"               "& "type" \
+  tau ::=& &"               "& "types" \
     & #tbool | #tuint32 | #tint32 | ... && "literal types" \
-    & #tmbrw($rho$, $tau$) | #tbrw($rho$, $tau$) && "mutable, immutable (shared) borrow" \
-    & alpha, beta, ... && "type variables" \
-    & tau_0 + tau_1 && "sum" \
-    & (#ov($tau$)) && "pair (len = 2) or unit (len = 0)" \
-    & #tbox($tau$) && "boxed type" \
-    & mu X. tau && "equirecursive type" \
+    & a, b, ... && "type variables" \
+    & (#ov($tau$)) && "tuple (or unit)" \
+    & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
+    & #tshrb($alpha$, $tau$) && "shared borrow" \
+    & #tbox($tau$) && "box" \
+    & #tadt[$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
+    & #tmutl($alpha$, $tau$) && "mutable loan" \
+    & #tshrl($alpha$, $tau$) && "shared loan" \
+    & #tbot && "bottom (invalid) value" \
+    & #tcons($#ov($tau$)$) && "ADT constructor" \
+$
+where:
+$
+  alpha, beta "lifetimes" \
+  #lerased "erased lifetime" \
+  #lstatic "static lifetime"
 $
 
-Statements:
+The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
+
+What makes the type system special is the types for borrows, loans, bottom, and for ADT constructors:
+- #tmutl($alpha$, $tau$): the place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
+- #tshrl($alpha$, $tau$): similarly, a shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
+- #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
+- #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
+
+*Static lifetime*: we choose a lifetime identifier for #lstatic. This lifetime doesn't have a treatment different from other lifetimes at the exception that:
+- we start the execution with #lfrozen(lstatic) in the lifetime context, meaning we can never end it
+- whenever we see `'static` in a type we substitute it with our #lstatic identifier
+- we allow forgetting $alpha <= #lstatic$ constraints (all lifetimes end before #lstatic ends)
+
+*Statements:*
 $
   s ::=& &"               "& "statement" \
     & emptyset && "empty statement (nil)" \
@@ -161,7 +200,7 @@ $
     & #eassign($p$, $r v$) && "assignment" \
     & #eite($o p$, $s$, $s$) && "conditional" \
     & #ematch($p$, $#ov($C arrow.r s$)$) && "data type case analysis" \
-    & #efree($p$) && "free" \
+    & #edrop($p$) && "drop" \
     & #ereturn && "function exit" \
     & #epanic && "unrecoverable error" \
     & #eloop($s$) && "loop" \
@@ -175,7 +214,7 @@ $
   p ::=& P[x] && "place" \
 $
 
-Rvalues:
+*Rvalues:*
 $
   r v ::=& &"               "& "assignable r-values" \
     & o p && "operand" \
@@ -185,17 +224,17 @@ $
     & #enew($o p$) && "new" \
 $
 
-Operands:
+*Operands:*
 $
   o p ::=& &"               "& "operand" \
     & #emove($p$) && "ownership transfer" \
     & #ecopy($p$) && "scalar copy" \
     & #ktrue | #kfalse | n_(sans("i32")) | n_(sans("u32")) | ... && "literal constants" \
-    & #eleft($o p$) | #eright($o p$) && "sum constructor" \
+    & C(#ov($o p$)) && "ADT constructor" \
     & (#ov($o p$)) && "pair (len = 2) or unit (len = 0)" \
 $
 
-Paths:
+*Paths:*
 $
   P ::=& &"               "& "path" \
     & [.] && "base case" \
@@ -203,7 +242,7 @@ $
     & P.f && "field selection" \
 $
 
-Top-level declarations:
+*Top-level declarations:*
 $
   D ::=& &"               "& "top-level declaration" \
     & #kw("fn") f chevron.l #ov($rho$), #ov($tau$) chevron.r
