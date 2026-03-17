@@ -5,6 +5,7 @@
 // (manuscript: main_text/aeneas-merged.tex, macros: llbc-rules.tex & mydefinitions.tex)
 
 #set figure(gap: 1em)
+#set page(numbering: "1")
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -157,8 +158,8 @@
 // Full syntax
 // ══════════════════════════════════════════════════════════════════════════════
 
-= The Borrow Calculus
-== Grammar
+#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus])
+= Grammar
 
 *Types:*
 $
@@ -268,7 +269,7 @@ $
 
 From now onwards, we implicitly assume a crate $cal(C)$.
 
-== Environments
+= Environments
 
 *Environment*:
 $
@@ -329,14 +330,14 @@ The rules are:
   caption: [Lifetime constraint rules],
 )
 
-== Typing relations
+= Typing relations
 
 We define three different relations between types:
 - $lt.tilde$: compatible: this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.
 - $<=$: subtype
 - $equiv$: equivalent type
 
-=== Compatibility
+= Compatibility
 
 // TODO: define the compatibility rule. This one essentially checks that types
 // are equivalent modulo erasing lifetimes (i.e., we compare the types but
@@ -421,7 +422,7 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
   caption: [Compatibility rules],
 )
 
-=== Equivalence and subtyping
+= Equivalence and subtyping
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping. For instance, #tmutb($alpha$, $tau_0$, $tau_1$) is equivalent to #tmutb($beta$, $tau_0$, $tau_1$) if and only if $Gamma tack.r alpha = beta$.
 
@@ -561,7 +562,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   caption: [Equivalence and subtyping (derived rules)],
 )
 
-=== Type projections
+= Type projections
 
 // TODO: define the relation "projected type" Γ ⊢ P(τ) : τ' (after applying
 // a path on a type τ we get type τ'). Define it as a set of rules. The
@@ -721,6 +722,8 @@ We define two judgements for reading and writing at an environment path $pi$.
 *Writing:* $Omega tack.r pi <- tau => Omega'$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
 
 These are defined via auxiliary projection judgements on types.
+
+#v(1em)
 
 #figure(
   grid(
