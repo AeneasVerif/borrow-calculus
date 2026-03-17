@@ -550,9 +550,62 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   caption: [Equivalence and subtyping (derived rules)],
 )
 
-=== Projected type
+=== Type projections
 
-TODO: define the relation "projected type" $$
+// TODO: define the relation "projected type" Γ ⊢ P(τ) : τ' (after applying
+// a path on a type τ we get type τ'). Define it as a set of rules. The
+// important rules are:
+// - application of a projection to a constructor: simply project the
+//   appropriate field
+// - application of a projection to an ADT: expand the ADT to the appropriate
+//   constructor, and continue with the constructor rule
+
+Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by following a path $P$ into a type $tau$.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Base],
+      $$,
+      $Gamma tack.r [.](tau) : tau$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Deref-MutBrw],
+      $Gamma tack.r P(tau_"actual") : tau'$,
+      $Gamma tack.r (*P)(#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$)) : tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Deref-ShrBrw],
+      $Gamma tack.r P(tau) : tau'$,
+      $Gamma tack.r (*P)(#tshrb($alpha$, $tau$)) : tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Deref-Box],
+      $Gamma tack.r P(tau) : tau'$,
+      $Gamma tack.r (*P)(#tbox($tau$)) : tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Field-Tuple],
+      $Gamma tack.r P(tau_i) : tau'$,
+      $Gamma tack.r (P.i)((#ov($tau$))) : tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Field-Cons],
+      $Gamma tack.r P(tau_f) : tau'$,
+      $Gamma tack.r (P.f)(#tcons($#ov($tau$)$)) : tau'$,
+    )) $,
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Proj-Field-Adt],
+      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r (P.f)(#tcons($#ov($sigma$)$)) : tau''$,
+      $Gamma tack.r (P.f)(#tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$]) : tau''$,
+    )) $),
+  ),
+  caption: [Type projection rules],
+)
 
 = Questions
 
