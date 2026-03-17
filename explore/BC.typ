@@ -44,7 +44,7 @@
 #let tmutb(l, promise, actual) = $\&#l #kmut (#promise | #actual)$
 
 /// Shared borrow: &α shr τ
-#let tshrb(l, t) = $\&#l #kw("shr") #t$
+#let tshrb(l, t) = $\&#l thin #t$
 
 /// Reserved borrow: &α res τ
 #let tresb(l, t) = $\&#l #kw("res") #t$
@@ -53,7 +53,7 @@
 #let tmutl(l, t) = $\^#l #kmut #t$
 
 /// Shared loan: ^α shr τ
-#let tshrl(l, t) = $\^#l #kw("shr") #t$
+#let tshrl(l, t) = $\^#l thin #t$
 
 /// ADT type: Adt⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
@@ -160,7 +160,11 @@
 
 // ── Predicates ──────────────────────────────────────────────────────────────
 /// Copyable predicate: copy(τ)
-#let pcopy(t) = $#kw("copyable") (#t)$
+#let pcopy(t) = $#box[#raw("copyable")$(#t)$]$
+
+// ── Auxiliary functions ─────────────────────────────────────────────────────
+/// Strip shared loans from a type
+#let strip_shared_loans(t) = $#box[#raw("strip_shared_loans")$(#t)$]$
 
 // ── Environment path projections ────────────────────────────────────────────
 /// "dive into a loan" projection
@@ -827,16 +831,18 @@ These are defined via auxiliary projection judgements on types.
       $Q[tau] <- tau' => tau''$,
       $Q[*(#tshrb[$rho$][$tau$])] <- tau' => #tshrb[$rho$][$tau''$]$,
     )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-Box],
       $Q[tau] <- tau' => tau''$,
       $Q[*(#tbox($tau$))] <- tau' => #tbox($tau''$)$,
-    )) $,
+    )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-ShrLoan],
       $Q[tau] <- tau' => tau''$,
       $Q[#ploan (#tshrl[$rho$][$tau$])] <- tau' => #tshrl[$rho$][$tau''$]$,
-    )) $,
+    )) $),
     $ #prooftree(rule(
       name: smallcaps[Write-Field-Cons],
       $Q[tau_f] <- tau' => tau''$,
@@ -862,7 +868,7 @@ These are defined via auxiliary projection judgements on types.
 // - ADT constructor: evaluate operands one by one, threading Ω and Γ
 // - tuple: similar to ADT constructor
 
-We define the evaluation of operands with the judgement $Omega, Gamma tack.r o p arrow.b.double tau, Omega', Gamma'$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
+We define the evaluation of operands with the judgement $Gamma, Omega tack.r o p arrow.b.double tau, Gamma', Omega'$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
 
 This requires a predicate on types to determine whether they are copyable.
 
@@ -913,32 +919,34 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Move],
-      $Omega tack.r p =>^#kmut tau, pi quad #kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad Omega tack.r pi <- bot => Omega'$,
-      $Omega, Gamma tack.r #emove($p$) arrow.b.double tau, Omega', Gamma$,
+      $Omega tack.r p =>^#kmut tau, pi$,
+      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
+      $Omega tack.r pi <- bot => Omega'$,
+      $Gamma, Omega tack.r #emove($p$) arrow.b.double tau, Gamma, Omega'$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Copy],
       $Omega tack.r p =>^#kimmut tau, pi quad #pcopy($tau$)$,
-      $Omega, Gamma tack.r #ecopy($p$) arrow.b.double tau, Omega, Gamma$,
+      $Gamma, Omega tack.r #ecopy($p$) arrow.b.double tau, Gamma, Omega$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Literal],
       $$,
-      $Omega, Gamma tack.r l i t arrow.b.double tau_(l i t), Omega, Gamma$,
+      $Gamma, Omega tack.r l i t arrow.b.double tau_(l i t), Gamma, Omega$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Cons],
-      $forall i. quad Omega_(i-1), Gamma_(i-1) tack.r o p_i arrow.b.double tau_i, Omega_i, Gamma_i$,
-      $Omega_0, Gamma_0 tack.r C(o p_1, ..., o p_n) arrow.b.double #tcons($tau_1, ..., tau_n$), Omega_n, Gamma_n$,
+      $forall i. quad Gamma_(i-1), Omega_(i-1) tack.r o p_i arrow.b.double tau_i, Gamma_i, Omega_i$,
+      $Gamma_0, Omega_0 tack.r C(o p_1, ..., o p_n) arrow.b.double #tcons($tau_1, ..., tau_n$), Gamma_n, Omega_n$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Tuple],
-      $forall i. quad Omega_(i-1), Gamma_(i-1) tack.r o p_i arrow.b.double tau_i, Omega_i, Gamma_i$,
-      $Omega_0, Gamma_0 tack.r (o p_1, ..., o p_n) arrow.b.double (tau_1, ..., tau_n), Omega_n, Gamma_n$,
+      $forall i. quad Gamma_(i-1), Omega_(i-1) tack.r o p_i arrow.b.double tau_i, Gamma_i, Omega_i$,
+      $Gamma_0, Omega_0 tack.r (o p_1, ..., o p_n) arrow.b.double (tau_1, ..., tau_n), Gamma_n, Omega_n$,
     )) $),
   ),
   caption: [Operand evaluation rules],
@@ -949,6 +957,72 @@ occurrence of ⊥, mutable loan (^ρ mut τ), shared loan (^ρ shr τ),
 or reserved borrow (&ρ res τ) anywhere in its structure.
 
 == Rvalue
+
+The evaluation of rvalues uses the same judgement as operands: $Gamma, Omega tack.r r v arrow.b.double tau, Gamma', Omega'$.
+Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-MutBrw],
+      $Omega tack.r p =>^#kmut tau, pi$,
+      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad alpha in.not Gamma$,
+      $Omega tack.r pi <- #tmutl[$alpha$][$tau$] => Omega'$,
+      $Gamma, Omega tack.r #embrw($p$) arrow.b.double #tmutb[$alpha$][$tau$][$tau$], Gamma union {alpha}, Omega'$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-ShrBrw-Fresh],
+      $Omega tack.r p =>^#kimmut tau, pi$,
+      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
+      $alpha in.not Gamma quad Omega tack.r pi <- #tshrl[$alpha$][$tau$] => Omega'$,
+      $Gamma, Omega tack.r #ebrw($p$) arrow.b.double #tshrb[$alpha$][$tau'$], Gamma union {alpha}, Omega'$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-ShrBrw-Loaned],
+      $Omega tack.r p =>^#kimmut #tshrl[$alpha$][$tau$], pi quad #strip_shared_loans($tau$) = tau'$,
+      $Gamma, Omega tack.r #ebrw($p$) arrow.b.double #tshrb[$alpha$][$tau'$], Gamma, Omega$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-ResBrw-Fresh],
+      $Omega tack.r p =>^#kimmut tau, pi$,
+      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
+      $alpha in.not Gamma quad Omega tack.r pi <- #tshrl[$alpha$][$tau$] => Omega'$,
+      $Gamma, Omega tack.r #erbrw($p$) arrow.b.double #tresb[$alpha$][$tau'$], Gamma union {alpha}, Omega'$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-ResBrw-Loaned],
+      $Omega tack.r p =>^#kimmut #tshrl[$alpha$][$tau$], pi quad #strip_shared_loans($tau$) = tau'$,
+      $Gamma, Omega tack.r #erbrw($p$) arrow.b.double #tresb[$alpha$][$tau'$], Gamma, Omega$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-BoolNeg],
+      $Gamma, Omega tack.r o p arrow.b.double sans("bool"), Gamma', Omega'$,
+      $Gamma, Omega tack.r !o p arrow.b.double sans("bool"), Gamma', Omega'$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-U32Add],
+      $Gamma, Omega tack.r o p_1 arrow.b.double sans("u32"), Gamma_1, Omega_1 quad Gamma_1, Omega_1 tack.r o p_2 arrow.b.double sans("u32"), Gamma_2, Omega_2$,
+      $Gamma, Omega tack.r o p_1 + o p_2 arrow.b.double sans("u32"), Gamma_2, Omega_2$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Rv-New],
+      $Gamma, Omega tack.r o p arrow.b.double tau, Omega', Gamma'$,
+      $Gamma, Omega tack.r #enew($o p$) arrow.b.double #tbox($tau$), Omega', Gamma'$,
+    )) $),
+  ),
+  caption: [Rvalue evaluation rules],
+)
 
 == Assignment
 
