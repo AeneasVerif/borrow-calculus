@@ -363,6 +363,12 @@ The relation $<=$ is a partial order and $=$ is an equivalence relation defined 
 
 The rules are:
 
+// DONE:
+// - add a "dead lifetime" element in the lifetime context, with notation: alpha^tombstone
+// - in the lifetime constraint rules, add the following rules:
+//   - Lft-Dead: alpha^tombstone in Gamma => Gamma |- alpha^tombstone
+//   - Lft-Le-Dead: Gamma |- alpha^tombstone /\ Gamma |- beta <= alpha => Gamma |- beta^tombstone
+
 #figure(
   grid(
     columns: 3,
@@ -629,65 +635,68 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping: $Gamma tack.r tau_1 equiv tau_2$ if and only if $Gamma tack.r tau_1 <= tau_2$ and $Gamma tack.r tau_2 <= tau_1$.
 
+// DONE: rename the Type-... rules to EquivType-...
+// DONE: rename the Sub-... rules to Subtype-...
+
 #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #prooftree(rule(
-      name: smallcaps[Typ-Equiv],
+      name: smallcaps[EquivType-Def],
       $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_1$,
       $Gamma tack.r tau_1 equiv tau_2$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Refl],
+      name: smallcaps[Subtype-Refl],
       $$,
       $Gamma tack.r tau <= tau$,
     )) $,
-    grid.cell(colspan: 2, align: left, text(red)[_TODO: double-check the inequality between current types in the mut borrow rule_]),
+    grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the inequality between current types in the mut borrow rule_]),
     $ #prooftree(rule(
-      name: smallcaps[Sub-MutBrw],
+      name: smallcaps[Subtype-MutBrw],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 <= tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-ShrBrw],
+      name: smallcaps[Subtype-ShrBrw],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
     )) $,
-    grid.cell(colspan: 2, align: left, text(red)[_TODO: double-check the loan rules_]),
+    grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the loan rules_]),
     $ #prooftree(rule(
-      name: smallcaps[Sub-MutLoan],
+      name: smallcaps[Subtype-MutLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau' quad Gamma tack.r tau' <= tau$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-ShrLoan],
+      name: smallcaps[Subtype-ShrLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) <= #tshrl($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Box],
+      name: smallcaps[Subtype-Box],
       $Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tbox($tau$) <= #tbox($tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Tuple],
+      name: smallcaps[Subtype-Tuple],
       $forall i. quad Gamma tack.r tau_i <= tau_i'$,
       $Gamma tack.r (#ov($tau$)) <= (#ov($tau'$))$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Bot],
+      name: smallcaps[Subtype-Bot],
       $"no loan, borrow" in tau$,
       $Gamma tack.r tau <= #tbot$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Adt],
+      name: smallcaps[Subtype-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Cons],
+      name: smallcaps[Subtype-Cons],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
     )) $,
@@ -703,62 +712,62 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #prooftree(rule(
-      name: smallcaps[Sub-Trans],
+      name: smallcaps[Subtype-Trans],
       $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_3$,
       $Gamma tack.r tau_1 <= tau_3$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Refl],
+      name: smallcaps[EquivType-Refl],
       $$,
       $Gamma tack.r tau equiv tau$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Sym],
+      name: smallcaps[EquivType-Sym],
       $Gamma tack.r tau_1 equiv tau_2$,
       $Gamma tack.r tau_2 equiv tau_1$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Trans],
+      name: smallcaps[EquivType-Trans],
       $Gamma tack.r tau_1 equiv tau_2 quad Gamma tack.r tau_2 equiv tau_3$,
       $Gamma tack.r tau_1 equiv tau_3$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-MutBrw],
+      name: smallcaps[EquivType-MutBrw],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau_1 equiv tau_1' quad Gamma tack.r tau_2 equiv tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) equiv #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-ShrBrw],
+      name: smallcaps[EquivType-ShrBrw],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tshrb($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-MutLoan],
+      name: smallcaps[EquivType-MutLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) equiv #tmutl($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-ShrLoan],
+      name: smallcaps[EquivType-ShrLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) equiv #tshrl($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Box],
+      name: smallcaps[EquivType-Box],
       $Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tbox($tau$) equiv #tbox($tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Tuple],
+      name: smallcaps[EquivType-Tuple],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r (#ov($tau$)) equiv (#ov($tau'$))$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Adt],
+      name: smallcaps[EquivType-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Eq-Cons],
+      name: smallcaps[EquivType-Cons],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) equiv #tcons($#ov($tau'$)$)$,
     )) $,
