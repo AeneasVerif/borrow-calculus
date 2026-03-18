@@ -561,11 +561,6 @@ We define three different relations between types:
 - $<=$: subtype
 - $equiv$: equivalent type
 
-=== Constraints
-TODO: define a judgement $Gamma tack.r kw("to_constraints")(tau) => Gamma'$ that introduces the lifetime constraints implied by a type - this allows us for instance to forget this type under certain circumstances, or compute the 
-constraints of ADTs.
-
-
 === Compatibility
 
 // TODO: define the compatibility rule. This one essentially checks that types
@@ -576,6 +571,8 @@ constraints of ADTs.
 // cons ≲ ADT we need to substitute the parameters of the ADT on the proper
 // constructor, under the assumption that the constructor is for this ADT,
 // then continue the comparison from there).
+
+TODO(human): I don't like this compatibility predicate, but we need something like this to allow writing, e.g., a mutable borrow for alpha to a local containing a mutable borrow for beta, while forbidding, e.g., writing a bool to a u32. It would be nice to find a way of expressing it in terms of subtyping (by taking into account the erased lifetimes): I think it would then be very close to what rustc does.
 
 Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memory layout, ignoring lifetimes. There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
 
@@ -820,6 +817,37 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   ),
   caption: [Equivalence and subtyping (derived rules)],
 )
+
+=== Forgettable
+TODO: add a big red comment saying that this is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule is the tricky one.
+TODO: define a judgement: Gamma, S |- forget(tau) where S is a set of "outlived" lifetimes (before doing anything, propose me a nice letter, potentially greek, to stand for S). It should have the following rules:
+- type variables are forgettable
+- for box, tuple, cons: forgettable if the inner values/fields are forgettable
+- shared_borrow alpha tau:
+  forall beta in S, Gamma |- beta <= alpha
+  Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
+  --------------
+  Gamma, S |- forget(shared_borrow alpha tau)
+- shared_loan alpha tau:
+  forall beta in S, Gamma |- beta <= alpha
+  Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
+  --------------
+  Gamma, S |- forget(shared_loan alpha tau)
+- mut_borrow alpha (tau_0 | tau_1):
+  forall beta in S, Gamma |- beta <= alpha
+  Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau_0)
+  Gamma \{alpha} union {alpha^tombstone} |- tau_1 <= tau_0
+  --------------
+  Gamma, S |- forget(mut_borrow alpha (tau_0 | tau_1))
+- mut_loan alpha tau:
+  forall beta in S, Gamma |- beta <= alpha
+  Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
+  --------------
+  Gamma, S |- forget(mut_loan alpha tau)
+
+TODO: add the following examples. Explain that the rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential) types.
+- {beta <= alpha}, empty |- mut_borrow alpha (tau | mut_loan beta tau)
+- empty, empty |- mut_borrow alpha (mut_borrow beta tau | mut_borrow beta tau)
 
 === Type projections
 
