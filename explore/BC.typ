@@ -91,6 +91,9 @@
 /// Case analysis: match p with C⃗ → s⃗
 #let ematch(p, cases) = $#kw("match") #p #kw("with") #cases$
 
+/// Integer switch: switch p with n⃗ → s⃗
+#let eswitch(p, cases) = $#kw("switch") #p #kw("with") #cases$
+
 /// Drop: drop p
 #let edrop(p) = $#kw("drop") #p$
 
@@ -170,6 +173,9 @@
 /// "dive into a loan" projection
 #let ploan = $arrow.b$
 
+/// Empty projection sequence: []
+#let pempty = $bracket.l bracket.r$
+
 // ── Judgement helpers ───────────────────────────────────────────────────────
 
 /// Read path in environment: Ω[π] = τ
@@ -187,8 +193,8 @@
 /// Access place: Ω ⊢ p ⇒^k τ, π
 #let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
 
-/// Access projection: P[τ] ⇒^k τ', Q[.]
-#let jaccessp(place, k, ty, path) = $#place =>^#k #ty, #path$
+/// Access projection: τ ⊢ P ⇒^k τ', Π
+#let jaccessp(ty, projs, k, ty2, path) = $#ty tack.r #projs =>^#k #ty2, #path$
 
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
 #let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
@@ -211,10 +217,10 @@ $
     & #tresb($alpha$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
+    & #tcons($#ov($tau$)$) && "ADT constructor" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
     & #tbot && "bottom (invalid) value" \
-    & #tcons($#ov($tau$)$) && "ADT constructor" \
 $
 where:
 $
@@ -223,11 +229,11 @@ $
   #lstatic "static lifetime"
 $
 
-The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
-
-What makes the type system special is the types for borrows, loans, bottom, and for ADT constructors:
-- #tmutl($alpha$, $tau$): the place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
-- #tshrl($alpha$, $tau$): similarly, a shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
+The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
+The types specific to our system:
+- #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"actual"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
+- #tmutl($alpha$, $tau$): mutable loan. The place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
+- #tshrl($alpha$, $tau$): shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
 - #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
 - #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
@@ -244,19 +250,30 @@ $
     & #eassign($p$, $r v$) && "assignment" \
     & #eite($o p$, $s$, $s$) && "conditional" \
     & #ematch($p$, $#ov($C arrow.r s$)$) && "data type case analysis" \
+    & #eswitch($p$, $#ov($n arrow.r s$)$) && "integer switch" \
     & #edrop($p$) && "drop" \
     & #ereturn && "function exit" \
     & #epanic && "unrecoverable error" \
     & #eloop($s$) && "loop" \
     & #ebreak($i$) | #econtinue($i$) && "break, continue to an outer loop" \
-    & p := f(#ov($o p$)) && "function call" \
+    & p := f chevron.l #ov($rho$), #ov($tau$) chevron.r (#ov($o p$)) && "function call" \
 $
 
 Variables and places:
 $
   x &&& "variable" \
-  p ::=& P[x] && "place" \
+  p ::=& (x, P) && "place (variable and projections)" \
 $
+
+*Place projections:*
+$
+  P ::=& &"               "& "place projection sequence" \
+    & #pempty && "empty" \
+    & * :: P && "deref" \
+    & .f :: P && "field selection" \
+$
+
+Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
 
 *Rvalues:*
 $
@@ -282,25 +299,17 @@ $
 $
   l i t ::=& &"               "& "literal" \
     & #ktrue | #kfalse && "boolean" \
-    & n_(sans("i32")) | n_(sans("u32")) | ... && "numeric" \
-$
-
-*Paths:*
-$
-  P ::=& &"               "& "path" \
-    & [.] && "base case" \
-    & *P && "deref" \
-    & P.f && "field selection" \
+    & n_(sans("i32")) | n_(sans("u32")) | ... && "machine integer" \
 $
 
 *Top-level declarations:*
 $
-  cal(D) ::=& &"               "& "top-level declaration" \
+  cal(D) ::=& &"      "& "top-level declaration" \
     & #kw("fn") f chevron.l #ov($rho$), #ov($tau$) chevron.r
       (#ov($x$)_(#kw("arg")) : #ov($tau$))
-      (#ov($x$)_(#kw("local")) : #ov($tau$))
-      (x_(#kw("ret")) : tau)
-      \{ s \}
+      \{ #kw("let") (x_(#kw("ret")) : tau);
+      #kw("let") (#ov($x$)_(#kw("local")) : #ov($tau$));
+      s \}
     && "function declaration" \
     & #mcopy^? #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
@@ -326,13 +335,12 @@ $
     & x : tau arrow.r tau' :: Omega && "binding" \
 $
 
-An environment is a list of bindings from variable to type. Importantly, the variables also have a type that never changes and that we use for the "compatbility" relation below (when writing to a place, we need to check that the types are compatible in that they have the same size for instance).
-The type that a variable maps to represents a predicate over values and changes during the evaluation.
+An environment is a list of bindings. A binding has a type $tau$ and maps to a value. In our setting, values are themselves described by types, so a binding maps a variable $x$ of type $tau$ to a type $tau'$ that describes its current value. The type of the binding ($tau$) is fixed and never changes during evaluation — it is used for the compatibility relation below (e.g., when writing to a place, we check that the types are compatible in that they have the same size). The value ($tau'$) changes during evaluation as the variable is assigned to, borrowed, or moved.
 
 *Notations:*
 We use notation $Omega[x]$ for the type mapped to by $x$ in $Omega$ (this implicitly assumes that $x in Omega$), and notation $Omega[x := tau]$ for the environment where the mapping of $x$ is replaced with $tau$. We also use $Omega[x : tau]$ to indicate that $x$ has type $tau$ ($tau$ is the type in the binder, not the type mapped to by $x$). For instance: $Omega[x : tau] = tau'$ is equivalent to $x : tau arrow.r tau' in Omega$.
 
-*Lifetime context* $Gamma$: a set of lifetime declarations, frozen lifetimes, and lifetime constraints.
+*Lifetime context* $Gamma$: a set of live lifetimes, frozen lifetimes, and lifetime constraints.
 $
   Gamma ::=& &"               "& "lifetime environment entries" \
     & alpha && "live lifetime" \
@@ -340,8 +348,9 @@ $
     & alpha <= beta && "lifetime constraint" \
 $
 We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$, and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
+We freeze the #lstatic lifetime as well as all lifetimes that should outlive a function body, when borrow-checking a function.
 
-*Lifetime constraints judgements:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
+*Lifetime constraint judgement:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
 We use $Gamma tack.r alpha >= beta$ as syntactic sugar for $Gamma tack.r beta <= alpha$.
 The relation $<=$ is a partial order and $=$ is an equivalence relation defined as $Gamma tack.r alpha = beta ::= alpha <= beta and beta <= alpha$.
 
@@ -356,7 +365,7 @@ The rules are:
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Lft-Refl],
-      $alpha in Gamma$,
+      $alpha in Gamma or #lfrozen($alpha$) in Gamma$,
       $Gamma tack.r alpha <= alpha$,
     )) $,
     $ #prooftree(rule(
@@ -384,29 +393,30 @@ The rules are:
 // that means "project into a loan" (go into a loan). Then update the access rules accordingly.
 
 An environment path (not to be confused with the Rust notion of _place_) designates an element in an environment.
-It extends places with a $#ploan$ projection that means "project into a loan".
-It is defined as:
+It extends place projection with a $#ploan$ projection that means "project into a loan".
+
+*Path projections:*
 $
-  Q ::=& &"               "& "environment path projection" \
-    & [.] && "base case" \
-    & *Q && "deref" \
-    & Q.f && "field selection" \
-    & #ploan Q && "dive into a loan" \
+  Pi ::=& &"               "& "path projection sequence" \
+    & #pempty && "empty" \
+    & * :: Pi && "deref" \
+    & .f :: Pi && "field selection" \
+    & #ploan :: Pi && "dive into a loan" \
 $
 $
-  pi ::= Q[x]
+  pi ::= (x, Pi)
 $
 
-We use notation $pi[.]$ for $Q[.]$ (that is, a sequence of projections).
-In the case of the Borrow Calculus, $P$ (place projections) and $Q$ (environment path projections) differ only by the $#ploan$ projection.
+In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
 They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
 We define two judgements for reading and writing at an environment path $pi$.
 
-*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$. Note that when $pi$ is a variable, this notation overloads the variable lookup - this is fine as they semantically coincide.
+*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
+Note that when $pi$ has an empty projection sequence (i.e., it is a variable), the way we write this notation may overload the variable lookup - this is fine as they semantically coincide.
 
 *Writing:* $#jwrite($Omega$, $pi$, $tau$, $Omega'$)$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
-Similarly to the read path, when $pi$ is a variable $x$, this coincides with the binding update notation $Omega[x := tau]$.
+Similarly to the read path, when $pi$ is a variable $x$, this may overlap with the binding update notation $Omega[x := tau]$.
 
 These are defined via auxiliary projection judgements on types.
 
@@ -419,38 +429,38 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Read-Path-Var],
-      $Omega[x] = tau quad #jreadty($tau$, $Q$, $tau'$)$,
-      $#jread($Omega$, $Q[x]$, $tau'$)$,
+      $Omega[x] = tau quad #jreadty($tau$, $Pi$, $tau'$)$,
+      $#jread($Omega$, $(x, Pi)$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Base],
       $$,
-      $#jreadty($tau$, $[.]$, $tau$)$,
+      $#jreadty($tau$, $#pempty$, $tau$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-MutBrw],
-      $#jreadty($tau_a$, $Q$, $tau'$)$,
-      $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $Q[*.]$, $tau'$)$,
+      $#jreadty($tau_a$, $Pi$, $tau'$)$,
+      $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: Pi$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-ShrBrw],
-      $#jreadty($tau$, $Q$, $tau'$)$,
-      $#jreadty($#tshrb[$rho$][$tau$]$, $Q[*.]$, $tau'$)$,
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-Box],
-      $#jreadty($tau$, $Q$, $tau'$)$,
-      $#jreadty($#tbox($tau$)$, $Q[*.]$, $tau'$)$,
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tbox($tau$)$, $* :: Pi$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-ShrLoan],
-      $#jreadty($tau$, $Q$, $tau'$)$,
-      $#jreadty($#tshrl[$rho$][$tau$]$, $Q[#ploan .]$, $tau'$)$,
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Field-Cons],
-      $#jreadty($tau_f$, $Q$, $tau'$)$,
-      $#jreadty($#tcons($#ov($tau$)$)$, $Q[.f]$, $tau'$)$,
+      $#jreadty($tau_f$, $Pi$, $tau'$)$,
+      $#jreadty($#tcons($#ov($tau$)$)$, $.f :: Pi$, $tau'$)$,
     )) $,
   ),
   caption: [Read rules],
@@ -465,43 +475,43 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Write-Path-Var],
-      $Omega[x] = tau quad #jwritety($tau$, $Q$, $tau'$, $tau''$)$,
-      $#jwrite($Omega$, $Q[x]$, $tau'$, $Omega[x := tau'']$)$,
+      $Omega[x] = tau quad #jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwrite($Omega$, $(x, Pi)$, $tau'$, $Omega[x := tau'']$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Write-Base],
       $$,
-      $#jwritety($tau$, $[.]$, $tau'$, $tau'$)$,
+      $#jwritety($tau$, $#pempty$, $tau'$, $tau'$)$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-MutBrw],
-      $#jwritety($tau_a$, $Q$, $tau'$, $tau''$)$,
-      $#jwritety($#tmutb[$rho$][$tau_p$][$tau_a$]$, $Q[*.]$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
+      $#jwritety($tau_a$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tmutb[$rho$][$tau_p$][$tau_a$])$, $* :: Pi$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-ShrBrw],
-      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
-      $#jwritety($#tshrb[$rho$][$tau$]$, $Q[*.]$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-Box],
-      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
-      $#jwritety($#tbox($tau$)$, $Q[*.]$, $tau'$, $#tbox($tau''$)$)$,
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tbox($tau$))$, $* :: Pi$, $tau'$, $#tbox($tau''$)$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-ShrLoan],
-      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
-      $#jwritety($#tshrl[$rho$][$tau$]$, $Q[#ploan .]$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Field-Cons],
-      $#jwritety($tau_f$, $Q$, $tau'$, $tau''$)$,
-      $#jwritety($#tcons($#ov($tau$)$)$, $Q[.f]$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
+      $#jwritety($tau_f$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tcons($#ov($tau$)$))$, $.f :: Pi$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
     )) $),
   ),
   caption: [Write rules],
@@ -602,7 +612,7 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
 
 === Equivalence and subtyping
 
-Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping. For instance, #tmutb($alpha$, $tau_0$, $tau_1$) is equivalent to #tmutb($beta$, $tau_0$, $tau_1$) if and only if $Gamma tack.r alpha = beta$.
+Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping: $Gamma tack.r tau_1 equiv tau_2$ if and only if $Gamma tack.r tau_1 <= tau_2$ and $Gamma tack.r tau_2 <= tau_1$.
 
 #figure(
   grid(
@@ -619,9 +629,10 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
       $$,
       $Gamma tack.r tau <= tau$,
     )) $,
+    grid.cell(colspan: 2, align: left, text(red)[_TODO: double-check the inequality between current types in the mut borrow rule_]),
     $ #prooftree(rule(
       name: smallcaps[Sub-MutBrw],
-      $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 = tau_2'$,
+      $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 <= tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     )) $,
     $ #prooftree(rule(
@@ -750,7 +761,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 // - application of a projection to an ADT: expand the ADT to the appropriate
 //   constructor, and continue with the constructor rule
 
-Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by following a path $P$ into a type $tau$.
+Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by following place projections $P$ into a type $tau$.
 
 #figure(
   grid(
@@ -760,38 +771,38 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
     $ #prooftree(rule(
       name: smallcaps[Proj-Base],
       $$,
-      $Gamma tack.r [.](tau) : tau$,
+      $Gamma tack.r tau[#pempty] : tau$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-MutBrw],
-      $Gamma tack.r P(tau_"actual") : tau'$,
-      $Gamma tack.r P(*(#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))) : tau'$,
+      $Gamma tack.r tau_"actual" [P] : tau'$,
+      $Gamma tack.r (#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))[* :: P] : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-ShrBrw],
-      $Gamma tack.r P(tau) : tau'$,
-      $Gamma tack.r P(*(#tshrb($alpha$, $tau$))) : tau'$,
+      $Gamma tack.r tau[P] : tau'$,
+      $Gamma tack.r (#tshrb($alpha$, $tau$))[* :: P] : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Deref-Box],
-      $Gamma tack.r P(tau) : tau'$,
-      $Gamma tack.r P(*(#tbox($tau$))) : tau'$,
+      $Gamma tack.r tau[P] : tau'$,
+      $Gamma tack.r (#tbox($tau$))[* :: P] : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Tuple],
-      $Gamma tack.r P(tau_i) : tau'$,
-      $Gamma tack.r P((#ov($tau$)).i) : tau'$,
+      $Gamma tack.r tau_i [P] : tau'$,
+      $Gamma tack.r (#ov($tau$))[.i :: P] : tau'$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Cons],
-      $Gamma tack.r P(tau_f) : tau'$,
-      $Gamma tack.r P((tcons(#ov($tau$))) . f) : tau'$,
+      $Gamma tack.r tau_f [P] : tau'$,
+      $Gamma tack.r (#tcons($#ov($tau$)$))[.f :: P] : tau'$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Proj-Field-Adt],
-      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r P(tcons(#ov($sigma$)) . f) : tau''$,
-      $Gamma tack.r P(tadt(Tau, #ov($rho'$), #ov($tau'$)) . f) : tau''$,
+      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r (#tcons($#ov($sigma$)$))[.f :: P] : tau''$,
+      $Gamma tack.r (#tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$])[.f :: P] : tau''$,
     )) $),
   ),
   caption: [Type projection rules],
@@ -800,17 +811,17 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
 == Access (read/write)
 
 // TODO (done): define the access judgements
-// - the place access judgement Ω ⊢ P[x] ⇒^k π states that P[x] is accessible with capability k, and the access path is π.
+// - the place access judgement Ω ⊢ x :: P ⇒^k τ, π states that x :: P is accessible with capability k, and the access path is π.
 // - this judgement should be defined in terms of an auxiliary projection access judgement that projects a type (not a full place)
 // Importantly: we can dive into shared borrows and loans only if we have the immut capability.
 // We can only project fields of constructors (we can't project the field of a non-expanded ADT).
 
 An access is controled by a capability $k in {#kmut, #kimmut}$.
 The place access judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
-It is defined in terms of an auxiliary _projection access_ judgement $#jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$ that takes a place $P$ and a type $tau$, and produces the
-accessed type $tau'$ and an environment path projectino $Q$.
+It is defined in terms of an auxiliary _projection access_ judgement $#jaccessp($tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
+accessed type $tau'$ and path projections $Pi$.
 We can dive into shared borrows only with the #kimmut capability.
-Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Q$).
+Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Pi$).
 Mutable loans block access entirely.
 We can only project fields of constructors (not of a non-expanded ADT).
 
@@ -821,49 +832,49 @@ We can only project fields of constructors (not of a non-expanded ADT).
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[AccessPlace],
-      $Omega[x] = tau quad #jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$,
-      $#jaccess($Omega$, $P[x]$, $k$, $tau'$, $Q[x]$)$,
+      $Omega[x] = tau quad #jaccessp($tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccess($Omega$, $(x, P)$, $k$, $tau'$, $(x, Pi)$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Base],
       $$,
-      $#jaccessp($[.](tau)$, $k$, $tau$, $[.]$)$,
+      $#jaccessp($tau$, $#pempty$, $k$, $tau$, $#pempty$)$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-Box],
-      $#jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[*(#tbox($tau$))]$, $k$, $tau'$, $Q[*.]$)$,
+      $#jaccessp($tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessp($#tbox($tau$)$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-MutBrw],
-      $#jaccessp($P[tau_a]$, $k$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $k$, $tau'$, $Q[*.]$)$,
+      $#jaccessp($tau_a$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessp($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-ShrBrw],
-      $#jaccessp($P[tau]$, $#kimmut$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[*(#tshrb[$rho$][$tau$])]$, $#kimmut$, $tau'$, $Q[*.]$)$,
+      $#jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
+      $#jaccessp($#tshrb[$rho$][$tau$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-ShrLoan],
-      $P != [.] quad #jaccessp($P[tau]$, $#kimmut$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[#tshrl[$rho$][$tau$]]$, $#kimmut$, $tau'$, $Q[#ploan .]$)$,
+      $P != #pempty quad #jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
+      $#jaccessp($#tshrl[$rho$][$tau$]$, $P$, $#kimmut$, $tau'$, $#ploan :: Pi$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Tuple],
-      $#jaccessp($P[tau_i]$, $k$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[(#ov($tau$)).i]$, $k$, $tau'$, $Q[.i]$)$,
+      $#jaccessp($tau_i$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessp($(#ov($tau$))$, $.i :: P$, $k$, $tau'$, $.i :: Pi$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Cons],
-      $#jaccessp($P[tau_f]$, $k$, $tau'$, $Q[.]$)$,
-      $#jaccessp($P[(#tcons($#ov($tau$)$)) . f]$, $k$, $tau'$, $Q[.f]$)$,
+      $#jaccessp($tau_f$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessp($#tcons($#ov($tau$)$)$, $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
     )) $),
   ),
   caption: [Access rules],
@@ -1087,12 +1098,13 @@ $
     & #eassign($p$, $r v$) && "assignment" \
     & #eite($o p$, $s$, $s$) && "conditional" \
     & #ematch($p$, $#ov($C arrow.r s$)$) && "data type case analysis" \
+    & #eswitch($p$, $#ov($n arrow.r s$)$) && "integer switch" \
     & #edrop($p$) && "drop" \
     & #ereturn && "function exit" \
     & #epanic && "unrecoverable error" \
     & #eloop($s$) && "loop" \
     & #ebreak($i$) | #econtinue($i$) && "break, continue to an outer loop" \
-    & p := f(#ov($o p$)) && "function call" \
+    & p := f chevron.l #ov($rho$), #ov($tau$) chevron.r (#ov($o p$)) && "function call" \
 $
 
 == Borrow-checking a function
