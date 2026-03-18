@@ -475,12 +475,12 @@ These are defined via auxiliary projection judgements on types.
       $#jreadty($tau$, $#pempty$, $tau$)$,
     ) $,
     $ #nrule(
-      name: [Read-Deref-MutBrw],
+      name: [Read-Deref-MutableBorrow],
       $#jreadty($tau_a$, $Pi$, $tau'$)$,
       $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Read-Deref-ShrBrw],
+      name: [Read-Deref-SharedBorrow],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
     ) $,
@@ -490,7 +490,7 @@ These are defined via auxiliary projection judgements on types.
       $#jreadty($#tbox($tau$)$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Read-ShrLoan],
+      name: [Read-SharedLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     ) $,
@@ -522,13 +522,13 @@ These are defined via auxiliary projection judgements on types.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Write-Deref-MutBrw],
+      name: [Write-Deref-MutableBorrow],
       $#jwritety($tau_a$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tmutb[$rho$][$tau_p$][$tau_a$])$, $* :: Pi$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Write-Deref-ShrBrw],
+      name: [Write-Deref-SharedBorrow],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
     ) $),
@@ -540,7 +540,7 @@ These are defined via auxiliary projection judgements on types.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Write-ShrLoan],
+      name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
     ) $),
@@ -565,8 +565,6 @@ We define three different relations between types:
 TODO: define a judgement $Gamma tack.r kw("to_constraints")(tau) => Gamma'$ that introduces the lifetime constraints implied by a type - this allows us for instance to forget this type under certain circumstances, or compute the 
 constraints of ADTs.
 
-
-TODO: add subtyping for bot based on constraints
 
 === Compatibility
 
@@ -602,12 +600,12 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
       $(#ov($tau$)) lt.tilde (#ov($tau'$))$,
     ) $,
     $ #nrule(
-      name: [Compat-MutBrw],
+      name: [Compat-MutableBorrow],
       $tau_1 lt.tilde tau_1' quad tau_2 lt.tilde tau_2'$,
       $#tmutb($alpha$, $tau_1$, $tau_2$) lt.tilde #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     ) $,
     $ #nrule(
-      name: [Compat-ShrBrw],
+      name: [Compat-SharedBorrow],
       $tau lt.tilde tau'$,
       $#tshrb($alpha$, $tau$) lt.tilde #tshrb($beta$, $tau'$)$,
     ) $,
@@ -622,12 +620,12 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
       $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] lt.tilde #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     ) $,
     $ #nrule(
-      name: [Compat-MutLoan],
+      name: [Compat-MutableLoan],
       $tau lt.tilde tau'$,
       $#tmutl($alpha$, $tau$) lt.tilde #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Compat-ShrLoan],
+      name: [Compat-SharedLoan],
       $tau lt.tilde tau'$,
       $#tshrl($alpha$, $tau$) lt.tilde #tshrl($beta$, $tau'$)$,
     ) $,
@@ -649,10 +647,21 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
 
 === Equivalence and subtyping
 
-Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype). Type equivalence is defined in terms of subtyping: $Gamma tack.r tau_1 equiv tau_2$ if and only if $Gamma tack.r tau_1 <= tau_2$ and $Gamma tack.r tau_2 <= tau_1$.
+Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
 
 // DONE: rename the Type-... rules to EquivType-...
 // DONE: rename the Sub-... rules to Subtype-...
+
+// DONE: remove the rule for EquivType-Def and replace it with a definition
+// DONE: add the following rules:
+// - EquivType-Dead-MutLoan: Gamma |- alpha^tombstone => mut_loan alpha tau = tau
+// - EquivType-Dead-SharedLoan: Gamma |- alpha^tombstone => shared_loan alpha tau = tau
+// - EquivType-Dead-MutBorrow: Gamma |- alpha^tombstone => mut_borrow alpha (tau_0, tau_1) = bottom
+// - EquivType-Dead-SharedBorrow: Gamma |- alpha^tombstone => shared_borrow alpha tau = bottom
+// - EquivType-Dead-ReservedBorrow: Gamma |- alpha^tombstone => reserved_borrow alpha tau = bottom
+// DONE: use full names instead of abbreviations (Shr -> Shared, Brw -> Borrow, etc.)
+
+*Definition (type equivalence):* $Gamma tack.r tau_1 equiv tau_2 ::= Gamma tack.r tau_1 <= tau_2 and Gamma tack.r tau_2 <= tau_1$.
 
 #figure(
   grid(
@@ -660,34 +669,30 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [EquivType-Def],
-      $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_1$,
-      $Gamma tack.r tau_1 equiv tau_2$,
-    ) $,
-    $ #nrule(
       name: [Subtype-Refl],
       $$,
       $Gamma tack.r tau <= tau$,
     ) $,
+    [],
     grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the inequality between current types in the mut borrow rule_]),
     $ #nrule(
-      name: [Subtype-MutBrw],
+      name: [Subtype-MutableBorrow],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 <= tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-ShrBrw],
+      name: [Subtype-SharedBorrow],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
     ) $,
     grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the loan rules_]),
     $ #nrule(
-      name: [Subtype-MutLoan],
+      name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau' quad Gamma tack.r tau' <= tau$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-ShrLoan],
+      name: [Subtype-SharedLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) <= #tshrl($beta$, $tau'$)$,
     ) $,
@@ -715,6 +720,31 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
       name: [Subtype-Cons],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EquivType-Dead-MutableLoan],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) equiv tau$,
+    ) $,
+    $ #nrule(
+      name: [EquivType-Dead-SharedLoan],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) equiv tau$,
+    ) $,
+    $ #nrule(
+      name: [EquivType-Dead-MutableBorrow],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r #tmutb($alpha$, $tau_0$, $tau_1$) equiv #tbot$,
+    ) $,
+    $ #nrule(
+      name: [EquivType-Dead-SharedBorrow],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tbot$,
+    ) $,
+    $ #nrule(
+      name: [EquivType-Dead-ReservedBorrow],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r #tresb($alpha$, $tau$) equiv #tbot$,
     ) $,
   ),
   caption: [Equivalence and subtyping rules (definitions)],
@@ -748,22 +778,22 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
       $Gamma tack.r tau_1 equiv tau_3$,
     ) $,
     $ #nrule(
-      name: [EquivType-MutBrw],
+      name: [EquivType-MutableBorrow],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau_1 equiv tau_1' quad Gamma tack.r tau_2 equiv tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) equiv #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     ) $,
     $ #nrule(
-      name: [EquivType-ShrBrw],
+      name: [EquivType-SharedBorrow],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tshrb($beta$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [EquivType-MutLoan],
+      name: [EquivType-MutableLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) equiv #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [EquivType-ShrLoan],
+      name: [EquivType-SharedLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) equiv #tshrl($beta$, $tau'$)$,
     ) $,
@@ -814,12 +844,12 @@ Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by fol
       $Gamma tack.r tau[#pempty] : tau$,
     ) $,
     $ #nrule(
-      name: [Proj-Deref-MutBrw],
+      name: [Proj-Deref-MutableBorrow],
       $Gamma tack.r tau_"actual" [P] : tau'$,
       $Gamma tack.r (#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))[* :: P] : tau'$,
     ) $,
     $ #nrule(
-      name: [Proj-Deref-ShrBrw],
+      name: [Proj-Deref-SharedBorrow],
       $Gamma tack.r tau[P] : tau'$,
       $Gamma tack.r (#tshrb($alpha$, $tau$))[* :: P] : tau'$,
     ) $,
@@ -888,19 +918,19 @@ We can only project fields of constructors (not of a non-expanded ADT).
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [AccessProj-Deref-MutBrw],
+      name: [AccessProj-Deref-MutableBorrow],
       $#jaccessp($tau_a$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccessp($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [AccessProj-Deref-ShrBrw],
+      name: [AccessProj-Deref-SharedBorrow],
       $#jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
       $#jaccessp($#tshrb[$rho$][$tau$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [AccessProj-ShrLoan],
+      name: [AccessProj-SharedLoan],
       $P != #pempty quad #jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
       $#jaccessp($#tshrl[$rho$][$tau$]$, $P$, $#kimmut$, $tau'$, $#ploan :: Pi$)$,
     ) $),
@@ -955,7 +985,7 @@ We define the $#pcopy($tau$)$ predicate for _copyable_ types.
       $#pcopy($tau_"lit"$)$,
     ) $,
     $ #nrule(
-      name: [Copy-ShrBrw],
+      name: [Copy-SharedBorrow],
       $$,
       $#pcopy($#tshrb($alpha$, $tau$)$)$,
     ) $,
@@ -1037,7 +1067,7 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     row-gutter: 1.5em,
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-MutBrw],
+      name: [Rv-MutableBorrow],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad alpha in.not Gamma$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
@@ -1045,7 +1075,7 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-ShrBrw-Fresh],
+      name: [Rv-SharedBorrow-Fresh],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
@@ -1053,13 +1083,13 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-ShrBrw-Loaned],
+      name: [Rv-SharedBorrow-Loaned],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-ResBrw-Fresh],
+      name: [Rv-ReservedBorrow-Fresh],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
@@ -1067,7 +1097,7 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-ResBrw-Loaned],
+      name: [Rv-ReservedBorrow-Loaned],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     ) $),
