@@ -358,8 +358,6 @@ The relation $<=$ is a partial order and $=$ is an equivalence relation defined 
 
 The rules are:
 
-#import "@preview/curryst:0.6.0": rule, prooftree
-
 #figure(
   grid(
     columns: 3,
