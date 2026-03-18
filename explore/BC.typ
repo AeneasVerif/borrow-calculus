@@ -72,6 +72,9 @@
 /// Frozen lifetime: frozen(α)
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
 
+/// Dead lifetime: α†
+#let ldead(lifetime) = $#lifetime^dagger$
+
 /// Static lifetime
 #let lstatic = `'static`
 
@@ -344,13 +347,15 @@ We use notation $Omega[x]$ for the type mapped to by $x$ in $Omega$ (this implic
 
 *Lifetime context* $Gamma$: a set of live lifetimes, frozen lifetimes, and lifetime constraints.
 $
-  Gamma ::=& &"               "& "lifetime environment entries" \
+  gamma ::=& &"               "& "lifetime environment entries" \
     & alpha && "live lifetime" \
     & #lfrozen($alpha$) && "frozen lifetime (cannot be ended)" \
+    & #ldead($alpha$) && "dead lifetime (has been ended)" \
     & alpha <= beta && "lifetime constraint" \
 $
 We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$ (for instance, $Gamma union {alpha = beta}$ is syntactic sugar for $Gamma union {alpha <= beta, beta <= alpha}$), and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
 We freeze the #lstatic lifetime as well as all lifetimes that should outlive a function body, when borrow-checking a function.
+Note that the lifetime context is not a multiset; this means that if $gamma in Gamma$ then $Gamma union {gamma} = Gamma$.
 
 *Lifetime constraint judgement:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
 We use $Gamma tack.r alpha >= beta$ as syntactic sugar for $Gamma tack.r beta <= alpha$.
@@ -382,6 +387,16 @@ The rules are:
       name: smallcaps[Lft-Eq],
       $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= alpha$,
       $Gamma tack.r alpha = beta$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Dead],
+      $#ldead($alpha$) in Gamma$,
+      $Gamma tack.r #ldead($alpha$)$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Lft-Le-Dead],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r beta <= alpha$,
+      $Gamma tack.r #ldead($beta$)$,
     )) $
   ),
   caption: [Lifetime constraint rules],
