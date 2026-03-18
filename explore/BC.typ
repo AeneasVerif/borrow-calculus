@@ -18,10 +18,12 @@
 // `name:` parameter, which makes wide rules even wider.  This wrapper renders
 // the proof tree *without* a name and stacks a smallcaps label centered above
 // it instead.  Callers pass plain content for `name:` (no need for smallcaps).
+// We also bump `vertical-spacing` from the default to 0.5em so that rules with
+// tall symbols (subscripts, accents, overlines) don't visually overlap the bar.
 #let nrule(name: none, ..args) = {
-  let tree = prooftree(rule(..args))
+  let tree = prooftree(rule(..args), vertical-spacing: 0.4em)
   if name != none {
-    stack(dir: ttb, spacing: 0.3em, align(center, smallcaps(name)), tree)
+    stack(dir: ttb, spacing: 0.6em, align(center, smallcaps(name)), tree)
   } else {
     tree
   }
