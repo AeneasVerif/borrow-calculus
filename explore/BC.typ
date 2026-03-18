@@ -237,10 +237,7 @@ The types specific to our system:
 - #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
 - #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
-*Static lifetime*: we choose a lifetime identifier for #lstatic. This lifetime doesn't have a treatment different from other lifetimes at the exception that:
-- we start the execution with #lfrozen(lstatic) in the lifetime context, meaning we can never end it
-- whenever we see `'static` in a type we substitute it with our #lstatic identifier
-- we allow forgetting $alpha <= #lstatic$ constraints (all lifetimes end before #lstatic ends)
+*Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
 
 *Statements:*
 $
