@@ -13,6 +13,20 @@
 
 #import "@preview/curryst:0.6.0": rule, prooftree
 
+// ── Proof tree wrapper ─────────────────────────────────────────────────────
+// Curryst 0.6.0 places rule names to the right of the inference bar via the
+// `name:` parameter, which makes wide rules even wider.  This wrapper renders
+// the proof tree *without* a name and stacks a smallcaps label centered above
+// it instead.  Callers pass plain content for `name:` (no need for smallcaps).
+#let nrule(name: none, ..args) = {
+  let tree = prooftree(rule(..args))
+  if name != none {
+    stack(dir: ttb, spacing: 0.3em, align(center, smallcaps(name)), tree)
+  } else {
+    tree
+  }
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /// Render a keyword in code style.
@@ -374,36 +388,36 @@ The rules are:
     columns: 3,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Refl],
+    $ #nrule(
+      name: [Lft-Refl],
       $alpha in Gamma or #lfrozen($alpha$) in Gamma$,
       $Gamma tack.r alpha <= alpha$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Assum],
+    ) $,
+    $ #nrule(
+      name: [Lft-Assum],
       $(alpha <= beta) in Gamma$,
       $Gamma tack.r alpha <= beta$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Trans],
+    ) $,
+    $ #nrule(
+      name: [Lft-Trans],
       $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= gamma$,
       $Gamma tack.r alpha <= gamma$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Eq],
+    ) $,
+    $ #nrule(
+      name: [Lft-Eq],
       $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= alpha$,
       $Gamma tack.r alpha = beta$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Dead],
+    ) $,
+    $ #nrule(
+      name: [Lft-Dead],
       $#ldead($alpha$) in Gamma$,
       $Gamma tack.r #ldead($alpha$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Lft-Le-Dead],
+    ) $,
+    $ #nrule(
+      name: [Lft-Le-Dead],
       $Gamma tack.r #ldead($alpha$) quad Gamma tack.r beta <= alpha$,
       $Gamma tack.r #ldead($beta$)$,
-    )) $
+    ) $
   ),
   caption: [Lifetime constraint rules],
 )
@@ -448,41 +462,41 @@ These are defined via auxiliary projection judgements on types.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Path-Var],
+    $ #nrule(
+      name: [Read-Path-Var],
       $Omega[x] = tau quad #jreadty($tau$, $Pi$, $tau'$)$,
       $#jread($Omega$, $(x, Pi)$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Base],
+    ) $,
+    $ #nrule(
+      name: [Read-Base],
       $$,
       $#jreadty($tau$, $#pempty$, $tau$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-MutBrw],
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-MutBrw],
       $#jreadty($tau_a$, $Pi$, $tau'$)$,
       $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: Pi$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-ShrBrw],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-Box],
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-Box],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tbox($tau$)$, $* :: Pi$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-ShrLoan],
+    ) $,
+    $ #nrule(
+      name: [Read-ShrLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Field-Cons],
+    ) $,
+    $ #nrule(
+      name: [Read-Field-Cons],
       $#jreadty($tau_f$, $Pi$, $tau'$)$,
       $#jreadty($#tcons($#ov($tau$)$)$, $.f :: Pi$, $tau'$)$,
-    )) $,
+    ) $,
   ),
   caption: [Read rules],
 )
@@ -494,46 +508,46 @@ These are defined via auxiliary projection judgements on types.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Path-Var],
+    $ #nrule(
+      name: [Write-Path-Var],
       $Omega[x] = tau quad #jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwrite($Omega$, $(x, Pi)$, $tau'$, $Omega[x := tau'']$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Base],
+    ) $,
+    $ #nrule(
+      name: [Write-Base],
       $$,
       $#jwritety($tau$, $#pempty$, $tau'$, $tau'$)$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-MutBrw],
+    $ #nrule(
+      name: [Write-Deref-MutBrw],
       $#jwritety($tau_a$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tmutb[$rho$][$tau_p$][$tau_a$])$, $* :: Pi$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-ShrBrw],
+    $ #nrule(
+      name: [Write-Deref-ShrBrw],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-Box],
+    $ #nrule(
+      name: [Write-Deref-Box],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tbox($tau$))$, $* :: Pi$, $tau'$, $#tbox($tau''$)$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-ShrLoan],
+    $ #nrule(
+      name: [Write-ShrLoan],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Field-Cons],
+    $ #nrule(
+      name: [Write-Field-Cons],
       $#jwritety($tau_f$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tcons($#ov($tau$)$))$, $.f :: Pi$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
-    )) $),
+    ) $),
   ),
   caption: [Write rules],
 )
@@ -570,63 +584,63 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Literal],
+    $ #nrule(
+      name: [Compat-Literal],
       $$,
       $tau_"lit" lt.tilde tau_"lit"$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Var],
+    ) $,
+    $ #nrule(
+      name: [Compat-Var],
       $$,
       $a lt.tilde a$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Tuple],
+    ) $,
+    $ #nrule(
+      name: [Compat-Tuple],
       $forall i. quad tau_i lt.tilde tau_i'$,
       $(#ov($tau$)) lt.tilde (#ov($tau'$))$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-MutBrw],
+    ) $,
+    $ #nrule(
+      name: [Compat-MutBrw],
       $tau_1 lt.tilde tau_1' quad tau_2 lt.tilde tau_2'$,
       $#tmutb($alpha$, $tau_1$, $tau_2$) lt.tilde #tmutb($beta$, $tau_1'$, $tau_2'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [Compat-ShrBrw],
       $tau lt.tilde tau'$,
       $#tshrb($alpha$, $tau$) lt.tilde #tshrb($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Box],
+    ) $,
+    $ #nrule(
+      name: [Compat-Box],
       $tau lt.tilde tau'$,
       $#tbox($tau$) lt.tilde #tbox($tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Adt],
+    ) $,
+    $ #nrule(
+      name: [Compat-Adt],
       $forall i. quad tau_i lt.tilde tau_i'$,
       $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] lt.tilde #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-MutLoan],
+    ) $,
+    $ #nrule(
+      name: [Compat-MutLoan],
       $tau lt.tilde tau'$,
       $#tmutl($alpha$, $tau$) lt.tilde #tmutl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-ShrLoan],
+    ) $,
+    $ #nrule(
+      name: [Compat-ShrLoan],
       $tau lt.tilde tau'$,
       $#tshrl($alpha$, $tau$) lt.tilde #tshrl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Cons],
+    ) $,
+    $ #nrule(
+      name: [Compat-Cons],
       $forall i. quad tau_i lt.tilde tau_i'$,
       $#tcons($#ov($tau$)$) lt.tilde #tcons($#ov($tau'$)$)$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Compat-Cons-Adt],
+    $ #nrule(
+      name: [Compat-Cons-Adt],
       $C_i in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($tau$)' = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($tau$)] quad forall j. quad
       sigma_j lt.tilde tau'_j$,
       $#tcons($#ov($sigma$)$) lt.tilde #tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$]$,
-    )) $),
+    ) $),
   ),
   caption: [Compatibility rules],
 )
@@ -643,63 +657,63 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Def],
+    $ #nrule(
+      name: [EquivType-Def],
       $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_1$,
       $Gamma tack.r tau_1 equiv tau_2$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Refl],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Refl],
       $$,
       $Gamma tack.r tau <= tau$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the inequality between current types in the mut borrow rule_]),
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-MutBrw],
+    $ #nrule(
+      name: [Subtype-MutBrw],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 <= tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [Subtype-ShrBrw],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2, align: left, text(red)[_TODO(human): double-check the loan rules_]),
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-MutLoan],
+    $ #nrule(
+      name: [Subtype-MutLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau' quad Gamma tack.r tau' <= tau$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-ShrLoan],
+    ) $,
+    $ #nrule(
+      name: [Subtype-ShrLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) <= #tshrl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Box],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Box],
       $Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tbox($tau$) <= #tbox($tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Tuple],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Tuple],
       $forall i. quad Gamma tack.r tau_i <= tau_i'$,
       $Gamma tack.r (#ov($tau$)) <= (#ov($tau'$))$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Bot],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot],
       $"no loan, borrow" in tau$,
       $Gamma tack.r tau <= #tbot$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Adt],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Cons],
+    ) $,
+    $ #nrule(
+      name: [Subtype-Cons],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
-    )) $,
+    ) $,
   ),
   caption: [Equivalence and subtyping rules (definitions)],
 )
@@ -711,66 +725,66 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Subtype-Trans],
+    $ #nrule(
+      name: [Subtype-Trans],
       $Gamma tack.r tau_1 <= tau_2 quad Gamma tack.r tau_2 <= tau_3$,
       $Gamma tack.r tau_1 <= tau_3$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Refl],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Refl],
       $$,
       $Gamma tack.r tau equiv tau$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Sym],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Sym],
       $Gamma tack.r tau_1 equiv tau_2$,
       $Gamma tack.r tau_2 equiv tau_1$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Trans],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Trans],
       $Gamma tack.r tau_1 equiv tau_2 quad Gamma tack.r tau_2 equiv tau_3$,
       $Gamma tack.r tau_1 equiv tau_3$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-MutBrw],
+    ) $,
+    $ #nrule(
+      name: [EquivType-MutBrw],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau_1 equiv tau_1' quad Gamma tack.r tau_2 equiv tau_2'$,
       $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) equiv #tmutb($beta$, $tau_1'$, $tau_2'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [EquivType-ShrBrw],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tshrb($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-MutLoan],
+    ) $,
+    $ #nrule(
+      name: [EquivType-MutLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) equiv #tmutl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-ShrLoan],
+    ) $,
+    $ #nrule(
+      name: [EquivType-ShrLoan],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) equiv #tshrl($beta$, $tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Box],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Box],
       $Gamma tack.r tau equiv tau'$,
       $Gamma tack.r #tbox($tau$) equiv #tbox($tau'$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Tuple],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Tuple],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r (#ov($tau$)) equiv (#ov($tau'$))$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Adt],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] equiv #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[EquivType-Cons],
+    ) $,
+    $ #nrule(
+      name: [EquivType-Cons],
       $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) equiv #tcons($#ov($tau'$)$)$,
-    )) $,
+    ) $,
   ),
   caption: [Equivalence and subtyping (derived rules)],
 )
@@ -792,42 +806,42 @@ Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by fol
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Base],
+    $ #nrule(
+      name: [Proj-Base],
       $$,
       $Gamma tack.r tau[#pempty] : tau$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Deref-MutBrw],
+    ) $,
+    $ #nrule(
+      name: [Proj-Deref-MutBrw],
       $Gamma tack.r tau_"actual" [P] : tau'$,
       $Gamma tack.r (#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))[* :: P] : tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Deref-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [Proj-Deref-ShrBrw],
       $Gamma tack.r tau[P] : tau'$,
       $Gamma tack.r (#tshrb($alpha$, $tau$))[* :: P] : tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Deref-Box],
+    ) $,
+    $ #nrule(
+      name: [Proj-Deref-Box],
       $Gamma tack.r tau[P] : tau'$,
       $Gamma tack.r (#tbox($tau$))[* :: P] : tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Field-Tuple],
+    ) $,
+    $ #nrule(
+      name: [Proj-Field-Tuple],
       $Gamma tack.r tau_i [P] : tau'$,
       $Gamma tack.r (#ov($tau$))[.i :: P] : tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Field-Cons],
+    ) $,
+    $ #nrule(
+      name: [Proj-Field-Cons],
       $Gamma tack.r tau_f [P] : tau'$,
       $Gamma tack.r (#tcons($#ov($tau$)$))[.f :: P] : tau'$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Proj-Field-Adt],
+    $ #nrule(
+      name: [Proj-Field-Adt],
       $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r (#tcons($#ov($sigma$)$))[.f :: P] : tau''$,
       $Gamma tack.r (#tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$])[.f :: P] : tau''$,
-    )) $),
+    ) $),
   ),
   caption: [Type projection rules],
 )
@@ -854,52 +868,52 @@ We can only project fields of constructors (not of a non-expanded ADT).
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[AccessPlace],
+    $ #nrule(
+      name: [AccessPlace],
       $Omega[x] = tau quad #jaccessp($tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccess($Omega$, $(x, P)$, $k$, $tau'$, $(x, Pi)$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Base],
+    ) $,
+    $ #nrule(
+      name: [AccessProj-Base],
       $$,
       $#jaccessp($tau$, $#pempty$, $k$, $tau$, $#pempty$)$,
-    )) $,
+    ) $,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Deref-Box],
+    $ #nrule(
+      name: [AccessProj-Deref-Box],
       $#jaccessp($tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccessp($#tbox($tau$)$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Deref-MutBrw],
+    $ #nrule(
+      name: [AccessProj-Deref-MutBrw],
       $#jaccessp($tau_a$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccessp($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Deref-ShrBrw],
+    $ #nrule(
+      name: [AccessProj-Deref-ShrBrw],
       $#jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
       $#jaccessp($#tshrb[$rho$][$tau$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-ShrLoan],
+    $ #nrule(
+      name: [AccessProj-ShrLoan],
       $P != #pempty quad #jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
       $#jaccessp($#tshrl[$rho$][$tau$]$, $P$, $#kimmut$, $tau'$, $#ploan :: Pi$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Field-Tuple],
+    $ #nrule(
+      name: [AccessProj-Field-Tuple],
       $#jaccessp($tau_i$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccessp($(#ov($tau$))$, $.i :: P$, $k$, $tau'$, $.i :: Pi$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[AccessProj-Field-Cons],
+    $ #nrule(
+      name: [AccessProj-Field-Cons],
       $#jaccessp($tau_f$, $P$, $k$, $tau'$, $Pi$)$,
       $#jaccessp($#tcons($#ov($tau$)$)$, $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
-    )) $),
+    ) $),
   ),
   caption: [Access rules],
 )
@@ -933,26 +947,26 @@ We define the $#pcopy($tau$)$ predicate for _copyable_ types.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Copy-Literal],
+    $ #nrule(
+      name: [Copy-Literal],
       $$,
       $#pcopy($tau_"lit"$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Copy-ShrBrw],
+    ) $,
+    $ #nrule(
+      name: [Copy-ShrBrw],
       $$,
       $#pcopy($#tshrb($alpha$, $tau$)$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Copy-Tuple],
+    ) $,
+    $ #nrule(
+      name: [Copy-Tuple],
       $forall i. quad #pcopy($tau_i$)$,
       $#pcopy($(#ov($tau$))$)$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Copy-Adt],
+    ) $,
+    $ #nrule(
+      name: [Copy-Adt],
       $#kw("copy") #kw("type") T ... in cal(C) quad forall i. quad #pcopy($tau_i$)$,
       $#pcopy($#tadt[$T$][$#ov($alpha$)$][$#ov($tau$)$]$)$,
-    )) $,
+    ) $,
   ),
   caption: [Copyable types],
 )
@@ -969,37 +983,37 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Op-Move],
+    $ #nrule(
+      name: [Op-Move],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Op-Copy],
+    $ #nrule(
+      name: [Op-Copy],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopy($tau$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Gamma$, $Omega$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Op-Literal],
+    $ #nrule(
+      name: [Op-Literal],
       $$,
       $#jeval($Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Gamma$, $Omega$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Op-Cons],
+    $ #nrule(
+      name: [Op-Cons],
       $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
       $#jeval($Gamma_0$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Gamma_n$, $Omega_n$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Op-Tuple],
+    $ #nrule(
+      name: [Op-Tuple],
       $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
       $#jeval($Gamma_0$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Gamma_n$, $Omega_n$)$,
-    )) $),
+    ) $),
   ),
   caption: [Operand evaluation rules],
 )
@@ -1020,59 +1034,59 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-MutBrw],
+    $ #nrule(
+      name: [Rv-MutBrw],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad alpha in.not Gamma$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-ShrBrw-Fresh],
+    $ #nrule(
+      name: [Rv-ShrBrw-Fresh],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-ShrBrw-Loaned],
+    $ #nrule(
+      name: [Rv-ShrBrw-Loaned],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-ResBrw-Fresh],
+    $ #nrule(
+      name: [Rv-ResBrw-Fresh],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-ResBrw-Loaned],
+    $ #nrule(
+      name: [Rv-ResBrw-Loaned],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-BoolNeg],
+    $ #nrule(
+      name: [Rv-BoolNeg],
       $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-U32Add],
+    $ #nrule(
+      name: [Rv-U32Add],
       $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Gamma_1$, $Omega_1$) quad #jeval($Gamma_1$, $Omega_1$, $o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
       $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
-    )) $),
+    ) $),
     grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Rv-New],
+    $ #nrule(
+      name: [Rv-New],
       $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$, $Gamma'$)$,
       $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$, $Gamma'$)$,
-    )) $),
+    ) $),
   ),
   caption: [Rvalue evaluation rules],
 )
