@@ -355,6 +355,133 @@ The rules are:
   caption: [Lifetime constraint rules],
 )
 
+=== Environment path
+
+// TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
+// that means "project into a loan" (go into a loan). Then update the access rules accordingly.
+
+An environment path (not to be confused with the Rust notion of _place_) designates an element in an environment.
+It extends places with a $#ploan$ projection that means "project into a loan".
+It is defined as:
+$
+  Q ::=& &"               "& "environment path projection" \
+    & [.] && "base case" \
+    & *Q && "deref" \
+    & Q.f && "field selection" \
+    & #ploan Q && "dive into a loan" \
+$
+$
+  pi ::= Q[x]
+$
+
+We use notation $pi[.]$ for $Q[.]$ (that is, a sequence of projections).
+In the case of the Borrow Calculus, $P$ (place projections) and $Q$ (environment path projections) differ only by the $#ploan$ projection.
+They will further diverge once we introduce HLPL (High-Level Pointer Language).
+
+We define two judgements for reading and writing at an environment path $pi$.
+
+*Reading:* $Omega tack.r pi => tau$ reads the type at path $pi$ in environment $Omega$.
+
+*Writing:* $Omega tack.r pi <- tau => Omega'$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
+
+These are defined via auxiliary projection judgements on types.
+
+#v(1em)
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Place],
+      $Omega[x] = tau quad Q[tau] => tau'$,
+      $Omega tack.r Q[x] => tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Base],
+      $$,
+      $[.](tau) => tau$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Deref-MutBrw],
+      $Q[tau_a] => tau'$,
+      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] => tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Deref-ShrBrw],
+      $Q[tau] => tau'$,
+      $Q[*(#tshrb[$rho$][$tau$])] => tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Deref-Box],
+      $Q[tau] => tau'$,
+      $Q[*(#tbox($tau$))] => tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-ShrLoan],
+      $Q[tau] => tau'$,
+      $Q[#ploan (#tshrl[$rho$][$tau$])] => tau'$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Read-Field-Cons],
+      $Q[tau_f] => tau'$,
+      $Q[(tcons(#ov($tau$))) . f] => tau'$,
+    )) $,
+  ),
+  caption: [Read rules],
+)
+
+#v(1em)
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #prooftree(rule(
+      name: smallcaps[Write-Place],
+      $Omega[x] = tau quad Q[tau] <- tau' => tau''$,
+      $Omega tack.r Q[x] <- tau' => Omega[x := tau'']$,
+    )) $,
+    $ #prooftree(rule(
+      name: smallcaps[Write-Base],
+      $$,
+      $[.](tau) <- tau' => tau'$,
+    )) $,
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Write-Deref-MutBrw],
+      $Q[tau_a] <- tau' => tau''$,
+      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] <- tau' => #tmutb[$rho$][$tau_p$][$tau''$]$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Write-Deref-ShrBrw],
+      $Q[tau] <- tau' => tau''$,
+      $Q[*(#tshrb[$rho$][$tau$])] <- tau' => #tshrb[$rho$][$tau''$]$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Write-Deref-Box],
+      $Q[tau] <- tau' => tau''$,
+      $Q[*(#tbox($tau$))] <- tau' => #tbox($tau''$)$,
+    )) $),
+    grid.cell(colspan: 2,
+    $ #prooftree(rule(
+      name: smallcaps[Write-ShrLoan],
+      $Q[tau] <- tau' => tau''$,
+      $Q[#ploan (#tshrl[$rho$][$tau$])] <- tau' => #tshrl[$rho$][$tau''$]$,
+    )) $),
+    $ #prooftree(rule(
+      name: smallcaps[Write-Field-Cons],
+      $Q[tau_f] <- tau' => tau''$,
+      $Q[(tcons(#ov($tau$))) . f] <- tau' => #kw("Cons") #ov($tau$) [f := tau'']$,
+    )) $,
+  ),
+  caption: [Write rules],
+)
+
 == Typing relations
 
 We define three different relations between types:
@@ -645,31 +772,7 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
   caption: [Type projection rules],
 )
 
-== Places, paths, accesses
-=== Environment path
-
-// TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
-// that means "project into a loan" (go into a loan). Then update the access rules accordingly.
-
-An environment path (not to be confused with the Rust notion of _place_) designates an element in an environment.
-It extends places with a $#ploan$ projection that means "project into a loan".
-It is defined as:
-$
-  Q ::=& &"               "& "environment path projection" \
-    & [.] && "base case" \
-    & *Q && "deref" \
-    & Q.f && "field selection" \
-    & #ploan Q && "dive into a loan" \
-$
-$
-  pi ::= Q[x]
-$
-
-We use notation $pi[.]$ for $Q[.]$ (that is, a sequence of projections).
-In the case of the Borrow Calculus, $P$ (place projections) and $Q$ (environment path projections) differ only by the $#ploan$ projection.
-They will further diverge once we introduce HLPL (High-Level Pointer Language).
-
-=== Access (read/write)
+== Access (read/write)
 
 // TODO (done): define the access judgements
 // - the place access judgement Ω ⊢ P[x] ⇒^k π states that P[x] is accessible with capability k, and the access path is π.
@@ -739,118 +842,6 @@ We can only project fields of constructors (not of a non-expanded ADT).
     )) $),
   ),
   caption: [Access rules],
-)
-
-#v(1em)
-
-// TODO (done): define reading and writing to a path. We want two judgements:
-// Ω ⊢ π ⇒ τ that means that reading environment Ω at path π gives τ.
-// Similarly, define writing at a path: Ω ⊢ π ← τ ⇒ Ω'.
-// The rules should be the obvious rules: π designates a path in Ω and we just
-// read the type at this path or update it.
-
-We define two judgements for reading and writing at an environment path $pi$.
-
-*Reading:* $Omega tack.r pi => tau$ reads the type at path $pi$ in environment $Omega$.
-
-*Writing:* $Omega tack.r pi <- tau => Omega'$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
-
-These are defined via auxiliary projection judgements on types.
-
-#v(1em)
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Place],
-      $Omega[x] = tau quad Q[tau] => tau'$,
-      $Omega tack.r Q[x] => tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Base],
-      $$,
-      $[.](tau) => tau$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-MutBrw],
-      $Q[tau_a] => tau'$,
-      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] => tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-ShrBrw],
-      $Q[tau] => tau'$,
-      $Q[*(#tshrb[$rho$][$tau$])] => tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Deref-Box],
-      $Q[tau] => tau'$,
-      $Q[*(#tbox($tau$))] => tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-ShrLoan],
-      $Q[tau] => tau'$,
-      $Q[#ploan (#tshrl[$rho$][$tau$])] => tau'$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Read-Field-Cons],
-      $Q[tau_f] => tau'$,
-      $Q[(tcons(#ov($tau$))) . f] => tau'$,
-    )) $,
-  ),
-  caption: [Read rules],
-)
-
-#v(1em)
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Place],
-      $Omega[x] = tau quad Q[tau] <- tau' => tau''$,
-      $Omega tack.r Q[x] <- tau' => Omega[x := tau'']$,
-    )) $,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Base],
-      $$,
-      $[.](tau) <- tau' => tau'$,
-    )) $,
-    grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-MutBrw],
-      $Q[tau_a] <- tau' => tau''$,
-      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] <- tau' => #tmutb[$rho$][$tau_p$][$tau''$]$,
-    )) $),
-    grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-ShrBrw],
-      $Q[tau] <- tau' => tau''$,
-      $Q[*(#tshrb[$rho$][$tau$])] <- tau' => #tshrb[$rho$][$tau''$]$,
-    )) $),
-    grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-Deref-Box],
-      $Q[tau] <- tau' => tau''$,
-      $Q[*(#tbox($tau$))] <- tau' => #tbox($tau''$)$,
-    )) $),
-    grid.cell(colspan: 2,
-    $ #prooftree(rule(
-      name: smallcaps[Write-ShrLoan],
-      $Q[tau] <- tau' => tau''$,
-      $Q[#ploan (#tshrl[$rho$][$tau$])] <- tau' => #tshrl[$rho$][$tau''$]$,
-    )) $),
-    $ #prooftree(rule(
-      name: smallcaps[Write-Field-Cons],
-      $Q[tau_f] <- tau' => tau''$,
-      $Q[(tcons(#ov($tau$))) . f] <- tau' => #kw("Cons") #ov($tau$) [f := tau'']$,
-    )) $,
-  ),
-  caption: [Write rules],
 )
 
 == Operand
