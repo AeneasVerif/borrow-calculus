@@ -11,6 +11,8 @@
 #show heading.where(level: 2): set text(size: 14pt)
 #show heading.where(level: 3): set text(size: 12pt)
 
+#import "@preview/curryst:0.6.0": rule, prooftree
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /// Render a keyword in code style.
@@ -240,6 +242,7 @@ The types specific to our system:
 *Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
 
 *TODO:* update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
+For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.
 
 *Statements:*
 $
