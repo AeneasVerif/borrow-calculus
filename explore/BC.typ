@@ -394,7 +394,7 @@ These are defined via auxiliary projection judgements on types.
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #prooftree(rule(
-      name: smallcaps[Read-Place],
+      name: smallcaps[Read-Path-Var],
       $Omega[x] = tau quad Q[tau] => tau'$,
       $Omega tack.r Q[x] => tau'$,
     )) $,
@@ -440,7 +440,7 @@ These are defined via auxiliary projection judgements on types.
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #prooftree(rule(
-      name: smallcaps[Write-Place],
+      name: smallcaps[Write-Path-Var],
       $Omega[x] = tau quad Q[tau] <- tau' => tau''$,
       $Omega tack.r Q[x] <- tau' => Omega[x := tau'']$,
     )) $,
