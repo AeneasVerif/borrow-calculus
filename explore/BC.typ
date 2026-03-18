@@ -172,17 +172,17 @@
 
 // ── Judgement helpers ───────────────────────────────────────────────────────
 
-/// Read path in environment: Ω ⊢ π ⇒ τ
-#let jread(omega, path, ty) = $#omega tack.r #path => #ty$
+/// Read path in environment: Ω[π] = τ
+#let jread(omega, path, ty) = $#omega [#path] = #ty$
 
-/// Read path from type: Q[τ] ⇒ τ'
-#let jreadty(path, ty) = $#path => #ty$
+/// Read path from type: τ[Q] = τ'
+#let jreadty(type, path, result) = $#type [#path] = #result$
 
-/// Write path in environment: Ω ⊢ π ← τ ⇒ Ω'
-#let jwrite(omega, path, ty, omega2) = $#omega tack.r #path <- #ty => #omega2$
+/// Write path in environment: Ω[π := τ] = Ω'
+#let jwrite(omega, path, ty, omega2) = $#omega [#path := #ty] = #omega2$
 
-/// Write path in type: Q[τ] ← τ' ⇒ τ''
-#let jwritety(path, ty, ty2) = $#path <- #ty => #ty2$
+/// Write path in type: τ[Q := τ'] = τ''
+#let jwritety(type, path, value, result) = $#type [#path := #value] = #result$
 
 /// Access place: Ω ⊢ p ⇒^k τ, π
 #let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
@@ -403,9 +403,10 @@ They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
 We define two judgements for reading and writing at an environment path $pi$.
 
-*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
+*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$. Note that when $pi$ is a variable, this notation overloads the variable lookup - this is fine as they semantically coincide.
 
 *Writing:* $#jwrite($Omega$, $pi$, $tau$, $Omega'$)$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
+Similarly to the read path, when $pi$ is a variable $x$, this coincides with the binding update notation $Omega[x := tau]$.
 
 These are defined via auxiliary projection judgements on types.
 
@@ -418,38 +419,38 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Read-Path-Var],
-      $Omega[x] = tau quad #jreadty($Q[tau]$, $tau'$)$,
+      $Omega[x] = tau quad #jreadty($tau$, $Q$, $tau'$)$,
       $#jread($Omega$, $Q[x]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Base],
       $$,
-      $#jreadty($[.](tau)$, $tau$)$,
+      $#jreadty($tau$, $[.]$, $tau$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-MutBrw],
-      $#jreadty($Q[tau_a]$, $tau'$)$,
-      $#jreadty($Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $tau'$)$,
+      $#jreadty($tau_a$, $Q$, $tau'$)$,
+      $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $Q[*.]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-ShrBrw],
-      $#jreadty($Q[tau]$, $tau'$)$,
-      $#jreadty($Q[*(#tshrb[$rho$][$tau$])]$, $tau'$)$,
+      $#jreadty($tau$, $Q$, $tau'$)$,
+      $#jreadty($#tshrb[$rho$][$tau$]$, $Q[*.]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-Box],
-      $#jreadty($Q[tau]$, $tau'$)$,
-      $#jreadty($Q[*(#tbox($tau$))]$, $tau'$)$,
+      $#jreadty($tau$, $Q$, $tau'$)$,
+      $#jreadty($#tbox($tau$)$, $Q[*.]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-ShrLoan],
-      $#jreadty($Q[tau]$, $tau'$)$,
-      $#jreadty($Q[#ploan (#tshrl[$rho$][$tau$])]$, $tau'$)$,
+      $#jreadty($tau$, $Q$, $tau'$)$,
+      $#jreadty($#tshrl[$rho$][$tau$]$, $Q[#ploan .]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Field-Cons],
-      $#jreadty($Q[tau_f]$, $tau'$)$,
-      $#jreadty($Q[(tcons(#ov($tau$))) . f]$, $tau'$)$,
+      $#jreadty($tau_f$, $Q$, $tau'$)$,
+      $#jreadty($#tcons($#ov($tau$)$)$, $Q[.f]$, $tau'$)$,
     )) $,
   ),
   caption: [Read rules],
@@ -464,43 +465,44 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Write-Path-Var],
-      $Omega[x] = tau quad #jwritety($Q[tau]$, $tau'$, $tau''$)$,
+      $Omega[x] = tau quad #jwritety($tau$, $Q$, $tau'$, $tau''$)$,
       $#jwrite($Omega$, $Q[x]$, $tau'$, $Omega[x := tau'']$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Write-Base],
       $$,
-      $#jwritety($[.](tau)$, $tau'$, $tau'$)$,
+      $#jwritety($tau$, $[.]$, $tau'$, $tau'$)$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-MutBrw],
-      $#jwritety($Q[tau_a]$, $tau'$, $tau''$)$,
-      $#jwritety($Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
+      $#jwritety($tau_a$, $Q$, $tau'$, $tau''$)$,
+      $#jwritety($#tmutb[$rho$][$tau_p$][$tau_a$]$, $Q[*.]$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-ShrBrw],
-      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
-      $#jwritety($Q[*(#tshrb[$rho$][$tau$])]$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
+      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
+      $#jwritety($#tshrb[$rho$][$tau$]$, $Q[*.]$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-Box],
-      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
-      $#jwritety($Q[*(#tbox($tau$))]$, $tau'$, $#tbox($tau''$)$)$,
+      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
+      $#jwritety($#tbox($tau$)$, $Q[*.]$, $tau'$, $#tbox($tau''$)$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-ShrLoan],
-      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
-      $#jwritety($Q[#ploan (#tshrl[$rho$][$tau$])]$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
+      $#jwritety($tau$, $Q$, $tau'$, $tau''$)$,
+      $#jwritety($#tshrl[$rho$][$tau$]$, $Q[#ploan .]$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
     )) $),
+    grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Field-Cons],
-      $#jwritety($Q[tau_f]$, $tau'$, $tau''$)$,
-      $#jwritety($Q[(tcons(#ov($tau$))) . f]$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
-    )) $,
+      $#jwritety($tau_f$, $Q$, $tau'$, $tau''$)$,
+      $#jwritety($#tcons($#ov($tau$)$)$, $Q[.f]$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
+    )) $),
   ),
   caption: [Write rules],
 )
