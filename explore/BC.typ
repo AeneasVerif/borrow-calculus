@@ -170,6 +170,29 @@
 /// "dive into a loan" projection
 #let ploan = $arrow.b$
 
+// ── Judgement helpers ───────────────────────────────────────────────────────
+
+/// Read path in environment: Ω ⊢ π ⇒ τ
+#let jread(omega, path, ty) = $#omega tack.r #path => #ty$
+
+/// Read path from type: Q[τ] ⇒ τ'
+#let jreadty(path, ty) = $#path => #ty$
+
+/// Write path in environment: Ω ⊢ π ← τ ⇒ Ω'
+#let jwrite(omega, path, ty, omega2) = $#omega tack.r #path <- #ty => #omega2$
+
+/// Write path in type: Q[τ] ← τ' ⇒ τ''
+#let jwritety(path, ty, ty2) = $#path <- #ty => #ty2$
+
+/// Access place: Ω ⊢ p ⇒^k τ, π
+#let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
+
+/// Access projection: P[τ] ⇒^k τ', Q[.]
+#let jaccessp(place, k, ty, path) = $#place =>^#k #ty, #path$
+
+/// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
+#let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
+
 // ══════════════════════════════════════════════════════════════════════════════
 // Full syntax
 // ══════════════════════════════════════════════════════════════════════════════
@@ -380,9 +403,9 @@ They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
 We define two judgements for reading and writing at an environment path $pi$.
 
-*Reading:* $Omega tack.r pi => tau$ reads the type at path $pi$ in environment $Omega$.
+*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
 
-*Writing:* $Omega tack.r pi <- tau => Omega'$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
+*Writing:* $#jwrite($Omega$, $pi$, $tau$, $Omega'$)$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
 
 These are defined via auxiliary projection judgements on types.
 
@@ -395,38 +418,38 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Read-Path-Var],
-      $Omega[x] = tau quad Q[tau] => tau'$,
-      $Omega tack.r Q[x] => tau'$,
+      $Omega[x] = tau quad #jreadty($Q[tau]$, $tau'$)$,
+      $#jread($Omega$, $Q[x]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Base],
       $$,
-      $[.](tau) => tau$,
+      $#jreadty($[.](tau)$, $tau$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-MutBrw],
-      $Q[tau_a] => tau'$,
-      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] => tau'$,
+      $#jreadty($Q[tau_a]$, $tau'$)$,
+      $#jreadty($Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-ShrBrw],
-      $Q[tau] => tau'$,
-      $Q[*(#tshrb[$rho$][$tau$])] => tau'$,
+      $#jreadty($Q[tau]$, $tau'$)$,
+      $#jreadty($Q[*(#tshrb[$rho$][$tau$])]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Deref-Box],
-      $Q[tau] => tau'$,
-      $Q[*(#tbox($tau$))] => tau'$,
+      $#jreadty($Q[tau]$, $tau'$)$,
+      $#jreadty($Q[*(#tbox($tau$))]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-ShrLoan],
-      $Q[tau] => tau'$,
-      $Q[#ploan (#tshrl[$rho$][$tau$])] => tau'$,
+      $#jreadty($Q[tau]$, $tau'$)$,
+      $#jreadty($Q[#ploan (#tshrl[$rho$][$tau$])]$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Read-Field-Cons],
-      $Q[tau_f] => tau'$,
-      $Q[(tcons(#ov($tau$))) . f] => tau'$,
+      $#jreadty($Q[tau_f]$, $tau'$)$,
+      $#jreadty($Q[(tcons(#ov($tau$))) . f]$, $tau'$)$,
     )) $,
   ),
   caption: [Read rules],
@@ -441,42 +464,42 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[Write-Path-Var],
-      $Omega[x] = tau quad Q[tau] <- tau' => tau''$,
-      $Omega tack.r Q[x] <- tau' => Omega[x := tau'']$,
+      $Omega[x] = tau quad #jwritety($Q[tau]$, $tau'$, $tau''$)$,
+      $#jwrite($Omega$, $Q[x]$, $tau'$, $Omega[x := tau'']$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Write-Base],
       $$,
-      $[.](tau) <- tau' => tau'$,
+      $#jwritety($[.](tau)$, $tau'$, $tau'$)$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-MutBrw],
-      $Q[tau_a] <- tau' => tau''$,
-      $Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])] <- tau' => #tmutb[$rho$][$tau_p$][$tau''$]$,
+      $#jwritety($Q[tau_a]$, $tau'$, $tau''$)$,
+      $#jwritety($Q[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-ShrBrw],
-      $Q[tau] <- tau' => tau''$,
-      $Q[*(#tshrb[$rho$][$tau$])] <- tau' => #tshrb[$rho$][$tau''$]$,
+      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
+      $#jwritety($Q[*(#tshrb[$rho$][$tau$])]$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-Deref-Box],
-      $Q[tau] <- tau' => tau''$,
-      $Q[*(#tbox($tau$))] <- tau' => #tbox($tau''$)$,
+      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
+      $#jwritety($Q[*(#tbox($tau$))]$, $tau'$, $#tbox($tau''$)$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Write-ShrLoan],
-      $Q[tau] <- tau' => tau''$,
-      $Q[#ploan (#tshrl[$rho$][$tau$])] <- tau' => #tshrl[$rho$][$tau''$]$,
+      $#jwritety($Q[tau]$, $tau'$, $tau''$)$,
+      $#jwritety($Q[#ploan (#tshrl[$rho$][$tau$])]$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
     )) $),
     $ #prooftree(rule(
       name: smallcaps[Write-Field-Cons],
-      $Q[tau_f] <- tau' => tau''$,
-      $Q[(tcons(#ov($tau$))) . f] <- tau' => #kw("Cons") #ov($tau$) [f := tau'']$,
+      $#jwritety($Q[tau_f]$, $tau'$, $tau''$)$,
+      $#jwritety($Q[(tcons(#ov($tau$))) . f]$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
     )) $,
   ),
   caption: [Write rules],
@@ -781,8 +804,8 @@ Type projection ($Gamma tack.r P(tau) : tau'$) computes the type obtained by fol
 // We can only project fields of constructors (we can't project the field of a non-expanded ADT).
 
 An access is controled by a capability $k in {#kmut, #kimmut}$.
-The place access judgement $Omega tack.r p =>^k tau, pi$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
-It is defined in terms of an auxiliary _projection access_ judgement $P[tau] =>^k tau', Q[.]$ that takes a place $P$ and a type $tau$, and produces the
+The place access judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
+It is defined in terms of an auxiliary _projection access_ judgement $#jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$ that takes a place $P$ and a type $tau$, and produces the
 accessed type $tau'$ and an environment path projectino $Q$.
 We can dive into shared borrows only with the #kimmut capability.
 Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Q$).
@@ -796,49 +819,49 @@ We can only project fields of constructors (not of a non-expanded ADT).
     row-gutter: 1.5em,
     $ #prooftree(rule(
       name: smallcaps[AccessPlace],
-      $Omega[x] = tau quad P[tau] =>^k tau', Q[.]$,
-      $Omega tack.r P[x] =>^k tau', Q[x]$,
+      $Omega[x] = tau quad #jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$,
+      $#jaccess($Omega$, $P[x]$, $k$, $tau'$, $Q[x]$)$,
     )) $,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Base],
       $$,
-      $[.](tau) =>^k tau, [.]$,
+      $#jaccessp($[.](tau)$, $k$, $tau$, $[.]$)$,
     )) $,
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-Box],
-      $P[tau] =>^k tau', Q[.]$,
-      $P[*(#tbox($tau$))] =>^k tau', Q[*.]$,
+      $#jaccessp($P[tau]$, $k$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[*(#tbox($tau$))]$, $k$, $tau'$, $Q[*.]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-MutBrw],
-      $P[tau_a] =>^k tau', Q[.]$,
-      $P[*(#tmutb[$rho$][$tau_p$][$tau_a$])] =>^k tau', Q[*.]$,
+      $#jaccessp($P[tau_a]$, $k$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[*(#tmutb[$rho$][$tau_p$][$tau_a$])]$, $k$, $tau'$, $Q[*.]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Deref-ShrBrw],
-      $P[tau] =>^#kimmut tau', Q[.]$,
-      $P[*(#tshrb[$rho$][$tau$])] =>^#kimmut tau', Q[*.]$,
+      $#jaccessp($P[tau]$, $#kimmut$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[*(#tshrb[$rho$][$tau$])]$, $#kimmut$, $tau'$, $Q[*.]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-ShrLoan],
-      $P != [.] quad P[tau] =>^#kimmut tau', Q[.]$,
-      $P[#tshrl[$rho$][$tau$]] =>^#kimmut tau', Q[#ploan .]$,
+      $P != [.] quad #jaccessp($P[tau]$, $#kimmut$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[#tshrl[$rho$][$tau$]]$, $#kimmut$, $tau'$, $Q[#ploan .]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Tuple],
-      $P[tau_i] =>^k tau', Q[.]$,
-      $P[(#ov($tau$)).i] =>^k tau', Q[.i]$,
+      $#jaccessp($P[tau_i]$, $k$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[(#ov($tau$)).i]$, $k$, $tau'$, $Q[.i]$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[AccessProj-Field-Cons],
-      $P[tau_f] =>^k tau', Q[.]$,
-      $P[(#tcons($#ov($tau$)$)) . f] =>^k tau', Q[.f]$,
+      $#jaccessp($P[tau_f]$, $k$, $tau'$, $Q[.]$)$,
+      $#jaccessp($P[(#tcons($#ov($tau$)$)) . f]$, $k$, $tau'$, $Q[.f]$)$,
     )) $),
   ),
   caption: [Access rules],
@@ -860,7 +883,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
 // - ADT constructor: evaluate operands one by one, threading Ω and Γ
 // - tuple: similar to ADT constructor
 
-We define the evaluation of operands with the judgement $Gamma, Omega tack.r o p arrow.b.double tau, Gamma', Omega'$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
+We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Gamma'$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
 
 This requires a predicate on types to determine whether they are copyable.
 
@@ -911,34 +934,34 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Move],
-      $Omega tack.r p =>^#kmut tau, pi$,
+      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
-      $Omega tack.r pi <- bot => Omega'$,
-      $Gamma, Omega tack.r #emove($p$) arrow.b.double tau, Gamma, Omega'$,
+      $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Copy],
-      $Omega tack.r p =>^#kimmut tau, pi quad #pcopy($tau$)$,
-      $Gamma, Omega tack.r #ecopy($p$) arrow.b.double tau, Gamma, Omega$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopy($tau$)$,
+      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Gamma$, $Omega$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Literal],
       $$,
-      $Gamma, Omega tack.r l i t arrow.b.double tau_(l i t), Gamma, Omega$,
+      $#jeval($Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Gamma$, $Omega$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Cons],
-      $forall i. quad Gamma_(i-1), Omega_(i-1) tack.r o p_i arrow.b.double tau_i, Gamma_i, Omega_i$,
-      $Gamma_0, Omega_0 tack.r C(o p_1, ..., o p_n) arrow.b.double #tcons($tau_1, ..., tau_n$), Gamma_n, Omega_n$,
+      $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
+      $#jeval($Gamma_0$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Gamma_n$, $Omega_n$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Op-Tuple],
-      $forall i. quad Gamma_(i-1), Omega_(i-1) tack.r o p_i arrow.b.double tau_i, Gamma_i, Omega_i$,
-      $Gamma_0, Omega_0 tack.r (o p_1, ..., o p_n) arrow.b.double (tau_1, ..., tau_n), Gamma_n, Omega_n$,
+      $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
+      $#jeval($Gamma_0$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Gamma_n$, $Omega_n$)$,
     )) $),
   ),
   caption: [Operand evaluation rules],
@@ -950,7 +973,7 @@ or reserved borrow (&ρ res τ) anywhere in its structure.
 
 == Rvalue
 
-The evaluation of rvalues uses the same judgement as operands: $Gamma, Omega tack.r r v arrow.b.double tau, Gamma', Omega'$.
+The evaluation of rvalues uses the same judgement as operands: $#jeval($Gamma$, $Omega$, $r v$, $tau$, $Gamma'$, $Omega'$)$.
 Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
 
 #figure(
@@ -961,56 +984,56 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-MutBrw],
-      $Omega tack.r p =>^#kmut tau, pi$,
+      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad alpha in.not Gamma$,
-      $Omega tack.r pi <- #tmutl[$alpha$][$tau$] => Omega'$,
-      $Gamma, Omega tack.r #embrw($p$) arrow.b.double #tmutb[$alpha$][$tau$][$tau$], Gamma union {alpha}, Omega'$,
+      $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-ShrBrw-Fresh],
-      $Omega tack.r p =>^#kimmut tau, pi$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $alpha in.not Gamma quad Omega tack.r pi <- #tshrl[$alpha$][$tau$] => Omega'$,
-      $Gamma, Omega tack.r #ebrw($p$) arrow.b.double #tshrb[$alpha$][$tau'$], Gamma union {alpha}, Omega'$,
+      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-ShrBrw-Loaned],
-      $Omega tack.r p =>^#kimmut #tshrl[$alpha$][$tau$], pi quad #strip_shared_loans($tau$) = tau'$,
-      $Gamma, Omega tack.r #ebrw($p$) arrow.b.double #tshrb[$alpha$][$tau'$], Gamma, Omega$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-ResBrw-Fresh],
-      $Omega tack.r p =>^#kimmut tau, pi$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $alpha in.not Gamma quad Omega tack.r pi <- #tshrl[$alpha$][$tau$] => Omega'$,
-      $Gamma, Omega tack.r #erbrw($p$) arrow.b.double #tresb[$alpha$][$tau'$], Gamma union {alpha}, Omega'$,
+      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-ResBrw-Loaned],
-      $Omega tack.r p =>^#kimmut #tshrl[$alpha$][$tau$], pi quad #strip_shared_loans($tau$) = tau'$,
-      $Gamma, Omega tack.r #erbrw($p$) arrow.b.double #tresb[$alpha$][$tau'$], Gamma, Omega$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
+      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-BoolNeg],
-      $Gamma, Omega tack.r o p arrow.b.double sans("bool"), Gamma', Omega'$,
-      $Gamma, Omega tack.r !o p arrow.b.double sans("bool"), Gamma', Omega'$,
+      $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-U32Add],
-      $Gamma, Omega tack.r o p_1 arrow.b.double sans("u32"), Gamma_1, Omega_1 quad Gamma_1, Omega_1 tack.r o p_2 arrow.b.double sans("u32"), Gamma_2, Omega_2$,
-      $Gamma, Omega tack.r o p_1 + o p_2 arrow.b.double sans("u32"), Gamma_2, Omega_2$,
+      $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Gamma_1$, $Omega_1$) quad #jeval($Gamma_1$, $Omega_1$, $o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
+      $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
     )) $),
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Rv-New],
-      $Gamma, Omega tack.r o p arrow.b.double tau, Omega', Gamma'$,
-      $Gamma, Omega tack.r #enew($o p$) arrow.b.double #tbox($tau$), Omega', Gamma'$,
+      $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$, $Gamma'$)$,
+      $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$, $Gamma'$)$,
     )) $),
   ),
   caption: [Rvalue evaluation rules],
