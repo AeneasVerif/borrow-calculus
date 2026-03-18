@@ -426,16 +426,10 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
       $#tshrl($alpha$, $tau$) lt.tilde #tshrl($beta$, $tau'$)$,
     )) $,
     $ #prooftree(rule(
-      name: smallcaps[Compat-Bot],
-      $$,
-      $#tbot lt.tilde #tbot$,
-    )) $,
-    $ #prooftree(rule(
       name: smallcaps[Compat-Cons],
       $forall i. quad tau_i lt.tilde tau_i'$,
       $#tcons($#ov($tau$)$) lt.tilde #tcons($#ov($tau'$)$)$,
     )) $,
-    [],
     grid.cell(colspan: 2,
     $ #prooftree(rule(
       name: smallcaps[Compat-Cons-Adt],
@@ -499,7 +493,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     )) $,
     $ #prooftree(rule(
       name: smallcaps[Sub-Bot],
-      $$,
+      $"no loan, borrow" in tau$,
       $Gamma tack.r tau <= #tbot$,
     )) $,
     $ #prooftree(rule(
