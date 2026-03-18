@@ -13,3 +13,6 @@ TODO: arrays/slices:
 TODO: closures
 TODO: constants
 TODO: may_dangle
+TODO: function pointers. Do we want to talk about them? Probably not.
+
+TODO: update the statements: we have a CFG, not an AST!

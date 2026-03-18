@@ -39,7 +39,7 @@
 - whenever we see `'static` in a type we substitute it with our #lstatic identifier
 - we allow forgetting $alpha <= #lstatic$ constraints (all lifetimes end before #lstatic ends)
 
-*TODO:* we need "simple" types to type the values in the environment
+*TODO:* update the statements: we have a CFG, not an AST!
 
 Types:
 $
@@ -77,8 +77,6 @@ We do not model traits, that we see as an orthogonal problem.
 
 *Remark:*
 Importantly, lifetimes are to be seen as an overapproximation of the duration validity of loans: we can end borrows anytime (under some conditions over the borrowed values) but can end a loan only when all borrows of the same lifetime have ended. Intuitively: if we have a loan of lifetime $alpha$, we have to consider that the underneath value is borrowed for as long as there exists a borrow for $alpha$.
-
-Statements: TODO
 
 We define three different relations between types:
 - $~$: "compatible": this simply assesses that some types have the same size (for instance, we can technically write a u32 to an i32). We need this constraint only when going to the PL (Pointer Language), which explicitly models the heap.

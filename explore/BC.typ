@@ -239,6 +239,8 @@ The types specific to our system:
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
 
+*TODO:* update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
+
 *Statements:*
 $
   s ::=& &"               "& "statement" \
@@ -344,7 +346,7 @@ $
     & #lfrozen($alpha$) && "frozen lifetime (cannot be ended)" \
     & alpha <= beta && "lifetime constraint" \
 $
-We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$, and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
+We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$ (for instance, $Gamma union {alpha = beta}$ is syntactic sugar for $Gamma union {alpha <= beta, beta <= alpha}$), and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
 We freeze the #lstatic lifetime as well as all lifetimes that should outlive a function body, when borrow-checking a function.
 
 *Lifetime constraint judgement:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
@@ -980,6 +982,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
 In the rules, "no ⊥, loan, reserved borrow ∈ τ" means that τ does not contain any
 occurrence of ⊥, mutable loan (^ρ mut τ), shared loan (^ρ shr τ),
 or reserved borrow (&ρ res τ) anywhere in its structure.
+We allow moving values from under mutable borrows: in order to make this sound we borrow-check the unwind paths.
 
 == Rvalue
 
