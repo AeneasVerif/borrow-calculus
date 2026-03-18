@@ -49,11 +49,11 @@
 /// Reserved borrow: &α res τ
 #let tresb(l, t) = $\&#l #kw("res") #t$
 
-/// Mutable loan: ^α mut τ
-#let tmutl(l, t) = $\^#l #kmut #t$
+/// Mutable loan: ⌊α mut τ⌋
+#let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
 
-/// Shared loan: ^α shr τ
-#let tshrl(l, t) = $\^#l thin #t$
+/// Shared loan: ⌊α τ⌋
+#let tshrl(l, t) = $floor.l #l thin #t floor.r$
 
 /// ADT type: Adt⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
@@ -168,7 +168,7 @@
 
 // ── Environment path projections ────────────────────────────────────────────
 /// "dive into a loan" projection
-#let ploan = $hat(space)$
+#let ploan = $arrow.b$
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Full syntax
