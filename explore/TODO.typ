@@ -6,5 +6,10 @@ TODO: add lifetime constraints to type and function declarations
 
 TODO: stack?
 
-TODO: arrays/slices/drop: use symbolic values?
+TODO: arrays/slices:
+- drop: use symbolic values?
+- access to field of structure
+
 TODO: closures
+TODO: constants
+TODO: may_dangle

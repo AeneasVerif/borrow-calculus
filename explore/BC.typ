@@ -362,6 +362,13 @@ We define three different relations between types:
 - $<=$: subtype
 - $equiv$: equivalent type
 
+=== Constraints
+TODO: define a judgement $Gamma tack.r kw("to_constraints")(tau) => Gamma'$ that introduces the lifetime constraints implied by a type - this allows us for instance to forget this type under certain circumstances, or compute the 
+constraints of ADTs.
+
+
+TODO: add subtyping for bot based on constraints
+
 === Compatibility
 
 // TODO: define the compatibility rule. This one essentially checks that types
@@ -1020,11 +1027,61 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
 
 == Assignment
 
+TODO: rule for assignment. Several steps:
+- evaluate the rvalue; gives: $tau$, $Gamma_1$, $Omega_1$
+- read the destination place: check that no outer loans in the destination type $tau_d$. An outer loan is a loan that is not itself below a borrow or a box (i.e., a loan that is accessible directly through no pointer indirection). Can be defined as: given the path to the destination place, there is no sub-path accessing to a loan such that no strict sub-path of this sub-path accesses a borrow/box (introduce an auxiliary definition for that).
+- $Gamma_1 tack.r kw("to_constraints")(tau_d) => Gamma_2$
+- evaluate to: $Omega_1$
+
 == Reorganization
+
+TODO:
+- promote reserved
+- end borrow
+- end loan
+- substitute lifetime(s)
+- introduce fresh lifetime
+- remove lifetime
+- add lifetime constraint
+- remove lifetime constraint
+- generally speaking: replace $Gamma$?
+- strong update (subtype) (TODO: Sub-Cons-Adt + lifetime constraints)
 
 == Statement Evaluation
 
+TODO:
+- nil
+- sequence
+- assignment
+- if then else
+- match
+- drop
+- TODO: add switch integer
+- function call (TODO: add regions and types to grammar)
+- return
+- panic
+- loop
+- break
+- continue
+
+$
+  s ::=& &"               "& "statement" \
+    & emptyset && "empty statement (nil)" \
+    & #eseq($s$, $s$) && "sequence (cons)" \
+    & #eassign($p$, $r v$) && "assignment" \
+    & #eite($o p$, $s$, $s$) && "conditional" \
+    & #ematch($p$, $#ov($C arrow.r s$)$) && "data type case analysis" \
+    & #edrop($p$) && "drop" \
+    & #ereturn && "function exit" \
+    & #epanic && "unrecoverable error" \
+    & #eloop($s$) && "loop" \
+    & #ebreak($i$) | #econtinue($i$) && "break, continue to an outer loop" \
+    & p := f(#ov($o p$)) && "function call" \
+$
+
 == Borrow-checking a function
+
+TODO:
 
 = Questions
 
