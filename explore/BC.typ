@@ -7,6 +7,7 @@
 #set figure(gap: 1em)
 #set page(numbering: "1")
 #set heading(numbering: "1.1.1")
+#show link: set text(fill: blue)
 #show heading.where(level: 1): set text(size: 18pt)
 #show heading.where(level: 2): set text(size: 14pt)
 #show heading.where(level: 3): set text(size: 12pt)
@@ -454,6 +455,29 @@ The rules are:
   caption: [Lifetime constraint rules],
 )
 
+#v(1em)
+
+The following rules handle erased lifetimes: they are used only when assigning to a value. See the #link(<par-erased-lifetimes>)[_Erased lifetimes_] paragraph for more explanations.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Lft-Erased-Le],
+      $$,
+      $Gamma tack.r #lerased <= alpha$,
+    ) $,
+    $ #nrule(
+      name: [Lft-Le-Erased],
+      $$,
+      $Gamma tack.r alpha <= #lerased$,
+    ) $,
+  ),
+  caption: [Lifetime constraint rules: erased lifetimes],
+) <fig-lifetime-erased>
+
 === Environment path
 
 // TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
@@ -694,6 +718,42 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
   ),
   caption: [Equivalence and subtyping rules (definitions)],
 )
+
+#v(1em)
+
+// DONE: we need to add explanations about erased lifetimes.
+// Erased lifetimes can only appear in the type of binders: they can never appear in a "type value" (i.e., in x : tau -> tau' they can appear in $tau$ but not $tau'$). The subtyping/equivalence rules that mention erased lifetimes are necessary because of the following reasons:
+// - whenever we assign to a value, we must make sure that we do not update its type. For instance, we must make sure that we do not assign a u32 to a bool. So in theory we should check that the value $tau$ we assign to a place is a subtype of the type of that place.
+// - however this causes issues with borrows. Consider the following example:
+//   let x = 0; let y = 1; let p = &mut x; let pp = &mut p; *pp = &mut y;
+//   The problem is that if we enforce that &mut y is a subtype of `*pp` at the moment we do the assignment, then the lifetimes of the borrows of x and y get unified, meaning that when retrieving access to x we need to end pp: the code doesn't borrow-check (while rustc successfully validates this code).
+// - our solution is as follows: erased lifetimes allow doing a strong update of the binder. When writing to a place whose type contains erased lifetimes, we introduce fresh lifetimes for the erased lifetimes, then do unification (because of subtyping). As there is no point in tracking these lifetimes, we simply keep them as always erased.
+// - something else important to mention is that it can happen that the type of a place does mention non erased lifetimes (that is, lifetimes bound in the function signature). In this situation, the fact that we enforce a subtyping relation is good, because the user will expect the lifetimes to be unified.
+// - for this to work we need to add rules to the lifetime constraint judgement: put these rules in a figure after Figure 1 that you will name "Lifetime constraint rules: erased lifetimes". Put a comment that links to this paragraph. We need this figure to contain two rules:
+//   - erased <= alpha
+//   - alpha <= erased
+
+*Erased lifetimes.* <par-erased-lifetimes> Erased lifetimes (#lerased) can only appear in the type of binders: they can never appear in a "type value" (i.e., in the binding $x : tau -> tau'$, they can appear in $tau$ but not in $tau'$). The subtyping and equivalence rules that mention erased lifetimes are necessary for the following reasons.
+
+Whenever we assign to a value, we must make sure that we do not update its type. For instance, we must make sure that we do not assign a `u32` to a `bool`. So in theory we should check that the value type $tau$ we assign to a place is a subtype of the type of that place.
+
+However this causes issues with borrows and lifetimes. Consider the following example:
+```rust
+let x = 0;
+let y = 1;
+let p = &mut x;
+let pp = &mut p;
+*pp = &mut y;
+assert!(x == 0);
+assert!(**pp == 1);
+```
+If we enforce that `&mut y` is a subtype of `*pp` when evaluating the assignment, then the lifetimes of the borrows of `x` and `y` get unified, meaning that when retrieving access to `x` we need to end `pp`: the code doesn't borrow-check while `rustc` successfully validates this code.
+
+Our solution is as follows: in practice in the code above the types of the binders `p` and `pp` use erased lifetimes (`pp : &'_ mut &'_ mut u32`). In our semantics, we say that erased lifetimes allow doing a _strong update_ of the binder (i.e., modifying the type of the binder itself — not the type it maps to which is, in a sense, a value): when writing to a place whose type contains erased lifetimes, what we intuitively do is introduce fresh lifetimes for the erased lifetimes, then do unification (because of subtyping). Because the lifetimes are fresh, no constraints are actually introduced. As there is no point in tracking these lifetimes (they do not introduce constraints), we simply keep them as always erased. This allows us to accept the example above.
+
+Something else important to mention is that the type of a place can mention non-erased lifetimes (that is, lifetimes bound in the function signature). In this situation, the fact that we enforce a subtyping relation is good, because the user will expect the lifetimes to be unified.
+
+For this to work we need add rules about erased lifetimes in the lifetime constraint judgement (see @fig-lifetime-erased).
 
 #v(1em)
 
