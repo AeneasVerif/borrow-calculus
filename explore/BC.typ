@@ -257,8 +257,8 @@
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
 #let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
 
-/// Forgettable judgement: Γ, Λ ⊢ forget(τ)
-#let jforget(gamma, outlived, ty) = $#gamma, #outlived tack.r #kw("forget") (#ty)$
+/// Forgettable judgement: Γ, Λ ⊢ forgettable(τ)
+#let jforget(gamma, outlived, ty) = $#gamma, #outlived tack.r #kw("forgettable") (#ty)$
 
 // ══════════════════════════════════════════════════════════════════════════════
 // Full syntax
@@ -401,6 +401,8 @@ An environment is a list of bindings. A binding has a type $tau$ and maps to a v
 *Notations:*
 We use notation $Omega[x]$ for the type mapped to by $x$ in $Omega$ (this implicitly assumes that $x in Omega$), and notation $Omega[x := tau]$ for the environment where the mapping of $x$ is replaced with $tau$. We also use $Omega[x : tau]$ to indicate that $x$ has type $tau$ ($tau$ is the type in the binder, not the type mapped to by $x$). For instance: $Omega[x : tau] = tau'$ is equivalent to $x : tau arrow.r tau' in Omega$.
 
+== Lifetimes
+
 *Lifetime context* $Gamma$: a set of live lifetimes, frozen lifetimes, and lifetime constraints.
 $
   gamma ::=& &"               "& "lifetime environment entries" \
@@ -450,16 +452,6 @@ The rules are:
       $Gamma tack.r alpha <= beta quad Gamma tack.r beta <= alpha$,
       $Gamma tack.r alpha = beta$,
     ) $,
-    $ #nrule(
-      name: [Lft-Dead],
-      $#ldead($alpha$) in Gamma$,
-      $Gamma tack.r #ldead($alpha$)$,
-    ) $,
-    $ #nrule(
-      name: [Lft-Le-Dead],
-      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r beta <= alpha$,
-      $Gamma tack.r #ldead($beta$)$,
-    ) $
   ),
   caption: [Lifetime constraint rules],
 )
@@ -486,6 +478,31 @@ The following rules handle erased lifetimes: they are used only when assigning t
   ),
   caption: [Lifetime constraint rules: erased lifetimes],
 ) <fig-lifetime-erased>
+
+#v(1em)
+
+// DONE: add hyperlinks to reorganization rules and forgettable rules
+// DONE: how can we link to a rule? → link to the figure containing it
+The following judgement assesses whether a lifetime is dead or not. A lifetime is considered dead if it is marked as dead or outlives a dead lifetime. Note that we are not allowed to kill a lifetime (i.e., transform a lifetime context from $Gamma union {alpha}$ to $Gamma union {ldead(alpha)}$) if it is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), but the rule #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is necessary for some auxiliary judgements such as the #link(<sec-forgettable>)[_forgettable_] judgement.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Lft-Dead],
+      $#ldead($alpha$) in Gamma$,
+      $Gamma tack.r #ldead($alpha$)$,
+    ) $,
+    $ #nrule(
+      name: [Lft-Le-Dead],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r beta <= alpha$,
+      $Gamma tack.r #ldead($beta$)$,
+    ) $,
+  ),
+  caption: [Dead lifetime rules],
+) <fig-dead-lifetime>
 
 === Environment path
 
@@ -835,7 +852,7 @@ For this to work we need add rules about erased lifetimes in the lifetime constr
   caption: [Equivalence and subtyping (derived rules)],
 )
 
-=== Forgettable
+=== Forgettable <sec-forgettable>
 // DONE: add a big red comment saying that this is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule is the tricky one.
 // DONE: define a judgement: Gamma, S |- forget(tau) where S is a set of "outlived" lifetimes (using Lambda for S). Rules:
 // - type variables are forgettable
@@ -1351,26 +1368,99 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
 
 == Assignment
 
-TODO: rule for assignment. Several steps:
-- evaluate the rvalue; gives: $tau$, $Gamma_1$, $Omega_1$
-- read the destination place: check that no outer loans in the destination type $tau_d$. An outer loan is a loan that is not itself below a borrow or a box (i.e., a loan that is accessible directly through no pointer indirection). Can be defined as: given the path to the destination place, there is no sub-path accessing to a loan such that no strict sub-path of this sub-path accesses a borrow/box (introduce an auxiliary definition for that).
-- $Gamma_1 tack.r kw("to_constraints")(tau_d) => Gamma_2$
-- evaluate to: $Omega_1$
+// DONE: rule for assignment. Several steps:
+// - evaluate the rvalue; gives: $tau$, $Gamma_1$, $Omega_1$
+// - read the type at destination place (path: pi_dest, type: tau_dest): must be assignable, and must be forgettable
+// - the final environment is $Omega_1$ where we update pi_dest with tau
 
-== Reorganization
+The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
++ Evaluate the rvalue $r v$, producing a type $tau_"rv"$, an updated lifetime context $Gamma_1$, and an updated environment $Omega_1$.
++ Access the destination place $p$ for writing, obtaining its current type $tau_"dest"$ and environment path $pi_"dest"$. The type $tau_"dest"$ must be assignable (no outer loans except behind borrows) and forgettable (the old value can be safely discarded).
++ Write $tau_"rv"$ at path $pi_"dest"$ in $Omega_1$, producing the final environment $Omega_2$.
 
-TODO:
-- promote reserved
-- end borrow
-- end loan
-- substitute lifetime(s)
-- introduce fresh lifetime
-- remove lifetime
-- add lifetime constraint
-- remove lifetime constraint
-- generally speaking: replace $Gamma$?
+#figure(
+  $ #nrule(
+    name: [Eval-Assign],
+    $#jeval($Gamma$, $Omega$, $r v$, $tau_"rv"$, $Gamma_1$, $Omega_1$) quad #jaccess($Omega_1$, $p$, $#kmut$, $tau_"dest"$, $pi_"dest"$)$,
+    $#passignable($tau_"dest"$) quad #jforget($Gamma_1$, $Lambda$, $tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
+    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma_1, Omega_2$,
+  ) $,
+  caption: [Assignment rule],
+)
+
+== Reorganization <sec-reorganization>
+
+TODO: implement the following rules in a new figure "Reorganization rules". Prefix the rule names with "Reorg". You'll need to introduce a Reord judgement: 
+  $tack.r Gamma, Omega arrow.r.triple Gamma', Omega'$
+
+Some notes about the notions we use in the rules. You can introduce auxiliary definitions for those if needed.
+- tau not inside a borrow means:
+  - given pi the path at which tau is
+  - there is no strict-prefix pi' of pi such that the type at pi' is a borrow
+  The definitions are similar fox loan, box, etc.
+- no borrow exists/no borrow in environment Omega means: forall pi, Omega[pi] not a borrow. We use simil:ar notions for the other types (loan, etc.).
+- no other borrow exists for alpha: if we consider borrow at path pi, there for all pi' <> pi, type at pi' is not a borrow for alpha
+- alpha does not appear in Gamma means:
+  - alpha, frozen(alpha), alpha^tombstone notin Gamma
+  - there is no beta s.t.: alpha <= beta or beta <= alpha in Gamma
+- no constraint about alpha in Gamma means:
+  - there is no beta s.t.: alpha <= beta or beta <= alpha in Gamma
+
+Rules to implement (note that each point may be for several rules - for instance,  a rule about loans requires a rule for shared loans and a rule for mut loans):
+- base case: $tack.r Gamma, Omega arrow.r.triple Gamma, Omega$
+- transitivity of reorg
+- end borrow:
+  - rule for mut borrows:
+    - can end mut_borrow alpha tau0 tau1 if: tau1 <= tau0
+    - borrow not inside a shared borrow or a shared loan
+  - rule for shared borrows: can end if not inside a shared borrow or a shared loan
+- end lifetime alpha:
+  - no borrow exists for this lifetime (no shared_borrow alpha tau, no mut_borrow alpha (tau0, tau1))
+  - alpha in Gamma
+  - there is no beta <> alpha s.t.: Gamma |- beta <= alpha
+  - can update Gamma to (Gamma \ {alpha}) union {alpha^tombstone}
+- end loan for lifetime alpha:
+  Omega[pi] = loan alpha tau
+  Gamma |- alpha^tombstone
+  ------------------------
+  |- Gamma, Omega => Gamma, Omega[pi] := bottom
+- substitute lifetime(s):
+  Omega[pi] = borrow alpha
+  Gamma |- alpha = beta
+  ---------------------
+  Gamma, Omega => Gamma, Omega[pi] := borrow beta
+  (we need this rule for shared and mut borrows, and similar rules for loans)
+- introduce fresh lifetime:
+  alpha does not appear in Gamma
+  ------------------------------
+  |- Gamma, Omega => Gamma union {alpha}, Omega
+- clear dead lifetime (allows forgetting about useless, dead lifetimes):
+  - no constraint about alpha in Gamma
+  - alpha^tombstone in Gamma
+  |- Gamma, Omega => Gamma \ {alpha^tombstone}, Omega
+- add lifetime constraint:
+  beta or frozen(beta) in Gamma
+  -----------------------------
+  |- Gamma, Omega => Gamma U {alpha <= beta}, Omega
+- clear lifetime constraint (for redundant constraints):
+  Gamma |- alpha <= beta
+  ----------------------
+  Gamma U {alpha <= beta}, Omega => Gamma, Omega
 - strong update (subtype) (TODO: Sub-Cons-Adt + lifetime constraints)
 - forget a shared loan inside a shared borrow? (necessary for the shared/reserved borrow rules)
+
+#warning[
+We need to update the definition of reserved borrows. I think we need loans to optionally have a unique identifier (and reorg rule to forget it?).
+
+After that, rule promote reserved:
+promote reserved (reserved_borrow alpha tau):
+  - no other borrow for alpha in environment
+  - there exists a unique loan for alpha in environment, and it is shared: shared_loan alpha tau
+  - update reserved_borrow alpha to mut_borrow alpha (tau|tau)]
+
+#warning[
+  Something to consider: if Gamma' is equivalent to Gamma (in terms of what it implies): reorg rule that swaps Gamma for Gamma'?
+]
 
 == Statement Evaluation
 
