@@ -41,6 +41,15 @@
   text(red, weight: "bold")[⚠ #body]
 )
 
+/// Orange todo box for pending work items.
+#let todo(body) = block(
+  fill: rgb("#fff3e0"),
+  inset: 0.8em,
+  radius: 4pt,
+  width: 100%,
+  text(orange.darken(20%), weight: "bold")[🔧 #body]
+)
+
 /// Render a keyword in code style.
 /// Use inside math mode: $#kw("keyword")$
 #let kw(s) = raw(s)
@@ -291,8 +300,8 @@ The types specific to our system:
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
 
-*TODO:* update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
-For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.
+#todo[update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
+For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.]
 
 *Statements:*
 $
@@ -1082,7 +1091,7 @@ This requires a predicate on types to determine whether they are copyable.
 
 === Copyable types
 
-TODO: remove the ADT case, remove the copy modifier from type declarations (this takes us into trait territory, we don't want that)
+#todo[remove the ADT case, remove the copy modifier from type declarations (this takes us into trait territory, we don't want that)]
 
 We define the $#pcopy($tau$)$ predicate for _copyable_ types.
 
