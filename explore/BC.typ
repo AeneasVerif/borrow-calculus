@@ -660,6 +660,8 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 
 #warning[Double-check the inequality between current types in the Subtype-MutableBorrow rule: I think it's fine to have an inequality about the current type, and it's actually quite important to make the type-system usable, but I'm not sure how to justify that. Also double-check the loan rules (Subtype-MutableLoan, Subtype-SharedLoan): I think the inequalities are reversed with regards to the borrow rules.]
 
+#warning[Add Subtype-Cons-Adt rule (that includes lifetime constraints)]
+
 #figure(
   grid(
     columns: 2,
@@ -1446,8 +1448,17 @@ Rules to implement (note that each point may be for several rules - for instance
   Gamma |- alpha <= beta
   ----------------------
   Gamma U {alpha <= beta}, Omega => Gamma, Omega
-- strong update (subtype) (TODO: Sub-Cons-Adt + lifetime constraints)
-- forget a shared loan inside a shared borrow? (necessary for the shared/reserved borrow rules)
+- subtype (subtype):
+  Omega[x] = pi
+  Gamma |- pi <= pi'
+  ------------------
+  Gamma, Omega => Gamma, Omega[x] := pi'
+- forget a shared loan inside a shared borrow (necessary for the shared/reserved borrow rules):
+  Omega[pi] = shared_borrow alpha tau
+  Omega[pi ++ pi'] = shared_loan alpha' tau'
+  -----------------------------------------------
+  Gamma, Omega => Gamma, Omega[pi ++ pi'] := tau'
+  (add a warning about this rule: we may need to add premises)
 
 #warning[
 We need to update the definition of reserved borrows. I think we need loans to optionally have a unique identifier (and reorg rule to forget it?).
@@ -1459,7 +1470,7 @@ promote reserved (reserved_borrow alpha tau):
   - update reserved_borrow alpha to mut_borrow alpha (tau|tau)]
 
 #warning[
-  Something to consider: if Gamma' is equivalent to Gamma (in terms of what it implies): reorg rule that swaps Gamma for Gamma'?
+  Something to consider: if $Gamma$ is equivalent to $Gamma'$ (in terms of what it implies): reorg rule that swaps Gamma for Gamma'?
 ]
 
 == Statement Evaluation
