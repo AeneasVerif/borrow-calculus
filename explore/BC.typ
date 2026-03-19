@@ -195,6 +195,24 @@
 /// Copyable predicate: copy(τ)
 #let pcopy(t) = $#box[#raw("copyable")$(#t)$]$
 
+/// Moveable predicate: moveable(τ)
+#let pmoveable(t) = $#box[#raw("moveable")$(#t)$]$
+
+/// Assignable predicate: assignable(τ)
+#let passignable(t) = $#box[#raw("assignable")$(#t)$]$
+
+/// is_loan predicate
+#let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
+
+/// is_borrow predicate
+#let pisborrow(t) = $#box[#raw("is_borrow")$(#t)$]$
+
+/// is_box predicate
+#let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
+
+/// strict_prefix predicate
+#let pstrict_prefix(a, b) = $#a prec #b$
+
 // ── Auxiliary functions ─────────────────────────────────────────────────────
 /// Strip shared loans from a type
 #let strip_shared_loans(t) = $#box[#raw("strip_shared_loans")$(#t)$]$
@@ -1004,6 +1022,8 @@ This requires a predicate on types to determine whether they are copyable.
 
 === Copyable types
 
+TODO: remove the ADT case, remove the copy modifier from type declarations (this takes us into trait territory, we don't want that)
+
 We define the $#pcopy($tau$)$ predicate for _copyable_ types.
 
 #figure(
@@ -1037,9 +1057,47 @@ We define the $#pcopy($tau$)$ predicate for _copyable_ types.
 
 where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), ...).
 
-=== Absence of loans, bottom, reserved borrows
+=== Moveable and Assignable
+// DONE: Define a moveable predicate. A value can be moved if it does not contain "outer loans" in the following sense:
+// - forall pi, if tau[pi] is a loan, then there exists a strict prefix pi' of pi s.t.: tau[pi] is a borrow or a box.
+//   This means that a value can be moved if loans only appear behind a pointer indirection.
+//   Add a comment stating that to properly handle ADTs we will need information about the way they use their signature (in particular, is a type parameter used behind a box/borrow) but for now we don't do it for the purpose of simplicity.
+// DONE: define an assignable predicate. A value tau can be assigned to (i.e., overwritten) if it satisfies assignable(tau). The definition:
+// - forall pi, if tau[pi] is a loan, then there exists a strict prefix pi' of pi s.t.: tau[pi] is a borrow
+//   We need something stronger than moveable because intuitively if we overwrite a box we are allowed to drop it, meaning if this box contains a loan we need to end it first. Add a big red box saying that we will actually need to adjust that depending on how we handle the semantics of drops in the future.
+
+// DONE: the formal definition of "pi' is strict prefix of pi" is: exists pi'', pi'' <> [] /\ pi = pi' ++ pi''
+// DONE: introduce a predicate is_borrow: is_borrow(tau) <-> tau = mut_borrow ... \/ tau = shared_borrow ...
+// DONE: similarly, introduce a predicate is_box
+// DONE: use these predicates in the definitions below
+
+*Definition (strict prefix):* $#pstrict_prefix($pi'$, $pi$) ::= exists pi'', pi'' eq.not #pempty and pi = pi' +.+ pi''$.
+
+*Definition ($#box[#raw("is_loan")]$):* $#pisloan($tau$) ::= exists alpha, tau', tau = #tmutl($alpha$, $tau'$) or tau = #tshrl($alpha$, $tau'$)$.
+
+*Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #tshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.
+
+*Definition ($#box[#raw("is_box")]$):* $#pisbox($tau$) ::= exists tau', tau = #tbox($tau'$)$.
+
+*Definition (moveable):* $#pmoveable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and (#pisborrow($tau[pi']$) or #pisbox($tau[pi']$))$.
+
+A type is moveable if all loans appear behind a pointer indirection (a borrow or a box).
+
+Note: to properly handle ADTs, we would need information about the way they use their type parameters (in particular, whether a type parameter is used behind a box or borrow). For simplicity, we do not model this here.
+
+*Definition (assignable):* $#passignable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and #pisborrow($tau[pi']$)$.
+
+A type is assignable (i.e., can be overwritten) if all loans appear behind a borrow (not a box). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
+
+#warning[The assignable predicate will need to be adjusted depending on how we handle the semantics of drops in the future.]
 
 === Operand evaluation rules
+
+// DONE: similarly to the rules about evaluating borrows, we want several rules for the move:
+// - one general rule that only requires that the value is moveable
+// - a more precise rule for the move actually used by rustc that also requires the value to not contain bottom
+// - put the general rule in the main figure
+// - add another figure for the derived rules where you put the more precise rule.
 
 #figure(
   grid(
@@ -1048,9 +1106,8 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     row-gutter: 1.5em,
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Op-Move],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
-      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
+      name: [Op-Move-General],
+      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
     ) $),
@@ -1080,17 +1137,99 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     ) $),
   ),
   caption: [Operand evaluation rules],
-)
+) <fig-operand-eval>
 
-In the rules, "no ⊥, loan, reserved borrow ∈ τ" means that τ does not contain any
-occurrence of ⊥, mutable loan (^ρ mut τ), shared loan (^ρ shr τ),
-or reserved borrow (&ρ res τ) anywhere in its structure.
-We allow moving values from under mutable borrows: in order to make this sound we borrow-check the unwind paths.
+#v(1em)
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Op-Move],
+      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
+      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
+      $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
+    ) $),
+  ),
+  caption: [Derived operand evaluation rules],
+) <fig-operand-derived>
+
+*Remark:* similarly to the borrowing rules, we provide two sets of rules for moving values. The general rule (Op-Move-General in @fig-operand-eval) only requires that the type is moveable. The derived rule (Op-Move in @fig-operand-derived) additionally requires the absence of $bot$, loans, and reserved borrows — this matches rustc's current behavior. We allow moving values from under mutable borrows: in order to make this sound we borrow-check the unwind paths.
 
 == Rvalue
 
 The evaluation of rvalues uses the same judgement as operands: $#jeval($Gamma$, $Omega$, $r v$, $tau$, $Gamma'$, $Omega'$)$.
 Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
+
+// DONE: we don't actually need to enforce the constraint about the fact that borrowed values do not contain loans:
+// - Move the rules about creating mutable/shared/reserved borrows to a new figure "Derived borrowing rules".
+// - Introduce similar rules back in "Rvalue evaluation rules" but with no constraints about the borrowed value τ. Name these "Rv-MutableBorrow-General", etc.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-MutableBorrow-General],
+      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad alpha in.not Gamma$,
+      $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Fresh-General],
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
+      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Loaned-General],
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Gamma$, $Omega$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-ReservedBorrow-Fresh-General],
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
+      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-ReservedBorrow-Loaned-General],
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
+      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Gamma$, $Omega$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-BoolNeg],
+      $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-U32Add],
+      $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Gamma_1$, $Omega_1$) quad #jeval($Gamma_1$, $Omega_1$, $o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
+      $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-New],
+      $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$, $Gamma'$)$,
+      $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$, $Gamma'$)$,
+    ) $),
+  ),
+  caption: [Rvalue evaluation rules],
+) <fig-rvalue-eval>
+
+#v(1em)
 
 #figure(
   grid(
@@ -1116,7 +1255,8 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
+      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -1130,30 +1270,15 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-ReservedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$) quad #strip_shared_loans($tau$) = tau'$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
+      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-BoolNeg],
-      $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Gamma'$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-U32Add],
-      $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Gamma_1$, $Omega_1$) quad #jeval($Gamma_1$, $Omega_1$, $o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
-      $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Gamma_2$, $Omega_2$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-New],
-      $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$, $Gamma'$)$,
-      $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$, $Gamma'$)$,
-    ) $),
   ),
-  caption: [Rvalue evaluation rules],
-)
+  caption: [Derived borrowing rules],
+) <fig-derived-borrowing>
+
+*Remark:* we provide two sets of rules to evaluate borrows: the rules in @fig-rvalue-eval are general rules that go beyond what the current borrow-checker can do, while the rules in @fig-derived-borrowing are derived rules that match closely rustc's behavior. For mutable borrows in particular, we actually don't need to forbid the presence of a $bot$ or loans inside the value, and we will need this to be allowed in some cases (for instance, self-referential types will require borrowing loans).
 
 == Assignment
 
@@ -1176,6 +1301,7 @@ TODO:
 - remove lifetime constraint
 - generally speaking: replace $Gamma$?
 - strong update (subtype) (TODO: Sub-Cons-Adt + lifetime constraints)
+- forget a shared loan inside a shared borrow? (necessary for the shared/reserved borrow rules)
 
 == Statement Evaluation
 
