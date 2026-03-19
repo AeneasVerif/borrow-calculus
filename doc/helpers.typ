@@ -1,0 +1,272 @@
+#import "@preview/curryst:0.6.0": rule, prooftree
+
+// ── Proof tree wrapper ─────────────────────────────────────────────────────
+// Curryst 0.6.0 places rule names to the right of the inference bar via the
+// `name:` parameter, which makes wide rules even wider.  This wrapper renders
+// the proof tree *without* a name and stacks a smallcaps label centered above
+// it instead.  Callers pass plain content for `name:` (no need for smallcaps).
+// We also bump `vertical-spacing` from the default to 0.5em so that rules with
+// tall symbols (subscripts, accents, overlines) don't visually overlap the bar.
+#let nrule(name: none, ..args) = {
+  let tree = prooftree(rule(..args), vertical-spacing: 0.4em)
+  if name != none {
+    stack(dir: ttb, spacing: 0.6em, align(center, smallcaps(name)), tree)
+  } else {
+    tree
+  }
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/// Red warning box for important notes / TODOs.
+#let warning(body) = block(
+  fill: rgb("#ffe0e0"),
+  inset: 0.8em,
+  radius: 4pt,
+  width: 100%,
+  text(red, weight: "bold")[⚠ #body]
+)
+
+/// Orange todo box for pending work items.
+#let todo(body) = block(
+  fill: rgb("#fff3e0"),
+  inset: 0.8em,
+  radius: 4pt,
+  width: 100%,
+  text(orange.darken(20%), weight: "bold")[🔧 #body]
+)
+
+/// Render a keyword in code style.
+/// Use inside math mode: $#kw("keyword")$
+#let kw(s) = raw(s)
+
+/// Overhead right-arrow accent (sequence / vector notation).
+/// Equivalent to LaTeX \vec or \overrightarrow.
+/// Use inside math mode: $#ov($tau$)$
+#let ov(x) = $accent(#x, arrow.r)$
+
+/// "mut" keyword
+#let kmut = kw("mut")
+
+// ── Types (τ) ───────────────────────────────────────────────────────────────
+// τ ::= ...
+
+/// bool literal type
+#let tbool = kw("bool")
+
+/// uint32 literal type
+#let tuint32 = kw("uint32")
+
+/// int32 literal type
+#let tint32 = kw("int32")
+
+/// Simple mutable borrow: &α mut τ
+#let stmutb(l, t) = $\&#l #kmut #t$
+
+/// Mutable borrow with promise/actual: &α mut (τ_promise | τ_actual)
+#let tmutb(l, promise, actual) = $\&#l #kmut (#promise | #actual)$
+
+/// Shared borrow: &α shr τ
+#let tshrb(l, t) = $\&#l thin #t$
+
+/// Reserved borrow: &α res τ
+#let tresb(l, t) = $\&#l #kw("res") #t$
+
+/// Mutable loan: ⌊α mut τ⌋
+#let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
+
+/// Shared loan: ⌊α τ⌋
+#let tshrl(l, t) = $floor.l #l thin #t floor.r$
+
+/// ADT type: Adt⟨α⃗, τ⃗⟩
+#let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
+
+/// Constructor application: Cons τ⃗
+#let tcons(t) = $#kw("Cons") #t$
+
+/// Boxed type: Box τ
+#let tbox(t) = $#kw("Box") #t$
+
+/// Bottom (invalid) value type
+#let tbot = $bot$
+
+/// Frozen lifetime: frozen(α)
+#let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
+
+/// Dead lifetime: α†
+#let ldead(lifetime) = $#lifetime^dagger$
+
+/// Static lifetime
+#let lstatic = `'static`
+
+/// Erased lifetime
+#let lerased = `'_`
+
+// ── Statements (s) ──────────────────────────────────────────────────────────
+// s ::= ...
+
+/// Sequence (cons): s₁ ; s₂
+#let eseq(s1, s2) = $#s1 ; #s2$
+
+/// Assignment: p := rv
+#let eassign(p, rv) = $#p := #rv$
+
+/// Conditional: if op then s₁ else s₂
+#let eite(op, s1, s2) = $#kw("if") #op #kw("then") #s1 #kw("else") #s2$
+
+/// Case analysis: match p with C⃗ → s⃗
+#let ematch(p, cases) = $#kw("match") #p #kw("with") #cases$
+
+/// Integer switch: switch p with n⃗ → s⃗
+#let eswitch(p, cases) = $#kw("switch") #p #kw("with") #cases$
+
+/// Drop: drop p
+#let edrop(p) = $#kw("drop") #p$
+
+/// Function exit
+#let ereturn = kw("return")
+
+/// Unrecoverable error
+#let epanic = kw("panic")
+
+/// Loop: loop s
+#let eloop(s) = $#kw("loop") #s$
+
+/// Break to outer loop: break i
+#let ebreak(i) = $#kw("break") #i$
+
+/// Continue to outer loop: continue i
+#let econtinue(i) = $#kw("continue") #i$
+
+// Function call: use $p := f(#ov($#kop$))$ in math mode
+
+// ── Rvalues (rv) ────────────────────────────────────────────────────────────
+// rv ::= ...
+
+/// Rvalue metavariable
+#let krv = $r v$
+
+/// Mutable borrow expression: &mut p
+#let embrw(p) = $\& #kmut #p$
+
+/// Immutable (shared) borrow expression: & p
+#let ebrw(p) = $\& #p$
+
+/// Reserved (two-phase) borrow expression: &reserved p
+#let erbrw(p) = $\& #kw("reserved") #p$
+
+/// Alias: two-phase borrow = reserved borrow
+#let tpbrw = erbrw
+
+/// New allocation: new op
+#let enew(op) = $#kw("new") #op$
+
+// ── Operands (op) ───────────────────────────────────────────────────────────
+// op ::= ...
+
+/// Operand metavariable
+#let kop = $o p$
+
+/// Ownership transfer: move p
+#let emove(p) = $#kw("move") #p$
+
+/// Scalar copy: copy p
+#let ecopy(p) = $#kw("copy") #p$
+
+/// Boolean literal constants
+#let ktrue = kw("true")
+#let kfalse = kw("false")
+
+/// ADT constructor: C(op⃗)
+#let econs(C, ops) = $#C (#ops)$
+
+// ── Capabilities (k) ─────────────────────────────────────────────────────────
+#let kmut = $#kw("mut")$
+#let kimmut = $#kw("immut")$
+
+// ── Modifiers ───────────────────────────────────────────────────────────────
+#let mcopy = kw("copy")
+
+// ── Predicates ──────────────────────────────────────────────────────────────
+/// Copyable predicate: copy(τ)
+#let pcopy(t) = $#box[#raw("copyable")$(#t)$]$
+
+/// Moveable predicate: moveable(τ)
+#let pmoveable(t) = $#box[#raw("moveable")$(#t)$]$
+
+/// Assignable predicate: assignable(τ)
+#let passignable(t) = $#box[#raw("assignable")$(#t)$]$
+
+/// is_loan predicate
+#let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
+
+/// is_borrow predicate
+#let pisborrow(t) = $#box[#raw("is_borrow")$(#t)$]$
+
+/// is_box predicate
+#let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
+
+/// strict_prefix predicate
+#let pstrict_prefix(a, b) = $#a prec #b$
+
+// ── Auxiliary functions ─────────────────────────────────────────────────────
+/// Strip shared loans from a type
+#let strip_shared_loans(t) = $#box[#raw("strip_shared_loans")$(#t)$]$
+
+// ── Environment path projections ────────────────────────────────────────────
+/// "dive into a loan" projection
+#let ploan = $arrow.b$
+
+/// Empty projection sequence: []
+#let pempty = $bracket.l bracket.r$
+
+/// Path concatenation operator: ⧺
+#let pconcat = $plus.double$
+
+// ── Judgement helpers ───────────────────────────────────────────────────────
+
+/// Read path in environment: Ω[π] = τ
+#let jread(omega, path, ty) = $#omega [#path] = #ty$
+
+/// Read path from type: τ[Q] = τ'
+#let jreadty(type, path, result) = $#type [#path] = #result$
+
+/// Write path in environment: Ω[π := τ] = Ω'
+#let jwrite(omega, path, ty, omega2) = $#omega [#path := #ty] = #omega2$
+
+/// Write path in type: τ[Q := τ'] = τ''
+#let jwritety(type, path, value, result) = $#type [#path := #value] = #result$
+
+/// Access place: Ω ⊢ p ⇒^k τ, π
+#let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
+
+/// Access projection: τ ⊢ P ⇒^k τ', Π
+#let jaccessp(ty, projs, k, ty2, path) = $#ty tack.r #projs =>^#k #ty2, #path$
+
+/// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
+#let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
+
+/// Forgettable judgement: Γ, Λ ⊢ forgettable(τ)
+#let jforget(gamma, outlived, ty) = $#gamma, #outlived tack.r #kw("forgettable") (#ty)$
+
+/// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
+#let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
+
+// ── Auxiliary predicates (reorganization) ───────────────────────────────────
+
+/// not_inside_shared_borrow(Ω, π): the type at π is not inside a shared borrow
+#let pnot_inside_shared(omega, path) = $#box[#raw("not_inside_shared")$(#omega, #path)$]$
+
+/// no_borrow_for(Ω, α): no borrow for lifetime α exists in Ω
+#let pno_borrow_for(omega, l) = $#box[#raw("no_borrow_for")$(#omega, #l)$]$
+
+/// alpha_not_in(α, Γ): α does not appear in Γ at all
+#let palpha_not_in(l, gamma) = $#l in.not_("all") #gamma$
+
+/// no_constraint_for(α, Γ): no constraint about α in Γ
+#let pno_constraint(l, gamma) = $#box[#raw("no_constraint")$(#l, #gamma)$]$
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Full syntax
+// ══════════════════════════════════════════════════════════════════════════════
+
