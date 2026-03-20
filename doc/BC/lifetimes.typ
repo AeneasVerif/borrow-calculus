@@ -15,6 +15,8 @@ Note that the lifetime context is not a multiset; this means that if $gamma in G
 
 #warning[Not sure whether we should have an explicit token #ldead($alpha$) stating that a lifetime is dead, or simply say that a lifetime $alpha$ is dead if $alpha$ doesn't appear in the context]
 
+#warning[do we really need the premises in Lft-Refl? Actually might be a problem once we consider dead lifetimes.]
+
 *Lifetime constraint judgement:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
 We use $Gamma tack.r alpha >= beta$ as syntactic sugar for $Gamma tack.r beta <= alpha$.
 The relation $<=$ is a partial order and $=$ is an equivalence relation defined as $Gamma tack.r alpha = beta ::= alpha <= beta and beta <= alpha$.

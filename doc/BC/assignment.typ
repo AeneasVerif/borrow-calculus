@@ -11,6 +11,28 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
 + Access the destination place $p$ for writing, obtaining its current type $tau_"dest"$ and environment path $pi_"dest"$. The type $tau_"dest"$ must be assignable (no outer loans except behind borrows) and forgettable (the old value can be safely discarded).
 + Write $tau_"rv"$ at path $pi_"dest"$ in $Omega_1$, producing the final environment $Omega_2$.
 
+#warning[there misses two subtyping premises]
+#warning[writing to bottom is an issue. See example below:]
+
+```rust
+x = true;
+// x : bool -> bool
+drop(x);
+// x -> bot
+x : u32 = 3; // u32 <= bot !
+// x -> u32
+
+// x : &mut (bot|true)
+drop(*x);
+// x : &mut (bot|bot)
+*x = 3;
+// x : &mut (bot(bool)|u32)
+drop(*x);
+// x : &mut (bot|bot)
+end(x);
+// x : bot
+```
+
 #figure(
   $ #nrule(
     name: [Eval-Assign],

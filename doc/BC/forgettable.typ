@@ -33,6 +33,12 @@
 
 We define the judgement $#jforget($Gamma$, $Lambda$, $tau$)$, where $Lambda$ is a set of _outlived_ lifetimes. Intuitively, a type is forgettable if we can soundly forget a value of that type without violating the borrow-checking invariants. This is the important rule to overwrite values when performing an assignment: when doing so we have to make sure we do not forget lifetime constraints. The rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential types).
 
+#warning[Does Forgettable-SharedBorrow really work? (the conditional subtyping between $tau_1$ and $tau_0$)]
+
+#warning[What happens if we use nested borrows with the same lifetime (there might be an issue in reorg): mut_borrow alpha (mut_borrow alpha tau)]
+
+#warning[explain how the forgettable will be used: we must reorganize the context to add the proper constraints _before_ doing an assignment so that the forgettable predicate holds. Use mut borrow of mut loan as an example.]
+
 #figure(
   grid(
     columns: 2,

@@ -15,6 +15,8 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 // - EquivType-Dead-ReservedBorrow: Gamma |- alpha^tombstone => reserved_borrow alpha tau = bottom
 // DONE: use full names instead of abbreviations (Shr -> Shared, Brw -> Borrow, etc.)
 
+#warning[TODO: we need transitivity of subtyping]
+
 *Definition (type equivalence):* $Gamma tack.r tau_1 equiv tau_2 ::= Gamma tack.r tau_1 <= tau_2 and Gamma tack.r tau_2 <= tau_1$.
 
 #warning[Double-check the inequality between current types in the Subtype-MutableBorrow rule: I think it's fine to have an inequality about the current type, and it's actually quite important to make the type-system usable, but I'm not sure how to justify that. Also double-check the loan rules (Subtype-MutableLoan, Subtype-SharedLoan): I think the inequalities are reversed with regards to the borrow rules.]
@@ -34,8 +36,8 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     [],
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r beta <= alpha quad Gamma tack.r tau_1' = tau_1 quad Gamma tack.r tau_2 <= tau_2'$,
-      $Gamma tack.r #tmutb($alpha$, $tau_1$, $tau_2$) <= #tmutb($beta$, $tau_1'$, $tau_2'$)$,
+      $Gamma tack.r beta <= alpha quad Gamma tack.r tau_"promise"' = tau_"promise" quad Gamma tack.r tau_"cur" <= tau_"cur"'$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"promise"$, $tau_"cur"$) <= #tmutb($beta$, $tau_"promise"'$, $tau_"cur"'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
@@ -44,7 +46,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau' quad Gamma tack.r tau' <= tau$,
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -124,12 +126,20 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 
 Whenever we assign to a value, we must make sure that we do not update its type. For instance, we must make sure that we do not assign a `u32` to a `bool`. So in theory we should check that the value type $tau$ we assign to a place is a subtype of the type of that place.
 
+TODO: detail this example:
+```rust
+let x : u32 = 0;
+let y : u32 = 1;
+let p : &'_ mut u32 = &mut x;
+p     : &'_ mut u32 = &mut y;
+```
+
 However this causes issues with borrows and lifetimes. Consider the following example:
 ```rust
-let x = 0;
-let y = 1;
-let p = &mut x;
-let pp = &mut p;
+let x : u32 = 0;
+let y : u32 = 1;
+let p : &'_ mut u32 = &mut x;
+let pp : &'_ mut (&'_ mut u32) = &mut p;
 *pp = &mut y;
 assert!(x == 0);
 assert!(**pp == 1);
@@ -141,6 +151,17 @@ Our solution is as follows: in practice in the code above the types of the binde
 Something else important to mention is that the type of a place can mention non-erased lifetimes (that is, lifetimes bound in the function signature). In this situation, the fact that we enforce a subtyping relation is good, because the user will expect the lifetimes to be unified.
 
 For this to work we need add rules about erased lifetimes in the lifetime constraint judgement (see @fig-lifetime-erased).
+
+TODO: detail this example:
+```rust
+fn f<'a>(x : Adt<'a>) {
+  let y : &'_ mut Adt<'a> = &mut x;
+}
+
+fn g<'a>(x : &'a mut u32, y : u32) {
+  x : &'a mut u32 = &mut y; // We forbid this, though it is actually sound
+}
+```
 
 #v(1em)
 
