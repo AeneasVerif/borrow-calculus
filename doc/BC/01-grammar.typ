@@ -25,7 +25,9 @@ $
   #lstatic "static lifetime"
 $
 
-#todo[add bottom and reserved (for reserved: we will have reserved borrows and reserved loans, that are guarded by a lifetime).]
+#todo[add bottom and reserved (for reserved: we will have reserved borrows and reserved loans, that are guarded by a lifetime). Also: update the evaluation of operands (no reserved borrow/loan is allowed in the rhs). Also: not allowed to overwrite a reserved loan.]
+
+#todo[assign mutable borrow to mutable borrow, and assign inside mutable borrow: lifetime constraints]
 
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 The types specific to our system:

@@ -126,21 +126,29 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 
 Whenever we assign to a value, we must make sure that we do not update its type. For instance, we must make sure that we do not assign a `u32` to a `bool`. So in theory we should check that the value type $tau$ we assign to a place is a subtype of the type of that place.
 
-#todo[detail this example:
+#todo[examples below: we will need extremely general rules that basically allow writing anything to anywhere *as long as the types are compatible* (that is: they essentially have the same layout). This means the lifetime constraints will not be enforced upon assigning (as with rustc's borrow checker) but when ending borrows. This will appear when: ending borrows of course, and in the "forgettable" predicate (when we "forget" a value we override - technically, this happens when assigning, but this doesn't come from a unification of a value with the type of its destination).]
+
+However this causes issues with borrows and lifetimes. Consider the following example:
+
 ```rust
 let x : u32 = 0;
 let y : u32 = 1;
 let p : &'_ mut u32 = &mut x;
-p     : &'_ mut u32 = &mut y; // TODO: don't unify lifetimes
-```]
+// x -> mut_loan alpha u32
+// y -> u32
+// p -> mut_borrow alpha (u32|u32)
+p     : &'_ mut u32 = &mut y; // We *mustn't* unify the lifetimes
+// x -> mut_loan alpha u32
+// y -> mut_loan beta u32
+// p -> mut_borrow beta (u32|u32)
+```
 
-However this causes issues with borrows and lifetimes. Consider the following example:
 ```rust
 let x : u32 = 0;
 let y : u32 = 1;
 let p : &'_ mut u32 = &mut x;
 let pp : &'_ mut (&'_ mut u32) = &mut p;
-*pp = &mut y; // TODO: don't unify lifetimes
+*pp = &mut y; // We *mustn't* unify the lifetimes
 assert!(x == 0);
 assert!(**pp == 1);
 ```
