@@ -38,6 +38,35 @@ The types specific to our system:
 #todo[update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
 For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.]
 
+#todo[Shared borrows actually also need to have both a promised and a current value because of reborrows.
+
+The reason is the following:
+```rust
+struct F<'a>(&'a u32);
+
+fn get_inner<'a, 'b>(x : &'a F<'b>) -> &'b u32 {
+    &x.0
+}
+
+fn test<'a>(mut x : F<'a>) {
+    let inner = get_inner(&x);
+    // x internally hides a loan (after we ended the outer borrow)
+    let p = &mut x;
+    assert!(*inner == 0);
+}
+```
+
+We can not end a share borrow if it directly contains a loan (we must enforce lifetime constraints).
+Otherwise we forget some loans. In other words, in the current version of Rust's type system, in
+#tshrb($alpha$, $#tshrl($beta$, $tau$)$)), we need to end the loan $beta$ before ending the borrow $alpha$, because otherwise we might forget a reborrow.
+
+If we want the type system to be general enough to support self-referential types, we will need a promised value for shared borrows (not only mutable borrows) so that we know which loans we need to end or not upon ending a borrow.
+]
+
+#todo[We need two versions of the type system. A general version where *both* mutable borrows and shared borrows have a promised/current value. We will need this to properly support extensions like self-referential types. A restricted version where we do not have promised/current values (because the promised value can be deduced from the current value - we simply remove loans for instance) and that corresponds to the current version of Rust's type system.]
+
+#todo[general explanations about why we need borrows to have both a promised value and a current value]
+
 *Statements:*
 $
   s ::=& &"               "& "statement" \
@@ -111,6 +140,8 @@ $
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
     && "(potentially copyable) type declaration" \
 $
+
+#todo[remove the copy annotation to type declarations (let's not reason about traits - they are an orthogonal problem)]
 
 *Crate:*
 $

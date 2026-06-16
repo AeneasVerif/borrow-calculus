@@ -19,7 +19,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 
 *Definition (type equivalence):* $Gamma tack.r tau_1 equiv tau_2 ::= Gamma tack.r tau_1 <= tau_2 and Gamma tack.r tau_2 <= tau_1$.
 
-#warning[Double-check the inequality between current types in the Subtype-MutableBorrow rule: I think it's fine to have an inequality about the current type, and it's actually quite important to make the type-system usable, but I'm not sure how to justify that. Also double-check the loan rules (Subtype-MutableLoan, Subtype-SharedLoan): I think the inequalities are reversed with regards to the borrow rules.]
+#warning[Double-check the inequality between current types in the Subtype-MutableBorrow rule: I think it's fine to have an inequality about the current type, and it's actually quite important to have it if we want make the type-system usable, but I'm not sure how to justify that. Also double-check the loan rules (Subtype-MutableLoan, Subtype-SharedLoan): I think the inequalities are reversed with regards to the borrow rules.]
 
 #warning[Add Subtype-Cons-Adt rule (that includes lifetime constraints)]
 
@@ -126,13 +126,13 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
 
 Whenever we assign to a value, we must make sure that we do not update its type. For instance, we must make sure that we do not assign a `u32` to a `bool`. So in theory we should check that the value type $tau$ we assign to a place is a subtype of the type of that place.
 
-TODO: detail this example:
+#todo[detail this example:
 ```rust
 let x : u32 = 0;
 let y : u32 = 1;
 let p : &'_ mut u32 = &mut x;
-p     : &'_ mut u32 = &mut y;
-```
+p     : &'_ mut u32 = &mut y; // TODO: don't unify lifetimes
+```]
 
 However this causes issues with borrows and lifetimes. Consider the following example:
 ```rust
@@ -140,11 +140,13 @@ let x : u32 = 0;
 let y : u32 = 1;
 let p : &'_ mut u32 = &mut x;
 let pp : &'_ mut (&'_ mut u32) = &mut p;
-*pp = &mut y;
+*pp = &mut y; // TODO: don't unify lifetimes
 assert!(x == 0);
 assert!(**pp == 1);
 ```
 If we enforce that `&mut y` is a subtype of `*pp` when evaluating the assignment, then the lifetimes of the borrows of `x` and `y` get unified, meaning that when retrieving access to `x` we need to end `pp`: the code doesn't borrow-check while `rustc` successfully validates this code.
+
+#todo[show example above with environments]
 
 Our solution is as follows: in practice in the code above the types of the binders `p` and `pp` use erased lifetimes (`pp : &'_ mut &'_ mut u32`). In our semantics, we say that erased lifetimes allow doing a _strong update_ of the binder (i.e., modifying the type of the binder itself — not the type it maps to which is, in a sense, a value): when writing to a place whose type contains erased lifetimes, what we intuitively do is introduce fresh lifetimes for the erased lifetimes, then do unification (because of subtyping). Because the lifetimes are fresh, no constraints are actually introduced. As there is no point in tracking these lifetimes (they do not introduce constraints), we simply keep them as always erased. This allows us to accept the example above.
 
@@ -152,7 +154,7 @@ Something else important to mention is that the type of a place can mention non-
 
 For this to work we need add rules about erased lifetimes in the lifetime constraint judgement (see @fig-lifetime-erased).
 
-TODO: detail this example:
+#todo[detail this example:
 ```rust
 fn f<'a>(x : Adt<'a>) {
   let y : &'_ mut Adt<'a> = &mut x;
@@ -161,7 +163,7 @@ fn f<'a>(x : Adt<'a>) {
 fn g<'a>(x : &'a mut u32, y : u32) {
   x : &'a mut u32 = &mut y; // We forbid this, though it is actually sound
 }
-```
+```]
 
 #v(1em)
 
