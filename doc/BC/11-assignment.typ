@@ -12,7 +12,7 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
 + Write $tau_"rv"$ at path $pi_"dest"$ in $Omega_1$, producing the final environment $Omega_2$.
 
 #warning[there misses two subtyping premises]
-#warning[writing to bottom is an issue. See example below:]
+#warning[writing to bottom is an issue. See example below (we can solve this with the compatibility rules):]
 
 ```rust
 x = true;
