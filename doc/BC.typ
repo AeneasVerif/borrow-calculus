@@ -14,6 +14,9 @@
 
 #import "helpers.typ": *
 
+#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus])
+
+#include "BC/00-examples.typ"
 #include "BC/01-grammar.typ"
 #include "BC/02-environments.typ"
 #include "BC/03-lifetimes.typ"

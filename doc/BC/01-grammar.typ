@@ -1,5 +1,4 @@
 #import "../helpers.typ": *
-#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus])
 = Grammar
 
 *Types:*
