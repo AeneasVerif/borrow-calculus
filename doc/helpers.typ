@@ -36,6 +36,24 @@
   text(orange.darken(20%), weight: "bold")[🔧 #body]
 )
 
+/// Blue remark box for noteworthy observations.
+#let remark(body) = block(
+  fill: rgb("#e0e8ff"),
+  inset: 0.8em,
+  radius: 4pt,
+  width: 100%,
+  text(blue.darken(10%), weight: "bold")[💬 #body]
+)
+
+/// Green info box for informational notes.
+#let info(body) = block(
+  fill: rgb("#e0f5e0"),
+  inset: 0.8em,
+  radius: 4pt,
+  width: 100%,
+  text(green.darken(20%), weight: "bold")[ℹ #body]
+)
+
 /// Render a keyword in code style.
 /// Use inside math mode: $#kw("keyword")$
 #let kw(s) = raw(s)
