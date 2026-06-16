@@ -25,6 +25,8 @@ $
   #lstatic "static lifetime"
 $
 
+#todo[add bottom and reserved (for reserved: we will have reserved borrows and reserved loans, that are guarded by a lifetime).]
+
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 The types specific to our system:
 - #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"actual"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.

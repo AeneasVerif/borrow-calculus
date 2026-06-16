@@ -1,20 +1,40 @@
 #import "../helpers.typ": *
 === Compatibility
 
-// TODO: define the compatibility rule. This one essentially checks that types
-// are equivalent modulo erasing lifetimes (i.e., we compare the types but
-// ignore lifetimes because those do not have an effect on the size of the
-// compiled type). There is one subtlety: a constructor is compatible with an
-// ADT if the ADT can expand to a constructor (i.e., in order to prove
-// cons ≲ ADT we need to substitute the parameters of the ADT on the proper
-// constructor, under the assumption that the constructor is for this ADT,
-// then continue the comparison from there).
-
 #todo[I don't like this compatibility predicate, but we need something like this to allow writing, e.g., a mutable borrow for alpha to a local containing a mutable borrow for beta, while forbidding, e.g., writing a bool to a u32. Similarly, we need it to control writing to $bot$ (we can write any value to $bot$, which means we could move a value from a place then write to this place to turn, e.g., a u32 into a bool).
 
-A possibility I considered was to find a way of expressing it in terms of subtyping (by taking into account the erased lifetimes). This works with lifetimes, but there remains the issue of $bot$.]
+A possibility I considered was to find a way of expressing it in terms of subtyping (by taking into account the erased lifetimes). This works with lifetimes, but there remains the issue of $bot$.
 
-Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memory layout, ignoring lifetimes. There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
+My expectation is that the compatibility premise in the assignment rule will only be
+necessary in the proof that models the heap (as long as we don't talk about the heap and
+value sizes, there is no need for the compatibility predicate).]
+
+Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memory layout, ignoring lifetimes. We need this to assess whether we're allowing to write a value to a place
+(we must not be able to change a place from, e.g., a bool into a u32). There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
+
+*Example:* writing to a bottom value.
+
+
+```rust
+// We "transmute" x from bool to u32
+x = true;
+// x : bool -> bool
+drop(x);
+// x -> bot
+x : u32 = 3; // u32 <= bot !
+// x -> u32
+
+// We "transmute" x from &mut bool to &mut u32
+// x : &mut (bot|true)
+drop(*x);
+// x : &mut (bot|bot)
+*x = 3;
+// x : &mut (bot(bool)|u32)
+drop(*x);
+// x : &mut (bot|bot)
+end(x);
+// x : bot
+```
 
 #figure(
   grid(
@@ -38,7 +58,7 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
-      $tau_1 lt.tilde tau_1' quad tau_2 lt.tilde tau_2'$,
+      $tau_1 lt.tilde tau_1'$,
       $#tmutb($alpha$, $tau_1$, $tau_2$) lt.tilde #tmutb($beta$, $tau_1'$, $tau_2'$)$,
     ) $,
     $ #nrule(
@@ -81,3 +101,8 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
   ),
   caption: [Compatibility rules],
 )
+
+#remark[Rule Compat-MutableBorrow does not constrains $tau_2$ and $tau'_2$. This is on purpose.]
+
+#todo[a loan is compatible with a non-loan value (and vice-versa)]
+#todo[bottom compatibility]
