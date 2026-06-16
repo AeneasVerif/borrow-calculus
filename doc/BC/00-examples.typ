@@ -24,6 +24,12 @@ When relevant, we explain the additional constraints that need to be introduced 
 
 == Mutable iterator example
 
+== ADTs with lifetimes
+
+TODO: well-formedness of the lifetime constraints
+
+== Move under a borrow and unwinding
+
 == Self-referential types
 
 ```rust
