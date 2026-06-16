@@ -29,7 +29,7 @@ Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by fol
     $ #nrule(
       name: [Proj-Deref-SharedBorrow],
       $Gamma tack.r tau[P] : tau'$,
-      $Gamma tack.r (#tshrb($alpha$, $tau$))[* :: P] : tau'$,
+      $Gamma tack.r (#stshrb($alpha$, $tau$))[* :: P] : tau'$,
     ) $,
     $ #nrule(
       name: [Proj-Deref-Box],

@@ -164,7 +164,7 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Read-Deref-SharedBorrow],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($#tshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
+      $#jreadty($#stshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-Deref-Box],
@@ -212,7 +212,7 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Write-Deref-SharedBorrow],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
-      $#jwritety($(#tshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#tshrb[$rho$][$tau''$]$)$,
+      $#jwritety($(#stshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#stshrb[$rho$][$tau''$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

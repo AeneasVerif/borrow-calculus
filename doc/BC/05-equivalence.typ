@@ -42,7 +42,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     $ #nrule(
       name: [Subtype-SharedBorrow],
       $Gamma tack.r beta <= alpha quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) <= #stshrb($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
@@ -67,7 +67,7 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     $ #nrule(
       name: [Subtype-Bot],
       $"no loan, borrow" in tau$,
-      $Gamma tack.r tau <= #tbot$,
+      $Gamma tack.r tau <= #stbot$,
     ) $,
     $ #nrule(
       name: [Subtype-Adt],
@@ -92,17 +92,17 @@ Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifeti
     $ #nrule(
       name: [EquivType-Dead-MutableBorrow],
       $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tmutb($alpha$, $tau_0$, $tau_1$) equiv #tbot$,
+      $Gamma tack.r #tmutb($alpha$, $tau_0$, $tau_1$) equiv #stbot$,
     ) $,
     $ #nrule(
       name: [EquivType-Dead-SharedBorrow],
       $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tbot$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) equiv #stbot$,
     ) $,
     $ #nrule(
       name: [EquivType-Dead-ReservedBorrow],
       $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tresb($alpha$, $tau$) equiv #tbot$,
+      $Gamma tack.r #tresb($alpha$, $tau$) equiv #stbot$,
     ) $,
   ),
   caption: [Equivalence and subtyping rules (definitions)],
@@ -208,7 +208,7 @@ fn g<'a>(x : &'a mut u32, y : u32) {
     $ #nrule(
       name: [EquivType-SharedBorrow],
       $Gamma tack.r alpha = beta quad Gamma tack.r tau equiv tau'$,
-      $Gamma tack.r #tshrb($alpha$, $tau$) equiv #tshrb($beta$, $tau'$)$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) equiv #stshrb($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [EquivType-MutableLoan],

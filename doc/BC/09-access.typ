@@ -47,7 +47,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
       $#jaccessp($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
-      $#jaccessp($#tshrb[$rho$][$tau$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
+      $#jaccessp($#stshrb[$rho$][$tau$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

@@ -25,13 +25,13 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
       name: [Rv-SharedBorrow-Fresh-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Gamma union {alpha}$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau$]$, $Gamma$, $Omega$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Gamma$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -89,14 +89,14 @@ Note that operands are also rvalues. We only show an excerpt of the rules for un
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau'$]$, $Gamma union {alpha}$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
       $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau'$]$, $Gamma$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

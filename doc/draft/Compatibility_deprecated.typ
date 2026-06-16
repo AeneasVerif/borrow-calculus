@@ -41,7 +41,7 @@ Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memor
     $ #nrule(
       name: [Compat-SharedBorrow],
       $tau lt.tilde tau'$,
-      $#tshrb($alpha$, $tau$) lt.tilde #tshrb($beta$, $tau'$)$,
+      $#stshrb($alpha$, $tau$) lt.tilde #stshrb($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Compat-Box],

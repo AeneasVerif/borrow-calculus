@@ -38,7 +38,7 @@ We define the $#pcopy($tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copy-SharedBorrow],
       $$,
-      $#pcopy($#tshrb($alpha$, $tau$)$)$,
+      $#pcopy($#stshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
@@ -68,7 +68,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 
 *Definition ($#box[#raw("is_loan")]$):* $#pisloan($tau$) ::= exists alpha, tau', tau = #tmutl($alpha$, $tau'$) or tau = #tshrl($alpha$, $tau'$)$.
 
-*Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #tshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.
+*Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #stshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.
 
 *Definition ($#box[#raw("is_box")]$):* $#pisbox($tau$) ::= exists tau', tau = #tbox($tau'$)$.
 

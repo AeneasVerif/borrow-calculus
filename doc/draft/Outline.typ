@@ -24,7 +24,7 @@
 // "Simple" mutable borrow
 #let stmutb(l, t) = $\&#l #raw("mut") #t$
 #let tmutb(l, promise, actual) = $\&#l #raw("mut") (#promise|#actual)$
-#let tshrb(l, t) = $\&#l #raw("shr") #t$
+#let stshrb(l, t) = $\&#l #raw("shr") #t$
 #let tbrw(l, t) = $\&#l {#raw("shr"),#raw("mut")} #t$
 #let tmutl(l, t) = $\^#l #raw("mut") #t$
 #let tshrl(l, t) = $\^#l #raw("shr") #t$
@@ -32,7 +32,7 @@
 #let tbox(t) = $#raw("Box") #t$
 #let tadt(l, t) = $#raw("Adt")<#l, #t>$
 #let tcons(t) = $#raw("Cons") #t$
-#let tbot = $bot$
+#let stbot = $bot$
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic. This lifetime doesn't have a treatment different from other lifetimes at the exception that:
 - we start the execution with #lfrozen(lstatic) in the lifetime context, meaning we can never end it
@@ -48,13 +48,13 @@ $
     & a, b, ... && "type variables" \
     & (arrow(tau)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$) && "mutable borrow" \
-    & #tshrb($alpha$, $tau$) && "shared borrow" \
+    & #stshrb($alpha$, $tau$) && "shared borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$overline(alpha)$][$overline(tau)$] && "ADT" \
     & #raw("fn")<overline(alpha),overline(tau)>(overline(tau)) arrow.r tau && "arrow type" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
-    & #tbot && "bottom (invalid) value"\
+    & #stbot && "bottom (invalid) value"\
     & #tcons($overline(tau)$) && "ADT constructor" \
 $
 where:
@@ -70,7 +70,7 @@ The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $ta
 What really makes our type system special is the types for loans, bottom, and for ADT constructors:
 - #tmutl($alpha$, $tau$) states that the place (or value?) is mutably loaned for lifetime $alpha$ and that we will get access to a value of type $tau$ upon ending the loan.
 - #tshrl($alpha$, $tau$): similarly, this represents a shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
-- #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
+- #stbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
 - #tcons($overline(tau)$): constructor application. We need this in addition to #tadt[$overline(alpha)$][$overline(tau)$] to properly handle projections.
 
 We do not model traits, that we see as an orthogonal problem.
@@ -107,7 +107,7 @@ $
   &p arrow #stmutb($alpha$, stmutb($beta_0$,tu32)) \
   &#raw("*p = move x") \
   & beta_0 <= beta_1 \
-  &x arrow #tbot \
+  &x arrow #stbot \
   &p arrow #stmutb($alpha$, stmutb($beta_0$,tu32)) \
 $
 

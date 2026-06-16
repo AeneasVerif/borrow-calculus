@@ -84,8 +84,11 @@
 /// Mutable borrow with promise/actual: &α mut (τ_promise | τ_actual)
 #let tmutb(l, promise, actual) = $\&#l #kmut (#promise | #actual)$
 
-/// Shared borrow: &α shr τ
-#let tshrb(l, t) = $\&#l thin #t$
+/// Simple shared borrow: &α shr τ
+#let stshrb(l, t) = $\&#l thin #t$
+
+/// Shared borrow with promise/actual: &α (τ_promise | τ_actual)
+#let tshrb(l, promise, actual) = $\&#l (#promise | #actual)$
 
 /// Reserved borrow: &α res τ
 #let tresb(l, t) = $\&#l #kw("res") #t$
@@ -105,8 +108,11 @@
 /// Boxed type: Box τ
 #let tbox(t) = $#kw("Box") #t$
 
-/// Bottom (invalid) value type
-#let tbot = $bot$
+/// Simple bottom (invalid) value type
+#let stbot = $bot$
+
+/// Boxed type: bottom(τ)
+#let tbot(t) = $bot(#t)$
 
 /// Frozen lifetime: frozen(α)
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$

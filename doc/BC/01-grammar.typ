@@ -8,14 +8,14 @@ $
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
-    & #tshrb($alpha$, $tau$) && "shared borrow" \
+    & #stshrb($alpha$, $tau$) && "shared borrow" \
     & #tresb($alpha$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($#ov($tau$)$) && "ADT constructor" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
-    & #tbot && "bottom (invalid) value" \
+    & #stbot && "bottom (invalid) value" \
 $
 where:
 $
@@ -33,7 +33,7 @@ The types specific to our system:
 - #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"actual"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
 - #tmutl($alpha$, $tau$): mutable loan. The place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
 - #tshrl($alpha$, $tau$): shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
-- #tbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
+- #stbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
 - #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
 *Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
@@ -61,7 +61,7 @@ fn test<'a>(mut x : F<'a>) {
 
 We can not end a share borrow if it directly contains a loan (we must enforce lifetime constraints).
 Otherwise we forget some loans. In other words, in the current version of Rust's type system, in
-#tshrb($alpha$, $#tshrl($beta$, $tau$)$)), we need to end the loan $beta$ before ending the borrow $alpha$, because otherwise we might forget a reborrow.
+#stshrb($alpha$, $#tshrl($beta$, $tau$)$)), we need to end the loan $beta$ before ending the borrow $alpha$, because otherwise we might forget a reborrow.
 
 If we want the type system to be general enough to support self-referential types, we will need a promised value for shared borrows (not only mutable borrows) so that we know which loans we need to end or not upon ending a borrow.
 ]

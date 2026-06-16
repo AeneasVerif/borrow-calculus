@@ -101,7 +101,7 @@ p = move q;
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $forall beta in Lambda. quad Gamma tack.r beta <= alpha quad quad #jforget($(Gamma without {alpha}) union {#ldead($alpha$)}$, $Lambda union {alpha}$, $tau$)$,
-      $#jforget($Gamma$, $Lambda$, $#tshrb($alpha$, $tau$)$)$,
+      $#jforget($Gamma$, $Lambda$, $#stshrb($alpha$, $tau$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

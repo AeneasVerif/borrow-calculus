@@ -64,7 +64,7 @@ end(x);
     $ #nrule(
       name: [Compat-SharedBorrow],
       $tau lt.tilde tau'$,
-      $#tshrb($alpha$, $tau$) lt.tilde #tshrb($beta$, $tau'$)$,
+      $#stshrb($alpha$, $tau$) lt.tilde #stshrb($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Compat-Box],
