@@ -31,13 +31,36 @@
 
 #warning[This is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule (Forgettable-MutableBorrow) is the tricky one.]
 
-We define the judgement $#jforget($Gamma$, $Lambda$, $tau$)$, where $Lambda$ is a set of _outlived_ lifetimes. Intuitively, a type is forgettable if we can soundly forget a value of that type without violating the borrow-checking invariants. This is the important rule to overwrite values when performing an assignment: when doing so we have to make sure we do not forget lifetime constraints. The rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential types).
+We define the judgement $#jforget($Gamma$, $Lambda$, $tau$)$, where $Lambda$ is a set of _outlived_ lifetimes. Intuitively, a type is forgettable if we can soundly forget a value of that type without violating the borrow-checking invariants. This is the important rule we use when overwriting values in assignment evaluation: when doing so we have to make sure we do not forget lifetime constraints. The rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential types).
+
+**Example:**
+```rust
+let mut x = 0;
+let mut p = &mut x;
+// x -> mut_loan alpha u32
+// p -> mut_borrow alpha (u32|u32)
+
+let q = &mut (*p);
+// x -> mut_loan alpha u32
+// p -> mut_borrow alpha (u32|mut_loan beta u32)
+// q -> mut_borrow beta (u32|u32)
+
+p = move q;
+// x -> mut_loan alpha u32
+// p -> mut_borrow beta (u32|u32)
+// q -> bottom
+// We must remember that: beta < alpha
+// This constraint is introduced by the fact that upon overriding
+// `mut_borrow alpha (u32|mut_loan beta u32)`, this value must be forgettable.
+// In other words, forgettable assesses that we have enough lifetime constraints
+// in the context to subsume the constraints naturally implied by the structure
+// of values like `mut_borrow alpha (u32|mut_loan beta u32)` (in this specific case,
+// we must end beta before ending alpha).
+```
 
 #warning[Does Forgettable-SharedBorrow really work? (the conditional subtyping between $tau_1$ and $tau_0$)]
 
 #warning[What happens if we use nested borrows with the same lifetime (there might be an issue in reorg): mut_borrow alpha (mut_borrow alpha tau)]
-
-#warning[explain how the forgettable will be used: we must reorganize the context to add the proper constraints _before_ doing an assignment so that the forgettable predicate holds. Use mut borrow of mut loan as an example.]
 
 #figure(
   grid(

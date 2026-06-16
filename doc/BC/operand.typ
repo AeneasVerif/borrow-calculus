@@ -57,18 +57,12 @@ We define the $#pcopy($tau$)$ predicate for _copyable_ types.
 where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), ...).
 
 === Moveable and Assignable
-// DONE: Define a moveable predicate. A value can be moved if it does not contain "outer loans" in the following sense:
-// - forall pi, if tau[pi] is a loan, then there exists a strict prefix pi' of pi s.t.: tau[pi] is a borrow or a box.
-//   This means that a value can be moved if loans only appear behind a pointer indirection.
-//   Add a comment stating that to properly handle ADTs we will need information about the way they use their signature (in particular, is a type parameter used behind a box/borrow) but for now we don't do it for the purpose of simplicity.
-// DONE: define an assignable predicate. A value tau can be assigned to (i.e., overwritten) if it satisfies assignable(tau). The definition:
-// - forall pi, if tau[pi] is a loan, then there exists a strict prefix pi' of pi s.t.: tau[pi] is a borrow
-//   We need something stronger than moveable because intuitively if we overwrite a box we are allowed to drop it, meaning if this box contains a loan we need to end it first. Add a big red box saying that we will actually need to adjust that depending on how we handle the semantics of drops in the future.
 
-// DONE: the formal definition of "pi' is strict prefix of pi" is: exists pi'', pi'' <> [] /\ pi = pi' ++ pi''
-// DONE: introduce a predicate is_borrow: is_borrow(tau) <-> tau = mut_borrow ... \/ tau = shared_borrow ...
-// DONE: similarly, introduce a predicate is_box
-// DONE: use these predicates in the definitions below
+A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear behind a pointer indirection (a borrow _or_ a box).
+
+A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
+
+#todo[Make sure this is consistent with promised and current values]
 
 *Definition (strict prefix):* $#pstrict_prefix($pi'$, $pi$) ::= exists pi'', pi'' eq.not #pempty and pi = pi' #pconcat pi''$.
 
@@ -80,13 +74,9 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
 
 *Definition (moveable):* $#pmoveable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and (#pisborrow($tau[pi']$) or #pisbox($tau[pi']$))$.
 
-A type is moveable if all loans appear behind a pointer indirection (a borrow or a box).
-
 Note: to properly handle ADTs, we would need information about the way they use their type parameters (in particular, whether a type parameter is used behind a box or borrow). For simplicity, we do not model this here.
 
 *Definition (assignable):* $#passignable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and #pisborrow($tau[pi']$)$.
-
-A type is assignable (i.e., can be overwritten) if all loans appear behind a borrow (not a box). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
 #warning[The assignable predicate will need to be adjusted depending on how we handle the semantics of drops in the future.]
 
