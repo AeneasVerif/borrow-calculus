@@ -8,9 +8,15 @@ This section introduces minimal examples that illustrate subtle cases of the sem
 We design the type system to be permissive: we want to allow more. We introduced some of the heaviest design choices to allow self-referential types and new reference types like `&own T`.
 When relevant, we explain the additional constraints that need to be introduced to match the behavior of rustc's borrow-checker.
 
+== Conventions
+
+As we define a type system through a symbolic evaluation we will use the terms "type" and "value" interchangeably.
+
+#todo[in the lifetime constraints, should we use $<=$ instead of the < symbol? That would probably make the meaning clearer. ]
+
 == Mutable (re-)borrows
 
-Mutable borrows carry two types: the type we *promise* to give back, and the current type. Mutable loans only carry the type that we will get back when the loan ends.
+Mutable borrows carry two types: the type we *promise* to give back, and the type currently held. Mutable loans only carry the type that we will get back when the loan ends.
 
 ```rust
 let mut x = 0;
@@ -36,7 +42,7 @@ For convenience, we will omit the promised value when the promised and current v
 #info[Why do we need to keep track of *two* types in mutable borrows? There are two reasons.
 
 1. *Self-referential types*.
-Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment then necessarily we must end $beta$ before ending $alpha$. Self-referential types turn loans into first-class types: it then becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced by each borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types - see below).
+Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment then necessarily we must end $beta$ before ending $alpha$. Self-referential types turn loans into first-class types: it then becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced upon ending a borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types - see below).
 
 2. *New reference types*.
 We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #link(<sec-new-reference-types>)[_New reference types_] section.
@@ -65,8 +71,13 @@ In the final environment, we get that ending `'a` requires ending `'b` first to 
 Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrb(alpha, tau, tau)$).
 
 #info[
-Similarly to mutable borrows, removing support for self-referential types removes the need for the promised types.
+Same as with mutable borrows: removing support for self-referential types removes the need for promised types.
 ]
+
+== Ending borrows and loans
+
+- TODO: we first end a lifetime, this requires looking at all borrows in the context
+- TODO: subtyping
 
 == Assignments: subtyping
 
@@ -75,7 +86,7 @@ Similarly to mutable borrows, removing support for self-referential types remove
 - TODO: explain what happens if we simplify the type system to not have promised/current values
 
 #info[*Relaxing the subtyping constraints.*
-It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other below. Currently we have:
+It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other in the final environment of the example below. Currently we have:
 
 ```rust
 let mut x = 0;
@@ -93,10 +104,10 @@ p = &mut y;
 // 'a < 'b -- because we enforce: &'b mut (u32|u32) <: &'a mut (u32|u32)
 ```
 
-It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only look at the layout: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a < 'b` constraint. At this stage, it doesn't seem to give us additional expressivity (`'b < 'a` would be problematic, but `'a < 'b` seems fine) which is why I keep things simple.
+It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only require the layouts to be the same: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a < 'b` constraint. At this stage, it doesn't seem to provide additional expressivity (`'b < 'a` would be problematic, but `'a < 'b` seems fine) which is why I keep things simple.
 ]
 
-== Assignments: forgettable judgement
+== Assignments: outer loans
 
 We are not allowed to override a value that contains outer loans (that is, loans that are not themselves inside borrows):
 
@@ -113,6 +124,8 @@ x = 1;
 //
 // We can now perform the assignment (which leaves the environment unchanged).
 ```
+
+== Assignments: forgettable judgement
 
 Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints to the context.
 
@@ -150,7 +163,7 @@ It works the following way:
   subsumed by the constraints (of the shape 'a < 'b) explicitly registered in this environment.
   In practice this means that one must add all required lifetime constraints to the environments
   before evaluating an assignment (that is, before even evaluating the rhs) so that the value that
-  gets overriden is forgettable.
+  gets overriden is forgettable (note that LLBC works the same way: we reorganize before evaluating statements).
 
 The forgettable judgement requires recursively exploring the value and checking that, for every borrow, the current value is a subtype of the promised value *under the assumption that the borrow has ended*. This allows us to ensure that the contract between the promised value and current value holds at the (exact) time we end the borrow.
 
@@ -221,16 +234,19 @@ fn new() -> S {
   //  s1 : &'a mut [u32],
   //  s2 : &'a mut [u32] }
 
-  // After reorganisation to match the output type (note that we don't need to introduce a fresh
-  // lifetime 'b, but we do for the purpose of showing the general case):
+  // After reorganisation to match the output type (note that we don't
+  // need to introduce a fresh  lifetime 'b, but we do for the purpose
+  // of showing the general case):
   // s -> S'b
   // 'b = 'a
   //
-  // Note that the equality 'b = 'a comes from the fact that we have subtyping between *borrows* and *loans*:
+  // Note that the equality 'b = 'a comes from the fact that we have
+  // subtyping between *borrows* and *loans*:
   // - we need to have: &'a mut <: &'b mut, gives: 'a > 'b
   // - we need to have: mut_loan 'a <: mut_loan 'b, gives: 'a < 'b
-  // (I think we need all ADTs to be parameterized by an implicit 'self lifetime)
 }
+
+// TODO: do something that drops S
 ```
 
 == Borrow-checking a function
