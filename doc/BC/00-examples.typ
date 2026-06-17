@@ -1,7 +1,7 @@
 #import "../helpers.typ": *
 = Introductory examples
 
-This section introduces minimal examples that illustrate subtle cases of the semantics and justify the choices we make in the formalism. All notions we introduce here are informal; see the rest of the paper for a formal treatment.
+This section introduces minimal examples that illustrate subtle cases of the semantics and justify the choices we make in the formalism. All notions we introduce here are informal; see the rest of the document for a formal treatment.
 
 == Design Choices
 
@@ -31,6 +31,8 @@ In the example above, in the final environment we get:
 - `p2` mutably borrows a `u32` for `'b`
 - `p1` promises to give back a `u32` when `'a` ends, but has been reborrowed so it currently holds a `mut_loan 'b u32`. As ending a borrow requires the *current* value to be a sub-type of the *promised* value, recovering full access to `x` requires ending `'b` before ending `'a`.
 
+For convenience, we will omit the promised value when the promised and current values are equal (e.g., $stmutb(alpha, tau)$ is a shorthand for $tmutb(alpha, tau, tau)$).
+
 #info[Why do we need to keep track of *two* types in mutable borrows? There are two reasons.
 
 1. *Self-referential types*.
@@ -42,7 +44,37 @@ We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #lin
 *Remark:* If the goal is simply to implement a borrow checker that supports the current features of Rust then this is not necessary and the rules can be simplified (it should be relatively straightforward).
 ]
 
-#info[*Relaxing the unification.*
+== Shared (re-)borrows
+
+Shared borrows also have a promised type and a current type, for the same reasons as mutable borrows: self-referential types and reborrows.
+
+```rust
+let x = 0;
+let p0 = &x;
+// x  -> shared_loan 'a u32
+// p0 -> &'a (u32|u32)
+
+let p1 = &(*p0);
+// x  -> shared_loan 'a u32
+// p0 -> &'a (u32|shared_loan 'b u32)
+// p1 -> &'b (u32|u32)
+```
+
+In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`.
+
+Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrb(alpha, tau, tau)$).
+
+#info[
+Similarly to mutable borrows, removing support for self-referential types removes the need for the promised types.
+]
+
+== Assignments: subtyping
+
+- TODO: the need for subtyping
+- TODO: we look at the promised values, not the current values
+- TODO: explain what happens if we simplify the type system to not have promised/current values
+
+#info[*Relaxing the subtyping constraints.*
 It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other below. Currently we have:
 
 ```rust
@@ -64,29 +96,82 @@ p = &mut y;
 It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only look at the layout: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a < 'b` constraint. At this stage, it doesn't seem to give us additional expressivity (`'b < 'a` would be problematic, but `'a < 'b` seems fine) which is why I keep things simple.
 ]
 
-== Shared (re-)borrows
+== Assignments: forgettable judgement
 
-Shared borrows also have a promised type and a current type, for the same reasons as mutable borrows: self-referential types and reborrows.
+We are not allowed to override a value that contains outer loans (that is, loans that are not themselves inside borrows):
 
 ```rust
-let x = 0;
-let p0 = &x;
-// x  -> shared_loan 'a u32
-// p0 -> &'a (u32|u32)
+let mut x = 0;
+let p = &mut x;
+// x -> mut_loan 'a u32
+// p -> &'a mut u32
 
-let p1 = &(*p0);
-// x  -> shared_loan 'a u32
-// p0 -> &'a (u32|shared_loan 'b u32)
-// p1 -> &'b (u32|u32)
+x = 1;
+// We can not override `mut_loan 'a u32`, we need to end 'a first:
+// x -> u32
+// p -> bot
+//
+// We can now perform the assignment (which leaves the environment unchanged).
 ```
 
-In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`.
+Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints to the context.
 
-#info[
-Similarly to mutable borrows, removing support for self-referential types removes the need for the promised types.
-]
+```rust
+let mut x = 0;
+let mut p0 = &mut x;
+let p1 = &mut (*p);
+// x  -> mut_loan 'a u32
+// p0 -> &'a mut (u32|mut_loan 'b u32)
+// p1 -> &'b mut u32
 
-== Assignments and the forgettable judgement
+let mut y = 0;
+p0 = &mut y;
+// After evaluating the righ-hand side:
+// x  -> mut_loan 'a u32
+// p0 -> &'a mut (u32|mut_loan 'b u32)
+// p1 -> &'b mut u32
+// y  -> mut_loan 'c u32
+//
+// while the rvalue evaluated to:
+//   &'c mut u32
+//
+// There remains to perform the assignment to the destination place.
+```
+
+We now evaluate the assignment to the lvalue (i.e., `p0`).
+We can not simply override it, because we would forget that there is a borrow of lifetime
+$beta$ that reborrows a borrow of lifetime $alpha$: we need to introduce the constraint $beta < alpha$ in the context.
+
+It works the following way:
+- before doing an assignment (before even starting to evaluate the rhs), we are allowed to
+  reorganize the context to e.g., end loans and borrows, or add lifetime constraints.
+- when assigning to a place, the overwritten value mut be "forgettable", which essentially means
+  that the lifetime constraints *implied* by the presence of the value in the environment are
+  subsumed by the constraints (of the shape 'a < 'b) explicitly registered in this environment.
+  In practice this means that one must add all required lifetime constraints to the environments
+  before evaluating an assignment (that is, before even evaluating the rhs) so that the value that
+  gets overriden is forgettable.
+
+The forgettable judgement requires recursively exploring the value and checking that, for every borrow, the current value is a subtype of the promised value *under the assumption that the borrow has ended*. This allows us to ensure that the contract between the promised value and current value holds at the (exact) time we end the borrow.
+
+Going back to the example above, as we override value $tmutb(alpha, tuint32, tmutl(beta, tuint32))$, we must make sure that, under the condition $alpha$ ended, then $tmutl(beta, tuint32))$ is a subtype of $tuint32$. We will introduce the rules for subtyping later; all we need here is the following (intuitive) rules:
+- if $alpha$ is dead and $beta < alpha$ ($beta$ ends before $alpha$), then $beta$ is dead
+- if $beta$ is dead then $tmutl(beta, tuint32)$ is a subtype of (actually: is equivalent to) $tuint32$ (loans count for nothing after their corresponding lifetime ended)
+
+Based on these two rules, it is enough to add constraint $beta < alpha$ to the context before evaluating `p0 = &mut y`. Additionally, we also need $alpha < gamma$ to allow subtyping $stmutb(gamma, tuint32)$ as $stmutb(alpha, tuint32)$.
+
+*Self-reborrowing:* This example comes from the original Aeneas paper.
+
+```rust
+let mut x = 0;
+let mut p = &mut x;
+p = &mut (*p);
+
+// Because of subtyping and the forgettable judgement, we get:
+// x -> mut_loan 'a u32
+// p -> mut_borrow 'b u32
+// 'a = 'b
+```
 
 == Copy and shared borrows
 
