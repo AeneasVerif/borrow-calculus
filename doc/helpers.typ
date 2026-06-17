@@ -42,7 +42,7 @@
   inset: 0.8em,
   radius: 4pt,
   width: 100%,
-  text(blue.darken(10%), weight: "bold")[💬 #body]
+  text(blue.darken(10%))[💬 #body]
 )
 
 /// Green info box for informational notes.
@@ -51,7 +51,8 @@
   inset: 0.8em,
   radius: 4pt,
   width: 100%,
-  text(green.darken(20%), weight: "bold")[ℹ #body]
+  //text(green.darken(20%))[🌿 #body]
+  [🌿 #body]
 )
 
 /// Render a keyword in code style.
