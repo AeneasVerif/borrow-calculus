@@ -204,7 +204,12 @@ TODO: show both with promised types and simple types.
 
 TODO: well-formedness of the lifetime constraints
 
-== Move under a borrow and unwinding
+== Subtyping, equivalence and ADTs
+
+TODO: subtyping is mostly about lifetimes - there is a subtelty with ADT constructors.
+Intuitively, $stmutb(alpha, tau)$ is a subtype of $stmutb(beta, tau')$ if $alpha >= beta$ and $tau <-> tau'$, but the judgement is actually somewhat weaker because of ADTs and constructors: $stmutb(alpha, kw("None"))$ is a subtype of #stmutb($alpha$, kw("Option<u32>")) (while #kw("None") is not equivalent to #kw("Option<u32>")).
+
+== Move under a borrow, drops and unwinding
 
 == Self-referential types
 
@@ -250,6 +255,8 @@ fn new() -> S {
 ```
 
 == Borrow-checking a function
+
+== Closures and lifetime inference
 
 == New reference types <sec-new-reference-types>
 Our type system can express the following (cf #link("https://nadrieril.github.io/blog/2025/12/21/the-algebra-of-loans-in-rust.html")[this blog post]):
