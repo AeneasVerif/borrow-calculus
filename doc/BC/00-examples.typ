@@ -119,7 +119,7 @@ We thus end $beta$, then turn $tmutl(beta, tu32)$ into $tu32$, which in return a
 $
 &ldead(alpha), ldead(beta) \
 x &arrow.r.bar tu32 \
-p_1 &arrow.r.bar tbot(stmutb(alpha, tu32)) \
+p_1 &arrow.r.bar stbot \
 p_2 &arrow.r.bar tmutb(beta, tu32, tu32)
 $
 
@@ -128,13 +128,13 @@ The environment is still ill-formed because of `p2`! As $beta$ is already dead, 
 $
 &ldead(alpha), ldead(beta) \
 x &arrow.r.bar tu32 \
-p_1 &arrow.r.bar tbot(stmutb(alpha, tu32)) \
-p_2 &arrow.r.bar tbot(stmutb(beta, tu32))
+p_1 &arrow.r.bar stbot \
+p_2 &arrow.r.bar stbot
 $
 
 We can now end the reorganization phase and proceed with the evaluation of the assertion.
 
-#info[I considered a different design choice at one point: ending all the lifetimes we need to end at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation, which is why I chose it.]
+#info[I considered a different design choice at one point: ending all the lifetimes at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation, which is why I chose it.]
 
 == Subtyping (assignments)
 
@@ -143,7 +143,8 @@ We can now end the reorganization phase and proceed with the evaluation of the a
 - TODO: explain what happens if we simplify the type system to not have promised/current values
 
 #info[*Relaxing the subtyping constraints.*
-When performing an assignment TODO
+When assigning a value $tau$ to a place $p : tau'$ we actually do not need to check that $tau <: tau'$.
+We only need to check that the types are "compatible", e.g., we do not assign a $tu32$ to a $tbool$; this check does not require comparing lifetimes.
 It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other in the final environment of the example below. Currently we have:
 
 ```rust
@@ -159,10 +160,10 @@ p = &mut y;
 // x -> mut_loan 'a u32
 // y -> mut_loan 'b u32
 // p -> &'b mut (u32|u32)
-// 'a < 'b -- because we enforce: &'b mut (u32|u32) <: &'a mut (u32|u32)
+// 'a <= 'b -- because we enforce: &'b mut (u32|u32) <: &'a mut (u32|u32)
 ```
 
-It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only require the layouts to be the same: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a < 'b` constraint. At this stage, it doesn't seem to provide additional expressivity (`'b < 'a` would be problematic, but `'a < 'b` seems fine) which is why I keep things simple.
+It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only require the layouts to be the same: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a <= 'b` constraint. At this stage, it doesn't seem to provide additional expressivity (`'b <= 'a` would be problematic, but `'a <= 'b` seems fine) which is why I keep things simple.
 ]
 
 == Assignments: outer loans
