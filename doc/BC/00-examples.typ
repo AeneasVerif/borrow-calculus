@@ -12,7 +12,7 @@ When relevant, we explain the additional constraints that need to be introduced 
 
 As we define a type system through a symbolic evaluation we will use the terms "type" and "value" interchangeably.
 
-#todo[in the lifetime constraints, should we use $<=$ instead of the < symbol? That would probably make the meaning clearer. ]
+#todo[in the lifetime constraints, we should use $<=$ instead of the < symbol. ]
 
 == Mutable (re-)borrows
 
@@ -42,12 +42,13 @@ For convenience, we will omit the promised value when the promised and current v
 #info[Why do we need to keep track of *two* types in mutable borrows? There are two reasons.
 
 1. *Self-referential types*.
-Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment then necessarily we must end $beta$ before ending $alpha$. Self-referential types turn loans into first-class types: it then becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced upon ending a borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types - see below).
+Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment, then necessarily we must end $beta$ before ending $alpha$. As self-referential types turn loans into first-class types, it becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced upon ending a borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types).
 
 2. *New reference types*.
 We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #link(<sec-new-reference-types>)[_New reference types_] section.
 
-*Remark:* If the goal is simply to implement a borrow checker that supports the current features of Rust then this is not necessary and the rules can be simplified (it should be relatively straightforward).
+*Remark:* If the goal is simply to implement a borrow checker that supports the current features of Rust then this is definitely not necessary and the rules can be simplified (it should be relatively straightforward).
+A possibility is to use promised types for the mechanized formalism while having a simpler implementation.
 ]
 
 == Shared (re-)borrows

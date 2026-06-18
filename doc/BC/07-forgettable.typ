@@ -33,7 +33,7 @@
 
 We define the judgement $#jforget($Gamma$, $Lambda$, $tau$)$, where $Lambda$ is a set of _outlived_ lifetimes. Intuitively, a type is forgettable if we can soundly forget a value of that type without violating the borrow-checking invariants. This is the important rule we use when overwriting values in assignment evaluation: when doing so we have to make sure we do not forget lifetime constraints. The rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential types).
 
-**Example:**
+*Example:*
 ```rust
 let mut x = 0;
 let mut p = &mut x;
