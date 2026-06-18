@@ -75,7 +75,42 @@ Similarly to mutable borrows, we will omit the promised value when the promised 
 Same as with mutable borrows: removing support for self-referential types removes the need for promised types.
 ]
 
-== Ending borrows and loans
+== Ending lifetimes, borrows and loans
+
+Similarly to LLBC, before evaluating a statement we have a reorganization phase that allows modifying the lifetime context and ending borrows and loans. This means that we have to anticipate what needs to be ended before evaluating the statement. For instance, before evaluating `assert!(x == 0)` we have to preemptively end all mutable loans inside `x`. Similarly, before evaluating `*p = &mut x` we have to do the necessary reorganization to make sure we will be allowed to evaluate `&mut x` then write to `*p`. Contrary to LLBC, borrows do not have a unique identifier but are controled by lifetimes: ending a borrow requires ending its corresponding lifetime first.
+
+During a reorganization phase we are allowed to end as many lifetimes, borrows and loans as we want, one at a time, in the order we want. However, there is a global consistency check at the end of the phase: all borrows and loans remaining in the environment must have a lifetime that is live, and no live lifetime must be outlived by a dead lifetime. The reorganization phase has to be understood as something happening within a single instant: it must preserve the well-formedness of the environment *after the phase is over*, but the order of the reorganization operations within a phase does not really matter (morally they happen at the same time).
+
+*Example:*
+```rust
+let mut x = 0;
+let p1 = &mut x;
+let p2 = &mut (*p1);
+// x  -> mut_loan 'a u32
+// p1 -> &'a mut (u32|mut_loan 'b u32)
+// p1 -> &'b mut (u32|u32)
+
+// After reorganization:
+// x  -> mut_loan 'a u32
+// p1 -> &'a mut (u32|mut_loan 'b u32)
+// p1 -> &'b mut (u32|u32)
+
+// **Beginning of reorganization.**
+// We anticipate on the assert by ending the mut_loan in x.
+// We want to end `mut_loan 'a u32`: we first end `'a`, then
+// 
+
+assert!(x == 0);
+```
+
+In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tuint32)$.
+
+During a reorganization phase we can end as many lifetimes as we want (in fact, lifetime constraints often force us to end several lifetimes at once). We can end a lifetime $alpha$ if:
+- for every borrow $tmutb(beta, tau_1, tau_2)$ in the context such that $beta <= alpha$, $tau_2 <: tau_1$ ($tau_2$ is a subtype of $tau_1$).
+- we end all lifetimes $gamma$ that are outlived by lifetime $alpha$ at the same time.
+
+
+#info[*Implementation considerations:* for now we require distinguishing two phases: we end a set of lifetimes (with a strong condition on why we are allowed to do that), then end the borrows and loans in the context one by one. A different possibility would be to allow interleaving the two, and have the condition at the end of the reorganization phase.]
 
 - TODO: we first end a lifetime, this requires looking at all borrows in the context
 - TODO: subtyping
