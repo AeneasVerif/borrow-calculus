@@ -270,7 +270,7 @@ x = 1;
 
 == Assignments: forgettable judgement <sec-example-forgettable>
 
-Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints to the context.
+Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints into the context.
 
 ```rust
 let mut x = 0;
@@ -296,7 +296,7 @@ p0 = &mut y;
 
 We now evaluate the assignment to the lvalue (i.e., `p0`).
 We can not simply override it, because we would forget that there is a borrow of lifetime
-$beta$ that reborrows a borrow of lifetime $alpha$: we need to introduce the constraint $beta < alpha$ in the context.
+$beta$ that reborrows a borrow of lifetime $alpha$: we need to introduce the constraint $beta <= alpha$ in the context.
 
 It works the following way:
 - before doing an assignment (before even starting to evaluate the rhs), we are allowed to
@@ -323,10 +323,11 @@ let mut x = 0;
 let mut p = &mut x;
 p = &mut (*p);
 
-// Because of subtyping and the forgettable judgement, we get:
+// Because of the forgettable judgement over `mut_borrow 'a (mut_loan 'b u32)`,
+// we get:
 // x -> mut_loan 'a u32
 // p -> mut_borrow 'b u32
-// 'a = 'b
+// 'b <= 'a
 ```
 
 == Copy and shared borrows
