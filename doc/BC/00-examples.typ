@@ -103,7 +103,7 @@ let p2 = &mut (*p1);
 assert!(x == 0);
 ```
 
-In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tuint32)$.
+In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tu32)$.
 
 During a reorganization phase we can end as many lifetimes as we want (in fact, lifetime constraints often force us to end several lifetimes at once). We can end a lifetime $alpha$ if:
 - for every borrow $tmutb(beta, tau_1, tau_2)$ in the context such that $beta <= alpha$, $tau_2 <: tau_1$ ($tau_2$ is a subtype of $tau_1$).
@@ -203,11 +203,11 @@ It works the following way:
 
 The forgettable judgement requires recursively exploring the value and checking that, for every borrow, the current value is a subtype of the promised value *under the assumption that the borrow has ended*. This allows us to ensure that the contract between the promised value and current value holds at the (exact) time we end the borrow.
 
-Going back to the example above, as we override value $tmutb(alpha, tuint32, tmutl(beta, tuint32))$, we must make sure that, under the condition $alpha$ ended, then $tmutl(beta, tuint32))$ is a subtype of $tuint32$. We will introduce the rules for subtyping later; all we need here is the following (intuitive) rules:
+Going back to the example above, as we override value $tmutb(alpha, tu32, tmutl(beta, tu32))$, we must make sure that, under the condition $alpha$ ended, then $tmutl(beta, tu32))$ is a subtype of $tu32$. We will introduce the rules for subtyping later; all we need here is the following (intuitive) rules:
 - if $alpha$ is dead and $beta < alpha$ ($beta$ ends before $alpha$), then $beta$ is dead
-- if $beta$ is dead then $tmutl(beta, tuint32)$ is a subtype of (actually: is equivalent to) $tuint32$ (loans count for nothing after their corresponding lifetime ended)
+- if $beta$ is dead then $tmutl(beta, tu32)$ is a subtype of (actually: is equivalent to) $tu32$ (loans count for nothing after their corresponding lifetime ended)
 
-Based on these two rules, it is enough to add constraint $beta < alpha$ to the context before evaluating `p0 = &mut y`. Additionally, we also need $alpha < gamma$ to allow subtyping $stmutb(gamma, tuint32)$ as $stmutb(alpha, tuint32)$.
+Based on these two rules, it is enough to add constraint $beta < alpha$ to the context before evaluating `p0 = &mut y`. Additionally, we also need $alpha < gamma$ to allow subtyping $stmutb(gamma, tu32)$ as $stmutb(alpha, tu32)$.
 
 *Self-reborrowing:* This example comes from the original Aeneas paper.
 

@@ -74,10 +74,10 @@
 #let tbool = kw("bool")
 
 /// uint32 literal type
-#let tuint32 = kw("u32")
+#let tu32 = kw("u32")
 
 /// int32 literal type
-#let tint32 = kw("i32")
+#let ti32 = kw("i32")
 
 /// Simple mutable borrow: &α mut τ
 #let stmutb(l, t) = $\&#l #kmut #t$

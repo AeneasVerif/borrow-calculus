@@ -4,7 +4,7 @@
 *Types:*
 $
   tau ::=& &"               "& "types" \
-    & #tbool | #tuint32 | #tint32 | ... && "literal types" \
+    & #tbool | #tu32 | #ti32 | ... && "literal types" \
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
