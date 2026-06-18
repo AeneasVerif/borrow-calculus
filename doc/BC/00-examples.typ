@@ -79,7 +79,11 @@ Same as with mutable borrows: removing support for self-referential types remove
 
 Similarly to LLBC, before evaluating a statement we have a reorganization phase that allows modifying the lifetime context and ending borrows and loans. This means that we have to anticipate what needs to be ended before evaluating the statement. For instance, before evaluating `assert!(x == 0)` we have to preemptively end all mutable loans inside `x`. Similarly, before evaluating `*p = &mut x` we have to do the necessary reorganization to make sure we will be allowed to evaluate `&mut x` then write to `*p`. Contrary to LLBC, borrows do not have a unique identifier but are controled by lifetimes: ending a borrow requires ending its corresponding lifetime first.
 
-During a reorganization phase we are allowed to end as many lifetimes, borrows and loans as we want, one at a time, in the order we want. However, there is a global consistency check at the end of the phase: all borrows and loans remaining in the environment must have a lifetime that is live, and no live lifetime must be outlived by a dead lifetime. The reorganization phase has to be understood as something happening within a single instant: it must preserve the well-formedness of the environment *after the phase is over*, but the order of the reorganization operations within a phase does not really matter (morally they happen at the same time).
+During a reorganization phase we are allowed to end as many lifetimes, borrows and loans as we want, one at a time, in the order we want (and subject to the rules to end borrows and loans). However, there is a global consistency check at the end of the phase: all borrows and loans remaining in the environment must have a lifetime that is live, and no live lifetime must be outlived by a dead lifetime. The reorganization phase has to be understood as something happening within a single instant: it must preserve the well-formedness of the environment *after the phase is over*, but the order of the reorganization operations within a phase does not really matter (morally they happen at the same time).
+
+Ending borrows and loans are subject to the expected constraints:
+- ending a borrow is possible only if the current value is a subtype of the promised value
+- it is not possible to end a borrow that is itself inside a loan: we must end the loan first (e.g., we must end $alpha$ before $beta$ in $tmutl(alpha, stmutb(beta, tu32))$)
 
 *Example:*
 ```rust
@@ -141,12 +145,18 @@ We can now end the reorganization phase and proceed with the evaluation of the a
 - TODO: the need for subtyping
 - TODO: we look at the promised values, not the current values
 - TODO: explain what happens if we simplify the type system to not have promised/current values
+- TODO: subtyping and ADTs
 
-#info[*Relaxing the subtyping constraints.*
-When assigning a value $tau$ to a place $p : tau'$ we actually do not need to check that $tau <: tau'$.
-We only need to check that the types are "compatible", e.g., we do not assign a $tu32$ to a $tbool$; this check does not require comparing lifetimes.
-It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other in the final environment of the example below. Currently we have:
+We need subtyping for assignments and when ending borrows (the current value must be a subtype of the promised value).
+When evaluating an assignment, we need to use sub-typing in two places: we detail one here and refer to @sec-example-forgettable for the other.
 
+Subtyping comes in two flavours: one that takes lifetimes into account, and one that doesn't.
+The second one is derived from the first the following way: if we want to ignore lifetimes, we erase lifetimes in the two types before comparing them - in the subtyping relation, the erased lifetime is considered both a subtype and a supertype of all lifetimes.
+
+
+When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 esubtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
+
+*Example (independent borrows):*
 ```rust
 let mut x = 0;
 let mut y = 1;
@@ -155,16 +165,90 @@ let mut p = &mut x;
 // y -> u32
 // p -> &'a mut (u32|u32)
 
+// When performing the assignment below, we need to prove:
+// &'b mut u32 <:e &'a mut u32
+// This is trivially true and does not imply lifetime constraints: the borrows
+// of x and y are independent!
+// Otherwise, we would need to add the constraint: 'a <= 'b
+// (this is actually not necessarily a problem: it doesn't seem to reduce the
+// expressivity - it would not be the case if we had to introduce 'b <= 'a).
 p = &mut y;
-// We get:
 // x -> mut_loan 'a u32
 // y -> mut_loan 'b u32
 // p -> &'b mut (u32|u32)
-// 'a <= 'b -- because we enforce: &'b mut (u32|u32) <: &'a mut (u32|u32)
 ```
 
-It is possible to not enforce lifetime inclusions at assignment time. We would instead enforce them when ending borrows, while only requiring the types to be "compatible" at assignment time. The compatibility condition would only require the layouts to be the same: we only want to prevent, e.g., assigning a `u32` to a `bool`, allowing us to get rid of the `'a <= 'b` constraint. At this stage, it doesn't seem to provide additional expressivity (`'b <= 'a` would be problematic, but `'a <= 'b` seems fine) which is why I keep things simple.
+#info[*Reinforcing the assignment subtyping constraints:*
+
+The goal of having weak subtyping requirements is not to maximize expressivity but to follow the design choice principle of keeping constraints minimal.
+In particular, in the example above, keeping the borrows of `x` and `y` independent does not provide additional expressivity
+($beta <= alpha$ would be problematic, but $alpha <= beta$ seems fine).
+It would nonetheless be interesting to find a non-trivial example that borrow-checks with the minimal constraints and doesn't with with the stricter subtyping requirements.
+
+From an implementation point of view, it might however make sense to have stricter constraints, as otherwise it might be counterintuitive to the user. Consider the following:
+```rust
+fn f<'a, T>(mut p : &'a mut T, mut x : T) {
+  p = &mut x;
+}
+```
+This is rejected by rustc ("`x` does not live long enough") while actually being sound as `p` lives only for the scope of the function, while the fact that we updated `p` is not visible from the outside (it would not be the same if we did `*p = &mut x`). However, the function borrow-checks fine with our relaxed constraints:
+```rust
+// Initial environment:
+// p -> &'a mut T
+// x -> T
+
+// Evaluating the assignment:
+// &mut x gives:
+// x -> mut_loan 'b T
+// rvalue:
+//   &'b mut T
+//
+// We need to enforce (trivially true if we erase lifetimes):
+// &'b mut T <:' &'a mut T
+p = &mut x;
+// p -> &'b mut T
+// x -> mut_loan 'b T
+
+// When returning from the function, we need to drop `x`, which
+// requires ending `'b`: as `'a` and `'b` are independent, we
+// are allowed to do it (the function borrow-checks).
+```
+
+At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear), while allowing it might actually confuse the user as to what borrow-checking allows or not; enforcing stricter constraints would thus be a reasonable usability design choice (though it is not a soudness requirement).
 ]
+
+*Example (nested borrows):*
+```rust
+let mut x = 0;
+let mut y = 1;
+let mut p = &mut x;
+let mut pp = &mut p;
+// x  -> mut_loan 'a u32
+// y -> u32
+// p  -> mut_loan 'b (mut_borrow 'a u32)
+// pp -> mut_borrow 'b (mut_borrow 'a u32|mut_borrow 'a u32)
+
+*pp = &mut y;
+// x  -> mut_loan 'a u32
+// y  -> mut_loan 'c u32
+// p  -> mut_loan 'b (mut_borrow 'a u32)
+// pp -> mut_borrow 'b (mut_borrow 'a u32|mut_borrow 'c u32)
+
+// After reorganization:
+// dead('a), dead('b), 'a <= 'c
+// x  -> u32
+// y  -> mut_loan 'c u32
+// p  -> bot
+// pp -> bot
+assert!(x == 0);
+```
+
+During the reorganization phase, we need to end the loan in `x` (i.e., $tmutl(alpha, tu32)$), which requires ending $alpha$, forcing us to end $tmutl(beta, stmutb(alpha, tu32))$ (because of `p`), finally forcing us to end $tmutb(beta, ..., ...)$ (because of `pp`).
+Ending this last borrows requires that $stmutb(gamma, tu32)$ is a subtype of $stmutb(alpha, tu32)$; this is where lifetime comparisons happen, forcing us to introduce $alpha <= gamma$ in the lifetime context.
+
+*Mutable borrows:* TODO
+*ADTs:* TODO
+*Loans:* TODO
 
 == Assignments: outer loans
 
@@ -184,7 +268,7 @@ x = 1;
 // We can now perform the assignment (which leaves the environment unchanged).
 ```
 
-== Assignments: forgettable judgement
+== Assignments: forgettable judgement <sec-example-forgettable>
 
 Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints to the context.
 

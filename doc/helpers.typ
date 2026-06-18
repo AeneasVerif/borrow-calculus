@@ -127,6 +127,10 @@
 /// Erased lifetime
 #let lerased = `'_`
 
+/// Subtyping
+#let subtype = $<:$
+#let esubtype = $<:^e$
+
 // ── Statements (s) ──────────────────────────────────────────────────────────
 // s ::= ...
 
