@@ -29,7 +29,7 @@ let p1 = &mut x;
 let p2 = &mut (*p1);
 // x  -> mut_loan 'a u32
 // p1 -> &'a mut (u32|mut_loan 'b u32)
-// p1 -> &'b mut (u32|u32)
+// p2 -> &'b mut (u32|u32)
 ```
 
 In the example above, in the final environment we get:
@@ -57,14 +57,14 @@ Shared borrows also have a promised type and a current type, for the same reason
 
 ```rust
 let x = 0;
-let p0 = &x;
+let p1 = &x;
 // x  -> shared_loan 'a u32
-// p0 -> &'a (u32|u32)
+// p1 -> &'a (u32|u32)
 
-let p1 = &(*p0);
+let p2 = &(*p1);
 // x  -> shared_loan 'a u32
-// p0 -> &'a (u32|shared_loan 'b u32)
-// p1 -> &'b (u32|u32)
+// p1 -> &'a (u32|shared_loan 'b u32)
+// p2 -> &'b (u32|u32)
 ```
 
 In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`.
@@ -88,12 +88,12 @@ let p1 = &mut x;
 let p2 = &mut (*p1);
 // x  -> mut_loan 'a u32
 // p1 -> &'a mut (u32|mut_loan 'b u32)
-// p1 -> &'b mut (u32|u32)
+// p2 -> &'b mut (u32|u32)
 
 // After reorganization:
 // x  -> mut_loan 'a u32
 // p1 -> &'a mut (u32|mut_loan 'b u32)
-// p1 -> &'b mut (u32|u32)
+// p2 -> &'b mut (u32|u32)
 
 // **Beginning of reorganization.**
 // We anticipate on the assert by ending the mut_loan in x.
@@ -103,25 +103,47 @@ let p2 = &mut (*p1);
 assert!(x == 0);
 ```
 
-In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tu32)$.
+In the example above, we need to reorganize the environment before the assertion so that `x` recovers full access to its value. We want to end $tmutl(alpha, tu32)$: we first end lifetime $alpha$, then end the mutable loan itself. We get (making explicit which lifetimes are live and dead):
 
-During a reorganization phase we can end as many lifetimes as we want (in fact, lifetime constraints often force us to end several lifetimes at once). We can end a lifetime $alpha$ if:
-- for every borrow $tmutb(beta, tau_1, tau_2)$ in the context such that $beta <= alpha$, $tau_2 <: tau_1$ ($tau_2$ is a subtype of $tau_1$).
-- we end all lifetimes $gamma$ that are outlived by lifetime $alpha$ at the same time.
+$
+&ldead(alpha), beta \
+x &arrow.r.bar tu32 \
+p_1 &arrow.r.bar tmutb(alpha, tu32, tmutl(beta, tu32)) \
+p_2 &arrow.r.bar tmutb(beta, tu32, tu32)
+$
 
+This environment is ill-formed: `p1` contains a borrow for lifetime $alpha$ while $alpha$ is dead.
+We do not have that $tmutl(beta, tu32)$ is a subtype of $tu32$: we need to end the loan.
+We thus end $beta$, then turn $tmutl(beta, tu32)$ into $tu32$, which in return allows us to end the borrow in `p1`; we get:
 
-#info[*Implementation considerations:* for now we require distinguishing two phases: we end a set of lifetimes (with a strong condition on why we are allowed to do that), then end the borrows and loans in the context one by one. A different possibility would be to allow interleaving the two, and have the condition at the end of the reorganization phase.]
+$
+&ldead(alpha), ldead(beta) \
+x &arrow.r.bar tu32 \
+p_1 &arrow.r.bar tbot(stmutb(alpha, tu32)) \
+p_2 &arrow.r.bar tmutb(beta, tu32, tu32)
+$
 
-- TODO: we first end a lifetime, this requires looking at all borrows in the context
-- TODO: subtyping
+The environment is still ill-formed because of `p2`! As $beta$ is already dead, we can end it directly, resulting in the final (well-formed) environment:
 
-== Assignments: subtyping
+$
+&ldead(alpha), ldead(beta) \
+x &arrow.r.bar tu32 \
+p_1 &arrow.r.bar tbot(stmutb(alpha, tu32)) \
+p_2 &arrow.r.bar tbot(stmutb(beta, tu32))
+$
+
+We can now end the reorganization phase and proceed with the evaluation of the assertion.
+
+#info[I considered a different design choice at one point: ending all the lifetimes we need to end at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation, which is why I chose it.]
+
+== Subtyping (assignments)
 
 - TODO: the need for subtyping
 - TODO: we look at the promised values, not the current values
 - TODO: explain what happens if we simplify the type system to not have promised/current values
 
 #info[*Relaxing the subtyping constraints.*
+When performing an assignment TODO
 It would be possible to relax the unification constraints to make `&mut x` and `&mut y` independent of each other in the final environment of the example below. Currently we have:
 
 ```rust
