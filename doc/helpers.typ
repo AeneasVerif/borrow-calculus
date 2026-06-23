@@ -128,8 +128,8 @@
 #let lerased = `'_`
 
 /// Subtyping
-#let subtype = $<:$
-#let esubtype = $<:^e$
+#let subtype = $<=$
+#let tequiv = $equiv$
 
 // ── Statements (s) ──────────────────────────────────────────────────────────
 // s ::= ...
@@ -282,7 +282,7 @@
 #let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
 
 /// Compatibility judgement: τ₀ ≈ τ₁
-#let jcompat(t0, t1) = $#t0 approx #t1$
+#let jcompat(t0, t1) = $#t0 ~ #t1$
 
 // ── Auxiliary predicates (reorganization) ───────────────────────────────────
 

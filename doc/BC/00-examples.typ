@@ -142,7 +142,7 @@ We can now end the reorganization phase and proceed with the evaluation of the a
 
 == Assignments and compatibility
 
-An assignment is only valid if the new value is "compatible" with the type of the destination (e.g., one may not assign a `u32` to a `bool`). One may require that the new type is a subtype of the destination type; in practice we observe that this is too strong and instead require that the new type $tau_n$ and the destination type $tau_d$) are _compatible_. We note this #jcompat($tau_n$, $tau_d$) (this is a *symmetric* relation).
+An assignment is only valid when the new value is "compatible" with the type of the destination (e.g., one may not assign a `u32` to a `bool`). One may require that the new type is a subtype of the destination type; in practice we observe that this is too strong and instead require that the new type $tau_n$ and the destination type $tau_d$) are _compatible_. We note this #jcompat($tau_n$, $tau_d$) (this is a *symmetric* relation).
 
 Literal types are compatible if they are equal (e.g., #jcompat(tu32, tu32), #jcompat(tbool, tbool)).
 For bottom values we actually implicitly keep track of the original type of the value (e.g., $tbot(tu32)$) so that we can use it for the compatibility relation: $jcompat(tau, tau') ==> jcompat(tbot(tau), tau')$, and by symmetry: $jcompat(tau, tau') ==> jcompat(tau, tbot(tau'))$. When checking whether bororws are compatible, we compare their promised values: $jcompat(tau_p, tau'_p) ==> jcompat(tmutb(alpha, tau_p, tau_c), tmutb(beta, tau'_p, tau'_c))$ (and idem for the shared borrows). We ignore loans: $jcompat(tau, tau') ==> jcompat(tmutl(alpha, tau), tau')$, $jcompat(tau, tau') ==> jcompat(tau, tmutl(alpha, tau'))$ (and idem for the shared loans). Finally, a constructor is a compatible subtype of an ADT (e.g., $jcompat(kw("None"), kw("Option<T>"))$, and by symmetry (!) $jcompat(kw("Option<T>"), kw("None"))$).
@@ -174,7 +174,6 @@ p = &mut y;
 // y -> mut_loan 'b u32
 // p -> &'b mut (u32|u32)
 ```
-
 
 #info[*Reinforcing the assignment subtyping constraints:*
 
@@ -215,21 +214,39 @@ p = &mut x;
 At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear). On the contrary, allowing it might actually confuse the user as to what borrow-checking, in which case enforcing stricter constraints would be a reasonable usability design choice (despite being a soudness requirement).
 ]
 
-== Subtyping and compatibility (assignments)
+== Subtyping
 
-- TODO: the need for subtyping
-- TODO: we look at the promised values, not the current values
 - TODO: explain what happens if we simplify the type system to not have promised/current values
 - TODO: subtyping and ADTs
 
-We need subtyping for assignments, and when ending borrows (the current value must be a subtype of the promised value).
+Ending a borrow requires the current value $tau_c$ to be a subtype of the promised value $tau_p$, noted $Gamma tack.r tau_0 subtype tau_1$.
+Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes are equivalent (e.g., $Gamma tack.r alpha = beta$) if each is less than or equal to the other. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
+
+We highlight the most important rules below. Note that subtyping borrows is contravariant in the lifetime, invariant in the *promised* type, and variant in the current type:
+
+$ #nrule(
+  $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p equiv tau'_p quad Gamma tack.r tau_c <= tau'_c$,
+  $Gamma tack.r tmutb(alpha, tau_p, tau_c) <= tmutb(beta, tau'_p, tau'_c)$,
+) $
+
+The equivalence rule is straigtforward:
+
+$ #nrule(
+  $Gamma tack.r alpha = beta quad Gamma tack.r tau_p equiv tau'_p quad Gamma tack.r tau_c equiv tau'_c$,
+  $Gamma tack.r tmutb(alpha, tau_p, tau_c) equiv tmutb(beta, tau'_p, tau'_c)$,
+) $
+
+- TODO: subtyping and ADTs
+- TODO: subtyping and loans
+
+We need subtyping when ending borrows (the current value must be a subtype of the promised value).
 When evaluating an assignment, we need to use sub-typing in two places: we detail one here and refer to @sec-example-forgettable for the other.
 
 Subtyping comes in two flavours: a coarse.
 The second one is derived from the first the following way: if we want to ignore lifetimes, we erase lifetimes in the two types before comparing them - in the subtyping relation, the erased lifetime is considered both a subtype and a supertype of all lifetimes.
 
 
-When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 esubtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
+When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 subtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
 
 #todo[actually promised/current values force us to have a dedicated judgement that is not derived from the subtyping judgement.]
 
