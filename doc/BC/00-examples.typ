@@ -77,7 +77,7 @@ Same as with mutable borrows: removing support for self-referential types remove
 
 == Ending lifetimes, borrows and loans
 
-Similarly to LLBC, before evaluating a statement we have a reorganization phase that allows modifying the lifetime context and ending borrows and loans. This means that we have to anticipate what needs to be ended before evaluating the statement. For instance, before evaluating `assert!(x == 0)` we have to preemptively end all mutable loans inside `x`. Similarly, before evaluating `*p = &mut x` we have to do the necessary reorganization to make sure we will be allowed to evaluate `&mut x` then write to `*p`. Contrary to LLBC, borrows do not have a unique identifier but are controled by lifetimes: ending a borrow requires ending its corresponding lifetime first.
+Similarly to LLBC, all statement evaluations are preceded by a reorganization phase that allows modifying the lifetime context and ending borrows and loans. This means that we have to anticipate what needs to be ended before evaluating the statement. For instance, before evaluating `assert!(x == 0)` we have to preemptively end all mutable loans inside `x`. Similarly, before evaluating `*p = &mut x` we have to do the necessary reorganization to make sure we will be allowed to evaluate `&mut x` then write to `*p`. Contrary to LLBC, borrows do not have a unique identifier but are controled by lifetimes: ending a borrow requires ending its corresponding lifetime first.
 
 During a reorganization phase we are allowed to end as many lifetimes, borrows and loans as we want, one at a time, in the order we want (and subject to the rules to end borrows and loans). However, there is a global consistency check at the end of the phase: all borrows and loans remaining in the environment must have a lifetime that is live, and no live lifetime must be outlived by a dead lifetime. The reorganization phase has to be understood as something happening within a single instant: it must preserve the well-formedness of the environment *after the phase is over*, but the order of the reorganization operations within a phase does not really matter (morally they happen at the same time).
 
@@ -138,23 +138,18 @@ $
 
 We can now end the reorganization phase and proceed with the evaluation of the assertion.
 
-#info[I considered a different design choice at one point: ending all the lifetimes at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation, which is why I chose it.]
+#info[I considered a different design choice at one point: ending all the lifetimes at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation.]
 
-== Subtyping (assignments)
+== Assignments and compatibility
 
-- TODO: the need for subtyping
-- TODO: we look at the promised values, not the current values
-- TODO: explain what happens if we simplify the type system to not have promised/current values
-- TODO: subtyping and ADTs
+An assignment is only valid if the new value is "compatible" with the type of the destination (e.g., one may not assign a `u32` to a `bool`). One may require that the new type is a subtype of the destination type; in practice we observe that this is too strong and instead require that the new type $tau_n$ and the destination type $tau_d$) are _compatible_. We note this #jcompat($tau_n$, $tau_d$) (this is a *symmetric* relation).
 
-We need subtyping for assignments and when ending borrows (the current value must be a subtype of the promised value).
-When evaluating an assignment, we need to use sub-typing in two places: we detail one here and refer to @sec-example-forgettable for the other.
+Literal types are compatible if they are equal (e.g., #jcompat(tu32, tu32), #jcompat(tbool, tbool)).
+For bottom values we actually implicitly keep track of the original type of the value (e.g., $tbot(tu32)$) so that we can use it for the compatibility relation: $jcompat(tau, tau') ==> jcompat(tbot(tau), tau')$, and by symmetry: $jcompat(tau, tau') ==> jcompat(tau, tbot(tau'))$. When checking whether bororws are compatible, we compare their promised values: $jcompat(tau_p, tau'_p) ==> jcompat(tmutb(alpha, tau_p, tau_c), tmutb(beta, tau'_p, tau'_c))$ (and idem for the shared borrows). We ignore loans: $jcompat(tau, tau') ==> jcompat(tmutl(alpha, tau), tau')$, $jcompat(tau, tau') ==> jcompat(tau, tmutl(alpha, tau'))$ (and idem for the shared loans). Finally, a constructor is a compatible subtype of an ADT (e.g., $jcompat(kw("None"), kw("Option<T>"))$, and by symmetry (!) $jcompat(kw("Option<T>"), kw("None"))$).
 
-Subtyping comes in two flavours: one that takes lifetimes into account, and one that doesn't.
-The second one is derived from the first the following way: if we want to ignore lifetimes, we erase lifetimes in the two types before comparing them - in the subtyping relation, the erased lifetime is considered both a subtype and a supertype of all lifetimes.
+#info[*This seems too lax: there must be a subtyping judgement somewhere to assess lifetime inequalities, mustn't it?* Yes, there is one: we simply don't use it when assigning but when ending borrows (the current value must be a subtype of the promised value, and this is where lifetime subtyping appears).]
 
-
-When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 esubtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
+#info[The compatibility relation is all about *layouts*, nothing more. We should need it only in the proof that relates a low-level memory model (with bytes) to the high-level types.]
 
 *Example (independent borrows):*
 ```rust
@@ -166,10 +161,12 @@ let mut p = &mut x;
 // p -> &'a mut (u32|u32)
 
 // When performing the assignment below, we need to prove:
-// &'b mut u32 <:e &'a mut u32
+// &'b mut u32 ~= &'a mut u32
 // This is trivially true and does not imply lifetime constraints: the borrows
 // of x and y are independent!
-// Otherwise, we would need to add the constraint: 'a <= 'b
+//
+// If we required subtyping, we would need to add the constraint (we explain
+// subtyping in the next section, but the rules are the ones you expect): 'a <= 'b
 // (this is actually not necessarily a problem: it doesn't seem to reduce the
 // expressivity - it would not be the case if we had to introduce 'b <= 'a).
 p = &mut y;
@@ -178,10 +175,11 @@ p = &mut y;
 // p -> &'b mut (u32|u32)
 ```
 
+
 #info[*Reinforcing the assignment subtyping constraints:*
 
-The goal of having weak subtyping requirements is not to maximize expressivity but to follow the design choice principle of keeping constraints minimal.
-In particular, in the example above, keeping the borrows of `x` and `y` independent does not provide additional expressivity
+The goal of having weak subtyping requirements when performing assignements is not to maximize expressivity but to follow the principle of keeping constraints minimal.
+In the example above, keeping the borrows of `x` and `y` independent does not provide additional expressivity
 ($beta <= alpha$ would be problematic, but $alpha <= beta$ seems fine).
 It would nonetheless be interesting to find a non-trivial example that borrow-checks with the minimal constraints and doesn't with with the stricter subtyping requirements.
 
@@ -203,8 +201,8 @@ This is rejected by rustc ("`x` does not live long enough") while actually being
 // rvalue:
 //   &'b mut T
 //
-// We need to enforce (trivially true if we erase lifetimes):
-// &'b mut T <:' &'a mut T
+// We need to enforce (trivially true):
+// &'b mut T ~= &'a mut T
 p = &mut x;
 // p -> &'b mut T
 // x -> mut_loan 'b T
@@ -214,8 +212,26 @@ p = &mut x;
 // are allowed to do it (the function borrow-checks).
 ```
 
-At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear), while allowing it might actually confuse the user as to what borrow-checking allows or not; enforcing stricter constraints would thus be a reasonable usability design choice (though it is not a soudness requirement).
+At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear). On the contrary, allowing it might actually confuse the user as to what borrow-checking, in which case enforcing stricter constraints would be a reasonable usability design choice (despite being a soudness requirement).
 ]
+
+== Subtyping and compatibility (assignments)
+
+- TODO: the need for subtyping
+- TODO: we look at the promised values, not the current values
+- TODO: explain what happens if we simplify the type system to not have promised/current values
+- TODO: subtyping and ADTs
+
+We need subtyping for assignments, and when ending borrows (the current value must be a subtype of the promised value).
+When evaluating an assignment, we need to use sub-typing in two places: we detail one here and refer to @sec-example-forgettable for the other.
+
+Subtyping comes in two flavours: a coarse.
+The second one is derived from the first the following way: if we want to ignore lifetimes, we erase lifetimes in the two types before comparing them - in the subtyping relation, the erased lifetime is considered both a subtype and a supertype of all lifetimes.
+
+
+When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 esubtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
+
+#todo[actually promised/current values force us to have a dedicated judgement that is not derived from the subtyping judgement.]
 
 *Example (nested borrows):*
 ```rust
@@ -246,9 +262,9 @@ assert!(x == 0);
 During the reorganization phase, we need to end the loan in `x` (i.e., $tmutl(alpha, tu32)$), which requires ending $alpha$, forcing us to end $tmutl(beta, stmutb(alpha, tu32))$ (because of `p`), finally forcing us to end $tmutb(beta, ..., ...)$ (because of `pp`).
 Ending this last borrows requires that $stmutb(gamma, tu32)$ is a subtype of $stmutb(alpha, tu32)$; this is where lifetime comparisons happen, forcing us to introduce $alpha <= gamma$ in the lifetime context.
 
-*Mutable borrows:* TODO
-*ADTs:* TODO
-*Loans:* TODO
+- *Mutable borrows:* TODO (subtyping with promised/current values)
+- *ADTs:* TODO
+- *Loans:* TODO
 
 == Assignments: outer loans
 
