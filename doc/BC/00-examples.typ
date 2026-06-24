@@ -512,6 +512,8 @@ let p1 = &x;
 
 == Reserved borrows
 
+In LLBC creating a reserved borrow would create a shared loan. Then, when promoting the reserved borrow we would use the fact that loans have a unique identifier to eliminate all borrows of the same loan but one (the reserved borrow we want to promote). With BC it is not that convenient as we link loans and borrows with lifetimes, that are coarser than LLBC's loan identifiers. We thus have a special reserved loan.
+
 == Mutable iterator example
 
 ```rust
