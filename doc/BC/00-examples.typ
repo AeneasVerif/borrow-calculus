@@ -175,6 +175,19 @@ p = &mut y;
 // p -> &'b mut (u32|u32)
 ```
 
+*Example (bottom):*
+
+The bottom type contains itself a type to prevent problematic transmutes.
+```rust
+let mut x : u32 = 0;
+// x -> u32
+let y = move x;
+// x -> bottom(u32)
+// y -> u32
+x = true; // Rejected because we do not have: bool ~ bottom(u32)
+// (note that: bool ~ bottom(u32) <=> bool ~ u32)
+```
+
 #info[*Reinforcing the assignment subtyping constraints:*
 
 The goal of having weak subtyping requirements when performing assignements is not to maximize expressivity but to follow the principle of keeping constraints minimal.
