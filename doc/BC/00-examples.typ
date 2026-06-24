@@ -227,7 +227,7 @@ p = &mut x;
 At the same time, there is no strong incentive to be able to borrow-check this function (the fact that it provides strictly more expressivity in practice is unclear). On the contrary, allowing it might actually confuse the user as to what borrow-checking, in which case enforcing stricter constraints would be a reasonable usability design choice (despite being a soudness requirement).
 ]
 
-== Subtyping
+== Subtyping and equivalence
 
 Ending a borrow requires the current value $tau_c$ to be a subtype of the promised value $tau_p$, noted $Gamma tack.r tau_0 subtype tau_1$.
 Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes $alpha$ and $beta$ are equivalent (noted $Gamma tack.r alpha = beta$) iff $Gamma tack.r alpha <= beta$ and $Gamma tack.r beta <= alpha$. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
@@ -417,7 +417,7 @@ let y = move x; // this is legal
 // y -> Box (mut_loan 'a u32)
 ```
 
-*Example:* moving a reborrow
+*Example:* moving a reborrowed value
 ```rust
 let mut x = 0;
 let mut p0 = &mut x;
@@ -512,7 +512,31 @@ let p1 = &x;
 
 == Reserved borrows
 
-In LLBC creating a reserved borrow would create a shared loan. Then, when promoting the reserved borrow we would use the fact that loans have a unique identifier to eliminate all borrows of the same loan but one (the reserved borrow we want to promote). With BC it is not that convenient as we link loans and borrows with lifetimes, that are coarser than LLBC's loan identifiers. We thus have a special reserved loan.
+In LLBC creating a reserved borrow would create a shared loan. Then, when promoting the reserved borrow we would use the fact that loans have a unique identifier to eliminate all borrows of the same loan but one (the reserved borrow we want to promote). With BC it is not that convenient as we link loans and borrows with lifetimes, that are coarser than LLBC's loan identifiers. We thus allow shared loans to have an optional unique id.
+
+*Example:*
+
+```rust
+let mut x = 0;
+let p0 = &reserved x;
+// x  -> shared_loan 'a l0 u32
+// p0 -> reserved_borrow l0 u32
+
+let p1 = &x;
+// x  -> &'a shared_loan l0 u32
+// p0 -> shared_loan 'a l0 u32
+// p1 -> &'a u32
+
+// We request to end 'a before promoting shared loans
+```
+
+#info[A different possibility is to have a dedicated reserved borrow type.]
+
+
+== ADTs with lifetimes
+
+TODO: well-formedness of the lifetime constraints
+
 
 == Mutable iterator example
 
@@ -521,10 +545,6 @@ In LLBC creating a reserved borrow would create a shared loan. Then, when promot
 ```
 
 TODO: show both with promised types and simple types.
-
-== ADTs with lifetimes
-
-TODO: well-formedness of the lifetime constraints
 
 == Subtyping, equivalence and ADTs
 

@@ -100,6 +100,9 @@
 /// Shared loan: ⌊α τ⌋
 #let tshrl(l, t) = $floor.l #l thin #t floor.r$
 
+/// Reserved loan: ⌊α τ⌋ᵣ
+#let tresl(l, t) = $floor.l #l thin #t floor.r_r$
+
 /// ADT type: Adt⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
 
