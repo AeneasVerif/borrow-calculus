@@ -229,13 +229,10 @@ At the same time, there is no strong incentive to be able to borrow-check this f
 
 == Subtyping
 
-- TODO: explain what happens if we simplify the type system to not have promised/current values
-- TODO: subtyping and ADTs
-
 Ending a borrow requires the current value $tau_c$ to be a subtype of the promised value $tau_p$, noted $Gamma tack.r tau_0 subtype tau_1$.
-Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes are equivalent (e.g., $Gamma tack.r alpha = beta$) if each is less than or equal to the other. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
+Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes $alpha$ and $beta$ are equivalent (noted $Gamma tack.r alpha = beta$) iff $Gamma tack.r alpha <= beta$ and $Gamma tack.r beta <= alpha$. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
 
-We highlight the most important rules below. Note that subtyping borrows is contravariant in the lifetime, invariant in the *promised* type, and variant in the current type:
+We highlight the most important rules below. Subtyping borrows is contravariant in the lifetime, invariant in the *promised* type, and covariant in the current type:
 
 $ #nrule(
   $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p equiv tau'_p quad Gamma tack.r tau_c <= tau'_c$,
@@ -249,19 +246,31 @@ $ #nrule(
   $Gamma tack.r tmutb(alpha, tau_p, tau_c) equiv tmutb(beta, tau'_p, tau'_c)$,
 ) $
 
-- TODO: subtyping and ADTs
-- TODO: subtyping and loans
+A non-loaned value is a subtype of a loaned value (we show the rule for mutable loans, a similar rule exists for shared loans):
+$ #nrule(
+  $Gamma tack.r tau <= tau'$,
+  $Gamma tack.r tau <= tmutl(alpha, tau')$,
+) $
 
-We need subtyping when ending borrows (the current value must be a subtype of the promised value).
-When evaluating an assignment, we need to use sub-typing in two places: we detail one here and refer to @sec-example-forgettable for the other.
+When comparing loans, subtyping is covariant in both the inner type *and the lifetime* (this is different from borrows - we show the rule for mutable loans, the rule for shared loans is similar):
+$ #nrule(
+  $Gamma tack.r alpha <= beta$,
+  $Gamma tack.r tau <= tau'$,
+  $Gamma tack.r tmutl(alpha, tau) <= tmutl(beta, tau')$,
+) $
 
-Subtyping comes in two flavours: a coarse.
-The second one is derived from the first the following way: if we want to ignore lifetimes, we erase lifetimes in the two types before comparing them - in the subtyping relation, the erased lifetime is considered both a subtype and a supertype of all lifetimes.
+An ADT constructor (e.g., #kw("None")) is a subtype of the ADT type itself (e.g., #kw("Option<u32>")), provided some conditions on the type parameters (the instantiation must be consistent between the two - not shown here).
 
+Similarly to loans, we ignore bottom values appearing on the right of the sub-typing relation:
+$ #nrule(
+  $Gamma tack.r tau <= tau'$,
+  $Gamma tack.r tau <= tbot(tau')$,
+) $
 
-When assigning a type $tau_0$ to a destination that has type $tau_1$, we must check that $tau_0$ is a subtype of $tau_1$ while *ignoring lifetimes*; we note this: $tau_0 subtype tau_1$. This is important: lifetime constraints are enforced when ending borrows and loans, not when performing assignments. In the latter case, we only need to check that we do not inadvertently transmute a value by, e.g., writing a $tu32$ to a $tbool$ (and this requirement only appears once we model the heap and the size of values).
-
-#todo[actually promised/current values force us to have a dedicated judgement that is not derived from the subtyping judgement.]
+$ #nrule(
+  $Gamma tack.r tau <= tau'$,
+  $Gamma tack.r tbot(tau) <= tbot(tau')$,
+) $
 
 *Example (nested borrows):*
 ```rust
@@ -291,10 +300,6 @@ assert!(x == 0);
 
 During the reorganization phase, we need to end the loan in `x` (i.e., $tmutl(alpha, tu32)$), which requires ending $alpha$, forcing us to end $tmutl(beta, stmutb(alpha, tu32))$ (because of `p`), finally forcing us to end $tmutb(beta, ..., ...)$ (because of `pp`).
 Ending this last borrows requires that $stmutb(gamma, tu32)$ is a subtype of $stmutb(alpha, tu32)$; this is where lifetime comparisons happen, forcing us to introduce $alpha <= gamma$ in the lifetime context.
-
-- *Mutable borrows:* TODO (subtyping with promised/current values)
-- *ADTs:* TODO
-- *Loans:* TODO
 
 == Assignments: outer loans
 
