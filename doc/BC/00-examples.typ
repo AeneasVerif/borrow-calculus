@@ -382,9 +382,133 @@ p = &mut (*p);
 // 'b <= 'a
 ```
 
-== Copy and shared borrows
+== Moves, copies and shared borrows
 
-== Bottom
+We can move a value as long as all its loans are behind a borrow or a pointer (e.g., box) indirection.
+Being permissive is necessary for self-referential types.
+
+*Example:* moving a bottom
+```rust
+let mut x = (0, 1);
+// x -> (u32, u32)
+let y = move x.0;
+// x -> (bottom, u32)
+// y -> u32
+let z = move x; // technically, this is legal, though perhaps not expected
+// x -> bottom
+// y -> u32
+// z -> (bottom, u32)
+
+// We would catch problems with bottom values at function calls boundaries:.
+// Here, assuming that: `fn f((u32, u32))`
+f (move z); // this would be ILLEGAL
+```
+
+*Example:* moving a loan (needed for self-referential types)
+```rust
+let mut x = Box::new(0);
+// x -> Box u32
+let p = &mut *x;
+// x -> Box (mut_loan 'a u32)
+// p -> &'a mut u32
+let y = move x; // this is legal
+// x -> bottom
+// p -> &'a mut u32
+// y -> Box (mut_loan 'a u32)
+```
+
+*Example:* moving a reborrow
+```rust
+let mut x = 0;
+let mut p0 = &mut x;
+// x  -> mut_loan 'a u32
+// p0 -> &'a mut u32
+let p1 = &mut *px;
+// x  -> mut_loan 'a u32
+// p0 -> &'a mut (u32|mut_loan 'b u32)
+// p1 -> &'b mut u32
+let p2 = move p0;
+// x  -> mut_loan 'a u32
+// p0 -> bottom
+// p1 -> &'b mut u32
+// p2 -> &'a mut (u32|mut_loan 'b u32)
+```
+
+#info[*The type system is permissive* for the purpose of being expressive. In practice, we'll probably need to use a restricted version in the implementation for the purpose of having sensible error messages. For instance, it makes sense to forbid moving a value that contains bottom, or to forbid moving a value that contains a loan.
+]
+
+When copying a value we ignore shared loans (shared loans are copyable), as the copied value will live at a different address in memory, until we reach a shared borrow, as these introduce an indirection
+Note that copying a borrow that contains a loan is a valid scenario in the presence of self-referential types.
+
+*Example:* copying a shared loan
+
+```rust
+let x = 0;
+let p = &x;
+// x -> shared_loan 'a u32
+// p -> &'a u32
+let y = copy x;
+// x -> shared_loan 'a u32
+// p -> &'a u32
+// y -> u32
+```
+
+*Example:* self-referential types
+
+```rust
+let x = (0, 1);
+let p = &x.0;
+// x -> (shared_loan 'a u32, u32)
+// p -> &'a u32
+
+// Here we do not *have to* end the shared loan.
+// In practice, in an implementation, we'll probably need to make
+// it explicit that we want to borrow `p` while preserving the loan.
+let pp = &p;
+// x  -> shared_loan 'b (shared_loan 'a u32, u32)
+// p  -> &'a u32
+// pp -> &'b (shared_loan 'a u32, u32)
+
+let pp1 = copy pp;
+// x   -> shared_loan 'b (shared_loan 'a u32, u32)
+// p   -> &'a u32
+// pp  -> &'b (shared_loan 'a u32, u32)
+// pp1 -> &'b (shared_loan 'a u32, u32)
+```
+
+Mutable loans are not copyable (the same as mutable borrows, etc.).
+
+== Reorganizations
+
+Reorganizations are not useful only to end borrows, loans, and lifetimes.
+For instance, they allow replacing a value with $stbot$ (under some conditions), adding lifetime constraints, shortening a borrow under some conditions (e.g., to replace $stmutb(alpha, tau)$ with $stmutb(beta, tau)$ provided $Gamma tack.r beta <= alpha$), extending a loan under some conditions (e.g., to replace $tmutl(alpha, tau)$ with $tmutl(beta, tau)$ provided $Gamma tack.r beta >= alpha$), etc.
+
+== Creating borrows
+
+In practice when creating a borrow we do not have to use the same lifetime for the borrow and the loan, and it is probably useful to do not so.
+
+*Example:* mutable borrow
+
+```rust
+let mut x = 0;
+let p = &mut x;
+// x -> mut_loan 'a u32
+// p -> &'b mut u32
+// 'b <= 'a
+```
+
+*Example:* shared borrows
+
+```rust
+let x = 0;
+let p0 = &x;
+let p1 = &x;
+// x  -> shared_loan 'a u32
+// p0 -> &'b u32
+// p1 -> &'c u32
+// 'b <= 'a
+// 'c <= 'a
+```
 
 == Reserved borrows
 
@@ -406,6 +530,8 @@ TODO: subtyping is mostly about lifetimes - there is a subtelty with ADT constru
 Intuitively, $stmutb(alpha, tau)$ is a subtype of $stmutb(beta, tau')$ if $alpha >= beta$ and $tau <-> tau'$, but the judgement is actually somewhat weaker because of ADTs and constructors: $stmutb(alpha, kw("None"))$ is a subtype of #stmutb($alpha$, kw("Option<u32>")) (while #kw("None") is not equivalent to #kw("Option<u32>")).
 
 == Move under a borrow, drops and unwinding
+
+== Arrays
 
 == Self-referential types
 
