@@ -535,25 +535,59 @@ let p1 = &x;
 
 == ADTs with lifetimes
 
-TODO: well-formedness of the lifetime constraints
-
-
-== Mutable iterator example
+ADTs can have lifetime constraints (though often not written explicitly by the programmer), and these constraints can not be arbitrary. For instance:
 
 ```rust
-
+struct Wrapper<'a, 'b, T> where 'a <= 'b {
+  x : &'a mut &'b mut T
+}
 ```
 
-TODO: show both with promised types and simple types.
-
-== Subtyping, equivalence and ADTs
-
-TODO: subtyping is mostly about lifetimes - there is a subtelty with ADT constructors.
-Intuitively, $stmutb(alpha, tau)$ is a subtype of $stmutb(beta, tau')$ if $alpha >= beta$ and $tau <-> tau'$, but the judgement is actually somewhat weaker because of ADTs and constructors: $stmutb(alpha, kw("None"))$ is a subtype of #stmutb($alpha$, kw("Option<u32>")) (while #kw("None") is not equivalent to #kw("Option<u32>")).
+It is not completely clear yet how these will play out in the proofs, but a possible well-formedness criteria is to request that the lifetime constraints completely capture the constraints that would be implied by having the expanded form of the ADT in the environment. This is very similar to what we want from the *forgettable* judgement. In the case above, in terms of lifetime constraints, having $alpha <= beta, kw("Wrapper")(alpha, beta, T)$ (collapsed form) or $kw("Wrapper") { stmutb(alpha, stmutb(beta, T)) }$ (expanded form) in the context is intuitively equivalent.
 
 == Move under a borrow, drops and unwinding
 
-== Arrays
+We support moving values from under borrows (and this is necessary for the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]).
+
+```rust
+let mut x = 0;
+let p = &mut x;
+let y = move *p;
+// x -> mut_loan 'a u32
+// p -> &'a mut bot
+// y -> u32
+*p = 1;
+// x -> mut_loan 'a u32
+// p -> &'a mut u32
+// y -> u32
+```
+
+#todo[
+It is still unclear how we should handle that. I see two possibilities.
+
+1. Borrow-check a CFG that includes the unwind paths, that is then not fundamentally different from the rest. This would be rather elegant because general. We would treat the drop instructions as having signature `fn drop<'a>(&'a mut bottom)`, and assume drop elaboration is independent from borrow-checking and correct (the theorem is slightly unclear but that should be doable) - we can't do too precise about the drops because of branching. I wonder about whether it would lead to performance issues.
+
+Example:
+```rust
+let x = Box::new(0):
+if b { drop(x); } // or move x
+// rustc will introduce a drop of x here, but that will dynamically
+// check whether x has already been dropped or not.
+```
+
+2. Whenever evaluating a statement that can panic, check whether it is valid to pop the current stack (dropping all the local variables). This mimicks the unwinding path, without being too precise.
+]
+
+#todo[*Arrays:*
+
+Code that manipulates arrays often contains the following pattern:
+```rust
+drop(a[i]);
+a[i] = x;
+```
+
+It is unclear how to properly handle it. Should we model arrays containing bottom values (there shouldn't be more than one at a given time), with all the complexity it introduces (we would need to keep track of symbolic values to assess that we write to the same index)? Or should we ignore this but then what is the theorem we prove about the code? Should we model drops or completely ignore them (cf previous section)? If we model drops, which drops should we model? If we don't, how can we have a treatment of moves under borrows that makes sense?
+]
 
 == Self-referential types
 
@@ -600,7 +634,43 @@ fn new() -> S {
 
 == Borrow-checking a function
 
+When borrow-checking a function we would evaluate the function body starting with an environment given by the signature inputs, and would check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature.
+
+*Example:* lifetime $alpha$ doesn't live long enough
+
+```rust
+fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
+  // x -> &'a mut T
+  out = x;
+  // x  -> bot
+  // out -> &'a mut T
+
+  // We reorganize the context to turn 'a into 'b.
+  // We are only allowed to do so if 'b <= 'a, so we add the constraint
+  // to the lifetime context.
+  // We end up with:
+  // out -> &'b mut T
+  // 'b <= 'a
+  //
+  // The lifetime constraint 'b <= 'a is not implied by the constraints of the
+  // function signature (there are none): we have a borrow checking error.
+  return;
+}
+```
+
 == Closures and lifetime inference
+
+Borrow-checking closures requires inferring their signature at borrow-checking time. This is straightforward in our case: in opposition to regular functions (see previous section), rather than checking that borrow-checking closure bodies does not introduce constraints that are unnacounted for in their signature, we would simply propagate the constraints that were introduced when evaluating their body.
+
+#todo[Can we have mutual recursion issues that would require computing fixed-points? Probably not: we can have mutual recursion between a regular function and a closure, but it's fine because the signature of the regular function is fully specified (we can't have a recursive closure: that would be problematic).]
+
+== Mutable iterator example <sec-mutable-iterator-example>
+
+```rust
+
+```
+
+TODO: show both with promised types and simple types.
 
 == New reference types <sec-new-reference-types>
 Our type system can express the following (cf #link("https://nadrieril.github.io/blog/2025/12/21/the-algebra-of-loans-in-rust.html")[this blog post]):
