@@ -810,7 +810,7 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
       // Moreover, we must ensure that the new type is a subtype of the old type.
       // I'm not completely sure how to do that:
       // - there are loans in the old type
-      // - the old type uses the constructor Cons, and List is not a subtype of Cons (!)
+      // - the old type uses Cons, and List is not a subtype of Cons (!)
       // But we can probably safely assume that it gives us: 'b <= 'b2
       //
       // We get:
