@@ -321,7 +321,7 @@ x = 1;
 
 == Assignments: forgettable judgement <sec-example-forgettable>
 
-Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints into the context.
+Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints into the context (or rather: it requires the proper lifetime constraints to be in the context):
 
 ```rust
 let mut x = 0;
@@ -342,30 +342,31 @@ p0 = &mut y;
 // while the rvalue evaluated to:
 //   &'c mut u32
 //
-// There remains to perform the assignment to the destination place.
+// There remains to perform the assignment to the destination place,
+// that is we need to override `&'a mut (u32|mut_loan 'b u32)` with `&'c mut u32`.
 ```
 
 We now evaluate the assignment to the lvalue (i.e., `p0`).
 We can not simply override it, because we would forget that there is a borrow of lifetime
-$beta$ that reborrows a borrow of lifetime $alpha$: we need to introduce the constraint $beta <= alpha$ in the context.
+$beta$ that reborrows a borrow of lifetime $alpha$.
+We solve this by adding a precondition to the assignment rule that in the present case forces the constraint $beta <= alpha$ to be in the context.
 
 It works the following way:
-- before doing an assignment (before even starting to evaluate the rhs), we are allowed to
-  reorganize the context to e.g., end loans and borrows, or add lifetime constraints.
-- when assigning to a place, the overwritten value mut be "forgettable", which essentially means
-  that the lifetime constraints *implied* by the presence of the value in the environment are
-  subsumed by the constraints (of the shape 'a < 'b) explicitly registered in this environment.
-  In practice this means that one must add all required lifetime constraints to the environments
+- as with any statement, we reorganize the context before evaluating assignments to, e.g., end loans and borrows, or add lifetime constraints.
+- when assigning to a place, the overwritten value mut be "forgettable". The forgettable judgement is defined so that it holds when
+  the lifetime constraints *implied* by the presence of the value in the environment are
+  subsumed by the constraints (of the shape $alpha <= beta$) explicitly registered in this environment; this allows us to "forget" the value.
+  In practice, this means that one must add all required lifetime constraints to the environments
   before evaluating an assignment (that is, before even evaluating the rhs) so that the value that
   gets overriden is forgettable (note that LLBC works the same way: we reorganize before evaluating statements).
 
 The forgettable judgement requires recursively exploring the value and checking that, for every borrow, the current value is a subtype of the promised value *under the assumption that the borrow has ended*. This allows us to ensure that the contract between the promised value and current value holds at the (exact) time we end the borrow.
 
 Going back to the example above, as we override value $tmutb(alpha, tu32, tmutl(beta, tu32))$, we must make sure that, under the condition $alpha$ ended, then $tmutl(beta, tu32))$ is a subtype of $tu32$. We will introduce the rules for subtyping later; all we need here is the following (intuitive) rules:
-- if $alpha$ is dead and $beta < alpha$ ($beta$ ends before $alpha$), then $beta$ is dead
+- if $alpha$ is dead and $beta <= alpha$ ($beta$ ends before $alpha$), then $beta$ is dead
 - if $beta$ is dead then $tmutl(beta, tu32)$ is a subtype of (actually: is equivalent to) $tu32$ (loans count for nothing after their corresponding lifetime ended)
 
-Based on these two rules, it is enough to add constraint $beta < alpha$ to the context before evaluating `p0 = &mut y`. Additionally, we also need $alpha < gamma$ to allow subtyping $stmutb(gamma, tu32)$ as $stmutb(alpha, tu32)$.
+Based on these two rules, it is enough to add constraint $beta <= alpha$ to the context before evaluating `p0 = &mut y`.
 
 *Self-reborrowing:* This example comes from the original Aeneas paper.
 
@@ -374,7 +375,7 @@ let mut x = 0;
 let mut p = &mut x;
 p = &mut (*p);
 
-// Because of the forgettable judgement over `mut_borrow 'a (mut_loan 'b u32)`,
+// Because of the forgettable condition over `mut_borrow 'a (mut_loan 'b u32)`,
 // we get:
 // x -> mut_loan 'a u32
 // p -> mut_borrow 'b u32
