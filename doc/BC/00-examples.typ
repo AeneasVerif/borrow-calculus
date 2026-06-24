@@ -149,6 +149,8 @@ For bottom values we actually implicitly keep track of the original type of the 
 
 #info[*This seems too lax: there must be a subtyping judgement somewhere to assess lifetime inequalities, mustn't it?* Yes, there is one: we simply don't use it when assigning but when ending borrows (the current value must be a subtype of the promised value, and this is where lifetime subtyping appears).]
 
+#info[*However,* if we simplify the type system to remove promised and current values, then we need to enforce subtyping at assignment time (the problem is nested borrows: see the mutable iterator example).]
+
 #info[The compatibility relation is all about *layouts*, nothing more. We should need it only in the proof that relates a low-level memory model (with bytes) to the high-level types.]
 
 *Example (independent borrows):*
@@ -634,14 +636,16 @@ fn new() -> S {
 
 == Borrow-checking a function
 
-When borrow-checking a function we would evaluate the function body starting with an environment given by the signature inputs, and would check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature.
+When borrow-checking a function we would evaluate the function body starting with an environment given by the signature inputs, and would check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature. Also, we mark all signature lifetimes as frozen for the duration of the function scope (a frozen lifetime can not be ended).
 
 *Example:* lifetime $alpha$ doesn't live long enough
 
 ```rust
 fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
+  // frozen('a), frozen('b)
   // x -> &'a mut T
   out = x;
+  // frozen('a), frozen('b)
   // x  -> bot
   // out -> &'a mut T
 
@@ -649,14 +653,16 @@ fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
   // We are only allowed to do so if 'b <= 'a, so we add the constraint
   // to the lifetime context.
   // We end up with:
+  // frozen('a), frozen('b), 'b <= 'a
   // out -> &'b mut T
-  // 'b <= 'a
   //
   // The lifetime constraint 'b <= 'a is not implied by the constraints of the
   // function signature (there are none): we have a borrow checking error.
   return;
 }
 ```
+
+#todo[I think the rule must be that, under the final lifetime context, the output value must be a subtype of the output type in the signature. Moreover, for all the lifetimes appearing in the signature (we may introduce fresh lifetimes during the symbolic execution, see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]) then if the constraints coming from the signature imply an inequality iff the final lifetime context implies an inequality.]
 
 == Closures and lifetime inference
 
@@ -666,11 +672,201 @@ Borrow-checking closures requires inferring their signature at borrow-checking t
 
 == Mutable iterator example <sec-mutable-iterator-example>
 
+*Example 1:* with promised and current types.
 ```rust
+enum List<T> {
+  Nil,
+  Cons(T, Box<List<T>>), // let's simplify to: Cons(T, List<T>)
+}
 
+// We make the lifetime constraints explicit in the where clause
+fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <= 'b {
+  // frozen('a), frozen('b)
+  // 'a <= 'b
+  // it -> &'a mut (&'b mut List<T>)
+  match discriminant(**it) {
+    Nil => None,
+    Cons => {
+      // frozen('a), frozen('b)
+      // 'a <= 'b
+      // it -> &'a mut (&'b mut List<T>| &'b mut (List<T>| Cons T (List<T>)))
+      let hd = &mut (**it as Cons).0;
+      let tl = &mut (**it as Cons).1;
+      // frozen('a), frozen('b)
+      // 'a <= 'b
+      // it -> &'a mut (&'b mut List<T>|
+      //                &'b mut (List<T>|
+      //                         Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
+      // hd -> &'b1 mut T
+      // tl -> &'b2 mut List<T>
+      *it = move tl;
+      // We need the overwritten value to be forgettable, that is:
+      // |- forgettable (&'b mut List<T>|
+      //                 &'b mut (List<T>|
+      //                          Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
+      // This requires (skipping the details - what matters here is that inner
+      // loans must end before outer borrows):
+      // 'b1 <= 'b
+      // 'b2 <= 'b
+      //
+      // We get:
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b
+      // it -> &'a mut (&'b mut List<T>| &'b2 mut List<T>)
+      // hd -> &'b1 mut T
+      // tl -> bottom
+
+      out = Some(move hd); // out is the (reserved) output variable
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b
+      // out -> Some(&'b1 mut T)
+      // it -> &'a mut (&'b mut List<T>| &'b2 mut List<T>)
+      // hd -> bottom
+      // tl -> bottom
+
+      return;
+      // We need to drop the local values (this is equivalent to writing
+      // bottom to them, and this requires the values to be forgettable).
+      // Dropping `it` in particular adds the constraint: 'b <= 'b2
+      // (simplifying a bit, the current value must be a subtype of the
+      // promised value).
+      // We get:
+      //
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2
+      // out -> Some(&'b1 mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+      //
+      // Finally, we need to update the `out` value so that it matches the output
+      // type. We can change the type of `out` to `Some(&'b mut T)` if 'b <= 'b1
+      // (subtyping). We get:
+      //
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2, 'b <= 'b1
+      // out -> Some(&'b mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+      //
+      // In the present lifetime context, we have that:
+      //   'b1 = 'b
+      //   'b2 = 'b
+      //
+      // This allows us to substitute 'b1 and 'b2 with 'b and remove
+      // the corresponding constraints (borrow-checking is done!):
+      // 'a <= 'b
+      // out -> Some(&'b mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+    }
+  }
+}
 ```
 
-TODO: show both with promised types and simple types.
+#todo[update reorganization section to mention subtyping, and update borrow-checking example]
+
+#todo[Don't add dead lifetime tokens in the context (cleaner). When a lifetime is dead, simply remove it.]
+
+*Example 2:* with simplified types (no promised/current types)
+
+#todo[This example is not fully worked out yet. There are still subtleties with assignments and subtyping.]
+
+```rust
+enum List<T> {
+  Nil,
+  Cons(T, Box<List<T>>), // let's simplify to: Cons(T, List<T>)
+}
+
+// We make the lifetime constraints explicit in the where clause
+fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <= 'b {
+  // frozen('a), frozen('b)
+  // 'a <= 'b
+  // it -> &'a mut (&'b mut List<T>)
+  match discriminant(**it) {
+    Nil => None,
+    Cons => {
+      // frozen('a), frozen('b)
+      // 'a <= 'b
+      // it -> &'a mut (&'b mut (List<T>| Cons T (List<T>)))
+      let hd = &mut (**it as Cons).0;
+      let tl = &mut (**it as Cons).1;
+      // frozen('a), frozen('b)
+      // 'a <= 'b
+      // it -> &'a mut (&'b mut (Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
+      // hd -> &'b1 mut T
+      // tl -> &'b2 mut List<T>
+      *it = move tl;
+      // In the simplified versions we need two things.
+      // First, the overriden value is forgettable:
+      // |- forgettable (&'b mut (Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
+      // This requires (skipping the details - what matters here is that inner
+      // loans must end before outer borrows):
+      // 'b1 <= 'b
+      // 'b2 <= 'b
+      //
+      // Moreover, we must ensure that the new type is a subtype of the old type.
+      // I'm not completely sure how to do that:
+      // - there are loans in the old type
+      // - the old type uses the constructor Cons, and List is not a subtype of Cons (!)
+      // But we can probably safely assume that it gives us: 'b <= 'b2
+      //
+      // We get:
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2
+      // it -> &'a mut (&'b2 mut List<T>)
+      // hd -> &'b1 mut T
+      // tl -> bottom
+
+      out = Some(move hd); // out is the (reserved) output variable
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b
+      // out -> Some(&'b1 mut T)
+      // it -> &'a mut (&'b2 mut List<T>)
+      // hd -> bottom
+      // tl -> bottom
+
+      return;
+      // We need to drop the local values (this is equivalent to writing
+      // bottom to them, and this requires the values to be forgettable).
+      // Dropping `it` adds the (redundant) constraint 'a <= 'b2 (we skip it).
+      // We get:
+      //
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2
+      // out -> Some(&'b1 mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+      //
+      // Finally, we need to update the `out` value so that it matches the output
+      // type. We can change the type of `out` to `Some(&'b mut T)` if 'b <= 'b1
+      // (subtyping). We get:
+      //
+      // frozen('a), frozen('b)
+      // 'a <= 'b, 'b1 <= 'b, 'b2 <= 'b, 'b <= 'b2, 'b <= 'b1
+      // out -> Some(&'b mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+      //
+      // In the present lifetime context, we have that:
+      //   'b1 = 'b
+      //   'b2 = 'b
+      //
+      // This allows us to substitute 'b1 and 'b2 with 'b and remove
+      // the corresponding constraints (borrow-checking is done!):
+      // 'a <= 'b
+      // out -> Some(&'b mut T)
+      // it -> bottom
+      // hd -> bottom
+      // tl -> bottom
+    }
+  }
+}
+```
 
 == New reference types <sec-new-reference-types>
 Our type system can express the following (cf #link("https://nadrieril.github.io/blog/2025/12/21/the-algebra-of-loans-in-rust.html")[this blog post]):
