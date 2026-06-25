@@ -875,7 +875,7 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
 == New reference types <sec-new-reference-types>
 Our type system can express the following (cf #link("https://nadrieril.github.io/blog/2025/12/21/the-algebra-of-loans-in-rust.html")[this blog post]):
 
-- `&own T` can be expressed as `&mut (bottom(T)|T)`
-- `&uninit T` can be expressed as `&mut (bottom(T)|bottom(T))` (we do not promise to give back anything). Remark: the reason we need `&uninit`: `Struct::init(&uninit self) -> Result<(), Error>` is faillible. What people do instead: `Struct::init(&uninit self) -> Result<&own Self, Error>` (less clean but works).
+- `&own T` can be written as `&mut (bottom(T)|T)`
+- `&uninit T` can be written as `&mut (bottom(T)|bottom(T))` (we do not promise to give back anything). Remark: the reason we need it is that `&uninit`: `Struct::init(&uninit self) -> Result<(), Error>` is faillible. What people do instead: `Struct::init(&uninit self) -> Result<&own Self, Error>` (less clean but works).
 - an interesting case: `fn (&own T) -> T`
 - we can also have `&mut (T|bottom(T))`, though in practice it seems people would not need it.
