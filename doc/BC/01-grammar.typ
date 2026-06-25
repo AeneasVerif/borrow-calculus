@@ -8,14 +8,15 @@ $
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
-    & #stshrb($alpha$, $tau$) && "shared borrow" \
-    & #tresb($alpha$, $tau$) && "reserved borrow" \
+    & #tshrb($alpha$, $tau_"promise"$, $tau_"actual"$) && "shared borrow" \
+    & #tresb($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($#ov($tau$)$) && "ADT constructor" \
     & #tmutl($alpha$, $tau$) && "mutable loan" \
     & #tshrl($alpha$, $tau$) && "shared loan" \
-    & #stbot && "bottom (invalid) value" \
+    & #tshrresl($alpha$, $tau$) && "uniquely identified shared loan (for reserved borrows)" \
+    & #tbot($tau$) && "bottom (invalid) value" \
 $
 where:
 $
@@ -33,42 +34,15 @@ The types specific to our system:
 - #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"actual"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
 - #tmutl($alpha$, $tau$): mutable loan. The place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
 - #tshrl($alpha$, $tau$): shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
-- #stbot: bottom, invalid value. For instance, a borrow that was ended or a value that was moved.
+- #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
 - #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
-*Static lifetime*: we choose a lifetime identifier for #lstatic that we mark as #lfrozen(lstatic) in the lifetime context for the duration of program execution, meaning we can never end it (see below).
+*Static lifetime*: we model the #lstatic lifetime by selecting a lifetime identifierthat we mark as #lfrozen(lstatic) in the lifetime context for the duration of the program execution, meaning we can never end it.
 
 #todo[update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
 For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.]
 
-#todo[Shared borrows actually also need to have both a promised and a current value because of reborrows.
-
-The reason is the following:
-```rust
-struct F<'a>(&'a u32);
-
-fn get_inner<'a, 'b>(x : &'a F<'b>) -> &'b u32 {
-    &x.0
-}
-
-fn test<'a>(mut x : F<'a>) {
-    let inner = get_inner(&x);
-    // x internally hides a loan (after we ended the outer borrow)
-    let p = &mut x;
-    assert!(*inner == 0);
-}
-```
-
-We can not end a share borrow if it directly contains a loan (we must enforce lifetime constraints).
-Otherwise we forget some loans. In other words, in the current version of Rust's type system, in
-#stshrb($alpha$, $#tshrl($beta$, $tau$)$)), we need to end the loan $beta$ before ending the borrow $alpha$, because otherwise we might forget a reborrow.
-
-If we want the type system to be general enough to support self-referential types, we will need a promised value for shared borrows (not only mutable borrows) so that we know which loans we need to end or not upon ending a borrow.
-]
-
 #todo[We need two versions of the type system. A general version where *both* mutable borrows and shared borrows have a promised/current value. We will need this to properly support extensions like self-referential types. A restricted version where we do not have promised/current values (because the promised value can be deduced from the current value - we simply remove loans for instance) and that corresponds to the current version of Rust's type system.]
-
-#todo[general explanations about why we need borrows to have both a promised value and a current value]
 
 *Statements:*
 $
@@ -139,12 +113,13 @@ $
       #kw("let") (#ov($x$)_(#kw("local")) : #ov($tau$));
       s \}
     && "function declaration" \
-    & #mcopy^? #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
+    & #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
     && "(potentially copyable) type declaration" \
 $
 
-#todo[remove the copy annotation to type declarations (let's not reason about traits - they are an orthogonal problem)]
+#todo[Functions and types are missing lifetime constraints. Also: higher-ranked lifetimes.]
+#todo[Function pointers, higher-order functions (subtyping, etc.).]
 
 *Crate:*
 $

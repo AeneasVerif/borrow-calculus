@@ -100,6 +100,9 @@
 /// Shared loan: ⌊α τ⌋
 #let tshrl(l, t) = $floor.l #l thin #t floor.r$
 
+/// Shared loan with a unique identifier (for reserved borrows): ⌊α τ⌋_l
+#let tshrresl(l, t) = $floor.l #l thin #t floor.r_ell$
+
 /// Reserved loan: ⌊α τ⌋ᵣ
 #let tresl(l, t) = $floor.l #l thin #t floor.r_r$
 

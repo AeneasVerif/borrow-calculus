@@ -4,4 +4,3 @@
 We define two relations between types:
 - $<=$: subtype
 - $equiv$: equivalent type
-

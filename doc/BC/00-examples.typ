@@ -65,7 +65,29 @@ let p2 = &(*p1);
 // p2 -> &'b (u32|u32)
 ```
 
-In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`.
+In the final environment, we get that ending `'a` requires ending `'b` first to turn the `shared_loan 'b u32` into `u32`. Not enforcing this would allow the following code snippet to borrow-check:
+
+```rust
+let x = 0;
+let p1 = &x;
+// x  -> shared_loan 'a u32
+// p1 -> &'a (u32|u32)
+
+let p2 = &(*p1);
+// x  -> shared_loan 'a u32
+// p1 -> &'a (u32|shared_loan 'b u32)
+// p2 -> &'b (u32|u32)
+
+// End 'a:
+// x -> u32
+// p1 -> bottom
+// p2 -> &'b (u32|u32)
+drop(x);
+// x -> bottom
+// p1 -> bottom
+// p2 -> &'b (u32|u32)
+// p2 points to an invalid value!
+```
 
 Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrb(alpha, tau, tau)$).
 
@@ -480,6 +502,10 @@ let pp1 = copy pp;
 
 Mutable loans are not copyable (the same as mutable borrows, etc.).
 
+We allow copying tuples, but otherwise *do not allow copying ADTs* (this would take us into trait territory, which is orthogonal to the problem of borrow-checking).
+
+#info[*Copying ADTs:* of course the implementation will have to be more general than that.]
+
 == Reorganizations
 
 Reorganizations are not useful only to end borrows, loans, and lifetimes.
@@ -526,10 +552,20 @@ let p0 = &reserved x;
 
 let p1 = &x;
 // x  -> &'a shared_loan l0 u32
-// p0 -> shared_loan 'a l0 u32
+// p0 -> reserved_borrow l0 u32
 // p1 -> &'a u32
 
 // We request to end 'a before promoting shared loans
+// The rule is that:
+// - if 'a is dead
+// - the context contains a `shared_loan 'a l tau` which is not inside a shared borrow/loan
+// - the context contains a `reserved_borrow l tau`
+// Then we can turn the `shared_loan 'a l tau` into `mut_borrow 'b tau` and the
+// reserved borrow into `&'b mut tau`.
+// Note that it is possible to have several reserved borrows with the same loan
+// identifier in the context: we are only allowed to end one.
+// Also, one can end a (non-promoted) reserved borrow at any time.
+f(move p1);
 ```
 
 #info[A different possibility is to have a dedicated reserved borrow type.]

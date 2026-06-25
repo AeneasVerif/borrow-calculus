@@ -6,28 +6,20 @@ $
   gamma ::=& &"               "& "lifetime environment entries" \
     & alpha && "live lifetime" \
     & #lfrozen($alpha$) && "frozen lifetime (cannot be ended)" \
-    & #ldead($alpha$) && "dead lifetime (has been ended)" \
+    & #ldead($alpha$) && "dead lifetime (has ended)" \
     & alpha <= beta && "lifetime constraint" \
 $
 We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$ (for instance, $Gamma union {alpha = beta}$ is syntactic sugar for $Gamma union {alpha <= beta, beta <= alpha}$), and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
-We freeze the #lstatic lifetime as well as all lifetimes that should outlive a function body, when borrow-checking a function.
+When borrow-checking a function, we freeze the #lstatic lifetime as well as all the signature lifetimes as they should outlive the function body.
 Note that the lifetime context is not a multiset; this means that if $gamma in Gamma$ then $Gamma union {gamma} = Gamma$.
 
 #warning[Not sure whether we should have an explicit token #ldead($alpha$) stating that a lifetime is dead, or simply say that a lifetime $alpha$ is dead if $alpha$ doesn't appear in the context]
-
-#warning[do we really need the premises in Lft-Refl? Actually might be a problem once we consider dead lifetimes.]
 
 *Lifetime constraint judgement:* $Gamma tack.r alpha <= beta$ and $Gamma tack.r alpha = beta$.
 We use $Gamma tack.r alpha >= beta$ as syntactic sugar for $Gamma tack.r beta <= alpha$.
 The relation $<=$ is a partial order and $=$ is an equivalence relation defined as $Gamma tack.r alpha = beta ::= alpha <= beta and beta <= alpha$.
 
 The rules are:
-
-// DONE:
-// - add a "dead lifetime" element in the lifetime context, with notation: alpha^tombstone
-// - in the lifetime constraint rules, add the following rules:
-//   - Lft-Dead: alpha^tombstone in Gamma => Gamma |- alpha^tombstone
-//   - Lft-Le-Dead: Gamma |- alpha^tombstone /\ Gamma |- beta <= alpha => Gamma |- beta^tombstone
 
 #figure(
   grid(
@@ -36,7 +28,6 @@ The rules are:
     row-gutter: 1.5em,
     $ #nrule(
       name: [Lft-Refl],
-      $alpha in Gamma or #lfrozen($alpha$) in Gamma$,
       $Gamma tack.r alpha <= alpha$,
     ) $,
     $ #nrule(
@@ -60,36 +51,11 @@ The rules are:
 
 #v(1em)
 
-The following rules handle erased lifetimes: they are used only when assigning to a value. See the #link(<par-erased-lifetimes>)[_Erased lifetimes_] paragraph for more explanations.
+The following judgement assesses whether a lifetime is dead or not, as well as comparison in the presence of dead lifetimes. A lifetime is considered dead if it is marked as dead or outlives a dead lifetime. Note that we are not allowed to kill a lifetime (i.e., transform a lifetime context from $Gamma union {alpha}$ to $Gamma union {ldead(alpha)}$) if it is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), so one might think that a rule like #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is useless; we actually need it for the #link(<sec-forgettable>)[_forgettable_] judgement.
 
 #figure(
   grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Lft-Erased-Le],
-      $$,
-      $Gamma tack.r #lerased <= alpha$,
-    ) $,
-    $ #nrule(
-      name: [Lft-Le-Erased],
-      $$,
-      $Gamma tack.r alpha <= #lerased$,
-    ) $,
-  ),
-  caption: [Lifetime constraint rules: erased lifetimes],
-) <fig-lifetime-erased>
-
-#v(1em)
-
-// DONE: add hyperlinks to reorganization rules and forgettable rules
-// DONE: how can we link to a rule? → link to the figure containing it
-The following judgement assesses whether a lifetime is dead or not. A lifetime is considered dead if it is marked as dead or outlives a dead lifetime. Note that we are not allowed to kill a lifetime (i.e., transform a lifetime context from $Gamma union {alpha}$ to $Gamma union {ldead(alpha)}$) if it is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), but the rule #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is necessary for some auxiliary judgements such as the #link(<sec-forgettable>)[_forgettable_] judgement.
-
-#figure(
-  grid(
-    columns: 2,
+    columns: 3,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
@@ -101,6 +67,11 @@ The following judgement assesses whether a lifetime is dead or not. A lifetime i
       name: [Lft-Le-Dead],
       $Gamma tack.r #ldead($alpha$) quad Gamma tack.r beta <= alpha$,
       $Gamma tack.r #ldead($beta$)$,
+    ) $,
+    $ #nrule(
+      name: [Lft-Dead-Le],
+      $Gamma tack.r #ldead($alpha$)$,
+      $Gamma tack.r alpha <= beta$,
     ) $,
   ),
   caption: [Dead lifetime rules],
@@ -141,9 +112,11 @@ These are defined via auxiliary projection judgements on types.
 
 #v(1em)
 
+#todo[update shared borrow, add reserved borrow and mutable loan]
+
 #figure(
   grid(
-    columns: 2,
+    columns: 3,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
@@ -158,13 +131,18 @@ These are defined via auxiliary projection judgements on types.
     ) $,
     $ #nrule(
       name: [Read-Deref-MutableBorrow],
-      $#jreadty($tau_a$, $Pi$, $tau'$)$,
-      $#jreadty($#tmutb[$rho$][$tau_p$][$tau_a$]$, $* :: Pi$, $tau'$)$,
+      $#jreadty($tau_c$, $Pi$, $tau'$)$,
+      $#jreadty($#tmutb[$alpha$][$tau_p$][$tau_c$]$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-Deref-SharedBorrow],
+      $#jreadty($tau_c$, $Pi$, $tau'$)$,
+      $#jreadty($#tshrb[$alpha$][$tau_p$][$tau_c$]$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-ReservedBorrow],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($#stshrb[$rho$][$tau$]$, $* :: Pi$, $tau'$)$,
+      $#jreadty($#tresb[$alpha$][$tau$]$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-Deref-Box],
@@ -172,9 +150,14 @@ These are defined via auxiliary projection judgements on types.
       $#jreadty($#tbox($tau$)$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [Read-MutableLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tmutl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+      $#jreadty($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-Field-Cons],
@@ -205,27 +188,35 @@ These are defined via auxiliary projection judgements on types.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-Deref-MutableBorrow],
-      $#jwritety($tau_a$, $Pi$, $tau'$, $tau''$)$,
-      $#jwritety($(#tmutb[$rho$][$tau_p$][$tau_a$])$, $* :: Pi$, $tau'$, $#tmutb[$rho$][$tau_p$][$tau''$]$)$,
+      $#jwritety($tau_a$, $Pi$, $tau'$, $tau'_c$)$,
+      $#jwritety($(#tmutb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$, $#tmutb[$alpha$][$tau_p$][$tau'_c$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-Deref-SharedBorrow],
-      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
-      $#jwritety($(#stshrb[$rho$][$tau$])$, $* :: Pi$, $tau'$, $#stshrb[$rho$][$tau''$]$)$,
+      $#jwritety($tau_c$, $Pi$, $tau'$, $tau'_c$)$,
+      $#jwritety($(#tshrb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$, $#tshrb[$alpha$][$tau_p$][$tau'_c$]$)$,
     ) $),
-    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-Deref-ReservedBorrow],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tresb[$alpha$][$tau$])$, $* :: Pi$, $tau'$, $#tresb[$alpha$][$tau''$]$)$,
+    ) $,
     $ #nrule(
       name: [Write-Deref-Box],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
       $#jwritety($(#tbox($tau$))$, $* :: Pi$, $tau'$, $#tbox($tau''$)$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
+    $ #nrule(
+      name: [Write-MutableLoan],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($#tmutl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tmutl[$alpha$][$tau''$]$)$,
+    ) $,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
-      $#jwritety($#tshrl[$rho$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$rho$][$tau''$]$)$,
-    ) $),
+      $#jwritety($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$alpha$][$tau''$]$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-Field-Cons],
