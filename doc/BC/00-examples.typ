@@ -12,8 +12,6 @@ When relevant, we explain the additional constraints that need to be introduced 
 
 As we define a type system through a symbolic evaluation we will use the terms "type" and "value" interchangeably.
 
-#todo[in the lifetime constraints, we should use $<=$ instead of the < symbol. ]
-
 == Mutable (re-)borrows
 
 Mutable borrows carry two types: the type we *promise* to give back, and the type currently held. Mutable loans only carry the type that we will get back when the loan ends.
@@ -192,7 +190,7 @@ x = true; // Rejected because we do not have: bool ~ bottom(u32)
 
 #info[*Reinforcing the assignment subtyping constraints:*
 
-The goal of having weak subtyping requirements when performing assignements is not to maximize expressivity but to follow the principle of keeping constraints minimal.
+The goal of having weak subtyping requirements when performing assignments is not to maximize expressivity but to follow the principle of keeping constraints minimal.
 In the example above, keeping the borrows of `x` and `y` independent does not provide additional expressivity
 ($beta <= alpha$ would be problematic, but $alpha <= beta$ seems fine).
 It would nonetheless be interesting to find a non-trivial example that borrow-checks with the minimal constraints and doesn't with with the stricter subtyping requirements.
@@ -305,7 +303,7 @@ Ending this last borrows requires that $stmutb(gamma, tu32)$ is a subtype of $st
 
 == Assignments: outer loans
 
-We are not allowed to override a value that contains outer loans (that is, loans that are not themselves inside borrows):
+We are not allowed to override a value that contains outer loans (that is, loans that are not themselves inside borrows or *boxes* - LLBC would forbid the latter but it is sound):
 
 ```rust
 let mut x = 0;
@@ -320,6 +318,8 @@ x = 1;
 //
 // We can now perform the assignment (which leaves the environment unchanged).
 ```
+
+#info[*Boxed loans*: note that overwriting boxed loans is not that useful as doing it will generally trigger a drop. Moreover, it will probably require ending the loan anyway because of the forgettable judgement.]
 
 == Assignments: forgettable judgement <sec-example-forgettable>
 
@@ -620,15 +620,15 @@ fn new() -> S {
   //  s2 : &'a mut [u32] }
 
   // After reorganisation to match the output type (note that we don't
-  // need to introduce a fresh  lifetime 'b, but we do for the purpose
-  // of showing the general case):
+  // need to introduce a fresh lifetime 'b, but it is useful to show
+  // the general case):
   // s -> S'b
   // 'b = 'a
   //
   // Note that the equality 'b = 'a comes from the fact that we have
   // subtyping between *borrows* and *loans*:
-  // - we need to have: &'a mut <: &'b mut, gives: 'a > 'b
-  // - we need to have: mut_loan 'a <: mut_loan 'b, gives: 'a < 'b
+  // - we need to have: &'a mut <: &'b mut, gives: 'a >= 'b
+  // - we need to have: mut_loan 'a <: mut_loan 'b, gives: 'a <= 'b
 }
 
 // TODO: do something that drops S
@@ -636,7 +636,7 @@ fn new() -> S {
 
 == Borrow-checking a function
 
-When borrow-checking a function we would evaluate the function body starting with an environment given by the signature inputs, and would check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature. Also, we mark all signature lifetimes as frozen for the duration of the function scope (a frozen lifetime can not be ended).
+When borrow-checking a function we evaluate the function body starting with an environment given by the signature inputs and check that: 1. we do not get stuck, 2. upon reaching a return, the lifetime constraints in the environment are implied by the lifetime constraints of the signature. Also, we mark all signature lifetimes as frozen for the duration of the function scope (a frozen lifetime can not be ended).
 
 *Example:* lifetime $alpha$ doesn't live long enough
 
@@ -662,13 +662,13 @@ fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
 }
 ```
 
-#todo[I think the rule must be that, under the final lifetime context, the output value must be a subtype of the output type in the signature. Moreover, for all the lifetimes appearing in the signature (we may introduce fresh lifetimes during the symbolic execution, see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]) then if the constraints coming from the signature imply an inequality iff the final lifetime context implies an inequality.]
+#todo[I think the rule must be that, under the final lifetime context, the output value must be a subtype of the output type in the signature. Moreover, for all the lifetimes appearing in the signature (we may introduce fresh lifetimes during the symbolic execution, see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]) then the constraints coming from the signature imply an inequality iff the final lifetime context implies an inequality.]
 
 == Closures and lifetime inference
 
-Borrow-checking closures requires inferring their signature at borrow-checking time. This is straightforward in our case: in opposition to regular functions (see previous section), rather than checking that borrow-checking closure bodies does not introduce constraints that are unnacounted for in their signature, we would simply propagate the constraints that were introduced when evaluating their body.
+Borrow-checking closures requires inferring their signature at borrow-checking time. This is straightforward in our case: in opposition to regular functions (see previous section), rather than checking that borrow-checking closure bodies does not introduce constraints that are unnacounted for in their signature, we simply propagate the constraints that were introduced when evaluating their body.
 
-#todo[Can we have mutual recursion issues that would require computing fixed-points? Probably not: we can have mutual recursion between a regular function and a closure, but it's fine because the signature of the regular function is fully specified (we can't have a recursive closure: that would be problematic).]
+#todo[Can we have mutual recursion issues that would require computing fixed-points? Probably not: we can have mutual recursion between a regular function and a closure, but it's fine because the signature of the regular function is fully specified (we can't have the really problematic case of a recursive closure that directly calls itself).]
 
 == Mutable iterator example <sec-mutable-iterator-example>
 
@@ -704,8 +704,11 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
       // |- forgettable (&'b mut List<T>|
       //                 &'b mut (List<T>|
       //                          Cons (mut_loan 'b1 T) (mut_loan 'b2 List<T>)))
-      // This requires (skipping the details - what matters here is that inner
-      // loans must end before outer borrows):
+      // This requires (skipping the details - what matters here is that at
+      // the moment 'b ends - i.e., 'b is dead -, then the current type must
+      // be a subtype of the promised type; this requires in particular that
+      // under the assumption that 'b is dead then the loans can be ignored,
+      // which is possibile if their corresponding liftimes are dead):
       // 'b1 <= 'b
       // 'b2 <= 'b
       //
@@ -726,10 +729,11 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
 
       return;
       // We need to drop the local values (this is equivalent to writing
-      // bottom to them, and this requires the values to be forgettable).
+      // bottom to them, which in return requires the values to be forgettable).
       // Dropping `it` in particular adds the constraint: 'b <= 'b2
-      // (simplifying a bit, the current value must be a subtype of the
+      // (again, simplifying a bit, the current value must be a subtype of the
       // promised value).
+      //
       // We get:
       //
       // frozen('a), frozen('b)
@@ -766,7 +770,7 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
 }
 ```
 
-#todo[update reorganization section to mention subtyping, and update borrow-checking example]
+#todo[update reorganization section to mention subtyping (we can do strong updates, as long as the old type is a subtype of the new type), and update borrow-checking example]
 
 #todo[Don't add dead lifetime tokens in the context (cleaner). When a lifetime is dead, simply remove it.]
 
@@ -811,7 +815,7 @@ fn next<'a, 'b, T>(it : &'a mut &'b mut List<T>) -> Option<&'b mut T> where 'a <
       // I'm not completely sure how to do that:
       // - there are loans in the old type
       // - the old type uses Cons, and List is not a subtype of Cons (!)
-      // But we can probably safely assume that it gives us: 'b <= 'b2
+      // But it should give us: 'b <= 'b2
       //
       // We get:
       // frozen('a), frozen('b)
