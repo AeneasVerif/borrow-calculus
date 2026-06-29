@@ -798,12 +798,97 @@ else {
 
 == Loops
 
-#todo[]
+```rust
+enum List<T> {
+  Nil,
+  Cons(T, List<T>), // simplified by removing the Box wrapping the recursive occurrence
+}
+
+// i -> usize
+// l -> &'a mut List<T>
+
+loop {
+  match l {
+    Nil => {
+      panic!()
+    }
+    Cons => {
+      let hd = &mut (l as Cons).0;
+      let tl = &mut (l as Cons).1;
+      // i -> usize
+      // l -> &'a mut (List<T> | Cons(mut_loan 'b, mut_loan 'c)
+      // hd -> &'b mut T
+      // tl -> &'c mut List<T>
+      if i = 0 {
+        out = move hd;
+        // The break is not the interesting part but we keep it here.
+        // Note that if there are several breaks we need to join the environments at the
+        // various breaks.
+        // i -> usize
+        // l -> &'a mut (List<T> | Cons(mut_loan 'b, mut_loan 'c)
+        // hd -> bot
+        // tl -> &'c mut List<T>
+        // out -> &'b mut T
+        //
+        // Note that once we have the fixed-point (at the continue) we will need to re-evaluate
+        // the loop starting from the fixed-point to compute the break environments. We should
+        // get almost the same as the environment above.
+        break;
+      }
+      else {
+        i -= 1;
+        l = move tl;
+        // 'b <= 'a, 'c <= 'a
+        // i -> usize
+        // l -> &'c mut List<T>
+        // hd -> &'b mut T
+        // tl -> bot
+        continue;
+        // Joining with the loop entry:
+        // 'b <= 'a, 'c <= 'a, 'd >= 'c, 'd >= 'a
+        // i -> usize
+        // l -> &'d mut List<T>
+        // hd -> bot
+        // tl -> bot
+        //
+        // Lifetimes 'b and 'c are not useful anymore: we can remove them.
+        // We get (1):
+        // 'd >= 'a
+        // i -> usize
+        // l -> &'d mut List<T>
+        // hd -> bot
+        // tl -> bot
+        //
+        // If we do one more iteration, we get:
+        // 'e >= 'd >= 'a
+        // i -> usize
+        // l -> &'e mut List<T>
+        // hd -> bot
+        // tl -> bot
+        //
+        // As 'd is now useless, we can simplify to (2):
+        // 'e >= 'a
+        // i -> usize
+        // l -> &'e mut List<T>
+        // hd -> bot
+        // tl -> bot
+        //
+        // And this environment is actually equivalent to (1) (that's a fixed-point).
+        //
+        // A different way of getting to this environment might be to not join but
+        // "unify" at the second iteration (in practice I conjecture all fixed-points
+        // will converge within a single iteration).
+      }
+    }
+  }
+}
+```
+
+#todo[nested loops with breaks/continues to outer loops. Not fundamentally hard but we will need to think a bit to write the implementation in a not too inefficient way.]
 
 == View types
 
-#todo[I see quite a few ways of adding support for this, and at the same time I'm not sure it's worth taking them as targets - new references like `&own T` are naturally supported by our type system, but view types would need to tweak it further.
-]
+#todo[I see quite a few ways of adding support for this but at the same time I'm not sure it's worth doing it - new references like `&own T` are naturally supported by our type system, but view types would need to tweak.]
 
 == Self-referential types
 
@@ -886,7 +971,7 @@ Borrow-checking closures requires inferring their signature at borrow-checking t
 ```rust
 enum List<T> {
   Nil,
-  Cons(T, Box<List<T>>), // let's simplify to: Cons(T, List<T>)
+  Cons(T, List<T>), // simplified by removing the Box wrapping the recursive occurrence
 }
 
 // We make the lifetime constraints explicit in the where clause
