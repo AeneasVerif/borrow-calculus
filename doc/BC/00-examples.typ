@@ -654,7 +654,7 @@ Also: `swap` function (it can be implemented in our type system as we allow movi
 
 == Joins
 
-*Example:* choose
+*Example:* choose.
 
 ```rust
 let mut x = 0;
@@ -684,9 +684,9 @@ else {
 // z -> mut_borrow 'c u32
 ```
 
-*Example:* overlapping selection (requires a precise join)
+*Example:* overlapping selection (requires a precise join - this one is currently not supported by Aeneas).
 
-Pay attention to the lifetime constraints (joining loans gives constraints that are reversed compared to joining borrows).
+Pay attention to the lifetime constraints (joining loans gives constraints that are in a reversed direction compared to joining borrows).
 
 ```rust
 let mut x = 0;
@@ -740,7 +740,7 @@ else {
 // p1 -> &'d1 mut u32
 ```
 
-*Example:* mutable loan and bottom (this one requires a hack in Aeneas)
+*Example:* mutable loan and bottom (this one happens in practice and requires a hack in Aeneas).
 
 ```rs
 let mut x = 0;
@@ -768,7 +768,7 @@ else {
 // p -> &'c mut u32
 ```
 
-*Example:* shared loan and bottom (similar to above)
+*Example:* shared loan and bottom (similar to above).
 
 ```rs
 let x = 0;
