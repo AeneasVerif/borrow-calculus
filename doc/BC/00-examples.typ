@@ -652,6 +652,154 @@ f(move b);
 Also: `swap` function (it can be implemented in our type system as we allow moving values from borrows).
 ]
 
+== Joins
+
+*Example:* choose
+
+```rust
+let mut x = 0;
+let mut y = 1;
+let p;
+if b {
+  p = &mut x;
+  // x -> mut_loan 'a u32
+  // y -> u32
+  // p -> &'a mut u32
+}
+else {
+  p = &mut y;
+  // x -> u32
+  // y -> mut_loan 'b u32
+  // p -> &'b mut u32
+}
+// Join:
+// x -> join (mut_loan 'a u32) u32 ~> mut_loan 'a u32
+// y -> join u32 (mut_loan 'b u32) ~> mut_loan 'b u32
+// p -> join (&'a mut u32) ('b mut u32) ~> 'c mut u32, 'a >= 'c, 'b >= 'c
+
+// Result:
+// 'c <= 'a, 'c <= 'b
+// x -> mut_loan 'a u32
+// y -> mut_loan 'b u32
+// z -> mut_borrow 'c u32
+```
+
+*Example:* overlapping selection (requires a precise join)
+
+Pay attention to the lifetime constraints (joining loans gives constraints that are reversed compared to joining borrows).
+
+```rust
+let mut x = 0;
+let mut y = 1;
+let mut z = 2;
+let p0, p1;
+if b {
+  p0 = &mut x;
+  p1 = &mut y;
+  // x -> mut_loan 'a0 u32
+  // y -> mut_loan 'a1 u32
+  // z -> u32
+  // p0 -> &'a0 mut u32
+  // p1 -> &'a1 mut u32
+}
+else {
+  p0 = &mut y;
+  p1 = &mut z;
+  // x -> u32
+  // y -> mut_loan 'b0 u32
+  // z -> mut_loan 'b1 u32
+  // p0 -> &'b0 mut u32
+  // p1 -> &'b1 mut u32
+}
+// Join:
+// x -> join (mut_loan 'a0 u32) u32 ~> mut_loan 'a0 u32
+// y -> join (mut_loan 'a1 u32) (mut_loan 'b0 u32)
+//      ~> mut_loan 'c0 u32, 'a1 <= 'c0, 'b0 <= 'c0
+// z -> join u32 (mut_loan 'b1 u32) ~> mut_loan 'b1 u32
+// p0 -> join (&'a0 mut u32) (&'b0 mut u32) ~> &'d0 mut u32, 'a0 >= 'd0, 'b0 >= 'd0
+// p1 -> join (&'a1 mut u32) (&'b1 mut u32) ~> &'d1 mut u32, 'a1 >= 'd1, 'b1 >= 'd1
+//
+// Result:
+// 'a1 <= 'c0, 'b0 <= 'c0
+// 'd0 <= 'a0, 'd0 <= 'b0
+// 'd1 <= 'a1, 'd1 <= 'b1
+// x -> mut_loan 'a0 u32
+// y -> mut_loan 'c0 u32
+// z -> mut_loan 'b1 u32
+// p0 -> &'d0 mut u32
+// p1 -> &'d1 mut u32
+//
+// Simplifying a bit (by eliminating the unnecessary lifetimes):
+// 'd0 <= 'a0,
+// 'd0 <= 'c0, 'd1 <= 'c0
+// 'd1 <= 'b1
+// x -> mut_loan 'a0 u32
+// y -> mut_loan 'c0 u32
+// z -> mut_loan 'b1 u32
+// p0 -> &'d0 mut u32
+// p1 -> &'d1 mut u32
+```
+
+*Example:* mutable loan and bottom (this one requires a hack in Aeneas)
+
+```rs
+let mut x = 0;
+let mut y = 1;
+let mut p = &mut x;
+// x -> mut_loan 'a u32
+// y -> u32
+// p -> &'a mut u32
+if b {
+  p = &mut y;
+  // x -> mut_loan 'a u32
+  // y -> mut_loan 'b u32
+  // p -> &'b mut u32
+}
+else {
+  drop(y);
+  // x -> mut_loan 'a u32
+  // y -> bot
+  // p -> &'a mut u32
+}
+// After join (the interesting part is y):
+// 'c <= 'a, 'c <= 'b
+// x -> mut_loan 'a u32
+// y -> mut_loan 'b bot
+// p -> &'c mut u32
+```
+
+*Example:* shared loan and bottom (similar to above)
+
+```rs
+let x = 0;
+let y = 1;
+let mut p = &x;
+// x -> shared_loan 'a u32
+// y -> u32
+// p -> &'a u32
+if b {
+  p = &mut y;
+  // x -> shared_loan 'a u32
+  // y -> shared_loan 'b u32
+  // p -> &'b u32
+}
+else {
+  drop(y);
+  // x -> mut_loan 'a u32
+  // y -> bot
+  // p -> &'a u32
+}
+// After join (the interesting part is y):
+// 'c <= 'a, 'c <= 'b
+// x -> shared_loan 'a u32
+// y -> shared_loan 'b bot
+// p -> &'c u32
+```
+
+== Loops
+
+#todo[]
+
 == View types
 
 #todo[I see quite a few ways of adding support for this, and at the same time I'm not sure it's worth taking them as targets - new references like `&own T` are naturally supported by our type system, but view types would need to tweak it further.
