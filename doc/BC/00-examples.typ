@@ -37,12 +37,15 @@ In the example above, in the final environment we get:
 
 For convenience, we will omit the promised value when the promised and current values are equal (e.g., $stmutb(alpha, tau)$ is a shorthand for $tmutb(alpha, tau, tau)$).
 
-#info[Why do we need to keep track of *two* types in mutable borrows? There are two reasons.
+#info[Why do we need to keep track of *two* types in mutable borrows? There are three reasons.
 
-1. *Self-referential types*.
+1. *Assignments*.
+It's the most natural way I found of making the type system work in the presence of assignments. it's actually not  see the mutable iterator example (see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_])).
+
+2. *Self-referential types*.
 Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment, then necessarily we must end $beta$ before ending $alpha$. As self-referential types turn loans into first-class types, it becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced upon ending a borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types).
 
-2. *New reference types*.
+3. *New reference types*.
 We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #link(<sec-new-reference-types>)[_New reference types_] section.
 
 *Remark:* If the goal is simply to implement a borrow checker that supports the current features of Rust then this is definitely not necessary and the rules can be simplified (it should be relatively straightforward).
@@ -627,7 +630,36 @@ a[i] = x;
 It is unclear how to properly handle it. Should we model arrays containing bottom values (there shouldn't be more than one at a given time), with all the complexity it introduces (we would need to keep track of symbolic values to assess that we write to the same index)? Or should we ignore this but then what is the theorem we prove about the code? Should we model drops or completely ignore them (cf previous section)? If we model drops, which drops should we model? If we don't, how can we have a treatment of moves under borrows that makes sense?
 ]
 
+== Polymorphism
+
+#todo[
+We have two problems with polymorphism here:
+- operational semantics (because of retag)
+- unsoundness (drops)
+
+```rust
+fn f<T>(x : Box<T>) {
+  let px : &T = &x; // problem because of retag
+  // problem if we: drop(x)
+}
+
+let mut b = Box::new(42);
+let pb = &mut *b;
+f(move b);
+*pb = 0;
+```
+
+Also: `swap` function (it can be implemented in our type system as we allow moving values from borrows).
+]
+
+== View types
+
+#todo[I see quite a few ways of adding support for this, and at the same time I'm not sure it's worth taking them as targets - new references like `&own T` are naturally supported by our type system, but view types would need to tweak it further.
+]
+
 == Self-referential types
+
+#todo[lifetime needs to be existential (example: we can put it in a static/Vec)]
 
 ```rust
 struct S<'a> {
@@ -638,18 +670,12 @@ struct S<'a> {
 
 fn new() -> S {
   let alloc = Box::new([0; 4]);
-  let s : S;
-  s.alloc = Box::new([0; 4]);
-  // s -> S { alloc : Box<[u32]>, s1 : bot(&mut [u32]), s2 : bot(&mut [u32]) }
   let (s1, s2) = (*s.alloc).split_at_mut(2);
-  // s -> S {
-  //   alloc : Box<mut_loan 'a [u32]>,
-  //   s1 : bot(&mut [u32]),
-  //   s2 : bot(&mut [u32]) }
+  // alloc -> Box<[u32]>
   // s1 -> &'a mut [u32]
   // s2 -> &'a mut [u32]
-  s.s1 = move s1;
-  s.s2 = move s2;
+  
+  let s = S { alloc : move alloc, s1 : move s1, s2 : move s2 }
   // s -> S {
   //  alloc : Box<mut_loan 'a [u32]>,
   //  s1 : &'a mut [u32],
