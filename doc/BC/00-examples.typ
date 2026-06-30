@@ -654,7 +654,8 @@ Also: `swap` function (it can be implemented in our type system as we allow movi
 
 == Joins
 
-*Example:* choose.
+
+=== Joins (inlined choose)
 
 ```rust
 let mut x = 0;
@@ -684,9 +685,13 @@ else {
 // z -> mut_borrow 'c u32
 ```
 
-*Example:* overlapping selection (requires a precise join - this one is currently not supported by Aeneas).
+=== Joins (overlapping selection) <sec-joins-overlapping-selection>
 
-Pay attention to the lifetime constraints (joining loans gives constraints that are in a reversed direction compared to joining borrows).
+This one requires a precise join and is not currently supported by Aeneas.
+More precisely, we need to make sure that getting access to `x` doesn't require ending `p1`.
+In Aeneas, the join is a bit too coarse so we have to end `p0` and `p1` at the same time - the reason is technical, not deep, but with the new formalism getting the full precision is straightforward.
+
+Also pay attention to the lifetime constraints (joining loans gives constraints that are in a reversed direction compared to joining borrows).
 
 ```rust
 let mut x = 0;
@@ -740,7 +745,8 @@ else {
 // p1 -> &'d1 mut u32
 ```
 
-*Example:* mutable loan and bottom (this one happens in practice and requires a hack in Aeneas).
+== Joins (mutable loan and bottom)
+It happens in practice and requires a hack in Aeneas.
 
 ```rs
 let mut x = 0;
@@ -768,7 +774,9 @@ else {
 // p -> &'c mut u32
 ```
 
-*Example:* shared loan and bottom (similar to above).
+== Joins (shared loan and bottom)
+
+Similar to above.
 
 ```rs
 let x = 0;
@@ -795,6 +803,47 @@ else {
 // y -> shared_loan 'b bot
 // p -> &'c u32
 ```
+
+== Joins (enumerations)
+
+```rs
+enum E<'a, 'b, T> {
+  Left(&'a mut T),
+  Right(&'b mut T),
+}
+
+let mut x = 0;
+let mut y = 1;
+let e;
+if b {
+  e = E::Left(&mut x);
+  // x -> mut_loan 'a u32
+  // y -> u32
+  // e -> Left(&'a mut u32)
+}
+else {
+  e = E::Right(&mut y);
+  // x -> u32
+  // y -> mut_loan 'b u32
+  // e -> Right(&'a mut u32)
+}
+// Join:
+// x -> mut_loan 'a u32
+// y -> mut_loan 'b u32
+// e -> join (Left(&'a mut u32)) (Right(&'b mut u32)) ~>
+//      (collapsing to E and introducing fresh "meta-variables"
+//      for the missing lifetimes:)
+//      join (E<'a, 'b0, u32>) (E<'a0, 'b, u32>) ~>
+//      E<'a1, 'b1, u32>, 'a = 'a1 = 'a0, 'b = 'b1 = 'b0
+// 'a = 'a1 = 'a0, 'b = 'b1 = 'b0
+// x -> mut_loan 'a u32
+// y -> mut_loan 'b u32
+// e -> E<'a1, 'b1, u32>
+```
+
+In the example above: in the borrow-checker implementation it would be nice to keep track of covariance/contravariance/invariant of the parameters (lifetimes and types). In the mechanization we'll probably treat them all as invariant.
+
+#todo[Write an example with ADTs where we need to keep track of covariance/contravariance of lifetime and type parameters.]
 
 == Loops
 
@@ -885,6 +934,29 @@ loop {
 ```
 
 #todo[nested loops with breaks/continues to outer loops. Not fundamentally hard but we will need to think a bit to write the implementation in a not too inefficient way.]
+
+== Disjoint borrows in slices
+
+#todo[
+We need to support the following:
+```rust
+fn disjoint_borrows_in_slice() {
+    struct Test {
+        a: i32,
+        b: i32,
+    }
+
+    let inputs: &mut [_] = &mut [Test { a: 0, b: 0 }];
+    let a = &mut inputs[0].a;
+    let b = &mut inputs[0].b;
+
+    *a = 0;
+    *b = 1;
+}
+```
+
+We can probably do it by tweaking the slice values: if we treat indexing like a field projection, then we can talk about sub-places like `inputs[0].a` and `inputs[0].b`.
+]
 
 == View types
 
