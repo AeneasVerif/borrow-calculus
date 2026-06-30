@@ -677,8 +677,8 @@ As well as the following:
 ```rust
 fn f<T : Move>(x : T) -> T { x }
 
-// Note that here x must actually be moveable because otherwise there
-// is no way to call g, but that doesn't prevent defining g and type-checking it.
+// Note that here x must actually be moveable because otherwise there is no way
+// of calling g, though that doesn't prevent us from defining g and type-checking it.
 fn g<T : Drop>(x : T) {
   let p = &x;
   // we need `T : Drop` because otherwise we can't drop x here
