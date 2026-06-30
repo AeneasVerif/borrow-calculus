@@ -632,15 +632,11 @@ It is unclear how to properly handle it. Should we model arrays containing botto
 
 == Polymorphism
 
-#todo[
-We have two problems with polymorphism here:
-- operational semantics (because of retag)
-- unsoundness (drops)
-
+We have to be careful with the following example:
 ```rust
 fn f<T>(x : Box<T>) {
   let px : &T = &x; // problem because of retag
-  // problem if we: drop(x)
+  drop(x) // automatically introduced
 }
 
 let mut b = Box::new(42);
@@ -649,11 +645,53 @@ f(move b);
 *pb = 0;
 ```
 
-Also: `swap` function (it can be implemented in our type system as we allow moving values from borrows).
-]
+The retag is not stricly a problem for the proof that our type system implies memory safety, so perhaps we can put it aside. The `drop` however is a real issue.
+
+Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter when values are dropped out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is also droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` is not moveable nor droppable.
+
+This would solve the `drop` issue:
+```rust
+fn f<T : Drop>(x : Box<T>) {
+  drop(x);
+}
+
+let mut b = Box::new(42);
+let pb = &mut *b;
+f(move b); // NOT LEGAL because loans are not droppable
+*pb = 0;
+```
+
+Note that the following is legal:
+```rust
+fn f<T>(x : Box<T>) {
+  let _ = x.leak();
+}
+
+let mut b = Box::new(42);
+let pb = &mut *b;
+f(move b); // LEGAL!
+*pb = 0;
+```
+
+As well as the following:
+```rust
+fn f<T : Move>(x : T) -> T { x }
+
+// Note that here x must actually be moveable because otherwise there
+// is no way to call g, but that doesn't prevent defining g and type-checking it.
+fn g<T : Drop>(x : T) {
+  let p = &x;
+  // we need `T : Drop` because otherwise we can't drop x here
+}
+```
+
+#todo[Do we need also *borrowable* (would solve the retag issue)? I don't think it's necessary (I don't think it would solve an unsoundness contrary to moveable and droppable).]
+
+#info[*Movable* and the `Pin` type.
+
+The fact that a type can't be moved may seem related to `Pin`, but it is quite different: the moveability characterizes the fact that we can apply a move operation in the MIR. One may think that `Pin` is not moveable while it is! Simply, we have the guarantee that it will actually not be moved _in memory_ once the program is compiled to a binary.]
 
 == Joins
-
 
 === Joins (inlined choose)
 
