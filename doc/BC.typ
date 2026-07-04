@@ -1,8 +1,6 @@
 // ══════════════════════════════════════════════════════════════════════════════
 // BC (Borrow Calculus) — Syntax Definitions
 // ══════════════════════════════════════════════════════════════════════════════
-// Extracted from the thesis figure "The Low-Level Borrow Calculus: Syntax"
-// (manuscript: main_text/aeneas-merged.tex, macros: llbc-rules.tex & mydefinitions.tex)
 
 #set figure(gap: 1em)
 #set page(numbering: "1")

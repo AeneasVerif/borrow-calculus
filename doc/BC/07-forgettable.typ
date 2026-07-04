@@ -29,6 +29,8 @@
 // - {beta <= alpha}, empty |- mut_borrow alpha (tau | mut_loan beta tau)
 // - empty, empty |- mut_borrow alpha (mut_borrow beta tau | mut_borrow beta tau)
 
+#todo[Actually we don't need a special judgement! We can define $tau$ as forgettable in $ Gamma$ as: $Gamma tack.r tau <= bot$]
+
 #warning[This is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule (Forgettable-MutableBorrow) is the tricky one.]
 
 We define the judgement $#jforget($Gamma$, $Lambda$, $tau$)$, where $Lambda$ is a set of _outlived_ lifetimes. Intuitively, a type is forgettable if we can soundly forget a value of that type without violating the borrow-checking invariants. This is the important rule we use when overwriting values in assignment evaluation: when doing so we have to make sure we do not forget lifetime constraints. The rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential types).

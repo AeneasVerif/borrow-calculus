@@ -20,7 +20,6 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
 ```
 ]
 
-#todo[Actually I think we can relax the subtyping relation about promised types in mutable borrows. Also: give explanations about why mutable borrows are invariant in Rust today (promised and current types give complementary constraints).]
 
 #figure(
   grid(
@@ -35,7 +34,7 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     [],
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p"' equiv tau_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p"' >= tau_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
       $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau_"p"'$, $tau_"cur"'$)$,
     ) $,
     $ #nrule(
@@ -65,8 +64,8 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     ) $,
     $ #nrule(
       name: [Subtype-Bot],
-      $"no loan, borrow" in tau$,
-      $Gamma tack.r tau <= tau'$,
+      $jforget(Gamma, emptyset, tau)$,
+      $jcompat(tau, tau')$,
       $Gamma tack.r tau <= #tbot($tau'$)$,
     ) $,
     $ #nrule(
@@ -82,6 +81,36 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
   ),
   caption: [Equivalence and subtyping rules (definitions)],
 )
+
+TODO:
+Remove Subtype-Bot and add the following rules:
+```
+==========
+lit <= bot
+
+Gamma \{a}U{a^dead} |- tau' <= tau
+==================================
+Gamma |- &'a mut (tau|tau') <= bot
+
+Gamma \{a}U{a^dead} |- tau' <= tau
+==================================
+Gamma |- &'a (tau|tau') <= bot
+
+Gamma |- alpha^dead
+Gamma |- tau' <= bot
+==================================
+Gamma |- mut_loan alpha tau <= bot
+
+Gamma |- alpha^dead
+Gamma |- tau' <= bot
+==================================
+Gamma |- shared_loan alpha tau <= bot
+
+=====================================
+Gamma |- reserved_borrow l tau <= bot
+```
+
+#todo[We don't need the forgettable judgement anymore! A type is forgettable if it is a subtype of bottom.]
 
 /*    $ #nrule(
       name: [EquivType-Dead-MutableLoan],
