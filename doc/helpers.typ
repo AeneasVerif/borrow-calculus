@@ -260,23 +260,23 @@
 
 // ── Judgement helpers ───────────────────────────────────────────────────────
 
-/// Read path in environment: Ω[π] = τ
-#let jread(omega, path, ty) = $#omega [#path] = #ty$
+/// Read path in environment: ⊢ Ω[π] = τ
+#let jread(omega, path, ty) = $tack.r #omega [#path] = #ty$
 
-/// Read path from type: τ[Q] = τ'
-#let jreadty(type, path, result) = $#type [#path] = #result$
+/// Read path from type: ⊢ τ[Π] = τ'
+#let jreadty(type, path, result) = $tack.r #type [#path] = #result$
 
-/// Write path in environment: Ω[π := τ] = Ω'
-#let jwrite(omega, path, ty, omega2) = $#omega [#path := #ty] = #omega2$
+/// Write path in environment: ⊢ Ω[π] ← τ = Ω'
+#let jwrite(omega, path, ty, omega2) = $tack.r #omega [#path] arrow.l #ty = #omega2$
 
-/// Write path in type: τ[Q := τ'] = τ''
-#let jwritety(type, path, value, result) = $#type [#path := #value] = #result$
+/// Write path in type: ⊢ τ[Π] ← τ' = τ''
+#let jwritety(type, path, value, result) = $tack.r #type [#path] arrow.l #value = #result$
 
 /// Access place: Ω ⊢ p ⇒^k τ, π
 #let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
 
-/// Access projection: τ ⊢ P ⇒^k τ', Π
-#let jaccessp(ty, projs, k, ty2, path) = $#ty tack.r #projs =>^#k #ty2, #path$
+/// Access projection on type: ⊢ τ[P] ⇒^k τ', Π
+#let jaccessty(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k #ty2, #path$
 
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
 #let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
