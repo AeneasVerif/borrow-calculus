@@ -63,10 +63,44 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
       $Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
-      name: [Subtype-Bot],
-      $jforget(Gamma, emptyset, tau)$,
-      $jcompat(tau, tau')$,
-      $Gamma tack.r tau <= #tbot($tau'$)$,
+      name: [Subtype-Literal-Bot],
+      $$,
+      $Gamma tack.r tau_"lit" <= #stbot$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableBorrow-Bot],
+      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
+      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) <= #stbot$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedBorrow-Bot],
+      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) <= #stbot$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableLoan-Dead-Left],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) <= tau'$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Dead-Left],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) <= tau'$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableLoan-Right],
+      $Gamma tack.r tau <= tau'$,
+      $Gamma tack.r tau <= #tmutl($alpha$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Right],
+      $Gamma tack.r tau <= tau'$,
+      $Gamma tack.r tau <= #tshrl($alpha$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-ReservedBorrow-Bot],
+      $$,
+      $Gamma tack.r #tresb($l$, $tau$) <= #stbot$,
     ) $,
     $ #nrule(
       name: [Subtype-Adt],
@@ -75,70 +109,13 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     ) $,
     $ #nrule(
       name: [Subtype-Cons],
-      $forall i. quad Gamma tack.r tau_i equiv tau_i'$,
+      $forall i. quad Gamma tack.r tau_i <= tau_i'$,
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
     ) $,
   ),
   caption: [Equivalence and subtyping rules (definitions)],
 )
-
-TODO:
-Remove Subtype-Bot and add the following rules:
-```
-==========
-lit <= bot
-
-Gamma \{a}U{a^dead} |- tau' <= tau
-==================================
-Gamma |- &'a mut (tau|tau') <= bot
-
-Gamma \{a}U{a^dead} |- tau' <= tau
-==================================
-Gamma |- &'a (tau|tau') <= bot
-
-Gamma |- alpha^dead
-Gamma |- tau' <= bot
-==================================
-Gamma |- mut_loan alpha tau <= bot
-
-Gamma |- alpha^dead
-Gamma |- tau' <= bot
-==================================
-Gamma |- shared_loan alpha tau <= bot
-
-=====================================
-Gamma |- reserved_borrow l tau <= bot
-```
-
 #todo[We don't need the forgettable judgement anymore! A type is forgettable if it is a subtype of bottom.]
-
-/*    $ #nrule(
-      name: [EquivType-Dead-MutableLoan],
-      $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tmutl($alpha$, $tau$) equiv tau$,
-    ) $,
-    $ #nrule(
-      name: [EquivType-Dead-SharedLoan],
-      $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tshrl($alpha$, $tau$) equiv tau$,
-    ) $,
-    $ #nrule(
-      name: [EquivType-Dead-MutableBorrow],
-      $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tmutb($alpha$, $tau_0$, $tau_1$) equiv #stbot$,
-    ) $,
-    $ #nrule(
-      name: [EquivType-Dead-SharedBorrow],
-      $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #stshrb($alpha$, $tau$) equiv #stbot$,
-    ) $,
-    $ #nrule(
-      name: [EquivType-Dead-ReservedBorrow],
-      $Gamma tack.r #ldead($alpha$)$,
-      $Gamma tack.r #tresb($alpha$, $tau$) equiv #stbot$,
-    ) $,*/
-
-#info[We omit reserved borrows from the $<=$ rules: if one wants to do anything with reserved borrows, they have to be activated first.]
 
 #info[The subtyping rule for construtors and ADTs can be relaxed (rather than requesting equivalence, we could analyze the use of the lifetimes and request covariance or contravariance when this is enough). We keep things simple for now.]
 
