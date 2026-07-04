@@ -1,0 +1,364 @@
+/-
+  BorrowCheck.BC.EnvFormat — Pretty printing for BC
+-/
+import Lean
+import BorrowCheck.BC.Env
+import BorrowCheck.BC.LifetimeFormat
+
+namespace BorrowCheck.BC
+
+open Lean PrettyPrinter Delaborator SubExpr
+
+open Lean Parser Term in
+def lifetimeParser : Parser := rawCh '\'' >> Lean.Parser.ident
+
+syntax:max (name := bcLifetime) lifetimeParser : term
+scoped syntax:lead term " ↦ " term : term
+open Lean Parser Term in
+def envEntrySepParser : Parser := "," >> ppLine
+
+open Lean Parser Term in
+def envPrettyParser : Parser := leading_parser
+  "⟪" >> ppLine >> sepByIndent termParser ", " envEntrySepParser (allowTrailingSep := true) >> ppDedent ppLine >> "⟫"
+
+scoped syntax:max (name := bcEnvPretty) envPrettyParser : term
+scoped syntax:lead "&" term " mut " "(" term " | " term ")" : term
+scoped syntax:lead "⌊" term " mut " term "⌋" : term
+scoped syntax:lead "⊥" "(" term ")" : term
+
+open scoped BorrowCheck.BC
+
+macro_rules
+  | `($lhs ↦ $rhs) => `(($lhs, $rhs))
+  | `(⟪$[$entries],*⟫) => `({ bindings := [$[$entries],*] })
+
+private def identTerm (s : String) : Term :=
+  ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩
+
+private def parseTerm (s : String) : DelabM Term := do
+  let env ← getEnv
+  match Lean.Parser.runParserCategory env `term s with
+  | .ok stx => pure ⟨stx⟩
+  | .error _ => failure
+
+private def delabArg (i : Nat) : Delab :=
+  withNaryArg i delab
+
+private def delabExpr (e : Expr) : DelabM Term :=
+  withTheReader SubExpr (fun s => { s with expr := e }) delab
+
+private def getStringArg (i : Nat) : DelabM String := do
+  let .lit (.strVal s) ← withNaryArg i getExpr | failure
+  pure s
+
+private def isValueAtomExpr (e : Expr) : Bool :=
+  e.isAppOfArity ``BorrowCheck.BC.Value.lit 1
+
+@[app_delab BorrowCheck.BC.Lifetime.mk]
+def delabLifetime : Delab := do
+  let name ← getStringArg 0
+  let id : Syntax := .ident .none name.toRawSubstring (.mkSimple name) []
+  pure <| ⟨.node .none `BorrowCheck.BC.bcLifetime #[.atom .none "'", id]⟩
+
+@[app_delab BorrowCheck.BC.Literal.bool]
+def delabLiteralBool : Delab := do
+  pure <| identTerm "bool"
+
+@[app_delab BorrowCheck.BC.Literal.u32]
+def delabLiteralU32 : Delab := do
+  pure <| identTerm "u32"
+
+@[app_delab BorrowCheck.BC.Literal.i32]
+def delabLiteralI32 : Delab := do
+  pure <| identTerm "i32"
+
+@[app_delab BorrowCheck.BC.Value.lit]
+def delabValueLit : Delab := do
+  delabArg 0
+
+@[app_delab BorrowCheck.BC.Value.pair]
+def delabValuePair : Delab := do
+  let v₁ ← delabArg 0
+  let v₂ ← delabArg 1
+  `(($v₁, $v₂))
+
+@[app_delab BorrowCheck.BC.Value.mutBorrow]
+def delabValueMutBorrow : Delab := do
+  let α ← delabArg 0
+  let promise ← delabArg 1
+  let cur ← delabArg 2
+  `(& $α mut ($promise | $cur))
+
+@[app_delab BorrowCheck.BC.Value.box]
+def delabValueBox : Delab := do
+  let argExpr ← withNaryArg 0 getExpr
+  let v ← delabArg 0
+  let box := identTerm "Box"
+  if isValueAtomExpr argExpr then
+    `($box $v)
+  else
+    `($box ($v))
+
+@[app_delab BorrowCheck.BC.Value.mutLoan]
+def delabValueMutLoan : Delab := do
+  let α ← delabArg 0
+  let v ← delabArg 1
+  `(⌊$α mut $v⌋)
+
+@[app_delab BorrowCheck.BC.Value.bot]
+def delabValueBot : Delab := do
+  let v ← delabArg 0
+  `(⊥($v))
+
+@[app_delab BorrowCheck.BC.Binder.named]
+def delabBinderNamed : Delab := do
+  let name ← getStringArg 0
+  pure <| identTerm name
+
+@[app_delab BorrowCheck.BC.Binder.anon]
+def delabBinderAnon : Delab := do
+  pure <| identTerm "_"
+
+private def delabEnvEntry (e : Expr) : DelabM Term := do
+  guard <| e.isAppOfArity ``Prod.mk 4
+  let args := e.getAppArgs
+  let binder ← delabExpr args[2]!
+  let value ← delabExpr args[3]!
+  `($binder ↦ $value)
+
+private partial def delabEnvEntries (e : Expr) : DelabM (Array Term) := do
+  if e.isAppOfArity ``List.nil 1 then
+    pure #[]
+  else
+    guard <| e.isAppOfArity ``List.cons 3
+    let args := e.getAppArgs
+    let head ← delabEnvEntry args[1]!
+    let tail ← delabEnvEntries args[2]!
+    pure <| #[head] ++ tail
+
+@[app_delab BorrowCheck.BC.Env.mk]
+def delabEnv : Delab := do
+  let bindingsExpr ← withNaryArg 0 getExpr
+  let entries ← delabEnvEntries bindingsExpr
+  `(⟪$[$entries],*⟫)
+
+-- ── Binder formatting ───────────────────────────────────────────────────────
+
+instance : Repr Binder where
+  reprPrec b _ :=
+    match b with
+    | .named s => s
+    | .anon => "_"
+
+instance : ToString Binder where
+  toString b :=
+    match b with
+    | .named s => s
+    | .anon => "_"
+
+-- ── Literal formatting ──────────────────────────────────────────────────────
+
+def Literal.fmt : Literal → String
+  | .bool => "bool"
+  | .u32 => "u32"
+  | .i32 => "i32"
+
+instance : Repr Literal where
+  reprPrec l _ := l.fmt
+
+instance : ToString Literal where
+  toString := Literal.fmt
+
+-- ── Value formatting ────────────────────────────────────────────────────────
+
+/-- Is this value an atom (no parens needed when used as argument)? -/
+def Value.isAtom : Value → Bool
+  | .lit _ => true
+  | _ => false
+
+/-- Pretty-print a BC value in document style. -/
+def Value.fmt : Value → String
+  | .lit l => l.fmt
+  | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
+  | .mutBorrow α promise cur =>
+    s!"&{α} mut ({promise.fmt} | {cur.fmt})"
+  | .box v =>
+    let inner := v.fmt
+    s!"Box {if v.isAtom then inner else s!"({inner})"}"
+  | .mutLoan α v => s!"⌊{α} mut {v.fmt}⌋"
+  | .bot v => s!"⊥({v.fmt})"
+
+instance : Repr Value where
+  reprPrec v _ := Value.fmt v
+
+instance : ToString Value where
+  toString := Value.fmt
+
+-- ── Env formatting ──────────────────────────────────────────────────────────
+
+/-- Pretty-print a BC environment with vertical binder listing. -/
+def Env.fmt (env : Env) : String :=
+  if env.bindings.isEmpty then "[]"
+  else
+    let lines := env.bindings.map fun (b, v) => s!"  {b} ↦ {v}"
+    String.intercalate "\n" lines
+
+instance : Repr Env where
+  reprPrec env _ := Env.fmt env
+
+instance : ToString Env where
+  toString := Env.fmt
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Tests
+-- ═══════════════════════════════════════════════════════════════════════════
+
+private def α : Lifetime := ⟨"α"⟩
+private def β : Lifetime := ⟨"β"⟩
+
+/--
+info: bool
+-/
+#guard_msgs in #eval Value.lit .bool
+
+/--
+info: 'α : Lifetime
+-/
+#guard_msgs in #check (Lifetime.mk "α" : Lifetime)
+
+/--
+info: bool : Literal
+-/
+#guard_msgs in #check (Literal.bool : Literal)
+
+/--
+info: u32 : Literal
+-/
+#guard_msgs in #check (Literal.u32 : Literal)
+
+/--
+info: i32 : Literal
+-/
+#guard_msgs in #check (Literal.i32 : Literal)
+
+/--
+info: u32
+-/
+#guard_msgs in #eval Value.lit .u32
+
+/--
+info: u32 : Value
+-/
+#guard_msgs in #check (Value.lit .u32 : Value)
+
+/--
+info: (u32, bool)
+-/
+#guard_msgs in #eval Value.pair (.lit .u32) (.lit .bool)
+
+/--
+info: (u32, bool) : Value
+-/
+#guard_msgs in #check (Value.pair (.lit .u32) (.lit .bool) : Value)
+
+/--
+info: &'α mut (u32 | u32)
+-/
+#guard_msgs in #eval Value.mutBorrow α (.lit .u32) (.lit .u32)
+
+/--
+info: &α mut (u32 | u32) : Value
+-/
+#guard_msgs in #check (Value.mutBorrow α (.lit .u32) (.lit .u32) : Value)
+
+/--
+info: ⌊'α mut u32⌋
+-/
+#guard_msgs in #eval Value.mutLoan α (.lit .u32)
+
+/--
+info: ⌊α mut u32⌋ : Value
+-/
+#guard_msgs in #check (Value.mutLoan α (.lit .u32) : Value)
+
+/--
+info: Box u32
+-/
+#guard_msgs in #eval Value.box (.lit .u32)
+
+/--
+info: Box (&α mut (u32 | u32)) : Value
+-/
+#guard_msgs in #check (Value.box (Value.mutBorrow α (.lit .u32) (.lit .u32)) : Value)
+
+/--
+info: ⊥(u32)
+-/
+#guard_msgs in #eval Value.bot (.lit .u32)
+
+/--
+info: ⊥(u32) : Value
+-/
+#guard_msgs in #check (Value.bot (.lit .u32) : Value)
+
+/--
+info: &'α mut (u32 | ⌊'β mut u32⌋)
+-/
+#guard_msgs in #eval Value.mutBorrow α (.lit .u32) (Value.mutLoan β (.lit .u32))
+
+/--
+info: Box (&'α mut (u32 | u32))
+-/
+#guard_msgs in #eval Value.box (Value.mutBorrow α (.lit .u32) (.lit .u32))
+
+/--
+info: x : Binder
+-/
+#guard_msgs in #check (Binder.named "x" : Binder)
+
+/--
+info: _ : Binder
+-/
+#guard_msgs in #check (Binder.anon : Binder)
+
+private def testEnv0 : Env := ⟨[
+  (.named "x", .lit .u32),
+  (.named "p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  (.anon, .lit .bool)
+]⟩
+
+/--
+info:   x ↦ u32
+  p ↦ &'α mut (u32 | ⌊'β mut u32⌋)
+  _ ↦ bool
+-/
+#guard_msgs in #eval testEnv0
+
+/--
+info: private def BorrowCheck.BC.testEnv0 : Env :=
+⟪
+  x ↦ u32,
+  p ↦ &α mut (u32 | ⌊β mut u32⌋),
+  _ ↦ bool
+⟫
+-/
+#guard_msgs in #print testEnv0
+
+private def testEnv1 (α β : Lifetime) : Env := ⟨[
+  (.named "x", .lit .u32),
+  (.named "p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  (.anon, .lit .bool)
+]⟩
+
+/--
+info: private def BorrowCheck.BC.testEnv1 : Lifetime → Lifetime → Env :=
+fun α β =>
+  ⟪
+    x ↦ u32,
+    p ↦ &α mut (u32 | ⌊β mut u32⌋),
+    _ ↦ bool
+  ⟫
+-/
+#guard_msgs in #print testEnv1
+
+end BorrowCheck.BC
