@@ -1,12 +1,6 @@
 #import "../helpers.typ": *
 == Access (read/write)
 
-// TODO (done): define the access judgements
-// - the place access judgement Ω ⊢ x :: P ⇒^k τ, π states that x :: P is accessible with capability k, and the access path is π.
-// - this judgement should be defined in terms of an auxiliary projection access judgement that projects a type (not a full place)
-// Importantly: we can dive into shared borrows and loans only if we have the immut capability.
-// We can only project fields of constructors (we can't project the field of a non-expanded ADT).
-
 An access is controled by a capability $k in {#kmut, #kimmut}$.
 The place access judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
 It is defined in terms of an auxiliary _projection access_ judgement $#jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
@@ -34,17 +28,17 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [AccessProj-Deref-Box],
       $#jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jaccessty($#tbox($tau$)$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
+      $#jaccessty($(#tbox($tau$))$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-MutableBorrow],
       $#jaccessty($tau_c$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jaccessty($#tmutb[$rho$][$tau_p$][$tau_c$]$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
+      $#jaccessty($(#tmutb[$rho$][$tau_p$][$tau_c$])$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
       $#jaccessty($tau_c$, $P$, $#kimmut$, $tau'$, $Pi$)$,
-      $#jaccessty($#tshrb[$rho$][$tau_p$][$tau_c$]$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
+      $#jaccessty($(#tshrb[$rho$][$tau_p$][$tau_c$])$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-SharedLoan],
@@ -100,7 +94,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tshrl[$alpha$][$tau$])$, $#ploan :: Pi$, $tau'$)$,
+      $#jreadty($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -152,7 +146,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwritety($(#tshrl[$alpha$][$tau$])$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha$][$tau'$]$)$,
+      $#jwritety($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],
