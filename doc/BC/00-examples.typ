@@ -163,9 +163,85 @@ We can now end the reorganization phase and proceed with the evaluation of the a
 
 #info[I considered a different design choice at one point: ending all the lifetimes at once (and this is subject to a global well-formedness check), then ending the borrows and loans individually. I believe this is would make the proofs easier. The current version seems however more natural both in terms of explanations and implementation.]
 
+#info[*Can we decorrelate ending a lifetime and ending the corresponding borrow?* For instance, is it ok to end a lifetime $alpha$ then lazily end the corresponding borrows later?
+
+In practice no, because there are conditions about ending borrows that are hard to assess if we allow doing this.
+Example: the following would work:
+```rust
+let mut x = 0;
+let p = &mut x;
+// x -> mut_loan 'a u32
+// p -> &'a mut u32
+
+// We end 'a. We can imagine just registering the fact that
+// 'a is dead, and later ending `mut_loan 'a u32` and `&'a mut u32`
+// independently (in a sense, if 'a is dead then we simply have that
+// `mut_loan 'a u32 <-> u32` and `&'a mut u32 <-> bot`).
+assert!(x == 0);
+```
+
+But this is more problematic:
+```rust
+let mut x = 0;
+let p = &mut x;
+let pp = &mut p;
+// x  -> mut_loan 'a u32
+// p  -> mut_loan 'b (&'a mut u32)
+// pp -> &'b mut u32 (&'a mut u32)
+
+// We mustn't be allowed to end 'a without ending 'b first.
+// In the reorganization phase it is handled by the fact that
+// we have to eliminate all the borrows/loans for 'a before the
+// end of the reorganization phase.
+assert!(x == 0);
+```
+]
+
+#info[*What about allowing to end inner borrows _before_ outer borrows?*
+
+It would give something like this:
+```rust
+let mut x = 0;
+let p = &mut x;
+let pp = &mut p;
+// x  -> mut_loan 'a u32
+// p  -> mut_loan 'b (&'a mut u32)
+// pp -> &'b mut u32 (&'a mut u32|&'a mut u32)
+
+// End 'a:
+// x  -> u32
+// p  -> mut_loan 'b bottom
+// pp -> &'b mut u32 (bottom|bottom)
+assert!(x == 0);
+
+*pp = &mut x;
+// x  -> mut_loan 'c u32
+// p  -> mut_loan 'b bottom
+// pp -> &'b mut u32 (bottom|&'c mut u32)
+//
+// Now, we can use the fact that:
+// 'a >= b
+// tau_p >= tau'_p
+// tau_c <= tau'_c
+// ================================================
+// &'a mut (tau_p|tau_c) <= &'b mut (tau'_p|tau'_c)
+//
+// As bot >= &'c mut u32 (anything is a subtype of bot),
+// we can turn the environment into:
+// x  -> mut_loan 'c u32
+// p  -> mut_loan 'b bottom
+// pp -> &'b mut u32 (&'c mut u32|&'c mut u32)
+//
+// And now pp is fully defined again! The following succeeds:
+consume_nested_borrow(move pp);
+```
+]
+
 == Assignments and compatibility
 
-An assignment is only valid when the new value is "compatible" with the type of the destination (e.g., one may not assign a `u32` to a `bool`). One may require that the new type is a subtype of the destination type; in practice we observe that this is too strong and instead require that the new type $tau_n$ and the destination type $tau_d$) are _compatible_. We note this #jcompat($tau_n$, $tau_d$) (this is a *symmetric* relation).
+One can overwrite a place only if the type at this place doesn't contain any _outer_ loan, that is a loan that does not appear behind a borrow indirection (note that a box is not enough, because when overwriting a box we typically drop it).
+
+Moreover, the new value must be "compatible" with the type of the destination (e.g., one may not assign a `u32` to a `bool`). One may require that the new type is a subtype of the destination type; in practice we observe that this is too strong and instead require that the new type $tau_n$ and the destination type $tau_d$) are _compatible_. We note this #jcompat($tau_n$, $tau_d$) (this is a *symmetric* relation).
 
 Literal types are compatible if they are equal (e.g., #jcompat(tu32, tu32), #jcompat(tbool, tbool)).
 For bottom values we actually implicitly keep track of the original type of the value (e.g., $tbot(tu32)$) so that we can use it for the compatibility relation: $jcompat(tau, tau') ==> jcompat(tbot(tau), tau')$, and by symmetry: $jcompat(tau, tau') ==> jcompat(tau, tbot(tau'))$. When checking whether bororws are compatible, we compare their promised values: $jcompat(tau_p, tau'_p) ==> jcompat(tmutb(alpha, tau_p, tau_c), tmutb(beta, tau'_p, tau'_c))$ (and idem for the shared borrows). We ignore loans: $jcompat(tau, tau') ==> jcompat(tmutl(alpha, tau), tau')$, $jcompat(tau, tau') ==> jcompat(tau, tmutl(alpha, tau'))$ (and idem for the shared loans). Finally, a constructor is a compatible subtype of an ADT (e.g., $jcompat(kw("None"), kw("Option<T>"))$, and by symmetry (!) $jcompat(kw("Option<T>"), kw("None"))$).
@@ -257,12 +333,14 @@ At the same time, there is no strong incentive to be able to borrow-check this f
 Ending a borrow requires the current value $tau_c$ to be a subtype of the promised value $tau_p$, noted $Gamma tack.r tau_0 subtype tau_1$.
 Subtyping is also performed given a lifetime context $Gamma$, that contains lifetime inequalities (e.g., $alpha <= beta$) as well as information about dead lifetimes $ldead(alpha)$ (not used in this section). Lifetime inequalities are transitive, and two lifetimes $alpha$ and $beta$ are equivalent (noted $Gamma tack.r alpha = beta$) iff $Gamma tack.r alpha <= beta$ and $Gamma tack.r beta <= alpha$. A dead lifetime is smaller than or equal to any lifetime. Because of mutable borrows, we also need an equivalence rule, noted: $Gamma tack.r alpha equiv beta$.
 
-We highlight the most important rules below. Subtyping borrows is contravariant in the lifetime, invariant in the *promised* type, and covariant in the current type:
+We highlight the most important rules below. Subtyping borrows is contravariant in the lifetime, *contravariant* in the *promised* type, and covariant in the current type:
 
 $ #nrule(
-  $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p equiv tau'_p quad Gamma tack.r tau_c <= tau'_c$,
+  $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r tau_c <= tau'_c$,
   $Gamma tack.r tmutb(alpha, tau_p, tau_c) <= tmutb(beta, tau'_p, tau'_c)$,
 ) $
+
+#info[Pay attention to the fact that there is *no invariance* in the mutable borrows. In rustc, mutable borrows are invariant in the inner type: it comes from the fact that once reinterpreted in our borrow-calculus, the promised type and the current type are the same.]
 
 The equivalence rule is straigtforward:
 
@@ -353,7 +431,7 @@ Overriding a value that contains inner loans is allowed, but it introduces lifet
 ```rust
 let mut x = 0;
 let mut p0 = &mut x;
-let p1 = &mut (*p);
+let p1 = &mut (*p0);
 // x  -> mut_loan 'a u32
 // p0 -> &'a mut (u32|mut_loan 'b u32)
 // p1 -> &'b mut u32
@@ -371,6 +449,13 @@ p0 = &mut y;
 //
 // There remains to perform the assignment to the destination place,
 // that is we need to override `&'a mut (u32|mut_loan 'b u32)` with `&'c mut u32`.
+// If we were allowed to directly override we would get:
+// x  -> mut_loan 'a u32
+// p0 -> &'c mut u32
+// p1 -> &'b mut u32
+// y  -> mut_loan 'c u32
+// The problem is that now we can end 'a without ending 'b (bad: x and p1 would
+// both have a write access to the same place!).
 ```
 
 We now evaluate the assignment to the lvalue (i.e., `p0`).
@@ -647,7 +732,7 @@ f(move b);
 
 The retag is not stricly a problem for the proof that our type system implies memory safety, so perhaps we can put it aside. The `drop` however is a real issue.
 
-Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter when values are dropped out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is also droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` is not moveable nor droppable.
+Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter to drop values when they go out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` is not moveable nor droppable.
 
 This would solve the `drop` issue:
 ```rust
@@ -690,6 +775,72 @@ fn g<T : Drop>(x : T) {
 #info[*Movable* and the `Pin` type.
 
 The fact that a type can't be moved may seem related to `Pin`, but it is quite different: the moveability characterizes the fact that we can apply a move operation in the MIR. One may think that `Pin` is not moveable while it is! Simply, we have the guarantee that it will actually not be moved _in memory_ once the program is compiled to a binary.]
+
+#info[*Swap*.
+
+One cannot swap loans because loans are not moveable:
+```rust
+fn swap<'a, T : Moveable>(x : &'a mut T, y : &'a mut T) {
+  // We need T to be moveable to do any of the following operations,
+  // and loans are not moveable.
+  let tmp = move *x;
+  *x = move *y;
+  *y = move tmp;
+}
+```
+]
+
+#todo[
+
+We need to think about what happens with data-structures. For instance, what about the following (let's forget that `Vec<T>` can only manipulate moveable and droppable types):
+```rust
+let x = Box::new(0);
+let p = &mut *x;
+let v = Vec::new();
+v.push(move x); // let's say we keep the loan
+let y = v.get_mut(0);
+// Technically, we're allowed to wait until this point to end the loan,
+// but on the other hand it would also change the type of v
+// (from Vec<mut_loan 'a u32> to Vec<u32>) and
+// I'm not completely sure what is legal and what is not in such cases.
+// It will probably depend on the lifetime/type constraints we put in the
+// declaration of Vec.
+**y = 1;
+```
+
+How to deal with this (rejected by the borrow-checker today)?
+```rust
+struct Wrapper<T>(x : T);
+
+let x = 0;
+let w : Wrapper<&'a mut u32> = Wrapper(&mut x);
+assert!(x == 0); // ends 'a
+drop(w); // technically, it's fine because drops ignore borrows
+```
+
+And this (rejected as well):
+```rust
+let mut x = 0;
+let mut w : Wrapper<&mut u32> = Wrapper(&mut x);
+assert!(x == 0); // ends 'a
+w.0 = &mut x; // HERE
+drop(w)
+```
+
+And this (rejected as well):
+```rust
+struct Wrapper<T>(T);
+
+fn main () {
+    let mut x = 0;
+    let mut w = Wrapper((&x, 0));
+    x = 0; // ends 'a
+    assert!(w.0.1 == 0);
+    w.0.0 = &x;
+    drop(w);
+}
+```
+]
 
 == Joins
 
@@ -1068,6 +1219,21 @@ fn id<'a, 'b, T>(x : &'a mut T) -> &'b mut T {
 ```
 
 #todo[I think the rule must be that, under the final lifetime context, the output value must be a subtype of the output type in the signature. Moreover, for all the lifetimes appearing in the signature (we may introduce fresh lifetimes during the symbolic execution, see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_]) then the constraints coming from the signature imply an inequality iff the final lifetime context implies an inequality.]
+
+*Example:* forgetting a value
+
+```rust
+fn consume_move<'a, T>(x : &'a mut T) {
+  // frozen('a)
+  // x -> &'a mut T
+  let y = move *x;
+  // x -> &'a mut (T|bot)
+  drop(x); // equivalent to: x := bot
+  // But `&'a mut (T|bot)` is not fogettable (`bot` is not a subtype of `T`),
+  // so we have a *borrow checking error*.
+  return;
+}
+```
 
 == Closures and lifetime inference
 

@@ -20,6 +20,8 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
 ```
 ]
 
+#todo[Actually I think we can relax the subtyping relation about promised types in mutable borrows. Also: give explanations about why mutable borrows are invariant in Rust today (promised and current types give complementary constraints).]
+
 #figure(
   grid(
     columns: 2,
