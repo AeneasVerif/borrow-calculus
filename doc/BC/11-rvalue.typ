@@ -27,8 +27,6 @@ Ending: it's also possible to end reserved borrows and loans before they get act
 ]
 
 #todo[
-Update the judgement so that there is no new Gamma' on the right.
-Do not introduce fresh lifetimes (fresh lifetimes are introduced during reorganizations). Decorrelate the loan and borrow lifetimes.
 I want to update Rv-MutableBorrow-General, Rv-SharedBorrow-Fresh-General and Rv-SharedBorrow-Loaned-General to look like this:
 
 ```
@@ -63,39 +61,40 @@ Gamma, Omega |- & p downarrow &beta (tau'_c, tau'_c), Omega'
 I also want to remove the ReservedBorrow rules.
 ]
 
+// DONE: updated Rv-MutableBorrow-General, Rv-SharedBorrow-Fresh-General, Rv-SharedBorrow-Loaned-General
+// DONE: removed ReservedBorrow rules
+
 #figure(
   grid(
     columns: 2,
     column-gutter: 0em,
     row-gutter: 2em,
+    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-MutableBorrow-General],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad alpha in.not Gamma$,
-      $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Omega'$)$,
-    ) $,
+      name: [Rv-MutableBorrow],
+      $#jaccess($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
+      $#jcompat($tau_p$, $tau_c$)$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
+      $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-SharedBorrow-Fresh-General],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
-      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Omega'$)$,
-    ) $,
+      name: [Rv-SharedBorrow-Fresh],
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau_c$, $pi$)$,
+      $#strip_shared_loans($tau_c$) = #strip_shared_loans($tau'_c$)$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
+      $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau_c$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau'_c$][$tau'_c$]$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-SharedBorrow-Loaned-General],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Omega$)$,
-    ) $,
-    $ #nrule(
-      name: [Rv-ReservedBorrow-Fresh-General],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
-      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Omega'$)$,
-    ) $,
-    $ #nrule(
-      name: [Rv-ReservedBorrow-Loaned-General],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
-      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Omega$)$,
-    ) $,
+      name: [Rv-SharedBorrow-Loaned],
+      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau_c$]$, $pi$)$,
+      $#strip_shared_loans($tau_c$) = #strip_shared_loans($tau'_c$)$,
+      $Gamma tack.r alpha >= beta$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau'_c$][$tau'_c$]$, $Omega$)$,
+    ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
       $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
@@ -111,6 +110,7 @@ I also want to remove the ReservedBorrow rules.
       $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$)$,
     ) $,
+    $... #text("(remaining unops, binops, etc.)")$
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
