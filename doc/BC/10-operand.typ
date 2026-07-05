@@ -76,11 +76,10 @@ A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear beh
 
 A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
-#todo[Make sure this is consistent with promised and current values]
-
 #todo[better to define these as plain functions rather than predicates that use paths]
 
 #todo[update the definitions `is_loan` `is_borrow`, `is_box`, and `moveable` so that they are recursive predicates (like in the mechanization)]
+#todo[add the formal definition for *assignable*]
 *Definition ($#box[#raw("is_loan")]$):* $#pisloan($tau$) ::= exists alpha, tau', tau = #tmutl($alpha$, $tau'$) or tau = #tshrl($alpha$, $tau'$)$.
 
 *Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #stshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.
