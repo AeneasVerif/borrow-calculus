@@ -113,6 +113,7 @@ These are defined via auxiliary projection judgements on types.
 #v(1em)
 
 #todo[update shared borrow, add reserved borrow and mutable loan]
+#todo[duplicate with rules that come after. Remove the ones here.]
 
 #figure(
   grid(

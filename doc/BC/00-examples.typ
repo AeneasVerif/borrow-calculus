@@ -732,7 +732,7 @@ f(move b);
 
 The retag is not stricly a problem for the proof that our type system implies memory safety, so perhaps we can put it aside. The `drop` however is a real issue.
 
-Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter to drop values when they go out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` is not moveable nor droppable.
+Implicity, all type parameters used in Rust are *moveable* and *droppable* (we need the latter to drop values when they go out of scope but also when _overwritting a value_ during an assignment). In our type system, we will make this explicit with traits (or rather: markers - we will not model traits) and dedicated judgements. A type variable is moveable or droppable if it is explicitly declared as such. `Box<T>` and `&mut T` are always moveable. `&mut T` is droppable, while `Box<T>` is droppable only if `T` is droppable. On the other hand `mut_loan 'a T` and `shared_loan 'a T` are not moveable nor droppable.
 
 This would solve the `drop` issue:
 ```rust
@@ -772,7 +772,7 @@ fn g<T : Drop>(x : T) {
 
 #todo[Do we need also *borrowable* (would solve the retag issue)? I don't think it's necessary (I don't think it would solve an unsoundness contrary to moveable and droppable).]
 
-#info[*Movable* and the `Pin` type.
+#info[*Moveable* and the `Pin` type.
 
 The fact that a type can't be moved may seem related to `Pin`, but it is quite different: the moveability characterizes the fact that we can apply a move operation in the MIR. One may think that `Pin` is not moveable while it is! Simply, we have the guarantee that it will actually not be moved _in memory_ once the program is compiled to a binary.]
 

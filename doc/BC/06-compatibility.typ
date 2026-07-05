@@ -9,7 +9,8 @@ My expectation is that the compatibility premise in the assignment rule will onl
 necessary in the proof that models the heap (as long as we don't talk about the heap and
 value sizes, there is no need for the compatibility predicate).]
 
-Compatibility ($tau_1 lt.tilde tau_2$) checks that two types have the same memory layout, ignoring lifetimes. We need this to assess whether we're allowing to write a value to a place
+Compatibility ($jcompat(tau_1, tau_2)$) checks that two types have the same memory layout, ignoring lifetimes.
+This is a symmetric relation. We need this to assess whether we're allowing to write a value to a place
 (we must not be able to change a place from, e.g., a bool into a u32). There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
 
 *Example:* writing to a bottom value.
@@ -42,67 +43,67 @@ end(x);
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Compat-Literal],
+      name: [Compat-Refl],
       $$,
-      $tau_"lit" lt.tilde tau_"lit"$,
+      $jcompat(tau, tau)$,
     ) $,
     $ #nrule(
-      name: [Compat-Var],
-      $$,
-      $a lt.tilde a$,
+      name: [Compat-Symm],
+      $jcompat(tau', tau)$,
+      $jcompat(tau, tau')$,
     ) $,
     $ #nrule(
       name: [Compat-Tuple],
-      $forall i. quad tau_i lt.tilde tau_i'$,
-      $(#ov($tau$)) lt.tilde (#ov($tau'$))$,
+      $forall i. quad jcompat(tau_i, tau'_i)$,
+      $jcompat((#ov($tau$)), (#ov($tau'$)))$,
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
-      $tau_1 lt.tilde tau_1'$,
-      $#tmutb($alpha$, $tau_1$, $tau_2$) lt.tilde #tmutb($beta$, $tau_1'$, $tau_2'$)$,
+      $jcompat(tau_1, tau'_1)$,
+      $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tmutb($beta$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
       name: [Compat-SharedBorrow],
-      $tau lt.tilde tau'$,
-      $#stshrb($alpha$, $tau$) lt.tilde #stshrb($beta$, $tau'$)$,
+      $jcompat(tau_1, tau'_1)$,
+      $jcompat(#tshrb($alpha$, $tau_1$, $tau_2$), #tshrb($beta$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
       name: [Compat-Box],
-      $tau lt.tilde tau'$,
-      $#tbox($tau$) lt.tilde #tbox($tau'$)$,
+      $jcompat(tau, tau')$,
+      $jcompat(#tbox($tau$), #tbox($tau'$))$,
     ) $,
     $ #nrule(
       name: [Compat-Adt],
-      $forall i. quad tau_i lt.tilde tau_i'$,
-      $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] lt.tilde #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
+      $forall i. quad jcompat(tau_i, tau'_i)$,
+      $jcompat(#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$])$,
     ) $,
     $ #nrule(
       name: [Compat-MutableLoan],
-      $tau lt.tilde tau'$,
-      $#tmutl($alpha$, $tau$) lt.tilde #tmutl($beta$, $tau'$)$,
+      $jcompat(tau, tau')$,
+      $jcompat(#tmutl($alpha$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-SharedLoan],
-      $tau lt.tilde tau'$,
-      $#tshrl($alpha$, $tau$) lt.tilde #tshrl($beta$, $tau'$)$,
+      $jcompat(tau, tau')$,
+      $jcompat(#tshrl($alpha$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-Cons],
-      $forall i. quad tau_i lt.tilde tau_i'$,
-      $#tcons($#ov($tau$)$) lt.tilde #tcons($#ov($tau'$)$)$,
+      $forall i. quad jcompat(tau_i, tau'_i)$,
+      $jcompat(#tcons($#ov($tau$)$), #tcons($#ov($tau'$)$))$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
       $C_i in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($tau$)' = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($tau$)] quad forall j. quad
-      sigma_j lt.tilde tau'_j$,
-      $#tcons($#ov($sigma$)$) lt.tilde #tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$]$,
+      jcompat(sigma_j, tau'_j)$,
+      $jcompat(#tcons($#ov($sigma$)$), #tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$])$,
     ) $),
   ),
   caption: [Compatibility rules],
 )
 
-#remark[Rule Compat-MutableBorrow does not constrains $tau_2$ and $tau'_2$. This is on purpose.]
+#remark[Rule Compat-MutableBorrow and Compat-SharedBorrow only constrain the promised type. This is on purpose.]
 
 #todo[a loan is compatible with a non-loan value (and vice-versa)]
 #todo[bottom compatibility]
