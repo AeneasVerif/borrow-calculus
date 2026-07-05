@@ -1,20 +1,6 @@
 #import "../helpers.typ": *
 == Operand
 
-// TODO (done): define a copyable predicate (about types). Use a set of rules in a figure.
-// Are copyable: literals, shared borrows, tuples of copyable types, copyable ADTs.
-// An ADT is copyable if the type declaration has the copy modifier in front of it
-// (update the grammar to add the possibility of adding the `copy` modifier — introduce mcopy for that).
-
-// TODO (done): define the evaluation rules for the operands.
-// Judgement shape: Ω, Γ ⊢ op ⇓ τ, Ω', Γ'
-// - move p: read place p with capability mut → path π, read Ω at π → τ,
-//   no bottom/loan/reserved borrow in τ, write bottom at π → Ω'
-// - copy: read place p with capability immut → path π, read Ω at π → τ, τ is copyable
-// - literal: evaluate to the literal's type, preserving Ω and Γ
-// - ADT constructor: evaluate operands one by one, threading Ω and Γ
-// - tuple: similar to ADT constructor
-
 We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Gamma'$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
 
 This requires a predicate on types to determine whether they are copyable.
@@ -23,33 +9,67 @@ This requires a predicate on types to determine whether they are copyable.
 
 #todo[remove the ADT case, remove the copy modifier from type declarations (this takes us into trait territory, we don't want that)]
 
-We define the $#pcopy($tau$)$ predicate for _copyable_ types.
+We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
 
 #figure(
   grid(
-    columns: 3,
+    columns: 4,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Copy-Literal],
+      name: [Copyable-Literal],
       $$,
-      $#pcopy($tau_"lit"$)$,
+      $#pcopyable($tau_"lit"$)$,
     ) $,
     $ #nrule(
-      name: [Copy-SharedBorrow],
+      name: [Copyable-SharedBorrow],
       $$,
-      $#pcopy($#stshrb($alpha$, $tau$)$)$,
+      $#pcopyable($#tshrb($alpha$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
-      name: [Copy-Tuple],
-      $forall i. quad #pcopy($tau_i$)$,
-      $#pcopy($(#ov($tau$))$)$,
+      name: [Copyable-Tuple],
+      $forall i. quad #pcopyable($tau_i$)$,
+      $#pcopyable($(#ov($tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copyable-Loan],
+      $forall i. quad #pcopyable($tau$)$,
+      $#pcopyable($#tshrl($alpha$, $tau$)$)$,
     ) $,
   ),
   caption: [Copyable types],
 )
 
 where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32"), ...).
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Copy-Literal],
+      $$,
+      $#jcopy($tau_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-SharedBorrow],
+      $$,
+      $#jcopy($#tshrb[$alpha$][$tau_p$][$tau_c$]$, $#tshrb[$alpha$][$tau_p$][$tau_c$]$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-Tuple],
+      $forall i. quad #jcopy($tau_i$, $tau'_i$)$,
+      $#jcopy($(#ov($tau_i$))$, $(#ov($tau'_i'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-SharedLoan],
+      $#jcopy($tau$, $tau'$)$,
+      $#jcopy($#tshrl[$alpha$][$tau$]$, $tau'$)$,
+    ) $,
+  ),
+  caption: [Copy rules],
+)
 
 === Moveable and Assignable
 
@@ -81,11 +101,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 
 === Operand evaluation rules
 
-// DONE: similarly to the rules about evaluating borrows, we want several rules for the move:
-// - one general rule that only requires that the value is moveable
-// - a more precise rule for the move actually used by rustc that also requires the value to not contain bottom
-// - put the general rule in the main figure
-// - add another figure for the derived rules where you put the more precise rule.
+#todo[The judgement should not output a new lifetime context: this context is only updated during reorganization.]
 
 #figure(
   grid(
@@ -102,7 +118,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopy($tau$)$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopyable($tau$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Gamma$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,

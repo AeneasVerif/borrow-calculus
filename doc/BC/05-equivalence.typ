@@ -34,13 +34,13 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     [],
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p"' >= tau_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau_"p"'$, $tau_"cur"'$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau_"cur"'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" <= tau'_"p" quad tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #stshrb($alpha$, $tau$) <= #stshrb($beta$, $tau'$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad tack.r tau_"cur" <= tau'_"cur"$,
+      $Gamma tack.r #tshrb($alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],

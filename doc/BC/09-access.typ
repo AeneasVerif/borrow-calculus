@@ -10,6 +10,9 @@ Shared loans are transparent: when the remaining place $P$ is non-empty and the 
 Mutable loans block access entirely.
 We can only project fields of constructors (not of a non-expanded ADT).
 
+#todo[an access (with a capability) should evaluate a *place*, not a path, and should evaluate to a path.
+Then, we should define read/write by using a path.]
+
 #figure(
   grid(
     columns: 2,

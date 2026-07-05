@@ -224,7 +224,7 @@
 
 // ── Predicates ──────────────────────────────────────────────────────────────
 /// Copyable predicate: copy(τ)
-#let pcopy(t) = $#box[#raw("copyable")$(#t)$]$
+#let pcopyable(t) = $#box[#raw("copyable")$(#t)$]$
 
 /// Moveable predicate: moveable(τ)
 #let pmoveable(t) = $#box[#raw("moveable")$(#t)$]$
@@ -289,6 +289,9 @@
 
 /// Compatibility judgement: τ₀ ≈ τ₁
 #let jcompat(t0, t1) = $#t0 ~ #t1$
+
+/// Copy judgement: copy(τ) = τ'
+#let jcopy(t, t2) = $tack.r #kw("copy") (#t) = #t2$
 
 // ── Auxiliary predicates (reorganization) ───────────────────────────────────
 

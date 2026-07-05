@@ -4,9 +4,42 @@
 The evaluation of rvalues uses the same judgement as operands: $#jeval($Gamma$, $Omega$, $r v$, $tau$, $Gamma'$, $Omega'$)$.
 Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
 
-// DONE: we don't actually need to enforce the constraint about the fact that borrowed values do not contain loans:
-// - Move the rules about creating mutable/shared/reserved borrows to a new figure "Derived borrowing rules".
-// - Introduce similar rules back in "Rvalue evaluation rules" but with no constraints about the borrowed value τ. Name these "Rv-MutableBorrow-General", etc.
+#todo[
+Update the judgement so that there is no new Gamma' on the right.
+Do not introduce fresh lifetimes (fresh lifetimes are introduced during reorganizations). Decorrelate the loan and borrow lifetimes.
+I want to update Rv-MutableBorrow-General, Rv-SharedBorrow-Fresh-General and Rv-SharedBorrow-Loaned-General to look like this:
+
+```
+remove_shared_loans tau = ... -- recursively remove the shared loans in the type
+
+Rv-MutableBorrow-General
+Omega |- p =>mut tau_c, pi
+tau_p ~ tau_c
+Gamma |- alpha
+Gamma |- alpha >= beta
+|- Omega[pi] <- mut_loan alpha tau_p = Omega'
+=================================================================
+Gamma, Omega |- &mut p downarrow &beta mut (tau_p, tau_c), Omega'
+
+Rv-SharedBorrow-Fresh-General
+Omega |- p =>immut tau_c, pi
+remove_shared_loans tau_c = tau'_c
+Gamma |- alpha
+Gamma |- alpha >= beta
+|- Omega[pi] <- shared_loan alpha tau_c = Omega'
+=================================================================
+Gamma, Omega |- & p downarrow &beta (tau'_c, tau'_c), Omega'
+
+Rv-SharedBorrow-Loaned-General
+Omega |- p =>immut shared_loan alpha tau_c, pi
+remove_shared_loans tau_c = tau'_c
+Gamma |- alpha >= beta
+=================================================================
+Gamma, Omega |- & p downarrow &beta (tau'_c, tau'_c), Omega'
+```
+
+I also want to remove the ReservedBorrow rules.
+]
 
 #figure(
   grid(
