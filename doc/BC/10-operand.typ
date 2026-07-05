@@ -4,8 +4,6 @@
 
 We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
 
-This requires a predicate on types to determine whether they are copyable.
-
 === Copyable types
 
 We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
@@ -122,8 +120,6 @@ $
 
 === Operand evaluation rules
 
-#todo[The operand evaluation judgement (next figure) should not output a new lifetime context: this context is only updated during reorganization.]
-
 #figure(
   grid(
     columns: 2,
@@ -131,7 +127,7 @@ $
     row-gutter: 1.5em,
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Op-Move-General],
+      name: [Op-Move],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
@@ -139,8 +135,8 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopyable($tau$)$,
-      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Omega$)$,
+      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
+      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -163,24 +159,3 @@ $
   ),
   caption: [Operand evaluation rules],
 ) <fig-operand-eval>
-
-#v(1em)
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Op-Move],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
-      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
-      $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
-    ) $),
-  ),
-  caption: [Derived operand evaluation rules],
-) <fig-operand-derived>
-
-*Remark:* similarly to the borrowing rules, we provide two sets of rules for moving values. The general rule (Op-Move-General in @fig-operand-eval) only requires that the type is moveable. The derived rule (Op-Move in @fig-operand-derived) additionally requires the absence of $bot$, loans, and reserved borrows — this matches rustc's current behavior. We allow moving values from under mutable borrows: in order to make this sound we borrow-check the unwind paths.
