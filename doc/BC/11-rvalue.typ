@@ -26,44 +26,6 @@ Activation: this is a global reorganization rule, at the lifetime level.
 Ending: it's also possible to end reserved borrows and loans before they get activated, without conditions.
 ]
 
-#todo[
-I want to update Rv-MutableBorrow-General, Rv-SharedBorrow-Fresh-General and Rv-SharedBorrow-Loaned-General to look like this:
-
-```
-remove_shared_loans tau = ... -- recursively remove the shared loans in the type, define it as a recursive function
-
-Rv-MutableBorrow-General
-Omega |- p =>mut tau_c, pi
-tau_p ~ tau_c
-Gamma |- alpha
-Gamma |- alpha >= beta
-|- Omega[pi] <- mut_loan alpha tau_p = Omega'
-=================================================================
-Gamma, Omega |- &mut p downarrow &beta mut (tau_p, tau_c), Omega'
-
-Rv-SharedBorrow-Fresh-General
-Omega |- p =>immut tau_c, pi
-remove_shared_loans tau_c = remove_shared_loans tau'_c
-Gamma |- alpha
-Gamma |- alpha >= beta
-|- Omega[pi] <- shared_loan alpha tau_c = Omega'
-=================================================================
-Gamma, Omega |- & p downarrow &beta (tau'_c, tau'_c), Omega'
-
-Rv-SharedBorrow-Loaned-General
-Omega |- p =>immut shared_loan alpha tau_c, pi
-remove_shared_loans tau_c = remove_shared_loans tau'_c
-Gamma |- alpha >= beta
-=================================================================
-Gamma, Omega |- & p downarrow &beta (tau'_c, tau'_c), Omega'
-```
-
-I also want to remove the ReservedBorrow rules.
-]
-
-// DONE: updated Rv-MutableBorrow-General, Rv-SharedBorrow-Fresh-General, Rv-SharedBorrow-Loaned-General
-// DONE: removed ReservedBorrow rules
-
 #figure(
   grid(
     columns: 2,
