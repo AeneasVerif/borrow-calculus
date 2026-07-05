@@ -1,73 +1,13 @@
 #import "../helpers.typ": *
 == Reorganization <sec-reorganization>
 
-// DONE: implement the following rules in a new figure "Reorganization rules". Prefix the rule names with "Reorg". You'll need to introduce a Reorg judgement:
-//   $tack.r Gamma, Omega arrow.r.triple Gamma', Omega'$
-//
-// Some notes about the notions we use in the rules. You can introduce auxiliary definitions for those if needed.
-// - tau not inside a borrow means:
-//   - given pi the path at which tau is
-//   - there is no strict-prefix pi' of pi such that the type at pi' is a borrow
-//   The definitions are similar for loan, box, etc.
-// - no borrow exists/no borrow in environment Omega means: forall pi, Omega[pi] not a borrow. We use similar notions for the other types (loan, etc.).
-// - no other borrow exists for alpha: if we consider borrow at path pi, there for all pi' <> pi, type at pi' is not a borrow for alpha
-// - alpha does not appear in Gamma means:
-//   - alpha, frozen(alpha), alpha^tombstone notin Gamma
-//   - there is no beta s.t.: alpha <= beta or beta <= alpha in Gamma
-// - no constraint about alpha in Gamma means:
-//   - there is no beta s.t.: alpha <= beta or beta <= alpha in Gamma
-//
-// Rules to implement (note that each point may be for several rules - for instance,  a rule about loans requires a rule for shared loans and a rule for mut loans):
-// - base case: $tack.r Gamma, Omega arrow.r.triple Gamma, Omega$
-// - transitivity of reorg
-// - end borrow:
-//   - rule for mut borrows:
-//     - can end mut_borrow alpha tau0 tau1 if: tau1 <= tau0
-//     - borrow not inside a shared borrow or a shared loan
-//   - rule for shared borrows: can end if not inside a shared borrow or a shared loan
-// - end lifetime alpha:
-//   - no borrow exists for this lifetime (no shared_borrow alpha tau, no mut_borrow alpha (tau0, tau1))
-//   - alpha in Gamma
-//   - there is no beta <> alpha s.t.: Gamma |- beta <= alpha
-//   - can update Gamma to (Gamma \ {alpha}) union {alpha^tombstone}
-// - end loan for lifetime alpha:
-//   Omega[pi] = loan alpha tau
-//   Gamma |- alpha^tombstone
-//   ------------------------
-//   |- Gamma, Omega => Gamma, Omega[pi] := bottom
-// - substitute lifetime(s):
-//   Omega[pi] = borrow alpha
-//   Gamma |- alpha = beta
-//   ---------------------
-//   Gamma, Omega => Gamma, Omega[pi] := borrow beta
-//   (we need this rule for shared and mut borrows, and similar rules for loans)
-// - introduce fresh lifetime:
-//   alpha does not appear in Gamma
-//   ------------------------------
-//   |- Gamma, Omega => Gamma union {alpha}, Omega
-// - clear dead lifetime (allows forgetting about useless, dead lifetimes):
-//   - no constraint about alpha in Gamma
-//   - alpha^tombstone in Gamma
-//   |- Gamma, Omega => Gamma \ {alpha^tombstone}, Omega
-// - add lifetime constraint:
-//   beta or frozen(beta) in Gamma
-//   -----------------------------
-//   |- Gamma, Omega => Gamma U {alpha <= beta}, Omega
-// - clear lifetime constraint (for redundant constraints):
-//   Gamma |- alpha <= beta
-//   ----------------------
-//   Gamma U {alpha <= beta}, Omega => Gamma, Omega
-// - subtype (subtype):
-//   Omega[x] = pi
-//   Gamma |- pi <= pi'
-//   ------------------
-//   Gamma, Omega => Gamma, Omega[x] := pi'
-// - forget a shared loan inside a shared borrow (necessary for the shared/reserved borrow rules):
-//   Omega[pi] = shared_borrow alpha tau
-//   Omega[pi ++ pi'] = shared_loan alpha' tau'
-//   -----------------------------------------------
-//   Gamma, Omega => Gamma, Omega[pi ++ pi'] := tau'
-//   (add a warning about this rule: we may need to add premises)
+#todo[We need to redo this section.
+Bear in mind:
+- killing a set of lifetimes and ending their corresponding borrows/loans
+- activating reserved borrows
+- subtyping
+- anonymous elimination
+]
 
 The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: multiple reorganization steps may be applied in sequence.
 
