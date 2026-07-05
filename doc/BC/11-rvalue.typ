@@ -66,110 +66,51 @@ I also want to remove the ReservedBorrow rules.
 #figure(
   grid(
     columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    grid.cell(colspan: 2,
+    column-gutter: 0em,
+    row-gutter: 2em,
     $ #nrule(
       name: [Rv-MutableBorrow-General],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad alpha in.not Gamma$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau$]$, $Omega$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-ReservedBorrow-Fresh-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
       $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-ReservedBorrow-Loaned-General],
       $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
       $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau$]$, $Omega$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-BoolNeg],
       $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-U32Add],
       $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Omega_1$) quad #jeval($Gamma$, $Omega_1$, $o p_2$, $sans("u32")$, $Omega_2$)$,
       $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Omega_2$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Rv-New],
       $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$)$,
-    ) $),
+    ) $,
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
-
-#v(1em)
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-MutableBorrow],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
-      $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau quad alpha in.not Gamma$,
-      $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$alpha$][$tau$][$tau$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-SharedBorrow-Fresh],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
-      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau'$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-SharedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
-      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#stshrb[$alpha$][$tau'$]$, $Omega$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-ReservedBorrow-Fresh],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$)$,
-      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $alpha in.not Gamma quad #jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Omega'$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Rv-ReservedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau$]$, $pi$)$,
-      $#kw("no") bot, #kw("mut loan"), #kw("reserved borrow") in tau quad #strip_shared_loans($tau$) = tau'$,
-      $#jeval($Gamma$, $Omega$, $#erbrw($p$)$, $#tresb[$alpha$][$tau'$]$, $Omega$)$,
-    ) $),
-  ),
-  caption: [Derived borrowing rules],
-) <fig-derived-borrowing>
-
-*Remark:* we provide two sets of rules to evaluate borrows: the rules in @fig-rvalue-eval are general rules that go beyond what the current borrow-checker can do, while the rules in @fig-derived-borrowing are derived rules that match closely rustc's behavior. For mutable borrows in particular, we actually don't need to forbid the presence of a $bot$ or loans inside the value, and we will need this to be allowed in some cases (for instance, self-referential types will require borrowing loans).
