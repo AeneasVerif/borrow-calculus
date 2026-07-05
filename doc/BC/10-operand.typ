@@ -76,25 +76,49 @@ A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear beh
 
 A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
-#todo[better to define these as plain functions rather than predicates that use paths]
+*Definition ($#box[#raw("is_loan")]$):*
+$
+&#pisloan($#tmutl($alpha$, $tau$)$) = #kw("true") \
+&#pisloan($#tshrl($alpha$, $tau$)$) = #kw("true") \
+&#pisloan($\_$) = #kw("false")
+$
 
-#todo[update the definitions `is_loan` `is_borrow`, `is_box`, and `moveable` so that they are recursive predicates (like in the mechanization)]
-#todo[add the formal definition for *assignable*]
-*Definition ($#box[#raw("is_loan")]$):* $#pisloan($tau$) ::= exists alpha, tau', tau = #tmutl($alpha$, $tau'$) or tau = #tshrl($alpha$, $tau'$)$.
+*Definition ($#box[#raw("is_borrow")]$):*
+$
+&#pisborrow($#stmutb($alpha$, $tau$)$) = #kw("true") \
+&#pisborrow($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#pisborrow($\_$) = #kw("false")
+$
 
-*Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #stshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.
+*Definition ($#box[#raw("is_box")]$):*
+$
+&#pisbox($#tbox($tau$)$) = #kw("true") \
+&#pisbox($\_$) = #kw("false")
+$
 
-*Definition ($#box[#raw("is_box")]$):* $#pisbox($tau$) ::= exists tau', tau = #tbox($tau'$)$.
+*Definition (moveable):*
+$
+&#pmoveable($tau_"lit"$) = #kw("true") \
+&#pmoveable($#stmutb($alpha$, $tau$)$) = #kw("true") \
+&#pmoveable($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#pmoveable($#tbox($tau$)$) = #kw("true") \
+&#pmoveable($#tbot($tau$)$) = #kw("true") \
+&#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
+&#pmoveable($#tmutl($alpha$, $tau$)$) = #kw("false") \
+&#pmoveable($#tshrl($alpha$, $tau$)$) = #kw("false")
+$
 
-*Definition (moveable):* $#pmoveable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and (#pisborrow($tau[pi']$) or #pisbox($tau[pi']$))$.
-
-#todo[moveable for ADTs should require that all type parameters are moveable. We also need well-formedness constraints for ADTs (for self-referential types: all loans appear behind indirections).]
-
-#remark[Properly handling ADTs would require information about the way they use their type parameters (in particular, whether a type parameter is used behind a box or borrow). For simplicity, we do not model this here.]
-
-*Definition (assignable):* $#passignable($tau$) ::= forall pi, #pisloan($tau[pi]$) arrow.r.double exists pi', #pstrict_prefix($pi'$, $pi$) and #pisborrow($tau[pi']$)$.
-
-#warning[The assignable predicate will need to be adjusted depending on how we handle the semantics of drops in the future.]
+*Definition (assignable):*
+$
+&#passignable($tau_"lit"$) = #kw("true") \
+&#passignable($#stmutb($alpha$, $tau$)$) = #kw("true") \
+&#passignable($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#passignable($#tbot($tau$)$) = #kw("true") \
+&#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
+&#passignable($#tbox($tau$)$) = #passignable($tau$) \
+&#passignable($#tmutl($alpha$, $tau$)$) = #kw("false") \
+&#passignable($#tshrl($alpha$, $tau$)$) = #kw("false")
+$
 
 === Operand evaluation rules
 
