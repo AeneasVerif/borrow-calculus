@@ -2,7 +2,7 @@
 
 == Operand
 
-We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Gamma'$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
+We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
 
 This requires a predicate on types to determine whether they are copyable.
 
@@ -122,7 +122,7 @@ $
 
 === Operand evaluation rules
 
-#todo[The judgement should not output a new lifetime context: this context is only updated during reorganization.]
+#todo[The operand evaluation judgement (next figure) should not output a new lifetime context: this context is only updated during reorganization.]
 
 #figure(
   grid(
@@ -134,31 +134,31 @@ $
       name: [Op-Move-General],
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #pcopyable($tau$)$,
-      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Gamma$, $Omega$)$,
+      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Literal],
       $$,
-      $#jeval($Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Gamma$, $Omega$)$,
+      $#jeval($Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Cons],
-      $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
-      $#jeval($Gamma_0$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Gamma_n$, $Omega_n$)$,
+      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
+      $#jeval($Gamma$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Omega_n$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Tuple],
-      $forall i. quad #jeval($Gamma_(i-1)$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Gamma_i$, $Omega_i$)$,
-      $#jeval($Gamma_0$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Gamma_n$, $Omega_n$)$,
+      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
+      $#jeval($Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],
@@ -177,11 +177,10 @@ $
       $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$)$,
       $#kw("no") bot, #kw("loan"), #kw("reserved borrow") in tau$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Gamma$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
   ),
   caption: [Derived operand evaluation rules],
 ) <fig-operand-derived>
 
 *Remark:* similarly to the borrowing rules, we provide two sets of rules for moving values. The general rule (Op-Move-General in @fig-operand-eval) only requires that the type is moveable. The derived rule (Op-Move in @fig-operand-derived) additionally requires the absence of $bot$, loans, and reserved borrows — this matches rustc's current behavior. We allow moving values from under mutable borrows: in order to make this sound we borrow-check the unwind paths.
-

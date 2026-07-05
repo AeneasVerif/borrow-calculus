@@ -278,8 +278,8 @@
 /// Access projection on type: ⊢ τ[P] ⇒^k τ', Π
 #let jaccessty(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k #ty2, #path$
 
-/// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Γ', Ω'
-#let jeval(gamma, omega, e, ty, gamma2, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #gamma2, #omega2$
+/// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Ω'
+#let jeval(gamma, omega, e, ty, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
 /// Forgettable judgement: Γ, Λ ⊢ forgettable(τ)
 #let jforget(gamma, outlived, ty) = $#gamma, #outlived tack.r #kw("forgettable") (#ty)$
