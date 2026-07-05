@@ -1,0 +1,28 @@
+import Lean
+import BorrowCheck.BC.EvalStatement
+import BorrowCheck.BC.EvalOperandFormat
+
+namespace BorrowCheck.BC.EvalStatementFormat
+
+scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " s " ⇓⟨" Γ' ", " Ω' "⟩" =>
+  _root_.BorrowCheck.BC.EvalStmt Γ Ω s Γ' Ω'
+
+open scoped BorrowCheck.BC.AccessFormat BorrowCheck.BC.EvalOperandFormat BorrowCheck.BC.EvalStatementFormat
+
+variable {Γ Γ₁ : LftCtx} {Ω Ω₁ Ω₂ : Env}
+variable {p : Place} {π_dest : Path} {rv : Rvalue}
+variable {τ_rv τ_dest : Value}
+
+namespace EvalStmt
+
+theorem assignThm
+    (hRv : Γ; Ω ⊢ rv ⇓⟨τ_rv, Γ₁, Ω₁⟩)
+    (hAccess : Ω₁ ⊢ p.toPath ⇒[.mut] (τ_dest, π_dest))
+    (hAssignable : τ_dest.isAssignable = true)
+    (hWrite : ⊢ₑ Ω₁⟦π_dest ← τ_rv⟧ = Ω₂) :
+    Γ; Ω ⊢ (.assign p rv) ⇓⟨Γ₁, Ω₂⟩ :=
+  _root_.BorrowCheck.BC.EvalStmt.assign rfl hRv hAccess hAssignable hWrite rfl rfl
+
+end EvalStmt
+
+end BorrowCheck.BC.EvalStatementFormat

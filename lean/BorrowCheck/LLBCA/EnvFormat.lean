@@ -11,6 +11,8 @@ open Lean PrettyPrinter Delaborator SubExpr
 open scoped BorrowCheck.BC
 
 scoped syntax:lead "MB" term term " (" term " | " term ")" : term
+scoped syntax:lead (name := llbcaShrLoan) "SL" term ppSpace term ppSpace term : term
+scoped syntax:lead (name := llbcaShrBorrow) "SB" term term ppSpace "(" term " | " term ")" : term
 scoped syntax:lead "⊥" "(" term ")" : term
 
 open scoped BorrowCheck.LLBCA
@@ -35,7 +37,8 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.u32 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.i32 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 3
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 3 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3
 
 @[app_delab BorrowCheck.LLBCA.Value.bool]
 def delabValueBool : Delab := do
@@ -84,6 +87,31 @@ def delabValueMutBorrow : Delab := do
   else
     `($mb $l $α $τ ($v))
 
+@[app_delab BorrowCheck.LLBCA.Value.shrLoan]
+def delabValueShrLoan : Delab := do
+  let argExpr ← withNaryArg 2 getExpr
+  let l ← delabArg 0
+  let α ← delabArg 1
+  let v ← delabArg 2
+  let v' : Term ←
+    if isValueAtomExpr argExpr then
+      pure v
+    else
+      `(($v))
+  if isValueAtomExpr argExpr then
+    pure <| ⟨Syntax.node .none `BorrowCheck.LLBCA.llbcaShrLoan #[.atom .none "SL", l.raw, α.raw, v'.raw]⟩
+  else
+    pure <| ⟨Syntax.node .none `BorrowCheck.LLBCA.llbcaShrLoan #[.atom .none "SL", l.raw, α.raw, v'.raw]⟩
+
+@[app_delab BorrowCheck.LLBCA.Value.shrBorrow]
+def delabValueShrBorrow : Delab := do
+  let l ← delabArg 0
+  let α ← delabArg 1
+  let promise ← delabArg 2
+  let cur ← delabArg 3
+  pure <| ⟨Syntax.node .none `BorrowCheck.LLBCA.llbcaShrBorrow
+    #[.atom .none "SB", l.raw, α.raw, .atom .none "(", promise.raw, .atom .none "|", cur.raw, .atom .none ")"]⟩
+
 @[app_delab BorrowCheck.LLBCA.Value.box]
 def delabValueBox : Delab := do
   let argExpr ← withNaryArg 0 getExpr
@@ -124,7 +152,7 @@ def delabEnv : Delab := do
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .bool _ | .u32 _ | .i32 _ | .bot _ | .mutLoan .. => true
+  | .bool _ | .u32 _ | .i32 _ | .bot _ | .mutLoan .. | .shrLoan .. => true
   | _ => false
 
 /-- Pretty-print an LLBC^α value in document style. -/
@@ -136,6 +164,11 @@ def Value.fmt : Value → String
   | .mutLoan l α τ => s!"ML {l} {α} {τ}"
   | .mutBorrow l α τp vc =>
     s!"MB {l} {α} ({τp} | {vc.fmt})"
+  | .shrLoan l α v =>
+    let inner := v.fmt
+    s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"
+  | .shrBorrow l α promise cur =>
+    s!"SB {l} {α} ({promise.fmt} | {cur.fmt})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
@@ -220,6 +253,27 @@ info: MB ℓ₀ 'α (u32 | 0u32)
 #guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (.u32 0)
 
 /--
+info: SL ℓ₀ 'α 0u32
+-/
+#guard_msgs in #eval Value.shrLoan l0 α (.u32 0)
+
+/--
+info: SL ℓ₀ α 0u32 : Value
+-/
+#guard_msgs in #check (Value.shrLoan (LLBC.LoanId.mk 0) α (.u32 0) : Value)
+
+/--
+info: SB ℓ₀ 'α (0u32 | 0u32)
+-/
+#guard_msgs in #eval Value.shrBorrow l0 α (.u32 0) (.u32 0)
+
+/--
+info: SB ℓ₀ α (0u32 | SL ℓ₁ β 0u32) : Value
+-/
+#guard_msgs in #check
+  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.u32 0) (Value.shrLoan (LLBC.LoanId.mk 1) β (.u32 0)) : Value)
+
+/--
 info: «MB» ℓ₀ α «u32» (ML ℓ₁ β «u32») : Value
 -/
 #guard_msgs in #check
@@ -250,6 +304,11 @@ info: ⊥(«u32») : Value
 info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
 -/
 #guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (Value.mutLoan l1 β (.lit .u32))
+
+/--
+info: SB ℓ₀ 'α (0u32 | SL ℓ₁ 'β 0u32)
+-/
+#guard_msgs in #eval Value.shrBorrow l0 α (.u32 0) (Value.shrLoan l1 β (.u32 0))
 
 private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.u32 0),

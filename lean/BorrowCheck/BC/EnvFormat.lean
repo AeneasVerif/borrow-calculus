@@ -23,7 +23,9 @@ def envPrettyParser : Parser := leading_parser
 
 scoped syntax:max (name := bcEnvPretty) envPrettyParser : term
 scoped syntax:lead "&" term " mut " "(" term " | " term ")" : term
+scoped syntax:lead (name := bcShrBorrow) "&" term ppSpace "(" term " | " term ")" : term
 scoped syntax:lead "⌊" term " mut " term "⌋" : term
+scoped syntax:lead (name := bcShrLoan) "⌊" term ppSpace term "⌋" : term
 scoped syntax:lead "⊥" "(" term ")" : term
 
 open scoped BorrowCheck.BC
@@ -89,6 +91,14 @@ def delabValueMutBorrow : Delab := do
   let cur ← delabArg 2
   `(& $α mut ($promise | $cur))
 
+@[app_delab BorrowCheck.BC.Value.shrBorrow]
+def delabValueShrBorrow : Delab := do
+  let α ← delabArg 0
+  let promise ← delabArg 1
+  let cur ← delabArg 2
+  pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrBorrow
+    #[.atom .none "&", α.raw, .atom .none "(", promise.raw, .atom .none "|", cur.raw, .atom .none ")"]⟩
+
 @[app_delab BorrowCheck.BC.Value.box]
 def delabValueBox : Delab := do
   let argExpr ← withNaryArg 0 getExpr
@@ -104,6 +114,18 @@ def delabValueMutLoan : Delab := do
   let α ← delabArg 0
   let v ← delabArg 1
   `(⌊$α mut $v⌋)
+
+@[app_delab BorrowCheck.BC.Value.shrLoan]
+def delabValueShrLoan : Delab := do
+  let argExpr ← withNaryArg 1 getExpr
+  let α ← delabArg 0
+  let v ← delabArg 1
+  let v' : Term ←
+    if isValueAtomExpr argExpr then
+      pure v
+    else
+      `(($v))
+  pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrLoan #[.atom .none "⌊", α.raw, v'.raw, .atom .none "⌋"]⟩
 
 @[app_delab BorrowCheck.BC.Value.bot]
 def delabValueBot : Delab := do
@@ -182,10 +204,12 @@ def Value.fmt : Value → String
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutBorrow α promise cur =>
     s!"&{α} mut ({promise.fmt} | {cur.fmt})"
+  | .shrBorrow α promise cur => s!"&{α} ({promise.fmt} | {cur.fmt})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
   | .mutLoan α v => s!"⌊{α} mut {v.fmt}⌋"
+  | .shrLoan α v => s!"⌊{α} {v.fmt}⌋"
   | .bot v => s!"⊥({v.fmt})"
 
 instance : Repr Value where
@@ -272,6 +296,16 @@ info: &α mut (u32 | u32) : Value
 #guard_msgs in #check (Value.mutBorrow α (.lit .u32) (.lit .u32) : Value)
 
 /--
+info: &'α (u32 | u32)
+-/
+#guard_msgs in #eval Value.shrBorrow α (.lit .u32) (.lit .u32)
+
+/--
+info: &α (u32 | u32) : Value
+-/
+#guard_msgs in #check (Value.shrBorrow α (.lit .u32) (.lit .u32) : Value)
+
+/--
 info: ⌊'α mut u32⌋
 -/
 #guard_msgs in #eval Value.mutLoan α (.lit .u32)
@@ -280,6 +314,16 @@ info: ⌊'α mut u32⌋
 info: ⌊α mut u32⌋ : Value
 -/
 #guard_msgs in #check (Value.mutLoan α (.lit .u32) : Value)
+
+/--
+info: ⌊'α u32⌋
+-/
+#guard_msgs in #eval Value.shrLoan α (.lit .u32)
+
+/--
+info: ⌊α u32⌋ : Value
+-/
+#guard_msgs in #check (Value.shrLoan α (.lit .u32) : Value)
 
 /--
 info: Box u32
@@ -305,6 +349,21 @@ info: ⊥(u32) : Value
 info: &'α mut (u32 | ⌊'β mut u32⌋)
 -/
 #guard_msgs in #eval Value.mutBorrow α (.lit .u32) (Value.mutLoan β (.lit .u32))
+
+/--
+info: &'α (u32 | ⌊'β u32⌋)
+-/
+#guard_msgs in #eval Value.shrBorrow α (.lit .u32) (Value.shrLoan β (.lit .u32))
+
+/--
+info: &α (u32 | ⌊β u32⌋) : Value
+-/
+#guard_msgs in #check (Value.shrBorrow α (.lit .u32) (Value.shrLoan β (.lit .u32)) : Value)
+
+/--
+info: ⌊α (&β mut (u32 | u32))⌋ : Value
+-/
+#guard_msgs in #check (Value.shrLoan α (Value.mutBorrow β (.lit .u32) (.lit .u32)) : Value)
 
 /--
 info: Box (&'α mut (u32 | u32))
