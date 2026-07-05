@@ -1,5 +1,157 @@
 #import "../helpers.typ": *
-== Access (read/write)
+
+== Environment path
+
+// TODO (done): actually it can't be defined simply as a place: we need to add a projection ^
+// that means "project into a loan" (go into a loan). Then update the access rules accordingly.
+
+An environment path (not to be confused with the Rust notion of _place_) designates an element in an environment.
+It extends place projection with a $#ploan$ projection that means "project into a loan".
+
+*Path projections:*
+$
+  Pi ::=& &"               "& "path projection sequence" \
+    & #pempty && "empty" \
+    & * :: Pi && "deref" \
+    & .f :: Pi && "field selection" \
+    & #ploan :: Pi && "dive into a loan" \
+$
+$
+  pi ::= (x, Pi)
+$
+
+In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
+They will further diverge once we introduce HLPL (High-Level Pointer Language).
+
+We define two judgements for reading and writing at an environment path $pi$.
+
+*Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
+Note that when $pi$ has an empty projection sequence (i.e., it is a variable), the way we write this notation may overload the variable lookup - this is fine as they semantically coincide.
+
+*Writing:* $#jwrite($Omega$, $pi$, $tau$, $Omega'$)$ writes type $tau$ at path $pi$ in $Omega$, producing $Omega'$.
+Similarly to the read path, when $pi$ is a variable $x$, this may overlap with the binding update notation $Omega[x := tau]$.
+
+These are defined via auxiliary projection judgements on types.
+
+#v(1em)
+
+#todo[update shared borrow, add reserved borrow and mutable loan]
+#todo[duplicate with rules that come after. Remove the ones here.]
+
+#figure(
+  grid(
+    columns: 3,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Read-Path-Var],
+      $Omega[x] = tau quad #jreadty($tau$, $Pi$, $tau'$)$,
+      $#jread($Omega$, $(x, Pi)$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Base],
+      $$,
+      $#jreadty($tau$, $#pempty$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-MutableBorrow],
+      $#jreadty($tau_c$, $Pi$, $tau'$)$,
+      $#jreadty($#tmutb[$alpha$][$tau_p$][$tau_c$]$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-SharedBorrow],
+      $#jreadty($tau_c$, $Pi$, $tau'$)$,
+      $#jreadty($#tshrb[$alpha$][$tau_p$][$tau_c$]$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-ReservedBorrow],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tresb[$alpha$][$tau$]$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Deref-Box],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tbox($tau$)$, $* :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-MutableLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tmutl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-SharedLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Field-Cons],
+      $#jreadty($tau_f$, $Pi$, $tau'$)$,
+      $#jreadty($#tcons($#ov($tau$)$)$, $.f :: Pi$, $tau'$)$,
+    ) $,
+  ),
+  caption: [Read rules],
+)
+
+#v(1em)
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Write-Path-Var],
+      $Omega[x] = tau quad #jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwrite($Omega$, $(x, Pi)$, $tau'$, $Omega[x := tau'']$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-Base],
+      $$,
+      $#jwritety($tau$, $#pempty$, $tau'$, $tau'$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-Deref-MutableBorrow],
+      $#jwritety($tau_a$, $Pi$, $tau'$, $tau'_c$)$,
+      $#jwritety($(#tmutb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$, $#tmutb[$alpha$][$tau_p$][$tau'_c$]$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-Deref-SharedBorrow],
+      $#jwritety($tau_c$, $Pi$, $tau'$, $tau'_c$)$,
+      $#jwritety($(#tshrb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$, $#tshrb[$alpha$][$tau_p$][$tau'_c$]$)$,
+    ) $),
+    $ #nrule(
+      name: [Write-Deref-ReservedBorrow],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tresb[$alpha$][$tau$])$, $* :: Pi$, $tau'$, $#tresb[$alpha$][$tau''$]$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-Deref-Box],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tbox($tau$))$, $* :: Pi$, $tau'$, $#tbox($tau''$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-MutableLoan],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($#tmutl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tmutl[$alpha$][$tau''$]$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-SharedLoan],
+      $#jwritety($tau$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$, $#tshrl[$alpha$][$tau''$]$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-Field-Cons],
+      $#jwritety($tau_f$, $Pi$, $tau'$, $tau''$)$,
+      $#jwritety($(#tcons($#ov($tau$)$))$, $.f :: Pi$, $tau'$, $#kw("Cons") #ov($tau$) [f := tau'']$)$,
+    ) $),
+  ),
+  caption: [Write rules],
+)
+
+== Place access (read/write)
 
 An access is controled by a capability $k in {#kmut, #kimmut}$.
 The place access judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
