@@ -1,4 +1,5 @@
 #import "../helpers.typ": *
+
 == Operand
 
 We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Gamma'$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$ and lifetime context $Gamma'$.
@@ -6,8 +7,6 @@ We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$
 This requires a predicate on types to determine whether they are copyable.
 
 === Copyable types
-
-#todo[remove the ADT case, remove the copy modifier from type declarations (this takes us into trait territory, we don't want that)]
 
 We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
 
@@ -81,8 +80,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 
 #todo[better to define these as plain functions rather than predicates that use paths]
 
-*Definition (strict prefix):* $#pstrict_prefix($pi'$, $pi$) ::= exists pi'', pi'' eq.not #pempty and pi = pi' #pconcat pi''$.
-
+#todo[update the definitions `is_loan` `is_borrow`, `is_box`, and `moveable` so that they are recursive predicates (like in the mechanization)]
 *Definition ($#box[#raw("is_loan")]$):* $#pisloan($tau$) ::= exists alpha, tau', tau = #tmutl($alpha$, $tau'$) or tau = #tshrl($alpha$, $tau'$)$.
 
 *Definition ($#box[#raw("is_borrow")]$):* $#pisborrow($tau$) ::= exists alpha, tau', tau = #stmutb($alpha$, $tau'$) or tau = #stshrb($alpha$, $tau'$) or tau = #tresb($alpha$, $tau'$)$.

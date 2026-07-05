@@ -1,15 +1,15 @@
 #import "../helpers.typ": *
-=== Type projections
 
-// TODO: define the relation "projected type" Γ ⊢ P(τ) : τ' (after applying
-// a path on a type τ we get type τ'). Define it as a set of rules. The
-// important rules are:
-// - application of a projection to a constructor: simply project the
-//   appropriate field
-// - application of a projection to an ADT: expand the ADT to the appropriate
-//   constructor, and continue with the constructor rule
+== Place evaluation
 
-Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by following place projections $P$ into a type $tau$.
+The evaluation of a place is controled by a capability $k in {#kmut, #kimmut}$.
+The place evaluation judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
+It is defined in terms of an auxiliary _projection evaluation_ judgement $#jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
+accessed type $tau'$ and path projections $Pi$.
+We can dive into shared borrows only with the #kimmut capability.
+Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kimmut, we silently enter the loan (recording $#ploan$ in $Pi$).
+Mutable loans block evaluation entirely.
+We can only project fields of constructors (not of a non-expanded ADT).
 
 #figure(
   grid(
@@ -17,42 +17,47 @@ Type projection ($Gamma tack.r tau[P] : tau'$) computes the type obtained by fol
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Proj-Base],
+      name: [Access-Base],
+      $Omega[x] = tau quad #jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccess($Omega$, $(x, P)$, $k$, $tau'$, $(x, Pi)$)$,
+    ) $,
+    $ #nrule(
+      name: [AccessProj-Base],
       $$,
-      $Gamma tack.r tau[#pempty] : tau$,
+      $#jaccessty($tau$, $#pempty$, $k$, $tau$, $#pempty$)$,
     ) $,
     $ #nrule(
-      name: [Proj-Deref-MutableBorrow],
-      $Gamma tack.r tau_"actual" [P] : tau'$,
-      $Gamma tack.r (#tmutb($alpha$, $tau_"promise"$, $tau_"actual"$))[* :: P] : tau'$,
+      name: [AccessProj-Deref-Box],
+      $#jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessty($(#tbox($tau$))$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [Proj-Deref-SharedBorrow],
-      $Gamma tack.r tau[P] : tau'$,
-      $Gamma tack.r (#stshrb($alpha$, $tau$))[* :: P] : tau'$,
+      name: [AccessProj-Deref-MutableBorrow],
+      $#jaccessty($tau_c$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessty($(#tmutb[$rho$][$tau_p$][$tau_c$])$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [Proj-Deref-Box],
-      $Gamma tack.r tau[P] : tau'$,
-      $Gamma tack.r (#tbox($tau$))[* :: P] : tau'$,
+      name: [AccessProj-Deref-SharedBorrow],
+      $#jaccessty($tau_c$, $P$, $#kimmut$, $tau'$, $Pi$)$,
+      $#jaccessty($(#tshrb[$rho$][$tau_p$][$tau_c$])$, $* :: P$, $#kimmut$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [Proj-Field-Tuple],
-      $Gamma tack.r tau_i [P] : tau'$,
-      $Gamma tack.r (#ov($tau$))[.i :: P] : tau'$,
+      name: [AccessProj-SharedLoan],
+      $P != #pempty quad #jaccessty($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
+      $#jaccessty($#tshrl[$rho$][$tau$]$, $P$, $#kimmut$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [Proj-Field-Cons],
-      $Gamma tack.r tau_f [P] : tau'$,
-      $Gamma tack.r (#tcons($#ov($tau$)$))[.f :: P] : tau'$,
+      name: [AccessProj-Field-Tuple],
+      $#jaccessty($tau_i$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessty($(#ov($tau$))$, $.i :: P$, $k$, $tau'$, $.i :: Pi$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Proj-Field-Adt],
-      $C_j in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($sigma$) = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($alpha$)] quad Gamma tack.r (#tcons($#ov($sigma$)$))[.f :: P] : tau''$,
-      $Gamma tack.r (#tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$])[.f :: P] : tau''$,
-    ) $),
+      name: [AccessProj-Field-Cons],
+      $#jaccessty($tau_f$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jaccessty($#tcons($#ov($tau$)$)$, $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
+    ) $,
   ),
-  caption: [Type projection rules],
+  caption: [Place evaluation rules],
 )
 
+#v(1em)

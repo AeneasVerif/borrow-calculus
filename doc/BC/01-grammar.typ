@@ -115,11 +115,11 @@ $
     && "function declaration" \
     & #kw("type") T chevron.l #ov($rho$), #ov($alpha$) chevron.r
       = C_1 (#ov($tau$)) | ... | C_n (#ov($tau$))
-    && "(potentially copyable) type declaration" \
+    && "type declaration" \
 $
 
 #todo[Functions and types are missing lifetime constraints. Also: higher-ranked lifetimes.]
-#todo[Function pointers, higher-order functions (subtyping, etc.).]
+#todo[Function pointers, higher-order functions. This will require thinking about subtyping, etc.]
 
 *Crate:*
 $
