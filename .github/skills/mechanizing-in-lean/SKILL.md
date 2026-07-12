@@ -1,3 +1,8 @@
+---
+name: mechanizing-in-lean
+description: Style conventions for mechanizing borrow calculus judgements in Lean 4
+---
+
 # Mechanizing in Lean — Style Conventions
 
 When defining inductive judgements (Props) in Lean, **avoid dependently typed indices**. Instead, use parameters with equality premises.
