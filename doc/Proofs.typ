@@ -14,7 +14,8 @@
 
 #import "helpers.typ": *
 
-#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus])
+#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus - Proofs])
 
 #include "Proofs/llbc.typ"
 #include "Proofs/llbca.typ"
+#include "Proofs/llbca-bc.typ"

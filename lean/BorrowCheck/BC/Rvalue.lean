@@ -18,16 +18,6 @@ structure Place where
   elems : Projs
   deriving Inhabited
 
-/-- Convert a place projection to a path element. -/
-def Proj.toPathElem : Proj → PathElem
-  | .deref => .deref
-  | .fst => .fst
-  | .snd => .snd
-
-/-- Convert a place to a path (for environment access). -/
-def Place.toPath (p : Place) : Path :=
-  ⟨p.var, p.elems.map Proj.toPathElem⟩
-
 inductive LitVal where
   | bool : Bool → LitVal
   | u32 : UInt32 → LitVal

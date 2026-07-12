@@ -16,92 +16,27 @@ inductive PathElem where
 
 abbrev PathElems := List PathElem
 
--- TODO: we might want to start with an index rather than a variable name
 structure Path where
-  var : String
+  pos : Nat
   projs : PathElems
   deriving DecidableEq, Inhabited
 
-@[simp]
-def Env.lookupAux (x : String) (env : List (Binder × Value)) : Option Value :=
-    match env with
-    | [] => none
-    | (.named y, v) :: env => if y = x then some v else lookupAux x env
-    | _ :: env => lookupAux x env
+def Env.lookup (env : Env) (i : Nat) : Option Value :=
+  (env.bindings[i]?).map Prod.snd
 
-def Env.lookup (x : String) (env : Env) : Option Value :=
-    lookupAux x env.bindings
+def Env.lookupVar (env : Env) (x : String) : Option Value :=
+  (env.bindings.find? (fun (b, _) =>
+    match (b : Binder) with
+    | .named y => x = y
+    | .anon => false)).map Prod.snd
 
-@[simp]
-def Env.updateAux (x : String) (τ : Value) (env : List (Binder × Value)) : List (Binder × Value) :=
-    match env with
-    | [] => []
-    | (b, v) :: bs =>
-        match b with
-        | .named y =>
-            if y = x then
-                (b, τ) :: bs
-            else
-                (b, v) :: updateAux x τ bs
-        | .anon =>
-            (b, v) :: updateAux x τ bs
+def Env.findVarPos (env : Env) (x : String) : Option Nat :=
+  env.bindings.findIdx? (fun (b, _) => b == .named x)
 
-def Env.update (x : String) (τ : Value) (env : Env) : Env :=
-    { bindings := updateAux x τ env.bindings }
-
--- TODO: move to EvalOperand and update so that operates over a list of projections, not path elements
-inductive Access : Value → PathElems → Capa → Value → PathElems → Prop where
-  | base : ∀ {v v' : Value} {ps ps' : PathElems} {k : Capa},
-      ps = [] →
-      v' = v →
-      ps' = [] →
-      Access v ps k v' ps'
-  | derefBox : ∀ {v v' t : Value} {ps ps' P P' : PathElems} {k : Capa},
-      v = .box t →
-      ps = .deref :: P →
-      ps' = .deref :: P' →
-      Access t P k v' P' →
-      Access v ps k v' ps'
-  | derefMutBorrow : ∀ {v v' : Value} {α : Lifetime} {promise cur : Value} {ps ps' P P' : PathElems} {k : Capa},
-      v = .mutBorrow α promise cur →
-      ps = .deref :: P →
-      ps' = .deref :: P' →
-      Access cur P k v' P' →
-      Access v ps k v' ps'
-  | derefShrBorrow : ∀ {v v' promise cur : Value} {α : Lifetime} {ps ps' P P' : PathElems},
-      v = .shrBorrow α promise cur →
-      ps = .deref :: P →
-      ps' = .deref :: P' →
-      Access cur P .immut v' P' →
-      Access v ps .immut v' ps'
-  | shrLoan : ∀ {v v' τ : Value} {α : Lifetime} {ps ps' P P' : PathElems},
-      v = .shrLoan α τ →
-      P ≠ [] →
-      ps = P →
-      ps' = .loan :: P' →
-      Access τ P .immut v' P' →
-      Access v ps .immut v' ps'
-  | fieldFst : ∀ {v v' t₁ t₂ : Value} {ps ps' P P' : PathElems} {k : Capa},
-      v = .pair t₁ t₂ →
-      ps = .fst :: P →
-      ps' = .fst :: P' →
-      Access t₁ P k v' P' →
-      Access v ps k v' ps'
-  | fieldSnd : ∀ {v v' t₁ t₂ : Value} {ps ps' P P' : PathElems} {k : Capa},
-      v = .pair t₁ t₂ →
-      ps = .snd :: P →
-      ps' = .snd :: P' →
-      Access t₂ P k v' P' →
-      Access v ps k v' ps'
-
--- TODO: move to EvalOperand and update so that operates over a Place, not a Path
-inductive EnvAccess (env : Env) (path : Path) (k : Capa) (v : Value) (path' : Path) : Prop where
-  | base : ∀ {x : String} {t : Value} {P P' : PathElems},
-      env.lookup x = some t →
-      path = ⟨x, P⟩ →
-      path' = ⟨x, P'⟩ →
-      Access t P k v P' →
-      EnvAccess env path k v path'
+def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
+  match env.bindings[i]? with
+  | some (b, _) => { bindings := env.bindings.set i (b, τ) }
+  | none => env
 
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {v result : Value} {projs : PathElems},
@@ -145,10 +80,9 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v projs result
 
 inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
-  | base : ∀ {x : String} {t : Value} {P : PathElems},
-      env.lookup x = some t →
-      path = ⟨x, P⟩ →
-      Read t P v →
+  | base : ∀ {t : Value},
+      env.lookup path.pos = some t →
+      Read t path.projs v →
       EnvRead env path v
 
 inductive Write : Value → PathElems → Value → Value → Prop where
@@ -200,11 +134,10 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs newTy out
 
 inductive EnvWrite (env : Env) (path : Path) (newTy : Value) (env' : Env) : Prop where
-  | base : ∀ {x : String} {t t' : Value} {P : PathElems},
-      env.lookup x = some t →
-      path = ⟨x, P⟩ →
-      env' = env.update x t' →
-      Write t P newTy t' →
+  | base : ∀ {t t' : Value},
+      env.lookup path.pos = some t →
+      Write t path.projs newTy t' →
+      env' = env.update path.pos t' →
       EnvWrite env path newTy env'
 
 end BorrowCheck.BC

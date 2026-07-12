@@ -1,3 +1,5 @@
-.PHONY: BC.pdf
-BC.pdf:
-	typst compile doc/BC.typ
+.PHONY: main
+main: BC.pdf BC-rules.pdf Proofs.pdf
+
+%.pdf:
+	typst compile doc/$*.typ

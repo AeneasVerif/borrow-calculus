@@ -1,98 +1,290 @@
 import Lean
 import BorrowCheck.BC.EvalOperand
-import BorrowCheck.BC.AccessFormat
 
 namespace BorrowCheck.BC.EvalOperandFormat
 
-scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " op " ⇓⟨" τ ", " Γ' ", " Ω' "⟩" =>
-  _root_.BorrowCheck.BC.EvalOp Γ Ω op τ Γ' Ω'
+/-- `[]` would clash with Lean's indexing parser, so these scoped notations use `⟦ ⟧`. -/
+scoped notation:50 "⊢ " v:arg "⟦" ps "⟧" " ⇒[" k:arg "]" " (" v' ", " ps' ")" =>
+  _root_.BorrowCheck.BC.Access v ps k v' ps'
 
-scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " rv " ⇓⟨" τ ", " Γ' ", " Ω' "⟩" =>
-  _root_.BorrowCheck.BC.EvalRv Γ Ω rv τ Γ' Ω'
+scoped notation:50 Ω:arg " ⊢ " p " ⇒[" k:arg "]" " (" v ", " π ")" =>
+  _root_.BorrowCheck.BC.EnvAccess Ω p k v π
 
-open scoped BorrowCheck.BC.AccessFormat BorrowCheck.BC.EvalOperandFormat
+scoped notation:50 "⊢ " v:arg "⟦" ps "⟧" " = " result =>
+  _root_.BorrowCheck.BC.Read v ps result
 
-variable {Γ Γ₁ Γ' : LftCtx} {Ω Ω' Ω₁ : Env}
-variable {p : Place} {π π_loan : Path} {α : Lifetime}
-variable {τ τ₁ τ₂ τ_inner τ_loan : Value}
+scoped notation:50 "⊢ₑ " Ω:arg "⟦" π "⟧" " = " v =>
+  _root_.BorrowCheck.BC.EnvRead Ω π v
+
+scoped notation:50 "⊢ " v:arg "⟦" ps " ← " newTy "⟧" " = " result =>
+  _root_.BorrowCheck.BC.Write v ps newTy result
+
+scoped notation:50 "⊢ₑ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
+  _root_.BorrowCheck.BC.EnvWrite Ω π v Ω'
+
+scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " op " ⇓⟨" τ ", " Ω' "⟩" =>
+  _root_.BorrowCheck.BC.EvalOp Γ Ω op τ Ω'
+
+scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " rv " ⇓⟨" τ ", " Ω' "⟩" =>
+  _root_.BorrowCheck.BC.EvalRv Γ Ω rv τ Ω'
+
+open scoped BorrowCheck.BC.EvalOperandFormat
+
+variable {Ω Ω' Ω₁ : Env} {p : Place} {π : Path} {i : Nat}
+variable {v v' result t t' out' cur cur' τ τ' τ₁ τ₂ τ_inner t₁ t₂ newTy promise promise' : Value}
+variable {P : List Proj} {P' Q : PathElems} {k : Capa} {α β : Lifetime}
+variable {Γ : LftCtx}
 variable {o o₁ o₂ op₁ op₂ : Operand} {rv : Rvalue}
-variable {P : PathElems}
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Access pretty theorems
+-- ═══════════════════════════════════════════════════════════════════════════
+
+namespace Access
+
+theorem baseThm (v : Value) (k : Capa) :
+    ⊢ v⟦[]⟧ ⇒[k] (v, []) :=
+    by grind [Access]
+
+theorem derefBoxThm
+    (h : ⊢ t⟦P⟧ ⇒[k] (v', P')) :
+    ⊢ (.box t)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
+    by grind [Access]
+
+theorem derefMutBorrowThm
+    (h : ⊢ cur⟦P⟧ ⇒[k] (v', P')) :
+    ⊢ (.mutBorrow α promise cur)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
+    by grind [Access]
+
+theorem derefShrBorrowThm
+    (h : ⊢ cur⟦P⟧ ⇒[.immut] (v', P')) :
+    ⊢ (.shrBorrow α promise cur)⟦Proj.deref :: P⟧ ⇒[.immut] (v', PathElem.deref :: P') :=
+    by grind [Access]
+
+theorem shrLoanThm
+    (hP : P ≠ [])
+    (h : ⊢ τ⟦P⟧ ⇒[.immut] (v', P')) :
+    ⊢ (.shrLoan α τ)⟦P⟧ ⇒[.immut] (v', PathElem.loan :: P') :=
+    by grind [Access]
+
+theorem fieldFstThm
+    (h : ⊢ t₁⟦P⟧ ⇒[k] (v', P')) :
+    ⊢ (.pair t₁ t₂)⟦Proj.fst :: P⟧ ⇒[k] (v', PathElem.fst :: P') :=
+    by grind [Access]
+
+theorem fieldSndThm
+    (h : ⊢ t₂⟦P⟧ ⇒[k] (v', P')) :
+    ⊢ (.pair t₁ t₂)⟦Proj.snd :: P⟧ ⇒[k] (v', PathElem.snd :: P') :=
+    by grind [Access]
+
+end Access
+
+namespace EnvAccess
+
+theorem baseThm
+    (hFind : Ω.findVarPos p.var = some i)
+    (hLookup : Ω.lookup i = some t)
+    (hAccess : ⊢ t⟦p.elems⟧ ⇒[k] (v, P')) :
+    Ω ⊢ p ⇒[k] (v, ⟨i, P'⟩) :=
+  _root_.BorrowCheck.BC.EnvAccess.base hFind hLookup hAccess rfl
+
+end EnvAccess
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Read pretty theorems
+-- ═══════════════════════════════════════════════════════════════════════════
+
+namespace Read
+
+theorem baseThm (v : Value) :
+    ⊢ v⟦[]⟧ = v :=
+  _root_.BorrowCheck.BC.Read.base rfl rfl
+
+theorem derefBoxThm
+    (h : ⊢ t⟦Q⟧ = result) :
+    ⊢ (.box t)⟦.deref :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.derefBox rfl rfl h
+
+theorem derefMutBorrowThm
+    (h : ⊢ cur⟦Q⟧ = result) :
+    ⊢ (.mutBorrow α promise cur)⟦.deref :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.derefMutBorrow rfl rfl h
+
+theorem derefShrBorrowThm
+    (h : ⊢ cur⟦Q⟧ = result) :
+    ⊢ (.shrBorrow α promise cur)⟦.deref :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.derefShrBorrow rfl rfl h
+
+theorem mutLoanThm
+    (h : ⊢ t⟦Q⟧ = result) :
+    ⊢ (.mutLoan α t)⟦.loan :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.mutLoan rfl rfl h
+
+theorem shrLoanThm
+    (h : ⊢ t⟦Q⟧ = result) :
+    ⊢ (.shrLoan α t)⟦.loan :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.shrLoan rfl rfl h
+
+theorem fieldFstThm
+    (h : ⊢ t₁⟦Q⟧ = result) :
+    ⊢ (.pair t₁ t₂)⟦.fst :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.fieldFst rfl rfl h
+
+theorem fieldSndThm
+    (h : ⊢ t₂⟦Q⟧ = result) :
+    ⊢ (.pair t₁ t₂)⟦.snd :: Q⟧ = result :=
+  _root_.BorrowCheck.BC.Read.fieldSnd rfl rfl h
+
+end Read
+
+namespace EnvRead
+
+theorem baseThm
+    (hLookup : Ω.lookup i = some t)
+    (hRead : ⊢ t⟦Q⟧ = v) :
+    ⊢ₑ Ω⟦Path.mk i Q⟧ = v :=
+  _root_.BorrowCheck.BC.EnvRead.base hLookup hRead
+
+end EnvRead
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Write pretty theorems
+-- ═══════════════════════════════════════════════════════════════════════════
+
+namespace Write
+
+theorem baseThm (v newTy : Value) :
+    ⊢ v⟦[] ← newTy⟧ = newTy :=
+  _root_.BorrowCheck.BC.Write.base rfl rfl
+
+theorem derefBoxThm
+    (h : ⊢ t⟦Q ← newTy⟧ = out') :
+    ⊢ (.box t)⟦.deref :: Q ← newTy⟧ = .box out' :=
+  _root_.BorrowCheck.BC.Write.derefBox rfl rfl rfl h
+
+theorem derefMutBorrowThm
+    (h : ⊢ cur⟦Q ← newTy⟧ = cur') :
+    ⊢ (.mutBorrow α promise cur)⟦.deref :: Q ← newTy⟧ = .mutBorrow α promise cur' :=
+  _root_.BorrowCheck.BC.Write.derefMutBorrow rfl rfl rfl h
+
+theorem derefShrBorrowThm
+    (h : ⊢ cur⟦Q ← newTy⟧ = cur') :
+    ⊢ (.shrBorrow α promise cur)⟦.deref :: Q ← newTy⟧ = .shrBorrow α promise cur' :=
+  _root_.BorrowCheck.BC.Write.derefShrBorrow rfl rfl rfl h
+
+theorem mutLoanThm
+    (h : ⊢ t⟦Q ← newTy⟧ = out') :
+    ⊢ (.mutLoan α t)⟦.loan :: Q ← newTy⟧ = .mutLoan α out' :=
+  _root_.BorrowCheck.BC.Write.mutLoan rfl rfl rfl h
+
+theorem shrLoanThm
+    (h : ⊢ t⟦Q ← newTy⟧ = out') :
+    ⊢ (.shrLoan α t)⟦.loan :: Q ← newTy⟧ = .shrLoan α out' :=
+  _root_.BorrowCheck.BC.Write.shrLoan rfl rfl rfl h
+
+theorem fieldFstThm
+    (h : ⊢ t₁⟦Q ← newTy⟧ = t₁') :
+    ⊢ (.pair t₁ t₂)⟦.fst :: Q ← newTy⟧ = .pair t₁' t₂ :=
+  _root_.BorrowCheck.BC.Write.fieldFst rfl rfl rfl h
+
+theorem fieldSndThm
+    (h : ⊢ t₂⟦Q ← newTy⟧ = t₂') :
+    ⊢ (.pair t₁ t₂)⟦.snd :: Q ← newTy⟧ = .pair t₁ t₂' :=
+  _root_.BorrowCheck.BC.Write.fieldSnd rfl rfl rfl h
+
+end Write
+
+namespace EnvWrite
+
+theorem baseThm
+    (hLookup : Ω.lookup i = some t)
+    (hWrite : ⊢ t⟦Q ← newTy⟧ = t') :
+    ⊢ₑ Ω⟦Path.mk i Q ← newTy⟧ = Ω.update i t' :=
+  _root_.BorrowCheck.BC.EnvWrite.base hLookup hWrite rfl
+
+end EnvWrite
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- EvalOp pretty theorems
+-- ═══════════════════════════════════════════════════════════════════════════
 
 namespace EvalOp
 
 theorem moveThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.mut] (τ, π))
+    (hAccess : Ω ⊢ p ⇒[.mut] (τ, π))
     (hMoveable : τ.isMoveable = true)
     (hWrite : ⊢ₑ Ω⟦π ← .bot τ⟧ = Ω') :
-    Γ; Ω ⊢ (.move p) ⇓⟨τ, Γ, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalOp.move rfl hAccess hMoveable hWrite rfl
+    Γ; Ω ⊢ (.move p) ⇓⟨τ, Ω'⟩ :=
+  _root_.BorrowCheck.BC.EvalOp.move rfl hAccess hMoveable hWrite
 
 theorem copyThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.immut] (τ, π))
-    (hCopyable : τ.isCopyable = true) :
-    Γ; Ω ⊢ (.copy p) ⇓⟨τ, Γ, Ω⟩ :=
-  _root_.BorrowCheck.BC.EvalOp.copy rfl hAccess hCopyable rfl rfl
+    (hAccess : Ω ⊢ p ⇒[.immut] (τ, π))
+    (hCopy : Copy τ τ') :
+    Γ; Ω ⊢ (.copy p) ⇓⟨τ', Ω⟩ :=
+  _root_.BorrowCheck.BC.EvalOp.copy rfl hAccess hCopy rfl
 
 theorem litThm (Γ : LftCtx) (Ω : Env) (lv : LitVal) :
-    Γ; Ω ⊢ (.lit lv) ⇓⟨lv.toType, Γ, Ω⟩ :=
-  _root_.BorrowCheck.BC.EvalOp.lit rfl rfl rfl rfl
+    Γ; Ω ⊢ (.lit lv) ⇓⟨lv.toType, Ω⟩ :=
+  _root_.BorrowCheck.BC.EvalOp.lit rfl rfl rfl
 
 theorem pairThm
-    (h₁ : Γ; Ω ⊢ op₁ ⇓⟨τ₁, Γ₁, Ω₁⟩)
-    (h₂ : Γ₁; Ω₁ ⊢ op₂ ⇓⟨τ₂, Γ', Ω'⟩) :
-    Γ; Ω ⊢ (.pair op₁ op₂) ⇓⟨.pair τ₁ τ₂, Γ', Ω'⟩ :=
+    (h₁ : Γ; Ω ⊢ op₁ ⇓⟨τ₁, Ω₁⟩)
+    (h₂ : Γ; Ω₁ ⊢ op₂ ⇓⟨τ₂, Ω'⟩) :
+    Γ; Ω ⊢ (.pair op₁ op₂) ⇓⟨.pair τ₁ τ₂, Ω'⟩ :=
   _root_.BorrowCheck.BC.EvalOp.pair rfl rfl h₁ h₂
 
 end EvalOp
 
+-- ═══════════════════════════════════════════════════════════════════════════
+-- EvalRv pretty theorems
+-- ═══════════════════════════════════════════════════════════════════════════
+
 namespace EvalRv
 
 theorem opThm
-    (h : Γ; Ω ⊢ o ⇓⟨τ, Γ', Ω'⟩) :
-    Γ; Ω ⊢ (.op o) ⇓⟨τ, Γ', Ω'⟩ :=
+    (h : Γ; Ω ⊢ o ⇓⟨τ, Ω'⟩) :
+    Γ; Ω ⊢ (.op o) ⇓⟨τ, Ω'⟩ :=
   _root_.BorrowCheck.BC.EvalRv.op rfl h
 
 theorem mutBorrowThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.mut] (τ_inner, π))
-    (hFresh : α ∉ Γ.live ∧ α ∉ Γ.dead)
-    (hWrite : ⊢ₑ Ω⟦π ← .mutLoan α τ_inner⟧ = Ω') :
-    Γ; Ω ⊢ (.mutBorrow p) ⇓⟨.mutBorrow α τ_inner τ_inner, { Γ with live := Γ.live ∪ {α} }, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hFresh hWrite rfl rfl
+    (hAccess : Ω ⊢ p ⇒[.mut] (τ_inner, π))
+    (hCompat : Compat τ τ_inner)
+    (hLive : α ∈ Γ.live)
+    (hLe : LftGe Γ α β)
+    (hWrite : ⊢ₑ Ω⟦π ← .mutLoan α τ⟧ = Ω') :
+    Γ; Ω ⊢ (.mutBorrow p) ⇓⟨.mutBorrow β τ τ_inner, Ω'⟩ :=
+  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hLive hLe hWrite rfl
 
 theorem shrBorrowFreshThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.immut] (τ_inner, π))
-    (hFresh : α ∉ Γ.live ∧ α ∉ Γ.dead)
-    (hWrite : ⊢ₑ Ω⟦π ← .shrLoan α τ_inner⟧ = Ω') :
-    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow α τ_inner τ_inner, { Γ with live := Γ.live ∪ {α} }, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hFresh hWrite rfl rfl
+    (hAccess : Ω ⊢ p ⇒[.immut] (τ, π))
+    (hStrip : τ.stripSharedLoans = τ_inner.stripSharedLoans)
+    (hLive : α ∈ Γ.live)
+    (hLe : LftGe Γ α β)
+    (hWrite : ⊢ₑ Ω⟦π ← .shrLoan α τ⟧ = Ω') :
+    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner τ_inner, Ω'⟩ :=
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hStrip hLive hLe hWrite rfl
 
 theorem shrBorrowLoanedThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.immut] (.shrLoan α τ_inner, π)) :
-    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow α τ_inner τ_inner, Γ, Ω⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowLoaned rfl hAccess rfl rfl rfl
-
-theorem shrBorrowLoanedProjThm
-    (hAccess : Ω ⊢ p.toPath ⇒[.immut] (τ_inner, π))
-    (hSplit : π.splitAtLastLoan? = some (π_loan, P))
-    (hReadLoan : ⊢ₑ Ω⟦π_loan⟧ = .shrLoan α τ_loan)
-    (hReadCur : ⊢ τ_loan⟦P⟧ = τ_inner) :
-    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow α τ_inner τ_inner, Γ, Ω⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowLoanedProj rfl hAccess hSplit hReadLoan hReadCur rfl rfl rfl
+    (hAccess : Ω ⊢ p ⇒[.immut] (.shrLoan α τ, π))
+    (hStrip : τ.stripSharedLoans = τ_inner.stripSharedLoans)
+    (hLe : LftLe Γ α β) :
+    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner τ_inner, Ω⟩ :=
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowLoaned rfl hAccess hStrip hLe rfl rfl
 
 theorem boolNegThm
-    (h : Γ; Ω ⊢ o ⇓⟨.lit .bool, Γ', Ω'⟩) :
-    Γ; Ω ⊢ (.unOp .neg o) ⇓⟨.lit .bool, Γ', Ω'⟩ :=
+    (h : Γ; Ω ⊢ o ⇓⟨.lit .bool, Ω'⟩) :
+    Γ; Ω ⊢ (.unOp .neg o) ⇓⟨.lit .bool, Ω'⟩ :=
   _root_.BorrowCheck.BC.EvalRv.boolNeg rfl h rfl
 
 theorem u32AddThm
-    (h₁ : Γ; Ω ⊢ o₁ ⇓⟨.lit .u32, Γ₁, Ω₁⟩)
-    (h₂ : Γ₁; Ω₁ ⊢ o₂ ⇓⟨.lit .u32, Γ', Ω'⟩) :
-    Γ; Ω ⊢ (.binOp .add o₁ o₂) ⇓⟨.lit .u32, Γ', Ω'⟩ :=
+    (h₁ : Γ; Ω ⊢ o₁ ⇓⟨.lit .u32, Ω₁⟩)
+    (h₂ : Γ; Ω₁ ⊢ o₂ ⇓⟨.lit .u32, Ω'⟩) :
+    Γ; Ω ⊢ (.binOp .add o₁ o₂) ⇓⟨.lit .u32, Ω'⟩ :=
   _root_.BorrowCheck.BC.EvalRv.u32Add rfl h₁ h₂ rfl
 
 theorem newThm
-    (h : Γ; Ω ⊢ o ⇓⟨τ_inner, Γ', Ω'⟩) :
-    Γ; Ω ⊢ (.new o) ⇓⟨.box τ_inner, Γ', Ω'⟩ :=
+    (h : Γ; Ω ⊢ o ⇓⟨τ_inner, Ω'⟩) :
+    Γ; Ω ⊢ (.new o) ⇓⟨.box τ_inner, Ω'⟩ :=
   _root_.BorrowCheck.BC.EvalRv.new rfl h rfl
 
 end EvalRv

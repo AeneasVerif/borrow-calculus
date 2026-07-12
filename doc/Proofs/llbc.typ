@@ -2,24 +2,10 @@
 
 = LLBC
 
-// DONE:
-//   LLBC talks about values, not types.
-//   The grammar is:
-// v ::=
-//   true | false | 0u32 | 1u32 | ... | 0u64 | 1u64 | ... | 0usize | 1usize | ... -- literal values
-//   x, y, ... -- symbolic values
-//   (v, v, ...) -- tuple values (use the arrow notation like with BC)
-//   ML l -- mutable loan (l is a unique loan identifier - you should use ell)
-//   MB l v -- mutable borrow (l is a unique loan identifier)
-//   RB l -- reserved borrow (l is a unique loan identifier)
-//   SL l v -- shared loan (l is a unique loan identifier)
-//   SB l v -- shared borrow (l is a unique loan identifier)
-//   Box v -- box
-//   Cons (v, v, ...) -- ADT constructor (use the arrow notation like with BC)
-//   bottom -- bottom
-
 LLBC talks about values, not types.
 
+// TODO: introduce auxiliary definitions for ML, MB, RB, SL, SB.
+// They will be different from the BC ones of course.
 *Values:*
 $
   v ::=& &"               "& "values" \
@@ -30,7 +16,7 @@ $
     & #kw("MB") ell thin v && "mutable borrow" \
     & #kw("RB") ell && "reserved borrow" \
     & #kw("SL") ell thin v && "shared loan" \
-    & #kw("SB") ell thin v && "shared borrow" \
+    & #kw("SB") ell && "shared borrow" \
     & #kw("Box") v && "box" \
     & #kw("Cons") (#ov($v$)) && "constructor" \
     & bot && "bottom" \
@@ -41,7 +27,7 @@ where $ell$ is a unique loan identifier.
 == Access (read/write)
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut}$.
-The rules operate on _values_. Note that mutable loans (`ML ℓ`) are just markers: they cannot be projected into.
+The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be projected into.
 
 #figure(
   grid(
@@ -65,13 +51,13 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) are just marke
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-MutableBorrow],
-      $#jaccessty($v_a$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("MB") ell thin v_a)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
+      $#jaccessty($v$, $P$, $k$, $v'$, $Pi$)$,
+      $#jaccessty($(#kw("MB") ell thin v)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
-      $#jaccessty($v_a$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("SB") ell thin v_a)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
+      $#jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
+      $#jaccessty($(#kw("SB") ell thin v)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-SharedLoan],
@@ -116,13 +102,13 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) are just marke
     ) $,
     $ #nrule(
       name: [Read-MutableBorrow],
-      $#jreadty($v_a$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("MB") ell thin v_a)$, $* :: Pi$, $v'$)$,
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($(#kw("MB") ell thin v)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedBorrow],
-      $#jreadty($v_a$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("SB") ell thin v_a)$, $* :: Pi$, $v'$)$,
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($(#kw("SB") ell thin v)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -168,13 +154,13 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) are just marke
     ) $,
     $ #nrule(
       name: [Write-MutableBorrow],
-      $#jwritety($v_a$, $Pi$, $v_n$, $v'_a$)$,
-      $#jwritety($(#kw("MB") ell thin v_a)$, $* :: Pi$, $v_n$, $#kw("MB") ell thin v'_a$)$,
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($(#kw("MB") ell thin v)$, $* :: Pi$, $v_n$, $#kw("MB") ell thin v'$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedBorrow],
-      $#jwritety($v_a$, $Pi$, $v_n$, $v'_a$)$,
-      $#jwritety($(#kw("SB") ell thin v_a)$, $* :: Pi$, $v_n$, $#kw("SB") ell thin v'_a$)$,
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($(#kw("SB") ell thin v)$, $* :: Pi$, $v_n$, $#kw("SB") ell thin v'$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],

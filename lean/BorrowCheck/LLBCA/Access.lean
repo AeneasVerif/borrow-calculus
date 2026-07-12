@@ -5,28 +5,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (Capa PathElem PathElems Path)
 
-def Env.lookup (env : Env) (x : String) : Option Value :=
-  (env.bindings.find? fun
-    | (tb, _) =>
-        match tb.binder with
-        | .named y => decide (y = x)
-        | .anon => false)
-  |>.map Prod.snd
-
-def Env.update (env : Env) (x : String) (v' : Value) : Env :=
-  let rec go : List (LLBC.TypedBinder × Value) → List (LLBC.TypedBinder × Value)
-    | [] => []
-    | (tb, v) :: bs =>
-        match tb.binder with
-        | .named y =>
-            if y = x then
-              (tb, v') :: bs
-            else
-              (tb, v) :: go bs
-        | .anon =>
-            (tb, v) :: go bs
-  { bindings := go env.bindings }
-
 /- DONE: merged AccessTy into curried value-level Access; env-level lookup stays in EnvAccess. -/
 inductive Access : Value → PathElems → Capa → Value → PathElems → Prop where
   | base : ∀ {v v' : Value} {P P' : PathElems} {k : Capa},
@@ -73,11 +51,10 @@ inductive Access : Value → PathElems → Capa → Value → PathElems → Prop
       Access v P k v' P'
 
 inductive EnvAccess (env : Env) (path : Path) (k : Capa) (v : Value) (path' : Path) : Prop where
-  | base : ∀ {x : String} {v₀ : Value} {P P' : PathElems},
-      env.lookup x = some v₀ →
-      path = ⟨x, P⟩ →
-      path' = ⟨x, P'⟩ →
-      Access v₀ P k v P' →
+  | base : ∀ {v₀ : Value} {P' : PathElems},
+      env.lookup path.pos = some v₀ →
+      Access v₀ path.projs k v P' →
+      path' = ⟨path.pos, P'⟩ →
       EnvAccess env path k v path'
 
 /- DONE: merged ReadTy into curried value-level Read; env-level lookup stays in EnvRead. -/
@@ -118,10 +95,9 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v P v'
 
 inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
-  | base : ∀ {x : String} {v₀ : Value} {P : PathElems},
-      env.lookup x = some v₀ →
-      path = ⟨x, P⟩ →
-      Read v₀ P v →
+  | base : ∀ {v₀ : Value},
+      env.lookup path.pos = some v₀ →
+      Read v₀ path.projs v →
       EnvRead env path v
 
 /- DONE: merged WriteTy into curried value-level Write; env-level lookup stays in EnvWrite. -/
@@ -168,11 +144,10 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v P v_new out
 
 inductive EnvWrite (env : Env) (path : Path) (v_new : Value) (env' : Env) : Prop where
-  | base : ∀ {x : String} {v v' : Value} {P : PathElems},
-      env.lookup x = some v →
-      path = ⟨x, P⟩ →
-      env' = env.update x v' →
-      Write v P v_new v' →
+  | base : ∀ {v v' : Value},
+      env.lookup path.pos = some v →
+      Write v path.projs v_new v' →
+      env' = env.update path.pos v' →
       EnvWrite env path v_new env'
 
 end BorrowCheck.LLBCA

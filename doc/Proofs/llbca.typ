@@ -4,6 +4,8 @@
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 
+// TODO: introduce auxiliary definitions for ML, MB, RB, SL, SB.
+// They will be different from the LLBC ones of course.
 *Values:*
 $
   v ::=& &"               "& "values" \
@@ -11,10 +13,10 @@ $
     & x, y, ... && "symbolic values" \
     & (#ov($v$)) && "tuple" \
     & #kw("ML") ell thin alpha thin tau && "mutable loan" \
-    & #kw("MB") ell thin alpha thin (tau_"promise" | v_"cur") && "mutable borrow" \
+    & #kw("MB") ell thin alpha thin v thin (tau_"promise" | v_"cur") && "mutable borrow" \
     & #kw("RB") ell && "reserved borrow" \
-    & #kw("SL") ell thin alpha thin v && "shared loan" \
-    & #kw("SB") ell thin alpha thin (v_"promise" | v_"cur") && "shared borrow" \
+    & #kw("SL") ell thin alpha thin v thin tau && "shared loan" \
+    & #kw("SB") ell thin alpha thin (tau_"promise" | tau_"cur") && "shared borrow" \
     & #kw("Box") v && "box" \
     & #kw("Cons") (#ov($v$)) && "constructor" \
     & bot(tau) && "bottom" \

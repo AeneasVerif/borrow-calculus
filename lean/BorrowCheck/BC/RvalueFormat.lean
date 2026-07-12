@@ -7,7 +7,13 @@ namespace BorrowCheck.BC
 open Lean PrettyPrinter Delaborator SubExpr
 open scoped BorrowCheck.BC
 
-scoped syntax:max (name := bcPath) ident ("*" <|> "↓" <|> ".0" <|> ".1")+ : term
+declare_syntax_cat bcPathProj
+syntax "*" : bcPathProj
+syntax "↓" : bcPathProj
+syntax ".0" : bcPathProj
+syntax ".1" : bcPathProj
+scoped syntax:max (name := bcPathNum) num bcPathProj+ : term
+scoped syntax:max (name := bcPlace) ident bcPathProj+ : term
 scoped syntax:max (name := bcLitValU32) num noWs "u32" : term
 scoped syntax:max (name := bcLitValI32Pos) num noWs "i32" : term
 scoped syntax:max (name := bcLitValI32Neg) "-" num noWs "i32" : term
@@ -28,15 +34,17 @@ instance : Repr LitVal where
 instance : ToString LitVal where
   toString := LitVal.fmt
 
--- `#eval` follows the dotted path spelling requested for runtime formatting.
 def PathElem.fmt : PathElem → String
-  | .deref => ".*"
-  | .loan => ".↓"
+  | .deref => "*"
+  | .loan => "↓"
   | .fst => ".0"
   | .snd => ".1"
 
 def Path.fmt (p : Path) : String :=
-  p.var ++ String.join (p.projs.map PathElem.fmt)
+  match p.projs with
+  | .fst :: rest => toString p.pos ++ " " ++ String.join (".0" :: rest.map PathElem.fmt)
+  | .snd :: rest => toString p.pos ++ " " ++ String.join (".1" :: rest.map PathElem.fmt)
+  | _ => toString p.pos ++ String.join (p.projs.map PathElem.fmt)
 
 instance : Repr Path where
   reprPrec p _ := p.fmt
@@ -44,13 +52,19 @@ instance : Repr Path where
 instance : ToString Path where
   toString := Path.fmt
 
+instance (n : Nat) : OfNat Path n where
+  ofNat := ⟨n, []⟩
+
 def Proj.fmt : Proj → String
-  | .deref => ".*"
+  | .deref => "*"
   | .fst => ".0"
   | .snd => ".1"
 
 def Place.fmt (p : Place) : String :=
-  p.var ++ String.join (p.elems.map Proj.fmt)
+  match p.elems with
+  | .fst :: rest => p.var ++ " " ++ String.join (".0" :: rest.map Proj.fmt)
+  | .snd :: rest => p.var ++ " " ++ String.join (".1" :: rest.map Proj.fmt)
+  | _ => p.var ++ String.join (p.elems.map Proj.fmt)
 
 instance : Repr Place where
   reprPrec p _ := p.fmt
@@ -145,8 +159,30 @@ private def projDelabFmt : PathElem → String
   | .fst => ".0"
   | .snd => ".1"
 
-private def pathDelabFmt (var : String) (projs : List PathElem) : String :=
-  var ++ String.join (projs.map projDelabFmt)
+private def pathDelabFmt (var : Nat) (projs : List PathElem) : String :=
+  match projs with
+  | .fst :: rest => toString var ++ " " ++ String.join (".0" :: rest.map projDelabFmt)
+  | .snd :: rest => toString var ++ " " ++ String.join (".1" :: rest.map projDelabFmt)
+  | _ => toString var ++ String.join (projs.map projDelabFmt)
+
+private def projSyntaxToTerm : TSyntax `bcPathProj → MacroM (TSyntax `term)
+  | `(bcPathProj| *) => `(.deref)
+  | `(bcPathProj| ↓) => `(.loan)
+  | `(bcPathProj| .0) => `(.fst)
+  | `(bcPathProj| .1) => `(.snd)
+  | _ => Macro.throwUnsupported
+
+scoped macro_rules
+  | `(bcPathNum| $n:num $[$ps:bcPathProj]*) => do
+      let projTerms ← ps.mapM projSyntaxToTerm
+      let nTerm : TSyntax `term := ⟨n.raw⟩
+      `(term| (Path.mk) $nTerm [ $projTerms,* ])
+
+scoped macro_rules
+  | `(bcPlace| $x:ident $[$ps:bcPathProj]*) => do
+      let projTerms ← ps.mapM projSyntaxToTerm
+      let xTerm : TSyntax `term := ⟨Syntax.mkStrLit x.getId.toString⟩
+      `(term| (Place.mk) $xTerm [ $projTerms,* ])
 
 private def placeElemDelabFmt : Proj → String
   | .deref => "*"
@@ -154,7 +190,10 @@ private def placeElemDelabFmt : Proj → String
   | .snd => ".1"
 
 private def placeDelabFmt (var : String) (elems : List Proj) : String :=
-  var ++ String.join (elems.map placeElemDelabFmt)
+  match elems with
+  | .fst :: rest => var ++ " " ++ String.join (".0" :: rest.map placeElemDelabFmt)
+  | .snd :: rest => var ++ " " ++ String.join (".1" :: rest.map placeElemDelabFmt)
+  | _ => var ++ String.join (elems.map placeElemDelabFmt)
 
 private def exprToProj (e : Expr) : DelabM PathElem := do
   if e.isConstOf ``BorrowCheck.BC.PathElem.deref then
@@ -229,15 +268,16 @@ unsafe def delabLitValI32 : Delab := do
     failure
 
 @[app_delab BorrowCheck.BC.Path.mk]
-def delabPath : Delab := do
-  let var := ← getStringArg 0
-  let projsExpr ← withNaryArg 1 getExpr
-  let projs ← evalProjList projsExpr
-  let text := pathDelabFmt var projs
-  if projs.isEmpty then
-    pure <| identTerm text
-  else
-    parseTerm text
+unsafe def delabPath : Delab := do
+  try
+    let path ← evalCurrentAs (α := Path) ``BorrowCheck.BC.Path
+    let text := pathDelabFmt path.pos path.projs
+    if path.projs.isEmpty then
+      pure <| Syntax.mkNumLit (toString path.pos)
+    else
+      parseTerm text
+  catch _ =>
+    failure
 
 @[app_delab BorrowCheck.BC.Proj.deref]
 def delabPlaceElemDeref : Delab := do
@@ -323,24 +363,34 @@ def delabRvalueNew : Delab := do
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcBoxNew #[.atom .none "Box::new", .atom .none "(", o.raw, .atom .none ")"]⟩
 
 /--
-info: x : Path
+info: 0 : Path
 -/
-#guard_msgs in #check (Path.mk "x" [] : Path)
+#guard_msgs in #check (Path.mk 0 [] : Path)
 
 /--
-info: x* : Path
+info: 0* : Path
 -/
-#guard_msgs in #check (Path.mk "x" [.deref] : Path)
+#guard_msgs in #check (Path.mk 0 [.deref] : Path)
 
 /--
-info: x*.0 : Path
+info: 0*.0 : Path
 -/
-#guard_msgs in #check (Path.mk "x" [.deref, .fst] : Path)
+#guard_msgs in #check (Path.mk 0 [.deref, .fst] : Path)
 
 /--
-info: x↓ : Path
+info: 0↓ : Path
 -/
-#guard_msgs in #check (Path.mk "x" [.loan] : Path)
+#guard_msgs in #check (Path.mk 0 [.loan] : Path)
+
+/--
+info: 0 .0 : Path
+-/
+#guard_msgs in #check (Path.mk 0 [.fst] : Path)
+
+/--
+info: 0 .1 : Path
+-/
+#guard_msgs in #check (Path.mk 0 [.snd] : Path)
 
 /--
 info: x : Place
@@ -353,6 +403,16 @@ info: x*.0 : Place
 #guard_msgs in #check (Place.mk "x" [.deref, .fst] : Place)
 
 /--
+info: x.0 : Place
+-/
+#guard_msgs in #check (Place.mk "x" [.fst] : Place)
+
+/--
+info: x.1 : Place
+-/
+#guard_msgs in #check (Place.mk "x" [.snd] : Place)
+
+/--
 info: move x
 -/
 #guard_msgs in #eval Operand.move (Place.mk "x" [])
@@ -363,7 +423,7 @@ info: move x : Operand
 #guard_msgs in #check (Operand.move (Place.mk "x" []) : Operand)
 
 /--
-info: copy x.*
+info: copy x*
 -/
 #guard_msgs in #eval Operand.copy (Place.mk "x" [.deref])
 

@@ -26,7 +26,7 @@ scoped notation:50 "⊢ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
 
 open scoped BorrowCheck.LLBCA.AccessFormat
 
-variable {Ω Ω' : Env} {x : String} {π : Path}
+variable {Ω Ω' : Env} {i : Nat} {π : Path}
 variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' v_cur v'_cur v_inner result out' v_new v_promise : Value}
 variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p : BC.Value}
 
@@ -72,10 +72,10 @@ end Access
 namespace EnvAccess
 
 theorem baseThm
-    (hLookup : Ω.lookup x = some v₀)
+    (hLookup : Ω.lookup i = some v₀)
     (hAccess : ⊢ v₀⟦P⟧ ⇒[k] (v, P')) :
-    Ω ⊢ ⟨x, P⟩ ⇒[k] (v, ⟨x, P'⟩) :=
-  _root_.BorrowCheck.LLBCA.EnvAccess.base hLookup rfl rfl hAccess
+    Ω ⊢ ⟨i, P⟩ ⇒[k] (v, ⟨i, P'⟩) :=
+  _root_.BorrowCheck.LLBCA.EnvAccess.base hLookup hAccess rfl
 
 end EnvAccess
 
@@ -120,10 +120,10 @@ end Read
 namespace EnvRead
 
 theorem baseThm
-    (hLookup : Ω.lookup x = some v₀)
+    (hLookup : Ω.lookup i = some v₀)
     (hRead : ⊢ v₀⟦P⟧ = v) :
-    ⊢ Ω⟦⟨x, P⟩⟧ = v :=
-  _root_.BorrowCheck.LLBCA.EnvRead.base hLookup rfl hRead
+    ⊢ Ω⟦⟨i, P⟩⟧ = v :=
+  _root_.BorrowCheck.LLBCA.EnvRead.base hLookup hRead
 
 end EnvRead
 
@@ -168,10 +168,10 @@ end Write
 namespace EnvWrite
 
 theorem baseThm
-    (hLookup : Ω.lookup x = some v)
+    (hLookup : Ω.lookup i = some v)
     (hWrite : ⊢ v⟦P ← v_new⟧ = v') :
-    ⊢ Ω⟦⟨x, P⟩ ← v_new⟧ = Ω.update x v' :=
-  _root_.BorrowCheck.LLBCA.EnvWrite.base hLookup rfl rfl hWrite
+    ⊢ Ω⟦⟨i, P⟩ ← v_new⟧ = Ω.update i v' :=
+  _root_.BorrowCheck.LLBCA.EnvWrite.base hLookup hWrite rfl
 
 end EnvWrite
 

@@ -30,12 +30,15 @@ def Lifetime.ge (a b : Lifetime) : LftConstraint := { shorter := b, longer := a 
 /-- A lifetime context Γ: live lifetimes, dead lifetimes, frozen lifetimes, and constraints. -/
 structure LftCtx where
   live : Set Lifetime
-  dead : Set Lifetime
+  /-- The frozen lifetimes are a subset of the live lifetimes -/
   frozen : Set Lifetime
   constraints : Set LftConstraint
 
 /-- The empty lifetime context. -/
-def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅, ∅⟩
+def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
+
+/-- `Γ ⊢ α` — live lifetime. -/
+def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Lifetime constraint judgement: Γ ⊢ α ≤ β
@@ -58,7 +61,7 @@ inductive LftLe : LftCtx → Lifetime → Lifetime → Prop where
       LftLe ctx α β
   /-- Lft-Dead-Le: `α† ∈ Γ → Γ ⊢ α† ≤ β` -/
   | deadLe : ∀ {ctx : LftCtx} {α β : Lifetime},
-      α ∈ ctx.dead →
+      ¬ LftLive ctx α →
       LftLe ctx α β
 
 /-- `Γ ⊢ α = β` — lifetime equality (α ≤ β ∧ β ≤ α). -/
@@ -76,7 +79,7 @@ abbrev LftGe (ctx : LftCtx) (α β : Lifetime) : Prop := LftLe ctx β α
 inductive LftDead : LftCtx → Lifetime → Prop where
   /-- Lft-Dead: `α† ∈ Γ → Γ ⊢ α†` -/
   | mem : ∀ {ctx : LftCtx} {α : Lifetime},
-      α ∈ ctx.dead →
+      ¬ LftLive ctx α →
       LftDead ctx α
   /-- Lft-Le-Dead: `Γ ⊢ α† → Γ ⊢ β ≤ α → Γ ⊢ β†` -/
   | leDead : ∀ {ctx : LftCtx} {α β : Lifetime},

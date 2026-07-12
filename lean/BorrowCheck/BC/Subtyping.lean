@@ -4,7 +4,6 @@ namespace BorrowCheck.BC
 
 def LftCtx.kill (ctx : LftCtx) (α : Lifetime) : LftCtx :=
   { live := ctx.live \ {α}
-    dead := ctx.dead ∪ {α}
     frozen := ctx.frozen \ {α}
     constraints := ctx.constraints }
 

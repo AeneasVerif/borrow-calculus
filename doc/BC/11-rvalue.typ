@@ -26,6 +26,24 @@ Activation: this is a global reorganization rule, at the lifetime level.
 Ending: it's also possible to end reserved borrows and loans before they get activated, without conditions.
 ]
 
+#todo[
+Actually for reserved borrows: better to have reserved loans and reserved borrows linked by a unique loan identifier (we don't really care about lifetimes). Conditions for promotion: no conditions about the value inside the loan, but the loan itself must not be inside a shared loan.
+]
+
+#todo[
+Shared borrows. What about the following rule:
+
+```
+Omega |- p =>immut tau, pi
+Gamma |- tau_p <= tau_c <= tau <= tau_l
+Gamma |- alpha >= beta
+Omega[pi] <- shared_loan alpha tau_l = Omega'
+===================================================
+Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
+```
+]
+
+
 #figure(
   grid(
     columns: 2,

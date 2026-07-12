@@ -70,4 +70,15 @@ structure Env where
   bindings : List (TypedBinder × Value)
   deriving Inhabited
 
+def Env.lookup (env : Env) (i : Nat) : Option Value :=
+  (env.bindings[i]?).map Prod.snd
+
+def Env.update (env : Env) (i : Nat) (v : Value) : Env :=
+  match env.bindings[i]? with
+  | some (tb, _) => { bindings := env.bindings.set i (tb, v) }
+  | none => env
+
+def Env.findIndex (env : Env) (x : String) : Option Nat :=
+  env.bindings.findIdx? (fun (tb, _) => tb.binder == .named x)
+
 end BorrowCheck.LLBC

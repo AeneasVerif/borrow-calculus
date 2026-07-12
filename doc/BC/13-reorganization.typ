@@ -9,6 +9,7 @@ Bear in mind:
 - anonymous elimination
 - adding fresh lifetimes
 - adding lifetime constraints
+- forgetting lifetime constraints (if one of the lifetimes is dead)
 ]
 
 The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: multiple reorganization steps may be applied in sequence.
