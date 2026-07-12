@@ -4,22 +4,31 @@
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 
-// TODO: introduce auxiliary definitions for ML, MB, RB, SL, SB.
-// They will be different from the LLBC ones of course.
+#let vml(l, a, t) = $#kw("ML") #l thin #a thin #t$
+#let vmb(l, a, tp, vc) = $#kw("MB") #l thin #a thin (#tp | #vc)$
+#let vrl(l, v) = $#kw("RL") #l thin #v$
+#let vrb(l) = $#kw("RB") #l$
+#let vsl(l, a, v, t) = $#kw("SL") #l thin #a thin #v thin #t$
+#let vsb(l, a, tp, tc) = $#kw("SB") #l thin #a thin (#tp | #tc)$
+#let vbox(v) = $#kw("Box") #v$
+#let vcons(v) = $#kw("Cons") (#v)$
+#let vbot(t) = $bot(#t)$
+
 *Values:*
 $
   v ::=& &"               "& "values" \
     & #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ... && "literal values" \
     & x, y, ... && "symbolic values" \
     & (#ov($v$)) && "tuple" \
-    & #kw("ML") ell thin alpha thin tau && "mutable loan" \
-    & #kw("MB") ell thin alpha thin v thin (tau_"promise" | v_"cur") && "mutable borrow" \
-    & #kw("RB") ell && "reserved borrow" \
-    & #kw("SL") ell thin alpha thin v thin tau && "shared loan" \
-    & #kw("SB") ell thin alpha thin (tau_"promise" | tau_"cur") && "shared borrow" \
-    & #kw("Box") v && "box" \
-    & #kw("Cons") (#ov($v$)) && "constructor" \
-    & bot(tau) && "bottom" \
+    & #vml($ell$, $alpha$, $tau$) && "mutable loan" \
+    & #vmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
+    & #vsl($ell$, $alpha$, $v$, $tau$) && "shared loan" \
+    & #vsb($ell$, $alpha$, $tau_"promise"$, $tau_"cur"$) && "shared borrow" \
+    & #vrl($ell$, $v$) && "reserved loan" \
+    & #vrb($ell$) && "reserved borrow" \
+    & #vbox($v$) && "box" \
+    & #vcons($#ov($v$)$) && "constructor" \
+    & #vbot($tau$) && "bottom" \
 $
 
 where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
@@ -53,22 +62,22 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [AccessProj-Deref-Box],
       $#jaccessty($v$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("Box") v)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
+      $#jaccessty($#vbox($v$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-MutableBorrow],
       $#jaccessty($v_"cur"$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("MB") ell thin alpha thin (tau_"promise" | v_"cur"))$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
+      $#jaccessty($#vmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
       $#jaccessty($v_"cur"$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("SB") ell thin alpha thin (v_"promise" | v_"cur"))$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
+      $#jaccessty($#vsb($ell$, $alpha$, $v_"promise"$, $v_"cur"$)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-SharedLoan],
       $P != #pempty quad #jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("SL") ell thin alpha thin v)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
+      $#jaccessty($#vsl($ell$, $alpha$, $v$, $tau$)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
       name: [AccessProj-Field-Tuple],
@@ -78,7 +87,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [AccessProj-Field-Cons],
       $#jaccessty($v_f$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($(#kw("Cons") (#ov($v$)))$, $.f :: P$, $k$, $v'$, $.f :: Pi$)$,
+      $#jaccessty($#vcons(ov($v$))$, $.f :: P$, $k$, $v'$, $.f :: Pi$)$,
     ) $,
   ),
   caption: [$"LLBC"^alpha$ access rules],
@@ -104,22 +113,22 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Read-DerefBox],
       $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("Box") v)$, $* :: Pi$, $v'$)$,
+      $#jreadty($#vbox($v$)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-MutableBorrow],
       $#jreadty($v_"cur"$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("MB") ell thin alpha thin (tau_"promise" | v_"cur"))$, $* :: Pi$, $v'$)$,
+      $#jreadty($#vmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedBorrow],
       $#jreadty($v_"cur"$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("SB") ell thin alpha thin (v_"promise" | v_"cur"))$, $* :: Pi$, $v'$)$,
+      $#jreadty($#vsb($ell$, $alpha$, $v_"promise"$, $v_"cur"$)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("SL") ell thin alpha thin v)$, $#ploan :: Pi$, $v'$)$,
+      $#jreadty($#vsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -129,7 +138,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Read-FieldCons],
       $#jreadty($v_f$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("Cons") (#ov($v$)))$, $.f :: Pi$, $v'$)$,
+      $#jreadty($#vcons(ov($v$))$, $.f :: Pi$, $v'$)$,
     ) $,
   ),
   caption: [$"LLBC"^alpha$ read rules],
@@ -156,22 +165,22 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Write-DerefBox],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#kw("Box") v)$, $* :: Pi$, $v_n$, $#kw("Box") v'$)$,
+      $#jwritety($#vbox($v$)$, $* :: Pi$, $v_n$, $#vbox($v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-MutableBorrow],
       $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
-      $#jwritety($(#kw("MB") ell thin alpha thin (tau_p | v_"cur"))$, $* :: Pi$, $v_n$, $#kw("MB") ell thin alpha thin (tau_p | v'_"cur")$)$,
+      $#jwritety($#vmb($ell$, $alpha$, $tau_p$, $v_"cur"$)$, $* :: Pi$, $v_n$, $#vmb($ell$, $alpha$, $tau_p$, $v'_"cur"$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedBorrow],
       $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
-      $#jwritety($(#kw("SB") ell thin alpha thin (v_p | v_"cur"))$, $* :: Pi$, $v_n$, $#kw("SB") ell thin alpha thin (v_p | v'_"cur")$)$,
+      $#jwritety($#vsb($ell$, $alpha$, $v_p$, $v_"cur"$)$, $* :: Pi$, $v_n$, $#vsb($ell$, $alpha$, $v_p$, $v'_"cur"$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#kw("SL") ell thin alpha thin v)$, $#ploan :: Pi$, $v_n$, $#kw("SL") ell thin alpha thin v'$)$,
+      $#jwritety($#vsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v_n$, $#vsl($ell$, $alpha$, $v'$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],
@@ -181,7 +190,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Write-FieldCons],
       $#jwritety($v_f$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#kw("Cons") (#ov($v$)))$, $.f :: Pi$, $v_n$, $#kw("Cons") (v_0, ..., v', ..., v_m)$)$,
+      $#jwritety($#vcons(ov($v$))$, $.f :: Pi$, $v_n$, $#vcons($v_0, ..., v', ..., v_m$)$)$,
     ) $,
   ),
   caption: [$"LLBC"^alpha$ write rules],

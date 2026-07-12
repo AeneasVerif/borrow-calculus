@@ -15,6 +15,13 @@ This is a symmetric relation. We need this to assess whether we're allowing to w
 
 *Example:* writing to a bottom value.
 
+TODO: addd a Compat-Bot rule that states the following:
+```
+tau ~ tau'
+==============
+bot tau ~ tau'
+```
+
 
 ```rust
 // We "transmute" x from bool to u32
