@@ -14,7 +14,12 @@
 == Invariant
 
 ```
-related_mutb Gamma alpha tau beta tau_p tau_c :=
+LftCtx.wellFormed Gamma :=
+  Gamma.frozen included in Gamma.live
+```
+
+```
+relatedMutb Gamma alpha tau beta tau_p tau_c :=
   Gamma |- tau_p <= tau /\ tau_c ~ tau_p /\
   Gamma |- beta <= alpha /\
   Gamma |- beta
@@ -22,7 +27,9 @@ related_mutb Gamma alpha tau beta tau_p tau_c :=
 
 For Gamma a lifetime context and Omega an LLBC^$alpha$ state:
 ```
-well_formed Gamma Omega :=
+Env.wellFormed Gamma Omega :=
+  -- Lifetimes
+  Gamma.wellFormed /\
   -- Bindings
   no anonymous binding in Omega /\ -- (cf mechanisation)
   forall x -> v binding in Omega, well_typed v /\
