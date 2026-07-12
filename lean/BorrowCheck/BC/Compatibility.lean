@@ -44,5 +44,10 @@ inductive Compat : Value → Value → Prop where
       v₀ = .shrLoan α τ →
       Compat τ v₁ →
       Compat v₀ v₁
+  /-- Compat-Bot: a bottom value is compatible with any type compatible with its inner type -/
+  | bot : ∀ {v₀ v₁ τ : Value},
+      v₀ = .bot τ →
+      Compat τ v₁ →
+      Compat v₀ v₁
 
 end BorrowCheck.BC

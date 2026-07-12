@@ -1,4 +1,4 @@
-import BorrowCheck.BC.Env
+import BorrowCheck.BC.Compatibility
 
 namespace BorrowCheck.BC
 
@@ -51,15 +51,18 @@ inductive Subtype : LftCtx → Value → Value → Prop where
   | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {l : Literal} {τ : Value},
       v₀ = .lit l →
       v₁ = .bot τ →
+      Compat v₀ v₁ →
       Subtype Γ v₀ v₁
   | mutBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τpromise τcur τ : Value},
       v₀ = .mutBorrow α τpromise τcur →
       v₁ = .bot τ →
+      Compat v₀ v₁ →
       Subtype (Γ.kill α) τcur τpromise →
       Subtype Γ v₀ v₁
   | shrBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ_p τ_cur τ' : Value},
       v₀ = .shrBorrow α τ_p τ_cur →
       v₁ = .bot τ' →
+      Compat v₀ v₁ →
       Subtype (Γ.kill α) τ_cur (.bot τ') →
       Subtype Γ v₀ v₁
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -87,7 +90,5 @@ inductive Subtype : LftCtx → Value → Value → Prop where
 
 def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype Γ τ₁ τ₂ ∧ Subtype Γ τ₂ τ₁
-
--- TODO: prove that subtyping is transitive
 
 end BorrowCheck.BC

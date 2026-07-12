@@ -140,4 +140,21 @@ inductive EnvWrite (env : Env) (path : Path) (newTy : Value) (env' : Env) : Prop
       env' = env.update path.pos t' →
       EnvWrite env path newTy env'
 
+/-! ### Path prefixes and disjointness
+
+We reuse Mathlib's list prefix definition `π <+: π'` (`List.IsPrefix`) to define that
+the prefix relation between two `PathElems`. -/
+
+/-- Two value paths are disjoint iff neither is a prefix of the other. -/
+def PathElems.Disjoint (π π' : PathElems) : Prop :=
+  ¬ (π <+: π') ∧ ¬ (π' <+: π)
+
+/-- `p ≺ p'`: environment-path prefix. -/
+def Path.IsPrefix (p p' : Path) : Prop :=
+  p.pos = p'.pos ∧ p.projs <+: p'.projs
+
+/-- Two environment paths are disjoint iff neither is a prefix of the other. -/
+def Path.Disjoint (p p' : Path) : Prop :=
+  ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
+
 end BorrowCheck.BC
