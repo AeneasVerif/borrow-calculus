@@ -15,14 +15,6 @@ This is a symmetric relation. We need this to assess whether we're allowing to w
 
 *Example:* writing to a bottom value.
 
-TODO: addd a Compat-Bot rule that states the following:
-```
-tau ~ tau'
-==============
-bot tau ~ tau'
-```
-
-
 ```rust
 // We "transmute" x from bool to u32
 x = true;
@@ -95,10 +87,16 @@ end(x);
       $jcompat(#tshrl($alpha$, $tau$), tau')$,
     ) $,
     $ #nrule(
+      name: [Compat-Bot],
+      $jcompat(tau, tau')$,
+      $jcompat(#tbot($tau$), tau')$,
+    ) $,
+    $ #nrule(
       name: [Compat-Cons],
       $forall i. quad jcompat(tau_i, tau'_i)$,
       $jcompat(#tcons($#ov($tau$)$), #tcons($#ov($tau'$)$))$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
@@ -113,4 +111,3 @@ end(x);
 #remark[Rule Compat-MutableBorrow and Compat-SharedBorrow only constrain the promised type. This is on purpose.]
 
 #todo[a loan is compatible with a non-loan value (and vice-versa)]
-#todo[bottom compatibility]

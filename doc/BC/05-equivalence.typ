@@ -3,8 +3,6 @@
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
 
-#warning[TODO: we need transitivity of subtyping]
-
 *Definition (type equivalence):* $Gamma tack.r tau_1 equiv tau_2 ::= Gamma tack.r tau_1 <= tau_2 and Gamma tack.r tau_2 <= tau_1$.
 
 #warning[Add Subtype-Cons-Adt rule (that includes lifetime constraints).
@@ -19,7 +17,6 @@ TODO: lifetime constraints
 Gamma |- tau <= Adt(beta_i, tau'_i)
 ```
 ]
-
 
 #figure(
   grid(
@@ -64,18 +61,18 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     ) $,
     $ #nrule(
       name: [Subtype-Literal-Bot],
-      $$,
-      $Gamma tack.r tau_"lit" <= #stbot$,
+      $jcompat(tau_"lit", tau_#kw("b"))$,
+      $Gamma tack.r tau_"lit" <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow-Bot],
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
-      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) <= #stbot$,
+      $jcompat(#tmutb($alpha$, $tau$, $tau'$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
+      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow-Bot],
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
-      $Gamma tack.r #stshrb($alpha$, $tau$) <= #stbot$,
+      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
@@ -116,6 +113,8 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
   caption: [Equivalence and subtyping rules (definitions)],
 )
 #todo[We don't need the forgettable judgement anymore! A type is forgettable if it is a subtype of bottom.]
+
+#info[Subtyping is transitive]
 
 #info[The subtyping rule for construtors and ADTs can be relaxed (rather than requesting equivalence, we could analyze the use of the lifetimes and request covariance or contravariance when this is enough). We keep things simple for now.]
 

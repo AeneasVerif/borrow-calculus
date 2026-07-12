@@ -122,6 +122,16 @@ no anonymous bindings in Omega'
 
 == Rvalues
 
+Assign lemma:
+```
+Env.wellFormed (v, Omega) =>
+no anonymous bindings in Omega =>
+Omega |- p =>mut tau_dest, pi_dest =>
+assignable(tau_dest) =>
+Gamma |- tau_dest <= bot(tau_dest) =>
+Omega[pi_dest] <- pi_dest = Omega' =>
+Env.wellFormedStrict Gamma Omega'
+```
 
 == Reorg
 During a reorg, we will maintain the invariant that 
