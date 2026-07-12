@@ -7,9 +7,13 @@
 - copy: mask and subtyping
 - shared borrows: mask and subtyping
 
-= Forward simulation between LLBC^$alpha$ and BC
+= Path definitions and properties
 
 *Definition (prefix):* $pi prec pi' <-> exists pi'', pi' = pi ++ pi''$
+
+Concatenation equalities.
+
+= Forward simulation between LLBC^$alpha$ and BC
 
 == Invariant
 
