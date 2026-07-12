@@ -1,13 +1,13 @@
 import Lean
 import BorrowCheck.BC.EvalStatement
-import BorrowCheck.BC.EvalOperandFormat
+import BorrowCheck.BC.EvalRvalueFormat
 
 namespace BorrowCheck.BC.EvalStatementFormat
 
 scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " s " ⇓⟨" Γ' ", " Ω' "⟩" =>
   _root_.BorrowCheck.BC.EvalStmt Γ Ω s Γ' Ω'
 
-open scoped BorrowCheck.BC.EvalOperandFormat BorrowCheck.BC.EvalStatementFormat
+open scoped BorrowCheck.BC.EvalRvalueFormat BorrowCheck.BC.EvalStatementFormat
 
 variable {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env}
 variable {p : Place} {π_dest : Path} {rv : Rvalue}

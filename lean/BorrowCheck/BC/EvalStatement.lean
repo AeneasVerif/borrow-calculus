@@ -2,7 +2,7 @@
   BorrowCheck.BC.EvalStatement — Statement evaluation judgements
 -/
 import BorrowCheck.BC.Statement
-import BorrowCheck.BC.EvalOperand
+import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.BC

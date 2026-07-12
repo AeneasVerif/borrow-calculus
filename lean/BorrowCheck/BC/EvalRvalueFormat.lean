@@ -1,7 +1,7 @@
 import Lean
-import BorrowCheck.BC.EvalOperand
+import BorrowCheck.BC.EvalRvalue
 
-namespace BorrowCheck.BC.EvalOperandFormat
+namespace BorrowCheck.BC.EvalRvalueFormat
 
 /-- `[]` would clash with Lean's indexing parser, so these scoped notations use `⟦ ⟧`. -/
 scoped notation:50 "⊢ " v:arg "⟦" ps "⟧" " ⇒[" k:arg "]" " (" v' ", " ps' ")" =>
@@ -28,7 +28,7 @@ scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " op " ⇓⟨" τ ", " Ω' "⟩" =>
 scoped notation:50 Γ:arg "; " Ω:arg " ⊢ " rv " ⇓⟨" τ ", " Ω' "⟩" =>
   _root_.BorrowCheck.BC.EvalRv Γ Ω rv τ Ω'
 
-open scoped BorrowCheck.BC.EvalOperandFormat
+open scoped BorrowCheck.BC.EvalRvalueFormat
 
 variable {Ω Ω' Ω₁ : Env} {p : Place} {π : Path} {i : Nat}
 variable {v v' result t t' out' cur cur' τ τ' τ₁ τ₂ τ_inner t₁ t₂ newTy promise promise' : Value}
@@ -289,4 +289,4 @@ theorem newThm
 
 end EvalRv
 
-end BorrowCheck.BC.EvalOperandFormat
+end BorrowCheck.BC.EvalRvalueFormat
