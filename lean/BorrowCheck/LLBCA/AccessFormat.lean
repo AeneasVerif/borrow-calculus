@@ -1,5 +1,5 @@
 import Lean
-import BorrowCheck.LLBCA.Access
+import BorrowCheck.LLBCA.Path
 
 namespace BorrowCheck.LLBCA.AccessFormat
 

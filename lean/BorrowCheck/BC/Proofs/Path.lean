@@ -1,4 +1,4 @@
-import BorrowCheck.BC.Access
+import BorrowCheck.BC.Path
 
 /-!
 # Properties of BC path access

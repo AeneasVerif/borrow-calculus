@@ -1,7 +1,7 @@
 import BorrowCheck.BC.Lifetime
 import BorrowCheck.BC.LifetimeFormat
 import BorrowCheck.BC.Env
-import BorrowCheck.BC.Access
+import BorrowCheck.BC.Path
 import BorrowCheck.BC.Compatibility
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.BC.EnvFormat

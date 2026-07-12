@@ -1,5 +1,5 @@
 import BorrowCheck.LLBCA.Env
-import BorrowCheck.BC.Access
+import BorrowCheck.BC.Path
 
 namespace BorrowCheck.LLBCA
 
