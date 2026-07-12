@@ -1,6 +1,8 @@
-# Lean Inductive Judgement Style
+# Mechanizing in Lean — Style Conventions
 
 When defining inductive judgements (Props) in Lean, **avoid dependently typed indices**. Instead, use parameters with equality premises.
+
+Apply this convention to all inductive judgements: compatibility, access, read, write, subtyping, lifetime judgements, etc. across BC, LLBC, and LLBC^α.
 
 ## Bad (dependent indices)
 ```lean
