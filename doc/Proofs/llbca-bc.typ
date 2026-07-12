@@ -1,5 +1,30 @@
 #import "../helpers.typ": *
 
+= Path definitions and properties
+
+*Definition (prefix):* $pi prec pi' <-> exists pi'', pi' = pi ++ pi''$
+
+*Definition (disjoint paths)*: `disjoint pi pi' := not (pi prec pi') /\ not (pi' prec pi)`
+
+Concatenation equalities between paths (pay attention: it's about paths, not places):
+- `forall v_0 v_1 v_2 pi_0 pi_1, v_0[pi_0] = v_1 => v_1[pi_1] = v_2 => v_0[pi_0 ++ pi_1] = v_2`
+- `forall v_0 v_2 pi_0 pi_1, v_0[pi_0 ++ pi_1] = v_2 =>
+   exists v_1, v_0[pi_0] = v_1 /\ v_1[pi_1] = v_2`
+- similar theorems for environments (`Omega[pi_0 ++ pi_1] = v => ...`)
+- similar theorems about writing to values/environments
+
+Injectivity of path read/write (for values and environments):
+- `|- v[pi] = v' => |- v[pi] = v'' => v'' = v'`
+- `|- Omega[pi] = v => |- Omega[pi] = v' => v' = v`
+- same for write (the resulting value/environment is the same)
+
+Write then read, disjoint paths:
+- `|- Omega[pi] <- v = Omega' => disjoint pi pi' => |- Omega'[pi'] = Omega[pi]`
+- `|- Omega[pi] <- v = Omega' =>
+   (forall v', |- Omega'[pi ++ pi'] = v' => |- v[pi'] = v') /\
+   (forall v', |- v[pi'] = v' => |- Omega'[pi ++ pi'] = v')`
+- similar theorems for environments
+
 = Warming up proofs:
 - subtyping implies compatibility
 - transitivity of subtyping
@@ -7,13 +32,11 @@
 - copy: mask and subtyping
 - shared borrows: mask and subtyping
 
-= Path definitions and properties
-
-*Definition (prefix):* $pi prec pi' <-> exists pi'', pi' = pi ++ pi''$
-
-*Definition (disjoint paths)*: `disjoint pi pi' := not (pi prec pi') /\ not (pi' prec pi)`
-
-Concatenation equalities.
+- Compatible updates preserve compatibility:
+  `v_0 ~ v_1 => v_0[pi] = v' => v'' ~ v' => v_0[pi] <- v'' = v'_0 => v'_0 ~ v_1`
+- Similar with subtyping (note that subtyping is not symmetric so we have to prove two theorems):
+  `v_0 <= v_1 => v_0[pi] = v' => v'' <= v' => v_0[pi] <- v'' = v'_0 => v'_0 <= v_1`
+  `v_0 <= v_1 => v_1[pi] = v' => v' <= v'' => v_1[pi] <- v'' = v'_1 => v_0 <= v'_1`
 
 = Forward simulation between LLBC^$alpha$ and BC
 
@@ -31,29 +54,74 @@ relatedMutb Gamma alpha tau beta tau_p tau_c :=
   Gamma |- beta
 ```
 
+```
+Value.allLive Gamma tau :=
+  ... -- recurse in the value (including both promised and current types, but ignoring bottom types - lifetimes in bottom types don't count) and check that all lifetimes referred to in the types are in Gamma.live
+
+Env.allLive Gamma Omega :=
+  ... -- for all binders in Omega: the value/type satisfies Value.allLive
+```
+
 For Gamma a lifetime context and Omega an LLBC^$alpha$ state:
 ```
 Env.wellFormed Gamma Omega :=
   -- Lifetimes
   Gamma.wellFormed /\
   -- Bindings
-  no anonymous binding in Omega /\ -- (cf mechanisation)
   forall x -> v binding in Omega, well_typed v /\
-  -- Lifetimes
-  (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta) /\
   -- Relation between mutable loans and borrows
   (forall pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau =>
-   exists pi_b beta tau_p tau_c v,
+   exists pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\
    disjoint pi_l pi_b /\
-   |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\
    relatedMutb Gamma alpha tau beta tau_p tau_c) /\
-  (forall pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau =>
-   exists pi_b beta tau_p tau_c v,
+  (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v =>
+   exists pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau /\
    disjoint pi_l pi_b /\
-   |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\
    relatedMutb Gamma alpha tau beta tau_p tau_c) /\
-   
+   -- For every borrow, promise type and current type are compatible
+   (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v => |- tau_p ~ tau_c)
+   -- All lifetimes used are live
+   Env.allLive Gamma Omega /\
+   -- Unicity of mutable loan/mutable borrow
+   (forall pi l apha tau pi' alpha' tau',
+    |- Omega[pi] = ML l alpha tau => |- Omega[pi'] = ML l alpha' tau' => pi' = pi)
+   (forall pi l apha v tau_p tau_c pi' alpha' v' tau'_p tau'_c,
+    |- Omega[pi] = MB l alpha v (tau_p|tau_c) => |- Omega[pi'] = MB l alpha' v' (tau'_p|tau'_c) =>
+    pi' = pi)
+   -- TODO: for now we forbid the existence of shared borrows/shared loans (easy to specify with a recursive predicate)
+
+-- The invariant we preserve during execution, etc.
+Env.wellFormedStrict Gamma Omega :=
+  Env.wellFormed Gamma Omega /\
+  -- Bindings
+  no anonymous binding in Omega -- (cf mechanisation)
+
+LftCtx.wellFormed Gamma :=
+  (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta)
 ```
+
+== Operands
+
+We define wellFormed (v, Omega) as: `wellFormed (_ -> v, Omega)` (that is: the well-formedness of a pair (value, env) is defined as the well formedness of the environment extended with an anonymous binding).
+
+Move lemma:
+```
+Env.wellFormedStrict Gamma Omega =>
+Omega |- move p down (v, Omega') =>
+wellFormed (v, Omega') /\
+no anonymous bindings in Omega'
+```
+
+Borrow lemma:
+```
+Env.wellFormedStrict Gamma Omega =>
+Omega |- &mut p down (v, Omega') =>
+wellFormed (v, Omega') /\
+no anonymous bindings in Omega'
+```
+
+== Rvalues
+
 
 == Reorg
 During a reorg, we will maintain the invariant that 
