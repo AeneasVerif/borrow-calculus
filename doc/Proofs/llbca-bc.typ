@@ -38,6 +38,10 @@ Write then read, disjoint paths:
   `v_0 <= v_1 => v_0[pi] = v' => v'' <= v' => v_0[pi] <- v'' = v'_0 => v'_0 <= v_1`
   `v_0 <= v_1 => v_1[pi] = v' => v' <= v'' => v_1[pi] <- v'' = v'_1 => v_0 <= v'_1`
 
+= Typing + subtyping
+
+If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
+
 = Forward simulation between LLBC^$alpha$ and BC
 
 == Invariant
@@ -62,13 +66,15 @@ Env.allLive Gamma Omega :=
   ... -- for all binders in Omega: the value/type satisfies Value.allLive
 ```
 
+TODO: wellTyped (pay attention to MB: we need to take into account promised and current types as well as the value - probably need an hasType predicate).
+
 For Gamma a lifetime context and Omega an LLBC^$alpha$ state:
 ```
 Env.wellFormed Gamma Omega :=
   -- Lifetimes
   Gamma.wellFormed /\
   -- Bindings
-  forall x -> v binding in Omega, well_typed v /\
+  forall x -> v binding in Omega, wellTyped v /\
   -- Relation between mutable loans and borrows
   (forall pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau =>
    exists pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\

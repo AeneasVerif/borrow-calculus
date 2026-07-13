@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-=== Equivalence and subtyping
+=== Subtyping and equivalence
 
 Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
 
@@ -56,7 +56,7 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     ) $,
     $ #nrule(
       name: [Subtype-Tuple],
-      $forall i. quad Gamma tack.r tau_i <= tau_i'$,
+      $forall i. quad Gamma tack.r tau_i <= tau'_i$,
       $Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
