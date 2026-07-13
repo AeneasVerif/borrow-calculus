@@ -132,6 +132,11 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       $#jreadty($#avsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
+      name: [Read-ReservedLoan],
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($#avrl($ell$, $v$)$, $#ploan :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-FieldTuple],
       $#jreadty($v_i$, $Pi$, $v'$)$,
       $#jreadty($(#ov($v$))$, $.i :: Pi$, $v'$)$,
@@ -182,6 +187,11 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       name: [Write-SharedLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
       $#jwritety($#avsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v_n$, $#avsl($ell$, $alpha$, $v'$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-ReservedLoan],
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($#avrl($ell$, $v$)$, $#ploan :: Pi$, $v_n$, $#avrl($ell$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],
@@ -265,7 +275,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
   caption: [Conversion from $"LLBC"^alpha$ to BC],
 )
 
-== Compatibility and subtyping
+== Compatibility and typing
 
 *Definition (compatibility between #llbca values):*\
 $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($tau$, $tau'$)$.
