@@ -30,8 +30,8 @@ inductive Access : Value → PathElems → Capa → Value → PathElems → Prop
       P' = .deref :: Q' →
       Access v_cur Q .immut v' Q' →
       Access v P .immut v' P'
-  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {P P' Q Q' : PathElems},
-      v = .shrLoan l α v_inner →
+  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {τ_shr : BC.Value} {P P' Q Q' : PathElems},
+      v = .shrLoan l α v_inner τ_shr →
       Q ≠ [] →
       P = Q →
       P' = .loan :: Q' →
@@ -78,8 +78,8 @@ inductive Read : Value → PathElems → Value → Prop where
       P = .deref :: Q →
       Read v_cur Q v' →
       Read v P v'
-  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrLoan l α v_inner →
+  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {τ_shr : BC.Value} {P Q : PathElems},
+      v = .shrLoan l α v_inner τ_shr →
       P = .loan :: Q →
       Read v_inner Q v' →
       Read v P v'
@@ -124,10 +124,10 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .shrBorrow l α v_promise v'_cur →
       Write v_cur Q v_new v'_cur →
       Write v P v_new out
-  | shrLoan : ∀ {v v_new out v_inner out' : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrLoan l α v_inner →
+  | shrLoan : ∀ {v v_new out v_inner out' : Value} {l : LoanId} {α : Lifetime} {τ_shr : BC.Value} {P Q : PathElems},
+      v = .shrLoan l α v_inner τ_shr →
       P = .loan :: Q →
-      out = .shrLoan l α out' →
+      out = .shrLoan l α out' τ_shr →
       Write v_inner Q v_new out' →
       Write v P v_new out
   | fieldFst : ∀ {v v_new out v₁ v₁' v₂ : Value} {P Q : PathElems},

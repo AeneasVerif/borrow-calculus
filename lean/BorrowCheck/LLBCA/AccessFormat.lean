@@ -28,7 +28,7 @@ open scoped BorrowCheck.LLBCA.AccessFormat
 
 variable {Ω Ω' : Env} {i : Nat} {π : Path}
 variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' v_cur v'_cur v_inner result out' v_new v_promise : Value}
-variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p : BC.Value}
+variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p τ_shr : BC.Value}
 
 namespace Access
 
@@ -54,7 +54,7 @@ theorem derefShrBorrowThm
 theorem shrLoanThm
     (hQ : Q ≠ [])
     (h : ⊢ v_inner⟦Q⟧ ⇒[.immut] (v', Q')) :
-    ⊢ (.shrLoan l α v_inner)⟦Q⟧ ⇒[.immut] (v', .loan :: Q') :=
+    ⊢ (.shrLoan l α v_inner τ_shr)⟦Q⟧ ⇒[.immut] (v', .loan :: Q') :=
   _root_.BorrowCheck.LLBCA.Access.shrLoan rfl hQ rfl rfl h
 
 theorem fieldFstThm
@@ -102,7 +102,7 @@ theorem derefShrBorrowThm
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q⟧ = v') :
-    ⊢ (.shrLoan l α v_inner)⟦.loan :: Q⟧ = v' :=
+    ⊢ (.shrLoan l α v_inner τ_shr)⟦.loan :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBCA.Read.shrLoan rfl rfl h
 
 theorem fieldFstThm
@@ -150,7 +150,7 @@ theorem derefShrBorrowThm
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q ← v_new⟧ = out') :
-    ⊢ (.shrLoan l α v_inner)⟦.loan :: Q ← v_new⟧ = .shrLoan l α out' :=
+    ⊢ (.shrLoan l α v_inner τ_shr)⟦.loan :: Q ← v_new⟧ = .shrLoan l α out' τ_shr :=
   _root_.BorrowCheck.LLBCA.Write.shrLoan rfl rfl rfl h
 
 theorem fieldFstThm
