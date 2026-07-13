@@ -9,7 +9,7 @@ $
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
     & #tshrb($alpha$, $tau_"promise"$, $tau_"actual"$) && "shared borrow" \
-    & #tresb($ell$, $tau$) && "reserved borrow" \
+    & #tresb_old($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($#ov($tau$)$) && "ADT constructor" \

@@ -199,59 +199,81 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
 
 == Conversion from #llbca to BC
 
-TODO: turn the following rules into a figure. The rule names should start with "ToBc-"
-```
-Literal
-===================
-|- v_lit ~> tau_lit
+#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 
-Tuple
-|- v_i ~> tau_i
-===================
-|- vec(v_i) ~> vec(tau_i)
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ToBc-Literal],
+      $$,
+      $#jtobc($v_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Tuple],
+      $forall i. quad #jtobc($v_i$, $tau_i$)$,
+      $#jtobc($(#ov($v_i$))$, $(#ov($tau_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-MutLoan],
+      $$,
+      $#jtobc($#avml($ell$, $alpha$, $tau$)$, $#tmutl($alpha$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-MutBorrow],
+      $#jtobc($v_c$, $tau_c$)$,
+      $#jtobc($#avmb($ell$, $alpha$, $tau_p$, $v_c$)$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-SharedLoan],
+      $$,
+      $#jtobc($#avsl($ell$, $alpha$, $v$, $tau$)$, $#tshrl($alpha$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-SharedBorrow],
+      $$,
+      $#jtobc($#avsb($ell$, $alpha$, $tau_p$, $tau_c$)$, $#tshrb($alpha$, $tau_p$, $tau_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-ReservedLoan],
+      $#jtobc($v$, $tau$)$,
+      $#jtobc($#avrl($ell$, $v$)$, $#tresl($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-ReservedBorrow],
+      $$,
+      $#jtobc($#avrb($ell$)$, $#tresb($ell$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Box],
+      $#jtobc($v$, $tau$)$,
+      $#jtobc($#avbox($v$)$, $#tbox($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Cons],
+      $forall i. quad #jtobc($v_i$, $tau_i$)$,
+      $#jtobc($#avcons($#ov($v_i$)$)$, $#tcons($#ov($tau_i$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Bottom],
+      $$,
+      $#jtobc($#avbot($tau$)$, $#tbot($tau$)$)$,
+    ) $,
+  ),
+  caption: [Conversion from $"LLBC"^alpha$ to BC],
+)
 
-MutLoan
-===================
-|- ML l alpha tau ~> mut_loan alpha tau
+== Compatibility and subtyping
 
-MutBorrow
-|- v_c ~> tau_c
-===================
-|- MB l alpha (tau_p|v_c) ~> &'alpha mut (tau_p|tau_c)
+*Definition (compatibility between #llbca values):*\
+$Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($tau$, $tau'$)$.
 
-SharedLoan
-===================
-|- SL l alpha v tau ~> shared_loan alpha tau
+*Definition (subtyping between an #llbca value and a BC type):*\
+$Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r tau_v <= tau$.
 
-SharedBorrow
-===================
-|- SB l alpha (tau_p|tau_c) ~> &alpha (tau_p|tau_c)
-
-ReservedLoan
-v ~> tau
-===================
-|- RL l v ~> RL l tau
-
-ReservedBorrow
-===================
-|- RB l ~> RB l
-
-Box
-|- v ~> tau
-===================
-|- Box v ~> Box tau
-
-Cons
-|- v_i ~> tau_i
-===================
-|- Cons (vec(v_i)) ~> Cons (vec(tau_i))
-
-Bottom
-===================
-|- bot(tau) ~> bot(tau)
-```
-
-== Compatibility
+== Compatibility (old)
 
 #todo[Compatibility between value and type]
 
@@ -308,6 +330,8 @@ Bottom
   ),
   caption: [Compatibility between $"LLBC"^alpha$ values and BC types],
 )
+
+== Subtyping (old)
 
 #figure(
   grid(

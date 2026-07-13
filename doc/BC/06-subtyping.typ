@@ -97,7 +97,7 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     $ #nrule(
       name: [Subtype-ReservedBorrow-Bot],
       $$,
-      $Gamma tack.r #tresb($l$, $tau$) <= #stbot$,
+      $Gamma tack.r #tresb_old($l$, $tau$) <= #stbot$,
     ) $,
     $ #nrule(
       name: [Subtype-Adt],

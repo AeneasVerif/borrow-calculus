@@ -22,7 +22,7 @@ $#pnot_inside_shared($Omega$, $pi$)$ means that path $pi$ does not appear inside
 
 $#pno_borrow_for($Omega$, $alpha$)$ means that there is no borrow for lifetime $alpha$ in environment $Omega$:
 
-*Definition ($#box[#raw("no_borrow_for")]$):* $#pno_borrow_for($Omega$, $alpha$) ::= forall pi, Omega[pi] eq.not #stmutb($alpha$, $dot$) and Omega[pi] eq.not #stshrb($alpha$, $dot$) and Omega[pi] eq.not #tresb($alpha$, $dot$)$.
+*Definition ($#box[#raw("no_borrow_for")]$):* $#pno_borrow_for($Omega$, $alpha$) ::= forall pi, Omega[pi] eq.not #stmutb($alpha$, $dot$) and Omega[pi] eq.not #stshrb($alpha$, $dot$) and Omega[pi] eq.not #tresb_old($alpha$, $dot$)$.
 
 $#palpha_not_in($alpha$, $Gamma$)$ means that $alpha$ doesn't appear _anywhere_ in $Gamma$ (it is not a live, frozen or dead lifetime, and is not used in any bounds):
 
@@ -105,9 +105,9 @@ $#pno_constraint($alpha$, $Gamma$)$ states that no lifetime constraint of $Gamma
     ) $,
     $ #nrule(
       name: [Reorg-SubstLft-ReservedBorrow],
-      $#jread($Omega$, $pi$, $#tresb($alpha$, $tau$)$)$,
+      $#jread($Omega$, $pi$, $#tresb_old($alpha$, $tau$)$)$,
       $Gamma tack.r alpha = beta$,
-      $#jwrite($Omega$, $pi$, $#tresb($beta$, $tau$)$, $Omega'$)$,
+      $#jwrite($Omega$, $pi$, $#tresb_old($beta$, $tau$)$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
