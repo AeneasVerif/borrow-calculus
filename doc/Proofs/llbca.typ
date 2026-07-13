@@ -4,6 +4,7 @@
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
 
+#let llbca = $"LLBC"^alpha$
 #let avml(l, a, t) = $#kw("ML") #l thin #a thin #t$
 #let avmb(l, a, tp, vc) = $#kw("MB") #l thin #a thin (#tp | #vc)$
 #let avrl(l, v) = $#kw("RL") #l thin #v$
@@ -265,50 +266,54 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
 Should we only do comparison: value <= type?
 ]
 
+Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau$.
+
+#todo[Update Subtype-ReservedBorrow-Bot. Also Subtype-Adt (probably need to say `forall j, v_j.toAbstract == tau_j`)]
+
 #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    $ #nrule(
-      name: [Subtype-Refl],
-      $$,
-      $Gamma tack.r v <= v$,
+     $ #nrule(
+      name: [Subtype-Lit],
+      $v_"lit" : tau_"lit" text("literal value")$,
+      $Gamma tack.r v <= tau$,
     ) $,
     [],
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r v_c <= v'_c$,
-      $Gamma tack.r #avmb($ell$, $alpha$, $tau_p$, $v_c$) <= #avmb($ell$, $beta$, $tau'_p$, $v'_c$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r v_c <= tau_c$,
+      $Gamma tack.r #avmb($ell$, $alpha$, $tau_p$, $v_c$) <= #tmutb($beta$, $tau'_p$, $tau_c$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r tau_c <= tau'_c$,
-      $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #avsb($ell$, $beta$, $tau'_p$, $tau'_c$)$,
+      $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #avml($ell$, $alpha$, $tau$) <= #avml($ell$, $beta$, $tau'$)$,
+      $Gamma tack.r #avml($ell$, $alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
-      $Gamma tack.r alpha <= beta quad Gamma tack.r v <= v' quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #avsl($ell$, $alpha$, $v$, $tau$) <= #avsl($ell$, $beta$, $v'$, $tau'$)$,
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #avsl($ell$, $alpha$, $v$, $tau$) <= #tshrl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Box],
-      $Gamma tack.r v <= v'$,
-      $Gamma tack.r #avbox($v$) <= #avbox($v'$)$,
+      $Gamma tack.r v <= tau$,
+      $Gamma tack.r #avbox($v$) <= #avbox($tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Tuple],
-      $forall i. quad Gamma tack.r v_i <= v'_i$,
-      $Gamma tack.r (#ov($v_i$)) <= (#ov($v'_i$))$,
+      $forall i. quad Gamma tack.r v_i <= tau_i$,
+      $Gamma tack.r (#ov($v_i$)) <= (#ov($tau_i$))$,
     ) $,
     $ #nrule(
       name: [Subtype-Literal-Bot],
-      $jcompat(v_"lit", v_b)$,
+      $jcompat(v_"lit", tau_b)$,
       $Gamma tack.r v_"lit" <= #avbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
@@ -323,23 +328,23 @@ Should we only do comparison: value <= type?
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= v'$,
-      $Gamma tack.r #avml($ell$, $alpha$, $tau$) <= v'$,
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #avml($ell$, $alpha$, $tau$) <= tau'$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r v <= v'$,
-      $Gamma tack.r #avsl($ell$, $alpha$, $v$, $tau$) <= v'$,
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r #avsl($ell$, $alpha$, $v$, $tau$) <= tau'$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $Gamma tack.r v <= tau'$,
-      $Gamma tack.r v <= #avml($ell$, $alpha$, $tau'$)$,
+      $Gamma tack.r v <= tau$,
+      $Gamma tack.r v <= #tmutl($alpha$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
-      $Gamma tack.r v <= v'$,
-      $Gamma tack.r v <= #avsl($ell$, $alpha$, $v'$, $tau$)$,
+      $Gamma tack.r v <= tau$,
+      $Gamma tack.r v <= #tshrl($alpha$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-ReservedBorrow-Bot],
