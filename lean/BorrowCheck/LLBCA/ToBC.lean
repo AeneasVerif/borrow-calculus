@@ -8,17 +8,9 @@ namespace BorrowCheck.LLBCA
 /-- Conversion judgement: `⊢ v ⇝ τ`
     Converts an LLBC^α value to its corresponding BC type. -/
 inductive ToBC : Value → BC.Value → Prop where
-  | bool : ∀ {v : Value} {τ : BC.Value} {b : Bool},
-      v = .bool b →
-      τ = .lit .bool →
-      ToBC v τ
-  | u32 : ∀ {v : Value} {τ : BC.Value} {n : UInt32},
-      v = .u32 n →
-      τ = .lit .u32 →
-      ToBC v τ
-  | i32 : ∀ {v : Value} {τ : BC.Value} {n : Int32},
-      v = .i32 n →
-      τ = .lit .i32 →
+  | lit : ∀ {v : Value} {τ : BC.Value} {lv : BC.Literal.Val},
+      v = .lit lv →
+      τ = lv.toType →
       ToBC v τ
   | pair : ∀ {v : Value} {τ : BC.Value} {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value},
       v = .pair v₁ v₂ →

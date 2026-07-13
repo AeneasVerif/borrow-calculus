@@ -18,16 +18,10 @@ structure Place where
   elems : Projs
   deriving Inhabited
 
-inductive LitVal where
-  | bool : Bool → LitVal
-  | u32 : UInt32 → LitVal
-  | i32 : Int32 → LitVal
-  deriving DecidableEq, Inhabited
-
 inductive Operand where
   | move : Place → Operand
   | copy : Place → Operand
-  | lit : LitVal → Operand
+  | lit : Literal.Val → Operand
   | pair : Operand → Operand → Operand
   deriving Inhabited
 

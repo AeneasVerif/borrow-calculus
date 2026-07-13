@@ -111,13 +111,13 @@ def Value.isAssignable : Value → Bool
   | .bot _ => true
 
 inductive Copyable : Value → Prop where
-  | lit : ∀ {v : Value} {l : Literal}, v = .lit l → Copyable v
+  | lit : ∀ {v : Value} {l : Literal.Ty}, v = .lit l → Copyable v
   | shrBorrow : ∀ {v : Value} {α : Lifetime} {p c : Value}, v = .shrBorrow α p c → Copyable v
   | pair : ∀ {v v₁ v₂ : Value}, v = .pair v₁ v₂ → Copyable v₁ → Copyable v₂ → Copyable v
   | shrLoan : ∀ {v : Value} {α : Lifetime} {t : Value}, v = .shrLoan α t → Copyable t → Copyable v
 
 inductive Copy : Value → Value → Prop where
-  | lit : ∀ {v v' : Value} {l : Literal}, v = .lit l → v' = .lit l → Copy v v'
+  | lit : ∀ {v v' : Value} {l : Literal.Ty}, v = .lit l → v' = .lit l → Copy v v'
   | shrBorrow : ∀ {v v' : Value} {α : Lifetime} {p c : Value},
       v = .shrBorrow α p c → v' = .shrBorrow α p c → Copy v v'
   | pair : ∀ {v v' v₁ v₂ v₁' v₂' : Value},
@@ -129,12 +129,6 @@ theorem Copy.implies_isCopyable (v v' : Value) (h : Copy v v') :
     v.isCopyable := by
     revert v' h
     induction v <;> intro v h <;> cases h <;> simp [Value.isCopyable] <;> grind
-
-/-- The BC type corresponding to a literal value. -/
-def LitVal.toType : LitVal → Value
-  | .bool _ => .lit .bool
-  | .u32 _ => .lit .u32
-  | .i32 _ => .lit .i32
 
 inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   | move : ∀ {Γ Ω op τ Ω' p π},

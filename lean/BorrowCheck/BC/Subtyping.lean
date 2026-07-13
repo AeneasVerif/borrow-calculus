@@ -48,7 +48,7 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype Γ τ₀₁ τ₁₁ →
       Subtype Γ τ₀₂ τ₁₂ →
       Subtype Γ v₀ v₁
-  | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {l : Literal} {τ : Value},
+  | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {l : Literal.Ty} {τ : Value},
       v₀ = .lit l →
       v₁ = .bot τ →
       Compat v₀ v₁ →

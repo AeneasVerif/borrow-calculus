@@ -16,7 +16,7 @@ namespace BorrowCheck.BC
 stripped away, and mutable/shared borrows only retain the shape of their *promised* type.
 Two values are compatible exactly when they have the same shape (`Compat_iff_shape`). -/
 inductive Shape where
-  | lit : Literal → Shape
+  | lit : Literal.Ty → Shape
   | pair : Shape → Shape → Shape
   | mutBorrow : Shape → Shape
   | shrBorrow : Shape → Shape

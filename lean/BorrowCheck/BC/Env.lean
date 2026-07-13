@@ -2,16 +2,29 @@ import BorrowCheck.BC.Lifetime
 
 namespace BorrowCheck.BC
 
-/-- Literal types -/
-inductive Literal where
-  | bool : Literal
-  | u32 : Literal
-  | i32 : Literal
+/-- Literal.Ty types -/
+inductive Literal.Ty where
+  | bool : Literal.Ty
+  | u32 : Literal.Ty
+  | i32 : Literal.Ty
   deriving DecidableEq, Inhabited
+
+/-- A concrete literal value. -/
+inductive Literal.Val where
+  | bool : Bool → Literal.Val
+  | u32 : UInt32 → Literal.Val
+  | i32 : Int32 → Literal.Val
+  deriving DecidableEq, Inhabited
+
+/-- The type corresponding to a concrete literal value. -/
+def Literal.Val.ty : Literal.Val → Literal.Ty
+  | .bool _ => .bool
+  | .u32 _ => .u32
+  | .i32 _ => .i32
 
 /-- BC values/types -/
 inductive Value where
-  | lit : Literal → Value
+  | lit : Literal.Ty → Value
   | pair : Value → Value → Value
   | mutBorrow : Lifetime → Value → Value → Value
   | shrBorrow : Lifetime → Value → Value → Value
@@ -20,6 +33,10 @@ inductive Value where
   | box : Value → Value
   | bot : Value → Value
   deriving DecidableEq, Inhabited
+
+/-- The BC type corresponding to a literal value. -/
+def Literal.Val.toType (lv : Literal.Val) : Value :=
+  .lit lv.ty
 
 /-- A variable binder: either a named variable or anonymous. -/
 inductive Binder where

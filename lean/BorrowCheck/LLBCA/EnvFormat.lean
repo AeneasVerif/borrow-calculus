@@ -33,32 +33,14 @@ private def delabExpr (e : Expr) : DelabM Term :=
   withTheReader SubExpr (fun s => { s with expr := e }) delab
 
 private def isValueAtomExpr (e : Expr) : Bool :=
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.bool 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.u32 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.i32 1 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 3 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4
 
-@[app_delab BorrowCheck.LLBCA.Value.bool]
-def delabValueBool : Delab := do
-  let e ← withNaryArg 0 getExpr
-  if e.isConstOf ``Bool.true then
-    parseTerm "true"
-  else if e.isConstOf ``Bool.false then
-    parseTerm "false"
-  else
-    failure
-
-@[app_delab BorrowCheck.LLBCA.Value.u32]
-def delabValueU32 : Delab := do
-  let some n ← Lean.Meta.getUInt32Value? (← withNaryArg 0 getExpr) | failure
-  parseTerm s!"{n}u32"
-
-@[app_delab BorrowCheck.LLBCA.Value.i32]
-def delabValueI32 : Delab := do
-  let some n := (← withNaryArg 0 getExpr).int? | failure
-  parseTerm s!"{n}i32"
+@[app_delab BorrowCheck.LLBCA.Value.lit]
+def delabValueLit : Delab := do
+  delabArg 0
 
 @[app_delab BorrowCheck.LLBCA.Value.pair]
 def delabValuePair : Delab := do
@@ -150,14 +132,12 @@ def delabEnv : Delab := do
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .bool _ | .u32 _ | .i32 _ | .bot _ | .mutLoan .. | .shrLoan .. => true
+  | .lit _ | .bot _ | .mutLoan .. | .shrLoan .. => true
   | _ => false
 
 /-- Pretty-print an LLBC^α value in document style. -/
 def Value.fmt : Value → String
-  | .bool b => if b then "true" else "false"
-  | .u32 n => s!"{n}u32"
-  | .i32 n => s!"{n}i32"
+  | .lit lv => lv.fmt
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutLoan l α τ => s!"ML {l} {α} {τ}"
   | .mutBorrow l α τp vc =>
@@ -203,37 +183,37 @@ private def β : Lifetime := ⟨"β"⟩
 /--
 info: true
 -/
-#guard_msgs in #eval Value.bool true
+#guard_msgs in #eval Value.lit (.bool true)
 
 /--
 info: true : Value
 -/
-#guard_msgs in #check (Value.bool true : Value)
+#guard_msgs in #check (Value.lit (.bool true) : Value)
 
 /--
 info: 42u32
 -/
-#guard_msgs in #eval Value.u32 42
+#guard_msgs in #eval Value.lit (.u32 42)
 
 /--
 info: 42u32 : Value
 -/
-#guard_msgs in #check (Value.u32 42 : Value)
+#guard_msgs in #check (Value.lit (.u32 42) : Value)
 
 /--
 info: -7i32 : Value
 -/
-#guard_msgs in #check (Value.i32 (-7) : Value)
+#guard_msgs in #check (Value.lit (.i32 (-7)) : Value)
 
 /--
 info: (true, 0u32)
 -/
-#guard_msgs in #eval Value.pair (.bool true) (.u32 0)
+#guard_msgs in #eval Value.pair (.lit (.bool true)) (.lit (.u32 0))
 
 /--
 info: (true, 0u32) : Value
 -/
-#guard_msgs in #check (Value.pair (.bool true) (.u32 0) : Value)
+#guard_msgs in #check (Value.pair (.lit (.bool true)) (.lit (.u32 0)) : Value)
 
 /--
 info: ML ℓ₀ 'α u32
@@ -248,28 +228,28 @@ info: ML ℓ₀ α «u32» : Value
 /--
 info: MB ℓ₀ 'α (u32 | 0u32)
 -/
-#guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (.u32 0)
+#guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (.lit (.u32 0))
 
 /--
 info: SL ℓ₀ 'α 0u32 u32
 -/
-#guard_msgs in #eval Value.shrLoan l0 α (.u32 0) (.lit .u32)
+#guard_msgs in #eval Value.shrLoan l0 α (.lit (.u32 0)) (.lit .u32)
 
 /--
 info: SL ℓ₀ α 0u32 «u32» : Value
 -/
-#guard_msgs in #check (Value.shrLoan (LLBC.LoanId.mk 0) α (.u32 0) (.lit .u32) : Value)
+#guard_msgs in #check (Value.shrLoan (LLBC.LoanId.mk 0) α (.lit (.u32 0)) (.lit .u32) : Value)
 
 /--
 info: SB ℓ₀ 'α (0u32 | 0u32)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.u32 0) (.u32 0)
+#guard_msgs in #eval Value.shrBorrow l0 α (.lit (.u32 0)) (.lit (.u32 0))
 
 /--
 info: SB ℓ₀ α (0u32 | SL ℓ₁ β 0u32 «u32») : Value
 -/
 #guard_msgs in #check
-  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.u32 0) (Value.shrLoan (LLBC.LoanId.mk 1) β (.u32 0) (.lit .u32)) : Value)
+  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.lit (.u32 0)) (Value.shrLoan (LLBC.LoanId.mk 1) β (.lit (.u32 0)) (.lit .u32)) : Value)
 
 /--
 info: «MB» ℓ₀ α «u32» (ML ℓ₁ β «u32») : Value
@@ -280,13 +260,13 @@ info: «MB» ℓ₀ α «u32» (ML ℓ₁ β «u32») : Value
 /--
 info: Box 0u32
 -/
-#guard_msgs in #eval Value.box (.u32 0)
+#guard_msgs in #eval Value.box (.lit (.u32 0))
 
 /--
 info: Box («MB» ℓ₀ α «u32» 0u32) : Value
 -/
 #guard_msgs in #check
-  (Value.box (Value.mutBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (.u32 0)) : Value)
+  (Value.box (Value.mutBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (.lit (.u32 0))) : Value)
 
 /--
 info: ⊥(u32)
@@ -306,10 +286,10 @@ info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
 /--
 info: SB ℓ₀ 'α (0u32 | SL ℓ₁ 'β 0u32 u32)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.u32 0) (Value.shrLoan l1 β (.u32 0) (.lit .u32))
+#guard_msgs in #eval Value.shrBorrow l0 α (.lit (.u32 0)) (Value.shrLoan l1 β (.lit (.u32 0)) (.lit .u32))
 
 private def testEnv : Env := ⟨[
-  (⟨.named "x", .lit .u32⟩, Value.u32 0),
+  (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
   (⟨.named "p", .mutBorrow α (.lit .u32) (.lit .u32)⟩,
     Value.mutBorrow l0 α (.lit .u32) (Value.mutLoan l1 β (.lit .u32))),
   (⟨.anon, .lit .bool⟩, Value.bot (.lit .bool))

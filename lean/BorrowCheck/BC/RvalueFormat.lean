@@ -23,17 +23,6 @@ scoped syntax:lead (name := bcMutBorrowRvalue) "&mut" ppSpace term : term
 scoped syntax:lead (name := bcShrBorrowRvalue) "&" term : term
 scoped syntax:lead (name := bcBoxNew) "Box::new" "(" term ")" : term
 
-def LitVal.fmt : LitVal → String
-  | .bool b => if b then "true" else "false"
-  | .u32 n => s!"{n}u32"
-  | .i32 n => s!"{n}i32"
-
-instance : Repr LitVal where
-  reprPrec v _ := v.fmt
-
-instance : ToString LitVal where
-  toString := LitVal.fmt
-
 def PathElem.fmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
@@ -237,36 +226,6 @@ private partial def evalPlaceElemList (e : Expr) : DelabM (List Proj) := do
     let tail ← evalPlaceElemList args[2]!
     pure (head :: tail)
 
-@[app_delab BorrowCheck.BC.LitVal.bool]
-def delabLitValBool : Delab := do
-  let e ← withNaryArg 0 getExpr
-  if e.isConstOf ``Bool.true then
-    pure <| identTerm "true"
-  else if e.isConstOf ``Bool.false then
-    pure <| identTerm "false"
-  else
-    failure
-
-@[app_delab BorrowCheck.BC.LitVal.u32]
-unsafe def delabLitValU32 : Delab := do
-  try
-    let value ← evalCurrentAs (α := LitVal) ``BorrowCheck.BC.LitVal
-    match value with
-    | .u32 n => pure <| u32LitTerm n
-    | _ => failure
-  catch _ =>
-    failure
-
-@[app_delab BorrowCheck.BC.LitVal.i32]
-unsafe def delabLitValI32 : Delab := do
-  try
-    let value ← evalCurrentAs (α := LitVal) ``BorrowCheck.BC.LitVal
-    match value with
-    | .i32 n => pure <| i32LitTerm n
-    | _ => failure
-  catch _ =>
-    failure
-
 @[app_delab BorrowCheck.BC.Path.mk]
 unsafe def delabPath : Delab := do
   try
@@ -433,19 +392,19 @@ info: 42u32
 #guard_msgs in #eval Operand.lit (.u32 42)
 
 /--
-info: true : LitVal
+info: true : Literal.Val
 -/
-#guard_msgs in #check (LitVal.bool true : LitVal)
+#guard_msgs in #check (Literal.Val.bool true : Literal.Val)
 
 /--
-info: 42u32 : LitVal
+info: 42u32 : Literal.Val
 -/
-#guard_msgs in #check (LitVal.u32 42 : LitVal)
+#guard_msgs in #check (Literal.Val.u32 42 : Literal.Val)
 
 /--
-info: 7i32 : LitVal
+info: 7i32 : Literal.Val
 -/
-#guard_msgs in #check (LitVal.i32 7 : LitVal)
+#guard_msgs in #check (Literal.Val.i32 7 : Literal.Val)
 
 /--
 info: (move x, 0u32)

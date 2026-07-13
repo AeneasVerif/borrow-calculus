@@ -223,7 +223,7 @@ theorem copyThm
     Γ; Ω ⊢ (.copy p) ⇓⟨τ', Ω⟩ :=
   _root_.BorrowCheck.BC.EvalOp.copy rfl hAccess hCopy rfl
 
-theorem litThm (Γ : LftCtx) (Ω : Env) (lv : LitVal) :
+theorem litThm (Γ : LftCtx) (Ω : Env) (lv : Literal.Val) :
     Γ; Ω ⊢ (.lit lv) ⇓⟨lv.toType, Ω⟩ :=
   _root_.BorrowCheck.BC.EvalOp.lit rfl rfl rfl
 

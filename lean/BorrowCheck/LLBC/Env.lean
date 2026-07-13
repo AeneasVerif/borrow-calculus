@@ -39,9 +39,7 @@ abbrev Binder := BC.Binder
 /-- LLBC values (concrete values, no lifetimes, loan ids instead).
 
   Simplified grammar:
-  - `bool b` — boolean value
-  - `u32 n` — u32 value
-  - `i32 n` — i32 value
+  - `lit lv` — literal value
   - `pair v₁ v₂` — (v₁, v₂)
   - `mutLoan ℓ` — ML ℓ
   - `mutBorrow ℓ v` — MB ℓ v
@@ -49,9 +47,7 @@ abbrev Binder := BC.Binder
   - `bot` — ⊥
 -/
 inductive Value where
-  | bool : Bool → Value
-  | u32 : UInt32 → Value
-  | i32 : Int32 → Value
+  | lit : BC.Literal.Val → Value
   | pair : Value → Value → Value
   | mutLoan : LoanId → Value
   | mutBorrow : LoanId → Value → Value

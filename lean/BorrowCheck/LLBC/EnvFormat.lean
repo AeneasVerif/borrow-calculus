@@ -46,9 +46,7 @@ private def delabExpr (e : Expr) : DelabM Term :=
   withTheReader SubExpr (fun s => { s with expr := e }) delab
 
 private def isValueAtomExpr (e : Expr) : Bool :=
-  e.isAppOfArity ``BorrowCheck.LLBC.Value.bool 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBC.Value.u32 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBC.Value.i32 1 ||
+  e.isAppOfArity ``BorrowCheck.LLBC.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBC.Value.bot 0 ||
   e.isAppOfArity ``BorrowCheck.LLBC.Value.mutLoan 1
 
@@ -57,30 +55,9 @@ def delabLoanId : Delab := do
   let some n := (← withNaryArg 0 getExpr).nat? | failure
   pure <| identTerm s!"ℓ{toSubscript n}"
 
-@[app_delab BorrowCheck.LLBC.Value.bool]
-def delabValueBool : Delab := do
-  let e ← withNaryArg 0 getExpr
-  if e.isConstOf ``Bool.true then
-    parseTerm "true"
-  else if e.isConstOf ``Bool.false then
-    parseTerm "false"
-  else
-    failure
-
-@[app_delab BorrowCheck.LLBC.Value.u32]
-def delabValueU32 : Delab := do
-  let some n ← Lean.Meta.getUInt32Value? (← withNaryArg 0 getExpr) | failure
-  let num : Syntax := Syntax.mkNumLit (toString n)
-  pure <| ⟨Syntax.node .none `BorrowCheck.LLBC.llbcU32Pretty #[num, .atom .none "u32"]⟩
-
-@[app_delab BorrowCheck.LLBC.Value.i32]
-def delabValueI32 : Delab := do
-  let some n := (← withNaryArg 0 getExpr).int? | failure
-  let digits : Syntax := Syntax.mkNumLit (toString n.natAbs)
-  if n < 0 then
-    pure <| ⟨Syntax.node .none `BorrowCheck.LLBC.llbcI32NegPretty #[.atom .none "-", digits, .atom .none "i32"]⟩
-  else
-    pure <| ⟨Syntax.node .none `BorrowCheck.LLBC.llbcI32PosPretty #[digits, .atom .none "i32"]⟩
+@[app_delab BorrowCheck.LLBC.Value.lit]
+def delabValueLit : Delab := do
+  delabArg 0
 
 @[app_delab BorrowCheck.LLBC.Value.pair]
 def delabValuePair : Delab := do
@@ -150,14 +127,12 @@ def delabEnv : Delab := do
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .bool _ | .u32 _ | .i32 _ | .bot | .mutLoan _ => true
+  | .lit _ | .bot | .mutLoan _ => true
   | _ => false
 
 /-- Pretty-print an LLBC value in document style. -/
 def Value.fmt : Value → String
-  | .bool b => if b then "true" else "false"
-  | .u32 n => s!"{n}u32"
-  | .i32 n => s!"{n}i32"
+  | .lit lv => lv.fmt
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutLoan l => s!"ML {l}"
   | .mutBorrow l v =>
@@ -203,7 +178,7 @@ private def l1 : LoanId := ⟨1⟩
 /--
 info: true
 -/
-#guard_msgs in #eval Value.bool true
+#guard_msgs in #eval Value.lit (.bool true)
 
 /--
 info: ℓ₀ : LoanId
@@ -213,32 +188,32 @@ info: ℓ₀ : LoanId
 /--
 info: true : Value
 -/
-#guard_msgs in #check (Value.bool true : Value)
+#guard_msgs in #check (Value.lit (.bool true) : Value)
 
 /--
 info: 42u32
 -/
-#guard_msgs in #eval Value.u32 42
+#guard_msgs in #eval Value.lit (.u32 42)
 
 /--
 info: 42u32 : Value
 -/
-#guard_msgs in #check (Value.u32 42 : Value)
+#guard_msgs in #check (Value.lit (.u32 42) : Value)
 
 /--
 info: -7i32 : Value
 -/
-#guard_msgs in #check (Value.i32 (-7) : Value)
+#guard_msgs in #check (Value.lit (.i32 (-7)) : Value)
 
 /--
 info: (true, 0u32)
 -/
-#guard_msgs in #eval Value.pair (.bool true) (.u32 0)
+#guard_msgs in #eval Value.pair (.lit (.bool true)) (.lit (.u32 0))
 
 /--
 info: (true, 0u32) : Value
 -/
-#guard_msgs in #check (Value.pair (.bool true) (.u32 0) : Value)
+#guard_msgs in #check (Value.pair (.lit (.bool true)) (.lit (.u32 0)) : Value)
 
 /--
 info: ML ℓ₀
@@ -253,22 +228,22 @@ info: ML ℓ₀ : Value
 /--
 info: MB ℓ₀ 0u32
 -/
-#guard_msgs in #eval Value.mutBorrow l0 (.u32 0)
+#guard_msgs in #eval Value.mutBorrow l0 (.lit (.u32 0))
 
 /--
 info: MB ℓ₀ (Box 0u32) : Value
 -/
-#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box (.u32 0)) : Value)
+#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box (.lit (.u32 0))) : Value)
 
 /--
 info: Box 0u32
 -/
-#guard_msgs in #eval Value.box (.u32 0)
+#guard_msgs in #eval Value.box (.lit (.u32 0))
 
 /--
 info: Box (MB ℓ₀ 0u32) : Value
 -/
-#guard_msgs in #check (Value.box (Value.mutBorrow (LoanId.mk 0) (.u32 0)) : Value)
+#guard_msgs in #check (Value.box (Value.mutBorrow (LoanId.mk 0) (.lit (.u32 0))) : Value)
 
 /--
 info: ⊥
@@ -291,8 +266,8 @@ info: (x : «u32») : TypedBinder
 #guard_msgs in #check (TypedBinder.mk (.named "x") (.lit .u32) : TypedBinder)
 
 private def testEnv : Env := ⟨[
-  (⟨.named "x", .lit .u32⟩, Value.u32 0),
-  (⟨.named "p", .mutBorrow ⟨"a"⟩ (.lit .u32) (.lit .u32)⟩, Value.mutBorrow l0 (.u32 0)),
+  (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
+  (⟨.named "p", .mutBorrow ⟨"a"⟩ (.lit .u32) (.lit .u32)⟩, Value.mutBorrow l0 (.lit (.u32 0))),
   (⟨.anon, .lit .bool⟩, Value.bot)
 ]⟩
 

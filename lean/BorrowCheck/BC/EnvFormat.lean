@@ -62,15 +62,15 @@ def delabLifetime : Delab := do
   let id : Syntax := .ident .none name.toRawSubstring (.mkSimple name) []
   pure <| ⟨.node .none `BorrowCheck.BC.bcLifetime #[.atom .none "'", id]⟩
 
-@[app_delab BorrowCheck.BC.Literal.bool]
+@[app_delab BorrowCheck.BC.Literal.Ty.bool]
 def delabLiteralBool : Delab := do
   pure <| identTerm "bool"
 
-@[app_delab BorrowCheck.BC.Literal.u32]
+@[app_delab BorrowCheck.BC.Literal.Ty.u32]
 def delabLiteralU32 : Delab := do
   pure <| identTerm "u32"
 
-@[app_delab BorrowCheck.BC.Literal.i32]
+@[app_delab BorrowCheck.BC.Literal.Ty.i32]
 def delabLiteralI32 : Delab := do
   pure <| identTerm "i32"
 
@@ -178,18 +178,49 @@ instance : ToString Binder where
     | .named s => s
     | .anon => "_"
 
--- ── Literal formatting ──────────────────────────────────────────────────────
+-- ── Literal.Ty formatting ──────────────────────────────────────────────────────
 
-def Literal.fmt : Literal → String
+def Literal.Ty.fmt : Literal.Ty → String
   | .bool => "bool"
   | .u32 => "u32"
   | .i32 => "i32"
 
-instance : Repr Literal where
+instance : Repr Literal.Ty where
   reprPrec l _ := l.fmt
 
-instance : ToString Literal where
-  toString := Literal.fmt
+instance : ToString Literal.Ty where
+  toString := Literal.Ty.fmt
+
+def Literal.Val.fmt : Literal.Val → String
+  | .bool b => if b then "true" else "false"
+  | .u32 n => s!"{n}u32"
+  | .i32 n => s!"{n}i32"
+
+instance : Repr Literal.Val where
+  reprPrec v _ := v.fmt
+
+instance : ToString Literal.Val where
+  toString := Literal.Val.fmt
+
+@[app_delab BorrowCheck.BC.Literal.Val.bool]
+def delabLitValBool : Delab := do
+  let e ← withNaryArg 0 getExpr
+  if e.isConstOf ``Bool.true then
+    parseTerm "true"
+  else if e.isConstOf ``Bool.false then
+    parseTerm "false"
+  else
+    failure
+
+@[app_delab BorrowCheck.BC.Literal.Val.u32]
+def delabLitValU32 : Delab := do
+  let some n ← Lean.Meta.getUInt32Value? (← withNaryArg 0 getExpr) | failure
+  parseTerm s!"{n}u32"
+
+@[app_delab BorrowCheck.BC.Literal.Val.i32]
+def delabLitValI32 : Delab := do
+  let some n := (← withNaryArg 0 getExpr).int? | failure
+  parseTerm s!"{n}i32"
 
 -- ── Value formatting ────────────────────────────────────────────────────────
 
@@ -251,19 +282,19 @@ info: 'α : Lifetime
 #guard_msgs in #check (Lifetime.mk "α" : Lifetime)
 
 /--
-info: bool : Literal
+info: bool : Literal.Ty
 -/
-#guard_msgs in #check (Literal.bool : Literal)
+#guard_msgs in #check (Literal.Ty.bool : Literal.Ty)
 
 /--
-info: u32 : Literal
+info: u32 : Literal.Ty
 -/
-#guard_msgs in #check (Literal.u32 : Literal)
+#guard_msgs in #check (Literal.Ty.u32 : Literal.Ty)
 
 /--
-info: i32 : Literal
+info: i32 : Literal.Ty
 -/
-#guard_msgs in #check (Literal.i32 : Literal)
+#guard_msgs in #check (Literal.Ty.i32 : Literal.Ty)
 
 /--
 info: u32
