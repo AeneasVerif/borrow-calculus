@@ -270,7 +270,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
 *Definition (compatibility between #llbca values):*\
 $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($tau$, $tau'$)$.
 
-*Definition (subtyping between an #llbca value and a BC type):*\
+*Definition (typing of an #llbca value as a BC type):*\
 $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r tau_v <= tau$.
 
 == Compatibility (old)
