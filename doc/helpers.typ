@@ -91,8 +91,14 @@
 /// Shared borrow with promise/actual: &α (τ_promise | τ_actual)
 #let tshrb(l, promise, actual) = $\&#l (#promise | #actual)$
 
-/// Reserved borrow: &α res τ
-#let tresb(l, t) = $\&#l #kw("res") #t$
+/// Reserved borrow (old version): &α res τ
+#let tresb_old(l, t) = $\&#l #kw("res") #t$
+
+/// Reserved loan: RL l tau
+#let tresl(l, t) = $#kw("RL") thin #l thin #t$
+
+/// Reserved borrow: RB l
+#let tresb(l) = $#kw("RB") thin #l$
 
 /// Mutable loan: ⌊α mut τ⌋
 #let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
