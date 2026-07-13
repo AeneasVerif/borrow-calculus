@@ -197,9 +197,117 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
   caption: [$"LLBC"^alpha$ write rules],
 )
 
+== Conversion from #llbca to BC
+
+TODO: turn the following rules into a figure. The rule names should start with "ToBc-"
+```
+Literal
+===================
+|- v_lit ~> tau_lit
+
+Tuple
+|- v_i ~> tau_i
+===================
+|- vec(v_i) ~> vec(tau_i)
+
+MutLoan
+===================
+|- ML l alpha tau ~> mut_loan alpha tau
+
+MutBorrow
+|- v_c ~> tau_c
+===================
+|- MB l alpha (tau_p|v_c) ~> &'alpha mut (tau_p|tau_c)
+
+SharedLoan
+===================
+|- SL l alpha v tau ~> shared_loan alpha tau
+
+SharedBorrow
+===================
+|- SB l alpha (tau_p|tau_c) ~> &alpha (tau_p|tau_c)
+
+ReservedLoan
+v ~> tau
+===================
+|- RL l v ~> RL l tau
+
+ReservedBorrow
+===================
+|- RB l ~> RB l
+
+Box
+|- v ~> tau
+===================
+|- Box v ~> Box tau
+
+Cons
+|- v_i ~> tau_i
+===================
+|- Cons (vec(v_i)) ~> Cons (vec(tau_i))
+
+Bottom
+===================
+|- bot(tau) ~> bot(tau)
+```
+
 == Compatibility
 
 #todo[Compatibility between value and type]
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Compat-Refl],
+      $$,
+      $jcompat(v_"lit", tau_"lit")$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Tuple],
+      $forall i. quad jcompat(v_i, v'_i)$,
+      $jcompat((#ov($v$)), (#ov($v'$)))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-MutableBorrow],
+      $jcompat(v_1, v'_1)$,
+      $jcompat(#avmb($ell$, $alpha$, $tau_1$, $v_1$), #avmb($ell$, $beta$, $tau'_1$, $v'_1$))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-SharedBorrow],
+      $jcompat(v_1, v'_1)$,
+      $jcompat(#avsb($ell$, $alpha$, $tau_1$, $tau_2$), #avsb($ell$, $beta$, $tau'_1$, $tau'_2$))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Box],
+      $jcompat(v, v')$,
+      $jcompat(#avbox($v$), #avbox($v'$))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-MutableLoan],
+      $jcompat(v, tau)$,
+      $jcompat(#avml($ell$, $alpha$, $tau$), v)$,
+    ) $,
+    $ #nrule(
+      name: [Compat-SharedLoan],
+      $jcompat(v, v')$,
+      $jcompat(#avsl($ell$, $alpha$, $v$, $tau$), v')$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Bot],
+      $jcompat(v, v')$,
+      $jcompat(#avbot($tau$), v')$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Cons],
+      $forall i. quad jcompat(v_i, v'_i)$,
+      $jcompat(#avcons($#ov($v$)$), #avcons($#ov($v'$)$))$,
+    ) $,
+  ),
+  caption: [Compatibility between $"LLBC"^alpha$ values and BC types],
+)
 
 #figure(
   grid(
@@ -269,6 +377,7 @@ Should we only do comparison: value <= type?
 Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau$.
 
 #todo[Update Subtype-ReservedBorrow-Bot. Also Subtype-Adt (probably need to say `forall j, v_j.toAbstract == tau_j`)]
+#todo[Could we define subtyping through the `toAbstract` function? `Gamma |- v <= tau <-> Gamma |- v.toAbstract <= tau`]
 
 #figure(
   grid(
