@@ -241,15 +241,15 @@ info: SL ℓ₀ α 0u32 «u32» : Value
 #guard_msgs in #check (Value.shrLoan (LLBC.LoanId.mk 0) α (.lit (.u32 0)) (.lit .u32) : Value)
 
 /--
-info: SB ℓ₀ 'α (0u32 | 0u32)
+info: SB ℓ₀ 'α (u32 | u32)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.lit (.u32 0)) (.lit (.u32 0))
+#guard_msgs in #eval Value.shrBorrow l0 α (.lit .u32) (.lit .u32)
 
 /--
-info: SB ℓ₀ α (0u32 | SL ℓ₁ β 0u32 «u32») : Value
+info: SB ℓ₀ α («u32» | ⌊β «u32»⌋) : Value
 -/
 #guard_msgs in #check
-  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.lit (.u32 0)) (Value.shrLoan (LLBC.LoanId.mk 1) β (.lit (.u32 0)) (.lit .u32)) : Value)
+  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (BC.Value.shrLoan β (.lit .u32)) : Value)
 
 /--
 info: «MB» ℓ₀ α «u32» (ML ℓ₁ β «u32») : Value
@@ -284,9 +284,9 @@ info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
 #guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (Value.mutLoan l1 β (.lit .u32))
 
 /--
-info: SB ℓ₀ 'α (0u32 | SL ℓ₁ 'β 0u32 u32)
+info: SB ℓ₀ 'α (u32 | ⌊'β u32⌋)
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.lit (.u32 0)) (Value.shrLoan l1 β (.lit (.u32 0)) (.lit .u32))
+#guard_msgs in #eval Value.shrBorrow l0 α (.lit .u32) (BC.Value.shrLoan β (.lit .u32))
 
 private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),

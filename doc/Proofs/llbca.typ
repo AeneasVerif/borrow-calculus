@@ -283,6 +283,12 @@ $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$
 *Definition (typing of an #llbca value as a BC type):*\
 $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r tau_v <= tau$.
 
+
+== Subtyping
+
+#todo[we need subtyping between #llbca values, so that we can introduce bottom]
+#todo[we need a different bottom value that contains an #llbca value (not a BC type)]
+
 == Compatibility (old)
 
 #todo[Compatibility between value and type]

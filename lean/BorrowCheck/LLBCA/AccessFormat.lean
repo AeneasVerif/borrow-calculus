@@ -27,8 +27,8 @@ scoped notation:50 "⊢ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
 open scoped BorrowCheck.LLBCA.AccessFormat
 
 variable {Ω Ω' : Env} {i : Nat} {π : Path}
-variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' v_cur v'_cur v_inner result out' v_new v_promise : Value}
-variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p τ_shr : BC.Value}
+variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' v_cur v'_cur v_inner result out' v_new : Value}
+variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p τ_shr τ_promise τ_cur : BC.Value}
 
 namespace Access
 
@@ -45,11 +45,6 @@ theorem derefMutBorrowThm
     (h : ⊢ v_cur⟦Q⟧ ⇒[k] (v', Q')) :
     ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q⟧ ⇒[k] (v', .deref :: Q') :=
   _root_.BorrowCheck.LLBCA.Access.derefMutBorrow rfl rfl rfl h
-
-theorem derefShrBorrowThm
-    (h : ⊢ v_cur⟦Q⟧ ⇒[.immut] (v', Q')) :
-    ⊢ (.shrBorrow l α v_promise v_cur)⟦.deref :: Q⟧ ⇒[.immut] (v', .deref :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.derefShrBorrow rfl rfl rfl h
 
 theorem shrLoanThm
     (hQ : Q ≠ [])
@@ -95,11 +90,6 @@ theorem derefMutBorrowThm
     ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBCA.Read.derefMutBorrow rfl rfl h
 
-theorem derefShrBorrowThm
-    (h : ⊢ v_cur⟦Q⟧ = v') :
-    ⊢ (.shrBorrow l α v_promise v_cur)⟦.deref :: Q⟧ = v' :=
-  _root_.BorrowCheck.LLBCA.Read.derefShrBorrow rfl rfl h
-
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q⟧ = v') :
     ⊢ (.shrLoan l α v_inner τ_shr)⟦.loan :: Q⟧ = v' :=
@@ -142,11 +132,6 @@ theorem derefMutBorrowThm
     (h : ⊢ v_cur⟦Q ← v_new⟧ = v'_cur) :
     ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q ← v_new⟧ = .mutBorrow l α τ_p v'_cur :=
   _root_.BorrowCheck.LLBCA.Write.derefMutBorrow rfl rfl rfl h
-
-theorem derefShrBorrowThm
-    (h : ⊢ v_cur⟦Q ← v_new⟧ = v'_cur) :
-    ⊢ (.shrBorrow l α v_promise v_cur)⟦.deref :: Q ← v_new⟧ = .shrBorrow l α v_promise v'_cur :=
-  _root_.BorrowCheck.LLBCA.Write.derefShrBorrow rfl rfl rfl h
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q ← v_new⟧ = out') :

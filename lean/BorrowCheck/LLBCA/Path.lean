@@ -5,7 +5,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (Capa PathElem PathElems Path)
 
-/- DONE: merged AccessTy into curried value-level Access; env-level lookup stays in EnvAccess. -/
 inductive Access : Value → PathElems → Capa → Value → PathElems → Prop where
   | base : ∀ {v v' : Value} {P P' : PathElems} {k : Capa},
       P = [] →
@@ -24,12 +23,6 @@ inductive Access : Value → PathElems → Capa → Value → PathElems → Prop
       P' = .deref :: Q' →
       Access v_cur Q k v' Q' →
       Access v P k v' P'
-  | derefShrBorrow : ∀ {v v' v_promise v_cur : Value} {l : LoanId} {α : Lifetime} {P P' Q Q' : PathElems},
-      v = .shrBorrow l α v_promise v_cur →
-      P = .deref :: Q →
-      P' = .deref :: Q' →
-      Access v_cur Q .immut v' Q' →
-      Access v P .immut v' P'
   | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {τ_shr : BC.Value} {P P' Q Q' : PathElems},
       v = .shrLoan l α v_inner τ_shr →
       Q ≠ [] →
@@ -57,7 +50,6 @@ inductive EnvAccess (env : Env) (path : Path) (k : Capa) (v : Value) (path' : Pa
       path' = ⟨path.pos, P'⟩ →
       EnvAccess env path k v path'
 
-/- DONE: merged ReadTy into curried value-level Read; env-level lookup stays in EnvRead. -/
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {v v' : Value} {P : PathElems},
       P = [] →
@@ -70,11 +62,6 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v P v'
   | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_cur : Value} {P Q : PathElems},
       v = .mutBorrow l α τ_p v_cur →
-      P = .deref :: Q →
-      Read v_cur Q v' →
-      Read v P v'
-  | derefShrBorrow : ∀ {v v' v_promise v_cur : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrBorrow l α v_promise v_cur →
       P = .deref :: Q →
       Read v_cur Q v' →
       Read v P v'
@@ -100,7 +87,6 @@ inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
       Read v₀ path.projs v →
       EnvRead env path v
 
-/- DONE: merged WriteTy into curried value-level Write; env-level lookup stays in EnvWrite. -/
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v v_new out : Value} {P : PathElems},
       P = [] →
@@ -116,12 +102,6 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .mutBorrow l α τ_p v_cur →
       P = .deref :: Q →
       out = .mutBorrow l α τ_p v'_cur →
-      Write v_cur Q v_new v'_cur →
-      Write v P v_new out
-  | derefShrBorrow : ∀ {v v_new out v_promise v_cur v'_cur : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrBorrow l α v_promise v_cur →
-      P = .deref :: Q →
-      out = .shrBorrow l α v_promise v'_cur →
       Write v_cur Q v_new v'_cur →
       Write v P v_new out
   | shrLoan : ∀ {v v_new out v_inner out' : Value} {l : LoanId} {α : Lifetime} {τ_shr : BC.Value} {P Q : PathElems},

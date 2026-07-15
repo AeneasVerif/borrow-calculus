@@ -21,23 +21,6 @@ structure Path where
   projs : PathElems
   deriving DecidableEq, Inhabited
 
-def Env.lookup (env : Env) (i : Nat) : Option Value :=
-  (env.bindings[i]?).map Prod.snd
-
-def Env.lookupVar (env : Env) (x : String) : Option Value :=
-  (env.bindings.find? (fun (b, _) =>
-    match (b : Binder) with
-    | .named y => x = y
-    | .anon => false)).map Prod.snd
-
-def Env.findVarPos (env : Env) (x : String) : Option Nat :=
-  env.bindings.findIdx? (fun (b, _) => b == .named x)
-
-def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
-  match env.bindings[i]? with
-  | some (b, _) => { bindings := env.bindings.set i (b, τ) }
-  | none => env
-
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {v result : Value} {projs : PathElems},
       projs = [] →

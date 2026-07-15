@@ -34,10 +34,8 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .shrLoan α τ_inner →
       ToBC v τ
   | shrBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
-      {v_p v_c : Value} {τ_p τ_c : BC.Value},
-      v = .shrBorrow ℓ α v_p v_c →
-      ToBC v_p τ_p →
-      ToBC v_c τ_c →
+      {τ_p τ_c : BC.Value},
+      v = .shrBorrow ℓ α τ_p τ_c →
       τ = .shrBorrow α τ_p τ_c →
       ToBC v τ
   | box : ∀ {v : Value} {τ : BC.Value} {v_inner : Value} {τ_inner : BC.Value},
