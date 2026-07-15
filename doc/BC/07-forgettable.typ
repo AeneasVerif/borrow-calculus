@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-=== Forgettable <sec-forgettable>
+== Forgettable <sec-forgettable>
 // DONE: add a big red comment saying that this is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule is the tricky one.
 // DONE: define a judgement: Gamma, S |- forget(tau) where S is a set of "outlived" lifetimes (using Lambda for S). Rules:
 // - type variables are forgettable
