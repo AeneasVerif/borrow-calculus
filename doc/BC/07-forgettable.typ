@@ -1,33 +1,5 @@
 #import "../helpers.typ": *
 == Forgettable <sec-forgettable>
-// DONE: add a big red comment saying that this is the one subtle judgement about which soundness will be hard to assess. In particular, the mutable borrow rule is the tricky one.
-// DONE: define a judgement: Gamma, S |- forget(tau) where S is a set of "outlived" lifetimes (using Lambda for S). Rules:
-// - type variables are forgettable
-// - for box, tuple, cons: forgettable if the inner values/fields are forgettable
-// - shared_borrow alpha tau:
-//   forall beta in S, Gamma |- beta <= alpha
-//   Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
-//   --------------
-//   Gamma, S |- forget(shared_borrow alpha tau)
-// - shared_loan alpha tau:
-//   forall beta in S, Gamma |- beta <= alpha
-//   Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
-//   --------------
-//   Gamma, S |- forget(shared_loan alpha tau)
-// - mut_borrow alpha (tau_0 | tau_1):
-//   forall beta in S, Gamma |- beta <= alpha
-//   Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau_0)
-//   Gamma \{alpha} union {alpha^tombstone} |- tau_1 <= tau_0
-//   --------------
-//   Gamma, S |- forget(mut_borrow alpha (tau_0 | tau_1))
-// - mut_loan alpha tau:
-//   forall beta in S, Gamma |- beta <= alpha
-//   Gamma \{alpha} union {alpha^tombstone}, S union {alpha} |- forget(tau)
-//   --------------
-//   Gamma, S |- forget(mut_loan alpha tau)
-// DONE: add the following examples. Explain that the rules are subtle because we want to support very general types, including borrows of loans (i.e., self-referential) types.
-// - {beta <= alpha}, empty |- mut_borrow alpha (tau | mut_loan beta tau)
-// - empty, empty |- mut_borrow alpha (mut_borrow beta tau | mut_borrow beta tau)
 
 #todo[Actually we don't need a special judgement! We can define $tau$ as forgettable in $ Gamma$ as: $Gamma tack.r tau <= bot$]
 
