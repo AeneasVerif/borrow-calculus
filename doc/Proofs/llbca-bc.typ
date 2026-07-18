@@ -52,10 +52,14 @@ LftCtx.wellFormed Gamma :=
 ```
 
 ```
-relatedMutb Gamma alpha tau beta tau_p tau_c :=
+relatedMutb Gamma alpha tau beta tau_p tau_c tau_s? :=
   Gamma |- tau_p <= tau /\ tau_c ~ tau_p /\
   Gamma |- beta <= alpha /\
-  Gamma |- beta
+  Gamma |- beta /\
+  -- Optional tau_s "shared typed" in case we use the mutable borrow as a shared borrow
+  match tau_s? with
+  | None => True
+  | Some tau_s => Gamma |- tau_c <= tau_p /\ Gamma |- tau_c <&= tau_s
 ```
 
 ```
@@ -68,6 +72,8 @@ Env.allLive Gamma Omega :=
 
 TODO: wellTyped (pay attention to MB: we need to take into account promised and current types as well as the value - probably need an hasType predicate).
 
+Remark: <&= stands for the shared subtyping relation
+
 For Gamma a lifetime context and Omega an LLBC^$alpha$ state:
 ```
 Env.wellFormed Gamma Omega :=
@@ -77,13 +83,13 @@ Env.wellFormed Gamma Omega :=
   forall x -> v binding in Omega, wellTyped v /\
   -- Relation between mutable loans and borrows
   (forall pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau =>
-   exists pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\
+   exists pi_b beta tau_p tau_c tau_s? v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v tau_s? /\
    disjoint pi_l pi_b /\
-   relatedMutb Gamma alpha tau beta tau_p tau_c) /\
-  (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v =>
+   relatedMutb Gamma alpha tau beta tau_p tau_c tau_s?) /\
+  (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v tau_s? =>
    exists pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau /\
    disjoint pi_l pi_b /\
-   relatedMutb Gamma alpha tau beta tau_p tau_c) /\
+   relatedMutb Gamma alpha tau beta tau_p tau_c tau_s?) /\
    -- For every borrow, promise type and current type are compatible
    (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v => |- tau_p ~ tau_c)
    -- All lifetimes used are live
@@ -94,8 +100,15 @@ Env.wellFormed Gamma Omega :=
    (forall pi l apha v tau_p tau_c pi' alpha' v' tau'_p tau'_c,
     |- Omega[pi] = MB l alpha v (tau_p|tau_c) => |- Omega[pi'] = MB l alpha' v' (tau'_p|tau'_c) =>
     pi' = pi)
-   -- TODO: subtyping of mutable borrows as shared borrows
-   -- TODO: shared borrows
+  -- Shared borrows/loans
+  (forall pi_b alpha tau_b, |- Omega[pi_b] = SB l proj alpha tau_b =>
+   exists pi_l l beta tau v v', |- Omega[pi_l] = SL l beta tau v /\
+   disjoint pi_l pi_b /\
+   Gamma |- alpha <= beta /\
+   |- v[proj] = v' /\
+   Gamma |- v' <&= tau_b) /\
+  -- Bottom:
+  (forall pi v, |- Omega[pi] = bot_v(v) => Gamma |- v <= bot(v.toBC))
 
 -- The invariant we preserve during execution, etc.
 Env.wellFormedStrict Gamma Omega :=
@@ -141,4 +154,5 @@ Env.wellFormedStrict Gamma Omega'
 ```
 
 == Reorg
-During a reorg, we will maintain the invariant that 
+
+End lifetime: TODO

@@ -9,7 +9,7 @@ The place evaluation judgement $#jaccess($Omega$, $p$, $k$, $tau$, $pi$)$ states
 It is defined in terms of an auxiliary _projection evaluation_ judgement $#jaccessty($tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
 accessed type $tau'$ and path projections $Pi$.
 We can dive into shared borrows only with the #kread and #kshared($alpha^?$) capabilities.
-Shared loans are transparent: when the remaining place $P$ is non-empty and the capability is #kread and #kshared($alpha^?$), we silently enter the loan (recording $#ploan$ in $Pi$).
+Shared loans are transparent: when the capability is not #kmut (i.e. it is #kread or #kshared($alpha^?$)), we silently enter the loan (recording $#ploan$ in $Pi$).
 Mutable loans block evaluation entirely.
 We can only project fields of constructors (not of a non-expanded ADT).
 

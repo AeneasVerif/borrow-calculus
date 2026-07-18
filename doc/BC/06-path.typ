@@ -118,11 +118,11 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Write-MutableLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwritety($(#tmutl[$alpha$][$tau_p$])$, $* :: Pi$, $tau_n$, $#tmutl[$alpha$][$tau'$]$)$,
+      $#jwritety($(#tmutl[$alpha$][$tau$])$, $#ploan :: Pi$, $tau_n$, $#tmutl[$alpha$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedBorrow],
-      $#jwritety($tau$, $Pi$, $tau_n$, $tau$)$,
+      $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
       $#jwritety($(#tshrb[$alpha$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha$][$tau'$]$)$,
     ) $,
     $ #nrule(
