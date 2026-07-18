@@ -16,6 +16,36 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
 ```
 ]
 
+#warning[Shared borrows are invariant??
+We need something that allows us to weaken borrows. But we have to be careful because shared loans accessible from borrows have non-trivial implications. For instance, one might be tempted to provide the following rule:
+
+```
+'a >= 'b
+tau <= tau'
+================================
+&'a (tau|tau) <= &'b (tau'|tau')
+```
+
+But then the following becomes possible:
+```rust
+let x = 0;
+let p0 = &x;
+// x  -> shared_loan 'a u32
+// p0 -> &'a (u32|u32) <= &'a (shared_loan 'b u32|shared_loan 'b u32)
+let p1 = &*p0;
+// x  -> shared_loan 'a u32
+// p0 -> &'a (shared_loan 'b u32|shared_loan 'b u32)
+// p1 -> &'b (u32|u32)
+//
+// End 'a:
+// x  -> u32
+// p0 -> bottom
+// p1 -> &'b (u32|u32)
+assert!(x == 0);
+assert!(*p1 == 0); // !
+```
+]
+
 #figure(
   grid(
     columns: 2,
@@ -30,7 +60,7 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau_"cur"'$)$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau_'"cur"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
@@ -108,10 +138,11 @@ Gamma |- tau <= Adt(beta_i, tau'_i)
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
     ) $,
   ),
-  caption: [Equivalence and subtyping rules (definitions)],
+  caption: [Subtyping rules (definition)],
 )
 #todo[We don't need the forgettable judgement anymore! A type is forgettable if it is a subtype of bottom.]
 
 #info[Subtyping is transitive]
 
 #info[The subtyping rule for construtors and ADTs can be relaxed (rather than requesting equivalence, we could analyze the use of the lifetimes and request covariance or contravariance when this is enough). We keep things simple for now.]
+

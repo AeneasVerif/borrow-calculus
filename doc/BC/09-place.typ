@@ -11,6 +11,8 @@ Shared loans are transparent: when the remaining place $P$ is non-empty and the 
 Mutable loans block evaluation entirely.
 We can only project fields of constructors (not of a non-expanded ADT).
 
+#todo[Relax the constraints to dive into a shared loan: we can dive even if the projection is empty.]
+
 #figure(
   grid(
     columns: 2,
