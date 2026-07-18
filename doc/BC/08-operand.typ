@@ -129,7 +129,7 @@ $
     $ #nrule(
       name: [Op-Move],
       $#jplace($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
-      $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
+      $#jwrite($Omega$, $pi$, $#tbot($tau$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,

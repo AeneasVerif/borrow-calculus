@@ -10,7 +10,7 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
   $ #nrule(
     name: [Eval-Assign],
     $#jeval($Gamma$, $Omega$, $r v$, $tau_"rv"$, $Omega_1$) quad #jplace($Omega_1$, $p$, $#kmut$, $tau_"dest"$, $pi_"dest"$)$,
-    $#passignable($tau_"dest"$) quad Gamma tack.r tau_"dest" <= bot quad #jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
+    $#passignable($tau_"dest"$) quad Gamma tack.r tau_"dest" <= #tbot($tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
     $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega_2$,
   ) $,
   caption: [Assignment rule],

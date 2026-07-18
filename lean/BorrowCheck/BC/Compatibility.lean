@@ -19,17 +19,17 @@ inductive Compat : Value → Value → Prop where
       Compat τ₂ τ₂' →
       Compat v₀ v₁
   /-- Compat-MutableBorrow: checks current types (NOT promise types) -/
-  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_p' τ_cur τ_cur' : Value},
-      v₀ = .mutBorrow α τ_p τ_cur →
-      v₁ = .mutBorrow β τ_p' τ_cur' →
-      Compat τ_cur τ_cur' →
+  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_p' τ_c τ_c' : Value},
+      v₀ = .mutBorrow α τ_p τ_c →
+      v₁ = .mutBorrow β τ_p' τ_c' →
+      Compat τ_c τ_c' →
       Compat v₀ v₁
   /-- Compat-MutableSharedBorrow: a mutable borrow is compatible with a shared borrow when
       the mutable borrow's current type is compatible with the shared borrow's type -/
-  | mutShrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_cur τ' : Value},
-      v₀ = .mutBorrow α τ_p τ_cur →
+  | mutShrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_c τ' : Value},
+      v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .shrBorrow β τ' →
-      Compat τ_cur τ' →
+      Compat τ_c τ' →
       Compat v₀ v₁
   /-- Compat-SharedBorrow -/
   | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},

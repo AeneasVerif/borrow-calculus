@@ -66,9 +66,15 @@ Env.allLive Gamma Omega :=
   ... -- for all binders in Omega: the value/type satisfies Value.allLive
 ```
 
-TODO: wellTyped (pay attention to MB: we need to take into account promised and current types as well as the value - probably need an hasType predicate).
+TODO: wellTyped: this is defined recursively. One of the interesting cases is for the mutable borrows:
+```
+Gamma |- v <= tau_c
+tau_c ~ tau_p
+============
+Gamma |- wellTyped (MB ell (tau_p|tau_c) v)
+```
 
-Remark: <&= stands for the shared subtyping relation
+Remark: <&= stands for the shared subtyping relation.
 
 For Gamma a lifetime context and Omega an LLBC^$alpha$ state:
 ```
@@ -96,15 +102,14 @@ Env.wellFormed Gamma Omega :=
    (forall pi l apha v tau_p tau_c pi' alpha' v' tau'_p tau'_c,
     |- Omega[pi] = MB l alpha v (tau_p|tau_c) => |- Omega[pi'] = MB l alpha' v' (tau'_p|tau'_c) =>
     pi' = pi)
-  -- Shared borrows/loans
+  -- Shared borrows/loans: for each shared borrow, there exists a corresponding shared loan
   (forall pi_b alpha tau_b, |- Omega[pi_b] = SB l proj alpha tau_b =>
    exists pi_l l beta tau v v', |- Omega[pi_l] = SL l beta tau v /\
    disjoint pi_l pi_b /\
    Gamma |- alpha <= beta /\
    |- v[proj] = v' /\
    Gamma |- v' <&= tau_b) /\
-  -- TODO: unicity of shared loans
-
+  -- TODO: unicity of shared loans (similar to unicity of mutable borrows/loans) - note that shared borrows are not unique
 
 LftCtx.wellFormed Gamma :=
   (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta)
@@ -145,9 +150,11 @@ wellFormed (v, Omega'_l) /\
 Gamma |- Omega'_l <= Omega'_r /\
 Gamma |- v <= tau
 ```
-Start by proving one lemma per case (copy, move, etc.).
+Start by proving one lemma per case (copy, move, etc.) - put each lemma in a separate file.
+Note that you will likely need the auxiliary path lemmas to prove these lemmas.
+Don't hesitate to introduce other auxiliary lemmas if the need arises.
 
-Also prove a similar simulation lemma for rvalue evaluation. Same: prove one lemma per case (mutable borrow, shared borrow, etc.).
+Also prove a similar simulation lemma for rvalue evaluation. Same: prove one lemma per case (mutable borrow, shared borrow, etc.) that you put in its own file.
 
 Once done, prove a simulation lemma for assignment.
 

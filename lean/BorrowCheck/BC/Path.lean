@@ -6,7 +6,8 @@ namespace BorrowCheck.BC
 inductive Capa where
   | mut : Capa
   | read : Capa
-  | shared : Option Lifetime → Capa
+  | shared : Capa
+  | rshared : Option Lifetime → Capa
   deriving DecidableEq, Inhabited
 
 inductive PathElem where
@@ -34,10 +35,10 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
-  | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_cur : Value} {projs Pi : PathElems},
-      v = .mutBorrow α τ_p τ_cur →
+  | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_c : Value} {projs Pi : PathElems},
+      v = .mutBorrow α τ_p τ_c →
       projs = .deref :: Pi →
-      Read τ_cur Pi τ' →
+      Read τ_c Pi τ' →
       Read v projs τ'
   | derefShrBorrow : ∀ {v τ' τ : Value} {α : Lifetime} {projs Pi : PathElems},
       v = .shrBorrow α τ →
@@ -66,11 +67,11 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v projs τ'
 
 @[rules_ext Read "Read"]
-inductive EnvRead (Ω : Env) (path : Path) (τ' : Value) : Prop where
+inductive EnvRead (Ω : Env) (π : Path) (τ' : Value) : Prop where
   | base : ∀ {τ : Value},
-      Ω.lookup path.pos = some τ →
-      Read τ path.projs τ' →
-      EnvRead Ω path τ'
+      Ω.lookup π.pos = some τ →
+      Read τ π.projs τ' →
+      EnvRead Ω π τ'
 
 @[rules "Path write rules", "Write"]
 inductive Write : Value → PathElems → Value → Value → Prop where
@@ -84,11 +85,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .box τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | derefMutBorrow : ∀ {v τ_n out : Value} {α : Lifetime} {τ_p τ_cur τ_cur' : Value} {projs Pi : PathElems},
-      v = .mutBorrow α τ_p τ_cur →
+  | derefMutBorrow : ∀ {v τ_n out : Value} {α : Lifetime} {τ_p τ_c τ'_c : Value} {projs Pi : PathElems},
+      v = .mutBorrow α τ_p τ_c →
       projs = .deref :: Pi →
-      out = .mutBorrow α τ_p τ_cur' →
-      Write τ_cur Pi τ_n τ_cur' →
+      out = .mutBorrow α τ_p τ'_c →
+      Write τ_c Pi τ_n τ'_c →
       Write v projs τ_n out
   | derefShrBorrow : ∀ {v τ_n out τ τ' : Value} {α : Lifetime} {projs Pi : PathElems},
       v = .shrBorrow α τ →
@@ -122,12 +123,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs τ_n out
 
 @[rules_ext Write "Write"]
-inductive EnvWrite (Ω : Env) (path : Path) (τ_n : Value) (Ω' : Env) : Prop where
+inductive EnvWrite (Ω : Env) (π : Path) (τ_n : Value) (Ω' : Env) : Prop where
   | base : ∀ {τ τ' : Value},
-      Ω.lookup path.pos = some τ →
-      Write τ path.projs τ_n τ' →
-      Ω' = Ω.update path.pos τ' →
-      EnvWrite Ω path τ_n Ω'
+      Ω.lookup π.pos = some τ →
+      Write τ π.projs τ_n τ' →
+      Ω' = Ω.update π.pos τ' →
+      EnvWrite Ω π τ_n Ω'
 
 /-! ### Path prefixes and disjointness
 

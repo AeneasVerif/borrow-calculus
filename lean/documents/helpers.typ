@@ -41,7 +41,8 @@
 // ── Capabilities ─────────────────────────────────────────────────────────────
 #let kmut = kw("mut")
 #let kread = kw("read")
-#let kshared(l) = $#kw("shared")\(#l\)$
+#let kshared = $\&$
+#let krshared(a) = $\&*(#a)$
 
 // ── Path / place projection elements ─────────────────────────────────────────
 #let pderef = $*$
@@ -67,7 +68,7 @@
 
 // ── Helper functions appearing in premises ───────────────────────────────────
 #let lkill(g, a) = $(#g without {#a}) union {#a^dagger}$
-#let elookup(o, i) = $#o\(#i\)$
+#let elookup(o, i) = $#o\[#i\]$
 #let eupdate(o, i, t) = $#o [#i arrow.l #t]$
 #let efindpos(o, x) = $#kw("pos")\(#o, #x\)$
 #let tpath(pos, projs) = $\(#pos, #projs\)$

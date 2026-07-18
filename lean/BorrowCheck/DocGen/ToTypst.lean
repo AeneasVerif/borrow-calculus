@@ -63,7 +63,14 @@ partial def renderRun (cs : List Char) : String :=
     | [] => flush
     | c :: rest =>
       match greekName? c with
-      | some g => go rest "" (flush ++ g ++ " ")
+      | some g =>
+        -- A Greek symbol only needs a trailing space before another letter/Greek symbol
+        -- (to avoid token merging). Before primes, subscripts, digits, etc. the space
+        -- would push the decoration away from the symbol, so we omit it.
+        let sep := match rest with
+          | c' :: _ => if c'.isAlpha || (greekName? c').isSome then " " else ""
+          | [] => ""
+        go rest "" (flush ++ g ++ sep)
       | none =>
         if c.isAlpha then go rest (buf.push c) acc
         else go rest "" (flush ++ c.toString)
@@ -157,6 +164,13 @@ partial def ppTypst (e : Expr) : TypstM String := do
       match args[0]!.eq? with
       | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
       | none => return s!"not ({← ppTypst args[0]!})"
+    if fn == ``Exists then
+      -- `∃ x, body`: open the binder(s) and render as `exists x, body`.
+      if args.size ≥ 2 then
+        return ← Lean.Meta.lambdaTelescope args[1]! fun xs body => do
+          let names ← xs.mapM fun x => do
+            return translateName (← x.fvarId!.getDecl).userName
+          return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
     -- Mapped constant application
     if !fn.isAnonymous then
       match typstName? (← getEnv) fn with
@@ -282,7 +296,7 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
       else if lines.size == 1 then s!"${lines[0]!}$"
       else
         let items := String.intercalate ", " (lines.toList.map (fun l => s!"${l}$"))
-        s!"stack(spacing: 0.5em, {items})"
+        s!"grid(columns: 1, align: center, row-gutter: 0.5em, {items})"
     let conclSlot := s!"${conclContent}$"
     let ruleTree :=
       s!"$ #nrule(\n      name: [{ruleName}],\n      {premiseSlot},\n      {conclSlot},\n    ) $"

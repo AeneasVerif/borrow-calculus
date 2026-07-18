@@ -65,21 +65,20 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $$,
       $Gamma tack.r tau ssubtype tau$,
     ) $,
-    [],
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"cur"$)$,
+      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableToSharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) ssubtype #tshrb($beta$, $tau'_"cur"$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tshrb($beta$, $tau'_"c"$)$,
     ) $,
     /*$ #nrule(
       name: [SharedSubtype-SharedToMutableBorrow],
-      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau_"c" quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
-      $Gamma tack.r #tshrb($alpha$, $tau_"cur"$) ssubtype #tmutb($beta$, $tau_"p"$, $tau'_"cur"$)$,
+      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau_"c" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $Gamma tack.r #tshrb($alpha$, $tau_"c"$) ssubtype #tmutb($beta$, $tau_"p"$, $tau'_"c"$)$,
     ) $,*/
     $ #nrule(
       name: [SharedSubtype-SharedBorrow],
@@ -118,8 +117,8 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow-Bot],
-      $jcompat(#tmutb($alpha$, $tau$, $tau'$), tau_#kw("b"))$,
-      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) ssubtype #tbot($tau_#kw("b")$)$,
+      $jcompat(#tmutb($alpha$, $tau_p$, $tau_c$), tau_#kw("b"))$,
+      $Gamma tack.r #tmutb($alpha$, $tau_p$, $tau_c$) ssubtype #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedBorrow-Bot],
@@ -175,18 +174,17 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $$,
       $Gamma tack.r tau <= tau$,
     ) $,
-    [],
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau'_"cur"$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"c" <= tau'_"c"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableToSharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"cur" <= tau_"p"$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_"cur" <= #tbot($tau_"cur"$)$,
-      $Gamma tack.r tau_"cur" <= tau'_"cur" quad Gamma tack.r tau'_"cur" ssubtype tau''_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tshrb($beta$, $tau''_"cur"$)$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"c" <= tau_"p"$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_"c" <= #tbot($tau_"c"$)$,
+      $Gamma tack.r tau_"c" <= tau'_"c" quad Gamma tack.r tau'_"c" ssubtype tau''_"c"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) <= #tshrb($beta$, $tau''_"c"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
@@ -195,7 +193,7 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,
     /*$ #nrule(
       name: [Subtype-SharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad tack.r tau_"cur" <= tau'_"cur"$,
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad tack.r tau_"c" <= tau'_"c"$,
       $Gamma tack.r #tshrb($alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
     ) $,*/
     $ #nrule(
@@ -225,9 +223,9 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow-Bot],
-      $jcompat(#tmutb($alpha$, $tau$, $tau'$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= #tbot($tau'$)$,
-      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) <= #tbot($tau_#kw("b")$)$,
+      $jcompat(#tmutb($alpha$, $tau_p$, $tau_c$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_c <= tau_p$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_c <= #tbot($tau_c$)$,
+      $Gamma tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow-Bot],

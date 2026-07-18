@@ -96,9 +96,8 @@ attribute [docRule "SharedLoan-Right"]       Subtype.shrLoanRight
 attribute [docRule "Base"]                 Access.base
 attribute [docRule "Deref-Box"]            Access.derefBox
 attribute [docRule "Deref-MutableBorrow"]  Access.derefMutBorrow
-attribute [docRule "Read-SharedBorrow"]    Access.readSharedBorrow
-attribute [docRule "Read-SharedLoan"]      Access.readSharedLoan
 attribute [docRule "Deref-SharedBorrow"]   Access.derefSharedBorrow
+attribute [docRule "Enter-SharedLoan"]     Access.enterSharedLoan
 attribute [docRule "Select-SharedBorrow"]  Access.selectSharedBorrow
 attribute [docRule "Select-SharedLoan"]    Access.selectSharedLoan
 attribute [docRule "Field-Fst"]            Access.fieldFst

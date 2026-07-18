@@ -42,55 +42,51 @@ variable {o o₁ o₂ op₁ op₂ : Operand} {rv : Rvalue}
 
 namespace Access
 
-theorem baseThm (v : Value) (k : Capa) (hk : k = .mut ∨ k = .read ∨ k = .shared none) :
+theorem baseThm (v : Value) (k : Capa) (hk : k = .mut ∨ k = .read ∨ k = .shared ∨ k = .rshared none) :
     ⊢ v⟦[]⟧ ⇒[k] (v, []) :=
   _root_.BorrowCheck.BC.Access.base rfl rfl rfl hk
 
 theorem derefBoxThm
     (h : ⊢ t⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.box t)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
-    by grind [Access]
+  _root_.BorrowCheck.BC.Access.derefBox rfl rfl rfl h
 
 theorem derefMutBorrowThm
     (h : ⊢ cur⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.mutBorrow α promise cur)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
-    by grind [Access]
+  _root_.BorrowCheck.BC.Access.derefMutBorrow rfl rfl rfl h
 
-theorem readSharedBorrowThm
-    (h : ⊢ τ⟦P⟧ ⇒[.read] (v', P')) :
-    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[.read] (v', PathElem.deref :: P') :=
-  _root_.BorrowCheck.BC.Access.readSharedBorrow rfl rfl rfl h
+theorem derefSharedBorrowThm
+    (hk : k = .read ∨ ∃ γ, k = .rshared γ)
+    (h : ⊢ τ⟦P⟧ ⇒[k] (v', P')) :
+    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
+  _root_.BorrowCheck.BC.Access.derefSharedBorrow rfl hk rfl rfl h
 
-theorem readSharedLoanThm
+theorem enterSharedLoanThm
     (hk : k ≠ .mut)
     (h : ⊢ τ⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.shrLoan α τ)⟦P⟧ ⇒[k] (v', PathElem.loan :: P') :=
-  _root_.BorrowCheck.BC.Access.readSharedLoan rfl hk rfl rfl h
-
-theorem derefSharedBorrowThm
-    (h : ⊢ τ⟦P⟧ ⇒[(.shared (some α))] (v', P')) :
-    ⊢ (.shrBorrow β τ)⟦Proj.deref :: P⟧ ⇒[(.shared (some α))] (v', PathElem.deref :: P') :=
-  _root_.BorrowCheck.BC.Access.derefSharedBorrow rfl rfl rfl h
+  _root_.BorrowCheck.BC.Access.enterSharedLoan rfl hk rfl rfl h
 
 theorem selectSharedBorrowThm
-    (h : ⊢ τ⟦P⟧ ⇒[.read] (v', P')) :
-    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[(.shared (some α))] (v', PathElem.deref :: P') :=
+    (h : ⊢ τ⟦P⟧ ⇒[(.rshared none)] (v', P')) :
+    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[(.rshared (some α))] (v', PathElem.deref :: P') :=
   _root_.BorrowCheck.BC.Access.selectSharedBorrow rfl rfl rfl h
 
 theorem selectSharedLoanThm
-    (h : ⊢ τ⟦P⟧ ⇒[(.shared none)] (v', P')) :
-    ⊢ (.shrLoan α τ)⟦P⟧ ⇒[(.shared (some α))] (v', PathElem.loan :: P') :=
+    (h : ⊢ τ⟦P⟧ ⇒[(.rshared none)] (v', P')) :
+    ⊢ (.shrLoan α τ)⟦P⟧ ⇒[(.rshared (some α))] (v', PathElem.loan :: P') :=
   _root_.BorrowCheck.BC.Access.selectSharedLoan rfl rfl rfl h
 
 theorem fieldFstThm
     (h : ⊢ t₁⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.pair t₁ t₂)⟦Proj.fst :: P⟧ ⇒[k] (v', PathElem.fst :: P') :=
-    by grind [Access]
+  _root_.BorrowCheck.BC.Access.fieldFst rfl rfl rfl h
 
 theorem fieldSndThm
     (h : ⊢ t₂⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.pair t₁ t₂)⟦Proj.snd :: P⟧ ⇒[k] (v', PathElem.snd :: P') :=
-    by grind [Access]
+  _root_.BorrowCheck.BC.Access.fieldSnd rfl rfl rfl h
 
 end Access
 
@@ -271,7 +267,7 @@ theorem mutBorrowThm
   _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hLive hLe hWrite rfl
 
 theorem shrBorrowFreshThm
-    (hAccess : Ω ⊢ p ⇒[(.shared none)] (τ, π))
+    (hAccess : Ω ⊢ p ⇒[.shared] (τ, π))
     (hLive : α ∈ Γ.live)
     (hLe : LftGe Γ α β)
     (hSub : SharedSubtype Γ τ τ_inner)
@@ -280,7 +276,7 @@ theorem shrBorrowFreshThm
   _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hLive hLe hSub hWrite rfl
 
 theorem shrBorrowLoanedThm
-    (hAccess : Ω ⊢ p ⇒[(.shared (some α))] (τ, π))
+    (hAccess : Ω ⊢ p ⇒[(.rshared (some α))] (τ, π))
     (hLe : LftGe Γ α β)
     (hSub : SharedSubtype Γ τ τ_inner) :
     Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner, Ω⟩ :=
