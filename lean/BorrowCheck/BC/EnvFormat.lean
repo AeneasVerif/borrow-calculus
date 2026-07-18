@@ -23,7 +23,7 @@ def envPrettyParser : Parser := leading_parser
 
 scoped syntax:max (name := bcEnvPretty) envPrettyParser : term
 scoped syntax:lead "&" term " mut " "(" term " | " term ")" : term
-scoped syntax:lead (name := bcShrBorrow) "&" term ppSpace "(" term " | " term ")" : term
+scoped syntax:lead (name := bcShrBorrow) "&" term ppSpace term : term
 scoped syntax:lead "⌊" term " mut " term "⌋" : term
 scoped syntax:lead (name := bcShrLoan) "⌊" term ppSpace term "⌋" : term
 scoped syntax:lead "⊥" "(" term ")" : term
@@ -94,10 +94,9 @@ def delabValueMutBorrow : Delab := do
 @[app_delab BorrowCheck.BC.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
   let α ← delabArg 0
-  let promise ← delabArg 1
-  let cur ← delabArg 2
+  let τ ← delabArg 1
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrBorrow
-    #[.atom .none "&", α.raw, .atom .none "(", promise.raw, .atom .none "|", cur.raw, .atom .none ")"]⟩
+    #[.atom .none "&", α.raw, τ.raw]⟩
 
 @[app_delab BorrowCheck.BC.Value.box]
 def delabValueBox : Delab := do
@@ -144,7 +143,10 @@ def delabBinderAnon : Delab := do
 private def delabEnvEntry (e : Expr) : DelabM Term := do
   guard <| e.isAppOfArity ``Prod.mk 4
   let args := e.getAppArgs
-  let binder ← delabExpr args[2]!
+  let binder : Term ←
+    match args[2]! with
+    | .lit (.strVal s) => pure (identTerm s)
+    | be => delabExpr be
   let value ← delabExpr args[3]!
   `($binder ↦ $value)
 
@@ -235,7 +237,7 @@ def Value.fmt : Value → String
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutBorrow α promise cur =>
     s!"&{α} mut ({promise.fmt} | {cur.fmt})"
-  | .shrBorrow α promise cur => s!"&{α} ({promise.fmt} | {cur.fmt})"
+  | .shrBorrow α τ => s!"&{α} {τ.fmt}"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
@@ -327,14 +329,14 @@ info: &α mut (u32 | u32) : Value
 #guard_msgs in #check (Value.mutBorrow α (.lit .u32) (.lit .u32) : Value)
 
 /--
-info: &'α (u32 | u32)
+info: &'α u32
 -/
-#guard_msgs in #eval Value.shrBorrow α (.lit .u32) (.lit .u32)
+#guard_msgs in #eval Value.shrBorrow α (.lit .u32)
 
 /--
-info: &α (u32 | u32) : Value
+info: &α u32 : Value
 -/
-#guard_msgs in #check (Value.shrBorrow α (.lit .u32) (.lit .u32) : Value)
+#guard_msgs in #check (Value.shrBorrow α (.lit .u32) : Value)
 
 /--
 info: ⌊'α mut u32⌋
@@ -382,14 +384,14 @@ info: &'α mut (u32 | ⌊'β mut u32⌋)
 #guard_msgs in #eval Value.mutBorrow α (.lit .u32) (Value.mutLoan β (.lit .u32))
 
 /--
-info: &'α (u32 | ⌊'β u32⌋)
+info: &'α ⌊'β u32⌋
 -/
-#guard_msgs in #eval Value.shrBorrow α (.lit .u32) (Value.shrLoan β (.lit .u32))
+#guard_msgs in #eval Value.shrBorrow α (Value.shrLoan β (.lit .u32))
 
 /--
-info: &α (u32 | ⌊β u32⌋) : Value
+info: &α ⌊β u32⌋ : Value
 -/
-#guard_msgs in #check (Value.shrBorrow α (.lit .u32) (Value.shrLoan β (.lit .u32)) : Value)
+#guard_msgs in #check (Value.shrBorrow α (Value.shrLoan β (.lit .u32)) : Value)
 
 /--
 info: ⌊α (&β mut (u32 | u32))⌋ : Value
@@ -412,15 +414,15 @@ info: _ : Binder
 #guard_msgs in #check (Binder.anon : Binder)
 
 private def testEnv0 : Env := ⟨[
-  (.named "x", .lit .u32),
-  (.named "p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
-  (.anon, .lit .bool)
+  ("x", .lit .u32),
+  ("p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  ("q", .lit .bool)
 ]⟩
 
 /--
 info:   x ↦ u32
   p ↦ &'α mut (u32 | ⌊'β mut u32⌋)
-  _ ↦ bool
+  q ↦ bool
 -/
 #guard_msgs in #eval testEnv0
 
@@ -429,15 +431,15 @@ info: private def BorrowCheck.BC.testEnv0 : Env :=
 ⟪
   x ↦ u32,
   p ↦ &α mut (u32 | ⌊β mut u32⌋),
-  _ ↦ bool
+  q ↦ bool
 ⟫
 -/
 #guard_msgs in #print testEnv0
 
 private def testEnv1 (α β : Lifetime) : Env := ⟨[
-  (.named "x", .lit .u32),
-  (.named "p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
-  (.anon, .lit .bool)
+  ("x", .lit .u32),
+  ("p", .mutBorrow α (.lit .u32) (.mutLoan β (.lit .u32))),
+  ("q", .lit .bool)
 ]⟩
 
 /--
@@ -446,7 +448,7 @@ fun α β =>
   ⟪
     x ↦ u32,
     p ↦ &α mut (u32 | ⌊β mut u32⌋),
-    _ ↦ bool
+    q ↦ bool
   ⟫
 -/
 #guard_msgs in #print testEnv1

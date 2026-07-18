@@ -1,32 +1,41 @@
 import BorrowCheck.BC.Env
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
 /-- Compatibility: checks that two types have the same memory layout, ignoring lifetimes.
     This is a symmetric relation. -/
+@[rules "Compatibility rules", "Compat"]
 inductive Compat : Value → Value → Prop where
   /-- Compat-Refl -/
-  | refl : ∀ {v : Value}, Compat v v
+  | refl : ∀ {τ : Value}, Compat τ τ
   /-- Compat-Symm -/
-  | symm : ∀ {v₀ v₁ : Value}, Compat v₁ v₀ → Compat v₀ v₁
+  | symm : ∀ {τ τ' : Value}, Compat τ' τ → Compat τ τ'
   /-- Compat-Pair -/
-  | pair : ∀ {v₀ v₁ τ₀₁ τ₀₂ τ₁₁ τ₁₂ : Value},
-      v₀ = .pair τ₀₁ τ₀₂ →
-      v₁ = .pair τ₁₁ τ₁₂ →
-      Compat τ₀₁ τ₁₁ →
-      Compat τ₀₂ τ₁₂ →
+  | pair : ∀ {v₀ v₁ τ₁ τ₂ τ₁' τ₂' : Value},
+      v₀ = .pair τ₁ τ₂ →
+      v₁ = .pair τ₁' τ₂' →
+      Compat τ₁ τ₁' →
+      Compat τ₂ τ₂' →
       Compat v₀ v₁
-  /-- Compat-MutableBorrow: only checks promise types, NOT current types -/
-  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τp τp' τc τc' : Value},
-      v₀ = .mutBorrow α τp τc →
-      v₁ = .mutBorrow β τp' τc' →
-      Compat τp τp' →
+  /-- Compat-MutableBorrow: checks current types (NOT promise types) -/
+  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_p' τ_cur τ_cur' : Value},
+      v₀ = .mutBorrow α τ_p τ_cur →
+      v₁ = .mutBorrow β τ_p' τ_cur' →
+      Compat τ_cur τ_cur' →
       Compat v₀ v₁
-  /-- Compat-SharedBorrow: only checks promise types, NOT current types -/
-  | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τp τp' τc τc' : Value},
-      v₀ = .shrBorrow α τp τc →
-      v₁ = .shrBorrow β τp' τc' →
-      Compat τp τp' →
+  /-- Compat-MutableSharedBorrow: a mutable borrow is compatible with a shared borrow when
+      the mutable borrow's current type is compatible with the shared borrow's type -/
+  | mutShrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_cur τ' : Value},
+      v₀ = .mutBorrow α τ_p τ_cur →
+      v₁ = .shrBorrow β τ' →
+      Compat τ_cur τ' →
+      Compat v₀ v₁
+  /-- Compat-SharedBorrow -/
+  | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
+      v₀ = .shrBorrow α τ →
+      v₁ = .shrBorrow β τ' →
+      Compat τ τ' →
       Compat v₀ v₁
   /-- Compat-Box -/
   | box : ∀ {v₀ v₁ τ τ' : Value},
@@ -35,19 +44,19 @@ inductive Compat : Value → Value → Prop where
       Compat τ τ' →
       Compat v₀ v₁
   /-- Compat-MutableLoan: a mutable loan is compatible with its inner type -/
-  | mutLoan : ∀ {v₀ v₁ : Value} {α : Lifetime} {τ : Value},
+  | mutLoan : ∀ {v₀ τ' : Value} {α : Lifetime} {τ : Value},
       v₀ = .mutLoan α τ →
-      Compat τ v₁ →
-      Compat v₀ v₁
+      Compat τ τ' →
+      Compat v₀ τ'
   /-- Compat-SharedLoan: a shared loan is compatible with its inner type -/
-  | shrLoan : ∀ {v₀ v₁ : Value} {α : Lifetime} {τ : Value},
+  | shrLoan : ∀ {v₀ τ' : Value} {α : Lifetime} {τ : Value},
       v₀ = .shrLoan α τ →
-      Compat τ v₁ →
-      Compat v₀ v₁
+      Compat τ τ' →
+      Compat v₀ τ'
   /-- Compat-Bot: a bottom value is compatible with any type compatible with its inner type -/
-  | bot : ∀ {v₀ v₁ τ : Value},
+  | bot : ∀ {v₀ τ' : Value} {τ : Value},
       v₀ = .bot τ →
-      Compat τ v₁ →
-      Compat v₀ v₁
+      Compat τ τ' →
+      Compat v₀ τ'
 
 end BorrowCheck.BC

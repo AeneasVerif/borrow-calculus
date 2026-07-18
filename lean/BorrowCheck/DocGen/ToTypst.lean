@@ -1,0 +1,344 @@
+import BorrowCheck.DocGen.Attr
+import Lean
+
+/-!
+# Rendering annotated inductive judgements to typst
+
+Walks every inductive marked with `@[rules ...]` and emits a typst `#figure` whose
+rules are its constructors. Each constructor type is telescoped; premises of the
+exact shape `variable = expr` are substituted away (to avoid dependent-elimination
+artifacts) before rendering. Expressions are rendered using the `@[typst ...]`
+mapping; unmapped constructs produce a `?`-placeholder and are collected as warnings.
+-/
+
+open Lean Lean.Meta
+
+namespace BorrowCheck.DocGen
+
+/-- Monad for rendering: `MetaM` plus a set of unmapped constant names (warnings). -/
+abbrev TypstM := StateRefT (Array Name) MetaM
+
+/-- Record a constant we did not know how to render. -/
+def warnUnmapped (n : Name) : TypstM Unit :=
+  modify fun s => if s.contains n then s else s.push n
+
+/-- Capitalize the first character of a string. -/
+def capitalize (s : String) : String :=
+  match s.toList with
+  | []      => ""
+  | c :: cs => c.toUpper.toString ++ String.ofList cs
+
+/-- The typst symbol name for a Greek/script unicode letter, if any. -/
+def greekName? (c : Char) : Option String :=
+  match c with
+  | 'Γ' => some "Gamma" | 'Ω' => some "Omega" | 'Δ' => some "Delta"
+  | 'Σ' => some "Sigma" | 'Π' => some "Pi"    | 'α' => some "alpha"
+  | 'β' => some "beta"  | 'γ' => some "gamma" | 'δ' => some "delta"
+  | 'τ' => some "tau"   | 'σ' => some "sigma" | 'ρ' => some "rho"
+  | 'λ' => some "lambda"| 'μ' => some "mu"    | 'ν' => some "nu"
+  | 'ω' => some "omega" | 'ℓ' => some "ell"   | 'ε' => some "epsilon"
+  | _   => none
+
+/-- Convert a unicode subscript digit to the corresponding ascii digit. -/
+def subDigit? (c : Char) : Option Char :=
+  "₀₁₂₃₄₅₆₇₈₉".toList.idxOf? c |>.map (fun i => Char.ofNat ('0'.toNat + i))
+
+/-- Ascii identifiers that are typst math symbols and should be emitted bare (unquoted)
+    so typst renders the corresponding glyph (e.g. the binder `Pi` → the symbol Π). -/
+def typstSymbolNames : List String :=
+  ["Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
+   "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
+   "omega", "pi", "phi", "psi", "theta", "epsilon"]
+
+/-- Render a run of characters to typst math: Greek letters become their symbol names,
+    ascii-letter runs of length ≥ 2 are quoted (typst errors on bare multi-letter idents)
+    unless they name a typst symbol; single letters / primes / digits are emitted verbatim. -/
+partial def renderRun (cs : List Char) : String :=
+  let rec go (cs : List Char) (buf : String) (acc : String) : String :=
+    let flush :=
+      if buf.isEmpty then acc
+      else if buf.length == 1 || typstSymbolNames.contains buf then acc ++ buf
+      else acc ++ "\"" ++ buf ++ "\""
+    match cs with
+    | [] => flush
+    | c :: rest =>
+      match greekName? c with
+      | some g => go rest "" (flush ++ g ++ " ")
+      | none =>
+        if c.isAlpha then go rest (buf.push c) acc
+        else go rest "" (flush ++ c.toString)
+  (go cs "" "").trimAsciiEnd.toString
+
+/-- Translate a Lean binder name to typst-math source (Greek, `_`/unicode subscripts). -/
+def translateName (n : Name) : String := Id.run do
+  let cs := n.eraseMacroScopes.toString.toList
+  if let some i := cs.idxOf? '_' then
+    return s!"{renderRun (cs.take i)}_({renderRun (cs.drop (i + 1))})"
+  let subChars := (cs.reverse.takeWhile (fun c => (subDigit? c).isSome)).reverse
+  if !subChars.isEmpty then
+    let base := cs.take (cs.length - subChars.length)
+    let subAscii := String.ofList (subChars.map (fun c => (subDigit? c).get!))
+    return s!"{renderRun base}_({subAscii})"
+  return renderRun cs
+
+/-- The explicit-argument subset of `args`, according to the binder info of `fn`. -/
+def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
+  let info ← getConstInfo fn
+  forallTelescopeReducing info.type fun params _ => do
+    let mut out := #[]
+    for i in [0:args.size] do
+      if i < params.size then
+        let decl ← params[i]!.fvarId!.getDecl
+        if decl.binderInfo.isExplicit then
+          out := out.push args[i]!
+      else
+        out := out.push args[i]!
+    return out
+
+mutual
+
+/-- Does `e` need parentheses when used as an argument?
+    True for mapped-constant applications with at least one explicit argument. -/
+partial def needsParens (e : Expr) : MetaM Bool := do
+  let (fn, args) := e.getAppFnArgs
+  if fn == ``List.cons || fn == ``List.nil || fn.isAnonymous then
+    return false
+  match typstName? (← getEnv) fn with
+  | some _ => return (← explicitArgs fn args).size > 0
+  | none   => return false
+
+/-- Render `e` as typst math content (without surrounding `$`). -/
+partial def ppTypst (e : Expr) : TypstM String := do
+  let e := e.cleanupAnnotations
+  match e with
+  | .fvar fid =>
+    let decl ← fid.getDecl
+    return translateName decl.userName
+  | .lit (.natVal n) => return toString n
+  | .lit (.strVal s) => return s
+  | _ =>
+    let (fn, args) := e.getAppFnArgs
+    -- Structural list syntax
+    if fn == ``List.nil then
+      return "#nil"
+    if fn == ``List.cons then
+      -- args = [elemType, head, tail]
+      let hd ← ppArg args[1]!
+      let tl ← ppArg args[2]!
+      return s!"{hd} :: {tl}"
+    -- Option: `some a` renders as `a`; `none` renders as `∅`.
+    if fn == ``Option.some then
+      return (← ppTypst args[1]!)
+    if fn == ``Option.none then
+      return "emptyset"
+    if fn == ``Membership.mem then
+      -- `Membership.mem coll elem`  (collection first in current Lean)
+      return s!"{← ppTypst args[args.size - 1]!} in {← ppTypst args[args.size - 2]!}"
+    -- Structure projections: `s.field`.
+    if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
+      if pinfo.numParams < args.size then
+        let structArg := args[pinfo.numParams]!
+        return s!"{← ppArg structArg}.{renderRun fn.getString!.toList}"
+    -- Equality / disequality / connectives
+    if fn == ``Eq then
+      let rhs := args[2]!
+      if rhs.isConstOf ``Bool.true then
+        return (← ppTypst args[1]!)
+      if rhs.isConstOf ``Bool.false then
+        return s!"not ({← ppTypst args[1]!})"
+      return s!"{← ppTypst args[1]!} = {← ppTypst args[2]!}"
+    if fn == ``Ne then
+      return s!"{← ppTypst args[1]!} != {← ppTypst args[2]!}"
+    if fn == ``Or then
+      return s!"{← ppTypst args[0]!} or {← ppTypst args[1]!}"
+    if fn == ``And then
+      return s!"{← ppTypst args[0]!} quad {← ppTypst args[1]!}"
+    if fn == ``Not then
+      match args[0]!.eq? with
+      | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
+      | none => return s!"not ({← ppTypst args[0]!})"
+    -- Mapped constant application
+    if !fn.isAnonymous then
+      match typstName? (← getEnv) fn with
+      | some fnMacro =>
+        let expl ← explicitArgs fn args
+        if expl.isEmpty then
+          return s!"#{fnMacro}"
+        let parts ← expl.mapM (fun a => do return s!"${← ppArg a}$")
+        return s!"#{fnMacro}({String.intercalate ", " parts.toList})"
+      | none =>
+        warnUnmapped fn
+        return s!"?{fn}?"
+    warnUnmapped fn
+    return "?"
+
+/-- Render `e` as an argument (parenthesizing compound mapped applications). -/
+partial def ppArg (e : Expr) : TypstM String := do
+  let s ← ppTypst e
+  if (← needsParens e) then return s!"({s})" else return s
+
+end
+
+/-- Split a telescope into value binders and Prop-typed premise binders. -/
+def classifyBinders (xs : Array Expr) : MetaM (Array FVarId × Array Expr) := do
+  let mut vars : Array FVarId := #[]
+  let mut premises : Array Expr := #[]
+  for x in xs do
+    let ty ← inferType x
+    if (← isProp ty) then
+      premises := premises.push ty
+    else
+      vars := vars.push x.fvarId!
+  return (vars, premises)
+
+/-- Run the substitution pass: eliminate premises of the shape `var = expr`,
+    substituting into subsequent premises and the conclusion. Returns the
+    surviving premises and the substituted conclusion. -/
+def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) :
+    Array Expr × Expr := Id.run do
+  let mut froms : Array Expr := #[]
+  let mut tos : Array Expr := #[]
+  let mut kept : Array Expr := #[]
+  for p0 in premises do
+    let p := p0.replaceFVars froms tos
+    match p.eq? with
+    | some (_, lhs, rhs) =>
+      match lhs with
+      | .fvar fid =>
+        if vars.contains fid then
+          froms := froms.push lhs
+          tos := tos.push rhs
+        else
+          kept := kept.push p
+      | _ => kept := kept.push p
+    | none => kept := kept.push p
+  let concl := concl.replaceFVars froms tos
+  return (kept, concl)
+
+/-- Drop characters up to and including the first `)`. -/
+private partial def dropClose : List Char → List Char
+  | [] => []
+  | c :: rest => if c == ')' then rest else dropClose rest
+
+private partial def estWidthGo : List Char → Nat
+  | [] => 0
+  | c :: rest =>
+    if c == '_' || c == '^' then
+      -- a sub/superscript group renders small: count it as ~1 and skip its content
+      match rest with
+      | '(' :: rest2 => 1 + estWidthGo (dropClose rest2)
+      | _ => 1 + estWidthGo (rest.dropWhile fun d => d.isAlphanum || d == '\'' || d == '"')
+    else if c.isAlpha then
+      -- a letter run is a macro/symbol name rendering ~1-2 glyphs
+      2 + estWidthGo (rest.dropWhile Char.isAlpha)
+    else if c.isDigit then
+      1 + estWidthGo (rest.dropWhile Char.isDigit)
+    else if "$#\\ ,(){}.\"'".toList.contains c then
+      estWidthGo rest
+    else
+      1 + estWidthGo rest
+
+/-- Rough estimate of the rendered width (in glyph units) of a typst-math string. Counts
+    letter runs (macro/symbol names) as ~2, sub/superscript groups as ~1, and visible
+    operators as 1; ignores markup punctuation, parentheses, and dots. -/
+def estWidth (s : String) : Nat := estWidthGo s.toList
+
+/-- Greedily pack rendered premises into lines within `budget`, joining premises on a
+    line with `quad`. Returns one entry per output line. -/
+def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run do
+  if prems.isEmpty then return #[]
+  let mut lines : Array String := #[]
+  let mut cur := ""
+  let mut curW := 0
+  for p in prems do
+    let w := estWidth p
+    if cur.isEmpty then
+      cur := p; curW := w
+    else if curW + w + 2 > budget then
+      lines := lines.push cur; cur := p; curW := w
+    else
+      cur := cur ++ " quad " ++ p; curW := curW + w + 2
+  lines := lines.push cur
+  return lines
+
+/-- Render one constructor into a `#nrule(...)` tree, returning whether it is "wide"
+    (should occupy a full-width standalone cell) along with the tree source.
+    `ruleName` is the fully-formed rule label. -/
+def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
+  let info ← getConstInfo ctor
+  forallTelescopeReducing info.type fun xs concl => do
+    let (vars, premises) ← classifyBinders xs
+    let (premises, concl) := substitutePass vars premises concl
+    let premiseContents ← premises.mapM ppTypst
+    let conclContent ← ppTypst concl
+    let halfBudget := 32
+    let fullBudget := 66
+    let wide := estWidth conclContent > halfBudget
+      || premiseContents.any (fun p => estWidth p > halfBudget)
+    let budget := if wide then fullBudget else halfBudget
+    let lines := wrapPremises premiseContents budget
+    let premiseSlot :=
+      if lines.isEmpty then "$$"
+      else if lines.size == 1 then s!"${lines[0]!}$"
+      else
+        let items := String.intercalate ", " (lines.toList.map (fun l => s!"${l}$"))
+        s!"stack(spacing: 0.5em, {items})"
+    let conclSlot := s!"${conclContent}$"
+    let ruleTree :=
+      s!"$ #nrule(\n      name: [{ruleName}],\n      {premiseSlot},\n      {conclSlot},\n    ) $"
+    return (wide, ruleTree)
+
+/-- The ordered `(constructor, ruleName)` list for `ind`, using `@[docRule ...]` overrides
+    (in registration order) if any, else declaration order named `Prefix-Capitalized`. -/
+def specsFor (ind : Name) («prefix» : String) : MetaM (Array (Name × String)) := do
+  let info ← getConstInfo ind
+  let .inductInfo iv := info
+    | throwError s!"{ind} is not an inductive"
+  let overrides := (docRuleExt.getState (← getEnv)).filter (·.ctor.getPrefix == ind)
+  if overrides.isEmpty then
+    return iv.ctors.toArray.map (fun c => (c, s!"{«prefix»}-{capitalize c.getString!}"))
+  else
+    return overrides.map (fun e => (e.ctor, s!"{«prefix»}-{e.name}"))
+
+/-- Render a whole `@[rules ...]` inductive into a `#figure`. Rules from inductives merged
+    via `@[rules_ext ...]` are prepended. Narrow rules are packed two-per-row; wide rules
+    occupy their own full-width row (no blank filler cells). -/
+def renderInductive (entry : RulesEntry) : TypstM String := do
+  let merges := (rulesExtExt.getState (← getEnv)).filter
+    (·.targetLast.getString! == entry.ind.getString!)
+  let mut allSpecs : Array (Name × String) := #[]
+  for m in merges do
+    allSpecs := allSpecs ++ (← specsFor m.ext m.«prefix»)
+  allSpecs := allSpecs ++ (← specsFor entry.ind entry.«prefix»)
+  let rendered ← allSpecs.mapM (fun (c, n) => renderCtor n c)
+  let mkGrid (cells : Array String) : String :=
+    let body := String.intercalate ",\n" (cells.toList.map (fun c => s!"    {c}"))
+    s!"  #grid(\n    columns: 2,\n    column-gutter: 1.5em,\n    row-gutter: 1.5em,\n{body},\n  )"
+  let mut segments : Array String := #[]
+  let mut narrow : Array String := #[]
+  for (wide, tree) in rendered do
+    if wide then
+      if !narrow.isEmpty then
+        segments := segments.push (mkGrid narrow)
+        narrow := #[]
+      segments := segments.push s!"  #align(center, {tree})"
+    else
+      narrow := narrow.push tree
+  if !narrow.isEmpty then
+    segments := segments.push (mkGrid narrow)
+  let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
+  return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
+
+/-- Render all annotated inductives into a complete typst document. -/
+def renderDocument : MetaM (String × Array Name) := do
+  let entries := rulesExt.getState (← getEnv)
+  let (figs, warnings) ← (entries.mapM renderInductive).run #[]
+  let header :=
+    "#import \"helpers.typ\": *\n\
+     #set page(paper: \"a4\", margin: 1.2cm)\n\
+     #set figure(gap: 1.5em)\n\
+     #show figure: set block(breakable: true)\n"
+  let body := String.intercalate "\n\n#v(2em)\n\n" figs.toList
+  return (header ++ "\n" ++ body ++ "\n", warnings)
+
+end BorrowCheck.DocGen

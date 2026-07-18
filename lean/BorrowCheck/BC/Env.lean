@@ -27,7 +27,7 @@ inductive Value where
   | lit : Literal.Ty → Value
   | pair : Value → Value → Value
   | mutBorrow : Lifetime → Value → Value → Value
-  | shrBorrow : Lifetime → Value → Value → Value
+  | shrBorrow : Lifetime → Value → Value
   | mutLoan : Lifetime → Value → Value
   | shrLoan : Lifetime → Value → Value
   | box : Value → Value
@@ -38,28 +38,29 @@ inductive Value where
 def Literal.Val.toType (lv : Literal.Val) : Value :=
   .lit lv.ty
 
-/-- A variable binder: either a named variable or anonymous. -/
+/-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
+    or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
+    environments map variable names (`String`) directly — so `BC.Env` does not use this
+    type. It is kept here as the shared binder definition aliased by `LLBC` and `LLBCA`. -/
 inductive Binder where
   | named : String → Binder
   | anon : Binder
   deriving DecidableEq, Inhabited
 
-/-- A BC environment: a list of (binder, type) pairs. -/
+/-- A BC environment: a list of (variable name, type) pairs. BC bindings are always named;
+    there are no anonymous bindings in the Borrow Calculus. -/
 structure Env where
-  bindings : List (Binder × Value)
+  bindings : List (String × Value)
   deriving DecidableEq, Inhabited
 
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
   (env.bindings[i]?).map Prod.snd
 
 def Env.lookupVar (env : Env) (x : String) : Option Value :=
-  (env.bindings.find? (fun (b, _) =>
-    match (b : Binder) with
-    | .named y => x = y
-    | .anon => false)).map Prod.snd
+  (env.bindings.find? (fun (y, _) => x = y)).map Prod.snd
 
 def Env.findVarPos (env : Env) (x : String) : Option Nat :=
-  env.bindings.findIdx? (fun (b, _) => b == .named x)
+  env.bindings.findIdx? (fun (y, _) => y == x)
 
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
   match env.bindings[i]? with

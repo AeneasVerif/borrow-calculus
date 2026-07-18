@@ -4,10 +4,12 @@
 import BorrowCheck.BC.Statement
 import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.BC.Subtyping
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Γ', Ω'` -/
+@[rules "Assignment rule", "Eval"]
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' : Env) : Prop where
   /-- Eval-Assign -/
   | assign :

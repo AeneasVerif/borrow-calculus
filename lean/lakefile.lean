@@ -10,6 +10,18 @@ require mathlib from git
 @[default_target]
 lean_lib «BorrowCheck» where
 
+/-- Convenience target: `lake build BC` builds only `BorrowCheck.BC` and its transitive
+imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` library
+(LLBC, LLBCA, ...). Not a default target, so a bare `lake build` still builds everything. -/
+lean_lib «BC» where
+  roots := #[`BorrowCheck.BC]
+
 @[default_target]
 lean_exe «borrowcheck» where
   root := `Main
+
+/-- `lake exe bcdoc` generates the typst document(s) describing the BC rules from the
+Lean mechanization. Its root only depends on the BC definitions (via `DocGen.Mappings`),
+not on the proofs. -/
+lean_exe «bcdoc» where
+  root := `BorrowCheck.DocGen.Main

@@ -2,6 +2,7 @@
   BorrowCheck.BC.Lifetime — Lifetimes, lifetime contexts, and lifetime judgements
 -/
 import Mathlib.Data.Set.Basic
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
@@ -45,48 +46,50 @@ def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
 -- ═══════════════════════════════════════════════════════════════════════════
 
 /-- `Γ ⊢ α ≤ β` — lifetime constraint judgement (α outlives β). -/
+@[rules "Lifetime constraint rules", "Lft"]
 inductive LftLe : LftCtx → Lifetime → Lifetime → Prop where
   /-- Lft-Refl: `Γ ⊢ α ≤ α` -/
-  | refl : ∀ {ctx : LftCtx} {α β : Lifetime},
+  | refl : ∀ {Γ : LftCtx} {α β : Lifetime},
       α = β →
-      LftLe ctx α β
+      LftLe Γ α β
   /-- Lft-Assum: `(α ≤ β) ∈ Γ → Γ ⊢ α ≤ β` -/
-  | assum : ∀ {ctx : LftCtx} {α β : Lifetime},
-      ⟨α, β⟩ ∈ ctx.constraints →
-      LftLe ctx α β
+  | assum : ∀ {Γ : LftCtx} {α β : Lifetime},
+      ⟨α, β⟩ ∈ Γ.constraints →
+      LftLe Γ α β
   /-- Lft-Trans: `Γ ⊢ α ≤ β → Γ ⊢ β ≤ γ → Γ ⊢ α ≤ γ` -/
-  | trans : ∀ {ctx : LftCtx} {α β γ : Lifetime},
-      LftLe ctx α γ →
-      LftLe ctx γ β →
-      LftLe ctx α β
+  | trans : ∀ {Γ : LftCtx} {α β γ : Lifetime},
+      LftLe Γ α γ →
+      LftLe Γ γ β →
+      LftLe Γ α β
   /-- Lft-Dead-Le: `α† ∈ Γ → Γ ⊢ α† ≤ β` -/
-  | deadLe : ∀ {ctx : LftCtx} {α β : Lifetime},
-      ¬ LftLive ctx α →
-      LftLe ctx α β
+  | deadLe : ∀ {Γ : LftCtx} {α β : Lifetime},
+      ¬ LftLive Γ α →
+      LftLe Γ α β
 
 /-- `Γ ⊢ α = β` — lifetime equality (α ≤ β ∧ β ≤ α). -/
-def LftEq (ctx : LftCtx) (α β : Lifetime) : Prop :=
-  LftLe ctx α β ∧ LftLe ctx β α
+def LftEq (Γ : LftCtx) (α β : Lifetime) : Prop :=
+  LftLe Γ α β ∧ LftLe Γ β α
 
 /-- `Γ ⊢ α ≥ β` is syntactic sugar for `Γ ⊢ β ≤ α`. -/
-abbrev LftGe (ctx : LftCtx) (α β : Lifetime) : Prop := LftLe ctx β α
+abbrev LftGe (Γ : LftCtx) (α β : Lifetime) : Prop := LftLe Γ β α
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Dead lifetime judgement: Γ ⊢ α†
 -- ═══════════════════════════════════════════════════════════════════════════
 
 /-- `Γ ⊢ α†` — the lifetime α is dead. -/
+@[rules "Dead lifetime rules", "Lft"]
 inductive LftDead : LftCtx → Lifetime → Prop where
   /-- Lft-Dead: `α† ∈ Γ → Γ ⊢ α†` -/
-  | mem : ∀ {ctx : LftCtx} {α : Lifetime},
-      ¬ LftLive ctx α →
-      LftDead ctx α
+  | mem : ∀ {Γ : LftCtx} {α : Lifetime},
+      ¬ LftLive Γ α →
+      LftDead Γ α
   /-- Lft-Le-Dead: `Γ ⊢ α† → Γ ⊢ β ≤ α → Γ ⊢ β†` -/
-  | leDead : ∀ {ctx : LftCtx} {α β : Lifetime},
-      LftDead ctx β →
-      LftLe ctx α β →
-      LftDead ctx α
+  | leDead : ∀ {Γ : LftCtx} {α β : Lifetime},
+      LftDead Γ β →
+      LftLe Γ α β →
+      LftDead Γ α
 
-def Lifetime.isFrozen (ctx : LftCtx) (l : Lifetime) : Prop := l ∈ ctx.frozen
+def Lifetime.isFrozen (Γ : LftCtx) (l : Lifetime) : Prop := l ∈ Γ.frozen
 
 end BorrowCheck.BC

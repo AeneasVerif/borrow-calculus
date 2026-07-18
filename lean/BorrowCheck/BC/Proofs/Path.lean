@@ -132,7 +132,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       | derefBox he0' _ _ _ => simp at he0'
       | derefMutBorrow he0' _ _ _ => simp at he0'
       | derefShrBorrow he0' hp' ho hw₀' =>
-          injection he0' with hα hpr hcur; injection hp' with _ hP; subst_vars
+          injection he0' with hα hcur; injection hp' with _ hP; subst_vars
           exact Write.derefShrBorrow rfl rfl rfl (ih hw₁ hw₀')
       | mutLoan _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
@@ -290,7 +290,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefShrBorrow he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ hcur; subst hcur
+        rw [he0] at he0'; injection he0' with _ hcur; subst hcur
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | mutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -399,7 +399,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefShrBorrow he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
-        injection he0' with hα hpr hcur; injection hp' with _ hP
+        injection he0' with hα hcur; injection hp' with _ hP
         subst_vars; rw [ih hw']
     | mutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -536,7 +536,7 @@ apply to the value's shape). Used to characterise single-step reads. -/
 def Value.childAt : Value → PathElem → Option Value
   | .box t, .deref => some t
   | .mutBorrow _ _ c, .deref => some c
-  | .shrBorrow _ _ c, .deref => some c
+  | .shrBorrow _ c, .deref => some c
   | .mutLoan _ t, .loan => some t
   | .shrLoan _ t, .loan => some t
   | .pair t₁ _, .fst => some t₁
@@ -570,7 +570,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         cases v with
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
         | mutBorrow _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefMutBorrow rfl rfl hr
-        | shrBorrow _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefShrBorrow rfl rfl hr
+        | shrBorrow _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefShrBorrow rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
         | pair _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
@@ -584,7 +584,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | pair _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
     | fst =>
         cases v with
@@ -592,7 +592,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
@@ -602,7 +602,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc

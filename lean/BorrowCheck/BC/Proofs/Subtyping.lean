@@ -18,16 +18,17 @@ Two values are compatible exactly when they have the same shape (`Compat_iff_sha
 inductive Shape where
   | lit : Literal.Ty → Shape
   | pair : Shape → Shape → Shape
-  | mutBorrow : Shape → Shape
-  | shrBorrow : Shape → Shape
+  | borrow : Shape → Shape
   | box : Shape → Shape
 
-/-- The shape of a value (see `Shape`). -/
+/-- The shape of a value (see `Shape`). Both mutable and shared borrows map to a single
+`Shape.borrow` constructor holding the shape of the *current* (pointee) type, so that a
+mutable borrow and a shared borrow with compatible pointees share a shape. -/
 def Value.shape : Value → Shape
   | .lit l => .lit l
   | .pair a b => .pair a.shape b.shape
-  | .mutBorrow _ p _ => .mutBorrow p.shape
-  | .shrBorrow _ p _ => .shrBorrow p.shape
+  | .mutBorrow _ _ c => .borrow c.shape
+  | .shrBorrow _ τ => .borrow τ.shape
   | .box τ => .box τ.shape
   | .mutLoan _ τ => τ.shape
   | .shrLoan _ τ => τ.shape
@@ -40,6 +41,7 @@ theorem Compat.toShape {v₀ v₁ : Value} (h : Compat v₀ v₁) : v₀.shape =
   | symm _ ih => exact ih.symm
   | pair he0 he1 _ _ ih1 ih2 => subst he0; subst he1; simp only [Value.shape, ih1, ih2]
   | mutBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
+  | mutShrBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
   | shrBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
   | box he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
   | mutLoan he0 _ ih => subst he0; simpa only [Value.shape] using ih
@@ -63,7 +65,7 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
   | .lit _, .lit _, h => by simp only [Value.shape, Shape.lit.injEq] at h; subst h; exact Compat.refl
   | .lit _, .pair _ _, h => by simp [Value.shape] at h
   | .lit _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
-  | .lit _, .shrBorrow _ _ _, h => by simp [Value.shape] at h
+  | .lit _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .lit _, .box _, h => by simp [Value.shape] at h
   | .pair _ _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
@@ -76,7 +78,7 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
       exact Compat.pair rfl rfl (Compat.ofShape h.1) (Compat.ofShape h.2)
   | .pair _ _, .lit _, h => by simp [Value.shape] at h
   | .pair _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
-  | .pair _ _, .shrBorrow _ _ _, h => by simp [Value.shape] at h
+  | .pair _ _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .pair _ _, .box _, h => by simp [Value.shape] at h
   | .mutBorrow _ _ _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
@@ -85,25 +87,29 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
   | .mutBorrow _ _ _, .bot _, h =>
       Compat.symm (Compat.bot rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .mutBorrow _ _ _, .mutBorrow _ _ _, h => by
-      simp only [Value.shape, Shape.mutBorrow.injEq] at h
+      simp only [Value.shape, Shape.borrow.injEq] at h
       exact Compat.mutBorrow rfl rfl (Compat.ofShape h)
   | .mutBorrow _ _ _, .lit _, h => by simp [Value.shape] at h
   | .mutBorrow _ _ _, .pair _ _, h => by simp [Value.shape] at h
-  | .mutBorrow _ _ _, .shrBorrow _ _ _, h => by simp [Value.shape] at h
+  | .mutBorrow _ _ _, .shrBorrow _ _, h => by
+      simp only [Value.shape, Shape.borrow.injEq] at h
+      exact Compat.mutShrBorrow rfl rfl (Compat.ofShape h)
   | .mutBorrow _ _ _, .box _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _ _, .mutLoan _ _, h =>
+  | .shrBorrow _ _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .shrBorrow _ _ _, .shrLoan _ _, h =>
+  | .shrBorrow _ _, .shrLoan _ _, h =>
       Compat.symm (Compat.shrLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .shrBorrow _ _ _, .bot _, h =>
+  | .shrBorrow _ _, .bot _, h =>
       Compat.symm (Compat.bot rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .shrBorrow _ _ _, .shrBorrow _ _ _, h => by
-      simp only [Value.shape, Shape.shrBorrow.injEq] at h
+  | .shrBorrow _ _, .shrBorrow _ _, h => by
+      simp only [Value.shape, Shape.borrow.injEq] at h
       exact Compat.shrBorrow rfl rfl (Compat.ofShape h)
-  | .shrBorrow _ _ _, .lit _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _ _, .pair _ _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _ _, .box _, h => by simp [Value.shape] at h
+  | .shrBorrow _ _, .lit _, h => by simp [Value.shape] at h
+  | .shrBorrow _ _, .pair _ _, h => by simp [Value.shape] at h
+  | .shrBorrow _ _, .mutBorrow _ _ _, h => by
+      simp only [Value.shape, Shape.borrow.injEq] at h
+      exact Compat.symm (Compat.mutShrBorrow rfl rfl (Compat.symm (Compat.ofShape h)))
+  | .shrBorrow _ _, .box _, h => by simp [Value.shape] at h
   | .box _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .box _, .shrLoan _ _, h =>
@@ -116,7 +122,7 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
   | .box _, .lit _, h => by simp [Value.shape] at h
   | .box _, .pair _ _, h => by simp [Value.shape] at h
   | .box _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
-  | .box _, .shrBorrow _ _ _, h => by simp [Value.shape] at h
+  | .box _, .shrBorrow _ _, h => by simp [Value.shape] at h
   termination_by v₀ v₁ => sizeOf v₀ + sizeOf v₁
   decreasing_by
     repeat' (simp only [Value.bot.sizeOf_spec, Value.mutLoan.sizeOf_spec,
@@ -135,13 +141,44 @@ theorem Compat.trans {v₀ v₁ v₂ : Value} (h₀ : Compat v₀ v₁) (h₁ : 
     Compat v₀ v₂ :=
   Compat.ofShape (h₀.toShape.trans h₁.toShape)
 
+/-- Shared subtyping implies compatibility: if `Γ ⊢ v₀ ≤ˢ v₁` then `v₀ ~ v₁`. -/
+theorem SharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
+    (h : SharedSubtype Γ v₀ v₁) : Compat v₀ v₁ := by
+  induction h with
+  | refl heq => subst heq; exact Compat.refl
+  | mutBorrow he0 he1 _ _ _ ih => exact Compat.mutBorrow he0 he1 ih
+  | mutToShrBorrow he0 he1 _ _ ih => exact Compat.mutShrBorrow he0 he1 ih
+  | shrBorrow he0 he1 _ _ ih => exact Compat.shrBorrow he0 he1 ih
+  | mutLoan he0 he1 _ _ ih =>
+      subst he0; subst he1
+      exact Compat.mutLoan rfl (Compat.symm (Compat.mutLoan rfl (Compat.symm ih)))
+  | shrLoan he0 he1 _ _ ih =>
+      subst he0; subst he1
+      exact Compat.shrLoan rfl (Compat.symm (Compat.shrLoan rfl (Compat.symm ih)))
+  | shrToMutLoan he0 he1 _ _ ih =>
+      subst he0; subst he1
+      exact Compat.shrLoan rfl (Compat.symm (Compat.mutLoan rfl (Compat.symm ih)))
+  | box he0 he1 _ ih => exact Compat.box he0 he1 ih
+  | pair he0 he1 _ _ ih1 ih2 => exact Compat.pair he0 he1 ih1 ih2
+  | litBot _ he1 hc => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
+  | mutBorrowBot _ he1 hc => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
+  | shrBorrowBot _ he1 hc => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
+  | mutLoanDeadLeft he0 he1 _ _ ih => subst he0; subst he1; exact Compat.mutLoan rfl ih
+  | shrLoanLeft he0 he1 _ ih => subst he0; subst he1; exact Compat.shrLoan rfl ih
+  | mutLoanRight he0 he1 _ ih =>
+      subst he0; subst he1; exact Compat.symm (Compat.mutLoan rfl (Compat.symm ih))
+  | shrLoanDeadRight he0 he1 _ _ ih =>
+      subst he0; subst he1; exact Compat.symm (Compat.shrLoan rfl (Compat.symm ih))
+
 /-- Subtyping implies compatibility: if `Γ ⊢ v₀ ≤ v₁` then `v₀ ~ v₁`. -/
 theorem Subtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
     (h : Subtype Γ v₀ v₁) : Compat v₀ v₁ := by
   induction h with
   | refl heq => subst heq; exact Compat.refl
-  | mutBorrow he0 he1 _ _ _ ihp _ => exact Compat.mutBorrow he0 he1 (Compat.symm ihp)
-  | shrBorrow he0 he1 _ _ _ ihp _ => exact Compat.shrBorrow he0 he1 (Compat.symm ihp)
+  | mutBorrow he0 he1 _ _ _ _ ihc => exact Compat.mutBorrow he0 he1 ihc
+  | mutToShrBorrow he0 he1 _ _ hss _ _ ihcur _ _ =>
+      exact Compat.mutShrBorrow he0 he1 (Compat.trans ihcur (SharedSubtype.toCompat hss))
+  | shrBorrow he0 he1 _ hss => exact Compat.shrBorrow he0 he1 (SharedSubtype.toCompat hss)
   | mutLoan he0 he1 _ _ ih =>
       subst he0; subst he1
       exact Compat.mutLoan rfl (Compat.symm (Compat.mutLoan rfl (Compat.symm ih)))
@@ -150,9 +187,9 @@ theorem Subtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
       exact Compat.shrLoan rfl (Compat.symm (Compat.shrLoan rfl (Compat.symm ih)))
   | box he0 he1 _ ih => exact Compat.box he0 he1 ih
   | pair he0 he1 _ _ ih1 ih2 => exact Compat.pair he0 he1 ih1 ih2
-  | litBot _ _ hc => exact hc
-  | mutBorrowBot _ _ hc _ _ => exact hc
-  | shrBorrowBot _ _ hc _ _ => exact hc
+  | litBot _ he1 hc => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
+  | mutBorrowBot _ he1 hc _ _ _ _ => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
+  | shrBorrowBot _ he1 hc => exact Compat.symm (Compat.bot he1 (Compat.symm hc))
   | mutLoanDeadLeft he0 he1 _ _ ih =>
       subst he0; subst he1; exact Compat.mutLoan rfl ih
   | shrLoanDeadLeft he0 he1 _ _ ih =>
@@ -243,6 +280,35 @@ theorem Ctx.Le.kill {Γ Δ : LftCtx} (h : Ctx.Le Γ Δ) (γ : Lifetime) :
   · have : ¬ LftLive Γ x := fun hlv => hlive ⟨hlv, hx⟩
     exact (h.2 x this).kill_mono γ
 
+/-- Shared subtyping is preserved by context weakening. -/
+theorem SharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
+    (hΓΔ : Ctx.Le Γ Δ) (h : SharedSubtype Γ v₀ v₁) : SharedSubtype Δ v₀ v₁ := by
+  induction h generalizing Δ with
+  | refl heq => exact SharedSubtype.refl heq
+  | mutBorrow he0 he1 hlt hc _ ih =>
+      exact SharedSubtype.mutBorrow he0 he1 (hΓΔ.lftLe hlt) hc (ih hΓΔ)
+  | mutToShrBorrow he0 he1 hlt _ ih =>
+      exact SharedSubtype.mutToShrBorrow he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
+  | shrBorrow he0 he1 hlt _ ih =>
+      exact SharedSubtype.shrBorrow he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
+  | mutLoan he0 he1 hlt _ ih =>
+      exact SharedSubtype.mutLoan he0 he1 (hΓΔ.lftLe hlt) (ih (hΓΔ.kill _))
+  | shrLoan he0 he1 hlt _ ih =>
+      exact SharedSubtype.shrLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
+  | shrToMutLoan he0 he1 hlt _ ih =>
+      exact SharedSubtype.shrToMutLoan he0 he1 (hΓΔ.lftLe hlt) (ih (hΓΔ.kill _))
+  | box he0 he1 _ ih => exact SharedSubtype.box he0 he1 (ih hΓΔ)
+  | pair he0 he1 _ _ ih1 ih2 => exact SharedSubtype.pair he0 he1 (ih1 hΓΔ) (ih2 hΓΔ)
+  | litBot he0 he1 hcompat => exact SharedSubtype.litBot he0 he1 hcompat
+  | mutBorrowBot he0 he1 hcompat => exact SharedSubtype.mutBorrowBot he0 he1 hcompat
+  | shrBorrowBot he0 he1 hcompat => exact SharedSubtype.shrBorrowBot he0 he1 hcompat
+  | mutLoanDeadLeft he0 he1 hdead _ ih =>
+      exact SharedSubtype.mutLoanDeadLeft he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
+  | shrLoanLeft he0 he1 _ ih => exact SharedSubtype.shrLoanLeft he0 he1 (ih hΓΔ)
+  | mutLoanRight he0 he1 _ ih => exact SharedSubtype.mutLoanRight he0 he1 (ih (hΓΔ.kill _))
+  | shrLoanDeadRight he0 he1 hdead _ ih =>
+      exact SharedSubtype.shrLoanDeadRight he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
+
 /-- Subtyping is preserved by context weakening. -/
 theorem Subtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : Subtype Γ v₀ v₁) : Subtype Δ v₀ v₁ := by
@@ -250,24 +316,26 @@ theorem Subtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
   | refl heq => exact Subtype.refl heq
   | mutBorrow he0 he1 hlt _ _ ihp ihc =>
       exact Subtype.mutBorrow he0 he1 (hΓΔ.lftLe hlt) (ihp hΓΔ) (ihc hΓΔ)
-  | shrBorrow he0 he1 hlt _ _ ihp ihc =>
-      exact Subtype.shrBorrow he0 he1 (hΓΔ.lftLe hlt) (ihp hΓΔ) (ihc hΓΔ)
+  | mutToShrBorrow he0 he1 hlt _ hss _ _ ihcur ihp ihbot =>
+      exact Subtype.mutToShrBorrow he0 he1 (hΓΔ.lftLe hlt) (ihcur hΓΔ) (hss.mono hΓΔ)
+        (ihp hΓΔ) (ihbot (hΓΔ.kill _))
+  | shrBorrow he0 he1 hlt hss =>
+      exact Subtype.shrBorrow he0 he1 (hΓΔ.lftLe hlt) (hss.mono hΓΔ)
   | mutLoan he0 he1 hlt _ ih =>
-      exact Subtype.mutLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
+      exact Subtype.mutLoan he0 he1 (hΓΔ.lftLe hlt) (ih (hΓΔ.kill _))
   | shrLoan he0 he1 hlt _ ih =>
       exact Subtype.shrLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | box he0 he1 _ ih => exact Subtype.box he0 he1 (ih hΓΔ)
   | pair he0 he1 _ _ ih1 ih2 => exact Subtype.pair he0 he1 (ih1 hΓΔ) (ih2 hΓΔ)
   | litBot he0 he1 hcompat => exact Subtype.litBot he0 he1 hcompat
-  | mutBorrowBot he0 he1 hcompat _ ih =>
-      exact Subtype.mutBorrowBot he0 he1 hcompat (ih (hΓΔ.kill _))
-  | shrBorrowBot he0 he1 hcompat _ ih =>
-      exact Subtype.shrBorrowBot he0 he1 hcompat (ih (hΓΔ.kill _))
+  | mutBorrowBot he0 he1 hcompat _ _ ih1 ih2 =>
+      exact Subtype.mutBorrowBot he0 he1 hcompat (ih1 (hΓΔ.kill _)) (ih2 (hΓΔ.kill _))
+  | shrBorrowBot he0 he1 hcompat => exact Subtype.shrBorrowBot he0 he1 hcompat
   | mutLoanDeadLeft he0 he1 hdead _ ih =>
       exact Subtype.mutLoanDeadLeft he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
   | shrLoanDeadLeft he0 he1 hdead _ ih =>
       exact Subtype.shrLoanDeadLeft he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
-  | mutLoanRight he0 he1 _ ih => exact Subtype.mutLoanRight he0 he1 (ih hΓΔ)
+  | mutLoanRight he0 he1 _ ih => exact Subtype.mutLoanRight he0 he1 (ih (hΓΔ.kill _))
   | shrLoanRight he0 he1 _ ih => exact Subtype.shrLoanRight he0 he1 (ih hΓΔ)
 
 /-- Killing a longer lifetime is a weakening of killing a shorter one that outlives it. -/
@@ -280,21 +348,27 @@ theorem Ctx.Le.kill_le {Γ : LftCtx} {α β : Lifetime} (h : LftLe Γ β α) :
   · have : ¬ LftLive Γ x := fun hlv => hlive ⟨hlv, hx⟩
     exact (LftDead.mem this).kill_mono α
 
-/-- Subtyping is transitive.
+/-- Killing an already-dead lifetime is a weakening in the reverse direction: the killed
+context is below the original (they have the same dead lifetimes). -/
+theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Lifetime} (h : LftDead Γ β) :
+    Ctx.Le (Γ.kill β) Γ := by
+  refine ⟨le_refl _, fun x hlive => ?_⟩
+  by_cases hx : x = β
+  · subst hx; exact h
+  · have : ¬ LftLive Γ x := fun hlv => hlive ⟨hlv, hx⟩
+    exact LftDead.mem this
 
-Proven by strong induction on `sizeOf v₀ + sizeOf v₁ + sizeOf v₂`. We case on the first
-derivation; the loan-dead-left rules peel a loan off the left uniformly, and every other
-rule inverts the second derivation. The universal second-derivation rules (`refl`,
-`mutLoanRight`, `shrLoanRight`) are handled uniformly by reconstructing the first
-derivation, while the head-matching rules compose componentwise. The borrow/bot cross
-cases move a subderivation across lifetime contexts using `Subtype.mono` together with
-`Ctx.Le.kill_self`/`Ctx.Le.kill_le`, and rebuild the compatibility premise with
-`Compat.trans`. -/
-theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀ : Subtype Γ v₀ v₁) (h₁ : Subtype Γ v₁ v₂) : Subtype Γ v₀ v₂ := by
+/-- Shared subtyping is transitive.
+
+Proven by strong induction on `sizeOf v₀ + sizeOf v₁ + sizeOf v₂`. Mirrors the structure of
+`Subtype.trans`: `mutLoanDeadLeft`/`shrLoanLeft` peel a loan off the left; `mutLoanRight`/
+`shrLoanDeadRight` are the universal second-derivation rules; head-matching rules compose
+componentwise. Mutable-loan rules move a subderivation across `Γ.kill _` using `mono`. -/
+theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    (h₀ : SharedSubtype Γ v₀ v₁) (h₁ : SharedSubtype Γ v₁ v₂) : SharedSubtype Γ v₀ v₂ := by
   have key : ∀ n : Nat, ∀ {Γ : LftCtx} {v₀ v₁ v₂ : Value},
-      Subtype Γ v₀ v₁ → Subtype Γ v₁ v₂ → sizeOf v₀ + sizeOf v₁ + sizeOf v₂ < n →
-      Subtype Γ v₀ v₂ := by
+      SharedSubtype Γ v₀ v₁ → SharedSubtype Γ v₁ v₂ →
+      sizeOf v₀ + sizeOf v₁ + sizeOf v₂ < n → SharedSubtype Γ v₀ v₂ := by
     intro n
     induction n with
     | zero => intro _ _ _ _ _ _ hlt; exact absurd hlt (Nat.not_lt_zero _)
@@ -304,306 +378,1046 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
       | refl heq => subst heq; exact h₁
       | mutLoanDeadLeft he0 he1 hdead hs =>
           subst he0; subst he1
-          exact Subtype.mutLoanDeadLeft rfl rfl hdead (ih hs h₁ (by simp at hlt ⊢; omega))
-      | shrLoanDeadLeft he0 he1 hdead hs =>
+          exact SharedSubtype.mutLoanDeadLeft rfl rfl hdead (ih hs h₁ (by simp at hlt ⊢; omega))
+      | shrLoanLeft he0 he1 hs =>
           subst he0; subst he1
-          exact Subtype.shrLoanDeadLeft rfl rfl hdead (ih hs h₁ (by simp at hlt ⊢; omega))
-      | @mutBorrow _ _ _ a b _ _ _ _ he0 he1 hle hp hc =>
+          exact SharedSubtype.shrLoanLeft rfl rfl (ih hs h₁ (by simp at hlt ⊢; omega))
+      | @mutBorrow _ _ _ a b _ _ _ _ he0 he1 hle hcompat hc =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.mutBorrow rfl rfl hle hp hc
-          | mutBorrow he0' he1' hle1 hp1 hc1 =>
+          | refl he => subst he; exact SharedSubtype.mutBorrow rfl rfl hle hcompat hc
+          | mutBorrow he0' he1' hle1 hcompat1 hc1 =>
               injection he0' with eβ ep ec; subst_vars
-              exact Subtype.mutBorrow rfl rfl (LftLe.trans hle1 hle)
-                (ih hp1 hp (by simp at hlt ⊢; omega)) (ih hc hc1 (by simp at hlt ⊢; omega))
-          | mutBorrowBot he0' he1' hcompat1 hs1 =>
+              exact SharedSubtype.mutBorrow rfl rfl (LftLe.trans hle1 hle)
+                (Compat.trans hcompat hcompat1) (ih hc hc1 (by simp at hlt ⊢; omega))
+          | mutToShrBorrow he0' he1' hle1 hc1 =>
               injection he0' with eβ ep ec; subst_vars
-              have hcm := (Subtype.mutBorrow rfl rfl hle hp hc).toCompat
-              have d1 := hc.mono (Ctx.Le.kill_self Γ a)
-              have d2 := hs1.mono (Ctx.Le.kill_le hle)
-              have d3 := ih d1 d2 (by simp at hlt ⊢; omega)
-              have d4 := hp.mono (Ctx.Le.kill_self Γ a)
-              exact Subtype.mutBorrowBot rfl rfl (Compat.trans hcm hcompat1)
-                (ih d3 d4 (by simp at hlt ⊢; omega))
+              exact SharedSubtype.mutToShrBorrow rfl rfl (LftLe.trans hle1 hle)
+                (ih hc hc1 (by simp at hlt ⊢; omega))
+          | mutBorrowBot he0' he1' hcompat1 =>
+              injection he0' with eβ ep ec; subst_vars
+              have hcm := (SharedSubtype.mutBorrow rfl rfl hle hcompat hc).toCompat
+              exact SharedSubtype.mutBorrowBot rfl rfl (Compat.trans hcm hcompat1)
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.mutBorrow rfl rfl hle hp hc) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.mutBorrow rfl rfl hle hcompat hc).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.mutBorrow rfl rfl hle hp hc) hr (by simp at hlt ⊢; omega))
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.mutBorrow rfl rfl hle hcompat hc) hr (by simp at hlt ⊢; omega))
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | @shrBorrow _ _ _ a b _ _ _ _ he0 he1 hle hp hc =>
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @mutToShrBorrow _ _ _ a b _ _ _ he0 he1 hle hc =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.shrBorrow rfl rfl hle hp hc
-          | shrBorrow he0' he1' hle1 hp1 hc1 =>
-              injection he0' with eβ ep ec; subst_vars
-              exact Subtype.shrBorrow rfl rfl (LftLe.trans hle1 hle)
-                (ih hp1 hp (by simp at hlt ⊢; omega)) (ih hc hc1 (by simp at hlt ⊢; omega))
-          | shrBorrowBot he0' he1' hcompat1 hs1 =>
-              injection he0' with eβ ep ec; subst_vars
-              have hcm := (Subtype.shrBorrow rfl rfl hle hp hc).toCompat
-              have d1 := hc.mono (Ctx.Le.kill_self Γ a)
-              have d2 := hs1.mono (Ctx.Le.kill_le hle)
-              exact Subtype.shrBorrowBot rfl rfl (Compat.trans hcm hcompat1)
-                (ih d1 d2 (by simp at hlt ⊢; omega))
+          | refl he => subst he; exact SharedSubtype.mutToShrBorrow rfl rfl hle hc
+          | shrBorrow he0' he1' hle1 hc1 =>
+              injection he0' with eβ ec; subst_vars
+              exact SharedSubtype.mutToShrBorrow rfl rfl (LftLe.trans hle1 hle)
+                (ih hc hc1 (by simp at hlt ⊢; omega))
+          | shrBorrowBot he0' he1' hcompat1 =>
+              injection he0' with eβ ec; subst_vars
+              exact SharedSubtype.mutBorrowBot rfl rfl
+                (Compat.trans (Compat.mutShrBorrow rfl rfl (SharedSubtype.toCompat hc)) hcompat1)
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.shrBorrow rfl rfl hle hp hc) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.mutToShrBorrow rfl rfl hle hc).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.shrBorrow rfl rfl hle hp hc) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.mutToShrBorrow rfl rfl hle hc) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | mutLoan he0 he1 hle hs =>
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @shrBorrow _ _ _ a b _ _ he0 he1 hle hc =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.mutLoan rfl rfl hle hs
+          | refl he => subst he; exact SharedSubtype.shrBorrow rfl rfl hle hc
+          | shrBorrow he0' he1' hle1 hc1 =>
+              injection he0' with eβ ec; subst_vars
+              exact SharedSubtype.shrBorrow rfl rfl (LftLe.trans hle1 hle)
+                (ih hc hc1 (by simp at hlt ⊢; omega))
+          | shrBorrowBot he0' he1' hcompat1 =>
+              injection he0' with eβ ec; subst_vars
+              have hcm := (SharedSubtype.shrBorrow rfl rfl hle hc).toCompat
+              exact SharedSubtype.shrBorrowBot rfl rfl (Compat.trans hcm hcompat1)
+          | mutLoanRight he0' he1' hr =>
+              subst he0'; subst he1'
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.shrBorrow rfl rfl hle hc).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
+              subst he0'; subst he1'
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.shrBorrow rfl rfl hle hc) hr (by simp at hlt ⊢; omega))
+          | mutBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | mutLoan he0' _ _ _ => nomatch he0'
+          | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
+          | box he0' _ _ => nomatch he0'
+          | pair he0' _ _ _ => nomatch he0'
+          | litBot he0' _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @mutLoan _ _ _ a b _ _ he0 he1 hle hs =>
+          subst he0; subst he1
+          cases h₁ with
+          | refl he => subst he; exact SharedSubtype.mutLoan rfl rfl hle hs
           | mutLoan he0' he1' hle1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact Subtype.mutLoan rfl rfl (LftLe.trans hle hle1) (ih hs hs1 (by simp at hlt ⊢; omega))
+              exact SharedSubtype.mutLoan rfl rfl (LftLe.trans hle hle1)
+                (ih (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at hlt ⊢; omega))
           | mutLoanDeadLeft he0' he1' hd1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact Subtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
-                (ih hs hs1 (by simp at hlt ⊢; omega))
+              exact SharedSubtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+                (ih (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at hlt ⊢; omega))
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.mutLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.mutLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.mutLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.mutLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | shrLoan he0 he1 hle hs =>
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @shrLoan _ _ _ a b _ _ he0 he1 hle hs =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.shrLoan rfl rfl hle hs
+          | refl he => subst he; exact SharedSubtype.shrLoan rfl rfl hle hs
           | shrLoan he0' he1' hle1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact Subtype.shrLoan rfl rfl (LftLe.trans hle hle1) (ih hs hs1 (by simp at hlt ⊢; omega))
-          | shrLoanDeadLeft he0' he1' hd1 hs1 =>
-              injection he0' with eα eσ; subst_vars
-              exact Subtype.shrLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+              exact SharedSubtype.shrLoan rfl rfl (LftLe.trans hle1 hle)
                 (ih hs hs1 (by simp at hlt ⊢; omega))
+          | shrToMutLoan he0' he1' hle1 hs1 =>
+              injection he0' with eα eσ; subst_vars
+              exact SharedSubtype.shrLoanLeft rfl rfl
+                (SharedSubtype.mutLoanRight rfl rfl
+                  (ih (hs.mono (Ctx.Le.kill_self Γ _)) hs1 (by simp at hlt ⊢; omega)))
+          | shrLoanLeft he0' he1' hs1 =>
+              injection he0' with eα eσ; subst_vars
+              exact SharedSubtype.shrLoanLeft rfl rfl (ih hs hs1 (by simp at hlt ⊢; omega))
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.shrLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.shrLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.shrLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.shrLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | box he0 he1 hs =>
+      | @shrToMutLoan _ _ _ a b _ _ he0 he1 hle hs =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.box rfl rfl hs
-          | box he0' he1' hs1 =>
-              injection he0' with eσ; subst_vars
-              exact Subtype.box rfl rfl (ih hs hs1 (by simp at hlt ⊢; omega))
+          | refl he => subst he; exact SharedSubtype.shrToMutLoan rfl rfl hle hs
+          | mutLoan he0' he1' hle1 hs1 =>
+              injection he0' with eα eσ; subst_vars
+              exact SharedSubtype.shrToMutLoan rfl rfl (LftLe.trans hle hle1)
+                (ih (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at hlt ⊢; omega))
+          | mutLoanDeadLeft he0' he1' hd1 hs1 =>
+              injection he0' with eα eσ; subst_vars
+              exact SharedSubtype.shrLoanLeft rfl rfl
+                (ih (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at hlt ⊢; omega))
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.box rfl rfl hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.shrToMutLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.box rfl rfl hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.shrToMutLoan rfl rfl hle hs) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
-          | mutLoan he0' _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
+          | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
-          | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | pair he0 he1 hs1 hs2 =>
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @box _ _ _ a b he0 he1 hs =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.pair rfl rfl hs1 hs2
+          | refl he => subst he; exact SharedSubtype.box rfl rfl hs
+          | box he0' he1' hs1 =>
+              injection he0' with eσ; subst_vars
+              exact SharedSubtype.box rfl rfl (ih hs hs1 (by simp at hlt ⊢; omega))
+          | mutLoanRight he0' he1' hr =>
+              subst he0'; subst he1'
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.box rfl rfl hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
+              subst he0'; subst he1'
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.box rfl rfl hs) hr (by simp at hlt ⊢; omega))
+          | mutBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
+          | mutLoan he0' _ _ _ => nomatch he0'
+          | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
+          | pair he0' _ _ _ => nomatch he0'
+          | litBot he0' _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
+          | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @pair _ _ _ a b _ _ he0 he1 hs1 hs2 =>
+          subst he0; subst he1
+          cases h₁ with
+          | refl he => subst he; exact SharedSubtype.pair rfl rfl hs1 hs2
           | pair he0' he1' k1 k2 =>
               injection he0' with ea eb; subst_vars
-              exact Subtype.pair rfl rfl (ih hs1 k1 (by simp at hlt ⊢; omega))
+              exact SharedSubtype.pair rfl rfl (ih hs1 k1 (by simp at hlt ⊢; omega))
                 (ih hs2 k2 (by simp at hlt ⊢; omega))
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.pair rfl rfl hs1 hs2) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.pair rfl rfl hs1 hs2).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.pair rfl rfl hs1 hs2) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.pair rfl rfl hs1 hs2) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
       | litBot he0 he1 hcompat =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.litBot rfl rfl hcompat
+          | refl he => subst he; exact SharedSubtype.litBot rfl rfl hcompat
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.litBot rfl rfl hcompat) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.litBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.litBot rfl rfl hcompat) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.litBot rfl rfl hcompat) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | mutBorrowBot he0 he1 hcompat hs =>
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | mutBorrowBot he0 he1 hcompat =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.mutBorrowBot rfl rfl hcompat hs
+          | refl he => subst he; exact SharedSubtype.mutBorrowBot rfl rfl hcompat
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.mutBorrowBot rfl rfl hcompat hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.mutBorrowBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.mutBorrowBot rfl rfl hcompat hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.mutBorrowBot rfl rfl hcompat) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | shrBorrowBot he0 he1 hcompat hs =>
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | shrBorrowBot he0 he1 hcompat =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.shrBorrowBot rfl rfl hcompat hs
+          | refl he => subst he; exact SharedSubtype.shrBorrowBot rfl rfl hcompat
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.shrBorrowBot rfl rfl hcompat hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.shrBorrowBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.shrBorrowBot rfl rfl hcompat hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.shrBorrowBot rfl rfl hcompat) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | mutLoanRight he0 he1 hs =>
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @mutLoanRight _ _ _ a _ τ_r he0 he1 hs =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.mutLoanRight rfl rfl hs
+          | refl he => subst he; exact SharedSubtype.mutLoanRight rfl rfl hs
           | mutLoan he0' he1' hle1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact Subtype.mutLoanRight rfl rfl (ih hs hs1 (by simp at hlt ⊢; omega))
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at hlt ⊢; omega))
           | mutLoanDeadLeft he0' he1' hd1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact ih hs hs1 (by simp at hlt ⊢; omega)
+              exact ih (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at hlt ⊢; omega)
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.mutLoanRight rfl rfl hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.mutLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.mutLoanRight rfl rfl hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.mutLoanRight rfl rfl hs) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | shrLoan he0' _ _ _ => nomatch he0'
+          | shrToMutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
-          | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
-      | shrLoanRight he0 he1 hs =>
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
+          | shrLoanLeft he0' _ _ => nomatch he0'
+      | @shrLoanDeadRight _ _ _ a _ τ_r he0 he1 hd hs =>
           subst he0; subst he1
           cases h₁ with
-          | refl he => subst he; exact Subtype.shrLoanRight rfl rfl hs
+          | refl he => subst he; exact SharedSubtype.shrLoanDeadRight rfl rfl hd hs
           | shrLoan he0' he1' hle1 hs1 =>
               injection he0' with eα eσ; subst_vars
-              exact Subtype.shrLoanRight rfl rfl (ih hs hs1 (by simp at hlt ⊢; omega))
-          | shrLoanDeadLeft he0' he1' hd1 hs1 =>
+              exact SharedSubtype.shrLoanDeadRight rfl rfl (LftDead.leDead hd hle1)
+                (ih hs hs1 (by simp at hlt ⊢; omega))
+          | shrToMutLoan he0' he1' hle1 hs1 =>
+              injection he0' with eα eσ; subst_vars
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih (hs.mono (Ctx.Le.kill_self Γ _)) hs1 (by simp at hlt ⊢; omega))
+          | shrLoanLeft he0' he1' hs1 =>
               injection he0' with eα eσ; subst_vars
               exact ih hs hs1 (by simp at hlt ⊢; omega)
           | mutLoanRight he0' he1' hr =>
               subst he0'; subst he1'
-              exact Subtype.mutLoanRight rfl rfl
-                (ih (Subtype.shrLoanRight rfl rfl hs) hr (by simp at hlt ⊢; omega))
-          | shrLoanRight he0' he1' hr =>
+              exact SharedSubtype.mutLoanRight rfl rfl
+                (ih ((SharedSubtype.shrLoanDeadRight rfl rfl hd hs).mono (Ctx.Le.kill_self Γ _))
+                  hr (by simp at hlt ⊢; omega))
+          | shrLoanDeadRight he0' he1' hd1 hr =>
               subst he0'; subst he1'
-              exact Subtype.shrLoanRight rfl rfl
-                (ih (Subtype.shrLoanRight rfl rfl hs) hr (by simp at hlt ⊢; omega))
+              exact SharedSubtype.shrLoanDeadRight rfl rfl hd1
+                (ih (SharedSubtype.shrLoanDeadRight rfl rfl hd hs) hr (by simp at hlt ⊢; omega))
           | mutBorrow he0' _ _ _ _ => nomatch he0'
-          | shrBorrow he0' _ _ _ _ => nomatch he0'
+          | mutToShrBorrow he0' _ _ _ => nomatch he0'
+          | shrBorrow he0' _ _ _ => nomatch he0'
           | mutLoan he0' _ _ _ => nomatch he0'
           | box he0' _ _ => nomatch he0'
           | pair he0' _ _ _ => nomatch he0'
           | litBot he0' _ _ => nomatch he0'
-          | mutBorrowBot he0' _ _ _ => nomatch he0'
-          | shrBorrowBot he0' _ _ _ => nomatch he0'
+          | mutBorrowBot he0' _ _ => nomatch he0'
+          | shrBorrowBot he0' _ _ => nomatch he0'
           | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
   exact key (sizeOf v₀ + sizeOf v₁ + sizeOf v₂ + 1) h₀ h₁ (Nat.lt_succ_self _)
 
+/-- Retarget the inner (ghost) type of a bottom on the right of a subtyping. The bottom's
+inner type only appears in the compatibility premise of the bot rules, so it can be swapped
+for any compatible type. The size premise `sizeOf a ≤ sizeOf b` makes the reflexive case
+(`a = .bot b`) impossible, which is what lets the swap go through. -/
+theorem Subtype.retarget {Γ : LftCtx} {a b c : Value}
+    (h : Subtype Γ a (.bot b)) (hcompat : Compat a c) (hsz : sizeOf a ≤ sizeOf b) :
+    Subtype Γ a (.bot c) := by
+  have key : ∀ n : Nat, ∀ {Γ : LftCtx} {a b c : Value},
+      Subtype Γ a (.bot b) → Compat a c → sizeOf a ≤ sizeOf b → sizeOf a < n →
+      Subtype Γ a (.bot c) := by
+    intro n
+    induction n with
+    | zero => intro _ _ _ _ _ _ _ hlt; exact absurd hlt (Nat.not_lt_zero _)
+    | succ n ih =>
+      intro Γ a b c h hcompat hsz hlt
+      cases h with
+      | refl heq => rw [heq] at hsz; simp only [Value.bot.sizeOf_spec] at hsz; omega
+      | litBot he0 _ _ => subst he0; exact Subtype.litBot rfl rfl hcompat
+      | mutBorrowBot he0 _ _ hs1 hs2 =>
+          subst he0; exact Subtype.mutBorrowBot rfl rfl hcompat hs1 hs2
+      | shrBorrowBot he0 _ _ => subst he0; exact Subtype.shrBorrowBot rfl rfl hcompat
+      | @mutLoanDeadLeft _ _ _ α τ _ he0 he1 hd hs =>
+          subst he0; subst he1
+          have hσc : Compat τ c := Compat_iff_shape.mpr (by
+            have hh := Compat_iff_shape.mp hcompat; simp only [Value.shape] at hh; exact hh)
+          exact Subtype.mutLoanDeadLeft rfl rfl hd
+            (ih hs hσc (by simp only [Value.mutLoan.sizeOf_spec] at hsz; omega)
+              (by simp only [Value.mutLoan.sizeOf_spec] at hlt; omega))
+      | @shrLoanDeadLeft _ _ _ α τ _ he0 he1 hd hs =>
+          subst he0; subst he1
+          have hσc : Compat τ c := Compat_iff_shape.mpr (by
+            have hh := Compat_iff_shape.mp hcompat; simp only [Value.shape] at hh; exact hh)
+          exact Subtype.shrLoanDeadLeft rfl rfl hd
+            (ih hs hσc (by simp only [Value.shrLoan.sizeOf_spec] at hsz; omega)
+              (by simp only [Value.shrLoan.sizeOf_spec] at hlt; omega))
+      | mutBorrow _ he1 => exact absurd he1 (by simp)
+      | mutToShrBorrow _ he1 => exact absurd he1 (by simp)
+      | shrBorrow _ he1 => exact absurd he1 (by simp)
+      | mutLoan _ he1 => exact absurd he1 (by simp)
+      | shrLoan _ he1 => exact absurd he1 (by simp)
+      | box _ he1 => exact absurd he1 (by simp)
+      | pair _ he1 => exact absurd he1 (by simp)
+      | mutLoanRight _ he1 => exact absurd he1 (by simp)
+      | shrLoanRight _ he1 => exact absurd he1 (by simp)
+  exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
+
+/-- Subtyping is transitive.
+
+Proven by a nested (lexicographic) induction on `(sizeOf v₁, sizeOf v₀ + sizeOf v₂)`: the
+outer induction shrinks the middle type, the inner one the two ends. We case on the first
+derivation; the loan-dead-left rules peel a loan off the left, the universal
+second-derivation rules (`mutLoanRight`, `shrLoanRight`) are handled uniformly by
+reconstructing the first derivation, and the head-matching rules compose componentwise. The
+borrow/bot cross cases move a subderivation across lifetime contexts using `Subtype.mono`
+together with `Ctx.Le.kill_self`/`Ctx.Le.kill_le`; the bottom cases additionally use
+`forget_mono` (the second conjunct, proved simultaneously). -/
+theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    (h₀ : Subtype Γ v₀ v₁) (h₁ : Subtype Γ v₁ v₂) : Subtype Γ v₀ v₂ := by
+  suffices key : ∀ m : Nat,
+      (∀ {Γ : LftCtx} {a b c : Value}, Subtype Γ a b → Subtype Γ b c →
+        sizeOf b < m → Subtype Γ a c) ∧
+      (∀ {Γ : LftCtx} {a b : Value}, Subtype Γ a b → Subtype Γ b (.bot b) →
+        sizeOf b < m → Subtype Γ a (.bot a)) by
+    exact (key (sizeOf v₁ + 1)).1 h₀ h₁ (Nat.lt_succ_self _)
+  intro m
+  induction m with
+  | zero =>
+      exact ⟨fun _ _ h => absurd h (Nat.not_lt_zero _),
+             fun _ _ h => absurd h (Nat.not_lt_zero _)⟩
+  | succ m ihm =>
+    suffices key2 : ∀ k : Nat,
+        (∀ {Γ : LftCtx} {a b c : Value}, Subtype Γ a b → Subtype Γ b c →
+          sizeOf b < m + 1 → sizeOf a + sizeOf c < k → Subtype Γ a c) ∧
+        (∀ {Γ : LftCtx} {a b : Value}, Subtype Γ a b → Subtype Γ b (.bot b) →
+          sizeOf b < m + 1 → sizeOf a + sizeOf (Value.bot b) < k → Subtype Γ a (.bot a)) by
+      exact ⟨fun {Γ a b c} h0 h1 hb => (key2 (sizeOf a + sizeOf c + 1)).1 h0 h1 hb (Nat.lt_succ_self _),
+             fun {Γ a b} h0 h1 hb => (key2 (sizeOf a + sizeOf (Value.bot b) + 1)).2 h0 h1 hb (Nat.lt_succ_self _)⟩
+    intro k
+    induction k with
+    | zero =>
+        exact ⟨fun _ _ _ h => absurd h (Nat.not_lt_zero _),
+               fun _ _ _ h => absurd h (Nat.not_lt_zero _)⟩
+    | succ k ihk =>
+      have iht : ∀ {Δ : LftCtx} {a b c : Value}, Subtype Δ a b → Subtype Δ b c →
+          (sizeOf b < m ∨ (sizeOf b < m + 1 ∧ sizeOf a + sizeOf c < k)) → Subtype Δ a c := by
+        intro Δ a b c h0 h1 hor
+        rcases hor with h | ⟨hb, hs⟩
+        · exact ihm.1 h0 h1 h
+        · exact ihk.1 h0 h1 hb hs
+      have ihf : ∀ {Δ : LftCtx} {a b : Value}, Subtype Δ a b → Subtype Δ b (.bot b) →
+          (sizeOf b < m ∨ (sizeOf b < m + 1 ∧ sizeOf a + sizeOf (Value.bot b) < k)) →
+          Subtype Δ a (.bot a) := by
+        intro Δ a b h0 h1 hor
+        rcases hor with h | ⟨hb, hs⟩
+        · exact ihm.2 h0 h1 h
+        · exact ihk.2 h0 h1 hb hs
+      refine ⟨?_, ?_⟩
+      · -- transitivity
+        intro Γ a b c h₀ h₁ hbm hsz
+        cases h₀ with
+        | refl heq => subst heq; exact h₁
+        | mutLoanDeadLeft he0 he1 hdead hs =>
+            subst he0; subst he1
+            exact Subtype.mutLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
+        | shrLoanDeadLeft he0 he1 hdead hs =>
+            subst he0; subst he1
+            exact Subtype.shrLoanDeadLeft rfl rfl hdead (iht hs h₁ (by simp at *; omega))
+        | @mutBorrow _ _ _ a b _ _ _ _ he0 he1 hle hp hc =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.mutBorrow rfl rfl hle hp hc
+            | mutBorrow he0' he1' hle1 hp1 hc1 =>
+                injection he0' with eβ ep ec; subst_vars
+                exact Subtype.mutBorrow rfl rfl (LftLe.trans hle1 hle)
+                  (iht hp1 hp (by simp at *; omega)) (iht hc hc1 (by simp at *; omega))
+            | mutToShrBorrow he0' he1' hle1 hcur1 hss1 hp1 hforget1 =>
+                injection he0' with eβ ep ec; subst_vars
+                exact Subtype.mutToShrBorrow rfl rfl (LftLe.trans hle1 hle)
+                  (iht hc hcur1 (by simp at *; omega)) hss1
+                  (iht hc (iht hp1 hp (by simp at *; omega)) (by simp at *; omega))
+                  (ihf (hc.mono (Ctx.Le.kill_self Γ _)) (hforget1.mono (Ctx.Le.kill_le hle))
+                    (by simp at *; omega))
+            | mutBorrowBot he0' he1' hcompat1 hpc1 hbot1 =>
+                injection he0' with eβ ep ec; subst_vars
+                refine Subtype.mutBorrowBot rfl rfl
+                  (Compat.trans (Subtype.mutBorrow rfl rfl hle hp hc).toCompat hcompat1)
+                  (iht (iht (hc.mono (Ctx.Le.kill_self Γ _)) (hpc1.mono (Ctx.Le.kill_le hle))
+                      (by simp at *; omega)) (hp.mono (Ctx.Le.kill_self Γ _))
+                    (by simp at *; omega))
+                  (ihf (hc.mono (Ctx.Le.kill_self Γ _)) (hbot1.mono (Ctx.Le.kill_le hle))
+                    (by simp at *; omega))
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.mutBorrow rfl rfl hle hp hc).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.mutBorrow rfl rfl hle hp hc) hr (by simp at *; omega))
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @mutToShrBorrow _ _ _ a b _ _ _ _ he0 he1 hle hcur hss hp hforget =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.mutToShrBorrow rfl rfl hle hcur hss hp hforget
+            | shrBorrow he0' he1' hle1 hss1 =>
+                injection he0' with eβ ec; subst_vars
+                exact Subtype.mutToShrBorrow rfl rfl (LftLe.trans hle1 hle) hcur
+                  (SharedSubtype.trans hss hss1) hp hforget
+            | shrBorrowBot he0' he1' hcompat1 =>
+                injection he0' with eβ ec; subst_vars
+                exact Subtype.mutBorrowBot rfl rfl
+                  (Compat.trans (Subtype.mutToShrBorrow rfl rfl hle hcur hss hp hforget).toCompat hcompat1)
+                  (hp.mono (Ctx.Le.kill_self Γ _)) hforget
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.mutToShrBorrow rfl rfl hle hcur hss hp hforget).mono
+                    (Ctx.Le.kill_self Γ _)) hr (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.mutToShrBorrow rfl rfl hle hcur hss hp hforget) hr
+                    (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @shrBorrow _ _ _ a b _ _ he0 he1 hle hss =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.shrBorrow rfl rfl hle hss
+            | shrBorrow he0' he1' hle1 hss1 =>
+                injection he0' with eβ ec; subst_vars
+                exact Subtype.shrBorrow rfl rfl (LftLe.trans hle1 hle) (SharedSubtype.trans hss hss1)
+            | shrBorrowBot he0' he1' hcompat1 =>
+                injection he0' with eβ ec; subst_vars
+                exact Subtype.shrBorrowBot rfl rfl
+                  (Compat.trans (Subtype.shrBorrow rfl rfl hle hss).toCompat hcompat1)
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.shrBorrow rfl rfl hle hss).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.shrBorrow rfl rfl hle hss) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @mutLoan _ _ _ a b _ _ he0 he1 hle hs =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.mutLoan rfl rfl hle hs
+            | mutLoan he0' he1' hle1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.mutLoan rfl rfl (LftLe.trans hle hle1)
+                  (iht (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at *; omega))
+            | mutLoanDeadLeft he0' he1' hd1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+                  (iht (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at *; omega))
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.mutLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.mutLoan rfl rfl hle hs) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @shrLoan _ _ _ a b _ _ he0 he1 hle hs =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.shrLoan rfl rfl hle hs
+            | shrLoan he0' he1' hle1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.shrLoan rfl rfl (LftLe.trans hle hle1)
+                  (iht hs hs1 (by simp at *; omega))
+            | shrLoanDeadLeft he0' he1' hd1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.shrLoanDeadLeft rfl rfl (LftDead.leDead hd1 hle)
+                  (iht hs hs1 (by simp at *; omega))
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.shrLoan rfl rfl hle hs).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.shrLoan rfl rfl hle hs) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @box _ _ _ a b he0 he1 hs =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.box rfl rfl hs
+            | box he0' he1' hs1 =>
+                injection he0' with eσ; subst_vars
+                exact Subtype.box rfl rfl (iht hs hs1 (by simp at *; omega))
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.box rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.box rfl rfl hs) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @pair _ _ _ a b _ _ he0 he1 hs1 hs2 =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.pair rfl rfl hs1 hs2
+            | pair he0' he1' k1 k2 =>
+                injection he0' with ea eb; subst_vars
+                exact Subtype.pair rfl rfl (iht hs1 k1 (by simp at *; omega))
+                  (iht hs2 k2 (by simp at *; omega))
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.pair rfl rfl hs1 hs2).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.pair rfl rfl hs1 hs2) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | litBot he0 he1 hcompat =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.litBot rfl rfl hcompat
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.litBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.litBot rfl rfl hcompat) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | mutBorrowBot he0 he1 hcompat hpc hbot =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.mutBorrowBot rfl rfl hcompat hpc hbot
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.mutBorrowBot rfl rfl hcompat hpc hbot).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.mutBorrowBot rfl rfl hcompat hpc hbot) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | shrBorrowBot he0 he1 hcompat =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.shrBorrowBot rfl rfl hcompat
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.shrBorrowBot rfl rfl hcompat).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.shrBorrowBot rfl rfl hcompat) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @mutLoanRight _ _ _ a _ τ_r he0 he1 hs =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.mutLoanRight rfl rfl hs
+            | mutLoan he0' he1' hle1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht (hs.mono (Ctx.Le.kill_le hle1)) hs1 (by simp at *; omega))
+            | mutLoanDeadLeft he0' he1' hd1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact iht (hs.mono (Ctx.Le.kill_dead hd1)) hs1 (by simp at *; omega)
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.mutLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.mutLoanRight rfl rfl hs) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | shrLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | shrLoanDeadLeft he0' _ _ _ => nomatch he0'
+        | @shrLoanRight _ _ _ a _ τ_r he0 he1 hs =>
+            subst he0; subst he1
+            cases h₁ with
+            | refl he => subst he; exact Subtype.shrLoanRight rfl rfl hs
+            | shrLoan he0' he1' hle1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact Subtype.shrLoanRight rfl rfl (iht hs hs1 (by simp at *; omega))
+            | shrLoanDeadLeft he0' he1' hd1 hs1 =>
+                injection he0' with eα eσ; subst_vars
+                exact iht hs hs1 (by simp at *; omega)
+            | mutLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.mutLoanRight rfl rfl
+                  (iht ((Subtype.shrLoanRight rfl rfl hs).mono (Ctx.Le.kill_self Γ _)) hr
+                    (by simp at *; omega))
+            | shrLoanRight he0' he1' hr =>
+                subst he0'; subst he1'
+                exact Subtype.shrLoanRight rfl rfl
+                  (iht (Subtype.shrLoanRight rfl rfl hs) hr (by simp at *; omega))
+            | mutBorrow he0' _ _ _ _ => nomatch he0'
+            | mutToShrBorrow he0' _ _ _ _ _ _ => nomatch he0'
+            | shrBorrow he0' _ _ _ => nomatch he0'
+            | mutLoan he0' _ _ _ => nomatch he0'
+            | box he0' _ _ => nomatch he0'
+            | pair he0' _ _ _ => nomatch he0'
+            | litBot he0' _ _ => nomatch he0'
+            | mutBorrowBot he0' _ _ _ _ => nomatch he0'
+            | shrBorrowBot he0' _ _ => nomatch he0'
+            | mutLoanDeadLeft he0' _ _ _ => nomatch he0'
+      · -- forgettability monotonicity
+        intro Γ a b hab hb hbm hsz
+        cases hab with
+        | refl heq => subst heq; exact hb
+        | @mutLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
+            subst he0; subst he1
+            have hself := ihf hs hb (by simp at *; omega)
+            exact Subtype.mutLoanDeadLeft rfl rfl hd
+              (Subtype.retarget hself (Compat.symm (Compat.mutLoan rfl Compat.refl)) (le_refl _))
+        | @shrLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
+            subst he0; subst he1
+            have hself := ihf hs hb (by simp at *; omega)
+            exact Subtype.shrLoanDeadLeft rfl rfl hd
+              (Subtype.retarget hself (Compat.symm (Compat.shrLoan rfl Compat.refl)) (le_refl _))
+        | @mutBorrow _ _ _ α β _ _ _ _ he0 he1 hle hp hc =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow _ he1' _ _ _ => exact absurd he1' (by simp)
+            | mutToShrBorrow _ he1' _ _ _ _ _ => exact absurd he1' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' he1' hcompatB hpcB hbotB =>
+                injection he0' with eβ ep ec; subst_vars
+                exact Subtype.mutBorrowBot rfl rfl Compat.refl
+                  (iht (iht (hc.mono (Ctx.Le.kill_self Γ _)) (hpcB.mono (Ctx.Le.kill_le hle))
+                      (by simp at *; omega)) (hp.mono (Ctx.Le.kill_self Γ _))
+                    (by simp at *; omega))
+                  (ihf (hc.mono (Ctx.Le.kill_self Γ _)) (hbotB.mono (Ctx.Le.kill_le hle))
+                    (by simp at *; omega))
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | @mutToShrBorrow _ _ _ α β _ _ _ _ he0 he1 hle hcur hss hp hforget =>
+            subst he0; subst he1
+            exact Subtype.mutBorrowBot rfl rfl Compat.refl (hp.mono (Ctx.Le.kill_self Γ _)) hforget
+        | @shrBorrow _ _ _ α β _ _ he0 he1 hle hss =>
+            subst he0; subst he1
+            exact Subtype.shrBorrowBot rfl rfl Compat.refl
+        | @mutLoan _ _ _ α β _ _ he0 he1 hle hs =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan _ he1' _ _ => exact absurd he1' (by simp)
+            | shrLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' he1' hdB hsB =>
+                injection he0' with eβ eσ; subst_vars
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.mutLoan.sizeOf_spec])
+                have h2 := ihf (hs.mono (Ctx.Le.kill_dead hdB)) h1 (by simp at *; omega)
+                exact Subtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
+                  (Subtype.retarget h2 (Compat.symm (Compat.mutLoan rfl Compat.refl)) (le_refl _))
+            | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | @shrLoan _ _ _ α β _ _ he0 he1 hle hs =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoan _ he1' _ _ => exact absurd he1' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoanDeadLeft he0' he1' hdB hsB =>
+                injection he0' with eβ eσ; subst_vars
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.shrLoan.sizeOf_spec])
+                have h2 := ihf hs h1 (by simp at *; omega)
+                exact Subtype.shrLoanDeadLeft rfl rfl (LftDead.leDead hdB hle)
+                  (Subtype.retarget h2 (Compat.symm (Compat.shrLoan rfl Compat.refl)) (le_refl _))
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | litBot he0 he1 hcompat =>
+            subst he0; exact Subtype.litBot rfl rfl Compat.refl
+        | mutBorrowBot he0 he1 hcompat hpc hbot =>
+            subst he0; exact Subtype.mutBorrowBot rfl rfl Compat.refl hpc hbot
+        | shrBorrowBot he0 he1 hcompat =>
+            subst he0; exact Subtype.shrBorrowBot rfl rfl Compat.refl
+        | @box _ _ _ σ σ' he0 he1 hs =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | box _ he1' _ => exact absurd he1' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | @pair _ _ _ σ₁ σ₂ σ₁' σ₂' he0 he1 hs1 hs2 =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair _ he1' _ _ => exact absurd he1' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | @mutLoanRight _ _ _ α _ b_inner he0 he1 hs =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan _ he1' _ _ => exact absurd he1' (by simp)
+            | shrLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' he1' hdB hsB =>
+                injection he0' with eβ eσ; subst_vars
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.mutLoan.sizeOf_spec])
+                exact ihf (hs.mono (Ctx.Le.kill_dead hdB)) h1 (by simp at *; omega)
+            | shrLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
+        | @shrLoanRight _ _ _ α _ b_inner he0 he1 hs =>
+            subst he0; subst he1
+            cases hb with
+            | refl heq => exact absurd heq (by simp)
+            | mutBorrow he0' _ _ _ _ => exact absurd he0' (by simp)
+            | mutToShrBorrow he0' _ _ _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)
+            | mutLoan he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoan _ he1' _ _ => exact absurd he1' (by simp)
+            | box he0' _ _ => exact absurd he0' (by simp)
+            | pair he0' _ _ _ => exact absurd he0' (by simp)
+            | litBot he0' _ _ => exact absurd he0' (by simp)
+            | mutBorrowBot he0' _ _ _ _ => exact absurd he0' (by simp)
+            | shrBorrowBot he0' _ _ => exact absurd he0' (by simp)
+            | mutLoanDeadLeft he0' _ _ _ => exact absurd he0' (by simp)
+            | shrLoanDeadLeft he0' he1' hdB hsB =>
+                injection he0' with eβ eσ; subst_vars
+                have h1 := Subtype.retarget hsB Compat.refl (by simp [Value.shrLoan.sizeOf_spec])
+                exact ihf hs h1 (by simp at *; omega)
+            | mutLoanRight _ he1' _ => exact absurd he1' (by simp)
+            | shrLoanRight _ he1' _ => exact absurd he1' (by simp)
 end BorrowCheck.BC
