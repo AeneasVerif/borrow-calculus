@@ -128,14 +128,14 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Move],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
+      $#jplace($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
       $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jaccess($Omega$, $p$, $#kread$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
+      $#jplace($Omega$, $p$, $#kread$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,

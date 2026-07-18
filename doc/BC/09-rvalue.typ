@@ -52,7 +52,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      $#jaccess($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
       $#jcompat($tau_p$, $tau_c$)$,
       $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
@@ -61,7 +61,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      $#jaccess($Omega$, $p$, $#kshared($emptyset$)$, $tau$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kshared($emptyset$)$, $tau$, $pi$)$,
       $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
       $Gamma tack.r tau ssubtype tau_"c"$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
@@ -70,7 +70,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kshared($alpha$)$, $tau$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kshared($alpha$)$, $tau$, $pi$)$,
       $Gamma tack.r alpha >= beta$,
       $Gamma tack.r tau ssubtype tau_"c"$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
@@ -78,7 +78,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     /*grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau_c$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $tau_c$, $pi$)$,
       $#strip_shared_loans($tau_c$) = #strip_shared_loans($tau'_c$)$,
       $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau_c$]$, $Omega'$)$,
@@ -87,7 +87,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
-      $#jaccess($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau_c$]$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $#tshrl[$alpha$][$tau_c$]$, $pi$)$,
       $#strip_shared_loans($tau_c$) = #strip_shared_loans($tau'_c$)$,
       $Gamma tack.r alpha >= beta$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau'_c$][$tau'_c$]$, $Omega$)$,

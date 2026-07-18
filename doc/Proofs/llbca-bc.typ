@@ -109,6 +109,7 @@ Env.wellFormed Gamma Omega :=
    Gamma |- v' <&= tau_b) /\
   -- Bottom:
   (forall pi v, |- Omega[pi] = bot_v(v) => Gamma |- v <= bot(v.toBC))
+  -- TODO: conversion shared/mut: if the optional type is there, check we are inside a shared borrow
 
 -- The invariant we preserve during execution, etc.
 Env.wellFormedStrict Gamma Omega :=

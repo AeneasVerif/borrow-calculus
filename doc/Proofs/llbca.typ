@@ -10,10 +10,13 @@ $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below 
 #let avrl(l, v) = $#kw("RL") #l thin #v$
 #let avrb(l) = $#kw("RB") #l$
 #let avsl(l, a, v, t) = $#kw("SL") #l thin #a thin #v thin #t$
-#let avsb(l, a, tp, tc) = $#kw("SB") #l thin #a thin (#tp | #tc)$
+#let avsb(l, p, a, tc) = $#kw("SB") #l thin #p thin #a thin #tc$
 #let avbox(v) = $#kw("Box") #v$
 #let avcons(v) = $#kw("Cons") (#v)$
 #let avbot(t) = $bot(#t)$
+
+/// Access projection on value: Î© âŠ¢ v[P] â‡’^k v', Î 
+#let jplaceval(omega, pi, ty, projs, k, ty2, path) = $#omega, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
 
 *Values:*
 $
@@ -24,7 +27,7 @@ $
     & #avml($ell$, $alpha$, $tau$) && "mutable loan" \
     & #avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avsl($ell$, $alpha$, $v$, $tau$) && "shared loan" \
-    & #avsb($ell$, $alpha$, $tau_"promise"$, $tau_"cur"$) && "shared borrow" \
+    & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow" \
     & #avrl($ell$, $v$) && "reserved loan" \
     & #avrb($ell$) && "reserved borrow" \
     & #avbox($v$) && "box" \
@@ -40,63 +43,10 @@ where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
 #let vboolneg(v) = $#box[#raw("bool_neg")$(#v)$]$
 #let vu32add(v1, v2) = $#box[#raw("u32_add")$(#v1, #v2)$]$
 
-== Access (read/write)
+== Path Access
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared($ell^?$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans (`ML â„“ Î± Ï„`) contain only a type annotation (not a value): they cannot be projected into.
-
-#todo[shared borrows/loans]
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Access-Base],
-      $Omega[x] = v quad #jaccessty($v$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccess($Omega$, $(x, P)$, $k$, $v'$, $(x, Pi)$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-Base],
-      $$,
-      $#jaccessty($v$, $#pempty$, $k$, $v$, $#pempty$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-Deref-Box],
-      $#jaccessty($v$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($#avbox($v$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-Deref-MutableBorrow],
-      $#jaccessty($v_"cur"$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($#avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
-    ) $,
-    /*$ #nrule(
-      name: [AccessProj-Deref-SharedBorrow],
-      $#jaccessty($v_"cur"$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jaccessty($#avsb($ell$, $alpha$, $v_"promise"$, $v_"cur"$)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-SharedLoan],
-      $P != #pempty quad #jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jaccessty($#avsl($ell$, $alpha$, $v$, $tau$)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
-    ) $,*/
-    $ #nrule(
-      name: [AccessProj-Field-Tuple],
-      $#jaccessty($v_i$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($(#ov($v$))$, $.i :: P$, $k$, $v'$, $.i :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-Field-Cons],
-      $#jaccessty($v_f$, $P$, $k$, $v'$, $Pi$)$,
-      $#jaccessty($#avcons(ov($v$))$, $.f :: P$, $k$, $v'$, $.f :: Pi$)$,
-    ) $,
-  ),
-  caption: [$"LLBC"^alpha$ access rules],
-)
-
-#v(1em)
 
 #figure(
   grid(
@@ -120,23 +70,13 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     ) $,
     $ #nrule(
       name: [Read-MutableBorrow],
-      $#jreadty($v_"cur"$, $Pi$, $v'$)$,
-      $#jreadty($#avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$)$, $* :: Pi$, $v'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-SharedBorrow],
-      $#jreadty($v_"cur"$, $Pi$, $v'$)$,
-      $#jreadty($#avsb($ell$, $alpha$, $v_"promise"$, $v_"cur"$)$, $* :: Pi$, $v'$)$,
+      $#jreadty($v_c$, $Pi$, $v'$)$,
+      $#jreadty($(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($v$, $Pi$, $v'$)$,
       $#jreadty($#avsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-ReservedLoan],
-      $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($#avrl($ell$, $v$)$, $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -149,7 +89,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       $#jreadty($#avcons(ov($v$))$, $.f :: Pi$, $v'$)$,
     ) $,
   ),
-  caption: [$"LLBC"^alpha$ read rules],
+  caption: [#llbca path read rules],
 )
 
 #v(1em)
@@ -173,27 +113,22 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Write-DerefBox],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($#avbox($v$)$, $* :: Pi$, $v_n$, $#avbox($v'$)$)$,
+      $#jwritety($(#avbox($v$))$, $* :: Pi$, $v_n$, $#avbox($v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-MutableBorrow],
       $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
-      $#jwritety($#avmb($ell$, $alpha$, $tau_p$, $v_"cur"$)$, $* :: Pi$, $v_n$, $#avmb($ell$, $alpha$, $tau_p$, $v'_"cur"$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-SharedBorrow],
-      $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
-      $#jwritety($#avsb($ell$, $alpha$, $v_p$, $v_"cur"$)$, $* :: Pi$, $v_n$, $#avsb($ell$, $alpha$, $v_p$, $v'_"cur"$)$)$,
+      $#jwritety($(#avmb($ell$, $alpha$, $tau_p$, $v_"cur"$))$, $* :: Pi$, $v_n$, $#avmb($ell$, $alpha$, $tau_p$, $v'_"cur"$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($#avsl($ell$, $alpha$, $v$, $tau$)$, $#ploan :: Pi$, $v_n$, $#avsl($ell$, $alpha$, $v'$, $tau$)$)$,
+      $#jwritety($(#avsl($ell$, $alpha$, $v$, $tau$))$, $#ploan :: Pi$, $v_n$, $#avsl($ell$, $alpha$, $v'$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Write-ReservedLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($#avrl($ell$, $v$)$, $#ploan :: Pi$, $v_n$, $#avrl($ell$, $v'$)$)$,
+      $#jwritety($(#avrl($ell$, $v$))$, $#ploan :: Pi$, $v_n$, $#avrl($ell$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],
@@ -206,7 +141,79 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       $#jwritety($#avcons(ov($v$))$, $.f :: Pi$, $v_n$, $#avcons($v_0, ..., v', ..., v_m$)$)$,
     ) $,
   ),
-  caption: [$"LLBC"^alpha$ write rules],
+  caption: [$"LLBC"^alpha$ path write rules],
+)
+
+= Place Evaluation
+
+In #llbca, similarly to LLBC, when dereferencing shared borrows we might have to jump to a shared loan elsewhere in the environment.
+For this reason, the judgement that evaluates projections over a value are parameterized by an environment and a path prefix (to the left of the $tack.r$).
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Place-Base],
+      $Omega[x] = v quad #jplaceval($Omega$, $(x, [])$, $v$, $P$, $k$, $v'$, $pi$)$,
+      $#jplace($Omega$, $(x, P)$, $k$, $v'$, $pi$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Base],
+      $k in {kmut, kread, kshared(emptyset)}$,
+      $#jplaceval($Omega$, $pi$, $v$, $#pempty$, $k$, $v$, $pi$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-Box],
+      $#jplaceval($Omega$, $pi pconcat [*]$, $v$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplacety($(#tbox($v$))$, $* :: P$, $k$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-MutableBorrow],
+      $#jplaceval($Omega$, $pi pconcat [*]$, $v_c$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplacety($(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$, $* :: P$, $k$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Read-SharedBorrow],
+      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kread$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kread$, $v'$, $pi''$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Read-SharedLoan],
+      $k != kmut quad #jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$, $tau$))$, $P$, $k$, $v'$, $pi$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-SharedBorrow],
+      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kshared($gamma$)$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kshared($gamma$)$, $v'$, $pi''$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Select-SharedBorrow],
+      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kread$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kshared($alpha$)$, $v'$, $pi''$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Select-SharedLoan],
+      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#kshared($emptyset$)$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$, $tau$))$, $P$, $#kshared($alpha$)$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Field-Tuple],
+      $#jplaceval($Omega$, $pi pconcat [.i]$, $v_i$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#ov($v_i$))$, $.i :: P$, $k$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Field-Cons],
+      $#jplaceval($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#tcons($#ov($v_f$)$))$, $.f :: P$, $k$, $v'$, $pi'$)$,
+    ) $,
+  ),
+  caption: [#llbca place evaluation rules],
 )
 
 == Conversion from #llbca to BC
@@ -246,7 +253,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [ToBc-SharedBorrow],
       $$,
-      $#jtobc($#avsb($ell$, $alpha$, $tau_p$, $tau_c$)$, $#tshrbOld($alpha$, $tau_p$, $tau_c$)$)$,
+      $#jtobc($#avsb($ell$, $P$, $alpha$, $tau$)$, $#tshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-ReservedLoan],
@@ -310,16 +317,16 @@ $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r ta
       $forall i. quad jcompat(v_i, v'_i)$,
       $jcompat((#ov($v$)), (#ov($v'$)))$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [Compat-MutableBorrow],
       $jcompat(v_1, v'_1)$,
       $jcompat(#avmb($ell$, $alpha$, $tau_1$, $v_1$), #avmb($ell$, $beta$, $tau'_1$, $v'_1$))$,
-    ) $,
-    $ #nrule(
+    ) $,*/
+    /*$ #nrule(
       name: [Compat-SharedBorrow],
       $jcompat(v_1, v'_1)$,
       $jcompat(#avsb($ell$, $alpha$, $tau_1$, $tau_2$), #avsb($ell$, $beta$, $tau'_1$, $tau'_2$))$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Compat-Box],
       $jcompat(v, v')$,
@@ -371,7 +378,7 @@ $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r ta
       $forall i. quad jcompat(v_i, v'_i)$,
       $jcompat((#ov($v$)), (#ov($v'$)))$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [Compat-MutableBorrow],
       $jcompat(v_1, v'_1)$,
       $jcompat(#avmb($ell$, $alpha$, $tau_1$, $v_1$), #avmb($ell$, $beta$, $tau'_1$, $v'_1$))$,
@@ -380,7 +387,7 @@ $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r ta
       name: [Compat-SharedBorrow],
       $jcompat(v_1, v'_1)$,
       $jcompat(#avsb($ell$, $alpha$, $tau_1$, $tau_2$), #avsb($ell$, $beta$, $tau'_1$, $tau'_2$))$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Compat-Box],
       $jcompat(v, v')$,
@@ -432,7 +439,7 @@ Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau
       $Gamma tack.r v <= tau$,
     ) $,
     [],
-    $ #nrule(
+    /*$ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r v_c <= tau_c$,
       $Gamma tack.r #avmb($ell$, $alpha$, $tau_p$, $v_c$) <= #tmutb($beta$, $tau'_p$, $tau_c$)$,
@@ -441,7 +448,7 @@ Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau
       name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r tau_c <= tau'_c$,
       $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #tshrbOld($beta$, $tau'_p$, $tau'_c$)$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
@@ -467,7 +474,7 @@ Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau
       $jcompat(v_"lit", tau_b)$,
       $Gamma tack.r v_"lit" <= #avbot($tau_#kw("b")$)$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [Subtype-MutableBorrow-Bot],
       $jcompat(#avmb($ell$, $alpha$, $tau_p$, $v_c$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r v_c <= tau_p$,
       $Gamma tack.r #avmb($ell$, $alpha$, $tau_p$, $v_c$) <= #avbot($tau_#kw("b")$)$,
@@ -476,7 +483,7 @@ Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau
       name: [Subtype-SharedBorrow-Bot],
       $jcompat(#avsb($ell$, $alpha$, $tau_p$, $tau_c$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_c <= tau_p$,
       $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #avbot($tau_#kw("b")$)$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau <= tau'$,

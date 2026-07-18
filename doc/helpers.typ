@@ -288,10 +288,10 @@
 #let jwritety(type, path, value, result) = $tack.r #type [#path] arrow.l #value = #result$
 
 /// Access place: Ω ⊢ p ⇒^k τ, π
-#let jaccess(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
+#let jplace(omega, place, k, ty, path) = $#omega tack.r #place =>^#k #ty, #path$
 
 /// Access projection on type: ⊢ τ[P] ⇒^k τ', Π
-#let jaccessty(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k #ty2, #path$
+#let jplacety(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k #ty2, #path$
 
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(gamma, omega, e, ty, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
