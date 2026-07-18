@@ -56,7 +56,7 @@ jobs:
           fi
 
           gh release upload "${TAG_NAME}" \
-            BC.pdf \
-            BC-rules.pdf \
-            Proofs.pdf \
+            doc/BC.pdf \
+            doc/BC-rules.pdf \
+            doc/Proofs.pdf \
             --clobber
