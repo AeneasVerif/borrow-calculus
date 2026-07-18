@@ -36,6 +36,8 @@ end(x);
 // x : bot
 ```
 
+#todo[No need for recursion in compatibility when comparing pointers (i.e., box, borrows)?]
+
 #figure(
   grid(
     columns: 2,
@@ -58,19 +60,19 @@ end(x);
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
-      $jcompat(tau_1, tau'_1)$,
+      $jcompat(tau_2, tau'_2)$,
       $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tmutb($beta$, $tau'_1$, $tau'_2$))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-MutableSharedBorrow],
+      $jcompat(tau_2, tau')$,
+      $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tshrb($beta$, $tau'$))$,
     ) $,
     $ #nrule(
       name: [Compat-SharedBorrow],
       $jcompat(tau, tau')$,
       $jcompat(#tshrb($alpha$, $tau$), #tshrb($beta$, $tau'$))$,
     ) $,
-    /*$ #nrule(
-      name: [Compat-SharedBorrow],
-      $jcompat(tau_1, tau'_1)$,
-      $jcompat(#tshrb($alpha$, $tau_1$, $tau_2$), #tshrb($beta$, $tau'_1$, $tau'_2$))$,
-    ) $,*/
     $ #nrule(
       name: [Compat-Box],
       $jcompat(tau, tau')$,
@@ -101,7 +103,6 @@ end(x);
       $forall i. quad jcompat(tau_i, tau'_i)$,
       $jcompat(#tcons($#ov($tau$)$), #tcons($#ov($tau'$)$))$,
     ) $,
-    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
@@ -113,6 +114,4 @@ end(x);
   caption: [Compatibility rules],
 )
 
-#remark[Rule Compat-MutableBorrow only constrains the promised type. This is on purpose.]
-
-#todo[a loan is compatible with a non-loan value (and vice-versa)]
+#remark[Rule Compat-MutableBorrow only constrains the current type. This is on purpose. Similarly, a mutable borrow is compatible with a shared borrow (Compat-MutableSharedBorrow): in terms of memory layout, both are pointers.]
