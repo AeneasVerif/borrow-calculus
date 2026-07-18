@@ -426,6 +426,8 @@ x = 1;
 
 == Assignments: forgettable judgement <sec-example-forgettable>
 
+#todo[Actually we don't need a special judgement! We can define $tau$ as forgettable in $ Gamma$ as: $Gamma tack.r tau <= bot$. I removed the corresponding definition from the formalism, but I still need to update the examples.]
+
 Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints into the context (or rather: it requires the proper lifetime constraints to be in the context):
 
 ```rust

@@ -51,7 +51,7 @@ The rules are:
 
 #v(1em)
 
-The following judgement assesses whether a lifetime is dead or not, as well as comparison in the presence of dead lifetimes. A lifetime is considered dead if it is marked as dead or outlives a dead lifetime. Note that we are not allowed to kill a lifetime (i.e., transform a lifetime context from $Gamma union {alpha}$ to $Gamma union {ldead(alpha)}$) if it is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), so one might think that a rule like #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is useless; we actually need it for the #link(<sec-forgettable>)[_forgettable_] judgement.
+The following judgement assesses whether a lifetime is dead or not, as well as comparison in the presence of dead lifetimes. A lifetime is considered dead if it is marked as dead or outlives a dead lifetime. Note that we are not allowed to kill a lifetime (i.e., transform a lifetime context from $Gamma union {alpha}$ to $Gamma union {ldead(alpha)}$) if it is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), so one might think that a rule like #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is useless; we actually need it when checking that a type is a subtype of $bot$ (i.e., forgettable).
 
 #figure(
   grid(
