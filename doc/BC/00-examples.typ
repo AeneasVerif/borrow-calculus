@@ -92,7 +92,7 @@ drop(x);
 // p2 points to an invalid value!
 ```
 
-Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrb(alpha, tau, tau)$).
+Similarly to mutable borrows, we will omit the promised value when the promised and current values are equal (e.g., $stshrb(alpha, tau)$ instead of $tshrbOld(alpha, tau, tau)$).
 
 #info[
 Same as with mutable borrows: removing support for self-referential types removes the need for promised types.

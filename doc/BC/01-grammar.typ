@@ -8,7 +8,7 @@ $
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
-    & #tshrb($alpha$, $tau_"promise"$, $tau_"actual"$) && "shared borrow" \
+    & #tshrb($alpha$, $tau$) && "shared borrow" \
     & #tresb_old($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
@@ -24,6 +24,8 @@ $
   #lerased "erased lifetime" \
   #lstatic "static lifetime"
 $
+
+#todo[I updated the shared borrows: there is no promised type anymore]
 
 #todo[add bottom and reserved (for reserved: we will have reserved borrows and reserved loans, that are guarded by a lifetime). Also: update the evaluation of operands (no reserved borrow/loan is allowed in the rhs). Also: not allowed to overwrite a reserved loan.]
 

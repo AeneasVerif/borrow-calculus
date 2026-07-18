@@ -58,7 +58,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
-    grid.cell(colspan: 2,
+    /*grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jaccess($Omega$, $p$, $#kimmut$, $tau_c$, $pi$)$,
@@ -74,7 +74,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
       $#strip_shared_loans($tau_c$) = #strip_shared_loans($tau'_c$)$,
       $Gamma tack.r alpha >= beta$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau'_c$][$tau'_c$]$, $Omega$)$,
-    ) $),
+    ) $),*/
     $ #nrule(
       name: [Rv-BoolNeg],
       $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,

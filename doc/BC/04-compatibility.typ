@@ -63,9 +63,14 @@ end(x);
     ) $,
     $ #nrule(
       name: [Compat-SharedBorrow],
+      $jcompat(tau, tau')$,
+      $jcompat(#tshrb($alpha$, $tau$), #tshrb($beta$, $tau'$))$,
+    ) $,
+    /*$ #nrule(
+      name: [Compat-SharedBorrow],
       $jcompat(tau_1, tau'_1)$,
       $jcompat(#tshrb($alpha$, $tau_1$, $tau_2$), #tshrb($beta$, $tau'_1$, $tau'_2$))$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Compat-Box],
       $jcompat(tau, tau')$,
@@ -108,6 +113,6 @@ end(x);
   caption: [Compatibility rules],
 )
 
-#remark[Rule Compat-MutableBorrow and Compat-SharedBorrow only constrain the promised type. This is on purpose.]
+#remark[Rule Compat-MutableBorrow only constrains the promised type. This is on purpose.]
 
 #todo[a loan is compatible with a non-loan value (and vice-versa)]

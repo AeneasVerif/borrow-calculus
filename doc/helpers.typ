@@ -89,7 +89,10 @@
 #let stshrb(l, t) = $\&#l thin #t$
 
 /// Shared borrow with promise/actual: &α (τ_promise | τ_actual)
-#let tshrb(l, promise, actual) = $\&#l (#promise | #actual)$
+#let tshrbOld(l, promise, actual) = $\&#l (#promise | #actual)$
+
+/// Shared borrow
+#let tshrb(l, t) = $\&#l thin #t$
 
 /// Reserved borrow (old version): &α res τ
 #let tresb_old(l, t) = $\&#l #kw("res") #t$
@@ -142,6 +145,11 @@
 /// Subtyping
 #let subtype = $<=$
 #let tequiv = $equiv$
+
+/// Shared subtyping
+#let ssubtype = $<=^\&$
+#let ssupertype = $>=^\&$
+#let jssubtype(gamma, t1, t2) = $gamma tack.r #t1 ssubtype #t2$
 
 // ── Statements (s) ──────────────────────────────────────────────────────────
 // s ::= ...
@@ -223,7 +231,8 @@
 
 // ── Capabilities (k) ─────────────────────────────────────────────────────────
 #let kmut = $#kw("mut")$
-#let kimmut = $#kw("immut")$
+#let kread = $#kw("read")$
+#let kshared(l) = $#kw("shared") (#l)$
 
 // ── Modifiers ───────────────────────────────────────────────────────────────
 #let mcopy = kw("copy")

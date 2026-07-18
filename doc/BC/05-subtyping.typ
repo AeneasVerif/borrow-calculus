@@ -46,6 +46,125 @@ assert!(*p1 == 0); // !
 ```
 ]
 
+#todo[We need to think more about shared subtyping of mutable borrows: we can actually relax the rules (we can ignore the promised type).]
+#todo[Convert mutable borrows to shared borrows, and vice-versa (in the latter case: if we're behind a shared borrow).
+A mutable borrow behind a shared borrow essentially behaves like a shared borrow. In particular, the presence of the shared borrow allows us to completely forget about the promised type - this is fine, because the corresponding mutable borrow should exist somewhere and enforce the lifetime constraints we need.
+]
+
+#info[No need for primitive rules to convert shared loans to mutable loans: they are derivable from the rules below.]
+
+Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constraints about the shared loans.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SharedSubtype-Refl],
+      $$,
+      $Gamma tack.r tau ssubtype tau$,
+    ) $,
+    [],
+    $ #nrule(
+      name: [SharedSubtype-MutableBorrow],
+      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"cur"$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableToSharedBorrow],
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) ssubtype #tshrb($beta$, $tau'_"cur"$)$,
+    ) $,
+    /*$ #nrule(
+      name: [SharedSubtype-SharedToMutableBorrow],
+      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau_"c" quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
+      $Gamma tack.r #tshrb($alpha$, $tau_"cur"$) ssubtype #tmutb($beta$, $tau_"p"$, $tau'_"cur"$)$,
+    ) $,*/
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow],
+      $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
+      $Gamma tack.r #tshrb($alpha$, $tau$) ssubtype #tshrb($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableLoan],
+      $Gamma tack.r alpha <= beta quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) ssubtype #tmutl($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedLoan],
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) ssubtype #tshrl($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedToMutableLoan],
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) ssubtype #tmutl($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Box],
+      $Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tbox($tau$) ssubtype #tbox($tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Tuple],
+      $forall i. quad Gamma tack.r tau_i ssubtype tau'_i$,
+      $Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Literal-Bot],
+      $jcompat(tau_"lit", tau_#kw("b"))$,
+      $Gamma tack.r tau_"lit" ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Bot],
+      $jcompat(#tmutb($alpha$, $tau$, $tau'$), tau_#kw("b"))$,
+      $Gamma tack.r #tmutb($alpha$, $tau$, $tau'$) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Bot],
+      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b"))$,
+      $Gamma tack.r #stshrb($alpha$, $tau$) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableLoan-Dead-Left],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) ssubtype tau'$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedLoan-Left],
+      $Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) ssubtype tau'$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableLoan-Right],
+      $Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r tau ssubtype #tmutl($alpha$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedLoan-Dead-Right],
+      $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r tau ssubtype #tshrl($alpha$, $tau'$)$,
+    ) $,
+    /*$ #nrule(
+      name: [SharedSubtype-ReservedBorrow-Bot],
+      $$,
+      $Gamma tack.r #tresb_old($l$, $tau$) ssubtype #stbot$,
+    ) $,*/
+    $ #nrule(
+      name: [SharedSubtype-Adt],
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
+      $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] ssubtype #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Cons],
+      $forall i. quad Gamma tack.r tau_i ssubtype tau_i'$,
+      $Gamma tack.r #tcons($#ov($tau$)$) ssubtype #tcons($#ov($tau'$)$)$,
+    ) $,
+  ),
+  caption: [Shared subtyping rules (definition)],
+)
+
 #figure(
   grid(
     columns: 2,
@@ -60,16 +179,26 @@ assert!(*p1 == 0); // !
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau_'"cur"$)$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau'_"cur"$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableToSharedBorrow],
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"cur" ssubtype tau'_"cur"$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tshrb($beta$, $tau'_"cur"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
+      $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
+      $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
+    ) $,
+    /*$ #nrule(
+      name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad tack.r tau_"cur" <= tau'_"cur"$,
       $Gamma tack.r #tshrb($alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r alpha <= beta quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -122,11 +251,11 @@ assert!(*p1 == 0); // !
       $Gamma tack.r tau <= tau'$,
       $Gamma tack.r tau <= #tshrl($alpha$, $tau'$)$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [Subtype-ReservedBorrow-Bot],
       $$,
       $Gamma tack.r #tresb_old($l$, $tau$) <= #stbot$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [Subtype-Adt],
       $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,

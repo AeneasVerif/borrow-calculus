@@ -35,8 +35,10 @@ where $ell$ is a unique loan identifier.
 
 == Access (read/write)
 
-Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut}$.
+Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared($ell^?$)}$.
 The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be projected into.
+
+#todo[shared borrows/loans]
 
 #figure(
   grid(
@@ -63,7 +65,7 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be proj
       $#jaccessty($v$, $P$, $k$, $v'$, $Pi$)$,
       $#jaccessty($#vmb($ell$, $v$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
       $#jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
       $#jaccessty($(#kw("SB") ell thin v)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
@@ -72,7 +74,7 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be proj
       name: [AccessProj-SharedLoan],
       $P != #pempty quad #jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
       $#jaccessty($#vsl($ell$, $v$)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [AccessProj-Field-Tuple],
       $#jaccessty($v_i$, $P$, $k$, $v'$, $Pi$)$,

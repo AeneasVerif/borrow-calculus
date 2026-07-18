@@ -21,7 +21,7 @@ We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copyable-SharedBorrow],
       $$,
-      $#pcopyable($#tshrb($alpha$, $tau_p$, $tau_c$)$)$,
+      $#pcopyable($#tshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Tuple],
@@ -52,7 +52,7 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     $ #nrule(
       name: [Copy-SharedBorrow],
       $$,
-      $#jcopy($#tshrb[$alpha$][$tau_p$][$tau_c$]$, $#tshrb[$alpha$][$tau_p$][$tau_c$]$)$,
+      $#jcopy($#tshrb[$alpha$][$tau$]$, $#tshrb[$alpha$][$tau$]$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
@@ -135,7 +135,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jaccess($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
+      $#jaccess($Omega$, $p$, $#kread$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,

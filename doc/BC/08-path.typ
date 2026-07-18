@@ -65,8 +65,8 @@ These are defined via auxiliary projection judgements on types.
     ) $,
     $ #nrule(
       name: [Read-SharedBorrow],
-      $#jreadty($tau_c$, $Pi$, $tau'$)$,
-      $#jreadty($(#tshrb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$)$,
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tshrb[$alpha$][$tau$])$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -122,8 +122,8 @@ These are defined via auxiliary projection judgements on types.
     ) $,
     $ #nrule(
       name: [Write-SharedBorrow],
-      $#jwritety($tau_c$, $Pi$, $tau_n$, $tau'_c$)$,
-      $#jwritety($(#tshrb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha$][$tau_p$][$tau'_c$]$)$,
+      $#jwritety($tau$, $Pi$, $tau_n$, $tau$)$,
+      $#jwritety($(#tshrb[$alpha$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],

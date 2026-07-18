@@ -42,8 +42,10 @@ where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
 
 == Access (read/write)
 
-Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut}$.
+Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared($ell^?$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans (`ML â„“ Î± Ï„`) contain only a type annotation (not a value): they cannot be projected into.
+
+#todo[shared borrows/loans]
 
 #figure(
   grid(
@@ -70,7 +72,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       $#jaccessty($v_"cur"$, $P$, $k$, $v'$, $Pi$)$,
       $#jaccessty($#avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
-    $ #nrule(
+    /*$ #nrule(
       name: [AccessProj-Deref-SharedBorrow],
       $#jaccessty($v_"cur"$, $P$, $#kimmut$, $v'$, $Pi$)$,
       $#jaccessty($#avsb($ell$, $alpha$, $v_"promise"$, $v_"cur"$)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
@@ -79,7 +81,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       name: [AccessProj-SharedLoan],
       $P != #pempty quad #jaccessty($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
       $#jaccessty($#avsl($ell$, $alpha$, $v$, $tau$)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
-    ) $,
+    ) $,*/
     $ #nrule(
       name: [AccessProj-Field-Tuple],
       $#jaccessty($v_i$, $P$, $k$, $v'$, $Pi$)$,
@@ -244,7 +246,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [ToBc-SharedBorrow],
       $$,
-      $#jtobc($#avsb($ell$, $alpha$, $tau_p$, $tau_c$)$, $#tshrb($alpha$, $tau_p$, $tau_c$)$)$,
+      $#jtobc($#avsb($ell$, $alpha$, $tau_p$, $tau_c$)$, $#tshrbOld($alpha$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-ReservedLoan],
@@ -438,7 +440,7 @@ Subtyping is between an #llbca value and a BC type, e.g.: $Gamma tack.r v <= tau
     $ #nrule(
       name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_p >= tau'_p quad Gamma tack.r tau_c <= tau'_c$,
-      $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
+      $Gamma tack.r #avsb($ell$, $alpha$, $tau_p$, $tau_c$) <= #tshrbOld($beta$, $tau'_p$, $tau'_c$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
