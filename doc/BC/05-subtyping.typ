@@ -60,7 +60,7 @@ assert!(*p1 == 0); // !
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"cur" <= tau'_"cur"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau_'"cur"$)$,
+      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"cur"$) <= #tmutb($beta$, $tau'_"p"$, $tau'_"cur"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
