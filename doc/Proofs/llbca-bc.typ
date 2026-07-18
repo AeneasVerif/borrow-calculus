@@ -55,11 +55,7 @@ LftCtx.wellFormed Gamma :=
 relatedMutb Gamma alpha tau beta tau_p tau_c tau_s? :=
   Gamma |- tau_p <= tau /\ tau_c ~ tau_p /\
   Gamma |- beta <= alpha /\
-  Gamma |- beta /\
-  -- Optional tau_s "shared typed" in case we use the mutable borrow as a shared borrow
-  match tau_s? with
-  | None => True
-  | Some tau_s => Gamma |- tau_c <= tau_p /\ Gamma |- tau_c <&= tau_s
+  Gamma |- beta
 ```
 
 ```
@@ -83,13 +79,13 @@ Env.wellFormed Gamma Omega :=
   forall x -> v binding in Omega, wellTyped v /\
   -- Relation between mutable loans and borrows
   (forall pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau =>
-   exists pi_b beta tau_p tau_c tau_s? v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v tau_s? /\
+   exists pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v /\
    disjoint pi_l pi_b /\
-   relatedMutb Gamma alpha tau beta tau_p tau_c tau_s?) /\
-  (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v tau_s? =>
+   relatedMutb Gamma alpha tau beta tau_p tau_c) /\
+  (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v =>
    exists pi_l l alpha tau, |- Omega[pi_l] = ML l alpha tau /\
    disjoint pi_l pi_b /\
-   relatedMutb Gamma alpha tau beta tau_p tau_c tau_s?) /\
+   relatedMutb Gamma alpha tau beta tau_p tau_c) /\
    -- For every borrow, promise type and current type are compatible
    (forall pi_b beta tau_p tau_c v, |- Omega[pi_b] = MB l beta (tau_p|tau_c) v => |- tau_p ~ tau_c)
    -- All lifetimes used are live
@@ -107,52 +103,54 @@ Env.wellFormed Gamma Omega :=
    Gamma |- alpha <= beta /\
    |- v[proj] = v' /\
    Gamma |- v' <&= tau_b) /\
-  -- Bottom:
-  (forall pi v, |- Omega[pi] = bot_v(v) => Gamma |- v <= bot(v.toBC))
-  -- TODO: conversion shared/mut: if the optional type is there, check we are inside a shared borrow
+  -- TODO: unicity of shared loans
 
--- The invariant we preserve during execution, etc.
-Env.wellFormedStrict Gamma Omega :=
-  Env.wellFormed Gamma Omega /\
-  -- Bindings
-  no anonymous binding in Omega -- (cf mechanisation)
 
 LftCtx.wellFormed Gamma :=
   (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta)
 ```
 
-== Operands
+== Operands & rvalues
+
+TODO: remove anonymous bindings from the BC environments. Only keep them in the LLBCA environments.
 
 We define wellFormed (v, Omega) as: `wellFormed (_ -> v, Omega)` (that is: the well-formedness of a pair (value, env) is defined as the well formedness of the environment extended with an anonymous binding).
 
-Move lemma:
+
+*Subtyping between an LLBCA and a BC environments:*
+Define: `Gamma |- Omega_llbca <= Omega_bc`.
+This works by comparing the bindings in the environments. An anonymous binding `_ -> v` in the LLBCA env must satisfy (there is no anonymous binding in the LLBC environment): `Gamma |- v <= bot`. Named bindings `x -> v in Omega_llbca` and `x -> tau in Omega_bc` must satisfy: `Gamma |- v <= tau`.
+The bindings must follow the same order:
 ```
-Env.wellFormedStrict Gamma Omega =>
-Omega |- move p down (v, Omega') =>
-wellFormed (v, Omega') /\
-no anonymous bindings in Omega'
+Gamma |- v <= bot
+Gamma |- Omega_llbc <= Omega_bc
+==============
+Gamma |- _ -> v, Omega_llbc <= Omega_bc
+
+Gamma |- v <= tau
+Gamma |- Omega_llbc <= Omega_bc
+==============
+Gamma |- x -> v, Omega_llbc <= x -> tau, Omega_bc
 ```
 
-Borrow lemma:
-```
-Env.wellFormedStrict Gamma Omega =>
-Omega |- &mut p down (v, Omega') =>
-wellFormed (v, Omega') /\
-no anonymous bindings in Omega'
-```
 
-== Rvalues
+*Operand & rvalue lemma:*
+We want to prove an operand evaluation lemma (this is a forward simulation lemma):
+```lean
+Env.wellFormed Gamma Omega_l =>
+Gamma |- Omega_l <= Omega_r => --
+Omega_r |- op down (tau, Omega'_r) => -- BC evaluation rule
+exists Omega'_l v, Omega_l |- op down (v, Omega'_l) => --  LLBCA evaluation rule
+wellFormed (v, Omega'_l) /\
+Gamma |- Omega'_l <= Omega'_r /\
+Gamma |- v <= tau
+```
+Start by proving one lemma per case (copy, move, etc.).
 
-Assign lemma:
-```
-Env.wellFormed (v, Omega) =>
-no anonymous bindings in Omega =>
-Omega |- p =>mut tau_dest, pi_dest =>
-assignable(tau_dest) =>
-Gamma |- tau_dest <= bot(tau_dest) =>
-Omega[pi_dest] <- pi_dest = Omega' =>
-Env.wellFormedStrict Gamma Omega'
-```
+Also prove a similar simulation lemma for rvalue evaluation. Same: prove one lemma per case (mutable borrow, shared borrow, etc.).
+
+Once done, prove a simulation lemma for assignment.
+
 
 == Reorg
 

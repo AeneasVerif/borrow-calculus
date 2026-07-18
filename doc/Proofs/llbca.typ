@@ -27,7 +27,7 @@ $
     & #avml($ell$, $alpha$, $tau$) && "mutable loan" \
     & #avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avsl($ell$, $alpha$, $v$, $tau$) && "shared loan" \
-    & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow" \
+    & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow (note that p is a list of *field* projections and *box* derefences)" \
     & #avrl($ell$, $v$) && "reserved loan" \
     & #avrb($ell$) && "reserved borrow" \
     & #avbox($v$) && "box" \
@@ -36,6 +36,7 @@ $
 $
 
 where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
+Note that shared borrows point to a shared loan (uniquely identified by $ell$), and inside this shared loan a sub-value identified by the list of field projections $p$ (note that this path is limited to field projections and box dereferences: it doesn't allow borrow dereferences).
 
 #let vcur(l) = $#box[#raw("cur")$(#l)$]$
 #let vty(v) = $#box[#raw("type_of")$(#v)$]$
@@ -289,7 +290,7 @@ For this reason, the judgement that evaluates projections over a value are param
 *Definition (compatibility between #llbca values):*\
 $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($tau$, $tau'$)$.
 
-*Definition (typing of an #llbca value as a BC type):*\
+*Definition ((sub-)typing of an #llbca value as a BC type):*\
 $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r tau_v <= tau$.
 
 
