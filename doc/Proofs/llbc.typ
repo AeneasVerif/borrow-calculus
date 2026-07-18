@@ -35,7 +35,7 @@ where $ell$ is a unique loan identifier.
 
 == Access (read/write)
 
-Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared($ell^?$)}$.
+Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #krshared($ell^?$)}$.
 The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be projected into.
 
 #todo[shared borrows/loans]

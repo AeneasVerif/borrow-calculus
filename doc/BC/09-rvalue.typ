@@ -61,7 +61,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      $#jplace($Omega$, $p$, $#kshared($emptyset$)$, $tau$, $pi$)$,
+      $#jplace($Omega$, $p$, $#krshared($emptyset$)$, $tau$, $pi$)$,
       $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
       $Gamma tack.r tau ssubtype tau_"c"$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
@@ -70,7 +70,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
-      $#jplace($Omega$, $p$, $#kshared($alpha$)$, $tau$, $pi$)$,
+      $#jplace($Omega$, $p$, $#kshared$, $tau$, $pi$)$,
       $Gamma tack.r alpha >= beta$,
       $Gamma tack.r tau ssubtype tau_"c"$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,

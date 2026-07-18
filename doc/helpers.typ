@@ -232,7 +232,8 @@
 // ── Capabilities (k) ─────────────────────────────────────────────────────────
 #let kmut = $#kw("mut")$
 #let kread = $#kw("read")$
-#let kshared(l) = $#kw("shared") (#l)$
+#let kshared = $\&$
+#let krshared(a) = $\&*(#a)$ // shared reborrow
 
 // ── Modifiers ───────────────────────────────────────────────────────────────
 #let mcopy = kw("copy")

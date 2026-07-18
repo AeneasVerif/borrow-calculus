@@ -46,7 +46,7 @@ Note that shared borrows point to a shared loan (uniquely identified by $ell$), 
 
 == Path Access
 
-Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared($ell^?$)}$.
+Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared, #krshared($ell^?$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans (`ML ℓ α τ`) contain only a type annotation (not a value): they cannot be projected into.
 
 #figure(
@@ -176,32 +176,26 @@ For this reason, the judgement that evaluates projections over a value are param
       $#jplacety($(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$, $* :: P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Read-SharedBorrow],
-      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
-      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kread$, $v'$, $pi''$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kread$, $v'$, $pi''$)$,
+      name: [PlaceProj-Deref-SharedBorrow],
+      $k in {kread,krshared(beta^?)} quad #jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $k$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $k$, $v'$, $pi''$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Read-SharedLoan],
+      name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi$)$,
       $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$, $tau$))$, $P$, $k$, $v'$, $pi$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Deref-SharedBorrow],
-      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
-      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kshared($gamma$)$, $v'$, $pi''$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kshared($gamma$)$, $v'$, $pi''$)$,
-    ) $,
-    $ #nrule(
       name: [PlaceProj-Select-SharedBorrow],
       $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$, $tau_l$)$)$,
-      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#kread$, $v'$, $pi''$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#kshared($alpha$)$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $#krshared($emptyset$)$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#krshared($alpha$)$, $v'$, $pi''$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Select-SharedLoan],
-      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#kshared($emptyset$)$, $v'$, $pi'$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$, $tau$))$, $P$, $#kshared($alpha$)$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#krshared($emptyset$)$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$, $tau$))$, $P$, $#krshared($alpha$)$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],

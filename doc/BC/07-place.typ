@@ -4,12 +4,12 @@
 
 #todo[Shared re-borrows are now handled differently from the rest: to properly handle reborrows and avoid introducing useless shared loans, we keep track of the shared loan for which we want to introduce a reborrow, if there is.]
 
-The evaluation of a place is controled by a capability $k in {#kmut, #kread, #kshared($alpha^?$)}$.
+The evaluation of a place is controled by a capability $k in {#kmut, #kread, #kshared, #krshared($alpha^?$)}$. We use $kmut$ for mutable access (write, move, or mutable borrow), $#kread$ for read access (copies), $kshared$ for shared borrows that do not perform reborrows, and $#krshared($alpha^?$)$ for shared reborrows.
 The place evaluation judgement $#jplace($Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
 It is defined in terms of an auxiliary _projection evaluation_ judgement $#jplacety($tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
 accessed type $tau'$ and path projections $Pi$.
-We can dive into shared borrows only with the #kread and #kshared($alpha^?$) capabilities.
-Shared loans are transparent: when the capability is not #kmut (i.e. it is #kread or #kshared($alpha^?$)), we silently enter the loan (recording $#ploan$ in $Pi$).
+We can dive into shared borrows only with the #kread and #krshared($alpha^?$) capabilities.
+Shared loans are transparent: when the capability is not #kmut (i.e. it is #kread or #krshared($alpha^?$)), we silently enter the loan (recording $#ploan$ in $Pi$).
 Mutable loans block evaluation entirely.
 We can only project fields of constructors (not of a non-expanded ADT).
 
@@ -25,7 +25,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
-      $k in {kmut, kread, kshared(emptyset)}$,
+      $k in {kmut, kread, kshared, krshared(emptyset)}$,
       $#jplacety($tau$, $#pempty$, $k$, $tau$, $#pempty$)$,
     ) $,
     $ #nrule(
@@ -39,29 +39,24 @@ We can only project fields of constructors (not of a non-expanded ADT).
       $#jplacety($(#tmutb[$rho$][$tau_p$][$tau_c$])$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Read-SharedBorrow],
-      $#jplacety($tau$, $P$, $#kread$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrb[$alpha$][$tau$])$, $* :: P$, $#kread$, $tau'$, $* :: Pi$)$,
+      name: [PlaceProj-Deref-SharedBorrow],
+      $k in {kread,krshared(beta^?)} quad #jplacety($tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacety($(#tshrb[$alpha$][$tau$])$, $* :: P$, $k$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Read-SharedLoan],
+      name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplacety($tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacety($#tshrl[$rho$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [PlaceProj-Deref-SharedBorrow],
-      $#jplacety($tau$, $P$, $#kshared($alpha$)$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrb[$beta$][$tau$])$, $* :: P$, $#kshared($alpha$)$, $tau'$, $* :: Pi$)$,
-    ) $,
-    $ #nrule(
       name: [PlaceProj-Select-SharedBorrow],
-      $#jplacety($tau$, $P$, $#kread$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrb[$alpha$][$tau$])$, $* :: P$, $#kshared($alpha$)$, $tau'$, $* :: Pi$)$,
+      $#jplacety($tau$, $P$, $#krshared($emptyset$)$, $tau'$, $Pi$)$,
+      $#jplacety($(#tshrb[$alpha$][$tau$])$, $* :: P$, $#krshared($alpha$)$, $tau'$, $* :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Select-SharedLoan],
-      $#jplacety($tau$, $P$, $#kshared($emptyset$)$, $tau'$, $Pi$)$,
-      $#jplacety($#tshrl[$alpha$][$tau$]$, $P$, $#kshared($alpha$)$, $tau'$, $#ploan :: Pi$)$,
+      $#jplacety($tau$, $P$, $#krshared($emptyset$)$, $tau'$, $Pi$)$,
+      $#jplacety($#tshrl[$alpha$][$tau$]$, $P$, $#krshared($alpha$)$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
