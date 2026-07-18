@@ -94,7 +94,8 @@ Env.wellFormed Gamma Omega :=
    (forall pi l apha v tau_p tau_c pi' alpha' v' tau'_p tau'_c,
     |- Omega[pi] = MB l alpha v (tau_p|tau_c) => |- Omega[pi'] = MB l alpha' v' (tau'_p|tau'_c) =>
     pi' = pi)
-   -- TODO: for now we forbid the existence of shared borrows/shared loans (easy to specify with a recursive predicate)
+   -- TODO: subtyping of mutable borrows as shared borrows
+   -- TODO: shared borrows
 
 -- The invariant we preserve during execution, etc.
 Env.wellFormedStrict Gamma Omega :=

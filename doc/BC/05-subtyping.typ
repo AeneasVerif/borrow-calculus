@@ -228,7 +228,7 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow-Bot],
-      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau' <= tau$,
+      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b"))$,
       $Gamma tack.r #stshrb($alpha$, $tau$) <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
