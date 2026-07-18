@@ -58,6 +58,23 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Fresh],
+      $#jaccess($Omega$, $p$, $#kshared($emptyset$)$, $tau$, $pi$)$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
+      $Gamma tack.r tau ssubtype tau_"c"$,
+      $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_"c"$]$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Loaned],
+      $#jaccess($Omega$, $p$, $#kshared($alpha$)$, $tau$, $pi$)$,
+      $Gamma tack.r alpha >= beta$,
+      $Gamma tack.r tau ssubtype tau_"c"$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+    ) $),
     /*grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
