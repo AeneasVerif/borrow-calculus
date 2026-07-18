@@ -22,7 +22,7 @@
 #include "BC/05-subtyping.typ"
 #include "BC/06-equivalence.typ"
 #include "BC/07-forgettable.typ"
-#include "BC/08-access.typ"
+#include "BC/08-path.typ"
 #include "BC/09-place.typ"
 #include "BC/10-operand.typ"
 #include "BC/11-rvalue.typ"
