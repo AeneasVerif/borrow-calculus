@@ -49,6 +49,9 @@ theorem operand_sim {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand} {τ : BC.Val
          borrow is not; so the held-value stack needs its own relation, separate from
          `EnvSubtype`. Left as a documented open obligation (do NOT derive a bare
          `Env.WellFormed Γ Ω_l1` — it does not hold). See `Operand/OpTuple.lean`. -/
+      -- TODO: yes I think we will need to use intermediate anonymous bindings. Peraps we
+      -- can define an alternative `Env.WellFormed` predicate that also takes as input a list of
+      -- values corresponding to intermediate computations.
       sorry
 
 end BorrowCheck.LLBCA
