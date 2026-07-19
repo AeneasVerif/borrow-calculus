@@ -14,6 +14,7 @@
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.AccessSim
 import BorrowCheck.LLBCA.Proofs.Sim.WriteCongr
+import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
@@ -192,45 +193,6 @@ theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
     (hsub : BC.Subtype Γ τ_v τ) :
     HasType Γ (.bot τ_v) (.bot τ) :=
   ⟨.bot τ_v, ToBC.bot rfl rfl, BC.Subtype.botBot rfl rfl (BC.Subtype.toCompat hsub)⟩
-
-/-- Moving a value out — writing `⊥` at its path and holding it as a fresh anonymous binding —
-    preserves the well-formedness invariant.
-
-    STATUS: documented `sorry`. This is the deepest remaining invariant-preservation obligation of
-    the whole simulation. Strategy (read-preserving relocation): classify every
-    `EnvRead (consAnon v Ω') π r` by `π`'s position:
-
-    1. **Position 0** (the held `v`), path `Q`: `EnvRead (consAnon v Ω') ⟨0,Q⟩ r ↔
-       EnvRead Ω ⟨i, Pi ++ Q⟩ r`, via `EnvRead.append`/`split` composed with
-       `EnvRead Ω ⟨i,Pi⟩ v` (from `hpl`). *Clean.*
-    2. **Position `j+1`, `j ≠ i`**: `Ω'.bindings[j] = Ω.bindings[j]`, so
-       `EnvRead (consAnon v Ω') ⟨j+1,R⟩ r ↔ EnvRead Ω ⟨j,R⟩ r`. *Clean* (`consAnon_envRead_succ`
-       + `EnvWrite.read_disjoint` for the disjoint position).
-    3. **Position `i+1`** (the vacated slot `Ω'[i]`), path `R`: split on `R` vs `Pi`:
-       - `R` disjoint from `Pi`: unchanged (`EnvWrite.read_disjoint`).
-       - `Pi ⊑ R`: the read enters `⊥(τ_v)`, which is loan-free and not itself loan-like ⇒ no
-         loan/borrow read arises here (discharges the `ml/mb/sb/sl` fields by contradiction).
-       - `R ⊏ Pi` (**hard case**): the node at `R` is `Ω[i]`'s node with `⊥(τ_v)` substituted
-         deeper. Under `.mut` the only loan-like node this can be is a **mutable borrow** (the
-         path descends `deref`s of boxes and mutable borrows only — never shared loans/borrows,
-         cf. `Access.enterSharedLoan`'s `k ≠ .mut`). So `r = .mutBorrow ℓ β τ_p v_cur'` with
-         `v_cur' = v_cur[⊥(τ_v)/·]`, **same header** `(ℓ,β,τ_p)`. The `mbToMl`/`mbUnique`/
-         `borrowPromiseCompat` obligations transfer because: (a) the loan id `ℓ` and matching
-         mutLoan are unchanged (relocate via cases 1/2); (b) `relatedMutb`/`Compat τ_p τ_c'` is
-         preserved by a **`ToBC`/`Compat` congruence under ⊥-substitution**: since `ToBC v τ_v`
-         (`hto`) is exactly the current type at the substituted position, replacing `v` by
-         `⊥(τ_v)` (whose `ToBC` is `⊥(τ_v)`) keeps compatibility with `τ_p` by `Compat.bot_left`.
-
-    Remaining to mechanize: the case-3 relocation read-correspondence for the written binding, and
-    the ⊥-substitution `ToBC`/`Compat`/`relatedMutb` congruence lemma (case 3, `R ⊏ Pi`). Cases 1,
-    2, and the `Pi ⊑ R` sub-case of 3 are routine (reuse `EnvWrite.read_disjoint`,
-    `consAnon_envRead_*`, `EnvRead.append`/`split`). Generalizes `boxShift`/`wf_tail_loanFree`. -/
-theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value} {i : Nat}
-    {Pi : PathElems} {τ_v : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hpl : Place Ω p .mut v ⟨i, Pi⟩)
-    (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot τ_v) Ω') :
-    WellFormedVal Γ v Ω' := by
-  sorry
 
 /-! ### Env-subtyping preservation under parallel writes -/
 
