@@ -38,6 +38,21 @@
 #let tbox(t) = $#kw("Box") thin #t$
 #let tbot(t) = $bot\(#t\)$
 
+// ── LLBC^α value forms (loan-tagged) ─────────────────────────────────────────
+#let avlit(lv) = $#lv$
+#let lvbool(b) = $#b$
+#let lvu32(n) = $#n$
+#let lvi32(n) = $#n$
+#let avml(l, a, t) = $#kw("ML") thin #l thin #a thin #t$
+#let avmb(l, a, tp, vc) = $#kw("MB") thin #l thin #a thin \(#tp | #vc\)$
+#let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
+#let avsb(l, p, a, tc) = $#kw("SB") thin #l thin #p thin #a thin #tc$
+#let pconcat(a, b) = $#a + +#h(0.05em) #b$
+#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
+#let jplaceval(o, pi, ty, projs, k, ty2, path) = $#o, #pi tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
+#let efresh(o, l) = $#l thin #kw("fresh")$
+#let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
+
 // ── Capabilities ─────────────────────────────────────────────────────────────
 #let kmut = kw("mut")
 #let kread = kw("read")

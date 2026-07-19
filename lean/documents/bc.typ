@@ -1,7 +1,10 @@
 #import "helpers.typ": *
 #set page(paper: "a4", margin: 1.2cm)
 #set figure(gap: 1.5em)
+#set heading(numbering: "1.")
 #show figure: set block(breakable: true)
+
+= Borrow Calculus (BC)
 
 #figure(
 [
@@ -55,122 +58,6 @@
   )
 ],
   caption: [Dead lifetime rules],
-)
-
-#v(2em)
-
-#figure(
-[
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Read-Base],
-      $#elookup($Omega$, $π."pos"$) = tau quad #jreadty($tau$, $π."projs"$, $tau'$)$,
-      $#jenvread($Omega$, $π$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-Empty],
-      $$,
-      $#jreadty($tau$, $#nil$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-DerefBox],
-      $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tbox($tau$))$, $#pderef :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-MutableBorrow],
-      $#jreadty($tau_(c)$, $Pi$, $tau'$)$,
-      $#jreadty($(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $#pderef :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-MutableLoan],
-      $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tmutl($alpha$, $tau$))$, $#ploan :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-SharedBorrow],
-      $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tshrb($alpha$, $tau$))$, $#pderef :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-SharedLoan],
-      $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tshrl($alpha$, $tau$))$, $#ploan :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-FieldFst],
-      $#jreadty($tau_(1)$, $Pi$, $tau'$)$,
-      $#jreadty($(#tpair($tau_(1)$, $tau_(2)$))$, $#pfst :: Pi$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-FieldSnd],
-      $#jreadty($tau_(2)$, $Pi$, $tau'$)$,
-      $#jreadty($(#tpair($tau_(1)$, $tau_(2)$))$, $#psnd :: Pi$, $tau'$)$,
-    ) $,
-  )
-],
-  caption: [Path read rules],
-)
-
-#v(2em)
-
-#figure(
-[
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Write-Base],
-      $#elookup($Omega$, $π."pos"$) = tau quad #jwritety($tau$, $π."projs"$, $tau_(n)$, $tau'$)$,
-      $#jenvwrite($Omega$, $π$, $tau_(n)$, $(#eupdate($Omega$, $π."pos"$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-Empty],
-      $$,
-      $#jwritety($tau$, $#nil$, $tau_(n)$, $tau_(n)$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-DerefBox],
-      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
-      $#jwritety($(#tbox($tau$))$, $#pderef :: Pi$, $tau_(n)$, $(#tbox($tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-MutableBorrow],
-      $#jwritety($tau_(c)$, $Pi$, $tau_(n)$, $tau'_(c)$)$,
-      $#jwritety($(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $#pderef :: Pi$, $tau_(n)$, $(#tmutb($alpha$, $tau_(p)$, $tau'_(c)$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-MutableLoan],
-      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
-      $#jwritety($(#tmutl($alpha$, $tau$))$, $#ploan :: Pi$, $tau_(n)$, $(#tmutl($alpha$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-SharedBorrow],
-      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
-      $#jwritety($(#tshrb($alpha$, $tau$))$, $#pderef :: Pi$, $tau_(n)$, $(#tshrb($alpha$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-SharedLoan],
-      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
-      $#jwritety($(#tshrl($alpha$, $tau$))$, $#ploan :: Pi$, $tau_(n)$, $(#tshrl($alpha$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-FieldFst],
-      $#jwritety($tau_(1)$, $Pi$, $tau_(n)$, $tau₁'$)$,
-      $#jwritety($(#tpair($tau_(1)$, $tau_(2)$))$, $#pfst :: Pi$, $tau_(n)$, $(#tpair($tau₁'$, $tau_(2)$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-FieldSnd],
-      $#jwritety($tau_(2)$, $Pi$, $tau_(n)$, $tau₂'$)$,
-      $#jwritety($(#tpair($tau_(1)$, $tau_(2)$))$, $#psnd :: Pi$, $tau_(n)$, $(#tpair($tau_(1)$, $tau₂'$))$)$,
-    ) $,
-  )
-],
-  caption: [Path write rules],
 )
 
 #v(2em)
@@ -426,6 +313,122 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [Read-Base],
+      $#elookup($Omega$, $π."pos"$) = tau quad #jreadty($tau$, $π."projs"$, $tau'$)$,
+      $#jenvread($Omega$, $π$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Empty],
+      $$,
+      $#jreadty($tau$, $#nil$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-DerefBox],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tbox($tau$))$, $#pderef :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-MutableBorrow],
+      $#jreadty($tau_(c)$, $Pi$, $tau'$)$,
+      $#jreadty($(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $#pderef :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-MutableLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tmutl($alpha$, $tau$))$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-SharedBorrow],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tshrb($alpha$, $tau$))$, $#pderef :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-SharedLoan],
+      $#jreadty($tau$, $Pi$, $tau'$)$,
+      $#jreadty($(#tshrl($alpha$, $tau$))$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-FieldFst],
+      $#jreadty($tau_(1)$, $Pi$, $tau'$)$,
+      $#jreadty($(#tpair($tau_(1)$, $tau_(2)$))$, $#pfst :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-FieldSnd],
+      $#jreadty($tau_(2)$, $Pi$, $tau'$)$,
+      $#jreadty($(#tpair($tau_(1)$, $tau_(2)$))$, $#psnd :: Pi$, $tau'$)$,
+    ) $,
+  )
+],
+  caption: [Path read rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Write-Base],
+      $#elookup($Omega$, $π."pos"$) = tau quad #jwritety($tau$, $π."projs"$, $tau_(n)$, $tau'$)$,
+      $#jenvwrite($Omega$, $π$, $tau_(n)$, $(#eupdate($Omega$, $π."pos"$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-Empty],
+      $$,
+      $#jwritety($tau$, $#nil$, $tau_(n)$, $tau_(n)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-DerefBox],
+      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
+      $#jwritety($(#tbox($tau$))$, $#pderef :: Pi$, $tau_(n)$, $(#tbox($tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-MutableBorrow],
+      $#jwritety($tau_(c)$, $Pi$, $tau_(n)$, $tau'_(c)$)$,
+      $#jwritety($(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $#pderef :: Pi$, $tau_(n)$, $(#tmutb($alpha$, $tau_(p)$, $tau'_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-MutableLoan],
+      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
+      $#jwritety($(#tmutl($alpha$, $tau$))$, $#ploan :: Pi$, $tau_(n)$, $(#tmutl($alpha$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-SharedBorrow],
+      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
+      $#jwritety($(#tshrb($alpha$, $tau$))$, $#pderef :: Pi$, $tau_(n)$, $(#tshrb($alpha$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-SharedLoan],
+      $#jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
+      $#jwritety($(#tshrl($alpha$, $tau$))$, $#ploan :: Pi$, $tau_(n)$, $(#tshrl($alpha$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-FieldFst],
+      $#jwritety($tau_(1)$, $Pi$, $tau_(n)$, $tau₁'$)$,
+      $#jwritety($(#tpair($tau_(1)$, $tau_(2)$))$, $#pfst :: Pi$, $tau_(n)$, $(#tpair($tau₁'$, $tau_(2)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-FieldSnd],
+      $#jwritety($tau_(2)$, $Pi$, $tau_(n)$, $tau₂'$)$,
+      $#jwritety($(#tpair($tau_(1)$, $tau_(2)$))$, $#psnd :: Pi$, $tau_(n)$, $(#tpair($tau_(1)$, $tau₂'$))$)$,
+    ) $,
+  )
+],
+  caption: [Path write rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [Place-Base],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#efindpos($Omega$, $"place"."var"$) = i quad #elookup($Omega$, $i$) = tau$, $#jplacety($tau$, $"place"."elems"$, $k$, $tau'$, $Pi$)$),
       $#jplace($Omega$, $"place"$, $k$, $tau'$, $(#tpath($i$, $Pi$))$)$,
@@ -639,6 +642,399 @@
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $tau_("rv")$, $Omega_(1)$) quad #jplace($Omega_(1)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$)$, $#vassignable($tau_("dest")$) quad #jsubtype($Gamma$, $tau_("dest")$, $(#tbot($tau_("dest")$))$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $tau_("rv")$, $Omega_(2)$)$),
       $#jevalstmt($Gamma$, $Omega$, $(#sassign($p$, $"rv"$))$, $Gamma$, $Omega_(2)$)$,
+    ) $,
+  )
+],
+  caption: [Assignment rule],
+)
+
+#pagebreak()
+
+= LLBC#super[$alpha$]
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Read-Base],
+      $#elookup($"env"$, $π."pos"$) = v_(0) quad #jreadty($v_(0)$, $π."projs"$, $v$)$,
+      $#jenvread($"env"$, $π$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-Empty],
+      $$,
+      $#jreadty($v$, $#nil$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-DerefBox],
+      $#jreadty($v_(0)$, $Q$, $v'$)$,
+      $#jreadty($(#tbox($v_(0)$))$, $#pderef :: Q$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-MutableBorrow],
+      $#jreadty($v_(c)$, $Q$, $v'$)$,
+      $#jreadty($(#avmb($l$, $alpha$, $tau_(p)$, $v_(c)$))$, $#pderef :: Q$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-SharedLoan],
+      $#jreadty($v_("inner")$, $Q$, $v'$)$,
+      $#jreadty($(#avsl($l$, $alpha$, $v_("inner")$))$, $#ploan :: Q$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-FieldFst],
+      $#jreadty($v_(1)$, $Q$, $v'$)$,
+      $#jreadty($(#tpair($v_(1)$, $v_(2)$))$, $#pfst :: Q$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-FieldSnd],
+      $#jreadty($v_(2)$, $Q$, $v'$)$,
+      $#jreadty($(#tpair($v_(1)$, $v_(2)$))$, $#psnd :: Q$, $v'$)$,
+    ) $,
+  )
+],
+  caption: [Path read rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Write-Base],
+      $#elookup($"env"$, $π."pos"$) = v quad #jwritety($v$, $π."projs"$, $v_("new")$, $v'$)$,
+      $#jenvwrite($"env"$, $π$, $v_("new")$, $(#eupdate($"env"$, $π."pos"$, $v'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-Empty],
+      $$,
+      $#jwritety($v$, $#nil$, $v_("new")$, $v_("new")$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-DerefBox],
+      $#jwritety($v_(0)$, $Q$, $v_("new")$, $"out"'$)$,
+      $#jwritety($(#tbox($v_(0)$))$, $#pderef :: Q$, $v_("new")$, $(#tbox($"out"'$))$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Write-MutableBorrow],
+      $#jwritety($v_(c)$, $Q$, $v_("new")$, $v'_("cur")$)$,
+      $#jwritety($(#avmb($l$, $alpha$, $tau_(p)$, $v_(c)$))$, $#pderef :: Q$, $v_("new")$, $(#avmb($l$, $alpha$, $tau_(p)$, $v'_("cur")$))$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Write-SharedLoan],
+      $#jwritety($v_("inner")$, $Q$, $v_("new")$, $"out"'$)$,
+      $#jwritety($(#avsl($l$, $alpha$, $v_("inner")$))$, $#ploan :: Q$, $v_("new")$, $(#avsl($l$, $alpha$, $"out"'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-FieldFst],
+      $#jwritety($v_(1)$, $Q$, $v_("new")$, $v₁'$)$,
+      $#jwritety($(#tpair($v_(1)$, $v_(2)$))$, $#pfst :: Q$, $v_("new")$, $(#tpair($v₁'$, $v_(2)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-FieldSnd],
+      $#jwritety($v_(2)$, $Q$, $v_("new")$, $v₂'$)$,
+      $#jwritety($(#tpair($v_(1)$, $v_(2)$))$, $#psnd :: Q$, $v_("new")$, $(#tpair($v_(1)$, $v₂'$))$)$,
+    ) $,
+  )
+],
+  caption: [Path write rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Place-Base],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#efindpos($Omega$, $"place"."var"$) = i quad #elookup($Omega$, $i$) = v$, $#jplaceval($Omega$, $(#tpath($i$, $#nil$))$, $v$, $"place"."elems"$, $k$, $v'$, $π$)$),
+      $#jplace($Omega$, $"place"$, $k$, $v'$, $π$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Base],
+      $k = #kmut or k = #kread or k = #kshared or k = #krshared($emptyset$)$,
+      $#jplaceval($Omega$, $π$, $v$, $#nil$, $k$, $v$, $π$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-Box],
+      $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#pderef :: #nil$)$))$, $v_(0)$, $Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#tbox($v_(0)$))$, $#pderef :: Q$, $k$, $v'$, $π'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-MutableBorrow],
+      $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#pderef :: #nil$)$))$, $v_(c)$, $Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#avmb($l$, $alpha$, $tau_(p)$, $v_(c)$))$, $#pderef :: Q$, $k$, $v'$, $π'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Deref-SharedBorrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $k = #kread or exists t, k = #krshared($t$)$, $#jenvread($Omega$, $π'$, $(#avsl($l$, $beta$, $"vl"$))$)$, $#jplaceval($Omega$, $π'$, $"vl"$, $#pconcat($P$, $P'$)$, $k$, $"vout"$, $π''$)$),
+      $#jplaceval($Omega$, $π$, $(#avsb($l$, $P$, $alpha$, $tau$))$, $#pderef :: P'$, $k$, $"vout"$, $π''$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Enter-SharedLoan],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $k != #kmut$, $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#ploan :: #nil$)$))$, $v_(0)$, $P$, $k$, $v'$, $π'$)$),
+      $#jplaceval($Omega$, $π$, $(#avsl($l$, $alpha$, $v_(0)$))$, $P$, $k$, $v'$, $π'$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [PlaceProj-Select-SharedBorrow],
+      $#jenvread($Omega$, $π'$, $(#avsl($l$, $beta$, $"vl"$))$) quad #jplaceval($Omega$, $π'$, $"vl"$, $#pconcat($P$, $P'$)$, $(#krshared($emptyset$))$, $"vout"$, $π''$)$,
+      $#jplaceval($Omega$, $π$, $(#avsb($l$, $P$, $alpha$, $tau$))$, $#pderef :: P'$, $(#krshared($(l, alpha, #pconcat($P$, $P'$))$))$, $"vout"$, $π''$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [PlaceProj-Select-SharedLoan],
+      $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#ploan :: #nil$)$))$, $v_(0)$, $P$, $(#krshared($emptyset$))$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#avsl($l$, $alpha$, $v_(0)$))$, $P$, $(#krshared($(l, alpha, P)$))$, $v'$, $π'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Field-Fst],
+      $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#pfst :: #nil$)$))$, $v_(1)$, $Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#tpair($v_(1)$, $v_(2)$))$, $#pfst :: Q$, $k$, $v'$, $π'$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Field-Snd],
+      $#jplaceval($Omega$, $(#tpath($π."pos"$, $#pconcat($π."projs"$, $#psnd :: #nil$)$))$, $v_(2)$, $Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#tpair($v_(1)$, $v_(2)$))$, $#psnd :: Q$, $k$, $v'$, $π'$)$,
+    ) $,
+  )
+],
+  caption: [Place evaluation rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ToBc-Literal],
+      $$,
+      $#jtobc($(#avlit($"lv"$))$, $(#vtype($"lv"$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Tuple],
+      $#jtobc($v_(1)$, $tau_(1)$) quad #jtobc($v_(2)$, $tau_(2)$)$,
+      $#jtobc($(#tpair($v_(1)$, $v_(2)$))$, $(#tpair($tau_(1)$, $tau_(2)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-MutLoan],
+      $$,
+      $#jtobc($(#avml($ell$, $alpha$, $tau_("inner")$))$, $(#tmutl($alpha$, $tau_("inner")$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-MutBorrow],
+      $#jtobc($v_(c)$, $tau_(c)$)$,
+      $#jtobc($(#avmb($ell$, $alpha$, $tau_(p)$, $v_(c)$))$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-SharedLoan],
+      $#jtobc($v_("inner")$, $tau_("inner")$)$,
+      $#jtobc($(#avsl($ell$, $alpha$, $v_("inner")$))$, $(#tshrl($alpha$, $tau_("inner")$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-SharedBorrow],
+      $$,
+      $#jtobc($(#avsb($ell$, $P$, $alpha$, $tau_(b)$))$, $(#tshrb($alpha$, $tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Box],
+      $#jtobc($v_("inner")$, $tau_("inner")$)$,
+      $#jtobc($(#tbox($v_("inner")$))$, $(#tbox($tau_("inner")$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-Bottom],
+      $$,
+      $#jtobc($(#tbot($tau_("inner")$))$, $(#tbot($tau_("inner")$))$)$,
+    ) $,
+  )
+],
+  caption: [Conversion to BC],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Copyable-Literal],
+      $$,
+      $#jcopyable($(#avlit($"lv"$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copyable-SharedBorrow],
+      $$,
+      $#jcopyable($(#avsb($l$, $P$, $alpha$, $tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copyable-Tuple],
+      $#jcopyable($v_(1)$) quad #jcopyable($v_(2)$)$,
+      $#jcopyable($(#tpair($v_(1)$, $v_(2)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copyable-Loan],
+      $#jcopyable($v_("inner")$)$,
+      $#jcopyable($(#avsl($l$, $alpha$, $v_("inner")$))$)$,
+    ) $,
+  )
+],
+  caption: [Copyable types],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Copy-Literal],
+      $$,
+      $#jcopy($(#avlit($"lv"$))$, $(#avlit($"lv"$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-SharedBorrow],
+      $$,
+      $#jcopy($(#avsb($l$, $P$, $alpha$, $tau$))$, $(#avsb($l$, $P$, $alpha$, $tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-Tuple],
+      $#jcopy($v_(1)$, $v₁'$) quad #jcopy($v_(2)$, $v₂'$)$,
+      $#jcopy($(#tpair($v_(1)$, $v_(2)$))$, $(#tpair($v₁'$, $v₂'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-SharedLoan],
+      $#jcopy($v_("inner")$, $v'$)$,
+      $#jcopy($(#avsl($l$, $alpha$, $v_("inner")$))$, $v'$)$,
+    ) $,
+  )
+],
+  caption: [Copy rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Op-Move],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v$, $π$) quad #vmoveable($v$) quad #jtobc($v$, $tau$)$, $#jenvwrite($Omega$, $π$, $(#tbot($tau$))$, $Omega'$)$),
+      $#jevalop($Gamma$, $Omega$, $(#omove($p$))$, $v$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Op-Copy],
+      $#jplace($Omega$, $p$, $#kread$, $v$, $π$) quad #jcopy($v$, $v'$)$,
+      $#jevalop($Gamma$, $Omega$, $(#ocopy($p$))$, $v'$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Op-Literal],
+      $$,
+      $#jevalop($Gamma$, $Omega$, $(#olit($"lv"$))$, $(#avlit($"lv"$))$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Op-Tuple],
+      $#jevalop($Gamma$, $Omega$, $"op"_(1)$, $v_(1)$, $Omega_(1)$) quad #jevalop($Gamma$, $Omega_(1)$, $"op"_(2)$, $v_(2)$, $Omega'$)$,
+      $#jevalop($Gamma$, $Omega$, $(#opair($"op"_(1)$, $"op"_(2)$))$, $(#tpair($v_(1)$, $v_(2)$))$, $Omega'$)$,
+    ) $,
+  )
+],
+  caption: [Operand evaluation rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Rv-Op],
+      $#jevalop($Gamma$, $Omega$, $o$, $v$, $Omega'$)$,
+      $#jevalrv($Gamma$, $Omega$, $(#rop($o$))$, $v$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-MutableBorrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v_(c)$, $π$) quad #jtobc($v_(c)$, $tau_(c)$) quad #jcompat($tau_(p)$, $tau_(c)$)$, $#jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #efresh($Omega$, $ell$)$, $#jenvwrite($Omega$, $π$, $(#avml($ell$, $alpha$, $tau_(p)$))$, $Omega'$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rmutbrw($p$))$, $(#avmb($ell$, $beta$, $tau_(p)$, $v_(c)$))$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Fresh],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$) quad #efresh($Omega$, $ell$)$, $#jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(a)$))$, $Omega'$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $#nil$, $beta$, $tau_(c)$))$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Loaned],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $(#krshared($(ell, alpha, P)$))$, $v_(a)$, $π$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $P$, $beta$, $tau_(c)$))$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-BoolNeg],
+      $#jevalop($Gamma$, $Omega$, $o$, $(#avlit($(#lvbool($b$))$))$, $Omega'$)$,
+      $#jevalrv($Gamma$, $Omega$, $(#runop($#uneg$, $o$))$, $(#avlit($(#lvbool($not b$))$))$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-U32Add],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($Gamma$, $Omega$, $o_(1)$, $(#avlit($(#lvu32($n$))$))$, $Omega_(1)$)$, $#jevalop($Gamma$, $Omega_(1)$, $o_(2)$, $(#avlit($(#lvu32($m$))$))$, $Omega'$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rbinop($#badd$, $o_(1)$, $o_(2)$))$, $(#avlit($(#lvu32($n + m$))$))$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-New],
+      $#jevalop($Gamma$, $Omega$, $o$, $v_("inner")$, $Omega'$)$,
+      $#jevalrv($Gamma$, $Omega$, $(#rnew($o$))$, $(#tbox($v_("inner")$))$, $Omega'$)$,
+    ) $,
+  )
+],
+  caption: [Rvalue evaluation rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Assign],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$) quad #jplace($Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$)$, $#vassignable($v_("dest")$) quad #jtobc($v_("dest")$, $tau_("dest")$) quad #jsubtype($Gamma$, $tau_("dest")$, $(#tbot($tau_("dest")$))$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $v_("rv")$, $Omega_(2)$)$),
+      $#jevalstmt($Gamma$, $Omega$, $(#sassign($p$, $"rv"$))$, $Gamma$, $(#epushanon($Omega_(2)$, $tau_("dest")$, $v_("dest")$))$)$,
     ) $,
   )
 ],

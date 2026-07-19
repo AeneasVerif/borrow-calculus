@@ -15,11 +15,16 @@
   3. ASSIGNABILITY / DROPPABILITY TRANSFER: from BC's `τ_dest.isAssignable` and
      `Subtype Γ τ_dest (.bot τ_dest)`, obtain `v_dest.isAssignable` and
      `Subtype Γ (ToBC v_dest) (.bot …)` (the destination can be overwritten / dropped).
-  4. WRITE SIMULATION + INVARIANT PRESERVATION: `EnvWrite Ω_l1 π_dest v_rv Ω_l2` matching the BC
-     write, and `Env.WellFormed Γ Ω_l2` — overwriting a droppable destination with a well-typed
-     value preserves the invariant (the overwritten loans are ended; the new value's loan/borrow
-     relationships are consistent with the rest of the environment).
-  5. ENV-SUBTYPING PRESERVATION: `EnvSubtype Γ Ω_l2 Ω_r'` from the parallel destination writes.
+  4. WRITE SIMULATION + MOVE-TO-ANON + INVARIANT PRESERVATION: `EnvWrite Ω_l1 π_dest v_rv Ω_l2`
+     matching the BC write, then LLBC^α *moves the overwritten value to a fresh anonymous binding*:
+     `Ω_l' = Ω_l2.pushAnon τ_dest v_dest`. Show `Env.WellFormed Γ Ω_l'` — the write installs the
+     well-typed rvalue, and the displaced (droppable) `v_dest` sits in a loan-free-relevant anon
+     slot; the invariant is preserved.
+  5. ENV-SUBTYPING PRESERVATION: `EnvSubtype Γ Ω_l' Ω_r'`. Note this fits the env-subtyping design
+     directly: BC has no anonymous bindings, and an LLBC^α anon binding `_ ↦ v_dest` is admitted
+     by `EnvSubtype` exactly when `Γ ⊢ v_dest ≤ ⊥`, which follows from the droppability premise
+     (`τ_dest ≤ ⊥(τ_dest)` and `v_dest ≤ τ_dest`). So the moved-out value lands in the anon slot
+     that the LLBC^α ⇔ BC env-subtyping already tolerates.
 
   Note: this case also depends on the operand/rvalue threading subtlety documented in
   `Operand/OpTuple.lean` (the rvalue result `v_rv` is held while the destination is accessed).

@@ -36,10 +36,10 @@ inductive Read : Value → PathElems → Value → Prop where
       P = .deref :: Q →
       Read v₀ Q v' →
       Read v P v'
-  | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_cur : Value} {P Q : PathElems},
-      v = .mutBorrow l α τ_p v_cur →
+  | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c : Value} {P Q : PathElems},
+      v = .mutBorrow l α τ_p v_c →
       P = .deref :: Q →
-      Read v_cur Q v' →
+      Read v_c Q v' →
       Read v P v'
   | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
       v = .shrLoan l α v_inner →
@@ -57,11 +57,11 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v₂ Q v' →
       Read v P v'
 
-inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
+inductive EnvRead (env : Env) (π : Path) (v : Value) : Prop where
   | base : ∀ {v₀ : Value},
-      env.lookup path.pos = some v₀ →
-      Read v₀ path.projs v →
-      EnvRead env path v
+      env.lookup π.pos = some v₀ →
+      Read v₀ π.projs v →
+      EnvRead env π v
 
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v v_new out : Value} {P : PathElems},
@@ -74,11 +74,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .box out' →
       Write v₀ Q v_new out' →
       Write v P v_new out
-  | derefMutBorrow : ∀ {v v_new out : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_cur v'_cur : Value} {P Q : PathElems},
-      v = .mutBorrow l α τ_p v_cur →
+  | derefMutBorrow : ∀ {v v_new out : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c v'_cur : Value} {P Q : PathElems},
+      v = .mutBorrow l α τ_p v_c →
       P = .deref :: Q →
       out = .mutBorrow l α τ_p v'_cur →
-      Write v_cur Q v_new v'_cur →
+      Write v_c Q v_new v'_cur →
       Write v P v_new out
   | shrLoan : ∀ {v v_new out v_inner out' : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
       v = .shrLoan l α v_inner →
@@ -99,12 +99,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v₂ Q v_new v₂' →
       Write v P v_new out
 
-inductive EnvWrite (env : Env) (path : Path) (v_new : Value) (env' : Env) : Prop where
+inductive EnvWrite (env : Env) (π : Path) (v_new : Value) (env' : Env) : Prop where
   | base : ∀ {v v' : Value},
-      env.lookup path.pos = some v →
-      Write v path.projs v_new v' →
-      env' = env.update path.pos v' →
-      EnvWrite env path v_new env'
+      env.lookup π.pos = some v →
+      Write v π.projs v_new v' →
+      env' = env.update π.pos v' →
+      EnvWrite env π v_new env'
 
 /-! ### Place evaluation
 
@@ -131,11 +131,11 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.deref]⟩ v₀ Q k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Deref-MutableBorrow -/
-  | derefMutBorrow : ∀ {π π' : Path} {v v_cur v' : Value} {l : LoanId} {α : Lifetime}
+  | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {l : LoanId} {α : Lifetime}
       {τ_p : BC.Value} {P Q : Projs} {k : Capa},
-      v = .mutBorrow l α τ_p v_cur →
+      v = .mutBorrow l α τ_p v_c →
       P = Proj.deref :: Q →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.deref]⟩ v_cur Q k v' π' →
+      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.deref]⟩ v_c Q k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: dereferencing a shared borrow `SB ℓ P α τ` (either with a
       `read`, or with a shared reborrow whose lifetime is unrelated to the borrow's) jumps to

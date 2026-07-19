@@ -133,6 +133,25 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let hd ← ppArg args[1]!
       let tl ← ppArg args[2]!
       return s!"{hd} :: {tl}"
+    -- List append `a ++ b`  (place-projection concatenation)
+    if fn == ``HAppend.hAppend then
+      let a ← ppArg args[args.size - 2]!
+      let b ← ppArg args[args.size - 1]!
+      return s!"#pconcat(${a}$, ${b}$)"
+    -- Arithmetic `a + b`  (e.g. the u32 addition in the rvalue rules)
+    if fn == ``HAdd.hAdd then
+      let a ← ppArg args[args.size - 2]!
+      let b ← ppArg args[args.size - 1]!
+      return s!"{a} + {b}"
+    -- Boolean negation `!b`
+    if fn == ``Bool.not then
+      return s!"not {← ppArg args[args.size - 1]!}"
+    -- Tuples `(a, b, …)` (right-nested `Prod.mk` flattened)
+    if fn == ``Prod.mk then
+      let a ← ppTypst args[2]!
+      let b ← ppTypst args[3]!
+      let inner := if b.startsWith "(" && b.endsWith ")" then b.drop 1 |>.dropEnd 1 else b
+      return s!"({a}, {inner})"
     -- Option: `some a` renders as `a`; `none` renders as `∅`.
     if fn == ``Option.some then
       return (← ppTypst args[1]!)
@@ -319,7 +338,8 @@ def specsFor (ind : Name) («prefix» : String) : MetaM (Array (Name × String))
     occupy their own full-width row (no blank filler cells). -/
 def renderInductive (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
-    (·.targetLast.getString! == entry.ind.getString!)
+    (fun m => m.targetLast.getString! == entry.ind.getString! &&
+              m.ext.getPrefix == entry.ind.getPrefix)
   let mut allSpecs : Array (Name × String) := #[]
   for m in merges do
     allSpecs := allSpecs ++ (← specsFor m.ext m.«prefix»)
@@ -343,16 +363,31 @@ def renderInductive (entry : RulesEntry) : TypstM String := do
   let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
   return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
 
-/-- Render all annotated inductives into a complete typst document. -/
-def renderDocument : MetaM (String × Array Name) := do
+/-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
+    inductive names to emit; each name must carry a `@[rules ...]` annotation. -/
+def renderBody (sections : List (String × List Name)) : TypstM String := do
   let entries := rulesExt.getState (← getEnv)
-  let (figs, warnings) ← (entries.mapM renderInductive).run #[]
+  let mut sectionStrs : Array String := #[]
+  for (secTitle, names) in sections do
+    let mut figs : Array String := #[]
+    for nm in names do
+      match entries.find? (·.ind == nm) with
+      | none => throwError s!"documentSections references '{nm}', which has no @[rules ...] annotation"
+      | some entry => figs := figs.push (← renderInductive entry)
+    let secBody := String.intercalate "\n\n#v(2em)\n\n" figs.toList
+    sectionStrs := sectionStrs.push s!"= {secTitle}\n\n{secBody}"
+  return String.intercalate "\n\n#pagebreak()\n\n" sectionStrs.toList
+
+/-- Render the annotated inductives named by `sections` into a complete typst document,
+    grouped into the given typst sections and emitted in the given order. -/
+def renderDocument (sections : List (String × List Name)) : MetaM (String × Array Name) := do
+  let (body, warnings) ← (renderBody sections).run #[]
   let header :=
     "#import \"helpers.typ\": *\n\
      #set page(paper: \"a4\", margin: 1.2cm)\n\
      #set figure(gap: 1.5em)\n\
+     #set heading(numbering: \"1.\")\n\
      #show figure: set block(breakable: true)\n"
-  let body := String.intercalate "\n\n#v(2em)\n\n" figs.toList
   return (header ++ "\n" ++ body ++ "\n", warnings)
 
 end BorrowCheck.DocGen

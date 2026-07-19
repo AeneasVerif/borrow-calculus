@@ -67,4 +67,9 @@ def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
   | some (b, _) => { bindings := env.bindings.set i (b, τ) }
   | none => env
 
+/-- Prepend an anonymous binding `_ : τ ↦ v` to the front of the environment. Used by the
+    assignment rule, which moves the value being overwritten to a fresh anonymous binding. -/
+def Env.pushAnon (env : Env) (τ : BC.Value) (v : Value) : Env :=
+  ⟨(⟨.anon, τ⟩, v) :: env.bindings⟩
+
 end BorrowCheck.LLBCA

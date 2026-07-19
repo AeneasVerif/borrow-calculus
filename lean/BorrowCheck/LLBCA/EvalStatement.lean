@@ -1,8 +1,15 @@
 /-
   BorrowCheck.LLBCA.EvalStatement — Statement evaluation for LLBC^α
 
-  Mirrors BC's `EvalStmt` (`doc` has no explicit LLBC^α assignment rule; we follow the BC
-  rule on values). The destination must be assignable and droppable (subtype of bottom).
+  Unlike BC (which overwrites the destination and drops the old value), LLBC^α *moves the value
+  that would be overwritten to an anonymous binding*, matching the hand-written Eval-Assign rule
+  in `doc/Proofs/llbca.typ`:
+
+      Γ,Ω ⊢ rv ⇓ (τ_rv, Ω₁)    Ω₁ ⊢ p ⇒[mut] (τ_dest, π_dest)
+      assignable(τ_dest)    Γ ⊢ τ_dest ≤ ⊥(τ_dest)    Ω₁ ⊢ π_dest ← τ_rv ⇒ Ω₂
+      Ω' = (_ ↦ τ_dest), Ω₂
+      ─────────────────────────────────────────────────────────────
+      Γ,Ω ⊢ p := rv ⇓ Γ, Ω'
 -/
 import BorrowCheck.BC.Statement
 import BorrowCheck.LLBCA.EvalRvalue
@@ -13,7 +20,9 @@ open BorrowCheck.BC (LftCtx Statement)
 
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Γ', Ω'`. -/
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' : Env) : Prop where
-  /-- Eval-Assign -/
+  /-- Eval-Assign: evaluate the rvalue, access the (assignable, droppable) destination, write the
+      rvalue there, and move the overwritten value `v_dest` to a fresh anonymous binding at the
+      front of the resulting environment. -/
   | assign :
       ∀ {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂},
       s = .assign p rv →
@@ -24,7 +33,8 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' 
       BC.Subtype Γ τ_dest (.bot τ_dest) →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Γ' = Γ →
-      Ω' = Ω₂ →
+      Ω' = Ω₂.pushAnon τ_dest v_dest →
       EvalStmt Γ Ω s Γ' Ω'
 
 end BorrowCheck.LLBCA
+

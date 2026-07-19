@@ -1,0 +1,96 @@
+import BorrowCheck.LLBCA.EvalStatement
+import BorrowCheck.DocGen.Attr
+
+/-!
+# Rule / figure annotations for the LLBC^α judgements
+
+Applies the doc-generation attributes (`@[rules ...]`, `@[rules_ext ...]`, `@[docRule ...]`)
+to the LLBC^α judgements *externally*, so the LLBC^α mechanization itself stays free of any
+dependency on `DocGen`. Only the proof-free definition modules are imported.
+
+Rule order within each figure follows the hand-written `doc/Proofs/llbca.typ`.
+-/
+
+namespace BorrowCheck.LLBCA
+
+/-! ### Path read rules (`EnvRead` merged in as `Read-Base`) -/
+attribute [rules "Path read rules", "Read"] Read
+attribute [rules_ext Read "Read"] EnvRead
+attribute [docRule "Base"]          EnvRead.base
+attribute [docRule "Empty"]         Read.base
+attribute [docRule "DerefBox"]      Read.derefBox
+attribute [docRule "MutableBorrow"] Read.derefMutBorrow
+attribute [docRule "SharedLoan"]    Read.shrLoan
+attribute [docRule "FieldFst"]      Read.fieldFst
+attribute [docRule "FieldSnd"]      Read.fieldSnd
+
+/-! ### Path write rules (`EnvWrite` merged in) -/
+attribute [rules "Path write rules", "Write"] Write
+attribute [rules_ext Write "Write"] EnvWrite
+attribute [docRule "Base"]          EnvWrite.base
+attribute [docRule "Empty"]         Write.base
+attribute [docRule "DerefBox"]      Write.derefBox
+attribute [docRule "MutableBorrow"] Write.derefMutBorrow
+attribute [docRule "SharedLoan"]    Write.shrLoan
+attribute [docRule "FieldFst"]      Write.fieldFst
+attribute [docRule "FieldSnd"]      Write.fieldSnd
+
+/-! ### Place evaluation rules (`Place` merged in as `Place-Base`) -/
+attribute [rules "Place evaluation rules", "PlaceProj"] PlaceEval
+attribute [rules_ext PlaceEval "Place"] Place
+attribute [docRule "Base"]                 Place.base
+attribute [docRule "Base"]                 PlaceEval.base
+attribute [docRule "Deref-Box"]            PlaceEval.derefBox
+attribute [docRule "Deref-MutableBorrow"]  PlaceEval.derefMutBorrow
+attribute [docRule "Deref-SharedBorrow"]   PlaceEval.derefShrBorrow
+attribute [docRule "Enter-SharedLoan"]     PlaceEval.enterSharedLoan
+attribute [docRule "Select-SharedBorrow"]  PlaceEval.selectSharedBorrow
+attribute [docRule "Select-SharedLoan"]    PlaceEval.selectSharedLoan
+attribute [docRule "Field-Fst"]            PlaceEval.fieldFst
+attribute [docRule "Field-Snd"]            PlaceEval.fieldSnd
+
+/-! ### Conversion from LLBC^α to BC -/
+attribute [rules "Conversion to BC", "ToBc"] ToBC
+attribute [docRule "Literal"]       ToBC.lit
+attribute [docRule "Tuple"]         ToBC.pair
+attribute [docRule "MutLoan"]       ToBC.mutLoan
+attribute [docRule "MutBorrow"]     ToBC.mutBorrow
+attribute [docRule "SharedLoan"]    ToBC.shrLoan
+attribute [docRule "SharedBorrow"]  ToBC.shrBorrow
+attribute [docRule "Box"]           ToBC.box
+attribute [docRule "Bottom"]        ToBC.bot
+
+/-! ### Copyable / copy rules -/
+attribute [rules "Copyable types", "Copyable"] Copyable
+attribute [docRule "Literal"]      Copyable.lit
+attribute [docRule "SharedBorrow"] Copyable.shrBorrow
+attribute [docRule "Tuple"]        Copyable.pair
+attribute [docRule "Loan"]         Copyable.shrLoan
+
+attribute [rules "Copy rules", "Copy"] Copy
+attribute [docRule "Literal"]      Copy.lit
+attribute [docRule "SharedBorrow"] Copy.shrBorrow
+attribute [docRule "Tuple"]        Copy.pair
+attribute [docRule "SharedLoan"]   Copy.shrLoan
+
+/-! ### Operand / rvalue evaluation rules -/
+attribute [rules "Operand evaluation rules", "Op"] EvalOp
+attribute [docRule "Move"]     EvalOp.move
+attribute [docRule "Copy"]     EvalOp.copy
+attribute [docRule "Literal"]  EvalOp.lit
+attribute [docRule "Tuple"]    EvalOp.pair
+
+attribute [rules "Rvalue evaluation rules", "Rv"] EvalRv
+attribute [docRule "Op"]                   EvalRv.op
+attribute [docRule "MutableBorrow"]        EvalRv.mutBorrow
+attribute [docRule "SharedBorrow-Fresh"]   EvalRv.shrBorrowFresh
+attribute [docRule "SharedBorrow-Loaned"]  EvalRv.shrBorrowLoaned
+attribute [docRule "BoolNeg"]              EvalRv.boolNeg
+attribute [docRule "U32Add"]               EvalRv.u32Add
+attribute [docRule "New"]                  EvalRv.new
+
+/-! ### Statement (assignment) evaluation rule -/
+attribute [rules "Assignment rule", "Eval"] EvalStmt
+attribute [docRule "Assign"] EvalStmt.assign
+
+end BorrowCheck.LLBCA
