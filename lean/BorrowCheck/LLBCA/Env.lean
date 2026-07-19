@@ -2,6 +2,7 @@
   LLBC^α grammar definitions
 -/
 import BorrowCheck.LLBC.Env
+import BorrowCheck.BC.Rvalue
 
 namespace BorrowCheck.LLBCA
 
@@ -11,14 +12,32 @@ abbrev Binder := BC.Binder
 
 abbrev Literal := BC.Literal.Val
 
-/-- LLBC^α values -/
+/-- Place projections (reused from BC): `deref`, `.1`, `.2`. LLBC^α operands, rvalues, and
+    statements share BC's surface syntax; only the *values* differ. -/
+abbrev Projs := BC.Projs
+
+/-- LLBC^α values.
+
+    This mechanization covers the **BC-supported subset**. The following LLBC^α value forms
+    from the hand-written reference (`doc/Proofs/llbca.typ`) are **out of scope** because the
+    Borrow Calculus target (`BC.Value`, which LLBC^α converts to via `ToBC`) cannot represent
+    them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, constructors `Cons(v⃗)`, and
+    symbolic values. They are intentionally omitted. -/
 inductive Value where
   | lit : Literal → Value
   | pair : Value → Value → Value
+  /-- Mutable loan `ML ℓ α τ`: carries only a *type* annotation `τ` (not a value); it cannot
+      be projected into. -/
   | mutLoan : LoanId → Lifetime → BC.Value → Value
+  /-- Mutable borrow `MB ℓ α (τ_p | v_cur)`: promise *type* `τ_p` and current *value* `v_cur`. -/
   | mutBorrow : LoanId → Lifetime → BC.Value → Value → Value
-  | shrLoan : LoanId → Lifetime → Value → BC.Value → Value
-  | shrBorrow : LoanId → Lifetime → BC.Value → BC.Value → Value
+  /-- Shared loan `SL ℓ α v`: carries the shared *value* `v` (its BC type is recovered by
+      recursing through `ToBC`). -/
+  | shrLoan : LoanId → Lifetime → Value → Value
+  /-- Shared borrow `SB ℓ p α τ`: points to the shared loan identified by `ℓ`; `p` is the list
+      of projections from that loan reaching the borrowed sub-value; `α` is the lifetime and
+      `τ` the (single) type. -/
+  | shrBorrow : LoanId → Projs → Lifetime → BC.Value → Value
   | box : Value → Value
   | bot : BC.Value → Value
   deriving Inhabited

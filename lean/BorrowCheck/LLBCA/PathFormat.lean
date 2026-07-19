@@ -1,17 +1,19 @@
 import Lean
 import BorrowCheck.LLBCA.Path
 
-namespace BorrowCheck.LLBCA.AccessFormat
+/-!
+Notation and convenience constructor lemmas for LLBC^α path `Read`/`Write`.
 
-open BorrowCheck.BC (Capa PathElem PathElems Path)
+The env-parameterized place-evaluation judgement (`PlaceEval`/`Place`) is not given notation
+here: its shape (threading an environment and a prefix path, with cross-environment jumps for
+shared borrows) does not fit the local `⟦ ⟧` value-projection notation used for `Read`/`Write`.
+-/
+
+namespace BorrowCheck.LLBCA.PathFormat
+
+open BorrowCheck.BC (PathElem PathElems Path)
 
 /-- `[]` would clash with Lean's indexing parser, so these scoped notations use `⟦ ⟧`. -/
-scoped notation:50 "⊢ " v:arg "⟦" ps "⟧" " ⇒[" k:arg "]" " (" v' ", " ps' ")" =>
-  _root_.BorrowCheck.LLBCA.Access v ps k v' ps'
-
-scoped notation:50 Ω:arg " ⊢ " p " ⇒[" k:arg "]" " (" v ", " π ")" =>
-  _root_.BorrowCheck.LLBCA.EnvAccess Ω p k v π
-
 scoped notation:50 "⊢ " v:arg "⟦" ps "⟧" " = " result =>
   _root_.BorrowCheck.LLBCA.Read v ps result
 
@@ -24,55 +26,11 @@ scoped notation:50 "⊢ " v:arg "⟦" ps " ← " newTy "⟧" " = " result =>
 scoped notation:50 "⊢ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
   _root_.BorrowCheck.LLBCA.EnvWrite Ω π v Ω'
 
-open scoped BorrowCheck.LLBCA.AccessFormat
+open scoped BorrowCheck.LLBCA.PathFormat
 
-variable {Ω Ω' : Env} {i : Nat} {π : Path}
-variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' v_cur v'_cur v_inner result out' v_new : Value}
-variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId} {α : Lifetime} {τ_p τ_shr τ_promise τ_cur : BC.Value}
-
-namespace Access
-
-theorem baseThm (v : Value) (k : Capa) :
-    ⊢ v⟦[]⟧ ⇒[k] (v, []) :=
-  _root_.BorrowCheck.LLBCA.Access.base rfl rfl rfl
-
-theorem derefBoxThm
-    (h : ⊢ v₀⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.box v₀)⟦.deref :: Q⟧ ⇒[k] (v', .deref :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.derefBox rfl rfl rfl h
-
-theorem derefMutBorrowThm
-    (h : ⊢ v_cur⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q⟧ ⇒[k] (v', .deref :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.derefMutBorrow rfl rfl rfl h
-
-theorem shrLoanThm
-    (hQ : Q ≠ [])
-    (h : ⊢ v_inner⟦Q⟧ ⇒[.immut] (v', Q')) :
-    ⊢ (.shrLoan l α v_inner τ_shr)⟦Q⟧ ⇒[.immut] (v', .loan :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.shrLoan rfl hQ rfl rfl h
-
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q⟧ ⇒[k] (v', .fst :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.fieldFst rfl rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q⟧ ⇒[k] (v', .snd :: Q') :=
-  _root_.BorrowCheck.LLBCA.Access.fieldSnd rfl rfl rfl h
-
-end Access
-
-namespace EnvAccess
-
-theorem baseThm
-    (hLookup : Ω.lookup i = some v₀)
-    (hAccess : ⊢ v₀⟦P⟧ ⇒[k] (v, P')) :
-    Ω ⊢ ⟨i, P⟩ ⇒[k] (v, ⟨i, P'⟩) :=
-  _root_.BorrowCheck.LLBCA.EnvAccess.base hLookup hAccess rfl
-
-end EnvAccess
+variable {Ω : Env} {i : Nat} {π : Path}
+variable {v v' v₀ v₁ v₁' v₂ v₂' v_cur v'_cur v_inner out' v_new : Value}
+variable {P P' Q : PathElems} {l : LoanId} {α : Lifetime} {τ_p : BC.Value}
 
 namespace Read
 
@@ -92,7 +50,7 @@ theorem derefMutBorrowThm
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q⟧ = v') :
-    ⊢ (.shrLoan l α v_inner τ_shr)⟦.loan :: Q⟧ = v' :=
+    ⊢ (.shrLoan l α v_inner)⟦.loan :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBCA.Read.shrLoan rfl rfl h
 
 theorem fieldFstThm
@@ -135,7 +93,7 @@ theorem derefMutBorrowThm
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q ← v_new⟧ = out') :
-    ⊢ (.shrLoan l α v_inner τ_shr)⟦.loan :: Q ← v_new⟧ = .shrLoan l α out' τ_shr :=
+    ⊢ (.shrLoan l α v_inner)⟦.loan :: Q ← v_new⟧ = .shrLoan l α out' :=
   _root_.BorrowCheck.LLBCA.Write.shrLoan rfl rfl rfl h
 
 theorem fieldFstThm
@@ -160,4 +118,4 @@ theorem baseThm
 
 end EnvWrite
 
-end BorrowCheck.LLBCA.AccessFormat
+end BorrowCheck.LLBCA.PathFormat

@@ -1,0 +1,427 @@
+/-
+  BorrowCheck.LLBCA.Proofs.Sim.Helpers — Fully-proved helper lemmas for the forward simulation.
+
+  Small, fully-proved helper lemmas about reads, loans, and path disjointness, culminating in
+  `wf_consAnon_loanFree`: prepending a *loan-free* value as an anonymous binding preserves the
+  `Env.WellFormed` invariant. (This file is `sorry`-free. The genuinely hard obligations of the
+  simulation — the place-access simulation and invariant preservation under writes — live in the
+  per-case files under `Sim/Operand/` and `Sim/Rvalue/`, each as a documented `sorry`.)
+-/
+import BorrowCheck.LLBCA.Proofs.Sim.Statements
+import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
+import BorrowCheck.LLBCA.Proofs.Path
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx Path PathElem PathElems Proj LftLive LftLe LftDead)
+
+/-! ### Fully-proved helpers -/
+
+/-- Reading a literal value: the path must be empty and the result is the literal itself. -/
+theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
+    (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
+  cases h with
+  | base hp he => exact ⟨hp, he⟩
+  | derefBox he0 _ _ => simp at he0
+  | derefMutBorrow he0 _ _ => simp at he0
+  | shrLoan he0 _ _ => simp at he0
+  | fieldFst he0 _ _ => simp at he0
+  | fieldSnd he0 _ _ => simp at he0
+
+/-- The loan ids of a read sub-value are among those of the value read from. -/
+theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
+    (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
+  induction h with
+  | base _ he => subst he; exact fun ℓ hℓ => hℓ
+  | derefBox he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans]; exact ih ℓ hℓ
+  | derefMutBorrow he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_cons]; exact Or.inr (ih ℓ hℓ)
+  | shrLoan he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_cons]; exact Or.inr (ih ℓ hℓ)
+  | fieldFst he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_append]; exact Or.inl (ih ℓ hℓ)
+  | fieldSnd he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_append]; exact Or.inr (ih ℓ hℓ)
+
+/-- A loan-free value never reads to a mutable loan. -/
+theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems} {ℓ α τ}
+    (hv : v.loans = []) (h : Read v projs (.mutLoan ℓ α τ)) : False := by
+  have := h.loans_subset ℓ (by simp [Value.loans])
+  rw [hv] at this; exact absurd this (by simp)
+
+/-- A loan-free value never reads to a mutable borrow. -/
+theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems} {ℓ β τ_p vc}
+    (hv : v.loans = []) (h : Read v projs (.mutBorrow ℓ β τ_p vc)) : False := by
+  have := h.loans_subset ℓ (by simp [Value.loans])
+  rw [hv] at this; exact absurd this (by simp)
+
+/-- A loan-free value never reads to a shared loan. -/
+theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems} {ℓ α vi}
+    (hv : v.loans = []) (h : Read v projs (.shrLoan ℓ α vi)) : False := by
+  have := h.loans_subset ℓ (by simp [Value.loans])
+  rw [hv] at this; exact absurd this (by simp)
+
+/-- A loan-free value never reads to a shared borrow. -/
+theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems} {ℓ P α τ}
+    (hv : v.loans = []) (h : Read v projs (.shrBorrow ℓ P α τ)) : False := by
+  have := h.loans_subset ℓ (by simp [Value.loans])
+  rw [hv] at this; exact absurd this (by simp)
+
+/-- Path disjointness is invariant under shifting both positions by one (used by `consAnon`). -/
+theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
+    BC.Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔ BC.Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
+  unfold BC.Path.Disjoint BC.Path.IsPrefix
+  simp
+
+/-- A read of a loan/borrow value in `consAnon v0 Ω` with `v0` loan-free must occur at a shifted
+    position (the anonymous binding at position 0 is loan-free, so contributes no loans). -/
+theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env} {pos : Nat} {pj : PathElems} {r : Value}
+    (hlf : v0.loans = []) (hnl : r.loans ≠ [])
+    (h : EnvRead (Env.consAnon v0 Ω) ⟨pos, pj⟩ r) :
+    ∃ i, pos = i + 1 ∧ EnvRead Ω ⟨i, pj⟩ r := by
+  cases pos with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      exfalso
+      have hex : ∃ ℓ, ℓ ∈ r.loans := by
+        cases hh : r.loans with
+        | nil => exact absurd hh hnl
+        | cons a t => exact ⟨a, by simp⟩
+      obtain ⟨ℓ, hℓ⟩ := hex
+      have := h.loans_subset ℓ hℓ
+      rw [hlf] at this; simp at this
+  | succ i =>
+      rw [consAnon_envRead_succ] at h
+      exact ⟨i, rfl, h⟩
+
+/-- **Preservation under prepending a loan-free binding.** If `Ω` is well-formed and `v0` is a
+    well-typed, all-live, loan-free value, then `consAnon v0 Ω` is well-formed. Used for operand
+    results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
+theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (hwf : Env.WellFormed Γ Ω) (hlf : v0.loans = [])
+    (hwt : WellTyped Γ v0) (hal : Value.AllLive Γ v0) :
+    Env.WellFormed Γ (Env.consAnon v0 Ω) := by
+  refine
+    { lftWf := hwf.lftWf
+      bindingsWt := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      borrowPromiseCompat := ?_
+      allLive := ?_
+      mlUnique := ?_
+      mbUnique := ?_
+      sbToSl := ?_ }
+  · -- bindingsWt
+    intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp; exact hwt
+    · exact hwf.bindingsWt p hp
+  · -- mlToMb
+    rintro π_l ℓ α τ h
+    obtain ⟨π_l, ppl⟩ := π_l
+    obtain ⟨il, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ := hwf.mlToMb h'
+    obtain ⟨ib, ppb⟩ := π_b
+    refine ⟨⟨ib + 1, ppb⟩, β, τ_p, v_cur, τ_c, ?_, hTo, ?_, hRel⟩
+    · exact (consAnon_envRead_succ (v := v0)).mpr hEb
+    · exact (Path.disjoint_succ).mpr hDisj
+  · -- mbToMl
+    rintro π_b ℓ β τ_p v_cur h
+    obtain ⟨π_b, ppb⟩ := π_b
+    obtain ⟨ib, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    obtain ⟨π_l, α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ := hwf.mbToMl h'
+    obtain ⟨il, ppl⟩ := π_l
+    refine ⟨⟨il + 1, ppl⟩, α, τ, τ_c, ?_, hTo, ?_, hRel⟩
+    · exact (consAnon_envRead_succ (v := v0)).mpr hEl
+    · exact (Path.disjoint_succ).mpr hDisj
+  · -- borrowPromiseCompat
+    rintro π ℓ β τ_p v_cur h
+    obtain ⟨π, pp⟩ := π
+    obtain ⟨i, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    exact hwf.borrowPromiseCompat h'
+  · -- allLive
+    intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp; exact hal
+    · exact hwf.allLive p hp
+  · -- mlUnique
+    rintro π π' ℓ α α' τ τ' h h'
+    obtain ⟨pi, pp⟩ := π; obtain ⟨pi', pp'⟩ := π'
+    obtain ⟨i, rfl, hh⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    obtain ⟨i', rfl, hh'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h'
+    have := hwf.mlUnique hh hh'
+    simp only [Path.mk.injEq] at this ⊢
+    exact ⟨congrArg (· + 1) this.1, this.2⟩
+  · -- mbUnique
+    rintro π π' ℓ β β' τ_p τ_p' v v' h h'
+    obtain ⟨pi, pp⟩ := π; obtain ⟨pi', pp'⟩ := π'
+    obtain ⟨i, rfl, hh⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    obtain ⟨i', rfl, hh'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h'
+    have := hwf.mbUnique hh hh'
+    simp only [Path.mk.injEq] at this ⊢
+    exact ⟨congrArg (· + 1) this.1, this.2⟩
+  · -- sbToSl
+    rintro π_b ℓ P α τ_b h
+    obtain ⟨π_b, ppb⟩ := π_b
+    obtain ⟨ib, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
+    obtain ⟨π_l, β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ := hwf.sbToSl h'
+    obtain ⟨il, ppl⟩ := π_l
+    refine ⟨⟨il + 1, ppl⟩, β, v_l, v', ?_, ?_, hLe, hRead, hSub⟩
+    · exact (consAnon_envRead_succ (v := v0)).mpr hEl
+    · exact (Path.disjoint_succ).mpr hDisj
+
+/-- **Preservation under dropping a loan-free binding** (converse of `wf_consAnon_loanFree`).
+    If `consAnon v0 Ω` is well-formed and `v0` is loan-free, then `Ω` is well-formed. -/
+theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (h : Env.WellFormed Γ (Env.consAnon v0 Ω)) (hlf : v0.loans = []) :
+    Env.WellFormed Γ Ω := by
+  refine
+    { lftWf := h.lftWf
+      bindingsWt := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      borrowPromiseCompat := ?_
+      allLive := ?_
+      mlUnique := ?_
+      mbUnique := ?_
+      sbToSl := ?_ }
+  · intro p hp
+    exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+  · rintro ⟨pl, ppl⟩ ℓ α τ hread
+    obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ :=
+      h.mlToMb ((consAnon_envRead_succ (v := v0)).mpr hread)
+    obtain ⟨ib, ppb⟩ := π_b
+    obtain ⟨jb, rfl, hEb'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEb
+    exact ⟨⟨jb, ppb⟩, β, τ_p, v_cur, τ_c, hEb', hTo, (Path.disjoint_succ).mp hDisj, hRel⟩
+  · rintro ⟨pb, ppb⟩ ℓ β τ_p v_cur hread
+    obtain ⟨π_l, α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ :=
+      h.mbToMl ((consAnon_envRead_succ (v := v0)).mpr hread)
+    obtain ⟨il, ppl⟩ := π_l
+    obtain ⟨jl, rfl, hEl'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+    exact ⟨⟨jl, ppl⟩, α, τ, τ_c, hEl', hTo, (Path.disjoint_succ).mp hDisj, hRel⟩
+  · rintro ⟨pp, ppp⟩ ℓ β τ_p v_cur hread
+    exact h.borrowPromiseCompat ((consAnon_envRead_succ (v := v0)).mpr hread)
+  · intro p hp
+    exact h.allLive p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+  · rintro ⟨pi, pp⟩ ⟨pi', pp'⟩ ℓ α α' τ τ' hr hr'
+    have := h.mlUnique ((consAnon_envRead_succ (v := v0)).mpr hr)
+      ((consAnon_envRead_succ (v := v0)).mpr hr')
+    simp only [Path.mk.injEq, Nat.add_right_cancel_iff] at this ⊢; exact this
+  · rintro ⟨pi, pp⟩ ⟨pi', pp'⟩ ℓ β β' τ_p τ_p' v v' hr hr'
+    have := h.mbUnique ((consAnon_envRead_succ (v := v0)).mpr hr)
+      ((consAnon_envRead_succ (v := v0)).mpr hr')
+    simp only [Path.mk.injEq, Nat.add_right_cancel_iff] at this ⊢; exact this
+  · rintro ⟨pb, ppb⟩ ℓ P α τ_b hread
+    obtain ⟨π_l, β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ :=
+      h.sbToSl ((consAnon_envRead_succ (v := v0)).mpr hread)
+    obtain ⟨il, ppl⟩ := π_l
+    obtain ⟨jl, rfl, hEl'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+    exact ⟨⟨jl, ppl⟩, β, v_l, v', hEl', (Path.disjoint_succ).mp hDisj, hLe, hRead, hSub⟩
+
+/-- The prepended value in a well-formed `(v, Ω)` pair is all-live. -/
+theorem WellFormedVal.allLive_val {Γ : LftCtx} {v : Value} {Ω : Env}
+    (h : WellFormedVal Γ v Ω) : Value.AllLive Γ v :=
+  h.allLive (⟨.anon, .bot (.lit .bool)⟩, v) (by simp [Env.consAnon])
+
+/-- The lifetime context of a well-formed `(v, Ω)` pair is well-formed. -/
+theorem WellFormedVal.lftWf {Γ : LftCtx} {v : Value} {Ω : Env}
+    (h : WellFormedVal Γ v Ω) : LftCtxWellFormed Γ := Env.WellFormed.lftWf h
+
+/-- Dropping a loan-free held value: `(v0, Ω)` well-formed with `v0` loan-free ⇒ `Ω` well-formed. -/
+theorem WellFormedVal.tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
+    (h : WellFormedVal Γ v0 Ω) (hlf : v0.loans = []) : Env.WellFormed Γ Ω :=
+  wf_tail_loanFree h hlf
+
+/-! ### Preservation under wrapping the held value in a `box`
+
+`boxShift` reindexes a path when the position-0 value is wrapped in a `box`: paths into that
+value gain a leading `deref`; other positions are unchanged. It is a read-preserving,
+disjointness-preserving relabeling, which lets `wf_consAnon_box` reuse the invariant fields of
+the unwrapped environment uniformly. -/
+
+/-- Reindex a path for a position-0 `box` wrapper. -/
+def boxShift : Path → Path
+  | ⟨0, pj⟩ => ⟨0, PathElem.deref :: pj⟩
+  | ⟨i + 1, pj⟩ => ⟨i + 1, pj⟩
+
+theorem boxShift_disjoint {π₁ π₂ : Path} :
+    BC.Path.Disjoint (boxShift π₁) (boxShift π₂) ↔ BC.Path.Disjoint π₁ π₂ := by
+  obtain ⟨p1, pj1⟩ := π₁; obtain ⟨p2, pj2⟩ := π₂
+  cases p1 with
+  | zero =>
+      cases p2 with
+      | zero => simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix, List.cons_prefix_cons]
+      | succ j => simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+  | succ i =>
+      cases p2 with
+      | zero => simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+      | succ j => simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+
+/-- A non-box read in the box-wrapped environment comes from a `boxShift`-image of a read in the
+    unwrapped environment. -/
+theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
+    (h : EnvRead (Env.consAnon (.box v) Ω) π r) (hne : ∀ w, r ≠ .box w) :
+    ∃ π', π = boxShift π' ∧ EnvRead (Env.consAnon v Ω) π' r := by
+  obtain ⟨p, pj⟩ := π
+  cases p with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      cases h with
+      | base _ he => exact absurd he (hne v)
+      | derefBox he0 hp hr =>
+          injection he0 with hv0; subst hv0; subst hp
+          exact ⟨⟨0, _⟩, rfl, (consAnon_envRead_zero).mpr hr⟩
+      | derefMutBorrow he0 _ _ => simp at he0
+      | shrLoan he0 _ _ => simp at he0
+      | fieldFst he0 _ _ => simp at he0
+      | fieldSnd he0 _ _ => simp at he0
+  | succ i =>
+      rw [consAnon_envRead_succ] at h
+      exact ⟨⟨i + 1, pj⟩, rfl, (consAnon_envRead_succ (v := v)).mpr h⟩
+
+/-- A read in the unwrapped environment lifts to its `boxShift`-image in the box-wrapped one. -/
+theorem boxShift_read_output {v : Value} {Ω : Env} {π' : Path} {r : Value}
+    (h : EnvRead (Env.consAnon v Ω) π' r) :
+    EnvRead (Env.consAnon (.box v) Ω) (boxShift π') r := by
+  obtain ⟨p, pj⟩ := π'
+  cases p with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      simp only [boxShift]
+      exact EnvRead.base (by simp) (Read.derefBox rfl rfl h)
+  | succ i =>
+      simp only [boxShift]
+      rw [consAnon_envRead_succ] at h
+      exact (consAnon_envRead_succ (v := .box v)).mpr h
+
+/-- **Preservation under boxing the held value.** If `(v, Ω)` is well-formed, so is `(box v, Ω)`
+    (a box is a pointer indirection: it adds no loan/borrow relationships). -/
+theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
+    (h : Env.WellFormed Γ (Env.consAnon v Ω)) :
+    Env.WellFormed Γ (Env.consAnon (.box v) Ω) := by
+  have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈ (Env.consAnon v Ω).bindings := by
+    simp [Env.consAnon]
+  refine
+    { lftWf := h.lftWf
+      bindingsWt := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      borrowPromiseCompat := ?_
+      allLive := ?_
+      mlUnique := ?_
+      mbUnique := ?_
+      sbToSl := ?_ }
+  · intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp; exact WellTyped.box rfl (h.bindingsWt _ hhead)
+    · exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+  · rintro π_l ℓ α τ hread
+    obtain ⟨π_l', hπl, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
+    obtain ⟨π_b', β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ := h.mlToMb hread'
+    exact ⟨boxShift π_b', β, τ_p, v_cur, τ_c, boxShift_read_output hEb, hTo,
+      hπl ▸ boxShift_disjoint.mpr hDisj, hRel⟩
+  · rintro π_b ℓ β τ_p v_cur hread
+    obtain ⟨π_b', hπb, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
+    obtain ⟨π_l', α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ := h.mbToMl hread'
+    exact ⟨boxShift π_l', α, τ, τ_c, boxShift_read_output hEl, hTo,
+      hπb ▸ boxShift_disjoint.mpr hDisj, hRel⟩
+  · rintro π ℓ β τ_p v_cur hread
+    obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
+    exact h.borrowPromiseCompat hread'
+  · intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp; exact h.allLive (⟨.anon, .bot (.lit .bool)⟩, v) hhead
+    · exact h.allLive p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+  · rintro π π' ℓ α α' τ τ' hr hr'
+    obtain ⟨π₁, hπ₁, hr₁⟩ := boxShift_read_input hr (by intro w hc; simp at hc)
+    obtain ⟨π₂, hπ₂, hr₂⟩ := boxShift_read_input hr' (by intro w hc; simp at hc)
+    subst hπ₁; subst hπ₂; exact congrArg boxShift (h.mlUnique hr₁ hr₂)
+  · rintro π π' ℓ β β' τ_p τ_p' w w' hr hr'
+    obtain ⟨π₁, hπ₁, hr₁⟩ := boxShift_read_input hr (by intro w hc; simp at hc)
+    obtain ⟨π₂, hπ₂, hr₂⟩ := boxShift_read_input hr' (by intro w hc; simp at hc)
+    subst hπ₁; subst hπ₂; exact congrArg boxShift (h.mbUnique hr₁ hr₂)
+  · rintro π_b ℓ P α τ_b hread
+    obtain ⟨π_b', hπb, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
+    obtain ⟨π_l', β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ := h.sbToSl hread'
+    exact ⟨boxShift π_l', β, v_l, v', boxShift_read_output hEl,
+      hπb ▸ boxShift_disjoint.mpr hDisj, hLe, hRead, hSub⟩
+
+/-- Inversion of subtyping into a literal type: the subtype is either the literal itself or a
+    loan under a dead lifetime. -/
+theorem subtype_lit_right_inv {Γ : LftCtx} {σ : BC.Value} {L : BC.Literal.Ty}
+    (h : BC.Subtype Γ σ (.lit L)) :
+    σ = .lit L ∨ (∃ α τ, σ = .mutLoan α τ ∧ LftDead Γ α)
+             ∨ (∃ α τ, σ = .shrLoan α τ ∧ LftDead Γ α) := by
+  cases h with
+  | refl he => exact Or.inl he
+  | mutBorrow _ hb _ _ _ => simp at hb
+  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
+  | shrBorrow _ hb _ _ => simp at hb
+  | mutLoan _ hb _ _ => simp at hb
+  | shrLoan _ hb _ _ => simp at hb
+  | box _ hb _ => simp at hb
+  | pair _ hb _ _ => simp at hb
+  | litBot _ hb _ => simp at hb
+  | mutBorrowBot _ hb _ _ _ => simp at hb
+  | shrBorrowBot _ hb _ => simp at hb
+  | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
+  | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
+  | mutLoanRight _ hb _ => simp at hb
+  | shrLoanRight _ hb _ => simp at hb
+
+/-- Under a well-formed lifetime context, a live lifetime cannot be dead. -/
+theorem lftDead_not_live {Γ : LftCtx} (hwf : LftCtxWellFormed Γ) {α : Lifetime}
+    (hdead : LftDead Γ α) : ¬ LftLive Γ α := by
+  induction hdead with
+  | mem hn => exact hn
+  | leDead _ hle ih => intro hlive; exact ih (hwf.2 _ _ hlive hle)
+
+/-- **Canonical forms for literals.** Under the state invariant (all lifetimes in `v` live and
+    a well-formed lifetime context), a value of literal type is a literal value. The invariant is
+    essential: without it, a mutable/shared loan under a *dead* lifetime would subtype a literal
+    type (via `Subtype.{mut,shr}LoanDeadLeft`), so `HasType` alone is too weak. -/
+theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
+    (ht : HasType Γ v (.lit L)) : ∃ lv : Literal, v = .lit lv ∧ lv.ty = L := by
+  obtain ⟨τ_v, hto, hsub⟩ := ht
+  rcases subtype_lit_right_inv hsub with heq | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
+  · -- τ_v = .lit L : the only value converting to a literal type is a literal value
+    subst heq
+    cases hto with
+    | lit hv hτ => exact ⟨_, hv, BC.Value.lit.inj hτ.symm⟩
+    | pair _ hτ _ _ => simp at hτ
+    | mutLoan _ hτ => simp at hτ
+    | mutBorrow _ _ hτ => simp at hτ
+    | shrLoan _ _ hτ => simp at hτ
+    | shrBorrow _ hτ => simp at hτ
+    | box _ _ hτ => simp at hτ
+    | bot _ hτ => simp at hτ
+  · -- τ_v = .mutLoan α τ with α dead : contradicts liveness
+    subst hml; exfalso
+    cases hto with
+    | mutLoan hv hτ => subst hv; injection hτ with hα _; subst hα; exact lftDead_not_live hwf hdead hal.1
+    | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
+    | pair _ hτ _ _ => simp at hτ
+    | mutBorrow _ _ hτ => simp at hτ
+    | shrLoan _ _ hτ => simp at hτ
+    | shrBorrow _ hτ => simp at hτ
+    | box _ _ hτ => simp at hτ
+    | bot _ hτ => simp at hτ
+  · -- τ_v = .shrLoan α τ with α dead : contradicts liveness
+    subst hsl; exfalso
+    cases hto with
+    | shrLoan hv _ hτ => subst hv; injection hτ with hα _; subst hα; exact lftDead_not_live hwf hdead hal.1
+    | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
+    | pair _ hτ _ _ => simp at hτ
+    | mutLoan _ hτ => simp at hτ
+    | mutBorrow _ _ hτ => simp at hτ
+    | shrBorrow _ hτ => simp at hτ
+    | box _ _ hτ => simp at hτ
+    | bot _ hτ => simp at hτ
+
+end BorrowCheck.LLBCA

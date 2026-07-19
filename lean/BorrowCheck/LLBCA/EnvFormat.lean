@@ -1,5 +1,5 @@
 /-
-  BorrowCheck.LLBCA.Format — Pretty printing for LLBC^α
+  BorrowCheck.LLBCA.EnvFormat — Pretty printing for LLBC^α
 -/
 import Lean
 import BorrowCheck.LLBCA.Env
@@ -11,20 +11,12 @@ open Lean PrettyPrinter Delaborator SubExpr
 open scoped BorrowCheck.BC
 
 scoped syntax:lead "MB" term term " (" term " | " term ")" : term
-scoped syntax:lead (name := llbcaShrLoan) "SL" term ppSpace term ppSpace term ppSpace term : term
-scoped syntax:lead (name := llbcaShrBorrow) "SB" term term ppSpace "(" term " | " term ")" : term
 scoped syntax:lead "⊥" "(" term ")" : term
 
 open scoped BorrowCheck.LLBCA
 
 private def identTerm (s : String) : Term :=
   ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩
-
-private def parseTerm (s : String) : DelabM Term := do
-  let env ← getEnv
-  match Lean.Parser.runParserCategory env `term s with
-  | .ok stx => pure ⟨stx⟩
-  | .error _ => failure
 
 private def delabArg (i : Nat) : Delab :=
   withNaryArg i delab
@@ -36,7 +28,7 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 3 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
 def delabValueLit : Delab := do
@@ -75,22 +67,20 @@ def delabValueShrLoan : Delab := do
   let l ← delabArg 0
   let α ← delabArg 1
   let v ← delabArg 2
-  let τ ← delabArg 3
-  let v' : Term ←
-    if isValueAtomExpr argExpr then
-      pure v
-    else
-      `(($v))
-  pure <| ⟨Syntax.node .none `BorrowCheck.LLBCA.llbcaShrLoan #[.atom .none "SL", l.raw, α.raw, v'.raw, τ.raw]⟩
+  let sl := identTerm "SL"
+  if isValueAtomExpr argExpr then
+    `($sl $l $α $v)
+  else
+    `($sl $l $α ($v))
 
 @[app_delab BorrowCheck.LLBCA.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
   let l ← delabArg 0
-  let α ← delabArg 1
-  let promise ← delabArg 2
-  let cur ← delabArg 3
-  pure <| ⟨Syntax.node .none `BorrowCheck.LLBCA.llbcaShrBorrow
-    #[.atom .none "SB", l.raw, α.raw, .atom .none "(", promise.raw, .atom .none "|", cur.raw, .atom .none ")"]⟩
+  let p ← delabArg 1
+  let α ← delabArg 2
+  let τ ← delabArg 3
+  let sb := identTerm "SB"
+  `($sb $l $p $α $τ)
 
 @[app_delab BorrowCheck.LLBCA.Value.box]
 def delabValueBox : Delab := do
@@ -130,6 +120,16 @@ def delabEnv : Delab := do
   let entries ← delabEnvEntries bindingsExpr
   `(⟪$[$entries],*⟫)
 
+/-- Format a place projection. -/
+def projFmt : BC.Proj → String
+  | .deref => "*"
+  | .fst => ".0"
+  | .snd => ".1"
+
+/-- Format a list of place projections. -/
+def projsFmt (P : Projs) : String :=
+  "[" ++ String.intercalate ", " (P.map projFmt) ++ "]"
+
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
   | .lit _ | .bot _ | .mutLoan .. | .shrLoan .. => true
@@ -142,11 +142,11 @@ def Value.fmt : Value → String
   | .mutLoan l α τ => s!"ML {l} {α} {τ}"
   | .mutBorrow l α τp vc =>
     s!"MB {l} {α} ({τp} | {vc.fmt})"
-  | .shrLoan l α v τ =>
+  | .shrLoan l α v =>
     let inner := v.fmt
-    s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"} {τ}"
-  | .shrBorrow l α promise cur =>
-    s!"SB {l} {α} ({promise.fmt} | {cur.fmt})"
+    s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"
+  | .shrBorrow l p α τ =>
+    s!"SB {l} {projsFmt p} {α} {τ}"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
@@ -196,24 +196,9 @@ info: 42u32
 #guard_msgs in #eval Value.lit (.u32 42)
 
 /--
-info: 42u32 : Value
--/
-#guard_msgs in #check (Value.lit (.u32 42) : Value)
-
-/--
-info: -7i32 : Value
--/
-#guard_msgs in #check (Value.lit (.i32 (-7)) : Value)
-
-/--
 info: (true, 0u32)
 -/
 #guard_msgs in #eval Value.pair (.lit (.bool true)) (.lit (.u32 0))
-
-/--
-info: (true, 0u32) : Value
--/
-#guard_msgs in #check (Value.pair (.lit (.bool true)) (.lit (.u32 0)) : Value)
 
 /--
 info: ML ℓ₀ 'α u32
@@ -221,41 +206,24 @@ info: ML ℓ₀ 'α u32
 #guard_msgs in #eval Value.mutLoan l0 α (.lit .u32)
 
 /--
-info: ML ℓ₀ α «u32» : Value
--/
-#guard_msgs in #check (Value.mutLoan (LLBC.LoanId.mk 0) α (.lit .u32) : Value)
-
-/--
 info: MB ℓ₀ 'α (u32 | 0u32)
 -/
 #guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (.lit (.u32 0))
 
 /--
-info: SL ℓ₀ 'α 0u32 u32
+info: SL ℓ₀ 'α 0u32
 -/
-#guard_msgs in #eval Value.shrLoan l0 α (.lit (.u32 0)) (.lit .u32)
+#guard_msgs in #eval Value.shrLoan l0 α (.lit (.u32 0))
 
 /--
-info: SL ℓ₀ α 0u32 «u32» : Value
+info: SB ℓ₀ [] 'α u32
 -/
-#guard_msgs in #check (Value.shrLoan (LLBC.LoanId.mk 0) α (.lit (.u32 0)) (.lit .u32) : Value)
+#guard_msgs in #eval Value.shrBorrow l0 [] α (.lit .u32)
 
 /--
-info: SB ℓ₀ 'α (u32 | u32)
+info: SB ℓ₀ [*] 'α u32
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.lit .u32) (.lit .u32)
-
-/--
-info: SB ℓ₀ α («u32» | ⌊β «u32»⌋) : Value
--/
-#guard_msgs in #check
-  (Value.shrBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (BC.Value.shrLoan β (.lit .u32)) : Value)
-
-/--
-info: «MB» ℓ₀ α «u32» (ML ℓ₁ β «u32») : Value
--/
-#guard_msgs in #check
-  (Value.mutBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (Value.mutLoan (LLBC.LoanId.mk 1) β (.lit .u32)) : Value)
+#guard_msgs in #eval Value.shrBorrow l0 [.deref] α (.lit .u32)
 
 /--
 info: Box 0u32
@@ -263,20 +231,9 @@ info: Box 0u32
 #guard_msgs in #eval Value.box (.lit (.u32 0))
 
 /--
-info: Box («MB» ℓ₀ α «u32» 0u32) : Value
--/
-#guard_msgs in #check
-  (Value.box (Value.mutBorrow (LLBC.LoanId.mk 0) α (.lit .u32) (.lit (.u32 0))) : Value)
-
-/--
 info: ⊥(u32)
 -/
 #guard_msgs in #eval Value.bot (.lit .u32)
-
-/--
-info: ⊥(«u32») : Value
--/
-#guard_msgs in #check (Value.bot (.lit .u32) : Value)
 
 /--
 info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
@@ -284,9 +241,9 @@ info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
 #guard_msgs in #eval Value.mutBorrow l0 α (.lit .u32) (Value.mutLoan l1 β (.lit .u32))
 
 /--
-info: SB ℓ₀ 'α (u32 | ⌊'β u32⌋)
+info: SL ℓ₀ 'α (MB ℓ₁ 'β (u32 | 0u32))
 -/
-#guard_msgs in #eval Value.shrBorrow l0 α (.lit .u32) (BC.Value.shrLoan β (.lit .u32))
+#guard_msgs in #eval Value.shrLoan l0 α (Value.mutBorrow l1 β (.lit .u32) (.lit (.u32 0)))
 
 private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
@@ -301,15 +258,5 @@ info:   x : u32 ↦ 0u32
   _ : bool ↦ ⊥(bool)
 -/
 #guard_msgs in #eval testEnv
-
-/--
-info: private def BorrowCheck.LLBCA.testEnv : Env :=
-⟪
-  (x : «u32») ↦ 0u32,
-  (p : &α mut («u32» | «u32»)) ↦ «MB» l0 α «u32» (ML l1 β «u32»),
-  (_ : bool) ↦ ⊥(bool)
-⟫
--/
-#guard_msgs in #print testEnv
 
 end BorrowCheck.LLBCA

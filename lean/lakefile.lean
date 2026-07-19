@@ -16,6 +16,12 @@ imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` lib
 lean_lib «BC» where
   roots := #[`BorrowCheck.BC]
 
+/-- Convenience target: `lake build LLBCA` builds only `BorrowCheck.LLBCA` and its transitive
+imports (LLBC^α, including its proofs), avoiding a rebuild of the whole `BorrowCheck` library.
+Not a default target, so a bare `lake build` still builds everything. -/
+lean_lib «LLBCA» where
+  roots := #[`BorrowCheck.LLBCA]
+
 @[default_target]
 lean_exe «borrowcheck» where
   root := `Main
