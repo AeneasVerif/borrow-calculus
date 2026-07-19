@@ -446,6 +446,8 @@ $
 ) <fig-operand-eval>
 
 
+== Rvalues
+
 Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e., $Omega$).
 
 #figure(
@@ -497,4 +499,19 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
     $... #text("(remaining unops, binops, etc.)")$
   ),
   caption: [#llbca rvalue evaluation rules],
+)
+
+== Assignment
+
+At the difference of BC, we move the value that would be overwritten to an anonymous value.
+
+#figure(
+  $ #nrule(
+    name: [Eval-Assign],
+    $#jeval($Gamma$, $Omega$, $r v$, $tau_"rv"$, $Omega_1$) quad #jplace($Omega_1$, $p$, $#kmut$, $tau_"dest"$, $pi_"dest"$)$,
+    $#passignable($tau_"dest"$) quad Gamma tack.r tau_"dest" <= #tbot($tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
+    $Omega' = \_ -> tau_"dest", Omega$,
+    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega'$,
+  ) $,
+  caption: [Assignment rule],
 )
