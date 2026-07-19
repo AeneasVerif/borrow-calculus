@@ -463,8 +463,8 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
     $ #nrule(
       name: [Rv-MutableBorrow],
       $#jplace($Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
-      $#jcompat($tau_p$, $v_c$)$,
-      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad ell "fresh"$,
+      $#jcompat($tau_p$, $v_c$) quad Gamma tack.r tau_p$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad Gamma tack.r beta quad ell "fresh"$,
       $#jwrite($Omega$, $pi$, $#avml($ell$, $alpha$, $tau_p$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),

@@ -154,8 +154,10 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       Place Ω p .mut v_c π →
       ToBC v_c τ_c →
       BC.Compat τ_p τ_c →
+      BC.Value.AllLive Γ τ_p →
       LftLive Γ α →
       LftGe Γ α β →
+      LftLive Γ β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan ℓ α τ_p) Ω' →
       v = .mutBorrow ℓ β τ_p v_c →

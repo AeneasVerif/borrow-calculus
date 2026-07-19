@@ -260,11 +260,13 @@ theorem opThm
 theorem mutBorrowThm
     (hAccess : Ω ⊢ p ⇒[.mut] (τ_inner, π))
     (hCompat : Compat τ τ_inner)
+    (hWfτ : Value.AllLive Γ τ)
     (hLive : α ∈ Γ.live)
     (hLe : LftGe Γ α β)
+    (hLiveβ : β ∈ Γ.live)
     (hWrite : ⊢ₑ Ω⟦π ← .mutLoan α τ⟧ = Ω') :
     Γ; Ω ⊢ (.mutBorrow p) ⇓⟨.mutBorrow β τ τ_inner, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hLive hLe hWrite rfl
+  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hWfτ hLive hLe hLiveβ hWrite rfl
 
 theorem shrBorrowFreshThm
     (hAccess : Ω ⊢ p ⇒[.shared] (τ, π))

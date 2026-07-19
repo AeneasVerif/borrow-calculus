@@ -242,4 +242,16 @@ inductive Subtype : LftCtx → Value → Value → Prop where
 def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype Γ τ₁ τ₂ ∧ Subtype Γ τ₂ τ₁
 
+/-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
+    well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
+def Value.AllLive (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .pair a b => Value.AllLive Γ a ∧ Value.AllLive Γ b
+  | .mutBorrow α τ_p τ_c => LftLive Γ α ∧ Value.AllLive Γ τ_p ∧ Value.AllLive Γ τ_c
+  | .shrBorrow α τ => LftLive Γ α ∧ Value.AllLive Γ τ
+  | .mutLoan α τ => LftLive Γ α ∧ Value.AllLive Γ τ
+  | .shrLoan α τ => LftLive Γ α ∧ Value.AllLive Γ τ
+  | .box τ => Value.AllLive Γ τ
+  | .bot _ => True
+
 end BorrowCheck.BC

@@ -43,6 +43,8 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
 ```
 ]
 
+*Definition (all live):* $Gamma tack.r tau$ means that all the lifetimes used in $tau$ are live according to $Gamma$.
+
 #figure(
   grid(
     columns: 2,
@@ -52,8 +54,8 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     $ #nrule(
       name: [Rv-MutableBorrow],
       $#jplace($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
-      $#jcompat($tau_p$, $tau_c$)$,
-      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta$,
+      $#jcompat($tau_p$, $tau_c$) quad Gamma tack.r tau_p$,
+      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad Gamma tack.r beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
