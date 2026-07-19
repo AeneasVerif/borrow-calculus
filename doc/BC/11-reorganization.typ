@@ -6,7 +6,6 @@ Bear in mind:
 - killing a set of lifetimes and ending their corresponding borrows/loans
 - activating reserved borrows
 - subtyping
-- anonymous elimination
 - adding fresh lifetimes
 - adding lifetime constraints
 - forgetting lifetime constraints (if one of the lifetimes is dead)
@@ -62,8 +61,14 @@ no_surviving_outer Alpha Omega :=
 The reorganization rules themselves:
 ```
 Reorg-Refl
+====================
+Gamma, Omega arrow.r.triple Gamma, Omega
 
 Reorg-Trans
+Gamma, Omega arrow.r.triple Gamma_1, Omega_1
+Gamma_1, Omega_1 arrow.r.triple Gamma', Omega'
+====================
+Gamma, Omega arrow.r.triple Gamma', Omega'
 
 Reorg-EndLifetimes
   is_lft_group Gamma Alpha
@@ -71,6 +76,28 @@ Reorg-EndLifetimes
   no_surviving_outer Alpha Omega
   ===================================================================
   |- Gamma, Omega arrow.r.triple Gamma U dead(Alpha), Omega.end Alpha
+
+Reorg-Subtype
+  Gamma |- Omega <= Omega'
+  ===============
+  Gamma, Omega arrow.r.triple Gamma, Omega'
+
+Reorg-FreshLifetime
+  alpha not in Gamma -- alpha does not not anywhere in Gamma (live, frozen, dead)
+  ===============
+  Gamma, Omega arrow.r.triple Gamma U {alpha}, Omega
+
+Reorg-AddConstraint
+  Gamma |- alpha
+  Gamma |- beta
+  ===============
+  Gamma, Omega arrow.r.triple Gamma U {alpha <= beta}, Omega
+
+Reorg-ClearConstraint
+  Gamma |- dead(alpha)
+  c = alpha <= beta \/ c = beta <= alpha
+  ====================
+  Gamma, Omega arrow.r.triple Gamma \ {c}, Omega
 ```
 ]
 
