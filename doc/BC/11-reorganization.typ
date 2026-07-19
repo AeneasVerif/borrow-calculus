@@ -14,6 +14,68 @@ Bear in mind:
 
 The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: multiple reorganization steps may be applied in sequence.
 
+#todo[
+Turn these into formal definitions/figures:
+
+```
+is_borrow tau:
+- is_borrow (&'a mut (tau_p|tau_c) | &'a tau) := true
+- is_borrow (_) := false
+
+is_borrow_for Alpha tau : -- Alpha is a set of lifetimes
+- is_borrow_for Alpha (&'a mut (tau_p|tau_c) | &'a tau) := 'a in Alpha
+- is_borrow_for Alpha (_) := false
+
+is_lft_group Gamma Alpha :=
+  forall alpha in Alpha, forall beta, Gamma |- beta <= alpha => Gamma |- dead(beta) \/ beta in Alpha
+
+-- Ending a lifetime in a type
+Value.end Alpha tau :=
+  match tau with
+  | lit => lit
+  | (tau_0, tau_1) => (end Alpha tau_0, end Alpha tau_1)
+  | Box tau_b => Box (end Alpha tau_b)
+  | &'a mut (tau_p|tau_c) =>
+    if 'a in Alpha then bot (tau)
+    else &'a mut (end Alpha tau_p | end Alpha tau_c)
+  | &'a tau_s =>
+    if 'a in Alpha then bot (tau)
+    else &'a (end Alpha tau_s)
+  | mut_loan 'a tau_l =>
+    let tau'_l := end Alpha tau_l in
+    if 'a in Alpha then tau'_l else mut_loan 'a tau'_l
+  | shared_loan 'a tau_l =>
+    let tau'_l := end Alpha tau_l in
+    if 'a in Alpha then tau'_l else shared_loan 'a tau'_l
+
+Env.end Alpha Gamma := Gamma.map (Value.end Alpha)
+
+-- All borrows for Alpha can be ended (the contract between current and promised values holds)
+all_endable Gamma Alpha Omega :=
+  forall pi 'a tau_p tau_c, |- Omega[pi] = &'a mut (tau_p|tau_c) => 'a in Alpha => Gamma U dead(Alpha) |- &'a mut (tau_p|tau_c) <= bot
+
+-- no_surviving_outer: we can not end inner borrows without ending the outer borrows first
+no_surviving_outer Alpha Omega :=
+  forall pi0 pi1 v0 v1, |- Omega[pi0] = v0 => |- Omega[pi1] = v1 => v1.is_borrow_for Alpha => v0.is_borrow => v0.is_borrow_for Alpha
+```
+
+The reorganization rules themselves:
+```
+Reorg-Refl
+
+Reorg-Trans
+
+Reorg-EndLifetimes
+  is_lft_group Gamma Alpha
+  all_endable Gamma Alpha Omega
+  no_surviving_outer Alpha Omega
+  ===================================================================
+  |- Gamma, Omega arrow.r.triple Gamma U dead(Alpha), Omega.end Alpha
+```
+]
+
+=== Obsolete
+
 We use the following auxiliary definitions:
 
 $#pnot_inside_shared($Omega$, $pi$)$ means that path $pi$ does not appear inside a shared loan or a shared borrow:
