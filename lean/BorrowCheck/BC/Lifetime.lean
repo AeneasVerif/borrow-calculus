@@ -14,7 +14,7 @@ structure Lifetime where
 /-- The static lifetime -/
 def Lifetime.static : Lifetime := ⟨ "static" ⟩
 
-def Lifetime.isStatic (l : Lifetime) : Bool := l.name = "static"
+def Lifetime.isStatic (α : Lifetime) : Bool := α.name = "static"
 
 /-- A lifetime constraint: `α ≤ β` means α is shorter than β (β outlives α). -/
 structure LftConstraint where
@@ -23,10 +23,10 @@ structure LftConstraint where
   deriving DecidableEq, Inhabited
 
 /-- Build a constraint `α ≤ β` (α shorter, β longer). -/
-def Lifetime.le (a b : Lifetime) : LftConstraint := { shorter := a, longer := b }
+def Lifetime.le (α β : Lifetime) : LftConstraint := { shorter := α, longer := β }
 
 /-- Build a constraint `α ≥ β`, i.e., `β ≤ α` (β shorter, α longer). -/
-def Lifetime.ge (a b : Lifetime) : LftConstraint := { shorter := b, longer := a }
+def Lifetime.ge (α β : Lifetime) : LftConstraint := { shorter := β, longer := α }
 
 /-- A lifetime context Γ: live lifetimes, dead lifetimes, frozen lifetimes, and constraints. -/
 structure LftCtx where
@@ -58,9 +58,9 @@ inductive LftLe : LftCtx → Lifetime → Lifetime → Prop where
       LftLe Γ α β
   /-- Lft-Trans: `Γ ⊢ α ≤ β → Γ ⊢ β ≤ γ → Γ ⊢ α ≤ γ` -/
   | trans : ∀ {Γ : LftCtx} {α β γ : Lifetime},
-      LftLe Γ α γ →
-      LftLe Γ γ β →
-      LftLe Γ α β
+      LftLe Γ α β →
+      LftLe Γ β γ →
+      LftLe Γ α γ
   /-- Lft-Dead-Le: `α† ∈ Γ → Γ ⊢ α† ≤ β` -/
   | deadLe : ∀ {Γ : LftCtx} {α β : Lifetime},
       ¬ LftLive Γ α →
@@ -86,10 +86,10 @@ inductive LftDead : LftCtx → Lifetime → Prop where
       LftDead Γ α
   /-- Lft-Le-Dead: `Γ ⊢ α† → Γ ⊢ β ≤ α → Γ ⊢ β†` -/
   | leDead : ∀ {Γ : LftCtx} {α β : Lifetime},
-      LftDead Γ β →
-      LftLe Γ α β →
-      LftDead Γ α
+      LftDead Γ α →
+      LftLe Γ β α →
+      LftDead Γ β
 
-def Lifetime.isFrozen (Γ : LftCtx) (l : Lifetime) : Prop := l ∈ Γ.frozen
+def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
 
 end BorrowCheck.BC

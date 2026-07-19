@@ -24,6 +24,16 @@ structure Path where
   projs : PathElems
   deriving DecidableEq, Inhabited
 
+/-- Extend a path with further projections: `π ++ pe = ⟨π.pos, π.projs ++ pe⟩`. Lets the
+    place-projection rules write `π ++ [∗]` (as in the reference) instead of unfolding the
+    path structure. -/
+instance : HAppend Path PathElems Path where
+  hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
+
+@[simp] theorem Path.append_pos (π : Path) (pe : PathElems) : (π ++ pe).pos = π.pos := rfl
+@[simp] theorem Path.append_projs (π : Path) (pe : PathElems) :
+    (π ++ pe).projs = π.projs ++ pe := rfl
+
 @[rules "Path read rules", "Read"]
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {τ τ' : Value} {projs : PathElems},
@@ -109,17 +119,17 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .shrLoan α τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | fieldFst : ∀ {v τ_n out τ₁ τ₂ τ₁' : Value} {projs Pi : PathElems},
+  | fieldFst : ∀ {v τ_n out τ₁ τ₂ τ'₁ : Value} {projs Pi : PathElems},
       v = .pair τ₁ τ₂ →
       projs = .fst :: Pi →
-      out = .pair τ₁' τ₂ →
-      Write τ₁ Pi τ_n τ₁' →
+      out = .pair τ'₁ τ₂ →
+      Write τ₁ Pi τ_n τ'₁ →
       Write v projs τ_n out
-  | fieldSnd : ∀ {v τ_n out τ₁ τ₂ τ₂' : Value} {projs Pi : PathElems},
+  | fieldSnd : ∀ {v τ_n out τ₁ τ₂ τ'₂ : Value} {projs Pi : PathElems},
       v = .pair τ₁ τ₂ →
       projs = .snd :: Pi →
-      out = .pair τ₁ τ₂' →
-      Write τ₂ Pi τ_n τ₂' →
+      out = .pair τ₁ τ'₂ →
+      Write τ₂ Pi τ_n τ'₂ →
       Write v projs τ_n out
 
 @[rules_ext Write "Write"]

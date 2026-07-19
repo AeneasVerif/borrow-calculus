@@ -102,6 +102,17 @@ def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
         out := out.push args[i]!
     return out
 
+/-- If `e` is a fully literal list `a :: b :: … :: []`, return its elements; otherwise `none`
+    (e.g. `a :: tail` where `tail` is a variable). Used to render literal lists as `[a, b, …]`. -/
+partial def litListElems? (e : Expr) : Option (Array Expr) :=
+  let (fn, args) := e.getAppFnArgs
+  if fn == ``List.nil then
+    some #[]
+  else if fn == ``List.cons && args.size == 3 then
+    (litListElems? args[2]!).map (fun rest => #[args[1]!] ++ rest)
+  else
+    none
+
 mutual
 
 /-- Does `e` need parentheses when used as an argument?
@@ -129,15 +140,22 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``List.nil then
       return "#nil"
     if fn == ``List.cons then
-      -- args = [elemType, head, tail]
-      let hd ← ppArg args[1]!
-      let tl ← ppArg args[2]!
-      return s!"{hd} :: {tl}"
-    -- List append `a ++ b`  (place-projection concatenation)
+      -- Fully literal list `a :: b :: … :: []` renders as `[a, b, …]`; a `a :: tail` with a
+      -- non-literal tail renders with cons syntax `a :: tail`.
+      match litListElems? e with
+      | some elems =>
+        let parts ← elems.mapM ppArg
+        return s!"[{String.intercalate ", " parts.toList}]"
+      | none =>
+        let hd ← ppArg args[1]!
+        let tl ← ppArg args[2]!
+        return s!"{hd} :: {tl}"
+    -- List append `a ++ b` (place-projection concatenation): infix `plus.double`, as in the
+    -- hand-written reference (`pi pconcat [*]`).
     if fn == ``HAppend.hAppend then
       let a ← ppArg args[args.size - 2]!
       let b ← ppArg args[args.size - 1]!
-      return s!"#pconcat(${a}$, ${b}$)"
+      return s!"{a} plus.double {b}"
     -- Arithmetic `a + b`  (e.g. the u32 addition in the rvalue rules)
     if fn == ``HAdd.hAdd then
       let a ← ppArg args[args.size - 2]!

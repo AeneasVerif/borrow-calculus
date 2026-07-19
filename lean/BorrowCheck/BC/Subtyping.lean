@@ -3,10 +3,10 @@ import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-def LftCtx.kill (ctx : LftCtx) (α : Lifetime) : LftCtx :=
-  { live := ctx.live \ {α}
-    frozen := ctx.frozen \ {α}
-    constraints := ctx.constraints }
+def LftCtx.kill (Γ : LftCtx) (α : Lifetime) : LftCtx :=
+  { live := Γ.live \ {α}
+    frozen := Γ.frozen \ {α}
+    constraints := Γ.constraints }
 
 /-- Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It is self-recursive and only depends on `Compat`, not on
@@ -68,11 +68,11 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ₁' τ₂' : Value},
+  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : Value},
       v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ₁' τ₂' →
-      SharedSubtype Γ τ₁ τ₁' →
-      SharedSubtype Γ τ₂ τ₂' →
+      v₁ = .pair τ'₁ τ'₂ →
+      SharedSubtype Γ τ₁ τ'₁ →
+      SharedSubtype Γ τ₂ τ'₂ →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Literal-Bot -/
   | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},
@@ -172,11 +172,11 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ₁' τ₂' : Value},
+  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : Value},
       v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ₁' τ₂' →
-      Subtype Γ τ₁ τ₁' →
-      Subtype Γ τ₂ τ₂' →
+      v₁ = .pair τ'₁ τ'₂ →
+      Subtype Γ τ₁ τ'₁ →
+      Subtype Γ τ₂ τ'₂ →
       Subtype Γ v₀ v₁
   /-- Subtype-Literal-Bot -/
   | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},

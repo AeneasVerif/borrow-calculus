@@ -28,10 +28,10 @@ A loan identifier is *fresh* for an environment when it does not occur anywhere 
 def Value.loans : Value → List LoanId
   | .lit _ => []
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
-  | .mutLoan l _ _ => [l]
-  | .mutBorrow l _ _ v_cur => l :: v_cur.loans
-  | .shrLoan l _ v => l :: v.loans
-  | .shrBorrow l _ _ _ => [l]
+  | .mutLoan ℓ _ _ => [ℓ]
+  | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
+  | .shrLoan ℓ _ v => ℓ :: v.loans
+  | .shrBorrow ℓ _ _ _ => [ℓ]
   | .box v => v.loans
   | .bot _ => []
 
@@ -40,8 +40,8 @@ def Env.loans (Ω : Env) : List LoanId :=
   Ω.bindings.flatMap (fun (_, v) => v.loans)
 
 /-- `ℓ` is fresh for `Ω`: it occurs in no binding of `Ω`. -/
-def Env.FreshLoan (Ω : Env) (l : LoanId) : Prop :=
-  l ∉ Ω.loans
+def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
+  ℓ ∉ Ω.loans
 
 /-! ### Structural value predicates
 
@@ -82,26 +82,26 @@ inductive Copyable : Value → Prop where
   /-- Copyable-Literal -/
   | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → Copyable v
   /-- Copyable-SharedBorrow -/
-  | shrBorrow : ∀ {v : Value} {l : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
-      v = .shrBorrow l P α τ → Copyable v
+  | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {p : Projs} {α : Lifetime} {τ : BC.Value},
+      v = .shrBorrow ℓ p α τ → Copyable v
   /-- Copyable-Tuple -/
   | pair : ∀ {v v₁ v₂ : Value}, v = .pair v₁ v₂ → Copyable v₁ → Copyable v₂ → Copyable v
   /-- Copyable-SharedLoan -/
-  | shrLoan : ∀ {v v_inner : Value} {l : LoanId} {α : Lifetime},
-      v = .shrLoan l α v_inner → Copyable v_inner → Copyable v
+  | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
+      v = .shrLoan ℓ α v_inner → Copyable v_inner → Copyable v
 
 inductive Copy : Value → Value → Prop where
   /-- Copy-Literal -/
   | lit : ∀ {v v' : Value} {lv : Literal}, v = .lit lv → v' = .lit lv → Copy v v'
   /-- Copy-SharedBorrow -/
-  | shrBorrow : ∀ {v v' : Value} {l : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
-      v = .shrBorrow l P α τ → v' = .shrBorrow l P α τ → Copy v v'
+  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {p : Projs} {α : Lifetime} {τ : BC.Value},
+      v = .shrBorrow ℓ p α τ → v' = .shrBorrow ℓ p α τ → Copy v v'
   /-- Copy-Tuple -/
   | pair : ∀ {v v' v₁ v₂ v₁' v₂' : Value},
       v = .pair v₁ v₂ → v' = .pair v₁' v₂' → Copy v₁ v₁' → Copy v₂ v₂' → Copy v v'
   /-- Copy-SharedLoan -/
-  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime},
-      v = .shrLoan l α v_inner → Copy v_inner v' → Copy v v'
+  | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Lifetime},
+      v = .shrLoan ℓ α v_inner → Copy v_inner v' → Copy v v'
 
 /-! ### Operand evaluation
 

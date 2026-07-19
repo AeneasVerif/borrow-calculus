@@ -50,7 +50,7 @@
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 #let jplaceval(o, pi, ty, projs, k, ty2, path) = $#o, #pi tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
-#let efresh(o, l) = $#l thin #kw("fresh")$
+#let efresh(o, l) = $#l in.not #o$
 #let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
 
 // ── Capabilities ─────────────────────────────────────────────────────────────

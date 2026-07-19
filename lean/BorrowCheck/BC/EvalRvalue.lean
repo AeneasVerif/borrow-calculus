@@ -26,12 +26,13 @@ inductive Access : Value → List Proj → Capa → Value → PathElems → Prop
       ps' = PathElem.deref :: Pi →
       Access τ P k τ' Pi →
       Access v ps k τ' ps'
-  /-- PlaceProj-Deref-MutableBorrow -/
-  | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_cur : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .mutBorrow α τ_p τ_cur →
+  /-- PlaceProj-Deref-MutableBorrow. The reference writes the borrow lifetime `ρ`
+      (a don't-care here), unlike the shared-borrow rules which use `α`. -/
+  | derefMutBorrow : ∀ {v τ' : Value} {ρ : Lifetime} {τ_p τ_c : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .mutBorrow ρ τ_p τ_c →
       ps = Proj.deref :: P →
       ps' = PathElem.deref :: Pi →
-      Access τ_cur P k τ' Pi →
+      Access τ_c P k τ' Pi →
       Access v ps k τ' ps'
   /-- PlaceProj-Deref-SharedBorrow (read, or a shared reborrow whose lifetime is unrelated to
       the borrow's; recurse with the same capability) -/
@@ -42,9 +43,10 @@ inductive Access : Value → List Proj → Capa → Value → PathElems → Prop
       ps' = PathElem.deref :: Pi →
       Access τ P k τ' Pi →
       Access v ps k τ' ps'
-  /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability) -/
-  | enterSharedLoan : ∀ {v τ' τ : Value} {α : Lifetime} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .shrLoan α τ →
+  /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability). The reference writes
+      the loan lifetime `ρ` (a don't-care here), unlike the shared-borrow rules which use `α`. -/
+  | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Lifetime} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .shrLoan ρ τ →
       k ≠ .mut →
       ps = P →
       ps' = PathElem.loan :: Pi →
@@ -83,13 +85,13 @@ inductive Access : Value → List Proj → Capa → Value → PathElems → Prop
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (τ, π)`. -/
 @[rules_ext Access "Place"]
-inductive EnvAccess (Ω : Env) (place : Place) (k : Capa) (τ' : Value) (path : Path) : Prop where
+inductive EnvAccess (Ω : Env) (p : Place) (k : Capa) (τ' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {τ : Value} {Pi : PathElems},
-      Ω.findVarPos place.var = some i →
+      Ω.findVarPos p.var = some i →
       Ω.lookup i = some τ →
-      Access τ place.elems k τ' Pi →
-      path = ⟨i, Pi⟩ →
-      EnvAccess Ω place k τ' path
+      Access τ p.elems k τ' Pi →
+      π = ⟨i, Pi⟩ →
+      EnvAccess Ω p k τ' π
 
 /-- Is this value a loan (mutable or shared)? -/
 @[simp]
@@ -148,7 +150,7 @@ def Value.isAssignable : Value → Bool
 
 @[rules "Copyable types", "Copyable"]
 inductive Copyable : Value → Prop where
-  | lit : ∀ {v : Value} {l : Literal.Ty}, v = .lit l → Copyable v
+  | lit : ∀ {v : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → Copyable v
   | shrBorrow : ∀ {v : Value} {α : Lifetime} {τ : Value}, v = .shrBorrow α τ → Copyable v
   | pair : ∀ {v τ₁ τ₂ : Value}, v = .pair τ₁ τ₂ → Copyable τ₁ → Copyable τ₂ → Copyable v
   | shrLoan : ∀ {v : Value} {α : Lifetime} {τ : Value}, v = .shrLoan α τ → Copyable τ → Copyable v
@@ -158,8 +160,8 @@ inductive Copy : Value → Value → Prop where
   | lit : ∀ {v v' : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → v' = .lit τ_lit → Copy v v'
   | shrBorrow : ∀ {v v' : Value} {α : Lifetime} {τ : Value},
       v = .shrBorrow α τ → v' = .shrBorrow α τ → Copy v v'
-  | pair : ∀ {v v' τ₁ τ₂ τ₁' τ₂' : Value},
-      v = .pair τ₁ τ₂ → v' = .pair τ₁' τ₂' → Copy τ₁ τ₁' → Copy τ₂ τ₂' → Copy v v'
+  | pair : ∀ {v v' τ₁ τ₂ τ'₁ τ'₂ : Value},
+      v = .pair τ₁ τ₂ → v' = .pair τ'₁ τ'₂ → Copy τ₁ τ'₁ → Copy τ₂ τ'₂ → Copy v v'
   | shrLoan : ∀ {v v' : Value} {α : Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy τ v' → Copy v v'
 
@@ -185,11 +187,11 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       Ω' = Ω →
       EvalOp Γ Ω op τ' Ω'
   /-- Op-Literal -/
-  | lit : ∀ {Γ Ω op τ Ω' lv},
+  | lit : ∀ {Γ Ω op τ_lit Ω' lv},
       op = .lit lv →
-      τ = lv.toType →
+      τ_lit = lv.toType →
       Ω' = Ω →
-      EvalOp Γ Ω op τ Ω'
+      EvalOp Γ Ω op τ_lit Ω'
   /-- Op-Tuple -/
   | pair : ∀ {Γ Ω op τ Ω' op₁ op₂ τ₁ τ₂ Ω₁},
       op = .pair op₁ op₂ →
@@ -201,9 +203,9 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
 @[rules "Rvalue evaluation rules", "Rv"]
 inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- an operand is an rvalue -/
-  | op : ∀ {Γ Ω rv τ Ω' o},
-      rv = .op o →
-      EvalOp Γ Ω o τ Ω' →
+  | op : ∀ {Γ Ω rv τ Ω' op},
+      rv = .op op →
+      EvalOp Γ Ω op τ Ω' →
       EvalRv Γ Ω rv τ Ω'
   /-- Rv-MutableBorrow -/
   | mutBorrow : ∀ {Γ Ω rv τ Ω' p τ_c τ_p π α β},
@@ -215,7 +217,10 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EnvWrite Ω π (.mutLoan α τ_p) Ω' →
       τ = .mutBorrow β τ_p τ_c →
       EvalRv Γ Ω rv τ Ω'
-  /-- Rv-SharedBorrow-Fresh -/
+  /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
+      name is occupied here by the judgement's result-type index `τ` (bound via the
+      `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
+      is named `τ_a`. -/
   | shrBorrowFresh : ∀ {Γ Ω rv τ Ω' p τ_a τ_c π α β},
       rv = .shrBorrow p →
       EnvAccess Ω p .shared τ_a π →
@@ -225,7 +230,8 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EnvWrite Ω π (.shrLoan α τ_a) Ω' →
       τ = .shrBorrow β τ_c →
       EvalRv Γ Ω rv τ Ω'
-  /-- Rv-SharedBorrow-Loaned -/
+  /-- Rv-SharedBorrow-Loaned. As in `shrBorrowFresh`, the accessed type is `τ_a` because the
+      reference's plain `τ` is taken by the result-type index. -/
   | shrBorrowLoaned : ∀ {Γ Ω rv τ Ω' p α τ_a τ_c π β},
       rv = .shrBorrow p →
       EnvAccess Ω p (.rshared (some α)) τ_a π →
@@ -235,22 +241,23 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       Ω' = Ω →
       EvalRv Γ Ω rv τ Ω'
   /-- Rv-BoolNeg -/
-  | boolNeg : ∀ {Γ Ω rv τ Ω' o},
-      rv = .unOp .neg o →
-      EvalOp Γ Ω o (.lit .bool) Ω' →
+  | boolNeg : ∀ {Γ Ω rv τ Ω' op},
+      rv = .unOp .neg op →
+      EvalOp Γ Ω op (.lit .bool) Ω' →
       τ = .lit .bool →
       EvalRv Γ Ω rv τ Ω'
   /-- Rv-U32Add -/
-  | u32Add : ∀ {Γ Ω rv τ Ω' o₁ o₂ Ω₁},
-      rv = .binOp .add o₁ o₂ →
-      EvalOp Γ Ω o₁ (.lit .u32) Ω₁ →
-      EvalOp Γ Ω₁ o₂ (.lit .u32) Ω' →
+  | u32Add : ∀ {Γ Ω rv τ Ω' op₁ op₂ Ω₁},
+      rv = .binOp .add op₁ op₂ →
+      EvalOp Γ Ω op₁ (.lit .u32) Ω₁ →
+      EvalOp Γ Ω₁ op₂ (.lit .u32) Ω' →
       τ = .lit .u32 →
       EvalRv Γ Ω rv τ Ω'
-  /-- Rv-New -/
-  | new : ∀ {Γ Ω rv τ Ω' o τ_inner},
-      rv = .new o →
-      EvalOp Γ Ω o τ_inner Ω' →
+  /-- Rv-New. The reference names the operand's type plain `τ`; that name is taken by the
+      result-type index, so the boxed content type is named `τ_inner`. -/
+  | new : ∀ {Γ Ω rv τ Ω' op τ_inner},
+      rv = .new op →
+      EvalOp Γ Ω op τ_inner Ω' →
       τ = .box τ_inner →
       EvalRv Γ Ω rv τ Ω'
 

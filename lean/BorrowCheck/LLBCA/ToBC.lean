@@ -34,6 +34,8 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v_inner τ_inner →
       τ = .shrLoan α τ_inner →
       ToBC v τ
+  -- ToBc-SharedBorrow. The reference names the borrow's stored type plain `τ`, but that name
+  -- is the judgement's result index here, so the stored type is named `τ_b`.
   | shrBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {P : Projs} {α : Lifetime}
       {τ_b : BC.Value},
       v = .shrBorrow ℓ P α τ_b →

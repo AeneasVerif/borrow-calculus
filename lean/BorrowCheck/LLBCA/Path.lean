@@ -27,84 +27,84 @@ the environment. There is no shared-*borrow* rule (dereferencing a shared borrow
 environment jump, handled by `PlaceEval`); there is no reserved-loan rule (out of scope). -/
 
 inductive Read : Value → PathElems → Value → Prop where
-  | base : ∀ {v v' : Value} {P : PathElems},
-      P = [] →
+  | base : ∀ {v v' : Value} {projs : PathElems},
+      projs = [] →
       v' = v →
-      Read v P v'
-  | derefBox : ∀ {v v' v₀ : Value} {P Q : PathElems},
+      Read v projs v'
+  | derefBox : ∀ {v v' v₀ : Value} {projs Pi : PathElems},
       v = .box v₀ →
-      P = .deref :: Q →
-      Read v₀ Q v' →
-      Read v P v'
-  | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c : Value} {P Q : PathElems},
-      v = .mutBorrow l α τ_p v_c →
-      P = .deref :: Q →
-      Read v_c Q v' →
-      Read v P v'
-  | shrLoan : ∀ {v v' v_inner : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrLoan l α v_inner →
-      P = .loan :: Q →
-      Read v_inner Q v' →
-      Read v P v'
-  | fieldFst : ∀ {v v' v₁ v₂ : Value} {P Q : PathElems},
+      projs = .deref :: Pi →
+      Read v₀ Pi v' →
+      Read v projs v'
+  | derefMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c : Value} {projs Pi : PathElems},
+      v = .mutBorrow ℓ α τ_p v_c →
+      projs = .deref :: Pi →
+      Read v_c Pi v' →
+      Read v projs v'
+  | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
+      v = .shrLoan ℓ α v_inner →
+      projs = .loan :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
+  | fieldFst : ∀ {v v' v₁ v₂ : Value} {projs Pi : PathElems},
       v = .pair v₁ v₂ →
-      P = .fst :: Q →
-      Read v₁ Q v' →
-      Read v P v'
-  | fieldSnd : ∀ {v v' v₁ v₂ : Value} {P Q : PathElems},
+      projs = .fst :: Pi →
+      Read v₁ Pi v' →
+      Read v projs v'
+  | fieldSnd : ∀ {v v' v₁ v₂ : Value} {projs Pi : PathElems},
       v = .pair v₁ v₂ →
-      P = .snd :: Q →
-      Read v₂ Q v' →
-      Read v P v'
+      projs = .snd :: Pi →
+      Read v₂ Pi v' →
+      Read v projs v'
 
-inductive EnvRead (env : Env) (π : Path) (v : Value) : Prop where
+inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
   | base : ∀ {v₀ : Value},
-      env.lookup π.pos = some v₀ →
+      Ω.lookup π.pos = some v₀ →
       Read v₀ π.projs v →
-      EnvRead env π v
+      EnvRead Ω π v
 
 inductive Write : Value → PathElems → Value → Value → Prop where
-  | base : ∀ {v v_new out : Value} {P : PathElems},
-      P = [] →
-      out = v_new →
-      Write v P v_new out
-  | derefBox : ∀ {v v_new out v₀ out' : Value} {P Q : PathElems},
+  | base : ∀ {v v_n out : Value} {projs : PathElems},
+      projs = [] →
+      out = v_n →
+      Write v projs v_n out
+  | derefBox : ∀ {v v_n out v₀ out' : Value} {projs Pi : PathElems},
       v = .box v₀ →
-      P = .deref :: Q →
+      projs = .deref :: Pi →
       out = .box out' →
-      Write v₀ Q v_new out' →
-      Write v P v_new out
-  | derefMutBorrow : ∀ {v v_new out : Value} {l : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c v'_cur : Value} {P Q : PathElems},
-      v = .mutBorrow l α τ_p v_c →
-      P = .deref :: Q →
-      out = .mutBorrow l α τ_p v'_cur →
-      Write v_c Q v_new v'_cur →
-      Write v P v_new out
-  | shrLoan : ∀ {v v_new out v_inner out' : Value} {l : LoanId} {α : Lifetime} {P Q : PathElems},
-      v = .shrLoan l α v_inner →
-      P = .loan :: Q →
-      out = .shrLoan l α out' →
-      Write v_inner Q v_new out' →
-      Write v P v_new out
-  | fieldFst : ∀ {v v_new out v₁ v₁' v₂ : Value} {P Q : PathElems},
+      Write v₀ Pi v_n out' →
+      Write v projs v_n out
+  | derefMutBorrow : ∀ {v v_n out : Value} {ℓ : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_cur v'_cur : Value} {projs Pi : PathElems},
+      v = .mutBorrow ℓ α τ_p v_cur →
+      projs = .deref :: Pi →
+      out = .mutBorrow ℓ α τ_p v'_cur →
+      Write v_cur Pi v_n v'_cur →
+      Write v projs v_n out
+  | shrLoan : ∀ {v v_n out v_inner out' : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
+      v = .shrLoan ℓ α v_inner →
+      projs = .loan :: Pi →
+      out = .shrLoan ℓ α out' →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  | fieldFst : ∀ {v v_n out v₁ v₁' v₂ : Value} {projs Pi : PathElems},
       v = .pair v₁ v₂ →
-      P = .fst :: Q →
+      projs = .fst :: Pi →
       out = .pair v₁' v₂ →
-      Write v₁ Q v_new v₁' →
-      Write v P v_new out
-  | fieldSnd : ∀ {v v_new out v₁ v₂ v₂' : Value} {P Q : PathElems},
+      Write v₁ Pi v_n v₁' →
+      Write v projs v_n out
+  | fieldSnd : ∀ {v v_n out v₁ v₂ v₂' : Value} {projs Pi : PathElems},
       v = .pair v₁ v₂ →
-      P = .snd :: Q →
+      projs = .snd :: Pi →
       out = .pair v₁ v₂' →
-      Write v₂ Q v_new v₂' →
-      Write v P v_new out
+      Write v₂ Pi v_n v₂' →
+      Write v projs v_n out
 
-inductive EnvWrite (env : Env) (π : Path) (v_new : Value) (env' : Env) : Prop where
+inductive EnvWrite (Ω : Env) (π : Path) (v_n : Value) (Ω' : Env) : Prop where
   | base : ∀ {v v' : Value},
-      env.lookup π.pos = some v →
-      Write v π.projs v_new v' →
-      env' = env.update π.pos v' →
-      EnvWrite env π v_new env'
+      Ω.lookup π.pos = some v →
+      Write v π.projs v_n v' →
+      Ω' = Ω.update π.pos v' →
+      EnvWrite Ω π v_n Ω'
 
 /-! ### Place evaluation
 
@@ -128,62 +128,62 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
   | derefBox : ∀ {π π' : Path} {v v₀ v' : Value} {P Q : Projs} {k : Capa},
       v = .box v₀ →
       P = Proj.deref :: Q →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.deref]⟩ v₀ Q k v' π' →
+      PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Deref-MutableBorrow -/
-  | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {l : LoanId} {α : Lifetime}
+  | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId} {α : Lifetime}
       {τ_p : BC.Value} {P Q : Projs} {k : Capa},
-      v = .mutBorrow l α τ_p v_c →
+      v = .mutBorrow ℓ α τ_p v_c →
       P = Proj.deref :: Q →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.deref]⟩ v_c Q k v' π' →
+      PlaceEval Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: dereferencing a shared borrow `SB ℓ P α τ` (either with a
       `read`, or with a shared reborrow whose lifetime is unrelated to the borrow's) jumps to
       the shared loan `SL ℓ β vl` reachable at some path `π'` in the environment and continues
       from `vl` with the projections `P ++ P'`. -/
-  | derefShrBorrow : ∀ {π π' π'' : Path} {v vl vout : Value} {l : LoanId} {α β : Lifetime}
+  | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value} {ℓ : LoanId} {α β : Lifetime}
       {τ : BC.Value} {P P' P_k : Projs} {k : Capa},
-      v = .shrBorrow l P α τ →
+      v = .shrBorrow ℓ P α τ →
       (k = .read ∨ ∃ t, k = .rshared t) →
-      EnvRead Ω π' (.shrLoan l β vl) →
+      EnvRead Ω π' (.shrLoan ℓ β vl) →
       P_k = P ++ P' →
-      PlaceEval Ω π' vl P_k k vout π'' →
-      PlaceEval Ω π v (Proj.deref :: P') k vout π''
+      PlaceEval Ω π' vl P_k k v' π'' →
+      PlaceEval Ω π v (Proj.deref :: P') k v' π''
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
-  | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {l : LoanId} {α : Lifetime}
+  | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime}
       {P : Projs} {k : Capa},
-      v = .shrLoan l α v₀ →
+      v = .shrLoan ℓ α v₀ →
       k ≠ .mut →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.loan]⟩ v₀ P k v' π' →
+      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Select-SharedBorrow: a shared reborrow (`rshared none`) through a shared borrow
       `SB ℓ P α τ` jumps to the shared loan `SL ℓ β vl` and recurses with `P_k = P ++ P'`,
       recording the loan/lifetime/projection in the resulting capability. -/
-  | selectSharedBorrow : ∀ {π π' π'' : Path} {v vl vout : Value} {l : LoanId} {α β : Lifetime}
+  | selectSharedBorrow : ∀ {π π' π'' : Path} {v vl v' : Value} {ℓ : LoanId} {α β : Lifetime}
       {τ : BC.Value} {P P' P_k : Projs},
-      v = .shrBorrow l P α τ →
-      EnvRead Ω π' (.shrLoan l β vl) →
+      v = .shrBorrow ℓ P α τ →
+      EnvRead Ω π' (.shrLoan ℓ β vl) →
       P_k = P ++ P' →
-      PlaceEval Ω π' vl P_k (.rshared none) vout π'' →
-      PlaceEval Ω π v (Proj.deref :: P') (.rshared (some (l, α, P_k))) vout π''
+      PlaceEval Ω π' vl P_k (.rshared none) v' π'' →
+      PlaceEval Ω π v (Proj.deref :: P') (.rshared (some (ℓ, α, P_k))) v' π''
   /-- PlaceProj-Select-SharedLoan: a shared reborrow (`rshared none`) entering a shared loan
       `SL ℓ α v` records the loan/lifetime/projection in the resulting capability. -/
-  | selectSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {l : LoanId} {α : Lifetime} {P : Projs},
-      v = .shrLoan l α v₀ →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.loan]⟩ v₀ P (.rshared none) v' π' →
-      PlaceEval Ω π v P (.rshared (some (l, α, P))) v' π'
+  | selectSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime} {P : Projs},
+      v = .shrLoan ℓ α v₀ →
+      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P (.rshared none) v' π' →
+      PlaceEval Ω π v P (.rshared (some (ℓ, α, P))) v' π'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →
       P = Proj.fst :: Q →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.fst]⟩ v₁ Q k v' π' →
+      PlaceEval Ω (π ++ [PathElem.fst]) v₁ Q k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple (second component) -/
   | fieldSnd : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →
       P = Proj.snd :: Q →
-      PlaceEval Ω ⟨π.pos, π.projs ++ [PathElem.snd]⟩ v₂ Q k v' π' →
+      PlaceEval Ω (π ++ [PathElem.snd]) v₂ Q k v' π' →
       PlaceEval Ω π v P k v' π'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
