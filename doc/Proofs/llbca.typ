@@ -458,11 +458,11 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      $#jplace($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
-      $#jcompat($tau_p$, $tau_c$)$,
+      $#jplace($Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
+      $#jcompat($tau_p$, $v_c$)$,
       $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad ell "fresh"$,
       $#jwrite($Omega$, $pi$, $#avml($ell$, $alpha$, $tau_p$)$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#avmb($ell$, $beta$, $tau_p$, $tau_c$)$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
