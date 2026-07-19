@@ -45,6 +45,7 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
+  | botBot _ hb _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -68,6 +69,7 @@ theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
+  | botBot _ hb _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -92,6 +94,7 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {α : Lifetime
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
+  | botBot _ hb _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -310,7 +313,7 @@ theorem access_sim_mut {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
     (hbc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω_l p .mut v ⟨i_l, Pi⟩ ∧ HasType Γ v τ := by
+    ∃ v i_l, Place Ω_l p .mut v ⟨i_l, Pi⟩ ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [Path.mk.injEq] at hpath
@@ -320,9 +323,9 @@ theorem access_sim_mut {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hmem : pr ∈ Ω_l.bindings := List.mem_of_getElem? hpr
       have hal : Value.AllLive Γ v_bind := hpr2 ▸ hwf.allLive pr hmem
-      obtain ⟨v', hpe, hty', _⟩ :=
+      obtain ⟨v', hpe, hty', hal'⟩ :=
         placeEval_sim_mut hwf.lftWf hacc rfl v_bind ⟨i_l, []⟩ hty hal
-      refine ⟨v', i_l, Place.base hf_l hl_l ?_, hty'⟩
+      refine ⟨v', i_l, Place.base hf_l hl_l ?_, hty', hal'⟩
       simpa using hpe
 
 end BorrowCheck.LLBCA

@@ -192,6 +192,11 @@
       $#jssubtype($Gamma$, $(#tshrb($alpha$, $tau$))$, $(#tbot($tau_(b)$))$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Bot-Bot],
+      $#jcompat($tau$, $tau_(b)$)$,
+      $#jssubtype($Gamma$, $(#tbot($tau$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $#jlftdead($Gamma$, $alpha$) quad #jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $(#tmutl($alpha$, $tau$))$, $tau'$)$,
@@ -278,6 +283,11 @@
       name: [Subtype-SharedBorrow-Bot],
       $#jcompat($(#tshrb($alpha$, $tau$))$, $tau_(b)$)$,
       $#jsubtype($Gamma$, $(#tshrb($alpha$, $tau$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot-Bot],
+      $#jcompat($tau$, $tau_(b)$)$,
+      $#jsubtype($Gamma$, $(#tbot($tau$))$, $(#tbot($tau_(b)$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],

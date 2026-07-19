@@ -369,6 +369,7 @@ theorem subtype_lit_right_inv {Γ : LftCtx} {σ : BC.Value} {L : BC.Literal.Ty}
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
+  | botBot _ hb _ => simp at hb
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutLoanRight _ hb _ => simp at hb

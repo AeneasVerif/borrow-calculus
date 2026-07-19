@@ -92,6 +92,12 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       v₁ = .bot τ_b →
       Compat v₀ τ_b →
       SharedSubtype Γ v₀ v₁
+  /-- SharedSubtype-Bot-Bot: a bottom can be re-typed to any compatible bottom. -/
+  | botBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ τ_b : Value},
+      v₀ = .bot τ →
+      v₁ = .bot τ_b →
+      Compat τ τ_b →
+      SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
@@ -197,6 +203,14 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₀ = .shrBorrow α τ →
       v₁ = .bot τ_b →
       Compat v₀ τ_b →
+      Subtype Γ v₀ v₁
+  /-- Subtype-Bot-Bot: a bottom can be re-typed to any compatible bottom. The reference writes
+      an untyped `⊥`, so the type annotation on a bottom value is vestigial; two bottoms are
+      interchangeable when their (forgotten) types are compatible. -/
+  | botBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ τ_b : Value},
+      v₀ = .bot τ →
+      v₁ = .bot τ_b →
+      Compat τ τ_b →
       Subtype Γ v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},

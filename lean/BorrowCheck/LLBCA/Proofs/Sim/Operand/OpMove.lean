@@ -21,21 +21,32 @@
   5. ENV-SUBTYPING PRESERVATION: `EnvSubtype Γ Ω_l' Ω_r'` — the parallel `⊥`-writes on both
      sides preserve env-subtyping.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Statements
-import BorrowCheck.LLBCA.Proofs.Sim.Helpers
-import BorrowCheck.BC.EvalRvalue
+import BorrowCheck.LLBCA.Proofs.Sim.MoveInfra
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path)
 
-/-- Op-Move simulation. -/
+/-- Op-Move simulation.
+
+    Assembled from: the `.mut` access simulation (`access_sim_mut`), moveability transfer
+    (`moveable_transfer`), write existence (`writeExists_of_place`), the move-invariant
+    (`wf_move_relocate`), and env-subtyping preservation (`envSubtype_write`). The last two are
+    the remaining documented `sorry`s in `MoveInfra`. -/
 theorem opMove_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p : BC.Place} {τ : BC.Value} {π : Path}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
     (hacc : BC.EnvAccess Ω_r p .mut τ π)
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω_r π (.bot τ) Ω_r') :
     OpSim Γ Ω_l (.move p) τ Ω_r' := by
-  sorry
+  obtain ⟨ir, Pi⟩ := π
+  obtain ⟨v, i_l, hpl, hty, hal⟩ := access_sim_mut hwf hsub hacc
+  have hmv_v : v.isMoveable = true := moveable_transfer hwf.lftWf hal hty hmv
+  obtain ⟨τ_v, hto, hsubt⟩ := hty
+  obtain ⟨Ω_l', hwl⟩ := writeExists_of_place hpl (.bot τ_v)
+  exact ⟨Ω_l', v, EvalOp.move rfl hpl hmv_v hto hwl,
+    wf_move_relocate hwf hpl hto hwl,
+    envSubtype_write hwf hsub hpl hacc hwl hwr (hasType_bot_bot hsubt),
+    ⟨τ_v, hto, hsubt⟩⟩
 
 end BorrowCheck.LLBCA
