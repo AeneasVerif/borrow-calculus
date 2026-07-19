@@ -126,6 +126,11 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $Gamma tack.r #stshrb($alpha$, $tau$) ssubtype #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Bot-Bot],
+      $jcompat(tau, tau_#kw("b"))$,
+      $Gamma tack.r #tbot($tau$) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) ssubtype tau'$,
@@ -233,6 +238,11 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       name: [Subtype-SharedBorrow-Bot],
       $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b"))$,
       $Gamma tack.r #stshrb($alpha$, $tau$) <= #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot-Bot],
+      $jcompat(tau, tau_#kw("b"))$,
+      $Gamma tack.r #tbot($tau$) <= #tbot($tau_#kw("b")$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],

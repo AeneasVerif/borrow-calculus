@@ -46,6 +46,8 @@ $
 
 We lift $#box[#raw("end")]$ to environments: $#eend($Alpha$, $Omega$)$ applies $#box[#raw("end")]$ to the type of every binding of $Omega$.
 
+#todo[Update all_endable to ignore mutable borrows below shared borrows (no constraints on these: they behave like shared borrosw - it's fine because the corresponding mutable borrow exists somewhere and enforces the constraint between current and promised values)]
+
 *Definition ($#box[#raw("all_endable")]$):*
 $#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for a lifetime of $Alpha$ can be soundly ended, i.e. the contract between its current and promised values at the moment we end the lifetimes of $Alpha$.
 $
