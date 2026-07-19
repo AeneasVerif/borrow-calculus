@@ -11,95 +11,106 @@ Bear in mind:
 - forgetting lifetime constraints (if one of the lifetimes is dead)
 ]
 
-The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: multiple reorganization steps may be applied in sequence.
+The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: properly choosing which sequence of reorganizations to apply is part of the borrow-checking implementation.
 
-#todo[
-Turn these into formal definitions/figures:
+To define what it means to end a set of lifetimes, we need several auxiliary definitions.
 
-```
-is_borrow tau:
-- is_borrow (&'a mut (tau_p|tau_c) | &'a tau) := true
-- is_borrow (_) := false
+*Definition ($#box[#raw("is_borrow_for")]$):* $#pisborrowfor($Alpha$, $tau$)$ holds when $tau$ is a borrow whose lifetime belongs to the set $Alpha$:
+$
+&#pisborrowfor($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = alpha in A \
+&#pisborrowfor($Alpha$, $#tshrb($alpha$, $tau$)$) = alpha in A \
+&#pisborrowfor($Alpha$, $\_$) = #kw("false")
+$
 
-is_borrow_for Alpha tau : -- Alpha is a set of lifetimes
-- is_borrow_for Alpha (&'a mut (tau_p|tau_c) | &'a tau) := 'a in Alpha
-- is_borrow_for Alpha (_) := false
 
-is_lft_group Gamma Alpha :=
-  forall alpha in Alpha, forall beta, Gamma |- beta <= alpha => Gamma |- dead(beta) \/ beta in Alpha
+*Definition ($#box[#raw("is_lft_group")]$):* $#pislftgroup($Gamma$, $Alpha$)$ states that $Alpha$ is a self-contained group of lifetimes that can be ended together: no live lifetime outside of $Alpha$ is outlived by a lifetime of $Alpha$.
+$
+#pislftgroup($Gamma$, $Alpha$) ::= forall alpha in A, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in A
+$
 
--- Ending a lifetime in a type
-Value.end Alpha tau :=
-  match tau with
-  | lit => lit
-  | (tau_0, tau_1) => (end Alpha tau_0, end Alpha tau_1)
-  | Box tau_b => Box (end Alpha tau_b)
-  | &'a mut (tau_p|tau_c) =>
-    if 'a in Alpha then bot (tau)
-    else &'a mut (end Alpha tau_p | end Alpha tau_c)
-  | &'a tau_s =>
-    if 'a in Alpha then bot (tau)
-    else &'a (end Alpha tau_s)
-  | mut_loan 'a tau_l =>
-    let tau'_l := end Alpha tau_l in
-    if 'a in Alpha then tau'_l else mut_loan 'a tau'_l
-  | shared_loan 'a tau_l =>
-    let tau'_l := end Alpha tau_l in
-    if 'a in Alpha then tau'_l else shared_loan 'a tau'_l
+*Definition ($#box[#raw("end")]$ on types):*
+The function $#vend($Alpha$, $tau$)$ computes the type obtained by ending all the lifetimes of $Alpha$ inside $tau$: borrows whose lifetime is in $Alpha$ become $bot$, while loans whose lifetime is in $Alpha$ are replaced by their (recursively ended) inner type.
+$
+&#vend($Alpha$, $tau_"lit"$) = tau_"lit" \
+&#vend($Alpha$, $(tau_0, tau_1)$) = (#vend($Alpha$, $tau_0$), #vend($Alpha$, $tau_1$)) \
+&#vend($Alpha$, $#tbox($tau$)$) = #tbox($(#vend($Alpha$, $tau$))$) \
+&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tbot($#tmutb($alpha$, $tau_p$, $tau_c$)$) &quad quad &"if" alpha in A \
+&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tmutb($alpha$, $#vend($Alpha$, $tau_p$)$, $#vend($Alpha$, $tau_c$)$) &quad quad &"if" alpha in.not A \
+&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tbot($#tshrb($alpha$, $tau$)$) &quad quad &"if" alpha in A \
+&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tshrb($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A \
+&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in A \
+&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #tmutl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A \
+&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in A \
+&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #tshrl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A
+$
 
-Env.end Alpha Gamma := Gamma.map (Value.end Alpha)
+We lift $#box[#raw("end")]$ to environments: $#eend($Alpha$, $Omega$)$ applies $#box[#raw("end")]$ to the type of every binding of $Omega$.
 
--- All borrows for Alpha can be ended (the contract between current and promised values holds)
-all_endable Gamma Alpha Omega :=
-  forall pi 'a tau_p tau_c, |- Omega[pi] = &'a mut (tau_p|tau_c) => 'a in Alpha => Gamma U dead(Alpha) |- &'a mut (tau_p|tau_c) <= bot
+*Definition ($#box[#raw("all_endable")]$):*
+$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for a lifetime of $Alpha$ can be soundly ended, i.e. the contract between its current and promised values at the moment we end the lifetimes of $Alpha$.
+$
+#pallendable($Gamma$, $Alpha$, $Omega$) &::= \
+&forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
+&alpha in A arrow.r.double (Gamma union #ldeadset($Alpha$)) tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #stbot
+$
 
--- no_surviving_outer: we can not end inner borrows without ending the outer borrows first
-no_surviving_outer Alpha Omega :=
-  forall pi0 pi1 v0 v1, |- Omega[pi0] = v0 => |- Omega[pi1] = v1 => v1.is_borrow_for Alpha => v0.is_borrow => v0.is_borrow_for Alpha
-```
+*Definition ($#box[#raw("no_surviving_outer")]$):*
+$#pnosurvivingouter($Alpha$, $Omega$)$ ensures we do not end an inner borrow while an outer borrow (not in $Alpha$) survives: whenever an inner borrow is for a lifetime of $Alpha$, every enclosing borrow must also be for a lifetime of $Alpha$.
+$
+#pnosurvivingouter($Alpha$, $Omega$) &::= \
+&forall pi_0 thin pi_1 thin v_0 thin v_1, #jread($Omega$, $pi_0$, $v_0$) => thin #jread($Omega$, $pi_0 pconcat pi_1$, $v_1$) =>\
+&#pisborrowfor($Alpha$, $v_1$) => #pisborrow($v_0$) => \
+&#pisborrowfor($Alpha$, $v_0$)
+$
 
-The reorganization rules themselves:
-```
-Reorg-Refl
-====================
-Gamma, Omega arrow.r.triple Gamma, Omega
+The reorganization rules are:
 
-Reorg-Trans
-Gamma, Omega arrow.r.triple Gamma_1, Omega_1
-Gamma_1, Omega_1 arrow.r.triple Gamma', Omega'
-====================
-Gamma, Omega arrow.r.triple Gamma', Omega'
-
-Reorg-EndLifetimes
-  is_lft_group Gamma Alpha
-  all_endable Gamma Alpha Omega
-  no_surviving_outer Alpha Omega
-  ===================================================================
-  |- Gamma, Omega arrow.r.triple Gamma U dead(Alpha), Omega.end Alpha
-
-Reorg-Subtype
-  Gamma |- Omega <= Omega'
-  ===============
-  Gamma, Omega arrow.r.triple Gamma, Omega'
-
-Reorg-FreshLifetime
-  alpha not in Gamma -- alpha does not not anywhere in Gamma (live, frozen, dead)
-  ===============
-  Gamma, Omega arrow.r.triple Gamma U {alpha}, Omega
-
-Reorg-AddConstraint
-  Gamma |- alpha
-  Gamma |- beta
-  ===============
-  Gamma, Omega arrow.r.triple Gamma U {alpha <= beta}, Omega
-
-Reorg-ClearConstraint
-  Gamma |- dead(alpha)
-  c = alpha <= beta \/ c = beta <= alpha
-  ====================
-  Gamma, Omega arrow.r.triple Gamma \ {c}, Omega
-```
-]
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Reorg-Refl],
+      $$,
+      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-Trans],
+      $#jreorg($Gamma$, $Omega$, $Gamma_1$, $Omega_1$) quad #jreorg($Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-EndLifetimes],
+      $#pislftgroup($Gamma$, $Alpha$)$,
+      $#pallendable($Gamma$, $Alpha$, $Omega$)$,
+      $#pnosurvivingouter($Alpha$, $Omega$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma union #ldeadset($Alpha$)$, $#eend($Alpha$, $Omega$)$)$,
+    ) $),
+    $ #nrule(
+      name: [Reorg-Subtype],
+      $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-FreshLifetime],
+      $#palpha_not_in($alpha$, $Gamma$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-AddConstraint],
+      $Gamma tack.r alpha quad Gamma tack.r beta$,
+      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-ClearConstraint],
+      $Gamma tack.r #ldead($alpha$) quad c = (alpha <= beta) or c = (beta <= alpha)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma without {c}$, $Omega$)$,
+    ) $,
+  ),
+  caption: [Reorganization rules],
+)
 
 === Obsolete
 

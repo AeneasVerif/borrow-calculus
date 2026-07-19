@@ -164,6 +164,8 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
   caption: [Shared subtyping rules (definition)],
 )
 
+#todo[Mutable borrow: we can assume the shorter lifetime is dead when comparing the promised types.]
+
 #figure(
   grid(
     columns: 2,

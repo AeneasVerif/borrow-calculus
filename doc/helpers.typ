@@ -318,7 +318,31 @@
 #let pno_borrow_for(omega, l) = $#box[#raw("no_borrow_for")$(#omega, #l)$]$
 
 /// alpha_not_in(α, Γ): α does not appear in Γ at all
-#let palpha_not_in(l, gamma) = $#l in.not_("all") #gamma$
+#let palpha_not_in(l, gamma) = $#l in.not #gamma$
 
 /// no_constraint_for(α, Γ): no constraint about α in Γ
 #let pno_constraint(l, gamma) = $#box[#raw("no_constraint")$(#l, #gamma)$]$
+
+/// is_borrow_for(A, τ): τ is a borrow whose lifetime is in the set A
+#let pisborrowfor(a, t) = $#box[#raw("is_borrow_for")$(#a, #t)$]$
+
+/// is_lft_group(Γ, A): A is a self-contained group of lifetimes to end
+#let pislftgroup(gamma, a) = $#box[#raw("is_lft_group")$(#gamma, #a)$]$
+
+/// Value.end(A, τ): the type obtained by ending all lifetimes of A in τ
+#let vend(a, t) = $#box[#raw("end")$(#a, #t)$]$
+
+/// Env.end(A, Ω): end all lifetimes of A in the environment Ω
+#let eend(a, omega) = $#box[#raw("end")$(#a, #omega)$]$
+
+/// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
+#let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
+
+/// no_surviving_outer(A, Ω): no inner borrow for A survives an outer borrow not in A
+#let pnosurvivingouter(a, omega) = $#box[#raw("no_surviving_outer")$(#a, #omega)$]$
+
+/// dead(A): the set {α† | α ∈ A}
+#let ldeadset(a) = $#ldead($#a$)$
+
+/// Subtyping on environments: Γ ⊢ Ω ≤ Ω'
+#let jsubenv(gamma, omega, omega2) = $#gamma tack.r #omega <= #omega2$
