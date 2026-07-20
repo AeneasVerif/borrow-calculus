@@ -52,6 +52,7 @@
 #let jplaceval(o, pi, ty, projs, k, ty2, path) = $#o, #pi tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
 #let efresh(o, l) = $#l in.not #o$
 #let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
+#let econsanon(v, o) = $#kw("_") ↦ #v, #o$
 
 // ── Capabilities ─────────────────────────────────────────────────────────────
 #let kmut = kw("mut")
@@ -112,3 +113,4 @@
 #let jlftge(g, a, b) = $#g tack.r #a >= #b$
 #let jlftdead(g, a) = $#g tack.r #a^dagger$
 #let jlftlive(g, a) = $#g tack.r #a$
+#let jalllive(g, t) = $#g tack.r #t$

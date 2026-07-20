@@ -37,7 +37,6 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutBorrow _ hb _ _ _ => simp at hb
-  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
@@ -61,7 +60,6 @@ theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutBorrow _ hb _ _ _ => simp at hb
-  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
@@ -85,7 +83,6 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {α : Lifetime
   | mutBorrow hv0 hv1 _ _ hsc => injection hv1 with _ _ h3; subst h3; exact Or.inl ⟨_, _, _, hv0, hsc⟩
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
-  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb

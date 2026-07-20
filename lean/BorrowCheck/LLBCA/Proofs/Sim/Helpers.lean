@@ -360,7 +360,6 @@ theorem subtype_lit_right_inv {Γ : LftCtx} {σ : BC.Value} {L : BC.Literal.Ty}
   cases h with
   | refl he => exact Or.inl he
   | mutBorrow _ hb _ _ _ => simp at hb
-  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb

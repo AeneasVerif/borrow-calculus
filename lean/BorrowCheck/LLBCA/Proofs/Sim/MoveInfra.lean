@@ -151,7 +151,6 @@ theorem bc_subtype_moveable {Γ : LftCtx} {τ_v τ : BC.Value} (hsub : BC.Subtyp
   induction hsub with
   | refl h => intro _ _ hmv; rw [h]; exact hmv
   | mutBorrow hv₀ _ _ _ _ => intro _ _ _; subst hv₀; rfl
-  | mutToShrBorrow hv₀ _ _ _ _ _ _ => intro _ _ _; subst hv₀; rfl
   | shrBorrow hv₀ _ _ _ => intro _ _ _; subst hv₀; rfl
   | box hv₀ _ _ => intro _ _ _; subst hv₀; rfl
   | pair hv₀ hv₁ _ _ ih₁ ih₂ =>

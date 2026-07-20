@@ -166,14 +166,17 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       v = .mutBorrow ℓ β τ_p v_c →
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value `v_a` is loaned (a fresh shared loan replaces
-      it); the borrow's type `τ_c` must be a shared-supertype of `v_a`. -/
-  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a τ_v τ_c π α β ℓ},
+      it); the loan type `τ_l` is a supertype of `v_a`'s type, and the borrow's type `τ_c` is a
+      shared-supertype of `τ_l`. The intermediate `τ_l` is required because plain subtyping and
+      shared subtyping do not compose into one shared-subtyping step. -/
+  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a τ_v τ_l τ_c π α β ℓ},
       rv = .shrBorrow p →
       Place Ω p .shared v_a π →
       LftLive Γ α →
       LftGe Γ α β →
       ToBC v_a τ_v →
-      BC.SharedSubtype Γ τ_v τ_c →
+      BC.Subtype Γ τ_v τ_l →
+      BC.SharedSubtype Γ τ_l τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan ℓ α v_a) Ω' →
       v = .shrBorrow ℓ [] β τ_c →

@@ -26,13 +26,6 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       Compat τ_p τ'_p →
       SharedSubtype Γ τ_c τ'_c →
       SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-MutableToSharedBorrow -/
-  | mutToShrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_c τ'_c : Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .shrBorrow β τ'_c →
-      LftGe Γ α β →
-      SharedSubtype Γ τ_c τ'_c →
-      SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
@@ -53,13 +46,6 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       v₁ = .shrLoan β τ' →
       LftGe Γ α β →
       SharedSubtype Γ τ τ' →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-SharedToMutableLoan (recurses under `Γ.kill β`, killing the longer lifetime) -/
-  | shrToMutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
-      v₀ = .shrLoan α τ →
-      v₁ = .mutLoan β τ' →
-      LftLe Γ α β →
-      SharedSubtype (Γ.kill β) τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Box -/
   | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : Value},
@@ -139,16 +125,6 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       LftGe Γ α β →            -- β ≤ α
       Subtype Γ τ'_p τ_p →     -- τ'_p ≤ τ_p
       Subtype Γ τ_c τ'_c → -- τ_c ≤ τ'_c
-      Subtype Γ v₀ v₁
-  /-- Subtype-MutableToSharedBorrow -/
-  | mutToShrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ_c τ'_c τ''_c : Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .shrBorrow β τ''_c →
-      LftGe Γ α β →
-      Subtype Γ τ_c τ_p →
-      Subtype (Γ.kill α) τ_c (.bot τ_c) →
-      Subtype Γ τ_c τ'_c →
-      SharedSubtype Γ τ'_c τ''_c →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedBorrow (uses shared subtyping for the inner type) -/
   | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},

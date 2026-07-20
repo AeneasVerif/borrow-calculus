@@ -50,7 +50,6 @@ theorem hasType_mutBorrow_inv_full {Γ : LftCtx} {v : Value} {ρ : Lifetime} {τ
           let ⟨σ_c', htoc', hsc'⟩ := h'
           ⟨.mutBorrow α σp σ_c', ToBC.mutBorrow rfl htoc' rfl,
             BC.Subtype.mutBorrow rfl rfl hle hpromise hsc'⟩⟩
-  | mutToShrBorrow _ he1 _ _ _ _ _ => simp at he1
   | mutBorrowBot _ he1 _ _ _ => simp at he1
   | mutLoanRight _ he1 _ => simp at he1
   | shrLoanRight _ he1 _ => simp at he1

@@ -88,5 +88,6 @@ attribute [typst "lconstr"]    LftConstraint.mk
 attribute [typst "vmoveable"]  Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
 attribute [typst "vcopyable"]  Value.isCopyable
+attribute [typst "jalllive"]   Value.AllLive
 
 end BorrowCheck.BC

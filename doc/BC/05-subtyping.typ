@@ -71,16 +71,6 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-MutableToSharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tshrb($beta$, $tau'_"c"$)$,
-    ) $,
-    /*$ #nrule(
-      name: [SharedSubtype-SharedToMutableBorrow],
-      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau_"c" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
-      $Gamma tack.r #tshrb($alpha$, $tau_"c"$) ssubtype #tmutb($beta$, $tau_"p"$, $tau'_"c"$)$,
-    ) $,*/
-    $ #nrule(
       name: [SharedSubtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
       $Gamma tack.r #tshrb($alpha$, $tau$) ssubtype #tshrb($beta$, $tau'$)$,
@@ -94,11 +84,6 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       name: [SharedSubtype-SharedLoan],
       $Gamma tack.r alpha >= beta quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tshrl($alpha$, $tau$) ssubtype #tshrl($beta$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedToMutableLoan],
-      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tshrl($alpha$, $tau$) ssubtype #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Box],
@@ -169,7 +154,25 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
   caption: [Shared subtyping rules (definition)],
 )
 
-#todo[Mutable borrow: we can assume the shorter lifetime is dead when comparing the promised types.]
+#todo[Mutable borrow: could we assume that the shorter lifetime is dead when comparing the promised types?]
+#info[I considered adding subtyping rules that would allow:
+1. converting a mutable borrow to a shared borrow
+2. seeing mutable borrows and shared borrows as equivalent when they are behind a shared borrow indirection
+
+After investigating the proofs, I think 1. is possible but tedious and perhaps not that interesting (in many situations we can just introduce a shared reborrow - this doesn't work when converting an ADT that contains mutable borrows, though), while 2. actually does not hold:
+```rust
+// p0 -> shared_loan 'a &'b mut u32
+// p1 -> &'a &'b mut u32 <= &'a &'b u32
+p1 = &**p0;
+// p0 -> shared_loan 'a &'b mut u32
+// p1 -> &'a &'b u32
+// p2 -> &'b u32 // points to the inside of p0 actually
+//
+// End 'a:
+// p0 -> &'b mut u32
+// p2 -> &'b u32 // reborrows p0, which can modify its borrowed value again!
+```
+]
 
 #figure(
   grid(
@@ -187,22 +190,10 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableToSharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"c" <= tau_"p"$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_"c" <= #tbot($tau_"c"$)$,
-      $Gamma tack.r tau_"c" <= tau'_"c" quad Gamma tack.r tau'_"c" ssubtype tau''_"c"$,
-      $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) <= #tshrb($beta$, $tau''_"c"$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
       $Gamma tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
     ) $,
-    /*$ #nrule(
-      name: [Subtype-SharedBorrow],
-      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad tack.r tau_"c" <= tau'_"c"$,
-      $Gamma tack.r #tshrb($alpha$, $tau_p$, $tau_c$) <= #tshrb($beta$, $tau'_p$, $tau'_c$)$,
-    ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,

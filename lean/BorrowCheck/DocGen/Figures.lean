@@ -60,11 +60,9 @@ attribute [docRule "Bot"]                  Compat.bot
 /-! ### Shared subtyping rules -/
 attribute [docRule "Refl"]                   SharedSubtype.refl
 attribute [docRule "MutableBorrow"]          SharedSubtype.mutBorrow
-attribute [docRule "MutableToSharedBorrow"]  SharedSubtype.mutToShrBorrow
 attribute [docRule "SharedBorrow"]           SharedSubtype.shrBorrow
 attribute [docRule "MutableLoan"]            SharedSubtype.mutLoan
 attribute [docRule "SharedLoan"]             SharedSubtype.shrLoan
-attribute [docRule "SharedToMutableLoan"]    SharedSubtype.shrToMutLoan
 attribute [docRule "Box"]                    SharedSubtype.box
 attribute [docRule "Tuple"]                  SharedSubtype.pair
 attribute [docRule "Literal-Bot"]            SharedSubtype.litBot
@@ -79,7 +77,6 @@ attribute [docRule "SharedLoan-Dead-Right"]  SharedSubtype.shrLoanDeadRight
 /-! ### Subtyping rules -/
 attribute [docRule "Refl"]                   Subtype.refl
 attribute [docRule "MutableBorrow"]          Subtype.mutBorrow
-attribute [docRule "MutableToSharedBorrow"]  Subtype.mutToShrBorrow
 attribute [docRule "SharedBorrow"]           Subtype.shrBorrow
 attribute [docRule "MutableLoan"]            Subtype.mutLoan
 attribute [docRule "SharedLoan"]             Subtype.shrLoan

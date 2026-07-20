@@ -142,11 +142,6 @@
       $#jssubtype($Gamma$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tmutb($beta$, $tau'_(p)$, $tau'_(c)$))$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-MutableToSharedBorrow],
-      $#jlftge($Gamma$, $alpha$, $beta$) quad #jssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$,
-      $#jssubtype($Gamma$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tshrb($beta$, $tau'_(c)$))$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-SharedBorrow],
       $#jlftge($Gamma$, $alpha$, $beta$) quad #jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $(#tshrb($alpha$, $tau$))$, $(#tshrb($beta$, $tau'$))$)$,
@@ -160,11 +155,6 @@
       name: [SharedSubtype-SharedLoan],
       $#jlftge($Gamma$, $alpha$, $beta$) quad #jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $(#tshrl($alpha$, $tau$))$, $(#tshrl($beta$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedToMutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau$, $tau'$)$,
-      $#jssubtype($Gamma$, $(#tshrl($alpha$, $tau$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Box],
@@ -238,11 +228,6 @@
       name: [Subtype-MutableBorrow],
       $#jlftge($Gamma$, $alpha$, $beta$) quad #jsubtype($Gamma$, $tau'_(p)$, $tau_(p)$) quad #jsubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$,
       $#jsubtype($Gamma$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tmutb($beta$, $tau'_(p)$, $tau'_(c)$))$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-MutableToSharedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha$, $beta$) quad #jsubtype($Gamma$, $tau_(c)$, $tau_(p)$)$, $#jsubtype($(#lkill($Gamma$, $alpha$))$, $tau_(c)$, $(#tbot($tau_(c)$))$) quad #jsubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$, $#jssubtype($Gamma$, $tau'_(c)$, $tau''_(c)$)$),
-      $#jsubtype($Gamma$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tshrb($beta$, $tau''_(c)$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
@@ -607,12 +592,12 @@
     ) $,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $tau_(c)$, $π$) quad #jcompat($tau_(p)$, $tau_(c)$) quad #jlftlive($Gamma$, $alpha$)$, $#jlftge($Gamma$, $alpha$, $beta$) quad #jenvwrite($Omega$, $π$, $(#tmutl($alpha$, $tau_(p)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $tau_(c)$, $π$) quad #jcompat($tau_(p)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(p)$)$, $#jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #jlftlive($Gamma$, $beta$)$, $#jenvwrite($Omega$, $π$, $(#tmutl($alpha$, $tau_(p)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rmutbrw($p$))$, $(#tmutb($beta$, $tau_(p)$, $tau_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $tau_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jssubtype($Gamma$, $tau_(a)$, $tau_(c)$) quad #jenvwrite($Omega$, $π$, $(#tshrl($alpha$, $tau_(a)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $tau_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jsubtype($Gamma$, $tau_(a)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#jenvwrite($Omega$, $π$, $(#tshrl($alpha$, $tau_(l)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -977,7 +962,7 @@
     ) $,
     $ #nrule(
       name: [Op-Tuple],
-      $#jevalop($Gamma$, $Omega$, $"op"_(1)$, $v_(1)$, $Omega_(1)$) quad #jevalop($Gamma$, $Omega_(1)$, $"op"_(2)$, $v_(2)$, $Omega'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($Gamma$, $Omega$, $"op"_(1)$, $v_(1)$, $Omega_(1)$)$, $#jevalop($Gamma$, $(#econsanon($v_(1)$, $Omega_(1)$))$, $"op"_(2)$, $v_(2)$, $(#econsanon($v_(1)$, $Omega'$))$)$),
       $#jevalop($Gamma$, $Omega$, $(#opair($"op"_(1)$, $"op"_(2)$))$, $(#tpair($v_(1)$, $v_(2)$))$, $Omega'$)$,
     ) $,
   )
@@ -1000,12 +985,12 @@
     ) $,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v_(c)$, $π$) quad #jtobc($v_(c)$, $tau_(c)$) quad #jcompat($tau_(p)$, $tau_(c)$)$, $#jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #efresh($Omega$, $ell$)$, $#jenvwrite($Omega$, $π$, $(#avml($ell$, $alpha$, $tau_(p)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v_(c)$, $π$) quad #jtobc($v_(c)$, $tau_(c)$) quad #jcompat($tau_(p)$, $tau_(c)$)$, $#jalllive($Gamma$, $tau_(p)$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jlftlive($Gamma$, $beta$) quad #efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avml($ell$, $alpha$, $tau_(p)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rmutbrw($p$))$, $(#avmb($ell$, $beta$, $tau_(p)$, $v_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$) quad #efresh($Omega$, $ell$)$, $#jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(a)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jsubtype($Gamma$, $tau_(v)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(a)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $#nil$, $beta$, $tau_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(

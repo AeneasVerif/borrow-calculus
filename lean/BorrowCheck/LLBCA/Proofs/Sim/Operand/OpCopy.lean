@@ -40,18 +40,16 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Lifetime} {τ_b : BC.Value}
   | shrLoan _ _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
 
-/-- Inversion of subtyping into a shared-borrow type. Either the subtype is a shared borrow, a
-    mutable borrow (via `Subtype-MutableToSharedBorrow`), or a loan under a dead lifetime. -/
+/-- Inversion of subtyping into a shared-borrow type. Either the subtype is a shared borrow, or a
+    loan under a dead lifetime. -/
 theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} {τ' : BC.Value}
     (h : BC.Subtype Γ σ (.shrBorrow β τ')) :
     (∃ α τ, σ = .shrBorrow α τ)
-    ∨ (∃ α τ_p τ_c, σ = .mutBorrow α τ_p τ_c)
     ∨ (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α)
     ∨ (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) := by
   cases h with
   | refl he => exact Or.inl ⟨_, _, he⟩
   | shrBorrow hv0 _ _ _ => exact Or.inl ⟨_, _, hv0⟩
-  | mutToShrBorrow hv0 _ _ _ _ _ _ => exact Or.inr (Or.inl ⟨_, _, _, hv0⟩)
   | mutBorrow _ hb _ _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
@@ -61,8 +59,8 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
   | botBot _ hb _ => simp at hb
-  | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inl ⟨_, _, hv0, hdead⟩))
-  | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inr ⟨_, _, hv0, hdead⟩))
+  | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
+  | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -81,7 +79,6 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
   | shrLoanRight hv0 hv1 hs =>
       subst hv0; injection hv1 with _ hτ; subst hτ; exact Or.inr (Or.inl hs)
   | mutBorrow _ hb _ _ _ => simp at hb
-  | mutToShrBorrow _ hb _ _ _ _ _ => simp at hb
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
@@ -95,16 +92,15 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
   | mutLoanRight _ hb _ => simp at hb
 
 /-- **Canonical forms for shared borrows.** Under the liveness invariant, a value of
-    shared-borrow type is a shared borrow or (via `mutToShrBorrow`) a mutable borrow. -/
+    shared-borrow type is a shared borrow. -/
 theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b : BC.Value}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
     (h : HasType Γ v (.shrBorrow β τ_b)) :
-    (∃ ℓ P α τ, v = .shrBorrow ℓ P α τ) ∨ (∃ ℓ α τ_p v_c, v = .mutBorrow ℓ α τ_p v_c) := by
+    ∃ ℓ P α τ, v = .shrBorrow ℓ P α τ := by
   obtain ⟨σ, hto, hsub⟩ := h
   rcases subtype_shrBorrow_right_inv hsub with
-    ⟨α, τ, hσ⟩ | ⟨α, τ_p, τ_c, hσ⟩ | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
-  · subst hσ; obtain ⟨ℓ, P, hv⟩ := toBC_shrBorrow_inv hto; exact Or.inl ⟨_, _, _, _, hv⟩
-  · subst hσ; obtain ⟨ℓ, v_c, hv, _⟩ := toBC_mutBorrow_inv hto; exact Or.inr ⟨_, _, _, _, hv⟩
+    ⟨α, τ, hσ⟩ | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
+  · subst hσ; obtain ⟨ℓ, P, hv⟩ := toBC_shrBorrow_inv hto; exact ⟨_, _, _, _, hv⟩
   · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv
     exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
@@ -137,11 +133,8 @@ theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
       exact ⟨v, Copy.lit hv hv, hv ▸ hty⟩
   | shrBorrow he he' =>
       subst he; subst he'
-      rcases canonical_forms_shrBorrow hwf hal hty with
-        ⟨ℓ', P', α', τ', hv⟩ | ⟨ℓ', α', τ_p, v_c, hv⟩
-      · exact ⟨v, Copy.shrBorrow hv hv, hty⟩
-      · -- mutable borrow copied as a shared borrow: needs a calculus change
-        sorry
+      obtain ⟨ℓ', P', α', τ', hv⟩ := canonical_forms_shrBorrow hwf hal hty
+      exact ⟨v, Copy.shrBorrow hv hv, hty⟩
   | pair he he' hcp1 hcp2 ih1 ih2 =>
       subst he; subst he'
       obtain ⟨v₁, v₂, hv, hty1, hty2, hal1, hal2⟩ := hasType_pair_inv hwf hal hty

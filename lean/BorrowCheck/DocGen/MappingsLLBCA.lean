@@ -52,6 +52,7 @@ attribute [typst "jevalstmt"] EvalStmt
 attribute [typst "elookup"]     Env.lookup
 attribute [typst "eupdate"]     Env.update
 attribute [typst "epushanon"]   Env.pushAnon
+attribute [typst "econsanon"]   Env.consAnon
 attribute [typst "efindpos"]    Env.findVarPos
 attribute [typst "efresh"]      Env.FreshLoan
 attribute [typst "vmoveable"]   Value.isMoveable
