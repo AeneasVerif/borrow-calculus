@@ -97,8 +97,6 @@ attribute [docRule "Deref-Box"]            Access.derefBox
 attribute [docRule "Deref-MutableBorrow"]  Access.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"]   Access.derefSharedBorrow
 attribute [docRule "Enter-SharedLoan"]     Access.enterSharedLoan
-attribute [docRule "Select-SharedBorrow"]  Access.selectSharedBorrow
-attribute [docRule "Select-SharedLoan"]    Access.selectSharedLoan
 attribute [docRule "Field-Fst"]            Access.fieldFst
 attribute [docRule "Field-Snd"]            Access.fieldSnd
 
@@ -124,7 +122,8 @@ attribute [docRule "Tuple"]    EvalOp.pair
 attribute [docRule "Op"]                   EvalRv.op
 attribute [docRule "MutableBorrow"]        EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"]   EvalRv.shrBorrowFresh
-attribute [docRule "SharedBorrow-Loaned"]  EvalRv.shrBorrowLoaned
+attribute [docRule "SharedBorrow-Borrow"]  EvalRv.shrBorrowBorrow
+attribute [docRule "SharedBorrow-Loan"]    EvalRv.shrBorrowLoan
 attribute [docRule "BoolNeg"]              EvalRv.boolNeg
 attribute [docRule "U32Add"]               EvalRv.u32Add
 attribute [docRule "New"]                  EvalRv.new

@@ -42,9 +42,9 @@ variable {o o₁ o₂ op₁ op₂ : Operand} {rv : Rvalue}
 
 namespace Access
 
-theorem baseThm (v : Value) (k : Capa) (hk : k = .mut ∨ k = .read ∨ k = .shared ∨ k = .rshared none) :
+theorem baseThm (v : Value) (k : Capa) :
     ⊢ v⟦[]⟧ ⇒[k] (v, []) :=
-  _root_.BorrowCheck.BC.Access.base rfl rfl rfl hk
+  _root_.BorrowCheck.BC.Access.base rfl rfl rfl
 
 theorem derefBoxThm
     (h : ⊢ t⟦P⟧ ⇒[k] (v', P')) :
@@ -57,26 +57,15 @@ theorem derefMutBorrowThm
   _root_.BorrowCheck.BC.Access.derefMutBorrow rfl rfl rfl h
 
 theorem derefSharedBorrowThm
-    (hk : k = .read ∨ ∃ γ, k = .rshared γ)
-    (h : ⊢ τ⟦P⟧ ⇒[k] (v', P')) :
-    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[k] (v', PathElem.deref :: P') :=
-  _root_.BorrowCheck.BC.Access.derefSharedBorrow rfl hk rfl rfl h
+    (h : ⊢ τ⟦P⟧ ⇒[.immut] (v', P')) :
+    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[.immut] (v', PathElem.deref :: P') :=
+  _root_.BorrowCheck.BC.Access.derefSharedBorrow rfl rfl rfl h
 
 theorem enterSharedLoanThm
     (hk : k ≠ .mut)
     (h : ⊢ τ⟦P⟧ ⇒[k] (v', P')) :
     ⊢ (.shrLoan α τ)⟦P⟧ ⇒[k] (v', PathElem.loan :: P') :=
   _root_.BorrowCheck.BC.Access.enterSharedLoan rfl hk rfl rfl h
-
-theorem selectSharedBorrowThm
-    (h : ⊢ τ⟦P⟧ ⇒[(.rshared none)] (v', P')) :
-    ⊢ (.shrBorrow α τ)⟦Proj.deref :: P⟧ ⇒[(.rshared (some α))] (v', PathElem.deref :: P') :=
-  _root_.BorrowCheck.BC.Access.selectSharedBorrow rfl rfl rfl h
-
-theorem selectSharedLoanThm
-    (h : ⊢ τ⟦P⟧ ⇒[(.rshared none)] (v', P')) :
-    ⊢ (.shrLoan α τ)⟦P⟧ ⇒[(.rshared (some α))] (v', PathElem.loan :: P') :=
-  _root_.BorrowCheck.BC.Access.selectSharedLoan rfl rfl rfl h
 
 theorem fieldFstThm
     (h : ⊢ t₁⟦P⟧ ⇒[k] (v', P')) :
@@ -229,7 +218,7 @@ theorem moveThm
   _root_.BorrowCheck.BC.EvalOp.move rfl hAccess hMoveable hWrite
 
 theorem copyThm
-    (hAccess : Ω ⊢ p ⇒[.read] (τ, π))
+    (hAccess : Ω ⊢ p ⇒[.immut] (τ, π))
     (hCopy : Copy τ τ') :
     Γ; Ω ⊢ (.copy p) ⇓⟨τ', Ω⟩ :=
   _root_.BorrowCheck.BC.EvalOp.copy rfl hAccess hCopy rfl
@@ -261,29 +250,39 @@ theorem mutBorrowThm
     (hAccess : Ω ⊢ p ⇒[.mut] (τ_inner, π))
     (hCompat : Compat τ τ_inner)
     (hWfτ : Value.AllLive Γ τ)
-    (hLive : α ∈ Γ.live)
-    (hLe : LftGe Γ α β)
     (hLiveβ : β ∈ Γ.live)
+    (hLe : LftGe Γ α β)
     (hWrite : ⊢ₑ Ω⟦π ← .mutLoan α τ⟧ = Ω') :
     Γ; Ω ⊢ (.mutBorrow p) ⇓⟨.mutBorrow β τ τ_inner, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hWfτ hLive hLe hLiveβ hWrite rfl
+  _root_.BorrowCheck.BC.EvalRv.mutBorrow rfl hAccess hCompat hWfτ hLiveβ hLe hWrite rfl
 
 theorem shrBorrowFreshThm
-    (hAccess : Ω ⊢ p ⇒[.shared] (τ, π))
-    (hLive : α ∈ Γ.live)
+    (hAccess : Ω ⊢ p ⇒[.noShrDeref] (τ, π))
+    (hLiveβ : β ∈ Γ.live)
     (hLe : LftGe Γ α β)
     (hSub0 : Subtype Γ τ τ_l)
     (hSub : SharedSubtype Γ τ_l τ_inner)
     (hWrite : ⊢ₑ Ω⟦π ← .shrLoan α τ_l⟧ = Ω') :
     Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hLive hLe hSub0 hSub hWrite rfl
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hLiveβ hLe hSub0 hSub hWrite rfl
 
-theorem shrBorrowLoanedThm
-    (hAccess : Ω ⊢ p ⇒[(.rshared (some α))] (τ, π))
+theorem shrBorrowBorrowThm
+    (hAccess : Ω ⊢ p ⇒[.immut] (.shrBorrow α τ_l, π))
+    (hProj : ⊢ τ_l⟦P⟧ ⇒[.immut] (τ, P'))
+    (hLiveβ : β ∈ Γ.live)
     (hLe : LftGe Γ α β)
     (hSub : SharedSubtype Γ τ τ_inner) :
-    Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner, Ω⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowLoaned rfl hAccess hLe hSub rfl rfl
+    Γ; Ω ⊢ (.shrBorrow (p ++ P)) ⇓⟨.shrBorrow β τ_inner, Ω⟩ :=
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowBorrow rfl hAccess hProj hLiveβ hLe hSub rfl rfl
+
+theorem shrBorrowLoanThm
+    (hAccess : Ω ⊢ p ⇒[.immut] (.shrLoan α τ_l, π))
+    (hProj : ⊢ τ_l⟦P⟧ ⇒[.immut] (τ, P'))
+    (hLiveβ : β ∈ Γ.live)
+    (hLe : LftGe Γ α β)
+    (hSub : SharedSubtype Γ τ τ_inner) :
+    Γ; Ω ⊢ (.shrBorrow (p ++ P)) ⇓⟨.shrBorrow β τ_inner, Ω⟩ :=
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowLoan rfl hAccess hProj hLiveβ hLe hSub rfl rfl
 
 theorem boolNegThm
     (h : Γ; Ω ⊢ o ⇓⟨.lit .bool, Ω'⟩) :

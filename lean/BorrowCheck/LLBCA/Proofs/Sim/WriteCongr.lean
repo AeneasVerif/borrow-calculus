@@ -81,7 +81,7 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
         HasType Γ new_l new_r := by
   intro σ τ P Pi k hacc
   induction hacc with
-  | base _ _ hpi _ =>
+  | base _ _ hpi =>
       intro _ old_l new_l new_r _ _ hwl hwr
       subst hpi
       cases hwl with
@@ -153,11 +153,10 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
       | shrLoan hv' _ _ _ => simp at hv'
       | fieldFst hv' _ _ _ => simp at hv'
       | fieldSnd hv' _ _ _ => simp at hv'
-  | derefSharedBorrow _ hkk _ _ _ _ =>
-      intro hk; subst hk; rcases hkk with h | ⟨β, h⟩ <;> exact absurd h (by simp)
+  | derefSharedBorrow _ _ _ _ _ =>
+      intro hk
+      simp at hk
   | enterSharedLoan _ hkne _ _ _ _ => intro hk; exact absurd hk hkne
-  | selectSharedBorrow _ _ _ _ _ => intro hk; exact absurd hk (by simp)
-  | selectSharedLoan _ _ _ _ => intro hk; exact absurd hk (by simp)
   | fieldFst hv _ hpi _ ih =>
       intro hk old_l new_l new_r hty hal hwl hwr
       subst hv; subst hpi

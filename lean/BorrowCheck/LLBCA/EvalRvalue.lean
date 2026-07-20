@@ -18,7 +18,7 @@ import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftGe Operand Rvalue BinOp UnOp)
+open BorrowCheck.BC (LftCtx LftLive LftGe PathElem Operand Rvalue BinOp UnOp)
 
 /-! ### Loan freshness
 
@@ -119,7 +119,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Γ Ω op v v' Ω' p π},
       op = .copy p →
-      Place Ω p .read v π →
+      Place Ω p .immut v π →
       Copy v v' →
       Ω' = Ω →
       EvalOp Γ Ω op v' Ω'
@@ -158,9 +158,8 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       ToBC v_c τ_c →
       BC.Compat τ_p τ_c →
       BC.Value.AllLive Γ τ_p →
-      LftLive Γ α →
-      LftGe Γ α β →
       LftLive Γ β →
+      LftGe Γ α β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan ℓ α τ_p) Ω' →
       v = .mutBorrow ℓ β τ_p v_c →
@@ -181,11 +180,24 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EnvWrite Ω π (.shrLoan ℓ α v_a) Ω' →
       v = .shrBorrow ℓ [] β τ_c →
       EvalRv Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Loaned. A shared reborrow: place evaluation under the reborrow capability
-      `rshared (some (ℓ, α, P))` yields the value `v_a`; the environment is unchanged. -/
-  | shrBorrowLoaned : ∀ {Γ Ω rv v p v_a τ_v τ_c π α β ℓ P},
-      rv = .shrBorrow p →
-      Place Ω p (.rshared (some (ℓ, α, P))) v_a π →
+  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
+  | shrBorrowBorrow : ∀ {Γ Ω rv v p v_l v_a τ_b τ_v τ_c π_b π_l π α α' β ℓ P_b P},
+      rv = .shrBorrow (p ++ P) →
+      Place Ω p .immut (.shrBorrow ℓ P_b α τ_b) π_b →
+      EnvRead Ω π_l (.shrLoan ℓ α' v_l) →
+      PlaceEval Ω π_l v_l (P_b ++ P) .immut v_a π →
+      LftLive Γ β →
+      LftGe Γ α β →
+      ToBC v_a τ_v →
+      BC.SharedSubtype Γ τ_v τ_c →
+      v = .shrBorrow ℓ (P_b ++ P) β τ_c →
+      EvalRv Γ Ω rv v Ω
+  /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
+  | shrBorrowLoan : ∀ {Γ Ω rv v p v_l v_a τ_v τ_c π π' α β ℓ P},
+      rv = .shrBorrow (p ++ P) →
+      Place Ω p .immut (.shrLoan ℓ α v_l) π →
+      PlaceEval Ω (π ++ [PathElem.loan]) v_l P .immut v_a π' →
+      LftLive Γ β →
       LftGe Γ α β →
       ToBC v_a τ_v →
       BC.SharedSubtype Γ τ_v τ_c →

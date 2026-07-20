@@ -4,9 +4,9 @@
 
   STATUS: documented `sorry`. Open obligations.
 
-  Proof strategy: from BC's `EnvAccess Ω_r p .shared τ_a π`, `LftLive Γ α`, `LftGe Γ α β`,
-  `SharedSubtype Γ τ_a τ_c`, `EnvWrite Ω_r π (.shrLoan α τ_a) Ω_r'`, build the LLBC^α fresh
-  shared borrow.
+  BC now uses `.noShrDeref`, `LftLive Γ β`, and `LftGe Γ α β`; context well-formedness derives
+  `LftLive Γ α`. The LLBCA evaluation rule intentionally remains on its legacy `.shared`
+  capability until LLBC^α value subtyping is introduced.
 
   Open obligations:
   1. ACCESS SIMULATION (`.shared`): obtain the shared value `v_a` with `Place Ω_l p .shared v_a π`
@@ -32,12 +32,13 @@ open BorrowCheck.BC (LftCtx Path LftLive LftGe)
 theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hacc : BC.EnvAccess Ω_r p .shared τ_a π)
-    (hα : LftLive Γ α) (hαβ : LftGe Γ α β)
+    (hacc : BC.EnvAccess Ω_r p .noShrDeref τ_a π)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hsub0 : BC.Subtype Γ τ_a τ_l)
     (hss : BC.SharedSubtype Γ τ_l τ_c)
     (hwr : BC.EnvWrite Ω_r π (.shrLoan α τ_l) Ω_r') :
     RvSim Γ Ω_l (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
+  have hα : LftLive Γ α := hwf.lftWf.live_of_ge hβ hαβ
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v_a, π', hpl, hty, hal⟩ := access_sim_shared hwf hsub hacc
   obtain ⟨i_l, Pi_l⟩ := π'

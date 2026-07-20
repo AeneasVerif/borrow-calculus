@@ -52,7 +52,7 @@ theorem placeEval_mut_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Pro
     (h : PlaceEval Ω π v P k v' π') :
     k = .mut → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
   induction h with
-  | base hP hv _ =>
+  | base hP hv =>
       intro _
       refine ⟨[], ?_, ?_⟩
       · subst hv; simp
@@ -69,11 +69,10 @@ theorem placeEval_mut_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Pro
       refine ⟨PathElem.deref :: Pi, ?_, ?_⟩
       · rw [hπ]; simp [List.append_assoc]
       · exact Read.derefMutBorrow hv rfl hread
-  | derefShrBorrow _ hk' _ _ _ _ =>
-      intro hk; subst hk; rcases hk' with h | ⟨t, h⟩ <;> exact absurd h (by simp)
+  | derefShrBorrow _ _ _ _ _ =>
+      intro hk
+      simp at hk
   | enterSharedLoan _ hkne _ _ => intro hk; exact absurd hk hkne
-  | selectSharedBorrow _ _ _ _ => intro hk; exact absurd hk (by simp)
-  | selectSharedLoan _ _ _ => intro hk; exact absurd hk (by simp)
   | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk

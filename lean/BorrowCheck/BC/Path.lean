@@ -5,9 +5,8 @@ namespace BorrowCheck.BC
 
 inductive Capa where
   | mut : Capa
-  | read : Capa
-  | shared : Capa
-  | rshared : Option Lifetime → Capa
+  | immut : Capa
+  | noShrDeref : Capa
   deriving DecidableEq, Inhabited
 
 inductive PathElem where

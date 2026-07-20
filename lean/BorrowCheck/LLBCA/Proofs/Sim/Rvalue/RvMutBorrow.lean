@@ -57,7 +57,7 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p : BC
   obtain ⟨Ω_l', hwl⟩ := writeExists_of_place hpl (.mutLoan ℓ α τ_p)
   refine ⟨Ω_l', .mutBorrow ℓ β τ_p v_c, ?_, ?_, ?_, ?_⟩
   · -- EvalRv.mutBorrow
-    exact EvalRv.mutBorrow rfl hpl hto_c hcompat_σ hwfτ hα hαβ hβ hfresh hwl rfl
+    exact EvalRv.mutBorrow rfl hpl hto_c hcompat_σ hwfτ hβ hαβ hfresh hwl rfl
   · -- WellFormedVal: the fresh matched ML↔MB pair, established by `wf_mutBorrow_relocate`.
     exact wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat_σ hα hβ hαβ hfresh hwl
   · -- EnvSubtype via envSubtype_write

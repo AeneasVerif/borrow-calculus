@@ -44,8 +44,6 @@ attribute [docRule "Deref-Box"]            PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"]  PlaceEval.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"]   PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"]     PlaceEval.enterSharedLoan
-attribute [docRule "Select-SharedBorrow"]  PlaceEval.selectSharedBorrow
-attribute [docRule "Select-SharedLoan"]    PlaceEval.selectSharedLoan
 attribute [docRule "Field-Fst"]            PlaceEval.fieldFst
 attribute [docRule "Field-Snd"]            PlaceEval.fieldSnd
 
@@ -84,7 +82,8 @@ attribute [rules "Rvalue evaluation rules", "Rv"] EvalRv
 attribute [docRule "Op"]                   EvalRv.op
 attribute [docRule "MutableBorrow"]        EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"]   EvalRv.shrBorrowFresh
-attribute [docRule "SharedBorrow-Loaned"]  EvalRv.shrBorrowLoaned
+attribute [docRule "SharedBorrow-Borrow"]  EvalRv.shrBorrowBorrow
+attribute [docRule "SharedBorrow-Loan"]    EvalRv.shrBorrowLoan
 attribute [docRule "BoolNeg"]              EvalRv.boolNeg
 attribute [docRule "U32Add"]               EvalRv.u32Add
 attribute [docRule "New"]                  EvalRv.new

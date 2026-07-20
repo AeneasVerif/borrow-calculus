@@ -1,13 +1,11 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess — place-access simulation for the `.shared`
-  capability (used by Rv-SharedBorrow-Fresh).
+  BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess — bridge from BC's `.noShrDeref` access to
+  the legacy LLBCA `.shared` capability (used by the intentionally unchanged Fresh rule).
 
-  Mirrors `placeEval_sim_read` (see `Operand/OpCopy.lean`) for the `.shared` capability. Unlike
-  `.read`, the `.shared` capability never *dereferences* a shared borrow (BC's
-  `derefSharedBorrow`/`select*` rules require `read`/`rshared`), so the shared-borrow environment
-  jump is vacuous here. The only residual is the `Subtype-SharedLoan-Right` sub-case of shared-loan
-  entry (a value subtyping a shared-loan type without being a shared loan), identical to the
-  documented gap in `OpCopy`.
+  The legacy `.shared` capability never dereferences a shared borrow; BC's `.noShrDeref` has the
+  same behavior. The only residual is the `Subtype-SharedLoan-Right` sub-case of shared-loan entry
+  (a value subtyping a shared-loan type without being a shared loan), identical to the documented
+  gap in `OpCopy`.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
 
@@ -15,28 +13,25 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-/-- A `.shared` place evaluation corresponds to a structural `Read` on the same binding (the
-    `.shared` capability never jumps to another binding: `derefShrBorrow`/`select*` require
-    `read`/`rshared`). Unlike `.mut`, the read path may contain `loan` elements (from
-    `enterSharedLoan`). -/
+/-- A legacy `.shared` place evaluation corresponds to a structural `Read` on the same binding.
+    Unlike `.mut`, the read path may contain `loan` elements (from `enterSharedLoan`). -/
 theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Ω π v P k v' π') :
     k = .shared → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
   induction h with
-  | base hP hv _ => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl⟩
+  | base hP hv => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc], Read.derefBox hv rfl hread⟩
   | @derefMutBorrow π π' v v_c v' ℓ α τ_p P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc], Read.derefMutBorrow hv rfl hread⟩
-  | derefShrBorrow _ hk' _ _ _ _ =>
-      intro hk; subst hk; rcases hk' with h | ⟨t, h⟩ <;> exact absurd h (by simp)
+  | derefShrBorrow _ _ _ _ _ =>
+      intro hk
+      simp at hk
   | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hkne _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.loan :: Pi, by rw [hπ]; simp [List.append_assoc], Read.shrLoan hv rfl hread⟩
-  | selectSharedBorrow _ _ _ _ => intro hk; simp at hk
-  | selectSharedLoan _ _ => intro hk; simp at hk
   | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.fst :: Pi, by rw [hπ]; simp [List.append_assoc], Read.fieldFst hv rfl hread⟩
@@ -63,13 +58,13 @@ theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : N
 theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access σ P k τ' Pi) :
-    k = .shared → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
+    k = .noShrDeref → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
       ∃ v' π', PlaceEval Ω_l pre v P (.shared : Capa) v' π' ∧
                HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
   induction hbc with
-  | base hp hτ hpi _ =>
+  | base hp hτ hpi =>
       intro _ v pre hty hal; subst hp; subst hτ; subst hpi
-      exact ⟨v, pre, PlaceEval.base rfl rfl (Or.inr (Or.inr (Or.inl rfl))), hty, hal⟩
+      exact ⟨v, pre, PlaceEval.base rfl rfl, hty, hal⟩
   | derefBox hv0 hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v_i, hveq, hty_i, hal_i⟩ := hasType_box_inv hwf.lftWf hal hty
@@ -82,9 +77,9 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
       subst hveq
       obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v_cur (pre ++ [PathElem.deref]) hty_c hal_c
       exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
-  | derefSharedBorrow _ hcond _ _ _ =>
-      intro hk; subst hk
-      rcases hcond with h | ⟨β, h⟩ <;> simp at h
+  | derefSharedBorrow _ _ _ _ _ =>
+      intro hk
+      simp at hk
   | enterSharedLoan hv0 hkne hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨s, hto, hsub⟩ := hty
@@ -102,8 +97,6 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
-  | selectSharedBorrow _ _ _ _ => intro hk; simp at hk
-  | selectSharedLoan _ _ _ => intro hk; simp at hk
   | fieldFst hv0 hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v₁, v₂, hveq, hty1, _, hal1, _⟩ := hasType_pair_inv hwf.lftWf hal hty
@@ -117,13 +110,15 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
       obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v₂ (pre ++ [PathElem.snd]) hty2 hal2
       exact ⟨v', π', PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
 
-/-- **Place-access simulation for `.shared`.** From a BC shared place access, the invariant, and
+/-- **Place-access simulation for `.noShrDeref`.** The legacy LLBCA Fresh rule still uses
+    `.shared`, so this bridges BC's new capability to that unchanged rule. From a BC access, the
+    invariant, and
     env-subtyping, there is a matching LLBC^α place evaluation whose accessed value subtypes the
     BC accessed type. -/
 theorem access_sim_shared {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hbc : BC.EnvAccess Ω_r p .shared τ ⟨i_r, Pi⟩) :
+    (hbc : BC.EnvAccess Ω_r p .noShrDeref τ ⟨i_r, Pi⟩) :
     ∃ v π', Place Ω_l p .shared v π' ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>

@@ -1,7 +1,7 @@
 /-
   BorrowCheck.LLBCA.Proofs.Sim.Operand.OpCopy — Operand simulation: the copy case (Op-Copy).
 
-  Given BC's `EnvAccess Ω_r p .read τ π` and `Copy τ τ'`, build the LLBC^α copy: access the place
+  Given BC's `EnvAccess Ω_r p .immut τ π` and `Copy τ τ'`, build the LLBC^α copy: access the place
   (`access_sim_read`), copy the accessed value (`copy_value_sim`), and conclude. The environment
   is unchanged.
 
@@ -160,9 +160,9 @@ theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf hdead)
 
-/-! ### `.read` place-access simulation
+/-! ### `.immut` place-access simulation
 
-Mirrors `placeEval_sim_mut` for the `.read` capability. The purely-structural cases
+Mirrors `placeEval_sim_mut` for the `.immut` capability. The purely-structural cases
 (base / box / mutable-borrow deref / tuple field) and the *genuine* shared-loan entry are proved.
 Two shared sub-cases are left as documented `sorry`s (they need the shared-borrow environment
 jump / a calculus change; see below). Unlike `.mut`, the resulting path is not a suffix of the
@@ -171,13 +171,13 @@ place evaluation is claimed. -/
 theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access σ P k τ' Pi) :
-    k = .read → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
-      ∃ v' π', PlaceEval Ω_l pre v P (.read : Capa) v' π' ∧
+    k = .immut → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
+      ∃ v' π', PlaceEval Ω_l pre v P (.immut : Capa) v' π' ∧
                HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
   induction hbc with
-  | base hp hτ hpi _ =>
+  | base hp hτ hpi =>
       intro _ v pre hty hal; subst hp; subst hτ; subst hpi
-      exact ⟨v, pre, PlaceEval.base rfl rfl (Or.inr (Or.inl rfl)), hty, hal⟩
+      exact ⟨v, pre, PlaceEval.base rfl rfl, hty, hal⟩
   | derefBox hv0 hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v_i, hveq, hty_i, hal_i⟩ := hasType_box_inv hwf.lftWf hal hty
@@ -190,7 +190,7 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
       subst hveq
       obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v_cur (pre ++ [PathElem.deref]) hty_c hal_c
       exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
-  | derefSharedBorrow hv0 _ hps hps' _ _ =>
+  | derefSharedBorrow hv0 hps hps' _ _ =>
       intro hk v pre hty hal
       -- Shared-borrow dereference requires the environment jump to the shared loan (invariant
       -- `sbToSl`) bridging BC's inline shared-borrow recursion to LLBC^α's `EnvRead`-based jump.
@@ -213,8 +213,6 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
-  | selectSharedBorrow _ _ _ _ => intro hk; simp at hk
-  | selectSharedLoan _ _ _ => intro hk; simp at hk
   | fieldFst hv0 hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v₁, v₂, hveq, hty1, _, hal1, _⟩ := hasType_pair_inv hwf.lftWf hal hty
@@ -228,14 +226,14 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
       obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v₂ (pre ++ [PathElem.snd]) hty2 hal2
       exact ⟨v', π', PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
 
-/-- **Place-access simulation for `.read`.** From a BC read place access, the invariant, and
+/-- **Place-access simulation for `.immut`.** From a BC immutable place access, the invariant, and
     env-subtyping, there is a matching LLBC^α place evaluation whose accessed value subtypes the
     BC accessed type. -/
 theorem access_sim_read {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hbc : BC.EnvAccess Ω_r p .read τ ⟨i_r, Pi⟩) :
-    ∃ v π', Place Ω_l p .read v π' ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
+    (hbc : BC.EnvAccess Ω_r p .immut τ ⟨i_r, Pi⟩) :
+    ∃ v π', Place Ω_l p .immut v π' ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hty⟩ := bindingsSubtype_resolve hsub hfind hlook
@@ -250,7 +248,7 @@ theorem access_sim_read {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place
 theorem opCopy_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : Path}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hacc : BC.EnvAccess Ω_r p .read τ π)
+    (hacc : BC.EnvAccess Ω_r p .immut τ π)
     (hcp : BC.Copy τ τ') :
     OpSim Γ Ω_l (.copy p) τ' Ω_r := by
   obtain ⟨i_r, Pi⟩ := π

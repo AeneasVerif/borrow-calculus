@@ -11,8 +11,7 @@
   2. the environment-subtyping *lookup correspondence* (Place-Base);
   3. the structural place-access simulation (box / mutable-borrow deref, tuple field), which is
      complete for the `.mut` capability (that capability never enters shared loans or dereferences
-     shared borrows). The shared-borrow environment jump (reachable only by `.read` / `.shared` /
-     `.rshared`) is handled separately.
+     shared borrows). The shared-borrow environment jump for `.immut` is handled separately.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Statements
 import BorrowCheck.LLBCA.Proofs.Sim.Helpers
@@ -214,11 +213,11 @@ theorem placeEval_sim_mut {Γ : LftCtx} {Ω_l : Env} (hwf : LftCtxWellFormed Γ)
       ∃ v', PlaceEval Ω_l pre v P (.mut : Capa) v' ⟨pre.pos, pre.projs ++ Pi⟩ ∧
             HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
   induction hbc with
-  | base hp hτ hpi _ =>
+  | base hp hτ hpi =>
       intro hkmut v pre hty hal; subst hp; subst hτ; subst hpi
       refine ⟨v, ?_, hty, hal⟩
       obtain ⟨pos, projs⟩ := pre
-      simpa using PlaceEval.base (Ω := Ω_l) (π := ⟨pos, projs⟩) (k := .mut) rfl rfl (Or.inl rfl)
+      simpa using PlaceEval.base (Ω := Ω_l) (π := ⟨pos, projs⟩) (k := .mut) rfl rfl
   | derefBox hv0 hps hps' _ ih =>
       intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v_i, hveq, hty_i, hal_i⟩ := hasType_box_inv hwf hal hty
@@ -236,15 +235,11 @@ theorem placeEval_sim_mut {Γ : LftCtx} {Ω_l : Env} (hwf : LftCtxWellFormed Γ)
       have hpe' := PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre)
         (v := .mutBorrow ℓ β σ_p v_cur) rfl rfl hpe
       simpa [List.append_assoc] using hpe'
-  | derefSharedBorrow _ hk _ _ _ _ =>
-      intro hkmut v pre hty hal; subst hkmut
-      rcases hk with h | ⟨β, h⟩
-      · exact absurd h (by simp)
-      · exact absurd h (by simp)
+  | derefSharedBorrow _ _ _ _ _ =>
+      intro hkmut
+      simp at hkmut
   | enterSharedLoan _ hkne _ _ _ =>
       intro hkmut v pre hty hal; subst hkmut; exact absurd rfl hkne
-  | selectSharedBorrow _ _ _ _ => intro hkmut; exact absurd hkmut (by simp)
-  | selectSharedLoan _ _ _ => intro hkmut; exact absurd hkmut (by simp)
   | fieldFst hv0 hps hps' _ ih =>
       intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v₁, v₂, hveq, hty1, _, hal1, _⟩ := hasType_pair_inv hwf hal hty

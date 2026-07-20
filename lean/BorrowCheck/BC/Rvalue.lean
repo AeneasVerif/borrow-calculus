@@ -18,6 +18,10 @@ structure Place where
   elems : Projs
   deriving Inhabited
 
+/-- Append further projections to a place. -/
+instance : HAppend Place Projs Place where
+  hAppend p ps := ⟨p.var, p.elems ++ ps⟩
+
 inductive Operand where
   | move : Place → Operand
   | copy : Place → Operand

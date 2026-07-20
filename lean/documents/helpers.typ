@@ -56,9 +56,10 @@
 
 // ── Capabilities ─────────────────────────────────────────────────────────────
 #let kmut = kw("mut")
-#let kread = kw("read")
+#let kimmut = kw("immut")
+#let knoshrderef = kw("no-deref-shared")
+// Temporary: retained only for the old LLBC^α Rv-SharedBorrow-Fresh Lean rule.
 #let kshared = $\&$
-#let krshared(a) = $\&*(#a)$
 
 // ── Path / place projection elements ─────────────────────────────────────────
 #let pderef = $*$

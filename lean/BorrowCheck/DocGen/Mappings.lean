@@ -29,9 +29,8 @@ attribute [typst "vtype"]      Literal.Val.toType
 
 /-! ### Capabilities -/
 attribute [typst "kmut"]       Capa.mut
-attribute [typst "kread"]      Capa.read
-attribute [typst "kshared"]    Capa.shared
-attribute [typst "krshared"]   Capa.rshared
+attribute [typst "kimmut"]     Capa.immut
+attribute [typst "knoshrderef"] Capa.noShrDeref
 
 /-! ### Path / place projection elements -/
 attribute [typst "pderef"]     PathElem.deref

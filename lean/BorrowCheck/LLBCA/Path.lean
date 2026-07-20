@@ -6,18 +6,13 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (PathElem PathElems Path Proj Projs)
 
-/-- LLBC^α access capability.
-
-    Unlike BC (whose `rshared` records only an optional lifetime), place evaluation in LLBC^α
-    must remember, for a shared reborrow, the *loan* it points to together with the *projection*
-    from that loan reaching the borrowed sub-value. The reference writes this capability as
-    `k_rshared((ℓ, α, P)^?)`: it is parameterized by an optional tuple
-    (loan identifier, lifetime, projection list). -/
+/-- LLBC^α access capability. `shared` is retained temporarily only for the old
+    `Rv-SharedBorrow-Fresh` Lean rule, which will be replaced once LLBC^α value subtyping exists. -/
 inductive Capa where
   | mut : Capa
-  | read : Capa
+  | immut : Capa
+  | noShrDeref : Capa
   | shared : Capa
-  | rshared : Option (LoanId × Lifetime × Projs) → Capa
   deriving DecidableEq, Inhabited
 
 /-! ### Path read/write (no environment jump)
@@ -122,7 +117,6 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
   | base : ∀ {π : Path} {v v' : Value} {P : Projs} {k : Capa},
       P = [] →
       v' = v →
-      (k = .mut ∨ k = .read ∨ k = .shared ∨ k = .rshared none) →
       PlaceEval Ω π v P k v' π
   /-- PlaceProj-Deref-Box -/
   | derefBox : ∀ {π π' : Path} {v v₀ v' : Value} {P Q : Projs} {k : Capa},
@@ -137,18 +131,15 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       P = Proj.deref :: Q →
       PlaceEval Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Ω π v P k v' π'
-  /-- PlaceProj-Deref-SharedBorrow: dereferencing a shared borrow `SB ℓ P α τ` (either with a
-      `read`, or with a shared reborrow whose lifetime is unrelated to the borrow's) jumps to
-      the shared loan `SL ℓ β vl` reachable at some path `π'` in the environment and continues
-      from `vl` with the projections `P ++ P'`. -/
+  /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
+      continues from its value with the borrow's stored projections prepended. -/
   | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value} {ℓ : LoanId} {α β : Lifetime}
-      {τ : BC.Value} {P P' P_k : Projs} {k : Capa},
+      {τ : BC.Value} {P P' P_k : Projs},
       v = .shrBorrow ℓ P α τ →
-      (k = .read ∨ ∃ t, k = .rshared t) →
       EnvRead Ω π' (.shrLoan ℓ β vl) →
       P_k = P ++ P' →
-      PlaceEval Ω π' vl P_k k v' π'' →
-      PlaceEval Ω π v (Proj.deref :: P') k v' π''
+      PlaceEval Ω π' vl P_k .immut v' π'' →
+      PlaceEval Ω π v (Proj.deref :: P') .immut v' π''
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
   | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime}
@@ -157,22 +148,6 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       k ≠ .mut →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
-  /-- PlaceProj-Select-SharedBorrow: a shared reborrow (`rshared none`) through a shared borrow
-      `SB ℓ P α τ` jumps to the shared loan `SL ℓ β vl` and recurses with `P_k = P ++ P'`,
-      recording the loan/lifetime/projection in the resulting capability. -/
-  | selectSharedBorrow : ∀ {π π' π'' : Path} {v vl v' : Value} {ℓ : LoanId} {α β : Lifetime}
-      {τ : BC.Value} {P P' P_k : Projs},
-      v = .shrBorrow ℓ P α τ →
-      EnvRead Ω π' (.shrLoan ℓ β vl) →
-      P_k = P ++ P' →
-      PlaceEval Ω π' vl P_k (.rshared none) v' π'' →
-      PlaceEval Ω π v (Proj.deref :: P') (.rshared (some (ℓ, α, P_k))) v' π''
-  /-- PlaceProj-Select-SharedLoan: a shared reborrow (`rshared none`) entering a shared loan
-      `SL ℓ α v` records the loan/lifetime/projection in the resulting capability. -/
-  | selectSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime} {P : Projs},
-      v = .shrLoan ℓ α v₀ →
-      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P (.rshared none) v' π' →
-      PlaceEval Ω π v P (.rshared (some (ℓ, α, P))) v' π'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →

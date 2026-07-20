@@ -57,12 +57,12 @@ theorem opMove_held {Γ : LftCtx} {Ω_base : Env} {Ω_r Ω_r' : BC.Env} {p : BC.
   · exact envSubtype_write' hwf.lftWf hallLive_base hsub hpl_base hacc hwl_base hwr
       (hasType_bot_bot hsubt)
 
-/-- `.read` place-access simulation under a held prefix (used by copy). -/
+/-- `.immut` place-access simulation under a held prefix (used by copy). -/
 theorem access_sim_read_held {Γ : LftCtx} {Ω_base : Env} {Ω_r : BC.Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems} {held : List Value}
     (hwf : Env.WellFormed Γ (Env.consAnonList held Ω_base)) (hsub : EnvSubtype Γ Ω_base Ω_r)
-    (hbc : BC.EnvAccess Ω_r p .read τ ⟨i_r, Pi⟩) :
-    ∃ v π', Place (Env.consAnonList held Ω_base) p .read v π' ∧ HasType Γ v τ ∧
+    (hbc : BC.EnvAccess Ω_r p .immut τ ⟨i_r, Pi⟩) :
+    ∃ v π', Place (Env.consAnonList held Ω_base) p .immut v π' ∧ HasType Γ v τ ∧
             Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -79,7 +79,7 @@ theorem access_sim_read_held {Γ : LftCtx} {Ω_base : Env} {Ω_r : BC.Env} {p : 
 theorem opCopy_held {Γ : LftCtx} {Ω_base : Env} {Ω_r : BC.Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : Path} {held : List Value}
     (hwf : Env.WellFormed Γ (Env.consAnonList held Ω_base)) (hsub : EnvSubtype Γ Ω_base Ω_r)
-    (hacc : BC.EnvAccess Ω_r p .read τ π)
+    (hacc : BC.EnvAccess Ω_r p .immut τ π)
     (hcp : BC.Copy τ τ') :
     ∃ (Ω_base' : Env) (v : Value),
       EvalOp Γ (Env.consAnonList held Ω_base) (.copy p) v (Env.consAnonList held Ω_base') ∧

@@ -430,7 +430,7 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
-      $k = #kmut or k = #kread or k = #kshared or k = #krshared($emptyset$)$,
+      $$,
       $#jplacety($tau$, $#nil$, $k$, $tau$, $#nil$)$,
     ) $,
     $ #nrule(
@@ -445,23 +445,13 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      $k = #kread or exists beta, k = #krshared($beta$) quad #jplacety($tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrb($alpha$, $tau$))$, $#pderef :: P$, $k$, $tau'$, $#pderef :: Pi$)$,
+      $#jplacety($tau$, $P$, $#kimmut$, $tau'$, $Pi$)$,
+      $#jplacety($(#tshrb($alpha$, $tau$))$, $#pderef :: P$, $#kimmut$, $tau'$, $#pderef :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != #kmut quad #jplacety($tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacety($(#tshrl($rho$, $tau$))$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Select-SharedBorrow],
-      $#jplacety($tau$, $P$, $(#krshared($emptyset$))$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrb($alpha$, $tau$))$, $#pderef :: P$, $(#krshared($alpha$))$, $tau'$, $#pderef :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Select-SharedLoan],
-      $#jplacety($tau$, $P$, $(#krshared($emptyset$))$, $tau'$, $Pi$)$,
-      $#jplacety($(#tshrl($alpha$, $tau$))$, $P$, $(#krshared($alpha$))$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Fst],
@@ -559,7 +549,7 @@
     ) $,
     $ #nrule(
       name: [Op-Copy],
-      $#jplace($Omega$, $p$, $#kread$, $tau$, $π$) quad #jcopy($tau$, $tau'$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $tau$, $π$) quad #jcopy($tau$, $tau'$)$,
       $#jevalop($Gamma$, $Omega$, $(#ocopy($p$))$, $tau'$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -592,18 +582,23 @@
     ) $,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $tau_(c)$, $π$) quad #jcompat($tau_(p)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(p)$)$, $#jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #jlftlive($Gamma$, $beta$)$, $#jenvwrite($Omega$, $π$, $(#tmutl($alpha$, $tau_(p)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $tau_(c)$, $π$) quad #jcompat($tau_(p)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(p)$)$, $#jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #jenvwrite($Omega$, $π$, $(#tmutl($alpha$, $tau_(p)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rmutbrw($p$))$, $(#tmutb($beta$, $tau_(p)$, $tau_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $tau_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jsubtype($Gamma$, $tau_(a)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#jenvwrite($Omega$, $π$, $(#tshrl($alpha$, $tau_(l)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#knoshrderef$, $tau_(a)$, $π$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jsubtype($Gamma$, $tau_(a)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#jenvwrite($Omega$, $π$, $(#tshrl($alpha$, $tau_(l)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Rv-SharedBorrow-Loaned],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $(#krshared($alpha$))$, $tau_(a)$, $π$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jssubtype($Gamma$, $tau_(a)$, $tau_(c)$)$),
-      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega$)$,
+      name: [Rv-SharedBorrow-Borrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $(#tshrb($alpha$, $tau_(l)$))$, $π_(b)$)$, $#jplacety($tau_(l)$, $P$, $#kimmut$, $tau_(a)$, $Pi$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jssubtype($Gamma$, $tau_(a)$, $tau_(c)$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double P$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Loan],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $(#tshrl($alpha$, $tau_(l)$))$, $π$) quad #jplacety($tau_(l)$, $P$, $#kimmut$, $tau_(a)$, $Pi$)$, $#jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #jssubtype($Gamma$, $tau_(a)$, $tau_(c)$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double P$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -763,7 +758,7 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
-      $k = #kmut or k = #kread or k = #kshared or k = #krshared($emptyset$)$,
+      $$,
       $#jplaceval($Omega$, $π$, $v$, $#nil$, $k$, $v$, $π$)$,
     ) $,
     $ #nrule(
@@ -778,30 +773,13 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $k = #kread or exists t, k = #krshared($t$)$, $#jenvread($Omega$, $π'$, $(#avsl($ell$, $beta$, $"vl"$))$)$, $#jplaceval($Omega$, $π'$, $"vl"$, $P plus.double P'$, $k$, $v'$, $π''$)$),
-      $#jplaceval($Omega$, $π$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $#pderef :: P'$, $k$, $v'$, $π''$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π'$, $(#avsl($ell$, $beta$, $"vl"$))$)$, $#jplaceval($Omega$, $π'$, $"vl"$, $P plus.double P'$, $#kimmut$, $v'$, $π''$)$),
+      $#jplaceval($Omega$, $π$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $#pderef :: P'$, $#kimmut$, $v'$, $π''$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != #kmut quad #jplaceval($Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $k$, $v'$, $π'$)$,
       $#jplaceval($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(0)$))$, $P$, $k$, $v'$, $π'$)$,
-    ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
-      name: [PlaceProj-Select-SharedBorrow],
-      $#jenvread($Omega$, $π'$, $(#avsl($ell$, $beta$, $"vl"$))$) quad #jplaceval($Omega$, $π'$, $"vl"$, $P plus.double P'$, $(#krshared($emptyset$))$, $v'$, $π''$)$,
-      $#jplaceval($Omega$, $π$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $#pderef :: P'$, $(#krshared($(ell, alpha, P plus.double P')$))$, $v'$, $π''$)$,
-    ) $)
-  #v(1.4em)
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [PlaceProj-Select-SharedLoan],
-      $#jplaceval($Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $(#krshared($emptyset$))$, $v'$, $π'$)$,
-      $#jplaceval($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(0)$))$, $P$, $(#krshared($(ell, alpha, P)$))$, $v'$, $π'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Fst],
@@ -952,7 +930,7 @@
     ) $,
     $ #nrule(
       name: [Op-Copy],
-      $#jplace($Omega$, $p$, $#kread$, $v$, $π$) quad #jcopy($v$, $v'$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $v$, $π$) quad #jcopy($v$, $v'$)$,
       $#jevalop($Gamma$, $Omega$, $(#ocopy($p$))$, $v'$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -985,7 +963,7 @@
     ) $,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v_(c)$, $π$) quad #jtobc($v_(c)$, $tau_(c)$) quad #jcompat($tau_(p)$, $tau_(c)$)$, $#jalllive($Gamma$, $tau_(p)$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jlftlive($Gamma$, $beta$) quad #efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avml($ell$, $alpha$, $tau_(p)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v_(c)$, $π$) quad #jtobc($v_(c)$, $tau_(c)$) quad #jcompat($tau_(p)$, $tau_(c)$)$, $#jalllive($Gamma$, $tau_(p)$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avml($ell$, $alpha$, $tau_(p)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rmutbrw($p$))$, $(#avmb($ell$, $beta$, $tau_(p)$, $v_(c)$))$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -993,10 +971,22 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jsubtype($Gamma$, $tau_(v)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(a)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $#nil$, $beta$, $tau_(c)$))$, $Omega'$)$,
     ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Rv-SharedBorrow-Borrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $(#avsb($ell$, $P_(b)$, $alpha$, $tau_(b)$))$, $π_(b)$) quad #jenvread($Omega$, $π_(l)$, $(#avsl($ell$, $alpha'$, $v_(l)$))$) quad #jplaceval($Omega$, $π_(l)$, $v_(l)$, $P_(b) plus.double P$, $#kimmut$, $v_(a)$, $π$)$, $#jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$) quad #jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double P$))$, $(#avsb($ell$, $P_(b) plus.double P$, $beta$, $tau_(c)$))$, $Omega$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
-      name: [Rv-SharedBorrow-Loaned],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $(#krshared($(ell, alpha, P)$))$, $v_(a)$, $π$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$)$),
-      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $P$, $beta$, $tau_(c)$))$, $Omega$)$,
+      name: [Rv-SharedBorrow-Loan],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kimmut$, $(#avsl($ell$, $alpha$, $v_(l)$))$, $π$)$, $#jplaceval($Omega$, $π plus.double [#ploan]$, $v_(l)$, $P$, $#kimmut$, $v_(a)$, $π'$) quad #jlftlive($Gamma$, $beta$)$, $#jlftge($Gamma$, $alpha$, $beta$) quad #jtobc($v_(a)$, $tau_(v)$) quad #jssubtype($Gamma$, $tau_(v)$, $tau_(c)$)$),
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double P$))$, $(#avsb($ell$, $P$, $beta$, $tau_(c)$))$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-BoolNeg],

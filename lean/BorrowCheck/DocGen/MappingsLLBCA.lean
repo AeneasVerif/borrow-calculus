@@ -30,9 +30,9 @@ attribute [typst "lvi32"]  BorrowCheck.BC.Literal.Val.i32
 
 /-! ### Capabilities -/
 attribute [typst "kmut"]      Capa.mut
-attribute [typst "kread"]     Capa.read
+attribute [typst "kimmut"]    Capa.immut
+attribute [typst "knoshrderef"] Capa.noShrDeref
 attribute [typst "kshared"]   Capa.shared
-attribute [typst "krshared"]  Capa.rshared
 
 /-! ### Judgement heads (reuse BC macros where the shape matches) -/
 attribute [typst "jreadty"]   Read

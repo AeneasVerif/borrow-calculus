@@ -366,7 +366,7 @@ theorem place_mut_read_lf {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Proj
     k = .mut → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' ∧
       BC.PathElem.loan ∉ Pi := by
   induction h with
-  | base hP hv _ => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl, by simp⟩
+  | base hP hv => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl, by simp⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread, hlf⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc],
@@ -375,11 +375,10 @@ theorem place_mut_read_lf {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Proj
       intro hk; obtain ⟨Pi, hπ, hread, hlf⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc],
         Read.derefMutBorrow hv rfl hread, by simp [hlf]⟩
-  | derefShrBorrow _ hk' _ _ _ _ =>
-      intro hk; subst hk; rcases hk' with h | ⟨t, h⟩ <;> exact absurd h (by simp)
+  | derefShrBorrow _ _ _ _ _ =>
+      intro hk
+      simp at hk
   | enterSharedLoan _ hkne _ _ => intro hk; exact absurd hk hkne
-  | selectSharedBorrow _ _ _ _ => intro hk; exact absurd hk (by simp)
-  | selectSharedLoan _ _ _ => intro hk; exact absurd hk (by simp)
   | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread, hlf⟩ := ih hk
       exact ⟨PathElem.fst :: Pi, by rw [hπ]; simp [List.append_assoc],
