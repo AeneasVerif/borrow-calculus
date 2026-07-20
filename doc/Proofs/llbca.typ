@@ -46,7 +46,7 @@ Note that shared borrows point to a shared loan (uniquely identified by $ell$), 
 
 == Path Access
 
-Similarly to BC, an access is controlled by a capability $k in {#kmut, #kread, #kshared, #krshared($(ell, p, alpha)^?$)}$, but this time the $#krshared($(ell, p, alpha)^?$)$ capability is parameterized by a tuple (loan identifier, lifetime, projection) - the projection indicates the projection from the loan that we need to apply to reach the value that is actually borrowed.
+Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$
 The rules operate on _values_ rather than types. Note that mutable loans (`ML ℓ α τ`) contain only a type annotation (not a value): they cannot be projected into.
 
 #figure(
@@ -162,7 +162,7 @@ For this reason, the judgement that evaluates projections over a value are param
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
-      $k in {kmut, kread, kshared, krshared(emptyset)}$,
+      $$,
       $#jplaceval($Omega$, $pi$, $v$, $#pempty$, $k$, $v$, $pi$)$,
     ) $,
     $ #nrule(
@@ -177,26 +177,14 @@ For this reason, the judgement that evaluates projections over a value are param
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      $k in {kread,krshared((ell, beta, P_k)^?)} quad #jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$)$)$,
-      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $k$, $v'$, $pi''$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $k$, $v'$, $pi''$)$,
+      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$)$)$,
+      $#jplaceval($Omega$, $pi'$, $v$, $P pconcat P'$, $kimmut$, $v'$, $pi''$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $kimmut$, $v'$, $pi''$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi$)$,
       $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $k$, $v'$, $pi$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Select-SharedBorrow],
-      $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$)$)$,
-      $P_k = P pconcat P'$,
-      $#jplaceval($Omega$, $pi'$, $v$, $P_k$, $#krshared($emptyset$)$, $v'$, $pi''$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $#krshared($(ell, alpha, P_k)$)$, $v'$, $pi''$)$,
-    ) $,
-    $ #nrule(
-      name: [PlaceProj-Select-SharedLoan],
-      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#krshared($emptyset$)$, $v'$, $pi'$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $#krshared($(ell, alpha, P)$)$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
@@ -420,7 +408,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jplace($Omega$, $p$, $#kread$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -465,26 +453,38 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       name: [Rv-MutableBorrow],
       $#jplace($Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
       $#jcompat($tau_p$, $v_c$) quad Gamma tack.r tau_p$,
-      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad Gamma tack.r beta quad ell "fresh"$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta quad ell in.not Omega$,
       $#jwrite($Omega$, $pi$, $#avml($ell$, $alpha$, $tau_p$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      $#jplace($Omega$, $p$, $#kshared$, $v$, $pi$)$,
-      $Gamma tack.r alpha quad Gamma tack.r alpha >= beta quad ell "fresh"$,
-      $Gamma tack.r v ssubtype tau_"c"$,
-      $#jwrite($Omega$, $pi$, $#avsl($ell$, $alpha$, $v$)$, $Omega'$)$,
+      $#jplace($Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $Gamma, Omega tack.r v subtype v_"l" quad Gamma tack.r v_"l" ssubtype tau_"c"$,
+      $ell in.not Omega quad ell in.not v_"l"$,
+      $#jwrite($Omega$, $pi$, $#avsl($ell$, $alpha$, $v_"l"$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#avsb($ell$, $emptyset$, $beta$, $tau_"c"$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Rv-SharedBorrow-Loaned],
-      $#jplace($Omega$, $p$, $#krshared($(ell, alpha, P)$)$, $v$, $pi$)$,
-      $Gamma tack.r alpha >= beta$,
+      name: [Rv-SharedBorrow-Borrow],
+      $#jplace($Omega$, $p$, $#kimmut$, $avsb(ell, P_"b", alpha, tau_b)$, $pi_b$)$,
+      $#jread($Omega$, $pi_l$, $#avsl($ell$, $alpha'$, $v_l$)$)$,
+      $#jplaceval($Omega$, $pi_l$, $v_l$, $P_"b" pconcat P$, $#kimmut$, $v$, $pi$)$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $Gamma tack.r v ssubtype tau_"c"$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#avsb($ell$, $P$, $beta$, $tau_"c"$)$, $Omega$)$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#avsb($ell$, $(P_"b" pconcat P)$, $beta$, $tau_"c"$)$, $Omega$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-SharedBorrow-Loan],
+      $#jplace($Omega$, $p$, $#kimmut$, $avsl(ell, alpha, v_l)$, $pi$)$,
+      $#jplaceval($Omega$, $p$, $v_l$, $P$, $#kimmut$, $v$, $pi'$)$,
+      $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $Gamma tack.r v ssubtype tau_"c"$,
+      $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#avsb($ell$, $P$, $beta$, $tau_"c"$)$, $Omega$)$,
     ) $),
     $ #nrule(
       name: [Rv-BoolNeg],

@@ -135,7 +135,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jplace($Omega$, $p$, $#kread$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
       $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
