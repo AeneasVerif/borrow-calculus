@@ -21,6 +21,8 @@
   5. ENV-SUBTYPING PRESERVATION and TYPING (`HasType Γ (.shrBorrow ℓ [] β τ_c) (.shrBorrow β τ_c)`).
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvMutBorrow
 
 namespace BorrowCheck.LLBCA
 
@@ -28,13 +30,33 @@ open BorrowCheck.BC (LftCtx Path LftLive LftGe)
 
 /-- Rv-SharedBorrow-Fresh simulation. -/
 theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p : BC.Place}
-    {τ_a τ_c : BC.Value} {π : Path} {α β : Lifetime}
+    {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
     (hacc : BC.EnvAccess Ω_r p .shared τ_a π)
     (hα : LftLive Γ α) (hαβ : LftGe Γ α β)
-    (hss : BC.SharedSubtype Γ τ_a τ_c)
-    (hwr : BC.EnvWrite Ω_r π (.shrLoan α τ_a) Ω_r') :
+    (hsub0 : BC.Subtype Γ τ_a τ_l)
+    (hss : BC.SharedSubtype Γ τ_l τ_c)
+    (hwr : BC.EnvWrite Ω_r π (.shrLoan α τ_l) Ω_r') :
     RvSim Γ Ω_l (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
-  sorry
+  obtain ⟨i_r, Pi⟩ := π
+  obtain ⟨v_a, π', hpl, hty, hal⟩ := access_sim_shared hwf hsub hacc
+  obtain ⟨i_l, Pi_l⟩ := π'
+  obtain ⟨τ_v, hto, hsubty⟩ := hty
+  obtain ⟨ℓ, hfresh⟩ := exists_freshLoan Ω_l
+  obtain ⟨Ω_l', hwl⟩ := writeExists_of_place_shared hpl (.shrLoan ℓ α v_a)
+  refine ⟨Ω_l', .shrBorrow ℓ [] β τ_c, ?_, ?_, ?_, ?_⟩
+  · -- EvalRv.shrBorrowFresh
+    exact EvalRv.shrBorrowFresh rfl hpl hα hαβ hto (BC.Subtype.trans hsubty hsub0) hss hfresh hwl rfl
+  · -- WellFormedVal: the fresh matched shared borrow ↔ loan pair, via a shared-loan write
+    -- relocation. Blocked by the `Subtype ; SharedSubtype` composition gap: the new borrow's
+    -- `sbToSl` obligation reduces to `SharedSubtypeVT v_a τ_c`, i.e. `SharedSubtype (ToBC v_a) τ_c`,
+    -- but we only have `Subtype (ToBC v_a) τ_l` and `SharedSubtype τ_l τ_c` (they do not compose).
+    -- Formalism fix pending.
+    sorry
+  · -- EnvSubtype under the shared write. Also hits the `Subtype-SharedLoan-Right` gap (a value
+    -- typed at a shared-loan type without being a shared loan). Formalism fix pending.
+    sorry
+  · -- HasType (.shrBorrow ℓ [] β τ_c) (.shrBorrow β τ_c)
+    exact ⟨.shrBorrow β τ_c, ToBC.shrBorrow rfl rfl, BC.Subtype.refl rfl⟩
 
 end BorrowCheck.LLBCA

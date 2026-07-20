@@ -129,12 +129,15 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       v = .lit lv →
       Ω' = Ω →
       EvalOp Γ Ω op v Ω'
-  /-- Op-Tuple -/
+  /-- Op-Tuple. The intermediate result `v₁` of the first operand is *held* as an anonymous
+      binding while the second operand is evaluated (and carried through unchanged), so that the
+      environment in which `op₂` runs is well-formed even when `v₁` is a borrow. The held binding
+      is popped in the final result. -/
   | pair : ∀ {Γ Ω op v Ω' op₁ op₂ v₁ v₂ Ω₁},
       op = .pair op₁ op₂ →
       v = .pair v₁ v₂ →
       EvalOp Γ Ω op₁ v₁ Ω₁ →
-      EvalOp Γ Ω₁ op₂ v₂ Ω' →
+      EvalOp Γ (Env.consAnon v₁ Ω₁) op₂ v₂ (Env.consAnon v₁ Ω') →
       EvalOp Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation

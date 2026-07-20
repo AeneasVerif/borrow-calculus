@@ -222,14 +222,16 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
       name is occupied here by the judgement's result-type index `τ` (bound via the
       `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
-      is named `τ_a`. -/
-  | shrBorrowFresh : ∀ {Γ Ω rv τ Ω' p τ_a τ_c π α β},
+      is named `τ_a`. The loan is created at an intermediate type `τ_l` with `τ_a ≤ τ_l` and
+      `τ_l ≤ˢ τ_c` (plain subtyping and shared subtyping do not compose into one step). -/
+  | shrBorrowFresh : ∀ {Γ Ω rv τ Ω' p τ_a τ_l τ_c π α β},
       rv = .shrBorrow p →
       EnvAccess Ω p .shared τ_a π →
       LftLive Γ α →
       LftGe Γ α β →
-      SharedSubtype Γ τ_a τ_c →
-      EnvWrite Ω π (.shrLoan α τ_a) Ω' →
+      Subtype Γ τ_a τ_l →
+      SharedSubtype Γ τ_l τ_c →
+      EnvWrite Ω π (.shrLoan α τ_l) Ω' →
       τ = .shrBorrow β τ_c →
       EvalRv Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Loaned. As in `shrBorrowFresh`, the accessed type is `τ_a` because the

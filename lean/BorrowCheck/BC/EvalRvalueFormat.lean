@@ -272,10 +272,11 @@ theorem shrBorrowFreshThm
     (hAccess : Ω ⊢ p ⇒[.shared] (τ, π))
     (hLive : α ∈ Γ.live)
     (hLe : LftGe Γ α β)
-    (hSub : SharedSubtype Γ τ τ_inner)
-    (hWrite : ⊢ₑ Ω⟦π ← .shrLoan α τ⟧ = Ω') :
+    (hSub0 : Subtype Γ τ τ_l)
+    (hSub : SharedSubtype Γ τ_l τ_inner)
+    (hWrite : ⊢ₑ Ω⟦π ← .shrLoan α τ_l⟧ = Ω') :
     Γ; Ω ⊢ (.shrBorrow p) ⇓⟨.shrBorrow β τ_inner, Ω'⟩ :=
-  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hLive hLe hSub hWrite rfl
+  _root_.BorrowCheck.BC.EvalRv.shrBorrowFresh rfl hAccess hLive hLe hSub0 hSub hWrite rfl
 
 theorem shrBorrowLoanedThm
     (hAccess : Ω ⊢ p ⇒[(.rshared (some α))] (τ, π))

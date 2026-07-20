@@ -201,10 +201,10 @@ theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
     after writing related values along the `.mut` path — the access pins pointer kinds, avoiding
     the mutable→shared collapse) and `bindingsSubtype_update` (all other bindings are unchanged;
     the two updated positions are the corresponding named binding). -/
-theorem envSubtype_write {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
+theorem envSubtype_write' {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
     {p : BC.Place} {i_l i_r : Nat} {Pi : PathElems} {v : Value} {τ : BC.Value}
     {nv : Value} {nt : BC.Value}
-    (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
+    (hlftwf : LftCtxWellFormed Γ) (hallLive : Env.AllLive Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
     (hpl : Place Ω_l p .mut v ⟨i_l, Pi⟩)
     (hacc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩)
     (hwl : EnvWrite Ω_l ⟨i_l, Pi⟩ nv Ω_l') (hwr : BC.EnvWrite Ω_r ⟨i_r, Pi⟩ nt Ω_r')
@@ -238,9 +238,9 @@ theorem envSubtype_write {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
           rw [hσ] at hty hacc_inner
           -- the accessed left value is all-live
           obtain ⟨pr_l, hpr_l, hpr_l2⟩ := Option.map_eq_some_iff.mp hlook_wl
-          have hal := hpr_l2 ▸ hwf.allLive pr_l (List.mem_of_getElem? hpr_l)
+          have hal := hpr_l2 ▸ hallLive pr_l (List.mem_of_getElem? hpr_l)
           -- write congruence: the updated accessed binding stays related
-          have hnt' := write_congr_along_access hwf.lftWf hnt hacc_inner rfl hty hal hwrite_l hwrite_r
+          have hnt' := write_congr_along_access hlftwf hnt hacc_inner rfl hty hal hwrite_l hwrite_r
           -- the BC binder name at `i_r` is `p.var`
           obtain ⟨⟨y_r, ov_r⟩, hpr_r, _⟩ := Option.map_eq_some_iff.mp hlook_wr
           have hyname : y_r = p.var := by
@@ -252,5 +252,16 @@ theorem envSubtype_write {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
           subst hyname
           have hupd := bindingsSubtype_update hnt' hsub hfind_l hpr_l hfind_r hpr_r
           simpa only [EnvSubtype, Env.update, BC.Env.update, hpr_l, hpr_r] using hupd
+
+theorem envSubtype_write {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
+    {p : BC.Place} {i_l i_r : Nat} {Pi : PathElems} {v : Value} {τ : BC.Value}
+    {nv : Value} {nt : BC.Value}
+    (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
+    (hpl : Place Ω_l p .mut v ⟨i_l, Pi⟩)
+    (hacc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩)
+    (hwl : EnvWrite Ω_l ⟨i_l, Pi⟩ nv Ω_l') (hwr : BC.EnvWrite Ω_r ⟨i_r, Pi⟩ nt Ω_r')
+    (hnt : HasType Γ nv nt) :
+    EnvSubtype Γ Ω_l' Ω_r' :=
+  envSubtype_write' hwf.lftWf hwf.allLive hsub hpl hacc hwl hwr hnt
 
 end BorrowCheck.LLBCA

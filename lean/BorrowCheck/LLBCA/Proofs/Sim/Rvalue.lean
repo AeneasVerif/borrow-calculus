@@ -29,9 +29,9 @@ theorem rvalue_sim {Γ : LftCtx} {Ω_r : BC.Env} {rv : BC.Rvalue} {τ : BC.Value
   | mutBorrow hrv hacc hcompat hwfτ hα hαβ hβ hwr hτ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ
       exact rvMutBorrow_sim hwf hsub hacc hcompat hwfτ hα hαβ hβ hwr
-  | shrBorrowFresh hrv hacc hα hαβ hss hwr hτ =>
+  | shrBorrowFresh hrv hacc hα hαβ hsub0 hss hwr hτ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ
-      exact rvShrBorrowFresh_sim hwf hsub hacc hα hαβ hss hwr
+      exact rvShrBorrowFresh_sim hwf hsub hacc hα hαβ hsub0 hss hwr
   | shrBorrowLoaned hrv hacc hαβ hss hτ hΩ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowLoaned_sim hwf hsub hacc hαβ hss

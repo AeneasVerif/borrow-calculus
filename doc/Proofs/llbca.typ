@@ -433,7 +433,7 @@ $
     $ #nrule(
       name: [Op-Cons],
       $Omega = Omega_0$,
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i^"aux"$, $Omega'_i$) and Omega_i = \_ -> v_i^"aux", Omega'_i$,
+      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i$, $Omega'_i$) and Omega_i = \_ -> v_i, Omega'_i$,
       $Omega_n = \_ -> v_n, ..., \_ -> v_1, Omega'$,
       $#jeval($Gamma$, $Omega$, $C(o p_1, ..., o p_n)$, $#tcons($v_1, ..., v_n$)$, $Omega'$)$,
     ) $),
@@ -441,7 +441,7 @@ $
     $ #nrule(
       name: [Op-Tuple],
       $Omega = Omega_0$,
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i^"aux"$, $Omega'_i$) and Omega_i = \_ -> v_i^"aux", Omega'_i$,
+      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i$, $Omega'_i$) and Omega_i = \_ -> v_i, Omega'_i$,
       $Omega_n = \_ -> v_n, ..., \_ -> v_1, Omega'$,
       $#jeval($Gamma$, $Omega$, $(o p_1, ..., o p_n)$, $(v_1, ..., v_n)$, $Omega'$)$,
     ) $),
@@ -449,6 +449,7 @@ $
   caption: [#llbca operand evaluation rules],
 ) <fig-operand-eval>
 
+#info[For the tuple and constructor evaluation, we need to temporarily push the intermediate values into anonymous variables as evaluating the operand afterwards may need to access some of their shared loans. Note however that this should leave the values unchanged: we forbid creating new loans through borrow indirections.]
 
 == Rvalues
 

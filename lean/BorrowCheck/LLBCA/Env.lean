@@ -72,4 +72,22 @@ def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
 def Env.pushAnon (env : Env) (τ : BC.Value) (v : Value) : Env :=
   ⟨(⟨.anon, τ⟩, v) :: env.bindings⟩
 
+/-- Prepend an anonymous binding `_ ↦ v` (with a placeholder type annotation) to the front of the
+    environment. Used to *hold* intermediate operand results (e.g. tuple components) and by
+    `WellFormedVal`. -/
+def Env.consAnon (v : Value) (env : Env) : Env :=
+  ⟨(⟨.anon, .bot (.lit .bool)⟩, v) :: env.bindings⟩
+
+/-- Prepend a list of anonymous *held* bindings to the front of the environment (the head of the
+    list ends up at position `0`). Used to thread the stack of intermediate operand results
+    through operand evaluation. -/
+def Env.consAnonList : List Value → Env → Env
+  | [], env => env
+  | v :: vs, env => Env.consAnon v (Env.consAnonList vs env)
+
+@[simp] theorem Env.consAnonList_nil (env : Env) : Env.consAnonList [] env = env := rfl
+
+@[simp] theorem Env.consAnonList_cons (v : Value) (vs : List Value) (env : Env) :
+    Env.consAnonList (v :: vs) env = Env.consAnon v (Env.consAnonList vs env) := rfl
+
 end BorrowCheck.LLBCA

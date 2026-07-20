@@ -76,6 +76,7 @@ def relatedMutb (Γ : LftCtx) (α : Lifetime) (τ : BC.Value) (β : Lifetime) (�
 def SharedSubtypeVT (Γ : LftCtx) (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ_v : BC.Value, ToBC v τ_v ∧ BC.SharedSubtype Γ τ_v τ
 
+
 /-! ### Well-typedness of a value
 
 `WellTyped Γ v` walks a value checking internal consistency. The mutable-borrow case (given by
@@ -155,10 +156,8 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
 /-! ### Well-formedness of a value paired with an environment
 
 `(v, Ω)` is well-formed iff the environment extended with an anonymous binding `_ ↦ v` is
-well-formed. The anonymous binder's type annotation is immaterial to `Env.WellFormed` (whose
-conditions read binding *values*, not their annotations), so a placeholder is used. -/
-def Env.consAnon (v : Value) (Ω : Env) : Env :=
-  ⟨(⟨.anon, .bot (.lit .bool)⟩, v) :: Ω.bindings⟩
+well-formed (`Env.consAnon`, defined in `Env.lean`). The anonymous binder's type annotation is
+immaterial to `Env.WellFormed` (whose conditions read binding *values*, not their annotations). -/
 
 /-- `Γ ⊢ wellFormed (v, Ω)`. -/
 def WellFormedVal (Γ : LftCtx) (v : Value) (Ω : Env) : Prop :=

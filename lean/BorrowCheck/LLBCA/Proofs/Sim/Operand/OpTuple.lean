@@ -1,46 +1,37 @@
 /-
   BorrowCheck.LLBCA.Proofs.Sim.Operand.OpTuple — Operand simulation: the tuple case (Op-Tuple).
 
-  The evaluation-construction (`EvalOp.pair`) and typing (`HasType` of the pair) are proved;
-  the INVARIANT PRESERVATION for the pair value is a documented `sorry`.
-
-  ⚠ FLAGGED FORMALISM SUBTLETY (tuple threading). BC's `EvalOp.pair` evaluates `op₂` in the
-  intermediate environment `Ω₁` produced by `op₁`. On the LLBC^α side, if `op₁` evaluates to a
-  *borrow* value `v₁` (e.g. moving/copying a borrow), then the matching *loan* for `v₁` sits in
-  `Ω_l1`, but `v₁` itself is the operand *result* (not yet stored in the environment). Hence the
-  environment `Ω_l1` *alone* need not satisfy the loan↔borrow bijection of `Env.WellFormed`
-  (the borrow is "in the operand result", not in `Ω_l1`), even though the pair `(v₁, Ω_l1)` is
-  well-formed. This means the natural threading `Env.WellFormed Ω_l → … → Env.WellFormed Ω_l1`
-  does NOT hold in general, so `op₂` cannot simply be evaluated under `Env.WellFormed Ω_l1`.
-  A faithful account likely needs intermediate operand results to be *held* (pushed as anonymous
-  bindings) while the next operand is evaluated — i.e. `op₂` should be simulated under
-  `Env.consAnon v₁ Ω_l1`, and the `EvalOp.pair` rule / invariant threading adjusted accordingly.
-  This should be confirmed with the reference; it may indicate the operand-evaluation invariant
-  needs to thread a *stack* of held values.
+  With the held-value tuple rule, the first component `v₁` is held as an anonymous binding while
+  the second operand is evaluated, so the second operand's result environment is
+  `consAnon v₁ Ω'` and its well-formedness `WellFormedVal v₂ (consAnon v₁ Ω')` is exactly
+  `Env.WellFormed (consAnon v₂ (consAnon v₁ Ω'))`. The tuple result `pair v₁ v₂` is then
+  well-formed by `wf_pair_of_stack` (two stacked anon bindings ≡ one anon pair binding). This
+  file is `sorry`-free.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Statements
 import BorrowCheck.LLBCA.Proofs.Sim.Helpers
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-- Op-Tuple simulation: combine the simulations of the two component operands. The two
-    component results are supplied as already-materialized LLBC^α evaluations together with
-    their well-formedness (`WellFormedVal`) and typing facts, as would be produced by the
-    combiner's induction hypotheses once the tuple-threading gap below is resolved. -/
-theorem opTuple_sim {Γ : LftCtx} {Ω_l Ω_l1 Ω_l2 : Env} {Ω_r' : BC.Env}
+/-- Op-Tuple simulation: assemble the tuple from the two component operand simulations. The
+    second component is evaluated with the first held as an anonymous binding (per the held-value
+    tuple rule), so its well-formedness `hwf₂` is over the stacked environment
+    `consAnon v₂ (consAnon v₁ Ω')`, from which the pair's well-formedness follows via
+    `wf_pair_of_stack`. -/
+theorem opTuple_sim {Γ : LftCtx} {Ω_l Ω_l1 Ω' : Env} {Ω_r' : BC.Env}
     {op₁ op₂ : BC.Operand} {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value}
     (he₁ : EvalOp Γ Ω_l op₁ v₁ Ω_l1)
-    (he₂ : EvalOp Γ Ω_l1 op₂ v₂ Ω_l2)
-    (hwf₁ : WellFormedVal Γ v₁ Ω_l1)
-    (hwf₂ : WellFormedVal Γ v₂ Ω_l2)
-    (hsub : EnvSubtype Γ Ω_l2 Ω_r')
+    (he₂ : EvalOp Γ (Env.consAnon v₁ Ω_l1) op₂ v₂ (Env.consAnon v₁ Ω'))
+    (hwf₂ : WellFormedVal Γ v₂ (Env.consAnon v₁ Ω'))
+    (hsub : EnvSubtype Γ Ω' Ω_r')
     (ht₁ : HasType Γ v₁ τ₁) (ht₂ : HasType Γ v₂ τ₂) :
     OpSim Γ Ω_l (.pair op₁ op₂) (.pair τ₁ τ₂) Ω_r' := by
-  refine ⟨Ω_l2, .pair v₁ v₂, EvalOp.pair rfl rfl he₁ he₂, ?_, hsub, ?_⟩
-  · -- WellFormedVal Γ (.pair v₁ v₂) Ω_l2 : pairing preservation (open; needs held-value stack)
-    sorry
+  refine ⟨Ω', .pair v₁ v₂, EvalOp.pair rfl rfl he₁ he₂, ?_, hsub, ?_⟩
+  · -- WellFormedVal Γ (.pair v₁ v₂) Ω' : two stacked anon bindings ≡ one anon pair binding.
+    exact wf_pair_of_stack hwf₂
   · -- HasType Γ (.pair v₁ v₂) (.pair τ₁ τ₂)
     obtain ⟨σ₁, hto₁, hs₁⟩ := ht₁
     obtain ⟨σ₂, hto₂, hs₂⟩ := ht₂
