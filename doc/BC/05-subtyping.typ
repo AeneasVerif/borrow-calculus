@@ -142,12 +142,12 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,*/
     $ #nrule(
       name: [SharedSubtype-Adt],
-      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau'_j$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] ssubtype #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Cons],
-      $forall i. quad Gamma tack.r tau_i ssubtype tau_i'$,
+      $forall i. quad Gamma tack.r tau_i ssubtype tau'_i$,
       $Gamma tack.r #tcons($#ov($tau$)$) ssubtype #tcons($#ov($tau'$)$)$,
     ) $,
   ),
@@ -262,12 +262,12 @@ p1 = &**p0;
     ) $,*/
     $ #nrule(
       name: [Subtype-Adt],
-      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau_j'$,
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau'_j$,
       $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     ) $,
     $ #nrule(
       name: [Subtype-Cons],
-      $forall i. quad Gamma tack.r tau_i <= tau_i'$,
+      $forall i. quad Gamma tack.r tau_i <= tau'_i$,
       $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
     ) $,
   ),

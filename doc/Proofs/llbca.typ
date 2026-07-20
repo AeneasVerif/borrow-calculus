@@ -2,10 +2,9 @@
 
 = LLBC^α
 
-$"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
-
 #let llbca = $"LLBC"^alpha$
 #let avml(l, a, t) = $#kw("ML") #l thin #a thin #t$
+#let avvml(a, v, t) = $#kw("VML") #a thin #v thin #t$
 #let avmb(l, a, tp, vc) = $#kw("MB") #l thin #a thin (#tp | #vc)$
 #let avrl(l, v) = $#kw("RL") #l thin #v$
 #let avrb(l) = $#kw("RB") #l$
@@ -13,10 +12,14 @@ $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below 
 #let avsb(l, p, a, tc) = $#kw("SB") #l thin #p thin #a thin #tc$
 #let avbox(v) = $#kw("Box") #v$
 #let avcons(v) = $#kw("Cons") (#v)$
-#let avbot(t) = $bot(#t)$
+#let avbot(v, t) = $bot(#v, #t)$
+#let loansOf(x) = $#kw("loans_of") (#x)$
 
 /// Access projection on value: Ω ⊢ v[P] ⇒^k v', Π
 #let jplaceval(omega, pi, ty, projs, k, ty2, path) = $#omega, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
+
+$"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
+Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha$, $v$, $tau$)$) for the same reason (we sometimes want to type a value as a mutable loan).
 
 *Values:*
 $
@@ -26,13 +29,14 @@ $
     & (#ov($v$)) && "tuple" \
     & #avml($ell$, $alpha$, $tau$) && "mutable loan" \
     & #avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
+    & #avvml($alpha$, $v$, $tau$) && "\"virtual\" mutable loan" \
     & #avsl($ell$, $alpha$, $v$) && "shared loan" \
-    & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow (note that p is a list of projections)" \
+    & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow (p is a list of projection elements)" \
     & #avrl($ell$, $v$) && "reserved loan" \
     & #avrb($ell$) && "reserved borrow" \
     & #avbox($v$) && "box" \
     & #avcons($#ov($v$)$) && "constructor" \
-    & #avbot($tau$) && "bottom" \
+    & #avbot($v^?$, $tau$) && "bottom (with an optional value)" \
 $
 
 where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
@@ -47,7 +51,7 @@ Note that shared borrows point to a shared loan (uniquely identified by $ell$), 
 == Path Access
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$
-The rules operate on _values_ rather than types. Note that mutable loans (`ML ℓ α τ`) contain only a type annotation (not a value): they cannot be projected into.
+The rules operate on _values_ rather than types. Note that mutable loans (`ML ℓ α τ`) only contain a type annotation (not a value): they cannot be projected into.
 
 #figure(
   grid(
@@ -230,6 +234,10 @@ For this reason, the judgement that evaluates projections over a value are param
       $#jtobc($#avmb($ell$, $alpha$, $tau_p$, $v_c$)$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
     ) $,
     $ #nrule(
+      name: [ToBc-VirtualMutLoan],
+      $#jtobc($#avvml($alpha$, $v$, $tau$)$, $#tmutl($alpha$, $tau$)$)$,
+    ) $,
+    $ #nrule(
       name: [ToBc-SharedLoan],
       $#jtobc($v$, $tau$)$,
       $#jtobc($#avsl($ell$, $alpha$, $v$)$, $#tshrl($alpha$, $tau$)$)$,
@@ -262,7 +270,7 @@ For this reason, the judgement that evaluates projections over a value are param
     $ #nrule(
       name: [ToBc-Bottom],
       $$,
-      $#jtobc($#avbot($tau$)$, $#tbot($tau$)$)$,
+      $#jtobc($#avbot($v^?$, $tau$)$, $#tbot($tau$)$)$,
     ) $,
   ),
   caption: [Conversion from $"LLBC"^alpha$ to BC],
@@ -270,12 +278,114 @@ For this reason, the judgement that evaluates projections over a value are param
 
 == Compatibility and typing
 
+=== Basic
 *Definition (compatibility between #llbca values):*\
 $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($tau$, $tau'$)$.
 
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
 $Gamma tack.r v <= tau := exists tau_v, #jtobc($v$, $tau_v$) and Gamma tack.r tau_v <= tau$.
 
+=== Subtyping of #llbca values
+
+#todo["subtyping" is not the proper word]
+
+The subtyping relation between #llbca values is parameterized by a lifetime context $Gamma$ but also by a set of loan identifiers - this allows us to precisely define what we mean by "fresh" loans.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Subtype-Refl],
+      $$,
+      $Gamma, Lambda tack.r v <= v$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableBorrow],
+      $Gamma tack.r alpha >= beta quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma, Lambda tack.r v_"c" <= v'_"c"$,
+      $Gamma, Lambda tack.r #avmb($ell$, $alpha$, $tau_"p"$, $v_"c"$) <= #avmb($ell$, $beta$, $tau'_"p"$, $v'_"c"$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedBorrow],
+      $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
+      $Gamma, Lambda tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableLoan],
+      $Gamma, Lambda tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
+      $Gamma, Lambda tack.r #avml($ell$, $alpha$, $tau$) <= #avml($ell$, $beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan],
+      $Gamma tack.r alpha <= beta quad Gamma, Lambda tack.r v <= v'$,
+      $Gamma, Lambda tack.r #avsl($ell$, $alpha$, $v$) <= #avsl($ell$, $beta$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Box],
+      $Gamma, Lambda tack.r v <= v'$,
+      $Gamma, Lambda tack.r #tbox($v$) <= #tbox($v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Tuple],
+      $forall i. quad Gamma, Lambda union loansOf({ v'_j | j < i }) tack.r v_i <= v'_i$,
+      $Gamma, Lambda tack.r (#ov($v_i$)) <= (#ov($v'_i$))$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot],
+      $Gamma, Lambda tack.r v <= v'$,
+      $Gamma tack.r v' <= bot(tau)$,
+      $Gamma, Lambda tack.r v <= #avbot($v'$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot-Bot-Empty],
+      $jcompat(tau, tau_#kw("b"))$,
+      $Gamma, Lambda tack.r #avbot($emptyset$, $tau$) <= #avbot($emptyset$, $tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Bot-Bot-Value],
+      $jcompat(tau, tau_#kw("b"))$,
+      $Gamma, Lambda tack.r v <= w quad Gamma tack.r w <= #tbot($tau$)$,
+      $Gamma, Lambda tack.r #avbot($v$, $tau$) <= #avbot($w$, $tau_#kw("b")$)$,
+    ) $,
+    /*$ #nrule(
+      name: [Subtype-MutableLoan-Dead-Left],
+      $Gamma, Lambda tack.r #ldead($alpha$) quad Gamma, Lambda tack.r tau <= tau'$,
+      $Gamma, Lambda tack.r #tmutl($alpha$, $tau$) <= tau'$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Dead-Left],
+      $Gamma, Lambda tack.r #ldead($alpha$) quad Gamma, Lambda tack.r tau <= tau'$,
+      $Gamma, Lambda tack.r #tshrl($alpha$, $tau$) <= tau'$,
+    ) $,*/
+    $ #nrule(
+      name: [Subtype-MutableLoan-Right],
+      $Gamma tack.r v <= v'$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r v' <= tau$,
+      $Gamma, Lambda tack.r v <= #avvml($alpha$, $v'$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Right],
+      $ell in.not Lambda$,
+      $Gamma, Lambda union {ell} tack.r v <= v'$,
+      $Gamma, Lambda tack.r v <= #avsl($ell$, $alpha$, $v'$)$,
+    ) $,
+    /*$ #nrule(
+      name: [Subtype-ReservedBorrow-Bot],
+      $$,
+      $Gamma, Lambda tack.r #tresb_old($l$, $tau$) <= #stbot$,
+    ) $,*/
+    $ #nrule(
+      name: [Subtype-Cons],
+      $forall i. quad Gamma, Lambda union loansOf({ v'_j | j < i }) tack.r v_i <= v'_i$,
+      $Gamma, Lambda tack.r #tcons($#ov($v_i$)$) <= #tcons($#ov($v'_i$)$)$,
+    ) $,
+  ),
+  caption: [#llbca subtyping rules],
+)
+
+#info[Some of the subtyping judgements used in the rules above compare #llbca values, while some others compare an #llbca value and a BC type: one has to be careful- note that it wouldn't make sense to use a lifetime context where we kill a lifetime when subtyping #llbca values: it only makes sense when comparing BC types (and thus, when comparing an #llbca value and a BC type, as the latter is defined by reusing BC's subtyping).
+]
 
 == Copyable types
 
@@ -373,9 +483,10 @@ $
 &#pmoveable($#avmb($ell$, $alpha$, $v$, $tau$)$) = #kw("true") \
 &#pmoveable($#avsb($ell$, $p$, $alpha$, $tau$)$) = #kw("true") \
 &#pmoveable($#tbox($tau$)$) = #kw("true") \
-&#pmoveable($#tbot($tau$)$) = #kw("true") \
+&#pmoveable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
 &#pmoveable($#avml($ell$, $alpha$, $tau$)$) = #kw("false") \
+&#pmoveable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
 &#pmoveable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
 
@@ -384,10 +495,11 @@ $
 &#passignable($tau_"lit"$) = #kw("true") \
 &#passignable($#avmb($ell$, $alpha$, $v$, $tau$)$) = #kw("true") \
 &#passignable($#avsb($ell$, $p$, $alpha$, $tau$)$) = #kw("true") \
-&#passignable($#tbot($tau$)$) = #kw("true") \
+&#passignable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
 &#passignable($#avml($ell$, $alpha$, $tau$)$) = #kw("false") \
+&#passignable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
 &#passignable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
 
@@ -401,15 +513,16 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Move],
-      $#jplace($Omega$, $p$, $#kmut$, $tau$, $pi$) quad #pmoveable($tau$)$,
-      $#jwrite($Omega$, $pi$, $bot$, $Omega'$)$,
+      $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$) quad #pmoveable($v$)$,
+      $#jcompat($v$, $tau$)$,
+      $#jwrite($Omega$, $pi$, $#avbot($emptyset$, $tau$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
-      $#jplace($Omega$, $p$, $#kimmut$, $tau$, $pi$) quad #jcopy($tau$, $tau'$)$,
-      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
+      $#jplace($Omega$, $p$, $#kimmut$, $v$, $pi$) quad #jcopy($v$, $v'$)$,
+      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $v'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -462,7 +575,7 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       name: [Rv-SharedBorrow-Fresh],
       $#jplace($Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $Gamma, Omega tack.r v subtype v_"l" quad Gamma tack.r v_"l" ssubtype tau_"c"$,
+      $Gamma, #loansOf($Omega$) tack.r v subtype v_"l" quad Gamma tack.r v_"l" ssubtype tau_"c"$,
       $ell in.not Omega quad ell in.not v_"l"$,
       $#jwrite($Omega$, $pi$, $#avsl($ell$, $alpha$, $v_"l"$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#avsb($ell$, $emptyset$, $beta$, $tau_"c"$)$, $Omega'$)$,
@@ -513,9 +626,9 @@ At the difference of BC, we move the value that would be overwritten to an anony
 #figure(
   $ #nrule(
     name: [Eval-Assign],
-    $#jeval($Gamma$, $Omega$, $r v$, $tau_"rv"$, $Omega_1$) quad #jplace($Omega_1$, $p$, $#kmut$, $tau_"dest"$, $pi_"dest"$)$,
-    $#passignable($tau_"dest"$) quad Gamma tack.r tau_"dest" <= #tbot($tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
-    $Omega' = \_ -> tau_"dest", Omega_2$,
+    $#jeval($Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$) quad #jplace($Omega_1$, $p$, $#kmut$, $v_"dest"$, $pi_"dest"$)$,
+    $#passignable($v_"dest"$) quad Gamma tack.r v_"dest" <= #tbot($tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
+    $Omega' = \_ -> v_"dest", Omega_2$,
     $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega'$,
   ) $,
   caption: [Assignment rule],
