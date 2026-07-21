@@ -88,7 +88,7 @@ theorem opCopy_held {Γ : LftCtx} {Ω_base : Env} {Ω_r : BC.Env} {p : BC.Place}
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, π', hpl, hty, hal⟩ := access_sim_read_held hwf hsub hacc
   obtain ⟨v', hcv, hty'⟩ := copy_value_sim hwf.lftWf hal hty hcp
-  refine ⟨Ω_base, v', EvalOp.copy rfl hpl hcv rfl, ?_, hsub, hty'⟩
+  refine ⟨Ω_base, v', EvalOp.copy rfl hpl hcv (Subtype.refl rfl) rfl, ?_, hsub, hty'⟩
   -- WellFormedVal Γ v' (consAnonList held Ω_base): prepending the copied value preserves the
   -- invariant; needs a Copy/read correspondence (same open obligation as bare `opCopy_sim`).
   sorry

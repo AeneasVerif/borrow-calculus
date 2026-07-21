@@ -262,7 +262,7 @@ theorem opCopy_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place} {τ
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, π', hpl, hty, hal⟩ := access_sim_read hwf hsub hacc
   obtain ⟨v', hcv, hty'⟩ := copy_value_sim hwf.lftWf hal hty hcp
-  refine ⟨Ω_l, v', EvalOp.copy rfl hpl hcv rfl, ?_, hsub, hty'⟩
+  refine ⟨Ω_l, v', EvalOp.copy rfl hpl hcv (Subtype.refl rfl) rfl, ?_, hsub, hty'⟩
   -- WellFormedVal Γ v' Ω_l: prepending the copied value preserves the invariant
   sorry
 

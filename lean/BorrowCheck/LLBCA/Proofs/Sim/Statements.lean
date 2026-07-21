@@ -31,4 +31,22 @@ def RvSim (Γ : LftCtx) (Ω_l : Env) (rv : Rvalue) (τ : BC.Value) (Ω_r' : BC.E
 def StmtSim (Γ : LftCtx) (Ω_l : Env) (s : Statement) (Γ' : LftCtx) (Ω_r' : BC.Env) : Prop :=
   ∃ Ω_l' : Env, EvalStmt Γ Ω_l s Γ' Ω_l' ∧ Env.WellFormed Γ' Ω_l' ∧ EnvSubtype Γ' Ω_l' Ω_r'
 
+/-! ### Exact-conversion simulation contracts
+
+These are migrated case-by-case; the legacy contracts above are removed once every proof caller
+uses exact conversion. -/
+
+def ExactOpSim (Γ : LftCtx) (Ω : Env) (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
+  ∃ (Ω' : Env) (v : Value),
+    EvalOp Γ Ω op v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
+
+def ExactRvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
+  ∃ (Ω' : Env) (v : Value),
+    EvalRv Γ Ω rv v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
+
+def ExactStmtSim (Γ : LftCtx) (Ω : Env) (s : Statement)
+    (Γ' : LftCtx) (Ω_r' : BC.Env) : Prop :=
+  ∃ Ω' : Env,
+    EvalStmt Γ Ω s Γ' Ω' ∧ Env.SimInvariant Γ' [] Ω' ∧ Ω'.toBC = Ω_r'
+
 end BorrowCheck.LLBCA

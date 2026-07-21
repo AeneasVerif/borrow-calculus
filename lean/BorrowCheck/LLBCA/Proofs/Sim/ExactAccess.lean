@@ -7,6 +7,50 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs}
+    {k : BC.Capa} {Pi : PathElems}
+    (h : BC.Access σ P k τ Pi) (hal : BCValueAllLive Γ σ) :
+    BCValueAllLive Γ τ := by
+  induction h with
+  | base hP hτ hPi =>
+      subst hP; subst hτ; subst hPi
+      exact hal
+  | derefBox hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal
+  | derefMutBorrow hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal.2.2
+  | derefSharedBorrow hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal.2
+  | enterSharedLoan hv hk hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal.2
+  | fieldFst hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal.1
+  | fieldSnd hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      exact ih hal.2
+
+theorem bcCopy_allLive {Γ : LftCtx} {σ τ : BC.Value}
+    (h : BC.Copy σ τ) (hal : BCValueAllLive Γ σ) :
+    BCValueAllLive Γ τ := by
+  induction h with
+  | lit hv hτ =>
+      subst hv; subst hτ
+      trivial
+  | shrBorrow hv hτ =>
+      subst hv; subst hτ
+      exact hal
+  | pair hv hτ _ _ ih₁ ih₂ =>
+      subst hv; subst hτ
+      exact ⟨ih₁ hal.1, ih₂ hal.2⟩
+  | shrLoan hv _ ih =>
+      subst hv
+      exact ih hal.2
+
 theorem placeEval_sim_mut_exact {Ω : Env} {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}
     (hacc : BC.Access σ P k τ Pi) :
@@ -98,5 +142,20 @@ theorem access_sim_immut_exactEnv {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨v, π, hpe, hty', hal'⟩ :=
         placeEval_sim_read hwf hacc rfl v_bind ⟨i_l, []⟩ hty hal
       exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal'⟩
+
+theorem exactAccess_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
+    (hwf : Env.WellFormed Γ Ω)
+    (hbc : BC.EnvAccess Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
+    BCValueAllLive Γ τ := by
+  cases hbc with
+  | base hfind hlook hacc hpath =>
+      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
+      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
+      have hal : Value.AllLive Γ v_bind :=
+        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
+      have hto : ToBC v_bind _ := ToBC.total v_bind
+      rw [hto_eq] at hto
+      exact bcAccess_allLive hacc (toBC_allLive hal hto)
 
 end BorrowCheck.LLBCA

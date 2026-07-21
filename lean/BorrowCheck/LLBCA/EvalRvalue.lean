@@ -105,12 +105,13 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       EnvWrite Ω π (.bot none τ) Ω' →
       EvalOp Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {Γ Ω op v v' Ω' p π},
+  | copy : ∀ {Γ Ω op v v' v_c Ω' p π},
       op = .copy p →
       Place Ω p .immut v π →
       Copy v v' →
+      Subtype Γ Ω.loanSet v' v_c →
       Ω' = Ω →
-      EvalOp Γ Ω op v' Ω'
+      EvalOp Γ Ω op v_c Ω'
   /-- Op-Literal -/
   | lit : ∀ {Γ Ω op v Ω' lv},
       op = .lit lv →

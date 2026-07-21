@@ -175,4 +175,12 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
     exact ⟨π_l', β0, v_l, v', hEl', pairStackCorr_disj hcorr_l hcorr hdisj, hle, hrd, hsub⟩
 
+/-- `VmlTyped` transfers from the two-binding held stack to the corresponding held pair. -/
+theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
+    (hvml : Env.VmlTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
+    Env.VmlTyped Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
+  intro π α v τ hread
+  obtain ⟨σs, _, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
+  exact hvml hread_s
+
 end BorrowCheck.LLBCA
