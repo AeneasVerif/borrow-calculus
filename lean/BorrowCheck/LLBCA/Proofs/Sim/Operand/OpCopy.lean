@@ -6,11 +6,11 @@
   is unchanged.
 
   DOCUMENTED `sorry`s (all others proved):
-  * `copy_value_sim`: two cases needing calculus changes — a mutable borrow typed at a
-    shared-borrow type (`Subtype-MutableToSharedBorrow`); and a value subtyping a shared-loan type
-    without being a shared loan (`Subtype-SharedLoan-Right`).
-  * `placeEval_sim_read`: the shared-borrow dereference environment jump (needs the `sbToSl`
-    invariant bridge), and the same `Subtype-SharedLoan-Right` residual for shared-loan entry.
+  * `placeEval_sim_read`: the generic shared-borrow dereference conclusion is too strong for the
+    current invariant. `sbToSl` provides `SharedSubtypeVT`, but the theorem asks for regular
+    `HasType`. For example, shared-loan lifetime variance can validate shared subtyping while
+    invalidating regular subtyping. The valid replacement must combine immutable access with the
+    subsequent `BC.Copy`, so transparent shared loans are peeled before regular typing is needed.
   * `opCopy_sim`: `WellFormedVal Γ v' Ω_l` — prepending the copied value preserves the invariant;
     needs a Copy/read correspondence relating the copied value's shared borrows to loans in `Ω_l`.
 -/
@@ -123,11 +123,8 @@ theorem hasType_pair {Γ : LftCtx} {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value}
 /-- **Copy value simulation.** Given a BC copy `Copy τ τ'` and an LLBC^α value `v` of type `τ`,
     there is a copied LLBC^α value `v'` with `Copy v v'` and `HasType v' τ'`.
 
-    Two cases are left as `sorry` pending calculus changes:
-    * `v` is a **mutable borrow** typed at a shared-borrow type (via `Subtype-MutableToSharedBorrow`)
-      — LLBC^α `Copy` has no mutable-borrow rule.
-    * `v` subtypes a shared-loan type without being a shared loan (via `Subtype-SharedLoan-Right`)
-      — the BC copy peels a loan layer the LLBC^α value does not have. -/
+    Shared-loan-right is handled by recursively copying the same value: the BC copy peels a
+    virtual loan layer which is absent from the LLBC^α value. -/
 theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
     (hty : HasType Γ v τ) (hcp : BC.Copy τ τ') :
@@ -160,7 +157,7 @@ theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
         obtain ⟨v', hcv, hty'⟩ := ih hal.2 ⟨τ, hto_inner, hs⟩
         exact ⟨v', Copy.shrLoan rfl hcv, hty'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
-        sorry
+        exact ih hal ⟨σ, hto, hresid⟩
       · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
@@ -169,12 +166,10 @@ theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
 
 /-! ### `.immut` place-access simulation
 
-Mirrors `placeEval_sim_mut` for the `.immut` capability. The purely-structural cases
-(base / box / mutable-borrow deref / tuple field) and the *genuine* shared-loan entry are proved.
-Two shared sub-cases are left as documented `sorry`s (they need the shared-borrow environment
-jump / a calculus change; see below). Unlike `.mut`, the resulting path is not a suffix of the
-starting path (a shared-borrow deref jumps elsewhere in the environment), so only existence of a
-place evaluation is claimed. -/
+Mirrors `placeEval_sim_mut` for the `.immut` capability. The purely-structural cases and both
+shared-loan entry forms are proved. The remaining shared-borrow jump is intentionally left as a
+documented blocker: its generic `HasType` conclusion is false under `SharedSubtypeVT`; the
+Copy-specific replacement belongs in the exact operand simulation. -/
 theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access σ P k τ' Pi) :
@@ -199,8 +194,9 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
       exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
   | derefSharedBorrow hv0 hps hps' _ _ =>
       intro hk v pre hty hal
-      -- Shared-borrow dereference requires the environment jump to the shared loan (invariant
-      -- `sbToSl`) bridging BC's inline shared-borrow recursion to LLBC^α's `EnvRead`-based jump.
+      -- Blocker: `sbToSl` yields only `SharedSubtypeVT` for the projected loan value. This cannot
+      -- establish the regular `HasType` required here in general (shared-loan lifetime variance
+      -- is reversed). A valid theorem must include the following `BC.Copy` derivation.
       sorry
   | enterSharedLoan hv0 hkne hps hps' _ ih =>
       intro hk v pre hty hal; subst hv0; subst hps; subst hps'
@@ -215,7 +211,7 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
           ih hk v_inner (pre ++ [PathElem.loan]) ⟨τ0, hto_inner, hs⟩ hal.2
         exact ⟨v', π', PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe, hty', hal'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
-        sorry
+        exact ih hk v pre ⟨s, hto, hresid⟩ hal
       · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)

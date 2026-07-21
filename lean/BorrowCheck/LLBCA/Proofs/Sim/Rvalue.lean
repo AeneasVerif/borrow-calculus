@@ -30,15 +30,15 @@ theorem rvalue_sim {Γ : LftCtx} {Ω_r : BC.Env} {rv : BC.Rvalue} {τ : BC.Value
       intro Ω_l hwf hsub; subst hrv; subst hτ
       have hα := hwf.lftWf.live_of_ge hβ hαβ
       exact rvMutBorrow_sim hwf hsub hacc hcompat hwfτ hα hαβ hβ hwr
-  | shrBorrowFresh hrv hacc hβ hαβ hsub0 hss hwr hτ =>
+  | shrBorrowFresh hrv hacc hβ hαβ hsub0 hss hal_l hal_c hwr hτ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ
-      exact rvShrBorrowFresh_sim hwf hsub hacc hβ hαβ hsub0 hss hwr
-  | shrBorrowBorrow hrv hacc hproj hβ hαβ hss hτ hΩ =>
+      exact rvShrBorrowFresh_sim hwf hsub hacc hβ hαβ hsub0 hss hal_l hal_c hwr
+  | shrBorrowBorrow hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ; subst hΩ
-      exact rvShrBorrowBorrow_sim hwf hsub hacc hproj hβ hαβ hss
-  | shrBorrowLoan hrv hacc hproj hβ hαβ hss hτ hΩ =>
+      exact rvShrBorrowBorrow_sim hwf hsub hacc hproj hβ hαβ hss hal_c
+  | shrBorrowLoan hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ; subst hΩ
-      exact rvShrBorrowLoan_sim hwf hsub hacc hproj hβ hαβ hss
+      exact rvShrBorrowLoan_sim hwf hsub hacc hproj hβ hαβ hss hal_c
   | boolNeg hrv ho hτ =>
       intro Ω_l hwf hsub; subst hrv; subst hτ
       exact rvBoolNeg_sim hwf hsub ho

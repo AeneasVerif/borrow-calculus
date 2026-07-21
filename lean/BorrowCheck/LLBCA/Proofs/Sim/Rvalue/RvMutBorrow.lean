@@ -5,8 +5,7 @@
   From BC's `EnvAccess Ω_r p .mut τ_c π`, `Compat τ_p τ_c`, `LftLive Γ α`, `LftGe Γ α β`, and
   `EnvWrite Ω_r π (.mutLoan α τ_p) Ω_r'`, build the LLBC^α mutable borrow. The access
   (`access_sim_mut`), fresh loan (`exists_freshLoan`), write (`writeExists_of_place`),
-  env-subtyping (`envSubtype_write`), and typing are all proved; the `WellFormedVal` invariant
-  preservation is a documented `sorry` (see below).
+  env-subtyping (`envSubtype_write`), typing, and `WellFormedVal` preservation are all proved.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
 import BorrowCheck.LLBCA.Proofs.Sim.MoveInfra

@@ -40,6 +40,12 @@ def ExactOpSim (Γ : LftCtx) (Ω : Env) (op : Operand) (τ : BC.Value) (Ω_r' : 
   ∃ (Ω' : Env) (v : Value),
     EvalOp Γ Ω op v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
 
+def ExactOpSimHeld (Γ : LftCtx) (held : List Value) (Ω : Env)
+    (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
+  ∃ (Ω' : Env) (v : Value),
+    EvalOp Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.SimInvariant Γ (v :: held) Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
+
 def ExactRvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalRv Γ Ω rv v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ

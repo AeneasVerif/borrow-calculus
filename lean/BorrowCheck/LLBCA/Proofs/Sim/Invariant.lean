@@ -35,39 +35,6 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
     LftLive Γ α :=
   hwf.2 β α hβ hαβ
 
-/-! ### Liveness of the lifetimes occurring in values
-
-`AllLive` walks a value (both promised and current types), requiring every lifetime it mentions
-to be live. Lifetimes buried in *bottom* types are ignored (they do not count). -/
-
-/-- Every lifetime occurring in a BC type is live under `Γ` (bottom types are ignored). -/
-def BCValueAllLive (Γ : LftCtx) : BC.Value → Prop
-  | .lit _ => True
-  | .pair a b => BCValueAllLive Γ a ∧ BCValueAllLive Γ b
-  | .mutBorrow α τ_p τ_c => LftLive Γ α ∧ BCValueAllLive Γ τ_p ∧ BCValueAllLive Γ τ_c
-  | .shrBorrow α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
-  | .mutLoan α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
-  | .shrLoan α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
-  | .box τ => BCValueAllLive Γ τ
-  | .bot _ => True
-
-/-- Every lifetime occurring in an LLBC^α value is live under `Γ` (bottom types are ignored). -/
-def Value.AllLive (Γ : LftCtx) : Value → Prop
-  | .lit _ => True
-  | .pair v₁ v₂ => Value.AllLive Γ v₁ ∧ Value.AllLive Γ v₂
-  | .mutLoan _ α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
-  | .mutBorrow _ α τ_p v_cur => LftLive Γ α ∧ BCValueAllLive Γ τ_p ∧ Value.AllLive Γ v_cur
-  | .virtualMutLoan α v τ => LftLive Γ α ∧ Value.AllLive Γ v ∧ BCValueAllLive Γ τ
-  | .shrLoan _ α v => LftLive Γ α ∧ Value.AllLive Γ v
-  | .shrBorrow _ _ α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
-  | .box v => Value.AllLive Γ v
-  | .bot none _ => True
-  | .bot (some v) _ => Value.AllLive Γ v
-
-/-- Every binding value in the environment satisfies `Value.AllLive`. -/
-def Env.AllLive (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, Value.AllLive Γ p.2
-
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
 /-- `relatedMutb Γ α τ β τ_p τ_c`: the promise type `τ_p` is a subtype of the loan type `τ`,

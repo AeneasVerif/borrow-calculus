@@ -211,6 +211,8 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftGe Γ α β →
       Subtype Γ τ_a τ_l →
       SharedSubtype Γ τ_l τ_c →
+      Value.AllLive Γ τ_l →
+      Value.AllLive Γ τ_c →
       EnvWrite Ω π (.shrLoan α τ_l) Ω' →
       τ = .shrBorrow β τ_c →
       EvalRv Γ Ω rv τ Ω'
@@ -222,6 +224,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftLive Γ β →
       LftGe Γ α β →
       SharedSubtype Γ τ_a τ_c →
+      Value.AllLive Γ τ_c →
       τ = .shrBorrow β τ_c →
       Ω' = Ω →
       EvalRv Γ Ω rv τ Ω'
@@ -233,6 +236,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftLive Γ β →
       LftGe Γ α β →
       SharedSubtype Γ τ_a τ_c →
+      Value.AllLive Γ τ_c →
       τ = .shrBorrow β τ_c →
       Ω' = Ω →
       EvalRv Γ Ω rv τ Ω'

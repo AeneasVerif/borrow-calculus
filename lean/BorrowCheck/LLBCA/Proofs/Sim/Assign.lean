@@ -15,6 +15,7 @@
   3. ASSIGNABILITY / DROPPABILITY TRANSFER: from BC's `τ_dest.isAssignable` and
      `Subtype Γ τ_dest (.bot τ_dest)`, obtain `v_dest.isAssignable` and
      `Subtype Γ (ToBC v_dest) (.bot …)` (the destination can be overwritten / dropped).
+     The BC compatibility premise transfers directly to the exact LLBC^α values.
   4. WRITE SIMULATION + MOVE-TO-ANON + INVARIANT PRESERVATION: `EnvWrite Ω_l1 π_dest v_rv Ω_l2`
      matching the BC write, then LLBC^α *moves the overwritten value to a fresh anonymous binding*:
      `Ω_l' = Ω_l2.pushAnon τ_dest v_dest`. Show `Env.WellFormed Γ Ω_l'` — the write installs the

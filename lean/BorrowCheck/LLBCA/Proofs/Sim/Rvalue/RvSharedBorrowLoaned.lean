@@ -21,7 +21,8 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC
     (hproj : BC.Access τ_l P .immut τ_a Pi)
     (hβ : LftLive Γ β)
     (hαβ : LftGe Γ α β)
-    (hss : BC.SharedSubtype Γ τ_a τ_c) :
+    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω_l (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω_r := by
   sorry
 
@@ -33,7 +34,8 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.P
     (hproj : BC.Access τ_l P .immut τ_a Pi)
     (hβ : LftLive Γ β)
     (hαβ : LftGe Γ α β)
-    (hss : BC.SharedSubtype Γ τ_a τ_c) :
+    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω_l (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω_r := by
   sorry
 

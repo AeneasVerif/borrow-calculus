@@ -163,6 +163,8 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       Subtype Γ Ω.loanSet v_a v_l →
       ToBC v_l τ_l →
       BC.SharedSubtype Γ τ_l τ_c →
+      Value.AllLive Γ v_l →
+      BC.Value.AllLive Γ τ_c →
       Ω.FreshLoan ℓ →
       ℓ ∉ v_l.loanSet →
       EnvWrite Ω π (.shrLoan ℓ α v_l) Ω' →
@@ -178,6 +180,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftGe Γ α β →
       ToBC v_a τ_v →
       BC.SharedSubtype Γ τ_v τ_c →
+      BC.Value.AllLive Γ τ_c →
       v = .shrBorrow ℓ (P_b ++ P) β τ_c →
       EvalRv Γ Ω rv v Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
@@ -189,6 +192,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftGe Γ α β →
       ToBC v_a τ_v →
       BC.SharedSubtype Γ τ_v τ_c →
+      BC.Value.AllLive Γ τ_c →
       v = .shrBorrow ℓ P β τ_c →
       EvalRv Γ Ω rv v Ω
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/

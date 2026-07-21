@@ -2,6 +2,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.ExactEnv
 import BorrowCheck.LLBCA.Proofs.Sim.AccessSim
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.OpCopy
 import BorrowCheck.LLBCA.Proofs.Sim.MoveInfra
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldValues
 
 namespace BorrowCheck.LLBCA
 
@@ -157,5 +159,45 @@ theorem exactAccess_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
+
+theorem access_sim_noShrDeref_exactEnv {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
+    (hwf : Env.WellFormed Γ Ω)
+    (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
+    ∃ v π, Place Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
+  cases hbc with
+  | base hfind hlook hacc hpath =>
+      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
+      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
+      have hal : Value.AllLive Γ v_bind :=
+        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
+      have hto : ToBC v_bind _ := ToBC.total v_bind
+      rw [hto_eq] at hto
+      have hty : HasType Γ v_bind _ := ⟨_, hto, BC.Subtype.refl rfl⟩
+      obtain ⟨v, π, hpe, hty', hal'⟩ :=
+        placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hty hal
+      exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal'⟩
+
+theorem access_sim_mut_exact_held {Γ : LftCtx} {Ω : Env} {held : List Value}
+    {p : BC.Place} {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
+    (hwf : Env.WellFormed Γ (Env.consAnonList held Ω))
+    (hbc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    ∃ v i_l, Place Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
+  cases hbc with
+  | base hfind hlook hacc hpath =>
+      simp only [Path.mk.injEq] at hpath
+      obtain ⟨_, hPi⟩ := hpath
+      subst hPi
+      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
+      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
+      have hal : Value.AllLive Γ v_bind :=
+        hpr2 ▸ hwf.allLive pr (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
+      have hto : ToBC v_bind _ := ToBC.total v_bind
+      rw [hto_eq] at hto
+      obtain ⟨v, hpe, hto_v⟩ :=
+        placeEval_sim_mut_exact hacc rfl v_bind ⟨i_l, []⟩ hto
+      obtain ⟨Pi', hpath, hread⟩ := placeEval_mut_read hpe rfl
+      exact ⟨v, i_l, Place.base hf_l hl_l (by simpa using hpe), hto_v,
+        Value.AllLive.read hal hread⟩
 
 end BorrowCheck.LLBCA

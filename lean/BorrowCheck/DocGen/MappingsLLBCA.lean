@@ -49,6 +49,8 @@ attribute [typst "jevalop"]   EvalOp
 attribute [typst "jevalrv"]   EvalRv
 attribute [typst "jevalstmt"] EvalStmt
 attribute [typst "javsubtype"] Subtype
+attribute [typst "jcompat"]    Compat
+attribute [typst "jalllive"]   Value.AllLive
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup

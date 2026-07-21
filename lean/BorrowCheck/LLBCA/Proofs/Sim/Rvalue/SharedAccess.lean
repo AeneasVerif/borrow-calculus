@@ -2,10 +2,9 @@
   BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess — place-access simulation for
   `.noShrDeref` (used by Rv-SharedBorrow-Fresh).
 
-  `.noShrDeref` never dereferences a shared borrow. The only residual is the
-  `Subtype-SharedLoan-Right` sub-case of shared-loan entry
-  (a value subtyping a shared-loan type without being a shared loan), identical to the documented
-  gap in `OpCopy`.
+  `.noShrDeref` never dereferences a shared borrow. `Subtype-SharedLoan-Right` is handled by
+  recursively evaluating the same concrete value because the corresponding loan wrapper is
+  virtual and consumes no LLBC^α place projection.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
 
@@ -92,7 +91,7 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
           ih hk v_inner (pre ++ [PathElem.loan]) ⟨τ0, hto_inner, hs⟩ hal.2
         exact ⟨v', π', PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe, hty', hal'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
-        sorry
+        exact ih hk v pre ⟨s, hto, hresid⟩ hal
       · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)

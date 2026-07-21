@@ -13,6 +13,7 @@
 -/
 import BorrowCheck.BC.Statement
 import BorrowCheck.LLBCA.EvalRvalue
+import BorrowCheck.LLBCA.Compatibility
 
 namespace BorrowCheck.LLBCA
 
@@ -22,7 +23,7 @@ open BorrowCheck.BC (LftCtx Statement)
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' : Env) : Prop where
   /-- Eval-Assign: evaluate the rvalue, access the (assignable, droppable) destination, write the
       rvalue there, and move the overwritten value `v_dest` to a fresh anonymous binding at the
-      front of the resulting environment. -/
+      front of the resulting environment. The new and displaced values must be compatible. -/
   | assign :
       ∀ {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂},
       s = .assign p rv →
@@ -31,10 +32,10 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' 
       v_dest.isAssignable = true →
       ToBC v_dest τ_dest →
       BC.Subtype Γ τ_dest (.bot τ_dest) →
+      Compat v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Γ' = Γ →
       Ω' = Ω₂.pushAnon τ_dest v_dest →
       EvalStmt Γ Ω s Γ' Ω'
 
 end BorrowCheck.LLBCA
-

@@ -35,6 +35,8 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hsub0 : BC.Subtype Γ τ_a τ_l)
     (hss : BC.SharedSubtype Γ τ_l τ_c)
+    (hal_l : BC.Value.AllLive Γ τ_l)
+    (hal_c : BC.Value.AllLive Γ τ_c)
     (hwr : BC.EnvWrite Ω_r π (.shrLoan α τ_l) Ω_r') :
     RvSim Γ Ω_l (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   /- The exact simulation must construct the explicit loan value `v_l` required by the new

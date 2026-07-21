@@ -11,4 +11,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Exact
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Exact
 import BorrowCheck.LLBCA.Proofs.Sim.Assign
+import BorrowCheck.LLBCA.Proofs.Sim.AssignExact

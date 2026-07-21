@@ -19,6 +19,7 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' 
       EnvAccess Ω₁ p .mut τ_dest π_dest →
       τ_dest.isAssignable = true →
       Subtype Γ τ_dest (.bot τ_dest) →
+      Compat τ_rv τ_dest →
       EnvWrite Ω₁ π_dest τ_rv Ω₂ →
       Γ' = Γ →
       Ω' = Ω₂ →

@@ -20,9 +20,10 @@ theorem assignThm
     (hAccess : Ω₁ ⊢ p ⇒[.mut] (τ_dest, π_dest))
     (hAssignable : τ_dest.isAssignable = true)
     (hSubBot : Subtype Γ τ_dest (.bot τ_dest))
+    (hCompat : Compat τ_rv τ_dest)
     (hWrite : ⊢ₑ Ω₁⟦π_dest ← τ_rv⟧ = Ω₂) :
     Γ; Ω ⊢ (.assign p rv) ⇓⟨Γ, Ω₂⟩ :=
-  _root_.BorrowCheck.BC.EvalStmt.assign rfl hRv hAccess hAssignable hSubBot hWrite rfl rfl
+  _root_.BorrowCheck.BC.EvalStmt.assign rfl hRv hAccess hAssignable hSubBot hCompat hWrite rfl rfl
 
 end EvalStmt
 
