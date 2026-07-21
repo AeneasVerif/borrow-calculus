@@ -325,8 +325,8 @@
 /// is_borrow_for(A, τ): τ is a borrow whose lifetime is in the set A
 #let pisborrowfor(a, t) = $#box[#raw("is_borrow_for")$(#a, #t)$]$
 
-/// is_lft_group(Γ, A): A is a self-contained group of lifetimes to end
-#let pislftgroup(gamma, a) = $#box[#raw("is_lft_group")$(#gamma, #a)$]$
+/// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
+#let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$
 
 /// Value.end(A, τ): the type obtained by ending all lifetimes of A in τ
 #let vend(a, t) = $#box[#raw("end")$(#a, #t)$]$

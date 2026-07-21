@@ -701,7 +701,7 @@ Reorg-ClearConstraint: same as the BC rule
 The difficult rule is for ending lifetimes:
 ```
 Reorg-EndLifetimes
-is_lft_group(Gamma, Alpha)
+is_endable_lft_group(Gamma, Alpha)
 Alpha^dead |- Omega arrow.r.triple^dead Omega'
 forall alpha in Alpha, alpha not in Omega' (i.e., no borrow/loan for alpha in Omega')
 ==========================================

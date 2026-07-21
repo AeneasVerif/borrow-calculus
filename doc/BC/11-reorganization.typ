@@ -23,9 +23,9 @@ $
 $
 
 
-*Definition ($#box[#raw("is_lft_group")]$):* $#pislftgroup($Gamma$, $Alpha$)$ states that $Alpha$ is a self-contained group of lifetimes that can be ended together: all lifetimes are live, none of them is frozen, no live lifetime outside of $Alpha$ is outlived by a lifetime of $Alpha$.
+*Definition ($#box[#raw("is_endable_lft_group")]$):* $#pisendlftgroup($Gamma$, $Alpha$)$ states that $Alpha$ is a self-contained group of lifetimes that can be ended together: all lifetimes are live, none of them is frozen, no live lifetime outside of $Alpha$ is outlived by a lifetime of $Alpha$.
 $
-#pislftgroup($Gamma$, $Alpha$) &::= \
+#pisendlftgroup($Gamma$, $Alpha$) &::= \
 & Alpha subset.eq Gamma and \
 & (forall alpha in Alpha, not #lfrozen($alpha$)) and \
 & (forall alpha in A, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in A)
@@ -90,7 +90,7 @@ The reorganization rules are:
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      $#pislftgroup($Gamma$, $Alpha$)$,
+      $#pisendlftgroup($Gamma$, $Alpha$)$,
       $#pallendable($Gamma$, $Alpha$, $Omega$)$,
       $#pnosurvivingouter($Alpha$, $Omega$)$,
       $#jreorg($Gamma$, $Omega$, $(Gamma without Alpha) union #ldeadset($Alpha$)$, $#eend($Alpha$, $Omega$)$)$,
