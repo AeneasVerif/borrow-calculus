@@ -5,6 +5,29 @@ import BorrowCheck.LLBCA.Env
 
 namespace BorrowCheck.LLBCA
 
+/-- Deterministic conversion of an LLBC^α value to its BC type. -/
+def Value.toBC : Value → BC.Value
+  | .lit lv => lv.toType
+  | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
+  | .mutLoan _ α τ => .mutLoan α τ
+  | .mutBorrow _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
+  | .virtualMutLoan α _ τ => .mutLoan α τ
+  | .shrLoan _ α v => .shrLoan α v.toBC
+  | .shrBorrow _ _ α τ => .shrBorrow α τ
+  | .box v => .box v.toBC
+  | .bot _ τ => .bot τ
+
+/-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/
+def bindingsToBC (bindings : List (TypedBinder × Value)) : List (String × BC.Value) :=
+  bindings.filterMap fun (b, v) =>
+    match b.binder with
+    | .named x => some (x, v.toBC)
+    | .anon => none
+
+/-- Exact conversion of an LLBC^α environment. Typed-binder annotations are ignored. -/
+def Env.toBC (Ω : Env) : BC.Env :=
+  ⟨bindingsToBC Ω.bindings⟩
+
 /-- Conversion judgement: `⊢ v ⇝ τ`
     Converts an LLBC^α value to its corresponding BC type. -/
 inductive ToBC : Value → BC.Value → Prop where
@@ -28,6 +51,11 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v_c τ_c →
       τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
+  | virtualMutLoan : ∀ {v : Value} {τ : BC.Value} {α : Lifetime}
+      {v_inner : Value} {τ_inner : BC.Value},
+      v = .virtualMutLoan α v_inner τ_inner →
+      τ = .mutLoan α τ_inner →
+      ToBC v τ
   | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
       {v_inner : Value} {τ_inner : BC.Value},
       v = .shrLoan ℓ α v_inner →
@@ -46,9 +74,59 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v_inner τ_inner →
       τ = .box τ_inner →
       ToBC v τ
-  | bot : ∀ {v : Value} {τ : BC.Value} {τ_inner : BC.Value},
-      v = .bot τ_inner →
+  | bot : ∀ {v : Value} {τ : BC.Value} {v_inner : Option Value} {τ_inner : BC.Value},
+      v = .bot v_inner τ_inner →
       τ = .bot τ_inner →
       ToBC v τ
+
+/-- Every LLBC^α value converts to its deterministic BC image. -/
+theorem ToBC.total (v : Value) : ToBC v v.toBC := by
+  cases v with
+  | lit lv => exact ToBC.lit rfl rfl
+  | pair v₁ v₂ => exact ToBC.pair rfl rfl (ToBC.total v₁) (ToBC.total v₂)
+  | mutLoan ℓ α τ => exact ToBC.mutLoan rfl rfl
+  | mutBorrow ℓ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
+  | virtualMutLoan α v τ => exact ToBC.virtualMutLoan rfl rfl
+  | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl
+  | shrBorrow ℓ P α τ => exact ToBC.shrBorrow rfl rfl
+  | box v => exact ToBC.box rfl (ToBC.total v) rfl
+  | bot v τ => exact ToBC.bot rfl rfl
+termination_by sizeOf v
+
+/-- The relational conversion agrees with `Value.toBC`. -/
+theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ := by
+  induction h with
+  | lit hv hτ => subst hv; exact hτ.symm
+  | pair hv hτ _ _ ih₁ ih₂ => subst hv; subst hτ; simp only [Value.toBC, ih₁, ih₂]
+  | mutLoan hv hτ => subst hv; exact hτ.symm
+  | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | virtualMutLoan hv hτ => subst hv; exact hτ.symm
+  | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | shrBorrow hv hτ => subst hv; exact hτ.symm
+  | box hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | bot hv hτ => subst hv; exact hτ.symm
+
+theorem toBC_iff {v : Value} {τ : BC.Value} : ToBC v τ ↔ v.toBC = τ :=
+  ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total v⟩
+
+@[simp] theorem Env.toBC_consAnon (v : Value) (Ω : Env) :
+    (Env.consAnon v Ω).toBC = Ω.toBC := by
+  rfl
+
+@[simp] theorem Env.toBC_consAnonList (vs : List Value) (Ω : Env) :
+    (Env.consAnonList vs Ω).toBC = Ω.toBC := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [Env.consAnonList_cons, Env.toBC_consAnon, ih]
+
+@[simp] theorem bindingsToBC_consAnon (b : TypedBinder) (v : Value)
+    (rest : List (TypedBinder × Value)) (hb : b.binder = .anon) :
+    bindingsToBC ((b, v) :: rest) = bindingsToBC rest := by
+  simp [bindingsToBC, hb]
+
+@[simp] theorem bindingsToBC_consNamed (b : TypedBinder) (x : String) (v : Value)
+    (rest : List (TypedBinder × Value)) (hb : b.binder = .named x) :
+    bindingsToBC ((b, v) :: rest) = (x, v.toBC) :: bindingsToBC rest := by
+  simp [bindingsToBC, hb]
 
 end BorrowCheck.LLBCA

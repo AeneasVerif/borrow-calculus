@@ -60,6 +60,21 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       SharedSubtype Γ τ₁ τ'₁ →
       SharedSubtype Γ τ₂ τ'₂ →
       SharedSubtype Γ v₀ v₁
+  /-- SharedSubtype-Box-Bot -/
+  | boxBot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
+      v₀ = .box τ →
+      v₁ = .bot τ_b →
+      Compat v₀ τ_b →
+      SharedSubtype Γ τ (.bot τ) →
+      SharedSubtype Γ v₀ v₁
+  /-- SharedSubtype-Tuple-Bot -/
+  | pairBot : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ_b : Value},
+      v₀ = .pair τ₁ τ₂ →
+      v₁ = .bot τ_b →
+      Compat v₀ τ_b →
+      SharedSubtype Γ τ₁ (.bot τ₁) →
+      SharedSubtype Γ τ₂ (.bot τ₂) →
+      SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Literal-Bot -/
   | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},
       v₀ = .lit τ_lit →
@@ -159,6 +174,21 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₁ = .pair τ'₁ τ'₂ →
       Subtype Γ τ₁ τ'₁ →
       Subtype Γ τ₂ τ'₂ →
+      Subtype Γ v₀ v₁
+  /-- Subtype-Box-Bot -/
+  | boxBot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
+      v₀ = .box τ →
+      v₁ = .bot τ_b →
+      Compat v₀ τ_b →
+      Subtype Γ τ (.bot τ) →
+      Subtype Γ v₀ v₁
+  /-- Subtype-Tuple-Bot -/
+  | pairBot : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ_b : Value},
+      v₀ = .pair τ₁ τ₂ →
+      v₁ = .bot τ_b →
+      Compat v₀ τ_b →
+      Subtype Γ τ₁ (.bot τ₁) →
+      Subtype Γ τ₂ (.bot τ₂) →
       Subtype Γ v₀ v₁
   /-- Subtype-Literal-Bot -/
   | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},

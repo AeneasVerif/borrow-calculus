@@ -34,6 +34,12 @@ theorem read_write_exists {v r : Value} {P : PathElems} (h : Read v P r) :
   | derefMutBorrow hv hp _ ih =>
       intro nv; obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, Write.derefMutBorrow hv hp rfl hw⟩
+  | virtualMutLoan hv hp _ ih =>
+      intro nv; obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, Write.virtualMutLoan hv hp rfl hw⟩
+  | bot hv hp _ ih =>
+      intro nv; obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, Write.bot hv hp rfl hw⟩
   | shrLoan hv hp _ ih =>
       intro nv; obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, Write.shrLoan hv hp rfl hw⟩
@@ -112,6 +118,7 @@ theorem toBC_isMoveable {v : Value} {τ_v : BC.Value} (h : ToBC v τ_v) :
       subst hv; subst hτ; simp only [Value.isMoveable, BC.Value.isMoveable, ih₁, ih₂]
   | mutLoan hv hτ => subst hv; subst hτ; rfl
   | mutBorrow hv _ hτ _ => subst hv; subst hτ; rfl
+  | virtualMutLoan hv hτ => subst hv; subst hτ; rfl
   | shrLoan hv _ hτ _ => subst hv; subst hτ; rfl
   | shrBorrow hv hτ => subst hv; subst hτ; rfl
   | box hv _ hτ _ => subst hv; subst hτ; rfl
@@ -132,6 +139,10 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       subst hv; subst hτ
       simp only [Value.AllLive] at hal
       exact ⟨hal.1, hal.2.1, ih hal.2.2⟩
+  | virtualMutLoan hv hτ =>
+      subst hv; subst hτ
+      simp only [Value.AllLive] at hal
+      exact ⟨hal.1, hal.2.2⟩
   | shrLoan hv _ hτ ih =>
       subst hv; subst hτ
       simp only [Value.AllLive] at hal
@@ -157,6 +168,12 @@ theorem bc_subtype_moveable {Γ : LftCtx} {τ_v τ : BC.Value} (hsub : BC.Subtyp
       simp only [BCValueAllLive] at hal
       simp only [BC.Value.isMoveable, Bool.and_eq_true] at hmv ⊢
       exact ⟨ih₁ hal.1 hwf hmv.1, ih₂ hal.2 hwf hmv.2⟩
+  | boxBot hv₀ _ _ _ _ => intro _ _ _; subst hv₀; rfl
+  | pairBot hv₀ _ _ _ _ ih₁ ih₂ =>
+      intro hal hwf _; subst hv₀
+      simp only [BCValueAllLive] at hal
+      simp only [BC.Value.isMoveable, Bool.and_eq_true]
+      exact ⟨ih₁ hal.1 hwf rfl, ih₂ hal.2 hwf rfl⟩
   | litBot hv₀ _ _ => intro _ _ _; subst hv₀; rfl
   | mutBorrowBot hv₀ _ _ _ _ => intro _ _ _; subst hv₀; rfl
   | shrBorrowBot hv₀ _ _ => intro _ _ _; subst hv₀; rfl
@@ -189,7 +206,7 @@ theorem moveable_transfer {Γ : LftCtx} {v : Value} {τ : BC.Value}
     `Subtype-Bot-Bot` rule (bottoms are interchangeable up to compatibility). -/
 theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
     (hsub : BC.Subtype Γ τ_v τ) :
-    HasType Γ (.bot τ_v) (.bot τ) :=
+    HasType Γ (.bot none τ_v) (.bot τ) :=
   ⟨.bot τ_v, ToBC.bot rfl rfl, BC.Subtype.botBot rfl rfl (BC.Subtype.toCompat hsub)⟩
 
 /-! ### Env-subtyping preservation under parallel writes -/

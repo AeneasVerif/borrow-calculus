@@ -1,3 +1,4 @@
+import Mathlib.Data.Finset.Basic
 import BorrowCheck.BC.Lifetime
 
 namespace BorrowCheck.BC
@@ -37,6 +38,17 @@ inductive Value where
 /-- The BC type corresponding to a literal value. -/
 def Literal.Val.toType (lv : Literal.Val) : Value :=
   .lit lv.ty
+
+/-- Lifetimes occurring in a BC type. Bottom annotations are intentionally ignored. -/
+def Value.lifetimes : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .pair τ₁ τ₂ => τ₁.lifetimes ∪ τ₂.lifetimes
+  | .mutBorrow α τ_p τ_c => {α} ∪ τ_p.lifetimes ∪ τ_c.lifetimes
+  | .shrBorrow α τ => {α} ∪ τ.lifetimes
+  | .mutLoan α τ => {α} ∪ τ.lifetimes
+  | .shrLoan α τ => {α} ∪ τ.lifetimes
+  | .box τ => τ.lifetimes
+  | .bot _ => ∅
 
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its

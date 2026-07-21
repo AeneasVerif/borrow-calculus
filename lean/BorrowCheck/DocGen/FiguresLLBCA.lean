@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.EvalStatement
+import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -20,6 +21,8 @@ attribute [docRule "Base"]          EnvRead.base
 attribute [docRule "Empty"]         Read.base
 attribute [docRule "DerefBox"]      Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
+attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
+attribute [docRule "VirtualBottom"] Read.bot
 attribute [docRule "SharedLoan"]    Read.shrLoan
 attribute [docRule "FieldFst"]      Read.fieldFst
 attribute [docRule "FieldSnd"]      Read.fieldSnd
@@ -31,6 +34,8 @@ attribute [docRule "Base"]          EnvWrite.base
 attribute [docRule "Empty"]         Write.base
 attribute [docRule "DerefBox"]      Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
+attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
+attribute [docRule "VirtualBottom"] Write.bot
 attribute [docRule "SharedLoan"]    Write.shrLoan
 attribute [docRule "FieldFst"]      Write.fieldFst
 attribute [docRule "FieldSnd"]      Write.fieldSnd
@@ -53,10 +58,26 @@ attribute [docRule "Literal"]       ToBC.lit
 attribute [docRule "Tuple"]         ToBC.pair
 attribute [docRule "MutLoan"]       ToBC.mutLoan
 attribute [docRule "MutBorrow"]     ToBC.mutBorrow
+attribute [docRule "VirtualMutLoan"] ToBC.virtualMutLoan
 attribute [docRule "SharedLoan"]    ToBC.shrLoan
 attribute [docRule "SharedBorrow"]  ToBC.shrBorrow
 attribute [docRule "Box"]           ToBC.box
 attribute [docRule "Bottom"]        ToBC.bot
+
+/-! ### Explicit LLBC^α value subtyping -/
+attribute [rules "LLBCα subtyping rules", "Subtype"] Subtype
+attribute [docRule "Refl"]             Subtype.refl
+attribute [docRule "MutableBorrow"]    Subtype.mutBorrow
+attribute [docRule "SharedBorrow"]     Subtype.shrBorrow
+attribute [docRule "MutableLoan"]      Subtype.mutLoan
+attribute [docRule "SharedLoan"]       Subtype.shrLoan
+attribute [docRule "Box"]              Subtype.box
+attribute [docRule "Tuple"]            Subtype.pair
+attribute [docRule "Bot"]              Subtype.bot
+attribute [docRule "Bot-Bot-Empty"]    Subtype.botBotEmpty
+attribute [docRule "Bot-Bot-Value"]    Subtype.botBotValue
+attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
+attribute [docRule "SharedLoan-Right"]  Subtype.shrLoanRight
 
 /-! ### Copyable / copy rules -/
 attribute [rules "Copyable types", "Copyable"] Copyable

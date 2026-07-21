@@ -24,6 +24,8 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | base hp he => exact ⟨hp, he⟩
   | derefBox he0 _ _ => simp at he0
   | derefMutBorrow he0 _ _ => simp at he0
+  | virtualMutLoan he0 _ _ => simp at he0
+  | bot he0 _ _ => simp at he0
   | shrLoan he0 _ _ => simp at he0
   | fieldFst he0 _ _ => simp at he0
   | fieldSnd he0 _ _ => simp at he0
@@ -37,6 +39,10 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       subst he0; intro ℓ hℓ; simp only [Value.loans]; exact ih ℓ hℓ
   | derefMutBorrow he0 _ _ ih =>
       subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_cons]; exact Or.inr (ih ℓ hℓ)
+  | virtualMutLoan he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans]; exact ih ℓ hℓ
+  | bot he0 _ _ ih =>
+      subst he0; intro ℓ hℓ; simp only [Value.loans]; exact ih ℓ hℓ
   | shrLoan he0 _ _ ih =>
       subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_cons]; exact Or.inr (ih ℓ hℓ)
   | fieldFst he0 _ _ ih =>
@@ -275,6 +281,8 @@ theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
           injection he0 with hv0; subst hv0; subst hp
           exact ⟨⟨0, _⟩, rfl, (consAnon_envRead_zero).mpr hr⟩
       | derefMutBorrow he0 _ _ => simp at he0
+      | virtualMutLoan he0 _ _ => simp at he0
+      | bot he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldFst he0 _ _ => simp at he0
       | fieldSnd he0 _ _ => simp at he0
@@ -365,6 +373,8 @@ theorem subtype_lit_right_inv {Γ : LftCtx} {σ : BC.Value} {L : BC.Literal.Ty}
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -397,6 +407,7 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
     | pair _ hτ _ _ => simp at hτ
     | mutLoan _ hτ => simp at hτ
     | mutBorrow _ _ hτ => simp at hτ
+    | virtualMutLoan _ hτ => simp at hτ
     | shrLoan _ _ hτ => simp at hτ
     | shrBorrow _ hτ => simp at hτ
     | box _ _ hτ => simp at hτ
@@ -408,6 +419,9 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
     | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
     | pair _ hτ _ _ => simp at hτ
     | mutBorrow _ _ hτ => simp at hτ
+    | virtualMutLoan hv hτ =>
+        subst hv; injection hτ with hα _; subst hα
+        exact lftDead_not_live hwf hdead hal.1
     | shrLoan _ _ hτ => simp at hτ
     | shrBorrow _ hτ => simp at hτ
     | box _ _ hτ => simp at hτ
@@ -420,6 +434,7 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
     | pair _ hτ _ _ => simp at hτ
     | mutLoan _ hτ => simp at hτ
     | mutBorrow _ _ hτ => simp at hτ
+    | virtualMutLoan _ hτ => simp at hτ
     | shrBorrow _ hτ => simp at hτ
     | box _ _ hτ => simp at hτ
     | bot _ hτ => simp at hτ

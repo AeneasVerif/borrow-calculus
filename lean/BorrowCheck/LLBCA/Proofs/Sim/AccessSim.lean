@@ -40,6 +40,8 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | pair _ hb _ _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -63,6 +65,8 @@ theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -87,6 +91,8 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {α : Lifetime
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -104,6 +110,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value} (h : ToBC v (.box τ)) :
   | pair _ hτ _ _ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
   | shrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
@@ -116,6 +123,7 @@ theorem toBC_pair_inv {v : Value} {τ₁ τ₂ : BC.Value} (h : ToBC v (.pair τ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
   | shrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
@@ -129,14 +137,18 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Lifetime} {τ_p τ_c : BC.Value}
   | pair _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
   | shrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
 
 theorem toBC_mutLoan_inv {v : Value} {α : Lifetime} {τ : BC.Value} (h : ToBC v (.mutLoan α τ)) :
-    ∃ ℓ, v = .mutLoan ℓ α τ := by
+    (∃ ℓ, v = .mutLoan ℓ α τ) ∨ (∃ v_inner, v = .virtualMutLoan α v_inner τ) := by
   cases h with
-  | mutLoan hv hτ => injection hτ with h1 h2; subst h1; subst h2; exact ⟨_, hv⟩
+  | mutLoan hv hτ =>
+      injection hτ with h1 h2; subst h1; subst h2; exact Or.inl ⟨_, hv⟩
+  | virtualMutLoan hv hτ =>
+      injection hτ with h1 h2; subst h1; subst h2; exact Or.inr ⟨_, hv⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | pair _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
@@ -154,6 +166,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Lifetime} {τ : BC.Value} (h : ToBC v
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
   | shrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
 
@@ -169,7 +182,9 @@ theorem hasType_box_inv {Γ : LftCtx} {v : Value} {τ : BC.Value}
     obtain ⟨v', hv, hc⟩ := toBC_box_inv hto
     subst hv
     exact ⟨v', rfl, ⟨σ', hc, hs'⟩, hal⟩
-  · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
 
 /-- A live-lifetime value of tuple type is a tuple. -/
@@ -183,7 +198,9 @@ theorem hasType_pair_inv {Γ : LftCtx} {v : Value} {τ₁ τ₂ : BC.Value}
     obtain ⟨v₁, v₂, hv, hc1, hc2⟩ := toBC_pair_inv hto
     subst hv
     exact ⟨v₁, v₂, rfl, ⟨σ₁, hc1, hs1⟩, ⟨σ₂, hc2, hs2⟩, hal.1, hal.2⟩
-  · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
 
 /-- A live-lifetime value of mutable-borrow type is a mutable borrow whose current value has the
@@ -197,7 +214,9 @@ theorem hasType_mutBorrow_inv {Γ : LftCtx} {v : Value} {α : Lifetime} {τ_p τ
     obtain ⟨ℓ, v_cur, hv, hc⟩ := toBC_mutBorrow_inv hto
     subst hv
     exact ⟨ℓ, δ, σ_p, v_cur, rfl, ⟨σ_c, hc, hsc⟩, hal.2.2⟩
-  · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
 
 /-! ### Structural place-access simulation for the `.mut` capability

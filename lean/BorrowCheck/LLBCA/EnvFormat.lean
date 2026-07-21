@@ -11,7 +11,7 @@ open Lean PrettyPrinter Delaborator SubExpr
 open scoped BorrowCheck.BC
 
 scoped syntax:lead "MB" term term " (" term " | " term ")" : term
-scoped syntax:lead "⊥" "(" term ")" : term
+scoped syntax:lead "⊥" "(" term "," term ")" : term
 
 open scoped BorrowCheck.LLBCA
 
@@ -26,8 +26,9 @@ private def delabExpr (e : Expr) : DelabM Term :=
 
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 1 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 3 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 3 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
@@ -60,6 +61,14 @@ def delabValueMutBorrow : Delab := do
     `($mb $l $α $τ $v)
   else
     `($mb $l $α $τ ($v))
+
+@[app_delab BorrowCheck.LLBCA.Value.virtualMutLoan]
+def delabValueVirtualMutLoan : Delab := do
+  let α ← delabArg 0
+  let v ← delabArg 1
+  let τ ← delabArg 2
+  let vml := identTerm "VML"
+  `($vml $α $v $τ)
 
 @[app_delab BorrowCheck.LLBCA.Value.shrLoan]
 def delabValueShrLoan : Delab := do
@@ -94,8 +103,9 @@ def delabValueBox : Delab := do
 
 @[app_delab BorrowCheck.LLBCA.Value.bot]
 def delabValueBot : Delab := do
-  let τ ← delabArg 0
-  `(⊥($τ))
+  let v ← delabArg 0
+  let τ ← delabArg 1
+  `(⊥($v, $τ))
 
 private def delabEnvEntry (e : Expr) : DelabM Term := do
   guard <| e.isAppOfArity ``Prod.mk 4
@@ -132,7 +142,7 @@ def projsFmt (P : Projs) : String :=
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .lit _ | .bot _ | .mutLoan .. | .shrLoan .. => true
+  | .lit _ | .bot .. | .mutLoan .. | .virtualMutLoan .. | .shrLoan .. => true
   | _ => false
 
 /-- Pretty-print an LLBC^α value in document style. -/
@@ -142,6 +152,8 @@ def Value.fmt : Value → String
   | .mutLoan l α τ => s!"ML {l} {α} {τ}"
   | .mutBorrow l α τp vc =>
     s!"MB {l} {α} ({τp} | {vc.fmt})"
+  | .virtualMutLoan α v τ =>
+    s!"VML {α} {v.fmt} {τ}"
   | .shrLoan l α v =>
     let inner := v.fmt
     s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"
@@ -150,7 +162,9 @@ def Value.fmt : Value → String
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
-  | .bot τ => s!"⊥({τ})"
+  | .bot v τ =>
+    let inner := match v with | none => "∅" | some w => w.fmt
+    s!"⊥({inner}, {τ})"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v
@@ -231,9 +245,9 @@ info: Box 0u32
 #guard_msgs in #eval Value.box (.lit (.u32 0))
 
 /--
-info: ⊥(u32)
+info: ⊥(∅, u32)
 -/
-#guard_msgs in #eval Value.bot (.lit .u32)
+#guard_msgs in #eval Value.bot none (.lit .u32)
 
 /--
 info: MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
@@ -249,13 +263,13 @@ private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
   (⟨.named "p", .mutBorrow α (.lit .u32) (.lit .u32)⟩,
     Value.mutBorrow l0 α (.lit .u32) (Value.mutLoan l1 β (.lit .u32))),
-  (⟨.anon, .lit .bool⟩, Value.bot (.lit .bool))
+  (⟨.anon, .lit .bool⟩, Value.bot none (.lit .bool))
 ]⟩
 
 /--
 info:   x : u32 ↦ 0u32
   p : &'α mut (u32 | u32) ↦ MB ℓ₀ 'α (u32 | ML ℓ₁ 'β u32)
-  _ : bool ↦ ⊥(bool)
+  _ : bool ↦ ⊥(∅, bool)
 -/
 #guard_msgs in #eval testEnv
 

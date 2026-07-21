@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.EvalStatement
+import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -18,10 +19,11 @@ attribute [typst "avlit"]  Value.lit
 attribute [typst "tpair"]  Value.pair
 attribute [typst "avml"]   Value.mutLoan
 attribute [typst "avmb"]   Value.mutBorrow
+attribute [typst "avvml"]  Value.virtualMutLoan
 attribute [typst "avsl"]   Value.shrLoan
 attribute [typst "avsb"]   Value.shrBorrow
 attribute [typst "tbox"]   Value.box
-attribute [typst "tbot"]   Value.bot
+attribute [typst "avbot"]  Value.bot
 
 /-! ### Concrete literal values -/
 attribute [typst "lvbool"] BorrowCheck.BC.Literal.Val.bool
@@ -32,7 +34,6 @@ attribute [typst "lvi32"]  BorrowCheck.BC.Literal.Val.i32
 attribute [typst "kmut"]      Capa.mut
 attribute [typst "kimmut"]    Capa.immut
 attribute [typst "knoshrderef"] Capa.noShrDeref
-attribute [typst "kshared"]   Capa.shared
 
 /-! ### Judgement heads (reuse BC macros where the shape matches) -/
 attribute [typst "jreadty"]   Read
@@ -47,6 +48,7 @@ attribute [typst "jcopy"]     Copy
 attribute [typst "jevalop"]   EvalOp
 attribute [typst "jevalrv"]   EvalRv
 attribute [typst "jevalstmt"] EvalStmt
+attribute [typst "javsubtype"] Subtype
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup
@@ -55,6 +57,10 @@ attribute [typst "epushanon"]   Env.pushAnon
 attribute [typst "econsanon"]   Env.consAnon
 attribute [typst "efindpos"]    Env.findVarPos
 attribute [typst "efresh"]      Env.FreshLoan
+attribute [typst "loansOf"]     Value.loanSet
+attribute [typst "loansOf"]     Env.loanSet
+attribute [typst "fsetunion"]   Union.union
+attribute [typst "fsetinsert"]  Insert.insert
 attribute [typst "vmoveable"]   Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
 

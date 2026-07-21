@@ -96,6 +96,21 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
       $Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Box-Bot],
+      $#jcompat($#tbox($tau$)$, $tau_#kw("b")$) quad Gamma tack.r tau ssubtype #tbot($tau$)$,
+      $Gamma tack.r #tbox($tau$) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Tuple-Bot],
+      $#jcompat($(#ov($tau_i$))$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i ssubtype #tbot($tau_i$)$,
+      $Gamma tack.r (#ov($tau_i$)) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Cons-Bot],
+      $#jcompat($#tcons($#ov($tau_i$)$)$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i ssubtype #tbot($tau_i$)$,
+      $Gamma tack.r #tcons($#ov($tau_i$)$) ssubtype #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-Literal-Bot],
       $jcompat(tau_"lit", tau_#kw("b"))$,
       $Gamma tack.r tau_"lit" ssubtype #tbot($tau_#kw("b")$)$,
@@ -215,6 +230,21 @@ p1 = &**p0;
       $Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
+      name: [Subtype-Box-Bot],
+      $#jcompat($#tbox($tau$)$, $tau_#kw("b")$) quad Gamma tack.r tau <= #tbot($tau$)$,
+      $Gamma tack.r #tbox($tau$) <= #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Tuple-Bot],
+      $#jcompat($(#ov($tau_i$))$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i <= #tbot($tau_i$)$,
+      $Gamma tack.r (#ov($tau_i$)) <= #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Cons-Bot],
+      $#jcompat($#tcons($#ov($tau_i$)$)$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i <= #tbot($tau_i$)$,
+      $Gamma tack.r #tcons($#ov($tau_i$)$) <= #tbot($tau_#kw("b")$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-Literal-Bot],
       $jcompat(tau_"lit", tau_#kw("b"))$,
       $Gamma tack.r tau_"lit" <= #tbot($tau_#kw("b")$)$,
@@ -278,4 +308,3 @@ p1 = &**p0;
 #info[Subtyping is transitive]
 
 #info[The subtyping rule for construtors and ADTs can be relaxed (rather than requesting equivalence, we could analyze the use of the lifetimes and request covariance or contravariance when this is enough). We keep things simple for now.]
-

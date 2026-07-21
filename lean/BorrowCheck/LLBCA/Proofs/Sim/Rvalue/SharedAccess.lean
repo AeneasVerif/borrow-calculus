@@ -1,9 +1,9 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess — bridge from BC's `.noShrDeref` access to
-  the legacy LLBCA `.shared` capability (used by the intentionally unchanged Fresh rule).
+  BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess — place-access simulation for
+  `.noShrDeref` (used by Rv-SharedBorrow-Fresh).
 
-  The legacy `.shared` capability never dereferences a shared borrow; BC's `.noShrDeref` has the
-  same behavior. The only residual is the `Subtype-SharedLoan-Right` sub-case of shared-loan entry
+  `.noShrDeref` never dereferences a shared borrow. The only residual is the
+  `Subtype-SharedLoan-Right` sub-case of shared-loan entry
   (a value subtyping a shared-loan type without being a shared loan), identical to the documented
   gap in `OpCopy`.
 -/
@@ -13,11 +13,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-/-- A legacy `.shared` place evaluation corresponds to a structural `Read` on the same binding.
+/-- A `.noShrDeref` place evaluation corresponds to a structural `Read` on the same binding.
     Unlike `.mut`, the read path may contain `loan` elements (from `enterSharedLoan`). -/
 theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Ω π v P k v' π') :
-    k = .shared → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
+    k = .noShrDeref → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
   induction h with
   | base hP hv => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
@@ -39,10 +39,10 @@ theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.snd :: Pi, by rw [hπ]; simp [List.append_assoc], Read.fieldSnd hv rfl hread⟩
 
-/-- From a `.shared` `Place` reaching value `v` at path `⟨i, Pi⟩`, an `EnvWrite` of any new value
+/-- From a `.noShrDeref` `Place` reaching value `v` at path `⟨i, Pi⟩`, an `EnvWrite` of any new value
     exists at that path. -/
 theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : Nat} {Pi : PathElems}
-    (h : Place Ω p .shared v ⟨i, Pi⟩) :
+    (h : Place Ω p .noShrDeref v ⟨i, Pi⟩) :
     ∀ nv, ∃ Ω', EnvWrite Ω ⟨i, Pi⟩ nv Ω' := by
   intro nv
   cases h with
@@ -54,12 +54,12 @@ theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : N
       obtain ⟨out, hw⟩ := read_write_exists hread nv
       exact ⟨_, EnvWrite.base hlook hw rfl⟩
 
-/-- Structural place-evaluation simulation for the `.shared` capability. -/
+/-- Structural place-evaluation simulation for `.noShrDeref`. -/
 theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access σ P k τ' Pi) :
     k = .noShrDeref → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
-      ∃ v' π', PlaceEval Ω_l pre v P (.shared : Capa) v' π' ∧
+      ∃ v' π', PlaceEval Ω_l pre v P (.noShrDeref : Capa) v' π' ∧
                HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
   induction hbc with
   | base hp hτ hpi =>
@@ -93,8 +93,9 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
         exact ⟨v', π', PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe, hty', hal'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
         sorry
-      · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv
-        exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+      · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
   | fieldFst hv0 hps hps' _ ih =>
@@ -110,16 +111,14 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
       obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v₂ (pre ++ [PathElem.snd]) hty2 hal2
       exact ⟨v', π', PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
 
-/-- **Place-access simulation for `.noShrDeref`.** The legacy LLBCA Fresh rule still uses
-    `.shared`, so this bridges BC's new capability to that unchanged rule. From a BC access, the
-    invariant, and
+/-- **Place-access simulation for `.noShrDeref`.** From a BC access, the invariant, and
     env-subtyping, there is a matching LLBC^α place evaluation whose accessed value subtypes the
     BC accessed type. -/
 theorem access_sim_shared {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
     (hbc : BC.EnvAccess Ω_r p .noShrDeref τ ⟨i_r, Pi⟩) :
-    ∃ v π', Place Ω_l p .shared v π' ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
+    ∃ v π', Place Ω_l p .noShrDeref v π' ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hty⟩ := bindingsSubtype_resolve hsub hfind hlook

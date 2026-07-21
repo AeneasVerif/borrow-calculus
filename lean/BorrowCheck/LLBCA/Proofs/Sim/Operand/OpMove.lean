@@ -43,7 +43,7 @@ theorem opMove_sim {Γ : LftCtx} {Ω_l : Env} {Ω_r Ω_r' : BC.Env} {p : BC.Plac
   obtain ⟨v, i_l, hpl, hty, hal⟩ := access_sim_mut hwf hsub hacc
   have hmv_v : v.isMoveable = true := moveable_transfer hwf.lftWf hal hty hmv
   obtain ⟨τ_v, hto, hsubt⟩ := hty
-  obtain ⟨Ω_l', hwl⟩ := writeExists_of_place hpl (.bot τ_v)
+  obtain ⟨Ω_l', hwl⟩ := writeExists_of_place hpl (.bot none τ_v)
   exact ⟨Ω_l', v, EvalOp.move rfl hpl hmv_v hto hwl,
     wf_move_relocate hwf hpl hto hwl,
     envSubtype_write hwf hsub hpl hacc hwl hwr (hasType_bot_bot hsubt),

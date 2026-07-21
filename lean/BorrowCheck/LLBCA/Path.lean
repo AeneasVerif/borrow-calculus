@@ -6,13 +6,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (PathElem PathElems Path Proj Projs)
 
-/-- LLBC^α access capability. `shared` is retained temporarily only for the old
-    `Rv-SharedBorrow-Fresh` Lean rule, which will be replaced once LLBC^α value subtyping exists. -/
+/-- LLBC^α access capability. -/
 inductive Capa where
   | mut : Capa
   | immut : Capa
   | noShrDeref : Capa
-  | shared : Capa
   deriving DecidableEq, Inhabited
 
 /-! ### Path read/write (no environment jump)
@@ -35,6 +33,17 @@ inductive Read : Value → PathElems → Value → Prop where
       v = .mutBorrow ℓ α τ_p v_c →
       projs = .deref :: Pi →
       Read v_c Pi v' →
+      Read v projs v'
+  | virtualMutLoan : ∀ {v v' v_inner : Value} {α : Lifetime} {τ : BC.Value}
+      {projs Pi : PathElems},
+      v = .virtualMutLoan α v_inner τ →
+      projs = .loan :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
+  | bot : ∀ {v v' v_inner : Value} {τ : BC.Value} {projs Pi : PathElems},
+      v = .bot (some v_inner) τ →
+      projs = .loan :: Pi →
+      Read v_inner Pi v' →
       Read v projs v'
   | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
       v = .shrLoan ℓ α v_inner →
@@ -74,6 +83,19 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .deref :: Pi →
       out = .mutBorrow ℓ α τ_p v'_cur →
       Write v_cur Pi v_n v'_cur →
+      Write v projs v_n out
+  | virtualMutLoan : ∀ {v v_n out v_inner out' : Value} {α : Lifetime} {τ : BC.Value}
+      {projs Pi : PathElems},
+      v = .virtualMutLoan α v_inner τ →
+      projs = .loan :: Pi →
+      out = .virtualMutLoan α out' τ →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  | bot : ∀ {v v_n out v_inner out' : Value} {τ : BC.Value} {projs Pi : PathElems},
+      v = .bot (some v_inner) τ →
+      projs = .loan :: Pi →
+      out = .bot (some out') τ →
+      Write v_inner Pi v_n out' →
       Write v projs v_n out
   | shrLoan : ∀ {v v_n out v_inner out' : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
       v = .shrLoan ℓ α v_inner →

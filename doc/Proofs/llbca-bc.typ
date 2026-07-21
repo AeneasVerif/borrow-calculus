@@ -115,48 +115,51 @@ LftCtx.wellFormed Gamma :=
   (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta)
 ```
 
-== Operands & rvalues
+== Exact simulation
 
-TODO: remove anonymous bindings from the BC environments. Only keep them in the LLBCA environments.
+The conversion $Omega."toBC"$ discards anonymous bindings and converts the value of every named
+binding. Typed-binder annotations are ignored. The simulation therefore does not track a separate
+BC input environment: the BC execution starts directly from $Omega."toBC"$.
 
-We define wellFormed (v, Omega) as: `wellFormed (_ -> v, Omega)` (that is: the well-formedness of a pair (value, env) is defined as the well formedness of the environment extended with an anonymous binding).
+Intermediate operand results are held in a distinguished prefix. They are stored using anonymous
+binders as an implementation device, but are not persistent anonymous values and need not be
+droppable. Persistent anonymous values in the base environment must satisfy
+$Gamma tack.r v <= bot$.
 
+Define $"simInv"(Gamma, H, Omega)$ to mean:
+- the LLBC^α environment obtained by prefixing the held values $H$ to $Omega$ is well formed;
+- every reachable virtual mutable loan $"VML" alpha v tau$ satisfies
+  $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r v <= tau$;
+- every persistent anonymous binding in $Omega$ is droppable.
 
-*Subtyping between an LLBCA and a BC environments:*
-Define: `Gamma |- Omega_llbca <= Omega_bc`.
-This works by comparing the bindings in the environments. An anonymous binding `_ -> v` in the LLBCA env must satisfy (there is no anonymous binding in the LLBC environment): `Gamma |- v <= bot`. Named bindings `x -> v in Omega_llbca` and `x -> tau in Omega_bc` must satisfy: `Gamma |- v <= tau`.
-The bindings must follow the same order:
-```
-Gamma |- v <= bot
-Gamma |- Omega_llbc <= Omega_bc
-==============
-Gamma |- _ -> v, Omega_llbc <= Omega_bc
-
-Gamma |- v <= tau
-Gamma |- Omega_llbc <= Omega_bc
-==============
-Gamma |- x -> v, Omega_llbc <= x -> tau, Omega_bc
-```
-
-
-*Operand & rvalue lemma:*
-We want to prove an operand evaluation lemma (this is a forward simulation lemma):
+*Operand simulation:*
 ```lean
-Env.wellFormed Gamma Omega_l =>
-Gamma |- Omega_l <= Omega_r => --
-Omega_r |- op down (tau, Omega'_r) => -- BC evaluation rule
-exists Omega'_l v, Omega_l |- op down (v, Omega'_l) => --  LLBCA evaluation rule
-wellFormed (v, Omega'_l) /\
-Gamma |- Omega'_l <= Omega'_r /\
-Gamma |- v <= tau
+simInv Gamma [] Omega ->
+Gamma; Omega.toBC |- op down (tau, Omega'_r) ->
+exists Omega' v,
+  Gamma; Omega |- op down (v, Omega') /\
+  simInv Gamma [v] Omega' /\
+  |- v ~> tau /\
+  Omega'.toBC = Omega'_r
 ```
-Start by proving one lemma per case (copy, move, etc.) - put each lemma in a separate file.
-Note that you will likely need the auxiliary path lemmas to prove these lemmas.
-Don't hesitate to introduce other auxiliary lemmas if the need arises.
 
-Also prove a similar simulation lemma for rvalue evaluation. Same: prove one lemma per case (mutable borrow, shared borrow, etc.) that you put in its own file.
+The held-value generalization uses the same statement with an arbitrary held prefix $H$; tuple
+evaluation extends it with the already-evaluated component.
 
-Once done, prove a simulation lemma for assignment.
+*Rvalue simulation:* the same exact statement holds for rvalue evaluation.
+
+*Assignment simulation:*
+```lean
+simInv Gamma [] Omega ->
+Gamma; Omega.toBC |- s down (Gamma', Omega'_r) ->
+exists Omega',
+  Gamma; Omega |- s down (Gamma', Omega') /\
+  simInv Gamma' [] Omega' /\
+  Omega'.toBC = Omega'_r
+```
+
+The proof is decomposed by evaluation rule. Access and write correspondence are stated directly
+against $Omega."toBC"$; no environment-subtyping relation is used.
 
 
 == Reorg

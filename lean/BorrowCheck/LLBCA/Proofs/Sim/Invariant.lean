@@ -57,10 +57,12 @@ def Value.AllLive (Γ : LftCtx) : Value → Prop
   | .pair v₁ v₂ => Value.AllLive Γ v₁ ∧ Value.AllLive Γ v₂
   | .mutLoan _ α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
   | .mutBorrow _ α τ_p v_cur => LftLive Γ α ∧ BCValueAllLive Γ τ_p ∧ Value.AllLive Γ v_cur
+  | .virtualMutLoan α v τ => LftLive Γ α ∧ Value.AllLive Γ v ∧ BCValueAllLive Γ τ
   | .shrLoan _ α v => LftLive Γ α ∧ Value.AllLive Γ v
   | .shrBorrow _ _ α τ => LftLive Γ α ∧ BCValueAllLive Γ τ
   | .box v => Value.AllLive Γ v
-  | .bot _ => True
+  | .bot none _ => True
+  | .bot (some v) _ => Value.AllLive Γ v
 
 /-- Every binding value in the environment satisfies `Value.AllLive`. -/
 def Env.AllLive (Γ : LftCtx) (Ω : Env) : Prop :=
@@ -101,12 +103,17 @@ inductive WellTyped (Γ : LftCtx) : Value → Prop where
       BC.Compat τ_c τ_p →
       WellTyped Γ v_cur →
       WellTyped Γ v
+  | virtualMutLoan : ∀ {v v_inner : Value} {α : Lifetime} {τ : BC.Value},
+      v = .virtualMutLoan α v_inner τ →
+      WellTyped Γ v_inner →
+      WellTyped Γ v
   | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
       v = .shrLoan ℓ α v_inner → WellTyped Γ v_inner → WellTyped Γ v
   | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ P α τ → WellTyped Γ v
   | box : ∀ {v v_inner : Value}, v = .box v_inner → WellTyped Γ v_inner → WellTyped Γ v
-  | bot : ∀ {v : Value} {τ : BC.Value}, v = .bot τ → WellTyped Γ v
+  | bot : ∀ {v : Value} {v_inner : Option Value} {τ : BC.Value},
+      v = .bot v_inner τ → (∀ w ∈ v_inner, WellTyped Γ w) → WellTyped Γ v
 
 /-! ### Environment well-formedness (the simulation invariant)
 
@@ -158,6 +165,26 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       ∃ (π_l : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
         LftLe Γ α β ∧ Read v_l (P.map projToPathElem) v' ∧ SharedSubtypeVT Γ v' τ_b
+
+/-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
+    a separate prefix and are intentionally excluded from this predicate. -/
+def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
+    ∃ τ : BC.Value, HasType Γ v (.bot τ)
+
+/-- Every reachable virtual mutable loan contains a value of its announced type under the killed
+    loan lifetime. Operational place evaluation is opaque to VML, so operational writes preserve
+    this predicate without needing a typing premise on the raw `Write` rule. -/
+def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {π : Path} {α : Lifetime} {v : Value} {τ : BC.Value},
+    EnvRead Ω π (.virtualMutLoan α v τ) → HasType (Γ.kill α) v τ
+
+/-- Full simulation invariant. `held` is a distinguished prefix of intermediate operand results;
+    only anonymous bindings in the persistent base `Ω` must be droppable. -/
+def Env.SimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  Env.WellFormed Γ (Env.consAnonList held Ω) ∧
+  Env.VmlTyped Γ (Env.consAnonList held Ω) ∧
+  Env.AnonDroppable Γ Ω
 
 /-! ### Well-formedness of a value paired with an environment
 

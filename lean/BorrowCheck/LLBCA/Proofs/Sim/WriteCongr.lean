@@ -59,12 +59,15 @@ theorem hasType_mutBorrow_inv_full {Γ : LftCtx} {v : Value} {ρ : Lifetime} {τ
   | shrLoan _ he1 _ _ => simp at he1
   | box _ he1 _ => simp at he1
   | pair _ he1 _ _ => simp at he1
+  | boxBot _ he1 _ _ => simp at he1
+  | pairBot _ he1 _ _ _ => simp at he1
   | litBot _ he1 _ => simp at he1
   | shrBorrowBot _ he1 _ => simp at he1
   | mutLoanDeadLeft he0 _ hdead _ =>
       subst he0
-      obtain ⟨ℓ, hveq⟩ := toBC_mutLoan_inv hto
-      subst hveq; exact absurd hal.1 (lftDead_not_live hwf hdead)
+      rcases toBC_mutLoan_inv hto with ⟨_, hveq⟩ | ⟨_, hveq⟩
+      · subst hveq; exact absurd hal.1 (lftDead_not_live hwf hdead)
+      · subst hveq; exact absurd hal.1 (lftDead_not_live hwf hdead)
   | shrLoanDeadLeft he0 _ hdead _ =>
       subst he0
       obtain ⟨ℓ, vi, hveq, _⟩ := toBC_shrLoan_inv hto
@@ -97,6 +100,8 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
           | fieldSnd _ hp _ _ => simp at hp
       | derefBox _ hp _ _ => simp at hp
       | derefMutBorrow _ hp _ _ => simp at hp
+      | virtualMutLoan _ hp _ _ => simp at hp
+      | bot _ hp _ _ => simp at hp
       | shrLoan _ hp _ _ => simp at hp
       | fieldFst _ hp _ _ => simp at hp
       | fieldSnd _ hp _ _ => simp at hp
@@ -124,6 +129,8 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
           | fieldSnd hvr _ _ _ => simp at hvr
       | base hp' _ => simp at hp'
       | derefMutBorrow hv' _ _ _ => simp at hv'
+      | virtualMutLoan hv' _ _ _ => simp at hv'
+      | bot hv' _ _ _ => simp at hv'
       | shrLoan hv' _ _ _ => simp at hv'
       | fieldFst hv' _ _ _ => simp at hv'
       | fieldSnd hv' _ _ _ => simp at hv'
@@ -150,6 +157,8 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
           | fieldSnd hvr _ _ _ => simp at hvr
       | base hp' _ => simp at hp'
       | derefBox hv' _ _ _ => simp at hv'
+      | virtualMutLoan hv' _ _ _ => simp at hv'
+      | bot hv' _ _ _ => simp at hv'
       | shrLoan hv' _ _ _ => simp at hv'
       | fieldFst hv' _ _ _ => simp at hv'
       | fieldSnd hv' _ _ _ => simp at hv'
@@ -183,6 +192,8 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
       | base hp' _ => simp at hp'
       | derefBox hv' _ _ _ => simp at hv'
       | derefMutBorrow hv' _ _ _ => simp at hv'
+      | virtualMutLoan hv' _ _ _ => simp at hv'
+      | bot hv' _ _ _ => simp at hv'
       | shrLoan hv' _ _ _ => simp at hv'
       | fieldSnd _ hp' _ _ => simp at hp'
   | fieldSnd hv _ hpi _ ih =>
@@ -211,6 +222,8 @@ theorem write_congr_along_access {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
       | base hp' _ => simp at hp'
       | derefBox hv' _ _ _ => simp at hv'
       | derefMutBorrow hv' _ _ _ => simp at hv'
+      | virtualMutLoan hv' _ _ _ => simp at hv'
+      | bot hv' _ _ _ => simp at hv'
       | shrLoan hv' _ _ _ => simp at hv'
       | fieldFst _ hp' _ _ => simp at hp'
 

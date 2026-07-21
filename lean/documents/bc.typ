@@ -167,6 +167,16 @@
       $#jssubtype($Gamma$, $(#tpair($tau_(1)$, $tau_(2)$))$, $(#tpair($tau'_(1)$, $tau'_(2)$))$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-Box-Bot],
+      $#jcompat($(#tbox($tau$))$, $tau_(b)$) quad #jssubtype($Gamma$, $tau$, $(#tbot($tau$))$)$,
+      $#jssubtype($Gamma$, $(#tbox($tau$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-Tuple-Bot],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($(#tpair($tau_(1)$, $tau_(2)$))$, $tau_(b)$) quad #jssubtype($Gamma$, $tau_(1)$, $(#tbot($tau_(1)$))$)$, $#jssubtype($Gamma$, $tau_(2)$, $(#tbot($tau_(2)$))$)$),
+      $#jssubtype($Gamma$, $(#tpair($tau_(1)$, $tau_(2)$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-Literal-Bot],
       $#jcompat($(#tlit($tau_("lit")$))$, $tau_(b)$)$,
       $#jssubtype($Gamma$, $(#tlit($tau_("lit")$))$, $(#tbot($tau_(b)$))$)$,
@@ -253,6 +263,16 @@
       name: [Subtype-Tuple],
       $#jsubtype($Gamma$, $tau_(1)$, $tau'_(1)$) quad #jsubtype($Gamma$, $tau_(2)$, $tau'_(2)$)$,
       $#jsubtype($Gamma$, $(#tpair($tau_(1)$, $tau_(2)$))$, $(#tpair($tau'_(1)$, $tau'_(2)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Box-Bot],
+      $#jcompat($(#tbox($tau$))$, $tau_(b)$) quad #jsubtype($Gamma$, $tau$, $(#tbot($tau$))$)$,
+      $#jsubtype($Gamma$, $(#tbox($tau$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Tuple-Bot],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($(#tpair($tau_(1)$, $tau_(2)$))$, $tau_(b)$) quad #jsubtype($Gamma$, $tau_(1)$, $(#tbot($tau_(1)$))$)$, $#jsubtype($Gamma$, $tau_(2)$, $(#tbot($tau_(2)$))$)$),
+      $#jsubtype($Gamma$, $(#tpair($tau_(1)$, $tau_(2)$))$, $(#tbot($tau_(b)$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Literal-Bot],
@@ -669,6 +689,16 @@
       $#jreadty($(#avmb($ell$, $alpha$, $tau_(p)$, $v_(c)$))$, $#pderef :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
+      name: [Read-VirtualMutableLoan],
+      $#jreadty($v_("inner")$, $Pi$, $v'$)$,
+      $#jreadty($(#avvml($alpha$, $v_("inner")$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-VirtualBottom],
+      $#jreadty($v_("inner")$, $Pi$, $v'$)$,
+      $#jreadty($(#avbot($v_("inner")$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($v_("inner")$, $Pi$, $v'$)$,
       $#jreadty($(#avsl($ell$, $alpha$, $v_("inner")$))$, $#ploan :: Pi$, $v'$)$,
@@ -723,6 +753,16 @@
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    $ #nrule(
+      name: [Write-VirtualMutableLoan],
+      $#jwritety($v_("inner")$, $Pi$, $v_(n)$, $"out"'$)$,
+      $#jwritety($(#avvml($alpha$, $v_("inner")$, $tau$))$, $#ploan :: Pi$, $v_(n)$, $(#avvml($alpha$, $"out"'$, $tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-VirtualBottom],
+      $#jwritety($v_("inner")$, $Pi$, $v_(n)$, $"out"'$)$,
+      $#jwritety($(#avbot($v_("inner")$, $tau$))$, $#ploan :: Pi$, $v_(n)$, $(#avbot($"out"'$, $tau$))$)$,
+    ) $,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($v_("inner")$, $Pi$, $v_(n)$, $"out"'$)$,
@@ -825,6 +865,11 @@
       $#jtobc($(#avmb($ell$, $alpha$, $tau_(p)$, $v_(c)$))$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
     ) $,
     $ #nrule(
+      name: [ToBc-VirtualMutLoan],
+      $$,
+      $#jtobc($(#avvml($alpha$, $v_("inner")$, $tau_("inner")$))$, $(#tmutl($alpha$, $tau_("inner")$))$)$,
+    ) $,
+    $ #nrule(
       name: [ToBc-SharedLoan],
       $#jtobc($v_("inner")$, $tau_("inner")$)$,
       $#jtobc($(#avsl($ell$, $alpha$, $v_("inner")$))$, $(#tshrl($alpha$, $tau_("inner")$))$)$,
@@ -842,7 +887,7 @@
     $ #nrule(
       name: [ToBc-Bottom],
       $$,
-      $#jtobc($(#tbot($tau_("inner")$))$, $(#tbot($tau_("inner")$))$)$,
+      $#jtobc($(#avbot($v_("inner")$, $tau_("inner")$))$, $(#tbot($tau_("inner")$))$)$,
     ) $,
   )
 ],
@@ -925,7 +970,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Op-Move],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v$, $π$) quad #vmoveable($v$) quad #jtobc($v$, $tau$)$, $#jenvwrite($Omega$, $π$, $(#tbot($tau$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $v$, $π$) quad #vmoveable($v$) quad #jtobc($v$, $tau$)$, $#jenvwrite($Omega$, $π$, $(#avbot($emptyset$, $tau$))$, $Omega'$)$),
       $#jevalop($Gamma$, $Omega$, $(#omove($p$))$, $v$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -968,7 +1013,7 @@
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kshared$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $alpha$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jtobc($v_(a)$, $tau_(v)$) quad #jsubtype($Gamma$, $tau_(v)$, $tau_(l)$) quad #jssubtype($Gamma$, $tau_(l)$, $tau_(c)$)$, $#efresh($Omega$, $ell$) quad #jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(a)$))$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#knoshrderef$, $v_(a)$, $π$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#javsubtype($Gamma$, $(#loansOf($Omega$))$, $v_(a)$, $v_(l)$) quad #jtobc($v_(l)$, $tau_(l)$)$, $#jssubtype($Gamma$, $tau_(l)$, $tau_(c)$) quad #efresh($Omega$, $ell$) quad not (ell in #loansOf($v_(l)$))$, $#jenvwrite($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(l)$))$, $Omega'$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p$))$, $(#avsb($ell$, $#nil$, $beta$, $tau_(c)$))$, $Omega'$)$,
     ) $,
   )

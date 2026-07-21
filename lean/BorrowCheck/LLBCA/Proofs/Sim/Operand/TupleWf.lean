@@ -69,6 +69,8 @@ theorem envRead_pair_to_stack {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
           rw [consAnon_envRead_zero]; exact hrd
       | derefBox hv0 _ _ => simp at hv0
       | derefMutBorrow hv0 _ _ => simp at hv0
+      | virtualMutLoan hv0 _ _ => simp at hv0
+      | bot hv0 _ _ => simp at hv0
       | shrLoan hv0 _ _ => simp at hv0
   | succ k =>
       rw [consAnon_envRead_succ] at h

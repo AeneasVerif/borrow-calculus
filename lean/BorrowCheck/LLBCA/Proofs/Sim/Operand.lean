@@ -47,7 +47,7 @@ theorem opMove_held {Γ : LftCtx} {Ω_base : Env} {Ω_r Ω_r' : BC.Env} {p : BC.
   have hpl_full := place_mut_lift (held := held) hpl_base
   have hmv_v : v.isMoveable = true := moveable_transfer hwf.lftWf hal hty hmv
   obtain ⟨τ_v, hto, hsubt⟩ := hty
-  obtain ⟨Ω_full', hwl_full⟩ := writeExists_of_place hpl_full (.bot τ_v)
+  obtain ⟨Ω_full', hwl_full⟩ := writeExists_of_place hpl_full (.bot none τ_v)
   obtain ⟨Ω_base', hΩeq, hwl_base⟩ := envWrite_consAnonList_inv hwl_full
   subst hΩeq
   have hallLive_base : Env.AllLive Γ Ω_base :=

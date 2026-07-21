@@ -14,6 +14,7 @@ import BorrowCheck.LLBCA.Path
 import BorrowCheck.LLBCA.ToBC
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Typing
+import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.LLBCA
@@ -23,21 +24,6 @@ open BorrowCheck.BC (LftCtx LftLive LftGe PathElem Operand Rvalue BinOp UnOp)
 /-! ### Loan freshness
 
 A loan identifier is *fresh* for an environment when it does not occur anywhere in it. -/
-
-/-- The loan identifiers occurring in a value. -/
-def Value.loans : Value → List LoanId
-  | .lit _ => []
-  | .pair v₁ v₂ => v₁.loans ++ v₂.loans
-  | .mutLoan ℓ _ _ => [ℓ]
-  | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
-  | .shrLoan ℓ _ v => ℓ :: v.loans
-  | .shrBorrow ℓ _ _ _ => [ℓ]
-  | .box v => v.loans
-  | .bot _ => []
-
-/-- The loan identifiers occurring in an environment. -/
-def Env.loans (Ω : Env) : List LoanId :=
-  Ω.bindings.flatMap (fun (_, v) => v.loans)
 
 /-- `ℓ` is fresh for `Ω`: it occurs in no binding of `Ω`. -/
 def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
@@ -58,8 +44,9 @@ def Value.isMoveable : Value → Bool
   | .shrBorrow .. => true
   | .box _ => true
   | .mutLoan .. => false
+  | .virtualMutLoan .. => false
   | .shrLoan .. => false
-  | .bot _ => true
+  | .bot .. => true
 
 /-- Is this value assignable? (All loans behind a borrow; a box is not enough.) -/
 @[simp]
@@ -70,8 +57,9 @@ def Value.isAssignable : Value → Bool
   | .shrBorrow .. => true
   | .box v => v.isAssignable
   | .mutLoan .. => false
+  | .virtualMutLoan .. => false
   | .shrLoan .. => false
-  | .bot _ => true
+  | .bot .. => true
 
 /-! ### Copyable and copy
 
@@ -114,7 +102,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       Place Ω p .mut v π →
       v.isMoveable = true →
       ToBC v τ →
-      EnvWrite Ω π (.bot τ) Ω' →
+      EnvWrite Ω π (.bot none τ) Ω' →
       EvalOp Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Γ Ω op v v' Ω' p π},
@@ -164,20 +152,19 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EnvWrite Ω π (.mutLoan ℓ α τ_p) Ω' →
       v = .mutBorrow ℓ β τ_p v_c →
       EvalRv Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Fresh. The accessed value `v_a` is loaned (a fresh shared loan replaces
-      it); the loan type `τ_l` is a supertype of `v_a`'s type, and the borrow's type `τ_c` is a
-      shared-supertype of `τ_l`. The intermediate `τ_l` is required because plain subtyping and
-      shared subtyping do not compose into one shared-subtyping step. -/
-  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a τ_v τ_l τ_c π α β ℓ},
+  /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in
+      the new shared loan; the loan-id set records all identifiers already used by `Ω`. -/
+  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a v_l τ_l τ_c π α β ℓ},
       rv = .shrBorrow p →
-      Place Ω p .shared v_a π →
-      LftLive Γ α →
+      Place Ω p .noShrDeref v_a π →
+      LftLive Γ β →
       LftGe Γ α β →
-      ToBC v_a τ_v →
-      BC.Subtype Γ τ_v τ_l →
+      Subtype Γ Ω.loanSet v_a v_l →
+      ToBC v_l τ_l →
       BC.SharedSubtype Γ τ_l τ_c →
       Ω.FreshLoan ℓ →
-      EnvWrite Ω π (.shrLoan ℓ α v_a) Ω' →
+      ℓ ∉ v_l.loanSet →
+      EnvWrite Ω π (.shrLoan ℓ α v_l) Ω' →
       v = .shrBorrow ℓ [] β τ_c →
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/

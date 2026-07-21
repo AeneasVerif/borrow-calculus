@@ -79,6 +79,16 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       $#jreadty($(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
+      name: [Read-VirtualMutableLoan],
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($(#avvml($alpha$, $v$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-VirtualBottom],
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($(#avbot($v$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($v$, $Pi$, $v'$)$,
       $#jreadty($(#avsl($ell$, $alpha$, $v$))$, $#ploan :: Pi$, $v'$)$,
@@ -124,6 +134,16 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
       name: [Write-MutableBorrow],
       $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
       $#jwritety($(#avmb($ell$, $alpha$, $tau_p$, $v_"cur"$))$, $* :: Pi$, $v_n$, $#avmb($ell$, $alpha$, $tau_p$, $v'_"cur"$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-VirtualMutableLoan],
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($(#avvml($alpha$, $v$, $tau$))$, $#ploan :: Pi$, $v_n$, $#avvml($alpha$, $v'$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-VirtualBottom],
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($(#avbot($v$, $tau$))$, $#ploan :: Pi$, $v_n$, $#avbot($v'$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],
@@ -276,6 +296,8 @@ For this reason, the judgement that evaluates projections over a value are param
   caption: [Conversion from $"LLBC"^alpha$ to BC],
 )
 
+The conversion of an environment is defined as the conversion of its values, ignoring the anonymous variables (that should always be subtype of $bot$).
+
 == Compatibility and typing
 
 === Basic
@@ -309,11 +331,11 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-SharedBorrow],
       $Gamma tack.r alpha >= beta quad jssubtype(Gamma, tau, tau')$,
-      $Gamma, Lambda tack.r #tshrb($alpha$, $tau$) <= #tshrb($beta$, $tau'$)$,
+      $Gamma, Lambda tack.r #avsb($ell$, $P$, $alpha$, $tau$) <= #avsb($ell$, $P$, $beta$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma, Lambda tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
+      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
       $Gamma, Lambda tack.r #avml($ell$, $alpha$, $tau$) <= #avml($ell$, $beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -360,7 +382,7 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $Gamma tack.r v <= v'$,
+      $Gamma, Lambda tack.r v <= v'$,
       $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r v' <= tau$,
       $Gamma, Lambda tack.r v <= #avvml($alpha$, $v'$, $tau$)$,
     ) $,
@@ -385,6 +407,18 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
 )
 
 #info[Some of the subtyping judgements used in the rules above compare #llbca values, while some others compare an #llbca value and a BC type: one has to be careful- note that it wouldn't make sense to use a lifetime context where we kill a lifetime when subtyping #llbca values: it only makes sense when comparing BC types (and thus, when comparing an #llbca value and a BC type, as the latter is defined by reusing BC's subtyping).
+]
+
+#info[
+The relation satisfies the following generalized transitivity property:
+$
+  Gamma, Lambda tack.r v <= v'
+  and Gamma, Lambda' tack.r v' <= v''
+  and #loansOf($v$) subset.eq Lambda
+  and Lambda subset.eq Lambda'
+  and #loansOf($v'$) subset.eq Lambda'
+  ==> Gamma, Lambda tack.r v <= v''.
+$
 ]
 
 == Copyable types
@@ -460,6 +494,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 *Definition ($#box[#raw("is_loan")]$):*
 $
 &#pisloan($#avml($ell$, $alpha$, $tau$)$) = #kw("true") \
+&#pisloan($#avvml($alpha$, $v$, $tau$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $p$, $alpha$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
 $
@@ -516,7 +551,7 @@ $
       $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$) quad #pmoveable($v$)$,
       $#jcompat($v$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#avbot($emptyset$, $tau$)$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
+      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $v$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -633,3 +668,106 @@ At the difference of BC, we move the value that would be overwritten to an anony
   ) $,
   caption: [Assignment rule],
 )
+
+== Reorganizations
+
+#todo[
+Turn the following into proper rules and figures:
+```
+Reorg-Refl
+=====
+Gamma, Omega arrow.r.triple Gamma, Omega
+
+Reorg-Trans
+Gamma, Omega arrow.r.triple Gamma1, Omega1
+Gamma1, Omega1 arrow.r.triple Gamma', Omega'
+=====
+Gamma, Omega arrow.r.triple Gamma', Omega'
+
+Reorg-Subtype
+Gamma, loansOf(Omega) |- Omega <= Omega'
+=====
+Gamma, Omega arrow.r.triple Gamma, Omega'
+
+Reorg-FreshLifetime: same as the BC rule
+Reorg-AddConstraint: same as the BC rule
+Reorg-ClearConstraint: same as the BC rule
+```
+
+The difficult rule is for ending lifetimes:
+```
+Reorg-EndLifetimes
+is_lft_group(Gamma, Alpha)
+Alpha^dead |- Omega arrow.r.triple^dead Omega'
+forall alpha in Alpha, alpha not in Omega' (i.e., no borrow/loan for alpha in Omega')
+==========================================
+Gamma, Omega arrow.r.triple (Gamma \ Alpha) union Alpha^dead, Omega'
+```
+
+where `Alpha^dead |- Omega arrow.r.triple^dead Omega'` is an auxiliary judgement that states that we can turn `Omega` into `Omega'` by a sequence of operations by which we end borrows/loans for `Alpha`, and defined as follows.
+```
+ReorgEnd-Refl: reflexivity
+ReorgEnd-Trans: transitivity
+
+ReorgEnd-MutableBorrow:
+  alpha in Alpha
+  |- Omega[pi_l] = ML ell alpha tau
+  |- Omega[pi_b] = MB ell beta v
+  not (exists pi' < pi_b, exists ell P gamma tau', |- Omega[pi'] = SL ell P gamma tau') -- the mutable borrow is not inside a shared loan
+  not (exists pi' < pi_b, exists ell gamma v, |- Omega[pi'] = MB ell gamma v') -- the mutable borrow is not inside a mutable borrow
+  |- Omega[pi_b] <- bot(tau) = Omega1 -- kill the borrow
+  |- Omega1[pi_l] <- v = Omega' -- replace the loan with the given back value
+  =========
+  Alpha^dead |- Omega arrow.r.triple^dead Omega'
+
+ReorgEnd-SharedBorrow:
+  alpha in Alpha
+  |- Omega[pi] = SB ell alpha tau
+  not (exists pi' < pi, |- Omega[pi'] = v' /\ (v'.isBorrow \/ v'.isSharedLoan)) -- the shared borrow is not itself inside a borrow or a shared loan
+  |- Omega[pi] <- bot(tau) = Omega'
+  =========
+  Alpha^dead |- Omega arrow.r.triple^dead Omega'
+
+ReorgEnd-SharedLoan:
+  alpha in Alpha
+  |- Omega[pi] = SL ell alpha tau
+  not (exists pi' ell P tau', |- Omega[pi'] = SB ell P tau') -- no remaining shared borrow for this loan
+  |- Omega[pi] <- bot(tau) = Omega'
+  =========
+  Alpha^dead |- Omega arrow.r.triple^dead Omega'
+  
+ReorgEnd-VirtualMutLoan:
+  alpha in Alpha
+  |- Omega[pi] = VML ell alpha v
+  |- Omega[pi] <- bot(tau) = Omega'
+  =========
+  Alpha^dead |- Omega arrow.r.triple^dead Omega'
+
+```
+Essentially:
+- we can always end a shared borrow (for the proper lifetime) as long as it is not itself inside a borrow (trivial: can't happen because LLBCA values can't appear inside LLBCA shared borrows, that only contain BC types) or a shared loan
+- we can always end a mutable borrow (for the proper lifetime) as long as it is not itself inside a shared borrow (same as above: trivial) or a shared loan, and when doing this we take the current value and put it back inside the loan
+- we can always end a virtual mutable loan
+]
+
+#todo[
+Simulation proof for the reorganization:
+
+*Theorem (simulation between #llbca <-> BC for the reorganization):*
+```lean
+Env.wellFormed Gamma Omega_l =>
+Omega_r = Omega_l.toBC =>
+Gamma, Omega_r arrow.r.triple Gamma', Omega'_r => -- BC reorg
+exists Omega'_l,
+Gamma, Omega_l arrow.r.triple Gamma', Omega'_l /\ Omega'_r = Omega'_l.toBC /\
+Env.wellFormed Gamma', Omega'_l
+```
+
+The interesting proof is about Reorg-EndLifetimes and the `Alpha^dead |- Omega arrow.r.triple^dead Omega'` judgement. The proof strategy consists in showing that we can end all the borrows/loans for `Alpha` sequentially until there remains none (the proof is decreasing in the total number of borrows and loans), and that at every step:
+- `kill(Alpha, Omega.toBC)` is invariant
+- we preserve:
+  - `all_endable(Gamma, Alpha, Omega.toBC)`
+  - `no_surviving_outer(Alpha, Omega.toBC)`
+  - `Gamma.kill Alpha |- Omega.toBC <= kill(Alpha, Omega.toBC)`
+In the end, when all the borrows and loans for `Alpha` are dead we actually get that `Omega.toBC = kill(Alpha, Omega.toBC)`, that is: we exhibited a simulation.
+]

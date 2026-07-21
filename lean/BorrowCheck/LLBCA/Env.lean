@@ -31,6 +31,9 @@ inductive Value where
   | mutLoan : LoanId → Lifetime → BC.Value → Value
   /-- Mutable borrow `MB ℓ α (τ_p | v_cur)`: promise *type* `τ_p` and current *value* `v_cur`. -/
   | mutBorrow : LoanId → Lifetime → BC.Value → Value → Value
+  /-- Virtual mutable loan `VML α v τ`: the value `v` is viewed as a mutable loan of type `τ`
+      without introducing a concrete loan identifier. -/
+  | virtualMutLoan : Lifetime → Value → BC.Value → Value
   /-- Shared loan `SL ℓ α v`: carries the shared *value* `v` (its BC type is recovered by
       recursing through `ToBC`). -/
   | shrLoan : LoanId → Lifetime → Value → Value
@@ -39,8 +42,66 @@ inductive Value where
       `τ` the (single) type. -/
   | shrBorrow : LoanId → Projs → Lifetime → BC.Value → Value
   | box : Value → Value
-  | bot : BC.Value → Value
+  /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
+  | bot : Option Value → BC.Value → Value
   deriving Inhabited
+
+/-- Loan identifiers occurring in a value, including values hidden by virtual wrappers. -/
+def Value.loans : Value → List LoanId
+  | .lit _ => []
+  | .pair v₁ v₂ => v₁.loans ++ v₂.loans
+  | .mutLoan ℓ _ _ => [ℓ]
+  | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
+  | .virtualMutLoan _ v _ => v.loans
+  | .shrLoan ℓ _ v => ℓ :: v.loans
+  | .shrBorrow ℓ _ _ _ => [ℓ]
+  | .box v => v.loans
+  | .bot none _ => []
+  | .bot (some v) _ => v.loans
+
+def Value.loanSet (v : Value) : Finset LoanId :=
+  v.loans.toFinset
+
+@[simp] theorem Value.loanSet_pair (v₁ v₂ : Value) :
+    (Value.pair v₁ v₂).loanSet = v₁.loanSet ∪ v₂.loanSet := by
+  ext ℓ
+  simp [Value.loanSet, Value.loans]
+
+@[simp] theorem Value.loanSet_mutBorrow (ℓ : LoanId) (α : Lifetime)
+    (τ : BC.Value) (v : Value) :
+    (Value.mutBorrow ℓ α τ v).loanSet = insert ℓ v.loanSet := by
+  ext k
+  simp [Value.loanSet, Value.loans]
+
+@[simp] theorem Value.loanSet_shrLoan (ℓ : LoanId) (α : Lifetime) (v : Value) :
+    (Value.shrLoan ℓ α v).loanSet = insert ℓ v.loanSet := by
+  ext k
+  simp [Value.loanSet, Value.loans]
+
+@[simp] theorem Value.loanSet_virtualMutLoan (α : Lifetime) (v : Value) (τ : BC.Value) :
+    (Value.virtualMutLoan α v τ).loanSet = v.loanSet := by
+  rfl
+
+@[simp] theorem Value.loanSet_box (v : Value) :
+    (Value.box v).loanSet = v.loanSet := by
+  rfl
+
+@[simp] theorem Value.loanSet_bot_some (v : Value) (τ : BC.Value) :
+    (Value.bot (some v) τ).loanSet = v.loanSet := by
+  rfl
+
+/-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
+def Value.lifetimes : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .pair v₁ v₂ => v₁.lifetimes ∪ v₂.lifetimes
+  | .mutLoan _ α τ => {α} ∪ τ.lifetimes
+  | .mutBorrow _ α τ_p v => {α} ∪ τ_p.lifetimes ∪ v.lifetimes
+  | .virtualMutLoan α v τ => {α} ∪ v.lifetimes ∪ τ.lifetimes
+  | .shrLoan _ α v => {α} ∪ v.lifetimes
+  | .shrBorrow _ _ α τ => {α} ∪ τ.lifetimes
+  | .box v => v.lifetimes
+  | .bot none _ => ∅
+  | .bot (some v) _ => v.lifetimes
 
 abbrev TypedBinder := LLBC.TypedBinder
 
@@ -49,6 +110,15 @@ abbrev TypedBinder := LLBC.TypedBinder
 structure Env where
   bindings : List (TypedBinder × Value)
   deriving Inhabited
+
+def Env.loans (Ω : Env) : List LoanId :=
+  Ω.bindings.flatMap (fun (_, v) => v.loans)
+
+def Env.loanSet (Ω : Env) : Finset LoanId :=
+  Ω.loans.toFinset
+
+def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
+  Ω.bindings.foldl (fun acc (_, v) => acc ∪ v.lifetimes) ∅
 
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
   (env.bindings[i]?).map Prod.snd

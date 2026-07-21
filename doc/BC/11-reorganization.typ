@@ -25,7 +25,7 @@ $
 
 *Definition ($#box[#raw("is_lft_group")]$):* $#pislftgroup($Gamma$, $Alpha$)$ states that $Alpha$ is a self-contained group of lifetimes that can be ended together: no live lifetime outside of $Alpha$ is outlived by a lifetime of $Alpha$.
 $
-#pislftgroup($Gamma$, $Alpha$) ::= forall alpha in A, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in A
+#pislftgroup($Gamma$, $Alpha$) ::= Alpha subset.eq Gamma and (forall alpha in A, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in A)
 $
 
 *Definition ($#box[#raw("end")]$ on types):*
@@ -49,11 +49,13 @@ We lift $#box[#raw("end")]$ to environments: $#eend($Alpha$, $Omega$)$ applies $
 #todo[Update all_endable to ignore mutable borrows below shared borrows (no constraints on these: they behave like shared borrosw - it's fine because the corresponding mutable borrow exists somewhere and enforces the constraint between current and promised values)]
 
 *Definition ($#box[#raw("all_endable")]$):*
-$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for a lifetime of $Alpha$ can be soundly ended, i.e. the contract between its current and promised values at the moment we end the lifetimes of $Alpha$.
+$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for a lifetime of $Alpha$ can be soundly ended, i.e. the contract between its current and promised values at the moment we end the lifetimes of $Alpha$. Note that we ignore mutable borrows appearing below shared borrows.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
-&alpha in A arrow.r.double (Gamma union #ldeadset($Alpha$)) tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #stbot
+&alpha in A arrow.r.double \
+&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi$, $#tshrb($alpha$, $tau_s$)$)) \
+&or ((Gamma union #ldeadset($Alpha$)) tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #stbot)
 $
 
 *Definition ($#box[#raw("no_surviving_outer")]$):*
@@ -88,7 +90,7 @@ The reorganization rules are:
       $#pislftgroup($Gamma$, $Alpha$)$,
       $#pallendable($Gamma$, $Alpha$, $Omega$)$,
       $#pnosurvivingouter($Alpha$, $Omega$)$,
-      $#jreorg($Gamma$, $Omega$, $Gamma union #ldeadset($Alpha$)$, $#eend($Alpha$, $Omega$)$)$,
+      $#jreorg($Gamma$, $Omega$, $(Gamma without Alpha) union #ldeadset($Alpha$)$, $#eend($Alpha$, $Omega$)$)$,
     ) $),
     $ #nrule(
       name: [Reorg-Subtype],

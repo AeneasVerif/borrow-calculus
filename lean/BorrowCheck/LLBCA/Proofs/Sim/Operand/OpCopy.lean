@@ -37,6 +37,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Lifetime} {τ_b : BC.Value}
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
 
@@ -55,6 +56,8 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -83,6 +86,8 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
   | mutLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
+  | boxBot _ hb _ _ => simp at hb
+  | pairBot _ hb _ _ _ => simp at hb
   | litBot _ hb _ => simp at hb
   | mutBorrowBot _ hb _ _ _ => simp at hb
   | shrBorrowBot _ hb _ => simp at hb
@@ -101,8 +106,9 @@ theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_
   rcases subtype_shrBorrow_right_inv hsub with
     ⟨α, τ, hσ⟩ | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
   · subst hσ; obtain ⟨ℓ, P, hv⟩ := toBC_shrBorrow_inv hto; exact ⟨_, _, _, _, hv⟩
-  · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv
-    exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
     exact absurd hal.1 (lftDead_not_live hwf hdead)
 
@@ -155,8 +161,9 @@ theorem copy_value_sim {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
         exact ⟨v', Copy.shrLoan rfl hcv, hty'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
         sorry
-      · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv
-        exact absurd hal.1 (lftDead_not_live hwf hdead)
+      · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf hdead)
 
@@ -209,8 +216,9 @@ theorem placeEval_sim_read {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ �
         exact ⟨v', π', PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe, hty', hal'⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
         sorry
-      · obtain ⟨_, hv⟩ := toBC_mutLoan_inv (hml ▸ hto); subst hv
-        exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+      · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
   | fieldFst hv0 hps hps' _ ih =>
