@@ -612,6 +612,7 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       $#jplace($Omega$, $p$, $#knoshrderef$, $v$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $Gamma, #loansOf($Omega$) tack.r v subtype v_"l" quad Gamma tack.r v_"l" ssubtype tau_"c"$,
+      $Gamma tack.r v_"l" quad Gamma tack.r tau_"c"$,
       $ell in.not Omega quad ell in.not v_"l"$,
       $#jwrite($Omega$, $pi$, $#avsl($ell$, $alpha$, $v_"l"$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#avsb($ell$, $emptyset$, $beta$, $tau_"c"$)$, $Omega'$)$,
@@ -623,7 +624,7 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       $#jread($Omega$, $pi_l$, $#avsl($ell$, $alpha'$, $v_l$)$)$,
       $#jplaceval($Omega$, $pi_l$, $v_l$, $P_"b" pconcat P$, $#kimmut$, $v$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $Gamma tack.r v ssubtype tau_"c"$,
+      $Gamma tack.r v ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
       $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#avsb($ell$, $(P_"b" pconcat P)$, $beta$, $tau_"c"$)$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -632,7 +633,7 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       $#jplace($Omega$, $p$, $#kimmut$, $avsl(ell, alpha, v_l)$, $pi$)$,
       $#jplaceval($Omega$, $p$, $v_l$, $P$, $#kimmut$, $v$, $pi'$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $Gamma tack.r v ssubtype tau_"c"$,
+      $Gamma tack.r v ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
       $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#avsb($ell$, $P$, $beta$, $tau_"c"$)$, $Omega$)$,
     ) $),
     $ #nrule(
@@ -657,13 +658,15 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
 
 == Assignment
 
-At the difference of BC, we move the value that would be overwritten to an anonymous value.
+At the difference of BC, we move the value that would be overwritten to an anonymous value. The
+rvalue and destination values must be compatible.
 
 #figure(
   $ #nrule(
     name: [Eval-Assign],
     $#jeval($Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$) quad #jplace($Omega_1$, $p$, $#kmut$, $v_"dest"$, $pi_"dest"$)$,
-    $#passignable($v_"dest"$) quad Gamma tack.r v_"dest" <= #tbot($tau_"dest"$) quad #jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
+    $#passignable($v_"dest"$) quad Gamma tack.r v_"dest" <= #tbot($tau_"dest"$) quad #jcompat($v_"rv"$, $v_"dest"$)$,
+    $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
     $Omega' = \_ -> v_"dest", Omega_2$,
     $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega'$,
   ) $,
