@@ -53,6 +53,41 @@ A mutable borrow behind a shared borrow essentially behaves like a shared borrow
 
 #info[No need for primitive rules to convert shared loans to mutable loans: they are derivable from the rules below.]
 
+#info[In the reorganization we enforce that we end outer borrows before ending inner borrows. This is useful to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
+```rust
+struct S {
+  'a,
+  x : mut_loan 'a u32,
+  p : &'a mut u32,
+}
+
+fn reborrow<'b>(s : &'b mut S) -> &'b mut u32 {
+  // s -> &'b mut S
+  // After unfolding:
+  // s -> &'b mut S {
+  //   'a,
+  //   x : mut_loan 'a u32,
+  //   p : &'a mut (u32|u32),
+  // }
+  &mut (*(*s).p);
+  // s -> &'b mut S {
+  //   'a,
+  //   x : mut_loan 'a u32,
+  //   p : &'a mut (u32|mut_loan 'b u32),
+  // }
+  // out -> &'b mut u32
+  //
+  // Now, we need the following to hold: `Gamma |- s <= bot`.
+  // The subtle part is the mut_loan 'b introduced by the reborrow.
+  // If we can assume that outer borrows end before inner borrows, then we can
+  // assume that 'b is dead when subtyping: `mut_loan 'b u32 <= bot`, which works.
+  // Otherwise, we might need to constraint the existentially quantified lifetime
+  // 'a, which we can't (it's existentially quantified, so it must never be constrained
+  // so that we can refold the type S in such a way that we can "forget" it).
+}
+```
+]
+
 Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constraints about the shared loans.
 
 #figure(
