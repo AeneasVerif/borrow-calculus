@@ -996,7 +996,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
       subst hv; subst ht
       exact absurd halσ.1 (lftDead_not_live hwf.lftWf hdead)
   | _ =>
-      cases hacc <;> simp_all <;> cases hcp <;> simp_all
+      cases hacc <;> simp_all; cases hcp <;> simp_all
 termination_by (P.length, 2 * sizeOf σ₀ + 1)
 decreasing_by
   all_goals subst_vars

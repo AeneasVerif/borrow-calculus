@@ -383,7 +383,7 @@ theorem writeBot_readI {w w' r : Value} {Pi R : PathElems} {τ_v : BC.Value}
   · rcases Classical.em (R <+: Pi) with hpre2 | hpre2
     · obtain ⟨St, rfl⟩ := hpre2
       have hSt : St ≠ [] := by
-        rintro rfl; exact hpre (by simpa using List.prefix_rfl)
+        rintro rfl; exact hpre (by simp)
       right; right
       obtain ⟨mid, mid', hReadmid, hWmid, hWouter⟩ := Write.split hW
       refine ⟨St, rfl, hSt, mid, hReadmid, ?_⟩
@@ -724,7 +724,7 @@ theorem reloc_out_mutBorrow {Ω Ω' : Env} {v w v_cur : Value} {i : Nat} {Pi : P
       · rcases Classical.em (S <+: Pi) with hpre2 | hpre2
         · -- ANCESTOR: the move path descends through this borrow
           obtain ⟨St, rfl⟩ := hpre2
-          have hSt : St ≠ [] := by rintro rfl; exact hpre (by simpa using List.prefix_rfl)
+          have hSt : St ≠ [] := by rintro rfl; exact hpre (by simp)
           -- read the borrow out of `w`
           cases hb with
           | base hlb hrb =>
