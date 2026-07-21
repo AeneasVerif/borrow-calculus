@@ -1,5 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Exact
+import BorrowCheck.LLBCA.Proofs.Sim.ExactAccess
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvMutBorrow
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 
 namespace BorrowCheck.LLBCA
 
@@ -178,15 +180,47 @@ theorem rvShrBorrowFresh_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
     ExactRvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   obtain ⟨hwf, hvml, hanon⟩ := hinv
+  change Env.WellFormed Γ Ω at hwf
+  change Env.VmlTyped Γ Ω at hvml
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_a, π', hpl, hty, hal⟩ := access_sim_noShrDeref_exactEnv hwf hacc
-  obtain ⟨τ_v, hto_v, hsub_v⟩ := hty
-  have hsub_l : BC.Subtype Γ τ_v τ_l := BC.Subtype.trans hsub_v hsub
-  -- Blocker: construct `v_l` with
-  -- `LLBCA.Subtype Γ Ω.loanSet v_a v_l ∧ ToBC v_l τ_l` from `hto_v` and `hsub_l`.
-  -- This is the general live BC-subtyping-to-explicit-value-retarget completeness theorem.
-  -- The all-live premises now provide the liveness required by the new loan and borrow.
-  sorry
+  obtain ⟨v_a, i_l, hpl, hto_v, hal⟩ :=
+    access_sim_noShrDeref_exact hwf hacc
+  have hsub_l : BC.Subtype Γ τ_a τ_l := hsub
+  obtain ⟨ρ, hread⟩ := hpl.envRead
+  have hwt_a := hwf.wellTyped_of_envRead hread
+  have hvml_a : Value.VmlTyped Γ v_a :=
+    Env.VmlTyped.value_of_envRead hvml hread
+  obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l, hvml_l⟩ :=
+    BC.Subtype.retargetValue hwf.lftWf hsub_l hto_v hal hwt_a hvml_a
+      hread.loanSet_subset hal_l
+  have hlinked_a : Value.SharedBorrowLinked Γ Ω v_a :=
+    Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
+  have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
+    Subtype.sharedBorrowLinked hsub_value hlinked_a
+  obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
+  have hfreshΩ : Ω.FreshLoan ℓ := by
+    intro hmem
+    exact hfresh (Finset.mem_union.mpr (Or.inl (by
+      simpa [Env.loanSet] using hmem)))
+  have hfreshValue : ℓ ∉ v_l.loanSet := by
+    intro hmem
+    exact hfresh (Finset.mem_union.mpr (Or.inr hmem))
+  obtain ⟨Ω', hwl⟩ := writeExists_of_place_shared hpl (.shrLoan ℓ α v_l)
+  refine ⟨Ω', .shrBorrow ℓ [] β τ_c,
+    EvalRv.shrBorrowFresh rfl hpl hβ hαβ hsub_value hto_l hss
+      hal_value hal_c hfreshΩ hfreshValue hwl rfl,
+    ?_,
+    envWrite_exact_noShrDeref hpl hacc hwl hwr (ToBC.shrLoan rfl hto_l rfl),
+    ToBC.shrBorrow rfl rfl⟩
+  obtain ⟨hwf', hvml'⟩ :=
+    sharedLoan_write_preserves hwf hvml hpl hto_v
+      (hwf.lftWf.live_of_ge hβ hαβ) hsub_value hto_l
+      hal_value hwt_l hvml_l hlinked_l hwl
+  refine ⟨?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩
+  · simpa [Env.consAnonList] using
+      wf_consAnon_freshShrBorrow hwf' hwl hαβ hto_l hss ⟨hβ, hal_c⟩
+  · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
+    exact hvml'.consAnon_shrBorrow
 
 theorem rvShrBorrowBorrow_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}

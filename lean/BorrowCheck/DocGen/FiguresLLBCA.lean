@@ -70,6 +70,7 @@ attribute [docRule "Refl"]             Subtype.refl
 attribute [docRule "MutableBorrow"]    Subtype.mutBorrow
 attribute [docRule "SharedBorrow"]     Subtype.shrBorrow
 attribute [docRule "MutableLoan"]      Subtype.mutLoan
+attribute [docRule "VirtualMutableLoan"] Subtype.virtualMutLoan
 attribute [docRule "SharedLoan"]       Subtype.shrLoan
 attribute [docRule "Box"]              Subtype.box
 attribute [docRule "Tuple"]            Subtype.pair

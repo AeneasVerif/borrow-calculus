@@ -18,6 +18,9 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | mutLoan hv hv' _ _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans]
+  | virtualMutLoan hv hv' _ _ _ _ ih =>
+      subst hv; subst hv'
+      simpa [Value.loanSet, Value.loans] using ih
   | shrLoan hv hv' _ _ ih =>
       subst hv; subst hv'
       simpa [Value.loanSet, Value.loans] using Finset.insert_subset_insert _ ih
@@ -60,6 +63,9 @@ theorem Subtype.toBC {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       subst hv; subst hv'
       exact BC.Subtype.shrBorrow rfl rfl hle hs
   | mutLoan hv hv' hle hs =>
+      subst hv; subst hv'
+      exact BC.Subtype.mutLoan rfl rfl hle hs
+  | virtualMutLoan hv hv' hle hs _ _ _ =>
       subst hv; subst hv'
       exact BC.Subtype.mutLoan rfl rfl hle hs
   | @shrLoan Λ0 v0 v1 v_inner v'_inner k α β hv hv' hle hrec ih =>
@@ -106,6 +112,9 @@ theorem Subtype.anti {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
       exact Subtype.shrBorrow hv hv' hle hs
   | mutLoan hv hv' hle hs =>
       exact Subtype.mutLoan hv hv' hle hs
+  | @virtualMutLoan Λ0 v0 v1 v_inner v'_inner α β τ τ'
+      hv hv' hle hs hrec hty ih =>
+      exact Subtype.virtualMutLoan hv hv' hle hs (ih hΛ) hty
   | shrLoan hv hv' hle _ ih =>
       exact Subtype.shrLoan hv hv' hle (ih hΛ)
   | box hv hv' _ ih =>
@@ -143,6 +152,12 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       exact Subtype.shrBorrow hv hv' hle hs
   | mutLoan hv hv' hle hs =>
       exact Subtype.mutLoan hv hv' hle hs
+  | @virtualMutLoan Λ0 v0 v1 v_inner v'_inner α β τ τ'
+      hv hv' hle hs hrec hty ih =>
+      subst hv'
+      have hfreshInner : ℓ ∉ v'_inner.loanSet := by
+        simpa [Value.loanSet, Value.loans] using hfresh
+      exact Subtype.virtualMutLoan hv rfl hle hs (ih hfreshInner) hty
   | @shrLoan Λ0 v0 v1 v_inner v'_inner k α β hv hv' hle hrec ih =>
       subst hv'
       have hfreshInner : ℓ ∉ v'_inner.loanSet := by
@@ -214,6 +229,9 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | mutLoan hv hv' _ _ =>
       subst hv; subst hv'
       exact absurd htarget hsource
+  | virtualMutLoan hv hv' _ _ _ _ ih =>
+      subst hv; subst hv'
+      exact ih htarget hsource
   | shrLoan hv hv' _ _ ih =>
       subst hv; subst hv'
       simp only [Value.loanSet_shrLoan, Finset.mem_insert] at htarget hsource
@@ -269,6 +287,13 @@ theorem Subtype.grow {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
       exact Subtype.shrBorrow hv hv' hle hs
   | mutLoan hv hv' hle hs =>
       exact Subtype.mutLoan hv hv' hle hs
+  | virtualMutLoan hv hv' hle hs _ hty ih =>
+      subst hv'
+      exact Subtype.virtualMutLoan hv rfl hle hs
+        (ih hΛ (fun ℓ hmem hnot htarget =>
+          hfresh ℓ hmem hnot (by
+            simpa [Value.loanSet, Value.loans] using htarget)))
+        hty
   | shrLoan hv hv' hle _ ih =>
       subst hv'
       exact Subtype.shrLoan hv rfl hle
@@ -373,6 +398,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             (BC.Subtype.trans hp hp0) (ih hcur0 hvCur hΛ hvMiddle)
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
@@ -393,6 +419,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             (BC.SharedSubtype.trans hs0 hs)
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
@@ -413,6 +440,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             (BC.Subtype.trans (hs0.mono (BC.Ctx.Le.kill_le hle)) hs)
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
@@ -420,6 +448,47 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | botBotEmpty _ h01 _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
+      | shrLoanRight _ h01 _ _ => simp [he0] at h01
+  | @virtualMutLoan Λ1 w w' w_inner w'_inner α β τ τ'
+      he0 he1 hle hs hrec hty ih =>
+      cases h₀ with
+      | refl he =>
+          subst he
+          exact Subtype.virtualMutLoan he0 he1 hle hs (hrec.anti hΛ) hty
+      | @virtualMutLoan Λ0 x x' x_inner m_inner γ δ σ σ'
+          h00 h01 hle0 hs0 hrec0 hty0 =>
+          injection (h01.symm.trans he0) with eα ev eτ
+          subst α; subst w_inner; subst τ
+          have hvInner : x_inner.loanSet ⊆ Λ := by
+            intro ℓ hmem
+            exact hv (by rw [h00]; simpa using hmem)
+          have hvMiddle : m_inner.loanSet ⊆ Λ1 := by
+            intro ℓ hmem
+            exact hv' (by rw [h01]; simpa using hmem)
+          exact Subtype.virtualMutLoan h00 he1 (BC.LftLe.trans hle0 hle)
+            (BC.Subtype.trans (hs0.mono (BC.Ctx.Le.kill_le hle)) hs)
+            (ih hrec0 hvInner hΛ hvMiddle) hty
+      | @mutLoanRight Λ0 x x' x_inner m_inner γ σ
+          h00 h01 hrec0 hty0 =>
+          injection (h01.symm.trans he0) with eα ev eτ
+          subst α; subst w_inner; subst τ
+          have hvInner : x_inner.loanSet ⊆ Λ := by
+            intro ℓ hmem
+            exact hv (by rw [h00]; exact hmem)
+          have hvMiddle : m_inner.loanSet ⊆ Λ1 := by
+            intro ℓ hmem
+            exact hv' (by rw [h01]; simpa using hmem)
+          exact Subtype.mutLoanRight h00 he1
+            (ih hrec0 hvInner hΛ hvMiddle) hty
+      | mutBorrow _ h01 _ _ _ => simp [he0] at h01
+      | shrBorrow _ h01 _ _ => simp [he0] at h01
+      | mutLoan _ h01 _ _ => simp [he0] at h01
+      | shrLoan _ h01 _ _ => simp [he0] at h01
+      | box _ h01 _ => simp [he0] at h01
+      | pair _ h01 _ _ => simp [he0] at h01
+      | bot _ h01 _ _ => simp [he0] at h01
+      | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
   | @shrLoan Λ1 w w' w_inner w'_inner k α β he0 he1 hle hrec ih =>
       cases h₀ with
@@ -458,6 +527,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
@@ -482,6 +552,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
@@ -545,6 +616,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
@@ -564,6 +636,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
@@ -605,6 +678,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | shrLoan _ h01 _ _ => simp [he0] at h01
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01

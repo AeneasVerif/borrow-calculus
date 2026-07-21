@@ -38,6 +38,15 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       LftLe Γ α β →
       BC.Subtype (Γ.kill β) τ τ' →
       Subtype Γ Λ v v'
+  | virtualMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
+      {v v' v_inner v'_inner : Value} {α β : Lifetime} {τ τ' : BC.Value},
+      v = .virtualMutLoan α v_inner τ →
+      v' = .virtualMutLoan β v'_inner τ' →
+      LftLe Γ α β →
+      BC.Subtype (Γ.kill β) τ τ' →
+      Subtype Γ Λ v_inner v'_inner →
+      HasType (Γ.kill β) v'_inner τ' →
+      Subtype Γ Λ v v'
   | shrLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {ℓ : LoanId} {α β : Lifetime},
       v = .shrLoan ℓ α v_inner →
