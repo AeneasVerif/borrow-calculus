@@ -8,28 +8,13 @@
   unchanged; the vacated slot holds `⊥`. Mutable borrows on the (loan-free) `.mut` path have their
   current value rewritten but keep their BC shape, so `relatedMutb`/`Compat` transfer.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.AccessSim
-import BorrowCheck.LLBCA.Proofs.Sim.WriteCongr
-import BorrowCheck.BC.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 /-! ### Read/Write congruence for `Value.AllLive`, `WellTyped`, and BC shape -/
-
-/-- Reading a sub-value of an all-live value yields an all-live value. -/
-theorem Value.AllLive.read {Γ : LftCtx} {w r : Value} {P : PathElems}
-    (hal : Value.AllLive Γ w) (hr : Read w P r) : Value.AllLive Γ r := by
-  induction hr with
-  | base _ hv => subst hv; exact hal
-  | derefBox he0 _ _ ih => subst he0; exact ih hal
-  | derefMutBorrow he0 _ _ ih => subst he0; exact ih hal.2.2
-  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.1
-  | bot he0 _ _ ih => subst he0; exact ih hal
-  | shrLoan he0 _ _ ih => subst he0; exact ih hal.2
-  | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
-  | fieldSnd he0 _ _ ih => subst he0; exact ih hal.2
 
 /-- Writing preserves all-liveness when the written value is all-live. -/
 theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value} {P : PathElems}

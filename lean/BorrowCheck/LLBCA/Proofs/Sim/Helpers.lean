@@ -3,11 +3,10 @@
 
   Small, fully-proved helper lemmas about reads, loans, and path disjointness, culminating in
   `wf_consAnon_loanFree`: prepending a *loan-free* value as an anonymous binding preserves the
-  `Env.WellFormed` invariant. (This file is `sorry`-free. The genuinely hard obligations of the
-  simulation — the place-access simulation and invariant preservation under writes — live in the
-  per-case files under `Sim/Operand/` and `Sim/Rvalue/`, each as a documented `sorry`.)
+  `Env.WellFormed` invariant. This file is `sorry`-free; the remaining hard obligations stay
+  documented beside the public simulation theorems that depend on them.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Statements
+import BorrowCheck.LLBCA.Proofs.Sim.Contracts
 import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
 import BorrowCheck.LLBCA.Proofs.Path
 

@@ -1,3 +1,4 @@
+/- Exact LLBC^α/BC environment conversion lemmas. -/
 import BorrowCheck.LLBCA.ToBC
 
 namespace BorrowCheck.LLBCA

@@ -1,21 +1,12 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.AccessSim — Place-access simulation (BC ⇒ LLBC^α).
+  BorrowCheck.LLBCA.Proofs.Sim.TypeInversion — Type and conversion inversion lemmas used by the
+  exact simulation.
 
-  The central obligation shared by the move/copy/borrow operand and rvalue cases: relate BC's
-  type-level place access (`BC.EnvAccess` / `BC.Access`) to LLBC^α's value-level place evaluation
-  (`Place` / `PlaceEval`), producing an accessed value that subtypes the accessed BC type.
-
-  This file builds it bottom-up:
-  1. subtyping/`HasType` value-shape inversions (under the liveness invariant, which rules out
-     the dead-lifetime-loan subtyping counterexamples);
-  2. the environment-subtyping *lookup correspondence* (Place-Base);
-  3. the structural place-access simulation (box / mutable-borrow deref, tuple field), which is
-     complete for the `.mut` capability (that capability never enters shared loans or dereferences
-     shared borrows). The shared-borrow environment jump for `.immut` is handled separately.
+  Subtyping, conversion, and `HasType` shape inversions used by place-access proofs. Liveness
+  assumptions rule out dead-lifetime loan cases that would otherwise violate canonical forms.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Statements
+import BorrowCheck.LLBCA.Proofs.Sim.Contracts
 import BorrowCheck.LLBCA.Proofs.Sim.Helpers
-import BorrowCheck.LLBCA.Proofs.Sim.EnvSubtype
 import BorrowCheck.BC.EvalRvalue
 
 namespace BorrowCheck.LLBCA
@@ -219,124 +210,5 @@ theorem hasType_mutBorrow_inv {Γ : LftCtx} {v : Value} {α : Lifetime} {τ_p τ
     · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
 
-/-! ### Structural place-access simulation for the `.mut` capability
-
-Under `.mut`, BC place access only traverses boxes, mutable-borrow dereferences, and tuple
-fields (it never enters shared loans or dereferences shared borrows), so the LLBC^α value
-mirrors the BC type step-for-step with no environment jump. -/
-
-theorem placeEval_sim_mut {Γ : LftCtx} {Ω_l : Env} (hwf : LftCtxWellFormed Γ)
-    {σ : BC.Value} {P : Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
-    (hbc : BC.Access σ P k τ' Pi) :
-    k = .mut → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
-      ∃ v', PlaceEval Ω_l pre v P (.mut : Capa) v' ⟨pre.pos, pre.projs ++ Pi⟩ ∧
-            HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
-  induction hbc with
-  | base hp hτ hpi =>
-      intro hkmut v pre hty hal; subst hp; subst hτ; subst hpi
-      refine ⟨v, ?_, hty, hal⟩
-      obtain ⟨pos, projs⟩ := pre
-      simpa using PlaceEval.base (Ω := Ω_l) (π := ⟨pos, projs⟩) (k := .mut) rfl rfl
-  | derefBox hv0 hps hps' _ ih =>
-      intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
-      obtain ⟨v_i, hveq, hty_i, hal_i⟩ := hasType_box_inv hwf hal hty
-      subst hveq
-      obtain ⟨v', hpe, hty', hal'⟩ := ih hkmut v_i ⟨pre.pos, pre.projs ++ [PathElem.deref]⟩ hty_i hal_i
-      refine ⟨v', ?_, hty', hal'⟩
-      have hpe' := PlaceEval.derefBox (Ω := Ω_l) (π := pre) (v := .box v_i) rfl rfl hpe
-      simpa [List.append_assoc] using hpe'
-  | derefMutBorrow hv0 hps hps' _ ih =>
-      intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
-      obtain ⟨ℓ, β, σ_p, v_cur, hveq, hty_c, hal_c⟩ := hasType_mutBorrow_inv hwf hal hty
-      subst hveq
-      obtain ⟨v', hpe, hty', hal'⟩ := ih hkmut v_cur ⟨pre.pos, pre.projs ++ [PathElem.deref]⟩ hty_c hal_c
-      refine ⟨v', ?_, hty', hal'⟩
-      have hpe' := PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre)
-        (v := .mutBorrow ℓ β σ_p v_cur) rfl rfl hpe
-      simpa [List.append_assoc] using hpe'
-  | derefSharedBorrow _ _ _ _ _ =>
-      intro hkmut
-      simp at hkmut
-  | enterSharedLoan _ hkne _ _ _ =>
-      intro hkmut v pre hty hal; subst hkmut; exact absurd rfl hkne
-  | fieldFst hv0 hps hps' _ ih =>
-      intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
-      obtain ⟨v₁, v₂, hveq, hty1, _, hal1, _⟩ := hasType_pair_inv hwf hal hty
-      subst hveq
-      obtain ⟨v', hpe, hty', hal'⟩ := ih hkmut v₁ ⟨pre.pos, pre.projs ++ [PathElem.fst]⟩ hty1 hal1
-      refine ⟨v', ?_, hty', hal'⟩
-      have hpe' := PlaceEval.fieldFst (Ω := Ω_l) (π := pre) (v := .pair v₁ v₂) rfl rfl hpe
-      simpa [List.append_assoc] using hpe'
-  | fieldSnd hv0 hps hps' _ ih =>
-      intro hkmut v pre hty hal; subst hv0; subst hps; subst hps'
-      obtain ⟨v₁, v₂, hveq, _, hty2, _, hal2⟩ := hasType_pair_inv hwf hal hty
-      subst hveq
-      obtain ⟨v', hpe, hty', hal'⟩ := ih hkmut v₂ ⟨pre.pos, pre.projs ++ [PathElem.snd]⟩ hty2 hal2
-      refine ⟨v', ?_, hty', hal'⟩
-      have hpe' := PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) (v := .pair v₁ v₂) rfl rfl hpe
-      simpa [List.append_assoc] using hpe'
-
-/-! ### Environment-subtyping lookup correspondence and the `.mut` place-access simulation -/
-
-/-- Resolving a variable in subtyped environments: if the BC environment resolves `x` to type `τ`
-    at some index, the LLBC^α environment resolves `x` to a value `v` with `v ≤ τ`. -/
-theorem bindingsSubtype_resolve {Γ : LftCtx} {bl : List (TypedBinder × Value)}
-    {br : List (String × BC.Value)} {x : String}
-    (hsub : BindingsSubtype Γ bl br) :
-    ∀ {j : Nat} {τ : BC.Value}, br.findIdx? (fun p => p.1 == x) = some j →
-      (br[j]?).map Prod.snd = some τ →
-      ∃ i v, bl.findIdx? (fun p => p.1.binder == .named x) = some i ∧
-             (bl[i]?).map Prod.snd = some v ∧ HasType Γ v τ := by
-  induction hsub with
-  | nil _ hbr => intro j τ hfind _; subst hbr; simp at hfind
-  | anon hbl hban _ _ ihrest =>
-      intro j τ hfind hlook; subst hbl
-      obtain ⟨i', v', hf', hl', hty'⟩ := ihrest hfind hlook
-      exact ⟨i' + 1, v', by simp [List.findIdx?_cons, hban, hf'], by simpa using hl', hty'⟩
-  | @named bl br b nm v τ_h rest restBC hbl hbr hbind hvty _ ihrest =>
-      intro j τ hfind hlook; subst hbl; subst hbr
-      by_cases hxy : nm = x
-      · subst hxy
-        simp only [List.findIdx?_cons, beq_self_eq_true, if_true, Option.some.injEq] at hfind
-        subst hfind
-        simp only [List.getElem?_cons_zero, Option.map_some, Option.some.injEq] at hlook
-        subst hlook
-        refine ⟨0, v, ?_, ?_, hvty⟩
-        · simp [List.findIdx?_cons, hbind]
-        · simp
-      · have hne : (nm == x) = false := by simpa using hxy
-        simp only [List.findIdx?_cons, hne] at hfind
-        obtain ⟨j', hj', hje⟩ := Option.map_eq_some_iff.mp hfind
-        subst hje
-        simp only [List.getElem?_cons_succ] at hlook
-        obtain ⟨i', v', hf', hl', hty'⟩ := ihrest hj' hlook
-        refine ⟨i' + 1, v', ?_, by simpa using hl', hty'⟩
-        have hbne : (b.binder == BC.Binder.named x) = false := by
-          rw [hbind]; simp only [beq_eq_false_iff_ne, ne_eq]
-          intro h; exact hxy (by injection h)
-        simp [List.findIdx?_cons, hbne, hf']
-
-/-- **Place-access simulation for `.mut`.** From a BC mutable place access, the invariant, and
-    env-subtyping, there is a matching LLBC^α place evaluation whose accessed value subtypes the
-    BC accessed type, at the same path *suffix* (the position may differ due to anonymous
-    bindings on the LLBC^α side). This is the access half of the move / mutable-borrow cases. -/
-theorem access_sim_mut {Γ : LftCtx} {Ω_l : Env} {Ω_r : BC.Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hbc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω_l p .mut v ⟨i_l, Pi⟩ ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
-  cases hbc with
-  | base hfind hlook hacc hpath =>
-      simp only [Path.mk.injEq] at hpath
-      obtain ⟨_, hPi⟩ := hpath; subst hPi
-      obtain ⟨i_l, v_bind, hf_l, hl_l, hty⟩ := bindingsSubtype_resolve hsub hfind hlook
-      -- the resolved binding value is all-live (it is a binding of the well-formed `Ω_l`)
-      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
-      have hmem : pr ∈ Ω_l.bindings := List.mem_of_getElem? hpr
-      have hal : Value.AllLive Γ v_bind := hpr2 ▸ hwf.allLive pr hmem
-      obtain ⟨v', hpe, hty', hal'⟩ :=
-        placeEval_sim_mut hwf.lftWf hacc rfl v_bind ⟨i_l, []⟩ hty hal
-      refine ⟨v', i_l, Place.base hf_l hl_l ?_, hty', hal'⟩
-      simpa using hpe
 
 end BorrowCheck.LLBCA

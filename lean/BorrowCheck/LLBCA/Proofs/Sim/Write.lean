@@ -1,12 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.ExactAccess
-import BorrowCheck.LLBCA.Proofs.Sim.WriteCongr
+import BorrowCheck.LLBCA.Proofs.Sim.Access
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (Path PathElems)
 
 /-- Parallel value writes along an exact mutable access preserve exact conversion. -/
-theorem write_exact_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Value}
+theorem write_toBC_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Value}
     {P : BC.Projs} {Pi : PathElems} {k : BC.Capa}
     (hacc : BC.Access old_r P k nt Pi) (hk : k = .mut ∨ k = .noShrDeref)
     (hto_old : ToBC old_l old_r) (hto_new : ToBC nv new_r)
@@ -182,7 +181,7 @@ theorem write_exact_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.V
 
 /-- Parallel environment writes at an exactly corresponding mutable place preserve exact
     environment conversion. -/
-theorem envWrite_exact {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
+theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value} {τ nt : BC.Value}
     (hpl : Place Ω p .mut v ⟨i_l, Pi⟩)
     (hacc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩)
@@ -218,7 +217,7 @@ theorem envWrite_exact {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                     rw [hto_eq] at ht
                     exact ht
                   have hto_out :=
-                    write_exact_along_access hacc_inner (Or.inl rfl)
+                    write_toBC_along_access hacc_inner (Or.inl rfl)
                       hto_old hto_new hwrite_l hwrite_r
                   obtain ⟨b_l, hget_l, hbval⟩ := Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ := Option.map_eq_some_iff.mp hlook_wr
@@ -240,7 +239,7 @@ theorem envWrite_exact {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   simp only [hget_l, hget_r']
                   exact congrArg BC.Env.mk hupd
 
-theorem envWrite_exact_noShrDeref {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
+theorem envWrite_toBC_noShrDeref {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value} {τ nt : BC.Value}
     (hpl : Place Ω p .noShrDeref v ⟨i_l, Pi⟩)
     (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩)
@@ -276,7 +275,7 @@ theorem envWrite_exact_noShrDeref {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Plac
                     rw [hto_eq] at ht
                     exact ht
                   have hto_out :=
-                    write_exact_along_access hacc_inner (Or.inr rfl)
+                    write_toBC_along_access hacc_inner (Or.inr rfl)
                       hto_old hto_new hwrite_l hwrite_r
                   obtain ⟨b_l, hget_l, hbval⟩ := Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ := Option.map_eq_some_iff.mp hlook_wr

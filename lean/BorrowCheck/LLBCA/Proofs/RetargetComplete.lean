@@ -1,5 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.OpCopy
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 
 namespace BorrowCheck.LLBCA
 

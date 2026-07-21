@@ -1,5 +1,6 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.MoveInfra — Reusable infrastructure for the move / borrow cases.
+  BorrowCheck.LLBCA.Proofs.Sim.Place — Reusable place, write-existence, liveness, and moveability
+  infrastructure.
 
   Provides:
   * `read_write_exists` — a value readable along a path can be written along it.
@@ -8,13 +9,8 @@
   * `writeExists_of_place` — from a `.mut` `Place`, an `EnvWrite` of any new value exists at the
     accessed path.
   * `moveable_transfer` — under liveness, a value whose BC type is moveable is itself moveable.
-  * `wf_move_relocate` — moving a value out (writing `⊥` at its path, holding it as an anon
-    binding) preserves the well-formedness invariant.
-  * `envSubtype_write` — parallel writes at name-corresponding paths preserve env-subtyping.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.AccessSim
-import BorrowCheck.LLBCA.Proofs.Sim.WriteCongr
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
@@ -49,6 +45,19 @@ theorem read_write_exists {v r : Value} {P : PathElems} (h : Read v P r) :
   | fieldSnd hv hp _ ih =>
       intro nv; obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, Write.fieldSnd hv hp rfl hw⟩
+
+/-- Reading a sub-value of an all-live value yields an all-live value. -/
+theorem Value.AllLive.read {Γ : LftCtx} {w r : Value} {P : PathElems}
+    (hal : Value.AllLive Γ w) (hr : Read w P r) : Value.AllLive Γ r := by
+  induction hr with
+  | base _ hv => subst hv; exact hal
+  | derefBox he0 _ _ ih => subst he0; exact ih hal
+  | derefMutBorrow he0 _ _ ih => subst he0; exact ih hal.2.2
+  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.1
+  | bot he0 _ _ ih => subst he0; exact ih hal
+  | shrLoan he0 _ _ ih => subst he0; exact ih hal.2
+  | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
+  | fieldSnd he0 _ _ ih => subst he0; exact ih hal.2
 
 /-! ### `.mut` place evaluation is a structural read -/
 
@@ -215,74 +224,5 @@ theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
     HasType Γ (.bot none τ_v) (.bot τ) :=
   ⟨.bot τ_v, ToBC.bot rfl rfl, BC.Subtype.botBot rfl rfl (BC.Subtype.toCompat hsub)⟩
 
-/-! ### Env-subtyping preservation under parallel writes -/
-
-/-- Parallel writes at the `.mut`-accessed place, with related new values, preserve
-    env-subtyping. Assembled from `write_congr_along_access` (the accessed binding stays related
-    after writing related values along the `.mut` path — the access pins pointer kinds, avoiding
-    the mutable→shared collapse) and `bindingsSubtype_update` (all other bindings are unchanged;
-    the two updated positions are the corresponding named binding). -/
-theorem envSubtype_write' {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
-    {p : BC.Place} {i_l i_r : Nat} {Pi : PathElems} {v : Value} {τ : BC.Value}
-    {nv : Value} {nt : BC.Value}
-    (hlftwf : LftCtxWellFormed Γ) (hallLive : Env.AllLive Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hpl : Place Ω_l p .mut v ⟨i_l, Pi⟩)
-    (hacc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩)
-    (hwl : EnvWrite Ω_l ⟨i_l, Pi⟩ nv Ω_l') (hwr : BC.EnvWrite Ω_r ⟨i_r, Pi⟩ nt Ω_r')
-    (hnt : HasType Γ nv nt) :
-    EnvSubtype Γ Ω_l' Ω_r' := by
-  cases hacc with
-  | base hfind_r hlook_r hacc_inner hpath_r =>
-    simp only [Path.mk.injEq] at hpath_r
-    obtain ⟨hir, hPir⟩ := hpath_r; subst hir; subst hPir
-    cases hpl with
-    | base hfind_l hlook_l hpe =>
-      obtain ⟨Pi', hπ, _⟩ := placeEval_mut_read hpe rfl
-      simp only [Path.mk.injEq, List.nil_append] at hπ
-      obtain ⟨hil, _⟩ := hπ; subst hil
-      cases hwl with
-      | base hlook_wl hwrite_l hΩl' =>
-        cases hwr with
-        | base hlook_wr hwrite_r hΩr' =>
-          dsimp only at hlook_wl hlook_wr hwrite_l hwrite_r hΩl' hΩr'
-          subst hΩl'; subst hΩr'
-          -- resolve the accessed named binding: the left value subtypes the BC type
-          obtain ⟨iL, w, hfi, hvi, hty⟩ := bindingsSubtype_resolve hsub hfind_r hlook_r
-          have hiL : iL = i_l := by
-            have e : Ω_l.bindings.findIdx? (fun q => q.1.binder == BC.Binder.named p.var)
-                = some i_l := hfind_l
-            exact Option.some.inj (hfi.symm.trans e)
-          subst iL
-          have hwv : w = _ := Option.some.inj (hvi.symm.trans hlook_wl)
-          rw [hwv] at hty
-          have hσ : _ = _ := Option.some.inj (hlook_r.symm.trans hlook_wr)
-          rw [hσ] at hty hacc_inner
-          -- the accessed left value is all-live
-          obtain ⟨pr_l, hpr_l, hpr_l2⟩ := Option.map_eq_some_iff.mp hlook_wl
-          have hal := hpr_l2 ▸ hallLive pr_l (List.mem_of_getElem? hpr_l)
-          -- write congruence: the updated accessed binding stays related
-          have hnt' := write_congr_along_access hlftwf hnt hacc_inner rfl hty hal hwrite_l hwrite_r
-          -- the BC binder name at `i_r` is `p.var`
-          obtain ⟨⟨y_r, ov_r⟩, hpr_r, _⟩ := Option.map_eq_some_iff.mp hlook_wr
-          have hyname : y_r = p.var := by
-            rw [BC.Env.findVarPos, List.findIdx?_eq_some_iff_getElem] at hfind_r
-            obtain ⟨hlt, hp, _⟩ := hfind_r
-            have hget : Ω_r.bindings[i_r] = (y_r, ov_r) :=
-              Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans hpr_r)
-            rw [hget] at hp; simpa using hp
-          subst hyname
-          have hupd := bindingsSubtype_update hnt' hsub hfind_l hpr_l hfind_r hpr_r
-          simpa only [EnvSubtype, Env.update, BC.Env.update, hpr_l, hpr_r] using hupd
-
-theorem envSubtype_write {Γ : LftCtx} {Ω_l Ω_l' : Env} {Ω_r Ω_r' : BC.Env}
-    {p : BC.Place} {i_l i_r : Nat} {Pi : PathElems} {v : Value} {τ : BC.Value}
-    {nv : Value} {nt : BC.Value}
-    (hwf : Env.WellFormed Γ Ω_l) (hsub : EnvSubtype Γ Ω_l Ω_r)
-    (hpl : Place Ω_l p .mut v ⟨i_l, Pi⟩)
-    (hacc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩)
-    (hwl : EnvWrite Ω_l ⟨i_l, Pi⟩ nv Ω_l') (hwr : BC.EnvWrite Ω_r ⟨i_r, Pi⟩ nt Ω_r')
-    (hnt : HasType Γ nv nt) :
-    EnvSubtype Γ Ω_l' Ω_r' :=
-  envSubtype_write' hwf.lftWf hwf.allLive hsub hpl hacc hwl hwr hnt
 
 end BorrowCheck.LLBCA

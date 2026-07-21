@@ -1,9 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.ExactEnv
-import BorrowCheck.LLBCA.Proofs.Sim.AccessSim
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.OpCopy
-import BorrowCheck.LLBCA.Proofs.Sim.MoveInfra
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldValues
+import BorrowCheck.LLBCA.Proofs.Sim.Environment
+import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
+import BorrowCheck.LLBCA.Proofs.Sim.Place
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 
 namespace BorrowCheck.LLBCA
 
@@ -53,7 +53,7 @@ theorem bcCopy_allLive {Γ : LftCtx} {σ τ : BC.Value}
       subst hv
       exact ih hal.2
 
-theorem placeEval_sim_mut_exact {Ω : Env} {σ : BC.Value} {P : BC.Projs}
+theorem placeEval_toBC_mut {Ω : Env} {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}
     (hacc : BC.Access σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path), ToBC v σ →
@@ -102,7 +102,7 @@ theorem placeEval_sim_mut_exact {Ω : Env} {σ : BC.Value} {P : BC.Projs}
       exact ⟨v', by simpa [List.append_assoc] using
         PlaceEval.fieldSnd (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
 
-theorem access_sim_mut_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
@@ -119,33 +119,12 @@ theorem access_sim_mut_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v⟩ :=
-        placeEval_sim_mut_exact hacc rfl v_bind ⟨i_l, []⟩ hto
+        placeEval_toBC_mut hacc rfl v_bind ⟨i_l, []⟩ hto
       obtain ⟨Pi', hpath, hread⟩ := placeEval_mut_read hpe rfl
       exact ⟨v, i_l, Place.base hf_l hl_l (by simpa using hpe), hto_v,
         Value.AllLive.read hal hread⟩
 
-/-- Immutable exact-environment access still returns a typed value: shared-borrow dereference
-    follows the matching loan, whose value is related to (not definitionally equal to) the stored
-    borrow type. -/
-theorem access_sim_immut_exactEnv {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω)
-    (hbc : BC.EnvAccess Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
-    ∃ v π, Place Ω p .immut v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
-  cases hbc with
-  | base hfind hlook hacc hpath =>
-      obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
-      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
-      have hal : Value.AllLive Γ v_bind :=
-        hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total v_bind
-      rw [hto_eq] at hto
-      have hty : HasType Γ v_bind _ := ⟨_, hto, BC.Subtype.refl rfl⟩
-      obtain ⟨v, π, hpe, hty', hal'⟩ :=
-        placeEval_sim_read hwf hacc rfl v_bind ⟨i_l, []⟩ hty hal
-      exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal'⟩
-
-theorem exactAccess_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
@@ -160,7 +139,7 @@ theorem exactAccess_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       rw [hto_eq] at hto
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
 
-theorem access_sim_noShrDeref_exactEnv {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
@@ -178,7 +157,7 @@ theorem access_sim_noShrDeref_exactEnv {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hty hal
       exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal'⟩
 
-theorem placeEval_sim_noShrDeref_exact {Ω : Env} {σ : BC.Value} {P : BC.Projs}
+theorem placeEval_toBC_noShrDeref {Ω : Env} {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}
     (hacc : BC.Access σ P k τ Pi) :
     k = .noShrDeref → ∀ (v : Value) (pre : Path), ToBC v σ →
@@ -233,7 +212,7 @@ theorem placeEval_sim_noShrDeref_exact {Ω : Env} {σ : BC.Value} {P : BC.Projs}
       exact ⟨v', by simpa [List.append_assoc] using
         PlaceEval.fieldSnd (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
 
-theorem access_sim_noShrDeref_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_toBC_noShrDeref {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
@@ -251,12 +230,12 @@ theorem access_sim_noShrDeref_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v⟩ :=
-        placeEval_sim_noShrDeref_exact hacc rfl v_bind ⟨i_l, []⟩ hto
+        placeEval_toBC_noShrDeref hacc rfl v_bind ⟨i_l, []⟩ hto
       obtain ⟨Pi', hpath, hread⟩ := placeEval_shared_read hpe rfl
       exact ⟨v, i_l, Place.base hf_l hl_l (by simpa using hpe), hto_v,
         Value.AllLive.read hal hread⟩
 
-theorem access_sim_mut_exact_held {Γ : LftCtx} {Ω : Env} {held : List Value}
+theorem access_toBC_mut_held {Γ : LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ (Env.consAnonList held Ω))
     (hbc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
@@ -273,7 +252,7 @@ theorem access_sim_mut_exact_held {Γ : LftCtx} {Ω : Env} {held : List Value}
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v⟩ :=
-        placeEval_sim_mut_exact hacc rfl v_bind ⟨i_l, []⟩ hto
+        placeEval_toBC_mut hacc rfl v_bind ⟨i_l, []⟩ hto
       obtain ⟨Pi', hpath, hread⟩ := placeEval_mut_read hpe rfl
       exact ⟨v, i_l, Place.base hf_l hl_l (by simpa using hpe), hto_v,
         Value.AllLive.read hal hread⟩

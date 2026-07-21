@@ -1,14 +1,13 @@
 /-
-  BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldValues — held-value stack infrastructure.
+  BorrowCheck.LLBCA.Proofs.Sim.Operand.Held — held-value stack infrastructure.
 
   Operand evaluation for tuples holds already-evaluated components as anonymous bindings while the
   next operand runs (see `EvalOp.pair`). This file threads a *held prefix* `held : List Value`
   through the operand simulation: the simulated environment is `Env.consAnonList held Ω_base`,
-  where the held values are exempt from droppability but the *base* `Ω_base` satisfies the full
-  `EnvSubtype`. Position/lookup shift lemmas here lift the place-access and write machinery from the
-  base to the full (held-prefixed) environment.
+  where the held values are exempt from droppability. Position and lookup shift lemmas here lift
+  place-access and write machinery from the base to the full held-prefixed environment.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.MoveInfra
+import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck.LLBCA
 
@@ -90,27 +89,6 @@ theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : V
       refine Place.base (findVarPos_consAnonList held Ω_base p.var hfind)
         ((lookup_consAnonList held Ω_base _).trans hlook) ?_
       simpa using placeEval_mut_posShift (Ω' := Env.consAnonList held Ω_base) hpe rfl (held.length + _)
-
-/-- **Place-access simulation for `.mut`, under a held prefix.** The place is resolved in the base
-    (`EnvSubtype Ω_base Ω_r`), producing a *base* place; its all-liveness comes from the
-    well-formedness of the full (held-prefixed) environment. -/
-theorem access_sim_mut_held {Γ : LftCtx} {Ω_base : Env} {Ω_r : BC.Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : PathElems} {held : List Value}
-    (hwf : Env.WellFormed Γ (Env.consAnonList held Ω_base)) (hsub : EnvSubtype Γ Ω_base Ω_r)
-    (hbc : BC.EnvAccess Ω_r p .mut τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω_base p .mut v ⟨i_l, Pi⟩ ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
-  cases hbc with
-  | base hfind hlook hacc hpath =>
-      simp only [Path.mk.injEq] at hpath
-      obtain ⟨_, hPi⟩ := hpath; subst hPi
-      obtain ⟨i_base, v_bind, hf_base, hl_base, hty⟩ := bindingsSubtype_resolve hsub hfind hlook
-      obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_base
-      have hmem : pr ∈ (Env.consAnonList held Ω_base).bindings :=
-        mem_consAnonList_of_mem (List.mem_of_getElem? hpr)
-      have hal : Value.AllLive Γ v_bind := hpr2 ▸ hwf.allLive pr hmem
-      obtain ⟨v', hpe, hty', hal'⟩ :=
-        placeEval_sim_mut (Ω_l := Ω_base) hwf.lftWf hacc rfl v_bind ⟨i_base, []⟩ hty hal
-      exact ⟨v', i_base, Place.base hf_base hl_base (by simpa using hpe), hty', hal'⟩
 
 /-! ### Writes under a held prefix -/
 
