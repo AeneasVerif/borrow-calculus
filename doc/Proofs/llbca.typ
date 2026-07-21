@@ -339,6 +339,12 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       $Gamma, Lambda tack.r #avml($ell$, $alpha$, $tau$) <= #avml($ell$, $beta$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [Subtype-VirtualMutableLoan],
+      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
+      $Gamma, Lambda tack.r v <= v' quad (Gamma without {beta}) union {#ldead($beta$)} tack.r v' <= tau'$,
+      $Gamma, Lambda tack.r #avvml($alpha$, $v$, $tau$) <= #avvml($beta$, $v'$, $tau'$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-SharedLoan],
       $Gamma tack.r alpha <= beta quad Gamma, Lambda tack.r v <= v'$,
       $Gamma, Lambda tack.r #avsl($ell$, $alpha$, $v$) <= #avsl($ell$, $beta$, $v'$)$,
