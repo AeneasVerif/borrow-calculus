@@ -753,6 +753,8 @@ Essentially:
 #todo[
 Simulation proof for the reorganization:
 
+*TODO:* check where we need wellFormed and wellFormedStrict
+
 *Theorem (simulation between #llbca <-> BC for the reorganization):*
 ```lean
 Env.wellFormed Gamma Omega_l =>
@@ -770,4 +772,11 @@ The interesting proof is about Reorg-EndLifetimes and the `Alpha^dead |- Omega a
   - `no_surviving_outer(Alpha, Omega.toBC)`
   - `Gamma.kill Alpha |- Omega.toBC <= kill(Alpha, Omega.toBC)`
 In the end, when all the borrows and loans for `Alpha` are dead we actually get that `Omega.toBC = kill(Alpha, Omega.toBC)`, that is: we exhibited a simulation.
+
+*TODO:* we need to update the invariant to track the fact that there are no cycles between the borrows. For instance, we must not avoid the following:
+```
+MB l (ML l')
+MB l' (ML l)
+```
+We can define relations "borrow (transitively) contains" and "loan (transitively) contains".
 ]
