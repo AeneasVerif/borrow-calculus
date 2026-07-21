@@ -768,9 +768,10 @@ Env.wellFormed Gamma', Omega'_l
 The interesting proof is about Reorg-EndLifetimes and the `Alpha^dead |- Omega arrow.r.triple^dead Omega'` judgement. The proof strategy consists in showing that we can end all the borrows/loans for `Alpha` sequentially until there remains none (the proof is decreasing in the total number of borrows and loans), and that at every step:
 - `kill(Alpha, Omega.toBC)` is invariant
 - we preserve:
+  - TODO: some well-formedness predicate
   - `all_endable(Gamma, Alpha, Omega.toBC)`
   - `no_surviving_outer(Alpha, Omega.toBC)`
-  - `Gamma.kill Alpha |- Omega.toBC <= kill(Alpha, Omega.toBC)`
+  - `Gamma.kill Alpha |- Omega.toBC <= kill(Alpha, Omega.toBC)` -- TODO: is this one really necessary?
 In the end, when all the borrows and loans for `Alpha` are dead we actually get that `Omega.toBC = kill(Alpha, Omega.toBC)`, that is: we exhibited a simulation.
 
 *TODO:* we need to update the invariant to track the fact that there are no cycles between the borrows. For instance, we must not avoid the following:
