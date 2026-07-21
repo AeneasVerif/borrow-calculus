@@ -1,0 +1,250 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.Exact
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvMutBorrow
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx Path LftLive LftGe)
+
+theorem Env.VmlTyped.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Env.VmlTyped Γ (Env.consAnon v Ω)) : Env.VmlTyped Γ Ω := by
+  intro π α w τ hread
+  exact h ((consAnon_envRead_succ (v := v)).mpr hread)
+
+theorem Env.VmlTyped.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Env.VmlTyped Γ (Env.consAnon v Ω)) :
+    Env.VmlTyped Γ (Env.consAnon (.box v) Ω) := by
+  intro π α w τ hread
+  obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by simp)
+  exact h hread'
+
+theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
+    (h : ToBC v (.lit τ_lit)) :
+    ∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit := by
+  cases h with
+  | lit hv hτ => exact ⟨_, hv, hτ.symm⟩
+  | pair _ hτ _ _ => simp at hτ
+  | mutLoan _ hτ => simp at hτ
+  | mutBorrow _ _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
+  | shrLoan _ _ hτ => simp at hτ
+  | shrBorrow _ hτ => simp at hτ
+  | box _ _ hτ => simp at hτ
+  | bot _ hτ => simp at hτ
+
+theorem exactInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
+    (h : Env.SimInvariant Γ [.lit lv] Ω) :
+    Env.SimInvariant Γ [] Ω := by
+  obtain ⟨hwf, hvml, hanon⟩ := h
+  refine ⟨?_, ?_, hanon⟩
+  · simpa [Env.consAnonList] using
+      wf_tail_loanFree hwf (by simp [Value.loans])
+  · change Env.VmlTyped Γ Ω
+    change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω) at hvml
+    exact hvml.tail_consAnon
+
+theorem rvOp_exact {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
+    {Ω_r' : BC.Env}
+    (h : ExactOpSim Γ Ω o τ Ω_r') :
+    ExactRvSim Γ Ω (.op o) τ Ω_r' := by
+  obtain ⟨Ω', v, he, hinv, hΩ, hto⟩ := h
+  exact ⟨Ω', v, EvalRv.op rfl he, hinv, hΩ, hto⟩
+
+theorem rvBoolNeg_exact {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (ho : BC.EvalOp Γ Ω.toBC o (.lit .bool) Ω_r') :
+    ExactRvSim Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_sim_exact ho hinv
+  obtain ⟨lv, hv, hty⟩ := toBC_lit_inv hto
+  subst hv
+  obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
+    cases lv with
+    | bool b => exact ⟨b, rfl⟩
+    | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
+    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
+  obtain ⟨hwf, hvml, hanon⟩ := hinv'
+  have hwfΩ : Env.WellFormed Γ Ω' :=
+    wf_tail_loanFree hwf (by simp [Value.loans])
+  have hvmlΩ : Env.VmlTyped Γ Ω' := by
+    change Env.VmlTyped Γ (Env.consAnon (.lit (.bool b)) Ω') at hvml
+    exact hvml.tail_consAnon
+  refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl, ?_, hΩ,
+    ToBC.lit rfl rfl⟩
+  refine ⟨?_, ?_, hanon⟩
+  · simpa [Env.consAnonList] using
+      wf_consAnon_loanFree hwfΩ rfl (WellTyped.lit rfl) trivial
+  · change Env.VmlTyped Γ (Env.consAnon (.lit (.bool (!b))) Ω')
+    exact hvmlΩ.consAnon_lit
+
+theorem rvU32Add_exact {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
+    {Ω_r₁ Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (ho₁ : BC.EvalOp Γ Ω.toBC o₁ (.lit .u32) Ω_r₁)
+    (ho₂ : BC.EvalOp Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
+    ExactRvSim Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ := operand_sim_exact ho₁ hinv
+  obtain ⟨lv₁, hv₁, hty₁⟩ := toBC_lit_inv hto₁
+  subst hv₁
+  obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
+    cases lv₁ with
+    | u32 n => exact ⟨n, rfl⟩
+    | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
+    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
+  have hinv₁' := exactInvariant_tail_lit hinv₁
+  rw [← hΩ₁] at ho₂
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ := operand_sim_exact ho₂ hinv₁'
+  obtain ⟨lv₂, hv₂, hty₂⟩ := toBC_lit_inv hto₂
+  subst hv₂
+  obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
+    cases lv₂ with
+    | u32 m => exact ⟨m, rfl⟩
+    | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
+    | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
+  obtain ⟨hwf₂, hvml₂, hanon₂⟩ := hinv₂
+  have hwfΩ₂ : Env.WellFormed Γ Ω₂ :=
+    wf_tail_loanFree hwf₂ (by simp [Value.loans])
+  have hvmlΩ₂ : Env.VmlTyped Γ Ω₂ := by
+    change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 m)) Ω₂) at hvml₂
+    exact hvml₂.tail_consAnon
+  refine ⟨Ω₂, .lit (.u32 (n + m)), EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂,
+    ToBC.lit rfl rfl⟩
+  refine ⟨?_, ?_, hanon₂⟩
+  · simpa [Env.consAnonList] using
+      wf_consAnon_loanFree hwfΩ₂ rfl (WellTyped.lit rfl) trivial
+  · change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₂)
+    exact hvmlΩ₂.consAnon_lit
+
+theorem rvNew_exact {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
+    {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (ho : BC.EvalOp Γ Ω.toBC o τ Ω_r') :
+    ExactRvSim Γ Ω (.new o) (.box τ) Ω_r' := by
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_sim_exact ho hinv
+  obtain ⟨hwf, hvml, hanon⟩ := hinv'
+  refine ⟨Ω', .box v, EvalRv.new rfl he rfl, ?_, hΩ, ToBC.box rfl hto rfl⟩
+  refine ⟨?_, ?_, hanon⟩
+  · simpa [Env.consAnonList] using wf_consAnon_box hwf
+  · change Env.VmlTyped Γ (Env.consAnon (.box v) Ω')
+    change Env.VmlTyped Γ (Env.consAnon v Ω') at hvml
+    exact hvml.box_of_held
+
+theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+    {v_c : Value} {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
+    {α β : Lifetime} {τ_p : BC.Value}
+    (hvml : Env.VmlTyped Γ Ω)
+    (hpl : Place Ω p .mut v_c ⟨i, Pi⟩)
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α τ_p) Ω') :
+    Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi₀, hπ, hread_v, hlf⟩ := place_mut_read_lf hpe rfl
+      simp only [BC.Path.mk.injEq, List.nil_append] at hπ
+      obtain ⟨rfl, rfl⟩ := hπ
+      intro π γ w τ hread
+      obtain ⟨σ, _, hread_old⟩ :=
+        relocMB_in_simple hlook hread_v hlf hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hread
+      exact hvml hread_old
+
+theorem rvMutBorrow_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ_p τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hacc : BC.EnvAccess Ω.toBC p .mut τ_c π)
+    (hcompat : BC.Compat τ_p τ_c)
+    (hwfτ : BC.Value.AllLive Γ τ_p)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
+    (hwr : BC.EnvWrite Ω.toBC π (.mutLoan α τ_p) Ω_r') :
+    ExactRvSim Γ Ω (.mutBorrow p) (.mutBorrow β τ_p τ_c) Ω_r' := by
+  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨i, Pi⟩ := π
+  obtain ⟨v_c, i_l, hpl, hto_c, hal⟩ := access_sim_mut_exact hwf hacc
+  have hα := hwf.lftWf.live_of_ge hβ hαβ
+  obtain ⟨ℓ, hfresh⟩ := exists_freshLoan Ω
+  obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl (.mutLoan ℓ α τ_p)
+  refine ⟨Ω', .mutBorrow ℓ β τ_p v_c,
+    EvalRv.mutBorrow rfl hpl hto_c hcompat hwfτ hβ hαβ hfresh hwl rfl, ?_,
+    envWrite_exact hpl hacc hwl hwr (ToBC.mutLoan rfl rfl),
+    ToBC.mutBorrow rfl hto_c rfl⟩
+  refine ⟨wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat hα hβ hαβ hfresh hwl,
+    ?_, hanon.write_place hpl hwl⟩
+  exact hvml.mutBorrow_relocate hpl hwl
+
+theorem rvShrBorrowFresh_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ_a π)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
+    (hsub : BC.Subtype Γ τ_a τ_l) (hss : BC.SharedSubtype Γ τ_l τ_c)
+    (hal_l : BC.Value.AllLive Γ τ_l) (hal_c : BC.Value.AllLive Γ τ_c)
+    (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
+    ExactRvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
+  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨i, Pi⟩ := π
+  obtain ⟨v_a, π', hpl, hty, hal⟩ := access_sim_noShrDeref_exactEnv hwf hacc
+  obtain ⟨τ_v, hto_v, hsub_v⟩ := hty
+  have hsub_l : BC.Subtype Γ τ_v τ_l := BC.Subtype.trans hsub_v hsub
+  -- Blocker: construct `v_l` with
+  -- `LLBCA.Subtype Γ Ω.loanSet v_a v_l ∧ ToBC v_l τ_l` from `hto_v` and `hsub_l`.
+  -- This is the general live BC-subtyping-to-explicit-value-retarget completeness theorem.
+  -- The all-live premises now provide the liveness required by the new loan and borrow.
+  sorry
+
+theorem rvShrBorrowBorrow_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
+    {π_b : Path} {Pi : BC.PathElems}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
+    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
+    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hal_c : BC.Value.AllLive Γ τ_c) :
+    ExactRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  -- Blockers: this is the same immutable shared-borrow environment jump as Copy, followed by
+  -- projection extension and preservation of the existing shared-loan link.
+  sorry
+
+theorem rvShrBorrowLoan_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
+    {π : Path} {Pi : BC.PathElems}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrLoan α τ_l) π)
+    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
+    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hal_c : BC.Value.AllLive Γ τ_c) :
+    ExactRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  -- Blockers: exact immutable access must expose the concrete shared-loan wrapper and compose the
+  -- additional projection evaluation under shared subtyping.
+  sorry
+
+theorem rvalue_sim_exact {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
+    {Ω_r' : BC.Env}
+    (hbc : BC.EvalRv Γ Ω.toBC rv τ Ω_r')
+    (hinv : Env.SimInvariant Γ [] Ω) :
+    ExactRvSim Γ Ω rv τ Ω_r' := by
+  induction hbc with
+  | op hrv ho =>
+      subst hrv
+      exact rvOp_exact (operand_sim_exact ho hinv)
+  | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
+      subst hrv; subst hτ
+      exact rvMutBorrow_exact hinv hacc hcompat hwfτ hβ hαβ hwr
+  | shrBorrowFresh hrv hacc hβ hαβ hsub hss hal_l hal_c hwr hτ =>
+      subst hrv; subst hτ
+      exact rvShrBorrowFresh_exact hinv hacc hβ hαβ hsub hss hal_l hal_c hwr
+  | shrBorrowBorrow hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+      subst hrv; subst hτ; subst hΩ
+      exact rvShrBorrowBorrow_exact hinv hacc hproj hβ hαβ hss hal_c
+  | shrBorrowLoan hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+      subst hrv; subst hτ; subst hΩ
+      exact rvShrBorrowLoan_exact hinv hacc hproj hβ hαβ hss hal_c
+  | boolNeg hrv ho hτ =>
+      subst hrv; subst hτ
+      exact rvBoolNeg_exact hinv ho
+  | u32Add hrv ho₁ ho₂ hτ =>
+      subst hrv; subst hτ
+      exact rvU32Add_exact hinv ho₁ ho₂
+  | new hrv ho hτ =>
+      subst hrv; subst hτ
+      exact rvNew_exact hinv ho
+
+end BorrowCheck.LLBCA
