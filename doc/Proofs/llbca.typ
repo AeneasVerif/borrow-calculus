@@ -211,6 +211,11 @@ For this reason, the judgement that evaluates projections over a value are param
       $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $k$, $v'$, $pi$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-VirtualBottom],
+      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avbot($v$, $tau$))$, $P$, $k$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Field-Tuple],
       $#jplaceval($Omega$, $pi pconcat [.i]$, $v_i$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Omega$, $pi$, $(#ov($v_i$))$, $.i :: P$, $k$, $v'$, $pi'$)$,

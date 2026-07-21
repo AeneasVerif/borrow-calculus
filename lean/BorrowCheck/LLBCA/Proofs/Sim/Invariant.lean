@@ -37,12 +37,13 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
-/-- `relatedMutb Γ α τ β τ_p τ_c`: the promise type `τ_p` is a subtype of the loan type `τ`,
-    the current type `τ_c` is compatible with `τ_p`, the borrow lifetime `β` is shorter than the
-    loan lifetime `α` (`Γ ⊢ β ≤ α`), and `β` is live. -/
+/-- `relatedMutb Γ α τ β τ_p τ_c`: under the context where the loan lifetime is killed, the
+    promise type `τ_p` is a subtype of the loan type `τ`; the current type `τ_c` is compatible
+    with `τ_p`; the borrow lifetime `β` is shorter than the loan lifetime `α`
+    (`Γ ⊢ β ≤ α`); and `β` is live. -/
 def relatedMutb (Γ : LftCtx) (α : Lifetime) (τ : BC.Value) (β : Lifetime) (τ_p τ_c : BC.Value) :
     Prop :=
-  BC.Subtype Γ τ_p τ ∧ BC.Compat τ_c τ_p ∧ LftLe Γ β α ∧ LftLive Γ β
+  BC.Subtype (Γ.kill α) τ_p τ ∧ BC.Compat τ_c τ_p ∧ LftLe Γ β α ∧ LftLive Γ β
 
 /-! ### Value shared-subtyping against a BC type -/
 
@@ -126,12 +127,15 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   mbUnique : ∀ {π π' : Path} {ℓ : LoanId} {β β' : Lifetime} {τ_p τ_p' : BC.Value} {v v' : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v) → EnvRead Ω π' (.mutBorrow ℓ β' τ_p' v') → π' = π
   /-- Every shared borrow has a corresponding, disjoint shared loan; following the borrow's
-      projection into the loan value yields a value that shared-subtypes the borrow's type. -/
+      place projections into the loan value yields a value that shared-subtypes the borrow's
+      type. Place evaluation is used here because it is insensitive to explicit retargeting
+      wrappers such as shared loans and virtual bottoms. -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ_b : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ P α τ_b) →
-      ∃ (π_l : Path) (β : Lifetime) (v_l v' : Value),
+      ∃ (π_l π' : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
-        LftLe Γ α β ∧ Read v_l (P.map projToPathElem) v' ∧ SharedSubtypeVT Γ v' τ_b
+        LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
+        SharedSubtypeVT Γ v' τ_b
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/

@@ -101,6 +101,32 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env} {pos : Nat} {pj : Pa
       rw [consAnon_envRead_succ] at h
       exact ⟨i, rfl, h⟩
 
+def tailPath : Path → Path
+  | ⟨0, P⟩ => ⟨0, P⟩
+  | ⟨i + 1, P⟩ => ⟨i, P⟩
+
+@[simp]
+theorem tailPath_append (π : Path) (e : PathElem) :
+    tailPath (π ++ [e]) = tailPath π ++ [e] := by
+  obtain ⟨i, P⟩ := π
+  cases i <;> rfl
+
+theorem PlaceEval.tail_consAnon_loanFree {v₀ : Value} {Ω : Env}
+    {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
+    (hlf : v₀.loans = [])
+    (h : PlaceEval (Env.consAnon v₀ Ω) π v P k v' π') :
+    PlaceEval Ω (tailPath π) v P k v' (tailPath π') :=
+  h.mapEnv tailPath tailPath_append fun {π} {ℓ} {α} {v} hread => by
+    obtain ⟨pos, projs⟩ := π
+    obtain ⟨i, hpos, hread'⟩ :=
+      consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+    cases pos with
+    | zero => omega
+    | succ j =>
+        injection hpos with hji
+        subst i
+        exact hread'
+
 /-- **Preservation under prepending a loan-free binding.** If `Ω` is well-formed and `v0` is a
     well-typed, all-live, loan-free value, then `consAnon v0 Ω` is well-formed. Used for operand
     results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
@@ -173,11 +199,13 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     rintro π_b ℓ P α τ_b h
     obtain ⟨π_b, ppb⟩ := π_b
     obtain ⟨ib, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
-    obtain ⟨π_l, β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ := hwf.sbToSl h'
+    obtain ⟨π_l, π', β, v_l, v', hEl, hDisj, hLe, hPlace, hSub⟩ :=
+      hwf.sbToSl h'
     obtain ⟨il, ppl⟩ := π_l
-    refine ⟨⟨il + 1, ppl⟩, β, v_l, v', ?_, ?_, hLe, hRead, hSub⟩
+    refine ⟨⟨il + 1, ppl⟩, shiftPath π', β, v_l, v', ?_, ?_, hLe, ?_, hSub⟩
     · exact (consAnon_envRead_succ (v := v0)).mpr hEl
     · exact (Path.disjoint_succ).mpr hDisj
+    · simpa [shiftPath] using hPlace.consAnon (v₀ := v0)
 
 /-- **Preservation under dropping a loan-free binding** (converse of `wf_consAnon_loanFree`).
     If `consAnon v0 Ω` is well-formed and `v0` is loan-free, then `Ω` is well-formed. -/
@@ -221,11 +249,13 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       ((consAnon_envRead_succ (v := v0)).mpr hr')
     simp only [Path.mk.injEq, Nat.add_right_cancel_iff] at this ⊢; exact this
   · rintro ⟨pb, ppb⟩ ℓ P α τ_b hread
-    obtain ⟨π_l, β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ :=
+    obtain ⟨π_l, π', β, v_l, v', hEl, hDisj, hLe, hPlace, hSub⟩ :=
       h.sbToSl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨jl, rfl, hEl'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-    exact ⟨⟨jl, ppl⟩, β, v_l, v', hEl', (Path.disjoint_succ).mp hDisj, hLe, hRead, hSub⟩
+    exact ⟨⟨jl, ppl⟩, tailPath π', β, v_l, v', hEl',
+      (Path.disjoint_succ).mp hDisj, hLe,
+      hPlace.tail_consAnon_loanFree hlf, hSub⟩
 
 /-- The prepended value in a well-formed `(v, Ω)` pair is all-live. -/
 theorem WellFormedVal.allLive_val {Γ : LftCtx} {v : Value} {Ω : Env}
@@ -305,6 +335,20 @@ theorem boxShift_read_output {v : Value} {Ω : Env} {π' : Path} {r : Value}
       rw [consAnon_envRead_succ] at h
       exact (consAnon_envRead_succ (v := .box v)).mpr h
 
+@[simp]
+theorem boxShift_append (π : Path) (e : PathElem) :
+    boxShift (π ++ [e]) = boxShift π ++ [e] := by
+  obtain ⟨i, P⟩ := π
+  cases i <;> rfl
+
+theorem PlaceEval.boxShift {v : Value} {Ω : Env}
+    {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval (Env.consAnon v Ω) π w P k w' π') :
+    PlaceEval (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
+      (boxShift π') :=
+  h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
+    boxShift_read_output
+
 /-- **Preservation under boxing the held value.** If `(v, Ω)` is well-formed, so is `(box v, Ω)`
     (a box is a pointer indirection: it adds no loan/borrow relationships). -/
 theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
@@ -355,9 +399,11 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     subst hπ₁; subst hπ₂; exact congrArg boxShift (h.mbUnique hr₁ hr₂)
   · rintro π_b ℓ P α τ_b hread
     obtain ⟨π_b', hπb, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
-    obtain ⟨π_l', β, v_l, v', hEl, hDisj, hLe, hRead, hSub⟩ := h.sbToSl hread'
-    exact ⟨boxShift π_l', β, v_l, v', boxShift_read_output hEl,
-      hπb ▸ boxShift_disjoint.mpr hDisj, hLe, hRead, hSub⟩
+    obtain ⟨π_l', π', β, v_l, v', hEl, hDisj, hLe, hPlace, hSub⟩ :=
+      h.sbToSl hread'
+    exact ⟨boxShift π_l', boxShift π', β, v_l, v',
+      boxShift_read_output hEl, hπb ▸ boxShift_disjoint.mpr hDisj,
+      hLe, hPlace.boxShift, hSub⟩
 
 /-- Inversion of subtyping into a literal type: the subtype is either the literal itself or a
     loan under a dead lifetime. -/

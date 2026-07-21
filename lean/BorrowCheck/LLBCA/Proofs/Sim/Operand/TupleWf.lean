@@ -47,6 +47,14 @@ theorem pairStackCorr_inj {σp σp' σs : Path}
     rcases h' with ⟨Q', he, hs⟩ | ⟨Q', he, hs⟩ | ⟨k', Q', he, hs⟩ <;>
     simp_all
 
+theorem PairStackCorr.append {σp σs : Path}
+    (h : PairStackCorr σp σs) (e : PathElem) :
+    PairStackCorr (σp ++ [e]) (σs ++ [e]) := by
+  rcases h with ⟨Q, rfl, rfl⟩ | ⟨Q, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+  · exact Or.inl ⟨Q ++ [e], rfl, rfl⟩
+  · exact Or.inr (Or.inl ⟨Q ++ [e], rfl, rfl⟩)
+  · exact Or.inr (Or.inr ⟨k, Q ++ [e], rfl, rfl⟩)
+
 /-- A read of the pair form is either the whole pair (at `⟨0, []⟩`) or corresponds to a read of
     the stacked form. -/
 theorem envRead_pair_to_stack {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
@@ -97,6 +105,40 @@ theorem envRead_stack_to_pair {v₁ v₂ r : Value} {Ω : Env} {σs : Path}
           rw [consAnon_envRead_succ, consAnon_envRead_succ] at h
           refine ⟨⟨j + 1, projs⟩, Or.inr (Or.inr ⟨j, projs, rfl, rfl⟩), ?_⟩
           rw [consAnon_envRead_succ]; exact h
+
+theorem PlaceEval.stack_to_pair {v₁ v₂ w w' : Value} {Ω : Env}
+    {σp σs σs' : Path} {P : Projs} {k : Capa}
+    (hcorr : PairStackCorr σp σs)
+    (h : PlaceEval (Env.consAnon v₂ (Env.consAnon v₁ Ω))
+      σs w P k w' σs') :
+    ∃ σp', PairStackCorr σp' σs' ∧
+      PlaceEval (Env.consAnon (.pair v₁ v₂) Ω) σp w P k w' σp' := by
+  induction h generalizing σp with
+  | base hP hv =>
+      exact ⟨σp, hcorr, PlaceEval.base hP hv⟩
+  | derefBox hv hP _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σp', hcorr', PlaceEval.derefBox hv hP hpe⟩
+  | derefMutBorrow hv hP _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σp', hcorr', PlaceEval.derefMutBorrow hv hP hpe⟩
+  | derefShrBorrow hv hread hPk _ ih =>
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_pair hread
+      obtain ⟨σp', hcorr', hpe⟩ := ih hcorr_l
+      exact ⟨σp', hcorr',
+        PlaceEval.derefShrBorrow hv hread_l hPk hpe⟩
+  | enterSharedLoan hv hk _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σp', hcorr', PlaceEval.enterSharedLoan hv hk hpe⟩
+  | enterVirtualBottom hv _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σp', hcorr', PlaceEval.enterVirtualBottom hv hpe⟩
+  | fieldFst hv hP _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .fst)
+      exact ⟨σp', hcorr', PlaceEval.fieldFst hv hP hpe⟩
+  | fieldSnd hv hP _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .snd)
+      exact ⟨σp', hcorr', PlaceEval.fieldSnd hv hP hpe⟩
 
 /-- A read of the pair form that yields a value which is *not* the whole pair corresponds to a
     read of the stacked form (helper specialising `envRead_pair_to_stack` for loan/borrow reads,
@@ -171,9 +213,12 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
   · -- sbToSl
     intro π_b ℓ0 P α0 τ_b hread
     obtain ⟨σs, hcorr, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
-    obtain ⟨π_l, β0, v_l, v', hEl, hdisj, hle, hrd, hsub⟩ := hwf.sbToSl hread_s
+    obtain ⟨π_l, π', β0, v_l, v', hEl, hdisj, hle, hpe, hsub⟩ :=
+      hwf.sbToSl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
-    exact ⟨π_l', β0, v_l, v', hEl', pairStackCorr_disj hcorr_l hcorr hdisj, hle, hrd, hsub⟩
+    obtain ⟨π'', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
+    exact ⟨π_l', π'', β0, v_l, v', hEl',
+      pairStackCorr_disj hcorr_l hcorr hdisj, hle, hpe', hsub⟩
 
 /-- `VmlTyped` transfers from the two-binding held stack to the corresponding held pair. -/
 theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}

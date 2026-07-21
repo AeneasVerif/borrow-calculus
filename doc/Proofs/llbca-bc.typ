@@ -1,4 +1,6 @@
 #import "../helpers.typ": *
+#import "llbc.typ": *
+#import "llbca.typ": *
 
 = Path definitions and properties
 
@@ -46,6 +48,254 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 
 == Invariant
 
+#let pctxwf(gamma) = $#kw("LftCtxWf") (#gamma)$
+#let prelated_mutb(gamma, alpha, tau, beta, tau_p, tau_c) = $#kw("relatedMutb") (#gamma, #alpha, #tau, #beta, #tau_p, #tau_c)$
+#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+#let pshared_type(gamma, v, tau) = $#gamma tack.r #v ssubtype #tau$
+#let pall_live_v(gamma, v) = $#kw("AllLiveV") (#gamma, #v)$
+#let pall_live_e(gamma, omega) = $#kw("AllLiveE") (#gamma, #omega)$
+#let pwell_typed(gamma, v) = $#kw("WellTyped") (#gamma, #v)$
+#let penv_wf(gamma, omega) = $#kw("EnvWf") (#gamma, #omega)$
+#let pvml_typed(gamma, omega) = $#kw("VmlTyped") (#gamma, #omega)$
+#let panon_droppable(gamma, omega) = $#kw("AnonDroppable") (#gamma, #omega)$
+#let psim_invariant(gamma, held, omega) = $#kw("SimInvariant") (#gamma, #held, #omega)$
+#let pshared_loan_unique(omega) = $#kw("SharedLoanUnique") (#omega)$
+#let pcons_anon(v, omega) = $#kw("consAnon") (#v, #omega)$
+#let pcons_anon_list(held, omega) = $#kw("consAnonList") (#held, #omega)$
+#let pnone = $#kw("none")$
+#let psome(v) = $#kw("some") (#v)$
+
+The auxiliary value-to-type relations used below are:
+
+$
+  #phas_type($Gamma$, $v$, $tau$)
+  &::= exists tau_v,
+    #jtobc($v$, $tau_v$) and Gamma tack.r tau_v subtype tau, \
+  #pshared_type($Gamma$, $v$, $tau$)
+  &::= exists tau_v,
+    #jtobc($v$, $tau_v$) and Gamma tack.r tau_v ssubtype tau.
+$
+
+*Definition (well-formed lifetime context).*
+
+$
+  #pctxwf($Gamma$)
+  &::= Gamma."frozen" subset.eq Gamma."live" \
+  &quad and forall alpha beta,
+    (Gamma tack.r alpha) arrow.r.double
+    (Gamma tack.r alpha <= beta) arrow.r.double
+    (Gamma tack.r beta).
+$
+
+*Definition (killed lifetime context).*
+
+$
+  Gamma."kill"(alpha)
+  &::= (Gamma without {alpha}) union {#ldead($alpha$)}.
+$
+
+*Definition (matching mutable loan and borrow).* The promise-to-loan
+subtyping judgement is checked after killing the loan lifetime.
+
+$
+  #prelated_mutb($Gamma$, $alpha$, $tau$, $beta$, $tau_p$, $tau_c$)
+  &::= (Gamma."kill"(alpha) tack.r tau_p subtype tau) \
+  &quad and #jcompat($tau_c$, $tau_p$) \
+  &quad and (Gamma tack.r beta <= alpha) \
+  &quad and (Gamma tack.r beta).
+$
+
+*Definition (all-live #llbca value).* Here $Gamma tack.r tau$ is the
+BC all-live judgement. Bottom annotations are ignored; a virtual bottom
+recurses into its preserved value.
+
+$
+  #pall_live_v($Gamma$, $v_"lit"$) &::= top \
+  #pall_live_v($Gamma$, $x$) &::= top \
+  #pall_live_v($Gamma$, $(#ov($v_i$))$)
+    &::= forall i, #pall_live_v($Gamma$, $v_i$) \
+  #pall_live_v($Gamma$, $#avml($ell$, $alpha$, $tau$)$)
+    &::= (Gamma tack.r alpha) and (Gamma tack.r tau) \
+  #pall_live_v($Gamma$, $#avmb($ell$, $alpha$, $tau_p$, $v_c$)$)
+    &::= (Gamma tack.r alpha) and (Gamma tack.r tau_p)
+      and #pall_live_v($Gamma$, $v_c$) \
+  #pall_live_v($Gamma$, $#avvml($alpha$, $v$, $tau$)$)
+    &::= (Gamma tack.r alpha) and #pall_live_v($Gamma$, $v$)
+      and (Gamma tack.r tau) \
+  #pall_live_v($Gamma$, $#avsl($ell$, $alpha$, $v$)$)
+    &::= (Gamma tack.r alpha) and #pall_live_v($Gamma$, $v$) \
+  #pall_live_v($Gamma$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
+    &::= (Gamma tack.r alpha) and (Gamma tack.r tau) \
+  #pall_live_v($Gamma$, $#avbox($v$)$)
+    &::= #pall_live_v($Gamma$, $v$) \
+  #pall_live_v($Gamma$, $#avcons($(#ov($v_f$))$)$)
+    &::= forall f, #pall_live_v($Gamma$, $v_f$) \
+  #pall_live_v($Gamma$, $#avrl($ell$, $v$)$)
+    &::= #pall_live_v($Gamma$, $v$) \
+  #pall_live_v($Gamma$, $#avrb($ell$)$) &::= top \
+  #pall_live_v($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
+  #pall_live_v($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #pall_live_v($Gamma$, $v$).
+$
+
+*Definition (all-live environment).*
+
+$
+  #pall_live_e($Gamma$, $Omega$)
+  &::= forall b v,
+    ((b, v) in Omega."bindings") arrow.r.double
+    #pall_live_v($Gamma$, $v$).
+$
+
+*Definition (well-typed #llbca value).*
+
+The relation `HasType` is deliberately subsumptive. In particular, the
+mutable-borrow case below may choose a supertype of the value's exact
+conversion. The separate `EnvWf` promise/current clause uses `ToBC` directly
+and therefore enforces compatibility with the exact current type.
+Compatibility is symmetric, so the argument order used in the two clauses is
+immaterial.
+
+$
+  #pwell_typed($Gamma$, $v_"lit"$) &::= top \
+  #pwell_typed($Gamma$, $x$) &::= top \
+  #pwell_typed($Gamma$, $(#ov($v_i$))$)
+    &::= forall i, #pwell_typed($Gamma$, $v_i$) \
+  #pwell_typed($Gamma$, $#avml($ell$, $alpha$, $tau$)$) &::= top \
+  #pwell_typed($Gamma$, $#avmb($ell$, $alpha$, $tau_p$, $v_c$)$)
+    &::= exists tau_c,
+      #phas_type($Gamma$, $v_c$, $tau_c$)
+      and #jcompat($tau_c$, $tau_p$)
+      and #pwell_typed($Gamma$, $v_c$) \
+  #pwell_typed($Gamma$, $#avvml($alpha$, $v$, $tau$)$)
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avsl($ell$, $alpha$, $v$)$)
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avsb($ell$, $P$, $alpha$, $tau$)$) &::= top \
+  #pwell_typed($Gamma$, $#avbox($v$)$)
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avcons($(#ov($v_f$))$)$)
+    &::= forall f, #pwell_typed($Gamma$, $v_f$) \
+  #pwell_typed($Gamma$, $#avrl($ell$, $v$)$)
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \
+  #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
+  #pwell_typed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #pwell_typed($Gamma$, $v$).
+$
+
+*Definition (well-formed environment).* Every shared borrow is connected to
+its loan by the _place-projection_ judgement, not by a structural path read.
+The output path $pi'$ is explicit.
+
+$
+  #penv_wf($Gamma$, $Omega$) &::= \
+  & #text(weight: "bold")[Lifetime context] \
+  & #pctxwf($Gamma$) \
+  & #text(weight: "bold")[Binding well-typedness] \
+  & and (forall b v,
+      ((b, v) in Omega."bindings") arrow.r.double
+      #pwell_typed($Gamma$, $v$)) \
+  & #text(weight: "bold")[Every mutable loan has a matching mutable borrow] \
+  & and (forall pi_l ell alpha tau,
+      #jread($Omega$, $pi_l$, $#avml($ell$, $alpha$, $tau$)$)
+      arrow.r.double \
+  & quad exists pi_b beta tau_p v_c tau_c,
+      #jread($Omega$, $pi_b$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$)
+      and #jtobc($v_c$, $tau_c$)
+      and #kw("disjoint") (pi_l, pi_b)
+      and #prelated_mutb($Gamma$, $alpha$, $tau$, $beta$, $tau_p$, $tau_c$)) \
+  & #text(weight: "bold")[Every mutable borrow has a matching mutable loan] \
+  & and (forall pi_b ell beta tau_p v_c,
+      #jread($Omega$, $pi_b$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$)
+      arrow.r.double \
+  & quad exists pi_l alpha tau tau_c,
+      #jread($Omega$, $pi_l$, $#avml($ell$, $alpha$, $tau$)$)
+      and #jtobc($v_c$, $tau_c$)
+      and #kw("disjoint") (pi_l, pi_b)
+      and #prelated_mutb($Gamma$, $alpha$, $tau$, $beta$, $tau_p$, $tau_c$)) \
+  & #text(weight: "bold")[Mutable-borrow promise/current compatibility] \
+  & and (forall pi ell beta tau_p v_c,
+      #jread($Omega$, $pi$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$)
+      arrow.r.double \
+  & quad exists tau_c,
+      #jtobc($v_c$, $tau_c$) and #jcompat($tau_p$, $tau_c$)) \
+  & #text(weight: "bold")[All lifetimes occurring in the environment are live] \
+  & and #pall_live_e($Gamma$, $Omega$) \
+  & #text(weight: "bold")[Mutable-loan uniqueness] \
+  & and (forall pi pi' ell alpha alpha' tau tau',
+      #jread($Omega$, $pi$, $#avml($ell$, $alpha$, $tau$)$)
+      arrow.r.double
+      #jread($Omega$, $pi'$, $#avml($ell$, $alpha'$, $tau'$)$)
+      arrow.r.double pi' = pi) \
+  & #text(weight: "bold")[Mutable-borrow uniqueness] \
+  & and (forall pi pi' ell beta beta' tau_p tau'_p v_c v'_c,
+      #jread($Omega$, $pi$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$)
+      arrow.r.double
+      #jread($Omega$, $pi'$, $#avmb($ell$, $beta'$, $tau'_p$, $v'_c$)$)
+      arrow.r.double pi' = pi) \
+  & #text(weight: "bold")[Every shared borrow is linked to a matching shared loan] \
+  & and (forall pi_b ell P alpha tau_b,
+      #jread($Omega$, $pi_b$, $#avsb($ell$, $P$, $alpha$, $tau_b$)$)
+      arrow.r.double \
+  & quad exists pi_l pi' beta v_l v',
+      #jread($Omega$, $pi_l$, $#avsl($ell$, $beta$, $v_l$)$)
+      and #kw("disjoint") (pi_l, pi_b)
+      and (Gamma tack.r alpha <= beta)
+      and #jplaceval($Omega$, $pi_l$, $v_l$, $P$, $#kimmut$, $v'$, $pi'$)
+      and #pshared_type($Gamma$, $v'$, $tau_b$)).
+$
+
+The current invariant does not require shared-loan uniqueness. If this
+property is needed later, the previously informal TODO is the following
+formal predicate (shared borrows themselves are intentionally not unique):
+
+$
+  #pshared_loan_unique($Omega$)
+  &::= forall pi pi' ell alpha alpha' v v',
+    #jread($Omega$, $pi$, $#avsl($ell$, $alpha$, $v$)$)
+    arrow.r.double
+    #jread($Omega$, $pi'$, $#avsl($ell$, $alpha'$, $v'$)$)
+    arrow.r.double pi' = pi.
+$
+
+The two additional predicates used by the exact simulation invariant are:
+
+$
+  #pvml_typed($Gamma$, $Omega$)
+  &::= forall pi alpha v tau,
+    #jread($Omega$, $pi$, $#avvml($alpha$, $v$, $tau$)$)
+    arrow.r.double
+    #phas_type($Gamma."kill"(alpha)$, $v$, $tau$), \
+  #panon_droppable($Gamma$, $Omega$)
+  &::= forall b v,
+    (((b, v) in Omega."bindings") and b = #kw("anon"))
+    arrow.r.double
+    (exists tau, #phas_type($Gamma$, $v$, $#tbot($tau$)$)).
+$
+
+Finally, if $#pcons_anon_list($H$, $Omega$)$ prefixes the held values $H$ as anonymous
+bindings, the exact simulation invariant is:
+
+$
+  #pcons_anon_list($[]$, $Omega$) &::= Omega, \
+  #pcons_anon_list($v :: H$, $Omega$)
+    &::= #pcons_anon($v$, $#pcons_anon_list($H$, $Omega$)$).
+$
+
+Here $Omega."bindings"$ is the ordered sequence of binder/value pairs in the
+environment; binders are either named or anonymous, and
+$#pcons_anon($v$, $Omega$)$ prepends the pair $(#kw("anon"), v)$.
+
+$
+  #psim_invariant($Gamma$, $H$, $Omega$)
+  &::= #penv_wf($Gamma$, $#pcons_anon_list($H$, $Omega$)$) \
+  &quad and #pvml_typed($Gamma$, $#pcons_anon_list($H$, $Omega$)$) \
+  &quad and #panon_droppable($Gamma$, $Omega$).
+$
+
+/*
+
 ```
 LftCtx.wellFormed Gamma :=
   Gamma.frozen included in Gamma.live
@@ -53,7 +303,7 @@ LftCtx.wellFormed Gamma :=
 
 ```
 relatedMutb Gamma alpha tau beta tau_p tau_c tau_s? :=
-  Gamma |- tau_p <= tau /\ tau_c ~ tau_p /\
+  Gamma.kill alpha |- tau_p <= tau /\ tau_c ~ tau_p /\
   Gamma |- beta <= alpha /\
   Gamma |- beta
 ```
@@ -115,6 +365,8 @@ LftCtx.wellFormed Gamma :=
   (forall alpha beta, Gamma |- alpha => Gamma |- alpha <= beta => Gamma |- beta)
 ```
 
+*/
+
 == Exact simulation
 
 The conversion $Omega."toBC"$ discards anonymous bindings and converts the value of every named
@@ -125,12 +377,6 @@ Intermediate operand results are held in a distinguished prefix. They are stored
 binders as an implementation device, but are not persistent anonymous values and need not be
 droppable. Persistent anonymous values in the base environment must satisfy
 $Gamma tack.r v <= bot$.
-
-Define $"simInv"(Gamma, H, Omega)$ to mean:
-- the LLBC^α environment obtained by prefixing the held values $H$ to $Omega$ is well formed;
-- every reachable virtual mutable loan $"VML" alpha v tau$ satisfies
-  $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r v <= tau$;
-- every persistent anonymous binding in $Omega$ is droppable.
 
 *Operand simulation:*
 ```lean

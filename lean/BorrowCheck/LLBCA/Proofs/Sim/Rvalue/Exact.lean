@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Operand.Exact
 import BorrowCheck.LLBCA.Proofs.Sim.ExactAccess
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.RvMutBorrow
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedExactAccess
 
 namespace BorrowCheck.LLBCA
 
@@ -138,13 +139,13 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
     Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
   cases hpl with
   | base hfind hlook hpe =>
-      obtain ⟨Pi₀, hπ, hread_v, hlf⟩ := place_mut_read_lf hpe rfl
+      obtain ⟨Pi₀, hπ, hread_v⟩ := place_mut_read hpe rfl
       simp only [BC.Path.mk.injEq, List.nil_append] at hπ
       obtain ⟨rfl, rfl⟩ := hπ
       intro π γ w τ hread
       obtain ⟨σ, _, hread_old⟩ :=
-        relocMB_in_simple hlook hread_v hlf hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hread
+        relocMB_in_simple hlook hread_v hwr
+          ⟨by simp, by simp, by simp, by simp, by simp⟩ hread
       exact hvml hread_old
 
 theorem rvMutBorrow_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -232,9 +233,43 @@ theorem rvShrBorrowBorrow_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     ExactRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  -- Blockers: this is the same immutable shared-borrow environment jump as Copy, followed by
-  -- projection extension and preservation of the existing shared-loan link.
-  sorry
+  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
+    access_shared_exact hwf hacc
+  have hal_access := exactAccess_allLive hwf hacc
+  obtain ⟨ℓ, P_b, α₀, τ_b, π_b, ρ_b, hpl, hα₀α, hss_b, hread_b⟩ :=
+    hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀
+  obtain ⟨π_l, π_a, α_l, v_l, v_a, hEl, hdisj, hα₀l,
+      hpe_prefix, hrel_a⟩ :=
+    hwf.sbToSl hread_b
+  obtain ⟨τ_v, hto_a, hss_a⟩ := hrel_a
+  have hss_l : BC.SharedSubtype Γ τ_v τ_l :=
+    BC.SharedSubtype.trans hss_a hss_b
+  obtain ⟨ρ_a, hread_a⟩ := hpe_prefix.envRead_output
+    (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+  obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
+    placeEval_shared_subtype_exact hwf hproj hss_l v_a
+      π_a ρ_a hto_a (hwf.allLive_read hread_a)
+      hal_access.2 hread_a
+  obtain ⟨τ_out, hto_out, hss_out⟩ := hrel_out
+  have hss_c : BC.SharedSubtype Γ τ_out τ_c :=
+    BC.SharedSubtype.trans hss_out hss
+  have hα₀β : LftGe Γ α₀ β :=
+    BC.LftLe.trans hαβ hα₀α
+  have hpe_full : PlaceEval Ω π_l v_l (P_b ++ P) .immut v_out π' :=
+    hpe_prefix.then hpe
+  refine ⟨Ω, .shrBorrow ℓ (P_b ++ P) β τ_c,
+    EvalRv.shrBorrowBorrow rfl hpl hEl hpe_full hβ hα₀β
+      hto_out hss_c hal_c rfl,
+    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+  refine ⟨?_, ?_, hanon⟩
+  · simpa [Env.consAnonList] using
+      wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
+        ⟨π_l, π', α_l, v_l, v_out, hEl,
+          BC.LftLe.trans hα₀β hα₀l, hpe_full, ⟨τ_out, hto_out, hss_c⟩⟩
+  · change Env.VmlTyped Γ
+      (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
+    exact hvml.consAnon_shrBorrow
 
 theorem rvShrBorrowLoan_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -246,9 +281,39 @@ theorem rvShrBorrowLoan_exact {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     ExactRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  -- Blockers: exact immutable access must expose the concrete shared-loan wrapper and compose the
-  -- additional projection evaluation under shared subtyping.
-  sorry
+  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
+    access_shared_exact hwf hacc
+  have hal_access := exactAccess_allLive hwf hacc
+  obtain ⟨ℓ, α₀, v_l, τ₀, π_l, ρ_l, hpl, hα₀α,
+      hto_l, hss_l, hEl⟩ :=
+    hpl₀.normalize_sharedLoan hwf hrel₀ hal₀ hal_access
+  have hread_l : EnvRead Ω
+      ⟨ρ_l.pos, ρ_l.projs ++ [BC.PathElem.loan]⟩ v_l :=
+    hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+  obtain ⟨v_out, π', hpe_inv, hrel_out, hal_out⟩ :=
+    placeEval_shared_subtype_exact hwf hproj hss_l v_l
+      ρ_l _ hto_l (hwf.allLive_read hread_l)
+      hal_access.2 hread_l
+  obtain ⟨τ_out, hto_out, hss_out⟩ := hrel_out
+  have hss_c : BC.SharedSubtype Γ τ_out τ_c :=
+    BC.SharedSubtype.trans hss_out hss
+  obtain ⟨π_eval, hpe_eval⟩ :=
+    hpe_inv.rebase (π_l ++ [BC.PathElem.loan])
+  have hα₀β : LftGe Γ α₀ β :=
+    BC.LftLe.trans hαβ hα₀α
+  refine ⟨Ω, .shrBorrow ℓ P β τ_c,
+    EvalRv.shrBorrowLoan rfl hpl hpe_eval hβ hα₀β
+      hto_out hss_c hal_c rfl,
+    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+  refine ⟨?_, ?_, hanon⟩
+  · simpa [Env.consAnonList] using
+      wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
+        ⟨ρ_l, π', α₀, v_l, v_out, hEl, hα₀β,
+          hpe_inv, ⟨τ_out, hto_out, hss_c⟩⟩
+  · change Env.VmlTyped Γ
+      (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
+    exact hvml.consAnon_shrBorrow
 
 theorem rvalue_sim_exact {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
     {Ω_r' : BC.Env}

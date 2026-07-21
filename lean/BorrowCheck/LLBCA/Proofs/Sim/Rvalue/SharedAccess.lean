@@ -31,6 +31,11 @@ theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.
   | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hkne _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.loan :: Pi, by rw [hπ]; simp [List.append_assoc], Read.shrLoan hv rfl hread⟩
+  | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨PathElem.loan :: Pi, by rw [hπ]; simp [List.append_assoc],
+        Read.bot hv rfl hread⟩
   | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.fst :: Pi, by rw [hπ]; simp [List.append_assoc], Read.fieldFst hv rfl hread⟩

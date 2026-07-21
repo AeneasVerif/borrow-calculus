@@ -53,7 +53,7 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     Env.VmlTyped Γ (Ω'.pushAnon τ_dest v_dest) := by
   cases hpl with
   | base hfind hlook hpe =>
-      obtain ⟨Pi₀, hπ, hread_dest, hlf⟩ := place_mut_read_lf hpe rfl
+      obtain ⟨Pi₀, hπ, hread_dest⟩ := place_mut_read hpe rfl
       simp only [BC.Path.mk.injEq, List.nil_append] at hπ
       obtain ⟨rfl, rfl⟩ := hπ
       cases hwr with
@@ -68,7 +68,7 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           | zero =>
               rw [consAnon_envRead_zero] at hread'
               have hold : EnvRead Ω ⟨i, Pi ++ R⟩ (.virtualMutLoan α w τ) :=
-                EnvRead.base hlook (hread_dest.append hread')
+                EnvRead.base hlook (hread_dest.toRead.append hread')
               exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr hold)
           | succ k =>
               rw [consAnon_envRead_succ] at hread'
@@ -92,9 +92,10 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
                         rintro rfl
                         exact hSt (by simpa using hPi.symm)
                       have hdesc :=
-                        ancestor_descendable hread_dest hread_mid hpre hne hlf
+                        ancestor_descendable hread_dest hread_mid hpre hne
                       rcases write_out_descendable hwrite_mid hSt hdesc with
-                        ⟨x, hx⟩ | ⟨a, b, c, d, hx⟩ | ⟨a, b, hx⟩ <;>
+                        ⟨x, hx⟩ | ⟨a, b, c, d, hx⟩ |
+                        ⟨x, σ, hx⟩ | ⟨a, b, hx⟩ <;>
                         simp at hx
               · cases hread' with
                 | base hlook' hread_out =>

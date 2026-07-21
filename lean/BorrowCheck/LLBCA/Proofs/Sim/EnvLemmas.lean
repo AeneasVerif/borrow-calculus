@@ -47,4 +47,54 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : BC.PathElems} {r :
   · intro h
     exact EnvRead.base (by simp) h
 
+theorem PlaceEval.mapEnv {Ω Ω' : Env} (f : BC.Path → BC.Path)
+    (happend : ∀ (π : BC.Path) (e : BC.PathElem),
+      f (π ++ [e]) = f π ++ [e])
+    (hloan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value},
+      EnvRead Ω π (.shrLoan ℓ α v) →
+      EnvRead Ω' (f π) (.shrLoan ℓ α v))
+    {π π' : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Ω π v P k v' π') :
+    PlaceEval Ω' (f π) v P k v' (f π') := by
+  induction h with
+  | base hP hv =>
+      exact PlaceEval.base hP hv
+  | derefBox hv hP _ ih =>
+      apply PlaceEval.derefBox hv hP
+      simpa [happend] using ih
+  | derefMutBorrow hv hP _ ih =>
+      apply PlaceEval.derefMutBorrow hv hP
+      simpa [happend] using ih
+  | derefShrBorrow hv hread hPk _ ih =>
+      exact PlaceEval.derefShrBorrow hv (hloan hread) hPk ih
+  | enterSharedLoan hv hk _ ih =>
+      apply PlaceEval.enterSharedLoan hv hk
+      simpa [happend] using ih
+  | enterVirtualBottom hv _ ih =>
+      apply PlaceEval.enterVirtualBottom hv
+      simpa [happend] using ih
+  | fieldFst hv hP _ ih =>
+      apply PlaceEval.fieldFst hv hP
+      simpa [happend] using ih
+  | fieldSnd hv hP _ ih =>
+      apply PlaceEval.fieldSnd hv hP
+      simpa [happend] using ih
+
+def shiftPath : BC.Path → BC.Path
+  | ⟨i, P⟩ => ⟨i + 1, P⟩
+
+@[simp]
+theorem shiftPath_append (π : BC.Path) (e : BC.PathElem) :
+    shiftPath (π ++ [e]) = shiftPath π ++ [e] := by
+  obtain ⟨i, P⟩ := π
+  rfl
+
+theorem PlaceEval.consAnon {Ω : Env} {v₀ v v' : Value}
+    {π π' : BC.Path} {P : Projs} {k : Capa}
+    (h : PlaceEval Ω π v P k v' π') :
+    PlaceEval (Env.consAnon v₀ Ω) (shiftPath π) v P k v'
+      (shiftPath π') :=
+  h.mapEnv shiftPath shiftPath_append fun hread =>
+    (consAnon_envRead_succ (v := v₀)).mpr hread
+
 end BorrowCheck.LLBCA

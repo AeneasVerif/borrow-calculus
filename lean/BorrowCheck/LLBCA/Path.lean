@@ -170,6 +170,13 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       k ≠ .mut →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
+  /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
+      (record a `loan` path element and recurse into the preserved value). -/
+  | enterVirtualBottom : ∀ {π π' : Path} {v v₀ v' : Value} {τ : BC.Value}
+      {P : Projs} {k : Capa},
+      v = .bot (some v₀) τ →
+      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
+      PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →
