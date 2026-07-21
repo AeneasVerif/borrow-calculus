@@ -557,7 +557,8 @@ $
     $ #nrule(
       name: [Op-Copy],
       $#jplace($Omega$, $p$, $#kimmut$, $v$, $pi$) quad #jcopy($v$, $v'$)$,
-      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $v'$, $Omega$)$,
+      $Gamma, #loansOf($Omega$) tack.r v' subtype v_"c"$,
+      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $v_"c"$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
