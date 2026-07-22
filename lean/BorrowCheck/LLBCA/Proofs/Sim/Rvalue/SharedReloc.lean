@@ -524,17 +524,16 @@ theorem Env.VmlTyped.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
 
 theorem wf_consAnon_freshShrBorrow {Γ : LftCtx} {Ω Ω' : Env}
     {π : BC.Path} {v_l : Value} {ℓ : LoanId} {α β : Lifetime}
-    {τ_l τ_c : BC.Value}
+    {τ_c : BC.Value}
     (hwf : Env.WellFormed Γ Ω')
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω')
     (hαβ : BC.LftGe Γ α β)
-    (hto_l : ToBC v_l τ_l)
-    (hss : BC.SharedSubtype Γ τ_l τ_c)
+    (hrel : SharedSubtypeVT Γ Ω' v_l τ_c)
     (hal : Value.AllLive Γ (.shrBorrow ℓ [] β τ_c)) :
     Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
   apply wf_consAnon_shrBorrow_existing hwf hal
   exact ⟨π, π, α, v_l, v_l, hwr.read_written, hαβ,
-    PlaceEval.base rfl rfl, ⟨τ_l, hto_l, hss⟩⟩
+    PlaceEval.base rfl rfl, hrel⟩
 
 theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
@@ -611,6 +610,63 @@ theorem WellTyped.borrowPromiseCompat_read {Γ : LftCtx} {v : Value}
       exact ⟨τ_c, hto, BC.Compat.trans (BC.Compat.symm hcompat)
         (BC.Compat.symm (BC.Subtype.toCompat hsub))⟩
   | _ => simp_all
+
+theorem sharedLoan_read_after_write {Ω : Env} {i : Nat}
+    {v₀ out v_l : Value} {Pi : BC.PathElems}
+    {ℓ k : LoanId} {α β : Lifetime} {u : Value} {ρ : BC.Path}
+    (hlook : Ω.lookup i = some v₀)
+    (hwrite : Write v₀ Pi (.shrLoan ℓ α v_l) out)
+    (hread : EnvRead (Ω.update i out) ρ (.shrLoan k β u)) :
+    (∃ β₀ u₀, EnvRead Ω ρ (.shrLoan k β₀ u₀) ∧
+      ¬ BC.Path.IsPrefix ⟨i, Pi⟩ ρ) ∨
+    (ρ = ⟨i, Pi⟩ ∧ k = ℓ) ∨
+    (∃ Q, ρ = ⟨i, Pi ++ (.loan :: Q)⟩ ∧
+      Read v_l Q (.shrLoan k β u)) := by
+  obtain ⟨j, R⟩ := ρ
+  by_cases hj : j = i
+  · subst j
+    cases hread with
+    | base hlook' hread_out =>
+        rw [Env.lookup_update_self hlook] at hlook'
+        injection hlook' with hout
+        subst hout
+        rcases write_readI hwrite hread_out with
+          ⟨hdis, hread_old⟩ |
+          ⟨St, hR, hread_new⟩ |
+          ⟨St, hPi, hSt, mid, hread_mid, hwrite_mid⟩
+        · exact Or.inl ⟨β, u, EnvRead.base hlook hread_old,
+            fun hpre => hdis.1 hpre.2⟩
+        · subst hR
+          cases hread_new with
+          | base hQ he =>
+              subst hQ
+              injection he with hk hβ hu
+              subst hk; subst hβ; subst hu
+              exact Or.inr (Or.inl ⟨by simp, rfl⟩)
+          | shrLoan _ _ hr =>
+              simp_all
+          | _ => simp_all
+        · cases hwrite_mid with
+          | shrLoan hv hS hout hw =>
+              subst hv
+              injection hout with hk hβ hu
+              subst hk; subst hβ; subst hu
+              refine Or.inl ⟨_, _, EnvRead.base hlook hread_mid, ?_⟩
+              intro hpre
+              have holdpre : BC.Path.IsPrefix ⟨i, R⟩ ⟨i, Pi⟩ :=
+                ⟨rfl, ⟨St, hPi.symm⟩⟩
+              have heq := BC.Path.IsPrefix.antisymm hpre holdpre
+              have hprojs := congrArg BC.Path.projs heq
+              change Pi = R at hprojs
+              change Pi = R ++ St at hPi
+              rw [hprojs] at hPi
+              exact hSt (by simpa using hPi.symm)
+          | _ => simp_all
+  · cases hread with
+    | base hlook' hread_out =>
+        rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
+        exact Or.inl ⟨β, u, EnvRead.base hlook' hread_out,
+          fun hpre => hj hpre.1.symm⟩
 
 theorem Env.AllLive.of_envRead {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {v : Value}
@@ -1095,6 +1151,8 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hwt_l : WellTyped Γ v_l)
     (hvml_l : v_l.VmlTyped Γ)
     (hlinked_l : v_l.SharedBorrowLinked Γ Ω)
+    (hfreshΩ : Ω.FreshLoan ℓ)
+    (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : BC.PathElem.bot ∉ π.projs)
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
     Env.WellFormed Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
@@ -1145,6 +1203,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
             allLive := ?_
             mlUnique := ?_
             mbUnique := ?_
+            slUnique := ?_
             sbToSl := ?_
           }, hvml.sharedLoan_write
             (Place.base hfind hlook hpe) hvml_l
@@ -1598,13 +1657,90 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
                   hsub.mutBorrowUnique huniq_source
                 have hAB := huniq_target hA hB
                 rw [hρ, hρ', hAB]
-          · /- `sbToSl` is not preserved by every current Fresh retarget. An external shared
-               borrow may point with an empty projection to a shared-loan body containing a
-               mutable borrow. `Subtype-MutableBorrow` can shorten that body's lifetime while
-               leaving the external borrow annotation unchanged. Place evaluation then returns
-               the updated mutable borrow, which need not shared-subtype the old annotation
-               because that would require the reverse lifetime inequality. Virtual-bottom
-               transparency fixes bottom wrappers but not this structural update. -/
+          · intro ρ ρ' k β β' v v' hread hread'
+            have hread_a_env : EnvRead Ω ⟨i, Pi⟩ v_a :=
+              EnvRead.base hlook hread_a.toRead
+            have huniq_source : v_a.SharedLoanUnique := by
+              intro C D k₀ δ δ' u₀ u₁ hC hD
+              have hEC : EnvRead Ω ⟨i, Pi ++ C⟩
+                  (.shrLoan k₀ δ u₀) :=
+                EnvRead.base hlook (hread_a.toRead.append hC)
+              have hED : EnvRead Ω ⟨i, Pi ++ D⟩
+                  (.shrLoan k₀ δ' u₁) :=
+                EnvRead.base hlook (hread_a.toRead.append hD)
+              have heq := hwf.slUnique hEC hED
+              exact List.append_cancel_left
+                (congrArg BC.Path.projs heq)
+            have huniq_target : v_l.SharedLoanUnique :=
+              hsub.sharedLoanUnique huniq_source
+                hread_a_env.loanSet_subset
+            have loan_mem_set {ρ₀ : BC.Path} {k₀ : LoanId}
+                {δ : Lifetime} {u₀ : Value}
+                (hr : EnvRead Ω ρ₀ (.shrLoan k₀ δ u₀)) :
+                k₀ ∈ Ω.loanSet :=
+              hr.loanSet_subset (by simp [Value.loanSet, Value.loans])
+            have loan_mem {ρ₀ : BC.Path} {k₀ : LoanId}
+                {δ : Lifetime} {u₀ : Value}
+                (hr : EnvRead Ω ρ₀ (.shrLoan k₀ δ u₀)) :
+                k₀ ∈ Ω.loans :=
+              envRead_loanId_mem hr (by simp [Value.loans])
+            rcases sharedLoan_read_after_write hlook hwrite hread with
+              ⟨δ, u₀, hold, hnpre⟩ |
+              ⟨rfl, rfl⟩ |
+              ⟨Q, rfl, hnew⟩
+            · rcases sharedLoan_read_after_write hlook hwrite hread' with
+                ⟨δ', u₁, hold', hnpre'⟩ |
+                ⟨rfl, hk⟩ |
+                ⟨Q', rfl, hnew'⟩
+              · exact hwf.slUnique hold hold'
+              · cases hk
+                exact absurd (loan_mem hold) hfreshΩ
+              · rcases hsub.sharedLoanOriginOrFresh hnew' with
+                  ⟨Q₀, δ₀, w₀, hsource⟩ | hfresh
+                · have hsource_env : EnvRead Ω ⟨i, Pi ++ Q₀⟩
+                      (.shrLoan k δ₀ w₀) :=
+                      EnvRead.base hlook (hread_a.toRead.append hsource)
+                  have heq := hwf.slUnique hold hsource_env
+                  exfalso
+                  apply hnpre
+                  rw [← heq]
+                  exact ⟨rfl, ⟨Q₀, rfl⟩⟩
+                · exact absurd (loan_mem_set hold) hfresh
+            · rcases sharedLoan_read_after_write hlook hwrite hread' with
+                ⟨δ', u₁, hold', hnpre'⟩ |
+                ⟨rfl, hk⟩ |
+                ⟨Q', rfl, hnew'⟩
+              · exact absurd (loan_mem hold') hfreshΩ
+              · cases hk
+                rfl
+              · exact absurd
+                  (Read.sharedLoan_mem_loanSet hnew') hfreshValue
+            · rcases sharedLoan_read_after_write hlook hwrite hread' with
+                ⟨δ', u₁, hold', hnpre'⟩ |
+                ⟨rfl, hk⟩ |
+                ⟨Q', rfl, hnew'⟩
+              · rcases hsub.sharedLoanOriginOrFresh hnew with
+                  ⟨Q₀, δ₀, w₀, hsource⟩ | hfresh
+                · have hsource_env : EnvRead Ω ⟨i, Pi ++ Q₀⟩
+                      (.shrLoan k δ₀ w₀) :=
+                      EnvRead.base hlook (hread_a.toRead.append hsource)
+                  have heq := hwf.slUnique hold' hsource_env
+                  exfalso
+                  apply hnpre'
+                  rw [← heq]
+                  exact ⟨rfl, ⟨Q₀, rfl⟩⟩
+                · exact absurd (loan_mem_set hold') hfresh
+              · cases hk
+                exact absurd
+                  (Read.sharedLoan_mem_loanSet hnew) hfreshValue
+              · have hQQ := huniq_target hnew hnew'
+                rw [hQQ]
+          · /- Intentionally deferred: `sbToSl` is not preserved by every current Fresh
+               retarget. If an external shared borrow points into a shared-loan body containing
+               `MB k α τ_p v`, `Subtype.mutBorrow` may replace it with `MB k β τ'_p v'` under
+               `α ≥ β` while leaving the external borrow's old BC annotation unchanged.
+               `SharedSubtypeVT.mutBorrow` would then require `β ≥ α`. Direct shared-loan
+               lookup finds the updated body but cannot recover the original lifetime. -/
             sorry
 
 end BorrowCheck.LLBCA

@@ -4,6 +4,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-
 set_option maxRecDepth 10000 in
 set_option maxHeartbeats 1000000 in
 mutual
@@ -43,7 +44,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               hto_cur hal.2.2 halσ.2.2
               (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
           exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl hpe, hrel, hal_a⟩
-      | _ => simp_all
+      | _ => simp_all [BC.Literal.Val.toType]
   | shrBorrow hv ht hle hcur =>
       subst hv; subst ht
       cases hacc with
@@ -263,13 +264,220 @@ decreasing_by
   all_goals decreasing_tactic
 
 end
+-/
+
+theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
+    {ρ : BC.Path} {v : Value} {τ : BC.Value}
+    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hto : ToBC v τ) :
+    SharedSubtypeVT Γ Ω v τ := by
+  induction hto generalizing ρ with
+  | lit hv hτ => exact .lit hv rfl hτ
+  | pair hv hτ hto₁ hto₂ ih₁ ih₂ =>
+      subst hv; subst hτ
+      exact .pair rfl rfl
+        (ih₁ (hread.append (Read.fieldFst rfl rfl (Read.base rfl rfl))))
+        (ih₂ (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))))
+  | mutLoan hv hτ =>
+      subst hv; subst hτ
+      exact .mutLoan rfl rfl (BC.LftLe.refl rfl)
+        (BC.SharedSubtype.refl rfl)
+  | mutBorrow hv hto_c hτ ih =>
+      subst hv; subst hτ
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) BC.Compat.refl
+        (ih (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))))
+  | virtualMutLoan hv hτ =>
+      subst hv; subst hτ
+      exact .virtualMutLoan rfl rfl (BC.LftLe.refl rfl)
+        (BC.SharedSubtype.refl rfl)
+  | shrLoan hv hto_inner hτ ih =>
+      subst hv; subst hτ
+      exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
+        (ih (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))))
+  | shrBorrow hv hτ =>
+      subst hv; subst hτ
+      obtain ⟨π_l, π', β, v_l, v_a, hEl, hd, hle, hpe, hrel⟩ :=
+        hwf.sbToSl hread
+      exact .shrBorrow rfl rfl hEl hpe hrel hle
+  | box hv hto_inner hτ ih =>
+      subst hv; subst hτ
+      exact .box rfl rfl
+        (ih (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))))
+  | bot hv hτ =>
+      subst hv; subst hτ
+      exact .bot rfl rfl BC.Compat.refl
+
+theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormed Γ Ω)
+    {σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
+    (hacc : BC.Access σ P .immut τ Pi) (v : Value)
+    (hrel : SharedSubtypeVT Γ Ω v σ) :
+    ∀ (pre ρ : BC.Path),
+      Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
+    ∃ v_a π',
+      PlaceEval Ω pre v P .immut v_a π' ∧
+      SharedSubtypeVT Γ Ω v_a τ ∧ Value.AllLive Γ v_a := by
+  intro pre ρ hal halσ hread
+  have hwhole := hrel
+  induction hrel generalizing P τ Pi pre ρ with
+  | @lit _ _ _ _ lv _ hv hσ hty =>
+      subst_vars
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            SharedSubtypeVT.lit rfl rfl rfl, hal⟩
+      | _ => simp_all [BC.Literal.Val.toType]
+  | pair hv hσ h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .pair rfl rfl h₁ h₂, hal⟩
+      | fieldFst hv hP hPi hinner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            ih₁ hwf hinner (pre ++ [BC.PathElem.fst]) _
+              hal.1 halσ.1
+              (hread.append (Read.fieldFst rfl rfl (Read.base rfl rfl))) h₁
+          exact ⟨v_a, π', PlaceEval.fieldFst rfl rfl hpe, hrel, hal_a⟩
+      | fieldSnd hv hP hPi hinner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            ih₂ hwf hinner (pre ++ [BC.PathElem.snd]) _
+              hal.2 halσ.2
+              (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))) h₂
+          exact ⟨v_a, π', PlaceEval.fieldSnd rfl rfl hpe, hrel, hal_a⟩
+      | _ => simp_all
+  | mutBorrow hv hσ hle hc hcur ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .mutBorrow rfl rfl hle hc hcur, hal⟩
+      | derefMutBorrow hv hP hPi hinner =>
+          injection hv with e₁ e₂ e₃
+          subst e₁; subst e₂; subst e₃; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            ih hwf hinner (pre ++ [BC.PathElem.deref]) _ hal.2.2 halσ.2.2
+              (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))) hcur
+          exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl hpe, hrel, hal_a⟩
+      | _ => simp_all
+  | shrBorrow hv hσ hEl hpe hinner hle ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .shrBorrow rfl rfl hEl hpe hinner hle, hal⟩
+      | derefSharedBorrow hv hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          obtain ⟨ρ_a, hreal⟩ := hpe.envRead_output
+            (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          obtain ⟨v_a, π', hpe', hrel, hal_a⟩ :=
+            ih hwf hacc_inner _ ρ_a (hwf.allLive_read hreal) halσ.2 hreal hinner
+          exact ⟨v_a, π',
+            PlaceEval.derefShrBorrow rfl hEl rfl (hpe.then hpe'),
+            hrel, hal_a⟩
+      | _ => simp_all
+  | shrLoan hv hσ hle hinner ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .shrLoan rfl rfl hle hinner, hal⟩
+      | enterSharedLoan hv hk hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            ih hwf hacc_inner (pre ++ [BC.PathElem.loan]) _ hal.2 halσ.2
+              (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hinner
+          exact ⟨v_a, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
+            hrel, hal_a⟩
+      | _ => simp_all
+  | box hv hσ hinner ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, .box rfl rfl hinner, hal⟩
+      | derefBox hv hP hPi hacc_inner =>
+          injection hv with e
+          subst e; subst hP; subst hPi
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            ih hwf hacc_inner (pre ++ [BC.PathElem.deref]) _ hal halσ
+              (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))) hinner
+          exact ⟨v_a, π', PlaceEval.derefBox rfl rfl hpe, hrel, hal_a⟩
+      | _ => simp_all
+  | botSkip hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf hacc (pre ++ [BC.PathElem.bot]) _ hal halσ
+          (hread.append (Read.bot rfl rfl (Read.base rfl rfl))) hinner
+      exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
+  | shrLoanLeft hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf hacc (pre ++ [BC.PathElem.loan]) _ hal.2 halσ
+          (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hinner
+      exact ⟨v_a, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
+        hrel, hal_a⟩
+  | mutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanLeft hv hd hinner ih =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | shrLoanDeadRight hσ hd hinner ih =>
+      subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl,
+            .shrLoanDeadRight rfl hd hinner, hal⟩
+      | enterSharedLoan hv hk hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          exact ih hwf hacc_inner pre ρ hal halσ.2 hread hinner
+      | _ => simp_all
+  | _ =>
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | _ => simp_all
+
+theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormed Γ Ω)
+    {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
+    (hacc : BC.Access σ P k τ Pi) (v : Value)
+    (P₀ : BC.Projs) (_hP₀ : P = P₀) (τ₀ : BC.Value) (_hτ₀ : τ = τ₀) :
+    k = .immut → ∀ (pre ρ : BC.Path), ToBC v σ →
+      Value.AllLive Γ v → EnvRead Ω ρ v →
+    ∃ v_a π',
+      PlaceEval Ω pre v P .immut v_a π' ∧
+      SharedSubtypeVT Γ Ω v_a τ ∧ Value.AllLive Γ v_a := by
+  intro hk pre ρ hto hal hread
+  subst k
+  exact placeEval_shared_subtype hwf hacc v
+    (hwf.sharedSubtype_refl hread hto) pre ρ hal
+    (toBC_allLive hal hto) hread
 
 theorem access_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormed Γ Ω)
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Ω p .immut v π' ∧ SharedSubtypeVT Γ v τ ∧
+      Place Ω p .immut v π' ∧ SharedSubtypeVT Γ Ω v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllLive Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -353,6 +561,17 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
 
+theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : BC.Path}
+    {v : Value} {τ : BC.Value}
+    (h : Place Ω p .immut (.bot (some v) τ) π) :
+    Place Ω p .immut v (π ++ [BC.PathElem.bot]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact Place.base hfind hlook
+        (hpe.then_empty
+          (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
+
+/-
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
@@ -440,5 +659,89 @@ theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | _ => simp_all
 termination_by sizeOf v
 decreasing_by all_goals decreasing_tactic
+-/
+
+theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
+    (hwf : Env.WellFormed Γ Ω)
+    (hpl : Place Ω p .immut v π)
+    (hrel : SharedSubtypeVT Γ Ω v (.shrBorrow β τ))
+    (hal : Value.AllLive Γ v) :
+    ∃ ℓ P α τ_b π_b ρ_b π_l π_a γ v_l v_a,
+      Place Ω p .immut (.shrBorrow ℓ P α τ_b) π_b ∧
+      EnvRead Ω ρ_b (.shrBorrow ℓ P α τ_b) ∧
+      EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
+      BC.Path.Disjoint π_l ρ_b ∧ BC.LftGe Γ γ β ∧
+      PlaceEval Ω π_l v_l P .immut v_a π_a ∧
+      SharedSubtypeVT Γ Ω v_a τ := by
+  generalize htarget : BC.Value.shrBorrow β τ = target at hrel
+  induction hrel generalizing p π with
+  | shrBorrow hv hτ hEl hpe hinner hle ih =>
+      subst hv
+      injection (htarget.trans hτ) with hβ hτ'
+      subst hβ; subst hτ'
+      obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
+      obtain ⟨π_l₀, π_a₀, γ₀, v_l₀, v_a₀, hEl₀, hd₀, hle₀,
+          hpe₀, hrel₀⟩ := hwf.sbToSl hread_b
+      have hpath := hwf.slUnique hEl₀ hEl
+      subst hpath
+      exact ⟨_, _, _, _, π, ρ_b, _, _, _, _, _, hpl, hread_b,
+        hEl, hd₀, hle, hpe, hinner⟩
+  | botSkip hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_virtualBottom hal htarget
+  | shrLoanLeft hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_sharedLoan hal.2 htarget
+  | mutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanLeft hv hd hinner ih =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | _ => simp_all [BC.Literal.Val.toType]
+
+theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
+    (hwf : Env.WellFormed Γ Ω)
+    (hpl : Place Ω p .immut v π)
+    (hrel : SharedSubtypeVT Γ Ω v (.shrLoan β τ))
+    (hal : Value.AllLive Γ v)
+    (halτ : BC.Value.AllLive Γ (.shrLoan β τ)) :
+    ∃ ℓ α v_l π_l ρ_l,
+      Place Ω p .immut (.shrLoan ℓ α v_l) π_l ∧
+      BC.LftGe Γ α β ∧ SharedSubtypeVT Γ Ω v_l τ ∧
+      EnvRead Ω ρ_l (.shrLoan ℓ α v_l) := by
+  generalize htarget : BC.Value.shrLoan β τ = target at hrel
+  induction hrel generalizing p π with
+  | shrLoan hv hτ hle hinner ih =>
+      subst hv
+      injection (htarget.trans hτ) with hβ hτ'
+      subst hβ; subst hτ'
+      obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
+      exact ⟨_, _, _, π, ρ_l, hpl, hle, hinner, hread_l⟩
+  | botSkip hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_virtualBottom hal halτ htarget
+  | shrLoanLeft hv hinner ih =>
+      subst hv
+      exact ih hwf hpl.enter_output_sharedLoan hal.2 halτ htarget
+  | mutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanLeft hv hd hinner ih =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | shrLoanDeadRight hτ hd hinner ih =>
+      injection (htarget.trans hτ) with hβ hτ'
+      subst hβ; subst hτ'
+      exact absurd halτ.1 (lftDead_not_live hwf.lftWf hd)
+  | _ => simp_all [BC.Literal.Val.toType]
 
 end BorrowCheck.LLBCA

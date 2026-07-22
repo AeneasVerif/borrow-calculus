@@ -159,11 +159,12 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · exact hvml.move_relocate hpl hwl
   · exact hanon.write_place hpl hwl
 
-theorem Copy.loans_subset {v v' : Value} (h : Copy v v') :
+theorem Copy.loans_subset {Γ : LftCtx} {Ω : Env} {v v' : Value}
+    (h : Copy Γ Ω v v') :
     v'.loanSet ⊆ v.loanSet := by
   induction h with
   | lit hv hv' => subst hv; subst hv'; exact Finset.Subset.rfl
-  | shrBorrow hv hv' => subst hv; subst hv'; exact Finset.Subset.rfl
+  | shrBorrow hv hv' _ _ _ _ => subst hv; subst hv'; exact Finset.Subset.rfl
   | pair hv hv' _ _ ih₁ ih₂ =>
       subst hv; subst hv'
       rw [Value.loanSet_pair, Value.loanSet_pair]
@@ -173,6 +174,9 @@ theorem Copy.loans_subset {v v' : Value} (h : Copy v v') :
       exact Finset.Subset.trans ih (by
         rw [Value.loanSet_shrLoan]
         exact Finset.subset_insert _ _)
+  | botSkip hv _ ih =>
+      subst hv
+      exact ih
 
 theorem PlaceEval.envRead_output {Ω : Env} {π π' ρ : BC.Path} {v v' : Value}
     {P : Projs} {k : Capa}
@@ -259,12 +263,6 @@ theorem consAnon_shrBorrow_read {Ω : Env} {ℓ : LoanId} {P : Projs}
       rw [consAnon_envRead_succ] at h
       exact Or.inr ⟨⟨i, Q⟩, rfl, h⟩
 
-theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
-    (h : SharedSubtypeVT Γ v τ) (h' : BC.SharedSubtype Γ τ τ') :
-    SharedSubtypeVT Γ v τ' := by
-  obtain ⟨σ, hto, hsub⟩ := h
-  exact ⟨σ, hto, BC.SharedSubtype.trans hsub h'⟩
-
 theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
@@ -272,7 +270,7 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
     (hmatch : ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
-      SharedSubtypeVT Γ v' τ) :
+      SharedSubtypeVT Γ Ω v' τ) :
     Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ P α τ) Ω) := by
   refine
     { lftWf := hwf.lftWf
@@ -283,6 +281,7 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
       allLive := ?_
       mlUnique := ?_
       mbUnique := ?_
+      slUnique := ?_
       sbToSl := ?_ }
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
@@ -332,6 +331,15 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
         have heq := hwf.mbUnique hread hread'
         subst heq
         rfl
+  · intro π π' k α α' v v' hr hr'
+    rcases consAnon_shrBorrow_read hr with ⟨_, hv⟩ | ⟨ρ, hρ, hread⟩
+    · simp at hv
+    · rcases consAnon_shrBorrow_read hr' with ⟨_, hv⟩ | ⟨ρ', hρ', hread'⟩
+      · simp at hv
+      · subst hρ; subst hρ'
+        have heq := hwf.slUnique hread hread'
+        subst heq
+        rfl
   · intro π_b k Q β σ hread
     rcases consAnon_shrBorrow_read hread with ⟨hπ, hv⟩ | ⟨ρ, hρ, hr⟩
     · subst hπ
@@ -345,7 +353,7 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
       exact ⟨⟨π_l.pos + 1, π_l.projs⟩, shiftPath π', γ, v_l, v',
         (consAnon_envRead_succ (v := .shrBorrow k Q β σ)).mpr hEl,
         by simp [BC.Path.Disjoint, BC.Path.IsPrefix],
-        hle, hpe', hsub⟩
+        hle, hpe', hsub.consAnon (.shrBorrow k Q β σ)⟩
     · subst hρ
       obtain ⟨π_l, π', γ, v_l, v', hEl, hd, hle, hpe, hsub⟩ :=
         hwf.sbToSl hr
@@ -355,7 +363,8 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
         simpa [shiftPath] using hpe.consAnon (v₀ := .shrBorrow ℓ P α τ)
       exact ⟨⟨π_l.pos + 1, π_l.projs⟩, shiftPath π', γ, v_l, v',
         (consAnon_envRead_succ (v := .shrBorrow ℓ P α τ)).mpr hEl,
-        (Path.disjoint_succ).mpr hd, hle, hpe', hsub⟩
+        (Path.disjoint_succ).mpr hd, hle, hpe',
+        hsub.consAnon (.shrBorrow ℓ P α τ)⟩
 
 inductive Value.CopyShape : Value → Prop where
   | lit : ∀ {lv : Literal}, CopyShape (.lit lv)
@@ -369,7 +378,7 @@ def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
     ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
-      SharedSubtypeVT Γ v' τ
+      SharedSubtypeVT Γ Ω v' τ
 
 theorem Value.SharedBorrowLinked.consAnon {Γ : LftCtx} {Ω : Env} {v v₀ : Value}
     (h : v.SharedBorrowLinked Γ Ω) :
@@ -378,7 +387,52 @@ theorem Value.SharedBorrowLinked.consAnon {Γ : LftCtx} {Ω : Env} {v v₀ : Val
   obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ := h hread
   exact ⟨⟨π_l.pos + 1, π_l.projs⟩, shiftPath π', β, v_l, v',
     (consAnon_envRead_succ (v := v₀)).mpr hEl, hle,
-    by simpa [shiftPath] using hpe.consAnon (v₀ := v₀), hsub⟩
+    by simpa [shiftPath] using hpe.consAnon (v₀ := v₀), hsub.consAnon v₀⟩
+
+theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
+    {v : Value} {τ : BC.Value}
+    (hto : ToBC v τ) (hlinked : v.SharedBorrowLinked Γ Ω) :
+    SharedSubtypeVT Γ Ω v τ := by
+  induction hto with
+  | lit hv hτ => exact .lit hv rfl hτ
+  | pair hv hτ _ _ ih₁ ih₂ =>
+      subst hv; subst hτ
+      exact .pair rfl rfl
+        (ih₁ (by
+          intro Q ℓ P α τ hr
+          exact hlinked (Read.fieldFst rfl rfl hr)))
+        (ih₂ (by
+          intro Q ℓ P α τ hr
+          exact hlinked (Read.fieldSnd rfl rfl hr)))
+  | mutLoan hv hτ =>
+      exact .mutLoan hv hτ (BC.LftLe.refl rfl)
+        (BC.SharedSubtype.refl rfl)
+  | mutBorrow hv _ hτ ih =>
+      subst hv; subst hτ
+      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) BC.Compat.refl
+        (ih (by
+          intro Q ℓ P α τ hr
+          exact hlinked (Read.derefMutBorrow rfl rfl hr)))
+  | virtualMutLoan hv hτ =>
+      exact .virtualMutLoan hv hτ (BC.LftLe.refl rfl)
+        (BC.SharedSubtype.refl rfl)
+  | shrLoan hv _ hτ ih =>
+      subst hv; subst hτ
+      exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
+        (ih (by
+          intro Q ℓ P α τ hr
+          exact hlinked (Read.shrLoan rfl rfl hr)))
+  | shrBorrow hv hτ =>
+      subst hv; subst hτ
+      obtain ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩ :=
+        hlinked (Read.base rfl rfl)
+      exact .shrBorrow rfl rfl hEl hpe hrel hle
+  | box hv _ hτ ih =>
+      subst hv; subst hτ
+      exact .box rfl rfl (ih (by
+        intro Q ℓ P α τ hr
+        exact hlinked (Read.derefBox rfl rfl hr)))
+  | bot hv hτ => exact .bot hv hτ BC.Compat.refl
 
 theorem WellTyped.pair_inv {Γ : LftCtx} {v₁ v₂ : Value}
     (h : WellTyped Γ (.pair v₁ v₂)) : WellTyped Γ v₁ ∧ WellTyped Γ v₂ := by
@@ -482,7 +536,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v) (hal : Value.AllLive Γ v)
     (hvalid : v.loanSet ⊆ Λ) (hty : HasType Γ v τ) (hcp : BC.Copy τ τ')
     (hal' : BCValueAllLive Γ τ') :
-    ∃ v' v_c, Copy v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
+    ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
       v_c.NoVml ∧ WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   induction hcp generalizing Λ v ρ with
@@ -500,8 +554,13 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
       obtain ⟨ℓ, P, α, τ, hv, hle, hss⟩ :=
         hasType_shrBorrow_shape hwf.lftWf hal hty
       subst hv
-      exact ⟨.shrBorrow ℓ P α τ, .shrBorrow ℓ P β τ_b,
-        Copy.shrBorrow rfl rfl, Subtype.shrBorrow rfl rfl hle hss,
+      obtain ⟨π_l, π', γ, v_l, v_a, hEl, hd, hle_l, hpe, hrel⟩ :=
+        hwf.sbToSl hread
+      have hrel' := hrel.trans hss
+      exact ⟨.shrBorrow ℓ P β τ_b, .shrBorrow ℓ P β τ_b,
+        Copy.shrBorrow rfl rfl hEl hpe hrel'
+          (BC.LftLe.trans hle hle_l),
+        Subtype.refl rfl,
         ToBC.shrBorrow rfl rfl, Value.NoVml.shrBorrow, WellTyped.shrBorrow rfl, hal',
         .shrBorrow, Value.SharedBorrowLinked.shrBorrow_of_read hwf hread hle hss⟩
   | pair he he' hcp₁ hcp₂ ih₁ ih₂ =>
@@ -572,13 +631,14 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
 
+/-
 theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {Λ : Finset LoanId} {v : Value} {σ τ τ' : BC.Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
     (hal : Value.AllLive Γ v) (hvalid : v.loanSet ⊆ Λ)
     (hto : ToBC v σ) (hss : BC.SharedSubtype Γ σ τ)
     (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
-    ∃ v' v_c, Copy v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
+    ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
       v_c.NoVml ∧ WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   induction hss generalizing Λ v ρ τ' with
@@ -598,9 +658,13 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
           subst hv
           obtain ⟨ℓ, P, hveq⟩ := toBC_shrBorrow_inv hto
           subst hveq
+          obtain ⟨π_l, π', γ, v_l, v_a, hEl, hd, hle_l, hpe, hrel⟩ :=
+            hwf.sbToSl hread
+          have hrel' := hrel.trans hinner
           exact ⟨.shrBorrow ℓ P _ _, .shrBorrow ℓ P _ _,
-            Copy.shrBorrow rfl rfl,
-            Subtype.shrBorrow rfl rfl hle hinner,
+            Copy.shrBorrow rfl rfl hEl hpe hrel'
+              (BC.LftLe.trans hle hle_l),
+            Subtype.refl rfl,
             ToBC.shrBorrow rfl rfl, Value.NoVml.shrBorrow,
             WellTyped.shrBorrow rfl, halτ, .shrBorrow,
             Value.SharedBorrowLinked.shrBorrow_of_read hwf hread hle hinner⟩
@@ -724,6 +788,155 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
       subst hv; subst htarget
       exact absurd halτ.1 (lftDead_not_live hwf.lftWf hdead)
 
+-/
+
+theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
+    {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
+    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hal : Value.AllLive Γ v) (hvalid : v.loanSet ⊆ Λ)
+    (hrel : SharedSubtypeVT Γ Ω v τ)
+    (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
+    ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
+      v_c.NoVml ∧ WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧
+      v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
+  induction hrel generalizing Λ ρ τ' with
+  | @lit _ _ _ _ lv _ hv hτ hty =>
+      subst_vars
+      cases hcp with
+      | lit hs ht =>
+          subst ht
+          exact ⟨_, _, Copy.lit rfl rfl, Subtype.refl rfl,
+            ToBC.lit rfl hs.symm, Value.NoVml.lit, WellTyped.lit rfl,
+            trivial, .lit, by
+              intro Q k P α σ hr
+              exact (Read.loanFree_ne_shrBorrow
+                (by simp [Value.loans]) hr).elim⟩
+      | _ => simp_all [BC.Literal.Val.toType]
+  | @pair _ _ _ _ v₁ v₂ τ₁ τ₂ hv hτ h₁ h₂ ih₁ ih₂ =>
+      subst_vars
+      cases hcp with
+      | pair hs ht hc₁ hc₂ =>
+          injection hs with e₁ e₂
+          subst e₁; subst e₂; subst ht
+          have hr₁ := hread.append (Read.fieldFst rfl rfl (Read.base rfl rfl))
+          have hr₂ := hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))
+          have hv₁ : v₁.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_pair]
+            exact Finset.mem_union.mpr (Or.inl hk)
+          obtain ⟨v'₁, v_c₁, hcopy₁, hsub₁, hto₁, hnv₁, hwt₁,
+              hal₁, hshape₁, hlink₁⟩ :=
+            ih₁ hwf hr₁ hal.1 hv₁ halτ.1 hc₁
+          have hv₂ : v₂.loanSet ⊆ Λ ∪ v_c₁.loanSet := by
+            intro k hk
+            apply Finset.mem_union.mpr
+            left
+            apply hvalid
+            rw [Value.loanSet_pair]
+            exact Finset.mem_union.mpr (Or.inr hk)
+          obtain ⟨v'₂, v_c₂, hcopy₂, hsub₂, hto₂, hnv₂, hwt₂,
+              hal₂, hshape₂, hlink₂⟩ :=
+            ih₂ hwf hr₂ hal.2 hv₂ halτ.2 hc₂
+          exact ⟨.pair v'₁ v'₂, .pair v_c₁ v_c₂,
+            Copy.pair rfl rfl hcopy₁ hcopy₂,
+            Subtype.pair rfl rfl hsub₁ hsub₂,
+            ToBC.pair rfl rfl hto₁ hto₂, hnv₁.pair hnv₂,
+            WellTyped.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
+            .pair hshape₁ hshape₂, by
+              intro Q k P α σ hr
+              cases hr with
+              | fieldFst he _ hr =>
+                  injection he with e₁ e₂
+                  subst e₁; subst e₂
+                  exact hlink₁ hr
+              | fieldSnd he _ hr =>
+                  injection he with e₁ e₂
+                  subst e₁; subst e₂
+                  exact hlink₂ hr
+              | _ => simp_all⟩
+      | _ => simp_all
+  | shrBorrow hv hτ hEl hpe hinner hle ih =>
+      subst_vars
+      cases hcp with
+      | shrBorrow hs ht =>
+          injection hs with e₁ e₂
+          subst e₁; subst e₂; subst ht
+          exact ⟨_, _, Copy.shrBorrow rfl rfl hEl hpe hinner hle,
+            Subtype.refl rfl, ToBC.shrBorrow rfl rfl,
+            Value.NoVml.shrBorrow, WellTyped.shrBorrow rfl, halτ,
+            .shrBorrow, by
+              intro Q k R γ σ hr
+              cases hr with
+              | base hQ he =>
+                  subst hQ
+                  injection he with e₁ e₂ e₃ e₄
+                  subst e₁; subst e₂; subst e₃; subst e₄
+                  exact ⟨_, _, _, _, _, hEl, hle, hpe, hinner⟩
+              | _ => simp_all⟩
+      | _ => simp_all
+  | @shrLoan _ _ _ _ _ _ _ v_inner _ hv hτ hle hinner ih =>
+      subst_vars
+      cases hcp with
+      | shrLoan hs hc =>
+          injection hs with e₁ e₂
+          subst e₁; subst e₂
+          have hr := hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+          have hvi : v_inner.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_shrLoan]
+            exact Finset.mem_insert.mpr (Or.inr hk)
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            ih hwf hr hal.2 hvi halτ.2 hc
+          exact ⟨v', v_c, Copy.shrLoan rfl hcopy, hsub, hto_c,
+            hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | botSkip hv hinner ih =>
+      subst_vars
+      have hr := hread.append (Read.bot rfl rfl (Read.base rfl rfl))
+      obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+          hshape, hlinked⟩ :=
+        ih hwf hr hal hvalid halτ hcp
+      exact ⟨v', v_c, Copy.botSkip rfl hcopy, hsub, hto_c,
+        hnv, hwt, halc, hshape, hlinked⟩
+  | @shrLoanLeft _ _ _ _ _ _ v_inner hv hinner ih =>
+      subst_vars
+      have hr := hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+      have hvi : v_inner.loanSet ⊆ Λ := by
+        intro k hk
+        apply hvalid
+        rw [Value.loanSet_shrLoan]
+        exact Finset.mem_insert.mpr (Or.inr hk)
+      obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+          hshape, hlinked⟩ :=
+        ih hwf hr hal.2 hvi halτ hcp
+      exact ⟨v', v_c, Copy.shrLoan rfl hcopy, hsub, hto_c,
+        hnv, hwt, halc, hshape, hlinked⟩
+  | mutLoanDeadLeft hv hd hs =>
+      subst_vars
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | shrLoanDeadRight hτ hd hinner ih =>
+      subst_vars
+      cases hcp with
+      | shrLoan hs hc =>
+          injection hs with e₁ e₂
+          subst e₁; subst e₂
+          exact ih hwf hread hal hvalid halτ.2 hc
+      | _ => simp_all
+  | virtualMutLoanLeft hv hd hinner ih =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | _ =>
+      subst_vars
+      exfalso
+      simpa [BC.Value.isCopyable] using
+        BC.Copy.implies_isCopyable _ _ hcp
+
 theorem placeEval_prefix_of_read {Ω : Env} {pre π' : BC.Path}
     {v v_a out : Value} {P₀ P : Projs}
     (hread : Read v (P₀.map projToPathElem) v_a)
@@ -827,6 +1040,7 @@ set_option maxRecDepth 10000 in
 set_option maxHeartbeats 1000000 in
 mutual
 
+/-
 theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
     {σ₀ σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
@@ -837,7 +1051,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
       Value.AllLive Γ v → BC.Value.AllLive Γ σ →
       EnvRead Ω ρ v →
     ∃ v_a v' v_c π',
-      PlaceEval Ω pre v P .immut v_a π' ∧ Copy v_a v' ∧
+      PlaceEval Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
       Subtype Γ Ω.loanSet v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
       WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
       v_c.SharedBorrowLinked Γ Ω := by
@@ -1004,6 +1218,305 @@ decreasing_by
   all_goals subst_vars
   all_goals decreasing_tactic
 
+-/
+
+theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormed Γ Ω)
+    {Λ : Finset LoanId} {σ : BC.Value} {P : BC.Projs}
+    {τ : BC.Value} {Pi : BC.PathElems}
+    (hacc : BC.Access σ P .immut τ Pi) (v : Value)
+    (hrel : SharedSubtypeVT Γ Ω v σ)
+    (hΩΛ : Ω.loanSet ⊆ Λ)
+    (hvalid : v.loanSet ⊆ Λ) :
+    ∀ {τ' : BC.Value}, BC.Copy τ τ' →
+    ∀ (pre ρ : BC.Path),
+      Value.AllLive Γ v → BC.Value.AllLive Γ σ →
+      EnvRead Ω ρ v →
+    ∃ v_a v' v_c π',
+      PlaceEval Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
+      Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
+      WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
+      v_c.SharedBorrowLinked Γ Ω := by
+  intro τ' hcp pre ρ hal halσ hread
+  induction hrel generalizing Λ P τ Pi pre ρ τ' with
+  | @lit _ _ _ _ lv _ hv hσ hty =>
+      subst_vars
+      have hto : ToBC (.lit lv) lv.toType := ToBC.lit rfl rfl
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_toBC hwf hread hal hvalid
+              ⟨_, hto, BC.Subtype.refl rfl⟩ hcp
+              (bcCopy_allLive hcp halσ)
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all [BC.Literal.Val.toType]
+  | @pair _ _ _ _ v₁ v₂ τ₁ τ₂ hv hσ h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_shared hwf hread hal hvalid
+              (SharedSubtypeVT.pair rfl rfl h₁ h₂) halσ hcp
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+          /-
+          subst hP; subst hτ; subst hPi
+          cases hcp with
+          | pair hs ht hc₁ hc₂ =>
+              injection hs with e₁ e₂
+              subst e₁; subst e₂; subst ht
+              have hr₁ := hread.append (Read.fieldFst rfl rfl (Read.base rfl rfl))
+              have hr₂ := hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))
+              have hv₁ : v₁.loanSet ⊆ Λ := by
+                intro k hk
+                exact hvalid (by
+                  rw [Value.loanSet_pair]
+                  exact Finset.mem_union.mpr (Or.inl hk))
+              obtain ⟨v_a₁, v'₁, v_c₁, π₁, hpe₁, hcopy₁, hsub₁, hto₁, hnv₁,
+                  hwt₁, hal₁, hshape₁, hlink₁⟩ :=
+                ih₁ hwf (BC.Access.base rfl rfl rfl) hΩΛ hv₁ hc₁
+                  pre _ hal.1 halσ.1 hr₁
+              have hva₁ : v_a₁ = v₁ := by
+                cases hpe₁ <;> simp_all
+              subst v_a₁
+              have hv₂ : v₂.loanSet ⊆ Λ ∪ v_c₁.loanSet := by
+                intro k hk
+                exact Finset.mem_union.mpr (Or.inl (hvalid (by
+                  rw [Value.loanSet_pair]
+                  exact Finset.mem_union.mpr (Or.inr hk))))
+              obtain ⟨v_a₂, v'₂, v_c₂, π₂, hpe₂, hcopy₂, hsub₂, hto₂, hnv₂,
+                  hwt₂, hal₂, hshape₂, hlink₂⟩ :=
+                ih₂ hwf (BC.Access.base rfl rfl rfl)
+                  (Finset.Subset.trans hΩΛ Finset.subset_union_left)
+                  hv₂ hc₂ pre _ hal.2 halσ.2 hr₂
+              have hva₂ : v_a₂ = v₂ := by
+                cases hpe₂ <;> simp_all
+              subst v_a₂
+              exact ⟨_, .pair v'₁ v'₂, .pair v_c₁ v_c₂, pre,
+                PlaceEval.base rfl rfl, Copy.pair rfl rfl hcopy₁ hcopy₂,
+                Subtype.pair rfl rfl hsub₁ hsub₂,
+                ToBC.pair rfl rfl hto₁ hto₂, hnv₁.pair hnv₂,
+                WellTyped.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
+                .pair hshape₁ hshape₂, by
+                  intro Q k R α σ hr
+                  cases hr with
+                  | fieldFst he _ hr =>
+                      injection he with e₁ e₂
+                      subst e₁; subst e₂
+                      exact hlink₁ hr
+                  | fieldSnd he _ hr =>
+                      injection he with e₁ e₂
+                      subst e₁; subst e₂
+                      exact hlink₂ hr
+                  | _ => simp_all⟩
+          | _ => simp_all
+          -/
+      | fieldFst hv hP hPi hinner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          have hv₁ : v₁.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_pair]
+            exact Finset.mem_union.mpr (Or.inl hk)
+          obtain ⟨v_a, v', v_c, π', hpe, hc, hs, hto_c, hnv, hwt,
+              halc, hshape, hlinked⟩ :=
+            ih₁ hwf hinner hΩΛ hv₁
+              hcp (pre ++ [BC.PathElem.fst]) _
+              hal.1 halσ.1
+              (hread.append (Read.fieldFst rfl rfl (Read.base rfl rfl)))
+          exact ⟨v_a, v', v_c, π', PlaceEval.fieldFst rfl rfl hpe,
+            hc, hs, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | fieldSnd hv hP hPi hinner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          have hv₂ : v₂.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_pair]
+            exact Finset.mem_union.mpr (Or.inr hk)
+          obtain ⟨v_a, v', v_c, π', hpe, hc, hs, hto_c, hnv, hwt,
+              halc, hshape, hlinked⟩ :=
+            ih₂ hwf hinner hΩΛ hv₂
+              hcp (pre ++ [BC.PathElem.snd]) _
+              hal.2 halσ.2
+              (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
+          exact ⟨v_a, v', v_c, π', PlaceEval.fieldSnd rfl rfl hpe,
+            hc, hs, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | @mutBorrow _ _ _ _ _ _ _ _ _ _ v_cur hv hσ hle hc hcur ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_shared hwf hread hal hvalid
+              (SharedSubtypeVT.mutBorrow rfl rfl hle hc hcur) halσ hcp
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | derefMutBorrow hv hP hPi hinner =>
+          injection hv with e₁ e₂ e₃
+          subst e₁; subst e₂; subst e₃; subst hP; subst hPi
+          have hvi : v_cur.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_mutBorrow]
+            exact Finset.mem_insert.mpr (Or.inr hk)
+          obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
+              hwt, halc, hshape, hlinked⟩ :=
+            ih hwf hinner hΩΛ hvi
+              hcp (pre ++ [BC.PathElem.deref]) _
+              hal.2.2 halσ.2.2
+              (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+          exact ⟨v_a, v', v_c, π', PlaceEval.derefMutBorrow rfl rfl hpe,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | shrBorrow hv hσ hEl hpe hinner hle ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_shared hwf hread hal hvalid
+              (SharedSubtypeVT.shrBorrow rfl rfl hEl hpe hinner hle)
+              halσ hcp
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | derefSharedBorrow hv hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          obtain ⟨ρ_a, hreal⟩ := hpe.envRead_output
+            (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          obtain ⟨v_a, v', v_c, π', hpe', hcopy, hsub, hto_c, hnv,
+              hwt, halc, hshape, hlinked⟩ :=
+            ih hwf hacc_inner hΩΛ
+              (Finset.Subset.trans hreal.loanSet_subset hΩΛ)
+              hcp _ ρ_a
+              (hwf.allLive_read hreal) halσ.2 hreal
+          exact ⟨v_a, v', v_c, π',
+            PlaceEval.derefShrBorrow rfl hEl rfl (hpe.then hpe'),
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | @shrLoan _ _ _ _ _ _ _ v_inner _ hv hσ hle hinner ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_shared hwf hread hal hvalid
+              (SharedSubtypeVT.shrLoan rfl rfl hle hinner) halσ hcp
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | enterSharedLoan hv hk hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          have hvi : v_inner.loanSet ⊆ Λ := by
+            intro k hk
+            apply hvalid
+            rw [Value.loanSet_shrLoan]
+            exact Finset.mem_insert.mpr (Or.inr hk)
+          obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
+              hwt, halc, hshape, hlinked⟩ :=
+            ih hwf hacc_inner hΩΛ hvi
+              hcp
+              (pre ++ [BC.PathElem.loan]) _ hal.2 halσ.2
+              (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          exact ⟨v_a, v', v_c, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | box hv hσ hinner ih =>
+      subst hv; subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
+              hshape, hlinked⟩ :=
+            copy_value_shared hwf hread hal hvalid
+              (SharedSubtypeVT.box rfl rfl hinner) halσ hcp
+          exact ⟨_, v', v_c, pre, PlaceEval.base rfl rfl,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | derefBox hv hP hPi hacc_inner =>
+          injection hv with e
+          subst e; subst hP; subst hPi
+          obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
+              hwt, halc, hshape, hlinked⟩ :=
+            ih hwf hacc_inner hΩΛ hvalid hcp
+              (pre ++ [BC.PathElem.deref]) _ hal halσ
+              (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl)))
+          exact ⟨v_a, v', v_c, π', PlaceEval.derefBox rfl rfl hpe,
+            hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+      | _ => simp_all
+  | botSkip hv hinner ih =>
+      subst hv
+      obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
+          hwt, halc, hshape, hlinked⟩ :=
+        ih hwf hacc hΩΛ hvalid hcp
+          (pre ++ [BC.PathElem.bot]) _ hal halσ
+          (hread.append (Read.bot rfl rfl (Read.base rfl rfl)))
+      exact ⟨v_a, v', v_c, π', PlaceEval.enterVirtualBottom rfl hpe,
+        hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+  | @shrLoanLeft _ _ _ _ _ _ v_inner hv hinner ih =>
+      subst hv
+      have hvi : v_inner.loanSet ⊆ Λ := by
+        intro k hk
+        apply hvalid
+        rw [Value.loanSet_shrLoan]
+        exact Finset.mem_insert.mpr (Or.inr hk)
+      obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
+          hwt, halc, hshape, hlinked⟩ :=
+        ih hwf hacc hΩΛ hvi
+          hcp (pre ++ [BC.PathElem.loan]) _ hal.2 halσ
+          (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+      exact ⟨v_a, v', v_c, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
+        hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+  | mutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | shrLoanDeadRight hσ hd hinner ih =>
+      subst hσ
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          cases hcp with
+          | shrLoan hs hc =>
+              injection hs with e₁ e₂
+              subst e₁; subst e₂
+              exact ih hwf (BC.Access.base rfl rfl rfl) hΩΛ hvalid
+                hc pre ρ hal halσ.2 hread
+          | _ => simp_all
+      | enterSharedLoan hv hk hP hPi hacc_inner =>
+          injection hv with e₁ e₂
+          subst e₁; subst e₂; subst hP; subst hPi
+          exact ih hwf hacc_inner hΩΛ hvalid hcp pre ρ hal halσ.2 hread
+      | _ => simp_all
+  | virtualMutLoanLeft hv hd hinner ih =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      subst hv
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | _ =>
+      subst_vars
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          have hc := BC.Copy.implies_isCopyable _ _ hcp
+          simp [BC.Value.isCopyable] at hc
+      | derefBox hv hP hPi hinner => simp_all
+      | derefMutBorrow hv hP hPi hinner => simp_all
+      | derefSharedBorrow hv hP hPi hinner => simp_all
+      | enterSharedLoan hv hk hP hPi hinner => simp_all
+      | fieldFst hv hP hPi hinner => simp_all
+      | fieldSnd hv hP hPi hinner => simp_all
+
 theorem placeEval_copy {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
@@ -1013,7 +1526,7 @@ theorem placeEval_copy {Γ : LftCtx} {Ω : Env}
     ∀ (pre ρ : BC.Path), ToBC v σ → v.toBC = σ →
       Value.AllLive Γ v → EnvRead Ω ρ v →
     ∃ v_a v' v_c π',
-      PlaceEval Ω pre v P .immut v_a π' ∧ Copy v_a v' ∧
+      PlaceEval Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
       Subtype Γ Ω.loanSet v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
       WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
       v_c.SharedBorrowLinked Γ Ω := by
@@ -1065,14 +1578,14 @@ theorem placeEval_copy {Γ : LftCtx} {Ω : Env}
       subst hveq
       obtain ⟨π_l, π_a, β, v_l, v_a, hEl, hdisj, hle, hpe_prefix, hrel⟩ :=
         hwf.sbToSl hread
-      obtain ⟨σ_a, hto_a, hss_a⟩ := hrel
       obtain ⟨ρ_a, hreal⟩ := hpe_prefix.envRead_output
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       have hal_a := hwf.allLive_read hreal
       obtain ⟨v_out, v', v_c, π', hpe_out, hcopy, hsub, hto_c, hnv, hwt,
           halc, hshape, hlinked⟩ :=
-        placeEval_copy_shared hwf hinner hss_a v_a hcp
-          π_a ρ_a hto_a hal_a hal.2 hreal
+        placeEval_copy_shared hwf hinner v_a hrel
+          Finset.Subset.rfl hreal.loanSet_subset hcp
+          π_a ρ_a hal_a hal.2 hreal
       exact ⟨v_out, v', v_c, π',
         PlaceEval.derefShrBorrow rfl hEl rfl (hpe_prefix.then hpe_out),
         hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
@@ -1128,7 +1641,7 @@ theorem access_copy {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     ∃ v v' v_c π',
-      Place Ω p .immut v π' ∧ Copy v v' ∧ Subtype Γ Ω.loanSet v' v_c ∧
+      Place Ω p .immut v π' ∧ Copy Γ Ω v v' ∧ Subtype Γ Ω.loanSet v' v_c ∧
       ToBC v_c τ' ∧ v_c.NoVml ∧ WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   cases hacc with

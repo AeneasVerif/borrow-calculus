@@ -221,6 +221,8 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
+  have hrel_l : SharedSubtypeVT Γ Ω v_l τ_c :=
+    (hto_l.sharedSubtype_refl hlinked_l).trans hss
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
     intro hmem
@@ -231,7 +233,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     exact hfresh (Finset.mem_union.mpr (Or.inr hmem))
   obtain ⟨Ω', hwl⟩ := writeExists_of_place_shared hpl (.shrLoan ℓ α v_l)
   refine ⟨Ω', .shrBorrow ℓ [] β τ_c,
-    EvalRv.shrBorrowFresh rfl hpl hβ hαβ hsub_value hto_l hss
+    EvalRv.shrBorrowFresh rfl hpl hβ hαβ hsub_value hrel_l
       hal_value hal_c hfreshΩ hfreshValue hwl rfl,
     ?_,
     envWrite_toBC_noShrDeref hpl hacc hwl hwr (ToBC.shrLoan rfl hto_l rfl),
@@ -239,10 +241,15 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨hwf', hvml'⟩ :=
     sharedLoan_write_preserves hwf hvml hpl hto_v
       (hwf.lftWf.live_of_ge hβ hαβ) hsub_value hto_l
-      hal_value hwt_l hvml_l hlinked_l hacc.bot_not_mem hwl
+      hal_value hwt_l hvml_l hlinked_l hfreshΩ hfreshValue
+      hacc.bot_not_mem hwl
   refine ⟨?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩
-  · simpa [Env.consAnonList] using
-      wf_consAnon_freshShrBorrow hwf' hwl hαβ hto_l hss ⟨hβ, hal_c⟩
+  · have hread_l := hwl.read_written.append
+      (Read.shrLoan rfl rfl (Read.base rfl rfl))
+    have hrel_l' : SharedSubtypeVT Γ Ω' v_l τ_c :=
+      (hwf'.sharedSubtype_refl hread_l hto_l).trans hss
+    simpa [Env.consAnonList] using
+      wf_consAnon_freshShrBorrow hwf' hwl hαβ hrel_l' ⟨hβ, hal_c⟩
   · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
     exact hvml'.consAnon_shrBorrow
 
@@ -260,36 +267,29 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hacc
   have hal_access := access_toBC_allLive hwf hacc
-  obtain ⟨ℓ, P_b, α₀, τ_b, π_b, ρ_b, hpl, hα₀α, hss_b, hread_b⟩ :=
+  obtain ⟨ℓ, P_b, α₀, τ_b, π_b, ρ_b, π_l, π_a, α_l, v_l, v_a,
+      hpl, hread_b, hEl, hdisj, hα_lα, hpe_prefix, hrel_a⟩ :=
     hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀
-  obtain ⟨π_l, π_a, α_l, v_l, v_a, hEl, hdisj, hα₀l,
-      hpe_prefix, hrel_a⟩ :=
-    hwf.sbToSl hread_b
-  obtain ⟨τ_v, hto_a, hss_a⟩ := hrel_a
-  have hss_l : BC.SharedSubtype Γ τ_v τ_l :=
-    BC.SharedSubtype.trans hss_a hss_b
   obtain ⟨ρ_a, hread_a⟩ := hpe_prefix.envRead_output
     (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
-    placeEval_shared_subtype hwf hproj hss_l v_a
-      π_a ρ_a hto_a (hwf.allLive_read hread_a)
+    placeEval_shared_subtype hwf hproj v_a hrel_a
+      π_a ρ_a (hwf.allLive_read hread_a)
       hal_access.2 hread_a
-  obtain ⟨τ_out, hto_out, hss_out⟩ := hrel_out
-  have hss_c : BC.SharedSubtype Γ τ_out τ_c :=
-    BC.SharedSubtype.trans hss_out hss
-  have hα₀β : LftGe Γ α₀ β :=
-    BC.LftLe.trans hαβ hα₀α
+  have hrel_c := hrel_out.trans hss
+  have hα_lβ : LftGe Γ α_l β :=
+    BC.LftLe.trans hαβ hα_lα
   have hpe_full : PlaceEval Ω π_l v_l (P_b ++ P) .immut v_out π' :=
     hpe_prefix.then hpe
   refine ⟨Ω, .shrBorrow ℓ (P_b ++ P) β τ_c,
-    EvalRv.shrBorrowBorrow rfl hpl hEl hpe_full hβ hα₀β
-      hto_out hss_c hal_c rfl,
+    EvalRv.shrBorrowBorrow rfl hpl hEl hpe_full hβ hα_lβ
+      hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   refine ⟨?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨π_l, π', α_l, v_l, v_out, hEl,
-          BC.LftLe.trans hα₀β hα₀l, hpe_full, ⟨τ_out, hto_out, hss_c⟩⟩
+          hα_lβ, hpe_full, hrel_c⟩
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
@@ -308,32 +308,29 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hacc
   have hal_access := access_toBC_allLive hwf hacc
-  obtain ⟨ℓ, α₀, v_l, τ₀, π_l, ρ_l, hpl, hα₀α,
-      hto_l, hss_l, hEl⟩ :=
+  obtain ⟨ℓ, α₀, v_l, π_l, ρ_l, hpl, hα₀α, hrel_l, hEl⟩ :=
     hpl₀.normalize_sharedLoan hwf hrel₀ hal₀ hal_access
   have hread_l : EnvRead Ω
       ⟨ρ_l.pos, ρ_l.projs ++ [BC.PathElem.loan]⟩ v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨v_out, π', hpe_inv, hrel_out, hal_out⟩ :=
-    placeEval_shared_subtype hwf hproj hss_l v_l
-      ρ_l _ hto_l (hwf.allLive_read hread_l)
+    placeEval_shared_subtype hwf hproj v_l hrel_l
+      ρ_l _ (hwf.allLive_read hread_l)
       hal_access.2 hread_l
-  obtain ⟨τ_out, hto_out, hss_out⟩ := hrel_out
-  have hss_c : BC.SharedSubtype Γ τ_out τ_c :=
-    BC.SharedSubtype.trans hss_out hss
+  have hrel_c := hrel_out.trans hss
   obtain ⟨π_eval, hpe_eval⟩ :=
     hpe_inv.rebase (π_l ++ [BC.PathElem.loan])
   have hα₀β : LftGe Γ α₀ β :=
     BC.LftLe.trans hαβ hα₀α
   refine ⟨Ω, .shrBorrow ℓ P β τ_c,
     EvalRv.shrBorrowLoan rfl hpl hpe_eval hβ hα₀β
-      hto_out hss_c hal_c rfl,
+      hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   refine ⟨?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨ρ_l, π', α₀, v_l, v_out, hEl, hα₀β,
-          hpe_inv, ⟨τ_out, hto_out, hss_c⟩⟩
+          hpe_inv, hrel_c⟩
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow

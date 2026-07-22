@@ -140,6 +140,46 @@ theorem PlaceEval.stack_to_pair {v₁ v₂ w w' : Value} {Ω : Env}
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .snd)
       exact ⟨σp', hcorr', PlaceEval.fieldSnd hv hP hpe⟩
 
+theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
+    {Ω : Env} {τ : BC.Value}
+    (h : SharedSubtypeVT Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v τ) :
+    SharedSubtypeVT Γ (Env.consAnon (.pair v₁ v₂) Ω) v τ := by
+  generalize hΩ' : Env.consAnon v₂ (Env.consAnon v₁ Ω) = Ω' at h
+  induction h generalizing Ω with
+  | lit hv hτ hty => exact .lit hv hτ hty
+  | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
+  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | shrBorrow hv hτ hEl hpe _ hle ih =>
+      rw [← hΩ'] at hEl hpe
+      obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
+      obtain ⟨π', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
+      exact .shrBorrow hv hτ hEl' hpe' (ih hΩ') hle
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
+  | virtualMutLoanSkip hv hτ hle _ ih =>
+      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
+  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
+  | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
+  | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
+  | litBot hv hτ hc => exact .litBot hv hτ hc
+  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
+  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
+      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
+  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
+  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      hv hτ hEl hpe _ hc ih =>
+      rw [← hΩ'] at hEl hpe
+      obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
+      obtain ⟨π', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
+      exact .shrBorrowBot hv hτ hEl' hpe' (ih hΩ') hc
+  | bot hv hτ hc => exact .bot hv hτ hc
+  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
+  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
+  | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
+
 /-- A read of the pair form that yields a value which is *not* the whole pair corresponds to a
     read of the stacked form (helper specialising `envRead_pair_to_stack` for loan/borrow reads,
     which never read to the bare pair). -/
@@ -165,7 +205,7 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     hwf.allLive _ (List.mem_cons_of_mem _ List.mem_cons_self)
   refine { lftWf := hwf.lftWf, bindingsWt := ?_, mlToMb := ?_, mbToMl := ?_,
            borrowPromiseCompat := ?_, allLive := ?_, mlUnique := ?_, mbUnique := ?_,
-           sbToSl := ?_ }
+           slUnique := ?_, sbToSl := ?_ }
   · -- bindingsWt
     intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
@@ -210,6 +250,13 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     have := hwf.mbUnique hr_s hr_s'
     subst this
     exact pairStackCorr_inj hc' hc
+  · -- slUnique
+    intro π π' ℓ0 α0 α0' u u' hr hr'
+    obtain ⟨σs, hc, hr_s⟩ := envRead_pair_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_pair_to_stack' hr' (by simp)
+    have heq := hwf.slUnique hr_s hr_s'
+    subst heq
+    exact pairStackCorr_inj hc' hc
   · -- sbToSl
     intro π_b ℓ0 P α0 τ_b hread
     obtain ⟨σs, hcorr, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
@@ -218,7 +265,8 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
     obtain ⟨π'', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
     exact ⟨π_l', π'', β0, v_l, v', hEl',
-      pairStackCorr_disj hcorr_l hcorr hdisj, hle, hpe', hsub⟩
+      pairStackCorr_disj hcorr_l hcorr hdisj, hle, hpe',
+      hsub.stack_to_pair⟩
 
 /-- `VmlTyped` transfers from the two-binding held stack to the corresponding held pair. -/
 theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}

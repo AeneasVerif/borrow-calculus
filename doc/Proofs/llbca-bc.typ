@@ -51,7 +51,7 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 #let pctxwf(gamma) = $#kw("LftCtxWf") (#gamma)$
 #let prelated_mutb(gamma, alpha, tau, beta, tau_p, tau_c) = $#kw("relatedMutb") (#gamma, #alpha, #tau, #beta, #tau_p, #tau_c)$
 #let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
-#let pshared_type(gamma, v, tau) = $#gamma tack.r #v ssubtype #tau$
+#let pshared_type(gamma, omega, v, tau) = jshared_type(gamma, omega, v, tau)
 #let pall_live_v(gamma, v) = $#kw("AllLiveV") (#gamma, #v)$
 #let pall_live_e(gamma, omega) = $#kw("AllLiveE") (#gamma, #omega)$
 #let pwell_typed(gamma, v) = $#kw("WellTyped") (#gamma, #v)$
@@ -59,7 +59,6 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 #let pvml_typed(gamma, omega) = $#kw("VmlTyped") (#gamma, #omega)$
 #let panon_droppable(gamma, omega) = $#kw("AnonDroppable") (#gamma, #omega)$
 #let psim_invariant(gamma, held, omega) = $#kw("SimInvariant") (#gamma, #held, #omega)$
-#let pshared_loan_unique(omega) = $#kw("SharedLoanUnique") (#omega)$
 #let pcons_anon(v, omega) = $#kw("consAnon") (#v, #omega)$
 #let pcons_anon_list(held, omega) = $#kw("consAnonList") (#held, #omega)$
 #let pnone = $#kw("none")$
@@ -70,10 +69,7 @@ The auxiliary value-to-type relations used below are:
 $
   #phas_type($Gamma$, $v$, $tau$)
   &::= exists tau_v,
-    #jtobc($v$, $tau_v$) and Gamma tack.r tau_v subtype tau, \
-  #pshared_type($Gamma$, $v$, $tau$)
-  &::= exists tau_v,
-    #jtobc($v$, $tau_v$) and Gamma tack.r tau_v ssubtype tau.
+    #jtobc($v$, $tau_v$) and Gamma tack.r tau_v subtype tau.
 $
 
 *Definition (well-formed lifetime context).*
@@ -236,6 +232,12 @@ $
       arrow.r.double
       #jread($Omega$, $pi'$, $#avmb($ell$, $beta'$, $tau'_p$, $v'_c$)$)
       arrow.r.double pi' = pi) \
+  & #text(weight: "bold")[Shared-loan uniqueness] \
+  & and (forall pi pi' ell alpha alpha' v v',
+      #jread($Omega$, $pi$, $#avsl($ell$, $alpha$, $v$)$)
+      arrow.r.double
+      #jread($Omega$, $pi'$, $#avsl($ell$, $alpha'$, $v'$)$)
+      arrow.r.double pi' = pi) \
   & #text(weight: "bold")[Every shared borrow is linked to a matching shared loan] \
   & and (forall pi_b ell P alpha tau_b,
       #jread($Omega$, $pi_b$, $#avsb($ell$, $P$, $alpha$, $tau_b$)$)
@@ -245,20 +247,7 @@ $
       and #kw("disjoint") (pi_l, pi_b)
       and (Gamma tack.r alpha <= beta)
       and #jplaceval($Omega$, $pi_l$, $v_l$, $P$, $#kimmut$, $v'$, $pi'$)
-      and #pshared_type($Gamma$, $v'$, $tau_b$)).
-$
-
-The current invariant does not require shared-loan uniqueness. If this
-property is needed later, the previously informal TODO is the following
-formal predicate (shared borrows themselves are intentionally not unique):
-
-$
-  #pshared_loan_unique($Omega$)
-  &::= forall pi pi' ell alpha alpha' v v',
-    #jread($Omega$, $pi$, $#avsl($ell$, $alpha$, $v$)$)
-    arrow.r.double
-    #jread($Omega$, $pi'$, $#avsl($ell$, $alpha'$, $v'$)$)
-    arrow.r.double pi' = pi.
+      and #pshared_type($Gamma$, $Omega$, $v'$, $tau_b$)).
 $
 
 The two additional predicates used by the exact simulation invariant are:

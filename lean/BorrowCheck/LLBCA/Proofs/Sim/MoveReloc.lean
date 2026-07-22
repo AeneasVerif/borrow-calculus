@@ -655,6 +655,58 @@ theorem PlaceEval.reloc_out {Ω Ω' : Env} {v w : Value}
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .snd)
       exact ⟨ρ', hrel', PlaceEval.fieldSnd hu hP hpe⟩
 
+theorem SharedSubtypeVT.reloc_out {Γ : LftCtx} {Ω Ω' : Env} {v w x : Value}
+    {i : Nat} {Pi : PathElems} {τ_v τ : BC.Value}
+    (hlook_i : Ω.lookup i = some w)
+    (hReadv : MutRead w Pi v)
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
+    (h : SharedSubtypeVT Γ Ω x τ) :
+    SharedSubtypeVT Γ (Env.consAnon v Ω') x τ := by
+  induction h with
+  | lit hv hτ hty => exact .lit hv hτ hty
+  | pair hv hτ _ _ ih₁ ih₂ =>
+      exact .pair hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr)
+  | mutBorrow hv hτ hle hc _ ih =>
+      exact .mutBorrow hv hτ hle hc (ih hlook_i hwr)
+  | shrBorrow hv hτ hEl hpe _ hle ih =>
+      obtain ⟨π_l, hrel_l, hEl'⟩ :=
+        reloc_out_simple hlook_i hReadv hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hEl
+      obtain ⟨π', hrel', hpe'⟩ :=
+        hpe.reloc_out hlook_i hReadv hwr hrel_l
+      exact .shrBorrow hv hτ hEl' hpe' (ih hlook_i hwr) hle
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
+  | virtualMutLoanSkip hv hτ hle _ ih =>
+      exact .virtualMutLoanSkip hv hτ hle (ih hlook_i hwr)
+  | virtualMutLoanLeft hv hd _ ih =>
+      exact .virtualMutLoanLeft hv hd (ih hlook_i hwr)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      exact .virtualMutLoanDeadLeft hv hd hs
+  | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hlook_i hwr)
+  | box hv hτ _ ih => exact .box hv hτ (ih hlook_i hwr)
+  | litBot hv hτ hc => exact .litBot hv hτ hc
+  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hlook_i hwr) hc
+  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
+      exact .pairBot hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr) hc
+  | mutBorrowBot hv hτ _ hc ih =>
+      exact .mutBorrowBot hv hτ (ih hlook_i hwr) hc
+  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      hv hτ hEl hpe _ hc ih =>
+      obtain ⟨π_l, hrel_l, hEl'⟩ :=
+        reloc_out_simple hlook_i hReadv hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hEl
+      obtain ⟨π', hrel', hpe'⟩ :=
+        hpe.reloc_out hlook_i hReadv hwr hrel_l
+      exact .shrBorrowBot hv hτ hEl' hpe' (ih hlook_i hwr) hc
+  | bot hv hτ hc => exact .bot hv hτ hc
+  | botSkip hv _ ih => exact .botSkip hv (ih hlook_i hwr)
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook_i hwr)
+  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook_i hwr)
+  | shrLoanDeadRight hτ hd _ ih =>
+      exact .shrLoanDeadRight hτ hd (ih hlook_i hwr)
+
 /-! ### Inversions for reads/writes through a mutable borrow -/
 
 theorem Write.mutBorrow_inv {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {vc nt out : Value}
@@ -954,7 +1006,7 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
   subst hΩ'
   refine { lftWf := hwf.lftWf, bindingsWt := ?_, mlToMb := ?_, mbToMl := ?_,
            borrowPromiseCompat := ?_, allLive := ?_, mlUnique := ?_, mbUnique := ?_,
-           sbToSl := ?_ }
+           slUnique := ?_, sbToSl := ?_ }
   · -- bindingsWt
     intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
@@ -1014,6 +1066,15 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
       reloc_in_mutBorrow hlook_i hReadv hto (by simp) hWrite hr'
     obtain rfl := hwf.mbUnique hEb hEb'
     exact (reloc_read_inj hlook_i hWrite hrel hrel' hr hr' (by simp) (by simp)).symm
+  · -- slUnique
+    intro π π' ℓ α α' v v' hr hr'
+    obtain ⟨σ, hrel, hEl⟩ := reloc_in_simple hlook_i hReadv hWrite
+      ⟨by simp, by simp, by simp, by simp⟩ hr
+    obtain ⟨σ', hrel', hEl'⟩ := reloc_in_simple hlook_i hReadv hWrite
+      ⟨by simp, by simp, by simp, by simp⟩ hr'
+    obtain rfl := hwf.slUnique hEl hEl'
+    exact (reloc_read_inj hlook_i hWrite hrel hrel' hr hr'
+      (by simp) (by simp)).symm
   · -- sbToSl
     intro π_b ℓ P α τ_b hread
     obtain ⟨σ_b, hrel_b, hEb⟩ := reloc_in_simple hlook_i hReadv hWrite
@@ -1026,5 +1087,6 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     obtain ⟨π'', hrel', hpe'⟩ :=
       hpe.reloc_out hlook_i hReadv hwr hrel_l
     exact ⟨π_l', π'', β, v_l, v', hEl',
-      reloc_disj hrel_l hrel_b hdisj, hle, hpe', hsub⟩
+      reloc_disj hrel_l hrel_b hdisj, hle, hpe',
+      hsub.reloc_out hlook_i hReadv hwr⟩
 end BorrowCheck.LLBCA

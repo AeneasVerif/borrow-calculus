@@ -19,6 +19,13 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
     Read v Q' (.mutBorrow ℓ α' τ'_p v'_c) →
     Q' = Q
 
+def Value.SharedLoanUnique (v : Value) : Prop :=
+  ∀ {Q Q' : BC.PathElems} {ℓ : LoanId}
+    {α α' : Lifetime} {v_inner v'_inner : Value},
+    Read v Q (.shrLoan ℓ α v_inner) →
+    Read v Q' (.shrLoan ℓ α' v'_inner) →
+    Q' = Q
+
 theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} (hsub : Subtype Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime} {τ' : BC.Value}
@@ -601,6 +608,437 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
           | shrLoan _ _ hr' =>
               simp_all
               exact ih hr hr'
+          | _ => simp_all
+      | _ => simp_all
+
+theorem Read.shrBorrow_ne_shrLoan {Q : BC.PathElems} {ℓ k : LoanId}
+    {P : Projs} {α β : Lifetime} {τ : BC.Value} {v : Value}
+    (h : Read (.shrBorrow ℓ P α τ) Q (.shrLoan k β v)) : False := by
+  cases h with
+  | base hQ he => simp_all
+  | derefBox hv hP hr => simp_all
+  | derefMutBorrow hv hP hr => simp_all
+  | virtualMutLoan hv hP hr => simp_all
+  | bot hv hP hr => simp_all
+  | shrLoan hv hP hr => simp_all
+  | fieldFst hv hP hr => simp_all
+  | fieldSnd hv hP hr => simp_all
+
+theorem Read.mutLoan_ne_shrLoan {Q : BC.PathElems} {ℓ k : LoanId}
+    {α β : Lifetime} {τ : BC.Value} {v : Value}
+    (h : Read (.mutLoan ℓ α τ) Q (.shrLoan k β v)) : False := by
+  cases h with
+  | base hQ he => simp_all
+  | derefBox hv hP hr => simp_all
+  | derefMutBorrow hv hP hr => simp_all
+  | virtualMutLoan hv hP hr => simp_all
+  | bot hv hP hr => simp_all
+  | shrLoan hv hP hr => simp_all
+  | fieldFst hv hP hr => simp_all
+  | fieldSnd hv hP hr => simp_all
+
+theorem Read.emptyBot_ne_shrLoan {Q : BC.PathElems} {k : LoanId}
+    {β : Lifetime} {τ : BC.Value} {v : Value}
+    (h : Read (.bot none τ) Q (.shrLoan k β v)) : False := by
+  cases h with
+  | base hQ he => simp_all
+  | derefBox hv hP hr => simp_all
+  | derefMutBorrow hv hP hr => simp_all
+  | virtualMutLoan hv hP hr => simp_all
+  | bot hv hP hr => simp_all
+  | shrLoan hv hP hr => simp_all
+  | fieldFst hv hP hr => simp_all
+  | fieldSnd hv hP hr => simp_all
+
+set_option maxHeartbeats 1000000 in
+theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Γ Λ v v')
+    {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime} {v_inner : Value}
+    (hread : Read v' Q (.shrLoan ℓ β v_inner)) :
+    (∃ Q₀ α v₀, Read v Q₀ (.shrLoan ℓ α v₀)) ∨ ℓ ∉ Λ := by
+  induction hsub generalizing Q β v_inner with
+  | refl hv =>
+      subst hv
+      exact Or.inl ⟨Q, β, v_inner, hread⟩
+  | mutBorrow hv hv' hle hp hcur ih =>
+      subst hv; subst hv'
+      cases hread with
+      | derefMutBorrow _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.deref :: Q₀, α, v₀,
+              Read.derefMutBorrow rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | _ => simp_all
+  | shrBorrow hv hv' hle hss =>
+      subst hv; subst hv'
+      exact (Read.shrBorrow_ne_shrLoan hread).elim
+  | mutLoan hv hv' hle hs =>
+      subst hv; subst hv'
+      exact (Read.mutLoan_ne_shrLoan hread).elim
+  | virtualMutLoan hv hv' hle hs hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | virtualMutLoan _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.loan :: Q₀, α, v₀,
+              Read.virtualMutLoan rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | _ => simp_all
+  | shrLoan hv hv' hle hinner ih =>
+      subst hv; subst hv'
+      cases hread with
+      | base hQ he =>
+          subst hQ
+          injection he with hℓ hβ hv
+          subst hℓ; subst hβ; subst hv
+          exact Or.inl ⟨[], _, _, Read.base rfl rfl⟩
+      | shrLoan _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.loan :: Q₀, α, v₀,
+              Read.shrLoan rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | _ => simp_all
+  | box hv hv' hinner ih =>
+      subst hv; subst hv'
+      cases hread with
+      | derefBox _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.deref :: Q₀, α, v₀,
+              Read.derefBox rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | _ => simp_all
+  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hv'
+      cases hread with
+      | fieldFst _ _ hr =>
+          simp_all
+          rcases ih₁ hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.fst :: Q₀, α, v₀,
+              Read.fieldFst rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | fieldSnd _ _ hr =>
+          simp_all
+          rcases ih₂ hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.snd :: Q₀, α, v₀,
+              Read.fieldSnd rfl rfl hr₀⟩
+          · exact Or.inr hfresh.1
+      | _ => simp_all
+  | bot hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | bot _ _ hr =>
+          simp_all
+          exact ih hr
+      | _ => simp_all
+  | botBotEmpty hv hv' hc =>
+      subst hv; subst hv'
+      exact (Read.emptyBot_ne_shrLoan hread).elim
+  | botBotValue hv hv' hc hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | bot _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh
+          · exact Or.inl ⟨.bot :: Q₀, α, v₀,
+              Read.bot rfl rfl hr₀⟩
+          · exact Or.inr hfresh
+      | _ => simp_all
+  | mutLoanRight hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | virtualMutLoan _ _ hr =>
+          simp_all
+          exact ih hr
+      | _ => simp_all
+  | shrLoanRight hv hv' hfresh hinner ih =>
+      subst hv; subst hv'
+      cases hread with
+      | base hQ he =>
+          subst hQ
+          injection he with hℓ hβ hv
+          subst hℓ; subst hβ; subst hv
+          exact Or.inr hfresh
+      | shrLoan _ _ hr =>
+          simp_all
+          rcases ih hr with ⟨Q₀, α, v₀, hr₀⟩ | hfresh'
+          · exact Or.inl ⟨Q₀, α, v₀, hr₀⟩
+          · exact Or.inr hfresh'.2
+      | _ => simp_all
+
+theorem Read.sharedLoan_mem_loanSet {v : Value} {Q : BC.PathElems}
+    {ℓ : LoanId} {α : Lifetime} {v_inner : Value}
+    (hread : Read v Q (.shrLoan ℓ α v_inner)) :
+    ℓ ∈ v.loanSet := by
+  have hmem := hread.loans_subset ℓ (by simp [Value.loans])
+  simpa [Value.loanSet] using hmem
+
+set_option maxHeartbeats 1000000 in
+theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Γ Λ v v')
+    (huniq : v.SharedLoanUnique) (hvalid : v.loanSet ⊆ Λ) :
+    v'.SharedLoanUnique := by
+  induction hsub with
+  | refl hv =>
+      subst hv
+      exact huniq
+  | @mutBorrow Λ₀ v₀ v₁ k α β τ_p τ'_p v_c v'_c
+      hv hv' hle hp hcur ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | derefMutBorrow _ _ hr =>
+          cases hr' with
+          | derefMutBorrow _ _ hr' =>
+              simp_all
+              exact ih
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.derefMutBorrow rfl rfl h₀)
+                    (Read.derefMutBorrow rfl rfl h₁))).2)
+                (by
+                  intro j hj
+                  apply hvalid
+                  exact Finset.mem_insert_of_mem hj)
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | shrBorrow hv hv' hle hss =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr
+      exact (Read.shrBorrow_ne_shrLoan hr).elim
+  | mutLoan hv hv' hle hs =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr
+      exact (Read.mutLoan_ne_shrLoan hr).elim
+  | virtualMutLoan hv hv' hle hs hinner hty ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | virtualMutLoan _ _ hr =>
+          cases hr' with
+          | virtualMutLoan _ _ hr' =>
+              simp_all
+              exact ih
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.virtualMutLoan rfl rfl h₀)
+                    (Read.virtualMutLoan rfl rfl h₁))).2)
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | @shrLoan Λ v v' v_inner v'_inner k α β
+      hv hv' hle hinner ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      have hvalidInner : v_inner.loanSet ⊆ Λ := by
+        intro j hj
+        exact hvalid (by
+          simp only [Value.loanSet, Value.loans, List.toFinset_cons,
+            Finset.mem_insert]
+          exact Or.inr hj)
+      cases hr with
+      | base hQ he =>
+          subst hQ
+          cases hr' with
+          | base hQ' he' =>
+              subst hQ'
+              rfl
+          | shrLoan _ _ hr' =>
+              simp_all
+              rcases hinner.sharedLoanOriginOrFresh hr' with
+                ⟨Q₀, δ, w, hr₀⟩ | hfresh
+              · exact absurd
+                  (huniq (Read.base rfl rfl)
+                    (Read.shrLoan rfl rfl hr₀))
+                  (by simp)
+              · exact absurd
+                  (hvalid (by simp [Value.loanSet])) hfresh
+          | _ => simp_all
+      | shrLoan _ _ hr =>
+          cases hr' with
+          | base hQ' he' =>
+              subst hQ'
+              simp_all
+              rcases hinner.sharedLoanOriginOrFresh hr with
+                ⟨Q₀, δ, w, hr₀⟩ | hfresh
+              · exact absurd
+                  (huniq (Read.shrLoan rfl rfl hr₀)
+                    (Read.base rfl rfl))
+                  (by simp)
+              · exact absurd
+                  (hvalid (by simp [Value.loanSet])) hfresh
+          | shrLoan _ _ hr' =>
+              simp_all
+              exact ih
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.shrLoan rfl rfl h₀)
+                    (Read.shrLoan rfl rfl h₁))).2)
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | box hv hv' hinner ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | derefBox _ _ hr =>
+          cases hr' with
+          | derefBox _ _ hr' =>
+              simp_all
+              exact ih
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.derefBox rfl rfl h₀)
+                    (Read.derefBox rfl rfl h₁))).2)
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | @pair Λ v v' v₁ v₂ v'₁ v'₂ hv hv' h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | fieldFst _ _ hr =>
+          cases hr' with
+          | fieldFst _ _ hr' =>
+              simp_all
+              exact ih₁
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.fieldFst rfl rfl h₀)
+                    (Read.fieldFst rfl rfl h₁))).2)
+                (fun j hj => hvalid (Finset.mem_union_left _ hj))
+                hr hr'
+          | fieldSnd _ _ hr' =>
+              simp_all
+              rcases h₂.sharedLoanOriginOrFresh hr' with
+                ⟨Q₂, δ₂, w₂, hr₂⟩ | hfresh₂
+              · rcases h₁.sharedLoanOriginOrFresh hr with
+                  ⟨Q₁, δ₁, w₁, hr₁⟩ | hfresh₁
+                · exact absurd
+                    (huniq (Read.fieldFst rfl rfl hr₁)
+                      (Read.fieldSnd rfl rfl hr₂))
+                    (by simp)
+                · exact absurd
+                    (hvalid (Finset.mem_union_right _
+                      (Read.sharedLoan_mem_loanSet hr₂)))
+                    hfresh₁
+              · exact absurd
+                  (Finset.mem_union_right Λ
+                    (Read.sharedLoan_mem_loanSet hr))
+                  hfresh₂
+          | _ => simp_all
+      | fieldSnd _ _ hr =>
+          cases hr' with
+          | fieldFst _ _ hr' =>
+              simp_all
+              rcases h₂.sharedLoanOriginOrFresh hr with
+                ⟨Q₂, δ₂, w₂, hr₂⟩ | hfresh₂
+              · rcases h₁.sharedLoanOriginOrFresh hr' with
+                  ⟨Q₁, δ₁, w₁, hr₁⟩ | hfresh₁
+                · exact absurd
+                    (huniq (Read.fieldSnd rfl rfl hr₂)
+                      (Read.fieldFst rfl rfl hr₁))
+                    (by simp)
+                · exact absurd
+                    (hvalid (Finset.mem_union_right _
+                      (Read.sharedLoan_mem_loanSet hr₂)))
+                    hfresh₁
+              · exact absurd
+                  (Finset.mem_union_right Λ
+                    (Read.sharedLoan_mem_loanSet hr'))
+                  hfresh₂
+          | fieldSnd _ _ hr' =>
+              simp_all
+              exact ih₂
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.fieldSnd rfl rfl h₀)
+                    (Read.fieldSnd rfl rfl h₁))).2)
+                (fun j hj => Finset.mem_union_left _
+                  (hvalid (Finset.mem_union_right _ hj)))
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | bot hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | bot _ _ hr =>
+          cases hr' with
+          | bot _ _ hr' =>
+              simp_all
+              exact ih hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | botBotEmpty hv hv' hc =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr
+      exact (Read.emptyBot_ne_shrLoan hr).elim
+  | botBotValue hv hv' hc hinner hty ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | bot _ _ hr =>
+          cases hr' with
+          | bot _ _ hr' =>
+              simp_all
+              exact ih
+                (fun h₀ h₁ =>
+                  (List.cons.inj (huniq
+                    (Read.bot rfl rfl h₀)
+                    (Read.bot rfl rfl h₁))).2)
+                hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | mutLoanRight hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | virtualMutLoan _ _ hr =>
+          cases hr' with
+          | virtualMutLoan _ _ hr' =>
+              simp_all
+              exact ih hr hr'
+          | _ => simp_all
+      | _ => simp_all
+  | @shrLoanRight Λ v v' v_inner v'_inner k α
+      hv hv' hfresh hinner ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      cases hr with
+      | base hQ he =>
+          subst hQ
+          cases hr' with
+          | base hQ' he' =>
+              subst hQ'
+              rfl
+          | shrLoan _ _ hr' =>
+              simp_all
+              rcases hinner.sharedLoanOriginOrFresh hr' with
+                ⟨Q₀, δ, w, hr₀⟩ | hfresh'
+              · exact absurd
+                  (hvalid (Read.sharedLoan_mem_loanSet hr₀)) hfresh
+              · exact absurd (Finset.mem_insert_self _ _) hfresh'
+          | _ => simp_all
+      | shrLoan _ _ hr =>
+          cases hr' with
+          | base hQ' he' =>
+              subst hQ'
+              simp_all
+              rcases hinner.sharedLoanOriginOrFresh hr with
+                ⟨Q₀, δ, w, hr₀⟩ | hfresh'
+              · exact absurd
+                  (hvalid (Read.sharedLoan_mem_loanSet hr₀)) hfresh
+              · exact absurd (Finset.mem_insert_self _ _) hfresh'
+          | shrLoan _ _ hr' =>
+              simp_all
+              exact ih
+                (fun j hj => Finset.mem_insert_of_mem (hvalid hj))
+                hr hr'
           | _ => simp_all
       | _ => simp_all
 

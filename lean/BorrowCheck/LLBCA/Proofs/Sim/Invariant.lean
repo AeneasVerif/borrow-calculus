@@ -45,14 +45,6 @@ def relatedMutb (Γ : LftCtx) (α : Lifetime) (τ : BC.Value) (β : Lifetime) (�
     Prop :=
   BC.Subtype (Γ.kill α) τ_p τ ∧ BC.Compat τ_c τ_p ∧ LftLe Γ β α ∧ LftLive Γ β
 
-/-! ### Value shared-subtyping against a BC type -/
-
-/-- `Γ ⊢ v ≤ˢ τ`: the LLBC^α value `v` shared-subtypes the BC type `τ` (convert `v` and use
-    BC shared subtyping). -/
-def SharedSubtypeVT (Γ : LftCtx) (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ_v : BC.Value, ToBC v τ_v ∧ BC.SharedSubtype Γ τ_v τ
-
-
 /-! ### Well-typedness of a value
 
 `WellTyped Γ v` walks a value checking internal consistency. The mutable-borrow case (given by
@@ -129,6 +121,10 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   /-- Mutable borrows are unique per loan id. -/
   mbUnique : ∀ {π π' : Path} {ℓ : LoanId} {β β' : Lifetime} {τ_p τ_p' : BC.Value} {v v' : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v) → EnvRead Ω π' (.mutBorrow ℓ β' τ_p' v') → π' = π
+  /-- Shared loans are unique per loan id. Shared borrows themselves need not be unique. -/
+  slUnique : ∀ {π π' : Path} {ℓ : LoanId} {α α' : Lifetime} {v v' : Value},
+      EnvRead Ω π (.shrLoan ℓ α v) →
+      EnvRead Ω π' (.shrLoan ℓ α' v') → π' = π
   /-- Every shared borrow has a corresponding, disjoint shared loan; following the borrow's
       place projections into the loan value yields a value that shared-subtypes the borrow's
       type. Place evaluation is used here because it is insensitive to explicit retargeting
@@ -138,7 +134,7 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       ∃ (π_l π' : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
         LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
-        SharedSubtypeVT Γ v' τ_b
+        SharedSubtypeVT Γ Ω v' τ_b
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
