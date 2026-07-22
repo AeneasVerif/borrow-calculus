@@ -351,6 +351,11 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Λ : Finset LoanId}
     simp only [Option.mem_def] at hw
     injection hw with hw
     subst w
+    exact ⟨.bot τ, hinner.toBC, BC.Subtype.refl rfl⟩) (by
+    intro w hw
+    simp only [Option.mem_def] at hw
+    injection hw with hw
+    subst w
     exact hinner.wellTyped)
   vmlTyped := Value.VmlTyped.bot hinner.vmlTyped
 
@@ -409,6 +414,11 @@ def Value.RetargetResult.toBot {Γ : LftCtx} {Λ : Finset LoanId}
   toBC := ToBC.bot rfl rfl
   allLive := hal
   wellTyped := WellTyped.bot rfl (by
+    intro w hw
+    simp only [Option.mem_def] at hw
+    injection hw with hw
+    subst w
+    exact hty) (by
     intro w hw
     simp only [Option.mem_def] at hw
     injection hw with hw

@@ -267,6 +267,9 @@
 /// "dive into a loan" projection
 #let ploan = $arrow.b$
 
+/// "dive into a virtual bottom" projection
+#let pbot = $arrow.b_"bot"$
+
 /// Empty projection sequence: []
 #let pempty = $bracket.l bracket.r$
 

@@ -696,7 +696,7 @@
     $ #nrule(
       name: [Read-VirtualBottom],
       $#jreadty($v_("inner")$, $Pi$, $v'$)$,
-      $#jreadty($(#avbot($v_("inner")$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+      $#jreadty($(#avbot($v_("inner")$, $tau$))$, $#pbot :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -761,7 +761,7 @@
     $ #nrule(
       name: [Write-VirtualBottom],
       $#jwritety($v_("inner")$, $Pi$, $v_(n)$, $"out"'$)$,
-      $#jwritety($(#avbot($v_("inner")$, $tau$))$, $#ploan :: Pi$, $v_(n)$, $(#avbot($"out"'$, $tau$))$)$,
+      $#jwritety($(#avbot($v_("inner")$, $tau$))$, $#pbot :: Pi$, $v_(n)$, $(#avbot($"out"'$, $tau$))$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],

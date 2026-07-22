@@ -155,7 +155,7 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl (.bot none τ)
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto hwl, ?_,
     envWrite_toBC hpl hacc hwl hwr (ToBC.bot rfl rfl), hto⟩
-  refine ⟨wf_move_relocate hwf hpl hto hwl, ?_, ?_⟩
+  refine ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem, ?_, ?_⟩
   · exact hvml.move_relocate hpl hwl
   · exact hanon.write_place hpl hwl
 
@@ -1208,7 +1208,7 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto hwl, ?_, ?_, hto⟩
   · refine ⟨?_, ?_, hanon.write_place hpl_base hwl_base⟩
     · change WellFormedVal Γ v (Env.consAnonList held Ω')
-      exact wf_move_relocate hwf hpl hto hwl
+      exact wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem
     · change Env.VmlTyped Γ (Env.consAnon v (Env.consAnonList held Ω'))
       exact hvml.move_relocate hpl hwl
   · simpa using hto_env

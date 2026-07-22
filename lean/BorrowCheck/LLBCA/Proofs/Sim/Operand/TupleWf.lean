@@ -131,7 +131,7 @@ theorem PlaceEval.stack_to_pair {v₁ v₂ w w' : Value} {Ω : Env}
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σp', hcorr', PlaceEval.enterSharedLoan hv hk hpe⟩
   | enterVirtualBottom hv _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σp', hcorr', PlaceEval.enterVirtualBottom hv hpe⟩
   | fieldFst hv hP _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .fst)

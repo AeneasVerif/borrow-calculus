@@ -35,6 +35,7 @@ attribute [typst "knoshrderef"] Capa.noShrDeref
 /-! ### Path / place projection elements -/
 attribute [typst "pderef"]     PathElem.deref
 attribute [typst "ploan"]      PathElem.loan
+attribute [typst "pbot"]       PathElem.bot
 attribute [typst "pfst"]       PathElem.fst
 attribute [typst "psnd"]       PathElem.snd
 attribute [typst "pderef"]     Proj.deref

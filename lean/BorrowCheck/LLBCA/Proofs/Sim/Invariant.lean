@@ -81,7 +81,10 @@ inductive WellTyped (Γ : LftCtx) : Value → Prop where
       v = .shrBorrow ℓ P α τ → WellTyped Γ v
   | box : ∀ {v v_inner : Value}, v = .box v_inner → WellTyped Γ v_inner → WellTyped Γ v
   | bot : ∀ {v : Value} {v_inner : Option Value} {τ : BC.Value},
-      v = .bot v_inner τ → (∀ w ∈ v_inner, WellTyped Γ w) → WellTyped Γ v
+      v = .bot v_inner τ →
+      (∀ w ∈ v_inner, HasType Γ w (.bot τ)) →
+      (∀ w ∈ v_inner, WellTyped Γ w) →
+      WellTyped Γ v
 
 /-! ### Environment well-formedness (the simulation invariant)
 

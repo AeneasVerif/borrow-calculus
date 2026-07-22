@@ -52,6 +52,8 @@ Note that shared borrows point to a shared loan (uniquely identified by $ell$), 
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$
 The rules operate on _values_ rather than types. Note that mutable loans (`ML â„“ Î± Ï„`) only contain a type annotation (not a value): they cannot be projected into.
+Path elements distinguish loan traversal $arrow.b$ from virtual-bottom traversal
+$arrow.b_"bot"$.
 
 #figure(
   grid(
@@ -86,7 +88,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Read-VirtualBottom],
       $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($(#avbot($v$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+      $#jreadty($(#avbot($v$, $tau$))$, $#pbot :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -143,7 +145,7 @@ The rules operate on _values_ rather than types. Note that mutable loans (`ML â„
     $ #nrule(
       name: [Write-VirtualBottom],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#avbot($v$, $tau$))$, $#ploan :: Pi$, $v_n$, $#avbot($v'$, $tau$)$)$,
+      $#jwritety($(#avbot($v$, $tau$))$, $#pbot :: Pi$, $v_n$, $#avbot($v'$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],
@@ -212,7 +214,7 @@ For this reason, the judgement that evaluates projections over a value are param
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-VirtualBottom],
-      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi pconcat [pbot]$, $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Omega$, $pi$, $(#avbot($v$, $tau$))$, $P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(

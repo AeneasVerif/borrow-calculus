@@ -10,6 +10,7 @@ open scoped BorrowCheck.BC
 declare_syntax_cat bcPathProj
 syntax "*" : bcPathProj
 syntax "↓" : bcPathProj
+syntax "↓₍bot₎" : bcPathProj
 syntax ".0" : bcPathProj
 syntax ".1" : bcPathProj
 scoped syntax:max (name := bcPathNum) num bcPathProj+ : term
@@ -26,6 +27,7 @@ scoped syntax:lead (name := bcBoxNew) "Box::new" "(" term ")" : term
 def PathElem.fmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
+  | .bot => "↓₍bot₎"
   | .fst => ".0"
   | .snd => ".1"
 
@@ -145,6 +147,7 @@ private unsafe def evalCurrentAs {α : Type} (constName : Name) : DelabM α := d
 private def projDelabFmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
+  | .bot => "↓₍bot₎"
   | .fst => ".0"
   | .snd => ".1"
 
@@ -157,6 +160,7 @@ private def pathDelabFmt (var : Nat) (projs : List PathElem) : String :=
 private def projSyntaxToTerm : TSyntax `bcPathProj → MacroM (TSyntax `term)
   | `(bcPathProj| *) => `(.deref)
   | `(bcPathProj| ↓) => `(.loan)
+  | `(bcPathProj| ↓₍bot₎) => `(.bot)
   | `(bcPathProj| .0) => `(.fst)
   | `(bcPathProj| .1) => `(.snd)
   | _ => Macro.throwUnsupported
@@ -189,6 +193,8 @@ private def exprToProj (e : Expr) : DelabM PathElem := do
     pure .deref
   else if e.isConstOf ``BorrowCheck.BC.PathElem.loan then
     pure .loan
+  else if e.isConstOf ``BorrowCheck.BC.PathElem.bot then
+    pure .bot
   else if e.isConstOf ``BorrowCheck.BC.PathElem.fst then
     pure .fst
   else if e.isConstOf ``BorrowCheck.BC.PathElem.snd then

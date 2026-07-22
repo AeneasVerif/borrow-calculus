@@ -108,7 +108,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
       | bot _ _ hr =>
           simp_all
           obtain ⟨Q₀, α₀, τ₀, hr₀, hle₀, hs₀⟩ := ih hr
-          exact ⟨.loan :: Q₀, α₀, τ₀,
+          exact ⟨.bot :: Q₀, α₀, τ₀,
             Read.bot rfl rfl hr₀, hle₀, hs₀⟩
       | _ => simp_all
   | mutLoanRight hv hv' hinner hty ih =>
@@ -218,7 +218,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
       | bot _ _ hr =>
           simp_all
           obtain ⟨Q₀, α₀, τ₀, v₀, hr₀, hle₀, hp₀, hs₀⟩ := ih hr
-          exact ⟨.loan :: Q₀, α₀, τ₀, v₀,
+          exact ⟨.bot :: Q₀, α₀, τ₀, v₀,
             Read.bot rfl rfl hr₀, hle₀, hp₀, hs₀⟩
       | _ => simp_all
   | mutLoanRight hv hv' hinner hty ih =>
@@ -314,7 +314,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | bot hv hv' hinner hty ih =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ', hr', hle', hs'⟩ := ih hread
-      exact ⟨.loan :: Q', β', τ', Read.bot rfl rfl hr', hle', hs'⟩
+      exact ⟨.bot :: Q', β', τ', Read.bot rfl rfl hr', hle', hs'⟩
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
@@ -324,7 +324,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
       | bot _ _ hr =>
           simp_all
           obtain ⟨Q', β', τ', hr', hle', hs'⟩ := ih hr
-          exact ⟨.loan :: Q', β', τ',
+          exact ⟨.bot :: Q', β', τ',
             Read.bot rfl rfl hr', hle', hs'⟩
       | _ => simp_all
   | mutLoanRight hv hv' hinner hty ih =>
@@ -416,7 +416,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | bot hv hv' hinner hty ih =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ', v', hr', hle', hp', Λ', hs'⟩ := ih hread
-      exact ⟨.loan :: Q', β', τ', v',
+      exact ⟨.bot :: Q', β', τ', v',
         Read.bot rfl rfl hr', hle', hp', Λ', hs'⟩
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
@@ -427,7 +427,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
       | bot _ _ hr =>
           simp_all
           obtain ⟨Q', β', τ', v', hr', hle', hp', Λ', hs'⟩ := ih hr
-          exact ⟨.loan :: Q', β', τ', v',
+          exact ⟨.bot :: Q', β', τ', v',
             Read.bot rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
   | mutLoanRight hv hv' hinner hty ih =>
@@ -886,7 +886,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
       | bot _ _ hr =>
           simp_all
           obtain ⟨Q₀, α₀, τ₀, hr₀, hle₀, hss₀⟩ := ih hr
-          exact ⟨.loan :: Q₀, α₀, τ₀,
+          exact ⟨.bot :: Q₀, α₀, τ₀,
             Read.bot rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
   | mutLoanRight hv hv' hinner hty ih =>

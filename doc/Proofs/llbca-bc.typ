@@ -154,7 +154,8 @@ mutable-borrow case below may choose a supertype of the value's exact
 conversion. The separate `EnvWf` promise/current clause uses `ToBC` directly
 and therefore enforces compatibility with the exact current type.
 Compatibility is symmetric, so the argument order used in the two clauses is
-immaterial.
+immaterial. A virtual bottom also retains the typing fact used to create it:
+its hidden value must have the corresponding bottom type.
 
 $
   #pwell_typed($Gamma$, $v_"lit"$) &::= top \
@@ -181,7 +182,8 @@ $
   #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \
   #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pwell_typed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
-    &::= #pwell_typed($Gamma$, $v$).
+    &::= #phas_type($Gamma$, $v$, $#tbot($tau$)$)
+      and #pwell_typed($Gamma$, $v$).
 $
 
 *Definition (well-formed environment).* Every shared borrow is connected to

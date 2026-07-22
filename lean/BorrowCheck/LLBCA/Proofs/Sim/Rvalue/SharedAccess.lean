@@ -330,7 +330,7 @@ theorem PlaceEval.rebase {Ω : Env} {π π' : BC.Path}
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
       exact ⟨ρ', PlaceEval.enterSharedLoan hv hk hpe⟩
   | enterVirtualBottom hv _ ih =>
-      obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
+      obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.bot])
       exact ⟨ρ', PlaceEval.enterVirtualBottom hv hpe⟩
   | fieldFst hv hP _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.fst])

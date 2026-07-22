@@ -36,7 +36,7 @@ theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨PathElem.loan :: Pi, by rw [hπ]; simp [List.append_assoc],
+      exact ⟨PathElem.bot :: Pi, by rw [hπ]; simp [List.append_assoc],
         Read.bot hv rfl hread⟩
   | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
@@ -64,57 +64,69 @@ theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : N
 theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access σ P k τ' Pi) :
-    k = .noShrDeref → ∀ (v : Value) (pre : Path), HasType Γ v σ → Value.AllLive Γ v →
+    k = .noShrDeref → ∀ (v : Value) (pre : Path), PathElem.bot ∉ pre.projs →
+      HasType Γ v σ → Value.AllLive Γ v →
       ∃ v' π', PlaceEval Ω_l pre v P (.noShrDeref : Capa) v' π' ∧
-               HasType Γ v' τ' ∧ Value.AllLive Γ v' := by
+               HasType Γ v' τ' ∧ Value.AllLive Γ v' ∧ PathElem.bot ∉ π'.projs := by
   induction hbc with
   | base hp hτ hpi =>
-      intro _ v pre hty hal; subst hp; subst hτ; subst hpi
-      exact ⟨v, pre, PlaceEval.base rfl rfl, hty, hal⟩
+      intro _ v pre hpre hty hal; subst hp; subst hτ; subst hpi
+      exact ⟨v, pre, PlaceEval.base rfl rfl, hty, hal, hpre⟩
   | derefBox hv0 hps hps' _ ih =>
-      intro hk v pre hty hal; subst hv0; subst hps; subst hps'
+      intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v_i, hveq, hty_i, hal_i⟩ := hasType_box_inv hwf.lftWf hal hty
       subst hveq
-      obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v_i (pre ++ [PathElem.deref]) hty_i hal_i
-      exact ⟨v', π', PlaceEval.derefBox (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
+      obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
+        ih hk v_i (pre ++ [PathElem.deref]) (by simpa using hpre) hty_i hal_i
+      exact ⟨v', π', PlaceEval.derefBox (Ω := Ω_l) (π := pre) rfl rfl hpe,
+        hty', hal', hnoBot⟩
   | derefMutBorrow hv0 hps hps' _ ih =>
-      intro hk v pre hty hal; subst hv0; subst hps; subst hps'
+      intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨ℓ, β, σ_p, v_cur, hveq, hty_c, hal_c⟩ := hasType_mutBorrow_inv hwf.lftWf hal hty
       subst hveq
-      obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v_cur (pre ++ [PathElem.deref]) hty_c hal_c
-      exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
+      obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
+        ih hk v_cur (pre ++ [PathElem.deref]) (by simpa using hpre) hty_c hal_c
+      exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe,
+        hty', hal', hnoBot⟩
   | derefSharedBorrow _ _ _ _ _ =>
       intro hk
       simp at hk
   | enterSharedLoan hv0 hkne hps hps' _ ih =>
-      intro hk v pre hty hal; subst hv0; subst hps; subst hps'
+      intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨s, hto, hsub⟩ := hty
       rcases subtype_shrLoan_right_inv hsub with
         ⟨ρ', τ0, hσ, hs⟩ | hresid | ⟨ρ', τ0, hml, hdead⟩ | ⟨ρ', τ0, hsl, hdead⟩
       · subst hσ
         obtain ⟨ℓ, v_inner, hv, hto_inner⟩ := toBC_shrLoan_inv hto
         subst hv
-        obtain ⟨v', π', hpe, hty', hal'⟩ :=
-          ih hk v_inner (pre ++ [PathElem.loan]) ⟨τ0, hto_inner, hs⟩ hal.2
-        exact ⟨v', π', PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe, hty', hal'⟩
+        obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
+          ih hk v_inner (pre ++ [PathElem.loan]) (by simpa using hpre)
+            ⟨τ0, hto_inner, hs⟩ hal.2
+        exact ⟨v', π',
+          PlaceEval.enterSharedLoan (Ω := Ω_l) (π := pre) rfl (by decide) hpe,
+          hty', hal', hnoBot⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
-        exact ih hk v pre ⟨s, hto, hresid⟩ hal
+        exact ih hk v pre hpre ⟨s, hto, hresid⟩ hal
       · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
         · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
   | fieldFst hv0 hps hps' _ ih =>
-      intro hk v pre hty hal; subst hv0; subst hps; subst hps'
+      intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v₁, v₂, hveq, hty1, _, hal1, _⟩ := hasType_pair_inv hwf.lftWf hal hty
       subst hveq
-      obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v₁ (pre ++ [PathElem.fst]) hty1 hal1
-      exact ⟨v', π', PlaceEval.fieldFst (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
+      obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
+        ih hk v₁ (pre ++ [PathElem.fst]) (by simpa using hpre) hty1 hal1
+      exact ⟨v', π', PlaceEval.fieldFst (Ω := Ω_l) (π := pre) rfl rfl hpe,
+        hty', hal', hnoBot⟩
   | fieldSnd hv0 hps hps' _ ih =>
-      intro hk v pre hty hal; subst hv0; subst hps; subst hps'
+      intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨v₁, v₂, hveq, _, hty2, _, hal2⟩ := hasType_pair_inv hwf.lftWf hal hty
       subst hveq
-      obtain ⟨v', π', hpe, hty', hal'⟩ := ih hk v₂ (pre ++ [PathElem.snd]) hty2 hal2
-      exact ⟨v', π', PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) rfl rfl hpe, hty', hal'⟩
+      obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
+        ih hk v₂ (pre ++ [PathElem.snd]) (by simpa using hpre) hty2 hal2
+      exact ⟨v', π', PlaceEval.fieldSnd (Ω := Ω_l) (π := pre) rfl rfl hpe,
+        hty', hal', hnoBot⟩
 
 end BorrowCheck.LLBCA

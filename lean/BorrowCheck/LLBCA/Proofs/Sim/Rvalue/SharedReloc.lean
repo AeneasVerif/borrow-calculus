@@ -23,7 +23,7 @@ inductive NoVirtualRead : Value → BC.PathElems → Value → Prop where
       NoVirtualRead v₀ Pi v' → NoVirtualRead v Q v'
   | virtualBottom : ∀ {v v' v₀ : Value} {Q Pi : BC.PathElems}
       {τ : BC.Value},
-      v = .bot (some v₀) τ → Q = .loan :: Pi →
+      v = .bot (some v₀) τ → Q = .bot :: Pi →
       NoVirtualRead v₀ Pi v' → NoVirtualRead v Q v'
   | fieldFst : ∀ {v v' v₁ v₂ : Value} {Q Pi : BC.PathElems},
       v = .pair v₁ v₂ → Q = .fst :: Pi →
@@ -114,7 +114,7 @@ theorem placeEval_noVirtualRead {Ω : Env} {π π' : BC.Path}
   | enterVirtualBottom hv _ ih =>
       intro hk
       obtain ⟨Q, hπ, hr⟩ := ih hk
-      exact ⟨.loan :: Q, by rw [hπ]; simp [List.append_assoc],
+      exact ⟨.bot :: Q, by rw [hπ]; simp [List.append_assoc],
         NoVirtualRead.virtualBottom hv rfl hr⟩
   | fieldFst hv hP _ ih =>
       intro hk
@@ -429,7 +429,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
       obtain ⟨Q'_l, Q'_b, α', β', τ', τ'_p, τ'_c, v'_c,
           hloan', hborrow', hto'_c, hdisj', hrel'⟩ :=
         ih hal' hloan hborrow hto_c hdisj hrel
-      exact ⟨.loan :: Q'_l, .loan :: Q'_b,
+      exact ⟨.bot :: Q'_l, .bot :: Q'_b,
         α', β', τ', τ'_p, τ'_c, v'_c,
         Read.bot rfl rfl hloan', Read.bot rfl rfl hborrow',
         hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
@@ -447,7 +447,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                   hloan', hborrow', hto'_c, hdisj', hrel'⟩ :=
                 ih hal' hloan hborrow hto_c
                   (PathElems.disjoint_cons hdisj) hrel
-              exact ⟨.loan :: Q'_l, .loan :: Q'_b,
+              exact ⟨.bot :: Q'_l, .bot :: Q'_b,
                 α', β', τ', τ'_p, τ'_c, v'_c,
                 Read.bot rfl rfl hloan', Read.bot rfl rfl hborrow',
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
@@ -1095,6 +1095,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hwt_l : WellTyped Γ v_l)
     (hvml_l : v_l.VmlTyped Γ)
     (hlinked_l : v_l.SharedBorrowLinked Γ Ω)
+    (hnoBot : BC.PathElem.bot ∉ π.projs)
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
     Env.WellFormed Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
   cases hpl with
@@ -1129,7 +1130,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
           have hwt' : WellTyped Γ out :=
             WellTyped.write_pres hwt₀ hwrite hread_a.toRead
               (ToBC.shrLoan rfl hto_l rfl) hto_a hshape
-              (WellTyped.shrLoan rfl hwt_l)
+              (WellTyped.shrLoan rfl hwt_l) hnoBot
           have hal' : Value.AllLive Γ out :=
             Value.AllLive.write hal₀ hwrite ⟨hα, hal_l⟩
           have hall' : Env.AllLive Γ (Ω.update i out) :=

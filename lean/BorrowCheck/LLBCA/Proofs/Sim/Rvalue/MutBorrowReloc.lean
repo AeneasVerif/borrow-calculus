@@ -143,7 +143,7 @@ theorem PlaceEval.relocMB_out {Ω Ω' : Env} {v_c w : Value}
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', PlaceEval.enterSharedLoan hu hk hpe⟩
   | enterVirtualBottom hu _ ih =>
-      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', PlaceEval.enterVirtualBottom hu hpe⟩
   | fieldFst hu hP _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .fst)
@@ -503,7 +503,9 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hfresh : Ω.FreshLoan ℓ)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α τ_p) Ω') :
+    PathElem.bot ∉ Pi →
     WellFormedVal Γ (.mutBorrow ℓ β τ_p v_c) Ω' := by
+  intro hnoBot
   cases hpl with
   | base hfind hlook0 hpe =>
   obtain ⟨Pi0, hπeq, hReadv0⟩ := place_mut_read hpe rfl
@@ -533,7 +535,7 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
   -- WellTyped/AllLive of the written binding `w'`
   have hwt_w' : WellTyped Γ w' :=
     WellTyped.write_pres hwt_w hWrite hReadv.toRead
-      (ToBC.mutLoan rfl rfl) hto hshape (WellTyped.mutLoan rfl)
+      (ToBC.mutLoan rfl rfl) hto hshape (WellTyped.mutLoan rfl) hnoBot
   have hal_w' : Value.AllLive Γ w' :=
     Value.AllLive.write hal_w hWrite ⟨hα, hbc_τp⟩
   subst hΩ'

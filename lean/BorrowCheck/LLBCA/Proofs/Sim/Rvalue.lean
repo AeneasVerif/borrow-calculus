@@ -189,7 +189,8 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     EvalRv.mutBorrow rfl hpl hto_c hcompat hwfτ hβ hαβ hfresh hwl rfl, ?_,
     envWrite_toBC hpl hacc hwl hwr (ToBC.mutLoan rfl rfl),
     ToBC.mutBorrow rfl hto_c rfl⟩
-  refine ⟨wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat hα hβ hαβ hfresh hwl,
+  refine ⟨wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat hα hβ hαβ hfresh hwl
+      hacc.bot_not_mem,
     ?_, hanon.write_place hpl hwl⟩
   exact hvml.mutBorrow_relocate hpl hwl
 
@@ -238,7 +239,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨hwf', hvml'⟩ :=
     sharedLoan_write_preserves hwf hvml hpl hto_v
       (hwf.lftWf.live_of_ge hβ hαβ) hsub_value hto_l
-      hal_value hwt_l hvml_l hlinked_l hwl
+      hal_value hwt_l hvml_l hlinked_l hacc.bot_not_mem hwl
   refine ⟨?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_freshShrBorrow hwf' hwl hαβ hto_l hss ⟨hβ, hal_c⟩

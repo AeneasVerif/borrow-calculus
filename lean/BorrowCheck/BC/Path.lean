@@ -12,6 +12,7 @@ inductive Capa where
 inductive PathElem where
   | deref : PathElem
   | loan : PathElem
+  | bot : PathElem
   | fst : PathElem
   | snd : PathElem
   deriving DecidableEq, Inhabited

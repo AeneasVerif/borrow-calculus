@@ -70,6 +70,7 @@
 // ── Path / place projection elements ─────────────────────────────────────────
 #let pderef = $*$
 #let ploan = $arrow.b$
+#let pbot = $arrow.b_"bot"$
 #let pfst = $.1$
 #let psnd = $.2$
 

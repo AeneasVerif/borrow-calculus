@@ -551,7 +551,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .box t, .deref => some t
   | .mutBorrow _ _ _ c, .deref => some c
   | .virtualMutLoan _ v _, .loan => some v
-  | .bot (some v) _, .loan => some v
+  | .bot (some v) _, .bot => some v
   | .shrLoan _ _ t, .loan => some t
   | .pair t₁ _, .fst => some t₁
   | .pair _ t₂, .snd => some t₂
@@ -597,6 +597,15 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.virtualMutLoan rfl rfl hr
+        | lit _ => simp [Value.childAt] at hc
+        | pair _ _ => simp [Value.childAt] at hc
+        | box _ => simp [Value.childAt] at hc
+        | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ => simp [Value.childAt] at hc
+        | bot _ _ => simp [Value.childAt] at hc
+    | bot =>
+        cases v with
         | bot v _ =>
             cases v with
             | none => simp [Value.childAt] at hc
@@ -609,6 +618,8 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ => simp [Value.childAt] at hc
+        | shrLoan _ _ _ => simp [Value.childAt] at hc
     | fst =>
         cases v with
         | pair _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.fieldFst rfl rfl hr
@@ -648,6 +659,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
           | fst => simp [Value.childAt]
           | snd => simp [Value.childAt]
   | derefMutBorrow he0 hp ho hw' ih =>
@@ -661,6 +673,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
           | fst => simp [Value.childAt]
           | snd => simp [Value.childAt]
   | virtualMutLoan he0 hp ho hw' ih =>
@@ -673,6 +686,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+          | bot => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | fst => simp [Value.childAt]
           | snd => simp [Value.childAt]
@@ -683,9 +697,10 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | loan =>
+          | bot =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+          | loan => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | fst => simp [Value.childAt]
           | snd => simp [Value.childAt]
@@ -699,6 +714,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
+          | bot => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | fst => simp [Value.childAt]
           | snd => simp [Value.childAt]
@@ -714,6 +730,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
           | snd => simp [Value.childAt]
   | fieldSnd he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
@@ -727,6 +744,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
           | fst => simp [Value.childAt]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/

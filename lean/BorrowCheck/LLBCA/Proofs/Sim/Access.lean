@@ -9,6 +9,38 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+theorem _root_.BorrowCheck.BC.Access.bot_not_mem {σ τ : BC.Value} {P : BC.Projs}
+    {k : BC.Capa} {Pi : PathElems}
+    (h : BC.Access σ P k τ Pi) : PathElem.bot ∉ Pi := by
+  induction h with
+  | base hP hτ hPi => subst hP; subst hτ; subst hPi; simp
+  | derefBox hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+  | derefMutBorrow hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+  | derefSharedBorrow hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+  | enterSharedLoan hv hk hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+  | fieldFst hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+  | fieldSnd hv hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simpa using ih
+
+theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
+    {τ : BC.Value} {π : Path}
+    (h : BC.EnvAccess Ω p k τ π) : PathElem.bot ∉ π.projs := by
+  cases h with
+  | base hfind hlook hacc hπ =>
+      subst hπ
+      exact hacc.bot_not_mem
+
 theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {Pi : PathElems}
     (h : BC.Access σ P k τ Pi) (hal : BCValueAllLive Γ σ) :
@@ -143,7 +175,8 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
-    ∃ v π, Place Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v := by
+    ∃ v π, Place Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v ∧
+      PathElem.bot ∉ π.projs := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
@@ -153,9 +186,10 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
       have hty : HasType Γ v_bind _ := ⟨_, hto, BC.Subtype.refl rfl⟩
-      obtain ⟨v, π, hpe, hty', hal'⟩ :=
-        placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hty hal
-      exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal'⟩
+      have hpre : PathElem.bot ∉ (⟨i_l, []⟩ : Path).projs := List.not_mem_nil
+      obtain ⟨v, π, hpe, hty', hal', hnoBot⟩ :=
+        placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hpre hty hal
+      exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal', hnoBot⟩
 
 theorem placeEval_toBC_noShrDeref {Ω : Env} {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}

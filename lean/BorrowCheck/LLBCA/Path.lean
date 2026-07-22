@@ -42,7 +42,7 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v projs v'
   | bot : ∀ {v v' v_inner : Value} {τ : BC.Value} {projs Pi : PathElems},
       v = .bot (some v_inner) τ →
-      projs = .loan :: Pi →
+      projs = .bot :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
   | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
@@ -93,7 +93,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v projs v_n out
   | bot : ∀ {v v_n out v_inner out' : Value} {τ : BC.Value} {projs Pi : PathElems},
       v = .bot (some v_inner) τ →
-      projs = .loan :: Pi →
+      projs = .bot :: Pi →
       out = .bot (some out') τ →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
@@ -171,11 +171,11 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
-      (record a `loan` path element and recurse into the preserved value). -/
+      (record a `bot` path element and recurse into the preserved value). -/
   | enterVirtualBottom : ∀ {π π' : Path} {v v₀ v' : Value} {τ : BC.Value}
       {P : Projs} {k : Capa},
       v = .bot (some v₀) τ →
-      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
+      PlaceEval Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
