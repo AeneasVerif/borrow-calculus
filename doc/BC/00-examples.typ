@@ -774,10 +774,6 @@ fn g<T : Drop>(x : T) {
 
 #todo[Do we need also *borrowable* (would solve the retag issue)? I don't think it's necessary (I don't think it would solve an unsoundness contrary to moveable and droppable).]
 
-#info[*Moveable* and the `Pin` type.
-
-The fact that a type can't be moved may seem related to `Pin`, but it is quite different: the moveability characterizes the fact that we can apply a move operation in the MIR. One may think that `Pin` is not moveable while it is! Simply, we have the guarantee that it will actually not be moved _in memory_ once the program is compiled to a binary.]
-
 #info[*Swap*.
 
 One cannot swap loans because loans are not moveable:
