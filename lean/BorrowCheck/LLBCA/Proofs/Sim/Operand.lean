@@ -390,6 +390,14 @@ def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
       BC.LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
       SharedSubtypeVT Γ Ω v' τ
 
+theorem Value.SharedBorrowLinked.mono {Γ Δ : LftCtx} {Ω : Env} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : v.SharedBorrowLinked Γ Ω) :
+    v.SharedBorrowLinked Δ Ω := by
+  intro Q ℓ P α τ hread
+  obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ := h hread
+  exact ⟨π_l, π', β, v_l, v', hEl, hΓΔ.lftLe hle, hpe,
+    hsub.mono hΓΔ⟩
+
 theorem Env.WellFormed.mutLoanLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :

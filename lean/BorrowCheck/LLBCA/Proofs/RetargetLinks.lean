@@ -1384,4 +1384,37 @@ theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     hwf.sbToSl (hread.append hr)
   exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩
 
+/-- Retarget to the shared type while retaining its shared view; after killing `α`, the same
+    witness has the future type. -/
+theorem retargetFutureShared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
+    {v : Value} {α : Lifetime} {τ_p τ_s τ_f : BC.Value}
+    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hread : EnvRead Ω ρ v) (_hal_f : BC.Value.AllLive Γ τ_f)
+    (hty : HasType Γ v τ_p)
+    (hps : BC.Subtype Γ τ_p τ_s)
+    (hreg : BC.Subtype (Γ.kill α) τ_s τ_f)
+    (_hshared : BC.SharedSubtype (Γ.kill α) τ_s τ_f) :
+    ∃ v' : Value,
+      Subtype Γ Ω.loanSet v v' ∧
+      HasType (Γ.kill α) v' τ_f ∧
+      SharedSubtypeVT (Γ.kill α) Ω v' τ_s := by
+  obtain ⟨τ_v, hto, hvp⟩ := hty
+  have hv_s : BC.Subtype Γ τ_v τ_s := BC.Subtype.trans hvp hps
+  have hal_v : Value.AllLive Γ v := hwf.allLive_read hread
+  have hwt_v : WellTyped Γ v := hwf.wellTyped_of_envRead hread
+  have hvml_v : v.VmlTyped Γ := Env.VmlTyped.value_of_envRead hvml hread
+  have hmut_v : v.MutLoanLinked Γ := hwf.mutLoanLinked_of_envRead hread
+  obtain ⟨v', hsub, hto_s, hmut_s⟩ :=
+    BC.Subtype.retargetValueCore hwf.lftWf hv_s hto hal_v hwt_v hvml_v hmut_v
+      hread.loanSet_subset
+  have hfuture : HasType (Γ.kill α) v' τ_f := ⟨τ_s, hto_s, hreg⟩
+  have hlinked_v : v.SharedBorrowLinked Γ Ω :=
+    hwf.sharedBorrowLinked_of_envRead hread
+  have hlinked_s : v'.SharedBorrowLinked Γ Ω :=
+    hsub.sharedBorrowLinked hlinked_v
+  have hctx : BC.Ctx.Le Γ (Γ.kill α) := BC.Ctx.Le.kill_self Γ α
+  have hshared_s : SharedSubtypeVT (Γ.kill α) Ω v' τ_s :=
+    hto_s.sharedSubtype_refl (hlinked_s.mono hctx) (hmut_s.mono hctx)
+  exact ⟨v', hsub, hfuture, hshared_s⟩
+
 end BorrowCheck.LLBCA

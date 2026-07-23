@@ -49,6 +49,45 @@ def Value.Retargets (Γ : LftCtx) (Λ : Finset LoanId)
     target.VmlTyped Γ ∧
     target.MutLoanLinked Γ
 
+/-- Retargeting result without target liveness/well-typedness requirements. Used while
+    progressively reorganizing a context in which some dead-lifetime borrows remain. -/
+structure Value.CoreRetargetResult (Γ : LftCtx) (Λ : Finset LoanId)
+    (source : Value) (targetTy : BC.Value) where
+  target : Value
+  sub : Subtype Γ Λ source target
+  toBC : ToBC target targetTy
+  mutLoanLinked : target.MutLoanLinked Γ
+
+def Value.CoreRetargets (Γ : LftCtx) (Λ : Finset LoanId)
+    (source : Value) (targetTy : BC.Value) : Prop :=
+  ∃ target : Value,
+    Subtype Γ Λ source target ∧
+    ToBC target targetTy ∧
+    target.MutLoanLinked Γ
+
+def Value.RetargetResult.toCore {Γ : LftCtx} {Λ : Finset LoanId}
+    {source : Value} {targetTy : BC.Value}
+    (h : Value.RetargetResult Γ Λ source targetTy) :
+    Value.CoreRetargetResult Γ Λ source targetTy where
+  target := h.target
+  sub := h.sub
+  toBC := h.toBC
+  mutLoanLinked := h.mutLoanLinked
+
+theorem Value.CoreRetargetResult.toCoreRetargets {Γ : LftCtx}
+    {Λ : Finset LoanId} {source : Value} {targetTy : BC.Value}
+    (h : Value.CoreRetargetResult Γ Λ source targetTy) :
+    Value.CoreRetargets Γ Λ source targetTy :=
+  ⟨h.target, h.sub, h.toBC, h.mutLoanLinked⟩
+
+theorem Value.MutLoanLinked.mono {Γ Δ : LftCtx} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : v.MutLoanLinked Γ) :
+    v.MutLoanLinked Δ := by
+  intro Q ℓ α_s α τ_s τ_f hread
+  obtain ⟨hle, hreg, hshared⟩ := h hread
+  exact ⟨hΓΔ.lftLe hle, hreg.mono (hΓΔ.kill α),
+    hshared.mono (hΓΔ.kill α)⟩
+
 def Value.RetargetResult.refl {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ)
     (hmut : v.MutLoanLinked Γ) :
