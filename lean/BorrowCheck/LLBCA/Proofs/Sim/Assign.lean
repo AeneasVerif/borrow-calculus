@@ -458,6 +458,9 @@ theorem PlaceEval.swap_heads {a b v v' : Value} {Ω : Env}
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .loan)
       exact ⟨ρ', hc, PlaceEval.enterSharedLoan hv hk hpe⟩
+  | enterVirtualMutLoan hv _ ih =>
+      obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨ρ', hc, PlaceEval.enterVirtualMutLoan hv hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .bot)
       exact ⟨ρ', hc, PlaceEval.enterVirtualBottom hv hpe⟩
@@ -476,17 +479,18 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   induction h generalizing a b Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
       obtain ⟨π', hc', hpe'⟩ := hpe.swap_heads hc_l
       exact .shrBorrow hv hτ hEl' hpe' (ih hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π_b, hc_b, hEl'⟩ := envRead_swap_heads hEl
+      exact .mutLoan hv hτ hEl' hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
@@ -498,7 +502,10 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π_b, hc_b, hEl'⟩ := envRead_swap_heads hEl
+      exact .mutLoanDeadLeft hv hEl' hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -1051,6 +1058,9 @@ theorem PlaceEval.reloc_in {Ω : Env} {v w w' : Value}
   | enterSharedLoan hu hk _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
       exact ⟨σ', hrel', PlaceEval.enterSharedLoan hu hk hpe⟩
+  | enterVirtualMutLoan hu _ ih =>
+      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
+      exact ⟨σ', hrel', PlaceEval.enterVirtualMutLoan hu hpe⟩
   | enterVirtualBottom hu _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨σ', hrel', PlaceEval.enterVirtualBottom hu hpe⟩
@@ -1287,9 +1297,12 @@ theorem MutRead.write_new {w old new out : Value} {P : BC.PathElems}
       | _ => simp_all
 
 theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
-    {w w' v x : Value} {i : Nat} {Pi : BC.PathElems} {τ τ_h : BC.Value}
+    {w w' v x : Value} {i : Nat} {Pi : BC.PathElems}
+    {τ τ_v τ_h : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
+    (hto : ToBC v τ_v)
+    (hshape : τ_h.shape = τ_v.shape)
     (hwrite : Write w Pi (.bot none τ_h) w')
     (h : SharedSubtypeVT Γ (Env.consAnon v (Ω.update i w')) x τ) :
     SharedSubtypeVT Γ Ω x τ := by
@@ -1299,8 +1312,8 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
   | pair hv hτ _ _ ih₁ ih₂ =>
       exact .pair hv hτ
         (ih₁ hlook hΩ') (ih₂ hlook hΩ')
-  | mutBorrow hv hτ hle hc _ ih =>
-      exact .mutBorrow hv hτ hle hc (ih hlook hΩ')
+  | mutBorrow hv hτ hc _ ih =>
+      exact .mutBorrow hv hτ hc (ih hlook hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hrel_l, hEl'⟩ :=
@@ -1310,12 +1323,14 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
         hpe.reloc_in hlook hread_v hwrite hrel_l
       exact .shrBorrow hv hτ hEl' hpe'
         (ih hlook hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π_b, v_c, hrel, hEl', hbridge⟩ :=
+        reloc_in_mutBorrow hlook hread_v hto hshape hwrite hEl
+      exact .mutLoan hv hτ hEl' hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hlook hΩ')
-  | virtualMutLoanLeft hv hd _ ih =>
-      exact .virtualMutLoanLeft hv hd (ih hlook hΩ')
+  | virtualMutLoanSkip hv _ ih =>
+      exact .virtualMutLoanSkip hv (ih hlook hΩ')
   | virtualMutLoanDeadLeft hv hd hs =>
       exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih =>
@@ -1332,7 +1347,11 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hlook hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π_b, v_c, hrel, hEl', hbridge⟩ :=
+        reloc_in_mutBorrow hlook hread_v hto hshape hwrite hEl
+      exact .mutLoanDeadLeft hv hEl' hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook hΩ')
   | shrLoanDeadRight hτ hd _ ih =>
@@ -1493,7 +1512,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
       (by simp) (by simp)
       hEl hEb hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_l, π_out, β, v_l, v_out, hEl, hdisj, hle, hpe,
-      hsub.reloc_in_restore hlook hread_v hwrite⟩
+      hsub.reloc_in_restore hlook hread_v hto hshape hwrite⟩
 
 /-- Exact conversion preserves assignability. -/
 theorem toBC_isAssignable {v : Value} {τ : BC.Value} (h : ToBC v τ) :
@@ -1559,6 +1578,8 @@ theorem PlaceEval.consAnon_to_pushAnon {Ω : Env} {τ : BC.Value} {v₀ v v' : V
   | derefShrBorrow hv hloan hPk _ ih =>
       exact PlaceEval.derefShrBorrow hv hloan.consAnon_to_pushAnon hPk ih
   | enterSharedLoan hv hk _ ih => exact PlaceEval.enterSharedLoan hv hk ih
+  | enterVirtualMutLoan hv _ ih =>
+      exact PlaceEval.enterVirtualMutLoan hv ih
   | enterVirtualBottom hv _ ih => exact PlaceEval.enterVirtualBottom hv ih
   | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP ih
   | fieldSnd hv hP _ ih => exact PlaceEval.fieldSnd hv hP ih
@@ -1571,16 +1592,16 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ hEl.consAnon_to_pushAnon
         hpe.consAnon_to_pushAnon (ih hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      exact .mutLoan hv hτ hEl.consAnon_to_pushAnon hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
@@ -1592,7 +1613,9 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      exact .mutLoanDeadLeft hv hEl.consAnon_to_pushAnon hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')

@@ -138,7 +138,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      $#jlftge($Gamma$, $alpha$, $beta$) quad #jcompat($tau_(p)$, $tau'_(p)$) quad #jssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$,
+      $#jcompat($tau_(p)$, $tau'_(p)$) quad #jssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$,
       $#jssubtype($Gamma$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tmutb($beta$, $tau'_(p)$, $tau'_(c)$))$)$,
     ) $,
     $ #nrule(
@@ -822,6 +822,11 @@
       $#jplaceval($Omega$, $π$, $(#avsl($ell$, $alpha$, $v_(0)$))$, $P$, $k$, $v'$, $π'$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-VirtualMutableLoan],
+      $#jplaceval($Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $#kimmut$, $v'$, $π'$)$,
+      $#jplaceval($Omega$, $π$, $(#avvml($alpha$, $v_(0)$, $tau$))$, $P$, $#kimmut$, $v'$, $π'$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-VirtualBottom],
       $#jplaceval($Omega$, $π plus.double [#pbot]$, $v_(0)$, $P$, $k$, $v'$, $π'$)$,
       $#jplaceval($Omega$, $π$, $(#avbot($v_(0)$, $tau$))$, $P$, $k$, $v'$, $π'$)$,
@@ -914,7 +919,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftge($Gamma$, $alpha$, $beta$) quad #jcompat($tau_(p)$, $tau'_(p)$)$, $#jshared_type($Gamma$, $Omega$, $v_(c)$, $tau'_(c)$)$),
+      $#jcompat($tau_(p)$, $tau'_(p)$) quad #jshared_type($Gamma$, $Omega$, $v_(c)$, $tau'_(c)$)$,
       $#jshared_type($Gamma$, $Omega$, $(#avmb($ell$, $alpha$, $tau_(p)$, $v_(c)$))$, $(#tmutb($beta$, $tau'_(p)$, $tau'_(c)$))$)$,
     ) $,
     $ #nrule(
@@ -924,7 +929,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau_(0)$, $tau'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $(#avmb($ell$, $alpha'$, $tau_(p)$, $v_(c)$))$) quad #jlftle($Gamma$, $alpha'$, $beta$)$, $#jssubtype($(#lkill($Gamma$, $beta$))$, $tau_(0)$, $tau'$)$),
       $#jshared_type($Gamma$, $Omega$, $(#avml($ell$, $alpha$, $tau_(0)$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -934,17 +939,12 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Skip],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jshared_type($(#lkill($Gamma$, $beta$))$, $Omega$, $v_("inner")$, $tau'$)$,
-      $#jshared_type($Gamma$, $Omega$, $(#avvml($alpha$, $v_("inner")$, $tau_(0)$))$, $(#tmutl($beta$, $tau'$))$)$,
+      $#jshared_type($Gamma$, $Omega$, $v_("inner")$, $tau$)$,
+      $#jshared_type($Gamma$, $Omega$, $(#avvml($alpha$, $v_("inner")$, $tau_(0)$))$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Dead-Left],
       $#jlftdead($Gamma$, $alpha$) quad #jssubtype($Gamma$, $tau_(0)$, $tau$)$,
-      $#jshared_type($Gamma$, $Omega$, $(#avvml($alpha$, $v_("inner")$, $tau_(0)$))$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-VirtualMutableLoan-Dead-Skip],
-      $#jlftdead($Gamma$, $alpha$) quad #jshared_type($Gamma$, $Omega$, $v_("inner")$, $tau$)$,
       $#jshared_type($Gamma$, $Omega$, $(#avvml($alpha$, $v_("inner")$, $tau_(0)$))$, $tau$)$,
     ) $,
     $ #nrule(
@@ -999,7 +999,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha$) quad #jssubtype($Gamma$, $tau_(0)$, $tau$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π$, $(#avmb($ell$, $alpha'$, $tau_(p)$, $v_(c)$))$) quad #jlftdead($Gamma$, $alpha'$)$, $#jssubtype($Gamma$, $tau_(0)$, $tau$)$),
       $#jshared_type($Gamma$, $Omega$, $(#avml($ell$, $alpha$, $tau_(0)$))$, $tau$)$,
     ) $,
     $ #nrule(
@@ -1160,6 +1160,11 @@
       name: [Copy-SharedLoan],
       $#jacopy($Gamma$, $Omega$, $v_("inner")$, $v'$)$,
       $#jacopy($Gamma$, $Omega$, $(#avsl($ell$, $alpha$, $v_("inner")$))$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-VirtualMutableLoan-Skip],
+      $#jacopy($Gamma$, $Omega$, $v_("inner")$, $v'$)$,
+      $#jacopy($Gamma$, $Omega$, $(#avvml($alpha$, $v_("inner")$, $tau$))$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-Bottom-Skip],

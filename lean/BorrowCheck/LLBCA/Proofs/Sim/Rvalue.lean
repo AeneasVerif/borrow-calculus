@@ -221,8 +221,12 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
+  have hmut_a : Value.MutLoanLinked Γ Ω v_a :=
+    hwf.mutLoanLinked_of_envRead hread
+  have hmut_l : Value.MutLoanLinked Γ Ω v_l :=
+    hsub_value.mutLoanLinked hmut_a
   have hrel_l : SharedSubtypeVT Γ Ω v_l τ_c :=
-    (hto_l.sharedSubtype_refl hlinked_l).trans hss
+    (hto_l.sharedSubtype_refl hlinked_l hmut_l).trans hss
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
     intro hmem

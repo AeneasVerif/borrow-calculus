@@ -130,6 +130,9 @@ theorem PlaceEval.stack_to_pair {v₁ v₂ w w' : Value} {Ω : Env}
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σp', hcorr', PlaceEval.enterSharedLoan hv hk hpe⟩
+  | enterVirtualMutLoan hv _ ih =>
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σp', hcorr', PlaceEval.enterVirtualMutLoan hv hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σp', hcorr', PlaceEval.enterVirtualBottom hv hpe⟩
@@ -148,17 +151,18 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
       obtain ⟨π', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
       exact .shrBorrow hv hτ hEl' hpe' (ih hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π, hcorr, hEl'⟩ := envRead_stack_to_pair hEl
+      exact .mutLoan hv hτ hEl' hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
@@ -170,7 +174,10 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨π, hcorr, hEl'⟩ := envRead_stack_to_pair hEl
+      exact .mutLoanDeadLeft hv hEl' hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')

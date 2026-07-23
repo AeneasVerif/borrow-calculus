@@ -97,6 +97,10 @@ fn reborrow<'b>(s : &'b mut S) -> &'b mut u32 {
 
 Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constraints about the shared loans.
 
+#info[
+For SharedSubtype-MutableBorrow we used to require that $Gamma tack.r alpha >= beta$ but that doesn't work (we can't prove that the invariant is preserved) because the lifetime in the mutable borrow and the lifetime of the mutable borrow seen through the shared borrow can evolve independently through subtyping. Interestingly, we actually do not need this condition because we forbid ending outer borrows before ending inner borrows: in the present case, we use shared subtyping to relate the type seen through a shared borrow with the value that is being pointed to. If we get to the mutable borrow case, this means this mutable borrow is inside a shared loan and we need to end the shared loan before ending the mutable borrow: independently of the lifetime inside the mutable borrow, as long as the shared borrow exists we know we have access to the mutable borrow and the lifetime doesn't really matter. This also works because we can not derive shared borrows directly from mutable borrows (contrary to shared borrows - see the rules to create shared borrows).
+]
+
 #figure(
   grid(
     columns: 2,
@@ -109,7 +113,7 @@ Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constr
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta quad tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
       $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(

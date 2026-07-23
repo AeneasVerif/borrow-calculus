@@ -280,11 +280,13 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         (ih₂ (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))))
   | mutLoan hv hτ =>
       subst hv; subst hτ
-      exact .mutLoan rfl rfl (BC.LftLe.refl rfl)
+      obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
+        hwf.mlToMb hread
+      exact .mutLoan rfl rfl hEb hrel.2.2.1
         (BC.SharedSubtype.refl rfl)
   | mutBorrow hv hto_c hτ ih =>
       subst hv; subst hτ
-      exact .mutBorrow rfl rfl (BC.LftLe.refl rfl) BC.Compat.refl
+      exact .mutBorrow rfl rfl BC.Compat.refl
         (ih (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))))
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
@@ -352,13 +354,13 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))) h₂
           exact ⟨v_a, π', PlaceEval.fieldSnd rfl rfl hpe, hrel, hal_a⟩
       | _ => simp_all
-  | mutBorrow hv hσ hle hc hcur ih =>
+  | mutBorrow hv hσ hc hcur ih =>
       subst hv; subst hσ
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl,
-            .mutBorrow rfl rfl hle hc hcur, hal⟩
+            .mutBorrow rfl rfl hc hcur, hal⟩
       | derefMutBorrow hv hP hPi hinner =>
           injection hv with e₁ e₂ e₃
           subst e₁; subst e₂; subst e₃; subst hP; subst hPi
@@ -428,12 +430,18 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hinner
       exact ⟨v_a, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
         hrel, hal_a⟩
-  | mutLoanDeadLeft hv hd hs =>
+  | mutLoanDeadLeft hv hEl hd hs =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
-  | virtualMutLoanLeft hv hd hinner ih =>
+      exact absurd (hwf.allLive_read hEl).1
+        (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanSkip hv hinner ih =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+      obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+        ih hwf hacc (pre ++ [BC.PathElem.loan]) _ hal.2.1 halσ
+          (hread.append
+            (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))) hinner
+      exact ⟨v_a, π', PlaceEval.enterVirtualMutLoan rfl hpe,
+        hrel, hal_a⟩
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
@@ -512,6 +520,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
       exact PlaceEval.derefShrBorrow hv hread hPk (ih hnext)
   | enterSharedLoan hv hk _ ih =>
       exact PlaceEval.enterSharedLoan hv hk (ih hnext)
+  | enterVirtualMutLoan hv _ ih =>
+      exact PlaceEval.enterVirtualMutLoan hv (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
   | fieldFst hv hP _ ih =>
@@ -537,6 +547,9 @@ theorem PlaceEval.rebase {Ω : Env} {π π' : BC.Path}
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
       exact ⟨ρ', PlaceEval.enterSharedLoan hv hk hpe⟩
+  | enterVirtualMutLoan hv _ ih =>
+      obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
+      exact ⟨ρ', PlaceEval.enterVirtualMutLoan hv hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.bot])
       exact ⟨ρ', PlaceEval.enterVirtualBottom hv hpe⟩
@@ -570,6 +583,17 @@ theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : BC.Path
       exact Place.base hfind hlook
         (hpe.then_empty
           (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
+
+theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
+    {v : Value} {α : Lifetime} {τ : BC.Value}
+    (h : Place Ω p .immut (.virtualMutLoan α v τ) π) :
+    Place Ω p .immut v (π ++ [BC.PathElem.loan]) := by
+  cases h with
+  | base hfind hlook hpe =>
+      exact Place.base hfind hlook
+        (hpe.then_empty
+          (PlaceEval.enterVirtualMutLoan rfl
+            (PlaceEval.base rfl rfl)))
 
 /-
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -693,12 +717,13 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 htarget
-  | mutLoanDeadLeft hv hd hs =>
+  | mutLoanDeadLeft hv hEl hd hs =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
-  | virtualMutLoanLeft hv hd hinner ih =>
+      exact absurd (hwf.allLive_read hEl).1
+        (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanSkip hv hinner ih =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+      exact ih hwf hpl.enter_output_virtualMutLoan hal.2.1 htarget
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
@@ -729,12 +754,13 @@ theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 halτ htarget
-  | mutLoanDeadLeft hv hd hs =>
+  | mutLoanDeadLeft hv hEl hd hs =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
-  | virtualMutLoanLeft hv hd hinner ih =>
+      exact absurd (hwf.allLive_read hEl).1
+        (lftDead_not_live hwf.lftWf hd)
+  | virtualMutLoanSkip hv hinner ih =>
       subst hv
-      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+      exact ih hwf hpl.enter_output_virtualMutLoan hal.2.1 halτ htarget
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)

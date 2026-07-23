@@ -88,6 +88,7 @@ theorem placeEval_mut_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Pro
       intro hk
       simp at hk
   | enterSharedLoan _ hkne _ _ => intro hk; exact absurd hk hkne
+  | enterVirtualMutLoan _ _ _ => intro hk; simp at hk
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk

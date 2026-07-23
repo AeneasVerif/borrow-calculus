@@ -71,6 +71,7 @@ theorem placeEval_mut_posShift {Ω Ω' : Env} {v v' : Value} {P : BC.Projs} {π 
   | derefMutBorrow hv hP _ ih => exact PlaceEval.derefMutBorrow hv hP (ih hk)
   | derefShrBorrow _ _ _ _ _ => simp at hk
   | enterSharedLoan _ hkne _ _ => exact absurd hk hkne
+  | enterVirtualMutLoan _ _ _ => simp at hk
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP (ih hk)

@@ -216,6 +216,12 @@ For this reason, the judgement that evaluates projections over a value are param
       $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-VirtualMutableLoan],
+      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#kimmut$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avvml($alpha$, $v$, $tau$))$, $P$,
+        $#kimmut$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-VirtualBottom],
       $#jplaceval($Omega$, $pi pconcat [pbot]$, $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Omega$, $pi$, $(#avbot($v$, $tau$))$, $P$, $k$, $v'$, $pi'$)$,
@@ -335,8 +341,7 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta
-        quad #jcompat($tau_p$, $tau'_p$)
+      $#jcompat($tau_p$, $tau'_p$)
         quad #jshared_type($Gamma$, $Omega$, $v_c$, $tau'_c$)$,
       $#jshared_type($Gamma$, $Omega$,
         $#avmb($ell$, $alpha$, $tau_p$, $v_c$)$,
@@ -354,7 +359,8 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $Gamma tack.r alpha <= beta
+      $#jread($Omega$, $pi$, $#avmb($ell$, $alpha'$, $tau_p$, $v$)$)
+        quad Gamma tack.r alpha' <= beta
         quad (Gamma without {beta}) union {#ldead($beta$)}
           tack.r tau ssubtype tau'$,
       $#jshared_type($Gamma$, $Omega$, $#avml($ell$, $alpha$, $tau$)$,
@@ -369,23 +375,14 @@ rather than through conversion, so that shared borrows can follow their loan.
         $#tmutl($beta$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-VirtualMutableLoan-Skip],
-      $Gamma tack.r alpha <= beta
-        quad #jshared_type(
-        $(Gamma without {beta}) union {#ldead($beta$)}$, $Omega$, $v$, $tau'$)$,
-      $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$,
-        $#tmutl($beta$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$)
         quad Gamma tack.r tau ssubtype tau'$,
       $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-VirtualMutableLoan-Dead-Skip],
-      $Gamma tack.r #ldead($alpha$)
-        quad #jshared_type($Gamma$, $Omega$, $v$, $tau'$)$,
+      name: [SharedSubtype-VirtualMutableLoan-Skip],
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau'$)$,
       $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -450,7 +447,8 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$)
+      $#jread($Omega$, $pi$, $#avmb($ell$, $alpha'$, $tau_p$, $v$)$)
+        quad Gamma tack.r #ldead($alpha'$)
         quad Gamma tack.r tau ssubtype tau'$,
       $#jshared_type($Gamma$, $Omega$, $#avml($ell$, $alpha$, $tau$)$, $tau'$)$,
     ) $,
@@ -603,6 +601,8 @@ $
 
 We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
 
+#todo[The copyable predicate is out of sync with the copy judgement (there are missing rules). Perhaps we should remove it (it's redundant)?]
+
 #figure(
   grid(
     columns: 4,
@@ -663,6 +663,11 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
       name: [Copy-SharedLoan],
       $#jacopy($Gamma$, $Omega$, $v$, $v'$)$,
       $#jacopy($Gamma$, $Omega$, $#avsl($ell$, $alpha$, $v$)$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-VirtualMutableLoan-Skip],
+      $#jacopy($Gamma$, $Omega$, $v$, $v'$)$,
+      $#jacopy($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-Bottom-Skip],

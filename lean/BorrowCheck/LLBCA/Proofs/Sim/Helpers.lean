@@ -73,6 +73,29 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems} {ℓ P α τ}
   have := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at this; exact absurd this (by simp)
 
+theorem allLive_of_read {Γ : LftCtx} {w r : Value} {P : PathElems}
+    (hal : Value.AllLive Γ w) (hr : Read w P r) : Value.AllLive Γ r := by
+  induction hr with
+  | base _ hv => subst hv; exact hal
+  | derefBox he0 _ _ ih => subst he0; exact ih hal
+  | derefMutBorrow he0 _ _ ih => subst he0; exact ih hal.2.2
+  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.1
+  | bot he0 _ _ ih => subst he0; exact ih hal
+  | shrLoan he0 _ _ ih => subst he0; exact ih hal.2
+  | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
+  | fieldSnd he0 _ _ ih => subst he0; exact ih hal.2
+
+theorem Env.WellFormed.allLive_read {Γ : LftCtx} {Ω : Env}
+    {π : Path} {v : Value}
+    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    Value.AllLive Γ v := by
+  cases hread with
+  | base hlook hr =>
+      obtain ⟨q, hq, hval⟩ := Option.map_eq_some_iff.mp hlook
+      have hal := hwf.allLive q (List.mem_of_getElem? hq)
+      rw [hval] at hal
+      exact allLive_of_read hal hr
+
 /-- Path disjointness is invariant under shifting both positions by one (used by `consAnon`). -/
 theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
     BC.Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔ BC.Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
@@ -85,16 +108,16 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   induction h with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ ih₁ ih₂
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc ih
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc ih
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       exact .shrBorrow hv hτ
         ((consAnon_envRead_succ (v := v₀)).mpr hEl)
         (by simpa [shiftPath] using hpe.consAnon (v₀ := v₀))
         ih hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      exact .mutLoan hv hτ ((consAnon_envRead_succ (v := v₀)).mpr hEl) hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih => exact .virtualMutLoanSkip hv hτ hle ih
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd ih
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv ih
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle ih
   | box hv hτ _ ih => exact .box hv hτ ih
@@ -105,7 +128,8 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv ih
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      exact .mutLoanDeadLeft hv ((consAnon_envRead_succ (v := v₀)).mpr hEl) hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv ih
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ ih
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd ih
@@ -166,7 +190,7 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
   | @shrBorrow _ _ _ _ _ _ _ _ _ _ _ π _ _ _ hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨pos, projs⟩ := π
@@ -176,11 +200,15 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
       exact .shrBorrow hv hτ hEl'
         (by simpa [tailPath] using hpe.tail_consAnon_loanFree hlf)
         (ih hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | @mutLoan _ _ _ _ _ _ _ _ _ _ _ _ π hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨pos, projs⟩ := π
+      obtain ⟨i, hpos, hEl'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+      subst pos
+      exact .mutLoan hv hτ hEl' hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
@@ -192,7 +220,13 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | @mutLoanDeadLeft _ _ _ _ _ _ _ _ _ _ π hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      obtain ⟨pos, projs⟩ := π
+      obtain ⟨i, hpos, hEl'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+      subst pos
+      exact .mutLoanDeadLeft hv hEl' hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -445,16 +479,16 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hle hc _ ih => exact .mutBorrow hv hτ hle hc (ih hΩ')
+  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ (boxShift_read_output hEl) hpe.boxShift
         (ih hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
+  | mutLoan hv hτ hEl hle hs =>
+      rw [← hΩ'] at hEl
+      exact .mutLoan hv hτ (boxShift_read_output hEl) hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ hle (ih hΩ')
-  | virtualMutLoanLeft hv hd _ ih => exact .virtualMutLoanLeft hv hd (ih hΩ')
+  | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
@@ -466,7 +500,9 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
+  | mutLoanDeadLeft hv hEl hd hs =>
+      rw [← hΩ'] at hEl
+      exact .mutLoanDeadLeft hv (boxShift_read_output hEl) hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')

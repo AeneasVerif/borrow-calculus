@@ -49,6 +49,7 @@ attribute [docRule "Deref-Box"]            PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"]  PlaceEval.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"]   PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"]     PlaceEval.enterSharedLoan
+attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-VirtualBottom"]  PlaceEval.enterVirtualBottom
 attribute [docRule "Field-Fst"]            PlaceEval.fieldFst
 attribute [docRule "Field-Snd"]            PlaceEval.fieldSnd
@@ -89,7 +90,6 @@ attribute [docRule "MutableLoan"]                SharedSubtypeVT.mutLoan
 attribute [docRule "VirtualMutableLoan"]         SharedSubtypeVT.virtualMutLoan
 attribute [docRule "VirtualMutableLoan-Skip"]    SharedSubtypeVT.virtualMutLoanSkip
 attribute [docRule "VirtualMutableLoan-Dead-Left"] SharedSubtypeVT.virtualMutLoanDeadLeft
-attribute [docRule "VirtualMutableLoan-Dead-Skip"] SharedSubtypeVT.virtualMutLoanLeft
 attribute [docRule "SharedLoan"]                 SharedSubtypeVT.shrLoan
 attribute [docRule "Box"]                        SharedSubtypeVT.box
 attribute [docRule "Tuple"]                      SharedSubtypeVT.pair
@@ -117,6 +117,7 @@ attribute [docRule "Literal"]      Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"]        Copy.pair
 attribute [docRule "SharedLoan"]   Copy.shrLoan
+attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "Bottom-Skip"]  Copy.botSkip
 
 /-! ### Operand / rvalue evaluation rules -/

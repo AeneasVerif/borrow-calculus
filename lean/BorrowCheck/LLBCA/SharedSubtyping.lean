@@ -27,7 +27,6 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       {v_c : Value},
       v = .mutBorrow ℓ α τ_p v_c →
       τ = .mutBorrow β τ'_p τ'_c →
-      LftGe Γ α β →
       BC.Compat τ_p τ'_p →
       SharedSubtypeVT Γ Ω v_c τ'_c →
       SharedSubtypeVT Γ Ω v τ
@@ -42,10 +41,12 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       LftGe Γ α' β →
       SharedSubtypeVT Γ Ω v τ
   | mutLoan : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α β : Lifetime} {τ₀ τ' : BC.Value},
+      {ℓ : LoanId} {α α' β : Lifetime} {τ₀ τ_p τ' : BC.Value}
+      {v_c : Value} {π : BC.Path},
       v = .mutLoan ℓ α τ₀ →
       τ = .mutLoan β τ' →
-      LftLe Γ α β →
+      EnvRead Ω π (.mutBorrow ℓ α' τ_p v_c) →
+      LftLe Γ α' β →
       BC.SharedSubtype (Γ.kill β) τ₀ τ' →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
@@ -56,16 +57,8 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       BC.SharedSubtype (Γ.kill β) τ₀ τ' →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-      {α β : Lifetime} {v_inner : Value} {τ₀ τ' : BC.Value},
-      v = .virtualMutLoan α v_inner τ₀ →
-      τ = .mutLoan β τ' →
-      LftLe Γ α β →
-      SharedSubtypeVT (Γ.kill β) Ω v_inner τ' →
-      SharedSubtypeVT Γ Ω v τ
-  | virtualMutLoanLeft : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
       {α : Lifetime} {v_inner : Value} {τ₀ : BC.Value},
       v = .virtualMutLoan α v_inner τ₀ →
-      LftDead Γ α →
       SharedSubtypeVT Γ Ω v_inner τ →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoanDeadLeft : ∀ {Γ : LftCtx} {Ω : Env}
@@ -135,9 +128,11 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       SharedSubtypeVT Γ Ω v_inner τ →
       SharedSubtypeVT Γ Ω v τ
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α : Lifetime} {τ₀ : BC.Value},
+      {ℓ : LoanId} {α α' : Lifetime} {τ₀ τ_p : BC.Value}
+      {v_c : Value} {π : BC.Path},
       v = .mutLoan ℓ α τ₀ →
-      LftDead Γ α →
+      EnvRead Ω π (.mutBorrow ℓ α' τ_p v_c) →
+      LftDead Γ α' →
       BC.SharedSubtype Γ τ₀ τ →
       SharedSubtypeVT Γ Ω v τ
   | shrLoanLeft : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
@@ -161,7 +156,7 @@ attribute [aesop safe]
   SharedSubtypeVT.lit SharedSubtypeVT.pair SharedSubtypeVT.mutBorrow
   SharedSubtypeVT.shrBorrow SharedSubtypeVT.mutLoan
   SharedSubtypeVT.virtualMutLoan SharedSubtypeVT.virtualMutLoanSkip
-  SharedSubtypeVT.virtualMutLoanLeft SharedSubtypeVT.virtualMutLoanDeadLeft
+  SharedSubtypeVT.virtualMutLoanDeadLeft
   SharedSubtypeVT.shrLoan SharedSubtypeVT.box SharedSubtypeVT.litBot
   SharedSubtypeVT.boxBot SharedSubtypeVT.pairBot SharedSubtypeVT.mutBorrowBot
   SharedSubtypeVT.shrBorrowBot SharedSubtypeVT.bot SharedSubtypeVT.botSkip
@@ -176,18 +171,16 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env} {v : Value}
   induction h generalizing Δ with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΓΔ) (ih₂ hΓΔ)
-  | mutBorrow hv hτ hle hc _ ih =>
-      exact .mutBorrow hv hτ (hΓΔ.lftLe hle) hc (ih hΓΔ)
+  | mutBorrow hv hτ hc _ ih =>
+      exact .mutBorrow hv hτ hc (ih hΓΔ)
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       exact .shrBorrow hv hτ hEl hpe (ih hΓΔ) (hΓΔ.lftLe hle)
-  | mutLoan hv hτ hle hs =>
-      exact .mutLoan hv hτ (hΓΔ.lftLe hle) (hs.mono (hΓΔ.kill _))
+  | mutLoan hv hτ hEl hle hs =>
+      exact .mutLoan hv hτ hEl (hΓΔ.lftLe hle) (hs.mono (hΓΔ.kill _))
   | virtualMutLoan hv hτ hle hs =>
       exact .virtualMutLoan hv hτ (hΓΔ.lftLe hle) (hs.mono (hΓΔ.kill _))
-  | virtualMutLoanSkip hv hτ hle _ ih =>
-      exact .virtualMutLoanSkip hv hτ (hΓΔ.lftLe hle) (ih (hΓΔ.kill _))
-  | virtualMutLoanLeft hv hd _ ih =>
-      exact .virtualMutLoanLeft hv (hΓΔ.lftDead hd) (ih hΓΔ)
+  | virtualMutLoanSkip hv _ ih =>
+      exact .virtualMutLoanSkip hv (ih hΓΔ)
   | virtualMutLoanDeadLeft hv hd hs =>
       exact .virtualMutLoanDeadLeft hv (hΓΔ.lftDead hd) (hs.mono hΓΔ)
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ (hΓΔ.lftLe hle) (ih hΓΔ)
@@ -200,8 +193,8 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env} {v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΓΔ)
-  | mutLoanDeadLeft hv hd hs =>
-      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hd) (hs.mono hΓΔ)
+  | mutLoanDeadLeft hv hEl hd hs =>
+      exact .mutLoanDeadLeft hv hEl (hΓΔ.lftDead hd) (hs.mono hΓΔ)
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΓΔ)
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih (hΓΔ.kill _))
   | shrLoanDeadRight hτ hd _ ih =>
@@ -254,8 +247,8 @@ theorem SharedSubtypeVT.bot_retarget {Γ : LftCtx} {Ω : Env}
         exact .bot hv rfl (BC.Compat.trans hc₀ hc)
     | botSkip hv hinner ih =>
         exact .botSkip hv (ih ht hc)
-    | virtualMutLoanLeft hv hd hinner ih =>
-        exact .virtualMutLoanLeft hv hd (ih ht hc)
+    | virtualMutLoanSkip hv hinner ih =>
+        exact .virtualMutLoanSkip hv (ih ht hc)
     | virtualMutLoanDeadLeft hv hd hs =>
         rw [ht] at hs
         have hsrc : BC.Compat _ τ' :=
@@ -264,13 +257,13 @@ theorem SharedSubtypeVT.bot_retarget {Γ : LftCtx} {Ω : Env}
             hc
         exact .virtualMutLoanDeadLeft hv hd
           (hs.retarget hsrc)
-    | mutLoanDeadLeft hv hd hs =>
+    | mutLoanDeadLeft hv hEl hd hs =>
         rw [ht] at hs
         have hsrc : BC.Compat _ τ' :=
           BC.Compat.trans
             (BC.Compat.symm (BC.Compat.bot_left (BC.Compat.symm hs.toCompat)))
             hc
-        exact .mutLoanDeadLeft hv hd
+        exact .mutLoanDeadLeft hv hEl hd
           (hs.retarget hsrc)
     | shrLoanLeft hv hinner ih =>
         exact .shrLoanLeft hv (ih ht hc)
@@ -300,17 +293,19 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
           subst eb
           exact .pairBot rfl rfl (ih₁ hd₁) (ih₂ hd₂) BC.Compat.refl
       | _ => simp_all
-  | mutBorrow hv hτ hle hc hcur _ =>
+  | @mutBorrow Γ Ω v τ ℓ α β τ_p τ'_p τ'_c v_c
+      hv hτ hc hcur _ =>
       subst hv
       subst hτ
       exact .mutBorrowBot rfl rfl hcur
-        (BC.SharedSubtype.mutBorrow rfl rfl hle hc
-          (BC.SharedSubtype.refl rfl)).toCompat
+        (BC.SharedSubtype.mutBorrow (Γ := Γ) rfl rfl hc
+          (BC.SharedSubtype.refl (Γ := Γ) rfl)).toCompat
   | shrBorrow hv hτ hEl hpe hinner hle _ =>
       subst hv
       subst hτ
       exact .shrBorrowBot rfl rfl BC.Compat.refl
-  | @mutLoan Γ Ω v τ ℓ α β τ₀ τ' hv hτ hle hs =>
+  | @mutLoan Γ Ω v τ ℓ α α' β τ₀ τ_p τ' v_c π
+      hv hτ hEl hle hs =>
       subst hv
       subst hτ
       cases hd with
@@ -319,7 +314,7 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
           subst eβ
           subst eτ
           subst he1
-          exact .mutLoanDeadLeft rfl (BC.LftDead.leDead hdead hle)
+          exact .mutLoanDeadLeft rfl hEl (BC.LftDead.leDead hdead hle)
             (BC.SharedSubtype.trans
               (hs.mono (BC.Ctx.Le.kill_dead hdead)) hdrop)
       | _ => simp_all
@@ -337,29 +332,8 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
             (BC.SharedSubtype.trans
               (hs.mono (BC.Ctx.Le.kill_dead hdead)) hdrop)
       | _ => simp_all
-  | @virtualMutLoanSkip Γ Ω v τ α β v_inner τ₀ τ'
-      hv hτ hle hinner ih =>
-      subst hv
-      subst hτ
-      cases hd with
-      | mutLoanDeadLeft he0 he1 hdead hdrop =>
-          injection he0 with eβ eτ
-          subst eβ
-          subst eτ
-          subst he1
-          have hdrop' : BC.SharedSubtype (Γ.kill β) τ' (.bot τ') :=
-            (BC.SharedSubtype.retarget hdrop BC.Compat.refl).mono
-              (BC.Ctx.Le.kill_self Γ β)
-          have hinner' :=
-            (ih hdrop').bot_retarget
-              (BC.Compat.symm
-                (BC.Compat.mutLoan (α := β) rfl BC.Compat.refl))
-          exact .virtualMutLoanLeft rfl
-            (BC.LftDead.leDead hdead hle)
-            (hinner'.mono (BC.Ctx.Le.kill_dead hdead))
-      | _ => simp_all
-  | virtualMutLoanLeft hv hdead hinner ih =>
-      exact .virtualMutLoanLeft hv hdead (ih hd)
+  | virtualMutLoanSkip hv hinner ih =>
+      exact .virtualMutLoanSkip hv (ih hd)
   | virtualMutLoanDeadLeft hv hdead hs =>
       exact .virtualMutLoanDeadLeft hv hdead
         (BC.SharedSubtype.trans hs hd)
@@ -422,8 +396,8 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
           (BC.Compat.symm (BC.Compat.bot rfl BC.Compat.refl)))
   | botSkip hv hinner ih =>
       exact .botSkip hv (ih hd)
-  | mutLoanDeadLeft hv hdead hs =>
-      exact .mutLoanDeadLeft hv hdead
+  | mutLoanDeadLeft hv hEl hdead hs =>
+      exact .mutLoanDeadLeft hv hEl hdead
         (BC.SharedSubtype.trans hs hd)
   | shrLoanLeft hv hinner ih =>
       exact .shrLoanLeft hv (ih hd)
@@ -548,19 +522,18 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                   (ih hbase hr (by simp at hlt ⊢; omega))
             | _ => simp_all
         | @mutBorrow _ _ _ _ ℓ α β τ_p τ'_p τ'_c v_c
-            hv hτ hle hc hcur =>
+            hv hτ hc hcur =>
             subst hv
             have hbase : SharedSubtypeVT Γ Ω
                 (.mutBorrow ℓ α τ_p v_c) τ :=
-              SharedSubtypeVT.mutBorrow rfl hτ hle hc hcur
+              SharedSubtypeVT.mutBorrow rfl hτ hc hcur
             subst hτ
             cases h' with
             | refl he => subst he; exact hbase
-            | mutBorrow he0 he1 hle' hc' hcur' =>
+            | mutBorrow he0 he1 hc' hcur' =>
                 injection he0 with eα ep ec
                 subst eα; subst ep; subst ec; subst he1
                 exact SharedSubtypeVT.mutBorrow rfl rfl
-                  (BC.LftLe.trans hle' hle)
                   (BC.Compat.trans hc hc')
                   (ih hcur hcur' (by simp at hlt ⊢; omega))
             | mutBorrowBot he0 he1 hc' =>
@@ -568,8 +541,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 subst eα; subst ep; subst ec; subst he1
                 exact SharedSubtypeVT.mutBorrowBot rfl rfl hcur
                   (BC.Compat.trans
-                    (BC.SharedSubtype.mutBorrow rfl rfl hle hc
-                      (BC.SharedSubtype.refl rfl)).toCompat hc')
+                    (BC.SharedSubtype.mutBorrow (Γ := Γ) rfl rfl hc
+                      (BC.SharedSubtype.refl (Γ := Γ) rfl)).toCompat hc')
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
@@ -609,24 +582,25 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 exact SharedSubtypeVT.shrLoanDeadRight rfl hd
                   (ih hbase hr (by simp at hlt ⊢; omega))
             | _ => simp_all
-        | @mutLoan _ _ _ _ ℓ α β τ₀ τ_mid hv hτ hle hs =>
+        | @mutLoan _ _ _ _ ℓ α α' β τ₀ τ_p τ_mid v_c π
+            hv hτ hEl hle hs =>
             subst hv
             have hbase : SharedSubtypeVT Γ Ω (.mutLoan ℓ α τ₀) τ :=
-              SharedSubtypeVT.mutLoan rfl hτ hle hs
+              SharedSubtypeVT.mutLoan rfl hτ hEl hle hs
             subst hτ
             cases h' with
             | refl he => subst he; exact hbase
             | mutLoan he0 he1 hle' hs' =>
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
-                exact SharedSubtypeVT.mutLoan rfl rfl
+                exact SharedSubtypeVT.mutLoan rfl rfl hEl
                   (BC.LftLe.trans hle hle')
                   (BC.SharedSubtype.trans
                     (hs.mono (BC.Ctx.Le.kill_le hle')) hs')
             | mutLoanDeadLeft he0 he1 hd hs' =>
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
-                exact SharedSubtypeVT.mutLoanDeadLeft rfl
+                exact SharedSubtypeVT.mutLoanDeadLeft rfl hEl
                   (BC.LftDead.leDead hd hle)
                   (BC.SharedSubtype.trans
                     (hs.mono (BC.Ctx.Le.kill_dead hd)) hs')
@@ -673,42 +647,9 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 exact SharedSubtypeVT.shrLoanDeadRight rfl hd
                   (ih hbase hr (by simp at hlt ⊢; omega))
             | _ => simp_all
-        | @virtualMutLoanSkip _ _ _ _ α β v_inner τ₀ τ_mid
-            hv hτ hle₀ hinner =>
+        | virtualMutLoanSkip hv hinner =>
             subst hv
-            have hbase : SharedSubtypeVT Γ Ω
-                (.virtualMutLoan α v_inner τ₀) τ :=
-              SharedSubtypeVT.virtualMutLoanSkip rfl hτ hle₀ hinner
-            subst hτ
-            cases h' with
-            | refl he => subst he; exact hbase
-            | mutLoan he0 he1 hle hs =>
-                injection he0 with eα eτ
-                subst eα; subst eτ; subst he1
-                exact SharedSubtypeVT.virtualMutLoanSkip rfl rfl
-                  (BC.LftLe.trans hle₀ hle)
-                  (ih (hinner.mono (BC.Ctx.Le.kill_le hle)) hs
-                    (by simp at hlt ⊢; omega))
-            | mutLoanDeadLeft he0 he1 hd hs =>
-                injection he0 with eα eτ
-                subst eα; subst eτ; subst he1
-                exact SharedSubtypeVT.virtualMutLoanLeft rfl
-                  (BC.LftDead.leDead hd hle₀)
-                  (ih (hinner.mono (BC.Ctx.Le.kill_dead hd)) hs
-                    (by simp at hlt ⊢; omega))
-            | mutLoanRight he0 he1 hr =>
-                subst he0; subst he1
-                exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
-                    (by simp at hlt ⊢; omega))
-            | shrLoanDeadRight he0 he1 hd hr =>
-                subst he0; subst he1
-                exact SharedSubtypeVT.shrLoanDeadRight rfl hd
-                  (ih hbase hr (by simp at hlt ⊢; omega))
-            | _ => simp_all
-        | virtualMutLoanLeft hv hd hinner =>
-            subst hv
-            exact SharedSubtypeVT.virtualMutLoanLeft rfl hd
+            exact SharedSubtypeVT.virtualMutLoanSkip rfl
               (ihSame hinner h' (by simp at hvlt ⊢; omega))
         | virtualMutLoanDeadLeft hv hd hs =>
             subst hv
@@ -906,9 +847,9 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             subst hv
             exact SharedSubtypeVT.botSkip rfl
               (ihSame hinner h' (by simp at hvlt ⊢; omega))
-        | mutLoanDeadLeft hv hd hs =>
+        | mutLoanDeadLeft hv hEl hd hs =>
             subst hv
-            exact SharedSubtypeVT.mutLoanDeadLeft rfl hd
+            exact SharedSubtypeVT.mutLoanDeadLeft rfl hEl hd
               (BC.SharedSubtype.trans hs h')
         | shrLoanLeft hv hinner =>
             subst hv

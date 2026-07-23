@@ -70,6 +70,9 @@ theorem PlaceEval.mapEnv {Ω Ω' : Env} (f : BC.Path → BC.Path)
   | enterSharedLoan hv hk _ ih =>
       apply PlaceEval.enterSharedLoan hv hk
       simpa [happend] using ih
+  | enterVirtualMutLoan hv _ ih =>
+      apply PlaceEval.enterVirtualMutLoan hv
+      simpa [happend] using ih
   | enterVirtualBottom hv _ ih =>
       apply PlaceEval.enterVirtualBottom hv
       simpa [happend] using ih

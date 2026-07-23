@@ -1355,6 +1355,16 @@ theorem Subtype.sharedBorrowLinked {Γ : LftCtx} {Λ : Finset LoanId}
   exact ⟨π_l, π', β, v_l, v_a, hEl, BC.LftLe.trans hle hle₀, hpe,
     SharedSubtypeVT.trans hrel hss⟩
 
+theorem Subtype.mutLoanLinked {Γ : LftCtx} {Λ : Finset LoanId}
+    {Ω : Env} {v v' : Value}
+    (hsub : Subtype Γ Λ v v') (hlinked : v.MutLoanLinked Γ Ω) :
+    v'.MutLoanLinked Γ Ω := by
+  intro Q ℓ β τ' hread
+  obtain ⟨Q₀, α, τ, hread₀, hle, hs⟩ :=
+    hsub.mutLoanOrigin hread
+  obtain ⟨π_b, γ, τ_p, v_c, hEb, hγ⟩ := hlinked hread₀
+  exact ⟨π_b, γ, τ_p, v_c, hEb, BC.LftLe.trans hγ hle⟩
+
 theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :

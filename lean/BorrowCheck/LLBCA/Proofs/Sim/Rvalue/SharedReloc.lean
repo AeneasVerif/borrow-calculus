@@ -111,6 +111,7 @@ theorem placeEval_noVirtualRead {Ω : Env} {π π' : BC.Path}
       obtain ⟨Q, hπ, hr⟩ := ih hk
       exact ⟨.loan :: Q, by rw [hπ]; simp [List.append_assoc],
         NoVirtualRead.shrLoan hv rfl hr⟩
+  | enterVirtualMutLoan _ _ _ => intro hk; simp at hk
   | enterVirtualBottom hv _ ih =>
       intro hk
       obtain ⟨Q, hπ, hr⟩ := ih hk
@@ -1735,12 +1736,13 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
                   (Read.sharedLoan_mem_loanSet hnew) hfreshValue
               · have hQQ := huniq_target hnew hnew'
                 rw [hQQ]
-          · /- Intentionally deferred: `sbToSl` is not preserved by every current Fresh
-               retarget. If an external shared borrow points into a shared-loan body containing
-               `MB k α τ_p v`, `Subtype.mutBorrow` may replace it with `MB k β τ'_p v'` under
-               `α ≥ β` while leaving the external borrow's old BC annotation unchanged.
-               `SharedSubtypeVT.mutBorrow` would then require `β ≥ α`. Direct shared-loan
-               lookup finds the updated body but cannot recover the original lifetime. -/
+          · /- Intentionally deferred: matching-borrow lookup removes the lifetime reversal,
+               but mutable-loan annotation retargeting still reverses the required relation.
+               `Subtype.mutLoan` may replace `ML k α τ` with `ML k β τ_new` using
+               `τ ≤ τ_new`, while an external shared borrow retaining its old view requires
+               `τ_new ≤ˢ τ_old`. The current `SharedSubtypeVT.mutLoan` recursively relates the
+               loan annotation and cannot derive that reverse premise. Using the looked-up
+               mutable borrow's current value in the recursive premise would avoid this. -/
             sorry
 
 end BorrowCheck.LLBCA
