@@ -102,8 +102,8 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {v : Value} {τ : BC.Val
       subst hv
       cases hto
       case mutLoan hv hτ =>
-        injection hv with e₁ e₂ e₃
-        subst e₁; subst e₂; subst e₃; subst hτ
+        injection hv with e₁ e₂ e₃ e₄ e₅
+        subst_vars
         simp [BC.Value.isMoveable] at hmove
       case lit | pair | mutBorrow | virtualMutLoan | shrLoan | shrBorrow | box | bot =>
         simp_all
@@ -233,11 +233,12 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {v r : Value} {P : BC.PathElems}
       | _ => simp_all
 
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {v : Value}
-    {P : BC.PathElems} {ℓ : LoanId} {α : Lifetime} {τ : BC.Value}
+    {P : BC.PathElems} {ℓ : LoanId} {α_s α : Lifetime}
+    {τ_s τ_f : BC.Value}
     (hsafe : v.AssignmentSafe)
-    (hr : Read v P (.mutLoan ℓ α τ))
+    (hr : Read v P (.mutLoan ℓ α_s α τ_s τ_f))
     (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ) :
-    sizeOf τ.shape < sizeOf v.toBC.shape := by
+    sizeOf τ_f.shape < sizeOf v.toBC.shape := by
   induction hsafe generalizing P with
   | lit =>
       cases hr
@@ -485,10 +486,7 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
       obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
       obtain ⟨π', hc', hpe'⟩ := hpe.swap_heads hc_l
       exact .shrBorrow hv hτ hEl' hpe' (ih hΩ') hle
-  | mutLoan hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π_b, hc_b, hEl'⟩ := envRead_swap_heads hEl
-      exact .mutLoan hv hτ hEl' hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -502,10 +500,7 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π_b, hc_b, hEl'⟩ := envRead_swap_heads hEl
-      exact .mutLoanDeadLeft hv hEl' hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -531,7 +526,7 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     · exact hwf.bindingsWt _ (by simp [Env.consAnon])
     · exact hwf.bindingsWt _ (by simp [Env.consAnon])
     · exact hwf.bindingsWt _ (by simp [Env.consAnon, hq])
-  · intro π_l ℓ α τ hread
+  · intro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨σ_l, hc_l, hEl⟩ := envRead_swap_heads hread
     obtain ⟨σ_b, β, τ_p, v_cur, τ_c, hEb, hto, hd, hrel⟩ := hwf.mlToMb hEl
     obtain ⟨π_b, hc_b, hEb'⟩ := envRead_swap_heads hEb
@@ -539,9 +534,10 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
       headSwapCorr_disj hc_l.symm hc_b hd, hrel⟩
   · intro π_b ℓ β τ_p v_cur hread
     obtain ⟨σ_b, hc_b, hEb⟩ := envRead_swap_heads hread
-    obtain ⟨σ_l, α, τ, τ_c, hEl, hto, hd, hrel⟩ := hwf.mbToMl hEb
+    obtain ⟨σ_l, α_s, α, τ_s, τ_f, τ_c, hEl, hto, hd, hrel⟩ :=
+      hwf.mbToMl hEb
     obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
-    exact ⟨π_l, α, τ, τ_c, hEl', hto,
+    exact ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl', hto,
       headSwapCorr_disj hc_l hc_b.symm hd, hrel⟩
   · intro π ℓ β τ_p v_cur hread
     obtain ⟨σ, _, hread'⟩ := envRead_swap_heads hread
@@ -552,7 +548,7 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     · exact hwf.allLive _ (by simp [Env.consAnon])
     · exact hwf.allLive _ (by simp [Env.consAnon])
     · exact hwf.allLive _ (by simp [Env.consAnon, hq])
-  · intro π π' ℓ α α' τ τ' hr hr'
+  · intro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f hr hr'
     obtain ⟨σ, hc, h⟩ := envRead_swap_heads hr
     obtain ⟨σ', hc', h'⟩ := envRead_swap_heads hr'
     have heq := hwf.mlUnique h h'
@@ -874,19 +870,22 @@ theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
 
 theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
     {w v : Value} {i : Nat} {Pi : BC.PathElems} {τ_h : BC.Value}
-    {π_l π_l' π_b π_b' : BC.Path} {ℓ : LoanId} {α β : Lifetime}
-    {τ τ_p τ_c : BC.Value} {v_cur : Value}
+    {π_l π_l' π_b π_b' : BC.Path} {ℓ : LoanId}
+    {α_s α β : Lifetime}
+    {τ_s τ_f τ_p τ_c : BC.Value} {v_cur : Value}
     (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v)
     (hsafe : v.AssignmentSafe)
     (hwt_v : WellTyped Γ v) (hvml_v : v.VmlTyped Γ)
     (hnoBot : BC.PathElem.bot ∉ Pi)
     (hwrite : Write w Pi (.bot none τ_h) w')
-    (hEl : EnvRead Ω π_l (.mutLoan ℓ α τ))
+    (hEl : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
     (hEb : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v_cur))
-    (htc : ToBC v_cur τ_c) (hrel : relatedMutb Γ α τ β τ_p τ_c)
+    (htc : ToBC v_cur τ_c)
+    (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c)
     (hrel_l : Relocated i Pi π_l π_l')
     (hrel_b : Relocated i Pi π_b π_b')
-    (hEl' : EnvRead (Env.consAnon v (Ω.update i w')) π_l' (.mutLoan ℓ α τ))
+    (hEl' : EnvRead (Env.consAnon v (Ω.update i w')) π_l'
+      (.mutLoan ℓ α_s α τ_s τ_f))
     (hEb' : EnvRead (Env.consAnon v (Ω.update i w')) π_b'
       (.mutBorrow ℓ β τ_p v_cur'))
     (hdisj : BC.Path.Disjoint π_l' π_b') :
@@ -936,7 +935,7 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
       simp only at hli hlP hl' hbs
       rw [hl'] at hEl' hdisj
       rw [hbs] at hEb' hdisj
-      have hloan_v : Read v Ql (.mutLoan ℓ α τ) := by
+      have hloan_v : Read v Ql (.mutLoan ℓ α_s α τ_s τ_f) := by
         rw [consAnon_envRead_zero] at hEl'
         exact hEl'
       have hnotUnder : ¬ (j = i ∧ Pi <+: B) := by
@@ -976,10 +975,12 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
                 have hlt := hsafe.mutLoan_shape_lt hloan_v hwt_v hvml_v
                 have hcur_eq : v_cur.toBC = τ_c := ToBC.det (ToBC.total v_cur) htc
                 have hshape_cp : τ_c.shape = τ_p.shape :=
-                  BC.Compat.toShape hrel.2.1
-                have hshape_pτ : τ_p.shape = τ.shape :=
+                  BC.Compat.toShape hrel.2.2.2.1
+                have hshape_ps : τ_p.shape = τ_s.shape :=
                   BC.Compat.toShape (BC.Subtype.toCompat hrel.1)
-                rw [hcur_eq, hshape_cp, hshape_pτ] at hle
+                have hshape_sf : τ_s.shape = τ_f.shape :=
+                  BC.Compat.toShape (BC.Subtype.toCompat hrel.2.1)
+                rw [hcur_eq, hshape_cp, hshape_ps, hshape_sf] at hle
                 omega
             | base hP _ => exact absurd hP hSne
             | _ => simp_all
@@ -1323,11 +1324,7 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
         hpe.reloc_in hlook hread_v hwrite hrel_l
       exact .shrBorrow hv hτ hEl' hpe'
         (ih hlook hΩ') hle
-  | mutLoan hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π_b, v_c, hrel, hEl', hbridge⟩ :=
-        reloc_in_mutBorrow hlook hread_v hto hshape hwrite hEl
-      exact .mutLoan hv hτ hEl' hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih =>
       exact .virtualMutLoanSkip hv (ih hlook hΩ')
@@ -1347,11 +1344,7 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hlook hΩ')
-  | mutLoanDeadLeft hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π_b, v_c, hrel, hEl', hbridge⟩ :=
-        reloc_in_mutBorrow hlook hread_v hto hshape hwrite hEl
-      exact .mutLoanDeadLeft hv hEl' hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook hΩ')
   | shrLoanDeadRight hτ hd _ ih =>
@@ -1428,7 +1421,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     slUnique := ?_
     sbToSl := ?_
   }
-  · intro π_l ℓ α τ hEl
+  · intro π_l ℓ α_s α τ_s τ_f hEl
     obtain ⟨π_l', hrel_l, hEl'⟩ :=
       reloc_out_simple hlook hread_v hwr
         ⟨by simp, by simp, by simp, by simp⟩ hEl
@@ -1440,31 +1433,32 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     obtain ⟨τ_post, hto_post, hshape⟩ := hbridge v_cur.toBC htc
     have hpost_eq : τ_post = τ_c' := ToBC.det hto_post htc'
     subst hpost_eq
-    have hrel : relatedMutb Γ α τ β τ_p v_cur.toBC :=
-      ⟨hrel'.1,
-        BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.1,
-        hrel'.2.2.1, hrel'.2.2.2⟩
+    have hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p v_cur.toBC :=
+      ⟨hrel'.1, hrel'.2.1, hrel'.2.2.1,
+        BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.2.2.1,
+        hrel'.2.2.2.2.1, hrel'.2.2.2.2.2.1, hrel'.2.2.2.2.2.2⟩
     have hdisj := reloc_disj_reflect_matching hlook hread_v hsafe
       hwt_v hvml_v hnoBot hwrite hEl hEb htc hrel hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_b, β, τ_p, v_cur, v_cur.toBC, hEb, htc, hdisj, hrel⟩
   · intro π_b ℓ β τ_p v_cur hEb
     obtain ⟨π_b', v_cur', τ_c', hrel_b, hEb', htc', hshape⟩ :=
       reloc_out_mutBorrow hlook hread_v hto hshape hwr hEb (ToBC.total v_cur)
-    obtain ⟨π_l', α, τ, τ_post, hEl', hto_post, hdisj', hrel'⟩ :=
+    obtain ⟨π_l', α_s, α, τ_s, τ_f, τ_post, hEl', hto_post, hdisj', hrel'⟩ :=
       hwf.mbToMl hEb'
     obtain ⟨π_l, hrel_l, hEl⟩ :=
       reloc_in_simple hlook hread_v hwrite
         ⟨by simp, by simp, by simp, by simp⟩ hEl'
     have hcur_eq : τ_c' = τ_post := ToBC.det htc' hto_post
     subst hcur_eq
-    have hrel : relatedMutb Γ α τ β τ_p v_cur.toBC :=
-      ⟨hrel'.1,
-        BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.1,
-        hrel'.2.2.1, hrel'.2.2.2⟩
+    have hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p v_cur.toBC :=
+      ⟨hrel'.1, hrel'.2.1, hrel'.2.2.1,
+        BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.2.2.1,
+        hrel'.2.2.2.2.1, hrel'.2.2.2.2.2.1, hrel'.2.2.2.2.2.2⟩
     have hdisj := reloc_disj_reflect_matching hlook hread_v hsafe
       hwt_v hvml_v hnoBot hwrite hEl hEb (ToBC.total v_cur) hrel
       hrel_l hrel_b hEl' hEb' hdisj'
-    exact ⟨π_l, α, τ, v_cur.toBC, hEl, ToBC.total v_cur, hdisj, hrel⟩
+    exact ⟨π_l, α_s, α, τ_s, τ_f, v_cur.toBC, hEl,
+      ToBC.total v_cur, hdisj, hrel⟩
   · intro π_b ℓ β τ_p v_cur hEb
     obtain ⟨π_b', v_cur', τ_c', hrel_b, hEb', htc', hshape⟩ :=
       reloc_out_mutBorrow hlook hread_v hto hshape hwr hEb (ToBC.total v_cur)
@@ -1473,7 +1467,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     subst heq
     exact ⟨v_cur.toBC, ToBC.total v_cur,
       BC.Compat.trans hcompat (BC.Compat.ofShape hshape)⟩
-  · intro π π' ℓ α α' τ τ' hEl hEl'
+  · intro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f hEl hEl'
     obtain ⟨ρ, hrel, hE⟩ := reloc_out_simple hlook hread_v hwr
       ⟨by simp, by simp, by simp, by simp⟩ hEl
     obtain ⟨ρ', hrel', hE'⟩ := reloc_out_simple hlook hread_v hwr
@@ -1597,9 +1591,7 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ hEl.consAnon_to_pushAnon
         hpe.consAnon_to_pushAnon (ih hΩ') hle
-  | mutLoan hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      exact .mutLoan hv hτ hEl.consAnon_to_pushAnon hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -1613,9 +1605,7 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      exact .mutLoanDeadLeft hv hEl.consAnon_to_pushAnon hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -1642,14 +1632,15 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     · exact hwf.bindingsWt
         (⟨.anon, .bot (.lit .bool)⟩, v) List.mem_cons_self
     · exact hwf.bindingsWt _ (List.mem_cons_of_mem _ hq)
-  · intro π_l ℓ α τ_l hEl
+  · intro π_l ℓ α_s α τ_s τ_f hEl
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hto, hd, hrel⟩ :=
       hwf.mlToMb hEl.pushAnon_to_consAnon
     exact ⟨π_b, β, τ_p, v_cur, τ_c, hEb.consAnon_to_pushAnon, hto, hd, hrel⟩
   · intro π_b ℓ β τ_p v_cur hEb
-    obtain ⟨π_l, α, τ_l, τ_c, hEl, hto, hd, hrel⟩ :=
+    obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl, hto, hd, hrel⟩ :=
       hwf.mbToMl hEb.pushAnon_to_consAnon
-    exact ⟨π_l, α, τ_l, τ_c, hEl.consAnon_to_pushAnon, hto, hd, hrel⟩
+    exact ⟨π_l, α_s, α, τ_s, τ_f, τ_c,
+      hEl.consAnon_to_pushAnon, hto, hd, hrel⟩
   · intro π ℓ β τ_p v_cur hEb
     exact hwf.borrowPromiseCompat hEb.pushAnon_to_consAnon
   · intro q hq
@@ -1658,7 +1649,7 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     · exact hwf.allLive
         (⟨.anon, .bot (.lit .bool)⟩, v) List.mem_cons_self
     · exact hwf.allLive _ (List.mem_cons_of_mem _ hq)
-  · intro π π' ℓ α α' τ_l τ_l' h h'
+  · intro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f h h'
     exact hwf.mlUnique h.pushAnon_to_consAnon h'.pushAnon_to_consAnon
   · intro π π' ℓ β β' τ_p τ_p' v₁ v₂ h h'
     exact hwf.mbUnique h.pushAnon_to_consAnon h'.pushAnon_to_consAnon

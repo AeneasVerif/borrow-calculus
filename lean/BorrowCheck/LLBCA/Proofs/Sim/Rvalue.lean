@@ -157,7 +157,7 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
     {α β : Lifetime} {τ_p : BC.Value}
     (hvml : Env.VmlTyped Γ Ω)
     (hpl : Place Ω p .mut v_c ⟨i, Pi⟩)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α τ_p) Ω') :
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
   cases hpl with
   | base hfind hlook hpe =>
@@ -184,7 +184,8 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨v_c, i_l, hpl, hto_c, hal⟩ := access_toBC_mut hwf hacc
   have hα := hwf.lftWf.live_of_ge hβ hαβ
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoan Ω
-  obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl (.mutLoan ℓ α τ_p)
+  obtain ⟨Ω', hwl⟩ :=
+    writeExists_of_place hpl (.mutLoan ℓ α α τ_p τ_p)
   refine ⟨Ω', .mutBorrow ℓ β τ_p v_c,
     EvalRv.mutBorrow rfl hpl hto_c hcompat hwfτ hβ hαβ hfresh hwl rfl, ?_,
     envWrite_toBC hpl hacc hwl hwr (ToBC.mutLoan rfl rfl),
@@ -214,17 +215,15 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hwt_a := hwf.wellTyped_of_envRead hread
   have hvml_a : Value.VmlTyped Γ v_a :=
     Env.VmlTyped.value_of_envRead hvml hread
-  obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l, hvml_l⟩ :=
-    BC.Subtype.retargetValue hwf.lftWf hsub_l hto_v hal hwt_a hvml_a
-      hread.loanSet_subset hal_l
   have hlinked_a : Value.SharedBorrowLinked Γ Ω v_a :=
     Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
+  have hmut_a : Value.MutLoanLinked Γ v_a :=
+    hwf.mutLoanLinked_of_envRead hread
+  obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l, hvml_l, hmut_l⟩ :=
+    BC.Subtype.retargetValue hwf.lftWf hsub_l hto_v hal hwt_a hvml_a
+      hmut_a hread.loanSet_subset hal_l
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
-  have hmut_a : Value.MutLoanLinked Γ Ω v_a :=
-    hwf.mutLoanLinked_of_envRead hread
-  have hmut_l : Value.MutLoanLinked Γ Ω v_l :=
-    hsub_value.mutLoanLinked hmut_a
   have hrel_l : SharedSubtypeVT Γ Ω v_l τ_c :=
     (hto_l.sharedSubtype_refl hlinked_l hmut_l).trans hss
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)

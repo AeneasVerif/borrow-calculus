@@ -282,8 +282,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
         hwf.mlToMb hread
-      exact .mutLoan rfl rfl hEb hrel.2.2.1
-        (BC.SharedSubtype.refl rfl)
+      exact .mutLoan rfl rfl hrel.2.2.2.2.2.1 hrel.2.2.1
   | mutBorrow hv hto_c hτ ih =>
       subst hv; subst hτ
       exact .mutBorrow rfl rfl BC.Compat.refl
@@ -430,10 +429,9 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hinner
       exact ⟨v_a, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
         hrel, hal_a⟩
-  | mutLoanDeadLeft hv hEl hd hs =>
+  | mutLoanDeadLeft hv hd hs =>
       subst hv
-      exact absurd (hwf.allLive_read hEl).1
-        (lftDead_not_live hwf.lftWf hd)
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
@@ -717,10 +715,9 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 htarget
-  | mutLoanDeadLeft hv hEl hd hs =>
+  | mutLoanDeadLeft hv hd hs =>
       subst hv
-      exact absurd (hwf.allLive_read hEl).1
-        (lftDead_not_live hwf.lftWf hd)
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualMutLoan hal.2.1 htarget
@@ -754,10 +751,9 @@ theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   | shrLoanLeft hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_sharedLoan hal.2 halτ htarget
-  | mutLoanDeadLeft hv hEl hd hs =>
+  | mutLoanDeadLeft hv hd hs =>
       subst hv
-      exact absurd (hwf.allLive_read hEl).1
-        (lftDead_not_live hwf.lftWf hd)
+      exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualMutLoan hal.2.1 halτ htarget

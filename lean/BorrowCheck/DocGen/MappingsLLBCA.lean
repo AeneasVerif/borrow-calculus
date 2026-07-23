@@ -44,6 +44,7 @@ attribute [typst "jplaceval"] PlaceEval
 attribute [typst "jplace"]    Place
 attribute [typst "jtobc"]     ToBC
 attribute [typst "jshared_type"] SharedSubtypeVT
+attribute [typst "jeqssubtype"] EqSharedSubtype
 attribute [typst "jcopyable"] Copyable
 attribute [typst "jacopy"]    Copy
 attribute [typst "jevalop"]   EvalOp

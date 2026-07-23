@@ -26,9 +26,9 @@ abbrev Projs := BC.Projs
 inductive Value where
   | lit : Literal → Value
   | pair : Value → Value → Value
-  /-- Mutable loan `ML ℓ α τ`: carries only a *type* annotation `τ` (not a value); it cannot
-      be projected into. -/
-  | mutLoan : LoanId → Lifetime → BC.Value → Value
+  /-- Mutable loan `ML ℓ α_s α τ_s τ_f`: fixed shared lifetime/type and evolving current
+      lifetime/future type. It carries no value and cannot be projected into. -/
+  | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → BC.Value → Value
   /-- Mutable borrow `MB ℓ α (τ_p | v_cur)`: promise *type* `τ_p` and current *value* `v_cur`. -/
   | mutBorrow : LoanId → Lifetime → BC.Value → Value → Value
   /-- Virtual mutable loan `VML α v τ`: the value `v` is viewed as a mutable loan of type `τ`
@@ -50,7 +50,7 @@ inductive Value where
 def Value.loans : Value → List LoanId
   | .lit _ => []
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
-  | .mutLoan ℓ _ _ => [ℓ]
+  | .mutLoan ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
   | .virtualMutLoan _ v _ => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
@@ -94,7 +94,8 @@ def Value.loanSet (v : Value) : Finset LoanId :=
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .pair v₁ v₂ => v₁.lifetimes ∪ v₂.lifetimes
-  | .mutLoan _ α τ => {α} ∪ τ.lifetimes
+  | .mutLoan _ α_s α τ_s τ_f =>
+      {α_s, α} ∪ τ_s.lifetimes ∪ τ_f.lifetimes
   | .mutBorrow _ α τ_p v => {α} ∪ τ_p.lifetimes ∪ v.lifetimes
   | .virtualMutLoan α v τ => {α} ∪ v.lifetimes ∪ τ.lifetimes
   | .shrLoan _ α v => {α} ∪ v.lifetimes

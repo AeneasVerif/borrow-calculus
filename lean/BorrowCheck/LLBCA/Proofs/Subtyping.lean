@@ -4,6 +4,134 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- Almost-equal shared subtyping is preserved by context weakening. -/
+theorem EqSharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : BC.Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : EqSharedSubtype Γ v₀ v₁) :
+    EqSharedSubtype Δ v₀ v₁ := by
+  induction h with
+  | refl heq => exact .refl heq
+  | mutBorrow he0 he1 _ ih => exact .mutBorrow he0 he1 ih
+  | mutLoan he0 he1 _ ih => exact .mutLoan he0 he1 ih
+  | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 (hΓΔ.lftLe hle) ih
+  | box he0 he1 _ ih => exact .box he0 he1 ih
+  | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he0 he1 ih₁ ih₂
+  | bot he0 he1 _ ih => exact .bot he0 he1 ih
+
+/-- Almost-equal shared subtyping preserves compatibility. -/
+theorem EqSharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : BC.Value}
+    (h : EqSharedSubtype Γ v₀ v₁) : BC.Compat v₀ v₁ := by
+  induction h with
+  | refl heq => subst heq; exact BC.Compat.refl
+  | mutBorrow he0 he1 _ ih => exact BC.Compat.mutBorrow he0 he1 ih
+  | mutLoan he0 he1 _ ih =>
+      exact BC.Compat.trans (BC.Compat.mutLoan he0 ih)
+        (BC.Compat.symm (BC.Compat.mutLoan he1 BC.Compat.refl))
+  | shrLoan he0 he1 _ _ ih =>
+      exact BC.Compat.trans (BC.Compat.shrLoan he0 ih)
+        (BC.Compat.symm (BC.Compat.shrLoan he1 BC.Compat.refl))
+  | box he0 he1 _ ih => exact BC.Compat.box he0 he1 ih
+  | pair he0 he1 _ _ ih₁ ih₂ => exact BC.Compat.pair he0 he1 ih₁ ih₂
+  | bot he0 he1 _ ih =>
+      exact BC.Compat.trans (BC.Compat.bot he0 ih)
+        (BC.Compat.symm (BC.Compat.bot he1 BC.Compat.refl))
+
+/-- Almost-equal shared subtyping implies regular subtyping in the forward direction. -/
+theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
+    (h : EqSharedSubtype Γ v₀ v₁) : BC.Subtype Γ v₀ v₁ := by
+  induction h with
+  | refl heq => exact .refl heq
+  | mutBorrow he0 he1 _ ih =>
+      exact .mutBorrow he0 he1 (BC.LftLe.refl rfl) (.refl rfl) ih
+  | mutLoan he0 he1 _ ih =>
+      exact .mutLoan he0 he1 (BC.LftLe.refl rfl)
+        (ih.mono (BC.Ctx.Le.kill_self Γ _))
+  | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 hle ih
+  | box he0 he1 _ ih => exact .box he0 he1 ih
+  | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he0 he1 ih₁ ih₂
+  | bot he0 he1 hinner _ => exact .botBot he0 he1 hinner.toCompat
+
+/-- Almost-equal shared subtyping implies shared subtyping in the reverse direction. -/
+theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
+    (h : EqSharedSubtype Γ v₀ v₁) : BC.SharedSubtype Γ v₁ v₀ := by
+  induction h with
+  | refl heq => exact .refl heq.symm
+  | mutBorrow he0 he1 _ ih => exact .mutBorrow he1 he0 BC.Compat.refl ih
+  | mutLoan he0 he1 _ ih =>
+      exact .mutLoan he1 he0 (BC.LftLe.refl rfl)
+        (ih.mono (BC.Ctx.Le.kill_self Γ _))
+  | shrLoan he0 he1 hle _ ih => exact .shrLoan he1 he0 hle ih
+  | box he0 he1 _ ih => exact .box he1 he0 ih
+  | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he1 he0 ih₁ ih₂
+  | bot he0 he1 hinner _ =>
+      exact .botBot he1 he0 (BC.Compat.symm hinner.toCompat)
+
+/-- Almost-equal shared subtyping is transitive. -/
+theorem EqSharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : BC.Value}
+    (h₀ : EqSharedSubtype Γ v₀ v₁) (h₁ : EqSharedSubtype Γ v₁ v₂) :
+    EqSharedSubtype Γ v₀ v₂ := by
+  induction h₀ generalizing v₂ with
+  | refl he => subst he; exact h₁
+  | mutBorrow he0 he1 hcur ih =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .mutBorrow rfl rfl hcur
+      | mutBorrow he0 _ hnext =>
+          injection he0
+          subst_vars
+          exact .mutBorrow rfl rfl (ih hnext)
+      | _ => simp_all
+  | mutLoan he0 he1 hinner ih =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .mutLoan rfl rfl hinner
+      | mutLoan he0 _ hnext =>
+          injection he0
+          subst_vars
+          exact .mutLoan rfl rfl (ih hnext)
+      | _ => simp_all
+  | shrLoan he0 he1 hle hinner ih =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .shrLoan rfl rfl hle hinner
+      | shrLoan he0 _ hle' hnext =>
+          injection he0
+          subst_vars
+          exact .shrLoan rfl rfl (BC.LftLe.trans hle hle') (ih hnext)
+      | _ => simp_all
+  | box he0 he1 hinner ih =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .box rfl rfl hinner
+      | box he0 _ hnext =>
+          injection he0
+          subst_vars
+          exact .box rfl rfl (ih hnext)
+      | _ => simp_all
+  | pair he0 he1 hleft hright ih₁ ih₂ =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .pair rfl rfl hleft hright
+      | pair he0 _ hleft' hright' =>
+          injection he0
+          subst_vars
+          exact .pair rfl rfl (ih₁ hleft') (ih₂ hright')
+      | _ => simp_all
+  | bot he0 he1 hinner ih =>
+      subst he0
+      subst he1
+      cases h₁ with
+      | refl he => subst he; exact .bot rfl rfl hinner
+      | bot he0 _ hnext =>
+          injection he0
+          subst_vars
+          exact .bot rfl rfl (ih hnext)
+      | _ => simp_all
+
 /-- Value subtyping never removes a concrete loan identifier. -/
 theorem Subtype.loans_subset {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Λ v v') : v.loanSet ⊆ v'.loanSet := by
@@ -15,7 +143,7 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | shrBorrow hv hv' _ _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans]
-  | mutLoan hv hv' _ _ =>
+  | mutLoan hv hv' _ _ _ _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans]
   | virtualMutLoan hv hv' _ _ _ _ ih =>
@@ -62,9 +190,9 @@ theorem Subtype.toBC {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | shrBorrow hv hv' hle hs =>
       subst hv; subst hv'
       exact BC.Subtype.shrBorrow rfl rfl hle hs
-  | mutLoan hv hv' hle hs =>
+  | mutLoan hv hv' hle _ _ hfuture =>
       subst hv; subst hv'
-      exact BC.Subtype.mutLoan rfl rfl hle hs
+      exact BC.Subtype.mutLoan rfl rfl hle hfuture
   | virtualMutLoan hv hv' hle hs _ _ _ =>
       subst hv; subst hv'
       exact BC.Subtype.mutLoan rfl rfl hle hs
@@ -110,8 +238,8 @@ theorem Subtype.anti {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
       exact Subtype.mutBorrow hv hv' hle hp (ih hΛ)
   | shrBorrow hv hv' hle hs =>
       exact Subtype.shrBorrow hv hv' hle hs
-  | mutLoan hv hv' hle hs =>
-      exact Subtype.mutLoan hv hv' hle hs
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      exact Subtype.mutLoan hv hv' hle heq htarget hfuture
   | @virtualMutLoan Λ0 v0 v1 v_inner v'_inner α β τ τ'
       hv hv' hle hs hrec hty ih =>
       exact Subtype.virtualMutLoan hv hv' hle hs (ih hΛ) hty
@@ -150,8 +278,8 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       exact Subtype.mutBorrow hv rfl hle hp (ih hfreshInner)
   | shrBorrow hv hv' hle hs =>
       exact Subtype.shrBorrow hv hv' hle hs
-  | mutLoan hv hv' hle hs =>
-      exact Subtype.mutLoan hv hv' hle hs
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      exact Subtype.mutLoan hv hv' hle heq htarget hfuture
   | @virtualMutLoan Λ0 v0 v1 v_inner v'_inner α β τ τ'
       hv hv' hle hs hrec hty ih =>
       subst hv'
@@ -226,7 +354,7 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | shrBorrow hv hv' _ _ =>
       subst hv; subst hv'
       exact absurd htarget hsource
-  | mutLoan hv hv' _ _ =>
+  | mutLoan hv hv' _ _ _ _ =>
       subst hv; subst hv'
       exact absurd htarget hsource
   | virtualMutLoan hv hv' _ _ _ _ ih =>
@@ -285,8 +413,8 @@ theorem Subtype.grow {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
             exact Or.inr htarget)))
   | shrBorrow hv hv' hle hs =>
       exact Subtype.shrBorrow hv hv' hle hs
-  | mutLoan hv hv' hle hs =>
-      exact Subtype.mutLoan hv hv' hle hs
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      exact Subtype.mutLoan hv hv' hle heq htarget hfuture
   | virtualMutLoan hv hv' hle hs _ hty ih =>
       subst hv'
       exact Subtype.virtualMutLoan hv rfl hle hs
@@ -428,16 +556,21 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
-  | @mutLoan Λ1 w w' k α β τ τ' he0 he1 hle hs =>
+  | @mutLoan Λ1 w w' k α_s α β τ_s τ'_s τ_f τ'_f
+      he0 he1 hle heq htarget hfuture =>
       cases h₀ with
       | refl he =>
           subst he
-          exact Subtype.mutLoan he0 he1 hle hs
-      | @mutLoan Λ0 x x' j γ δ σ σ' h00 h01 hle0 hs0 =>
-          injection (h01.symm.trans he0) with eℓ eα eτ
-          subst k; subst α; subst τ
+          exact Subtype.mutLoan he0 he1 hle heq htarget hfuture
+      | @mutLoan Λ0 x x' j γ_s γ δ σ_s σ'_s σ_f σ'_f
+          h00 h01 hle0 heq0 htarget0 hfuture0 =>
+          injection (h01.symm.trans he0) with eℓ eαs eα eτs eτf
+          subst k; subst α_s; subst α; subst τ_s; subst τ_f
           exact Subtype.mutLoan h00 he1 (BC.LftLe.trans hle0 hle)
-            (BC.Subtype.trans (hs0.mono (BC.Ctx.Le.kill_le hle)) hs)
+            (EqSharedSubtype.trans heq0 heq)
+            htarget
+            (BC.Subtype.trans
+              (hfuture0.mono (BC.Ctx.Le.kill_le hle)) hfuture)
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01

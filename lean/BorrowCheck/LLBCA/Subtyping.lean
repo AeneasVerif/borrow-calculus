@@ -7,6 +7,50 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftGe LftLe)
 
+/-- Almost-equal shared subtyping on BC types, used only by the LLBC^α proofs. The types
+    are structurally equal except that exposed shared loans may have longer lifetimes on
+    the right. There is deliberately no shared-borrow congruence rule. -/
+@[rules "Almost-equal shared subtyping rules", "EqSharedSubtype"]
+inductive EqSharedSubtype : LftCtx → BC.Value → BC.Value → Prop where
+  | refl : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value},
+      v₀ = v₁ →
+      EqSharedSubtype Γ v₀ v₁
+  | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
+      {α : Lifetime} {τ_p τ_c τ'_c : BC.Value},
+      v₀ = .mutBorrow α τ_p τ_c →
+      v₁ = .mutBorrow α τ_p τ'_c →
+      EqSharedSubtype Γ τ_c τ'_c →
+      EqSharedSubtype Γ v₀ v₁
+  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
+      {α : Lifetime} {τ τ' : BC.Value},
+      v₀ = .mutLoan α τ →
+      v₁ = .mutLoan α τ' →
+      EqSharedSubtype Γ τ τ' →
+      EqSharedSubtype Γ v₀ v₁
+  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
+      {α β : Lifetime} {τ τ' : BC.Value},
+      v₀ = .shrLoan α τ →
+      v₁ = .shrLoan β τ' →
+      LftLe Γ α β →
+      EqSharedSubtype Γ τ τ' →
+      EqSharedSubtype Γ v₀ v₁
+  | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : BC.Value},
+      v₀ = .box τ →
+      v₁ = .box τ' →
+      EqSharedSubtype Γ τ τ' →
+      EqSharedSubtype Γ v₀ v₁
+  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : BC.Value},
+      v₀ = .pair τ₁ τ₂ →
+      v₁ = .pair τ'₁ τ'₂ →
+      EqSharedSubtype Γ τ₁ τ'₁ →
+      EqSharedSubtype Γ τ₂ τ'₂ →
+      EqSharedSubtype Γ v₀ v₁
+  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : BC.Value},
+      v₀ = .bot τ →
+      v₁ = .bot τ' →
+      EqSharedSubtype Γ τ τ' →
+      EqSharedSubtype Γ v₀ v₁
+
 /-- Explicit subtyping/retargeting between LLBC^α values. `Λ` contains loan identifiers already
     in use; rules which introduce a shared loan require freshness with respect to `Λ`. -/
 @[rules "LLBCα subtyping rules", "Subtype"]
@@ -32,11 +76,14 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       BC.SharedSubtype Γ τ τ' →
       Subtype Γ Λ v v'
   | mutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-      {ℓ : LoanId} {α β : Lifetime} {τ τ' : BC.Value},
-      v = .mutLoan ℓ α τ →
-      v' = .mutLoan ℓ β τ' →
+      {ℓ : LoanId} {α_s α β : Lifetime}
+      {τ_s τ'_s τ_f τ'_f : BC.Value},
+      v = .mutLoan ℓ α_s α τ_s τ_f →
+      v' = .mutLoan ℓ α_s β τ'_s τ'_f →
       LftLe Γ α β →
-      BC.Subtype (Γ.kill β) τ τ' →
+      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
+      BC.Subtype (Γ.kill β) τ'_s τ'_f →
+      BC.Subtype (Γ.kill β) τ_f τ'_f →
       Subtype Γ Λ v v'
   | virtualMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α β : Lifetime} {τ τ' : BC.Value},

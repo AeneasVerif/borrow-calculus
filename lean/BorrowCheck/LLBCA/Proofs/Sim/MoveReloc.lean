@@ -77,7 +77,10 @@ theorem ToBC.det {v : Value} {τ τ' : BC.Value} (h : ToBC v τ) (h' : ToBC v τ
       | _ => simp_all
   | mutLoan he ht =>
       subst he; subst ht; cases h' with
-      | mutLoan he' ht' => injection he' with e1 e2 e3; subst e2; subst e3; subst ht'; rfl
+      | mutLoan he' ht' =>
+          injection he' with e1 e2 e3 e4 e5
+          subst_vars
+          rfl
       | _ => simp_all
   | mutBorrow he _ ht ih =>
       subst he; subst ht; cases h' with
@@ -752,10 +755,7 @@ theorem SharedSubtypeVT.reloc_out {Γ : LftCtx} {Ω Ω' : Env} {v w x : Value}
       obtain ⟨π', hrel', hpe'⟩ :=
         hpe.reloc_out hlook_i hReadv hwr hrel_l
       exact .shrBorrow hv hτ hEl' hpe' (ih hlook_i hwr) hle
-  | mutLoan hv hτ hEl hle hs =>
-      obtain ⟨π, v_cur, hrel, hEl'⟩ :=
-        reloc_out_mutBorrow_read hlook_i hReadv hwr hEl
-      exact .mutLoan hv hτ hEl' hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih =>
       exact .virtualMutLoanSkip hv (ih hlook_i hwr)
@@ -772,10 +772,7 @@ theorem SharedSubtypeVT.reloc_out {Γ : LftCtx} {Ω Ω' : Env} {v w x : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hlook_i hwr)
-  | mutLoanDeadLeft hv hEl hd hs =>
-      obtain ⟨π, v_cur, hrel, hEl'⟩ :=
-        reloc_out_mutBorrow_read hlook_i hReadv hwr hEl
-      exact .mutLoanDeadLeft hv hEl' hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook_i hwr)
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook_i hwr)
   | shrLoanDeadRight hτ hd _ ih =>
@@ -1067,27 +1064,35 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     · exact update_forall hbmem hwf.bindingsWt
         (WellTyped.write_bot hwt_w hWrite hReadv.toRead hto hnoBot) q hq
   · -- mlToMb
-    intro π_l ℓ α τ hread
+    intro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨σ_l, hrel_l, hEl⟩ := reloc_in_simple hlook_i hReadv hWrite
       ⟨by simp, by simp, by simp, by simp⟩ hread
     obtain ⟨σ_b, β, τ_p, v_cur, τ_c, hEb, htc, hdisj, hrel⟩ := hwf.mlToMb hEl
     obtain ⟨π_b, v_cur', τ_c', hrel_b, hEb', htc', hshc⟩ :=
       reloc_out_mutBorrow hlook_i hReadv hto (by simp) hwr hEb htc
     refine ⟨π_b, β, τ_p, v_cur', τ_c', hEb', htc', reloc_disj hrel_l hrel_b hdisj, ?_⟩
-    exact ⟨hrel.1, BC.Compat_iff_shape.mpr (by rw [hshc]; exact BC.Compat_iff_shape.mp hrel.2.1),
-      hrel.2.2.1, hrel.2.2.2⟩
+    exact ⟨hrel.1, hrel.2.1, hrel.2.2.1,
+      BC.Compat_iff_shape.mpr (by
+        rw [hshc]
+        exact BC.Compat_iff_shape.mp hrel.2.2.2.1),
+      hrel.2.2.2.2.1, hrel.2.2.2.2.2.1, hrel.2.2.2.2.2.2⟩
   · -- mbToMl
     intro π_b ℓ β τ_p v_cur hread
     obtain ⟨σ_b, v_cur0, hrel_b, hEb, hbridge⟩ :=
       reloc_in_mutBorrow hlook_i hReadv hto (by simp) hWrite hread
-    obtain ⟨π_l, α, τ, τ_c0, hEl, htc0, hdisj, hrel⟩ := hwf.mbToMl hEb
+    obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c0, hEl, htc0, hdisj, hrel⟩ :=
+      hwf.mbToMl hEb
     obtain ⟨τ_c, htc, hshc⟩ := hbridge τ_c0 htc0
     obtain ⟨π_l', hrel_l, hEl'⟩ :=
       reloc_out_simple hlook_i hReadv hwr
         ⟨by simp, by simp, by simp, by simp⟩ hEl
-    refine ⟨π_l', α, τ, τ_c, hEl', htc, reloc_disj hrel_l hrel_b hdisj, ?_⟩
-    exact ⟨hrel.1, BC.Compat_iff_shape.mpr (by rw [hshc]; exact BC.Compat_iff_shape.mp hrel.2.1),
-      hrel.2.2.1, hrel.2.2.2⟩
+    refine ⟨π_l', α_s, α, τ_s, τ_f, τ_c, hEl', htc,
+      reloc_disj hrel_l hrel_b hdisj, ?_⟩
+    exact ⟨hrel.1, hrel.2.1, hrel.2.2.1,
+      BC.Compat_iff_shape.mpr (by
+        rw [hshc]
+        exact BC.Compat_iff_shape.mp hrel.2.2.2.1),
+      hrel.2.2.2.2.1, hrel.2.2.2.2.2.1, hrel.2.2.2.2.2.2⟩
   · -- borrowPromiseCompat
     intro π ℓ β τ_p v_cur hread
     obtain ⟨σ, v_cur0, hrel, hEb, hbridge⟩ :=
@@ -1103,7 +1108,7 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     · exact update_forall hbmem hwf.allLive
         (Value.AllLive.write (Γ := Γ) hal_w hWrite (by trivial)) q hq
   · -- mlUnique
-    intro π π' ℓ α α' τ τ' hr hr'
+    intro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f hr hr'
     obtain ⟨σ, hrel, hEl⟩ := reloc_in_simple hlook_i hReadv hWrite
       ⟨by simp, by simp, by simp, by simp⟩ hr
     obtain ⟨σ', hrel', hEl'⟩ := reloc_in_simple hlook_i hReadv hWrite

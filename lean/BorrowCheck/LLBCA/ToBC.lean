@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
   | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
-  | .mutLoan _ α τ => .mutLoan α τ
+  | .mutLoan _ _ α _ τ_f => .mutLoan α τ_f
   | .mutBorrow _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .virtualMutLoan α _ τ => .mutLoan α τ
   | .shrLoan _ α v => .shrLoan α v.toBC
@@ -41,9 +41,10 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v₁ τ₁ →
       ToBC v₂ τ₂ →
       ToBC v τ
-  | mutLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime} {τ_inner : BC.Value},
-      v = .mutLoan ℓ α τ_inner →
-      τ = .mutLoan α τ_inner →
+  | mutLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+      v = .mutLoan ℓ α_s α τ_s τ_f →
+      τ = .mutLoan α τ_f →
       ToBC v τ
   | mutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
       {τ_p : BC.Value} {v_c : Value} {τ_c : BC.Value},
@@ -84,7 +85,7 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
   cases v with
   | lit lv => exact ToBC.lit rfl rfl
   | pair v₁ v₂ => exact ToBC.pair rfl rfl (ToBC.total v₁) (ToBC.total v₂)
-  | mutLoan ℓ α τ => exact ToBC.mutLoan rfl rfl
+  | mutLoan ℓ α_s α τ_s τ_f => exact ToBC.mutLoan rfl rfl
   | mutBorrow ℓ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
   | virtualMutLoan α v τ => exact ToBC.virtualMutLoan rfl rfl
   | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl

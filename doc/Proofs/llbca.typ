@@ -3,7 +3,7 @@
 = LLBC^α
 
 #let llbca = $"LLBC"^alpha$
-#let avml(l, a, t) = $#kw("ML") #l thin #a thin #t$
+#let avml(l, a_s, a, t_s, t_f) = $#kw("ML") #l thin #a_s thin #a thin #t_s thin #t_f$
 #let avvml(a, v, t) = $#kw("VML") #a thin #v thin #t$
 #let avmb(l, a, tp, vc) = $#kw("MB") #l thin #a thin (#tp | #vc)$
 #let avrl(l, v) = $#kw("RL") #l thin #v$
@@ -29,7 +29,7 @@ $
     & #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ... && "literal values" \
     & x, y, ... && "symbolic values" \
     & (#ov($v$)) && "tuple" \
-    & #avml($ell$, $alpha$, $tau$) && "mutable loan" \
+    & #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$) && "mutable loan" \
     & #avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avvml($alpha$, $v$, $tau$) && "\"virtual\" mutable loan" \
     & #avsl($ell$, $alpha$, $v$) && "shared loan" \
@@ -43,6 +43,12 @@ $
 
 where $ell$ is a unique loan identifier and $alpha$ is a lifetime.
 Note that shared borrows point to a shared loan (uniquely identified by $ell$), and inside this shared loan a sub-value identified by the list of projections $p$.
+In a mutable loan, $alpha_"&"$ and $tau_"&"$ are the shared lifetime and type,
+while $alpha$ and $tau_f$ are the current lifetime and future type.
+The shared lifetime and type are used to express the invariant between shared borrows
+and the view they have over the mutable loan. The shared lifetime is fixed when the loan
+is created. The current lifetime and both types may evolve through subtyping, subject to
+the rules below.
 
 #let vcur(l) = $#box[#raw("cur")$(#l)$]$
 #let vty(v) = $#box[#raw("type_of")$(#v)$]$
@@ -53,7 +59,9 @@ Note that shared borrows point to a shared loan (uniquely identified by $ell$), 
 == Path Access
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$
-The rules operate on _values_ rather than types. Note that mutable loans (`ML ℓ α τ`) only contain a type annotation (not a value): they cannot be projected into.
+The rules operate on _values_ rather than types. Note that mutable loans
+(`ML ℓ α_& α τ_& τ_f`) contain only lifetime and type annotations (not a
+value): they cannot be projected into.
 Path elements distinguish loan traversal $arrow.b$ from virtual-bottom traversal
 $arrow.b_"bot"$.
 
@@ -262,7 +270,9 @@ For this reason, the judgement that evaluates projections over a value are param
     $ #nrule(
       name: [ToBc-MutLoan],
       $$,
-      $#jtobc($#avml($ell$, $alpha$, $tau$)$, $#tmutl($alpha$, $tau$)$)$,
+      $#jtobc(
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
+        $#tmutl($alpha$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-MutBorrow],
@@ -359,11 +369,11 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $#jread($Omega$, $pi$, $#avmb($ell$, $alpha'$, $tau_p$, $v$)$)
-        quad Gamma tack.r alpha' <= beta
+      $Gamma tack.r alpha_"&" <= beta
         quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau ssubtype tau'$,
-      $#jshared_type($Gamma$, $Omega$, $#avml($ell$, $alpha$, $tau$)$,
+          tack.r tau_"&" ssubtype tau'$,
+      $#jshared_type($Gamma$, $Omega$,
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
         $#tmutl($beta$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -447,10 +457,10 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
-      $#jread($Omega$, $pi$, $#avmb($ell$, $alpha'$, $tau_p$, $v$)$)
-        quad Gamma tack.r #ldead($alpha'$)
-        quad Gamma tack.r tau ssubtype tau'$,
-      $#jshared_type($Gamma$, $Omega$, $#avml($ell$, $alpha$, $tau$)$, $tau'$)$,
+      $Gamma tack.r #ldead($alpha_"&"$)
+        quad Gamma tack.r tau_"&" ssubtype tau'$,
+      $#jshared_type($Gamma$, $Omega$,
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan-Left],
@@ -476,6 +486,96 @@ rather than through conversion, so that shared borrows can follow their loan.
     ),
   )
 ]
+
+=== Almost-equal shared subtyping of BC types
+
+The almost-equal shared subtyping judgement
+$#jeqssubtype($Gamma$, $tau$, $tau'$)$ is an auxiliary relation used by the
+#llbca proofs. Although it relates BC types, it is not part of BC: it records
+how the shared component of an #llbca mutable loan may evolve.
+
+The types are equal except that shared loans not protected by a shared borrow
+may have a longer lifetime in $tau'$. The relation is directed: it permits
+those lifetime extensions but not the reverse transformation. Shared borrows
+are opaque, so their lifetime and complete inner type can only be related by
+reflexivity.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [EqSharedSubtype-Refl],
+      $$,
+      $#jeqssubtype($Gamma$, $tau$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-MutableBorrow],
+      $#jeqssubtype($Gamma$, $tau_c$, $tau'_c$)$,
+      $#jeqssubtype($Gamma$,
+        $#tmutb($alpha$, $tau_p$, $tau_c$)$,
+        $#tmutb($alpha$, $tau_p$, $tau'_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-MutableLoan],
+      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$,
+        $#tmutl($alpha$, $tau$)$,
+        $#tmutl($alpha$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-SharedLoan],
+      $Gamma tack.r alpha <= beta
+        quad #jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$,
+        $#tshrl($alpha$, $tau$)$,
+        $#tshrl($beta$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-Box],
+      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-Tuple],
+      $forall i. quad #jeqssubtype($Gamma$, $tau_i$, $tau'_i$)$,
+      $#jeqssubtype($Gamma$,
+        $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-Bot],
+      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-Adt],
+      $forall j. quad Gamma tack.r tau_j equiv tau'_j$,
+      $#jeqssubtype($Gamma$,
+        $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$]$,
+        $#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau'$)$]$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-Cons],
+      $forall i. quad #jeqssubtype($Gamma$, $tau_i$, $tau'_i$)$,
+      $#jeqssubtype($Gamma$,
+        $#tcons($#ov($tau_i$)$)$,
+        $#tcons($#ov($tau'_i$)$)$)$,
+    ) $,
+  ),
+  caption: [Almost-equal shared subtyping rules],
+)
+
+The relation is transitive. It is also included in regular subtyping in the
+forward direction and in shared subtyping in the reverse direction:
+$
+  #jeqssubtype($Gamma$, $tau$, $tau'$)
+  ==> (Gamma tack.r tau <= tau')
+  quad "and" quad
+  (Gamma tack.r tau' ssubtype tau).
+$
+The reverse shared-subtyping property preserves an older shared observation
+when the shared component of an #llbca mutable loan evolves.
 
 === Subtyping of #llbca values
 
@@ -505,8 +605,16 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
-      $Gamma, Lambda tack.r #avml($ell$, $alpha$, $tau$) <= #avml($ell$, $beta$, $tau'$)$,
+      $Gamma tack.r alpha <= beta
+        quad (Gamma without {alpha_"&"}) union {#ldead($alpha_"&"$)}
+          tack.r tau_"&" ⊑^"&" tau'_"&"$,
+      $(Gamma without {beta}) union {#ldead($beta$)}
+        tack.r tau'_"&" <= tau'_f
+        quad (Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau_f <= tau'_f$,
+      $Gamma, Lambda tack.r
+        #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)
+        <= #avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$,
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
@@ -686,7 +794,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 
 *Definition ($#box[#raw("is_loan")]$):*
 $
-&#pisloan($#avml($ell$, $alpha$, $tau$)$) = #kw("true") \
+&#pisloan($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("true") \
 &#pisloan($#avvml($alpha$, $v$, $tau$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $p$, $alpha$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
@@ -713,7 +821,7 @@ $
 &#pmoveable($#tbox($tau$)$) = #kw("true") \
 &#pmoveable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
-&#pmoveable($#avml($ell$, $alpha$, $tau$)$) = #kw("false") \
+&#pmoveable($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("false") \
 &#pmoveable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
 &#pmoveable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
@@ -726,7 +834,7 @@ $
 &#passignable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
-&#passignable($#avml($ell$, $alpha$, $tau$)$) = #kw("false") \
+&#passignable($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("false") \
 &#passignable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
 &#passignable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
@@ -797,7 +905,8 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
       $#jplace($Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
       $#jcompat($tau_p$, $v_c$) quad Gamma tack.r tau_p$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta quad ell in.not Omega$,
-      $#jwrite($Omega$, $pi$, $#avml($ell$, $alpha$, $tau_p$)$, $Omega'$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avml($ell$, $alpha$, $alpha$, $tau_p$, $tau_p$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#avmb($ell$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -912,7 +1021,7 @@ ReorgEnd-Trans: transitivity
 
 ReorgEnd-MutableBorrow:
   alpha in Alpha
-  |- Omega[pi_l] = ML ell alpha tau
+  |- Omega[pi_l] = ML ell alpha_& alpha tau_& tau_f
   |- Omega[pi_b] = MB ell beta v
   not (exists pi' < pi_b, exists ell P gamma tau', |- Omega[pi'] = SL ell P gamma tau') -- the mutable borrow is not inside a shared loan
   not (exists pi' < pi_b, exists ell gamma v, |- Omega[pi'] = MB ell gamma v') -- the mutable borrow is not inside a mutable borrow

@@ -150,7 +150,10 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       simp only [Value.AllLive] at hal
       exact ⟨ih₁ hal.1, ih₂ hal.2⟩
   | mutLoan hv hτ =>
-      subst hv; subst hτ; simp only [Value.AllLive] at hal; exact hal
+      subst hv
+      subst hτ
+      simp only [Value.AllLive] at hal
+      exact ⟨hal.2.1, hal.2.2.2⟩
   | mutBorrow hv _ hτ ih =>
       subst hv; subst hτ
       simp only [Value.AllLive] at hal

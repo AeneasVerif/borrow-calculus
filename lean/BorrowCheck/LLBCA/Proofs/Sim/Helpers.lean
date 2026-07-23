@@ -50,8 +50,9 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       subst he0; intro ℓ hℓ; simp only [Value.loans, List.mem_append]; exact Or.inr (ih ℓ hℓ)
 
 /-- A loan-free value never reads to a mutable loan. -/
-theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems} {ℓ α τ}
-    (hv : v.loans = []) (h : Read v projs (.mutLoan ℓ α τ)) : False := by
+theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
+    {ℓ α_s α τ_s τ_f}
+    (hv : v.loans = []) (h : Read v projs (.mutLoan ℓ α_s α τ_s τ_f)) : False := by
   have := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at this; exact absurd this (by simp)
 
@@ -114,8 +115,7 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
         ((consAnon_envRead_succ (v := v₀)).mpr hEl)
         (by simpa [shiftPath] using hpe.consAnon (v₀ := v₀))
         ih hle
-  | mutLoan hv hτ hEl hle hs =>
-      exact .mutLoan hv hτ ((consAnon_envRead_succ (v := v₀)).mpr hEl) hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv ih
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -128,8 +128,7 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv ih
-  | mutLoanDeadLeft hv hEl hd hs =>
-      exact .mutLoanDeadLeft hv ((consAnon_envRead_succ (v := v₀)).mpr hEl) hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv ih
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ ih
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd ih
@@ -200,13 +199,7 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
       exact .shrBorrow hv hτ hEl'
         (by simpa [tailPath] using hpe.tail_consAnon_loanFree hlf)
         (ih hΩ') hle
-  | @mutLoan _ _ _ _ _ _ _ _ _ _ _ _ π hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨pos, projs⟩ := π
-      obtain ⟨i, hpos, hEl'⟩ :=
-        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-      subst pos
-      exact .mutLoan hv hτ hEl' hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -220,13 +213,7 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | @mutLoanDeadLeft _ _ _ _ _ _ _ _ _ _ π hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨pos, projs⟩ := π
-      obtain ⟨i, hpos, hEl'⟩ :=
-        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-      subst pos
-      exact .mutLoanDeadLeft hv hEl' hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -256,7 +243,7 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     · subst hp; exact hwt
     · exact hwf.bindingsWt p hp
   · -- mlToMb
-    rintro π_l ℓ α τ h
+    rintro π_l ℓ α_s α τ_s τ_f h
     obtain ⟨π_l, ppl⟩ := π_l
     obtain ⟨il, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ := hwf.mlToMb h'
@@ -268,9 +255,10 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     rintro π_b ℓ β τ_p v_cur h
     obtain ⟨π_b, ppb⟩ := π_b
     obtain ⟨ib, rfl, h'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
-    obtain ⟨π_l, α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ := hwf.mbToMl h'
+    obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl, hTo, hDisj, hRel⟩ :=
+      hwf.mbToMl h'
     obtain ⟨il, ppl⟩ := π_l
-    refine ⟨⟨il + 1, ppl⟩, α, τ, τ_c, ?_, hTo, ?_, hRel⟩
+    refine ⟨⟨il + 1, ppl⟩, α_s, α, τ_s, τ_f, τ_c, ?_, hTo, ?_, hRel⟩
     · exact (consAnon_envRead_succ (v := v0)).mpr hEl
     · exact (Path.disjoint_succ).mpr hDisj
   · -- borrowPromiseCompat
@@ -285,7 +273,7 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     · subst hp; exact hal
     · exact hwf.allLive p hp
   · -- mlUnique
-    rintro π π' ℓ α α' τ τ' h h'
+    rintro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f h h'
     obtain ⟨pi, pp⟩ := π; obtain ⟨pi', pp'⟩ := π'
     obtain ⟨i, rfl, hh⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h
     obtain ⟨i', rfl, hh'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) h'
@@ -341,23 +329,24 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       sbToSl := ?_ }
   · intro p hp
     exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
-  · rintro ⟨pl, ppl⟩ ℓ α τ hread
+  · rintro ⟨pl, ppl⟩ ℓ α_s α τ_s τ_f hread
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ :=
       h.mlToMb ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨ib, ppb⟩ := π_b
     obtain ⟨jb, rfl, hEb'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEb
     exact ⟨⟨jb, ppb⟩, β, τ_p, v_cur, τ_c, hEb', hTo, (Path.disjoint_succ).mp hDisj, hRel⟩
   · rintro ⟨pb, ppb⟩ ℓ β τ_p v_cur hread
-    obtain ⟨π_l, α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ :=
+    obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl, hTo, hDisj, hRel⟩ :=
       h.mbToMl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨jl, rfl, hEl'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-    exact ⟨⟨jl, ppl⟩, α, τ, τ_c, hEl', hTo, (Path.disjoint_succ).mp hDisj, hRel⟩
+    exact ⟨⟨jl, ppl⟩, α_s, α, τ_s, τ_f, τ_c, hEl', hTo,
+      (Path.disjoint_succ).mp hDisj, hRel⟩
   · rintro ⟨pp, ppp⟩ ℓ β τ_p v_cur hread
     exact h.borrowPromiseCompat ((consAnon_envRead_succ (v := v0)).mpr hread)
   · intro p hp
     exact h.allLive p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
-  · rintro ⟨pi, pp⟩ ⟨pi', pp'⟩ ℓ α α' τ τ' hr hr'
+  · rintro ⟨pi, pp⟩ ⟨pi', pp'⟩ ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f hr hr'
     have := h.mlUnique ((consAnon_envRead_succ (v := v0)).mpr hr)
       ((consAnon_envRead_succ (v := v0)).mpr hr')
     simp only [Path.mk.injEq, Nat.add_right_cancel_iff] at this ⊢; exact this
@@ -484,9 +473,7 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ (boxShift_read_output hEl) hpe.boxShift
         (ih hΩ') hle
-  | mutLoan hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      exact .mutLoan hv hτ (boxShift_read_output hEl) hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -500,9 +487,7 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      exact .mutLoanDeadLeft hv (boxShift_read_output hEl) hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -530,15 +515,17 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     rcases hp with hp | hp
     · subst hp; exact WellTyped.box rfl (h.bindingsWt _ hhead)
     · exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
-  · rintro π_l ℓ α τ hread
+  · rintro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨π_l', hπl, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
     obtain ⟨π_b', β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ := h.mlToMb hread'
     exact ⟨boxShift π_b', β, τ_p, v_cur, τ_c, boxShift_read_output hEb, hTo,
       hπl ▸ boxShift_disjoint.mpr hDisj, hRel⟩
   · rintro π_b ℓ β τ_p v_cur hread
     obtain ⟨π_b', hπb, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
-    obtain ⟨π_l', α, τ, τ_c, hEl, hTo, hDisj, hRel⟩ := h.mbToMl hread'
-    exact ⟨boxShift π_l', α, τ, τ_c, boxShift_read_output hEl, hTo,
+    obtain ⟨π_l', α_s, α, τ_s, τ_f, τ_c, hEl, hTo, hDisj, hRel⟩ :=
+      h.mbToMl hread'
+    exact ⟨boxShift π_l', α_s, α, τ_s, τ_f, τ_c,
+      boxShift_read_output hEl, hTo,
       hπb ▸ boxShift_disjoint.mpr hDisj, hRel⟩
   · rintro π ℓ β τ_p v_cur hread
     obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
@@ -548,7 +535,7 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     rcases hp with hp | hp
     · subst hp; exact h.allLive (⟨.anon, .bot (.lit .bool)⟩, v) hhead
     · exact h.allLive p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
-  · rintro π π' ℓ α α' τ τ' hr hr'
+  · rintro π π' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f hr hr'
     obtain ⟨π₁, hπ₁, hr₁⟩ := boxShift_read_input hr (by intro w hc; simp at hc)
     obtain ⟨π₂, hπ₂, hr₂⟩ := boxShift_read_input hr' (by intro w hc; simp at hc)
     subst hπ₁; subst hπ₂; exact congrArg boxShift (h.mlUnique hr₁ hr₂)
@@ -627,7 +614,11 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
   · -- τ_v = .mutLoan α τ with α dead : contradicts liveness
     subst hml; exfalso
     cases hto with
-    | mutLoan hv hτ => subst hv; injection hτ with hα _; subst hα; exact lftDead_not_live hwf hdead hal.1
+    | mutLoan hv hτ =>
+        subst hv
+        injection hτ with hα _
+        subst hα
+        exact lftDead_not_live hwf hdead hal.2.1
     | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
     | pair _ hτ _ _ => simp at hτ
     | mutBorrow _ _ hτ => simp at hτ

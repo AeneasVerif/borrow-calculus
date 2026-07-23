@@ -37,6 +37,7 @@ structure Value.RetargetResult (Γ : LftCtx) (Λ : Finset LoanId)
   allLive : Value.AllLive Γ target
   wellTyped : WellTyped Γ target
   vmlTyped : target.VmlTyped Γ
+  mutLoanLinked : target.MutLoanLinked Γ
 
 def Value.Retargets (Γ : LftCtx) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) : Prop :=
@@ -45,10 +46,12 @@ def Value.Retargets (Γ : LftCtx) (Λ : Finset LoanId)
     ToBC target targetTy ∧
     Value.AllLive Γ target ∧
     WellTyped Γ target ∧
-    target.VmlTyped Γ
+    target.VmlTyped Γ ∧
+    target.MutLoanLinked Γ
 
 def Value.RetargetResult.refl {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ) :
+    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ)
+    (hmut : v.MutLoanLinked Γ) :
     Value.RetargetResult Γ Λ v v.toBC where
   target := v
   sub := Subtype.refl rfl
@@ -56,12 +59,14 @@ def Value.RetargetResult.refl {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
   allLive := hal
   wellTyped := hwt
   vmlTyped := hvml
+  mutLoanLinked := hmut
 
 theorem Value.RetargetResult.toRetargets {Γ : LftCtx} {Λ : Finset LoanId}
     {source : Value} {targetTy : BC.Value}
     (h : Value.RetargetResult Γ Λ source targetTy) :
     Value.Retargets Γ Λ source targetTy :=
-  ⟨h.target, h.sub, h.toBC, h.allLive, h.wellTyped, h.vmlTyped⟩
+  ⟨h.target, h.sub, h.toBC, h.allLive, h.wellTyped, h.vmlTyped,
+    h.mutLoanLinked⟩
 
 theorem Value.VmlTyped.virtualMutLoan {Γ : LftCtx} {α : Lifetime}
     {v : Value} {τ : BC.Value}
@@ -156,8 +161,8 @@ theorem Value.VmlTyped.bot {Γ : LftCtx} {v : Value} {τ : BC.Value}
   | fieldSnd hv _ _ => simp at hv
 
 theorem Value.VmlTyped.mutLoan {Γ : LftCtx} {ℓ : LoanId}
-    {α : Lifetime} {τ : BC.Value} :
-    (Value.mutLoan ℓ α τ).VmlTyped Γ := by
+    {α_s α : Lifetime} {τ_s τ_f : BC.Value} :
+    (Value.mutLoan ℓ α_s α τ_s τ_f).VmlTyped Γ := by
   intro P β w σ hread
   cases hread <;> simp_all
 
@@ -276,6 +281,14 @@ def Value.RetargetResult.virtualMutLoan {Γ : LftCtx} {Λ : Finset LoanId}
   wellTyped := WellTyped.virtualMutLoan rfl hinner.wellTyped
   vmlTyped := Value.VmlTyped.virtualMutLoan hinner.vmlTyped
     ⟨τ', hinner.toBC, BC.Subtype.refl rfl⟩
+  mutLoanLinked := by
+    intro Q ℓ α_s α τ_s τ_f hread
+    cases hread with
+    | virtualMutLoan hv _ hr =>
+        injection hv with _ ev _
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.box {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value}
@@ -287,6 +300,14 @@ def Value.RetargetResult.box {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := hinner.allLive
   wellTyped := WellTyped.box rfl hinner.wellTyped
   vmlTyped := Value.VmlTyped.box hinner.vmlTyped
+  mutLoanLinked := by
+    intro Q ℓ α_s α τ_s τ_f hread
+    cases hread with
+    | derefBox hv _ hr =>
+        injection hv with ev
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.pair {Γ : LftCtx} {Λ : Finset LoanId}
     {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value}
@@ -299,6 +320,18 @@ def Value.RetargetResult.pair {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨h₁.allLive, h₂.allLive⟩
   wellTyped := WellTyped.pair rfl h₁.wellTyped h₂.wellTyped
   vmlTyped := Value.VmlTyped.pair h₁.vmlTyped h₂.vmlTyped
+  mutLoanLinked := by
+    intro Q ℓ α_s α τ_s τ_f hread
+    cases hread with
+    | fieldFst hv _ hr =>
+        injection hv with ev₁ ev₂
+        subst ev₁
+        exact h₁.mutLoanLinked hr
+    | fieldSnd hv _ hr =>
+        injection hv with ev₁ ev₂
+        subst ev₂
+        exact h₂.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.shrLoan {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value} {ℓ : LoanId} {α β : Lifetime}
@@ -311,19 +344,41 @@ def Value.RetargetResult.shrLoan {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨hβ, hinner.allLive⟩
   wellTyped := WellTyped.shrLoan rfl hinner.wellTyped
   vmlTyped := Value.VmlTyped.shrLoan hinner.vmlTyped
+  mutLoanLinked := by
+    intro Q k α_s α τ_s τ_f hread
+    cases hread with
+    | shrLoan hv _ hr =>
+        injection hv with _ _ ev
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.mutLoan {Γ : LftCtx} {Λ : Finset LoanId}
-    {ℓ : LoanId} {α β : Lifetime} {τ τ' : BC.Value}
+    {ℓ : LoanId} {α_s α β : Lifetime} {τ_s τ_f τ'_f : BC.Value}
+    (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (hsub : BC.Subtype (Γ.kill β) τ τ')
-    (hβ : BC.LftLive Γ β) (halτ' : BC.Value.AllLive Γ τ') :
-    Value.RetargetResult Γ Λ (.mutLoan ℓ α τ) (.mutLoan β τ') where
-  target := .mutLoan ℓ β τ'
-  sub := Subtype.mutLoan rfl rfl hle hsub
+    (htarget : BC.Subtype (Γ.kill β) τ_s τ'_f)
+    (hshared : BC.SharedSubtype (Γ.kill β) τ_s τ'_f)
+    (hsub : BC.Subtype (Γ.kill β) τ_f τ'_f)
+    (hα_s : BC.LftLive Γ α_s) (hβ : BC.LftLive Γ β)
+    (hal_s : BC.Value.AllLive Γ τ_s) (hal_f : BC.Value.AllLive Γ τ'_f) :
+    Value.RetargetResult Γ Λ
+      (.mutLoan ℓ α_s α τ_s τ_f) (.mutLoan β τ'_f) where
+  target := .mutLoan ℓ α_s β τ_s τ'_f
+  sub := Subtype.mutLoan rfl rfl hle (.refl rfl) htarget hsub
   toBC := ToBC.mutLoan rfl rfl
-  allLive := ⟨hβ, halτ'⟩
+  allLive := ⟨hα_s, hβ, hal_s, hal_f⟩
   wellTyped := WellTyped.mutLoan rfl
   vmlTyped := Value.VmlTyped.mutLoan
+  mutLoanLinked := by
+    intro Q k γ_s γ σ_s σ_f hread
+    cases hread with
+    | base hQ hv =>
+        injection hv with _ _ _ _ _
+        subst_vars
+        exact And.intro (BC.LftLe.trans hle_s hle)
+          (And.intro htarget hshared)
+    | _ => simp_all
 
 def Value.RetargetResult.shrBorrow {Γ : LftCtx} {Λ : Finset LoanId}
     {ℓ : LoanId} {P : Projs} {α β : Lifetime} {τ τ' : BC.Value}
@@ -336,6 +391,9 @@ def Value.RetargetResult.shrBorrow {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨hβ, halτ'⟩
   wellTyped := WellTyped.shrBorrow rfl
   vmlTyped := Value.VmlTyped.shrBorrow
+  mutLoanLinked := by
+    intro Q k α_s α τ_s τ_f hread
+    cases hread <;> simp_all
 
 def Value.RetargetResult.bot {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value}
@@ -358,6 +416,15 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Λ : Finset LoanId}
     subst w
     exact hinner.wellTyped)
   vmlTyped := Value.VmlTyped.bot hinner.vmlTyped
+  mutLoanLinked := by
+    intro Q ℓ α_s α τ_s τ_f hread
+    cases hread with
+    | bot hv _ hr =>
+        injection hv with ev _
+        injection ev with ev
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.mutBorrow {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {ℓ : LoanId} {α β : Lifetime}
@@ -377,6 +444,14 @@ def Value.RetargetResult.mutBorrow {Γ : LftCtx} {Λ : Finset LoanId}
   wellTyped := WellTyped.mutBorrow rfl
     ⟨τ'_c, hinner.toBC, BC.Subtype.refl rfl⟩ hcompat hinner.wellTyped
   vmlTyped := Value.VmlTyped.mutBorrow hinner.vmlTyped
+  mutLoanLinked := by
+    intro Q k α_s α τ_s τ_f hread
+    cases hread with
+    | derefMutBorrow hv _ hr =>
+        injection hv with _ _ _ ev
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.mutLoanRight {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {α : Lifetime} {τ : BC.Value}
@@ -391,6 +466,14 @@ def Value.RetargetResult.mutLoanRight {Γ : LftCtx} {Λ : Finset LoanId}
   wellTyped := WellTyped.virtualMutLoan rfl hinner.wellTyped
   vmlTyped := Value.VmlTyped.virtualMutLoan hinner.vmlTyped
     ⟨τ, hinner.toBC, BC.Subtype.refl rfl⟩
+  mutLoanLinked := by
+    intro Q ℓ α_s β τ_s τ_f hread
+    cases hread with
+    | virtualMutLoan hv _ hr =>
+        injection hv with _ ev _
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.shrLoanRight {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {ℓ : LoanId} {α : Lifetime} {τ : BC.Value}
@@ -403,10 +486,19 @@ def Value.RetargetResult.shrLoanRight {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨hα, hinner.allLive⟩
   wellTyped := WellTyped.shrLoan rfl hinner.wellTyped
   vmlTyped := Value.VmlTyped.shrLoan hinner.vmlTyped
+  mutLoanLinked := by
+    intro Q k α_s β τ_s τ_f hread
+    cases hread with
+    | shrLoan hv _ hr =>
+        injection hv with _ _ ev
+        subst ev
+        exact hinner.mutLoanLinked hr
+    | _ => simp_all
 
 def Value.RetargetResult.toBot {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ)
+    (hmut : v.MutLoanLinked Γ)
     (hty : HasType Γ v (.bot τ)) :
     Value.RetargetResult Γ Λ v (.bot τ) where
   target := .bot (some v) τ
@@ -425,10 +517,20 @@ def Value.RetargetResult.toBot {Γ : LftCtx} {Λ : Finset LoanId}
     subst w
     exact hwt)
   vmlTyped := Value.VmlTyped.bot hvml
+  mutLoanLinked := by
+    intro Q ℓ α_s α τ_s τ_f hread
+    cases hread with
+    | bot hv _ hr =>
+        injection hv with ev _
+        injection ev with ev
+        subst ev
+        exact hmut hr
+    | _ => simp_all
 
 def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {α : Lifetime} {τ : BC.Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ)
+    (hmut : v.MutLoanLinked Γ)
     (hα : BC.LftLive Γ α) (halτ : BC.Value.AllLive Γ τ)
     (hty : HasType (Γ.kill α) v τ) :
     Value.RetargetResult Γ Λ v (.mutLoan α τ) where
@@ -438,10 +540,19 @@ def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨hα, hal, halτ⟩
   wellTyped := WellTyped.virtualMutLoan rfl hwt
   vmlTyped := Value.VmlTyped.virtualMutLoan hvml hty
+  mutLoanLinked := by
+    intro Q ℓ α_s β τ_s τ_f hread
+    cases hread with
+    | virtualMutLoan hv _ hr =>
+        injection hv with _ ev _
+        subst ev
+        exact hmut hr
+    | _ => simp_all
 
 def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {α β : Lifetime} {τ τ' : BC.Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ)
+    (hmut : v.MutLoanLinked Γ)
     (hle : BC.LftLe Γ α β)
     (hsub : BC.Subtype (Γ.kill β) τ τ')
     (hβ : BC.LftLive Γ β) (halτ' : BC.Value.AllLive Γ τ')
@@ -453,6 +564,14 @@ def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Λ : Finset LoanId}
   allLive := ⟨hβ, hal, halτ'⟩
   wellTyped := WellTyped.virtualMutLoan rfl hwt
   vmlTyped := Value.VmlTyped.virtualMutLoan hvml hty
+  mutLoanLinked := by
+    intro Q ℓ α_s γ τ_s τ_f hread
+    cases hread with
+    | virtualMutLoan hv _ hr =>
+        injection hv with _ ev _
+        subst ev
+        exact hmut hr
+    | _ => simp_all
 
 theorem Env.VmlTyped.value_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}

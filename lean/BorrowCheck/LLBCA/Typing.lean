@@ -22,7 +22,9 @@ abbrev BCValueAllLive (Γ : BC.LftCtx) : BC.Value → Prop :=
 def Value.AllLive (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .pair v₁ v₂ => Value.AllLive Γ v₁ ∧ Value.AllLive Γ v₂
-  | .mutLoan _ α τ => BC.LftLive Γ α ∧ BCValueAllLive Γ τ
+  | .mutLoan _ α_s α τ_s τ_f =>
+      BC.LftLive Γ α_s ∧ BC.LftLive Γ α ∧
+      BCValueAllLive Γ τ_s ∧ BCValueAllLive Γ τ_f
   | .mutBorrow _ α τ_p v_cur =>
       BC.LftLive Γ α ∧ BCValueAllLive Γ τ_p ∧ Value.AllLive Γ v_cur
   | .virtualMutLoan α v τ =>

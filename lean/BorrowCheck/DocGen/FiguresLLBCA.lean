@@ -105,6 +105,15 @@ attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Dead-Right"]       SharedSubtypeVT.shrLoanDeadRight
 
+/-! ### Almost-equal shared subtyping on BC types -/
+attribute [docRule "Refl"]            EqSharedSubtype.refl
+attribute [docRule "MutableBorrow"]   EqSharedSubtype.mutBorrow
+attribute [docRule "MutableLoan"]     EqSharedSubtype.mutLoan
+attribute [docRule "SharedLoan"]      EqSharedSubtype.shrLoan
+attribute [docRule "Box"]             EqSharedSubtype.box
+attribute [docRule "Tuple"]           EqSharedSubtype.pair
+attribute [docRule "Bot"]             EqSharedSubtype.bot
+
 /-! ### Copyable / copy rules -/
 attribute [rules "Copyable types", "Copyable"] Copyable
 attribute [docRule "Literal"]      Copyable.lit

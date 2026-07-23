@@ -37,13 +37,25 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
-/-- `relatedMutb Γ α τ β τ_p τ_c`: under the context where the loan lifetime is killed, the
-    promise type `τ_p` is a subtype of the loan type `τ`; the current type `τ_c` is compatible
-    with `τ_p`; the borrow lifetime `β` is shorter than the loan lifetime `α`
-    (`Γ ⊢ β ≤ α`); and `β` is live. -/
-def relatedMutb (Γ : LftCtx) (α : Lifetime) (τ : BC.Value) (β : Lifetime) (τ_p τ_c : BC.Value) :
-    Prop :=
-  BC.Subtype (Γ.kill α) τ_p τ ∧ BC.Compat τ_c τ_p ∧ LftLe Γ β α ∧ LftLive Γ β
+/-- Relation between `ML ℓ α_s α τ_s τ_f` and `MB ℓ β (τ_p | v_c)`. -/
+def relatedMutb (Γ : LftCtx) (α_s α : Lifetime) (τ_s τ_f : BC.Value)
+    (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
+  BC.Subtype (Γ.kill α_s) τ_p τ_s ∧
+  BC.Subtype (Γ.kill α) τ_s τ_f ∧
+  BC.SharedSubtype (Γ.kill α) τ_s τ_f ∧
+  BC.Compat τ_c τ_p ∧
+  LftLe Γ β α_s ∧
+  LftLe Γ α_s α ∧
+  LftLive Γ β
+
+/-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts. -/
+def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
+  ∀ {Q : BC.PathElems} {ℓ : LoanId} {α_s α : Lifetime}
+    {τ_s τ_f : BC.Value},
+    Read v Q (.mutLoan ℓ α_s α τ_s τ_f) →
+    BC.LftLe Γ α_s α ∧
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
 /-! ### Well-typedness of a value
 
@@ -54,8 +66,8 @@ handled by `Env.WellFormed`, not here. -/
 inductive WellTyped (Γ : LftCtx) : Value → Prop where
   | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → WellTyped Γ v
   | pair : ∀ {v v₁ v₂ : Value}, v = .pair v₁ v₂ → WellTyped Γ v₁ → WellTyped Γ v₂ → WellTyped Γ v
-  | mutLoan : ∀ {v : Value} {ℓ : LoanId} {α : Lifetime} {τ : BC.Value},
-      v = .mutLoan ℓ α τ → WellTyped Γ v
+  | mutLoan : ∀ {v : Value} {ℓ : LoanId} {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+      v = .mutLoan ℓ α_s α τ_s τ_f → WellTyped Γ v
   /-- The interesting case: `Γ ⊢ v_cur ≤ τ_c` and `τ_c ~ τ_p`. -/
   | mutBorrow : ∀ {v v_cur : Value} {ℓ : LoanId} {α : Lifetime} {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ α τ_p v_cur →
@@ -98,17 +110,20 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   /-- Every binding value is well-typed. -/
   bindingsWt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2
   /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
-  mlToMb : ∀ {π_l : Path} {ℓ : LoanId} {α : Lifetime} {τ : BC.Value},
-      EnvRead Ω π_l (.mutLoan ℓ α τ) →
+  mlToMb : ∀ {π_l : Path} {ℓ : LoanId} {α_s α : Lifetime}
+      {τ_s τ_f : BC.Value},
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
       ∃ (π_b : Path) (β : Lifetime) (τ_p : BC.Value) (v_cur : Value) (τ_c : BC.Value),
         EnvRead Ω π_b (.mutBorrow ℓ β τ_p v_cur) ∧ ToBC v_cur τ_c ∧
-        BC.Path.Disjoint π_l π_b ∧ relatedMutb Γ α τ β τ_p τ_c
+        BC.Path.Disjoint π_l π_b ∧
+        relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c
   /-- Every mutable borrow has a matching, disjoint mutable loan (`relatedMutb`). -/
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_cur : Value},
       EnvRead Ω π_b (.mutBorrow ℓ β τ_p v_cur) →
-      ∃ (π_l : Path) (α : Lifetime) (τ τ_c : BC.Value),
-        EnvRead Ω π_l (.mutLoan ℓ α τ) ∧ ToBC v_cur τ_c ∧
-        BC.Path.Disjoint π_l π_b ∧ relatedMutb Γ α τ β τ_p τ_c
+      ∃ (π_l : Path) (α_s α : Lifetime) (τ_s τ_f τ_c : BC.Value),
+        EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧ ToBC v_cur τ_c ∧
+        BC.Path.Disjoint π_l π_b ∧
+        relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c
   /-- For every mutable borrow, the promise type is compatible with the current type. -/
   borrowPromiseCompat : ∀ {π : Path} {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_cur : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v_cur) →
@@ -116,8 +131,10 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   /-- All lifetimes used in the environment are live. -/
   allLive : Env.AllLive Γ Ω
   /-- Mutable loans are unique per loan id. -/
-  mlUnique : ∀ {π π' : Path} {ℓ : LoanId} {α α' : Lifetime} {τ τ' : BC.Value},
-      EnvRead Ω π (.mutLoan ℓ α τ) → EnvRead Ω π' (.mutLoan ℓ α' τ') → π' = π
+  mlUnique : ∀ {π π' : Path} {ℓ : LoanId}
+      {α_s α α'_s α' : Lifetime} {τ_s τ_f τ'_s τ'_f : BC.Value},
+      EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
+      EnvRead Ω π' (.mutLoan ℓ α'_s α' τ'_s τ'_f) → π' = π
   /-- Mutable borrows are unique per loan id. -/
   mbUnique : ∀ {π π' : Path} {ℓ : LoanId} {β β' : Lifetime} {τ_p τ_p' : BC.Value} {v v' : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v) → EnvRead Ω π' (.mutBorrow ℓ β' τ_p' v') → π' = π

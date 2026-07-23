@@ -92,8 +92,8 @@ theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_
   rcases subtype_shrBorrow_right_inv hsub with
     ⟨α, τ, hσ⟩ | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
   · subst hσ; obtain ⟨ℓ, P, hv⟩ := toBC_shrBorrow_inv hto; exact ⟨_, _, _, _, hv⟩
-  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, hv⟩ | ⟨_, hv⟩
-    · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, _, _, hv⟩ | ⟨_, hv⟩
+    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
     · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
     exact absurd hal.1 (lftDead_not_live hwf hdead)

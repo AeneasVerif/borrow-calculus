@@ -308,6 +308,9 @@
 /// Compatibility judgement: τ₀ ≈ τ₁
 #let jcompat(t0, t1) = $#t0 ~ #t1$
 
+/// Almost-equal shared subtyping judgement: Γ ⊢ τ ⊑^& τ'
+#let jeqssubtype(gamma, t, t2) = $#gamma tack.r #t ⊑^"&" #t2$
+
 /// Copy judgement: copy(τ) = τ'
 #let jcopy(t, t2) = $tack.r #kw("copy") (#t) = #t2$
 

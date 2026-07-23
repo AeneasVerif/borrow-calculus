@@ -157,10 +157,7 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
       obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
       obtain ⟨π', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
       exact .shrBorrow hv hτ hEl' hpe' (ih hΩ') hle
-  | mutLoan hv hτ hEl hle hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π, hcorr, hEl'⟩ := envRead_stack_to_pair hEl
-      exact .mutLoan hv hτ hEl' hle hs
+  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih => exact .virtualMutLoanSkip hv (ih hΩ')
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
@@ -174,10 +171,7 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
-  | mutLoanDeadLeft hv hEl hd hs =>
-      rw [← hΩ'] at hEl
-      obtain ⟨π, hcorr, hEl'⟩ := envRead_stack_to_pair hEl
-      exact .mutLoanDeadLeft hv hEl' hd hs
+  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
@@ -216,7 +210,7 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     · exact hwf.bindingsWt q (by
         simp only [Env.consAnon, List.mem_cons]; exact Or.inr (Or.inr hq))
   · -- mlToMb
-    intro π_l ℓ0 α0 τ0 hread
+    intro π_l ℓ0 α_s0 α0 τ_s0 τ_f0 hread
     obtain ⟨σs, hcorr, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, htc, hdisj, hrel⟩ := hwf.mlToMb hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_pair hEb
@@ -224,9 +218,11 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
   · -- mbToMl
     intro π_b ℓ0 β0 τ_p0 v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
-    obtain ⟨π_l, α0, τ0, τ_c0, hEl, htc0, hdisj, hrel⟩ := hwf.mbToMl hread_s
+    obtain ⟨π_l, α_s0, α0, τ_s0, τ_f0, τ_c0, hEl, htc0, hdisj, hrel⟩ :=
+      hwf.mbToMl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
-    exact ⟨π_l', α0, τ0, τ_c0, hEl', htc0, pairStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
+    exact ⟨π_l', α_s0, α0, τ_s0, τ_f0, τ_c0, hEl', htc0,
+      pairStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
   · -- borrowPromiseCompat
     intro π ℓ0 β0 τ_p0 v_cur hread
     obtain ⟨σs, _, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
@@ -239,7 +235,7 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     · exact hwf.allLive q (by
         simp only [Env.consAnon, List.mem_cons]; exact Or.inr (Or.inr hq))
   · -- mlUnique
-    intro π π' ℓ0 α0 α0' τ0 τ0' hr hr'
+    intro π π' ℓ0 α_s0 α0 α_s0' α0' τ_s0 τ_f0 τ_s0' τ_f0' hr hr'
     obtain ⟨σs, hc, hr_s⟩ := envRead_pair_to_stack' hr (by simp)
     obtain ⟨σs', hc', hr_s'⟩ := envRead_pair_to_stack' hr' (by simp)
     have := hwf.mlUnique hr_s hr_s'
