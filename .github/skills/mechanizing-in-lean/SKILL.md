@@ -1,6 +1,6 @@
 ---
 name: mechanizing-in-lean
-description: Style conventions for mechanizing borrow calculus judgements in Lean 4
+description: Use for borrow-calculus Lean definitions/proofs, formal reference edits, DocGen or generated-document changes, PDF regeneration, rule explanations, and Typst-to-Lean notation mapping
 ---
 
 # Mechanizing in Lean — Style Conventions
@@ -32,13 +32,120 @@ This avoids dependent elimination issues in Lean 4 and makes case analysis simpl
 
 Pay attention to follow the reference closely when naming variables.
 
-If the reference uses a Greek symbol (e.g., `Omega`), you should use the same.
+If the reference uses a spelled-out Typst Greek name, use the corresponding
+Greek identifier in Lean (for example, Typst `$Omega$` maps to Lean `Ω`, and
+Typst `$tau$` maps to Lean `τ`). Apply the standard case-preserving Unicode
+mapping to other Greek names (`Gamma` → `Γ`, `alpha` → `α`, `beta` → `β`,
+etc.).
 
-If the reference uses a superscript or a subscript (e.g., `$tau_c$`), you should use one.
-If it doesn't, you should not. The subscript must also match exactly: if the reference uses
-`$tau_c$` Or `$tau_"c"$`, use `τ_c` in the Lean mechanization, not `τ_cur` (the subscript
-should match).
+Exception: Typst `Pi` maps to Lean `Pi`, not `Π`, because `Π` is Lean syntax
+and the repository deliberately uses `Pi` for path lists.
+
+Typst `ell` maps to Lean `ℓ`.
+
+Translate identifier decorations when they are part of the variable name
+(`tau_0` → `τ₀`, `tau'_c` → `τ'_c`). Do not mechanically encode semantic
+notation as an identifier: for example, `$v^?$` denotes an optional value, so
+use the repository's established `Option Value` variable naming rather than a
+literal superscripted Lean identifier. Search nearby definitions for the
+established name before introducing one.
+
+If an identifier in the reference uses a superscript or subscript decoration
+(e.g., `$tau_c$`), the Lean identifier should use the corresponding
+decoration. If it does not, do not add one. The subscript must match exactly:
+if the reference uses `$tau_c$` or `$tau_"c"$`, use `τ_c` in Lean, not
+`τ_cur`. This rule does not apply to semantic notation such as `$v^?$`.
 
 Pay attention to the position of ticks (i.e., the ' symbol): it is better to put it before
 the subscript (this is valid for the Lean and the typst): `$tau'_c$` rather than
 `$tau_c'$` (otherwise the tick is added to the subscript, not to the `tau`).
+
+## Reference-first rule changes
+
+When changing a judgement, inference rule, invariant, grammar production, or
+other formal definition:
+
+1. Select the canonical source using the policy under "Explain formal rules
+   using the reference," and update that source first.
+2. Check that the reference renders correctly from the repository root:
+   - run `make main` to regenerate and retain `doc/BC.pdf`,
+     `doc/BC-rules.pdf`, and `doc/Proofs.pdf`;
+   Aggregate rendering is mandatory because some leaf files depend on labels
+   defined by their aggregate. Do not rely on direct leaf compilation.
+3. Dispatch the required independent documentation reviewer, fix all findings,
+   rerender the aggregate documents after every fix, and repeat review after
+   non-trivial fixes. Do not proceed until the latest edited reference both
+   renders and passes review.
+4. Only then update the Lean mechanization to match the reviewed reference.
+5. Run `make lean-doc` whenever a changed declaration:
+   - is a judgement marked `@[rules]` or `@[rules_ext]`;
+   - is a constructor of such a judgement;
+   - participates in a generated figure, section, or mapping; or
+   - is referenced by `lean/BorrowCheck/DocGen/Sections.lean`,
+     `Figures.lean`, `FiguresLLBCA.lean`, `Mappings.lean`, or
+     `MappingsLLBCA.lean`.
+   Search for the declaration and its enclosing judgement in the DocGen files
+   and search for both declaration attributes (`@[rules]`, `@[rules_ext]`)
+   and external registrations (`attribute [rules ...]`,
+   `attribute [rules_ext ...]`), plus inline/external Typst mappings
+   (`@[typst ...]`, `attribute [typst ...]`), before deciding regeneration is
+   unnecessary.
+   Whenever either an inductive or any affecting `rules`, `rules_ext`, or
+   `docRule` registration changes, compare the inductive's complete constructor
+   set against the applicable declaration or external
+   `@[docRule]`/`attribute [docRule ...]` registrations; add or update
+   registrations for every constructor that should render.
+   Enforce a bijection: every non-extension `@[rules]` judgement has exactly
+   one registration and exactly one `documentSections` entry. Every
+   `@[rules_ext Target]` source has exactly one target registration and no
+   direct `documentSections` entry. Document and review any intentional
+   exclusion.
+6. Also run `make lean-doc` after changes to any documentation generator,
+   registration, helper, or build input, including files under
+   `lean/BorrowCheck/DocGen/`, `lean/documents/`, `lean/lakefile.lean`, and the
+   repository `Makefile`.
+7. Run `make main` after changes to any transitive Typst input of
+   `doc/BC.typ`, `doc/BC-rules.typ`, or `doc/Proofs.typ` (authoritative or
+   non-authoritative), to the aggregate files themselves, to
+   `doc/helpers.typ`, or to the corresponding `Makefile` targets.
+
+Generation must complete without unmapped-constant warnings or `?…?`
+placeholders in generated Typst. Inspect tracked and untracked generated-file
+status. Generated files remain non-canonical; they must mirror the canonical
+source and Lean annotations rather than define new rules. Retain all generated
+PDFs, including `doc/BC.pdf`, `doc/BC-rules.pdf`, `doc/Proofs.pdf`, and
+`lean/documents/bc.pdf`; they are required review artifacts.
+
+Do not introduce a rule or invariant change in Lean before documenting it in
+the reference.
+
+## Explain formal rules using the reference
+
+When explaining a judgement, inference rule, invariant, theorem, or formal
+definition that appears in the reference:
+
+- Use these canonical formal sources:
+  - BC: the directly defining leaf file under `doc/BC/` for the relevant
+    judgement (not the aggregators `doc/BC.typ` or `doc/BC-rules.typ`);
+  - LLBC: `doc/Proofs/llbc.typ`;
+  - LLBCα: `doc/Proofs/llbca.typ`;
+  - all LLBCα-to-BC simulation material, including invariants, auxiliary
+    predicates, and exact simulation statements:
+    `doc/Proofs/llbca-bc.typ`.
+- Exclude `doc/draft/`, `doc/TODO.typ`, files whose names contain
+  `deprecated`, question files, generated documents, and PDFs. Within a
+  canonical source, named formal rules and definitions are authoritative;
+  prose, sections, or blocks explicitly marked TODO, question, warning,
+  proposal, obsolete, or deprecated are not. Comments, commented-out blocks,
+  and any other non-rendered Typst content are also not authoritative.
+- use the reference's rule, judgement, and predicate names;
+- use the reference's mathematical notation and variable names;
+- cite the relevant reference file and the exact applicable rule, judgement,
+  predicate, invariant, theorem, or definition name/heading. For an unnamed
+  statement, cite the nearest named section heading and quote its opening
+  mathematical phrase;
+- do not lead with Lean constructor names, field projections, tuple indices,
+  or implementation-specific encodings.
+
+Lean names may be mentioned afterward only when needed to locate the
+mechanization corresponding to the reference statement.

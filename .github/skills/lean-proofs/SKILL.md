@@ -1,3 +1,8 @@
+---
+name: lean-proofs
+description: Lean proof engineering workflows, termination strategies, and project proof conventions
+---
+
 # Lean Proof Engineering
 
 ## Always use Lean MCP
@@ -9,9 +14,11 @@ Use the `lean-lsp-mcp` tools for every proof iteration:
 - test candidate tactics with `lean_multi_attempt`;
 - use `lean_verify` for final axiom checks.
 
-Do not iterate with `lake build`. A targeted build is only for refreshing stale
-imports/oleans when MCP explicitly reports that imports are out of date, or for
-the final definitive check.
+Do not iterate with a global `lake build`. When MCP remains inconclusive after
+the prescribed retries, use `lake env lean <file>` for a definitive per-file
+check. A global build is only for refreshing stale imports/oleans when MCP
+explicitly reports that imports are out of date, or for the final end-to-end
+check.
 
 ## Mutual recursion and lexicographic measures
 
@@ -28,13 +35,6 @@ which may remain unchanged. In particular, for an access derivation, structural
 recursion decreases the access **source** (or the remaining projections), not
 necessarily the final accessed output.
 
-The verified minimal examples are:
-
-- `lean/TerminationPackingMWE.lean`: deliberately failing rank based on the
-  access output;
-- `lean/TerminationPackingSolution.lean`: working rank based on the access
-  source.
-
 ## Proof-valued derivations
 
 Do not use `sizeOf` on an inductive judgement in `Prop` as a recursion measure:
@@ -50,9 +50,8 @@ analysis, use those equalities explicitly when proving recursive decreases.
 For large mutually recursive theorems, Lean's equation compiler may pack calls
 into a dependent `PSum` and expose aliases such as `v✝` instead of the
 branch-local `v`. Before introducing manual well-founded recursion, verify that
-the rank follows the data genuinely consumed by the recursive call. The MWE in
-this repository is solved directly by correcting the rank; it does not require
-`WellFounded.fix`.
+the rank follows the data genuinely consumed by the recursive call. Correcting
+the rank may avoid the need for `WellFounded.fix`.
 
 For equality-premise indexed judgements, preserve a decreasing index explicitly:
 
@@ -63,7 +62,7 @@ For equality-premise indexed judgements, preserve a decreasing index explicitly:
 Rank by `P₀`, use direct recursive `cases`, and pass the smaller index explicitly
 (`Q`, `rfl`) in recursive calls. Avoid replacing the recursive call with an
 induction hypothesis when that causes the equation compiler to replace `P₀`
-with an inaccessible packed alias. See `lean/TerminationPackingSolution.lean`.
+with an inaccessible packed alias.
 
 If mutual calls also vary another indexed result, preserve that result in the
 same way (`τ₀`, `hτ₀ : τ = τ₀`). The exact Copy simulation required explicit
