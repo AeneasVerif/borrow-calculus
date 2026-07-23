@@ -51,6 +51,13 @@ assert!(*p1 == 0); // !
 A mutable borrow behind a shared borrow essentially behaves like a shared borrow. In particular, the presence of the shared borrow allows us to completely forget about the promised type - this is fine, because the corresponding mutable borrow should exist somewhere and enforce the lifetime constraints we need.
 ]
 
+#todo[
+```
+loan 'a (T, U) <= (loan 'a T, loan 'a U)
+shared_loan 'a (shared_loan 'a T) <= shared_loan 'a T
+```
+]
+
 #info[No need for primitive rules to convert shared loans to mutable loans: they are derivable from the rules below.]
 
 #info[In the reorganization we enforce that we end outer borrows before ending inner borrows. This is useful to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
