@@ -118,13 +118,9 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       SharedSubtypeVT Γ Ω v τ
   | shrBorrowBot : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
       {ℓ : LoanId} {P : Projs} {α α' : Lifetime}
-      {τ_ann τ_b τ_inner : BC.Value}
-      {π π' : BC.Path} {v_l v' : Value},
+      {τ_ann τ_b τ_inner : BC.Value},
       v = .shrBorrow ℓ P α τ_ann →
       τ = .bot τ_b →
-      EnvRead Ω π (.shrLoan ℓ α' v_l) →
-      PlaceEval Ω π v_l P .immut v' π' →
-      SharedSubtypeVT Γ Ω v' τ_inner →
       BC.Compat (.shrBorrow α' τ_inner) τ_b →
       SharedSubtypeVT Γ Ω v τ
   | bot : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
@@ -201,8 +197,7 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env} {v : Value}
   | pairBot hv hτ _ _ hc ih₁ ih₂ =>
       exact .pairBot hv hτ (ih₁ hΓΔ) (ih₂ hΓΔ) hc
   | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΓΔ) hc
-  | shrBorrowBot hv hτ hEl hpe _ hc ih =>
-      exact .shrBorrowBot hv hτ hEl hpe (ih hΓΔ) hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΓΔ)
   | mutLoanDeadLeft hv hd hs =>
@@ -247,11 +242,11 @@ theorem SharedSubtypeVT.bot_retarget {Γ : LftCtx} {Ω : Env}
         injection ht with eτ
         subst eτ
         exact .mutBorrowBot hv rfl hinner (BC.Compat.trans hc₀ hc)
-    | shrBorrowBot hv hτ hEl hpe hinner hc₀ _ =>
+    | shrBorrowBot hv hτ hc₀ =>
         subst hτ
         injection ht with eτ
         subst eτ
-        exact .shrBorrowBot hv rfl hEl hpe hinner (BC.Compat.trans hc₀ hc)
+        exact .shrBorrowBot hv rfl (BC.Compat.trans hc₀ hc)
     | bot hv hτ hc₀ =>
         subst hτ
         injection ht with eτ
@@ -314,9 +309,7 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
   | shrBorrow hv hτ hEl hpe hinner hle _ =>
       subst hv
       subst hτ
-      exact .shrBorrowBot rfl rfl hEl hpe hinner
-        (BC.SharedSubtype.shrBorrow rfl rfl hle
-          (BC.SharedSubtype.refl rfl)).toCompat
+      exact .shrBorrowBot rfl rfl BC.Compat.refl
   | @mutLoan Γ Ω v τ ℓ α β τ₀ τ' hv hτ hle hs =>
       subst hv
       subst hτ
@@ -417,9 +410,9 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
       exact .mutBorrowBot hv rfl hinner
         (BC.Compat.trans hc
           (BC.Compat.symm (BC.Compat.bot rfl BC.Compat.refl)))
-  | shrBorrowBot hv hτ hEl hpe hinner hc =>
+  | shrBorrowBot hv hτ hc =>
       subst hτ
-      exact .shrBorrowBot hv rfl hEl hpe hinner
+      exact .shrBorrowBot hv rfl
         (BC.Compat.trans hc
           (BC.Compat.symm (BC.Compat.bot rfl BC.Compat.refl)))
   | bot hv hτ hc =>
@@ -605,10 +598,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | shrBorrowBot he0 he1 hc' =>
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
-                exact SharedSubtypeVT.shrBorrowBot rfl rfl hEl hpe hinner
-                  (BC.Compat.trans
-                    (BC.SharedSubtype.shrBorrow rfl rfl hle
-                      (BC.SharedSubtype.refl rfl)).toCompat hc')
+                exact SharedSubtypeVT.shrBorrowBot rfl rfl hc'
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
@@ -867,18 +857,18 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                   (ih hbase hr (by simp at hlt ⊢; omega))
             | _ => simp_all
         | @shrBorrowBot _ _ _ _ ℓ P α α' τ_ann τ_b τ_inner
-            π π' v_l v_a hv hτ hEl hpe hinner hc =>
+            hv hτ hc =>
             subst hv
             have hbase : SharedSubtypeVT Γ Ω
                 (.shrBorrow ℓ P α τ_ann) τ :=
-              SharedSubtypeVT.shrBorrowBot rfl hτ hEl hpe hinner hc
+              SharedSubtypeVT.shrBorrowBot rfl hτ hc
             subst hτ
             cases h' with
             | refl he => subst he; exact hbase
             | botBot he0 he1 hc' =>
                 injection he0 with eτ
                 subst eτ; subst he1
-                exact SharedSubtypeVT.shrBorrowBot rfl rfl hEl hpe hinner
+                exact SharedSubtypeVT.shrBorrowBot rfl rfl
                   (BC.Compat.trans hc hc')
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1

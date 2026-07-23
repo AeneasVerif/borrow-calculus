@@ -43,14 +43,16 @@ attribute [typst "jenvwrite"] EnvWrite
 attribute [typst "jplaceval"] PlaceEval
 attribute [typst "jplace"]    Place
 attribute [typst "jtobc"]     ToBC
+attribute [typst "jshared_type"] SharedSubtypeVT
 attribute [typst "jcopyable"] Copyable
-attribute [typst "jcopy"]     Copy
+attribute [typst "jacopy"]    Copy
 attribute [typst "jevalop"]   EvalOp
 attribute [typst "jevalrv"]   EvalRv
 attribute [typst "jevalstmt"] EvalStmt
 attribute [typst "javsubtype"] Subtype
 attribute [typst "jcompat"]    Compat
 attribute [typst "jalllive"]   Value.AllLive
+attribute [typst "phas_type"]  HasType
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup

@@ -495,12 +495,7 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | pairBot hv hτ _ _ hc ih₁ ih₂ =>
       exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
   | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      hv hτ hEl hpe _ hc ih =>
-      rw [← hΩ'] at hEl hpe
-      obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
-      obtain ⟨π', hc', hpe'⟩ := hpe.swap_heads hc_l
-      exact .shrBorrowBot hv hτ hEl' hpe' (ih hΩ') hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
@@ -1334,16 +1329,7 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
         (ih₁ hlook hΩ') (ih₂ hlook hΩ') hc
   | mutBorrowBot hv hτ _ hc ih =>
       exact .mutBorrowBot hv hτ (ih hlook hΩ') hc
-  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      hv hτ hEl hpe _ hc ih =>
-      rw [← hΩ'] at hEl hpe
-      obtain ⟨π_l, hrel_l, hEl'⟩ :=
-        reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hEl
-      obtain ⟨π', hrel', hpe'⟩ :=
-        hpe.reloc_in hlook hread_v hwrite hrel_l
-      exact .shrBorrowBot hv hτ hEl' hpe'
-        (ih hlook hΩ') hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hlook hΩ')
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
@@ -1603,11 +1589,7 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | pairBot hv hτ _ _ hc ih₁ ih₂ =>
       exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
   | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      hv hτ hEl hpe _ hc ih =>
-      rw [← hΩ'] at hEl hpe
-      exact .shrBorrowBot hv hτ hEl.consAnon_to_pushAnon
-        hpe.consAnon_to_pushAnon (ih hΩ') hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs

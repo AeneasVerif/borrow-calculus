@@ -167,12 +167,7 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | pairBot hv hτ _ _ hc ih₁ ih₂ =>
       exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
   | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | @shrBorrowBot _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      hv hτ hEl hpe _ hc ih =>
-      rw [← hΩ'] at hEl hpe
-      obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
-      obtain ⟨π', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
-      exact .shrBorrowBot hv hτ hEl' hpe' (ih hΩ') hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs

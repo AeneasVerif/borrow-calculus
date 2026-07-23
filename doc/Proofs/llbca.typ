@@ -196,12 +196,13 @@ For this reason, the judgement that evaluates projections over a value are param
     $ #nrule(
       name: [PlaceProj-Deref-Box],
       $#jplaceval($Omega$, $pi pconcat [*]$, $v$, $P$, $k$, $v'$, $pi'$)$,
-      $#jplacety($(#tbox($v$))$, $* :: P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#tbox($v$))$, $* :: P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-MutableBorrow],
       $#jplaceval($Omega$, $pi pconcat [*]$, $v_c$, $P$, $k$, $v'$, $pi'$)$,
-      $#jplacety($(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$, $* :: P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$,
+        $* :: P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
@@ -211,8 +212,8 @@ For this reason, the judgement that evaluates projections over a value are param
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
-      $k != kmut quad #jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi$)$,
-      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $k$, $v'$, $pi$)$,
+      $k != kmut quad #jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Omega$, $pi$, $(#avsl($ell$, $alpha$, $v$))$, $P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-VirtualBottom],
@@ -432,10 +433,7 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedBorrow-Bot],
-      $#jread($Omega$, $pi$, $#avsl($ell$, $alpha'$, $v_l$)$)
-        quad #jplaceval($Omega$, $pi$, $v_l$, $P$, $#kimmut$, $v'$, $pi'$)
-        quad #jshared_type($Gamma$, $Omega$, $v'$, $tau'$)
-        quad #jcompat($#tshrb($alpha'$, $tau'$)$, $tau_b$)$,
+      $#jcompat($#tshrb($alpha'$, $tau'$)$, $tau_b$)$,
       $#jshared_type($Gamma$, $Omega$, $#avsb($ell$, $P$, $alpha$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $,
@@ -824,7 +822,7 @@ Below, by $ell$ fresh we mean that $ell$ doesn't appear in the environment (i.e.
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
       $#jplace($Omega$, $p$, $#kimmut$, $avsl(ell, alpha, v_l)$, $pi$)$,
-      $#jplaceval($Omega$, $p$, $v_l$, $P$, $#kimmut$, $v$, $pi'$)$,
+      $#jplaceval($Omega$, $pi pconcat [ploan]$, $v_l$, $P$, $#kimmut$, $v$, $pi'$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jshared_type($Gamma$, $Omega$, $v$, $tau_"c"$)
         quad Gamma tack.r tau_"c"$,

@@ -178,6 +178,17 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
       return s!"{← ppTypst args[args.size - 1]!} in {← ppTypst args[args.size - 2]!}"
+    -- Typeclass operations such as Finset union/insert are structure projections, but their
+    -- mapped macros must receive the operation operands rather than render as `instance.field`.
+    if fn == ``Union.union || fn == ``Insert.insert then
+      match typstName? (← getEnv) fn with
+      | some fnMacro =>
+        let expl ← explicitArgs fn args
+        let parts ← expl.mapM (fun a => do return s!"${← ppArg a}$")
+        return s!"#{fnMacro}({String.intercalate ", " parts.toList})"
+      | none =>
+        warnUnmapped fn
+        return s!"?{fn}?"
     -- Structure projections: `s.field`.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
       if pinfo.numParams < args.size then
@@ -251,7 +262,9 @@ def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) 
   let mut tos : Array Expr := #[]
   let mut kept : Array Expr := #[]
   for p0 in premises do
-    let p := p0.replaceFVars froms tos
+    let mut p := p0
+    for _ in [:froms.size + 1] do
+      p := p.replaceFVars froms tos
     match p.eq? with
     | some (_, lhs, rhs) =>
       match lhs with
@@ -263,8 +276,16 @@ def substitutePass (vars : Array FVarId) (premises : Array Expr) (concl : Expr) 
           kept := kept.push p
       | _ => kept := kept.push p
     | none => kept := kept.push p
-  let concl := concl.replaceFVars froms tos
-  return (kept, concl)
+  let mut concl' := concl
+  for _ in [:froms.size + 1] do
+    concl' := concl'.replaceFVars froms tos
+  let kept' := kept.map fun p0 =>
+    Id.run do
+      let mut p := p0
+      for _ in [:froms.size + 1] do
+        p := p.replaceFVars froms tos
+      return p
+  return (kept', concl')
 
 /-- Drop characters up to and including the first `)`. -/
 private partial def dropClose : List Char → List Char

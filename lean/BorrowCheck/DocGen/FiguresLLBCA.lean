@@ -49,6 +49,7 @@ attribute [docRule "Deref-Box"]            PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"]  PlaceEval.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"]   PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"]     PlaceEval.enterSharedLoan
+attribute [docRule "Enter-VirtualBottom"]  PlaceEval.enterVirtualBottom
 attribute [docRule "Field-Fst"]            PlaceEval.fieldFst
 attribute [docRule "Field-Snd"]            PlaceEval.fieldSnd
 
@@ -65,7 +66,6 @@ attribute [docRule "Box"]           ToBC.box
 attribute [docRule "Bottom"]        ToBC.bot
 
 /-! ### Explicit LLBC^α value subtyping -/
-attribute [rules "LLBCα subtyping rules", "Subtype"] Subtype
 attribute [docRule "Refl"]             Subtype.refl
 attribute [docRule "MutableBorrow"]    Subtype.mutBorrow
 attribute [docRule "SharedBorrow"]     Subtype.shrBorrow
@@ -80,6 +80,31 @@ attribute [docRule "Bot-Bot-Value"]    Subtype.botBotValue
 attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
 attribute [docRule "SharedLoan-Right"]  Subtype.shrLoanRight
 
+/-! ### Direct shared subtyping from LLBC^α values to BC types -/
+attribute [rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype"] SharedSubtypeVT
+attribute [docRule "Literal"]                    SharedSubtypeVT.lit
+attribute [docRule "MutableBorrow"]              SharedSubtypeVT.mutBorrow
+attribute [docRule "SharedBorrow"]               SharedSubtypeVT.shrBorrow
+attribute [docRule "MutableLoan"]                SharedSubtypeVT.mutLoan
+attribute [docRule "VirtualMutableLoan"]         SharedSubtypeVT.virtualMutLoan
+attribute [docRule "VirtualMutableLoan-Skip"]    SharedSubtypeVT.virtualMutLoanSkip
+attribute [docRule "VirtualMutableLoan-Dead-Left"] SharedSubtypeVT.virtualMutLoanDeadLeft
+attribute [docRule "VirtualMutableLoan-Dead-Skip"] SharedSubtypeVT.virtualMutLoanLeft
+attribute [docRule "SharedLoan"]                 SharedSubtypeVT.shrLoan
+attribute [docRule "Box"]                        SharedSubtypeVT.box
+attribute [docRule "Tuple"]                      SharedSubtypeVT.pair
+attribute [docRule "Literal-Bot"]                SharedSubtypeVT.litBot
+attribute [docRule "Box-Bot"]                    SharedSubtypeVT.boxBot
+attribute [docRule "Tuple-Bot"]                  SharedSubtypeVT.pairBot
+attribute [docRule "MutableBorrow-Bot"]          SharedSubtypeVT.mutBorrowBot
+attribute [docRule "SharedBorrow-Bot"]           SharedSubtypeVT.shrBorrowBot
+attribute [docRule "Bot"]                        SharedSubtypeVT.bot
+attribute [docRule "Bot-Skip"]                   SharedSubtypeVT.botSkip
+attribute [docRule "MutableLoan-Dead-Left"]       SharedSubtypeVT.mutLoanDeadLeft
+attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
+attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight
+attribute [docRule "SharedLoan-Dead-Right"]       SharedSubtypeVT.shrLoanDeadRight
+
 /-! ### Copyable / copy rules -/
 attribute [rules "Copyable types", "Copyable"] Copyable
 attribute [docRule "Literal"]      Copyable.lit
@@ -92,6 +117,7 @@ attribute [docRule "Literal"]      Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"]        Copy.pair
 attribute [docRule "SharedLoan"]   Copy.shrLoan
+attribute [docRule "Bottom-Skip"]  Copy.botSkip
 
 /-! ### Operand / rvalue evaluation rules -/
 attribute [rules "Operand evaluation rules", "Op"] EvalOp

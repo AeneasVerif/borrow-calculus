@@ -190,13 +190,7 @@ theorem SharedSubtypeVT.relocMB_out {Γ : LftCtx} {Ω Ω' : Env}
       exact .pairBot hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr) hc
   | mutBorrowBot hv hτ _ hc ih =>
       exact .mutBorrowBot hv hτ (ih hlook_i hwr) hc
-  | shrBorrowBot hv hτ hEl hpe _ hc ih =>
-      obtain ⟨π_l, hrel_l, hEl'⟩ :=
-        relocMB_out_simple hlook_i hReadv hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hEl
-      obtain ⟨π', hrel', hpe'⟩ :=
-        hpe.relocMB_out hlook_i hReadv hwr hrel_l
-      exact .shrBorrowBot hv hτ hEl' hpe' (ih hlook_i hwr) hc
+  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
   | bot hv hτ hc => exact .bot hv hτ hc
   | botSkip hv _ ih => exact .botSkip hv (ih hlook_i hwr)
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs

@@ -108,12 +108,16 @@
 #let jenvwrite(o, path, ty, o2) = $#o tack.r #path arrow.l #ty = #o2$
 #let jcompat(a, b) = $#a ~ #b$
 #let ssubtype = $<=^\&$
+#let subtype = $<=$
 #let jssubtype(g, a, b) = $#g tack.r #a ssubtype #b$
 #let jsubtype(g, a, b) = $#g tack.r #a <= #b$
 #let jplacety(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
 #let jplace(o, place, k, ty, path) = $#o tack.r #place =>^#k \(#ty, #path\)$
 #let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
 #let jcopy(t, t2) = $tack.r #kw("copy")\(#t\) = #t2$
+#let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy")\(#v\) = #v2$
+#let jshared_type(gamma, omega, v, tau) = $#gamma, #omega tack.r #v ssubtype #tau$
+#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
 #let jevalstmt(g, o, s, g2, o2) = $#g, #o tack.r #s arrow.b.double #g2, #o2$
