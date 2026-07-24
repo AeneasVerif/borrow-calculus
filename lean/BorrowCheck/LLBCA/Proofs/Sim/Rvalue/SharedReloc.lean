@@ -309,6 +309,369 @@ theorem sharedWrite_sharedBorrow_origin {Γ : LftCtx} {Ω : Env}
         exact ⟨⟨j, Q⟩, β, τ_b, EnvRead.base hlook' hr,
           BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
 
+set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 10000 in
+theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v₀ out : Value}
+    (hlook : Ω.lookup i = some v₀)
+    (hroot : Subtype Γ Ω.loanSet v₀ out)
+    {π π_out : BC.Path} {v x : Value} {P : Projs} {capa : Capa}
+    (hpe : PlaceEval Ω π v P capa x π_out)
+    (capa₀ : Capa) (hcapa : capa = capa₀) (himmut : capa₀ = .immut)
+    {Λ : Finset LoanId} {v' : Value}
+    (hsub : Subtype Γ Λ v v')
+    (pre' : BC.Path) :
+    ∃ x' π' Λ',
+      PlaceEval (Ω.update i out) pre' v' P .immut x' π' ∧
+      Subtype Γ Λ' x x' := by
+  induction hpe generalizing v' pre' Λ capa₀ with
+  | derefShrBorrow hv hloan hPk hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hs⟩ :=
+          sharedWrite_sharedLoan_target hlook hroot hloan
+        obtain ⟨x', π', Λ'', hpe', hs'⟩ :=
+          ih .immut rfl rfl hs ρ_l
+        exact ⟨x', π', Λ'',
+          PlaceEval.derefShrBorrow hv hread' hPk hpe', hs'⟩
+      | shrBorrow hsrc htgt hle hss =>
+        subst hsrc
+        subst htgt
+        injection hv
+        subst_vars
+        obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hs⟩ :=
+          sharedWrite_sharedLoan_target hlook hroot hloan
+        obtain ⟨x', π', Λ'', hpe', hs'⟩ :=
+          ih .immut rfl rfl hs ρ_l
+        exact ⟨x', π', Λ'',
+          PlaceEval.derefShrBorrow rfl hread' rfl hpe', hs'⟩
+      | bot hsrc htgt hinner hty ihSub =>
+        subst hsrc
+        subst htgt
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub hv (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom rfl hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinner hty ihSub =>
+        subst hsrc
+        subst htgt
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub hv (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan rfl hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinner ihSub =>
+        subst hsrc
+        subst htgt
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub hv (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan rfl (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+
+  | base hP hx =>
+      subst hP
+      subst hx
+      exact ⟨v', pre', Λ, PlaceEval.base rfl rfl, hsub⟩
+  | derefBox hv hP hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.deref])
+        exact ⟨x', π', Λ',
+          PlaceEval.derefBox hv hP hpe', hs'⟩
+      | box hsrc htgt hinnerSub ihSub =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl hinnerSub
+            (pre' ++ [BC.PathElem.deref])
+        exact ⟨x', π', Λ',
+          PlaceEval.derefBox rfl rfl hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | derefMutBorrow hv hP hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.deref])
+        exact ⟨x', π', Λ',
+          PlaceEval.derefMutBorrow hv hP hpe', hs'⟩
+      | mutBorrow hsrc htgt hle hp hcur ihSub =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl hcur
+            (pre' ++ [BC.PathElem.deref])
+        exact ⟨x', π', Λ',
+          PlaceEval.derefMutBorrow rfl rfl hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | enterSharedLoan hv hc hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan hv (by decide) hpe', hs'⟩
+      | shrLoan hsrc htgt hle hinnerSub ihSub =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl hinnerSub
+            (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan rfl (by decide) hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | enterVirtualMutLoan hv hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan hv hpe', hs'⟩
+      | virtualMutLoan hsrc htgt hle hs hinnerSub hty ihSub =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl hinnerSub
+            (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan rfl hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | @enterVirtualBottom π₀ π₁ vsrc vinner vout τ₀ P₀ k₀ hv hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom hv hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | @botBotValue Λ₀ source target sourceInner targetInner τ₀ τ_b
+          hsrc htgt hc hinnerSub hty ihSub =>
+        have hsourceInner : sourceInner = vinner := by
+          have hfull := hsrc.symm.trans hv
+          injection hfull with hopt htau
+          exact Option.some.inj hopt
+        subst sourceInner
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl hinnerSub
+            (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+  | fieldFst hv hP hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.fst])
+        exact ⟨x', π', Λ',
+          PlaceEval.fieldFst hv hP hpe', hs'⟩
+      | pair hsrc htgt h₁ h₂ ih₁ ih₂ =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl h₁
+            (pre' ++ [BC.PathElem.fst])
+        exact ⟨x', π', Λ',
+          PlaceEval.fieldFst rfl rfl hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | fieldSnd hv hP hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut (hcapa.trans himmut) rfl
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.snd])
+        exact ⟨x', π', Λ',
+          PlaceEval.fieldSnd hv hP hpe', hs'⟩
+      | pair hsrc htgt h₁ h₂ ih₁ ih₂ =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih .immut rfl rfl h₂
+            (pre' ++ [BC.PathElem.snd])
+        exact ⟨x', π', Λ',
+          PlaceEval.fieldSnd rfl rfl hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+      | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+
 theorem relatedMutb.transport {Γ : LftCtx}
     {α_s α α' β β' : Lifetime}
     {τ_s τ'_s τ_f τ'_f τ_p τ'_p τ_c τ'_c : BC.Value}
