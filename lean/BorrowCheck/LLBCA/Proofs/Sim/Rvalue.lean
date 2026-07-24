@@ -69,8 +69,8 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
   | bot _ hτ => simp at hτ
 
 theorem simInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (h : Env.SimInvariant Γ [.lit lv] Ω) :
-    Env.SimInvariant Γ [] Ω := by
+    (h : Env.CoreSimInvariant Γ [.lit lv] Ω) :
+    Env.CoreSimInvariant Γ [] Ω := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := h
   refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
@@ -84,16 +84,16 @@ theorem simInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
 
 theorem rvOp_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
-    (h : OpSim Γ Ω o τ Ω_r') :
-    RvSim Γ Ω (.op o) τ Ω_r' := by
+    (h : CoreOpSim Γ Ω o τ Ω_r') :
+    CoreRvSim Γ Ω (.op o) τ Ω_r' := by
   obtain ⟨Ω', v, he, hinv, hΩ, hto⟩ := h
   exact ⟨Ω', v, EvalRv.op rfl he, hinv, hΩ, hto⟩
 
 theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (ho : BC.EvalOp Γ Ω.toBC o (.lit .bool) Ω_r') :
-    RvSim Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
-  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_sim ho hinv
+    CoreRvSim Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_core_sim ho hinv
   obtain ⟨lv, hv, hty⟩ := toBC_lit_inv hto
   subst hv
   obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
@@ -122,11 +122,11 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
 
 theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     {Ω_r₁ Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (ho₁ : BC.EvalOp Γ Ω.toBC o₁ (.lit .u32) Ω_r₁)
     (ho₂ : BC.EvalOp Γ Ω_r₁ o₂ (.lit .u32) Ω_r') :
-    RvSim Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
-  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ := operand_sim ho₁ hinv
+    CoreRvSim Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
+  obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ := operand_core_sim ho₁ hinv
   obtain ⟨lv₁, hv₁, hty₁⟩ := toBC_lit_inv hto₁
   subst hv₁
   obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
@@ -136,7 +136,7 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
   have hinv₁' := simInvariant_tail_lit hinv₁
   rw [← hΩ₁] at ho₂
-  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ := operand_sim ho₂ hinv₁'
+  obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ := operand_core_sim ho₂ hinv₁'
   obtain ⟨lv₂, hv₂, hty₂⟩ := toBC_lit_inv hto₂
   subst hv₂
   obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
@@ -165,10 +165,10 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
 
 theorem rvNew_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (ho : BC.EvalOp Γ Ω.toBC o τ Ω_r') :
-    RvSim Γ Ω (.new o) (.box τ) Ω_r' := by
-  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_sim ho hinv
+    CoreRvSim Γ Ω (.new o) (.box τ) Ω_r' := by
+  obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_core_sim ho hinv
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv'
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl, ?_, hΩ, ToBC.box rfl hto rfl⟩
   refine ⟨?_, ?_, ?_, hanon⟩
@@ -218,13 +218,13 @@ theorem Env.VmlLinked.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env}
 
 theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat τ_p τ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan α τ_p) Ω_r') :
-    RvSim Γ Ω (.mutBorrow p) (.mutBorrow β τ_p τ_c) Ω_r' := by
+    CoreRvSim Γ Ω (.mutBorrow p) (.mutBorrow β τ_p τ_c) Ω_r' := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_c, i_l, hpl, hto_c, hal⟩ := access_toBC_mut hwf hacc
@@ -244,13 +244,13 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ_a π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hsub : BC.Subtype Γ τ_a τ_l) (hss : BC.SharedSubtype Γ τ_l τ_c)
     (hal_l : BC.Value.AllLive Γ τ_l) (hal_c : BC.Value.AllLive Γ τ_c)
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
-    RvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
+    CoreRvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   change Env.WellFormed Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
@@ -313,13 +313,13 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π_b : Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
     (hproj : BC.Access τ_l P .immut τ_a Pi)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
-    RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+    CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -357,13 +357,13 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .immut (.shrLoan α τ_l) π)
     (hproj : BC.Access τ_l P .immut τ_a Pi)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
-    RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+    CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -398,15 +398,15 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
 
-theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
+theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
     {Ω_r' : BC.Env}
     (hbc : BC.EvalRv Γ Ω.toBC rv τ Ω_r')
-    (hinv : Env.SimInvariant Γ [] Ω) :
-    RvSim Γ Ω rv τ Ω_r' := by
+    (hinv : Env.CoreSimInvariant Γ [] Ω) :
+    CoreRvSim Γ Ω rv τ Ω_r' := by
   induction hbc with
   | op hrv ho =>
       subst hrv
-      exact rvOp_sim (operand_sim ho hinv)
+      exact rvOp_sim (operand_core_sim ho hinv)
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv; subst hτ
       exact rvMutBorrow_sim hinv hacc hcompat hwfτ hβ hαβ hwr

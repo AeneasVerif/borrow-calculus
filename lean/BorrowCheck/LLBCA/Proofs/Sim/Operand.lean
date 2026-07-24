@@ -95,8 +95,8 @@ theorem Env.VmlLinked.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
       exact h hread
 
 theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant Γ [] Ω) :
-    OpSim Γ Ω (.lit lv) lv.toType Ω.toBC := by
+    (hinv : Env.CoreSimInvariant Γ [] Ω) :
+    CoreOpSim Γ Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, hanon⟩
@@ -192,11 +192,11 @@ theorem Env.AnonDroppable.write_place {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place
 
 theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
-    OpSim Γ Ω (.move p) τ Ω_r' := by
+    CoreOpSim Γ Ω (.move p) τ Ω_r' := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal⟩ := access_toBC_mut hwf hacc
@@ -1779,10 +1779,10 @@ theorem access_copy {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
-    OpSim Γ Ω (.copy p) τ' Ω.toBC := by
+    CoreOpSim Γ Ω (.copy p) τ' Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, v', v_c, π', hpl, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlinked⟩ :=
     access_copy hwf hacc hcp
@@ -1800,8 +1800,8 @@ theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
 /-- Exact operand simulation. The tuple case requires a held-prefix version of the exact
     contract: the first component is deliberately non-droppable while the second is evaluated. -/
 theorem opLit_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant Γ held Ω) :
-    OpSimHeld Γ held Ω (.lit lv) lv.toType Ω.toBC := by
+    (hinv : Env.CoreSimInvariant Γ held Ω) :
+    CoreOpSimHeld Γ held Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, hanon⟩
@@ -1814,11 +1814,11 @@ theorem opLit_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : Litera
 
 theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ held Ω)
+    (hinv : Env.CoreSimInvariant Γ held Ω)
     (hacc : BC.EnvAccess Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
-    OpSimHeld Γ held Ω (.move p) τ Ω_r' := by
+    CoreOpSimHeld Γ held Ω (.move p) τ Ω_r' := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal⟩ := access_toBC_mut_held hwf hacc
@@ -1849,10 +1849,10 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
 
 theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
-    (hinv : Env.SimInvariant Γ held Ω)
+    (hinv : Env.CoreSimInvariant Γ held Ω)
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
-    OpSimHeld Γ held Ω (.copy p) τ' Ω.toBC := by
+    CoreOpSimHeld Γ held Ω (.copy p) τ' Ω.toBC := by
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i, Pi⟩ := π
   have hacc_full :
@@ -1871,12 +1871,12 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
       (Env.consAnon v_c (Env.consAnonList held Ω))
     exact Env.VmlTyped.consAnon_noVml hvml hnv
 
-theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
+theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
-      Env.SimInvariant Γ held Ω → Ω.toBC = Ω_r →
-      OpSimHeld Γ held Ω op τ Ω_r' := by
+      Env.CoreSimInvariant Γ held Ω → Ω.toBC = Ω_r →
+      CoreOpSimHeld Γ held Ω op τ Ω_r' := by
   induction hbc with
   | move hop hacc hmv hwr =>
       intro held Ω hinv hΩ
@@ -1917,12 +1917,12 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
       · subst hτ
         exact ToBC.pair rfl rfl hto₁ hto₂
 
-theorem operand_sim {Γ : LftCtx} {Ω : Env} {op : BC.Operand} {τ : BC.Value}
+theorem operand_core_sim {Γ : LftCtx} {Ω : Env} {op : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
     (hbc : BC.EvalOp Γ Ω.toBC op τ Ω_r')
-    (hinv : Env.SimInvariant Γ [] Ω) :
-    OpSim Γ Ω op τ Ω_r' := by
-  simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    operand_sim_held hbc hinv rfl
+    (hinv : Env.CoreSimInvariant Γ [] Ω) :
+    CoreOpSim Γ Ω op τ Ω_r' := by
+  simpa [CoreOpSimHeld, CoreOpSim, Env.consAnonList] using
+    operand_core_sim_held hbc hinv rfl
 
 end BorrowCheck.LLBCA

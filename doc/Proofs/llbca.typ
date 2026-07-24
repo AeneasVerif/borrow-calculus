@@ -14,6 +14,13 @@
 #let avcons(v) = $#kw("Cons") (#v)$
 #let avbot(v, t) = $bot(#v, #t)$
 #let loansOf(x) = $#kw("loans_of") (#x)$
+#let pnone = $#kw("none")$
+#let psome(v) = $#kw("some") (#v)$
+#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+#let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
+#let vkill(a, x) = $#kw("kill") (#a, #x)$
+#let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
+#let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
 
 /// Access projection on value: Ω ⊢ v[P] ⇒^k v', Π
 #let jplaceval(omega, pi, ty, projs, k, ty2, path) = $#omega, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
@@ -1004,113 +1011,304 @@ rvalue and destination values must be compatible.
 
 == Reorganizations
 
-#todo[
-Turn the following into proper rules and figures:
+The predicate $#pnolft($Alpha$, $tau$)$ checks recursively that no BC loan or
+borrow in $tau$ carries a lifetime from $Alpha$:
+
+$
+  #pnolft($Alpha$, $tau_"lit"$) &::= top \
+  #pnolft($Alpha$, $(tau_0, tau_1)$)
+    &::= #pnolft($Alpha$, $tau_0$) and #pnolft($Alpha$, $tau_1$) \
+  #pnolft($Alpha$, $#tbox($tau$)$) &::= #pnolft($Alpha$, $tau$) \
+  #pnolft($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)
+    &::= alpha in.not Alpha
+      and #pnolft($Alpha$, $tau_p$) and #pnolft($Alpha$, $tau_c$) \
+  #pnolft($Alpha$, $#tshrb($alpha$, $tau$)$)
+    &::= alpha in.not Alpha and #pnolft($Alpha$, $tau$) \
+  #pnolft($Alpha$, $#tmutl($alpha$, $tau$)$)
+    &::= alpha in.not Alpha and #pnolft($Alpha$, $tau$) \
+  #pnolft($Alpha$, $#tshrl($alpha$, $tau$)$)
+    &::= alpha in.not Alpha and #pnolft($Alpha$, $tau$) \
+  #pnolft($Alpha$, $#tbot($tau$)$) &::= top.
+$
+
+The value predicate is analogous. It checks every lifetime field carried by
+an #llbca loan or borrow and recurses through nested #llbca values. BC-type
+fields are intentionally ignored here: they are cleaned by the subsequent
+`kill(Alpha, ·)` operation.
+
+$
+  #pnolft($Alpha$, $v_"lit"$) &::= top \
+  #pnolft($Alpha$, $x$) &::= top \
+  #pnolft($Alpha$, $(#ov($v_i$))$)
+    &::= forall i, #pnolft($Alpha$, $v_i$) \
+  #pnolft($Alpha$,
+      $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
+    &::= alpha_"&" in.not Alpha and alpha in.not Alpha \
+  #pnolft($Alpha$, $#avmb($ell$, $alpha$, $tau_p$, $v$)$)
+    &::= alpha in.not Alpha and #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    &::= alpha_"&" in.not Alpha and alpha in.not Alpha
+      and #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$, $#avsl($ell$, $alpha$, $v$)$)
+    &::= alpha in.not Alpha and #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
+    &::= alpha in.not Alpha \
+  #pnolft($Alpha$, $#avbox($v$)$) &::= #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$, $#avcons($(#ov($v_f$))$)$)
+    &::= forall f, #pnolft($Alpha$, $v_f$) \
+  #pnolft($Alpha$, $#avrl($ell$, $v$)$) &::= #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$, $#avrb($ell$)$) &::= top \
+  #pnolft($Alpha$, $#avbot($#pnone$, $tau$)$) &::= top \
+  #pnolft($Alpha$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #pnolft($Alpha$, $v$).
+$
+
+For environments:
+$
+  #pnolft($Alpha$, $Omega$)
+  &::= forall b v,
+    ((b, v) in Omega."bindings") arrow.r.double
+    #pnolft($Alpha$, $v$).
+$
+
+The operation $#vkill($Alpha$, $tau$)$ is the BC `end` operation from
+`doc/BC/11-reorganization.typ`. On #llbca values:
+
+$
+  #vkill($Alpha$, $v_"lit"$) &::= v_"lit" \
+  #vkill($Alpha$, $x$) &::= x \
+  #vkill($Alpha$, $(#ov($v_i$))$)
+    &::= (#ov($#vkill($Alpha$, $v_i$)$)) \
+  #vkill($Alpha$,
+      $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
+    &::= #avml($ell$, $alpha_"&"$, $alpha$,
+      $(#vkill($Alpha$, $tau_"&"$))$, $(#vkill($Alpha$, $tau_f$))$) \
+  #vkill($Alpha$, $#avmb($ell$, $alpha$, $tau_p$, $v$)$)
+    &::= #avmb($ell$, $alpha$, $(#vkill($Alpha$, $tau_p$))$,
+      $(#vkill($Alpha$, $v$))$) \
+  #vkill($Alpha$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    &::= #avvml($alpha_"&"$, $alpha$, $(#vkill($Alpha$, $v$))$,
+      $(#vkill($Alpha$, $tau_"&"$))$, $(#vkill($Alpha$, $tau_f$))$) \
+  #vkill($Alpha$, $#avsl($ell$, $alpha$, $v$)$)
+    &::= #avsl($ell$, $alpha$, $(#vkill($Alpha$, $v$))$) \
+  #vkill($Alpha$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
+    &::= #avsb($ell$, $P$, $alpha$, $(#vkill($Alpha$, $tau$))$) \
+  #vkill($Alpha$, $#avbox($v$)$)
+    &::= #avbox($(#vkill($Alpha$, $v$))$) \
+  #vkill($Alpha$, $#avcons($(#ov($v_f$))$)$)
+    &::= #avcons($#ov($#vkill($Alpha$, $v_f$)$)$) \
+  #vkill($Alpha$, $#avrl($ell$, $v$)$)
+    &::= #avrl($ell$, $(#vkill($Alpha$, $v$))$) \
+  #vkill($Alpha$, $#avrb($ell$)$) &::= #avrb($ell$) \
+  #vkill($Alpha$, $#avbot($#pnone$, $tau$)$)
+    &::= #avbot($#pnone$, $tau$) \
+  #vkill($Alpha$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #avbot($#psome($(#vkill($Alpha$, $v$))$)$, $tau$).
+$
+
+Bottom annotations are left unchanged. Because
+$#pnolft($Alpha$, $v$)$ holds before `kill` is applied, the operation does not
+remove any remaining value-level loan or borrow constructor. We lift it
+pointwise to environments as $#vkill($Alpha$, $Omega$)$.
+
+The main reorganization rules are:
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Reorg-Refl],
+      $$,
+      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-Trans],
+      $#jreorg($Gamma$, $Omega$, $Gamma_1$, $Omega_1$)
+        quad #jreorg($Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-Subtype],
+      $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-FreshLifetime],
+      $#palpha_not_in($alpha$, $Gamma$)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-AddConstraint],
+      $Gamma tack.r alpha quad Gamma tack.r beta$,
+      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-ClearConstraint],
+      $Gamma tack.r #ldead($alpha$)
+        quad c = (alpha <= beta) or c = (beta <= alpha)$,
+      $#jreorg($Gamma$, $Omega$, $Gamma without {c}$, $Omega$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-EndLifetimes],
+      $#pisendlftgroup($Gamma$, $Alpha$)$,
+      $#jreorgend(
+        $(Gamma without Alpha) union #ldeadset($Alpha$)$,
+        $Alpha$, $Omega$, $Omega'$)$,
+      $#pnolft($Alpha$, $Omega'$)
+        quad Omega'' = #vkill($Alpha$, $Omega'$)$,
+      $#jreorg($Gamma$, $Omega$,
+        $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega''$)$,
+    ) $),
+  ),
+  caption: [#llbca reorganization rules],
+)
+
+The auxiliary judgement
+$#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
+borrows for $Alpha$. Its rules do not impose a global order; an existence proof
+may choose any sequence that reaches an environment satisfying
+$#pnolft($Alpha$, $Omega'$)$.
+
+The surviving fixed lifetime used by the keep-loan rule is:
+$
+  #pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)
+  &::= ((Gamma tack.r alpha_"&") and gamma = alpha_"&") \
+  &quad or ((Gamma tack.r #ldead($alpha_"&"$)) and gamma = alpha).
+$
+
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ReorgEnd-Refl],
+      $$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-Trans],
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega_1$)
+        quad #jreorgend($Gamma$, $Alpha$, $Omega_1$, $Omega'$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-SharedBorrow],
+      $#jread($Omega$, $pi$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
+        quad Gamma tack.r #ldead($alpha$)$,
+      $#jtobc($#avsb($ell$, $P$, $alpha$, $tau$)$, $tau'$)
+        quad #jwrite($Omega$, $pi$, $#avbot($#pnone$, $tau'$)$, $Omega'$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-SharedLoan],
+      $#jread($Omega$, $pi$, $#avsl($ell$, $alpha$, $v$)$)
+        quad Gamma tack.r #ldead($alpha$)$,
+      $#jwrite($Omega$, $pi$, $v$, $Omega'$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-MutBorrow-KeepLoan],
+      $#jread($Omega$, $pi_l$,
+          $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
+        quad #jread($Omega$, $pi_b$,
+          $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
+      $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
+      $#pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)$,
+      $#phas_type($Gamma$, $v$, $tau_p$)
+        quad Gamma, #loansOf($Omega$) tack.r v subtype v'$,
+      $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
+        quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)$,
+      $#jwrite($Omega$, $pi_l$,
+          $#avvml($gamma$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$,
+          $Omega'$)$,
+      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau'$)
+        quad #jwrite($Omega'$, $pi_b$,
+          $#avbot($#pnone$, $tau'$)$, $Omega''$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega''$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-MutBorrow-KillLoan],
+      $#jread($Omega$, $pi_l$,
+          $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
+        quad #jread($Omega$, $pi_b$,
+          $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
+      $Gamma tack.r #ldead($beta$)
+        quad Gamma tack.r #ldead($alpha$)
+        quad #phas_type($Gamma$, $v$, $tau_p$)$,
+      $Gamma, #loansOf($Omega$) tack.r v subtype v'
+        quad #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)$,
+      $#jtobc($v'$, $#vkill($Alpha$, $tau_f$)$)
+        quad #jwrite($Omega$, $pi_l$, $v'$, $Omega'$)$,
+      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau'$)
+        quad #jwrite($Omega'$, $pi_b$,
+          $#avbot($#pnone$, $tau'$)$, $Omega''$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega''$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-VirtualMutLoan-RetargetFixed],
+      $#jread($Omega$, $pi$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+        quad Gamma tack.r #ldead($alpha_"&"$)
+        quad Gamma tack.r alpha$,
+      $#jwrite($Omega$, $pi$,
+        $#avvml($alpha$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
+        $Omega'$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-VirtualMutLoan],
+      $#jread($Omega$, $pi$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+        quad Gamma tack.r #ldead($alpha$)$,
+      $Gamma, #loansOf($Omega$) tack.r v subtype v'
+        quad #jtobc($v'$, $#vkill($Alpha$, $tau_f$)$)
+        quad #pnolft($Alpha$, $v'$)$,
+      $#jwrite($Omega$, $pi$, $v'$, $Omega'$)$,
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+  ),
+  caption: [Rules for ending individual #llbca loans and borrows],
+)
+
+#info[
+We deliberately do not force to end outer borrows before inner borrows - the
+rule, that we need for the subtyping relation in BC to be sound, is that if we end
+an inner borrow then by the time we reach the end of the reorganization phase we
+will have ended its outer borrows.
+
+Note that otherwise we would get into deadlock situations.
+Example:
+
+```rust
+fn counterexample() {
+    let base = false;
+    let mut p: (bool, &bool) = (true, &base);
+
+    let ra: &mut &bool = &mut p.1; // mutable loan a
+    let whole: &(bool, &bool) = &p; // shared loan b over p
+    let rb: &bool = &whole.0;       // SB b with projection .0
+
+    *ra = rb;                       // creates the cycle
+    // After we end mutable borrow ra, p has a value that looks like: `SL l (0, SB l [.0])`
+}
 ```
-Reorg-Refl
-=====
-Gamma, Omega arrow.r.triple Gamma, Omega
-
-Reorg-Trans
-Gamma, Omega arrow.r.triple Gamma1, Omega1
-Gamma1, Omega1 arrow.r.triple Gamma', Omega'
-=====
-Gamma, Omega arrow.r.triple Gamma', Omega'
-
-Reorg-Subtype
-Gamma, loansOf(Omega) |- Omega <= Omega'
-=====
-Gamma, Omega arrow.r.triple Gamma, Omega'
-
-Reorg-FreshLifetime: same as the BC rule
-Reorg-AddConstraint: same as the BC rule
-Reorg-ClearConstraint: same as the BC rule
-```
-
-The difficult rule is for ending lifetimes:
-```
-Reorg-EndLifetimes
-is_endable_lft_group(Gamma, Alpha)
-Alpha^dead |- Omega arrow.r.triple^dead Omega'
-forall alpha in Alpha, alpha not in Omega' (i.e., no borrow/loan for alpha in Omega')
-==========================================
-Gamma, Omega arrow.r.triple (Gamma \ Alpha) union Alpha^dead, Omega'
-```
-
-where `Alpha^dead |- Omega arrow.r.triple^dead Omega'` is an auxiliary judgement that states that we can turn `Omega` into `Omega'` by a sequence of operations by which we end borrows/loans for `Alpha`, and defined as follows.
-```
-ReorgEnd-Refl: reflexivity
-ReorgEnd-Trans: transitivity
-
-ReorgEnd-MutableBorrow:
-  alpha in Alpha
-  |- Omega[pi_l] = ML ell alpha_& alpha tau_& tau_f
-  |- Omega[pi_b] = MB ell beta v
-  not (exists pi' < pi_b, exists ell P gamma tau', |- Omega[pi'] = SL ell P gamma tau') -- the mutable borrow is not inside a shared loan
-  not (exists pi' < pi_b, exists ell gamma v, |- Omega[pi'] = MB ell gamma v') -- the mutable borrow is not inside a mutable borrow
-  |- Omega[pi_b] <- bot(tau) = Omega1 -- kill the borrow
-  |- Omega1[pi_l] <- v = Omega' -- replace the loan with the given back value
-  =========
-  Alpha^dead |- Omega arrow.r.triple^dead Omega'
-
-ReorgEnd-SharedBorrow:
-  alpha in Alpha
-  |- Omega[pi] = SB ell alpha tau
-  not (exists pi' < pi, |- Omega[pi'] = v' /\ (v'.isBorrow \/ v'.isSharedLoan)) -- the shared borrow is not itself inside a borrow or a shared loan
-  |- Omega[pi] <- bot(tau) = Omega'
-  =========
-  Alpha^dead |- Omega arrow.r.triple^dead Omega'
-
-ReorgEnd-SharedLoan:
-  alpha in Alpha
-  |- Omega[pi] = SL ell alpha tau
-  not (exists pi' ell P tau', |- Omega[pi'] = SB ell P tau') -- no remaining shared borrow for this loan
-  |- Omega[pi] <- bot(tau) = Omega'
-  =========
-  Alpha^dead |- Omega arrow.r.triple^dead Omega'
-  
-ReorgEnd-VirtualMutLoan:
-  alpha in Alpha
-  |- Omega[pi] = VML alpha_& alpha v tau_& tau_f
-  |- Omega[pi] <- bot(tau_f) = Omega'
-  =========
-  Alpha^dead |- Omega arrow.r.triple^dead Omega'
-
-```
-Essentially:
-- we can always end a shared borrow (for the proper lifetime) as long as it is not itself inside a borrow (trivial: can't happen because LLBCA values can't appear inside LLBCA shared borrows, that only contain BC types) or a shared loan
-- we can always end a mutable borrow (for the proper lifetime) as long as it is not itself inside a shared borrow (same as above: trivial) or a shared loan, and when doing this we take the current value and put it back inside the loan
-- we can always end a virtual mutable loan
 ]
 
-#todo[
-Simulation proof for the reorganization:
+The keep-loan rule is the five-field counterpart of the older
+`VML gamma v'` rule. The current lifetime $alpha$ survives. If the fixed
+shared lifetime also survives, it is retained as $gamma$; otherwise all
+observations tied to that dead lifetime must be ended earlier in the chosen
+sequence, and $gamma$ is retargeted to the surviving current lifetime
+$alpha$. In both cases, the returned value is stored in
+$#avvml($gamma$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$.
 
-*TODO:* check where we need wellFormed and wellFormedStrict
-
-*Theorem (simulation between #llbca <-> BC for the reorganization):*
-```lean
-Env.wellFormed Gamma Omega_l =>
-Omega_r = Omega_l.toBC =>
-Gamma, Omega_r arrow.r.triple Gamma', Omega'_r => -- BC reorg
-exists Omega'_l,
-Gamma, Omega_l arrow.r.triple Gamma', Omega'_l /\ Omega'_r = Omega'_l.toBC /\
-Env.wellFormed Gamma', Omega'_l
-```
-
-The interesting proof is about Reorg-EndLifetimes and the `Alpha^dead |- Omega arrow.r.triple^dead Omega'` judgement. The proof strategy consists in showing that we can end all the borrows/loans for `Alpha` sequentially until there remains none (the proof is decreasing in the total number of borrows and loans), and that at every step:
-- `kill(Alpha, Omega.toBC)` is invariant
-- we preserve:
-  - TODO: some well-formedness predicate
-  - `all_endable(Gamma, Alpha, Omega.toBC)`
-  - `no_surviving_outer(Alpha, Omega.toBC)`
-  - `Gamma.kill Alpha |- Omega.toBC <= kill(Alpha, Omega.toBC)` -- TODO: is this one really necessary?
-In the end, when all the borrows and loans for `Alpha` are dead we actually get that `Omega.toBC = kill(Alpha, Omega.toBC)`, that is: we exhibited a simulation.
-
-*TODO:* we need to update the invariant to track the fact that there are no cycles between the borrows. For instance, we must not avoid the following:
-```
-MB l (ML l')
-MB l' (ML l)
-```
-We can define relations "borrow (transitively) contains" and "loan (transitively) contains".
-]
+A pre-existing VML has no matching mutable borrow, so it needs the separate
+`ReorgEnd-VirtualMutLoan-RetargetFixed` rule when only its fixed lifetime dies.
+After all observations tied to the dead fixed lifetime have ended, this rule
+retargets that field to the surviving current lifetime without changing the
+VML's BC conversion or its future contracts.

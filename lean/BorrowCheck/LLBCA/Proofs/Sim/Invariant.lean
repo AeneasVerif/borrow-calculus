@@ -193,13 +193,69 @@ def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
     HasType (Γ.kill α) v τ_f
 
-/-- Full simulation invariant. `held` is a distinguished prefix of intermediate operand results;
-    only anonymous bindings in the persistent base `Ω` must be droppable. -/
-def Env.SimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
+/-- One direct mutable-borrow dependency edge. -/
+inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where
+  | mutLoan : ∀ {π : Path} {Q : BC.PathElems} {ℓ ℓ' : LoanId}
+      {α α'_s α' : Lifetime} {τ_p τ'_s τ'_f : BC.Value} {v : Value},
+      source = ℓ →
+      target = ℓ' →
+      EnvRead Ω π (.mutBorrow ℓ α τ_p v) →
+      Read v Q (.mutLoan ℓ' α'_s α' τ'_s τ'_f) →
+      DirectBorrowDep Ω source target
+  | mutBorrow : ∀ {π : Path} {Q : BC.PathElems} {ℓ ℓ' : LoanId}
+      {α β : Lifetime} {τ_p τ'_p : BC.Value} {v v' : Value},
+      source = ℓ →
+      target = ℓ' →
+      EnvRead Ω π (.mutBorrow ℓ α τ_p v) →
+      Read v Q (.mutBorrow ℓ' β τ'_p v') →
+      DirectBorrowDep Ω source target
+
+/-- Transitive borrow dependency `Ω ⊢ ℓ ↢ ℓ'`. -/
+def BorrowDep (Ω : Env) : LoanId → LoanId → Prop :=
+  Relation.TransGen (DirectBorrowDep Ω)
+
+namespace BorrowDep
+
+theorem trans {Ω : Env} {ℓ ℓ₀ ℓ' : LoanId}
+    (h₀ : BorrowDep Ω ℓ ℓ₀) (h₁ : BorrowDep Ω ℓ₀ ℓ') :
+    BorrowDep Ω ℓ ℓ' :=
+  Relation.TransGen.trans h₀ h₁
+
+theorem mutLoan {Ω : Env} {π : Path} {Q : BC.PathElems}
+    {ℓ ℓ' : LoanId} {α α'_s α' : Lifetime}
+    {τ_p τ'_s τ'_f : BC.Value} {v : Value}
+    (hread : EnvRead Ω π (.mutBorrow ℓ α τ_p v))
+    (hinner : Read v Q (.mutLoan ℓ' α'_s α' τ'_s τ'_f)) :
+    BorrowDep Ω ℓ ℓ' :=
+  Relation.TransGen.single (.mutLoan rfl rfl hread hinner)
+
+theorem mutBorrow {Ω : Env} {π : Path} {Q : BC.PathElems}
+    {ℓ ℓ' : LoanId} {α β : Lifetime} {τ_p τ'_p : BC.Value}
+    {v v' : Value}
+    (hread : EnvRead Ω π (.mutBorrow ℓ α τ_p v))
+    (hinner : Read v Q (.mutBorrow ℓ' β τ'_p v')) :
+    BorrowDep Ω ℓ ℓ' :=
+  Relation.TransGen.single (.mutBorrow rfl rfl hread hinner)
+
+end BorrowDep
+
+/-- The transitive borrow-dependency graph has no cycle. -/
+def Env.BorrowAcyclic (Ω : Env) : Prop :=
+  ∀ ℓ ∈ Ω.loanSet, ¬ BorrowDep Ω ℓ ℓ
+
+/-- The structural simulation invariant, excluding borrow-graph acyclicity. `held` is a
+    distinguished prefix of intermediate operand results; only anonymous bindings in the
+    persistent base `Ω` must be droppable. -/
+def Env.CoreSimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
   Env.WellFormed Γ (Env.consAnonList held Ω) ∧
   Env.VmlLinked Γ (Env.consAnonList held Ω) ∧
   Env.VmlTyped Γ (Env.consAnonList held Ω) ∧
   Env.AnonDroppable Γ Ω
+
+/-- Full simulation invariant: the core invariant plus an acyclic borrow graph. -/
+def Env.SimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  Env.CoreSimInvariant Γ held Ω ∧
+  Env.BorrowAcyclic (Env.consAnonList held Ω)
 
 /-! ### Well-formedness of a value paired with an environment
 

@@ -12,3 +12,4 @@ import BorrowCheck.BC.EvalRvalueFormat
 import BorrowCheck.BC.Statement
 import BorrowCheck.BC.EvalStatement
 import BorrowCheck.BC.EvalStatementFormat
+import BorrowCheck.BC.Reorganization

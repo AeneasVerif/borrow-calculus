@@ -1805,17 +1805,17 @@ theorem Env.VmlLinked.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
 
 /-- Exact assignment simulation. The displaced destination is moved to a held binding, the two
     held values are swapped, and the rvalue is safely restored into the destination. -/
-theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
+theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Γ' : LftCtx} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hbc : BC.EvalStmt Γ Ω.toBC s Γ' Ω_r') :
-    StmtSim Γ Ω s Γ' Ω_r' := by
+    CoreStmtSim Γ Ω s Γ' Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
       hs hrv hacc hassign hdrop hcompat hwr hΓ hΩ =>
       subst hs; subst hΓ; subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_sim hrv hinv
+        rvalue_core_sim hrv hinv
       rw [← hΩ₁] at hacc hwr
       obtain ⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hinv₁
       obtain ⟨i, Pi⟩ := π_dest
