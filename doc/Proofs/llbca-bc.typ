@@ -322,6 +322,8 @@ $
 
 Then there exists a value $v'$ such that:
 
+#todo[remove the kill alpha for v' <= v_f]
+
 $
   Gamma, #loansOf($Omega$) tack.r v subtype v'
   quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)
