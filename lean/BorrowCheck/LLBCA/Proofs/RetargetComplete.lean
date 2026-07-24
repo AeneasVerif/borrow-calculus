@@ -11,48 +11,50 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
       ToBC v τ →
       Value.AllLive Γ v →
       WellTyped Γ v →
+      v.VmlLinked Γ →
       v.VmlTyped Γ →
       v.MutLoanLinked Γ →
       v.loanSet ⊆ Λ →
       BC.Value.AllLive Γ τ' →
       Value.Retargets Γ Λ v τ' := by
-  intro Λ v hto hal hwt hvml hmut hvalid hal'
+  intro Λ v hto hal hwt hlink hvml hmut hvalid hal'
   revert hmut hvalid hal'
   induction hsub generalizing Λ v with
   | refl he =>
       intro hmut hvalid hal'
       subst he
       simpa [hto.toBC_eq] using
-        (Value.RetargetResult.refl (Λ := Λ) hal hwt hvml hmut).toRetargets
+        (Value.RetargetResult.refl (Λ := Λ)
+          hal hwt hlink hvml hmut).toRetargets
   | boxBot hv ht hc hdrop =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.boxBot rfl rfl hc hdrop⟩).toRetargets
   | pairBot hv ht hc hdrop₁ hdrop₂ =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.pairBot rfl rfl hc hdrop₁ hdrop₂⟩).toRetargets
   | litBot hv ht hc =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.litBot rfl rfl hc⟩).toRetargets
   | mutBorrowBot hv ht hc hpromise hdrop =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.mutBorrowBot rfl rfl hc hpromise hdrop⟩).toRetargets
   | shrBorrowBot hv ht hc =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.shrBorrowBot rfl rfl hc⟩).toRetargets
   | botBot hv ht hc =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.botBot rfl rfl hc⟩).toRetargets
   | mutLoanDeadLeft hv ht hdead hinner ih =>
       intro hmut hvalid hal'
@@ -60,8 +62,9 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
       rcases toBC_mutLoan_inv hto with ⟨_, _, _, hveq⟩ | ⟨_, hveq⟩
       · subst hveq
         exact absurd hal.2.1 (lftDead_not_live hΓ hdead)
-      · subst hveq
-        exact absurd hal.1 (lftDead_not_live hΓ hdead)
+      · rcases hveq with ⟨_, _, hveq⟩
+        subst hveq
+        exact absurd hal.2.1 (lftDead_not_live hΓ hdead)
   | shrLoanDeadLeft hv ht hdead hinner ih =>
       intro hmut hvalid hal'
       subst hv
@@ -72,7 +75,8 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
       intro hmut hvalid hal'
       subst hv; subst ht
       exact (Value.RetargetResult.mutLoanRightSame (Λ := Λ)
-        hal hwt hvml hmut hal'.1 hal'.2 ⟨_, hto, hinner⟩).toRetargets
+        hal hwt hlink hvml hmut hal'.1 hal'.2
+        ⟨_, hto, hinner⟩).toRetargets
   | @shrBorrow _ _ _ α β τ τ' hv ht hle hinner =>
       intro hmut hvalid hal'
       subst hv; subst ht
@@ -83,7 +87,8 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
   | @mutLoan Γ0 _ _ α β τ τ' hv ht hle hinner =>
       intro hmut hvalid hal'
       subst hv; subst ht
-      rcases toBC_mutLoan_inv hto with ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨v_inner, hveq⟩
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨α_s, v_inner, τ_s, hveq⟩
       · subst hveq
         have hdeadβ : BC.LftDead (Γ0.kill β) β :=
           BC.LftDead.mem (fun h => h.2 rfl)
@@ -94,25 +99,25 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
           ⟨.mutLoan α τ, ToBC.mutLoan rfl rfl,
             BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
         exact (Value.RetargetResult.mutLoanRightSame (Λ := Λ)
-          hal hwt hvml hmut hal'.1 hal'.2 hty).toRetargets
+          hal hwt hlink hvml hmut hal'.1 hal'.2 hty).toRetargets
       · subst hveq
-        have htyα := hvml (Read.base rfl rfl)
-        obtain ⟨σ, hto_inner, hσ⟩ := htyα
-        have hσ' :=
-          BC.Subtype.trans (hσ.mono (BC.Ctx.Le.kill_le hle)) hinner
-        exact (Value.RetargetResult.virtualMutLoanSame (Λ := Λ)
-          hal.2.1 (WellTyped.of_virtualMutLoan hwt)
-          (Value.VmlTyped.of_virtualMutLoan hvml)
-          (by
-            intro Q k α_s γ τ_s τ_f hr
-            exact hmut (Read.virtualMutLoan rfl rfl hr))
-          hle hinner hal'.1 hal'.2 ⟨σ, hto_inner, hσ'⟩).toRetargets
+        have hdeadβ : BC.LftDead (Γ0.kill β) β :=
+          BC.LftDead.mem (fun h => h.2 rfl)
+        have hdeadα : BC.LftDead (Γ0.kill β) α :=
+          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
+        have hty : HasType (Γ0.kill β)
+            (.virtualMutLoan α_s α v_inner τ_s τ) τ' :=
+          ⟨.mutLoan α τ, ToBC.virtualMutLoan rfl rfl,
+            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
+        exact (Value.RetargetResult.mutLoanRightSame (Λ := Λ)
+          hal hwt hlink hvml hmut hal'.1 hal'.2 hty).toRetargets
   | box hv ht hinner ih =>
       intro hmut hvalid hal'
       subst hv; subst ht
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
-      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hvml_t, hmut_t⟩ :=
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hlink_t, hvml_t, hmut_t⟩ :=
         ih hΓ hto_inner hal (WellTyped.of_box hwt)
+          (Value.VmlLinked.of_box hlink)
           (Value.VmlTyped.of_box hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
@@ -120,7 +125,8 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
           hvalid hal'
       exact (Value.RetargetResult.box
         { target := target, sub := hsub_t, toBC := hto_t,
-          allLive := hal_t, wellTyped := hwt_t, vmlTyped := hvml_t,
+          allLive := hal_t, wellTyped := hwt_t, vmlLinked := hlink_t,
+          vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }).toRetargets
   | @shrLoan _ _ _ α β τ τ' hv ht hle hinner ih =>
       intro hmut hvalid hal'
@@ -132,8 +138,9 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
         exact hvalid (by
           rw [Value.loanSet_shrLoan]
           exact Finset.mem_insert.mpr (Or.inr hk))
-      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hvml_t, hmut_t⟩ :=
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hlink_t, hvml_t, hmut_t⟩ :=
         ih hΓ hto_inner hal.2 (WellTyped.of_shrLoan hwt)
+          (Value.VmlLinked.of_shrLoan hlink)
           (Value.VmlTyped.of_shrLoan hvml)
           (by
             intro Q k α_s γ τ_s τ_f hr
@@ -141,7 +148,8 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
           hvalid_inner hal'.2
       exact (Value.RetargetResult.shrLoan
         { target := target, sub := hsub_t, toBC := hto_t,
-          allLive := hal_t, wellTyped := hwt_t, vmlTyped := hvml_t,
+          allLive := hal_t, wellTyped := hwt_t, vmlLinked := hlink_t,
+          vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }
         hle hal'.1).toRetargets
   | pair hv ht h₁ h₂ ih₁ ih₂ =>
@@ -153,8 +161,10 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
       have hvalid₁ : v₁.loanSet ⊆ Λ := by
         intro k hk
         exact hvalid (by rw [Value.loanSet_pair]; exact Finset.mem_union.mpr (Or.inl hk))
-      obtain ⟨target₁, hsub₁, hto_t₁, hal_t₁, hwt_t₁, hvml_t₁, hmut_t₁⟩ :=
-        ih₁ hΓ hto₁ hal.1 hwt₁ (Value.VmlTyped.of_pair_fst hvml)
+      obtain ⟨target₁, hsub₁, hto_t₁, hal_t₁, hwt_t₁,
+          hlink_t₁, hvml_t₁, hmut_t₁⟩ :=
+        ih₁ hΓ hto₁ hal.1 hwt₁ (Value.VmlLinked.of_pair_fst hlink)
+          (Value.VmlTyped.of_pair_fst hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldFst rfl rfl hr))
@@ -163,18 +173,22 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
         intro k hk
         exact Finset.mem_union.mpr (Or.inl
           (hvalid (by rw [Value.loanSet_pair]; exact Finset.mem_union.mpr (Or.inr hk))))
-      obtain ⟨target₂, hsub₂, hto_t₂, hal_t₂, hwt_t₂, hvml_t₂, hmut_t₂⟩ :=
-        ih₂ hΓ hto₂ hal.2 hwt₂ (Value.VmlTyped.of_pair_snd hvml)
+      obtain ⟨target₂, hsub₂, hto_t₂, hal_t₂, hwt_t₂,
+          hlink_t₂, hvml_t₂, hmut_t₂⟩ :=
+        ih₂ hΓ hto₂ hal.2 hwt₂ (Value.VmlLinked.of_pair_snd hlink)
+          (Value.VmlTyped.of_pair_snd hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldSnd rfl rfl hr))
           hvalid₂ hal'.2
       exact (Value.RetargetResult.pair
         { target := target₁, sub := hsub₁, toBC := hto_t₁,
-          allLive := hal_t₁, wellTyped := hwt_t₁, vmlTyped := hvml_t₁,
+          allLive := hal_t₁, wellTyped := hwt_t₁, vmlLinked := hlink_t₁,
+          vmlTyped := hvml_t₁,
           mutLoanLinked := hmut_t₁ }
         { target := target₂, sub := hsub₂, toBC := hto_t₂,
-          allLive := hal_t₂, wellTyped := hwt_t₂, vmlTyped := hvml_t₂,
+          allLive := hal_t₂, wellTyped := hwt_t₂, vmlLinked := hlink_t₂,
+          vmlTyped := hvml_t₂,
           mutLoanLinked := hmut_t₂ }).toRetargets
   | @shrLoanRight _ _ _ α τ τ' hv ht hinner ih =>
       intro hmut hvalid hal'
@@ -182,11 +196,12 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
       obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet Λ
       have hvalid' : v.loanSet ⊆ insert ℓ Λ :=
         Finset.Subset.trans hvalid (Finset.subset_insert _ _)
-      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hvml_t, hmut_t⟩ :=
-        ih hΓ hto hal hwt hvml hmut hvalid' hal'.2
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hlink_t, hvml_t, hmut_t⟩ :=
+        ih hΓ hto hal hwt hlink hvml hmut hvalid' hal'.2
       exact (Value.RetargetResult.shrLoanRight
         { target := target, sub := hsub_t, toBC := hto_t,
-          allLive := hal_t, wellTyped := hwt_t, vmlTyped := hvml_t,
+          allLive := hal_t, wellTyped := hwt_t, vmlLinked := hlink_t,
+          vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }
         hfresh hal'.1).toRetargets
   | @mutBorrow _ _ _ α β τ_p τ'_p τ_c τ'_c
@@ -205,8 +220,11 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
         exact hvalid (by
           rw [Value.loanSet_mutBorrow]
           exact Finset.mem_insert.mpr (Or.inr hk))
-      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t, hvml_t, hmut_t⟩ :=
-        ihCurrent hΓ hto_cur hal.2.2 hwt_cur (Value.VmlTyped.of_mutBorrow hvml)
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+          hlink_t, hvml_t, hmut_t⟩ :=
+        ihCurrent hΓ hto_cur hal.2.2 hwt_cur
+          (Value.VmlLinked.of_mutBorrow hlink)
+          (Value.VmlTyped.of_mutBorrow hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.derefMutBorrow rfl rfl hr))
@@ -219,7 +237,8 @@ theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
               (BC.Compat.symm (BC.Subtype.toCompat hpromise))))
       exact (Value.RetargetResult.mutBorrow
         { target := target, sub := hsub_t, toBC := hto_t,
-          allLive := hal_t, wellTyped := hwt_t, vmlTyped := hvml_t,
+          allLive := hal_t, wellTyped := hwt_t, vmlLinked := hlink_t,
+          vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }
         hle hpromise hal'.1 hal'.2.1 hcompat_target).toRetargets
 
@@ -230,46 +249,48 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
       ToBC v τ →
       Value.AllLive Γ v →
       WellTyped Γ v →
+      v.VmlLinked Γ →
       v.VmlTyped Γ →
       v.MutLoanLinked Γ →
       v.loanSet ⊆ Λ →
       Value.CoreRetargets Γ Λ v τ' := by
-  intro Λ v hto hal hwt hvml hmut hvalid
+  intro Λ v hto hal hwt hlink hvml hmut hvalid
   induction hsub generalizing Λ v with
   | refl he =>
       subst he
-      exact ⟨v, Subtype.refl rfl, hto, hmut⟩
+      exact ⟨v, Subtype.refl rfl, hto, hlink, hmut⟩
   | boxBot hv ht hc hdrop =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.boxBot rfl rfl hc hdrop⟩).toCore.toCoreRetargets
   | pairBot hv ht hc hdrop₁ hdrop₂ =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.pairBot rfl rfl hc hdrop₁ hdrop₂⟩).toCore.toCoreRetargets
   | litBot hv ht hc =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.litBot rfl rfl hc⟩).toCore.toCoreRetargets
   | mutBorrowBot hv ht hc hpromise hdrop =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.mutBorrowBot rfl rfl hc hpromise hdrop⟩).toCore.toCoreRetargets
   | shrBorrowBot hv ht hc =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.shrBorrowBot rfl rfl hc⟩).toCore.toCoreRetargets
   | botBot hv ht hc =>
       subst hv; subst ht
-      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hvml hmut
+      exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, BC.Subtype.botBot rfl rfl hc⟩).toCore.toCoreRetargets
   | mutLoanDeadLeft hv ht hdead hinner ih =>
       subst hv
       rcases toBC_mutLoan_inv hto with ⟨_, _, _, hveq⟩ | ⟨_, hveq⟩
       · subst hveq
         exact absurd hal.2.1 (lftDead_not_live hΓ hdead)
-      · subst hveq
-        exact absurd hal.1 (lftDead_not_live hΓ hdead)
+      · rcases hveq with ⟨_, _, hveq⟩
+        subst hveq
+        exact absurd hal.2.1 (lftDead_not_live hΓ hdead)
   | shrLoanDeadLeft hv ht hdead hinner ih =>
       subst hv
       obtain ⟨_, _, hveq, _⟩ := toBC_shrLoan_inv hto
@@ -278,12 +299,17 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
   | @mutLoanRight Γ0 _ _ α τ τ' hv ht hinner ih =>
       subst hv; subst ht
       have hty : HasType (Γ0.kill α) v τ' := ⟨_, hto, hinner⟩
-      refine ⟨.virtualMutLoan α v τ', ?_, ToBC.virtualMutLoan rfl rfl, ?_⟩
-      · exact Subtype.mutLoanRight rfl rfl (Subtype.refl rfl) hty
+      refine ⟨.virtualMutLoan α α v τ' τ', ?_,
+        ToBC.virtualMutLoan rfl rfl,
+        Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
+          (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl), ?_⟩
+      · exact Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
+          (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
+          (Subtype.refl rfl) hty
       · intro Q ℓ α_s β τ_s τ_f hread
         cases hread with
         | virtualMutLoan hv _ hr =>
-            injection hv with _ ev _
+            injection hv with _ _ ev _ _
             subst ev
             exact hmut hr
         | _ => simp_all
@@ -292,12 +318,13 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
       obtain ⟨ℓ, P, hveq⟩ := toBC_shrBorrow_inv hto
       subst hveq
       exact ⟨.shrBorrow ℓ P β τ', Subtype.shrBorrow rfl rfl hle hinner,
-        ToBC.shrBorrow rfl rfl, by
+        ToBC.shrBorrow rfl rfl, Value.VmlLinked.shrBorrow, by
           intro Q k α_s α τ_s τ_f hread
           cases hread <;> simp_all⟩
   | @mutLoan Γ0 _ _ α β τ τ' hv ht hle hinner =>
       subst hv; subst ht
-      rcases toBC_mutLoan_inv hto with ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨v_inner, hveq⟩
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨α_s, v_inner, τ_s, hveq⟩
       · subst hveq
         have hdeadβ : BC.LftDead (Γ0.kill β) β :=
           BC.LftDead.mem (fun h => h.2 rfl)
@@ -306,42 +333,58 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
         have hty : HasType (Γ0.kill β) (.mutLoan ℓ α_s α τ_s τ) τ' :=
           ⟨.mutLoan α τ, ToBC.mutLoan rfl rfl,
             BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
-        refine ⟨.virtualMutLoan β (.mutLoan ℓ α_s α τ_s τ) τ', ?_,
-          ToBC.virtualMutLoan rfl rfl, ?_⟩
-        · exact Subtype.mutLoanRight rfl rfl (Subtype.refl rfl) hty
+        refine ⟨.virtualMutLoan β β
+            (.mutLoan ℓ α_s α τ_s τ) τ' τ', ?_,
+          ToBC.virtualMutLoan rfl rfl,
+          Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
+            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl), ?_⟩
+        · exact Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
+            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
+            (Subtype.refl rfl) hty
         · intro Q k γ_s γ σ_s σ_f hread
           cases hread with
           | virtualMutLoan hv _ hr =>
-              injection hv with _ ev _
+              injection hv with _ _ ev _ _
               subst ev
               exact hmut hr
           | _ => simp_all
       · subst hveq
-        have htyα := hvml (Read.base rfl rfl)
-        obtain ⟨σ, hto_inner, hσ⟩ := htyα
-        have hσ' := BC.Subtype.trans (hσ.mono (BC.Ctx.Le.kill_le hle)) hinner
-        refine ⟨.virtualMutLoan β v_inner τ', ?_, ToBC.virtualMutLoan rfl rfl, ?_⟩
-        · exact Subtype.virtualMutLoan rfl rfl hle hinner
-            (Subtype.refl rfl) ⟨σ, hto_inner, hσ'⟩
+        have hdeadβ : BC.LftDead (Γ0.kill β) β :=
+          BC.LftDead.mem (fun h => h.2 rfl)
+        have hdeadα : BC.LftDead (Γ0.kill β) α :=
+          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
+        have hty : HasType (Γ0.kill β)
+            (.virtualMutLoan α_s α v_inner τ_s τ) τ' :=
+          ⟨.mutLoan α τ, ToBC.virtualMutLoan rfl rfl,
+            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
+        refine ⟨.virtualMutLoan β β
+            (.virtualMutLoan α_s α v_inner τ_s τ) τ' τ', ?_,
+          ToBC.virtualMutLoan rfl rfl,
+          Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
+            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl), ?_⟩
+        · exact Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
+            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
+            (Subtype.refl rfl) hty
         · intro Q k γ_s γ σ_s σ_f hread
           cases hread with
           | virtualMutLoan hv _ hr =>
-              injection hv with _ ev _
+              injection hv with _ _ ev _ _
               subst ev
-              exact hmut (Read.virtualMutLoan rfl rfl hr)
+              exact hmut hr
           | _ => simp_all
   | box hv ht hinner ih =>
       subst hv; subst ht
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
-      obtain ⟨target, hsub_t, hto_t, hmut_t⟩ :=
+      obtain ⟨target, hsub_t, hto_t, hlink_t, hmut_t⟩ :=
         ih hΓ hto_inner hal (WellTyped.of_box hwt)
+          (Value.VmlLinked.of_box hlink)
           (Value.VmlTyped.of_box hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.derefBox rfl rfl hr))
           hvalid
       exact ⟨.box target, Subtype.box rfl rfl hsub_t,
-        ToBC.box rfl hto_t rfl, by
+        ToBC.box rfl hto_t rfl, Value.VmlLinked.box hlink_t, by
           intro Q k α_s α τ_s τ_f hread
           cases hread with
           | derefBox hv _ hr =>
@@ -358,15 +401,16 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
         exact hvalid (by
           rw [Value.loanSet_shrLoan]
           exact Finset.mem_insert.mpr (Or.inr hk))
-      obtain ⟨target, hsub_t, hto_t, hmut_t⟩ :=
+      obtain ⟨target, hsub_t, hto_t, hlink_t, hmut_t⟩ :=
         ih hΓ hto_inner hal.2 (WellTyped.of_shrLoan hwt)
+          (Value.VmlLinked.of_shrLoan hlink)
           (Value.VmlTyped.of_shrLoan hvml)
           (by
             intro Q k α_s γ τ_s τ_f hr
             exact hmut (Read.shrLoan rfl rfl hr))
           hvalid_inner
       exact ⟨.shrLoan ℓ β target, Subtype.shrLoan rfl rfl hle hsub_t,
-        ToBC.shrLoan rfl hto_t rfl, by
+        ToBC.shrLoan rfl hto_t rfl, Value.VmlLinked.shrLoan hlink_t, by
           intro Q k α_s γ τ_s τ_f hread
           cases hread with
           | shrLoan hv _ hr =>
@@ -382,8 +426,9 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
       have hvalid₁ : v₁.loanSet ⊆ Λ := by
         intro k hk
         exact hvalid (by rw [Value.loanSet_pair]; exact Finset.mem_union.mpr (Or.inl hk))
-      obtain ⟨target₁, hsub₁, hto_t₁, hmut_t₁⟩ :=
-        ih₁ hΓ hto₁ hal.1 hwt₁ (Value.VmlTyped.of_pair_fst hvml)
+      obtain ⟨target₁, hsub₁, hto_t₁, hlink_t₁, hmut_t₁⟩ :=
+        ih₁ hΓ hto₁ hal.1 hwt₁ (Value.VmlLinked.of_pair_fst hlink)
+          (Value.VmlTyped.of_pair_fst hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldFst rfl rfl hr))
@@ -392,14 +437,16 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
         intro k hk
         exact Finset.mem_union.mpr (Or.inl
           (hvalid (by rw [Value.loanSet_pair]; exact Finset.mem_union.mpr (Or.inr hk))))
-      obtain ⟨target₂, hsub₂, hto_t₂, hmut_t₂⟩ :=
-        ih₂ hΓ hto₂ hal.2 hwt₂ (Value.VmlTyped.of_pair_snd hvml)
+      obtain ⟨target₂, hsub₂, hto_t₂, hlink_t₂, hmut_t₂⟩ :=
+        ih₂ hΓ hto₂ hal.2 hwt₂ (Value.VmlLinked.of_pair_snd hlink)
+          (Value.VmlTyped.of_pair_snd hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldSnd rfl rfl hr))
           hvalid₂
       exact ⟨.pair target₁ target₂, Subtype.pair rfl rfl hsub₁ hsub₂,
-        ToBC.pair rfl rfl hto_t₁ hto_t₂, by
+        ToBC.pair rfl rfl hto_t₁ hto_t₂,
+        Value.VmlLinked.pair hlink_t₁ hlink_t₂, by
           intro Q k α_s α τ_s τ_f hread
           cases hread with
           | fieldFst hv _ hr =>
@@ -416,11 +463,11 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
       obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet Λ
       have hvalid' : v.loanSet ⊆ insert ℓ Λ :=
         Finset.Subset.trans hvalid (Finset.subset_insert _ _)
-      obtain ⟨target, hsub_t, hto_t, hmut_t⟩ :=
-        ih hΓ hto hal hwt hvml hmut hvalid'
+      obtain ⟨target, hsub_t, hto_t, hlink_t, hmut_t⟩ :=
+        ih hΓ hto hal hwt hlink hvml hmut hvalid'
       exact ⟨.shrLoan ℓ α target,
         Subtype.shrLoanRight rfl rfl hfresh hsub_t,
-        ToBC.shrLoan rfl hto_t rfl, by
+        ToBC.shrLoan rfl hto_t rfl, Value.VmlLinked.shrLoan hlink_t, by
           intro Q k α_s β τ_s τ_f hread
           cases hread with
           | shrLoan hv _ hr =>
@@ -443,8 +490,9 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
         exact hvalid (by
           rw [Value.loanSet_mutBorrow]
           exact Finset.mem_insert.mpr (Or.inr hk))
-      obtain ⟨target, hsub_t, hto_t, hmut_t⟩ :=
+      obtain ⟨target, hsub_t, hto_t, hlink_t, hmut_t⟩ :=
         ihCurrent hΓ hto_cur hal.2.2 hwt_cur
+          (Value.VmlLinked.of_mutBorrow hlink)
           (Value.VmlTyped.of_mutBorrow hvml)
           (by
             intro Q k α_s γ τ_s τ_f hr
@@ -452,7 +500,7 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
           hvalid_cur
       exact ⟨.mutBorrow ℓ β τ'_p target,
         Subtype.mutBorrow rfl rfl hle hpromise hsub_t,
-        ToBC.mutBorrow rfl hto_t rfl, by
+        ToBC.mutBorrow rfl hto_t rfl, Value.VmlLinked.mutBorrow hlink_t, by
           intro Q k α_s γ τ_s τ_f hread
           cases hread with
           | derefMutBorrow hv _ hr =>

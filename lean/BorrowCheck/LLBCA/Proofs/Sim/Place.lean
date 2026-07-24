@@ -53,7 +53,7 @@ theorem Value.AllLive.read {Γ : LftCtx} {w r : Value} {P : PathElems}
   | base _ hv => subst hv; exact hal
   | derefBox he0 _ _ ih => subst he0; exact ih hal
   | derefMutBorrow he0 _ _ ih => subst he0; exact ih hal.2.2
-  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.1
+  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.2.1
   | bot he0 _ _ ih => subst he0; exact ih hal
   | shrLoan he0 _ _ ih => subst he0; exact ih hal.2
   | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
@@ -161,7 +161,7 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
       simp only [Value.AllLive] at hal
-      exact ⟨hal.1, hal.2.2⟩
+      exact ⟨hal.2.1, hal.2.2.2.2⟩
   | shrLoan hv _ hτ ih =>
       subst hv; subst hτ
       simp only [Value.AllLive] at hal

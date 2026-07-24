@@ -353,7 +353,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub hv (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom rfl hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinner hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinner hty ihSub =>
         subst hsrc
         subst htgt
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
@@ -369,7 +369,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           PlaceEval.enterSharedLoan rfl (by decide) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -403,7 +403,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -416,7 +416,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
@@ -444,7 +444,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -456,7 +456,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -485,7 +485,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -498,7 +498,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
@@ -513,7 +513,8 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
             (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualMutLoan hv hpe', hs'⟩
-      | virtualMutLoan hsrc htgt hle hs hinnerSub hty ihSub =>
+      | virtualMutLoan hsrc htgt hle heq htarget hshared hfuture
+          hinnerSub hty ihSub =>
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
@@ -526,7 +527,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -571,7 +572,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
             (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -584,7 +585,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -612,7 +613,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -625,7 +626,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
@@ -653,7 +654,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
-      | mutLoanRight hsrc htgt hinnerSub hty ihSub =>
+      | mutLoanRight hsrc htgt hle hreg hshared hinnerSub hty ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
@@ -666,7 +667,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
-      | virtualMutLoan hsrc _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
@@ -835,8 +836,9 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hborrow <;> simp_all
-  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α₀ β₀ τ₀ τ'₀
-      hv hv' hle hs hinner hty ih =>
+  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α_s α β
+      τ_s τ'_s τ_f τ'_f
+      hv hv' hle heq htarget hshared hfuture hinner hty ih =>
       subst hv; subst hv'
       cases hloan with
       | virtualMutLoan _ _ hloan =>
@@ -846,7 +848,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
               obtain ⟨Q'_l, Q'_b, α'_s, α', β',
                   τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
                   hloan', hborrow', hto'_c, hdisj', hrel'⟩ :=
-                ih hal'.2.1
+                ih hal'.2.2.1
                   (hmut'.of_read
                     (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
                   hloan hborrow hto_c
@@ -1009,13 +1011,13 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α₀ τ₀
-      hv hv' hinner hty ih =>
+  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α_s α τ_s τ_f
+      hv hv' hle hreg hshared hinner hty ih =>
       subst hv; subst hv'
       obtain ⟨Q'_l, Q'_b, α'_s, α', β',
           τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
           hloan', hborrow', hto'_c, hdisj', hrel'⟩ :=
-        ih hal'.2.1
+        ih hal'.2.2.1
           (hmut'.of_read
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
           hloan hborrow hto_c hdisj hrel
@@ -1098,8 +1100,9 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
       unfold Value.SharedSeparated
       intro Q_l Q_b k γ δ u P σ hloan
       cases hloan <;> simp_all
-  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α₀ β₀ τ₀ τ'₀
-      hv hv' hle hs hinner hty ih =>
+  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α_s α β
+      τ_s τ'_s τ_f τ'_f
+      hv hv' hle heq htarget hshared hfuture hinner hty ih =>
       subst hv
       subst hv'
       unfold Value.SharedSeparated at hsep ⊢
@@ -1271,8 +1274,8 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
               exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
           | _ => simp_all
       | _ => simp_all
-  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α₀ τ₀
-      hv hv' hinner hty ih =>
+  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α_s α τ_s τ_f
+      hv hv' hle hreg hshared hinner hty ih =>
       subst hv
       subst hv'
       unfold Value.SharedSeparated at hsep ⊢
@@ -1356,7 +1359,21 @@ theorem Env.VmlTyped.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {β : Lifetime} {τ_c : BC.Value}
     (hvml : Env.VmlTyped Γ Ω) :
     Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω) := by
-  intro π α v τ hread
+  intro π α_s α v τ_s τ_f hread
+  obtain ⟨i, Q⟩ := π
+  cases i with
+  | zero =>
+      rw [consAnon_envRead_zero] at hread
+      cases hread <;> simp_all
+  | succ i =>
+      rw [consAnon_envRead_succ] at hread
+      exact hvml hread
+
+theorem Env.VmlLinked.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
+    {ℓ : LoanId} {P : Projs} {β : Lifetime} {τ_c : BC.Value}
+    (hvml : Env.VmlLinked Γ Ω) :
+    Env.VmlLinked Γ (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω) := by
+  intro π α_s α v τ_s τ_f hread
   obtain ⟨i, Q⟩ := π
   cases i with
   | zero =>
@@ -1397,7 +1414,7 @@ theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
           have hroot := Option.some.inj (hlook.symm.trans hlook_w)
           subst hroot
           subst hΩ
-          intro ρ β w τ hread
+          intro ρ α_s β w τ_s τ_f hread
           obtain ⟨j, R⟩ := ρ
           by_cases hj : j = i
           · subst j
@@ -1420,6 +1437,64 @@ theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
                 · have hpre : R <+: Pi := ⟨St, hPi.symm⟩
                   have hPi' : Pi = R ++ St := by
                     simpa using hPi
+                  have hne : R ≠ Pi := by
+                    rintro rfl
+                    exact hSt (by simpa using hPi.symm)
+                  rcases hread_a.ancestor_descendable hread_mid hpre hne with
+                    ⟨x, rfl⟩ |
+                    ⟨k, γ, σ, c, rfl⟩ |
+                    ⟨k, γ, x, rfl⟩ |
+                    ⟨x, τ, rfl⟩ |
+                    ⟨a, b, rfl⟩
+                  · cases hwrite_mid <;> simp_all
+                  · cases hwrite_mid <;> simp_all
+                  · cases hwrite_mid <;> simp_all
+                  · cases hwrite_mid <;> simp_all
+                  · cases hwrite_mid <;> simp_all
+          · cases hread with
+            | base hlook' hread_out =>
+                rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
+                exact hvml (EnvRead.base hlook' hread_out)
+
+theorem Env.VmlLinked.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
+    {ℓ : LoanId} {α : Lifetime}
+    (hvml : Env.VmlLinked Γ Ω)
+    (hpl : Place Ω p .noShrDeref v_a π)
+    (hvml_l : v_l.VmlLinked Γ)
+    (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
+    Env.VmlLinked Γ Ω' := by
+  cases hpl with
+  | @base i v₀ hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread_a⟩ := placeEval_noVirtualRead hpe rfl
+      simp only [List.nil_append] at hpath
+      obtain ⟨rfl, rfl⟩ := hpath
+      cases hwr with
+      | @base old out hlook_w hwrite hΩ =>
+          have hroot := Option.some.inj (hlook.symm.trans hlook_w)
+          subst hroot
+          subst hΩ
+          intro ρ β_s β w τ_s τ_f hread
+          obtain ⟨j, R⟩ := ρ
+          by_cases hj : j = i
+          · subst j
+            cases hread with
+            | base hlook' hread_out =>
+                rw [Env.lookup_update_self hlook_w] at hlook'
+                injection hlook' with hout
+                subst hout
+                rcases write_readI hwrite hread_out with
+                  ⟨hdis, hread_old⟩ |
+                  ⟨St, hR, hread_new⟩ |
+                  ⟨St, hPi, hSt, mid, hread_mid, hwrite_mid⟩
+                · exact hvml (EnvRead.base hlook hread_old)
+                · subst hR
+                  cases hread_new with
+                  | shrLoan _ _ hr =>
+                      simp_all
+                      exact hvml_l hr
+                  | _ => simp_all
+                · have hpre : R <+: Pi := ⟨St, hPi.symm⟩
                   have hne : R ≠ Pi := by
                     rintro rfl
                     exact hSt (by simpa using hPi.symm)
@@ -1994,10 +2069,363 @@ theorem updatedMutBorrow_under_write {Ω : Env}
   | fieldFst hv hS hr => simp at hv
   | fieldSnd hv hS hr => simp at hv
 
+set_option maxHeartbeats 1000000 in
+theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
+    {τ : BC.Value} {Λ : Finset LoanId}
+    (hrel : SharedSubtypeVT Γ Ω v τ) (hsub : Subtype Γ Λ v v') :
+    SharedSubtypeVT Γ Ω v' τ := by
+  have key : ∀ nv nt, ∀ {Γ : LftCtx} {Ω : Env} {v v' : Value}
+      {τ : BC.Value} {Λ : Finset LoanId},
+      SharedSubtypeVT Γ Ω v τ →
+      Subtype Γ Λ v v' →
+      sizeOf v + sizeOf v' < nv →
+      sizeOf τ < nt →
+      SharedSubtypeVT Γ Ω v' τ := by
+    intro nv
+    induction nv with
+    | zero =>
+        intro nt Γ Ω v v' τ Λ hrel hsub hvsize hτsize
+        omega
+    | succ nv ihV =>
+      intro nt
+      induction nt with
+      | zero =>
+        intro Γ Ω v v' τ Λ hrel hsub hvsize hτsize
+        omega
+      | succ nt ihT =>
+        intro Γ Ω v v' τ Λ hrel hsub hvsize hτsize
+        have recV : ∀ {Γ : LftCtx} {Ω : Env} {v v' : Value}
+            {τ : BC.Value} {Λ : Finset LoanId},
+            SharedSubtypeVT Γ Ω v τ →
+            Subtype Γ Λ v v' →
+            sizeOf v + sizeOf v' < nv →
+            SharedSubtypeVT Γ Ω v' τ := by
+          intro Γ Ω v v' τ Λ hrel hsub hsize
+          exact ihV (sizeOf τ + 1) hrel hsub hsize (by omega)
+        have recT : ∀ {Γ : LftCtx} {Ω : Env} {v v' : Value}
+            {τ : BC.Value} {Λ : Finset LoanId},
+            SharedSubtypeVT Γ Ω v τ →
+            Subtype Γ Λ v v' →
+            sizeOf v + sizeOf v' < nv + 1 →
+            sizeOf τ < nt →
+            SharedSubtypeVT Γ Ω v' τ := by
+          intro Γ Ω v v' τ Λ hrel hsub hvsize hτsize
+          exact ihT hrel hsub hvsize hτsize
+        cases hsub with
+        | refl hv =>
+            subst hv
+            exact hrel
+        | bot hv hv' hinner hty =>
+            subst hv; subst hv'
+            exact .botSkip rfl
+              (recV hrel hinner (by simp_all; omega))
+        | mutLoanRight hv hv' hle hreg hshared hinner hty =>
+            subst hv; subst hv'
+            exact .virtualMutLoanSkip rfl
+              (recV hrel hinner (by simp_all; omega))
+        | shrLoanRight hv hv' hfresh hinner =>
+            subst hv; subst hv'
+            exact .shrLoanLeft rfl
+              (recV hrel hinner (by simp_all; omega))
+        | mutBorrow hv hv' hle hp hcur =>
+            subst hv; subst hv'
+            cases hrel with
+            | mutBorrow hsrc hτ hcompat hinner =>
+                injection hsrc
+                subst_vars
+                exact .mutBorrow rfl rfl
+                  (BC.Compat.trans (BC.Subtype.toCompat hp) hcompat)
+                  (recV hinner hcur (by simp_all; omega))
+            | mutBorrowBot hsrc hτ hinner hcompat =>
+                injection hsrc
+                subst_vars
+                exact .mutBorrowBot rfl rfl
+                  (recV hinner hcur (by simp_all; omega))
+                  (BC.Compat.trans
+                    (BC.Compat.mutBorrow rfl rfl BC.Compat.refl) hcompat)
+            | mutLoanRight hτ hinner =>
+                exact .mutLoanRight hτ
+                  (recT hinner
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.mutBorrow rfl rfl hle hp hcur))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hinner =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hinner (Subtype.mutBorrow rfl rfl hle hp hcur)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | shrBorrow hv hv' hle hshared =>
+            subst hv; subst hv'
+            cases hrel with
+            | shrBorrow hsrc hτ hread hpe hinner hobs =>
+                injection hsrc
+                subst_vars
+                exact .shrBorrow rfl rfl hread hpe hinner hobs
+            | shrBorrowBot hsrc hτ hcompat =>
+                injection hsrc
+                subst_vars
+                exact .shrBorrowBot rfl rfl hcompat
+            | mutLoanRight hτ hinner =>
+                exact .mutLoanRight hτ
+                  (recT hinner
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.shrBorrow (Λ := Λ) rfl rfl hle hshared))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hinner =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hinner
+                    (Subtype.shrBorrow (Λ := Λ) rfl rfl hle hshared)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | mutLoan hv hv' hle heq htarget hfuture =>
+            subst hv; subst hv'
+            cases hrel with
+            | mutLoan hsrc hτ hobs hshared =>
+                injection hsrc
+                subst_vars
+                have hrev := heq.toSharedSubtypeRev
+                have hrev' := hrev.mono (BC.Ctx.Le.kill_le hobs)
+                exact .mutLoan rfl rfl hobs
+                  (BC.SharedSubtype.trans hrev' hshared)
+            | mutLoanDeadLeft hsrc hdead hshared =>
+                injection hsrc
+                subst_vars
+                have hrev := heq.toSharedSubtypeRev
+                have hrev' := hrev.mono (BC.Ctx.Le.kill_dead hdead)
+                exact .mutLoanDeadLeft rfl hdead
+                  (BC.SharedSubtype.trans hrev' hshared)
+            | mutLoanRight hτ hinner =>
+                exact .mutLoanRight hτ
+                  (recT hinner
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.mutLoan (Λ := Λ) rfl rfl hle heq htarget hfuture))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hinner =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hinner
+                    (Subtype.mutLoan (Λ := Λ) rfl rfl hle heq htarget hfuture)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty =>
+            subst hv; subst hv'
+            cases hrel with
+            | virtualMutLoan hsrc hτ hobs hold =>
+                injection hsrc
+                subst_vars
+                have hrev := heq.toSharedSubtypeRev
+                have hrev' := hrev.mono (BC.Ctx.Le.kill_le hobs)
+                exact .virtualMutLoan rfl rfl hobs
+                  (BC.SharedSubtype.trans hrev' hold)
+            | virtualMutLoanSkip hsrc hold =>
+                injection hsrc
+                subst_vars
+                exact .virtualMutLoanSkip rfl
+                  (recV hold hinner (by simp_all; omega))
+            | virtualMutLoanDeadLeft hsrc hdead hold =>
+                injection hsrc
+                subst_vars
+                have hrev := heq.toSharedSubtypeRev
+                have hrev' := hrev.mono (BC.Ctx.Le.kill_dead hdead)
+                exact .virtualMutLoanDeadLeft rfl hdead
+                  (BC.SharedSubtype.trans hrev' hold)
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.virtualMutLoan rfl rfl hle heq htarget
+                        hshared hfuture hinner hty))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold
+                    (Subtype.virtualMutLoan rfl rfl hle heq htarget
+                      hshared hfuture hinner hty)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | shrLoan hv hv' hle hinner =>
+            subst hv; subst hv'
+            cases hrel with
+            | shrLoan hsrc hτ hobs hold =>
+                injection hsrc
+                subst_vars
+                exact .shrLoan rfl rfl (BC.LftLe.trans hobs hle)
+                  (recV hold hinner (by simp_all; omega))
+            | shrLoanLeft hsrc hold =>
+                injection hsrc
+                subst_vars
+                exact .shrLoanLeft rfl
+                  (recV hold hinner (by simp_all; omega))
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.shrLoan rfl rfl hle hinner))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold (Subtype.shrLoan rfl rfl hle hinner)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | box hv hv' hinner =>
+            subst hv; subst hv'
+            cases hrel with
+            | box hsrc hτ hold =>
+                injection hsrc
+                subst_vars
+                exact .box rfl rfl
+                  (recV hold hinner (by simp_all; omega))
+            | boxBot hsrc hτ hold hcompat =>
+                injection hsrc
+                subst_vars
+                exact .boxBot rfl rfl
+                  (recV hold hinner (by simp_all; omega)) hcompat
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.box rfl rfl hinner))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold (Subtype.box rfl rfl hinner)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | pair hv hv' h₁ h₂ =>
+            subst hv; subst hv'
+            cases hrel with
+            | pair hsrc hτ hold₁ hold₂ =>
+                injection hsrc
+                subst_vars
+                exact .pair rfl rfl
+                  (recV hold₁ h₁ (by simp_all; omega))
+                  (recV hold₂ h₂ (by simp_all; omega))
+            | pairBot hsrc hτ hold₁ hold₂ hcompat =>
+                injection hsrc
+                subst_vars
+                exact .pairBot rfl rfl
+                  (recV hold₁ h₁ (by simp_all; omega))
+                  (recV hold₂ h₂ (by simp_all; omega)) hcompat
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.pair rfl rfl h₁ h₂))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold (Subtype.pair rfl rfl h₁ h₂)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | botBotEmpty hv hv' hcompat =>
+            subst hv; subst hv'
+            cases hrel with
+            | bot hsrc hτ hold =>
+                injection hsrc
+                subst_vars
+                exact .bot rfl rfl
+                  (BC.Compat.trans (BC.Compat.symm hcompat) hold)
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.botBotEmpty (Λ := Λ) rfl rfl hcompat))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold (Subtype.botBotEmpty (Λ := Λ) rfl rfl hcompat)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+        | botBotValue hv hv' hcompat hinner hty =>
+            subst hv; subst hv'
+            cases hrel with
+            | bot hsrc hτ hold =>
+                injection hsrc
+                subst_vars
+                exact .bot rfl rfl
+                  (BC.Compat.trans (BC.Compat.symm hcompat) hold)
+            | botSkip hsrc hold =>
+                injection hsrc with hopt hannot
+                injection hopt with hval
+                subst hval
+                exact .botSkip rfl
+                  (recV hold hinner (by simp_all; omega))
+            | mutLoanRight hτ hold =>
+                exact .mutLoanRight hτ
+                  (recT hold
+                    (Subtype.mono (BC.Ctx.Le.kill_self Γ _) (
+                      Subtype.botBotValue rfl rfl hcompat hinner hty))
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | shrLoanDeadRight hτ hdead hold =>
+                exact .shrLoanDeadRight hτ hdead
+                  (recT hold
+                    (Subtype.botBotValue rfl rfl hcompat hinner hty)
+                    hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | _ => simp_all
+  exact key (sizeOf v + sizeOf v' + 1) (sizeOf τ + 1)
+    hrel hsub (by omega) (by omega)
+
+theorem SharedSubtypeVT.sharedWrite {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v₀ out : Value}
+    (hlook : Ω.lookup i = some v₀)
+    (hroot : Subtype Γ Ω.loanSet v₀ out)
+    {v : Value} {τ : BC.Value}
+    (hrel : SharedSubtypeVT Γ Ω v τ) :
+    SharedSubtypeVT Γ (Ω.update i out) v τ := by
+  induction hrel generalizing i out with
+  | lit hv hτ hty => exact .lit hv hτ hty
+  | pair hv hτ h₁ h₂ ih₁ ih₂ =>
+      exact .pair hv hτ (ih₁ hlook hroot) (ih₂ hlook hroot)
+  | mutBorrow hv hτ hcompat hinner ih =>
+      exact .mutBorrow hv hτ hcompat (ih hlook hroot)
+  | shrBorrow hv hτ hread hpe hinner hle ih =>
+      obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hsub⟩ :=
+        sharedWrite_sharedLoan_target hlook hroot hread
+      obtain ⟨x', π', Λ'', hpe', hsub'⟩ :=
+        PlaceEval.sharedWrite_subtype hlook hroot hpe .immut rfl rfl
+          hsub ρ_l
+      exact .shrBorrow hv hτ hread' hpe'
+        ((ih hlook hroot).subtype hsub') (BC.LftLe.trans hle hγ)
+  | mutLoan hv hτ hle hshared =>
+      exact .mutLoan hv hτ hle hshared
+  | virtualMutLoan hv hτ hle hshared =>
+      exact .virtualMutLoan hv hτ hle hshared
+  | virtualMutLoanSkip hv hinner ih =>
+      exact .virtualMutLoanSkip hv (ih hlook hroot)
+  | virtualMutLoanDeadLeft hv hdead hshared =>
+      exact .virtualMutLoanDeadLeft hv hdead hshared
+  | shrLoan hv hτ hle hinner ih =>
+      exact .shrLoan hv hτ hle (ih hlook hroot)
+  | box hv hτ hinner ih =>
+      exact .box hv hτ (ih hlook hroot)
+  | litBot hv hτ hcompat =>
+      exact .litBot hv hτ hcompat
+  | boxBot hv hτ hinner hcompat ih =>
+      exact .boxBot hv hτ (ih hlook hroot) hcompat
+  | pairBot hv hτ h₁ h₂ hcompat ih₁ ih₂ =>
+      exact .pairBot hv hτ (ih₁ hlook hroot) (ih₂ hlook hroot) hcompat
+  | mutBorrowBot hv hτ hinner hcompat ih =>
+      exact .mutBorrowBot hv hτ (ih hlook hroot) hcompat
+  | shrBorrowBot hv hτ hcompat =>
+      exact .shrBorrowBot hv hτ hcompat
+  | bot hv hτ hcompat =>
+      exact .bot hv hτ hcompat
+  | botSkip hv hinner ih =>
+      exact .botSkip hv (ih hlook hroot)
+  | mutLoanDeadLeft hv hdead hshared =>
+      exact .mutLoanDeadLeft hv hdead hshared
+  | shrLoanLeft hv hinner ih =>
+      exact .shrLoanLeft hv (ih hlook hroot)
+  | mutLoanRight hτ hinner ih =>
+      exact .mutLoanRight hτ
+        (ih hlook (hroot.mono (BC.Ctx.Le.kill_self _ _)))
+  | shrLoanDeadRight hτ hdead hinner ih =>
+      exact .shrLoanDeadRight hτ hdead (ih hlook hroot)
+
 theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
     {ℓ : LoanId} {α : Lifetime} {τ_a τ_l : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
+    (hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω)
     (hpl : Place Ω p .noShrDeref v_a π)
     (hto_a : ToBC v_a τ_a)
@@ -2006,6 +2434,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hto_l : ToBC v_l τ_l)
     (hal_l : Value.AllLive Γ v_l)
     (hwt_l : WellTyped Γ v_l)
+    (hlink_l : v_l.VmlLinked Γ)
     (hvml_l : v_l.VmlTyped Γ)
     (hmut_l : v_l.MutLoanLinked Γ)
     (hlinked_l : v_l.SharedBorrowLinked Γ Ω)
@@ -2013,7 +2442,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : BC.PathElem.bot ∉ π.projs)
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
-    Env.WellFormed Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
+    Env.WellFormed Γ Ω' ∧ Env.VmlLinked Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
   cases hpl with
   | @base i v₀ hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread_a⟩ := placeEval_noVirtualRead hpe rfl
@@ -2079,6 +2508,36 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
               (by simp [Value.loanSet, Value.loans])
           have hsep_l : v_l.SharedSeparated :=
             hsub.sharedSeparated hsep_a hids_a
+          have hroot_sub : Subtype Γ Ω.loanSet v₀ out :=
+            hread_a.write_subtype hwrite hsub
+              (EnvRead.base (π := ⟨i, []⟩) hlook
+                (Read.base rfl rfl)).loanSet_subset
+              (by
+                unfold Env.FreshLoan at hfreshΩ
+                simpa [Env.loanSet] using hfreshΩ)
+              hfreshValue hnoBot
+          have hsep₀ : v₀.SharedSeparated := by
+            intro Q_l Q_b k γ δ u P σ hloan hborrow
+            have hread_l : EnvRead Ω ⟨i, Q_l⟩ (.shrLoan k γ u) :=
+              EnvRead.base hlook hloan
+            have hread_b : EnvRead Ω ⟨i, Q_b⟩ (.shrBorrow k P δ σ) :=
+              EnvRead.base hlook hborrow
+            obtain ⟨ρ_l, ρ', β, u_l, u', hread_l', hdisj,
+                hβ, hpe_l, hrel_l⟩ := hwf.sbToSl hread_b
+            have heq := hwf.slUnique hread_l' hread_l
+            rw [← heq] at hdisj
+            exact ⟨fun hp => hdisj.1 ⟨rfl, hp⟩,
+              fun hp => hdisj.2 ⟨rfl, hp⟩⟩
+          have hids₀ : v₀.SharedBorrowIdsIn Ω.loanSet := by
+            intro Q k P γ σ hborrow
+            have hread_b : EnvRead Ω ⟨i, Q⟩ (.shrBorrow k P γ σ) :=
+              EnvRead.base hlook hborrow
+            obtain ⟨ρ_l, ρ', β, u_l, u', hread_l, hdisj,
+                hβ, hpe_l, hrel_l⟩ := hwf.sbToSl hread_b
+            exact hread_l.loanSet_subset
+              (by simp [Value.loanSet, Value.loans])
+          have hsep_out : out.SharedSeparated :=
+            hroot_sub.sharedSeparated hsep₀ hids₀
           subst hΩ
           refine ⟨{
             lftWf := hwf.lftWf
@@ -2091,7 +2550,10 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
             mbUnique := ?_
             slUnique := ?_
             sbToSl := ?_
-          }, hvml.sharedLoan_write
+          }, hlink.sharedLoan_write
+            (Place.base hfind hlook hpe) hlink_l
+            (EnvWrite.base hlook_w hwrite rfl),
+          hvml.sharedLoan_write
             (Place.base hfind hlook hpe) hvml_l
             (EnvWrite.base hlook_w hwrite rfl)⟩
           · intro q hq
@@ -2656,6 +3118,54 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
                   (Read.sharedLoan_mem_loanSet hnew) hfreshValue
               · have hQQ := huniq_target hnew hnew'
                 rw [hQQ]
-          · sorry
+          · intro π_b k P β τ_b hread_b
+            obtain ⟨π_b₀, β₀, τ₀, hread_b₀, hβ₀, hτ₀⟩ :=
+              sharedWrite_sharedBorrow_origin hlook hroot_sub hread_b
+            obtain ⟨π_l₀, π₀', δ, u, x, hread_l₀, hdisj₀,
+                hδ, hpe₀, hrel₀⟩ := hwf.sbToSl hread_b₀
+            obtain ⟨π_l, γ, u', Λ', hread_l, hγ, hsub_u⟩ :=
+              sharedWrite_sharedLoan_target hlook hroot_sub hread_l₀
+            obtain ⟨x', π', Λ'', hpe', hsub_x⟩ :=
+              PlaceEval.sharedWrite_subtype hlook hroot_sub hpe₀
+                .immut rfl rfl hsub_u π_l
+            have hrel' : SharedSubtypeVT Γ (Ω.update i out) x' τ_b :=
+              ((hrel₀.sharedWrite hlook hroot_sub).subtype hsub_x).trans hτ₀
+            have hdisj' : BC.Path.Disjoint π_l π_b := by
+              obtain ⟨j_l, Q_l⟩ := π_l
+              obtain ⟨j_b, Q_b⟩ := π_b
+              cases hread_l with
+              | base hlook_l hr_l =>
+                cases hread_b with
+                | base hlook_b hr_b =>
+                  by_cases hj : j_l = j_b
+                  · subst j_b
+                    by_cases hi : j_l = i
+                    · subst j_l
+                      rw [Env.lookup_update_self hlook_w] at hlook_l hlook_b
+                      injection hlook_l with hvl
+                      injection hlook_b with hvb
+                      subst hvl; subst hvb
+                      have hd := hsep_out hr_l hr_b
+                      exact ⟨fun hp => hd.1 hp.2,
+                        fun hp => hd.2 hp.2⟩
+                    · rw [Env.lookup_update_ne
+                        (fun heq => hi heq.symm)] at hlook_l hlook_b
+                      have hread_l_old : EnvRead Ω ⟨j_l, Q_l⟩
+                          (.shrLoan k γ u') :=
+                        EnvRead.base hlook_l hr_l
+                      have hread_b_old : EnvRead Ω ⟨j_l, Q_b⟩
+                          (.shrBorrow k P β τ_b) :=
+                        EnvRead.base hlook_b hr_b
+                      obtain ⟨ρ_l, ρ', η, w, y, hread_match,
+                          hd, hη, hpe, hrel⟩ :=
+                        hwf.sbToSl hread_b_old
+                      have heq := hwf.slUnique hread_match hread_l_old
+                      rw [← heq] at hd
+                      exact hd
+                  · exact ⟨fun hp => hj hp.1,
+                      fun hp => hj hp.1.symm⟩
+            exact ⟨π_l, π', γ, u', x', hread_l, hdisj',
+              BC.LftLe.trans hβ₀ (BC.LftLe.trans hδ hγ),
+              hpe', hrel'⟩
 
 end BorrowCheck.LLBCA

@@ -11,7 +11,7 @@ def Value.toBC : Value → BC.Value
   | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
   | .mutLoan _ _ α _ τ_f => .mutLoan α τ_f
   | .mutBorrow _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
-  | .virtualMutLoan α _ τ => .mutLoan α τ
+  | .virtualMutLoan _ α _ _ τ_f => .mutLoan α τ_f
   | .shrLoan _ α v => .shrLoan α v.toBC
   | .shrBorrow _ _ α τ => .shrBorrow α τ
   | .box v => .box v.toBC
@@ -52,10 +52,10 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v_c τ_c →
       τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
-  | virtualMutLoan : ∀ {v : Value} {τ : BC.Value} {α : Lifetime}
-      {v_inner : Value} {τ_inner : BC.Value},
-      v = .virtualMutLoan α v_inner τ_inner →
-      τ = .mutLoan α τ_inner →
+  | virtualMutLoan : ∀ {v : Value} {τ : BC.Value} {α_s α : Lifetime}
+      {v_inner : Value} {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      τ = .mutLoan α τ_f →
       ToBC v τ
   | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
       {v_inner : Value} {τ_inner : BC.Value},

@@ -57,6 +57,22 @@ def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
     BC.Subtype (Γ.kill α) τ_s τ_f ∧
     BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
+/-- Every virtual mutable loan inside `v` satisfies its fixed shared/current contract. -/
+def Value.VmlLinked (Γ : LftCtx) (v : Value) : Prop :=
+  ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
+    {τ_s τ_f : BC.Value},
+    Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
+    BC.LftLe Γ α_s α ∧
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
+
+/-- Every virtual mutable loan inside `v` contains a value of its future type. -/
+def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
+  ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
+    {τ_s τ_f : BC.Value},
+    Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
+    HasType (Γ.kill α) w τ_f
+
 /-! ### Well-typedness of a value
 
 `WellTyped Γ v` walks a value checking internal consistency. The mutable-borrow case (given by
@@ -75,8 +91,9 @@ inductive WellTyped (Γ : LftCtx) : Value → Prop where
       BC.Compat τ_c τ_p →
       WellTyped Γ v_cur →
       WellTyped Γ v
-  | virtualMutLoan : ∀ {v v_inner : Value} {α : Lifetime} {τ : BC.Value},
-      v = .virtualMutLoan α v_inner τ →
+  | virtualMutLoan : ∀ {v v_inner : Value} {α_s α : Lifetime}
+      {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       WellTyped Γ v_inner →
       WellTyped Γ v
   | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
@@ -159,17 +176,28 @@ def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     ∃ τ : BC.Value, HasType Γ v (.bot τ)
 
-/-- Every reachable virtual mutable loan contains a value of its announced type under the killed
-    loan lifetime. Operational place evaluation is opaque to VML, so operational writes preserve
-    this predicate without needing a typing premise on the raw `Write` rule. -/
+/-- Every reachable virtual mutable loan satisfies its fixed shared/current contract. -/
+def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {π : Path} {α_s α : Lifetime} {v : Value}
+    {τ_s τ_f : BC.Value},
+    EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
+    BC.LftLe Γ α_s α ∧
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
+
+/-- Every reachable virtual mutable loan contains a value of its future type under the killed
+    current lifetime. -/
 def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ {π : Path} {α : Lifetime} {v : Value} {τ : BC.Value},
-    EnvRead Ω π (.virtualMutLoan α v τ) → HasType (Γ.kill α) v τ
+  ∀ {π : Path} {α_s α : Lifetime} {v : Value}
+    {τ_s τ_f : BC.Value},
+    EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
+    HasType (Γ.kill α) v τ_f
 
 /-- Full simulation invariant. `held` is a distinguished prefix of intermediate operand results;
     only anonymous bindings in the persistent base `Ω` must be droppable. -/
 def Env.SimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
   Env.WellFormed Γ (Env.consAnonList held Ω) ∧
+  Env.VmlLinked Γ (Env.consAnonList held Ω) ∧
   Env.VmlTyped Γ (Env.consAnonList held Ω) ∧
   Env.AnonDroppable Γ Ω
 

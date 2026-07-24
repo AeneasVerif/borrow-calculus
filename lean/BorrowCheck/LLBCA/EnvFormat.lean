@@ -28,7 +28,7 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 5 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 3 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
@@ -66,11 +66,13 @@ def delabValueMutBorrow : Delab := do
 
 @[app_delab BorrowCheck.LLBCA.Value.virtualMutLoan]
 def delabValueVirtualMutLoan : Delab := do
-  let α ← delabArg 0
-  let v ← delabArg 1
-  let τ ← delabArg 2
+  let αs ← delabArg 0
+  let α ← delabArg 1
+  let v ← delabArg 2
+  let τs ← delabArg 3
+  let τf ← delabArg 4
   let vml := identTerm "VML"
-  `($vml $α $v $τ)
+  `($vml $αs $α $v $τs $τf)
 
 @[app_delab BorrowCheck.LLBCA.Value.shrLoan]
 def delabValueShrLoan : Delab := do
@@ -154,8 +156,8 @@ def Value.fmt : Value → String
   | .mutLoan l α_s α τ_s τ_f => s!"ML {l} {α_s} {α} {τ_s} {τ_f}"
   | .mutBorrow l α τp vc =>
     s!"MB {l} {α} ({τp} | {vc.fmt})"
-  | .virtualMutLoan α v τ =>
-    s!"VML {α} {v.fmt} {τ}"
+  | .virtualMutLoan α_s α v τ_s τ_f =>
+    s!"VML {α_s} {α} {v.fmt} {τ_s} {τ_f}"
   | .shrLoan l α v =>
     let inner := v.fmt
     s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"

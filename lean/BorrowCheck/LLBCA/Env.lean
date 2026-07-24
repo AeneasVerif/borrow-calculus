@@ -31,9 +31,9 @@ inductive Value where
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → BC.Value → Value
   /-- Mutable borrow `MB ℓ α (τ_p | v_cur)`: promise *type* `τ_p` and current *value* `v_cur`. -/
   | mutBorrow : LoanId → Lifetime → BC.Value → Value → Value
-  /-- Virtual mutable loan `VML α v τ`: the value `v` is viewed as a mutable loan of type `τ`
-      without introducing a concrete loan identifier. -/
-  | virtualMutLoan : Lifetime → Value → BC.Value → Value
+  /-- Virtual mutable loan `VML α_s α v τ_s τ_f`: fixed shared lifetime/type and evolving
+      current lifetime/future type, without a concrete loan identifier. -/
+  | virtualMutLoan : Lifetime → Lifetime → Value → BC.Value → BC.Value → Value
   /-- Shared loan `SL ℓ α v`: carries the shared *value* `v` (its BC type is recovered by
       recursing through `ToBC`). -/
   | shrLoan : LoanId → Lifetime → Value → Value
@@ -52,7 +52,7 @@ def Value.loans : Value → List LoanId
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
   | .mutLoan ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
-  | .virtualMutLoan _ v _ => v.loans
+  | .virtualMutLoan _ _ v _ _ => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
   | .shrBorrow ℓ _ _ _ => [ℓ]
   | .box v => v.loans
@@ -78,8 +78,9 @@ def Value.loanSet (v : Value) : Finset LoanId :=
   ext k
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_virtualMutLoan (α : Lifetime) (v : Value) (τ : BC.Value) :
-    (Value.virtualMutLoan α v τ).loanSet = v.loanSet := by
+@[simp] theorem Value.loanSet_virtualMutLoan (α_s α : Lifetime) (v : Value)
+    (τ_s τ_f : BC.Value) :
+    (Value.virtualMutLoan α_s α v τ_s τ_f).loanSet = v.loanSet := by
   rfl
 
 @[simp] theorem Value.loanSet_box (v : Value) :
@@ -97,7 +98,8 @@ def Value.lifetimes : Value → Finset Lifetime
   | .mutLoan _ α_s α τ_s τ_f =>
       {α_s, α} ∪ τ_s.lifetimes ∪ τ_f.lifetimes
   | .mutBorrow _ α τ_p v => {α} ∪ τ_p.lifetimes ∪ v.lifetimes
-  | .virtualMutLoan α v τ => {α} ∪ v.lifetimes ∪ τ.lifetimes
+  | .virtualMutLoan α_s α v τ_s τ_f =>
+      {α_s, α} ∪ v.lifetimes ∪ τ_s.lifetimes ∪ τ_f.lifetimes
   | .shrLoan _ α v => {α} ∪ v.lifetimes
   | .shrBorrow _ _ α τ => {α} ∪ τ.lifetimes
   | .box v => v.lifetimes

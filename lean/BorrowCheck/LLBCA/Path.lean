@@ -34,9 +34,10 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
-  | virtualMutLoan : ∀ {v v' v_inner : Value} {α : Lifetime} {τ : BC.Value}
+  | virtualMutLoan : ∀ {v v' v_inner : Value} {α_s α : Lifetime}
+      {τ_s τ_f : BC.Value}
       {projs Pi : PathElems},
-      v = .virtualMutLoan α v_inner τ →
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
@@ -84,11 +85,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .mutBorrow ℓ α τ_p v'_cur →
       Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
-  | virtualMutLoan : ∀ {v v_n out v_inner out' : Value} {α : Lifetime} {τ : BC.Value}
+  | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value}
       {projs Pi : PathElems},
-      v = .virtualMutLoan α v_inner τ →
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       projs = .loan :: Pi →
-      out = .virtualMutLoan α out' τ →
+      out = .virtualMutLoan α_s α out' τ_s τ_f →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | bot : ∀ {v v_n out v_inner out' : Value} {τ : BC.Value} {projs Pi : PathElems},
@@ -171,8 +173,8 @@ inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Ω π v P k v' π'
   | enterVirtualMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
-      {α : Lifetime} {τ : BC.Value} {P : Projs},
-      v = .virtualMutLoan α v₀ τ →
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value} {P : Projs},
+      v = .virtualMutLoan α_s α v₀ τ_s τ_f →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P .immut v' π' →
       PlaceEval Ω π v P .immut v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability

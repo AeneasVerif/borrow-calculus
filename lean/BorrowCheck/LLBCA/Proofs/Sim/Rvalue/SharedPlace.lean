@@ -108,9 +108,10 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
           hty', hal', hnoBot⟩
       · -- `Subtype-SharedLoan-Right`: value subtypes the loan body but is not a loan
         exact ih hk v pre hpre ⟨s, hto, hresid⟩ hal
-      · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, _, _, hv⟩ | ⟨_, hv⟩
+      · rcases toBC_mutLoan_inv (hml ▸ hto) with
+          ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
         · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf.lftWf hdead)
-        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+        · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
   | fieldFst hv0 hps hps' _ ih =>

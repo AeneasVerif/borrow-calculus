@@ -301,7 +301,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | virtualMutLoan he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ ht _; subst ht
+        rw [he0] at he0'; injection he0' with _ _ ht _ _; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -550,7 +550,7 @@ environment jump). -/
 def Value.childAt : Value → PathElem → Option Value
   | .box t, .deref => some t
   | .mutBorrow _ _ _ c, .deref => some c
-  | .virtualMutLoan _ v _, .loan => some v
+  | .virtualMutLoan _ _ v _ _, .loan => some v
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ t, .loan => some t
   | .pair t₁ _, .fst => some t₁
@@ -586,15 +586,15 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutBorrow _ _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefMutBorrow rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
         | pair _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ => simp [Value.childAt] at hc
-        | virtualMutLoan _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
         | shrLoan _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
-        | virtualMutLoan _ _ _ =>
+        | virtualMutLoan _ _ _ _ _ =>
             simp only [Value.childAt, Option.some.injEq] at hc; subst hc
             exact Read.virtualMutLoan rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
@@ -602,7 +602,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
@@ -617,8 +617,8 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ => simp [Value.childAt] at hc
-        | virtualMutLoan _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
     | fst =>
         cases v with
@@ -627,8 +627,8 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ => simp [Value.childAt] at hc
-        | virtualMutLoan _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | snd =>
@@ -638,8 +638,8 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ => simp [Value.childAt] at hc
-        | virtualMutLoan _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
 

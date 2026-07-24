@@ -80,7 +80,7 @@ theorem allLive_of_read {Γ : LftCtx} {w r : Value} {P : PathElems}
   | base _ hv => subst hv; exact hal
   | derefBox he0 _ _ ih => subst he0; exact ih hal
   | derefMutBorrow he0 _ _ ih => subst he0; exact ih hal.2.2
-  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.1
+  | virtualMutLoan he0 _ _ ih => subst he0; exact ih hal.2.2.1
   | bot he0 _ _ ih => subst he0; exact ih hal
   | shrLoan he0 _ _ ih => subst he0; exact ih hal.2
   | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
@@ -624,7 +624,7 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
     | mutBorrow _ _ hτ => simp at hτ
     | virtualMutLoan hv hτ =>
         subst hv; injection hτ with hα _; subst hα
-        exact lftDead_not_live hwf hdead hal.1
+        exact lftDead_not_live hwf hdead hal.2.1
     | shrLoan _ _ hτ => simp at hτ
     | shrBorrow _ hτ => simp at hτ
     | box _ _ hτ => simp at hτ

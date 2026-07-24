@@ -181,14 +181,14 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {v r : Value} {P : BC.PathElems}
           simp [Value.toBC, BC.Value.shape]
           omega
       | _ => simp_all
-  | @virtualMutLoan v r v_inner α τ projs Pi he hP hr ih =>
+  | @virtualMutLoan v r v_inner α_s α τ_s τ_f projs Pi he hP hr ih =>
       subst he
       cases hwt with
       | virtualMutLoan he hwt =>
-          injection he with h₁ h₂ h₃
-          subst h₂
+          injection he with h₁ h₂ h₃ h₄ h₅
+          subst h₃
           have hle := ih hwt hvml.of_virtualMutLoan
-          have hshape : v_inner.toBC.shape = τ.shape :=
+          have hshape : v_inner.toBC.shape = τ_f.shape :=
             (hvml (Read.base rfl rfl)).toBC_shape_eq
           simpa [Value.toBC, BC.Value.shape, hshape] using hle
       | _ => simp_all
@@ -577,7 +577,14 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
 theorem Env.VmlTyped.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hvml : Env.VmlTyped Γ (Env.consAnon a (Env.consAnon b Ω))) :
     Env.VmlTyped Γ (Env.consAnon b (Env.consAnon a Ω)) := by
-  intro π α v τ hread
+  intro π α_s α v τ_s τ_f hread
+  obtain ⟨σ, _, hread'⟩ := envRead_swap_heads hread
+  exact hvml hread'
+
+theorem Env.VmlLinked.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
+    (hvml : Env.VmlLinked Γ (Env.consAnon a (Env.consAnon b Ω))) :
+    Env.VmlLinked Γ (Env.consAnon b (Env.consAnon a Ω)) := by
+  intro π α_s α v τ_s τ_f hread
   obtain ⟨σ, _, hread'⟩ := envRead_swap_heads hread
   exact hvml hread'
 
@@ -637,16 +644,17 @@ theorem WellTyped.write_restore {Γ : LftCtx} {w w' nt old : Value}
                 (BC.Compat.trans hcompat_exact hcompat_sub) hwt_vc
           | _ => simp_all
       | _ => simp_all
-  | @virtualMutLoan v nt out inner inner' α τ P Q he hP hout hw ih =>
+  | @virtualMutLoan v nt out inner inner' α_s α τ_s τ_f
+      P Q he hP hout hw ih =>
       subst he; subst hout
       cases hwt' with
       | virtualMutLoan he hwt_inner' =>
-          injection he with e₁ e₂ e₃
-          subst e₂
+          injection he with e₁ e₂ e₃ e₄ e₅
+          subst e₃
           cases hr with
           | virtualMutLoan he' hP' hr' =>
-              injection he' with e₁ e₂ e₃
-              subst e₂
+              injection he' with e₁ e₂ e₃ e₄ e₅
+              subst e₃
               injection (hP'.symm.trans hP) with _ eQ
               subst eQ
               exact WellTyped.virtualMutLoan rfl
@@ -739,11 +747,12 @@ theorem Value.AllLive.write_restore {Γ : LftCtx} {w w' nt old : Value}
       subst he; subst hout
       cases hr with
       | virtualMutLoan he' hP' hr' =>
-          injection he' with e₁ e₂ e₃
-          subst e₂
+          injection he' with e₁ e₂ e₃ e₄ e₅
+          subst e₃
           injection (hP'.symm.trans hP) with _ eP
           subst eP
-          exact ⟨hal'.1, ih hal'.2.1 hr', hal'.2.2⟩
+          exact ⟨hal'.1, hal'.2.1, ih hal'.2.2.1 hr',
+            hal'.2.2.2.1, hal'.2.2.2.2⟩
       | _ => simp_all
   | bot he hP hout _ ih =>
       subst he; subst hout
@@ -1188,8 +1197,8 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value} {P : BC.PathElems}
       subst he; subst hout
       cases h₂ with
       | virtualMutLoan he₂ hP₂ hout₂ hw₂ =>
-          injection he₂ with e₁ e₂ e₃
-          subst e₁; subst e₂; subst e₃
+          injection he₂ with e₁ e₂ e₃ e₄ e₅
+          subst e₁; subst e₂; subst e₃; subst e₄; subst e₅
           injection (hP₂.symm.trans hP) with _ eP
           subst eP
           exact Write.virtualMutLoan rfl hP hout₂ (ih hw₂)
@@ -1688,13 +1697,76 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           have hroot := Option.some.inj (hlook.symm.trans hlook_w)
           subst hroot
           subst hΩ'
-          intro π α w τ hread
+          intro π α_s α w τ_s τ_f hread
           have hread' := EnvRead.pushAnon_to_consAnon hread
           obtain ⟨pos, R⟩ := π
           cases pos with
           | zero =>
               rw [consAnon_envRead_zero] at hread'
-              have hold : EnvRead Ω ⟨i, Pi ++ R⟩ (.virtualMutLoan α w τ) :=
+              have hold : EnvRead Ω ⟨i, Pi ++ R⟩
+                  (.virtualMutLoan α_s α w τ_s τ_f) :=
+                EnvRead.base hlook (hread_dest.toRead.append hread')
+              exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr hold)
+          | succ k =>
+              rw [consAnon_envRead_succ] at hread'
+              by_cases hk : k = i
+              · subst k
+                cases hread' with
+                | base hlook' hread_out =>
+                    rw [Env.lookup_update_self hlook_w] at hlook'
+                    injection hlook' with hout
+                    subst hout
+                    rcases write_readI hwrite hread_out with
+                      ⟨hdis, hread_old⟩ |
+                      ⟨St, hR, hread_new⟩ |
+                      ⟨St, hPi, hSt, mid, hread_mid, hwrite_mid⟩
+                    · exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr
+                        (EnvRead.base hlook hread_old))
+                    · subst hR
+                      exact hvml ((consAnon_envRead_zero).mpr hread_new)
+                    · have hpre : R <+: Pi := ⟨St, hPi.symm⟩
+                      have hne : R ≠ Pi := by
+                        rintro rfl
+                        exact hSt (by simpa using hPi.symm)
+                      have hdesc :=
+                        ancestor_descendable hread_dest hread_mid hpre hne
+                      rcases write_out_descendable hwrite_mid hSt hdesc with
+                        ⟨x, hx⟩ | ⟨a, b, c, d, hx⟩ |
+                        ⟨x, σ, hx⟩ | ⟨a, b, hx⟩
+                      · simp at hx
+                      · simp at hx
+                      · simp at hx
+                      · simp at hx
+              · cases hread' with
+                | base hlook' hread_out =>
+                    rw [Env.lookup_update_ne (fun heq => hk heq.symm)] at hlook'
+                    exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr
+                      (EnvRead.base hlook' hread_out))
+
+theorem Env.VmlLinked.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+    {v_rv v_dest : Value} {i : Nat} {Pi : BC.PathElems} {τ_dest : BC.Value}
+    (hvml : Env.VmlLinked Γ (Env.consAnon v_rv Ω))
+    (hpl : Place Ω p .mut v_dest ⟨i, Pi⟩)
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ v_rv Ω') :
+    Env.VmlLinked Γ (Ω'.pushAnon τ_dest v_dest) := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi₀, hπ, hread_dest⟩ := place_mut_read hpe rfl
+      simp only [BC.Path.mk.injEq, List.nil_append] at hπ
+      obtain ⟨rfl, rfl⟩ := hπ
+      cases hwr with
+      | base hlook_w hwrite hΩ' =>
+          have hroot := Option.some.inj (hlook.symm.trans hlook_w)
+          subst hroot
+          subst hΩ'
+          intro π α_s α w τ_s τ_f hread
+          have hread' := EnvRead.pushAnon_to_consAnon hread
+          obtain ⟨pos, R⟩ := π
+          cases pos with
+          | zero =>
+              rw [consAnon_envRead_zero] at hread'
+              have hold : EnvRead Ω ⟨i, Pi ++ R⟩
+                  (.virtualMutLoan α_s α w τ_s τ_f) :=
                 EnvRead.base hlook (hread_dest.toRead.append hread')
               exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr hold)
           | succ k =>
@@ -1747,7 +1819,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
         rvalue_sim hrv hinv
       rw [← hΩ₁] at hacc hwr
-      obtain ⟨hwf₁, hvml₁, hanon₁⟩ := hinv₁
+      obtain ⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hinv₁
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest⟩ :=
         access_toBC_mut_held (held := [v_rv]) hwf₁ hacc
@@ -1761,7 +1833,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       refine ⟨Ω₂.pushAnon τ_dest v_dest,
         EvalStmt.assign rfl hrv_l hpl hassign_dest hto_dest hdrop hcompat_l hwl rfl rfl,
         ?_, by simpa using hΩ₂⟩
-      refine ⟨?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_⟩
       · change Env.WellFormed Γ' (Ω₂.pushAnon τ_dest v_dest)
         change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
         change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
@@ -1835,6 +1907,9 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                   hto_rv hsafe_rv (BC.Compat.toShape hcompat).symm
                   hrestore hacc.bot_not_mem
               exact Env.WellFormed.pushAnon_of_consAnon hwf_restored
+      · change Env.VmlLinked Γ' (Ω₂.pushAnon τ_dest v_dest)
+        change Env.VmlLinked Γ' (Env.consAnon v_rv Ω₁) at hlink₁
+        exact hlink₁.assign_swap hpl hwl
       · change Env.VmlTyped Γ' (Ω₂.pushAnon τ_dest v_dest)
         change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
         exact hvml₁.assign_swap hpl hwl

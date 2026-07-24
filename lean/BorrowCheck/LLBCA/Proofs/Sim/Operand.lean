@@ -10,7 +10,21 @@ open BorrowCheck.BC (LftCtx)
 
 theorem Env.VmlTyped.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (h : Env.VmlTyped Γ Ω) : Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω) := by
-  intro π α v τ hread
+  intro π α_s α v τ_s τ_f hread
+  obtain ⟨pos, projs⟩ := π
+  cases pos with
+  | zero =>
+      rw [consAnon_envRead_zero] at hread
+      obtain ⟨hp, hv⟩ := Read.lit_eq hread
+      simp at hv
+  | succ i =>
+      rw [consAnon_envRead_succ] at hread
+      exact h hread
+
+theorem Env.VmlLinked.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
+    (h : Env.VmlLinked Γ Ω) :
+    Env.VmlLinked Γ (Env.consAnon (.lit lv) Ω) := by
+  intro π α_s α v τ_s τ_f hread
   obtain ⟨pos, projs⟩ := π
   cases pos with
   | zero =>
@@ -22,21 +36,22 @@ theorem Env.VmlTyped.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
       exact h hread
 
 def Value.NoVml (v : Value) : Prop :=
-  ∀ {P : BC.PathElems} {α : Lifetime} {w : Value} {τ : BC.Value},
-    Read v P (.virtualMutLoan α w τ) → False
+  ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
+      {τ_s τ_f : BC.Value},
+    Read v P (.virtualMutLoan α_s α w τ_s τ_f) → False
 
 theorem Value.NoVml.lit {lv : Literal} : Value.NoVml (.lit lv) := by
-  intro P α w τ h
+  intro P α_s α w τ_s τ_f h
   cases h <;> simp_all
 
 theorem Value.NoVml.shrBorrow {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value} :
     Value.NoVml (.shrBorrow ℓ P α τ) := by
-  intro Q β w τ' h
+  intro Q β_s β w τ'_s τ'_f h
   cases h <;> simp_all
 
 theorem Value.NoVml.pair {v₁ v₂ : Value} (h₁ : v₁.NoVml) (h₂ : v₂.NoVml) :
     Value.NoVml (.pair v₁ v₂) := by
-  intro P α w τ h
+  intro P α_s α w τ_s τ_f h
   cases h with
   | base _ hv => simp at hv
   | fieldFst hv _ hr =>
@@ -56,7 +71,20 @@ theorem Value.NoVml.pair {v₁ v₂ : Value} (h₁ : v₁.NoVml) (h₂ : v₂.No
 theorem Env.VmlTyped.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlTyped Γ Ω) (hnv : v.NoVml) :
     Env.VmlTyped Γ (Env.consAnon v Ω) := by
-  intro π α w τ hread
+  intro π α_s α w τ_s τ_f hread
+  obtain ⟨i, P⟩ := π
+  cases i with
+  | zero =>
+      rw [consAnon_envRead_zero] at hread
+      exact (hnv hread).elim
+  | succ i =>
+      rw [consAnon_envRead_succ] at hread
+      exact h hread
+
+theorem Env.VmlLinked.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Env.VmlLinked Γ Ω) (hnv : v.NoVml) :
+    Env.VmlLinked Γ (Env.consAnon v Ω) := by
+  intro π α_s α w τ_s τ_f hread
   obtain ⟨i, P⟩ := π
   cases i with
   | zero =>
@@ -69,11 +97,13 @@ theorem Env.VmlTyped.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
 theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (hinv : Env.SimInvariant Γ [] Ω) :
     OpSim Γ Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (WellTyped.lit rfl) trivial
+  · change Env.VmlLinked Γ (Env.consAnon (.lit lv) Ω)
+    exact Env.VmlLinked.consAnon_lit hlink
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω)
     exact Env.VmlTyped.consAnon_lit hvml
 
@@ -92,7 +122,28 @@ theorem Env.VmlTyped.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           have hold := Option.some.inj (hlook.symm.trans hlook_w)
           subst hold
           subst hΩ
-          intro π α v_inner τ_v hread
+          intro π α_s α v_inner τ_s τ_f hread
+          obtain ⟨σ, hrel, hread_old⟩ :=
+            reloc_in_simple hlook hReadv hWrite
+              ⟨by simp, by simp, by simp, by simp⟩ hread
+          exact hvml hread_old
+
+theorem Env.VmlLinked.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+    {v : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
+    (hvml : Env.VmlLinked Γ Ω) (hpl : Place Ω p .mut v ⟨i, Pi⟩)
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) Ω') :
+    Env.VmlLinked Γ (Env.consAnon v Ω') := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi0, hπeq, hReadv⟩ := place_mut_read hpe rfl
+      simp only [BC.Path.mk.injEq, List.nil_append] at hπeq
+      obtain ⟨rfl, rfl⟩ := hπeq
+      cases hwr with
+      | base hlook_w hWrite hΩ =>
+          have hold := Option.some.inj (hlook.symm.trans hlook_w)
+          subst hold
+          subst hΩ
+          intro π α_s α v_inner τ_s τ_f hread
           obtain ⟨σ, hrel, hread_old⟩ :=
             reloc_in_simple hlook hReadv hWrite
               ⟨by simp, by simp, by simp, by simp⟩ hread
@@ -146,7 +197,7 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSim Γ Ω (.move p) τ Ω_r' := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal⟩ := access_toBC_mut hwf hacc
   have hmv_v : v.isMoveable = true := by
@@ -155,7 +206,8 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl (.bot none τ)
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto hwl, ?_,
     envWrite_toBC hpl hacc hwl hwr (ToBC.bot rfl rfl), hto⟩
-  refine ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem, ?_, ?_⟩
+  refine ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem, ?_, ?_, ?_⟩
+  · exact hlink.move_relocate hpl hwl
   · exact hvml.move_relocate hpl hwl
   · exact hanon.write_place hpl hwl
 
@@ -419,6 +471,7 @@ theorem Value.SharedBorrowLinked.consAnon {Γ : LftCtx} {Ω : Env} {v v₀ : Val
 theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ) (hshared : v.SharedBorrowLinked Γ Ω)
+    (hvml : v.VmlLinked Γ)
     (hmut : v.MutLoanLinked Γ) :
     SharedSubtypeVT Γ Ω v τ := by
   induction hto with
@@ -429,11 +482,15 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         (ih₁ (by
           intro Q ℓ P α τ hr
           exact hshared (Read.fieldFst rfl rfl hr)) (by
+          intro Q α_s α w τ_s τ_f hr
+          exact hvml (Read.fieldFst rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
           exact hmut (Read.fieldFst rfl rfl hr)))
         (ih₂ (by
           intro Q ℓ P α τ hr
           exact hshared (Read.fieldSnd rfl rfl hr)) (by
+          intro Q α_s α w τ_s τ_f hr
+          exact hvml (Read.fieldSnd rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
           exact hmut (Read.fieldSnd rfl rfl hr)))
   | mutLoan hv hτ =>
@@ -447,17 +504,22 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         (ih (by
           intro Q ℓ P α τ hr
           exact hshared (Read.derefMutBorrow rfl rfl hr)) (by
+          intro Q α_s α w τ_s τ_f hr
+          exact hvml (Read.derefMutBorrow rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
           exact hmut (Read.derefMutBorrow rfl rfl hr)))
   | virtualMutLoan hv hτ =>
-      exact .virtualMutLoan hv hτ (BC.LftLe.refl rfl)
-        (BC.SharedSubtype.refl rfl)
+      subst hv; subst hτ
+      obtain ⟨hle, hreg, hshared⟩ := hvml (Read.base rfl rfl)
+      exact .virtualMutLoan rfl rfl hle hshared
   | shrLoan hv _ hτ ih =>
       subst hv; subst hτ
       exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
         (ih (by
           intro Q ℓ P α τ hr
           exact hshared (Read.shrLoan rfl rfl hr)) (by
+          intro Q α_s α w τ_s τ_f hr
+          exact hvml (Read.shrLoan rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
           exact hmut (Read.shrLoan rfl rfl hr)))
   | shrBorrow hv hτ =>
@@ -470,6 +532,8 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       exact .box rfl rfl (ih (by
         intro Q ℓ P α τ hr
         exact hshared (Read.derefBox rfl rfl hr)) (by
+        intro Q α_s α w τ_s τ_f hr
+        exact hvml (Read.derefBox rfl rfl hr)) (by
         intro Q ℓ α_s α τ_s τ_f hr
         exact hmut (Read.derefBox rfl rfl hr)))
   | bot hv hτ => exact .bot hv hτ BC.Compat.refl
@@ -548,7 +612,9 @@ theorem hasType_shrBorrow_shape {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b 
       subst hσ
       rcases toBC_mutLoan_inv hto with ⟨_, _, _, hv⟩ | ⟨_, hv⟩
       · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-      · subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+      · rcases hv with ⟨_, _, hv⟩
+        subst hv
+        exact absurd hal.2.1 (lftDead_not_live hwf hdead)
   | shrLoanDeadLeft hσ _ hdead _ =>
       subst hσ
       obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv hto
@@ -666,7 +732,9 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         exact ⟨v', v_c, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlink⟩
       · rcases toBC_mutLoan_inv (hml ▸ hto) with ⟨_, _, _, hv⟩ | ⟨_, hv⟩
         · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf.lftWf hdead)
-        · subst hv; exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
+        · rcases hv with ⟨_, _, hv⟩
+          subst hv
+          exact absurd hal.2.1 (lftDead_not_live hwf.lftWf hdead)
       · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto)
         subst hv
         exact absurd hal.1 (lftDead_not_live hwf.lftWf hdead)
@@ -971,7 +1039,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨v', v_c, hcopy, hsub, hto_c, hnv, hwt, halc,
           hshape, hlinked⟩ :=
-        ih hwf hr hal.2.1 hvalid halτ hcp
+        ih hwf hr hal.2.2.1 hvalid halτ hcp
       exact ⟨v', v_c, Copy.virtualMutLoanSkip rfl hcopy, hsub,
         hto_c, hnv, hwt, halc, hshape, hlinked⟩
   | virtualMutLoanDeadLeft hv hd hs =>
@@ -1541,7 +1609,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
       obtain ⟨v_a, v', v_c, π', hpe, hcopy, hsub, hto_c, hnv,
           hwt, halc, hshape, hlinked⟩ :=
         ih hwf hacc hΩΛ hvalid hcp (pre ++ [BC.PathElem.loan]) _
-          hal.2.1 halσ
+          hal.2.2.1 halσ
           (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
       exact ⟨v_a, v', v_c, π',
@@ -1715,16 +1783,18 @@ theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     OpSim Γ Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, v', v_c, π', hpl, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlinked⟩ :=
     access_copy hwf hacc hcp
   refine ⟨Ω, v_c, EvalOp.copy rfl hpl hcopy hsub rfl, ?_, rfl, hto⟩
-  refine ⟨?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_copyShape hwf hshape hlinked hwt halc
+  · change Env.VmlLinked Γ (Env.consAnon v_c Ω)
+    exact Env.VmlLinked.consAnon_noVml hlink hnv
   · change Env.VmlTyped Γ (Env.consAnon v_c Ω)
     change Env.VmlTyped Γ Ω at hvml
-    intro ρ α w σ hread'
+    intro ρ α_s α w σ_s σ_f hread'
     exact (@Env.VmlTyped.consAnon_noVml Γ Ω v_c hvml hnv) hread'
 
 /-- Exact operand simulation. The tuple case requires a held-prefix version of the exact
@@ -1732,11 +1802,13 @@ theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
 theorem opLit_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : Literal}
     (hinv : Env.SimInvariant Γ held Ω) :
     OpSimHeld Γ held Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (WellTyped.lit rfl) trivial
+  · change Env.VmlLinked Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))
+    exact hlink.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))
     exact hvml.consAnon_lit
 
@@ -1747,7 +1819,7 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSimHeld Γ held Ω (.move p) τ Ω_r' := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal⟩ := access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
@@ -1766,9 +1838,11 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
   have hto_env :=
     envWrite_toBC hpl hacc_full hwl hwr_full (ToBC.bot rfl rfl)
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto hwl, ?_, ?_, hto⟩
-  · refine ⟨?_, ?_, hanon.write_place hpl_base hwl_base⟩
+  · refine ⟨?_, ?_, ?_, hanon.write_place hpl_base hwl_base⟩
     · change WellFormedVal Γ v (Env.consAnonList held Ω')
       exact wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem
+    · change Env.VmlLinked Γ (Env.consAnon v (Env.consAnonList held Ω'))
+      exact hlink.move_relocate hpl hwl
     · change Env.VmlTyped Γ (Env.consAnon v (Env.consAnonList held Ω'))
       exact hvml.move_relocate hpl hwl
   · simpa using hto_env
@@ -1779,7 +1853,7 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     OpSimHeld Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨hwf, hvml, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨i, Pi⟩ := π
   have hacc_full :
       BC.EnvAccess (Env.consAnonList held Ω).toBC p .immut τ ⟨i, Pi⟩ := by
@@ -1787,9 +1861,12 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
   obtain ⟨v, v', v_c, π', hpl, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlinked⟩ :=
     access_copy hwf hacc_full hcp
   refine ⟨Ω, v_c, EvalOp.copy rfl hpl hcopy hsub rfl, ?_, rfl, hto⟩
-  refine ⟨?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_copyShape hwf hshape hlinked hwt halc
+  · change Env.VmlLinked Γ
+      (Env.consAnon v_c (Env.consAnonList held Ω))
+    exact Env.VmlLinked.consAnon_noVml hlink hnv
   · change Env.VmlTyped Γ
       (Env.consAnon v_c (Env.consAnonList held Ω))
     exact Env.VmlTyped.consAnon_noVml hvml hnv
@@ -1820,16 +1897,21 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
       subst hop
       obtain ⟨Ω₁, v₁, he₁l, hinv₁, hΩ₁, hto₁⟩ := ih₁ hinv hΩ
       obtain ⟨Ω₂, v₂, he₂l, hinv₂, hΩ₂, hto₂⟩ := ih₂ hinv₁ hΩ₁
-      obtain ⟨hwf₂, hvml₂, hanon₂⟩ := hinv₂
+      obtain ⟨hwf₂, hlink₂, hvml₂, hanon₂⟩ := hinv₂
       refine ⟨Ω₂, .pair v₁ v₂, ?_, ?_, hΩ₂, ?_⟩
       · exact EvalOp.pair rfl rfl he₁l (by simpa [Env.consAnonList] using he₂l)
-      · refine ⟨?_, ?_, hanon₂⟩
+      · refine ⟨?_, ?_, ?_, hanon₂⟩
         · simpa [Env.consAnonList] using wf_pair_of_stack hwf₂
+        · change Env.VmlLinked Γ
+            (Env.consAnon (.pair v₁ v₂) (Env.consAnonList held Ω₂))
+          change Env.VmlLinked Γ
+            (Env.consAnon v₂ (Env.consAnon v₁ (Env.consAnonList held Ω₂))) at hlink₂
+          exact Env.VmlLinked.pair_of_stack hlink₂
         · change Env.VmlTyped Γ
             (Env.consAnon (.pair v₁ v₂) (Env.consAnonList held Ω₂))
           change Env.VmlTyped Γ
             (Env.consAnon v₂ (Env.consAnon v₁ (Env.consAnonList held Ω₂))) at hvml₂
-          intro ρ α w σ hread
+          intro ρ α_s α w σ_s σ_f hread
           exact (@Env.VmlTyped.pair_of_stack Γ v₁ v₂
             (Env.consAnonList held Ω₂) hvml₂) hread
       · subst hτ

@@ -103,8 +103,9 @@ inductive Copy : LftCtx → Env → Value → Value → Prop where
       {ℓ : LoanId} {α : Lifetime},
       v = .shrLoan ℓ α v_inner → Copy Γ Ω v_inner v' → Copy Γ Ω v v'
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_inner : Value}
-      {α : Lifetime} {τ : BC.Value},
-      v = .virtualMutLoan α v_inner τ → Copy Γ Ω v_inner v' → Copy Γ Ω v v'
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      Copy Γ Ω v_inner v' → Copy Γ Ω v v'
   | botSkip : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy Γ Ω v_inner v' → Copy Γ Ω v v'

@@ -48,23 +48,23 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       BC.SharedSubtype (Γ.kill β) τ_s τ' →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-      {α β : Lifetime} {v_inner : Value} {τ₀ τ' : BC.Value},
-      v = .virtualMutLoan α v_inner τ₀ →
+      {α_s α β : Lifetime} {v_inner : Value} {τ_s τ_f τ' : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       τ = .mutLoan β τ' →
-      LftLe Γ α β →
-      BC.SharedSubtype (Γ.kill β) τ₀ τ' →
+      LftLe Γ α_s β →
+      BC.SharedSubtype (Γ.kill β) τ_s τ' →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-      {α : Lifetime} {v_inner : Value} {τ₀ : BC.Value},
-      v = .virtualMutLoan α v_inner τ₀ →
+      {α_s α : Lifetime} {v_inner : Value} {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       SharedSubtypeVT Γ Ω v_inner τ →
       SharedSubtypeVT Γ Ω v τ
   | virtualMutLoanDeadLeft : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value} {α : Lifetime}
-      {v_inner : Value} {τ₀ : BC.Value},
-      v = .virtualMutLoan α v_inner τ₀ →
-      LftDead Γ α →
-      BC.SharedSubtype Γ τ₀ τ →
+      {v : Value} {τ : BC.Value} {α_s α : Lifetime}
+      {v_inner : Value} {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      LftDead Γ α_s →
+      BC.SharedSubtype Γ τ_s τ →
       SharedSubtypeVT Γ Ω v τ
   | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
       {ℓ : LoanId} {α β : Lifetime} {v_inner : Value} {τ' : BC.Value},
@@ -314,7 +314,8 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
             (BC.SharedSubtype.trans
               (hs.mono (BC.Ctx.Le.kill_dead hdead)) hdrop)
       | _ => simp_all
-  | @virtualMutLoan Γ Ω v τ α β v_inner τ₀ τ' hv hτ hle hs =>
+  | @virtualMutLoan Γ Ω v τ α_s α β v_inner τ_s τ_f τ'
+      hv hτ hle hs =>
       subst hv
       subst hτ
       cases hd with
@@ -611,11 +612,11 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 exact SharedSubtypeVT.shrLoanDeadRight rfl hd
                   (ih hbase hr (by simp at hlt ⊢; omega))
             | _ => simp_all
-        | @virtualMutLoan _ _ _ _ α β v_inner τ₀ τ_mid
+        | @virtualMutLoan _ _ _ _ α_s α β v_inner τ_s τ_f τ_mid
             hv hτ hle hs =>
             subst hv
             have hbase : SharedSubtypeVT Γ Ω
-                (.virtualMutLoan α v_inner τ₀) τ :=
+                (.virtualMutLoan α_s α v_inner τ_s τ_f) τ :=
               SharedSubtypeVT.virtualMutLoan rfl hτ hle hs
             subst hτ
             cases h' with

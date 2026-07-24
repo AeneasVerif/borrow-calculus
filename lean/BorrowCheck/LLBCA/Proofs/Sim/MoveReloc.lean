@@ -26,7 +26,9 @@ theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value} {P : PathElems}
   | derefMutBorrow he0 _ ho _ ih =>
       subst he0; subst ho; exact ⟨hal.1, hal.2.1, ih hal.2.2 hnt⟩
   | virtualMutLoan he0 _ ho _ ih =>
-      subst he0; subst ho; exact ⟨hal.1, ih hal.2.1 hnt, hal.2.2⟩
+      subst he0; subst ho
+      exact ⟨hal.1, hal.2.1, ih hal.2.2.1 hnt,
+        hal.2.2.2.1, hal.2.2.2.2⟩
   | bot he0 _ ho _ ih => subst he0; subst ho; exact ih hal hnt
   | shrLoan he0 _ ho _ ih => subst he0; subst ho; exact ⟨hal.1, ih hal.2 hnt⟩
   | fieldFst he0 _ ho _ ih => subst he0; subst ho; exact ⟨ih hal.1 hnt, hal.2⟩
@@ -47,7 +49,10 @@ theorem WellTyped.read {Γ : LftCtx} {w r : Value} {P : PathElems}
       | _ => simp_all
   | virtualMutLoan he0 _ _ ih =>
       subst he0; cases hwt with
-      | virtualMutLoan he hb => injection he with h1 h2 h3; subst h2; exact ih hb
+      | virtualMutLoan he hb =>
+          injection he with h1 h2 h3 h4 h5
+          subst h3
+          exact ih hb
       | _ => simp_all
   | bot he0 _ _ ih =>
       subst he0; cases hwt with
@@ -90,7 +95,9 @@ theorem ToBC.det {v : Value} {τ τ' : BC.Value} (h : ToBC v τ) (h' : ToBC v τ
   | virtualMutLoan he ht =>
       subst he; subst ht; cases h' with
       | virtualMutLoan he' ht' =>
-          injection he' with e1 e2 e3; subst e1; subst e2; subst e3; subst ht'; rfl
+          injection he' with e1 e2 e3 e4 e5
+          subst_vars
+          rfl
       | _ => simp_all
   | shrLoan he _ ht ih =>
       subst he; subst ht; cases h' with
@@ -156,17 +163,19 @@ theorem toBC_write_shape {w w' nt v_old : Value} {P : PathElems} {τ_n τ_o τ_w
                 by simp [BC.Value.shape, hsh]⟩
           | _ => simp_all
       | _ => simp_all
-  | @virtualMutLoan v v_n out v_inner out' α τ projs Pi he0 hp ho hwb ih =>
+  | @virtualMutLoan v v_n out v_inner out' α_s α τ_s τ_f
+      projs Pi he0 hp ho hwb ih =>
       subst he0; subst ho
       cases htw with
       | virtualMutLoan hbe hbt =>
-          injection hbe with h1 h2 h3; subst h1; subst h2; subst h3
+          injection hbe with h1 h2 h3 h4 h5
+          subst_vars
           cases hr with
           | virtualMutLoan he0' hp' hr' =>
-              injection he0' with e1 e2 e3; subst e2
-              injection (hp'.symm.trans hp) with _ hq; subst hq
-              subst hbt
-              exact ⟨.mutLoan α τ, ToBC.virtualMutLoan rfl rfl, rfl⟩
+              injection he0' with e1 e2 e3 e4 e5
+              subst_vars
+              injection hp' with _ hq; subst hq
+              exact ⟨_, ToBC.virtualMutLoan rfl rfl, rfl⟩
           | _ => simp_all
       | _ => simp_all
   | @bot v v_n out v_inner out' τ projs Pi he0 hp ho hwb ih =>
@@ -279,17 +288,20 @@ theorem WellTyped.write_pres {Γ : LftCtx} {w w' nt v_old : Value} {P : PathElem
               exact BC.Compat.trans hcσ hcσp
           | _ => simp_all
       | _ => simp_all
-  | @virtualMutLoan v v_n out v_inner out' α τ projs Pi he0 hp ho hwb ih =>
+  | @virtualMutLoan v v_n out v_inner out' α_s α τ_s τ_f
+      projs Pi he0 hp ho hwb ih =>
       subst he0; subst ho
       cases hwt with
       | virtualMutLoan hbe hb =>
-          injection hbe with e1 e2 e3; subst e2
+          injection hbe with e1 e2 e3 e4 e5
+          subst_vars
           cases hr with
           | virtualMutLoan he0' hp' hr' =>
-              injection he0' with f1 f2 f3; subst f2
-              injection (hp'.symm.trans hp) with _ hq; subst hq
+              injection he0' with f1 f2 f3 f4 f5
+              subst_vars
+              injection hp' with _ hq; subst hq
               exact WellTyped.virtualMutLoan rfl
-                (ih hb hr' hnt hwtn (by simpa [hp] using hnoBot))
+                (ih hb hr' hnt hwtn (by simpa using hnoBot))
           | _ => simp_all
       | _ => simp_all
   | @bot v v_n out v_inner out' τ projs Pi he0 hp ho hwb ih =>

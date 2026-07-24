@@ -43,8 +43,8 @@
 #let lvbool(b) = $#b$
 #let lvu32(n) = $#n$
 #let lvi32(n) = $#n$
-#let avml(l, a, t) = $#kw("ML") thin #l thin #a thin #t$
-#let avvml(a, v, t) = $#kw("VML") thin #a thin #v thin #t$
+#let avml(l, a_s, a, t_s, t_f) = $#kw("ML") thin #l thin #a_s thin #a thin #t_s thin #t_f$
+#let avvml(a_s, a, v, t_s, t_f) = $#kw("VML") thin #a_s thin #a thin #v thin #t_s thin #t_f$
 #let avmb(l, a, tp, vc) = $#kw("MB") thin #l thin #a thin \(#tp | #vc\)$
 #let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
 #let avsb(l, p, a, tc) = $#kw("SB") thin #l thin #p thin #a thin #tc$
@@ -52,6 +52,7 @@
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 #let javsubtype(g, loans, v, v2) = $#g, #loans tack.r #v <= #v2$
+#let jeqssubtype(g, t, t2) = $#g tack.r #t ⊑^"&" #t2$
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 #let fsetunion(a, b) = $#a union #b$
 #let fsetinsert(x, s) = $#s union {#x}$
