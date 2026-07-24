@@ -18,7 +18,6 @@
 #let psome(v) = $#kw("some") (#v)$
 #let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
-#let vkill(a, x) = $#kw("kill") (#a, #x)$
 #let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 #let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
 
@@ -880,8 +879,9 @@ $
     $ #nrule(
       name: [Op-Move],
       $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$) quad #pmoveable($v$)$,
-      $#jcompat($v$, $tau$)$,
-      $#jwrite($Omega$, $pi$, $#avbot($emptyset$, $tau$)$, $Omega'$)$,
+      $#jtobc($v$, $tau_v$) quad #jcompat($tau_v$, $tau_"bot"$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avbot($#pnone$, $tau_"bot"$)$, $Omega'$)$,
       $#jeval($Gamma$, $Omega$, $#emove($p$)$, $v$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -1034,7 +1034,7 @@ $
 The value predicate is analogous. It checks every lifetime field carried by
 an #llbca loan or borrow and recurses through nested #llbca values. BC-type
 fields are intentionally ignored here: they are cleaned by the subsequent
-`kill(Alpha, ·)` operation.
+lifetime-ending judgement.
 
 $
   #pnolft($Alpha$, $v_"lit"$) &::= top \
@@ -1072,46 +1072,110 @@ $
     #pnolft($Alpha$, $v$).
 $
 
-The operation $#vkill($Alpha$, $tau$)$ is the BC `end` operation from
-`doc/BC/11-reorganization.typ`. On #llbca values:
+The BC lifetime-ending judgement from `doc/BC/11-reorganization.typ` is
+lifted structurally to #llbca values. We overload the notation
+$#jend($Alpha$, $v$, $v'$)$ for this value judgement. The purpose of this
+judgement is, after we ended all borrows and loans for a given lifetime group,
+to eliminate the occurrences remaining in their _types_. This judgement
+leaves the concrete values unmodified.
 
-$
-  #vkill($Alpha$, $v_"lit"$) &::= v_"lit" \
-  #vkill($Alpha$, $x$) &::= x \
-  #vkill($Alpha$, $(#ov($v_i$))$)
-    &::= (#ov($#vkill($Alpha$, $v_i$)$)) \
-  #vkill($Alpha$,
-      $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
-    &::= #avml($ell$, $alpha_"&"$, $alpha$,
-      $(#vkill($Alpha$, $tau_"&"$))$, $(#vkill($Alpha$, $tau_f$))$) \
-  #vkill($Alpha$, $#avmb($ell$, $alpha$, $tau_p$, $v$)$)
-    &::= #avmb($ell$, $alpha$, $(#vkill($Alpha$, $tau_p$))$,
-      $(#vkill($Alpha$, $v$))$) \
-  #vkill($Alpha$,
-      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
-    &::= #avvml($alpha_"&"$, $alpha$, $(#vkill($Alpha$, $v$))$,
-      $(#vkill($Alpha$, $tau_"&"$))$, $(#vkill($Alpha$, $tau_f$))$) \
-  #vkill($Alpha$, $#avsl($ell$, $alpha$, $v$)$)
-    &::= #avsl($ell$, $alpha$, $(#vkill($Alpha$, $v$))$) \
-  #vkill($Alpha$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
-    &::= #avsb($ell$, $P$, $alpha$, $(#vkill($Alpha$, $tau$))$) \
-  #vkill($Alpha$, $#avbox($v$)$)
-    &::= #avbox($(#vkill($Alpha$, $v$))$) \
-  #vkill($Alpha$, $#avcons($(#ov($v_f$))$)$)
-    &::= #avcons($#ov($#vkill($Alpha$, $v_f$)$)$) \
-  #vkill($Alpha$, $#avrl($ell$, $v$)$)
-    &::= #avrl($ell$, $(#vkill($Alpha$, $v$))$) \
-  #vkill($Alpha$, $#avrb($ell$)$) &::= #avrb($ell$) \
-  #vkill($Alpha$, $#avbot($#pnone$, $tau$)$)
-    &::= #avbot($#pnone$, $tau$) \
-  #vkill($Alpha$, $#avbot($#psome($v$)$, $tau$)$)
-    &::= #avbot($#psome($(#vkill($Alpha$, $v$))$)$, $tau$).
-$
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [EndValue-Literal],
+      $$,
+      $#jend($Alpha$, $v_"lit"$, $v_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Symbolic],
+      $$,
+      $#jend($Alpha$, $x$, $x$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Tuple],
+      $forall i. quad #jend($Alpha$, $v_i$, $v'_i$)$,
+      $#jend($Alpha$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-MutLoan],
+      $#jend($Alpha$, $tau_"&"$, $tau'_"&"$)
+        quad #jend($Alpha$, $tau_f$, $tau'_f$)$,
+      $#jend($Alpha$,
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau'_"&"$, $tau'_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-MutBorrow],
+      $#jend($Alpha$, $tau_p$, $tau'_p$)
+        quad #jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $#avmb($ell$, $alpha$, $tau_p$, $v$)$,
+        $#avmb($ell$, $alpha$, $tau'_p$, $v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-VirtualMutLoan],
+      $#jend($Alpha$, $v$, $v'$)
+        quad #jend($Alpha$, $tau_"&"$, $tau'_"&"$)
+        quad #jend($Alpha$, $tau_f$, $tau'_f$)$,
+      $#jend($Alpha$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
+        $#avvml($alpha_"&"$, $alpha$, $v'$, $tau'_"&"$, $tau'_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-SharedLoan],
+      $#jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $#avsl($ell$, $alpha$, $v$)$,
+        $#avsl($ell$, $alpha$, $v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-SharedBorrow],
+      $#jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#avsb($ell$, $P$, $alpha$, $tau$)$,
+        $#avsb($ell$, $P$, $alpha$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Box],
+      $#jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $#avbox($v$)$, $#avbox($v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Constructor],
+      $forall f. quad #jend($Alpha$, $v_f$, $v'_f$)$,
+      $#jend($Alpha$, $#avcons($(#ov($v_f$))$)$,
+        $#avcons($(#ov($v'_f$))$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-ReservedLoan],
+      $#jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $#avrl($ell$, $v$)$, $#avrl($ell$, $v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-ReservedBorrow],
+      $$,
+      $#jend($Alpha$, $#avrb($ell$)$, $#avrb($ell$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Bottom-None],
+      $$,
+      $#jend($Alpha$, $#avbot($#pnone$, $tau$)$,
+        $#avbot($#pnone$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EndValue-Bottom-Some],
+      $#jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $#avbot($#psome($v$)$, $tau$)$,
+        $#avbot($#psome($v'$)$, $tau$)$)$,
+    ) $,
+  ),
+  caption: [#llbca lifetime-ending rules],
+)
 
-Bottom annotations are left unchanged. Because
-$#pnolft($Alpha$, $v$)$ holds before `kill` is applied, the operation does not
-remove any remaining value-level loan or borrow constructor. We lift it
-pointwise to environments as $#vkill($Alpha$, $Omega$)$.
+Existing bottom annotations are left unchanged. Because
+$#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
+the judgement does not remove any remaining value-level loan or borrow
+constructor. We lift it pointwise to environments using the same notation.
 
 The main reorganization rules are:
 
@@ -1160,7 +1224,7 @@ The main reorganization rules are:
         $(Gamma without Alpha) union #ldeadset($Alpha$)$,
         $Alpha$, $Omega$, $Omega'$)$,
       $#pnolft($Alpha$, $Omega'$)
-        quad Omega'' = #vkill($Alpha$, $Omega'$)$,
+        quad #jend($Alpha$, $Omega'$, $Omega''$)$,
       $#jreorg($Gamma$, $Omega$,
         $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega''$)$,
     ) $),
@@ -1200,8 +1264,10 @@ $
       name: [ReorgEnd-SharedBorrow],
       $#jread($Omega$, $pi$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
         quad Gamma tack.r #ldead($alpha$)$,
-      $#jtobc($#avsb($ell$, $P$, $alpha$, $tau$)$, $tau'$)
-        quad #jwrite($Omega$, $pi$, $#avbot($#pnone$, $tau'$)$, $Omega'$)$,
+      $#jtobc($#avsb($ell$, $P$, $alpha$, $tau$)$, $tau_b$)
+        quad #jcompat($tau_b$, $tau_"bot"$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avbot($#pnone$, $tau_"bot"$)$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -1226,9 +1292,10 @@ $
       $#jwrite($Omega$, $pi_l$,
           $#avvml($gamma$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$,
           $Omega'$)$,
-      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau'$)
+      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau_b$)
+        quad #jcompat($tau_b$, $tau_"bot"$)
         quad #jwrite($Omega'$, $pi_b$,
-          $#avbot($#pnone$, $tau'$)$, $Omega''$)$,
+          $#avbot($#pnone$, $tau_"bot"$)$, $Omega''$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega''$)$,
     ) $,
     $ #nrule(
@@ -1241,12 +1308,15 @@ $
         quad Gamma tack.r #ldead($alpha$)
         quad #phas_type($Gamma$, $v$, $tau_p$)$,
       $Gamma, #loansOf($Omega$) tack.r v subtype v'
-        quad #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)$,
-      $#jtobc($v'$, $#vkill($Alpha$, $tau_f$)$)
+        quad #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
+        quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)$,
+      $#jend($Alpha$, $tau_f$, $tau'_f$)
+        quad #jtobc($v'$, $tau'_f$)
         quad #jwrite($Omega$, $pi_l$, $v'$, $Omega'$)$,
-      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau'$)
+      $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau_b$)
+        quad #jcompat($tau_b$, $tau_"bot"$)
         quad #jwrite($Omega'$, $pi_b$,
-          $#avbot($#pnone$, $tau'$)$, $Omega''$)$,
+          $#avbot($#pnone$, $tau_"bot"$)$, $Omega''$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega''$)$,
     ) $,
     $ #nrule(
@@ -1266,8 +1336,8 @@ $
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
         quad Gamma tack.r #ldead($alpha$)$,
       $Gamma, #loansOf($Omega$) tack.r v subtype v'
-        quad #jtobc($v'$, $#vkill($Alpha$, $tau_f$)$)
-        quad #pnolft($Alpha$, $v'$)$,
+        quad #jend($Alpha$, $tau_f$, $tau'_f$)
+        quad #jtobc($v'$, $tau'_f$)$,
       $#jwrite($Omega$, $pi$, $v'$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,

@@ -116,12 +116,13 @@ inductive Copy : LftCtx → Env → Value → Value → Prop where
 
 inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {Γ Ω op v Ω' p π τ},
+  | move : ∀ {Γ Ω op v Ω' p π τ_v τ_bot},
       op = .move p →
       Place Ω p .mut v π →
       v.isMoveable = true →
-      ToBC v τ →
-      EnvWrite Ω π (.bot none τ) Ω' →
+      ToBC v τ_v →
+      BC.Compat τ_v τ_bot →
+      EnvWrite Ω π (.bot none τ_bot) Ω' →
       EvalOp Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Γ Ω op v v' v_c Ω' p π},

@@ -6,9 +6,9 @@ import Lean
 This module defines two attributes used to auto-generate typst figures from the
 Lean mechanization:
 
-* `@[rules "Figure title", "Prefix"]` marks an inductive proposition (a judgement)
-  that should be turned into a typst `#figure`. Every constructor becomes a rule
-  whose name is `Prefix-<Ctor>` (with the constructor name's first letter capitalized).
+* `@[rules "Figure title", "Prefix"]` marks an inductive proposition or recursive
+  proposition-valued definition that should be turned into a typst `#figure`.
+  Inductive constructors and recursive equation branches become rules.
 
 * `@[typst "name"]` maps a Lean declaration (an inductive judgement, a data
   constructor, or a helper definition) to the name of the typst function/macro that
@@ -24,7 +24,7 @@ namespace BorrowCheck.DocGen
 
 /-- A judgement marked for figure generation. -/
 structure RulesEntry where
-  /-- The name of the annotated inductive. -/
+  /-- The name of the annotated judgement declaration. -/
   ind : Name
   /-- The figure title (typst `caption`). -/
   title : String
@@ -82,12 +82,12 @@ initialize docRuleExt : SimplePersistentEnvExtension DocRuleEntry (Array DocRule
     addImportedFn := fun as => as.foldl Array.append #[]
   }
 
-/-- `@[rules "Figure title", "Prefix"]` on an inductive proposition. -/
+/-- `@[rules "Figure title", "Prefix"]` on a proposition-valued judgement. -/
 syntax (name := rulesAttr) "rules" str "," str : attr
 
 initialize registerBuiltinAttribute {
   name := `rulesAttr
-  descr := "mark an inductive judgement for typst figure generation"
+  descr := "mark a judgement for typst figure generation"
   add := fun decl stx _ => do
     let title := stx[1].isStrLit?.getD ""
     let «prefix» := stx[3].isStrLit?.getD ""

@@ -20,26 +20,37 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .box τ => τ.noLifetimeFor Alpha
   | .bot _ => True
 
-def Value.killLifetimes (Alpha : Finset Lifetime) : Value → Value
-  | .lit l => .lit l
-  | .pair τ₀ τ₁ => .pair (τ₀.killLifetimes Alpha) (τ₁.killLifetimes Alpha)
-  | .mutBorrow α τ_p τ_c =>
-      if α ∈ Alpha then .bot (.mutBorrow α τ_p τ_c)
-      else .mutBorrow α (τ_p.killLifetimes Alpha) (τ_c.killLifetimes Alpha)
-  | .shrBorrow α τ =>
-      if α ∈ Alpha then .bot (.shrBorrow α τ)
-      else .shrBorrow α (τ.killLifetimes Alpha)
-  | .mutLoan α τ =>
-      if α ∈ Alpha then τ.killLifetimes Alpha
-      else .mutLoan α (τ.killLifetimes Alpha)
-  | .shrLoan α τ =>
-      if α ∈ Alpha then τ.killLifetimes Alpha
-      else .shrLoan α (τ.killLifetimes Alpha)
-  | .box τ => .box (τ.killLifetimes Alpha)
-  | .bot τ => .bot τ
+def Value.EndLifetimes (Alpha : Finset Lifetime) :
+    (τ : Value) → (τ' : Value) → Prop
+  | .lit l, τ' => τ' = .lit l
+  | .pair τ₀ τ₁, τ' =>
+      ∃ τ'₀ τ'₁, τ' = .pair τ'₀ τ'₁ ∧
+        τ₀.EndLifetimes Alpha τ'₀ ∧ τ₁.EndLifetimes Alpha τ'₁
+  | .mutBorrow α τ_p τ_c, τ' =>
+      if α ∈ Alpha then
+        ∃ τ_b, τ' = .bot τ_b ∧ Compat (.mutBorrow α τ_p τ_c) τ_b
+      else
+        ∃ τ'_p τ'_c, τ' = .mutBorrow α τ'_p τ'_c ∧
+          τ_p.EndLifetimes Alpha τ'_p ∧ τ_c.EndLifetimes Alpha τ'_c
+  | .shrBorrow α τ, τ' =>
+      if α ∈ Alpha then
+        ∃ τ_b, τ' = .bot τ_b ∧ Compat (.shrBorrow α τ) τ_b
+      else
+        ∃ τ'₀, τ' = .shrBorrow α τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
+  | .mutLoan α τ, τ' =>
+      if α ∈ Alpha then τ.EndLifetimes Alpha τ'
+      else ∃ τ'₀, τ' = .mutLoan α τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
+  | .shrLoan α τ, τ' =>
+      if α ∈ Alpha then τ.EndLifetimes Alpha τ'
+      else ∃ τ'₀, τ' = .shrLoan α τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
+  | .box τ, τ' =>
+      ∃ τ'₀, τ' = .box τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
+  | .bot τ, τ' => τ' = .bot τ
 
-def Env.killLifetimes (Alpha : Finset Lifetime) (Ω : Env) : Env :=
-  ⟨Ω.bindings.map fun (x, τ) => (x, τ.killLifetimes Alpha)⟩
+def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+  List.Forall₂
+    (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes Alpha p.2 p'.2)
+    Ω.bindings Ω'.bindings
 
 def Value.isBorrowFor (Alpha : Finset Lifetime) : Value → Prop
   | .mutBorrow α _ _ => α ∈ Alpha
@@ -87,7 +98,8 @@ def LftCtx.addConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
 def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
   { Γ with constraints := Γ.constraints \ {c} }
 
-@[rules "BC direct reorganization rules", "DirectReorg"]
+/-- The reorganization judgement without reflexivity and transivity - see `Reorg` below for the full judgement -/
+@[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg"]
 inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | subtype :
       Γ' = Γ →
@@ -115,7 +127,7 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       AllEndable Γ Alpha Ω →
       NoSurvivingOuter Alpha Ω →
       Γ' = Γ.killSet Alpha →
-      Ω' = Ω.killLifetimes Alpha →
+      Env.EndLifetimes Alpha Ω Ω' →
       DirectReorg Γ Ω Γ' Ω'
 
 def Reorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=

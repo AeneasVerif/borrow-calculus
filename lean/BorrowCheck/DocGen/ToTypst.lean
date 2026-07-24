@@ -2,13 +2,13 @@ import BorrowCheck.DocGen.Attr
 import Lean
 
 /-!
-# Rendering annotated inductive judgements to typst
+# Rendering annotated judgements to typst
 
-Walks every inductive marked with `@[rules ...]` and emits a typst `#figure` whose
-rules are its constructors. Each constructor type is telescoped; premises of the
-exact shape `variable = expr` are substituted away (to avoid dependent-elimination
-artifacts) before rendering. Expressions are rendered using the `@[typst ...]`
-mapping; unmapped constructs produce a `?`-placeholder and are collected as warnings.
+Walks every declaration marked with `@[rules ...]` and emits a typst `#figure`.
+Inductive judgements use their constructors. Recursive proposition-valued definitions
+use their equation theorems: matches/conditionals branch into separate rules,
+existential/let binders are opened as rule variables, and conjunctions become premises.
+Premises of the exact shape `variable = expr` are substituted away before rendering.
 -/
 
 open Lean Lean.Meta
@@ -46,7 +46,7 @@ def subDigit? (c : Char) : Option Char :=
 /-- Ascii identifiers that are typst math symbols and should be emitted bare (unquoted)
     so typst renders the corresponding glyph (e.g. the binder `Pi` → the symbol Π). -/
 def typstSymbolNames : List String :=
-  ["Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
+  ["Alpha", "Beta", "Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
    "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
    "omega", "pi", "phi", "psi", "theta", "epsilon"]
 
@@ -101,6 +101,16 @@ def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
       else
         out := out.push args[i]!
     return out
+
+def explicitBinderNames (decl : Name) : MetaM (Array Name) := do
+  let info ← getConstInfo decl
+  forallTelescopeReducing info.type fun params _ => do
+    let mut names := #[]
+    for param in params do
+      let ldecl ← param.fvarId!.getDecl
+      if ldecl.binderInfo.isExplicit then
+        names := names.push ldecl.userName
+    return names
 
 /-- If `e` is a fully literal list `a :: b :: … :: []`, return its elements; otherwise `none`
     (e.g. `a :: tail` where `tail` is a variable). Used to render literal lists as `[a, b, …]`. -/
@@ -211,7 +221,12 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Not then
       match args[0]!.eq? with
       | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
-      | none => return s!"not ({← ppTypst args[0]!})"
+      | none =>
+        let (innerFn, innerArgs) := args[0]!.getAppFnArgs
+        if innerFn == ``Membership.mem then
+          return s!"{← ppTypst innerArgs[innerArgs.size - 1]!} in.not \
+            {← ppTypst innerArgs[innerArgs.size - 2]!}"
+        return s!"not ({← ppTypst args[0]!})"
     if fn == ``Exists then
       -- `∃ x, body`: open the binder(s) and render as `exists x, body`.
       if args.size ≥ 2 then
@@ -333,6 +348,32 @@ def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run 
   lines := lines.push cur
   return lines
 
+structure RuleBody where
+  wide : Bool
+  premiseSlot : String
+  conclSlot : String
+
+def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := do
+  let premiseContents ← premises.mapM ppTypst
+  let conclContent ← ppTypst concl
+  let halfBudget := 32
+  let fullBudget := 66
+  let wide := estWidth conclContent > halfBudget
+    || premiseContents.any (fun p => estWidth p > halfBudget)
+  let budget := if wide then fullBudget else halfBudget
+  let lines := wrapPremises premiseContents budget
+  let premiseSlot :=
+    if lines.isEmpty then "$$"
+    else if lines.size == 1 then s!"${lines[0]!}$"
+    else
+      let items := String.intercalate ", " (lines.toList.map (fun l => s!"${l}$"))
+      s!"grid(columns: 1, align: center, row-gutter: 0.5em, {items})"
+  return { wide, premiseSlot, conclSlot := s!"${conclContent}$" }
+
+def renderRuleTree (ruleName : String) (body : RuleBody) : Bool × String :=
+  (body.wide,
+    s!"$ #nrule(\n      name: [{ruleName}],\n      {body.premiseSlot},\n      {body.conclSlot},\n    ) $")
+
 /-- Render one constructor into a `#nrule(...)` tree, returning whether it is "wide"
     (should occupy a full-width standalone cell) along with the tree source.
     `ruleName` is the fully-formed rule label. -/
@@ -341,24 +382,97 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
   forallTelescopeReducing info.type fun xs concl => do
     let (vars, premises) ← classifyBinders xs
     let (premises, concl) := substitutePass vars premises concl
-    let premiseContents ← premises.mapM ppTypst
-    let conclContent ← ppTypst concl
-    let halfBudget := 32
-    let fullBudget := 66
-    let wide := estWidth conclContent > halfBudget
-      || premiseContents.any (fun p => estWidth p > halfBudget)
-    let budget := if wide then fullBudget else halfBudget
-    let lines := wrapPremises premiseContents budget
-    let premiseSlot :=
-      if lines.isEmpty then "$$"
-      else if lines.size == 1 then s!"${lines[0]!}$"
-      else
-        let items := String.intercalate ", " (lines.toList.map (fun l => s!"${l}$"))
-        s!"grid(columns: 1, align: center, row-gutter: 0.5em, {items})"
-    let conclSlot := s!"${conclContent}$"
-    let ruleTree :=
-      s!"$ #nrule(\n      name: [{ruleName}],\n      {premiseSlot},\n      {conclSlot},\n    ) $"
-    return (wide, ruleTree)
+    return renderRuleTree ruleName (← renderRuleBody premises concl)
+
+mutual
+
+partial def expandRuleRhs
+    (vars : Array FVarId) (premises : Array Expr)
+    (concl rhs : Expr) : TypstM (Array RuleBody) := do
+  let rhs ← whnf rhs
+  let (fn, args) := rhs.getAppFnArgs
+  if fn == ``True then
+    let (premises, concl) := substitutePass vars premises concl
+    return #[← renderRuleBody premises concl]
+  if fn == ``And && args.size == 2 then
+    return ← expandRuleRhsCont vars premises concl args[0]! fun vars premises =>
+      expandRuleRhs vars premises concl args[1]!
+  if fn == ``Exists && args.size ≥ 2 then
+    return ← lambdaTelescope args[1]! fun xs body =>
+      expandRuleRhs (vars ++ xs.map (·.fvarId!)) premises concl body
+  if fn == ``ite && args.size ≥ 5 then
+    let cond := args[args.size - 4]!
+    let yes ← expandRuleRhs vars (premises.push cond) concl args[args.size - 2]!
+    let noCond := mkApp (mkConst ``Not) cond
+    let no ← expandRuleRhs vars (premises.push noCond) concl args[args.size - 1]!
+    return yes ++ no
+  if fn == ``Decidable.rec && args.size == 5 then
+    let yes ← lambdaTelescope args[3]! fun xs body => do
+      let (_, branchPremises) ← classifyBinders xs
+      expandRuleRhs (vars ++ xs.map (·.fvarId!))
+        (premises ++ branchPremises) concl body
+    let no ← lambdaTelescope args[2]! fun xs body => do
+      let (_, branchPremises) ← classifyBinders xs
+      expandRuleRhs (vars ++ xs.map (·.fvarId!))
+        (premises ++ branchPremises) concl body
+    return yes ++ no
+  let (premises, concl) := substitutePass vars (premises.push rhs) concl
+  return #[← renderRuleBody premises concl]
+
+partial def expandRuleRhsCont
+    (vars : Array FVarId) (premises : Array Expr)
+    (concl rhs : Expr)
+    (k : Array FVarId → Array Expr → TypstM (Array RuleBody)) :
+    TypstM (Array RuleBody) := do
+  let rhs ← whnf rhs
+  let (fn, args) := rhs.getAppFnArgs
+  if fn == ``True then return ← k vars premises
+  if fn == ``And && args.size == 2 then
+    return ← expandRuleRhsCont vars premises concl args[0]! fun vars premises =>
+      expandRuleRhsCont vars premises concl args[1]! k
+  if fn == ``Exists && args.size ≥ 2 then
+    return ← lambdaTelescope args[1]! fun xs body =>
+      expandRuleRhsCont (vars ++ xs.map (·.fvarId!)) premises concl body k
+  if fn == ``ite && args.size ≥ 5 then
+    let cond := args[args.size - 4]!
+    let yes ← expandRuleRhsCont vars (premises.push cond) concl
+      args[args.size - 2]! k
+    let noCond := mkApp (mkConst ``Not) cond
+    let no ← expandRuleRhsCont vars (premises.push noCond) concl
+      args[args.size - 1]! k
+    return yes ++ no
+  if fn == ``Decidable.rec && args.size == 5 then
+    let yes ← lambdaTelescope args[3]! fun xs body => do
+      let (_, branchPremises) ← classifyBinders xs
+      expandRuleRhsCont (vars ++ xs.map (·.fvarId!))
+        (premises ++ branchPremises) concl body k
+    let no ← lambdaTelescope args[2]! fun xs body => do
+      let (_, branchPremises) ← classifyBinders xs
+      expandRuleRhsCont (vars ++ xs.map (·.fvarId!))
+        (premises ++ branchPremises) concl body k
+    return yes ++ no
+  return ← k vars (premises.push rhs)
+
+end
+
+def renderEquation (decl eqn : Name) : TypstM (Array RuleBody) := do
+  let info ← getConstInfo eqn
+  let sourceNames ← explicitBinderNames decl
+  forallTelescopeReducing info.type fun xs eq => do
+    let (vars, premises) ← classifyBinders xs
+    match eq.eq? with
+    | some (_, lhs, rhs) =>
+      let (_, lhsArgs) := lhs.getAppFnArgs
+      let explicit ← explicitArgs decl lhsArgs
+      let mut lctx ← getLCtx
+      for i in [0:min sourceNames.size explicit.size] do
+        if let .fvar fid := explicit[i]! then
+          let name := sourceNames[i]!
+          if !name.isAnonymous then
+            lctx := lctx.setUserName fid name
+      withLCtx lctx (← getLocalInstances) do
+        expandRuleRhs vars premises lhs rhs
+    | none => throwError s!"equation theorem '{eqn}' does not conclude with equality"
 
 /-- The ordered `(constructor, ruleName)` list for `ind`, using `@[docRule ...]` overrides
     (in registration order) if any, else declaration order named `Prefix-Capitalized`. -/
@@ -372,18 +486,42 @@ def specsFor (ind : Name) («prefix» : String) : MetaM (Array (Name × String))
   else
     return overrides.map (fun e => (e.ctor, s!"{«prefix»}-{e.name}"))
 
-/-- Render a whole `@[rules ...]` inductive into a `#figure`. Rules from inductives merged
-    via `@[rules_ext ...]` are prepended. Narrow rules are packed two-per-row; wide rules
-    occupy their own full-width row (no blank filler cells). -/
-def renderInductive (entry : RulesEntry) : TypstM String := do
+def renderDefinition (entry : RulesEntry) : TypstM (Array (Bool × String)) := do
+  let some eqns ← getEqnsFor? entry.ind
+    | throwError s!"'{entry.ind}' is neither an inductive nor an equation definition"
+  let mut bodies : Array RuleBody := #[]
+  for eqn in eqns do
+    bodies := bodies ++ (← renderEquation entry.ind eqn)
+  let overrides := (docRuleExt.getState (← getEnv)).filter (·.ctor == entry.ind)
+  if !overrides.isEmpty && overrides.size != bodies.size then
+    throwError s!"'{entry.ind}' has {bodies.size} rendered equation branches but \
+      {overrides.size} @[docRule] names"
+  let names :=
+    if overrides.isEmpty then
+      Array.range bodies.size |>.map fun i => s!"{entry.«prefix»}-{i + 1}"
+    else
+      overrides.map fun e => s!"{entry.«prefix»}-{e.name}"
+  return bodies.mapIdx fun i body => renderRuleTree names[i]! body
+
+/-- Render a whole `@[rules ...]` judgement into a `#figure`. Rules from inductives merged
+    via `@[rules_ext ...]` are prepended. Recursive definitions use equation branches.
+    Narrow rules are packed two-per-row; wide rules occupy their own full-width row. -/
+def renderJudgement (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
     (fun m => m.targetLast.getString! == entry.ind.getString! &&
               m.ext.getPrefix == entry.ind.getPrefix)
-  let mut allSpecs : Array (Name × String) := #[]
-  for m in merges do
-    allSpecs := allSpecs ++ (← specsFor m.ext m.«prefix»)
-  allSpecs := allSpecs ++ (← specsFor entry.ind entry.«prefix»)
-  let rendered ← allSpecs.mapM (fun (c, n) => renderCtor n c)
+  let info ← getConstInfo entry.ind
+  let rendered ← match info with
+    | .inductInfo _ =>
+      let mut allSpecs : Array (Name × String) := #[]
+      for m in merges do
+        allSpecs := allSpecs ++ (← specsFor m.ext m.«prefix»)
+      allSpecs := allSpecs ++ (← specsFor entry.ind entry.«prefix»)
+      allSpecs.mapM (fun (c, n) => renderCtor n c)
+    | _ =>
+      if !merges.isEmpty then
+        throwError s!"rules_ext is not supported for equation definition '{entry.ind}'"
+      renderDefinition entry
   let mkGrid (cells : Array String) : String :=
     let body := String.intercalate ",\n" (cells.toList.map (fun c => s!"    {c}"))
     s!"  #grid(\n    columns: 2,\n    column-gutter: 1.5em,\n    row-gutter: 1.5em,\n{body},\n  )"
@@ -403,7 +541,7 @@ def renderInductive (entry : RulesEntry) : TypstM String := do
   return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
 
 /-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
-    inductive names to emit; each name must carry a `@[rules ...]` annotation. -/
+    judgement names to emit; each name must carry a `@[rules ...]` annotation. -/
 def renderBody (sections : List (String × List Name)) : TypstM String := do
   let entries := rulesExt.getState (← getEnv)
   let mut sectionStrs : Array String := #[]
@@ -412,7 +550,7 @@ def renderBody (sections : List (String × List Name)) : TypstM String := do
     for nm in names do
       match entries.find? (·.ind == nm) with
       | none => throwError s!"documentSections references '{nm}', which has no @[rules ...] annotation"
-      | some entry => figs := figs.push (← renderInductive entry)
+      | some entry => figs := figs.push (← renderJudgement entry)
     let secBody := String.intercalate "\n\n#v(2em)\n\n" figs.toList
     sectionStrs := sectionStrs.push s!"= {secTitle}\n\n{secBody}"
   return String.intercalate "\n\n#pagebreak()\n\n" sectionStrs.toList

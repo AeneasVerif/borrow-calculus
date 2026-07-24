@@ -334,12 +334,6 @@
 /// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
 #let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$
 
-/// Value.end(A, τ): the type obtained by ending all lifetimes of A in τ
-#let vend(a, t) = $#box[#raw("end")$(#a, #t)$]$
-
-/// Env.end(A, Ω): end all lifetimes of A in the environment Ω
-#let eend(a, omega) = $#box[#raw("end")$(#a, #omega)$]$
-
 /// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
 #let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
 
@@ -348,6 +342,9 @@
 
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$
+
+/// A† ⊢ x ⇒† x': end the lifetimes of A in a type, value, or environment
+#let jend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq #x2$
 
 /// Subtyping on environments: Γ ⊢ Ω ≤ Ω'
 #let jsubenv(gamma, omega, omega2) = $#gamma tack.r #omega <= #omega2$

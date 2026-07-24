@@ -5,7 +5,7 @@ import BorrowCheck.DocGen.FiguresLLBCA
 # Document structure: ordered sections
 
 `documentSections` fixes the typst output structure: an ordered list of sections, each a
-title paired with the ordered list of `@[rules ...]`-annotated inductives to emit under it.
+title paired with the ordered list of `@[rules ...]`-annotated judgements to emit under it.
 
 The order within each section follows the hand-written typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
@@ -24,7 +24,8 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy,
-        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt ])
+        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt,
+        ``BC.Value.EndLifetimes, ``BC.DirectReorg ])
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,
@@ -33,6 +34,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.EqSharedSubtype,
         ``LLBCA.Subtype,
         ``LLBCA.Copyable, ``LLBCA.Copy,
-        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt ]) ]
+        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt,
+        ``LLBCA.DirectReorgEnd, ``LLBCA.DirectReorg ]) ]
 
 end BorrowCheck.DocGen

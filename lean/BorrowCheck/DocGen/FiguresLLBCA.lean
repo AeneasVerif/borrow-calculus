@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.LLBCA.Subtyping
+import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -149,5 +150,22 @@ attribute [docRule "New"]                  EvalRv.new
 /-! ### Statement (assignment) evaluation rule -/
 attribute [rules "Assignment rule", "Eval"] EvalStmt
 attribute [docRule "Assign"] EvalStmt.assign
+
+/-! ### Reorganization rules -/
+attribute [rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg"] DirectReorg
+attribute [docRule "Subtype"]         DirectReorg.subtype
+attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime
+attribute [docRule "AddConstraint"]   DirectReorg.addConstraint
+attribute [docRule "ClearConstraint"] DirectReorg.clearConstraint
+attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
+
+attribute [rules "LLBCα auxiliary ending rules", "ReorgEnd"] DirectReorgEnd
+attribute [docRule "SharedBorrow"] DirectReorgEnd.shrBorrow
+attribute [docRule "SharedLoan"] DirectReorgEnd.shrLoan
+attribute [docRule "MutBorrow-KeepLoan"] DirectReorgEnd.mutBorrowKeepLoan
+attribute [docRule "MutBorrow-KillLoan"] DirectReorgEnd.mutBorrowKillLoan
+attribute [docRule "VirtualMutLoan-RetargetFixed"]
+  DirectReorgEnd.virtualMutLoanRetargetFixed
+attribute [docRule "VirtualMutLoan"] DirectReorgEnd.virtualMutLoan
 
 end BorrowCheck.LLBCA

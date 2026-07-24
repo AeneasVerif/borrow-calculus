@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
 import BorrowCheck.LLBCA.Proofs.Sim.Assign
+import Mathlib.Order.WellFoundedSet
 
 namespace BorrowCheck.LLBCA
 
@@ -259,6 +260,51 @@ theorem BorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId}
   induction h with
   | single h => exact h.source_mem
   | tail _ _ ih => exact ih
+
+theorem Env.BorrowAcyclic.exists_root {Ω : Env} {S : Finset LoanId}
+    (hacyc : Ω.BorrowAcyclic) (hne : S.Nonempty) :
+    ∃ ℓ ∈ S, ∀ k ∈ S, ¬ BorrowDep Ω k ℓ := by
+  let r : LoanId → LoanId → Prop := BorrowDep Ω
+  letI hirr : Std.Irrefl r :=
+    ⟨fun ℓ hcycle => hacyc ℓ hcycle.source_mem hcycle⟩
+  letI htrans : IsTrans LoanId r :=
+    ⟨fun _ _ _ h₀ h₁ => h₀.trans h₁⟩
+  letI : IsStrictOrder LoanId r := IsStrictOrder.mk
+  have hwfon : (↑S : Set LoanId).WellFoundedOn r :=
+    S.finite_toSet.wellFoundedOn
+  have hwf : WellFounded
+      (fun a b : LoanId => r a b ∧ a ∈ S ∧ b ∈ S) :=
+    Set.wellFoundedOn_iff.mp hwfon
+  have hne' : (↑S : Set LoanId).Nonempty := by
+    simpa using hne
+  let ℓ := hwf.min (↑S : Set LoanId) hne'
+  have hℓ : ℓ ∈ S := by
+    exact hwf.min_mem (↑S : Set LoanId) hne'
+  refine ⟨ℓ, hℓ, ?_⟩
+  intro k hk hdep
+  exact hwf.not_lt_min (↑S : Set LoanId) hk ⟨hdep, hk, hℓ⟩
+
+theorem Env.BorrowAcyclic.exists_leaf {Ω : Env} {S : Finset LoanId}
+    (hacyc : Ω.BorrowAcyclic) (hne : S.Nonempty) :
+    ∃ ℓ ∈ S, ∀ k ∈ S, ¬ BorrowDep Ω ℓ k := by
+  let r : LoanId → LoanId → Prop := fun a b => BorrowDep Ω b a
+  letI hirr : Std.Irrefl r :=
+    ⟨fun ℓ hcycle => hacyc ℓ hcycle.source_mem hcycle⟩
+  letI htrans : IsTrans LoanId r :=
+    ⟨fun _ _ _ h₀ h₁ => h₁.trans h₀⟩
+  letI : IsStrictOrder LoanId r := IsStrictOrder.mk
+  have hwfon : (↑S : Set LoanId).WellFoundedOn r :=
+    S.finite_toSet.wellFoundedOn
+  have hwf : WellFounded
+      (fun a b : LoanId => r a b ∧ a ∈ S ∧ b ∈ S) :=
+    Set.wellFoundedOn_iff.mp hwfon
+  have hne' : (↑S : Set LoanId).Nonempty := by
+    simpa using hne
+  let ℓ := hwf.min (↑S : Set LoanId) hne'
+  have hℓ : ℓ ∈ S := hwf.min_mem (↑S : Set LoanId) hne'
+  refine ⟨ℓ, hℓ, ?_⟩
+  intro k hk hdep
+  exact hwf.not_lt_min (↑S : Set LoanId) hk ⟨hdep, hk, hℓ⟩
 
 theorem BorrowDep.map_direct {Ω Ω' : Env}
     (hmap : ∀ {ℓ ℓ' : LoanId}, DirectBorrowDep Ω' ℓ ℓ' → BorrowDep Ω ℓ ℓ') :
@@ -538,12 +584,14 @@ theorem RelocMB.source_append {i : Nat} {Pi S : BC.PathElems}
       simp [List.append_assoc]
 
 theorem Env.BorrowAcyclic.move_relocate {Ω : Env}
-    {v w w' : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
+    {v w w' : Value} {i : Nat} {Pi : BC.PathElems}
+    {τ_v τ_h : BC.Value}
     (hacyc : Ω.BorrowAcyclic)
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
-    (hto : ToBC v τ)
-    (hwrite : Write w Pi (.bot none τ) w') :
+    (hto : ToBC v τ_v)
+    (hshape_v : τ_h.shape = τ_v.shape)
+    (hwrite : Write w Pi (.bot none τ_h) w') :
     (Env.consAnon v (Ω.update i w')).BorrowAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' hdep
@@ -551,7 +599,7 @@ theorem Env.BorrowAcyclic.move_relocate {Ω : Env}
   | @mutLoan π Q k k' α α'_s α' τ_p τ'_s τ'_f vc hs ht hread hinner =>
       subst_vars
       obtain ⟨σ, vc₀, hrel, hread₀, hshape⟩ :=
-        reloc_in_mutBorrow hlook hread_v hto (by rfl) hwrite hread
+        reloc_in_mutBorrow hlook hread_v hto hshape_v hwrite hread
       have hcomp : EnvRead (Env.consAnon v (Ω.update i w'))
           (π ++ (.deref :: Q)) (.mutLoan k' α'_s α' τ'_s τ'_f) :=
         hread.append (Read.derefMutBorrow rfl rfl hinner)
@@ -572,12 +620,12 @@ theorem Env.BorrowAcyclic.move_relocate {Ω : Env}
   | @mutBorrow π Q k k' α β τ_p τ'_p vc vc' hs ht hread hinner =>
       subst_vars
       obtain ⟨σ, vc₀, hrel, hread₀, hshape⟩ :=
-        reloc_in_mutBorrow hlook hread_v hto (by rfl) hwrite hread
+        reloc_in_mutBorrow hlook hread_v hto hshape_v hwrite hread
       have hcomp : EnvRead (Env.consAnon v (Ω.update i w'))
           (π ++ (.deref :: Q)) (.mutBorrow k' β τ'_p vc') :=
         hread.append (Read.derefMutBorrow rfl rfl hinner)
       obtain ⟨σc, vc₁, hrelc, hcomp₀, hshape₁⟩ :=
-        reloc_in_mutBorrow hlook hread_v hto (by rfl) hwrite hcomp
+        reloc_in_mutBorrow hlook hread_v hto hshape_v hwrite hcomp
       have hσc := hrel.source_append hrelc
       subst σc
       obtain ⟨mid, hprefix, hrest⟩ := hcomp₀.split
@@ -1156,8 +1204,8 @@ theorem opMove_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨Ω', v, heval, hcore, htoEnv, hto⟩ :=
     opMove_sim hinv.1 hacc hmv hwr
   cases heval with
-  | move hop hpl hmove hto' hwrite =>
-      refine ⟨Ω', v, EvalOp.move hop hpl hmove hto' hwrite,
+  | move hop hpl hmove hto' hcompat hwrite =>
+      refine ⟨Ω', v, EvalOp.move hop hpl hmove hto' hcompat hwrite,
         ⟨hcore, ?_⟩, htoEnv, hto⟩
       cases hpl with
       | base hfind hlook hpe =>
@@ -1171,7 +1219,8 @@ theorem opMove_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
               change (Env.consAnon v Ω').BorrowAcyclic
               rw [hΩ]
               simpa [Env.consAnonList] using
-                hinv.2.move_relocate hlook hread_v hto' hwrite_v
+                hinv.2.move_relocate hlook hread_v hto'
+                  hcompat.toShape.symm hwrite_v
   | _ => simp_all
 
 theorem opLit_sim_held_full {Γ : LftCtx} {held : List Value}
@@ -1226,8 +1275,8 @@ theorem opMove_sim_held_full {Γ : LftCtx} {held : List Value}
   obtain ⟨Ω', v, heval, hcore, htoEnv, hto⟩ :=
     opMove_sim_held hinv.1 hacc hmv hwr
   cases heval with
-  | move hop hpl hmove hto' hwrite =>
-      refine ⟨Ω', v, EvalOp.move hop hpl hmove hto' hwrite,
+  | move hop hpl hmove hto' hcompat hwrite =>
+      refine ⟨Ω', v, EvalOp.move hop hpl hmove hto' hcompat hwrite,
         ⟨hcore, ?_⟩, htoEnv, hto⟩
       cases hpl with
       | base hfind hlook hpe =>
@@ -1241,7 +1290,8 @@ theorem opMove_sim_held_full {Γ : LftCtx} {held : List Value}
               change (Env.consAnon v (Env.consAnonList held Ω')).BorrowAcyclic
               rw [hΩ]
               simpa [Env.consAnonList] using
-                hinv.2.move_relocate hlook hread_v hto' hwrite_v
+                hinv.2.move_relocate hlook hread_v hto'
+                  hcompat.toShape.symm hwrite_v
   | _ => simp_all
 
 theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
@@ -1849,7 +1899,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     (Env.consAnon v_rv (Ω₁.update i_l out_bot))).BorrowAcyclic := by
                 simpa [update_consAnon] using
                   hacyc₁.move_relocate hlook_held hread_dest hto_dest
-                    hwrite_bot
+                    rfl hwrite_bot
               have hacyc_swapped :
                   (Env.consAnon v_rv
                     (Env.consAnon v_dest

@@ -134,4 +134,26 @@ attribute [docRule "New"]                  EvalRv.new
 
 attribute [docRule "Assign"] EvalStmt.assign
 
+/-! ### Lifetime-ending rules -/
+attribute [rules "BC lifetime-ending rules", "End"] Value.EndLifetimes
+attribute [docRule "Literal"]           Value.EndLifetimes
+attribute [docRule "Pair"]              Value.EndLifetimes
+attribute [docRule "MutBorrow-Dead"]    Value.EndLifetimes
+attribute [docRule "MutBorrow-Live"]    Value.EndLifetimes
+attribute [docRule "SharedBorrow-Dead"] Value.EndLifetimes
+attribute [docRule "SharedBorrow-Live"] Value.EndLifetimes
+attribute [docRule "MutLoan-Dead"]      Value.EndLifetimes
+attribute [docRule "MutLoan-Live"]      Value.EndLifetimes
+attribute [docRule "SharedLoan-Dead"]   Value.EndLifetimes
+attribute [docRule "SharedLoan-Live"]   Value.EndLifetimes
+attribute [docRule "Box"]               Value.EndLifetimes
+attribute [docRule "Bottom"]            Value.EndLifetimes
+
+/-! ### Reorganization rules -/
+attribute [docRule "Subtype"]         DirectReorg.subtype
+attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime
+attribute [docRule "AddConstraint"]   DirectReorg.addConstraint
+attribute [docRule "ClearConstraint"] DirectReorg.clearConstraint
+attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
+
 end BorrowCheck.BC

@@ -60,6 +60,16 @@
 #let efresh(o, l) = $#l in.not #o$
 #let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
 #let econsanon(v, o) = $#kw("_") ↦ #v, #o$
+#let pfresh(g, a) = $#a in.not #g$
+#let laddlive(g, a) = $#g union {#a}$
+#let laddconstraint(g, c) = $#g union {#c}$
+#let lremoveconstraint(g, c) = $#g without {#c}$
+#let lkillset(g, a) = $#g without #a$
+#let pisendlftgroup(g, a) = $#kw("is_endable_lft_group")\(#g, #a\)$
+#let pallendable(g, a, o) = $#kw("all_endable")\(#g, #a, #o\)$
+#let pnosurvivingouter(a, o) = $#kw("no_surviving_outer")\(#a, #o\)$
+#let pretgtfixed(g, a_s, a, gamma) = $#kw("retarget_fixed_lft")\(#g, #a_s, #a, #gamma\)$
+#let pnolft(a, x) = $#kw("no_lifetime_for")\(#a, #x\)$
 
 // ── Capabilities ─────────────────────────────────────────────────────────────
 #let kmut = kw("mut")
@@ -92,7 +102,7 @@
 #let sassign(p, rv) = $#p := #rv$
 
 // ── Helper functions appearing in premises ───────────────────────────────────
-#let lkill(g, a) = $(#g without {#a}) union {#a^dagger}$
+#let lkill(g, a) = $#g without {#a}$
 #let elookup(o, i) = $#o\[#i\]$
 #let eupdate(o, i, t) = $#o [#i arrow.l #t]$
 #let efindpos(o, x) = $#kw("pos")\(#o, #x\)$
@@ -104,9 +114,9 @@
 
 // ── Judgements ───────────────────────────────────────────────────────────────
 #let jreadty(type, path, result) = $tack.r #type [#path] = #result$
-#let jenvread(o, path, v) = $#o tack.r #path arrow.b.double #v$
+#let jenvread(o, path, v) = $tack.r #o\[#path\] = #v$
 #let jwritety(type, path, value, result) = $tack.r #type [#path] arrow.l #value = #result$
-#let jenvwrite(o, path, ty, o2) = $#o tack.r #path arrow.l #ty = #o2$
+#let jenvwrite(o, path, ty, o2) = $tack.r #o\[#path\] arrow.l #ty = #o2$
 #let jcompat(a, b) = $#a ~ #b$
 #let ssubtype = $<=^\&$
 #let subtype = $<=$
@@ -122,6 +132,10 @@
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
 #let jevalstmt(g, o, s, g2, o2) = $#g, #o tack.r #s arrow.b.double #g2, #o2$
+#let jreorg(g, o, g2, o2) = $tack.r #g, #o arrow.r.triple #g2, #o2$
+#let jreorgend(g, a, o, o2) = $#g tack.r #o arrow.r.triple^(#a^dagger) #o2$
+#let jend(a, x, x2) = $#a^dagger tack.r #x tilde.eq #x2$
+#let jsubenv(g, o, o2) = $#g tack.r #o <= #o2$
 #let jlftle(g, a, b) = $#g tack.r #a <= #b$
 #let jlftge(g, a, b) = $#g tack.r #a >= #b$
 #let jlftdead(g, a) = $#g tack.r #a^dagger$

@@ -73,6 +73,10 @@ attribute [typst "jcopy"]      Copy
 attribute [typst "jevalop"]    EvalOp
 attribute [typst "jevalrv"]    EvalRv
 attribute [typst "jevalstmt"]  EvalStmt
+attribute [typst "jreorg"]     DirectReorg
+attribute [typst "jsubenv"]    EnvSubtype
+attribute [typst "jend"]       Value.EndLifetimes
+attribute [typst "jend"]       Env.EndLifetimes
 attribute [typst "jlftle"]     LftLe
 attribute [typst "jlftdead"]   LftDead
 attribute [typst "jlftlive"]   LftLive
@@ -89,5 +93,13 @@ attribute [typst "vmoveable"]  Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
 attribute [typst "vcopyable"]  Value.isCopyable
 attribute [typst "jalllive"]   Value.AllLive
+attribute [typst "pfresh"]     LftCtx.fresh
+attribute [typst "laddlive"]   LftCtx.addLive
+attribute [typst "laddconstraint"] LftCtx.addConstraint
+attribute [typst "lremoveconstraint"] LftCtx.removeConstraint
+attribute [typst "lkillset"]   LftCtx.killSet
+attribute [typst "pisendlftgroup"] IsEndableLftGroup
+attribute [typst "pallendable"] AllEndable
+attribute [typst "pnosurvivingouter"] NoSurvivingOuter
 
 end BorrowCheck.BC

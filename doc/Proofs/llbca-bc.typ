@@ -521,8 +521,9 @@ false. The proof instead uses a relaxed ending invariant containing:
   is pending elimination;
 - the BC predicates `all_endable(Gamma, Alpha, Omega_l.toBC)` and
   `no_surviving_outer(Alpha, Omega_l.toBC)`;
-- invariance of
-  $#vkill($Alpha$, $Omega_l."toBC"$)$ throughout the auxiliary derivation;
+- preservation of
+  $#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$ for the current
+  auxiliary environment $Omega_"step"$;
 - the acyclic mutable-borrow dependency invariant.
 
 The individual rules deliberately impose no outer-before-inner ordering.
@@ -533,6 +534,15 @@ clauses, which is why the relaxed invariant distinguishes scheduled
 $Alpha$-components from surviving components. The BC
 `no_surviving_outer` premise guarantees that every affected enclosing borrow
 is also in the group and will be gone when the auxiliary phase finishes.
+
+When a borrow is ended, its newly created bottom annotation may be any type
+compatible with the borrow's current BC type. Existing bottom annotations
+remain opaque. This flexibility is necessary for exact simulation: ending an
+inner mutable borrow may update the current value of a scheduled outer
+mutable borrow before that outer borrow is ended, while preserving its layout.
+The same BC-chosen annotation therefore remains available after the update.
+The ordinary `Op-Move` rule uses the same principle: the type written into the
+vacated bottom need only be compatible with the moved value's BC type.
 
 The existence of a next step is then argued as follows.
 
@@ -546,9 +556,7 @@ The existence of a next step is then argued as follows.
   Retarget completeness supplies the returned value satisfying the promise,
   killed-context shared-view, and future-type obligations.
 - A VML whose current lifetime is dead is eliminated by
-  `ReorgEnd-VirtualMutLoan`; its exact witness is chosen
-  `no_lifetime_for(Alpha, ·)`, so inner components are eliminated or retargeted
-  as part of constructing that witness.
+  `ReorgEnd-VirtualMutLoan`.
 - A pre-existing VML whose fixed lifetime is dead but whose current lifetime
   survives uses `ReorgEnd-VirtualMutLoan-RetargetFixed`.
 
@@ -557,6 +565,12 @@ that every possible `ReorgEnd` sequence preserves the relaxed invariant. In
 particular, intermediate dangling shared borrows or loans are permitted only
 when their lifetimes are in $Alpha$ and `no_surviving_outer` ensures that no
 such outer structure survives the completed phase.
+
+For mutable borrows, the chosen sequence ends a leaf of the mutable dependency
+graph first: if $ell$ is selected, there is no scheduled $ell'$ with
+$ell arrow.l.tail ell'$. Finiteness and `BorrowAcyclic` guarantee such a leaf.
+This prevents an enclosing mutable borrow from being ended before a nested
+mutable borrow has restored its value to the matching loan position.
 
 The mutable-only dependency relation is stable under the mutable-borrow
 ending rules. Suppose the mutable loan $ell$ occurs inside the current value
@@ -594,36 +608,47 @@ traverse through a shared loan inside a mutable borrow's current value; mutable
 components below it are therefore detected, and the same shortcut argument
 applies.
 
-At every ending step, the conversion after applying
-`kill(Alpha, ·)` remains constant. Ended borrows store their exact previous
-BC conversion in the bottom annotation, and `kill` deliberately leaves bottom
-annotations unchanged. Once
-$#pnolft($Alpha$, $Omega'_l$)$ holds, killing no longer changes the converted
-loan/borrow structure, so:
+At every ending step, the invariant retains
+$#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$. A newly ended borrow
+chooses the annotation occurring in $Omega'_r$; compatibility and layout
+preservation show that the ending judgement remains derivable after inner
+values evolve.
 
-$
-  Omega'_l."toBC"
-  = #vkill($Alpha$, $Omega'_l."toBC"$)
-  = #vkill($Alpha$, $Omega_l."toBC"$)
-  = Omega'_r.
-$
-
-The conversion proof uses the commutation lemma:
+Once $#pnolft($Alpha$, $Omega'_l$)$ holds, the terminal value-level ending
+judgement only cleans the embedded BC-type fields. The conversion proof uses the element-wise
+lifting lemma:
 
 $
   #pnolft($Alpha$, $v$)
+  quad #jend($Alpha$, $v."toBC"$, $tau'$)
   arrow.r.double
-  #jtobc($#vkill($Alpha$, $v$)$,
-    $#vkill($Alpha$, $v."toBC"$)$).
+  exists v',
+    #jend($Alpha$, $v$, $v'$)
+    quad #jtobc($v'$, $tau'$).
 $
 
-The exact witnesses required by the kill-loan and VML rules come from an
-exact-retarget lemma: retarget completeness is instantiated with the all-live
-target type $#vkill($Alpha$, $tau_f$)$, producing $v'$ whose conversion is
-exactly that type rather than merely a subtype of it.
+Its pointwise environment version turns
+$#jend($Alpha$, $Omega'_l."toBC"$, $Omega'_r$)$ into an environment
+$Omega''_l$ satisfying $#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
+$Omega''_l."toBC" = Omega'_r$. This $Omega''_l$ is the conclusion of
+`Reorg-EndLifetimes`.
 
-The global subtype premise
-$Gamma_d tack.r Omega_l."toBC" <= #vkill($Alpha$, $Omega_l."toBC"$)$ is not
+The exact witnesses required by the kill-loan and VML rules come from an
+exact-retarget lemma. It is instantiated with a chosen all-live $tau'_f$
+satisfying $#jend($Alpha$, $tau_f$, $tau'_f$)$, producing $v'$ whose
+conversion is exactly $tau'_f$, rather than merely a subtype of it.
+
+The individual ending rules do not require
+$#pnolft($Alpha$, $v'$)$. The simulation chooses a sequence that first ends
+the scheduled components inside the source value. Retarget completeness then
+produces an all-live witness under the killed context. Since no lifetime of
+$Alpha$ is live in that context, all-live implies
+$#pnolft($Alpha$, $v'$)$. This is a derived property of the witness chosen by
+the proof, not an operational side condition.
+
+The global subtype premise asserting that the source environment subtypes
+every $Omega'$ satisfying
+$#jend($Alpha$, $Omega_l."toBC"$, $Omega'$)$ is not
 needed as a separate induction invariant if retarget completeness is invoked
 locally from `all_endable` and the VML typing clauses. It may still be useful
 as a derived summary lemma.
@@ -649,7 +674,8 @@ to the relaxed dead context by BC subtyping monotonicity.
 
 Reserved loans and borrows occur in the paper grammar but are outside the
 BC-convertible subset covered by the current Lean mechanization. Their
-recursive `no_lifetime_for` and `kill` clauses are included for completeness;
+recursive `no_lifetime_for` and lifetime-ending clauses are included for
+completeness;
 the simulation theorem never encounters them.
 
 For the VML ending rule, the source relation

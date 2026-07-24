@@ -8,7 +8,7 @@ import BorrowCheck.DocGen.ToTypst
 /-!
 # `bcdoc` executable
 
-Loads all inductives marked with `@[rules ...]`, renders the ones listed in
+Loads all judgements marked with `@[rules ...]`, renders the ones listed in
 `documentSections` (in that order, grouped into typst sections) to a typst document, and
 writes it to `documents/bc.typ` (relative to the current working directory, which the
 Makefile sets to `lean/`). Only depends on the BC and LLBC^α definitions, not the proofs.

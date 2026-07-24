@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.LLBCA.Subtyping
+import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -50,6 +51,12 @@ attribute [typst "jacopy"]    Copy
 attribute [typst "jevalop"]   EvalOp
 attribute [typst "jevalrv"]   EvalRv
 attribute [typst "jevalstmt"] EvalStmt
+attribute [typst "jreorg"]    DirectReorg
+attribute [typst "jreorgend"] DirectReorgEnd
+attribute [typst "jreorgend"] ReorgEnd
+attribute [typst "jsubenv"]   EnvSubtype
+attribute [typst "jend"]      Value.EndLifetimes
+attribute [typst "jend"]      Env.EndLifetimes
 attribute [typst "javsubtype"] Subtype
 attribute [typst "jcompat"]    Compat
 attribute [typst "jalllive"]   Value.AllLive
@@ -68,5 +75,8 @@ attribute [typst "fsetunion"]   Union.union
 attribute [typst "fsetinsert"]  Insert.insert
 attribute [typst "vmoveable"]   Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
+attribute [typst "pretgtfixed"] RetargetFixedLft
+attribute [typst "pnolft"]      Value.noLifetimeFor
+attribute [typst "pnolft"]      Env.noLifetimeFor
 
 end BorrowCheck.LLBCA
