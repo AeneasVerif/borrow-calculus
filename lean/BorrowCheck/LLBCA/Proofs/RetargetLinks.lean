@@ -361,6 +361,109 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
       exact ⟨.loan :: Q', β', τ'_s, τ'_f,
         Read.shrLoan rfl rfl hr', hle', heq', hfuture'⟩
 
+theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Γ Λ v v')
+    {Q : BC.PathElems} {ℓ : LoanId} {α : Lifetime}
+    {v_inner : Value}
+    (hread : Read v Q (.shrLoan ℓ α v_inner)) :
+    ∃ Q' β v'_inner,
+      Read v' Q' (.shrLoan ℓ β v'_inner) ∧
+      BC.LftLe Γ α β ∧
+      ∃ Λ', Subtype Γ Λ' v_inner v'_inner := by
+  induction hsub generalizing Q α v_inner with
+  | refl hv =>
+      subst hv
+      exact ⟨Q, α, v_inner, hread, BC.LftLe.refl rfl,
+        Λ, Subtype.refl rfl⟩
+  | mutBorrow hv hv' hle hp hcur ih =>
+      subst hv; subst hv'
+      cases hread with
+      | derefMutBorrow _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hr
+          exact ⟨.deref :: Q', β', u',
+            Read.derefMutBorrow rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | shrBorrow hv hv' hle hss =>
+      subst hv; subst hv'
+      cases hread <;> simp_all
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      subst hv; subst hv'
+      cases hread <;> simp_all
+  | virtualMutLoan hv hv' hle hs hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | virtualMutLoan _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hr
+          exact ⟨.loan :: Q', β', u',
+            Read.virtualMutLoan rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | shrLoan hv hv' hle hinner ih =>
+      subst hv; subst hv'
+      cases hread with
+      | base hQ he =>
+          subst hQ
+          injection he with hℓ hα hu
+          subst_vars
+          exact ⟨[], _, _, Read.base rfl rfl, hle, _, hinner⟩
+      | shrLoan _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hr
+          exact ⟨.loan :: Q', β', u',
+            Read.shrLoan rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | box hv hv' hinner ih =>
+      subst hv; subst hv'
+      cases hread with
+      | derefBox _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hr
+          exact ⟨.deref :: Q', β', u',
+            Read.derefBox rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hv'
+      cases hread with
+      | fieldFst _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih₁ hr
+          exact ⟨.fst :: Q', β', u',
+            Read.fieldFst rfl rfl hr', hle', Λ', hs'⟩
+      | fieldSnd _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih₂ hr
+          exact ⟨.snd :: Q', β', u',
+            Read.fieldSnd rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | bot hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
+      exact ⟨.bot :: Q', β', u',
+        Read.bot rfl rfl hr', hle', Λ', hs'⟩
+  | botBotEmpty hv hv' hc =>
+      subst hv; subst hv'
+      cases hread <;> simp_all
+  | botBotValue hv hv' hc hinner hty ih =>
+      subst hv; subst hv'
+      cases hread with
+      | bot _ _ hr =>
+          simp_all
+          obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hr
+          exact ⟨.bot :: Q', β', u',
+            Read.bot rfl rfl hr', hle', Λ', hs'⟩
+      | _ => simp_all
+  | mutLoanRight hv hv' hinner hty ih =>
+      subst hv; subst hv'
+      obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
+      exact ⟨.loan :: Q', β', u',
+        Read.virtualMutLoan rfl rfl hr', hle', Λ', hs'⟩
+  | shrLoanRight hv hv' hfresh hinner ih =>
+      subst hv; subst hv'
+      obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
+      exact ⟨.loan :: Q', β', u',
+        Read.shrLoan rfl rfl hr', hle', Λ', hs'⟩
+
 theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} (hsub : Subtype Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α : Lifetime}

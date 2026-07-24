@@ -82,6 +82,63 @@ theorem NoVirtualRead.split {v₀ v₂ : Value} {Q₀ Q₁ : BC.PathElems}
           obtain ⟨v₁, h₀, h₁⟩ := ih hr
           exact ⟨v₁, NoVirtualRead.fieldSnd hv rfl h₀, h₁⟩
 
+theorem NoVirtualRead.write_subtype {Γ : LftCtx} {Λ : Finset LoanId}
+    {v₀ v_a v_l out : Value} {Pi : BC.PathElems}
+    {ℓ : LoanId} {α : Lifetime}
+    (hread : NoVirtualRead v₀ Pi v_a)
+    (hwrite : Write v₀ Pi (.shrLoan ℓ α v_l) out)
+    (hsub : Subtype Γ Λ v_a v_l)
+    (hvalid : v₀.loanSet ⊆ Λ)
+    (hfresh : ℓ ∉ Λ)
+    (hfreshValue : ℓ ∉ v_l.loanSet)
+    (hnoBot : BC.PathElem.bot ∉ Pi) :
+    Subtype Γ Λ v₀ out := by
+  induction hread generalizing out Λ v_l <;>
+    cases hwrite <;>
+    simp_all
+  · exact .shrLoanRight rfl rfl hfresh
+      (hsub.insert_fresh hfreshValue)
+  · apply Subtype.box rfl rfl
+    apply ‹∀ {Λ : Finset LoanId} {v_l out : Value}, _› <;> assumption
+  · apply Subtype.mutBorrow rfl rfl (BC.LftLe.refl rfl)
+      (BC.Subtype.refl rfl)
+    apply ‹∀ {Λ : Finset LoanId} {v_l out : Value}, _›
+    · assumption
+    · assumption
+    · intro k hk
+      exact hvalid (Finset.mem_insert_of_mem hk)
+    · assumption
+    · assumption
+  · apply Subtype.shrLoan rfl rfl (BC.LftLe.refl rfl)
+    apply ‹∀ {Λ : Finset LoanId} {v_l out : Value}, _›
+    · assumption
+    · assumption
+    · intro k hk
+      exact hvalid (Finset.mem_insert_of_mem hk)
+    · assumption
+    · assumption
+  · apply Subtype.pair rfl rfl
+    · apply ‹∀ {Λ : Finset LoanId} {v_l out : Value}, _›
+      · assumption
+      · assumption
+      · intro k hk
+        exact hvalid (Finset.mem_union_left _ hk)
+      · assumption
+      · assumption
+    · exact Subtype.refl rfl
+  · apply Subtype.pair rfl rfl
+    · exact Subtype.refl rfl
+    · rw [Finset.union_eq_left.mpr (by
+        intro k hk
+        exact hvalid (Finset.mem_union_left _ hk))]
+      apply ‹∀ {Λ : Finset LoanId} {v_l out : Value}, _›
+      · assumption
+      · assumption
+      · intro k hk
+        exact hvalid (Finset.mem_union_right _ hk)
+      · assumption
+      · assumption
+
 theorem placeEval_noVirtualRead {Ω : Env} {π π' : BC.Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Ω π v P k v' π') :
@@ -191,6 +248,66 @@ theorem BC.Path.IsPrefix.antisymm {π π' : BC.Path}
     hQ.eq_of_length_le hQ'.length_le
   subst Q'
   rfl
+
+theorem sharedWrite_sharedLoan_target {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v₀ out : Value}
+    (hlook : Ω.lookup i = some v₀)
+    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    {ρ : BC.Path} {k : LoanId} {α : Lifetime} {u : Value}
+    (hread : EnvRead Ω ρ (.shrLoan k α u)) :
+    ∃ (ρ' : BC.Path) (β : Lifetime) (u' : Value) (Λ' : Finset LoanId),
+      EnvRead (Ω.update i out) ρ' (.shrLoan k β u') ∧
+      BC.LftLe Γ α β ∧
+      Subtype Γ Λ' u u' := by
+  obtain ⟨j, Q⟩ := ρ
+  by_cases hj : j = i
+  · subst j
+    cases hread with
+    | base hlook' hr =>
+        rw [hlook] at hlook'
+        injection hlook' with hroot
+        subst hroot
+        obtain ⟨Q', β, u', hr', hβ, Λ', hs⟩ :=
+          hsub.sharedLoanTarget hr
+        exact ⟨⟨i, Q'⟩, β, u', Λ',
+          EnvRead.base (Env.lookup_update_self hlook) hr',
+          hβ, hs⟩
+  · cases hread with
+    | base hlook' hr =>
+        exact ⟨⟨j, Q⟩, α, u, Ω.loanSet,
+          EnvRead.base
+            (by rw [Env.lookup_update_ne (fun heq => hj heq.symm)]; exact hlook')
+            hr,
+          BC.LftLe.refl rfl, Subtype.refl rfl⟩
+
+theorem sharedWrite_sharedBorrow_origin {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v₀ out : Value}
+    (hlook : Ω.lookup i = some v₀)
+    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    {ρ : BC.Path} {k : LoanId} {P : Projs}
+    {β : Lifetime} {τ_b : BC.Value}
+    (hread : EnvRead (Ω.update i out) ρ (.shrBorrow k P β τ_b)) :
+    ∃ (ρ₀ : BC.Path) (α : Lifetime) (τ₀ : BC.Value),
+      EnvRead Ω ρ₀ (.shrBorrow k P α τ₀) ∧
+      BC.LftLe Γ β α ∧
+      BC.SharedSubtype Γ τ₀ τ_b := by
+  obtain ⟨j, Q⟩ := ρ
+  by_cases hj : j = i
+  · subst j
+    cases hread with
+    | base hlook' hr =>
+        rw [Env.lookup_update_self hlook] at hlook'
+        injection hlook' with hroot
+        subst hroot
+        obtain ⟨Q₀, α, τ₀, hr₀, hβ, hss⟩ :=
+          hsub.sharedBorrowOrigin hr
+        exact ⟨⟨i, Q₀⟩, α, τ₀, EnvRead.base hlook hr₀,
+          hβ, hss⟩
+  · cases hread with
+    | base hlook' hr =>
+        rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
+        exact ⟨⟨j, Q⟩, β, τ_b, EnvRead.base hlook' hr,
+          BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
 
 theorem relatedMutb.transport {Γ : LftCtx}
     {α_s α α' β β' : Lifetime}
