@@ -17,8 +17,8 @@ To define what it means to end a set of lifetimes, we need several auxiliary def
 
 *Definition ($#box[#raw("is_borrow_for")]$):* $#pisborrowfor($Alpha$, $tau$)$ holds when $tau$ is a borrow whose lifetime belongs to the set $Alpha$:
 $
-&#pisborrowfor($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = alpha in A \
-&#pisborrowfor($Alpha$, $#tshrb($alpha$, $tau$)$) = alpha in A \
+&#pisborrowfor($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = alpha in Alpha \
+&#pisborrowfor($Alpha$, $#tshrb($alpha$, $tau$)$) = alpha in Alpha \
 &#pisborrowfor($Alpha$, $\_$) = #kw("false")
 $
 
@@ -28,7 +28,7 @@ $
 #pisendlftgroup($Gamma$, $Alpha$) &::= \
 & Alpha subset.eq Gamma and \
 & (forall alpha in Alpha, not #lfrozen($alpha$)) and \
-& (forall alpha in A, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in A)
+&(forall alpha in Alpha, forall beta, Gamma tack.r beta <= alpha arrow.r.double (Gamma tack.r #ldead($beta$)) or beta in Alpha)
 $
 
 *Definition ($#box[#raw("end")]$ on types):*
@@ -37,15 +37,19 @@ $
 &#vend($Alpha$, $tau_"lit"$) = tau_"lit" \
 &#vend($Alpha$, $(tau_0, tau_1)$) = (#vend($Alpha$, $tau_0$), #vend($Alpha$, $tau_1$)) \
 &#vend($Alpha$, $#tbox($tau$)$) = #tbox($(#vend($Alpha$, $tau$))$) \
-&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tbot($#tmutb($alpha$, $tau_p$, $tau_c$)$) &quad quad &"if" alpha in A \
-&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tmutb($alpha$, $#vend($Alpha$, $tau_p$)$, $#vend($Alpha$, $tau_c$)$) &quad quad &"if" alpha in.not A \
-&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tbot($#tshrb($alpha$, $tau$)$) &quad quad &"if" alpha in A \
-&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tshrb($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A \
-&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in A \
-&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #tmutl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A \
-&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in A \
-&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #tshrl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not A
+&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tbot($#tmutb($alpha$, $tau_p$, $tau_c$)$) &quad quad &"if" alpha in Alpha \
+&#vend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = #tmutb($alpha$, $#vend($Alpha$, $tau_p$)$, $#vend($Alpha$, $tau_c$)$) &quad quad &"if" alpha in.not Alpha \
+&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tbot($#tshrb($alpha$, $tau$)$) &quad quad &"if" alpha in Alpha \
+&#vend($Alpha$, $#tshrb($alpha$, $tau$)$) = #tshrb($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not Alpha \
+&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in Alpha \
+&#vend($Alpha$, $#tmutl($alpha$, $tau$)$) = #tmutl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not Alpha \
+&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #vend($Alpha$, $tau$) &quad quad &"if" alpha in Alpha \
+&#vend($Alpha$, $#tshrl($alpha$, $tau$)$) = #tshrl($alpha$, $#vend($Alpha$, $tau$)$) &quad quad &"if" alpha in.not Alpha \
+&#vend($Alpha$, $#tbot($tau$)$) = #tbot($tau$)
 $
+
+The types into the bottom annotations are used only for the layout information:
+we do not dive recursively into bottom to end lifetimes.
 
 We lift $#box[#raw("end")]$ to environments: $#eend($Alpha$, $Omega$)$ applies $#box[#raw("end")]$ to the type of every binding of $Omega$.
 
@@ -54,8 +58,8 @@ $#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
-&alpha in A arrow.r.double \
-&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi$, $#tshrb($alpha$, $tau_s$)$)) \
+&alpha in Alpha arrow.r.double \
+&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta$, $tau_s$)$)) \
 &or ((Gamma union #ldeadset($Alpha$)) tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #stbot)
 $
 
@@ -120,4 +124,3 @@ The reorganization rules are:
 #todo[
   Something to consider: if $Gamma$ is (semantically) equivalent to $Gamma'$: reorg rule that swaps Gamma for Gamma'?
 ]
-
