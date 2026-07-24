@@ -2437,7 +2437,6 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hlink_l : v_l.VmlLinked Γ)
     (hvml_l : v_l.VmlTyped Γ)
     (hmut_l : v_l.MutLoanLinked Γ)
-    (hlinked_l : v_l.SharedBorrowLinked Γ Ω)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : BC.PathElem.bot ∉ π.projs)

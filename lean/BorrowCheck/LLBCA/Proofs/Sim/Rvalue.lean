@@ -296,7 +296,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨hwf', hlink', hvml'⟩ :=
     sharedLoan_write_preserves hwf hlink hvml hpl hto_v
       (hwf.lftWf.live_of_ge hβ hαβ) hsub_value hto_l
-      hal_value hwt_l hlink_l hvml_l hmut_l hlinked_l hfreshΩ hfreshValue
+      hal_value hwt_l hlink_l hvml_l hmut_l hfreshΩ hfreshValue
       hacc.bot_not_mem hwl
   refine ⟨?_, ?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩
   · have hread_l := hwl.read_written.append

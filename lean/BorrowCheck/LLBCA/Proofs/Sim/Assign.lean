@@ -1308,11 +1308,9 @@ theorem MutRead.write_new {w old new out : Value} {P : BC.PathElems}
 
 theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
     {w w' v x : Value} {i : Nat} {Pi : BC.PathElems}
-    {τ τ_v τ_h : BC.Value}
+    {τ τ_h : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
-    (hto : ToBC v τ_v)
-    (hshape : τ_h.shape = τ_v.shape)
     (hwrite : Write w Pi (.bot none τ_h) w')
     (h : SharedSubtypeVT Γ (Env.consAnon v (Ω.update i w')) x τ) :
     SharedSubtypeVT Γ Ω x τ := by
@@ -1515,7 +1513,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
       (by simp) (by simp)
       hEl hEb hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_l, π_out, β, v_l, v_out, hEl, hdisj, hle, hpe,
-      hsub.reloc_in_restore hlook hread_v hto hshape hwrite⟩
+      hsub.reloc_in_restore hlook hread_v hwrite⟩
 
 /-- Exact conversion preserves assignability. -/
 theorem toBC_isAssignable {v : Value} {τ : BC.Value} (h : ToBC v τ) :
