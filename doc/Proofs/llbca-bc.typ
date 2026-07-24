@@ -315,6 +315,42 @@ $
   &quad and #panon_droppable($Gamma$, $Omega$).
 $
 
+*Theorem (virtual mutable-loan wrapper retargeting).* Assume
+$Gamma tack.r alpha <= beta$ and:
+
+$
+  quad Gamma."kill"(beta) tack.r tau_f <= tau'_f
+  quad Gamma tack.r tau'_f.
+$
+
+Then:
+
+#let old-vml = avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)
+
+$
+  Gamma, Lambda tack.r
+    #old-vml
+    <=
+    #avvml(
+      $beta$, $beta$,
+      old-vml,
+      $tau'_f$, $tau'_f$
+    ).
+$
+
+Indeed, killing $beta$ also kills $alpha$. Therefore the inner VML, whose BC
+conversion is #tmutl($alpha$, $tau_f$), has type $tau'_f$ because the BC rule
+`Subtype-MutableLoan-Dead-Left` applies inside the `HasType` premise. The generalized
+`Subtype-MutableLoan-Right` rule then introduces the outer reflexive VML.
+
+This wrapper construction is required for completeness. A stronger claim
+that one can always evolve $tau_"&"$ to a shared type satisfying both target
+contracts is false: regular subtyping may introduce a live shared-loan
+wrapper, while reverse shared subtyping cannot remove that wrapper unless its
+lifetime is dead. The outer VML preserves old observations by
+`SharedSubtype-VirtualMutableLoan-Skip`, without changing the inner shared
+contract.
+
 *Theorem (retargeting to the future type while preserving the shared
 view).* Let $v$ be a value reachable in a well-formed environment. Assume:
 
@@ -348,10 +384,19 @@ the shared-view conclusion. It need not convert exactly to $tau_f$: concrete
 loans may remain in $v'$ and become subtypes of their future types after
 $alpha$ is killed.
 
+For an existing VML, the witness may be a reflexive outer VML containing the
+old VML. Killing the new current lifetime makes the old mutable-loan
+conversion typable by dead-left subtyping, while shared subtyping skips the
+outer wrapper and retains the old shared observation.
+
 The lifetime $alpha$ is the current mutable-loan lifetime whose death exposes
 the future type. The regular typing and promise-to-shared premise remain under
 $Gamma$; the shared-to-future premises and the resulting shared view are
 checked under $Gamma."kill"(alpha)$.
+
+The killed context in the future-typing conclusion is necessary. In the VML
+wrapper case, $v'$ converts to a mutable-loan type whose dead-left elimination
+is available only after killing the wrapper's current lifetime.
 
 /*
 
