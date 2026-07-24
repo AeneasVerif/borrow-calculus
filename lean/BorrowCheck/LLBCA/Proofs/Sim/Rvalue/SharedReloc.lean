@@ -270,6 +270,25 @@ theorem pathElems_disjoint_append_left (pre : BC.PathElems)
   | cons e pre ih =>
       simpa using pathElems_disjoint_cons ih
 
+theorem pathElems_disjoint_of_append_left (pre : BC.PathElems)
+    {Q Q' : BC.PathElems}
+    (h : BC.PathElems.Disjoint (pre ++ Q) (pre ++ Q')) :
+    BC.PathElems.Disjoint Q Q' := by
+  constructor
+  · intro hp
+    obtain ⟨S, rfl⟩ := hp
+    exact h.1 ⟨S, by simp [List.append_assoc]⟩
+  · intro hp
+    obtain ⟨S, rfl⟩ := hp
+    exact h.2 ⟨S, by simp [List.append_assoc]⟩
+
+theorem pathElems_disjoint_tail {e : BC.PathElem}
+    {Q Q' : BC.PathElems}
+    (h : BC.PathElems.Disjoint (e :: Q) (e :: Q')) :
+    BC.PathElems.Disjoint Q Q' :=
+  ⟨fun hp => h.1 (List.cons_prefix_cons.mpr ⟨rfl, hp⟩),
+   fun hp => h.2 (List.cons_prefix_cons.mpr ⟨rfl, hp⟩)⟩
+
 inductive RelatedMutbReads (Γ : LftCtx) (v : Value) (ℓ : LoanId) : Prop where
   | intro : ∀ (Q_l Q_b : BC.PathElems) (α_s α β : Lifetime)
       (τ_s τ_f τ_p τ_c : BC.Value) (v_c : Value),
@@ -304,7 +323,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
       subst hv
       exact ⟨Q_l, Q_b, α_s, α, β, τ_s, τ_f, τ_p, τ_c, v_c,
         hloan, hborrow, hto_c, hdisj, hrel⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+  | @mutBorrow Λ₀ v₀ v₁ k₀ α₀ β₀ τ_p τ'_p v_c v'_c
+      hv hv' hle hp hcur ih =>
       subst hv; subst hv'
       cases hloan with
       | derefMutBorrow _ _ hloan =>
@@ -335,7 +355,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hborrow <;> simp_all
-  | virtualMutLoan hv hv' hle hs hinner hty ih =>
+  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α₀ β₀ τ₀ τ'₀
+      hv hv' hle hs hinner hty ih =>
       subst hv; subst hv'
       cases hloan with
       | virtualMutLoan _ _ hloan =>
@@ -357,7 +378,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | @shrLoan Λ₀ v₀ v₁ v_inner v'_inner k₀ α₀ β₀
+      hv hv' hle hinner ih =>
       subst hv; subst hv'
       cases hloan with
       | shrLoan _ _ hloan =>
@@ -379,7 +401,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | @box Λ₀ v₀ v₁ v_inner v'_inner hv hv' hinner ih =>
       subst hv; subst hv'
       cases hloan with
       | derefBox _ _ hloan =>
@@ -401,7 +423,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | @pair Λ₀ v₀ v₁ v₁_src v₂_src v'₁ v'₂
+      hv hv' h₁ h₂ ih₁ ih₂ =>
       subst hv; subst hv'
       cases hloan with
       | fieldFst _ _ hloan =>
@@ -469,7 +492,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | bot hv hv' hinner hty ih =>
+  | @bot Λ₀ v₀ v₁ v_inner v'_inner τ₀ hv hv' hinner hty ih =>
       subst hv; subst hv'
       obtain ⟨Q'_l, Q'_b, α'_s, α', β',
           τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
@@ -484,7 +507,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hloan <;> simp_all
-  | botBotValue hv hv' hc hinner hty ih =>
+  | @botBotValue Λ₀ v₀ v₁ v_inner w_inner τ₀ τ_b
+      hv hv' hc hinner hty ih =>
       subst hv; subst hv'
       cases hloan with
       | bot _ _ hloan =>
@@ -505,7 +529,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | mutLoanRight hv hv' hinner hty ih =>
+  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α₀ τ₀
+      hv hv' hinner hty ih =>
       subst hv; subst hv'
       obtain ⟨Q'_l, Q'_b, α'_s, α', β',
           τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
@@ -519,7 +544,8 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
         Read.virtualMutLoan rfl rfl hloan',
         Read.virtualMutLoan rfl rfl hborrow',
         hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | @shrLoanRight Λ₀ v₀ v₁ v_inner v'_inner k₀ α₀
+      hv hv' hfresh hinner ih =>
       subst hv; subst hv'
       obtain ⟨Q'_l, Q'_b, α'_s, α', β',
           τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
@@ -532,6 +558,284 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
         α'_s, α', β', τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
         Read.shrLoan rfl rfl hloan', Read.shrLoan rfl rfl hborrow',
         hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
+
+def Value.SharedSeparated (v : Value) : Prop :=
+  ∀ {Q_l Q_b : BC.PathElems} {ℓ : LoanId}
+    {α β : Lifetime} {v_l : Value} {P : Projs} {τ_b : BC.Value},
+    Read v Q_l (.shrLoan ℓ α v_l) →
+    Read v Q_b (.shrBorrow ℓ P β τ_b) →
+    BC.PathElems.Disjoint Q_l Q_b
+
+def Value.SharedBorrowIdsIn (Λ : Finset LoanId) (v : Value) : Prop :=
+  ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
+    {α : Lifetime} {τ : BC.Value},
+    Read v Q (.shrBorrow ℓ P α τ) →
+    ℓ ∈ Λ
+
+set_option maxHeartbeats 5000000 in
+theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Γ Λ v v')
+    (hsep : v.SharedSeparated)
+    (hids : v.SharedBorrowIdsIn Λ) :
+    v'.SharedSeparated := by
+  induction hsub with
+  | refl hv =>
+      subst hv
+      exact hsep
+  | @mutBorrow Λ₀ v₀ v₁ k₀ α₀ β₀ τ_p τ'_p v_c v'_c
+      hv hv' hle hp hcur ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep_c : v_c.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.derefMutBorrow rfl rfl hA)
+            (Read.derefMutBorrow rfl rfl hB))
+      have hids_c : v_c.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.derefMutBorrow rfl rfl hA)
+      have hsep'_c : v'_c.SharedSeparated := ih hsep_c hids_c
+      intro Q_l Q_b k γ δ u P τ hloan hborrow
+      cases hloan with
+      | derefMutBorrow _ _ hloan =>
+          cases hborrow with
+          | derefMutBorrow _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_c hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | shrBorrow hv hv' hle hss =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated
+      intro Q_l Q_b k γ δ u R σ hloan
+      cases hloan <;> simp_all
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated
+      intro Q_l Q_b k γ δ u P σ hloan
+      cases hloan <;> simp_all
+  | @virtualMutLoan Λ₀ v₀ v₁ v_inner v'_inner α₀ β₀ τ₀ τ'₀
+      hv hv' hle hs hinner hty ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep_inner : v_inner.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.virtualMutLoan rfl rfl hA)
+            (Read.virtualMutLoan rfl rfl hB))
+      have hids_inner : v_inner.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.virtualMutLoan rfl rfl hA)
+      have hsep'_inner : v'_inner.SharedSeparated :=
+        ih hsep_inner hids_inner
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | virtualMutLoan _ _ hloan =>
+          cases hborrow with
+          | virtualMutLoan _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @shrLoan Λ₀ v₀ v₁ v_inner v'_inner k₀ α₀ β₀
+      hv hv' hle hinner ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep_inner : v_inner.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.shrLoan rfl rfl hA)
+            (Read.shrLoan rfl rfl hB))
+      have hids_inner : v_inner.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.shrLoan rfl rfl hA)
+      have hsep'_inner : v'_inner.SharedSeparated :=
+        ih hsep_inner hids_inner
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | base hQ he =>
+          subst hQ
+          cases hborrow with
+          | shrLoan _ _ hborrow =>
+              simp_all
+              obtain ⟨Q₀, β, τ₀, hborrow₀, hβ, hss⟩ :=
+                hinner.sharedBorrowOrigin hborrow
+              have hd := hsep (Read.base rfl rfl)
+                (Read.shrLoan rfl rfl hborrow₀)
+              exact (hd.1 List.nil_prefix).elim
+          | _ => simp_all
+      | shrLoan _ _ hloan =>
+          cases hborrow with
+          | shrLoan _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @box Λ₀ v₀ v₁ v_inner v'_inner hv hv' hinner ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep_inner : v_inner.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.derefBox rfl rfl hA)
+            (Read.derefBox rfl rfl hB))
+      have hids_inner : v_inner.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.derefBox rfl rfl hA)
+      have hsep'_inner : v'_inner.SharedSeparated :=
+        ih hsep_inner hids_inner
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | derefBox _ _ hloan =>
+          cases hborrow with
+          | derefBox _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @pair Λ₀ v₀ v₁ v₁_src v₂_src v'₁ v'₂
+      hv hv' h₁ h₂ ih₁ ih₂ =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep₁ : v₁_src.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.fieldFst rfl rfl hA)
+            (Read.fieldFst rfl rfl hB))
+      have hids₁ : v₁_src.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.fieldFst rfl rfl hA)
+      have hsep'₁ : v'₁.SharedSeparated := ih₁ hsep₁ hids₁
+      have hsep₂ : v₂_src.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.fieldSnd rfl rfl hA)
+            (Read.fieldSnd rfl rfl hB))
+      have hids₂ : v₂_src.SharedBorrowIdsIn (Λ₀ ∪ v'₁.loanSet) := by
+        intro A k P γ σ hA
+        exact Finset.mem_union_left _ (hids (Read.fieldSnd rfl rfl hA))
+      have hsep'₂ : v'₂.SharedSeparated := ih₂ hsep₂ hids₂
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | fieldFst _ _ hloan =>
+          cases hborrow with
+          | fieldFst _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'₁ hloan hborrow)
+          | fieldSnd _ _ hborrow =>
+              simp_all [BC.PathElems.Disjoint]
+          | _ => simp_all
+      | fieldSnd _ _ hloan =>
+          cases hborrow with
+          | fieldFst _ _ hborrow =>
+              simp_all [BC.PathElems.Disjoint]
+          | fieldSnd _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'₂ hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @bot Λ₀ v₀ v₁ v_inner v'_inner τ₀ hv hv' hinner hty ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep'_inner : v'_inner.SharedSeparated := ih hsep hids
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | bot _ _ hloan =>
+          cases hborrow with
+          | bot _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | botBotEmpty hv hv' hc =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated
+      intro Q_l Q_b k γ δ u P σ hloan
+      cases hloan <;> simp_all
+  | @botBotValue Λ₀ v₀ v₁ v_inner w_inner τ₀ τ_b
+      hv hv' hc hinner hty ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep_inner : v_inner.SharedSeparated := by
+        intro A B k γ δ u P σ hA hB
+        exact pathElems_disjoint_tail
+          (hsep (Read.bot rfl rfl hA) (Read.bot rfl rfl hB))
+      have hids_inner : v_inner.SharedBorrowIdsIn Λ₀ := by
+        intro A k P γ σ hA
+        exact hids (Read.bot rfl rfl hA)
+      have hsep'_inner : w_inner.SharedSeparated :=
+        ih hsep_inner hids_inner
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | bot _ _ hloan =>
+          cases hborrow with
+          | bot _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @mutLoanRight Λ₀ v₀ v₁ v_inner v'_inner α₀ τ₀
+      hv hv' hinner hty ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hsep'_inner : v'_inner.SharedSeparated := ih hsep hids
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | virtualMutLoan _ _ hloan =>
+          cases hborrow with
+          | virtualMutLoan _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
+  | @shrLoanRight Λ₀ v₀ v₁ v_inner v'_inner k₀ α₀
+      hv hv' hfresh hinner ih =>
+      subst hv
+      subst hv'
+      unfold Value.SharedSeparated at hsep ⊢
+      unfold Value.SharedBorrowIdsIn at hids
+      have hids_insert : v₀.SharedBorrowIdsIn (insert k₀ Λ₀) := by
+        intro A k P γ σ hA
+        exact Finset.mem_insert_of_mem (hids hA)
+      have hsep'_inner : v'_inner.SharedSeparated :=
+        ih hsep hids_insert
+      intro Q_l Q_b k γ δ u P σ hloan hborrow
+      cases hloan with
+      | base hQ he =>
+          subst hQ
+          cases hborrow with
+          | shrLoan _ _ hborrow =>
+              simp_all
+              obtain ⟨Q₀, β, τ₀, hborrow₀, hβ, hss⟩ :=
+                hinner.sharedBorrowOrigin hborrow
+              exact (hfresh (hids hborrow₀)).elim
+          | _ => simp_all
+      | shrLoan _ _ hloan =>
+          cases hborrow with
+          | shrLoan _ _ hborrow =>
+              simp_all
+              exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
+          | _ => simp_all
+      | _ => simp_all
 
 theorem Env.AnonDroppable.write_place_noShrDeref {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v nv : Value} {π : BC.Path}
@@ -1267,6 +1571,34 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
             Value.AllLive.write hal₀ hwrite ⟨hα, hal_l⟩
           have hall' : Env.AllLive Γ (Ω.update i out) :=
             update_forall hbmem hwf.allLive hal'
+          have hsep_a : v_a.SharedSeparated := by
+            intro Q_l Q_b k γ δ u P σ hloan hborrow
+            have hread_l_old : EnvRead Ω ⟨i, Pi ++ Q_l⟩
+                (.shrLoan k γ u) :=
+              EnvRead.base hlook (hread_a.toRead.append hloan)
+            have hread_b_old : EnvRead Ω ⟨i, Pi ++ Q_b⟩
+                (.shrBorrow k P δ σ) :=
+              EnvRead.base hlook (hread_a.toRead.append hborrow)
+            obtain ⟨ρ_l, ρ', β, u_l, u', hread_l, hdisj,
+                hβ, hpe_l, hrel_l⟩ :=
+              hwf.sbToSl hread_b_old
+            have hpath := hwf.slUnique hread_l hread_l_old
+            rw [← hpath] at hdisj
+            exact pathElems_disjoint_of_append_left Pi
+              ⟨fun hp => hdisj.1 ⟨rfl, hp⟩,
+               fun hp => hdisj.2 ⟨rfl, hp⟩⟩
+          have hids_a : v_a.SharedBorrowIdsIn Ω.loanSet := by
+            intro Q k P γ σ hborrow
+            have hread_b_old : EnvRead Ω ⟨i, Pi ++ Q⟩
+                (.shrBorrow k P γ σ) :=
+              EnvRead.base hlook (hread_a.toRead.append hborrow)
+            obtain ⟨ρ_l, ρ', β, u_l, u', hread_l, hdisj,
+                hβ, hpe_l, hrel_l⟩ :=
+              hwf.sbToSl hread_b_old
+            exact hread_l.loanSet_subset
+              (by simp [Value.loanSet, Value.loans])
+          have hsep_l : v_l.SharedSeparated :=
+            hsub.sharedSeparated hsep_a hids_a
           subst hΩ
           refine ⟨{
             lftWf := hwf.lftWf
