@@ -4,7 +4,7 @@
 
 #let llbca = $"LLBC"^alpha$
 #let avml(l, a_s, a, t_s, t_f) = $#kw("ML") #l thin #a_s thin #a thin #t_s thin #t_f$
-#let avvml(a, v, t) = $#kw("VML") #a thin #v thin #t$
+#let avvml(a_s, a, v, t_s, t_f) = $#kw("VML") #a_s thin #a thin #v thin #t_s thin #t_f$
 #let avmb(l, a, tp, vc) = $#kw("MB") #l thin #a thin (#tp | #vc)$
 #let avrl(l, v) = $#kw("RL") #l thin #v$
 #let avrb(l) = $#kw("RB") #l$
@@ -21,7 +21,7 @@
 #let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy") (#v) = #v2$
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
-Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha$, $v$, $tau$)$) for the same reason (we sometimes want to type a value as a mutable loan).
+Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$) for the same reason (we sometimes want to type a value as a mutable loan).
 
 *Values:*
 $
@@ -31,7 +31,7 @@ $
     & (#ov($v$)) && "tuple" \
     & #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$) && "mutable loan" \
     & #avmb($ell$, $alpha$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
-    & #avvml($alpha$, $v$, $tau$) && "\"virtual\" mutable loan" \
+    & #avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$) && "\"virtual\" mutable loan" \
     & #avsl($ell$, $alpha$, $v$) && "shared loan" \
     & #avsb($ell$, $p$, $alpha$, $tau$) && "shared borrow (p is a list of projection elements)" \
     & #avrl($ell$, $v$) && "reserved loan" \
@@ -93,7 +93,7 @@ $arrow.b_"bot"$.
     $ #nrule(
       name: [Read-VirtualMutableLoan],
       $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($(#avvml($alpha$, $v$, $tau$))$, $#ploan :: Pi$, $v'$)$,
+      $#jreadty($(#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$))$, $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-VirtualBottom],
@@ -150,7 +150,7 @@ $arrow.b_"bot"$.
     $ #nrule(
       name: [Write-VirtualMutableLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#avvml($alpha$, $v$, $tau$))$, $#ploan :: Pi$, $v_n$, $#avvml($alpha$, $v'$, $tau$)$)$,
+      $#jwritety($(#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$))$, $#ploan :: Pi$, $v_n$, $#avvml($alpha_"&"$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [Write-VirtualBottom],
@@ -226,7 +226,7 @@ For this reason, the judgement that evaluates projections over a value are param
     $ #nrule(
       name: [PlaceProj-Enter-VirtualMutableLoan],
       $#jplaceval($Omega$, $pi pconcat [ploan]$, $v$, $P$, $#kimmut$, $v'$, $pi'$)$,
-      $#jplaceval($Omega$, $pi$, $(#avvml($alpha$, $v$, $tau$))$, $P$,
+      $#jplaceval($Omega$, $pi$, $(#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$))$, $P$,
         $#kimmut$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
@@ -281,7 +281,7 @@ For this reason, the judgement that evaluates projections over a value are param
     ) $,
     $ #nrule(
       name: [ToBc-VirtualMutLoan],
-      $#jtobc($#avvml($alpha$, $v$, $tau$)$, $#tmutl($alpha$, $tau$)$)$,
+      $#jtobc($#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$, $#tmutl($alpha$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-SharedLoan],
@@ -378,22 +378,25 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
-      $Gamma tack.r alpha <= beta
+      $Gamma tack.r alpha_"&" <= beta
         quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau ssubtype tau'$,
-      $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$,
+          tack.r tau_"&" ssubtype tau'$,
+      $#jshared_type($Gamma$, $Omega$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
         $#tmutl($beta$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$)
-        quad Gamma tack.r tau ssubtype tau'$,
-      $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $tau'$)$,
+      $Gamma tack.r #ldead($alpha_"&"$)
+        quad Gamma tack.r tau_"&" ssubtype tau'$,
+      $#jshared_type($Gamma$, $Omega$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Skip],
       $#jshared_type($Gamma$, $Omega$, $v$, $tau'$)$,
-      $#jshared_type($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $tau'$)$,
+      $#jshared_type($Gamma$, $Omega$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
@@ -618,9 +621,21 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
-      $Gamma, Lambda tack.r v <= v' quad (Gamma without {beta}) union {#ldead($beta$)} tack.r v' <= tau'$,
-      $Gamma, Lambda tack.r #avvml($alpha$, $v$, $tau$) <= #avvml($beta$, $v'$, $tau'$)$,
+      $Gamma tack.r alpha <= beta
+        quad (Gamma without {alpha_"&"}) union {#ldead($alpha_"&"$)}
+          tack.r tau_"&" ⊑^"&" tau'_"&"$,
+      $(Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau'_"&" <= tau'_f
+        quad (Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau'_"&" ssubtype tau'_f$,
+      $(Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau_f <= tau'_f
+        quad Gamma, Lambda tack.r v <= v'$,
+      $(Gamma without {beta}) union {#ldead($beta$)}
+        tack.r v' <= tau'_f$,
+      $Gamma, Lambda tack.r
+        #avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)
+        <= #avvml($alpha_"&"$, $beta$, $v'$, $tau'_"&"$, $tau'_f$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
@@ -667,8 +682,15 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
       $Gamma, Lambda tack.r v <= v'$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r v' <= tau$,
-      $Gamma, Lambda tack.r v <= #avvml($alpha$, $v'$, $tau$)$,
+      $Gamma tack.r alpha_"&" <= alpha$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)}
+          tack.r tau_"&" <= tau_f
+        quad (Gamma without {alpha}) union {#ldead($alpha$)}
+          tack.r tau_"&" ssubtype tau_f$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)}
+        tack.r v' <= tau_f$,
+      $Gamma, Lambda tack.r v
+        <= #avvml($alpha_"&"$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
@@ -775,7 +797,8 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     $ #nrule(
       name: [Copy-VirtualMutableLoan-Skip],
       $#jacopy($Gamma$, $Omega$, $v$, $v'$)$,
-      $#jacopy($Gamma$, $Omega$, $#avvml($alpha$, $v$, $tau$)$, $v'$)$,
+      $#jacopy($Gamma$, $Omega$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-Bottom-Skip],
@@ -795,7 +818,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 *Definition ($#box[#raw("is_loan")]$):*
 $
 &#pisloan($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("true") \
-&#pisloan($#avvml($alpha$, $v$, $tau$)$) = #kw("true") \
+&#pisloan($#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $p$, $alpha$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
 $
@@ -822,7 +845,7 @@ $
 &#pmoveable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
 &#pmoveable($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("false") \
-&#pmoveable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
+&#pmoveable($#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$) = #kw("false") \
 &#pmoveable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
 
@@ -835,7 +858,7 @@ $
 &#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
 &#passignable($#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$) = #kw("false") \
-&#passignable($#avvml($alpha$, $v$, $tau$)$) = #kw("false") \
+&#passignable($#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$) = #kw("false") \
 &#passignable($#avsl($ell$, $p$, $alpha$)$) = #kw("false")
 $
 
@@ -1048,8 +1071,8 @@ ReorgEnd-SharedLoan:
   
 ReorgEnd-VirtualMutLoan:
   alpha in Alpha
-  |- Omega[pi] = VML ell alpha v
-  |- Omega[pi] <- bot(tau) = Omega'
+  |- Omega[pi] = VML alpha_& alpha v tau_& tau_f
+  |- Omega[pi] <- bot(tau_f) = Omega'
   =========
   Alpha^dead |- Omega arrow.r.triple^dead Omega'
 

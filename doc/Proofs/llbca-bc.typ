@@ -56,6 +56,7 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 #let pall_live_e(gamma, omega) = $#kw("AllLiveE") (#gamma, #omega)$
 #let pwell_typed(gamma, v) = $#kw("WellTyped") (#gamma, #v)$
 #let penv_wf(gamma, omega) = $#kw("EnvWf") (#gamma, #omega)$
+#let pvml_linked(gamma, omega) = $#kw("VmlLinked") (#gamma, #omega)$
 #let pvml_typed(gamma, omega) = $#kw("VmlTyped") (#gamma, #omega)$
 #let panon_droppable(gamma, omega) = $#kw("AnonDroppable") (#gamma, #omega)$
 #let psim_invariant(gamma, held, omega) = $#kw("SimInvariant") (#gamma, #held, #omega)$
@@ -123,9 +124,11 @@ $
   #pall_live_v($Gamma$, $#avmb($ell$, $alpha$, $tau_p$, $v_c$)$)
     &::= (Gamma tack.r alpha) and (Gamma tack.r tau_p)
       and #pall_live_v($Gamma$, $v_c$) \
-  #pall_live_v($Gamma$, $#avvml($alpha$, $v$, $tau$)$)
-    &::= (Gamma tack.r alpha) and #pall_live_v($Gamma$, $v$)
-      and (Gamma tack.r tau) \
+  #pall_live_v($Gamma$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    &::= (Gamma tack.r alpha_"&") and (Gamma tack.r alpha)
+      and #pall_live_v($Gamma$, $v$)
+      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \
   #pall_live_v($Gamma$, $#avsl($ell$, $alpha$, $v$)$)
     &::= (Gamma tack.r alpha) and #pall_live_v($Gamma$, $v$) \
   #pall_live_v($Gamma$, $#avsb($ell$, $P$, $alpha$, $tau$)$)
@@ -173,7 +176,8 @@ $
       #phas_type($Gamma$, $v_c$, $tau_c$)
       and #jcompat($tau_c$, $tau_p$)
       and #pwell_typed($Gamma$, $v_c$) \
-  #pwell_typed($Gamma$, $#avvml($alpha$, $v$, $tau$)$)
+  #pwell_typed($Gamma$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
     &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$, $#avsl($ell$, $alpha$, $v$)$)
     &::= #pwell_typed($Gamma$, $v$) \
@@ -266,14 +270,23 @@ $
       and #pshared_type($Gamma$, $Omega$, $v'$, $tau_b$)).
 $
 
-The two additional predicates used by the exact simulation invariant are:
+The three additional predicates used by the exact simulation invariant are:
 
 $
+  #pvml_linked($Gamma$, $Omega$)
+  &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
+    #jread($Omega$, $pi$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    arrow.r.double \
+  & quad (Gamma tack.r alpha_"&" <= alpha) \
+  & quad and (Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f) \
+  & quad and (Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f), \
   #pvml_typed($Gamma$, $Omega$)
-  &::= forall pi alpha v tau,
-    #jread($Omega$, $pi$, $#avvml($alpha$, $v$, $tau$)$)
+  &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
+    #jread($Omega$, $pi$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
     arrow.r.double
-    #phas_type($Gamma."kill"(alpha)$, $v$, $tau$), \
+    #phas_type($Gamma."kill"(alpha)$, $v$, $tau_f$), \
   #panon_droppable($Gamma$, $Omega$)
   &::= forall b v,
     (((b, v) in Omega."bindings") and b = #kw("anon"))
@@ -297,6 +310,7 @@ $#pcons_anon($v$, $Omega$)$ prepends the pair $(#kw("anon"), v)$.
 $
   #psim_invariant($Gamma$, $H$, $Omega$)
   &::= #penv_wf($Gamma$, $#pcons_anon_list($H$, $Omega$)$) \
+  &quad and #pvml_linked($Gamma$, $#pcons_anon_list($H$, $Omega$)$) \
   &quad and #pvml_typed($Gamma$, $#pcons_anon_list($H$, $Omega$)$) \
   &quad and #panon_droppable($Gamma$, $Omega$).
 $
@@ -306,6 +320,7 @@ view).* Let $v$ be a value reachable in a well-formed environment. Assume:
 
 $
   #penv_wf($Gamma$, $Omega$)
+  quad #pvml_linked($Gamma$, $Omega$)
   quad #pvml_typed($Gamma$, $Omega$)
   quad #jread($Omega$, $rho$, $v$)
   quad Gamma tack.r tau_f,
@@ -321,8 +336,6 @@ $
 $
 
 Then there exists a value $v'$ such that:
-
-#todo[remove the kill alpha for v' <= v_f]
 
 $
   Gamma, #loansOf($Omega$) tack.r v subtype v'
