@@ -233,6 +233,7 @@
 #let kmut = $#kw("mut")$
 #let kimmut = $#kw("immut")$
 #let knoshrderef = $#kw("no-deref-shared")$
+#let kderef(l) = $#kw("deref") (#l)$
 
 // ── Modifiers ───────────────────────────────────────────────────────────────
 #let mcopy = kw("copy")
@@ -296,11 +297,17 @@
 /// Access projection on type: ⊢ τ[P] ⇒^k τ', Π
 #let jplacety(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k #ty2, #path$
 
+/// Access place under a lifetime context: Γ, Ω ⊢ p ⇒^k τ, π
+#let jplaceg(gamma, omega, place, k, ty, path) = $#gamma, #omega tack.r #place =>^#k #ty, #path$
+
+/// Access projection on type under a lifetime context: Γ ⊢ τ[P] ⇒^k τ', Π
+#let jplacetyg(gamma, ty, projs, k, ty2, path) = $#gamma tack.r #ty [#projs] =>^#k #ty2, #path$
+
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(gamma, omega, e, ty, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
-/// Forgettable judgement: Γ, Λ ⊢ forgettable(τ)
-#let jforget(gamma, outlived, ty) = $#gamma, #outlived tack.r #kw("forgettable") (#ty)$
+/// Forgettable judgement: Γ, α? ⊢ τ ≤ ⊥
+#let jforget(gamma, lft, ty) = $#gamma, #lft tack.r #ty <= bot$
 
 /// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
@@ -336,9 +343,6 @@
 
 /// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
 #let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
-
-/// no_surviving_outer(A, Ω): no inner borrow for A survives an outer borrow not in A
-#let pnosurvivingouter(a, omega) = $#box[#raw("no_surviving_outer")$(#a, #omega)$]$
 
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$

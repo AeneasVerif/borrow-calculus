@@ -125,22 +125,17 @@ names and the judgement relates each input type to the corresponding output
 type.
 
 *Definition ($#box[#raw("all_endable")]$):*
-$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for a lifetime of $Alpha$ can be soundly ended, i.e. the contract between its current and promised values at the moment we end the lifetimes of $Alpha$. Note that we ignore mutable borrows appearing below shared borrows.
+$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for
+a lifetime of $Alpha$ can be soundly ended. We ignore mutable borrows viewed
+through shared borrows: we check the contract directly on the mutable borrow
+itself; every other such borrow must be forgettable after killing $Alpha$.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
 &alpha in Alpha arrow.r.double \
 &(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta$, $tau_s$)$)) \
-&or ((Gamma union #ldeadset($Alpha$)) tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #stbot)
-$
-
-*Definition ($#box[#raw("no_surviving_outer")]$):*
-$#pnosurvivingouter($Alpha$, $Omega$)$ ensures we do not end an inner borrow while an outer borrow (not in $Alpha$) survives: whenever an inner borrow is for a lifetime of $Alpha$, every enclosing borrow must also be for a lifetime of $Alpha$.
-$
-#pnosurvivingouter($Alpha$, $Omega$) &::= \
-&forall pi_0 thin pi_1 thin v_0 thin v_1, #jread($Omega$, $pi_0$, $v_0$) => thin #jread($Omega$, $pi_0 pconcat pi_1$, $v_1$) =>\
-&#pisborrowfor($Alpha$, $v_1$) => #pisborrow($v_0$) => \
-&#pisborrowfor($Alpha$, $v_0$)
+&or #jforget($(Gamma without Alpha) union #ldeadset($Alpha$)$,
+  $emptyset$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)
 $
 
 The reorganization rules are:
@@ -165,7 +160,6 @@ The reorganization rules are:
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
       $#pallendable($Gamma$, $Alpha$, $Omega$)$,
-      $#pnosurvivingouter($Alpha$, $Omega$)$,
       $#jend($Alpha$, $Omega$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$,
         $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega'$)$,

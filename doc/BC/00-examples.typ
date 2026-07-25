@@ -189,17 +189,15 @@ let pp = &mut p;
 // p  -> mut_loan 'b (&'a mut u32)
 // pp -> &'b mut u32 (&'a mut u32)
 
-// We mustn't be allowed to end 'a without ending 'b first.
-// In the reorganization phase it is handled by the fact that
-// we have to eliminate all the borrows/loans for 'a before the
-// end of the reorganization phase.
+// We may end 'a before ending 'b. But then, we must make sure we forbid
+// using the mutable borrow inside of *pp.
 assert!(x == 0);
 ```
 ]
 
 #info[*What about allowing to end inner borrows _before_ outer borrows?*
 
-It would give something like this:
+This is allowed. For example:
 ```rust
 let mut x = 0;
 let p = &mut x;
@@ -219,15 +217,15 @@ assert!(x == 0);
 // p  -> mut_loan 'b bottom
 // pp -> &'b mut u32 (bottom|&'c mut u32)
 //
-// Now, we can use the fact that:
+// We can use mutable-borrow subtyping together with Subtype-Bot:
 // 'a >= b
 // tau_p >= tau'_p
 // tau_c <= tau'_c
 // ================================================
 // &'a mut (tau_p|tau_c) <= &'b mut (tau'_p|tau'_c)
 //
-// As bot >= &'c mut u32 (anything is a subtype of bot),
-// we can turn the environment into:
+// As &'c mut u32 is a subtype of bottom, we can turn
+// the environment into:
 // x  -> mut_loan 'c u32
 // p  -> mut_loan 'b bottom
 // pp -> &'b mut u32 (&'c mut u32|&'c mut u32)
@@ -425,8 +423,6 @@ x = 1;
 #info[*Boxed loans*: note that overwriting boxed loans is not that useful as doing it will generally trigger a drop. Moreover, it will probably require ending the loan anyway because of the forgettable judgement.]
 
 == Assignments: forgettable judgement <sec-example-forgettable>
-
-#todo[Actually we don't need a special judgement! We can define $tau$ as forgettable in $ Gamma$ as: $Gamma tack.r tau <= bot$. I removed the corresponding definition from the formalism, but I still need to update the examples.]
 
 Overriding a value that contains inner loans is allowed, but it introduces lifetime constraints into the context (or rather: it requires the proper lifetime constraints to be in the context):
 

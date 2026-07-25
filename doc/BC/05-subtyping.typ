@@ -60,7 +60,9 @@ shared_loan 'a (shared_loan 'a T) <= shared_loan 'a T
 
 #info[No need for primitive rules to convert shared loans to mutable loans: they are derivable from the rules below.]
 
-#info[In the reorganization we enforce that we end outer borrows before ending inner borrows. This is useful to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
+#info[
+We used to enforcing that outer borrows end before inner borrows.
+The purpose was to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
 ```rust
 struct S {
   'a,
@@ -98,7 +100,13 @@ fn reborrow<'b>(s : &'b mut S) -> &'b mut u32 {
 Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constraints about the shared loans.
 
 #info[
-For SharedSubtype-MutableBorrow we used to require that $Gamma tack.r alpha >= beta$ but that doesn't work (we can't prove that the invariant is preserved) because the lifetime in the mutable borrow and the lifetime of the mutable borrow seen through the shared borrow can evolve independently through subtyping. Interestingly, we actually do not need this condition because we forbid ending outer borrows before ending inner borrows: in the present case, we use shared subtyping to relate the type seen through a shared borrow with the value that is being pointed to. If we get to the mutable borrow case, this means this mutable borrow is inside a shared loan and we need to end the shared loan before ending the mutable borrow: independently of the lifetime inside the mutable borrow, as long as the shared borrow exists we know we have access to the mutable borrow and the lifetime doesn't really matter. This also works because we can not derive shared borrows directly from mutable borrows (contrary to shared borrows - see the rules to create shared borrows).
+SharedSubtype-MutableBorrow is subtle as the lifetime of the mutable borrow may evole
+independently of the lifetime we see through the shared view. For this reason, in the proof,
+we have to remember the original lifetime that the borrow and the loan agreed on when the
+borrow was created. Moreover, we do not check that the current type is a subtype of the
+promised type when ending mutable borrows inside of shared borrows: this contract is
+checked directly on the mutable borrow (not through the _shared view_ the shared borrow
+gives us), hence the reason why we can basically pick any $tau'_"p"$.
 ]
 
 #figure(
@@ -113,6 +121,7 @@ For SharedSubtype-MutableBorrow we used to require that $Gamma tack.r alpha >= b
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
+      $Gamma tack.r alpha >= beta$,
       $tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
       $Gamma tack.r #tmutb($alpha$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
@@ -142,39 +151,9 @@ For SharedSubtype-MutableBorrow we used to require that $Gamma tack.r alpha >= b
       $Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-Box-Bot],
-      $#jcompat($#tbox($tau$)$, $tau_#kw("b")$) quad Gamma tack.r tau ssubtype #tbot($tau$)$,
-      $Gamma tack.r #tbox($tau$) ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-Tuple-Bot],
-      $#jcompat($(#ov($tau_i$))$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i ssubtype #tbot($tau_i$)$,
-      $Gamma tack.r (#ov($tau_i$)) ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-Cons-Bot],
-      $#jcompat($#tcons($#ov($tau_i$)$)$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i ssubtype #tbot($tau_i$)$,
-      $Gamma tack.r #tcons($#ov($tau_i$)$) ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-Literal-Bot],
-      $jcompat(tau_"lit", tau_#kw("b"))$,
-      $Gamma tack.r tau_"lit" ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-MutableBorrow-Bot],
-      $jcompat(#tmutb($alpha$, $tau_p$, $tau_c$), tau_#kw("b"))$,
-      $Gamma tack.r #tmutb($alpha$, $tau_p$, $tau_c$) ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedBorrow-Bot],
-      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b"))$,
-      $Gamma tack.r #stshrb($alpha$, $tau$) ssubtype #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-Bot-Bot],
-      $jcompat(tau, tau_#kw("b"))$,
-      $Gamma tack.r #tbot($tau$) ssubtype #tbot($tau_#kw("b")$)$,
+      name: [SharedSubtype-Bot],
+      $#jcompat($tau$, $tau_p$)$,
+      $Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
@@ -276,40 +255,10 @@ p1 = &**p0;
       $Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
-      name: [Subtype-Box-Bot],
-      $#jcompat($#tbox($tau$)$, $tau_#kw("b")$) quad Gamma tack.r tau <= #tbot($tau$)$,
-      $Gamma tack.r #tbox($tau$) <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Tuple-Bot],
-      $#jcompat($(#ov($tau_i$))$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i <= #tbot($tau_i$)$,
-      $Gamma tack.r (#ov($tau_i$)) <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Cons-Bot],
-      $#jcompat($#tcons($#ov($tau_i$)$)$, $tau_#kw("b")$) quad forall i. quad Gamma tack.r tau_i <= #tbot($tau_i$)$,
-      $Gamma tack.r #tcons($#ov($tau_i$)$) <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Literal-Bot],
-      $jcompat(tau_"lit", tau_#kw("b"))$,
-      $Gamma tack.r tau_"lit" <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-MutableBorrow-Bot],
-      $jcompat(#tmutb($alpha$, $tau_p$, $tau_c$), tau_#kw("b")) quad (Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_c <= tau_p$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau_c <= #tbot($tau_c$)$,
-      $Gamma tack.r #tmutb($alpha$, $tau_p$, $tau_c$) <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-SharedBorrow-Bot],
-      $jcompat(#stshrb($alpha$, $tau$), tau_#kw("b"))$,
-      $Gamma tack.r #stshrb($alpha$, $tau$) <= #tbot($tau_#kw("b")$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Bot-Bot],
-      $jcompat(tau, tau_#kw("b"))$,
-      $Gamma tack.r #tbot($tau$) <= #tbot($tau_#kw("b")$)$,
+      name: [Subtype-Bot],
+      $#jforget($Gamma$, $emptyset$, $tau$)
+        quad #jcompat($tau_b$, $tau$)$,
+      $Gamma tack.r tau <= #tbot($tau_b$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
@@ -349,7 +298,88 @@ p1 = &**p0;
   ),
   caption: [Subtyping rules (definition)],
 )
-#todo[We don't need the forgettable judgement anymore! A type is forgettable if it is a subtype of bottom.]
+
+*Forgettable judgement*:
+A type is "forgettable" if we can remove it from the context (by replacing it with a
+$bot$) without losing information (all constraints are satisfied between current types and
+promised types, etc.).
+The forgettable judgement $#jforget($Gamma$, $alpha^?$, $tau$)$ records the
+optional lifetime of the most recent mutable borrow entered since the
+derivation began. We write $emptyset$ when no mutable borrow has been entered.
+We write $Gamma without alpha^?$ for killing the optional lifetime: it is a
+no-op for $emptyset$ and is
+$(Gamma without {alpha}) union {#ldead($alpha$)}$ for $alpha$.
+Subtyping and forgettability are mutually recursive.
+
+// TODO: define Forgettable-Adt.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Forgettable-Box],
+      $#jforget($Gamma$, $alpha^?$, $tau$)$,
+      $#jforget($Gamma$, $alpha^?$, $#tbox($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-Tuple],
+      $forall i. quad #jforget($Gamma$, $alpha^?$, $tau_i$)$,
+      $#jforget($Gamma$, $alpha^?$, $(#ov($tau_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-Cons],
+      $forall i. quad #jforget($Gamma$, $alpha^?$, $tau_i$)$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tcons($#ov($tau_i$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-Literal],
+      $$,
+      $#jforget($Gamma$, $alpha^?$, $tau_"lit"$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow],
+      $(Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau_c <= tau_p
+        quad #jforget($Gamma$, $beta$,
+          $tau_c$)$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tmutb($beta$, $tau_p$, $tau_c$)$)$,
+    ) $),
+    $ #nrule(
+      name: [Forgettable-SharedBorrow],
+      $$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tshrb($beta$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-MutableLoan],
+      $(Gamma without alpha^?) tack.r #ldead($beta$)
+        quad #jforget($(Gamma without {beta}) union {#ldead($beta$)}$,
+          $alpha^?$, $tau$)$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tmutl($beta$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-SharedLoan],
+      $(Gamma without alpha^?) tack.r #ldead($beta$)
+        quad #jforget($(Gamma without {beta}) union {#ldead($beta$)}$,
+          $alpha^?$, $tau$)$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tshrl($beta$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-Bot],
+      $$,
+      $#jforget($Gamma$, $alpha^?$,
+        $#tbot($tau$)$)$,
+    ) $,
+  ),
+  caption: [Forgettable rules (definition)],
+)
 
 #info[Subtyping is transitive]
 

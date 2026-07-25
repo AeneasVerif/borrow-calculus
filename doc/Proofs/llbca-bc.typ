@@ -194,7 +194,9 @@ $
   #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \
   #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pwell_typed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
-    &::= #phas_type($Gamma$, $v$, $#tbot($tau$)$)
+    &::= #jforgetv($Gamma$, $emptyset$, $v$)
+      and (exists tau_v,
+        #jtobc($v$, $tau_v$) and #jcompat($tau_v$, $tau$))
       and #pwell_typed($Gamma$, $v$).
 $
 
@@ -318,7 +320,8 @@ $
       #jread($Omega$, $pi_l$, $#avsl($ell$, $beta$, $v_l$)$)
       and #kw("disjoint") (pi_l, pi_b)
       and (Gamma tack.r alpha <= beta)
-      and #jplaceval($Omega$, $pi_l$, $v_l$, $P$, $#kimmut$, $v'$, $pi'$)
+      and #jplaceval($Gamma$, $Omega$, $pi_l$, $v_l$, $P$,
+        $#kimmut$, $v'$, $pi'$)
       and #pshared_type($Gamma$, $Omega$, $v'$, $tau_b$)).
 $
 
@@ -344,7 +347,7 @@ $
   &::= forall b v,
     (((b, v) in Omega."bindings") and b = #kw("anon"))
     arrow.r.double
-    (exists tau, #phas_type($Gamma$, $v$, $#tbot($tau$)$)).
+    #jforgetv($Gamma$, $emptyset$, $v$).
 $
 
 Finally, if $#pcons_anon_list($H$, $Omega$)$ prefixes the held values $H$ as anonymous
@@ -519,8 +522,7 @@ false. The proof instead uses a relaxed ending invariant containing:
 - uniqueness for the remaining concrete mutable and shared components;
 - every value lifetime is either live in $Gamma_d$ or belongs to $Alpha$ and
   is pending elimination;
-- the BC predicates `all_endable(Gamma, Alpha, Omega_l.toBC)` and
-  `no_surviving_outer(Alpha, Omega_l.toBC)`;
+- the BC predicate `all_endable(Gamma, Alpha, Omega_l.toBC)`;
 - preservation of
   $#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$ for the current
   auxiliary environment $Omega_"step"$;
@@ -531,9 +533,9 @@ The individual rules deliberately impose no outer-before-inner ordering.
 own shared loan, and `ReorgEnd-SharedLoan` may unwrap a shared loan before its
 borrows are removed. Such steps may temporarily break the ordinary matching
 clauses, which is why the relaxed invariant distinguishes scheduled
-$Alpha$-components from surviving components. The BC
-`no_surviving_outer` premise guarantees that every affected enclosing borrow
-is also in the group and will be gone when the auxiliary phase finishes.
+$Alpha$-components from surviving components. BC `all_endable` now permits a
+surviving enclosing borrow precisely when the affected mutable borrow is
+forgettable after killing $Alpha$.
 
 When a borrow is ended, its newly created bottom annotation may be any type
 compatible with the borrow's current BC type. Existing bottom annotations
@@ -563,8 +565,8 @@ The existence of a next step is then argued as follows.
 This is an existence proof for a chosen auxiliary sequence; it does not claim
 that every possible `ReorgEnd` sequence preserves the relaxed invariant. In
 particular, intermediate dangling shared borrows or loans are permitted only
-when their lifetimes are in $Alpha$ and `no_surviving_outer` ensures that no
-such outer structure survives the completed phase.
+when their lifetimes are in $Alpha$; forgettability supplies the obligations
+for any affected outer structure that survives the completed phase.
 
 For mutable borrows, the chosen sequence ends a leaf of the mutable dependency
 graph first: if $ell$ is selected, there is no scheduled $ell'$ with
@@ -655,7 +657,7 @@ as a derived summary lemma.
 
 The mutable-borrow promise premise is supplied by the BC `all_endable`
 derivation in $Gamma_d$, not by compatibility alone. A bridging lemma extracts
-the exact current conversion and the `Subtype-MutableBorrow-Bot` promise
+the exact current conversion and the `Forgettable-MutableBorrow` promise
 premise to establish $#phas_type($Gamma_d$, $v$, $tau_p$)$.
 
 The five-field keep-loan case requires two dedicated lemmas:
@@ -694,7 +696,7 @@ BC input environment: the BC execution starts directly from $Omega."toBC"$.
 Intermediate operand results are held in a distinguished prefix. They are stored using anonymous
 binders as an implementation device, but are not persistent anonymous values and need not be
 droppable. Persistent anonymous values in the base environment must satisfy
-$Gamma tack.r v <= bot$.
+$#jforgetv($Gamma$, $emptyset$, $v$)$.
 
 *Operand simulation:*
 ```lean

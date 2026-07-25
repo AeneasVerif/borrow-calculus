@@ -53,7 +53,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      $#jplace($Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
       $#jcompat($tau_p$, $tau_c$) quad Gamma tack.r tau_p$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
@@ -62,7 +62,7 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
-      $#jplace($Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $Gamma tack.r tau subtype tau_"l" quad Gamma tack.r tau_"l" ssubtype tau_"c"$,
       $Gamma tack.r tau_"l" quad Gamma tack.r tau_"c"$,
@@ -72,9 +72,12 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
-      $(#jplace($Omega$, $p$, $#kimmut$, $tshrl(alpha, tau_l)$, $pi$)) or (#jplace($Omega$, $p$, $#kimmut$, $tshrb(alpha, tau_l)$, $pi$))$,
-      $#jplacety($tau_l$, $P$, $#kimmut$, $tau$, $pi'$)$,
+      $(#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+          $tshrl(alpha, tau_l)$, $pi$))
+        or (#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+          $tshrb(alpha, tau_l)$, $pi$))$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+      $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
       $Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
       $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
