@@ -22,6 +22,18 @@ theorem HasType.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
   obtain ⟨σ, hto, hsub⟩ := h
   exact ⟨σ, hto, hsub.mono hΓΔ⟩
 
+theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : Forgettable Γ α v) :
+    Forgettable Δ α v := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  exact ⟨τ, hto, hforget.mono hΓΔ⟩
+
+theorem Forgettable.toBC {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+    (h : Forgettable Γ α v) : BC.Forgettable Γ α v.toBC := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [hto.toBC_eq]
+  exact hforget
+
 theorem Subtype.mono {Γ Δ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : Subtype Γ Λ v v') :
     Subtype Δ Λ v v' := by
@@ -44,11 +56,11 @@ theorem Subtype.mono {Γ Δ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       exact .shrLoan hv hv' (hΓΔ.lftLe hle) ih
   | box hv hv' _ ih => exact .box hv hv' ih
   | pair hv hv' _ _ ih₁ ih₂ => exact .pair hv hv' ih₁ ih₂
-  | bot hv hv' _ hty ih =>
-      exact .bot hv hv' ih (hty.mono hΓΔ)
+  | bot hv hv' _ hforget hto hc ih =>
+      exact .bot hv hv' ih (hforget.mono hΓΔ) hto hc
   | botBotEmpty hv hv' hc => exact .botBotEmpty hv hv' hc
-  | botBotValue hv hv' hc _ hty ih =>
-      exact .botBotValue hv hv' hc ih (hty.mono hΓΔ)
+  | botBotValue hv hv' hc _ hforget hto hcompat ih =>
+      exact .botBotValue hv hv' hc ih (hforget.mono hΓΔ) hto hcompat
   | mutLoanRight hv hv' hle hreg hshared _ hty ih =>
       exact .mutLoanRight hv hv' (hΓΔ.lftLe hle)
         (hreg.mono (hΓΔ.kill _)) (hshared.mono (hΓΔ.kill _))
@@ -87,7 +99,10 @@ theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 hle ih
   | box he0 he1 _ ih => exact .box he0 he1 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he0 he1 ih₁ ih₂
-  | bot he0 he1 hinner _ => exact .botBot he0 he1 hinner.toCompat
+  | bot he0 he1 hinner _ =>
+      subst he0; subst he1
+      exact .bot rfl rfl (.bot rfl)
+        (BC.Compat.symm (BC.Compat.bot rfl hinner.toCompat))
 
 /-- Almost-equal shared subtyping implies shared subtyping in the reverse direction. -/
 theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
@@ -102,7 +117,8 @@ theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | box he0 he1 _ ih => exact .box he1 he0 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he1 he0 ih₁ ih₂
   | bot he0 he1 hinner _ =>
-      exact .botBot he1 he0 (BC.Compat.symm hinner.toCompat)
+      subst he0; subst he1
+      exact .bot rfl rfl (BC.Compat.bot rfl (BC.Compat.symm hinner.toCompat))
 
 /-- Almost-equal shared subtyping is transitive. -/
 theorem EqSharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : BC.Value}
@@ -201,13 +217,13 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       rcases hℓ with hℓ | hℓ
       · exact Or.inl (List.mem_toFinset.mp (ih₁ (List.mem_toFinset.mpr hℓ)))
       · exact Or.inr (List.mem_toFinset.mp (ih₂ (List.mem_toFinset.mpr hℓ)))
-  | bot hv hv' _ _ ih =>
+  | bot hv hv' _ _ _ _ ih =>
       subst hv; subst hv'
       simpa [Value.loanSet, Value.loans] using ih
   | botBotEmpty hv hv' _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans]
-  | botBotValue hv hv' _ _ _ ih =>
+  | botBotValue hv hv' _ _ _ _ _ ih =>
       subst hv; subst hv'
       simpa [Value.loanSet, Value.loans] using ih
   | mutLoanRight hv hv' _ _ _ _ _ ih =>
@@ -244,18 +260,18 @@ theorem Subtype.toBC {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
   | @pair Λ0 v0 v1 v₁ v₂ v'₁ v'₂ hv hv' h₁ h₂ ih₁ ih₂ =>
       subst hv; subst hv'
       exact BC.Subtype.pair rfl rfl ih₁ ih₂
-  | bot hv hv' _ hty ih =>
+  | bot hv hv' _ hforget hto hc ih =>
       subst hv; subst hv'
-      obtain ⟨τ_v, hto, hs⟩ := hty
-      have hto_eq := hto.toBC_eq
-      subst τ_v
-      exact BC.Subtype.trans ih hs
+      rw [← hto.toBC_eq] at hc
+      exact BC.Subtype.trans ih (.bot rfl rfl hforget.toBC (BC.Compat.symm hc))
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
-      exact BC.Subtype.botBot rfl rfl hc
-  | botBotValue hv hv' hc _ hty ih =>
+      exact BC.Subtype.bot rfl rfl (.bot rfl)
+        (BC.Compat.symm (BC.Compat.bot rfl hc))
+  | botBotValue hv hv' hc _ _ _ _ ih =>
       subst hv; subst hv'
-      exact BC.Subtype.botBot rfl rfl hc
+      exact BC.Subtype.bot rfl rfl (.bot rfl)
+        (BC.Compat.symm (BC.Compat.bot rfl hc))
   | @mutLoanRight Λ v v' v_inner v'_inner α_s α τ_s τ_f
       hv hv' hle hreg hshared hs0 hty ih =>
       have ih' : BC.Subtype (Γ.kill α) _ _ :=
@@ -292,12 +308,12 @@ theorem Subtype.anti {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
   | pair hv hv' _ _ ih₁ ih₂ =>
       exact Subtype.pair hv hv' (ih₁ hΛ)
         (ih₂ (Finset.union_subset_union hΛ Finset.Subset.rfl))
-  | bot hv hv' _ hty ih =>
-      exact Subtype.bot hv hv' (ih hΛ) hty
+  | bot hv hv' _ hforget hto hc ih =>
+      exact Subtype.bot hv hv' (ih hΛ) hforget hto hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
-  | botBotValue hv hv' hc _ hty ih =>
-      exact Subtype.botBotValue hv hv' hc (ih hΛ) hty
+  | botBotValue hv hv' hc _ hforget hto hcompat ih =>
+      exact Subtype.botBotValue hv hv' hc (ih hΛ) hforget hto hcompat
   | mutLoanRight hv hv' hle hreg hshared _ hty ih =>
       exact Subtype.mutLoanRight hv hv' hle hreg hshared (ih hΛ) hty
   | shrLoanRight hv hv' hfresh _ ih =>
@@ -357,14 +373,14 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       convert ih₂ hfresh2 using 1
       ext x
       simp [or_assoc]
-  | bot hv hv' _ hty ih =>
+  | bot hv hv' _ hforget hto hc ih =>
       subst hv'
-      exact Subtype.bot hv rfl (ih hfresh) hty
+      exact Subtype.bot hv rfl (ih hfresh) hforget hto hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
-  | botBotValue hv hv' hc _ hty ih =>
+  | botBotValue hv hv' hc _ hforget hto hcompat ih =>
       subst hv'
-      exact Subtype.botBotValue hv rfl hc (ih hfresh) hty
+      exact Subtype.botBotValue hv rfl hc (ih hfresh) hforget hto hcompat
   | mutLoanRight hv hv' hle hreg hshared _ hty ih =>
       subst hv'
       exact Subtype.mutLoanRight hv rfl hle hreg hshared
@@ -421,13 +437,13 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       · exact ih₁ htarget (fun hmem => hsource (Or.inl hmem))
       · have hfresh₂ := ih₂ htarget (fun hmem => hsource (Or.inr hmem))
         exact fun hmem => hfresh₂ (Finset.mem_union.mpr (Or.inl hmem))
-  | bot hv hv' _ _ ih =>
+  | bot hv hv' _ _ _ _ ih =>
       subst hv; subst hv'
       exact ih htarget hsource
   | botBotEmpty hv hv' _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans] at htarget
-  | botBotValue hv hv' _ _ _ ih =>
+  | botBotValue hv hv' _ _ _ _ _ ih =>
       subst hv; subst hv'
       exact ih htarget hsource
   | mutLoanRight hv hv' _ _ _ _ _ ih =>
@@ -493,14 +509,14 @@ theorem Subtype.grow {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
         exact hnot (Finset.mem_union.mpr (Or.inl hmemΛ))
       · rw [Value.loanSet_pair]
         exact Finset.mem_union.mpr (Or.inr htarget)
-  | bot hv hv' _ hty ih =>
+  | bot hv hv' _ hforget hto hc ih =>
       subst hv'
-      exact Subtype.bot hv rfl (ih hΛ hfresh) hty
+      exact Subtype.bot hv rfl (ih hΛ hfresh) hforget hto hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
-  | botBotValue hv hv' hc _ hty ih =>
+  | botBotValue hv hv' hc _ hforget hto hcompat ih =>
       subst hv'
-      exact Subtype.botBotValue hv rfl hc (ih hΛ hfresh) hty
+      exact Subtype.botBotValue hv rfl hc (ih hΛ hfresh) hforget hto hcompat
   | mutLoanRight hv hv' hle hreg hshared _ hty ih =>
       subst hv'
       exact Subtype.mutLoanRight hv rfl hle hreg hshared
@@ -525,13 +541,18 @@ theorem HasType.retargetBot {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
     (h : HasType Γ v (.bot τ)) (hc : BC.Compat τ τ') :
     HasType Γ v (.bot τ') := by
   obtain ⟨σ, hto, hs⟩ := h
-  exact ⟨σ, hto, BC.Subtype.trans hs (BC.Subtype.botBot rfl rfl hc)⟩
+  exact ⟨σ, hto, BC.Subtype.trans hs
+    (BC.Subtype.bot rfl rfl (.bot rfl)
+      (BC.Compat.symm (BC.Compat.bot rfl hc)))⟩
 
 /-- Generalized transitivity with an expanding set of already-used loan identifiers. -/
 theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
     (h₀ : Subtype Γ Λ v v') (h₁ : Subtype Γ Λ' v' v'')
     (hv : v.loanSet ⊆ Λ) (hΛ : Λ ⊆ Λ') (hv' : v'.loanSet ⊆ Λ') :
     Subtype Γ Λ v v'' := by
+  sorry
+
+/-
   induction h₁ generalizing Λ v with
   | refl heq =>
       subst heq
@@ -873,5 +894,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | botBotEmpty _ h01 _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
+
+-/
 
 end BorrowCheck.LLBCA

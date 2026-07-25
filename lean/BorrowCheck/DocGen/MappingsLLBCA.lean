@@ -35,6 +35,7 @@ attribute [typst "lvi32"]  BorrowCheck.BC.Literal.Val.i32
 attribute [typst "kmut"]      Capa.mut
 attribute [typst "kimmut"]    Capa.immut
 attribute [typst "knoshrderef"] Capa.noShrDeref
+attribute [typst "kderef"]    Capa.deref
 
 /-! ### Judgement heads (reuse BC macros where the shape matches) -/
 attribute [typst "jreadty"]   Read
@@ -58,6 +59,7 @@ attribute [typst "jsubenv"]   EnvSubtype
 attribute [typst "jend"]      Value.EndLifetimes
 attribute [typst "jend"]      Env.EndLifetimes
 attribute [typst "javsubtype"] Subtype
+attribute [typst "jforget"] Forgettable
 attribute [typst "jcompat"]    Compat
 attribute [typst "jalllive"]   Value.AllLive
 attribute [typst "phas_type"]  HasType

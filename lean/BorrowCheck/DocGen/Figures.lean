@@ -65,12 +65,7 @@ attribute [docRule "MutableLoan"]            SharedSubtype.mutLoan
 attribute [docRule "SharedLoan"]             SharedSubtype.shrLoan
 attribute [docRule "Box"]                    SharedSubtype.box
 attribute [docRule "Tuple"]                  SharedSubtype.pair
-attribute [docRule "Box-Bot"]                SharedSubtype.boxBot
-attribute [docRule "Tuple-Bot"]              SharedSubtype.pairBot
-attribute [docRule "Literal-Bot"]            SharedSubtype.litBot
-attribute [docRule "MutableBorrow-Bot"]      SharedSubtype.mutBorrowBot
-attribute [docRule "SharedBorrow-Bot"]       SharedSubtype.shrBorrowBot
-attribute [docRule "Bot-Bot"]                SharedSubtype.botBot
+attribute [docRule "Bot"]                    SharedSubtype.bot
 attribute [docRule "MutableLoan-Dead-Left"]  SharedSubtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"]        SharedSubtype.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]      SharedSubtype.mutLoanRight
@@ -84,16 +79,21 @@ attribute [docRule "MutableLoan"]            Subtype.mutLoan
 attribute [docRule "SharedLoan"]             Subtype.shrLoan
 attribute [docRule "Box"]                    Subtype.box
 attribute [docRule "Tuple"]                  Subtype.pair
-attribute [docRule "Box-Bot"]                Subtype.boxBot
-attribute [docRule "Tuple-Bot"]              Subtype.pairBot
-attribute [docRule "Literal-Bot"]            Subtype.litBot
-attribute [docRule "MutableBorrow-Bot"]      Subtype.mutBorrowBot
-attribute [docRule "SharedBorrow-Bot"]       Subtype.shrBorrowBot
-attribute [docRule "Bot-Bot"]                Subtype.botBot
+attribute [docRule "Bot"]                    Subtype.bot
 attribute [docRule "MutableLoan-Dead-Left"]  Subtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Dead-Left"]   Subtype.shrLoanDeadLeft
 attribute [docRule "MutableLoan-Right"]      Subtype.mutLoanRight
 attribute [docRule "SharedLoan-Right"]       Subtype.shrLoanRight
+
+/-! ### Forgettable rules -/
+attribute [docRule "Box"]            Forgettable.box
+attribute [docRule "Tuple"]          Forgettable.pair
+attribute [docRule "Literal"]        Forgettable.lit
+attribute [docRule "MutableBorrow"]  Forgettable.mutBorrow
+attribute [docRule "SharedBorrow"]   Forgettable.shrBorrow
+attribute [docRule "MutableLoan"]    Forgettable.mutLoan
+attribute [docRule "SharedLoan"]     Forgettable.shrLoan
+attribute [docRule "Bot"]            Forgettable.bot
 
 /-! ### Place projection / place evaluation rules -/
 attribute [docRule "Base"]                 Access.base

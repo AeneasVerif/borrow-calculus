@@ -31,6 +31,7 @@ attribute [typst "vtype"]      Literal.Val.toType
 attribute [typst "kmut"]       Capa.mut
 attribute [typst "kimmut"]     Capa.immut
 attribute [typst "knoshrderef"] Capa.noShrDeref
+attribute [typst "kderef"]     Capa.deref
 
 /-! ### Path / place projection elements -/
 attribute [typst "pderef"]     PathElem.deref
@@ -84,6 +85,7 @@ attribute [typst "jlftge"]     LftGe
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "lkill"]      LftCtx.kill
+attribute [typst "lkillopt"] LftCtx.killOpt
 attribute [typst "elookup"]    Env.lookup
 attribute [typst "eupdate"]    Env.update
 attribute [typst "efindpos"]   Env.findVarPos
@@ -100,6 +102,6 @@ attribute [typst "lremoveconstraint"] LftCtx.removeConstraint
 attribute [typst "lkillset"]   LftCtx.killSet
 attribute [typst "pisendlftgroup"] IsEndableLftGroup
 attribute [typst "pallendable"] AllEndable
-attribute [typst "pnosurvivingouter"] NoSurvivingOuter
+attribute [typst "jforget"] Forgettable
 
 end BorrowCheck.BC

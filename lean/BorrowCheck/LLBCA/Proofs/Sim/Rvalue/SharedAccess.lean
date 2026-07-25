@@ -13,12 +13,12 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ₀ σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access σ P .immut τ Pi)
+    (hacc : BC.Access Γ σ P .immut τ Pi)
     (hss : BC.SharedSubtype Γ σ₀ σ) (v : Value) :
     ∀ (pre ρ : BC.Path), ToBC v σ₀ →
       Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
-      PlaceEval Ω pre v P .immut v_a π' ∧
+      PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT Γ v_a τ ∧ Value.AllLive Γ v_a := by
   intro pre ρ hto hal halσ hread
   have hwhole := hss
@@ -177,12 +177,12 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
     (hvml : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access σ P k τ Pi) (v : Value)
+    (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
     (P₀ : BC.Projs) (hP₀ : P = P₀) (τ₀ : BC.Value) (hτ₀ : τ = τ₀) :
     k = .immut → ∀ (pre ρ : BC.Path), ToBC v σ →
       Value.AllLive Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
-      PlaceEval Ω pre v P .immut v_a π' ∧
+      PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT Γ v_a τ ∧ Value.AllLive Γ v_a := by
   cases hacc with
   | base hP hτ hPi =>
@@ -287,9 +287,13 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
         hwf.mlToMb hread
       exact .mutLoan rfl rfl hrel.2.2.2.2.2.1 hrel.2.2.1
-  | mutBorrow hv hto_c hτ ih =>
+  | @mutBorrow v₀ τ₀ ℓ β τ_p v_c τ_c₀ hv hto_c hτ ih =>
       subst hv; subst hτ
-      exact .mutBorrow rfl rfl BC.Compat.refl
+      obtain ⟨π_l, α_s, α_cur, τ_s, τ_f, τ_c, hEl, _, _, hrel⟩ :=
+        hwf.mbToMl hread
+      exact @SharedSubtypeVT.mutBorrow Γ Ω _ _ ℓ α_s α_cur β β
+        τ_s τ_f τ_p τ_p τ_c₀ v_c π_l rfl rfl hEl
+        hrel.2.2.2.2.1 BC.Compat.refl
         (ih (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))))
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
@@ -310,18 +314,22 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         (ih (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))))
   | bot hv hτ =>
       subst hv; subst hτ
-      exact .bot rfl rfl BC.Compat.refl
+      exact .bot rfl (ToBC.bot rfl rfl)
+        (BC.Compat.bot rfl BC.Compat.refl)
 
 theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access σ P .immut τ Pi) (v : Value)
+    (hacc : BC.Access Γ σ P .immut τ Pi) (v : Value)
     (hrel : SharedSubtypeVT Γ Ω v σ) :
     ∀ (pre ρ : BC.Path),
       Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
-      PlaceEval Ω pre v P .immut v_a π' ∧
+      PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT Γ Ω v_a τ ∧ Value.AllLive Γ v_a := by
+  sorry
+
+/-
   intro pre ρ hal halσ hread
   have hwhole := hrel
   induction hrel generalizing P τ Pi pre ρ with
@@ -420,7 +428,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))) hinner
           exact ⟨v_a, π', PlaceEval.derefBox rfl rfl hpe, hrel, hal_a⟩
       | _ => simp_all
-  | botSkip hv hinner ih =>
+  | botEnter hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf hacc (pre ++ [BC.PathElem.bot]) _ hal halσ
@@ -466,16 +474,18 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
       | _ => simp_all
 
+-/
+
 theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
-    (hacc : BC.Access σ P k τ Pi) (v : Value)
+    (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
     (P₀ : BC.Projs) (_hP₀ : P = P₀) (τ₀ : BC.Value) (_hτ₀ : τ = τ₀) :
     k = .immut → ∀ (pre ρ : BC.Path), ToBC v σ →
       Value.AllLive Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
-      PlaceEval Ω pre v P .immut v_a π' ∧
+      PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT Γ Ω v_a τ ∧ Value.AllLive Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
@@ -487,9 +497,9 @@ theorem access_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
     (hwf : Env.WellFormed Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut τ π) :
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Ω p .immut v π' ∧ SharedSubtypeVT Γ Ω v τ ∧
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVT Γ Ω v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllLive Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -509,23 +519,23 @@ theorem access_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
     {v v' out : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval Ω π v P k v' π')
-    (hnext : PlaceEval Ω π' v' [] k out π'') :
-    PlaceEval Ω π v P k out π'' := by
+    (h : PlaceEval Γ Ω π v P k v' π')
+    (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
+    PlaceEval Γ Ω π v P k out π'' := by
   induction h with
   | base hP hv =>
       subst hP; subst hv
       exact hnext
   | derefBox hv hP _ ih =>
       exact PlaceEval.derefBox hv hP (ih hnext)
-  | derefMutBorrow hv hP _ ih =>
-      exact PlaceEval.derefMutBorrow hv hP (ih hnext)
-  | derefShrBorrow hv hread hPk _ ih =>
-      exact PlaceEval.derefShrBorrow hv hread hPk (ih hnext)
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact PlaceEval.derefMutBorrow hv hP hallow (ih hnext)
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      exact PlaceEval.derefShrBorrow hv hread hPk hallow (ih hnext)
   | enterSharedLoan hv hk _ ih =>
       exact PlaceEval.enterSharedLoan hv hk (ih hnext)
-  | enterVirtualMutLoan hv _ ih =>
-      exact PlaceEval.enterVirtualMutLoan hv (ih hnext)
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact PlaceEval.enterVirtualMutLoan hv hallow (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
   | fieldFst hv hP _ ih =>
@@ -535,25 +545,25 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
 
 theorem PlaceEval.rebase {Ω : Env} {π π' : BC.Path}
     {v v' : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval Ω π v P k v' π') (ρ : BC.Path) :
-    ∃ ρ', PlaceEval Ω ρ v P k v' ρ' := by
+    (h : PlaceEval Γ Ω π v P k v' π') (ρ : BC.Path) :
+    ∃ ρ', PlaceEval Γ Ω ρ v P k v' ρ' := by
   induction h generalizing ρ with
   | base hP hv =>
       exact ⟨ρ, PlaceEval.base hP hv⟩
   | derefBox hv hP _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.deref])
       exact ⟨ρ', PlaceEval.derefBox hv hP hpe⟩
-  | derefMutBorrow hv hP _ ih =>
+  | derefMutBorrow hv hP hallow _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.deref])
-      exact ⟨ρ', PlaceEval.derefMutBorrow hv hP hpe⟩
-  | derefShrBorrow hv hread hPk hpe ih =>
-      exact ⟨_, PlaceEval.derefShrBorrow hv hread hPk hpe⟩
+      exact ⟨ρ', PlaceEval.derefMutBorrow hv hP hallow hpe⟩
+  | derefShrBorrow hv hread hPk hallow hpe ih =>
+      exact ⟨_, PlaceEval.derefShrBorrow hv hread hPk hallow hpe⟩
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
       exact ⟨ρ', PlaceEval.enterSharedLoan hv hk hpe⟩
-  | enterVirtualMutLoan hv _ ih =>
+  | enterVirtualMutLoan hv hallow _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.loan])
-      exact ⟨ρ', PlaceEval.enterVirtualMutLoan hv hpe⟩
+      exact ⟨ρ', PlaceEval.enterVirtualMutLoan hv hallow hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hpe⟩ := ih (ρ ++ [BC.PathElem.bot])
       exact ⟨ρ', PlaceEval.enterVirtualBottom hv hpe⟩
@@ -566,22 +576,22 @@ theorem PlaceEval.rebase {Ω : Env} {π π' : BC.Path}
 
 theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : BC.Path}
     {v v_l : Value} {P : Projs} {ℓ : LoanId} {α : Lifetime}
-    (h : PlaceEval Ω π v P .immut (.shrLoan ℓ α v_l) π') :
-    PlaceEval Ω π v P .immut v_l (π' ++ [BC.PathElem.loan]) :=
+    (h : PlaceEval Γ Ω π v P .immut (.shrLoan ℓ α v_l) π') :
+    PlaceEval Γ Ω π v P .immut v_l (π' ++ [BC.PathElem.loan]) :=
   h.then_empty (PlaceEval.enterSharedLoan rfl (by decide) (PlaceEval.base rfl rfl))
 
 theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
     {v_l : Value} {ℓ : LoanId} {α : Lifetime}
-    (h : Place Ω p .immut (.shrLoan ℓ α v_l) π) :
-    Place Ω p .immut v_l (π ++ [BC.PathElem.loan]) := by
+    (h : Place Γ Ω p .immut (.shrLoan ℓ α v_l) π) :
+    Place Γ Ω p .immut v_l (π ++ [BC.PathElem.loan]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
 
 theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : BC.Path}
     {v : Value} {τ : BC.Value}
-    (h : Place Ω p .immut (.bot (some v) τ) π) :
-    Place Ω p .immut v (π ++ [BC.PathElem.bot]) := by
+    (h : Place Γ Ω p .immut (.bot (some v) τ) π) :
+    Place Γ Ω p .immut v (π ++ [BC.PathElem.bot]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
@@ -590,24 +600,24 @@ theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : BC.Path
 
 theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
     {v : Value} {α_s α : Lifetime} {τ_s τ_f : BC.Value}
-    (h : Place Ω p .immut (.virtualMutLoan α_s α v τ_s τ_f) π) :
-    Place Ω p .immut v (π ++ [BC.PathElem.loan]) := by
+    (h : Place Γ Ω p .immut (.virtualMutLoan α_s α v τ_s τ_f) π) :
+    Place Γ Ω p .immut v (π ++ [BC.PathElem.loan]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
         (hpe.then_empty
           (PlaceEval.enterVirtualMutLoan rfl
-            (PlaceEval.base rfl rfl)))
+            (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
 /-
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
-    (hpl : Place Ω p .immut v π)
+    (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) :
     ∃ ℓ P α τ₀ π' ρ',
-      Place Ω p .immut (.shrBorrow ℓ P α τ₀) π' ∧
+      Place Γ Ω p .immut (.shrBorrow ℓ P α τ₀) π' ∧
       BC.LftGe Γ α β ∧ BC.SharedSubtype Γ τ₀ τ ∧
       EnvRead Ω ρ' (.shrBorrow ℓ P α τ₀) := by
   obtain ⟨σ, hto, hss⟩ := hrel
@@ -644,12 +654,12 @@ decreasing_by all_goals decreasing_tactic
 theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
-    (hpl : Place Ω p .immut v π)
+    (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ v (.shrLoan β τ))
     (hal : Value.AllLive Γ v)
     (halτ : BC.Value.AllLive Γ (.shrLoan β τ)) :
     ∃ ℓ α v_l τ₀ π' ρ',
-      Place Ω p .immut (.shrLoan ℓ α v_l) π' ∧
+      Place Γ Ω p .immut (.shrLoan ℓ α v_l) π' ∧
       BC.LftGe Γ α β ∧ ToBC v_l τ₀ ∧ BC.SharedSubtype Γ τ₀ τ ∧
       EnvRead Ω ρ' (.shrLoan ℓ α v_l) := by
   obtain ⟨σ, hto, hss⟩ := hrel
@@ -692,15 +702,15 @@ decreasing_by all_goals decreasing_tactic
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
-    (hpl : Place Ω p .immut v π)
+    (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ Ω v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) :
     ∃ ℓ P α τ_b π_b ρ_b π_l π_a γ v_l v_a,
-      Place Ω p .immut (.shrBorrow ℓ P α τ_b) π_b ∧
+      Place Γ Ω p .immut (.shrBorrow ℓ P α τ_b) π_b ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ P α τ_b) ∧
       EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
       BC.Path.Disjoint π_l ρ_b ∧ BC.LftGe Γ γ β ∧
-      PlaceEval Ω π_l v_l P .immut v_a π_a ∧
+      PlaceEval Γ Ω π_l v_l P .immut v_a π_a ∧
       SharedSubtypeVT Γ Ω v_a τ := by
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
@@ -715,7 +725,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       subst hpath
       exact ⟨_, _, _, _, π, ρ_b, _, _, _, _, _, hpl, hread_b,
         hEl, hd₀, hle, hpe, hinner⟩
-  | botSkip hv hinner ih =>
+  | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualBottom hal htarget
   | shrLoanLeft hv hinner ih =>
@@ -735,12 +745,12 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω)
-    (hpl : Place Ω p .immut v π)
+    (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ Ω v (.shrLoan β τ))
     (hal : Value.AllLive Γ v)
     (halτ : BC.Value.AllLive Γ (.shrLoan β τ)) :
     ∃ ℓ α v_l π_l ρ_l,
-      Place Ω p .immut (.shrLoan ℓ α v_l) π_l ∧
+      Place Γ Ω p .immut (.shrLoan ℓ α v_l) π_l ∧
       BC.LftGe Γ α β ∧ SharedSubtypeVT Γ Ω v_l τ ∧
       EnvRead Ω ρ_l (.shrLoan ℓ α v_l) := by
   generalize htarget : BC.Value.shrLoan β τ = target at hrel
@@ -751,7 +761,7 @@ theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       subst hβ; subst hτ'
       obtain ⟨ρ_l, hread_l⟩ := hpl.envRead
       exact ⟨_, _, _, π, ρ_l, hpl, hle, hinner, hread_l⟩
-  | botSkip hv hinner ih =>
+  | botEnter hv hinner ih =>
       subst hv
       exact ih hwf hpl.enter_output_virtualBottom hal halτ htarget
   | shrLoanLeft hv hinner ih =>

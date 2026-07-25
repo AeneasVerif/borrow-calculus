@@ -103,7 +103,8 @@ inductive WellTyped (Γ : LftCtx) : Value → Prop where
   | box : ∀ {v v_inner : Value}, v = .box v_inner → WellTyped Γ v_inner → WellTyped Γ v
   | bot : ∀ {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
-      (∀ w ∈ v_inner, HasType Γ w (.bot τ)) →
+      (∀ w ∈ v_inner, Forgettable Γ none w) →
+      (∀ w ∈ v_inner, ∃ τ_w, ToBC w τ_w ∧ BC.Compat τ_w τ) →
       (∀ w ∈ v_inner, WellTyped Γ w) →
       WellTyped Γ v
 
@@ -167,14 +168,14 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       EnvRead Ω π_b (.shrBorrow ℓ P α τ_b) →
       ∃ (π_l π' : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
-        LftLe Γ α β ∧ PlaceEval Ω π_l v_l P .immut v' π' ∧
+        LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P .immut v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
-    ∃ τ : BC.Value, HasType Γ v (.bot τ)
+    Forgettable Γ none v
 
 /-- Every reachable virtual mutable loan satisfies its fixed shared/current contract. -/
 def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=

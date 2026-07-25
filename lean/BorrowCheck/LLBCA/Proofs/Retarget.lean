@@ -594,7 +594,8 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Λ : Finset LoanId}
     Value.RetargetResult Γ Λ v (.bot τ) where
   target := .bot (some hinner.target) τ
   sub := Subtype.bot rfl rfl hinner.sub
-    ⟨.bot τ, hinner.toBC, BC.Subtype.refl rfl⟩
+    ⟨.bot τ, hinner.toBC, BC.Forgettable.bot rfl⟩
+    hinner.toBC (BC.Compat.bot rfl BC.Compat.refl)
   toBC := ToBC.bot rfl rfl
   allLive := hinner.allLive
   wellTyped := WellTyped.bot rfl (by
@@ -602,7 +603,12 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Λ : Finset LoanId}
     simp only [Option.mem_def] at hw
     injection hw with hw
     subst w
-    exact ⟨.bot τ, hinner.toBC, BC.Subtype.refl rfl⟩) (by
+    exact ⟨.bot τ, hinner.toBC, BC.Forgettable.bot rfl⟩) (by
+    intro w hw
+    simp only [Option.mem_def] at hw
+    injection hw with hw
+    subst w
+    exact ⟨.bot τ, hinner.toBC, BC.Compat.bot rfl BC.Compat.refl⟩) (by
     intro w hw
     simp only [Option.mem_def] at hw
     injection hw with hw
@@ -694,39 +700,54 @@ def Value.RetargetResult.shrLoanRight {Γ : LftCtx} {Λ : Finset LoanId}
         exact hinner.mutLoanLinked hr
     | _ => simp_all
 
-def Value.RetargetResult.toBot {Γ : LftCtx} {Λ : Finset LoanId}
+noncomputable def Value.RetargetResult.toBot {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v)
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ)
     (hmut : v.MutLoanLinked Γ)
+    (hforget : Forgettable Γ none v)
     (hty : HasType Γ v (.bot τ)) :
-    Value.RetargetResult Γ Λ v (.bot τ) where
-  target := .bot (some v) τ
-  sub := Subtype.bot rfl rfl (Subtype.refl rfl) hty
-  toBC := ToBC.bot rfl rfl
-  allLive := hal
-  wellTyped := WellTyped.bot rfl (by
-    intro w hw
-    simp only [Option.mem_def] at hw
-    injection hw with hw
-    subst w
-    exact hty) (by
-    intro w hw
-    simp only [Option.mem_def] at hw
-    injection hw with hw
-    subst w
-    exact hwt)
-  vmlLinked := Value.VmlLinked.bot hlink
-  vmlTyped := Value.VmlTyped.bot hvml
-  mutLoanLinked := by
-    intro Q ℓ α_s α τ_s τ_f hread
-    cases hread with
-    | bot hv _ hr =>
-        injection hv with ev _
-        injection ev with ev
-        subst ev
-        exact hmut hr
-    | _ => simp_all
+    Value.RetargetResult Γ Λ v (.bot τ) := by
+  let σ := Classical.choose hty
+  have hinfo := Classical.choose_spec hty
+  have hto : ToBC v σ := hinfo.1
+  have hsub : BC.Subtype Γ σ (.bot τ) := hinfo.2
+  have hc : BC.Compat σ τ := BC.Compat_iff_shape.mpr (by
+    have hs := BC.Compat_iff_shape.mp hsub.toCompat
+    simpa only [BC.Value.shape] using hs)
+  exact {
+    target := .bot (some v) τ
+    sub := Subtype.bot rfl rfl (Subtype.refl rfl) hforget hto hc
+    toBC := ToBC.bot rfl rfl
+    allLive := hal
+    wellTyped := WellTyped.bot rfl (by
+      intro w hw
+      simp only [Option.mem_def] at hw
+      injection hw with hw
+      subst w
+      exact hforget) (by
+      intro w hw
+      simp only [Option.mem_def] at hw
+      injection hw with hw
+      subst w
+      exact ⟨σ, hto, hc⟩) (by
+      intro w hw
+      simp only [Option.mem_def] at hw
+      injection hw with hw
+      subst w
+      exact hwt)
+    vmlLinked := Value.VmlLinked.bot hlink
+    vmlTyped := Value.VmlTyped.bot hvml
+    mutLoanLinked := by
+      intro Q ℓ α_s α τ_s τ_f hread
+      cases hread with
+      | bot hv _ hr =>
+          injection hv with ev _
+          injection ev with ev
+          subst ev
+          exact hmut hr
+      | _ => simp_all
+  }
 
 def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Λ : Finset LoanId}
     {v : Value} {α : Lifetime} {τ : BC.Value}

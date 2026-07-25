@@ -109,7 +109,9 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   induction h with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ ih₁ ih₂
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc ih
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      exact .mutBorrow hv hτ
+        ((consAnon_envRead_succ (v := v₀)).mpr hEl) hge hc ih
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       exact .shrBorrow hv hτ
         ((consAnon_envRead_succ (v := v₀)).mpr hEl)
@@ -121,13 +123,9 @@ theorem SharedSubtypeVT.consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle ih
   | box hv hτ _ ih => exact .box hv hτ ih
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ ih hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ => exact .pairBot hv hτ ih₁ ih₂ hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ ih hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv ih
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv ih
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv ih
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ ih
@@ -164,11 +162,11 @@ theorem tailPath_append (π : Path) (e : PathElem) :
   obtain ⟨i, P⟩ := π
   cases i <;> rfl
 
-theorem PlaceEval.tail_consAnon_loanFree {v₀ : Value} {Ω : Env}
+theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v₀ : Value} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hlf : v₀.loans = [])
-    (h : PlaceEval (Env.consAnon v₀ Ω) π v P k v' π') :
-    PlaceEval Ω (tailPath π) v P k v' (tailPath π') :=
+    (h : PlaceEval Γ (Env.consAnon v₀ Ω) π v P k v' π') :
+    PlaceEval Γ Ω (tailPath π) v P k v' (tailPath π') :=
   h.mapEnv tailPath tailPath_append fun {π} {ℓ} {α} {v} hread => by
     obtain ⟨pos, projs⟩ := π
     obtain ⟨i, hpos, hread'⟩ :=
@@ -189,7 +187,11 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      obtain ⟨_, _, hEl'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
+      exact .mutBorrow hv hτ hEl' hge hc (ih hΩ')
   | @shrBorrow _ _ _ _ _ _ _ _ _ _ _ π _ _ _ hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨pos, projs⟩ := π
@@ -205,14 +207,9 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
@@ -452,10 +449,10 @@ theorem boxShift_append (π : Path) (e : PathElem) :
   obtain ⟨i, P⟩ := π
   cases i <;> rfl
 
-theorem PlaceEval.boxShift {v : Value} {Ω : Env}
+theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval (Env.consAnon v Ω) π w P k w' π') :
-    PlaceEval (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
+    (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
+    PlaceEval Γ (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
       (boxShift π') :=
   h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
     boxShift_read_output
@@ -468,7 +465,9 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      exact .mutBorrow hv hτ (boxShift_read_output hEl) hge hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ (boxShift_read_output hEl) hpe.boxShift
@@ -479,14 +478,9 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
@@ -572,12 +566,7 @@ theorem subtype_lit_right_inv {Γ : LftCtx} {σ : BC.Value} {L : BC.Literal.Ty}
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutLoanRight _ hb _ => simp at hb

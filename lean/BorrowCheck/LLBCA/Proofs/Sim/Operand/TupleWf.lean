@@ -106,33 +106,33 @@ theorem envRead_stack_to_pair {v₁ v₂ r : Value} {Ω : Env} {σs : Path}
           refine ⟨⟨j + 1, projs⟩, Or.inr (Or.inr ⟨j, projs, rfl, rfl⟩), ?_⟩
           rw [consAnon_envRead_succ]; exact h
 
-theorem PlaceEval.stack_to_pair {v₁ v₂ w w' : Value} {Ω : Env}
+theorem PlaceEval.stack_to_pair {Γ : LftCtx} {v₁ v₂ w w' : Value} {Ω : Env}
     {σp σs σs' : Path} {P : Projs} {k : Capa}
     (hcorr : PairStackCorr σp σs)
-    (h : PlaceEval (Env.consAnon v₂ (Env.consAnon v₁ Ω))
+    (h : PlaceEval Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))
       σs w P k w' σs') :
     ∃ σp', PairStackCorr σp' σs' ∧
-      PlaceEval (Env.consAnon (.pair v₁ v₂) Ω) σp w P k w' σp' := by
+      PlaceEval Γ (Env.consAnon (.pair v₁ v₂) Ω) σp w P k w' σp' := by
   induction h generalizing σp with
   | base hP hv =>
       exact ⟨σp, hcorr, PlaceEval.base hP hv⟩
   | derefBox hv hP _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
       exact ⟨σp', hcorr', PlaceEval.derefBox hv hP hpe⟩
-  | derefMutBorrow hv hP _ ih =>
+  | derefMutBorrow hv hP hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨σp', hcorr', PlaceEval.derefMutBorrow hv hP hpe⟩
-  | derefShrBorrow hv hread hPk _ ih =>
+      exact ⟨σp', hcorr', PlaceEval.derefMutBorrow hv hP hk hpe⟩
+  | derefShrBorrow hv hread hPk hk _ ih =>
       obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_pair hread
       obtain ⟨σp', hcorr', hpe⟩ := ih hcorr_l
       exact ⟨σp', hcorr',
-        PlaceEval.derefShrBorrow hv hread_l hPk hpe⟩
+        PlaceEval.derefShrBorrow hv hread_l hPk hk hpe⟩
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σp', hcorr', PlaceEval.enterSharedLoan hv hk hpe⟩
-  | enterVirtualMutLoan hv _ ih =>
+  | enterVirtualMutLoan hv hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σp', hcorr', PlaceEval.enterVirtualMutLoan hv hpe⟩
+      exact ⟨σp', hcorr', PlaceEval.enterVirtualMutLoan hv hk hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σp', hcorr', PlaceEval.enterVirtualBottom hv hpe⟩
@@ -151,7 +151,10 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      obtain ⟨_, _, hEl'⟩ := envRead_stack_to_pair hEl
+      exact .mutBorrow hv hτ hEl' hge hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
@@ -163,14 +166,9 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')

@@ -68,17 +68,7 @@ def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
     α ∈ Alpha →
     (∃ π' β τ, π'.IsPrefix π ∧ π' ≠ π ∧
       EnvRead Ω π' (.shrBorrow β τ)) ∨
-    Subtype (Γ.killSet Alpha) (.mutBorrow α τ_p τ_c)
-      (.bot (.mutBorrow α τ_p τ_c))
-
-def NoSurvivingOuter (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ {π₀ π₁ : Path} {v₀ v₁ : Value},
-    EnvRead Ω π₀ v₀ →
-    EnvRead Ω π₁ v₁ →
-    π₀.IsPrefix π₁ →
-    v₁.isBorrowFor Alpha →
-    v₀.isBorrow = true →
-    v₀.isBorrowFor Alpha
+    Forgettable (Γ.killSet Alpha) none (.mutBorrow α τ_p τ_c)
 
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
@@ -125,7 +115,6 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       IsEndableLftGroup Γ Alpha →
       AllEndable Γ Alpha Ω →
-      NoSurvivingOuter Alpha Ω →
       Γ' = Γ.killSet Alpha →
       Env.EndLifetimes Alpha Ω Ω' →
       DirectReorg Γ Ω Γ' Ω'

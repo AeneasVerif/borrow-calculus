@@ -299,9 +299,10 @@ theorem WellTyped.mono {Γ Δ : BC.LftCtx} {v : Value}
   | shrLoan hv _ ih => exact .shrLoan hv ih
   | shrBorrow hv => exact .shrBorrow hv
   | box hv _ ih => exact .box hv ih
-  | bot hv hty _ ih =>
+  | bot hv hforget hcompat _ ih =>
       exact .bot hv
-        (fun w hw => (hty w hw).mono hΓΔ)
+        (fun w hw => (hforget w hw).mono hΓΔ)
+        hcompat
         (fun w hw => ih w hw)
 
 def BCValueAllLiveOrPending (Γ : BC.LftCtx)
@@ -855,10 +856,10 @@ theorem BC.LftCtx.killSet_kill_mem {Γ : BC.LftCtx}
   cases Γ
   simp [BC.LftCtx.killSet, BC.LftCtx.kill, hα]
 
-theorem BC.Subtype.mutBorrowBot_promise
+theorem BC.Forgettable.mutBorrow_promise
     {Γ : BC.LftCtx} {α : Lifetime}
-    {τ_p τ_c τ_b : BC.Value}
-    (h : BC.Subtype Γ (.mutBorrow α τ_p τ_c) (.bot τ_b)) :
+    {τ_p τ_c : BC.Value}
+    (h : BC.Forgettable Γ none (.mutBorrow α τ_p τ_c)) :
     BC.Subtype (Γ.kill α) τ_c τ_p := by
   cases h <;> simp_all
 
@@ -889,7 +890,7 @@ theorem BC.AllEndable.visible_named_hasType
             cases π'
             simp_all [BC.Path.IsPrefix]))
           hread_shared).elim
-  · have hp := BC.Subtype.mutBorrowBot_promise hend
+  · have hp := BC.Forgettable.mutBorrow_promise hend
     rw [BC.LftCtx.killSet_kill_mem hα] at hp
     exact ⟨v_c.toBC, ToBC.total v_c, hp⟩
 
@@ -1054,7 +1055,7 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     obtain ⟨π_l, π', β, v_l, v', hl, hd, hle, hpe, hsub⟩ :=
       h.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hl, hd, hΓΔ.lftLe hle,
-      hpe, hsub.mono hΓΔ⟩
+      hpe.mono hΓΔ, hsub.mono hΓΔ⟩
 
 def relatedMutbPending (Γ : BC.LftCtx)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
@@ -1122,7 +1123,7 @@ structure Env.EndingWellFormed (Γ : BC.LftCtx)
       ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
         BC.Path.Disjoint π_l π_b ∧ BC.LftLe Γ α β ∧
-        PlaceEval Ω π_l v_l P .immut v' π' ∧
+        PlaceEval Γ Ω π_l v_l P .immut v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b
 
 theorem Env.WellFormed.toEndingWellFormed
@@ -1164,7 +1165,7 @@ theorem Env.WellFormed.toEndingWellFormed
     obtain ⟨π_l, π', β, v_l, v', hloan, hdisj, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hloan, hdisj,
-      hctx.lftLe hle, hpe, hsub.mono hctx⟩
+      hctx.lftLe hle, hpe.mono hctx, hsub.mono hctx⟩
 
 theorem Env.VmlLinked.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
@@ -1187,8 +1188,7 @@ theorem Env.AnonDroppable.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (h : Env.AnonDroppable Γ Ω) :
     Env.AnonDroppable Δ Ω := by
   intro b v hmem hb
-  obtain ⟨τ, hty⟩ := h hmem hb
-  exact ⟨τ, hty.mono hΓΔ⟩
+  exact (h hmem hb).mono hΓΔ
 
 theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)

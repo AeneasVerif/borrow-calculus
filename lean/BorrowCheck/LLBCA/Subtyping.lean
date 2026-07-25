@@ -117,11 +117,13 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Subtype Γ (Λ ∪ v'₁.loanSet) v₂ v'₂ →
       Subtype Γ Λ v v'
   | bot : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v v' v_inner v'_inner : Value} {τ : BC.Value},
+      {v v' v_inner v'_inner : Value} {τ τ' : BC.Value},
       v = v_inner →
       v' = .bot (some v'_inner) τ →
       Subtype Γ Λ v_inner v'_inner →
-      HasType Γ v'_inner (.bot τ) →
+      Forgettable Γ none v'_inner →
+      ToBC v'_inner τ' →
+      BC.Compat τ' τ →
       Subtype Γ Λ v v'
   | botBotEmpty : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       {τ τ_b : BC.Value},
@@ -130,12 +132,14 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       BC.Compat τ τ_b →
       Subtype Γ Λ v v'
   | botBotValue : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v v' v_inner w_inner : Value} {τ τ_b : BC.Value},
+      {v v' v_inner w_inner : Value} {τ τ_b τ_w : BC.Value},
       v = .bot (some v_inner) τ →
       v' = .bot (some w_inner) τ_b →
       BC.Compat τ τ_b →
       Subtype Γ Λ v_inner w_inner →
-      HasType Γ w_inner (.bot τ) →
+      Forgettable Γ none w_inner →
+      ToBC w_inner τ_w →
+      BC.Compat τ_w τ_b →
       Subtype Γ Λ v v'
   | mutLoanRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α_s α : Lifetime}

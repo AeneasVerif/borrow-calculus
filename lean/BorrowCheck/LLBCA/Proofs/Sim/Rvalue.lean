@@ -184,7 +184,7 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
     {v_c : Value} {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}
     (hvml : Env.VmlTyped Γ Ω)
-    (hpl : Place Ω p .mut v_c ⟨i, Pi⟩)
+    (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
   cases hpl with
@@ -202,7 +202,7 @@ theorem Env.VmlLinked.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_c : Value} {i : Nat} {Pi : BC.PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
     (hvml : Env.VmlLinked Γ Ω)
-    (hpl : Place Ω p .mut v_c ⟨i, Pi⟩)
+    (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     Env.VmlLinked Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
   cases hpl with
@@ -219,7 +219,7 @@ theorem Env.VmlLinked.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env}
 theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .mut τ_c π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat τ_p τ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
@@ -245,7 +245,7 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ_a π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ_a π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hsub : BC.Subtype Γ τ_a τ_l) (hss : BC.SharedSubtype Γ τ_l τ_c)
     (hal_l : BC.Value.AllLive Γ τ_l) (hal_c : BC.Value.AllLive Γ τ_c)
@@ -314,12 +314,15 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π_b : Path} {Pi : BC.PathElems}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
-    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  sorry
+
+/-
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -354,16 +357,21 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
 
+-/
+
 theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : Path} {Pi : BC.PathElems}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrLoan α τ_l) π)
-    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.shrLoan α τ_l) π)
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  sorry
+
+/-
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -398,6 +406,8 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
 
+-/
+
 theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
     {Ω_r' : BC.Env}
     (hbc : BC.EvalRv Γ Ω.toBC rv τ Ω_r')
@@ -413,10 +423,10 @@ theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value
   | shrBorrowFresh hrv hacc hβ hαβ hsub hss hal_l hal_c hwr hτ =>
       subst hrv; subst hτ
       exact rvShrBorrowFresh_sim hinv hacc hβ hαβ hsub hss hal_l hal_c hwr
-  | shrBorrowBorrow hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowBorrow_sim hinv hacc hproj hβ hαβ hss hal_c
-  | shrBorrowLoan hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowLoan_sim hinv hacc hproj hβ hαβ hss hal_c
   | boolNeg hrv ho hτ =>

@@ -9,18 +9,20 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-theorem _root_.BorrowCheck.BC.Access.bot_not_mem {σ τ : BC.Value} {P : BC.Projs}
+theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
+    {σ τ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {Pi : PathElems}
-    (h : BC.Access σ P k τ Pi) : PathElem.bot ∉ Pi := by
+    (h : BC.Access Γ σ P k τ Pi) : PathElem.bot ∉ Pi := by
   induction h with
   | base hP hτ hPi => subst hP; subst hτ; subst hPi; simp
   | derefBox hv hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       simpa using ih
-  | derefMutBorrow hv hP hPi _ ih =>
+  | @derefMutBorrow v₀ τ₀ α τ_p τ_c ps P₀ ps' Pi₀ k₀
+      hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       simpa using ih
-  | derefSharedBorrow hv hP hPi _ ih =>
+  | derefSharedBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       simpa using ih
   | enterSharedLoan hv hk hP hPi _ ih =>
@@ -33,9 +35,10 @@ theorem _root_.BorrowCheck.BC.Access.bot_not_mem {σ τ : BC.Value} {P : BC.Proj
       subst hv; subst hP; subst hPi
       simpa using ih
 
-theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
+theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Γ : LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
     {τ : BC.Value} {π : Path}
-    (h : BC.EnvAccess Ω p k τ π) : PathElem.bot ∉ π.projs := by
+    (h : BC.EnvAccess Γ Ω p k τ π) : PathElem.bot ∉ π.projs := by
   cases h with
   | base hfind hlook hacc hπ =>
       subst hπ
@@ -43,7 +46,7 @@ theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Ω : BC.Env} {p : BC.Place}
 
 theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {Pi : PathElems}
-    (h : BC.Access σ P k τ Pi) (hal : BCValueAllLive Γ σ) :
+    (h : BC.Access Γ σ P k τ Pi) (hal : BCValueAllLive Γ σ) :
     BCValueAllLive Γ τ := by
   induction h with
   | base hP hτ hPi =>
@@ -52,10 +55,10 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value} {P : BC.Projs}
   | derefBox hv hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal
-  | derefMutBorrow hv hP hPi _ ih =>
+  | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal.2.2
-  | derefSharedBorrow hv hP hPi _ ih =>
+  | derefSharedBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal.2
   | enterSharedLoan hv hk hP hPi _ ih =>
@@ -85,11 +88,11 @@ theorem bcCopy_allLive {Γ : LftCtx} {σ τ : BC.Value}
       subst hv
       exact ih hal.2
 
-theorem placeEval_toBC_mut {Ω : Env} {σ : BC.Value} {P : BC.Projs}
+theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env} {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}
-    (hacc : BC.Access σ P k τ Pi) :
+    (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path), ToBC v σ →
-      ∃ v', PlaceEval Ω pre v P .mut v' ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
+      ∃ v', PlaceEval Γ Ω pre v P .mut v' ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
   induction hacc with
   | base hP hτ hPi =>
       intro _ v pre hto
@@ -103,17 +106,24 @@ theorem placeEval_toBC_mut {Ω : Env} {σ : BC.Value} {P : BC.Projs}
         ih hk v_inner (pre ++ [PathElem.deref]) hto_inner
       exact ⟨v', by simpa [List.append_assoc] using
         PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
-  | derefMutBorrow hv hP hPi _ ih =>
+  | @derefMutBorrow v₀ τ₀ α τ_p τ_c ps P₀ ps' Pi₀ k₀
+      hv hP hPi _ _ ih =>
       intro hk v pre hto
       subst hv; subst hP; subst hPi
       obtain ⟨ℓ, v_cur, rfl, hto_cur⟩ := toBC_mutBorrow_inv hto
       obtain ⟨v', hpe, hto'⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) hto_cur
-      exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.derefMutBorrow (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
-  | derefSharedBorrow _ _ _ _ _ =>
+      have hpe' := PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
+        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (α := α)
+        (τ_p := τ_p) rfl rfl (by exact Or.inl rfl) hpe
+      refine ⟨v', ?_, hto'⟩
+      simpa [List.append_assoc] using hpe'
+  | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk
-      simp at hk
+      subst hk
+      rcases hallow with h | ⟨β, h, _⟩
+      · cases h
+      · cases h
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
@@ -137,8 +147,8 @@ theorem placeEval_toBC_mut {Ω : Env} {σ : BC.Value} {P : BC.Projs}
 theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
-    (hbc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
+    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [Path.mk.injEq] at hpath
@@ -159,7 +169,7 @@ theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
-    (hbc : BC.EnvAccess Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
+    (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
     BCValueAllLive Γ τ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -174,8 +184,8 @@ theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
-    (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
-    ∃ v π, Place Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v ∧
+    (hbc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
+    ∃ v π, Place Γ Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v ∧
       PathElem.bot ∉ π.projs := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -191,11 +201,12 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hpre hty hal
       exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal', hnoBot⟩
 
-theorem placeEval_toBC_noShrDeref {Ω : Env} {σ : BC.Value} {P : BC.Projs}
+theorem placeEval_toBC_noShrDeref {Γ : LftCtx} {Ω : Env}
+    {σ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {τ : BC.Value} {Pi : PathElems}
-    (hacc : BC.Access σ P k τ Pi) :
+    (hacc : BC.Access Γ σ P k τ Pi) :
     k = .noShrDeref → ∀ (v : Value) (pre : Path), ToBC v σ →
-      ∃ v', PlaceEval Ω pre v P .noShrDeref v'
+      ∃ v', PlaceEval Γ Ω pre v P .noShrDeref v'
         ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
   induction hacc with
   | base hP hτ hPi =>
@@ -210,17 +221,25 @@ theorem placeEval_toBC_noShrDeref {Ω : Env} {σ : BC.Value} {P : BC.Projs}
         ih hk v_inner (pre ++ [PathElem.deref]) hto_inner
       exact ⟨v', by simpa [List.append_assoc] using
         PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
-  | derefMutBorrow hv hP hPi _ ih =>
+  | @derefMutBorrow v₀ τ₀ α τ_p τ_c ps P₀ ps' Pi₀ k₀
+      hv hP hPi _ _ ih =>
       intro hk v pre hto
       subst hv; subst hP; subst hPi
       obtain ⟨ℓ, v_cur, rfl, hto_cur⟩ := toBC_mutBorrow_inv hto
       obtain ⟨v', hpe, hto'⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) hto_cur
-      exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.derefMutBorrow (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
-  | derefSharedBorrow _ _ _ _ _ =>
+      have hpe' := PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
+        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (α := α)
+        (τ_p := τ_p) rfl rfl
+        (by exact Or.inr (Or.inr (Or.inl rfl))) hpe
+      refine ⟨v', ?_, hto'⟩
+      simpa [List.append_assoc] using hpe'
+  | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk
-      simp at hk
+      subst hk
+      rcases hallow with h | ⟨β, h, _⟩
+      · cases h
+      · cases h
   | enterSharedLoan hv hk hP hPi _ ih =>
       intro hk' v pre hto
       subst hv; subst hP; subst hPi
@@ -249,8 +268,8 @@ theorem placeEval_toBC_noShrDeref {Ω : Env} {σ : BC.Value} {P : BC.Projs}
 theorem access_toBC_noShrDeref {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
-    (hbc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω p .noShrDeref v ⟨i_l, Pi⟩ ∧
+    (hbc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
+    ∃ v i_l, Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -272,8 +291,8 @@ theorem access_toBC_noShrDeref {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem access_toBC_mut_held {Γ : LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ (Env.consAnonList held Ω))
-    (hbc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
-    ∃ v i_l, Place Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
+    (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
+    ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [Path.mk.injEq] at hpath

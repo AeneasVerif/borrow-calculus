@@ -111,7 +111,7 @@ theorem relocMB_out_simple {Ω Ω' : Env} {v_c w wit : Value} {i : Nat} {Pi : Pa
     exact ⟨⟨j + 1, S⟩, Or.inl rfl,
       (consAnon_envRead_succ).mpr ((EnvWrite.read_disjoint hwr hd).mpr h)⟩
 
-theorem PlaceEval.relocMB_out {Ω Ω' : Env} {v_c w : Value}
+theorem PlaceEval.relocMB_out {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId} {α β : Lifetime}
     {τ_p : BC.Value}
     (hlook_i : Ω.lookup i = some w)
@@ -119,9 +119,9 @@ theorem PlaceEval.relocMB_out {Ω Ω' : Env} {v_c w : Value}
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω')
     {π π' ρ : Path} {u u' : Value} {P : Projs} {k : Capa}
     (hrel : RelocMB i Pi π ρ)
-    (h : PlaceEval Ω π u P k u' π') :
+    (h : PlaceEval Γ Ω π u P k u' π') :
     ∃ ρ', RelocMB i Pi π' ρ' ∧
-      PlaceEval (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω')
+      PlaceEval Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω')
         ρ u P k u' ρ' := by
   induction h generalizing ρ with
   | base hP hu =>
@@ -129,22 +129,22 @@ theorem PlaceEval.relocMB_out {Ω Ω' : Env} {v_c w : Value}
   | derefBox hu hP _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
       exact ⟨ρ', hrel', PlaceEval.derefBox hu hP hpe⟩
-  | derefMutBorrow hu hP _ ih =>
+  | derefMutBorrow hu hP hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP hpe⟩
-  | derefShrBorrow hu hloan hPk _ ih =>
+      exact ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP hallow hpe⟩
+  | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         relocMB_out_simple hlook_i hReadv hwr
           ⟨by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨ρ', hrel', hpe⟩ := ih hrel_l
       exact ⟨ρ', hrel',
-        PlaceEval.derefShrBorrow hu hloan' hPk hpe⟩
+        PlaceEval.derefShrBorrow hu hloan' hPk hallow hpe⟩
   | enterSharedLoan hu hk _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', PlaceEval.enterSharedLoan hu hk hpe⟩
-  | enterVirtualMutLoan hu _ ih =>
+  | enterVirtualMutLoan hu hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
-      exact ⟨ρ', hrel', PlaceEval.enterVirtualMutLoan hu hpe⟩
+      exact ⟨ρ', hrel', PlaceEval.enterVirtualMutLoan hu hallow hpe⟩
   | enterVirtualBottom hu _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', PlaceEval.enterVirtualBottom hu hpe⟩
@@ -218,8 +218,11 @@ theorem SharedSubtypeVT.relocMB_out {Γ : LftCtx} {Ω Ω' : Env}
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ =>
       exact .pair hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr)
-  | mutBorrow hv hτ hc _ ih =>
-      exact .mutBorrow hv hτ hc (ih hlook_i hwr)
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      obtain ⟨π_l, _, hEl'⟩ :=
+        relocMB_out_simple hlook_i hReadv hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hEl
+      exact .mutBorrow hv hτ hEl' hge hc (ih hlook_i hwr)
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       obtain ⟨π_l, hrel_l, hEl'⟩ :=
         relocMB_out_simple hlook_i hReadv hwr
@@ -235,15 +238,9 @@ theorem SharedSubtypeVT.relocMB_out {Γ : LftCtx} {Ω Ω' : Env}
       exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hlook_i hwr)
   | box hv hτ _ ih => exact .box hv hτ (ih hlook_i hwr)
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hlook_i hwr) hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr) hc
-  | mutBorrowBot hv hτ _ hc ih =>
-      exact .mutBorrowBot hv hτ (ih hlook_i hwr) hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hlook_i hwr)
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hlook_i hwr)
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook_i hwr)
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook_i hwr)
@@ -607,7 +604,7 @@ theorem bcAllLive_of {Γ : LftCtx} {v : BC.Value} (h : BC.Value.AllLive Γ v) :
     (as a fresh anonymous binding) preserves `Env.WellFormed`. -/
 theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c : Value} {i : Nat}
     {Pi : PathElems} {ℓ : LoanId} {α β : Lifetime} {τ_p σ_c : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hpl : Place Ω p .mut v_c ⟨i, Pi⟩)
+    (hwf : Env.WellFormed Γ Ω) (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hto : ToBC v_c σ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p) (hcompat : BC.Compat τ_p σ_c)
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)

@@ -90,7 +90,7 @@ inductive Copy : LftCtx → Env → Value → Value → Prop where
       v = .shrBorrow ℓ P α τ_b →
       v' = .shrBorrow ℓ P β τ' →
       EnvRead Ω π (.shrLoan ℓ α' v_l) →
-      PlaceEval Ω π v_l P .immut v_a π' →
+      PlaceEval Γ Ω π v_l P .immut v_a π' →
       SharedSubtypeVT Γ Ω v_a τ' →
       LftGe Γ α' β →
       Copy Γ Ω v v'
@@ -118,7 +118,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
   | move : ∀ {Γ Ω op v Ω' p π τ_v τ_bot},
       op = .move p →
-      Place Ω p .mut v π →
+      Place Γ Ω p .mut v π →
       v.isMoveable = true →
       ToBC v τ_v →
       BC.Compat τ_v τ_bot →
@@ -127,7 +127,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Γ Ω op v v' v_c Ω' p π},
       op = .copy p →
-      Place Ω p .immut v π →
+      Place Γ Ω p .immut v π →
       Copy Γ Ω v v' →
       Subtype Γ Ω.loanSet v' v_c →
       Ω' = Ω →
@@ -163,7 +163,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
   | mutBorrow : ∀ {Γ Ω rv v Ω' p v_c τ_p τ_c π α β ℓ},
       rv = .mutBorrow p →
-      Place Ω p .mut v_c π →
+      Place Γ Ω p .mut v_c π →
       ToBC v_c τ_c →
       BC.Compat τ_p τ_c →
       BC.Value.AllLive Γ τ_p →
@@ -177,7 +177,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       the new shared loan; the loan-id set records all identifiers already used by `Ω`. -/
   | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a v_l τ_c π α β ℓ},
       rv = .shrBorrow p →
-      Place Ω p .noShrDeref v_a π →
+      Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
       Subtype Γ Ω.loanSet v_a v_l →
@@ -192,11 +192,11 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {Γ Ω rv v p v_l v_a τ_b τ_c π_b π_l π α α' β ℓ P_b P},
       rv = .shrBorrow (p ++ P) →
-      Place Ω p .immut (.shrBorrow ℓ P_b α τ_b) π_b →
+      Place Γ Ω p .immut (.shrBorrow ℓ P_b α τ_b) π_b →
       EnvRead Ω π_l (.shrLoan ℓ α' v_l) →
-      PlaceEval Ω π_l v_l (P_b ++ P) .immut v_a π →
       LftLive Γ β →
       LftGe Γ α' β →
+      PlaceEval Γ Ω π_l v_l (P_b ++ P) (.deref β) v_a π →
       SharedSubtypeVT Γ Ω v_a τ_c →
       BC.Value.AllLive Γ τ_c →
       v = .shrBorrow ℓ (P_b ++ P) β τ_c →
@@ -204,10 +204,10 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
-      Place Ω p .immut (.shrLoan ℓ α v_l) π →
-      PlaceEval Ω (π ++ [PathElem.loan]) v_l P .immut v_a π' →
+      Place Γ Ω p .immut (.shrLoan ℓ α v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
       SharedSubtypeVT Γ Ω v_a τ_c →
       BC.Value.AllLive Γ τ_c →
       v = .shrBorrow ℓ P β τ_c →

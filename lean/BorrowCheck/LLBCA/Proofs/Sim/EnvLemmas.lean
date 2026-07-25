@@ -47,31 +47,31 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : BC.PathElems} {r :
   · intro h
     exact EnvRead.base (by simp) h
 
-theorem PlaceEval.mapEnv {Ω Ω' : Env} (f : BC.Path → BC.Path)
+theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Path)
     (happend : ∀ (π : BC.Path) (e : BC.PathElem),
       f (π ++ [e]) = f π ++ [e])
     (hloan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       EnvRead Ω' (f π) (.shrLoan ℓ α v))
     {π π' : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
-    (h : PlaceEval Ω π v P k v' π') :
-    PlaceEval Ω' (f π) v P k v' (f π') := by
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ Ω' (f π) v P k v' (f π') := by
   induction h with
   | base hP hv =>
       exact PlaceEval.base hP hv
   | derefBox hv hP _ ih =>
       apply PlaceEval.derefBox hv hP
       simpa [happend] using ih
-  | derefMutBorrow hv hP _ ih =>
-      apply PlaceEval.derefMutBorrow hv hP
+  | derefMutBorrow hv hP hk _ ih =>
+      apply PlaceEval.derefMutBorrow hv hP hk
       simpa [happend] using ih
-  | derefShrBorrow hv hread hPk _ ih =>
-      exact PlaceEval.derefShrBorrow hv (hloan hread) hPk ih
+  | derefShrBorrow hv hread hPk hk _ ih =>
+      exact PlaceEval.derefShrBorrow hv (hloan hread) hPk hk ih
   | enterSharedLoan hv hk _ ih =>
       apply PlaceEval.enterSharedLoan hv hk
       simpa [happend] using ih
-  | enterVirtualMutLoan hv _ ih =>
-      apply PlaceEval.enterVirtualMutLoan hv
+  | enterVirtualMutLoan hv hk _ ih =>
+      apply PlaceEval.enterVirtualMutLoan hv hk
       simpa [happend] using ih
   | enterVirtualBottom hv _ ih =>
       apply PlaceEval.enterVirtualBottom hv
@@ -92,10 +92,10 @@ theorem shiftPath_append (π : BC.Path) (e : BC.PathElem) :
   obtain ⟨i, P⟩ := π
   rfl
 
-theorem PlaceEval.consAnon {Ω : Env} {v₀ v v' : Value}
+theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     {π π' : BC.Path} {P : Projs} {k : Capa}
-    (h : PlaceEval Ω π v P k v' π') :
-    PlaceEval (Env.consAnon v₀ Ω) (shiftPath π) v P k v'
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ (Env.consAnon v₀ Ω) (shiftPath π) v P k v'
       (shiftPath π') :=
   h.mapEnv shiftPath shiftPath_append fun hread =>
     (consAnon_envRead_succ (v := v₀)).mpr hread

@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Env
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
 
@@ -11,6 +12,7 @@ inductive Capa where
   | mut : Capa
   | immut : Capa
   | noShrDeref : Capa
+  | deref : Lifetime → Capa
   deriving DecidableEq, Inhabited
 
 /-! ### Path read/write (no environment jump)
@@ -136,75 +138,108 @@ borrow, evaluation jumps to a shared loan located elsewhere in the environment (
 and continues from there.
 
 `Field-Cons` is **out of scope** (no `Cons` value form; see `Env.lean`). -/
-inductive PlaceEval (Ω : Env) : Path → Value → Projs → Capa → Value → Path → Prop where
+inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
+    Path → Value → Projs → Capa → Value → Path → Prop where
   /-- PlaceProj-Base -/
   | base : ∀ {π : Path} {v v' : Value} {P : Projs} {k : Capa},
       P = [] →
       v' = v →
-      PlaceEval Ω π v P k v' π
+      PlaceEval Γ Ω π v P k v' π
   /-- PlaceProj-Deref-Box -/
   | derefBox : ∀ {π π' : Path} {v v₀ v' : Value} {P Q : Projs} {k : Capa},
       v = .box v₀ →
       P = Proj.deref :: Q →
-      PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k v' π' →
-      PlaceEval Ω π v P k v' π'
+      PlaceEval Γ Ω (π ++ [PathElem.deref]) v₀ Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-MutableBorrow -/
   | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId} {α : Lifetime}
       {τ_p : BC.Value} {P Q : Projs} {k : Capa},
       v = .mutBorrow ℓ α τ_p v_c →
       P = Proj.deref :: Q →
-      PlaceEval Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
-      PlaceEval Ω π v P k v' π'
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ β, k = .deref β ∧ BC.LftLe Γ β α) →
+      PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
       continues from its value with the borrow's stored projections prepended. -/
-  | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value} {ℓ : LoanId} {α β : Lifetime}
-      {τ : BC.Value} {P P' P_k : Projs},
+  | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value}
+      {ℓ : LoanId} {α β : Lifetime} {τ : BC.Value}
+      {P P' P_k : Projs} {k : Capa},
       v = .shrBorrow ℓ P α τ →
       EnvRead Ω π' (.shrLoan ℓ β vl) →
       P_k = P ++ P' →
-      PlaceEval Ω π' vl P_k .immut v' π'' →
-      PlaceEval Ω π v (Proj.deref :: P') .immut v' π''
+      (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α) →
+      PlaceEval Γ Ω π' vl P_k k v' π'' →
+      PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
   | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime}
       {P : Projs} {k : Capa},
       v = .shrLoan ℓ α v₀ →
       k ≠ .mut →
-      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
-      PlaceEval Ω π v P k v' π'
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   | enterVirtualMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value} {P : Projs},
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value} {P : Projs} {k : Capa},
       v = .virtualMutLoan α_s α v₀ τ_s τ_f →
-      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P .immut v' π' →
-      PlaceEval Ω π v P .immut v' π'
+      (k = .immut ∨ ∃ β, k = .deref β) →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
       (record a `bot` path element and recurse into the preserved value). -/
   | enterVirtualBottom : ∀ {π π' : Path} {v v₀ v' : Value} {τ : BC.Value}
       {P : Projs} {k : Capa},
       v = .bot (some v₀) τ →
-      PlaceEval Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
-      PlaceEval Ω π v P k v' π'
+      PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →
       P = Proj.fst :: Q →
-      PlaceEval Ω (π ++ [PathElem.fst]) v₁ Q k v' π' →
-      PlaceEval Ω π v P k v' π'
+      PlaceEval Γ Ω (π ++ [PathElem.fst]) v₁ Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple (second component) -/
   | fieldSnd : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
       v = .pair v₁ v₂ →
       P = Proj.snd :: Q →
-      PlaceEval Ω (π ++ [PathElem.snd]) v₂ Q k v' π' →
-      PlaceEval Ω π v P k v' π'
+      PlaceEval Γ Ω (π ++ [PathElem.snd]) v₂ Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path. -/
-inductive Place (Ω : Env) (place : BC.Place) (k : Capa) (v' : Value) (π : Path) : Prop where
+inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
+    (v' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {v : Value},
       Ω.findVarPos place.var = some i →
       Ω.lookup i = some v →
-      PlaceEval Ω ⟨i, []⟩ v place.elems k v' π →
-      Place Ω place k v' π
+      PlaceEval Γ Ω ⟨i, []⟩ v place.elems k v' π →
+      Place Γ Ω place k v' π
+
+theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {k : Capa}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Δ Ω π v P k v' π' := by
+  induction h with
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP _ ih => exact .derefBox hv hP ih
+  | derefMutBorrow hv hP hallow _ ih =>
+      refine .derefMutBorrow hv hP ?_ ih
+      rcases hallow with h | h | h | ⟨β, h, hle⟩
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr ⟨β, h, hΓΔ.lftLe hle⟩))
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      refine .derefShrBorrow hv hread hPk ?_ ih
+      rcases hallow with h | ⟨β, h, hle⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨β, h, hΓΔ.lftLe hle⟩
+  | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv hallow ih
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv ih
+  | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
+  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
 
 /-! ### Path prefixes and disjointness (reused from BC)
 

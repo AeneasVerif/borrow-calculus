@@ -56,7 +56,7 @@
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 #let fsetunion(a, b) = $#a union #b$
 #let fsetinsert(x, s) = $#s union {#x}$
-#let jplaceval(o, pi, ty, projs, k, ty2, path) = $#o, #pi tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
+#let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
 #let efresh(o, l) = $#l in.not #o$
 #let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
 #let econsanon(v, o) = $#kw("_") ↦ #v, #o$
@@ -75,6 +75,7 @@
 #let kmut = kw("mut")
 #let kimmut = kw("immut")
 #let knoshrderef = kw("no-deref-shared")
+#let kderef(a) = $#kw("deref")\(#a\)$
 // Temporary: retained only for the old LLBC^α Rv-SharedBorrow-Fresh Lean rule.
 #let kshared = $\&$
 
@@ -103,6 +104,7 @@
 
 // ── Helper functions appearing in premises ───────────────────────────────────
 #let lkill(g, a) = $#g without {#a}$
+#let lkillopt(g, a) = $#g without #a$
 #let elookup(o, i) = $#o\[#i\]$
 #let eupdate(o, i, t) = $#o [#i arrow.l #t]$
 #let efindpos(o, x) = $#kw("pos")\(#o, #x\)$
@@ -122,8 +124,9 @@
 #let subtype = $<=$
 #let jssubtype(g, a, b) = $#g tack.r #a ssubtype #b$
 #let jsubtype(g, a, b) = $#g tack.r #a <= #b$
-#let jplacety(ty, projs, k, ty2, path) = $tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
-#let jplace(o, place, k, ty, path) = $#o tack.r #place =>^#k \(#ty, #path\)$
+#let jplacety(g, ty, projs, k, ty2, path) = $#g tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
+#let jplace(g, o, place, k, ty, path) = $#g, #o tack.r #place =>^#k \(#ty, #path\)$
+#let jforget(g, a, t) = $#g, #a tack.r #t <= bot$
 #let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
 #let jcopy(t, t2) = $tack.r #kw("copy")\(#t\) = #t2$
 #let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy")\(#v\) = #v2$

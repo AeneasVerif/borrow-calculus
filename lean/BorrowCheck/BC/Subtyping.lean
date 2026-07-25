@@ -8,6 +8,10 @@ def LftCtx.kill (Γ : LftCtx) (α : Lifetime) : LftCtx :=
     frozen := Γ.frozen \ {α}
     constraints := Γ.constraints }
 
+def LftCtx.killOpt (Γ : LftCtx) : Option Lifetime → LftCtx
+  | none => Γ
+  | some α => Γ.kill α
+
 /-- Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It is self-recursive and only depends on `Compat`, not on
 `Subtype`. Note that, compared to `Subtype`, the lifetime constraints on shared loans are
@@ -59,44 +63,11 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       SharedSubtype Γ τ₁ τ'₁ →
       SharedSubtype Γ τ₂ τ'₂ →
       SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-Box-Bot -/
-  | boxBot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
-      v₀ = .box τ →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      SharedSubtype Γ τ (.bot τ) →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-Tuple-Bot -/
-  | pairBot : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ_b : Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      SharedSubtype Γ τ₁ (.bot τ₁) →
-      SharedSubtype Γ τ₂ (.bot τ₂) →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-Literal-Bot -/
-  | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},
-      v₀ = .lit τ_lit →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-MutableBorrow-Bot -/
-  | mutBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ_p τ_c τ_b : Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-SharedBorrow-Bot -/
-  | shrBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ_b : Value},
-      v₀ = .shrBorrow α τ →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-Bot-Bot: a bottom can be re-typed to any compatible bottom. -/
-  | botBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ τ_b : Value},
-      v₀ = .bot τ →
-      v₁ = .bot τ_b →
-      Compat τ τ_b →
+  /-- SharedSubtype-Bot -/
+  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
+      v₀ = τ →
+      v₁ = .bot τ_p →
+      Compat τ τ_p →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -125,7 +96,9 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
 
-/-- Subtyping `Γ ⊢ τ ≤ τ'`. -/
+/-! Subtyping `Γ ⊢ τ ≤ τ'` and forgettability `Γ, α? ⊢ τ ≤ ⊥`. -/
+mutual
+
 @[rules "Subtyping rules", "Subtype"]
 inductive Subtype : LftCtx → Value → Value → Prop where
   /-- Subtype-Refl -/
@@ -174,48 +147,12 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype Γ τ₁ τ'₁ →
       Subtype Γ τ₂ τ'₂ →
       Subtype Γ v₀ v₁
-  /-- Subtype-Box-Bot -/
-  | boxBot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
-      v₀ = .box τ →
+  /-- Subtype-Bot -/
+  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
+      v₀ = τ →
       v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      Subtype Γ τ (.bot τ) →
-      Subtype Γ v₀ v₁
-  /-- Subtype-Tuple-Bot -/
-  | pairBot : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ_b : Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      Subtype Γ τ₁ (.bot τ₁) →
-      Subtype Γ τ₂ (.bot τ₂) →
-      Subtype Γ v₀ v₁
-  /-- Subtype-Literal-Bot -/
-  | litBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty} {τ_b : Value},
-      v₀ = .lit τ_lit →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      Subtype Γ v₀ v₁
-  /-- Subtype-MutableBorrow-Bot -/
-  | mutBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ_p τ_c τ_b : Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      Subtype (Γ.kill α) τ_c τ_p →
-      Subtype (Γ.kill α) τ_c (.bot τ_c) →
-      Subtype Γ v₀ v₁
-  /-- Subtype-SharedBorrow-Bot (compatibility only) -/
-  | shrBorrowBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ_b : Value},
-      v₀ = .shrBorrow α τ →
-      v₁ = .bot τ_b →
-      Compat v₀ τ_b →
-      Subtype Γ v₀ v₁
-  /-- Subtype-Bot-Bot: a bottom can be re-typed to any compatible bottom. The reference writes
-      an untyped `⊥`, so the type annotation on a bottom value is vestigial; two bottoms are
-      interchangeable when their (forgotten) types are compatible. -/
-  | botBot : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ τ_b : Value},
-      v₀ = .bot τ →
-      v₁ = .bot τ_b →
-      Compat τ τ_b →
+      Forgettable Γ none τ →
+      Compat τ_b τ →
       Subtype Γ v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -243,6 +180,57 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₁ = .shrLoan α τ' →
       Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
+
+@[rules "Forgettable rules", "Forgettable"]
+inductive Forgettable : LftCtx → Option Lifetime → Value → Prop where
+  /-- Forgettable-Box -/
+  | box : ∀ {Γ : LftCtx} {α : Option Lifetime} {v τ : Value},
+      v = .box τ →
+      Forgettable Γ α τ →
+      Forgettable Γ α v
+  /-- Forgettable-Tuple -/
+  | pair : ∀ {Γ : LftCtx} {α : Option Lifetime} {v τ₁ τ₂ : Value},
+      v = .pair τ₁ τ₂ →
+      Forgettable Γ α τ₁ →
+      Forgettable Γ α τ₂ →
+      Forgettable Γ α v
+  /-- Forgettable-Literal -/
+  | lit : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      {τ_lit : Literal.Ty},
+      v = .lit τ_lit →
+      Forgettable Γ α v
+  /-- Forgettable-MutableBorrow -/
+  | mutBorrow : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      {β : Lifetime} {τ_p τ_c : Value},
+      v = .mutBorrow β τ_p τ_c →
+      Subtype (Γ.kill β) τ_c τ_p →
+      Forgettable Γ (some β) τ_c →
+      Forgettable Γ α v
+  /-- Forgettable-SharedBorrow -/
+  | shrBorrow : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      {β : Lifetime} {τ : Value},
+      v = .shrBorrow β τ →
+      Forgettable Γ α v
+  /-- Forgettable-MutableLoan -/
+  | mutLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      {β : Lifetime} {τ : Value},
+      v = .mutLoan β τ →
+      LftDead (Γ.killOpt α) β →
+      Forgettable (Γ.kill β) α τ →
+      Forgettable Γ α v
+  /-- Forgettable-SharedLoan -/
+  | shrLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      {β : Lifetime} {τ : Value},
+      v = .shrLoan β τ →
+      LftDead (Γ.killOpt α) β →
+      Forgettable (Γ.kill β) α τ →
+      Forgettable Γ α v
+  /-- Forgettable-Bot -/
+  | bot : ∀ {Γ : LftCtx} {α : Option Lifetime} {v τ : Value},
+      v = .bot τ →
+      Forgettable Γ α v
+
+end
 
 def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype Γ τ₁ τ₂ ∧ Subtype Γ τ₂ τ₁

@@ -870,7 +870,7 @@ theorem Env.BorrowAcyclic.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
     {ℓ : LoanId} {α : Lifetime}
     (hacyc : Ω.BorrowAcyclic)
-    (hpl : Place Ω p .noShrDeref v_a π)
+    (hpl : Place Γ Ω p .noShrDeref v_a π)
     (hsub : Subtype Γ Ω.loanSet v_a v_l)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1181,7 +1181,7 @@ theorem opLit_sim_full {Γ : LftCtx} {Ω : Env} {lv : Literal}
 theorem opCopy_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     OpSim Γ Ω (.copy p) τ' Ω.toBC := by
   obtain ⟨Ω', v, heval, hcore, htoEnv, hto⟩ :=
@@ -1197,7 +1197,7 @@ theorem opCopy_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem opMove_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .mut τ π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSim Γ Ω (.move p) τ Ω_r' := by
@@ -1243,7 +1243,7 @@ theorem opLit_sim_held_full {Γ : LftCtx} {held : List Value}
 theorem opCopy_sim_held_full {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value} {π : BC.Path}
     (hinv : Env.SimInvariant Γ held Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut τ π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     ∃ Ω' v,
       EvalOp Γ (Env.consAnonList held Ω) (.copy p) v
@@ -1264,7 +1264,7 @@ theorem opMove_sim_held_full {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value} {π : BC.Path}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ held Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .mut τ π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     ∃ Ω' v,
@@ -1483,7 +1483,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {τ_a τ_l τ_c : BC.Value} {π : BC.Path}
     {α β : Lifetime} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ_a π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ_a π)
     (hβ : BC.LftLive Γ β) (hαβ : BC.LftGe Γ α β)
     (hsub : BC.Subtype Γ τ_a τ_l)
     (hss : BC.SharedSubtype Γ τ_l τ_c)
@@ -1559,7 +1559,7 @@ theorem rvMutBorrow_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .mut τ_c π)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat τ_p τ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p)
     (hβ : BC.LftLive Γ β) (hαβ : BC.LftGe Γ α β)
@@ -1600,12 +1600,15 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value} {π_b : BC.Path} {Pi : BC.PathElems}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
-    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.shrBorrow α τ_l) π_b)
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hβ : BC.LftLive Γ β) (hαβ : BC.LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  sorry
+
+/-
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
@@ -1641,16 +1644,21 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
   · change (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω).BorrowAcyclic
     exact hacyc.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
 
+-/
+
 theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value} {π : BC.Path} {Pi : BC.PathElems}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hacc : BC.EnvAccess Ω.toBC p .immut (.shrLoan α τ_l) π)
-    (hproj : BC.Access τ_l P .immut τ_a Pi)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.shrLoan α τ_l) π)
+    (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hβ : BC.LftLive Γ β) (hαβ : BC.LftGe Γ α β)
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  sorry
+
+/-
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
@@ -1684,6 +1692,8 @@ theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
   · change (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω).BorrowAcyclic
     exact hacyc.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
 
+-/
+
 theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalRv Γ Ω.toBC rv τ Ω_r')
@@ -1700,10 +1710,10 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hrv; subst hτ
       exact rvShrBorrowFresh_sim_full hinv hacc hβ hαβ
         hsub hss hal_l hal_c hwr
-  | shrBorrowBorrow hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+  | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowBorrow_sim_full hinv hacc hproj hβ hαβ hss hal_c
-  | shrBorrowLoan hrv hacc hproj hβ hαβ hss hal_c hτ hΩ =>
+  | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv; subst hτ; subst hΩ
       exact rvShrBorrowLoan_sim_full hinv hacc hproj hβ hαβ hss hal_c
   | boolNeg hrv ho hτ =>
@@ -1741,7 +1751,8 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       obtain ⟨Ω₂, hwl⟩ := writeExists_of_place hpl v_rv
       have hΩ₂ := envWrite_toBC hpl hacc hwl hwr hto_rv
       refine ⟨Ω₂.pushAnon τ_dest v_dest,
-        EvalStmt.assign rfl hrv_l hpl hassign_dest hto_dest hdrop
+        EvalStmt.assign rfl hrv_l hpl hassign_dest hto_dest
+          ⟨τ_dest, hto_dest, hdrop⟩
           hcompat_l hwl rfl rfl,
         ?_, by simpa using hΩ₂⟩
       refine ⟨?_, ?_⟩

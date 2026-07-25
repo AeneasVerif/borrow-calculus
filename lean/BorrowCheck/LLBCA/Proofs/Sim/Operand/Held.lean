@@ -62,16 +62,26 @@ theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs
 
 /-- `.mut` place evaluation is independent of the environment and the starting position (it never
     jumps), so it can be re-based to any environment and position. -/
-theorem placeEval_mut_posShift {Ω Ω' : Env} {v v' : Value} {P : BC.Projs} {π π' : Path}
-    {k : Capa} (h : PlaceEval Ω π v P k v' π') (hk : k = .mut) (q : Nat) :
-    PlaceEval Ω' ⟨q, π.projs⟩ v P k v' ⟨q, π'.projs⟩ := by
+theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
+    {P : BC.Projs} {π π' : Path} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π') (hk : k = .mut) (q : Nat) :
+    PlaceEval Γ Ω' ⟨q, π.projs⟩ v P k v' ⟨q, π'.projs⟩ := by
   induction h with
   | base hP hv => exact PlaceEval.base hP hv
   | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP (ih hk)
-  | derefMutBorrow hv hP _ ih => exact PlaceEval.derefMutBorrow hv hP (ih hk)
-  | derefShrBorrow _ _ _ _ _ => simp at hk
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact PlaceEval.derefMutBorrow hv hP hallow (ih hk)
+  | derefShrBorrow _ _ _ hallow _ _ =>
+      subst hk
+      rcases hallow with h | ⟨β, h, _⟩
+      · cases h
+      · cases h
   | enterSharedLoan _ hkne _ _ => exact absurd hk hkne
-  | enterVirtualMutLoan _ _ _ => simp at hk
+  | enterVirtualMutLoan _ hallow _ _ =>
+      subst hk
+      rcases hallow with h | ⟨β, h⟩
+      · cases h
+      · cases h
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP (ih hk)
@@ -80,8 +90,8 @@ theorem placeEval_mut_posShift {Ω Ω' : Env} {v v' : Value} {P : BC.Projs} {π 
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/
 theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : Value} {i : Nat}
-    {Pi : PathElems} (h : Place Ω_base p .mut v ⟨i, Pi⟩) :
-    Place (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
+    {Pi : PathElems} {Γ : LftCtx} (h : Place Γ Ω_base p .mut v ⟨i, Pi⟩) :
+    Place Γ (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
   cases h with
   | base hfind hlook hpe =>
       obtain ⟨Pi', hπ, _⟩ := placeEval_mut_read hpe rfl

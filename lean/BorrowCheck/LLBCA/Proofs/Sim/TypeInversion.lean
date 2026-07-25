@@ -31,12 +31,7 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | pair _ hb _ _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -56,12 +51,7 @@ theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -82,12 +72,7 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {α : Lifetime
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 

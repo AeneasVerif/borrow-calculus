@@ -13,6 +13,9 @@ namespace BorrowCheck.LLBCA
 def HasType (Γ : BC.LftCtx) (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ_v : BC.Value, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
 
+def Forgettable (Γ : BC.LftCtx) (α : Option Lifetime) (v : Value) : Prop :=
+  ∃ τ : BC.Value, ToBC v τ ∧ BC.Forgettable Γ α τ
+
 /-- Alias for BC type liveness, used alongside LLBC^α value liveness. -/
 abbrev BCValueAllLive (Γ : BC.LftCtx) : BC.Value → Prop :=
   BC.Value.AllLive Γ

@@ -94,13 +94,9 @@ attribute [docRule "VirtualMutableLoan-Dead-Left"] SharedSubtypeVT.virtualMutLoa
 attribute [docRule "SharedLoan"]                 SharedSubtypeVT.shrLoan
 attribute [docRule "Box"]                        SharedSubtypeVT.box
 attribute [docRule "Tuple"]                      SharedSubtypeVT.pair
-attribute [docRule "Literal-Bot"]                SharedSubtypeVT.litBot
-attribute [docRule "Box-Bot"]                    SharedSubtypeVT.boxBot
-attribute [docRule "Tuple-Bot"]                  SharedSubtypeVT.pairBot
-attribute [docRule "MutableBorrow-Bot"]          SharedSubtypeVT.mutBorrowBot
-attribute [docRule "SharedBorrow-Bot"]           SharedSubtypeVT.shrBorrowBot
+attribute [docRule "Bot-Bot"]                    SharedSubtypeVT.botBot
+attribute [docRule "Bot-Enter"]                  SharedSubtypeVT.botEnter
 attribute [docRule "Bot"]                        SharedSubtypeVT.bot
-attribute [docRule "Bot-Skip"]                   SharedSubtypeVT.botSkip
 attribute [docRule "MutableLoan-Dead-Left"]       SharedSubtypeVT.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight

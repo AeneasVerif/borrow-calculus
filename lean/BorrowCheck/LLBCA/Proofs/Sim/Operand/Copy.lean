@@ -42,12 +42,7 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
   | mutLoanRight _ hb _ => simp at hb
@@ -72,12 +67,7 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
   | mutLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
-  | boxBot _ hb _ _ => simp at hb
-  | pairBot _ hb _ _ _ => simp at hb
-  | litBot _ hb _ => simp at hb
-  | mutBorrowBot _ hb _ _ _ => simp at hb
-  | shrBorrowBot _ hb _ => simp at hb
-  | botBot _ hb _ => simp at hb
+  | bot _ hb _ _ => simp at hb
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inl ⟨_, _, hv0, hdead⟩))
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inr ⟨_, _, hv0, hdead⟩))
   | mutLoanRight _ hb _ => simp at hb

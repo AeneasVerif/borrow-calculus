@@ -5,9 +5,10 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (Path PathElems)
 
 /-- Parallel value writes along an exact mutable access preserve exact conversion. -/
-theorem write_toBC_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Value}
+theorem write_toBC_along_access {Γ : BC.LftCtx} {nv old_l new_l : Value}
+    {nt old_r new_r : BC.Value}
     {P : BC.Projs} {Pi : PathElems} {k : BC.Capa}
-    (hacc : BC.Access old_r P k nt Pi) (hk : k = .mut ∨ k = .noShrDeref)
+    (hacc : BC.Access Γ old_r P k nt Pi) (hk : k = .mut ∨ k = .noShrDeref)
     (hto_old : ToBC old_l old_r) (hto_new : ToBC nv new_r)
     (hwl : Write old_l Pi nv new_l) (hwr : BC.Write old_r Pi new_r new_r') :
     ToBC new_l new_r' := by
@@ -61,7 +62,7 @@ theorem write_toBC_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Va
       | shrLoan h _ _ _ => simp at h
       | fieldFst h _ _ _ => simp at h
       | fieldSnd h _ _ _ => simp at h
-  | derefMutBorrow hv hP hPi _ ih =>
+  | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       obtain ⟨ℓ, v_cur, rfl, hto_cur⟩ := toBC_mutBorrow_inv hto_old
       cases hwl with
@@ -90,8 +91,16 @@ theorem write_toBC_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Va
       | shrLoan h _ _ _ => simp at h
       | fieldFst h _ _ _ => simp at h
       | fieldSnd h _ _ _ => simp at h
-  | derefSharedBorrow _ _ _ _ _ =>
-      rcases hk with hk | hk <;> simp at hk
+  | derefSharedBorrow _ _ _ hallow _ _ =>
+      rcases hk with hk | hk
+      · subst hk
+        rcases hallow with h | ⟨β, h, _⟩
+        · cases h
+        · cases h
+      · subst hk
+        rcases hallow with h | ⟨β, h, _⟩
+        · cases h
+        · cases h
   | enterSharedLoan hv hkne hP hPi _ ih =>
       rcases hk with hk | hk
       · exact absurd hk hkne
@@ -183,8 +192,8 @@ theorem write_toBC_along_access {nv old_l new_l : Value} {nt old_r new_r : BC.Va
     environment conversion. -/
 theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value} {τ nt : BC.Value}
-    (hpl : Place Ω p .mut v ⟨i_l, Pi⟩)
-    (hacc : BC.EnvAccess Ω.toBC p .mut τ ⟨i_r, Pi⟩)
+    (hpl : Place Γ Ω p .mut v ⟨i_l, Pi⟩)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
     (hwl : EnvWrite Ω ⟨i_l, Pi⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (hto_new : ToBC nv nt) :
@@ -241,8 +250,8 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
 
 theorem envWrite_toBC_noShrDeref {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value} {τ nt : BC.Value}
-    (hpl : Place Ω p .noShrDeref v ⟨i_l, Pi⟩)
-    (hacc : BC.EnvAccess Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩)
+    (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩)
     (hwl : EnvWrite Ω ⟨i_l, Pi⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (hto_new : ToBC nv nt) :

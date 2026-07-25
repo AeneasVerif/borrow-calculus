@@ -7,6 +7,7 @@ inductive Capa where
   | mut : Capa
   | immut : Capa
   | noShrDeref : Capa
+  | deref : Lifetime → Capa
   deriving DecidableEq, Inhabited
 
 inductive PathElem where

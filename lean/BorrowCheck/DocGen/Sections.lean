@@ -20,7 +20,7 @@ open BorrowCheck Lean
 def documentSections : List (String × List Lean.Name) :=
   [ ("Borrow Calculus (BC)",
       [ ``BC.LftLe, ``BC.LftDead,
-        ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype,
+        ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype, ``BC.Forgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy,

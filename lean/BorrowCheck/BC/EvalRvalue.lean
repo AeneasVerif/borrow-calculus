@@ -11,35 +11,40 @@ Note: `enterSharedLoan` does not consume a place projection (the loan is transpa
 records a `loan` path element. The
 `07-place.typ` rule figures do not carry a `P ≠ []` premise, so we omit it here as well. -/
 @[rules "Place evaluation rules", "PlaceProj"]
-inductive Access : Value → List Proj → Capa → Value → PathElems → Prop where
+inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → PathElems → Prop where
   /-- PlaceProj-Base -/
   | base : ∀ {τ τ' : Value} {ps : List Proj} {ps' : PathElems} {k : Capa},
       ps = [] →
       τ' = τ →
       ps' = [] →
-      Access τ ps k τ' ps'
+      Access Γ τ ps k τ' ps'
   /-- PlaceProj-Deref-Box -/
   | derefBox : ∀ {v τ' τ : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .box τ →
       ps = Proj.deref :: P →
       ps' = PathElem.deref :: Pi →
-      Access τ P k τ' Pi →
-      Access v ps k τ' ps'
+      Access Γ τ P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Deref-MutableBorrow. The reference writes the borrow lifetime `ρ`
       (a don't-care here), unlike the shared-borrow rules which use `α`. -/
-  | derefMutBorrow : ∀ {v τ' : Value} {ρ : Lifetime} {τ_p τ_c : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .mutBorrow ρ τ_p τ_c →
+  | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_c : Value}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .mutBorrow α τ_p τ_c →
       ps = Proj.deref :: P →
       ps' = PathElem.deref :: Pi →
-      Access τ_c P k τ' Pi →
-      Access v ps k τ' ps'
-  /-- PlaceProj-Deref-SharedBorrow (only immutable access permits dereferencing). -/
-  | derefSharedBorrow : ∀ {v τ' τ : Value} {α : Lifetime} {ps P : List Proj} {ps' Pi : PathElems},
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ β, k = .deref β ∧ LftLe Γ β α) →
+      Access Γ τ_c P k τ' Pi →
+      Access Γ v ps k τ' ps'
+  /-- PlaceProj-Deref-SharedBorrow -/
+  | derefSharedBorrow : ∀ {v τ' τ : Value} {α : Lifetime}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .shrBorrow α τ →
       ps = Proj.deref :: P →
       ps' = PathElem.deref :: Pi →
-      Access τ P .immut τ' Pi →
-      Access v ps .immut τ' ps'
+      (k = .immut ∨ ∃ β, k = .deref β ∧ LftLe Γ β α) →
+      Access Γ τ P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability). The reference writes
       the loan lifetime `ρ` (a don't-care here), unlike the shared-borrow rules which use `α`. -/
   | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Lifetime} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
@@ -47,32 +52,33 @@ inductive Access : Value → List Proj → Capa → Value → PathElems → Prop
       k ≠ .mut →
       ps = P →
       ps' = PathElem.loan :: Pi →
-      Access τ P k τ' Pi →
-      Access v ps k τ' ps'
+      Access Γ τ P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Tuple (first component) -/
   | fieldFst : ∀ {v τ' τ₁ τ₂ : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .pair τ₁ τ₂ →
       ps = Proj.fst :: P →
       ps' = PathElem.fst :: Pi →
-      Access τ₁ P k τ' Pi →
-      Access v ps k τ' ps'
+      Access Γ τ₁ P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Tuple (second component) -/
   | fieldSnd : ∀ {v τ' τ₁ τ₂ : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .pair τ₁ τ₂ →
       ps = Proj.snd :: P →
       ps' = PathElem.snd :: Pi →
-      Access τ₂ P k τ' Pi →
-      Access v ps k τ' ps'
+      Access Γ τ₂ P k τ' Pi →
+      Access Γ v ps k τ' ps'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (τ, π)`. -/
 @[rules_ext Access "Place"]
-inductive EnvAccess (Ω : Env) (p : Place) (k : Capa) (τ' : Value) (π : Path) : Prop where
+inductive EnvAccess (Γ : LftCtx) (Ω : Env) (p : Place) (k : Capa)
+    (τ' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {τ : Value} {Pi : PathElems},
       Ω.findVarPos p.var = some i →
       Ω.lookup i = some τ →
-      Access τ p.elems k τ' Pi →
+      Access Γ τ p.elems k τ' Pi →
       π = ⟨i, Pi⟩ →
-      EnvAccess Ω p k τ' π
+      EnvAccess Γ Ω p k τ' π
 
 /-- Is this value a loan (mutable or shared)? -/
 @[simp]
@@ -156,14 +162,14 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
   | move : ∀ {Γ Ω op τ Ω' p π},
       op = .move p →
-      EnvAccess Ω p .mut τ π →
+      EnvAccess Γ Ω p .mut τ π →
       τ.isMoveable = true →
       EnvWrite Ω π (.bot τ) Ω' →
       EvalOp Γ Ω op τ Ω'
   /-- Op-Copy (read capability) -/
   | copy : ∀ {Γ Ω op τ τ' Ω' p π},
       op = .copy p →
-      EnvAccess Ω p .immut τ π →
+      EnvAccess Γ Ω p .immut τ π →
       Copy τ τ' →
       Ω' = Ω →
       EvalOp Γ Ω op τ' Ω'
@@ -191,7 +197,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-MutableBorrow -/
   | mutBorrow : ∀ {Γ Ω rv τ Ω' p τ_c τ_p π α β},
       rv = .mutBorrow p →
-      EnvAccess Ω p .mut τ_c π →
+      EnvAccess Γ Ω p .mut τ_c π →
       Compat τ_p τ_c →
       Value.AllLive Γ τ_p →
       LftLive Γ β →
@@ -206,7 +212,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       `τ_l ≤ˢ τ_c` (plain subtyping and shared subtyping do not compose into one step). -/
   | shrBorrowFresh : ∀ {Γ Ω rv τ Ω' p τ_a τ_l τ_c π α β},
       rv = .shrBorrow p →
-      EnvAccess Ω p .noShrDeref τ_a π →
+      EnvAccess Γ Ω p .noShrDeref τ_a π →
       LftLive Γ β →
       LftGe Γ α β →
       Subtype Γ τ_a τ_l →
@@ -219,10 +225,10 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π_b Pi P},
       rv = .shrBorrow (p ++ P) →
-      EnvAccess Ω p .immut (.shrBorrow α τ_l) π_b →
-      Access τ_l P .immut τ_a Pi →
+      EnvAccess Γ Ω p .immut (.shrBorrow α τ_l) π_b →
       LftLive Γ β →
       LftGe Γ α β →
+      Access Γ τ_l P (.deref β) τ_a Pi →
       SharedSubtype Γ τ_a τ_c →
       Value.AllLive Γ τ_c →
       τ = .shrBorrow β τ_c →
@@ -231,10 +237,10 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π Pi P},
       rv = .shrBorrow (p ++ P) →
-      EnvAccess Ω p .immut (.shrLoan α τ_l) π →
-      Access τ_l P .immut τ_a Pi →
+      EnvAccess Γ Ω p .immut (.shrLoan α τ_l) π →
       LftLive Γ β →
       LftGe Γ α β →
+      Access Γ τ_l P (.deref β) τ_a Pi →
       SharedSubtype Γ τ_a τ_c →
       Value.AllLive Γ τ_c →
       τ = .shrBorrow β τ_c →

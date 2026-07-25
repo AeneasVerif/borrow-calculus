@@ -16,24 +16,33 @@ open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 /-- A `.noShrDeref` place evaluation corresponds to a structural `Read` on the same binding.
     Unlike `.mut`, the read path may contain `loan` elements (from `enterSharedLoan`). -/
-theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
-    (h : PlaceEval Ω π v P k v' π') :
+theorem placeEval_shared_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : BC.Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π') :
     k = .noShrDeref → ∃ Pi : PathElems, π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
   induction h with
   | base hP hv => intro _; subst hv; exact ⟨[], by simp, Read.base rfl rfl⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc], Read.derefBox hv rfl hread⟩
-  | @derefMutBorrow π π' v v_c v' ℓ α τ_p P Q k hv hP _ ih =>
+  | @derefMutBorrow π π' v v_c v' ℓ α τ_p P Q k hv hP _ _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc], Read.derefMutBorrow hv rfl hread⟩
-  | derefShrBorrow _ _ _ _ _ =>
+  | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
-      simp at hk
+      subst hk
+      rcases hallow with h | ⟨β, h, _⟩
+      · cases h
+      · cases h
   | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hkne _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.loan :: Pi, by rw [hπ]; simp [List.append_assoc], Read.shrLoan hv rfl hread⟩
-  | enterVirtualMutLoan _ _ _ => intro hk; simp at hk
+  | enterVirtualMutLoan _ hallow _ _ =>
+      intro hk
+      subst hk
+      rcases hallow with h | ⟨β, h⟩
+      · cases h
+      · cases h
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
@@ -48,8 +57,9 @@ theorem placeEval_shared_read {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.
 
 /-- From a `.noShrDeref` `Place` reaching value `v` at path `⟨i, Pi⟩`, an `EnvWrite` of any new value
     exists at that path. -/
-theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : Nat} {Pi : PathElems}
-    (h : Place Ω p .noShrDeref v ⟨i, Pi⟩) :
+theorem writeExists_of_place_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {i : Nat} {Pi : PathElems}
+    (h : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
     ∀ nv, ∃ Ω', EnvWrite Ω ⟨i, Pi⟩ nv Ω' := by
   intro nv
   cases h with
@@ -64,10 +74,10 @@ theorem writeExists_of_place_shared {Ω : Env} {p : BC.Place} {v : Value} {i : N
 /-- Structural place-evaluation simulation for `.noShrDeref`. -/
 theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
-    (hbc : BC.Access σ P k τ' Pi) :
+    (hbc : BC.Access Γ σ P k τ' Pi) :
     k = .noShrDeref → ∀ (v : Value) (pre : Path), PathElem.bot ∉ pre.projs →
       HasType Γ v σ → Value.AllLive Γ v →
-      ∃ v' π', PlaceEval Ω_l pre v P (.noShrDeref : Capa) v' π' ∧
+      ∃ v' π', PlaceEval Γ Ω_l pre v P (.noShrDeref : Capa) v' π' ∧
                HasType Γ v' τ' ∧ Value.AllLive Γ v' ∧ PathElem.bot ∉ π'.projs := by
   induction hbc with
   | base hp hτ hpi =>
@@ -81,17 +91,21 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
         ih hk v_i (pre ++ [PathElem.deref]) (by simpa using hpre) hty_i hal_i
       exact ⟨v', π', PlaceEval.derefBox (Ω := Ω_l) (π := pre) rfl rfl hpe,
         hty', hal', hnoBot⟩
-  | derefMutBorrow hv0 hps hps' _ ih =>
+  | derefMutBorrow hv0 hps hps' _ _ ih =>
       intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨ℓ, β, σ_p, v_cur, hveq, hty_c, hal_c⟩ := hasType_mutBorrow_inv hwf.lftWf hal hty
       subst hveq
       obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) (by simpa using hpre) hty_c hal_c
-      exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre) rfl rfl hpe,
+      exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre)
+        rfl rfl (Or.inr (Or.inr (Or.inl rfl))) hpe,
         hty', hal', hnoBot⟩
-  | derefSharedBorrow _ _ _ _ _ =>
+  | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk
-      simp at hk
+      subst hk
+      rcases hallow with h | ⟨β, h, _⟩
+      · cases h
+      · cases h
   | enterSharedLoan hv0 hkne hps hps' _ ih =>
       intro hk v pre hpre hty hal; subst hv0; subst hps; subst hps'
       obtain ⟨s, hto, hsub⟩ := hty
