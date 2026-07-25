@@ -209,7 +209,37 @@ theorem SharedSubtypeVT.bot_retarget {Γ : LftCtx} {Ω : Env}
     (h : SharedSubtypeVT Γ Ω v (.bot τ))
     (hc : BC.Compat τ τ') :
     SharedSubtypeVT Γ Ω v (.bot τ') := by
-  sorry
+  generalize ht : BC.Value.bot τ = target at h ⊢
+  induction h generalizing τ τ' with
+  | botBot hv hτ hc₀ =>
+      injection (ht.trans hτ) with e
+      subst e
+      exact .botBot hv rfl (BC.Compat.trans hc₀ hc)
+  | bot hτ hto hc₀ =>
+      injection (ht.trans hτ) with e
+      subst e
+      exact .bot rfl hto (BC.Compat.trans hc₀ hc)
+  | botEnter hv hinner ih =>
+      exact .botEnter hv (ih hc ht)
+  | virtualMutLoanSkip hv hinner ih =>
+      exact .virtualMutLoanSkip hv (ih hc ht)
+  | virtualMutLoanDeadLeft hv hd hs =>
+      rw [← ht] at hs
+      have hsrc : BC.Compat _ τ' :=
+        BC.Compat.trans
+          (BC.Compat.symm (BC.Compat.bot_left (BC.Compat.symm hs.toCompat)))
+          hc
+      exact .virtualMutLoanDeadLeft hv hd (hs.retarget hsrc)
+  | mutLoanDeadLeft hv hd hs =>
+      rw [← ht] at hs
+      have hsrc : BC.Compat _ τ' :=
+        BC.Compat.trans
+          (BC.Compat.symm (BC.Compat.bot_left (BC.Compat.symm hs.toCompat)))
+          hc
+      exact .mutLoanDeadLeft hv hd (hs.retarget hsrc)
+  | shrLoanLeft hv hinner ih =>
+      exact .shrLoanLeft hv (ih hc ht)
+  | _ => simp_all [BC.Literal.Val.toType]
 
 /-
   have key : ∀ {Γ : LftCtx} {Ω : Env} {v : Value}
@@ -277,15 +307,13 @@ theorem SharedSubtypeVT.bot_retarget {Γ : LftCtx} {Ω : Env}
 
 -/
 
+/-
 set_option maxRecDepth 10000 in
 theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (h : SharedSubtypeVT Γ Ω v τ)
     (hd : BC.SharedSubtype Γ τ (.bot τ)) :
     SharedSubtypeVT Γ Ω v (.bot τ) := by
-  sorry
-
-/-
   induction h with
   | lit hv hτ hty =>
       subst hv

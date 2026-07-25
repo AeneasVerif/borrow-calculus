@@ -812,9 +812,6 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
     (hdisj : BC.PathElems.Disjoint Q_l Q_b)
     (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     RelatedMutbReads Γ v' ℓ := by
-  sorry
-
-/-
   induction hsub generalizing Q_l Q_b α_s α β τ_s τ_f τ_p τ_c v_c with
   | refl hv =>
       subst hv
@@ -990,7 +987,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
                 hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
           | _ => simp_all
       | _ => simp_all
-  | @bot Λ₀ v₀ v₁ v_inner v'_inner τ₀ hv hv' hinner hty ih =>
+  | bot hv hv' hinner hforget hto hcompat ih =>
       subst hv; subst hv'
       obtain ⟨Q'_l, Q'_b, α'_s, α', β',
           τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
@@ -1005,8 +1002,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hloan <;> simp_all
-  | @botBotValue Λ₀ v₀ v₁ v_inner w_inner τ₀ τ_b
-      hv hv' hc hinner hty ih =>
+  | botBotValue hv hv' hc hinner hforget hto hcompat ih =>
       subst hv; subst hv'
       cases hloan with
       | bot _ _ hloan =>
@@ -1057,8 +1053,6 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Λ : Finset LoanId}
         Read.shrLoan rfl rfl hloan', Read.shrLoan rfl rfl hborrow',
         hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
 
--/
-
 def Value.SharedSeparated (v : Value) : Prop :=
   ∀ {Q_l Q_b : BC.PathElems} {ℓ : LoanId}
     {α β : Lifetime} {v_l : Value} {P : Projs} {τ_b : BC.Value},
@@ -1079,9 +1073,6 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
     (hsep : v.SharedSeparated)
     (hids : v.SharedBorrowIdsIn Λ) :
     v'.SharedSeparated := by
-  sorry
-
-/-
   induction hsub with
   | refl hv =>
       subst hv
@@ -1251,12 +1242,13 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
               exact pathElems_disjoint_cons (hsep'₂ hloan hborrow)
           | _ => simp_all
       | _ => simp_all
-  | @bot Λ₀ v₀ v₁ v_inner v'_inner τ₀ hv hv' hinner hty ih =>
+  | @bot Λ₀ v₀ v₁ v_inner v'_inner τ₀ τ' hv hv'
+      hinner ih hforget hto hcompat =>
       subst hv
       subst hv'
       unfold Value.SharedSeparated at hsep ⊢
       unfold Value.SharedBorrowIdsIn at hids
-      have hsep'_inner : v'_inner.SharedSeparated := ih hsep hids
+      have hsep'_inner : v'_inner.SharedSeparated := hcompat hsep hids
       intro Q_l Q_b k γ δ u P σ hloan hborrow
       cases hloan with
       | bot _ _ hloan =>
@@ -1272,8 +1264,8 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
       unfold Value.SharedSeparated
       intro Q_l Q_b k γ δ u P σ hloan
       cases hloan <;> simp_all
-  | @botBotValue Λ₀ v₀ v₁ v_inner w_inner τ₀ τ_b
-      hv hv' hc hinner hty ih =>
+  | @botBotValue Λ₀ v₀ v₁ v_inner w_inner τ₀ τ_b τ_w
+      hv hv' hc hinner ih hforget hto hcompat =>
       subst hv
       subst hv'
       unfold Value.SharedSeparated at hsep ⊢
@@ -1286,7 +1278,7 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
         intro A k P γ σ hA
         exact hids (Read.bot rfl rfl hA)
       have hsep'_inner : w_inner.SharedSeparated :=
-        ih hsep_inner hids_inner
+        hcompat hsep_inner hids_inner
       intro Q_l Q_b k γ δ u P σ hloan hborrow
       cases hloan with
       | bot _ _ hloan =>
@@ -1341,8 +1333,6 @@ theorem Subtype.sharedSeparated {Γ : LftCtx} {Λ : Finset LoanId}
               exact pathElems_disjoint_cons (hsep'_inner hloan hborrow)
           | _ => simp_all
       | _ => simp_all
-
--/
 
 theorem Env.AnonDroppable.write_place_noShrDeref {Γ : LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {v nv : Value} {π : BC.Path}

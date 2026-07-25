@@ -1511,6 +1511,8 @@ theorem retargetFutureShared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     exact hlink (hread.append hr)
   have hvml_v : v.VmlTyped Γ := Env.VmlTyped.value_of_envRead hvml hread
   have hmut_v : v.MutLoanLinked Γ := hwf.mutLoanLinked_of_envRead hread
+  have hborrow_v : v.MutBorrowLinked Γ Ω :=
+    hwf.mutBorrowLinked_of_envRead hread
   obtain ⟨v', hsub, hto_s, hlink_s, hmut_s⟩ :=
     BC.Subtype.retargetValueCore hwf.lftWf hv_s hto hal_v hwt_v
       hlink_v hvml_v hmut_v hread.loanSet_subset
@@ -1519,10 +1521,16 @@ theorem retargetFutureShared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     hwf.sharedBorrowLinked_of_envRead hread
   have hlinked_s : v'.SharedBorrowLinked Γ Ω :=
     hsub.sharedBorrowLinked hlinked_v
+  have hborrow_s : v'.MutBorrowLinked Γ Ω :=
+    hsub.mutBorrowLinked hborrow_v
   have hctx : BC.Ctx.Le Γ (Γ.kill α) := BC.Ctx.Le.kill_self Γ α
   have hshared_s : SharedSubtypeVT (Γ.kill α) Ω v' τ_s :=
     hto_s.sharedSubtype_refl (hlinked_s.mono hctx)
       (hlink_s.mono hctx) (hmut_s.mono hctx)
+      (by
+        intro Q ℓ β τ_p v_c hr
+        obtain ⟨π_l, α_s, γ, τ_s, τ_f, hEl, hle⟩ := hborrow_s hr
+        exact ⟨π_l, α_s, γ, τ_s, τ_f, hEl, hctx.lftLe hle⟩)
   exact ⟨v', hsub, hfuture, hshared_s⟩
 
 end BorrowCheck.LLBCA

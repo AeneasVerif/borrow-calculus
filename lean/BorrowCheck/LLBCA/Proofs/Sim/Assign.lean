@@ -89,9 +89,6 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {v : Value} {τ : BC.Val
     (hwt : WellTyped Γ v) (hal : Value.AllLive Γ v) (hvml : v.VmlTyped Γ)
     (hto : ToBC v τ) (hmove : τ.isMoveable = true) :
     v.AssignmentSafe := by
-  sorry
-
-/-
   induction hwt generalizing τ with
   | lit hv =>
       subst hv
@@ -143,20 +140,20 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {v : Value} {τ : BC.Val
   | box hv hwt ih =>
       subst hv
       exact .box
-  | @bot v₀ v_inner τ_inner hv htyped hwt ih =>
+  | @bot v₀ v_inner τ_inner hv hforget hcompat hwt ih =>
       subst hv
       cases v_inner with
       | none => exact .botNone
       | some w =>
           apply Value.AssignmentSafe.botSome
-          obtain ⟨σ, hto_w, hsub_w⟩ := htyped w (by simp)
+          have hwmem : w ∈ some w := by simp
+          obtain ⟨σ, hto_w, _⟩ := hcompat w hwmem
           change Value.AllLive Γ w at hal
           have hal_w := hal
-          exact ih w (by simp) hal_w hvml.of_bot hto_w
-            (BC.Value.moveable_of_assignable
-              (hsub_w.bot_source_assignable hlft (toBC_allLive hal_w hto_w)))
-
--/
+          have hf := (hforget w hwmem).toBC
+          rw [hto_w.toBC_eq] at hf
+          exact ih w hwmem hal_w hvml.of_bot hto_w
+            (forgettable_moveable hf (toBC_allLive hal_w hto_w) hlft)
 
 theorem HasType.toBC_shape_eq {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : HasType Γ v τ) : v.toBC.shape = τ.shape := by
@@ -168,9 +165,6 @@ theorem HasType.toBC_shape_eq {Γ : LftCtx} {v : Value} {τ : BC.Value}
 theorem Read.toBC_shape_size_le {Γ : LftCtx} {v r : Value} {P : BC.PathElems}
     (hr : Read v P r) (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ) :
     sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
-  sorry
-
-/-
   induction hr with
   | base hP hv =>
       subst hv
@@ -209,12 +203,14 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {v r : Value} {P : BC.PathElems}
   | @bot v r v_inner τ projs Pi he hP hr ih =>
       subst he
       cases hwt with
-      | bot he htyped hwt =>
+      | bot he hforget hcompat hwt =>
           injection he with h₁ h₂
           subst h₁; subst h₂
           have hle := ih (hwt _ (by simp)) hvml.of_bot
-          have hshape : v_inner.toBC.shape = τ.shape :=
-            (htyped v_inner (by simp)).toBC_shape_eq
+          obtain ⟨σ, hto, hc⟩ := hcompat v_inner (by simp)
+          have hshape : v_inner.toBC.shape = τ.shape := by
+            rw [hto.toBC_eq]
+            exact hc.toShape
           simpa [Value.toBC, BC.Value.shape, hshape] using hle
       | _ => simp_all
   | shrLoan he hP _ ih =>
@@ -246,8 +242,6 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {v r : Value} {P : BC.PathElems}
           omega
       | _ => simp_all
 
--/
-
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {v : Value}
     {P : BC.PathElems} {ℓ : LoanId} {α_s α : Lifetime}
     {τ_s τ_f : BC.Value}
@@ -255,9 +249,6 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {v : Value}
     (hr : Read v P (.mutLoan ℓ α_s α τ_s τ_f))
     (hwt : WellTyped Γ v) (hvml : v.VmlTyped Γ) :
     sizeOf τ_f.shape < sizeOf v.toBC.shape := by
-  sorry
-
-/-
   induction hsafe generalizing P with
   | lit =>
       cases hr
@@ -331,17 +322,17 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {v : Value}
           injection e₁ with e
           subst e; subst e₂
           cases hwt with
-          | bot he htyped hwt =>
+          | bot he hforget hcompat hwt =>
               injection he with h₁ h₂
               subst h₁; subst h₂
               have hlt := ih hr (hwt v (by simp)) hvml.of_bot
-              have hshape : v.toBC.shape = τ.shape :=
-                (htyped v (by simp)).toBC_shape_eq
+              obtain ⟨σ, hto, hc⟩ := hcompat v (by simp)
+              have hshape : v.toBC.shape = τ.shape := by
+                rw [hto.toBC_eq]
+                exact hc.toShape
               simpa [Value.toBC, BC.Value.shape, hshape] using hlt
           | _ => simp_all
       | _ => simp_all
-
--/
 
 theorem _root_.BorrowCheck.BC.Copy.target_moveable {τ τ' : BC.Value}
     (h : BC.Copy τ τ') : τ'.isMoveable = true := by
@@ -465,27 +456,24 @@ theorem PlaceEval.swap_heads {Γ : LftCtx} {a b v v' : Value} {Ω : Env}
     (h : PlaceEval Γ (Env.consAnon a (Env.consAnon b Ω)) π v P k v' π') :
     ∃ ρ', HeadSwapCorr π' ρ' ∧
       PlaceEval Γ (Env.consAnon b (Env.consAnon a Ω)) ρ v P k v' ρ' := by
-  sorry
-
-/-
   induction h generalizing ρ with
   | base hP hv => exact ⟨ρ, hcorr, PlaceEval.base hP hv⟩
   | derefBox hv hP _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .deref)
       exact ⟨ρ', hc, PlaceEval.derefBox hv hP hpe⟩
-  | derefMutBorrow hv hP _ ih =>
+  | derefMutBorrow hv hP hallow _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨ρ', hc, PlaceEval.derefMutBorrow hv hP hpe⟩
-  | derefShrBorrow hv hloan hPk _ ih =>
+      exact ⟨ρ', hc, PlaceEval.derefMutBorrow hv hP hallow hpe⟩
+  | derefShrBorrow hv hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hc_l, hloan'⟩ := envRead_swap_heads hloan
       obtain ⟨ρ', hc, hpe⟩ := ih hc_l
-      exact ⟨ρ', hc, PlaceEval.derefShrBorrow hv hloan' hPk hpe⟩
+      exact ⟨ρ', hc, PlaceEval.derefShrBorrow hv hloan' hPk hallow hpe⟩
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .loan)
       exact ⟨ρ', hc, PlaceEval.enterSharedLoan hv hk hpe⟩
-  | enterVirtualMutLoan hv _ ih =>
+  | enterVirtualMutLoan hv hallow _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨ρ', hc, PlaceEval.enterVirtualMutLoan hv hpe⟩
+      exact ⟨ρ', hc, PlaceEval.enterVirtualMutLoan hv hallow hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .bot)
       exact ⟨ρ', hc, PlaceEval.enterVirtualBottom hv hpe⟩
@@ -496,20 +484,18 @@ theorem PlaceEval.swap_heads {Γ : LftCtx} {a b v v' : Value} {Ω : Env}
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .snd)
       exact ⟨ρ', hc, PlaceEval.fieldSnd hv hP hpe⟩
 
--/
-
 theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
     {Ω : Env} {τ : BC.Value}
     (h : SharedSubtypeVT Γ (Env.consAnon a (Env.consAnon b Ω)) v τ) :
     SharedSubtypeVT Γ (Env.consAnon b (Env.consAnon a Ω)) v τ := by
-  sorry
-
-/-
   generalize hΩ' : Env.consAnon a (Env.consAnon b Ω) = Ω' at h
   induction h generalizing a b Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      obtain ⟨_, _, hEl'⟩ := envRead_swap_heads hEl
+      exact .mutBorrow hv hτ hEl' hge hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
@@ -521,20 +507,13 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
-
--/
 
 theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf : Env.WellFormed Γ (Env.consAnon a (Env.consAnon b Ω))) :
@@ -1081,30 +1060,27 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env} {v w w' : Value}
     (hrel : Relocated i Pi σ ρ)
     (h : PlaceEval Γ (Env.consAnon v (Ω.update i w')) ρ u P k u' ρ') :
     ∃ σ', Relocated i Pi σ' ρ' ∧ PlaceEval Γ Ω σ u P k u' σ' := by
-  sorry
-
-/-
   induction h generalizing σ with
   | base hP hu =>
       exact ⟨σ, hrel, PlaceEval.base hP hu⟩
   | derefBox hu hP _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
       exact ⟨σ', hrel', PlaceEval.derefBox hu hP hpe⟩
-  | derefMutBorrow hu hP _ ih =>
+  | derefMutBorrow hu hP hallow _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨σ', hrel', PlaceEval.derefMutBorrow hu hP hpe⟩
-  | derefShrBorrow hu hloan hPk _ ih =>
+      exact ⟨σ', hrel', PlaceEval.derefMutBorrow hu hP hallow hpe⟩
+  | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨σ_l, hrel_l, hloan'⟩ :=
         reloc_in_simple hlook hread_v hwrite
           ⟨by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨σ', hrel', hpe⟩ := ih hrel_l
-      exact ⟨σ', hrel', PlaceEval.derefShrBorrow hu hloan' hPk hpe⟩
+      exact ⟨σ', hrel', PlaceEval.derefShrBorrow hu hloan' hPk hallow hpe⟩
   | enterSharedLoan hu hk _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
       exact ⟨σ', hrel', PlaceEval.enterSharedLoan hu hk hpe⟩
-  | enterVirtualMutLoan hu _ ih =>
+  | enterVirtualMutLoan hu hallow _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
-      exact ⟨σ', hrel', PlaceEval.enterVirtualMutLoan hu hpe⟩
+      exact ⟨σ', hrel', PlaceEval.enterVirtualMutLoan hu hallow hpe⟩
   | enterVirtualBottom hu _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨σ', hrel', PlaceEval.enterVirtualBottom hu hpe⟩
@@ -1114,8 +1090,6 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env} {v w w' : Value}
   | fieldSnd hu hP _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .snd)
       exact ⟨σ', hrel', PlaceEval.fieldSnd hu hP hpe⟩
-
--/
 
 theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
@@ -1350,17 +1324,18 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
     (hwrite : Write w Pi (.bot none τ_h) w')
     (h : SharedSubtypeVT Γ (Env.consAnon v (Ω.update i w')) x τ) :
     SharedSubtypeVT Γ Ω x τ := by
-  sorry
-
-/-
   generalize hΩ' : Env.consAnon v (Ω.update i w') = Ω' at h
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ =>
       exact .pair hv hτ
         (ih₁ hlook hΩ') (ih₂ hlook hΩ')
-  | mutBorrow hv hτ hc _ ih =>
-      exact .mutBorrow hv hτ hc (ih hlook hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      obtain ⟨_, _, hEl'⟩ :=
+        reloc_in_simple hlook hread_v hwrite
+          ⟨by simp, by simp, by simp, by simp⟩ hEl
+      exact .mutBorrow hv hτ hEl' hge hc (ih hlook hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       obtain ⟨π_l, hrel_l, hEl'⟩ :=
@@ -1379,24 +1354,14 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
   | shrLoan hv hτ hle _ ih =>
       exact .shrLoan hv hτ hle (ih hlook hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hlook hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih =>
-      exact .boxBot hv hτ (ih hlook hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ
-        (ih₁ hlook hΩ') (ih₂ hlook hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih =>
-      exact .mutBorrowBot hv hτ (ih hlook hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hlook hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hlook hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook hΩ')
   | shrLoanDeadRight hτ hd _ ih =>
       exact .shrLoanDeadRight hτ hd (ih hlook hΩ')
-
--/
 
 theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     {i : Nat} {Pi : BC.PathElems} {τ_v τ_h : BC.Value}
@@ -1614,36 +1579,31 @@ theorem PlaceEval.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
     {π π' : BC.Path} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon v₀ Ω) π v P k v' π') :
     PlaceEval Γ (Ω.pushAnon τ v₀) π v P k v' π' := by
-  sorry
-
-/-
   induction h with
   | base hP hv => exact PlaceEval.base hP hv
   | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP ih
-  | derefMutBorrow hv hP _ ih => exact PlaceEval.derefMutBorrow hv hP ih
-  | derefShrBorrow hv hloan hPk _ ih =>
-      exact PlaceEval.derefShrBorrow hv hloan.consAnon_to_pushAnon hPk ih
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact PlaceEval.derefMutBorrow hv hP hallow ih
+  | derefShrBorrow hv hloan hPk hallow _ ih =>
+      exact PlaceEval.derefShrBorrow hv hloan.consAnon_to_pushAnon hPk hallow ih
   | enterSharedLoan hv hk _ ih => exact PlaceEval.enterSharedLoan hv hk ih
-  | enterVirtualMutLoan hv _ ih =>
-      exact PlaceEval.enterVirtualMutLoan hv ih
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact PlaceEval.enterVirtualMutLoan hv hallow ih
   | enterVirtualBottom hv _ ih => exact PlaceEval.enterVirtualBottom hv ih
   | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP ih
   | fieldSnd hv hP _ ih => exact PlaceEval.fieldSnd hv hP ih
-
--/
 
 theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
     {τ_ann τ : BC.Value} {v₀ v : Value}
     (h : SharedSubtypeVT Γ (Env.consAnon v₀ Ω) v τ) :
     SharedSubtypeVT Γ (Ω.pushAnon τ_ann v₀) v τ := by
-  sorry
-
-/-
   generalize hΩ' : Env.consAnon v₀ Ω = Ω' at h
   induction h generalizing Ω with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ => exact .pair hv hτ (ih₁ hΩ') (ih₂ hΩ')
-  | mutBorrow hv hτ hc _ ih => exact .mutBorrow hv hτ hc (ih hΩ')
+  | mutBorrow hv hτ hEl hge hc _ ih =>
+      rw [← hΩ'] at hEl
+      exact .mutBorrow hv hτ hEl.consAnon_to_pushAnon hge hc (ih hΩ')
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       rw [← hΩ'] at hEl hpe
       exact .shrBorrow hv hτ hEl.consAnon_to_pushAnon
@@ -1654,20 +1614,13 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | virtualMutLoanDeadLeft hv hd hs => exact .virtualMutLoanDeadLeft hv hd hs
   | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hΩ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
-  | litBot hv hτ hc => exact .litBot hv hτ hc
-  | boxBot hv hτ _ hc ih => exact .boxBot hv hτ (ih hΩ') hc
-  | pairBot hv hτ _ _ hc ih₁ ih₂ =>
-      exact .pairBot hv hτ (ih₁ hΩ') (ih₂ hΩ') hc
-  | mutBorrowBot hv hτ _ hc ih => exact .mutBorrowBot hv hτ (ih hΩ') hc
-  | shrBorrowBot hv hτ hc => exact .shrBorrowBot hv hτ hc
-  | bot hv hτ hc => exact .bot hv hτ hc
-  | botSkip hv _ ih => exact .botSkip hv (ih hΩ')
+  | botBot hv hτ hc => exact .botBot hv hτ hc
+  | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
+  | bot hτ hto hc => exact .bot hτ hto hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
-
--/
 
 theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     {τ : BC.Value} {v : Value}

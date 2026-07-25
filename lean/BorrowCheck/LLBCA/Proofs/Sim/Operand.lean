@@ -442,6 +442,13 @@ def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
       BC.LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P .immut v' π' ∧
       SharedSubtypeVT Γ Ω v' τ
 
+def Value.MutBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
+  ∀ {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value},
+    Read v Q (.mutBorrow ℓ β τ_p v_c) →
+    ∃ (π_l : BC.Path) (α_s α : Lifetime) (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧ BC.LftLe Γ β α_s
+
 /-
 theorem PlaceEval.mono {Γ Δ : LftCtx} {Ω : Env} {π π' : BC.Path}
     {v v' : Value} {P : Projs} {k : Capa}
@@ -478,6 +485,135 @@ theorem Value.SharedBorrowLinked.mono {Γ Δ : LftCtx} {Ω : Env} {v : Value}
   exact ⟨π_l, π', β, v_l, v', hEl, hΓΔ.lftLe hle, hpe.mono hΓΔ,
     hsub.mono hΓΔ⟩
 
+theorem Subtype.mutBorrowLinked {Γ : LftCtx} {Λ : Finset LoanId}
+    {Ω : Env} {v v' : Value}
+    (hsub : Subtype Γ Λ v v') (h : v.MutBorrowLinked Γ Ω) :
+    v'.MutBorrowLinked Γ Ω := by
+  induction hsub with
+  | refl hv =>
+      subst hv
+      exact h
+  | mutBorrow hv hv' hle hp hcur ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | base hQ hout =>
+          subst hQ
+          injection hout with hℓ hβ hτ hv
+          subst hℓ; subst hβ; subst hτ; subst hv
+          obtain ⟨π_l, α_s, α, τ_s, τ_f, hEl, hα⟩ :=
+            h (Read.base rfl rfl)
+          exact ⟨π_l, α_s, α, τ_s, τ_f, hEl, BC.LftLe.trans hle hα⟩
+      | derefMutBorrow hv hQ hr =>
+          injection hv with hℓ hβ hτ hcur
+          subst hℓ; subst hβ; subst hτ; subst hcur
+          exact ih (by
+            intro R k δ σ_p w hread
+            exact h (Read.derefMutBorrow rfl rfl hread)) hr
+      | _ => simp_all
+  | shrBorrow hv hv' hle hs =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr <;> simp_all
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr <;> simp_all
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hcur hty ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | virtualMutLoan hv hQ hr =>
+          injection hv with _ _ hinner _ _
+          subst hinner
+          exact ih (by
+            intro R k δ σ_p w hread
+            exact h (Read.virtualMutLoan rfl rfl hread)) hr
+      | _ => simp_all
+  | shrLoan hv hv' hle hcur ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | shrLoan hv hQ hr =>
+          injection hv with _ _ hinner
+          subst hinner
+          exact ih (by
+            intro R k δ σ_p w hread
+            exact h (Read.shrLoan rfl rfl hread)) hr
+      | _ => simp_all
+  | box hv hv' hcur ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | derefBox hv hQ hr =>
+          injection hv with hinner
+          subst hinner
+          exact ih (by
+            intro R k δ σ_p w hread
+            exact h (Read.derefBox rfl rfl hread)) hr
+      | _ => simp_all
+  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | fieldFst hv hQ hr =>
+          injection hv with hleft hright
+          subst hleft; subst hright
+          exact ih₁ (by
+            intro R k δ σ_p w hread
+            exact h (Read.fieldFst rfl rfl hread)) hr
+      | fieldSnd hv hQ hr =>
+          injection hv with hleft hright
+          subst hleft; subst hright
+          exact ih₂ (by
+            intro R k δ σ_p w hread
+            exact h (Read.fieldSnd rfl rfl hread)) hr
+      | _ => simp_all
+  | bot hv hv' hcur hforget hto hc ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | bot hv hQ hr =>
+          injection hv with hinner _
+          injection hinner with hinner
+          subst hinner
+          exact ih h hr
+      | _ => simp_all
+  | botBotEmpty hv hv' hc =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr <;> simp_all
+  | botBotValue hv hv' hc hcur hforget hto hcompat ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | bot hv hQ hr =>
+          injection hv with hinner _
+          injection hinner with hinner
+          subst hinner
+          exact ih (by
+            intro R k δ σ_p w hread
+            exact h (Read.bot rfl rfl hread)) hr
+      | _ => simp_all
+  | mutLoanRight hv hv' hle hreg hshared hcur hty ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | virtualMutLoan hv hQ hr =>
+          injection hv with _ _ hinner _ _
+          subst hinner
+          exact ih h hr
+      | _ => simp_all
+  | shrLoanRight hv hv' hfresh hcur ih =>
+      subst hv; subst hv'
+      intro Q ℓ β τ_p v_c hr
+      cases hr with
+      | shrLoan hv hQ hr =>
+          injection hv with _ _ hinner
+          subst hinner
+          exact ih h hr
+      | _ => simp_all
+
 theorem Env.WellFormed.mutLoanLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
@@ -486,6 +622,15 @@ theorem Env.WellFormed.mutLoanLinked_of_envRead {Γ : LftCtx} {Ω : Env}
   obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
     hwf.mlToMb (hread.append hr)
   exact ⟨hrel.2.2.2.2.2.1, hrel.2.1, hrel.2.2.1⟩
+
+theorem Env.WellFormed.mutBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
+    {π : BC.Path} {v : Value}
+    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked Γ Ω := by
+  intro Q ℓ β τ_p v_c hr
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl, _, _, hrel⟩ :=
+    hwf.mbToMl (hread.append hr)
+  exact ⟨π_l, α_s, α, τ_s, τ_f, hEl, hrel.2.2.2.2.1⟩
 
 theorem Value.SharedBorrowLinked.consAnon {Γ : LftCtx} {Ω : Env} {v v₀ : Value}
     (h : v.SharedBorrowLinked Γ Ω) :
@@ -500,11 +645,9 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ) (hshared : v.SharedBorrowLinked Γ Ω)
     (hvml : v.VmlLinked Γ)
-    (hmut : v.MutLoanLinked Γ) :
+    (hmut : v.MutLoanLinked Γ)
+    (hborrow : v.MutBorrowLinked Γ Ω) :
     SharedSubtypeVT Γ Ω v τ := by
-  sorry
-
-/-
   induction hto with
   | lit hv hτ => exact .lit hv rfl hτ
   | pair hv hτ _ _ ih₁ ih₂ =>
@@ -516,14 +659,18 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
           intro Q α_s α w τ_s τ_f hr
           exact hvml (Read.fieldFst rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
-          exact hmut (Read.fieldFst rfl rfl hr)))
+          exact hmut (Read.fieldFst rfl rfl hr)) (by
+          intro Q ℓ β τ_p v_c hr
+          exact hborrow (Read.fieldFst rfl rfl hr)))
         (ih₂ (by
           intro Q ℓ P α τ hr
           exact hshared (Read.fieldSnd rfl rfl hr)) (by
           intro Q α_s α w τ_s τ_f hr
           exact hvml (Read.fieldSnd rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
-          exact hmut (Read.fieldSnd rfl rfl hr)))
+          exact hmut (Read.fieldSnd rfl rfl hr)) (by
+          intro Q ℓ β τ_p v_c hr
+          exact hborrow (Read.fieldSnd rfl rfl hr)))
   | mutLoan hv hτ =>
       subst hv; subst hτ
       obtain ⟨hle, hreg, hs⟩ :=
@@ -531,14 +678,18 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       exact .mutLoan rfl rfl hle hs
   | mutBorrow hv _ hτ ih =>
       subst hv; subst hτ
-      exact .mutBorrow rfl rfl BC.Compat.refl
+      obtain ⟨π_l, α_s, α, τ_s, τ_f, hEl, hle⟩ :=
+        hborrow (Read.base rfl rfl)
+      exact .mutBorrow rfl rfl hEl hle BC.Compat.refl
         (ih (by
           intro Q ℓ P α τ hr
           exact hshared (Read.derefMutBorrow rfl rfl hr)) (by
           intro Q α_s α w τ_s τ_f hr
           exact hvml (Read.derefMutBorrow rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
-          exact hmut (Read.derefMutBorrow rfl rfl hr)))
+          exact hmut (Read.derefMutBorrow rfl rfl hr)) (by
+          intro Q ℓ β τ_p v_c hr
+          exact hborrow (Read.derefMutBorrow rfl rfl hr)))
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
       obtain ⟨hle, hreg, hshared⟩ := hvml (Read.base rfl rfl)
@@ -552,7 +703,9 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
           intro Q α_s α w τ_s τ_f hr
           exact hvml (Read.shrLoan rfl rfl hr)) (by
           intro Q ℓ α_s α τ_s τ_f hr
-          exact hmut (Read.shrLoan rfl rfl hr)))
+          exact hmut (Read.shrLoan rfl rfl hr)) (by
+          intro Q ℓ β τ_p v_c hr
+          exact hborrow (Read.shrLoan rfl rfl hr)))
   | shrBorrow hv hτ =>
       subst hv; subst hτ
       obtain ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩ :=
@@ -566,10 +719,13 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         intro Q α_s α w τ_s τ_f hr
         exact hvml (Read.derefBox rfl rfl hr)) (by
         intro Q ℓ α_s α τ_s τ_f hr
-        exact hmut (Read.derefBox rfl rfl hr)))
-  | bot hv hτ => exact .bot hv hτ BC.Compat.refl
-
--/
+        exact hmut (Read.derefBox rfl rfl hr)) (by
+        intro Q ℓ β τ_p v_c hr
+        exact hborrow (Read.derefBox rfl rfl hr)))
+  | bot hv hτ =>
+      exact .bot hτ (ToBC.bot hv hτ) (by
+        subst hv; subst hτ
+        exact BC.Compat.bot rfl BC.Compat.refl)
 
 theorem WellTyped.pair_inv {Γ : LftCtx} {v₁ v₂ : Value}
     (h : WellTyped Γ (.pair v₁ v₂)) : WellTyped Γ v₁ ∧ WellTyped Γ v₂ := by
