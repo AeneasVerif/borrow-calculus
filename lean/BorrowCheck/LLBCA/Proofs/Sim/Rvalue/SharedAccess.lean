@@ -44,7 +44,8 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               ⟨ρ.pos, ρ.projs ++ [BC.PathElem.deref]⟩
               hto_cur hal.2.2 halσ.2.2
               (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
-          exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl hpe, hrel, hal_a⟩
+          exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl
+            (Or.inr (Or.inl rfl)) hpe, hrel, hal_a⟩
       | _ => simp_all [BC.Literal.Val.toType]
   | shrBorrow hv ht hle hcur =>
       subst hv; subst ht
@@ -327,9 +328,6 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
       SharedSubtypeVT Γ Ω v_a τ ∧ Value.AllLive Γ v_a := by
-  sorry
-
-/-
   intro pre ρ hal halσ hread
   have hwhole := hrel
   induction hrel generalizing P τ Pi pre ρ with
@@ -365,20 +363,24 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               (hread.append (Read.fieldSnd rfl rfl (Read.base rfl rfl))) h₂
           exact ⟨v_a, π', PlaceEval.fieldSnd rfl rfl hpe, hrel, hal_a⟩
       | _ => simp_all
-  | mutBorrow hv hσ hc hcur ih =>
+  | mutBorrow hv hσ hEl hge hc hcur ih =>
       subst hv; subst hσ
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl,
-            .mutBorrow rfl rfl hc hcur, hal⟩
-      | derefMutBorrow hv hP hPi hinner =>
+            .mutBorrow rfl rfl hEl hge hc hcur, hal⟩
+      | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with e₁ e₂ e₃
           subst e₁; subst e₂; subst e₃; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-            ih hwf hinner (pre ++ [BC.PathElem.deref]) _ hal.2.2 halσ.2.2
-              (hread.append (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))) hcur
-          exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl hpe, hrel, hal_a⟩
+            ih hwf hinner (pre ++ [BC.PathElem.deref]) _
+              hal.2.2 halσ.2.2
+              (hread.append
+                (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+              hcur
+          exact ⟨v_a, π', PlaceEval.derefMutBorrow rfl rfl
+            (Or.inr (Or.inl rfl)) hpe, hrel, hal_a⟩
       | _ => simp_all
   | shrBorrow hv hσ hEl hpe hinner hle ih =>
       subst hv; subst hσ
@@ -387,15 +389,17 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl,
             .shrBorrow rfl rfl hEl hpe hinner hle, hal⟩
-      | derefSharedBorrow hv hP hPi hacc_inner =>
+      | derefSharedBorrow hv hP hPi hallow hacc_inner =>
           injection hv with e₁ e₂
           subst e₁; subst e₂; subst hP; subst hPi
           obtain ⟨ρ_a, hreal⟩ := hpe.envRead_output
             (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           obtain ⟨v_a, π', hpe', hrel, hal_a⟩ :=
-            ih hwf hacc_inner _ ρ_a (hwf.allLive_read hreal) halσ.2 hreal hinner
+            ih hwf hacc_inner _ ρ_a
+              (hwf.allLive_read hreal) halσ.2 hreal hinner
           exact ⟨v_a, π',
-            PlaceEval.derefShrBorrow rfl hEl rfl (hpe.then hpe'),
+            PlaceEval.derefShrBorrow rfl hEl rfl (Or.inl rfl)
+              (hpe.then hpe'),
             hrel, hal_a⟩
       | _ => simp_all
   | shrLoan hv hσ hle hinner ih =>
@@ -409,7 +413,8 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           injection hv with e₁ e₂
           subst e₁; subst e₂; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-            ih hwf hacc_inner (pre ++ [BC.PathElem.loan]) _ hal.2 halσ.2
+            ih hwf hacc_inner (pre ++ [BC.PathElem.loan]) _
+              hal.2 halσ.2
               (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hinner
           exact ⟨v_a, π', PlaceEval.enterSharedLoan rfl (by decide) hpe,
             hrel, hal_a⟩
@@ -424,7 +429,8 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           injection hv with e
           subst e; subst hP; subst hPi
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-            ih hwf hacc_inner (pre ++ [BC.PathElem.deref]) _ hal halσ
+            ih hwf hacc_inner (pre ++ [BC.PathElem.deref]) _
+              hal halσ
               (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))) hinner
           exact ⟨v_a, π', PlaceEval.derefBox rfl rfl hpe, hrel, hal_a⟩
       | _ => simp_all
@@ -447,10 +453,12 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-        ih hwf hacc (pre ++ [BC.PathElem.loan]) _ hal.2.2.1 halσ
+        ih hwf hacc (pre ++ [BC.PathElem.loan]) _
+          hal.2.2.1 halσ
           (hread.append
-            (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))) hinner
-      exact ⟨v_a, π', PlaceEval.enterVirtualMutLoan rfl hpe,
+            (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
+          hinner
+      exact ⟨v_a, π', PlaceEval.enterVirtualMutLoan rfl (Or.inl rfl) hpe,
         hrel, hal_a⟩
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
@@ -473,8 +481,6 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
       | _ => simp_all
-
--/
 
 theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)

@@ -550,16 +550,14 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
     (h₀ : Subtype Γ Λ v v') (h₁ : Subtype Γ Λ' v' v'')
     (hv : v.loanSet ⊆ Λ) (hΛ : Λ ⊆ Λ') (hv' : v'.loanSet ⊆ Λ') :
     Subtype Γ Λ v v'' := by
-  sorry
-
-/-
   induction h₁ generalizing Λ v with
   | refl heq =>
       subst heq
       exact h₀
-  | bot he0 he1 hrec hty ih =>
+  | bot he0 he1 hrec hforget hto hcompat ih =>
       subst he0
-      exact Subtype.bot rfl he1 (ih h₀ hv hΛ hv') hty
+      exact Subtype.bot rfl he1 (ih h₀ hv hΛ hv')
+        hforget hto hcompat
   | mutLoanRight he0 he1 hle hreg hshared hrec hty ih =>
       subst he0
       exact Subtype.mutLoanRight rfl he1 hle hreg hshared
@@ -853,12 +851,15 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
-  | @botBotValue Λ1 w w' w_inner z_inner τ τ_b he0 he1 hc hrec hty ih =>
+  | @botBotValue Λ1 w w' w_inner z_inner τ τ_b τ_w
+      he0 he1 hc hrec hforget hto htarget ih =>
       cases h₀ with
       | refl he =>
           subst he
-          exact Subtype.botBotValue he0 he1 hc (hrec.anti hΛ) hty
-      | @bot Λ0 x x' x_inner m_inner σ h00 h01 hrec0 hty0 =>
+          exact Subtype.botBotValue he0 he1 hc (hrec.anti hΛ)
+            hforget hto htarget
+      | @bot Λ0 x x' x_inner m_inner σ σ_w
+          h00 h01 hrec0 hforget0 hto0 htarget0 =>
           injection (h01.symm.trans he0) with hm hτ
           injection hm with hinner
           subst w_inner; subst τ
@@ -870,8 +871,9 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             exact hv' (by rw [h01, Value.loanSet_bot_some]; exact hmem)
           exact Subtype.bot h00 he1
             (ih hrec0 hvInner hΛ hvMiddle)
-            (hty.retargetBot hc)
-      | @botBotValue Λ0 x x' x_inner m_inner σ σ_b h00 h01 hc0 hrec0 hty0 =>
+            hforget hto htarget
+      | @botBotValue Λ0 x x' x_inner m_inner σ σ_b σ_w
+          h00 h01 hc0 hrec0 hforget0 hto0 htarget0 =>
           injection (h01.symm.trans he0) with hm hτ
           injection hm with hinner
           subst w_inner; subst τ
@@ -883,7 +885,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             exact hv' (by rw [h01, Value.loanSet_bot_some]; exact hmem)
           exact Subtype.botBotValue h00 he1 (BC.Compat.trans hc0 hc)
             (ih hrec0 hvInner hΛ hvMiddle)
-            (hty.retargetBot (BC.Compat.symm hc0))
+            hforget hto htarget
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ => simp [he0] at h01
@@ -894,7 +896,5 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
       | botBotEmpty _ h01 _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
-
--/
 
 end BorrowCheck.LLBCA

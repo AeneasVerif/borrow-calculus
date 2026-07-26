@@ -1508,6 +1508,8 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     exact hlink (hread.append hr)
   have hmut_a : Value.MutLoanLinked Γ v_a :=
     hwf.mutLoanLinked_of_envRead hread
+  have hborrow_a : Value.MutBorrowLinked Γ Ω v_a :=
+    hwf.mutBorrowLinked_of_envRead hread
   obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l,
       hlink_l, hvml_l, hmut_l⟩ :=
     BC.Subtype.retargetValue hwf.lftWf hsub hto_v hal hwt_a
@@ -1516,8 +1518,10 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
+  have hborrow_l : Value.MutBorrowLinked Γ Ω v_l :=
+    hsub_value.mutBorrowLinked hborrow_a
   have hrel_l : SharedSubtypeVT Γ Ω v_l τ_c :=
-    (hto_l.sharedSubtype_refl hlinked_l hlink_l hmut_l).trans hss
+    (hto_l.sharedSubtype_refl hlinked_l hlink_l hmut_l hborrow_l).trans hss
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
     intro hmem
@@ -1606,6 +1610,7 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  /- Depends on the blocked core shared-borrow simulation above. -/
   sorry
 
 /-
@@ -1656,6 +1661,7 @@ theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  /- Depends on the blocked core shared-loan simulation above. -/
   sorry
 
 /-

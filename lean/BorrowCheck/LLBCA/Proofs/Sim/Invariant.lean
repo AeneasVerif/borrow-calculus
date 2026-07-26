@@ -57,15 +57,6 @@ def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
     BC.Subtype (Γ.kill α) τ_s τ_f ∧
     BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
-/-- Every virtual mutable loan inside `v` satisfies its fixed shared/current contract. -/
-def Value.VmlLinked (Γ : LftCtx) (v : Value) : Prop :=
-  ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
-    {τ_s τ_f : BC.Value},
-    Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
-    BC.LftLe Γ α_s α ∧
-    BC.Subtype (Γ.kill α) τ_s τ_f ∧
-    BC.SharedSubtype (Γ.kill α) τ_s τ_f
-
 /-- Every virtual mutable loan inside `v` contains a value of its future type. -/
 def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}

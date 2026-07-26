@@ -7,6 +7,14 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftGe LftLe LftDead)
 
+def Value.VmlLinked (Γ : LftCtx) (v : Value) : Prop :=
+  ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
+    {τ_s τ_f : BC.Value},
+    Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
+    BC.LftLe Γ α_s α ∧
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
+
 /-- Environment-indexed shared subtyping from an LLBC^α value to a BC type. Shared borrows
     follow their matching shared loan instead of converting the borrow annotation directly. -/
 inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
@@ -474,6 +482,20 @@ theorem SharedSubtypeVT.forget_mono {Γ : LftCtx} {Ω : Env}
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 10000 in
+/--
+Transitivity is not derivable for the current generic-bottom rule.
+
+For a shared-borrow source, the intermediate BC type is obtained by following
+the matching loan, while deterministic `ToBC` retains the borrow's stored
+annotation. Those types need not be compatible, but `SharedSubtypeVT.bot`
+requires compatibility with the deterministic conversion. Virtual mutable
+loans have the analogous `τ_s`/`τ_f` mismatch. Even without bottom, mutable
+borrow composition can change the final BC borrow lifetime without preserving
+the `γ ≤ α_s` premise required by `SharedSubtypeVT.mutBorrow`. Closing this
+theorem therefore requires value/link invariant premises or stronger
+shared-subtyping rules; value-shape-aware bottom rules only address the bottom
+subcase.
+-/
 theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
     {τ τ' : BC.Value}
     (h : SharedSubtypeVT Γ Ω v τ)

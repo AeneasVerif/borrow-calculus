@@ -5,14 +5,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-
 theorem _root_.BorrowCheck.BC.Subtype.bot_source_assignable {Γ : LftCtx} {σ τ : BC.Value}
     (hlft : LftCtxWellFormed Γ)
-    (hsub : BC.Subtype Γ σ (.bot τ)) (hal : BCValueAllLive Γ σ)
-    (hassign : σ.isAssignable = true) :
-    σ.isAssignable = true :=
-  hassign
-
-/-
+    (hsub : BC.Subtype Γ σ (.bot τ)) (hal : BCValueAllLive Γ σ) :
+    σ.isAssignable = true := by
   induction σ generalizing τ with
   | lit =>
       simp [BC.Value.isAssignable]

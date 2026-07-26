@@ -270,14 +270,18 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
   have hmut_a : Value.MutLoanLinked Γ v_a :=
     hwf.mutLoanLinked_of_envRead hread
+  have hborrow_a : Value.MutBorrowLinked Γ Ω v_a :=
+    hwf.mutBorrowLinked_of_envRead hread
   obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l,
       hlink_l, hvml_l, hmut_l⟩ :=
     BC.Subtype.retargetValue hwf.lftWf hsub_l hto_v hal hwt_a
       hlink_a hvml_a hmut_a hread.loanSet_subset hal_l
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
+  have hborrow_l : Value.MutBorrowLinked Γ Ω v_l :=
+    hsub_value.mutBorrowLinked hborrow_a
   have hrel_l : SharedSubtypeVT Γ Ω v_l τ_c :=
-    (hto_l.sharedSubtype_refl hlinked_l hlink_l hmut_l).trans hss
+    (hto_l.sharedSubtype_refl hlinked_l hlink_l hmut_l hborrow_l).trans hss
   obtain ⟨ℓ, hfresh⟩ := exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
     intro hmem
@@ -320,6 +324,12 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  /-
+  Blocked by the mutable-borrow lifetime gap in shared place simulation:
+  BC access gives `δ ≤ γ`, while the LLBC mutable borrow requires `δ ≤ β`;
+  `SharedSubtypeVT.mutBorrow` only relates both `β` and `γ` to the matching
+  loan lifetime, so `δ ≤ β` does not follow.
+  -/
   sorry
 
 /-
@@ -369,6 +379,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
+  /- Same mutable-borrow lifetime counterexample as `rvShrBorrowBorrow_sim`. -/
   sorry
 
 /-

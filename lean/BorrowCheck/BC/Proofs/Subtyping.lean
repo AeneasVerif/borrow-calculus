@@ -423,6 +423,92 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime} {v : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : Forgettable Γ α v) : Forgettable Δ α v :=
   (monoBoth (2 * sizeOf v + 1)).2 hΓΔ h (by omega)
 
+theorem Forgettable.track_mono {Γ : LftCtx} {α β : Lifetime} {v : Value}
+    (hle : LftLe Γ β α) (h : Forgettable Γ (some β) v) :
+    Forgettable Γ (some α) v := by
+  have killLe : ∀ {Γ : LftCtx} {α β : Lifetime}, LftLe Γ β α →
+      Ctx.Le (Γ.kill β) (Γ.kill α) := by
+    intro Γ α β hle
+    refine ⟨le_refl _, fun x hlive => ?_⟩
+    by_cases hx : x = β
+    · subst hx
+      exact LftDead.leDead (LftDead.mem (fun hc => hc.2 rfl))
+        (hle.kill_mono α)
+    · have hnot : ¬ LftLive Γ x := fun hlv => hlive ⟨hlv, hx⟩
+      exact (LftDead.mem hnot).kill_mono α
+  have key : ∀ n, ∀ {Γ : LftCtx} {α β : Lifetime} {v : Value},
+      LftLe Γ β α → Forgettable Γ (some β) v → sizeOf v < n →
+      Forgettable Γ (some α) v := by
+    intro n
+    induction n with
+    | zero => intro _ _ _ hlt; omega
+    | succ n ih =>
+      intro Γ α β v hle h hlt
+      cases h with
+      | box hv hinner =>
+          subst hv
+          exact .box rfl (ih hle hinner (by simp_all; omega))
+      | pair hv h₁ h₂ =>
+          subst hv
+          exact .pair rfl
+            (ih hle h₁ (by simp_all; omega))
+            (ih hle h₂ (by simp_all; omega))
+      | lit hv => exact .lit hv
+      | mutBorrow hv hsub hinner =>
+          exact .mutBorrow hv hsub hinner
+      | shrBorrow hv => exact .shrBorrow hv
+      | mutLoan hv hdead hinner =>
+          subst hv
+          have hctx : Ctx.Le (Γ.kill β) (Γ.kill α) := killLe hle
+          exact .mutLoan rfl (hctx.lftDead hdead)
+            (ih (hle.kill_mono _) hinner (by simp_all; omega))
+      | shrLoan hv hdead hinner =>
+          subst hv
+          have hctx : Ctx.Le (Γ.kill β) (Γ.kill α) := killLe hle
+          exact .shrLoan rfl (hctx.lftDead hdead)
+            (ih (hle.kill_mono _) hinner (by simp_all; omega))
+      | bot hv => exact .bot hv
+  exact key (sizeOf v + 1) hle h (Nat.lt_succ_self _)
+
+theorem Forgettable.of_none {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+    (h : Forgettable Γ none v) : Forgettable Γ α v := by
+  cases α with
+  | none => exact h
+  | some δ =>
+    have key : ∀ n, ∀ {Γ : LftCtx} {δ : Lifetime} {v : Value},
+        Forgettable Γ none v → sizeOf v < n →
+        Forgettable Γ (some δ) v := by
+      intro n
+      induction n with
+      | zero => intro _ hlt; omega
+      | succ n ih =>
+        intro Γ δ v h hlt
+        cases h with
+        | box hv hinner =>
+            subst hv
+            exact .box rfl (ih hinner (by simp_all; omega))
+        | pair hv h₁ h₂ =>
+            subst hv
+            exact .pair rfl
+              (ih h₁ (by simp_all; omega))
+              (ih h₂ (by simp_all; omega))
+        | lit hv => exact .lit hv
+        | mutBorrow hv hsub hinner =>
+            exact .mutBorrow hv hsub hinner
+        | shrBorrow hv => exact .shrBorrow hv
+        | mutLoan hv hdead hinner =>
+            subst hv
+            exact .mutLoan rfl
+              ((Ctx.Le.kill_self Γ δ).lftDead hdead)
+              (ih hinner (by simp_all; omega))
+        | shrLoan hv hdead hinner =>
+            subst hv
+            exact .shrLoan rfl
+              ((Ctx.Le.kill_self Γ δ).lftDead hdead)
+              (ih hinner (by simp_all; omega))
+        | bot hv => exact .bot hv
+    exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
+
 /-- Killing a longer lifetime is a weakening of killing a shorter one that outlives it. -/
 theorem Ctx.Le.kill_le {Γ : LftCtx} {α β : Lifetime} (h : LftLe Γ β α) :
     Ctx.Le (Γ.kill β) (Γ.kill α) := by
@@ -1553,7 +1639,8 @@ theorem Subtype.retarget {Γ : LftCtx} {a b c : Value}
 
 /-- Subtyping is transitive.
 
-Proven by a nested (lexicographic) induction on `(sizeOf v₁, sizeOf v₀ + sizeOf v₂)`: the
+The intended legacy proof uses a nested (lexicographic) induction on
+`(sizeOf v₁, sizeOf v₀ + sizeOf v₂)`: the
 outer induction shrinks the middle type, the inner one the two ends. We case on the first
 derivation; the loan-dead-left rules peel a loan off the left, the universal
 second-derivation rules (`mutLoanRight`, `shrLoanRight`) are handled uniformly by
@@ -1561,6 +1648,13 @@ reconstructing the first derivation, and the head-matching rules compose compone
 borrow/bot cross cases move a subderivation across lifetime contexts using `Subtype.mono`
 together with `Ctx.Le.kill_self`/`Ctx.Le.kill_le`; the bottom cases additionally use
 `forget_mono` (the second conjunct, proved simultaneously). -/
+/-
+Remaining proof-engineering obligation: because `Subtype` and `Forgettable`
+are mutually inductive, this proof must simultaneously establish transitivity
+and backward preservation of forgettability under subtyping. The legacy proof
+below predates the generic `Subtype.bot` rule and is retained as a migration
+reference.
+-/
 theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀ : Subtype Γ v₀ v₁) (h₁ : Subtype Γ v₁ v₂) : Subtype Γ v₀ v₂ := by
   sorry
