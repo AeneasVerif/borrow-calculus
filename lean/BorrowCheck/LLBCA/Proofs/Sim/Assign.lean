@@ -460,7 +460,16 @@ theorem PlaceEval.swap_heads {Γ : LftCtx} {a b v v' : Value} {Ω : Env}
       exact ⟨ρ', hc, PlaceEval.derefBox hv hP hpe⟩
   | derefMutBorrow hv hP hallow _ ih =>
       obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨ρ', hc, PlaceEval.derefMutBorrow hv hP hallow hpe⟩
+      refine ⟨ρ', hc, PlaceEval.derefMutBorrow hv hP ?_ hpe⟩
+      rcases hallow with hallow | hallow | hallow
+      · exact Or.inl hallow
+      · exact Or.inr (Or.inl hallow)
+      · exact Or.inr (Or.inr hallow)
+  | derefMutBorrowDerefCapa hv hP hk hloan hle _ ih =>
+      obtain ⟨ρ_l, _, hloan'⟩ := envRead_swap_heads hloan
+      obtain ⟨ρ', hc, hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨ρ', hc,
+        PlaceEval.derefMutBorrowDerefCapa hv hP hk hloan' hle hpe⟩
   | derefShrBorrow hv hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hc_l, hloan'⟩ := envRead_swap_heads hloan
       obtain ⟨ρ', hc, hpe⟩ := ih hc_l
@@ -1065,7 +1074,18 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env} {v w w' : Value}
       exact ⟨σ', hrel', PlaceEval.derefBox hu hP hpe⟩
   | derefMutBorrow hu hP hallow _ ih =>
       obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨σ', hrel', PlaceEval.derefMutBorrow hu hP hallow hpe⟩
+      refine ⟨σ', hrel', PlaceEval.derefMutBorrow hu hP ?_ hpe⟩
+      rcases hallow with hallow | hallow | hallow
+      · exact Or.inl hallow
+      · exact Or.inr (Or.inl hallow)
+      · exact Or.inr (Or.inr hallow)
+  | derefMutBorrowDerefCapa hu hP hk hloan hle _ ih =>
+      obtain ⟨σ_l, _, hloan'⟩ :=
+        reloc_in_simple hlook hread_v hwrite
+          ⟨by simp, by simp, by simp, by simp⟩ hloan
+      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
+      exact ⟨σ', hrel',
+        PlaceEval.derefMutBorrowDerefCapa hu hP hk hloan' hle hpe⟩
   | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨σ_l, hrel_l, hloan'⟩ :=
         reloc_in_simple hlook hread_v hwrite
@@ -1580,7 +1600,14 @@ theorem PlaceEval.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | base hP hv => exact PlaceEval.base hP hv
   | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP ih
   | derefMutBorrow hv hP hallow _ ih =>
-      exact PlaceEval.derefMutBorrow hv hP hallow ih
+      refine PlaceEval.derefMutBorrow hv hP ?_ ih
+      rcases hallow with hallow | hallow | hallow
+      · exact Or.inl hallow
+      · exact Or.inr (Or.inl hallow)
+      · exact Or.inr (Or.inr hallow)
+  | derefMutBorrowDerefCapa hv hP hk hloan hle _ ih =>
+      exact PlaceEval.derefMutBorrowDerefCapa hv hP hk
+        hloan.consAnon_to_pushAnon hle ih
   | derefShrBorrow hv hloan hPk hallow _ ih =>
       exact PlaceEval.derefShrBorrow hv hloan.consAnon_to_pushAnon hPk hallow ih
   | enterSharedLoan hv hk _ ih => exact PlaceEval.enterSharedLoan hv hk ih

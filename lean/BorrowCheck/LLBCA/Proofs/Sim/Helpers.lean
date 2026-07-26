@@ -167,16 +167,27 @@ theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v₀ : Value} {Ω : Env}
     (hlf : v₀.loans = [])
     (h : PlaceEval Γ (Env.consAnon v₀ Ω) π v P k v' π') :
     PlaceEval Γ Ω (tailPath π) v P k v' (tailPath π') :=
-  h.mapEnv tailPath tailPath_append fun {π} {ℓ} {α} {v} hread => by
-    obtain ⟨pos, projs⟩ := π
-    obtain ⟨i, hpos, hread'⟩ :=
-      consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
-    cases pos with
-    | zero => omega
-    | succ j =>
-        injection hpos with hji
-        subst i
-        exact hread'
+  h.mapEnv tailPath tailPath_append
+    (fun {π} {ℓ} {α} {v} hread => by
+      obtain ⟨pos, projs⟩ := π
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      cases pos with
+      | zero => omega
+      | succ j =>
+          injection hpos with hji
+          subst i
+          exact hread')
+    (fun {π} {ℓ} {α_s} {α} {τ_s} {τ_f} hread => by
+      obtain ⟨pos, projs⟩ := π
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      cases pos with
+      | zero => omega
+      | succ j =>
+          injection hpos with hji
+          subst i
+          exact hread')
 
 theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
     {v₀ v : Value} {τ : BC.Value}
@@ -455,7 +466,7 @@ theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     PlaceEval Γ (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
       (boxShift π') :=
   h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
-    boxShift_read_output
+    boxShift_read_output boxShift_read_output
 
 theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
     {τ : BC.Value}

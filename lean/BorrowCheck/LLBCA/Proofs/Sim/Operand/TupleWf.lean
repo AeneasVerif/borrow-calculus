@@ -121,7 +121,16 @@ theorem PlaceEval.stack_to_pair {Γ : LftCtx} {v₁ v₂ w w' : Value} {Ω : Env
       exact ⟨σp', hcorr', PlaceEval.derefBox hv hP hpe⟩
   | derefMutBorrow hv hP hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨σp', hcorr', PlaceEval.derefMutBorrow hv hP hk hpe⟩
+      refine ⟨σp', hcorr', PlaceEval.derefMutBorrow hv hP ?_ hpe⟩
+      rcases hk with hk | hk | hk
+      · exact Or.inl hk
+      · exact Or.inr (Or.inl hk)
+      · exact Or.inr (Or.inr hk)
+  | derefMutBorrowDerefCapa hv hP hk hread hle _ ih =>
+      obtain ⟨π_l', _, hread'⟩ := envRead_stack_to_pair hread
+      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σp', hcorr',
+        PlaceEval.derefMutBorrowDerefCapa hv hP hk hread' hle hpe⟩
   | derefShrBorrow hv hread hPk hk _ ih =>
       obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_pair hread
       obtain ⟨σp', hcorr', hpe⟩ := ih hcorr_l

@@ -153,7 +153,7 @@ theorem SharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
     (h : SharedSubtype Γ v₀ v₁) : Compat v₀ v₁ := by
   induction h with
   | refl heq => subst heq; exact Compat.refl
-  | mutBorrow he0 he1 _ _ ih => exact Compat.mutBorrow he0 he1 ih
+  | mutBorrow he0 he1 _ _ _ ih => exact Compat.mutBorrow he0 he1 ih
   | shrBorrow he0 he1 _ _ ih => exact Compat.shrBorrow he0 he1 ih
   | mutLoan he0 he1 _ _ ih =>
       subst he0; subst he1
@@ -307,8 +307,8 @@ theorem SharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : SharedSubtype Γ v₀ v₁) : SharedSubtype Δ v₀ v₁ := by
   induction h generalizing Δ with
   | refl heq => exact SharedSubtype.refl heq
-  | mutBorrow he0 he1 hc _ ih =>
-      exact SharedSubtype.mutBorrow he0 he1 hc (ih hΓΔ)
+  | mutBorrow he0 he1 hle hc _ ih =>
+      exact SharedSubtype.mutBorrow he0 he1 (hΓΔ.lftLe hle) hc (ih hΓΔ)
   | shrBorrow he0 he1 hlt _ ih =>
       exact SharedSubtype.shrBorrow he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | mutLoan he0 he1 hlt _ ih =>
@@ -844,15 +844,16 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
       | shrLoanLeft he0 he1 hs =>
           subst he0; subst he1
           exact .shrLoanLeft rfl rfl (ih hs h₁ (by simp_all; omega))
-      | mutBorrow he0 he1 hc hs =>
-          have hbase := SharedSubtype.mutBorrow he0 he1 hc hs
+      | mutBorrow he0 he1 hle hc hs =>
+          have hbase := SharedSubtype.mutBorrow he0 he1 hle hc hs
           subst he0; subst he1
           cases h₁ with
           | refl he => subst he; exact hbase
-          | mutBorrow he0 he1 hc' hs' =>
+          | mutBorrow he0 he1 hle' hc' hs' =>
               injection he0 with _ _ _
               subst_vars
-              exact .mutBorrow rfl rfl (Compat.trans hc hc')
+              exact .mutBorrow rfl rfl (LftLe.trans hle' hle)
+                (Compat.trans hc hc')
                 (ih hs hs' (by simp_all; omega))
           | bot he0 he1 hc' =>
               have hbot := SharedSubtype.bot (Γ := Γ) he0 he1 hc'
@@ -1586,6 +1587,57 @@ theorem Subtype.retarget {Γ : LftCtx} {a b c : Value}
       | mutLoanRight _ he1 _ => simp at he1
       | shrLoanRight _ he1 _ => simp at he1
   exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
+
+theorem Subtype.canonicalBot_forgettable {Γ : LftCtx} {a : Value}
+    (h : Subtype Γ a (.bot a)) :
+    Forgettable Γ none a := by
+  have key : ∀ n, ∀ {Γ : LftCtx} {a : Value},
+      Subtype Γ a (.bot a) → sizeOf a < n →
+      Forgettable Γ none a := by
+    intro n
+    induction n with
+    | zero => intro Γ a h hsize; omega
+    | succ n ih =>
+      intro Γ a h hsize
+      cases h with
+      | bot hv ht hforget hc =>
+          subst hv
+          exact hforget
+      | mutLoanDeadLeft hv ht hdead hinner =>
+          subst hv
+          rw [← ht] at hinner
+          have hinner' : Subtype Γ _ (.bot _) :=
+            hinner.retarget BC.Compat.refl (by
+              simp only [Value.mutLoan.sizeOf_spec]
+              omega)
+          exact .mutLoan rfl hdead
+            ((ih hinner' (by
+              simp only [Value.mutLoan.sizeOf_spec] at hsize
+              omega)).mono (Ctx.Le.kill_self Γ _))
+      | shrLoanDeadLeft hv ht hdead hinner =>
+          subst hv
+          rw [← ht] at hinner
+          have hinner' : Subtype Γ _ (.bot _) :=
+            hinner.retarget BC.Compat.refl (by
+              simp only [Value.shrLoan.sizeOf_spec]
+              omega)
+          exact .shrLoan rfl hdead
+            ((ih hinner' (by
+              simp only [Value.shrLoan.sizeOf_spec] at hsize
+              omega)).mono (Ctx.Le.kill_self Γ _))
+      | refl he =>
+          have hs := congrArg sizeOf he
+          simp only [Value.bot.sizeOf_spec] at hs
+          omega
+      | mutBorrow _ ht _ _ _ => simp at ht
+      | shrBorrow _ ht _ _ => simp at ht
+      | mutLoan _ ht _ _ => simp at ht
+      | shrLoan _ ht _ _ => simp at ht
+      | box _ ht _ => simp at ht
+      | pair _ ht _ _ => simp at ht
+      | mutLoanRight _ ht _ => simp at ht
+      | shrLoanRight _ ht _ => simp at ht
+  exact key (sizeOf a + 1) h (Nat.lt_succ_self _)
 
 /-
   have key : ∀ n : Nat, ∀ {Γ : LftCtx} {a b c : Value},

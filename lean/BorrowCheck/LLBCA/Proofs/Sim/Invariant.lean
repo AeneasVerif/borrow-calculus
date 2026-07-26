@@ -159,7 +159,7 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       EnvRead Ω π_b (.shrBorrow ℓ P α τ_b) →
       ∃ (π_l π' : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
-        LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P .immut v' π' ∧
+        LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by

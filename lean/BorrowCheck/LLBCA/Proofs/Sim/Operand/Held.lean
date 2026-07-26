@@ -70,7 +70,10 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
   | base hP hv => exact PlaceEval.base hP hv
   | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hallow _ ih =>
-      exact PlaceEval.derefMutBorrow hv hP hallow (ih hk)
+      exact PlaceEval.derefMutBorrow hv hP (Or.inl hk) (ih hk)
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+      rw [hk] at hkcap
+      cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
       subst hk
       rcases hallow with h | ⟨β, h, _⟩

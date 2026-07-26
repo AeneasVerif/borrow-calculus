@@ -131,7 +131,18 @@ theorem PlaceEval.relocMB_out {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
       exact ⟨ρ', hrel', PlaceEval.derefBox hu hP hpe⟩
   | derefMutBorrow hu hP hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP hallow hpe⟩
+      refine ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP ?_ hpe⟩
+      rcases hallow with hallow | hallow | hallow
+      · exact Or.inl hallow
+      · exact Or.inr (Or.inl hallow)
+      · exact Or.inr (Or.inr hallow)
+  | derefMutBorrowDerefCapa hu hP hk hloan hle _ ih =>
+      obtain ⟨ρ_l, _, hloan'⟩ :=
+        relocMB_out_simple hlook_i hReadv hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hloan
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
+      exact ⟨ρ', hrel',
+        PlaceEval.derefMutBorrowDerefCapa hu hP hk hloan' hle hpe⟩
   | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         relocMB_out_simple hlook_i hReadv hwr

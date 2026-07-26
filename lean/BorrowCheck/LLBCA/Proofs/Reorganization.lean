@@ -1123,7 +1123,7 @@ structure Env.EndingWellFormed (Γ : BC.LftCtx)
       ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
         BC.Path.Disjoint π_l π_b ∧ BC.LftLe Γ α β ∧
-        PlaceEval Γ Ω π_l v_l P .immut v' π' ∧
+        PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b
 
 theorem Env.WellFormed.toEndingWellFormed
@@ -1553,10 +1553,15 @@ One-step BC-to-LLBCα reorganization simulation.
 
 This theorem is admitted as a whole with the single user-approved `sorry`.
 Supporting infrastructure and several direct cases are mechanized above, but
-the case split is not yet assembled into this theorem. The semantic blocker is
-the hidden-virtual-bottom MWE documented in the session plan: BC cannot expose
-a concrete mutable borrow hidden below an opaque bottom, while LLBCα
-`noLifetimeFor` traverses the hidden value.
+the case split is not yet assembled into this theorem. The remaining work is
+the relaxed ending-phase invariant described in the simulation reference:
+bridge BC `all_endable` to its LLBCα counterpart, retain the target
+`EndLifetimes` derivation, and prove existence plus preservation for a chosen
+`ReorgEnd` step while maintaining acyclicity and pending linking facts. The
+hard bridge subcase is a mutable borrow inside a value erased by `ToBC`
+(notably a VML inner value), where the current invariants do not directly
+provide the individual current-to-promise subtype used by the mutable-borrow
+ending rules.
 -/
 theorem directReorg_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env}

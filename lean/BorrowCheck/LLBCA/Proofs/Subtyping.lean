@@ -109,7 +109,8 @@ theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
     (h : EqSharedSubtype Γ v₀ v₁) : BC.SharedSubtype Γ v₁ v₀ := by
   induction h with
   | refl heq => exact .refl heq.symm
-  | mutBorrow he0 he1 _ ih => exact .mutBorrow he1 he0 BC.Compat.refl ih
+  | mutBorrow he0 he1 _ ih =>
+      exact .mutBorrow he1 he0 (BC.LftLe.refl rfl) BC.Compat.refl ih
   | mutLoan he0 he1 _ ih =>
       exact .mutLoan he1 he0 (BC.LftLe.refl rfl)
         (ih.mono (BC.Ctx.Le.kill_self Γ _))

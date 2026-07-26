@@ -114,7 +114,7 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env} {σ : BC.Value} {P : BC.Proj
       obtain ⟨v', hpe, hto'⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) hto_cur
       have hpe' := PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
-        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (α := α)
+        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (β := α)
         (τ_p := τ_p) rfl rfl (by exact Or.inl rfl) hpe
       refine ⟨v', ?_, hto'⟩
       simpa [List.append_assoc] using hpe'
@@ -229,9 +229,9 @@ theorem placeEval_toBC_noShrDeref {Γ : LftCtx} {Ω : Env}
       obtain ⟨v', hpe, hto'⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) hto_cur
       have hpe' := PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
-        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (α := α)
+        (v := .mutBorrow ℓ α τ_p v_cur) (ℓ := ℓ) (β := α)
         (τ_p := τ_p) rfl rfl
-        (by exact Or.inr (Or.inr (Or.inl rfl))) hpe
+        (by exact Or.inr (Or.inr rfl)) hpe
       refine ⟨v', ?_, hto'⟩
       simpa [List.append_assoc] using hpe'
   | derefSharedBorrow _ _ _ hallow _ _ =>

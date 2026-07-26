@@ -28,6 +28,10 @@ theorem placeEval_shared_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
   | @derefMutBorrow π π' v v_c v' ℓ α τ_p P Q k hv hP _ _ ih =>
       intro hk; obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc], Read.derefMutBorrow hv rfl hread⟩
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+      intro hk
+      rw [hk] at hkcap
+      cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
@@ -98,7 +102,7 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
       obtain ⟨v', π', hpe, hty', hal', hnoBot⟩ :=
         ih hk v_cur (pre ++ [PathElem.deref]) (by simpa using hpre) hty_c hal_c
       exact ⟨v', π', PlaceEval.derefMutBorrow (Ω := Ω_l) (π := pre)
-        rfl rfl (Or.inr (Or.inr (Or.inl rfl))) hpe,
+        rfl rfl (Or.inr (Or.inr rfl)) hpe,
         hty', hal', hnoBot⟩
   | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk

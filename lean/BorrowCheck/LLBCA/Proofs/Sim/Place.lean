@@ -85,6 +85,10 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       refine ⟨PathElem.deref :: Pi, ?_, ?_⟩
       · rw [hπ]; simp [List.append_assoc]
       · exact Read.derefMutBorrow hv rfl hread
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+      intro hk
+      rw [hk] at hkcap
+      cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk

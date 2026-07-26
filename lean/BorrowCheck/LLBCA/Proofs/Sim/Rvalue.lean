@@ -324,15 +324,6 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  /-
-  Blocked by the mutable-borrow lifetime gap in shared place simulation:
-  BC access gives `δ ≤ γ`, while the LLBC mutable borrow requires `δ ≤ β`;
-  `SharedSubtypeVT.mutBorrow` only relates both `β` and `γ` to the matching
-  loan lifetime, so `δ ≤ β` does not follow.
-  -/
-  sorry
-
-/-
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -343,16 +334,17 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨ρ_a, hread_a⟩ := hpe_prefix.envRead_output
     (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
-    placeEval_shared_subtype hwf hproj v_a hrel_a
+    placeEval_shared_subtype hwf hproj (.deref β rfl rfl) v_a hrel_a
       π_a ρ_a (hwf.allLive_read hread_a)
       hal_access.2 hread_a
   have hrel_c := hrel_out.trans hss
   have hα_lβ : LftGe Γ α_l β :=
     BC.LftLe.trans hαβ hα_lα
-  have hpe_full : PlaceEval Ω π_l v_l (P_b ++ P) .immut v_out π' :=
-    hpe_prefix.then hpe
+  have hpe_full :
+      PlaceEval Γ Ω π_l v_l (P_b ++ P) (.deref β) v_out π' :=
+    (hpe_prefix.deref_mono hαβ).then hpe
   refine ⟨Ω, .shrBorrow ℓ (P_b ++ P) β τ_c,
-    EvalRv.shrBorrowBorrow rfl hpl hEl hpe_full hβ hα_lβ
+    EvalRv.shrBorrowBorrow rfl hpl hEl hβ hα_lβ hpe_full
       hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   refine ⟨?_, ?_, ?_, hanon⟩
@@ -367,8 +359,6 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
 
--/
-
 theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : Path} {Pi : BC.PathElems}
@@ -379,10 +369,6 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  /- Same mutable-borrow lifetime counterexample as `rvShrBorrowBorrow_sim`. -/
-  sorry
-
-/-
   obtain ⟨hwf, hlink, hvml, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
@@ -393,7 +379,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       ⟨ρ_l.pos, ρ_l.projs ++ [BC.PathElem.loan]⟩ v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨v_out, π', hpe_inv, hrel_out, hal_out⟩ :=
-    placeEval_shared_subtype hwf hproj v_l hrel_l
+    placeEval_shared_subtype hwf hproj (.deref β rfl rfl) v_l hrel_l
       ρ_l _ (hwf.allLive_read hread_l)
       hal_access.2 hread_l
   have hrel_c := hrel_out.trans hss
@@ -402,7 +388,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hα₀β : LftGe Γ α₀ β :=
     BC.LftLe.trans hαβ hα₀α
   refine ⟨Ω, .shrBorrow ℓ P β τ_c,
-    EvalRv.shrBorrowLoan rfl hpl hpe_eval hβ hα₀β
+    EvalRv.shrBorrowLoan rfl hpl hβ hα₀β hpe_eval
       hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   refine ⟨?_, ?_, ?_, hanon⟩
@@ -416,8 +402,6 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
-
--/
 
 theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
     {Ω_r' : BC.Env}

@@ -511,6 +511,10 @@ theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path} {v v' : Value}
       obtain ⟨Pi, hπ, hread⟩ := ih hk
       exact ⟨PathElem.deref :: Pi, by rw [hπ]; simp [List.append_assoc],
         MutRead.derefMutBorrow hv rfl hread⟩
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+      intro hk
+      rw [hk] at hkcap
+      cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
@@ -658,7 +662,18 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env} {v w : Value}
       exact ⟨ρ', hrel', PlaceEval.derefBox hu hP hpe⟩
   | derefMutBorrow hu hP hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP hallow hpe⟩
+      refine ⟨ρ', hrel', PlaceEval.derefMutBorrow hu hP ?_ hpe⟩
+      rcases hallow with hallow | hallow | hallow
+      · exact Or.inl hallow
+      · exact Or.inr (Or.inl hallow)
+      · exact Or.inr (Or.inr hallow)
+  | derefMutBorrowDerefCapa hu hP hk hloan hle _ ih =>
+      obtain ⟨ρ_l, _, hloan'⟩ :=
+        reloc_out_simple hlook_i hReadv hwr
+          ⟨by simp, by simp, by simp, by simp⟩ hloan
+      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .deref)
+      exact ⟨ρ', hrel',
+        PlaceEval.derefMutBorrowDerefCapa hu hP hk hloan' hle hpe⟩
   | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         reloc_out_simple hlook_i hReadv hwr

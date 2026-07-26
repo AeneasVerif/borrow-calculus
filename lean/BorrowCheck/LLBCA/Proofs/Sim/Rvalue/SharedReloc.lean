@@ -160,6 +160,10 @@ theorem placeEval_noVirtualRead {Γ : LftCtx} {Ω : Env} {π π' : BC.Path}
       obtain ⟨Q, hπ, hr⟩ := ih hk
       exact ⟨.deref :: Q, by rw [hπ]; simp [List.append_assoc],
         NoVirtualRead.derefMutBorrow hv rfl hr⟩
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+      intro hk
+      rw [hk] at hkcap
+      cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
@@ -288,6 +292,36 @@ theorem sharedWrite_sharedLoan_target {Γ : LftCtx} {Ω : Env}
             hr,
           BC.LftLe.refl rfl, Subtype.refl rfl⟩
 
+theorem sharedWrite_mutLoan_target_simple {Γ : LftCtx} {Ω : Env}
+    {i : Nat} {v₀ out : Value}
+    (hlook : Ω.lookup i = some v₀)
+    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    {ρ : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
+    {τ_s τ_f : BC.Value}
+    (hread : EnvRead Ω ρ (.mutLoan ℓ α_s α τ_s τ_f)) :
+    ∃ (ρ' : BC.Path) (β : Lifetime) (τ'_s τ'_f : BC.Value),
+      EnvRead (Ω.update i out) ρ' (.mutLoan ℓ α_s β τ'_s τ'_f) := by
+  obtain ⟨j, Q⟩ := ρ
+  by_cases hj : j = i
+  · subst j
+    cases hread with
+    | base hlook' hr =>
+        rw [hlook] at hlook'
+        injection hlook' with hroot
+        subst hroot
+        obtain ⟨Q', β, τ'_s, τ'_f, hr', _, _, _⟩ :=
+          hsub.mutLoanTarget hr
+        exact ⟨⟨i, Q'⟩, β, τ'_s, τ'_f,
+          EnvRead.base (Env.lookup_update_self hlook) hr'⟩
+  · cases hread with
+    | base hlook' hr =>
+        exact ⟨⟨j, Q⟩, α, τ_s, τ_f,
+          EnvRead.base
+            (by
+              rw [Env.lookup_update_ne (fun heq => hj heq.symm)]
+              exact hlook')
+            hr⟩
+
 theorem sharedWrite_sharedBorrow_origin {Γ : LftCtx} {Ω : Env}
     {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
@@ -319,20 +353,28 @@ theorem sharedWrite_sharedBorrow_origin {Γ : LftCtx} {Ω : Env}
 
 set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 10000 in
+theorem Capa.ne_mut_of_shared
+    {k : Capa} (h : k = .immut ∨ ∃ δ, k = .deref δ) :
+    k ≠ .mut := by
+  intro hk
+  rcases h with h | ⟨δ, h⟩
+  · simp_all
+  · simp_all
+
 theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
     {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
     (hroot : Subtype Γ Ω.loanSet v₀ out)
     {π π_out : BC.Path} {v x : Value} {P : Projs} {capa : Capa}
     (hpe : PlaceEval Γ Ω π v P capa x π_out)
-    (capa₀ : Capa) (hcapa : capa = capa₀) (himmut : capa₀ = .immut)
+    (hcap : capa = .immut ∨ ∃ δ, capa = .deref δ)
     {Λ : Finset LoanId} {v' : Value}
     (hsub : Subtype Γ Λ v v')
     (pre' : BC.Path) :
     ∃ x' π' Λ',
-      PlaceEval Γ (Ω.update i out) pre' v' P .immut x' π' ∧
+      PlaceEval Γ (Ω.update i out) pre' v' P capa x' π' ∧
       Subtype Γ Λ' x x' := by
-  induction hpe generalizing v' pre' Λ capa₀ with
+  induction hpe generalizing v' pre' Λ with
   | derefShrBorrow hv hloan hPk hallow hinner ih =>
       induction hsub generalizing pre' with
       | refl he =>
@@ -340,9 +382,13 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hs⟩ :=
           sharedWrite_sharedLoan_target hlook hroot hloan
         obtain ⟨x', π', Λ'', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) (hcapa.trans himmut) rfl hs ρ_l
-        exact ⟨x', π', Λ'',
-          PlaceEval.derefShrBorrow hv hread' hPk (Or.inl rfl) hpe', hs'⟩
+          ih hcap hs ρ_l
+        refine ⟨x', π', Λ'',
+          PlaceEval.derefShrBorrow hv hread' hPk ?_ hpe', hs'⟩
+        ·
+          rcases hallow with h | ⟨δ, hk, hδ⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨δ, hk, BC.LftLe.trans hδ hγ⟩
       | shrBorrow hsrc htgt hle hss =>
         subst hsrc
         subst htgt
@@ -351,9 +397,13 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hs⟩ :=
           sharedWrite_sharedLoan_target hlook hroot hloan
         obtain ⟨x', π', Λ'', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl hs ρ_l
-        exact ⟨x', π', Λ'',
-          PlaceEval.derefShrBorrow rfl hread' rfl (Or.inl rfl) hpe', hs'⟩
+          ih hcap hs ρ_l
+        refine ⟨x', π', Λ'',
+          PlaceEval.derefShrBorrow rfl hread' rfl ?_ hpe', hs'⟩
+        ·
+          rcases hallow with h | ⟨δ, hk, hδ⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨δ, hk, BC.LftLe.trans hδ hγ⟩
       | bot hsrc htgt hinner hty hto hcompat ihSub =>
         subst hsrc
         subst htgt
@@ -367,14 +417,14 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub hv (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan rfl (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan rfl hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinner ihSub =>
         subst hsrc
         subst htgt
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub hv (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan rfl (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan rfl (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -393,7 +443,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.deref])
         exact ⟨x', π', Λ',
@@ -402,7 +452,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl hinnerSub
+          ih hcap hinnerSub
             (pre' ++ [BC.PathElem.deref])
         exact ⟨x', π', Λ',
           PlaceEval.derefBox rfl rfl hpe', hs'⟩
@@ -415,12 +465,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -434,19 +484,29 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.deref])
-        exact ⟨x', π', Λ',
-          PlaceEval.derefMutBorrow hv hP (Or.inr (Or.inl rfl)) hpe', hs'⟩
+        refine ⟨x', π', Λ',
+          PlaceEval.derefMutBorrow hv hP ?_ hpe', hs'⟩
+        ·
+          rcases hallow with h | h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inl h)
+          · exact Or.inr (Or.inr h)
       | mutBorrow hsrc htgt hle hp hcur ihSub =>
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl hcur
+          ih hcap hcur
             (pre' ++ [BC.PathElem.deref])
-        exact ⟨x', π', Λ',
-          PlaceEval.derefMutBorrow rfl rfl (Or.inr (Or.inl rfl)) hpe', hs'⟩
+        refine ⟨x', π', Λ',
+          PlaceEval.derefMutBorrow rfl rfl ?_ hpe', hs'⟩
+        ·
+          rcases hallow with h | h | h
+          · exact Or.inl h
+          · exact Or.inr (Or.inl h)
+          · exact Or.inr (Or.inr h)
       | bot hsrc htgt hinnerSub hty hto hcompat ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
@@ -456,12 +516,56 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
+      | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | shrLoan hsrc _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | box hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | pair hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotEmpty hsrc _ _ => rw [hv] at hsrc; simp at hsrc
+      | botBotValue hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
+  | derefMutBorrowDerefCapa hv hP hk hloan hle hinner ih =>
+      induction hsub generalizing pre' with
+      | refl he =>
+        subst he
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih hcap
+            (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
+            (pre' ++ [BC.PathElem.deref])
+        obtain ⟨ρ', β, τ'_s, τ'_f, hloan'⟩ :=
+          sharedWrite_mutLoan_target_simple hlook hroot hloan
+        exact ⟨x', π', Λ',
+          PlaceEval.derefMutBorrowDerefCapa hv hP hk hloan' hle hpe', hs'⟩
+      | mutBorrow hsrc htgt hle_b hp hcur ihSub =>
+        injection (hsrc.symm.trans hv)
+        subst_vars
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ih hcap hcur (pre' ++ [BC.PathElem.deref])
+        obtain ⟨ρ', β, τ'_s, τ'_f, hloan'⟩ :=
+          sharedWrite_mutLoan_target_simple hlook hroot hloan
+        exact ⟨x', π', Λ',
+          PlaceEval.derefMutBorrowDerefCapa rfl rfl rfl hloan' hle hpe', hs'⟩
+      | bot hsrc htgt hinnerSub hty hto hcompat ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
+      | mutLoanRight hsrc htgt hle_r hreg hshared hinnerSub hty ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
+      | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
+        obtain ⟨x', π', Λ', hpe', hs'⟩ :=
+          ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
+        exact ⟨x', π', Λ',
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | virtualMutLoan hsrc _ _ _ _ _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -475,19 +579,19 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan hv (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan hv (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | shrLoan hsrc htgt hle hinnerSub ihSub =>
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl hinnerSub
+          ih hcap hinnerSub
             (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan rfl (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan rfl (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | bot hsrc htgt hinnerSub hty hto hcompat ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
@@ -497,12 +601,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -516,20 +620,20 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan hv (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan hv hcap hpe', hs'⟩
       | virtualMutLoan hsrc htgt hle heq htarget hshared hfuture
           hinnerSub hty ihSub =>
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl hinnerSub
+          ih hcap hinnerSub
             (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan rfl (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan rfl hcap hpe', hs'⟩
       | bot hsrc htgt hinnerSub hty hto hcompat ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.bot])
@@ -539,12 +643,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -558,7 +662,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
@@ -576,7 +680,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
           exact Option.some.inj hopt
         subst sourceInner
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl hinnerSub
+          ih hcap hinnerSub
             (pre' ++ [BC.PathElem.bot])
         exact ⟨x', π', Λ',
           PlaceEval.enterVirtualBottom htgt hpe', hs'⟩
@@ -584,12 +688,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -603,7 +707,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.fst])
         exact ⟨x', π', Λ',
@@ -612,7 +716,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl h₁
+          ih hcap h₁
             (pre' ++ [BC.PathElem.fst])
         exact ⟨x', π', Λ',
           PlaceEval.fieldFst rfl rfl hpe', hs'⟩
@@ -625,12 +729,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -644,7 +748,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
       | refl he =>
         subst he
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih .immut (hcapa.trans himmut) rfl
+          ih hcap
             (Subtype.refl (Γ := Γ) (Λ := Λ) rfl)
             (pre' ++ [BC.PathElem.snd])
         exact ⟨x', π', Λ',
@@ -653,7 +757,7 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         injection (hsrc.symm.trans hv)
         subst_vars
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
-          ih (capa₀ := .immut) rfl rfl h₂
+          ih hcap h₂
             (pre' ++ [BC.PathElem.snd])
         exact ⟨x', π', Λ',
           PlaceEval.fieldSnd rfl rfl hpe', hs'⟩
@@ -666,12 +770,12 @@ theorem PlaceEval.sharedWrite_subtype {Γ : LftCtx} {Ω : Env}
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterVirtualMutLoan htgt (Or.inl rfl) hpe', hs'⟩
+          PlaceEval.enterVirtualMutLoan htgt hcap hpe', hs'⟩
       | shrLoanRight hsrc htgt hfresh hinnerSub ihSub =>
         obtain ⟨x', π', Λ', hpe', hs'⟩ :=
           ihSub (hsrc.symm.trans hv) (pre' ++ [BC.PathElem.loan])
         exact ⟨x', π', Λ',
-          PlaceEval.enterSharedLoan htgt (by decide) hpe', hs'⟩
+          PlaceEval.enterSharedLoan htgt (Capa.ne_mut_of_shared hcap) hpe', hs'⟩
       | mutBorrow hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
       | shrBorrow hsrc _ _ _ => rw [hv] at hsrc; simp at hsrc
       | mutLoan hsrc _ _ _ _ _ => rw [hv] at hsrc; simp at hsrc
@@ -2444,7 +2548,8 @@ theorem SharedSubtypeVT.sharedWrite {Γ : LftCtx} {Ω : Env}
       obtain ⟨ρ_l, γ, u', Λ', hread', hγ, hsub⟩ :=
         sharedWrite_sharedLoan_target hlook hroot hread
       obtain ⟨x', π', Λ'', hpe', hsub'⟩ :=
-        PlaceEval.sharedWrite_subtype hlook hroot hpe .immut rfl rfl
+        PlaceEval.sharedWrite_subtype hlook hroot hpe
+          (Or.inr ⟨_, rfl⟩)
           hsub ρ_l
       exact .shrBorrow hv hτ hread' hpe'
         ((ih hlook hroot).subtype hsub') (BC.LftLe.trans hle hγ)
@@ -3181,7 +3286,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
               sharedWrite_sharedLoan_target hlook hroot_sub hread_l₀
             obtain ⟨x', π', Λ'', hpe', hsub_x⟩ :=
               PlaceEval.sharedWrite_subtype hlook hroot_sub hpe₀
-                .immut rfl rfl hsub_u π_l
+                (Or.inr ⟨β₀, rfl⟩) hsub_u π_l
             have hrel' : SharedSubtypeVT Γ (Ω.update i out) x' τ_b :=
               ((hrel₀.sharedWrite hlook hroot_sub).subtype hsub_x).trans hτ₀
             have hdisj' : BC.Path.Disjoint π_l π_b := by
@@ -3220,6 +3325,6 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
                       fun hp => hj hp.1.symm⟩
             exact ⟨π_l, π', γ, u', x', hread_l, hdisj',
               BC.LftLe.trans hβ₀ (BC.LftLe.trans hδ hγ),
-              hpe', hrel'⟩
+              hpe'.deref_mono hβ₀, hrel'⟩
 
 end BorrowCheck.LLBCA

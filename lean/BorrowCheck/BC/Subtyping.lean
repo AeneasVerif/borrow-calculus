@@ -26,6 +26,7 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
   | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
       Compat τ_p τ'_p →
       SharedSubtype Γ τ_c τ'_c →
       SharedSubtype Γ v₀ v₁

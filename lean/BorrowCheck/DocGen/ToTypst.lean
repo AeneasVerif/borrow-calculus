@@ -80,7 +80,12 @@ partial def renderRun (cs : List Char) : String :=
 def translateName (n : Name) : String := Id.run do
   let cs := n.eraseMacroScopes.toString.toList
   if let some i := cs.idxOf? '_' then
-    return s!"{renderRun (cs.take i)}_({renderRun (cs.drop (i + 1))})"
+    let base := cs.take i
+    let sub := cs.drop (i + 1)
+    let unprimedBase := base.filter (· != '\'')
+    if sub == ['s'] && (unprimedBase == ['α'] || unprimedBase == ['τ']) then
+      return s!"{renderRun base}_(\"&\")"
+    return s!"{renderRun base}_({renderRun sub})"
   let subChars := (cs.reverse.takeWhile (fun c => (subDigit? c).isSome)).reverse
   if !subChars.isEmpty then
     let base := cs.take (cs.length - subChars.length)
@@ -350,6 +355,7 @@ def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run 
 
 structure RuleBody where
   wide : Bool
+  compact : Bool
   premiseSlot : String
   conclSlot : String
 
@@ -360,6 +366,8 @@ def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := d
   let fullBudget := 66
   let wide := estWidth conclContent > halfBudget
     || premiseContents.any (fun p => estWidth p > halfBudget)
+  let compact := estWidth conclContent > fullBudget
+    || premiseContents.any (fun p => estWidth p > fullBudget)
   let budget := if wide then fullBudget else halfBudget
   let lines := wrapPremises premiseContents budget
   let premiseSlot :=
@@ -368,11 +376,12 @@ def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := d
     else
       let items := String.intercalate ", " (lines.toList.map (fun l => s!"${l}$"))
       s!"grid(columns: 1, align: center, row-gutter: 0.5em, {items})"
-  return { wide, premiseSlot, conclSlot := s!"${conclContent}$" }
+  return { wide, compact, premiseSlot, conclSlot := s!"${conclContent}$" }
 
 def renderRuleTree (ruleName : String) (body : RuleBody) : Bool × String :=
-  (body.wide,
-    s!"$ #nrule(\n      name: [{ruleName}],\n      {body.premiseSlot},\n      {body.conclSlot},\n    ) $")
+  let tree :=
+    s!"$ #nrule(\n      name: [{ruleName}],\n      {body.premiseSlot},\n      {body.conclSlot},\n    ) $"
+  (body.wide, if body.compact then s!"text(size: 8pt, {tree})" else tree)
 
 /-- Render one constructor into a `#nrule(...)` tree, returning whether it is "wide"
     (should occupy a full-width standalone cell) along with the tree source.

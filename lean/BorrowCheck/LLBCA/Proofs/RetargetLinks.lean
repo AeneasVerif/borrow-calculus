@@ -1475,7 +1475,8 @@ theorem Subtype.sharedBorrowLinked {Γ : LftCtx} {Λ : Finset LoanId}
     hsub.sharedBorrowOrigin hread
   obtain ⟨π_l, π', β, v_l, v_a, hEl, hle₀, hpe, hrel⟩ :=
     hlinked hread₀
-  exact ⟨π_l, π', β, v_l, v_a, hEl, BC.LftLe.trans hle hle₀, hpe,
+  exact ⟨π_l, π', β, v_l, v_a, hEl, BC.LftLe.trans hle hle₀,
+    hpe.deref_mono hle,
     SharedSubtypeVT.trans hrel hss⟩
 
 theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}

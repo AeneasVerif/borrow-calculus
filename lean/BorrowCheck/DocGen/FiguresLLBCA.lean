@@ -48,6 +48,8 @@ attribute [docRule "Base"]                 Place.base
 attribute [docRule "Base"]                 PlaceEval.base
 attribute [docRule "Deref-Box"]            PlaceEval.derefBox
 attribute [docRule "Deref-MutableBorrow"]  PlaceEval.derefMutBorrow
+attribute [docRule "Deref-MutableBorrow-DerefCapa"]
+  PlaceEval.derefMutBorrowDerefCapa
 attribute [docRule "Deref-SharedBorrow"]   PlaceEval.derefShrBorrow
 attribute [docRule "Enter-SharedLoan"]     PlaceEval.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan

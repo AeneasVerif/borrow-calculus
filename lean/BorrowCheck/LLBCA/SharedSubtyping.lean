@@ -47,7 +47,7 @@ inductive SharedSubtypeVT : LftCtx → Env → Value → BC.Value → Prop where
       v = .shrBorrow ℓ P α τ_b →
       τ = .shrBorrow β τ' →
       EnvRead Ω π (.shrLoan ℓ α' v_l) →
-      PlaceEval Γ Ω π v_l P .immut v' π' →
+      PlaceEval Γ Ω π v_l P (.deref β) v' π' →
       SharedSubtypeVT Γ Ω v' τ' →
       LftGe Γ α' β →
       SharedSubtypeVT Γ Ω v τ
@@ -489,12 +489,10 @@ For a shared-borrow source, the intermediate BC type is obtained by following
 the matching loan, while deterministic `ToBC` retains the borrow's stored
 annotation. Those types need not be compatible, but `SharedSubtypeVT.bot`
 requires compatibility with the deterministic conversion. Virtual mutable
-loans have the analogous `τ_s`/`τ_f` mismatch. Even without bottom, mutable
-borrow composition can change the final BC borrow lifetime without preserving
-the `γ ≤ α_s` premise required by `SharedSubtypeVT.mutBorrow`. Closing this
-theorem therefore requires value/link invariant premises or stronger
-shared-subtyping rules; value-shape-aware bottom rules only address the bottom
-subcase.
+loans have the analogous `τ_s`/`τ_f` mismatch. The mutable-borrow lifetime
+case is now preserved by BC `SharedSubtype-MutableBorrow`; the remaining
+obligation is an invariant-aware deterministic-conversion compatibility
+bridge for shared borrows, VMLs, and virtual bottoms.
 -/
 theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
     {τ τ' : BC.Value}
