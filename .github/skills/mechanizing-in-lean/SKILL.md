@@ -138,8 +138,17 @@ definition that appears in the reference:
   prose, sections, or blocks explicitly marked TODO, question, warning,
   proposal, obsolete, or deprecated are not. Comments, commented-out blocks,
   and any other non-rendered Typst content are also not authoritative.
-- use the reference's rule, judgement, and predicate names;
-- use the reference's mathematical notation and variable names;
+- use the reference's rule, judgement, and predicate names throughout the
+  explanation, including explanations of semantic gaps, proof failures, and
+  review findings. For example, say `PlaceProj-Base`, not `BC.Access.base`;
+- use the reference's mathematical notation and variable names. In user-facing
+  prose and examples, render mathematical notation directly with Unicode and
+  plain text rather than copying Typst source syntax or helper calls. For
+  example, write `∉` rather than `in.not`, and
+  `SB ℓ P α τ` rather than `#kw("SB") ell P alpha tau`;
+- ASCII `_` and `^` are allowed for subscripts and superscripts because Unicode
+  subscript and superscript rendering is unreliable. For example, write
+  `τ_b` and `⊑^&`;
 - cite the relevant reference file and the exact applicable rule, judgement,
   predicate, invariant, theorem, or definition name/heading. For an unnamed
   statement, cite the nearest named section heading and quote its opening
@@ -147,5 +156,7 @@ definition that appears in the reference:
 - do not lead with Lean constructor names, field projections, tuple indices,
   or implementation-specific encodings.
 
-Lean names may be mentioned afterward only when needed to locate the
-mechanization corresponding to the reference statement.
+Lean names may be mentioned only when needed to locate the mechanization
+corresponding to the reference statement. Introduce them after the reference
+name and qualify them explicitly as Lean names; never substitute them for the
+reference names in the explanation.
