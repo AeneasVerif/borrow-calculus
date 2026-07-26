@@ -215,21 +215,32 @@ additionally parameterized by an environment and a path prefix.
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [*]$, $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$, $(#tbox($v$))$, $* :: P$, $k$, $v'$, $pi'$)$,
     ) $,
+    [],
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Deref-MutableBorrow],
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [*]$, $v_c$, $P$, $k$, $v'$, $pi'$)$,
       $k in {#kmut, #kimmut, #knoshrderef}$,
-      $quad or (exists beta, k = #kderef($beta$)
-          and Gamma tack.r beta <= alpha)$,
-      $#jplaceval($Gamma$, $Omega$, $pi$, $(#avmb($ell$, $alpha$, $tau_p$, $v_c$))$,
+      $#jplaceval($Gamma$, $Omega$, $pi$, $(#avmb($ell$, $beta$, $tau_p$, $v_c$))$,
         $* :: P$, $k$, $v'$, $pi'$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-Deref-MutableBorrow-DerefCapa],
+      $#jplaceval($Gamma$, $Omega$, $pi pconcat [*]$, $v_c$, $P$,
+        $#kderef($gamma$)$, $v'$, $pi'$)$,
+      $#jread($Omega$, $pi_l$,
+        $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
+        quad Gamma tack.r gamma <= alpha_"&"$,
+      $#jplaceval($Gamma$, $Omega$, $pi$, $(#avmb($ell$, $beta$, $tau_p$, $v_c$))$,
+        $* :: P$, $#kderef($gamma$)$, $v'$, $pi'$)$,
+    ) $),
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
       $#jread($Omega$, $pi'$, $#avsl($ell$, $beta$, $v$)$)$,
       $k = #kimmut
         quad or (exists gamma, k = #kderef($gamma$)
-          and Gamma tack.r gamma <= alpha)$,
+          and Gamma tack.r gamma <= beta)$,
       $#jplaceval($Gamma$, $Omega$, $pi'$, $v$, $P pconcat P'$, $k$, $v'$, $pi''$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$, $(#avsb($ell$, $P$, $alpha$, $tau$))$, $* :: P'$, $k$, $v'$, $pi''$)$,
     ) $,
@@ -386,7 +397,8 @@ rather than through conversion, so that shared borrows can follow their loan.
     $ #nrule(
       name: [SharedSubtype-SharedBorrow],
       $#jread($Omega$, $pi$, $#avsl($ell$, $alpha'$, $v_l$)$)$,
-      $#jplaceval($Gamma$, $Omega$, $pi$, $v_l$, $P$, $#kimmut$, $v$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$, $v_l$, $P$,
+        $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $tau'$)
         quad Gamma tack.r alpha' >= beta$,
       $#jshared_type($Gamma$, $Omega$,

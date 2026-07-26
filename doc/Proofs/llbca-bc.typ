@@ -2,6 +2,8 @@
 #import "llbc.typ": *
 #import "llbca.typ": *
 
+#let pcons_anon_list(held, omega) = $#kw("consAnonList") (#held, #omega)$
+
 = Path definitions and properties
 
 *Definition (prefix):* $pi prec pi' <-> exists pi'', pi' = pi ++ pi''$
@@ -29,10 +31,80 @@ Write then read, disjoint paths:
 
 = Warming up proofs:
 - subtyping implies compatibility
-- transitivity of subtyping
+- BC shared subtyping is transitive.
+
+- #llbca value-to-type shared subtyping is transitive only with the linking
+  information carried by the simulation invariant. Write
+  $#kw("SharedViewLinked") (Gamma, Omega, v)$ for the premises needed by one
+  reachable value:
+
+  - `EnvWf(Gamma, Omega)`, including uniqueness of matching shared loans;
+  - `WellTyped(Gamma, v)`, including the typing fact retained by a virtual
+    bottom;
+  - shared borrows inside $v$ are linked to matching shared loans and place
+    evaluations;
+  - VMLs inside $v$ satisfy both `VmlLinked` and `VmlTyped`, so their
+    shared/future contracts and their inner-value typing are available;
+  - concrete mutable loans inside $v$ satisfy their contracts;
+  - concrete mutable borrows inside $v$ are linked to matching mutable loans.
+
+  The compatibility bridge is:
+
+  $
+    #kw("SharedViewLinked") (Gamma, Omega, v)
+      quad #jshared_type($Gamma$, $Omega$, $v$, $tau$)
+      arrow.r.double #jcompat($v."toBC"$, $tau$).
+  $
+
+  It is essential in the `SharedSubtype-Bot` case, whose premise is about the
+  deterministic conversion. For `SharedSubtype-SharedBorrow`, uniqueness of
+  the matching shared loan and determinism of place evaluation relate the
+  stored borrow annotation to the loan-derived shared view. For
+  `SharedSubtype-VirtualMutableLoan`, VML linking relates $tau_"&"$ to $tau_f$.
+  For `SharedSubtype-MutableBorrow`, the matching mutable loan supplies the
+  lifetime bound.
+
+  The invariant-aware transitivity theorem is:
+
+  $
+    #kw("SharedViewLinked") (Gamma, Omega, v)
+      quad #jshared_type($Gamma$, $Omega$, $v$, $tau$)
+      quad Gamma tack.r tau ssubtype tau'
+      arrow.r.double #jshared_type($Gamma$, $Omega$, $v$, $tau'$).
+  $
+
+  Finally, `CoreSimInvariant(Gamma, H, Omega)` together with
+  $#jread($#pcons_anon_list($H$, $Omega$)$, $pi$, $v$)$ implies
+  $#kw("SharedViewLinked") (
+    Gamma, #pcons_anon_list($H$, $Omega$), v)$, giving the environment-level
+  wrapper used by the simulation proofs. The common $H = []$ specialization
+  is stated directly over $Omega$.
 
 - copy: mask and subtyping
-- shared borrows: mask and subtyping
+- shared borrows: mask and subtyping. For place evaluation with capability
+  $#kderef($gamma$)$, crossing a mutable borrow uses the shared/fixed lifetime of
+  its matching mutable loan. BC `PlaceProj-Deref-MutableBorrow` supplies
+  $gamma <= eta$, while #llbca `SharedSubtype-MutableBorrow` supplies
+  $eta <= alpha_"&"$ for the matching
+  $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$; hence
+  $gamma <= alpha_"&"$, exactly the premise required by the #llbca
+  `PlaceProj-Deref-MutableBorrow-DerefCapa` rule. Environment well-formedness guarantees
+  that the matching mutable loan exists.
+
+  The shared-borrow case follows the same principle. The #llbca
+  `PlaceProj-Deref-SharedBorrow` rule already reads the matching shared loan;
+  for capability $#kderef($delta$)$ it compares $delta$ with that loan's
+  lifetime. BC supplies $delta <= gamma$, and #llbca
+  `SharedSubtype-SharedBorrow` supplies $gamma <= beta$ for the matching
+  shared loan of lifetime $beta$.
+
+  `SharedSubtype-SharedBorrow` records its stored projection path with
+  capability $#kderef($gamma$)$, where $gamma$ is the BC target borrow
+  lifetime, rather than merely with `immut`. If a later reborrow uses
+  $delta <= gamma$, place evaluation is monotone from
+  $#kderef($gamma$)$ to $#kderef($delta$)$, so the stored prefix composes with
+  the new suffix. The environment invariant records the corresponding
+  reflexive instance with the concrete shared-borrow lifetime.
 
 - Compatible updates preserve compatibility:
   `v_0 ~ v_1 => v_0[pi] = v' => v'' ~ v' => v_0[pi] <- v'' = v'_0 => v'_0 ~ v_1`
@@ -64,7 +136,6 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 #let pcore_sim_invariant(gamma, held, omega) = $#kw("CoreSimInvariant") (#gamma, #held, #omega)$
 #let psim_invariant(gamma, held, omega) = $#kw("SimInvariant") (#gamma, #held, #omega)$
 #let pcons_anon(v, omega) = $#kw("consAnon") (#v, #omega)$
-#let pcons_anon_list(held, omega) = $#kw("consAnonList") (#held, #omega)$
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
 
@@ -318,11 +389,11 @@ $
       arrow.r.double \
   & quad exists pi_l pi' beta v_l v',
       #jread($Omega$, $pi_l$, $#avsl($ell$, $beta$, $v_l$)$)
-      and #kw("disjoint") (pi_l, pi_b)
-      and (Gamma tack.r alpha <= beta)
-      and #jplaceval($Gamma$, $Omega$, $pi_l$, $v_l$, $P$,
-        $#kimmut$, $v'$, $pi'$)
-      and #pshared_type($Gamma$, $Omega$, $v'$, $tau_b$)).
+      and #kw("disjoint") (pi_l, pi_b) \
+  & quad and (Gamma tack.r alpha <= beta) \
+  & quad and #jplaceval($Gamma$, $Omega$, $pi_l$, $v_l$, $P$,
+        $#kderef($alpha$)$, $v'$, $pi'$) \
+  & quad and #pshared_type($Gamma$, $Omega$, $v'$, $tau_b$)).
 $
 
 The remaining three additional predicates used by the exact simulation
