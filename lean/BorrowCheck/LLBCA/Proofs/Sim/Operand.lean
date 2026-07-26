@@ -645,7 +645,8 @@ theorem Value.SharedBorrowLinked.consAnon {Γ : LftCtx} {Ω : Env} {v v₀ : Val
   obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ := h hread
   exact ⟨⟨π_l.pos + 1, π_l.projs⟩, shiftPath π', β, v_l, v',
     (consAnon_envRead_succ (v := v₀)).mpr hEl, hle,
-    by simpa [shiftPath] using hpe.consAnon (v₀ := v₀), hsub.consAnon v₀⟩
+    by simpa [shiftPath] using hpe.consAnon (v₀ := v₀),
+    hsub.consAnon v₀⟩
 
 theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
@@ -760,13 +761,13 @@ theorem WellTyped.bot_some_info {Γ : LftCtx} {v : Value} {τ : BC.Value}
       exact ⟨τ_v, hto, hc, hwt v (by simp)⟩
   | _ => simp_all
 
-theorem PlaceEval.empty_toBC_compat {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {π π' ρ : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
     (hcap : k.IsShared)
     (hread : EnvRead Ω ρ v)
     (hP : P = [])
-    (h : PlaceEval Γ Ω π v P k v' π') :
+    (h : PlaceEval Δ Ω π v P k v' π') :
     BC.Compat v.toBC v'.toBC := by
   induction h generalizing ρ with
   | base hP hv =>
@@ -801,14 +802,15 @@ theorem PlaceEval.empty_toBC_compat {Γ : LftCtx} {Ω : Env}
   | fieldFst hv hprojs _ ih => simp_all
   | fieldSnd hv hprojs _ ih => simp_all
 
-theorem PlaceEval.outputs_toBC_compat {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.outputs_toBC_compat
+    {Γ Δ₁ Δ₂ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {π π₁ π₂ ρ : BC.Path} {v v₁ v₂ : Value} {P : Projs}
     {k₁ k₂ : Capa}
     (hcap₁ : k₁.IsShared) (hcap₂ : k₂.IsShared)
     (hread : EnvRead Ω ρ v)
-    (h₁ : PlaceEval Γ Ω π v P k₁ v₁ π₁)
-    (h₂ : PlaceEval Γ Ω π v P k₂ v₂ π₂) :
+    (h₁ : PlaceEval Δ₁ Ω π v P k₁ v₁ π₁)
+    (h₂ : PlaceEval Δ₂ Ω π v P k₂ v₂ π₂) :
     BC.Compat v₁.toBC v₂.toBC := by
   induction h₁ generalizing ρ v₂ π₂ k₂ with
   | base hP hv =>

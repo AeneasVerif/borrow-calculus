@@ -492,7 +492,14 @@ requires compatibility with the deterministic conversion. Virtual mutable
 loans have the analogous `τ_s`/`τ_f` mismatch. The mutable-borrow lifetime
 case is now preserved by BC `SharedSubtype-MutableBorrow`; the remaining
 obligation is an invariant-aware deterministic-conversion compatibility
-bridge for shared borrows, VMLs, and virtual bottoms.
+bridge for shared borrows, VMLs, and virtual bottoms. A concrete proof attempt
+reached an unranked cycle in `SharedSubtype-SharedBorrow`: compatibility of
+the current loan-followed output requires compatibility of the invariant's
+stored-view witness, which is another place-evaluated `SharedSubtypeVT`
+derivation with no structural size decrease. Closing this theorem requires a
+Lean-only compatibility/accessibility field in the shared-borrow linking
+invariant (threaded through all preservation proofs), or a new well-founded
+rank for shared-view witnesses.
 -/
 theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
     {τ τ' : BC.Value}
