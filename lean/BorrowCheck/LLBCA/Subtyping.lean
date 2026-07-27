@@ -34,6 +34,12 @@ inductive EqSharedSubtype : LftCtx → BC.Value → BC.Value → Prop where
       LftLe Γ α β →
       EqSharedSubtype Γ τ τ' →
       EqSharedSubtype Γ v₀ v₁
+  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
+      {α : Lifetime} {τ τ' : BC.Value},
+      v₀ = τ →
+      v₁ = .shrLoan α τ' →
+      EqSharedSubtype Γ τ τ' →
+      EqSharedSubtype Γ v₀ v₁
   | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : BC.Value},
       v₀ = .box τ →
       v₁ = .box τ' →

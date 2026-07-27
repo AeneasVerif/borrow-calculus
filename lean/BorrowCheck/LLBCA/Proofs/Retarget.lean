@@ -543,18 +543,20 @@ def Value.RetargetResult.shrLoan {Γ : LftCtx} {Λ : Finset LoanId}
     | _ => simp_all
 
 def Value.RetargetResult.mutLoan {Γ : LftCtx} {Λ : Finset LoanId}
-    {ℓ : LoanId} {α_s α β : Lifetime} {τ_s τ_f τ'_f : BC.Value}
+    {ℓ : LoanId} {α_s α β : Lifetime}
+    {τ_s τ'_s τ_f τ'_f : BC.Value}
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (htarget : BC.Subtype Γ τ_s τ'_f)
-    (hshared : BC.SharedSubtype Γ τ_s τ'_f)
+    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
     (hsub : BC.Subtype Γ τ_f τ'_f)
     (hα_s : BC.LftLive Γ α_s) (hβ : BC.LftLive Γ β)
-    (hal_s : BC.Value.AllLive Γ τ_s) (hal_f : BC.Value.AllLive Γ τ'_f) :
+    (hal_s : BC.Value.AllLive Γ τ'_s) (hal_f : BC.Value.AllLive Γ τ'_f) :
     Value.RetargetResult Γ Λ
       (.mutLoan ℓ α_s α τ_s τ_f) (.mutLoan β τ'_f) where
-  target := .mutLoan ℓ α_s β τ_s τ'_f
-  sub := Subtype.mutLoan rfl rfl hle (.refl rfl) htarget hsub
+  target := .mutLoan ℓ α_s β τ'_s τ'_f
+  sub := Subtype.mutLoan rfl rfl hle heq htarget hsub
   toBC := ToBC.mutLoan rfl rfl
   allLive := ⟨hα_s, hβ, hal_s, hal_f⟩
   wellTyped := WellTyped.mutLoan rfl

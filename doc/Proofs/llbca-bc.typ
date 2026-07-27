@@ -167,15 +167,15 @@ $
 
 *Definition (matching mutable loan and borrow).* The promise-to-shared-type
 judgement is checked after killing the fixed shared lifetime. The relations
-between the shared and future types are checked after killing the current loan
-lifetime.
+between the shared and future types are checked in the current lifetime
+context.
 
 $
   #prelated_mutb($Gamma$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$,
     $beta$, $tau_p$, $tau_c$)
   &::= (Gamma."kill"(alpha_"&") tack.r tau_p subtype tau_"&") \
-  &quad and (Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f) \
-  &quad and (Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f) \
+  &quad and (Gamma tack.r tau_"&" subtype tau_f) \
+  &quad and (Gamma tack.r tau_"&" ssubtype tau_f) \
   &quad and #jcompat($tau_c$, $tau_p$) \
   &quad and (Gamma tack.r beta <= alpha_"&") \
   &quad and (Gamma tack.r alpha_"&" <= alpha) \
@@ -406,14 +406,14 @@ $
       $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
     arrow.r.double \
   & quad (Gamma tack.r alpha_"&" <= alpha) \
-  & quad and (Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f) \
-  & quad and (Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f), \
+  & quad and (Gamma tack.r tau_"&" subtype tau_f) \
+  & quad and (Gamma tack.r tau_"&" ssubtype tau_f), \
   #pvml_typed($Gamma$, $Omega$)
   &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
     #jread($Omega$, $pi$,
       $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
     arrow.r.double
-    #phas_type($Gamma."kill"(alpha)$, $v$, $tau_f$), \
+    #phas_type($Gamma$, $v$, $tau_f$), \
   #panon_droppable($Gamma$, $Omega$)
   &::= forall b v,
     (((b, v) in Omega."bindings") and b = #kw("anon"))
@@ -452,43 +452,27 @@ $
   &quad and #pborrow_acyclic($#pcons_anon_list($H$, $Omega$)$).
 $
 
-*Theorem (virtual mutable-loan wrapper retargeting).* Assume
+*Theorem (virtual mutable-loan direct retargeting).* Assume
 $Gamma tack.r alpha <= beta$ and:
 
 $
-  quad Gamma."kill"(beta) tack.r tau_f <= tau'_f
-  quad Gamma tack.r tau'_f.
+  Gamma tack.r tau_"&" <= tau_f
+  quad Gamma tack.r tau_"&" ssubtype tau_f
+  quad #phas_type($Gamma$, $v$, $tau_f$).
 $
 
-Then:
-
-#let old-vml = avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)
+Then the VML can evolve its current lifetime directly:
 
 $
   Gamma, Lambda tack.r
-    #old-vml
+    #avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)
     <=
-    #avvml(
-      $beta$, $beta$,
-      old-vml,
-      $tau'_f$, $tau'_f$
-    ).
+    #avvml($alpha_"&"$, $beta$, $v$, $tau_"&"$, $tau_f$).
 $
 
-Indeed, killing $beta$ also kills $alpha$. Therefore the inner VML, whose BC
-conversion is #tmutl($alpha$, $tau_f$), has type $tau'_f$ because the BC rule
-`Subtype-MutableLoan-Dead-Left` applies inside the `HasType` premise. The generalized
-`Subtype-MutableLoan-Right` rule then introduces the outer reflexive VML.
-Its regular and shared reflexive future contracts follow from the reflexivity
-rules for regular, shared, and almost-equal shared subtyping.
-
-This wrapper construction is required for completeness. A stronger claim
-that one can always evolve $tau_"&"$ to a shared type satisfying both target
-contracts is false: regular subtyping may introduce a live shared-loan
-wrapper, while reverse shared subtyping cannot remove that wrapper unless its
-lifetime is dead. The outer VML preserves old observations by
-`SharedSubtype-VirtualMutableLoan-Skip`, without changing the inner shared
-contract.
+The proof uses `Subtype-VirtualMutableLoan` with reflexive almost-equal shared
+subtyping, reflexive inner-value subtyping, and the contracts supplied directly
+in $Gamma$. No killed-context wrapper is needed.
 
 *Theorem (retargeting to the future type while preserving the shared
 view).* Let $v$ be a value reachable in a well-formed environment. Assume:
@@ -498,6 +482,7 @@ $
   quad #pvml_linked($Gamma$, $Omega$)
   quad #pvml_typed($Gamma$, $Omega$)
   quad #jread($Omega$, $rho$, $v$)
+  quad Gamma tack.r alpha
   quad Gamma tack.r tau_f,
 $
 
@@ -506,36 +491,26 @@ and:
 $
   #phas_type($Gamma$, $v$, $tau_p$)
   quad Gamma tack.r tau_p subtype tau_"&"
-  quad Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f
-  quad Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f.
+  quad Gamma tack.r tau_"&" subtype tau_f
+  quad Gamma tack.r tau_"&" ssubtype tau_f.
 $
 
 Then there exists a value $v'$ such that:
 
 $
   Gamma, #loansOf($Omega$) tack.r v subtype v'
-  quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)
-  quad #pshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$).
+  quad #phas_type($Gamma$, $v'$, $tau_f$)
+  quad #pshared_type($Gamma$, $Omega$, $v'$, $tau_"&"$).
 $
 
-The same witness $v'$ must satisfy both the killed-context future typing and
-the shared-view conclusion. It need not convert exactly to $tau_f$: concrete
-loans may remain in $v'$ and become subtypes of their future types after
-$alpha$ is killed.
-
-For an existing VML, the witness may be a reflexive outer VML containing the
-old VML. Killing the new current lifetime makes the old mutable-loan
-conversion typable by dead-left subtyping, while shared subtyping skips the
-outer wrapper and retains the old shared observation.
+The same witness $v'$ satisfies both future typing and the shared-view
+conclusion in $Gamma$. Consumers that end $alpha$ may weaken these facts to
+$Gamma."kill"(alpha)$.
 
 The lifetime $alpha$ is the current mutable-loan lifetime whose death exposes
-the future type. The regular typing and promise-to-shared premise remain under
-$Gamma$; the shared-to-future premises and the resulting shared view are
-checked under $Gamma."kill"(alpha)$.
-
-The killed context in the future-typing conclusion is necessary. In the VML
-wrapper case, $v'$ converts to a mutable-loan type whose dead-left elimination
-is available only after killing the wrapper's current lifetime.
+the future type. The regular and shared future contracts, resulting future
+typing, and shared view remain valid under $Gamma$ and therefore also after
+killing $alpha$.
 
 == Reorganization simulation
 
@@ -627,7 +602,8 @@ The existence of a next step is then argued as follows.
   `ReorgEnd-MutBorrow-KillLoan`. If the current loan survives, it uses
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
   Retarget completeness supplies the returned value satisfying the promise,
-  killed-context shared-view, and future-type obligations.
+  shared-view, and future-type obligations in the current context; the
+  killed-context rule premises follow by weakening.
 - A VML whose current lifetime is dead is eliminated by
   `ReorgEnd-VirtualMutLoan`.
 - A pre-existing VML whose fixed lifetime is dead but whose current lifetime
@@ -737,13 +713,14 @@ The five-field keep-loan case requires two dedicated lemmas:
    fixed lifetime survives; if it does not, the relaxed invariant permits
    observations scheduled for $Alpha$ to remain temporarily while the fixed
    field is retargeted to the surviving current lifetime;
-2. the source mutable-loan contracts, killed-context retarget witness, and
+2. the source mutable-loan contracts, the retarget witness, and
    `retarget_fixed_lft` establish the target VML's lifetime, regular,
-   shared-future, and inner-typing clauses.
+   shared-future, and inner-typing clauses in the target context. Facts needed
+   in a further killed context follow by BC subtyping and typing monotonicity.
 
 In particular, the new VML's type-level regular and shared future contracts
-come from the source `relatedMutb` clauses under `Gamma.kill(alpha)`, transported
-to the relaxed dead context by BC subtyping monotonicity.
+come from the source `relatedMutb` clauses under $Gamma$ and are weakened to
+the target or further killed contexts when required.
 
 Reserved loans and borrows occur in the paper grammar but are outside the
 BC-convertible subset covered by the current Lean mechanization. Their

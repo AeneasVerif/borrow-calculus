@@ -34,8 +34,8 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
     ∃ Q₀ α τ_s τ_f,
       Read v Q₀ (.mutLoan ℓ α_s α τ_s τ_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s ∧
-      BC.Subtype (Γ.kill β) τ_f τ'_f := by
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_f τ'_f := by
   induction hsub generalizing Q α_s β τ'_s τ'_f with
   | refl hv =>
       subst hv
@@ -264,8 +264,8 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
     ∃ Q' β τ'_s τ'_f,
       Read v' Q' (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s ∧
-      BC.Subtype (Γ.kill β) τ_f τ'_f := by
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_f τ'_f := by
   induction hsub generalizing Q α_s α τ_s τ_f with
   | refl hv =>
       subst hv
