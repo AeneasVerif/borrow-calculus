@@ -81,9 +81,9 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v = .mutLoan ℓ α_s α τ_s τ_f →
       v' = .mutLoan ℓ α_s β τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
-      BC.Subtype (Γ.kill β) τ'_s τ'_f →
-      BC.Subtype (Γ.kill β) τ_f τ'_f →
+      EqSharedSubtype Γ τ_s τ'_s →
+      BC.Subtype Γ τ'_s τ'_f →
+      BC.Subtype Γ τ_f τ'_f →
       Subtype Γ Λ v v'
   | virtualMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α_s α β : Lifetime}
@@ -91,12 +91,12 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
-      BC.Subtype (Γ.kill β) τ'_s τ'_f →
-      BC.SharedSubtype (Γ.kill β) τ'_s τ'_f →
-      BC.Subtype (Γ.kill β) τ_f τ'_f →
+      EqSharedSubtype Γ τ_s τ'_s →
+      BC.Subtype Γ τ'_s τ'_f →
+      BC.SharedSubtype Γ τ'_s τ'_f →
+      BC.Subtype Γ τ_f τ'_f →
       Subtype Γ Λ v_inner v'_inner →
-      HasType (Γ.kill β) v'_inner τ'_f →
+      HasType Γ v'_inner τ'_f →
       Subtype Γ Λ v v'
   | shrLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {ℓ : LoanId} {α β : Lifetime},
@@ -147,10 +147,10 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v = v_inner →
       v' = .virtualMutLoan α_s α v'_inner τ_s τ_f →
       LftLe Γ α_s α →
-      BC.Subtype (Γ.kill α) τ_s τ_f →
-      BC.SharedSubtype (Γ.kill α) τ_s τ_f →
+      BC.Subtype Γ τ_s τ_f →
+      BC.SharedSubtype Γ τ_s τ_f →
       Subtype Γ Λ v_inner v'_inner →
-      HasType (Γ.kill α) v'_inner τ_f →
+      HasType Γ v'_inner τ_f →
       Subtype Γ Λ v v'
   | shrLoanRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {ℓ : LoanId}

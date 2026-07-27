@@ -86,14 +86,16 @@ attribute [docRule "MutableLoan-Right"]      Subtype.mutLoanRight
 attribute [docRule "SharedLoan-Right"]       Subtype.shrLoanRight
 
 /-! ### Forgettable rules -/
-attribute [docRule "Box"]            Forgettable.box
-attribute [docRule "Tuple"]          Forgettable.pair
-attribute [docRule "Literal"]        Forgettable.lit
-attribute [docRule "MutableBorrow"]  Forgettable.mutBorrow
-attribute [docRule "SharedBorrow"]   Forgettable.shrBorrow
-attribute [docRule "MutableLoan"]    Forgettable.mutLoan
-attribute [docRule "SharedLoan"]     Forgettable.shrLoan
-attribute [docRule "Bot"]            Forgettable.bot
+attribute [docRule "Box"]                Forgettable.box
+attribute [docRule "Tuple"]              Forgettable.pair
+attribute [docRule "Literal"]            Forgettable.lit
+attribute [docRule "MutableBorrow"]      Forgettable.mutBorrow
+attribute [docRule "SharedBorrow"]       Forgettable.shrBorrow
+attribute [docRule "MutableLoan-Outer"]  Forgettable.mutLoanOuter
+attribute [docRule "MutableLoan-Inner"]  Forgettable.mutLoanInner
+attribute [docRule "SharedLoan-Outer"]   Forgettable.shrLoanOuter
+attribute [docRule "SharedLoan-Inner"]   Forgettable.shrLoanInner
+attribute [docRule "Bot"]                Forgettable.bot
 
 /-! ### Place projection / place evaluation rules -/
 attribute [docRule "Base"]                 Access.base

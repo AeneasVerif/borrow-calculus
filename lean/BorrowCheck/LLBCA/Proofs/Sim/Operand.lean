@@ -682,7 +682,8 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨hle, hreg, hs⟩ :=
         hmut (Read.base rfl rfl)
-      exact .mutLoan rfl rfl hle hs
+      exact .mutLoan rfl rfl hle
+        (hs.mono (BC.Ctx.Le.kill_self Γ _))
   | mutBorrow hv _ hτ ih =>
       subst hv; subst hτ
       obtain ⟨π_l, α_s, α, τ_s, τ_f, hEl, hle⟩ :=
@@ -700,7 +701,8 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
       obtain ⟨hle, hreg, hshared⟩ := hvml (Read.base rfl rfl)
-      exact .virtualMutLoan rfl rfl hle hshared
+      exact .virtualMutLoan rfl rfl hle
+        (hshared.mono (BC.Ctx.Le.kill_self Γ _))
   | shrLoan hv _ hτ ih =>
       subst hv; subst hτ
       exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
