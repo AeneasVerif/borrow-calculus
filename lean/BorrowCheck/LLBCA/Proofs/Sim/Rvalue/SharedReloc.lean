@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
+import BorrowCheck.LLBCA.Proofs.SharedSubtypeVT
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
@@ -2228,15 +2229,12 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
           exact ihT hrel hsub hvsize hτsize
         have botSubtype : ∀ {Γ : LftCtx} {Ω : Env} {v v' : Value}
             {τ_v τ_b : BC.Value} {Λ : Finset LoanId},
-            ToBC v τ_v →
+            SharedSubtypeVT Γ Ω v τ_v →
             BC.Compat τ_v τ_b →
             Subtype Γ Λ v v' →
             SharedSubtypeVT Γ Ω v' (.bot τ_b) := by
-          intro Γ Ω v v' τ_v τ_b Λ hto hc hs
-          have hcompat := hs.toBC.toCompat
-          rw [hto.toBC_eq] at hcompat
-          exact .bot rfl (ToBC.total v')
-            (BC.Compat.trans (BC.Compat.symm hcompat) hc)
+          intro Γ Ω v v' τ_v τ_b Λ hview hc hs
+          exact .bot rfl (hview.subtype_structural hs) hc
         cases hsub with
         | refl hv =>
             subst hv
@@ -2569,8 +2567,8 @@ theorem SharedSubtypeVT.sharedWrite {Γ : LftCtx} {Ω : Env}
       exact .botBot hv hτ hcompat
   | botEnter hv hinner ih =>
       exact .botEnter hv (ih hlook hroot)
-  | bot hτ hto hcompat =>
-      exact .bot hτ hto hcompat
+  | bot hτ _ hcompat ih =>
+      exact .bot hτ (ih hlook hroot) hcompat
   | mutLoanDeadLeft hv hdead hshared =>
       exact .mutLoanDeadLeft hv hdead hshared
   | shrLoanLeft hv hinner ih =>

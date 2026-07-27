@@ -299,6 +299,28 @@ p1 = &**p0;
   caption: [Subtyping rules (definition)],
 )
 
+#info[
+The subtyping rules for mutable loans used to allow assuming that the loan lifetime is dead when subtyping the inner (promised) value with the rationale was that when we will have access back to the promised value, the lifetime will be dead, meaning we can eagerly assume it is dead.
+More specifically, `Subtype-MutableLoan` was written as follows:
+
+```
+Subtype-MutableLoan
+  Gamma |- alpha <= beta
+  Gamma.kill beta |- tau <= tau'
+  ==============================
+  Gamma |- mut_loan alpha tau <= mut_loan beta tau'
+```
+
+The issue is that this rule is fundamentally not compatible with `Subtype-MutableLoan-Right`, that we need for the view types and for the joins.
+Counter-example:
+```
+&'a mut (u32|mut_loan 'b u32)
+<= mut_loan 'b (&'a mut (u32|mut_loan 'b u32)) by Subtype-MutableLoan-Right
+<= mut_loan 'b (&'a mut (u32|u32)) by the Subtype-MutableLoan above
+```
+and now we lost the fact that we can not end 'a without ending 'b first!
+]
+
 *Forgettable judgement*:
 A type is "forgettable" if we can remove it from the context (by replacing it with a
 $bot$) without losing information (all constraints are satisfied between current types and
@@ -311,8 +333,6 @@ encountered with $alpha$ are behind a mutable borrow. A forgettable type has no
 live outer loan. At every mutable borrow, recursively, its current type must be
 a subtype of its promised type at the moment the borrow's lifetime ends.
 Subtyping and forgettability are mutually recursive.
-
-// TODO: define Forgettable-Adt.
 
 #figure(
   grid(

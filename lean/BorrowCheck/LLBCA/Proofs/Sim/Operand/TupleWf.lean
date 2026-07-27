@@ -177,7 +177,7 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | box hv hτ _ ih => exact .box hv hτ (ih hΩ')
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
-  | bot hτ hto hc => exact .bot hτ hto hc
+  | bot hτ _ hc ih => exact .bot hτ (ih hΩ') hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')

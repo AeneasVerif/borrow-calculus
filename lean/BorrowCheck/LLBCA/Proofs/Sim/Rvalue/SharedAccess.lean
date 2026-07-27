@@ -322,8 +322,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         (ih (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl))))
   | bot hv hτ =>
       subst hv; subst hτ
-      exact .bot rfl (ToBC.bot rfl rfl)
-        (BC.Compat.bot rfl BC.Compat.refl)
+      exact .botBot rfl rfl BC.Compat.refl
 
 theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
