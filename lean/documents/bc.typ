@@ -751,7 +751,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-Subtype],
-      $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $#jsubenv($Gamma$, $Omega$, $Omega'$) quad #jalllive($Gamma$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -1503,7 +1503,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-Subtype],
-      $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $#jsubenv($Gamma$, $Omega$, $Omega'$) quad #jalllive($Gamma$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(

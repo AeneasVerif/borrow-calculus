@@ -75,6 +75,9 @@ def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
     (fun p p' => p.1 = p'.1 ∧ Subtype Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+def Env.AllLive (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, Value.AllLive Γ p.2
+
 def LftCtx.fresh (Γ : LftCtx) (α : Lifetime) : Prop :=
   α ∉ Γ.live ∧ α ∉ Γ.frozen ∧
   ∀ c ∈ Γ.constraints, c.shorter ≠ α ∧ c.longer ≠ α
@@ -94,6 +97,7 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
   | subtype :
       Γ' = Γ →
       EnvSubtype Γ Ω Ω' →
+      Env.AllLive Γ Ω' →
       DirectReorg Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →

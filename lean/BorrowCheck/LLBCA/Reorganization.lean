@@ -161,6 +161,7 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
   | subtype :
       Γ' = Γ →
       EnvSubtype Γ Ω Ω' →
+      Env.AllLive Γ Ω' →
       DirectReorg Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →

@@ -1,6 +1,6 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
+import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
 import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.BC
@@ -445,18 +445,6 @@ def Value.AllLiveOrPending (Γ : BC.LftCtx)
   | .box v => v.AllLiveOrPending Γ Alpha
   | .bot none _ => True
   | .bot (some v) _ => v.AllLiveOrPending Γ Alpha
-
-def Value.depth : Value → Nat
-  | .lit _ => 1
-  | .pair v₀ v₁ => 1 + v₀.depth + v₁.depth
-  | .mutLoan .. => 1
-  | .mutBorrow _ _ _ v => 1 + v.depth
-  | .virtualMutLoan _ _ v _ _ => 1 + v.depth
-  | .shrLoan _ _ v => 1 + v.depth
-  | .shrBorrow .. => 1
-  | .box v => 1 + v.depth
-  | .bot none _ => 1
-  | .bot (some v) _ => 1 + v.depth
 
 theorem Value.AllLive.toAllLiveOrPending
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
@@ -904,68 +892,6 @@ theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     h.2.2.1.mono (hΓΔ.kill _), h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1,
     hlive _ h.2.2.2.2.2.2⟩
-
-theorem bcAllLive_mono_live {Γ Δ : BC.LftCtx}
-    {τ : BC.Value}
-    (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x)
-    (h : BC.Value.AllLive Γ τ) :
-    BC.Value.AllLive Δ τ := by
-  induction τ with
-  | lit => trivial
-  | pair τ₀ τ₁ ih₀ ih₁ => exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | mutBorrow α τ_p τ_c ihp ihc =>
-      exact ⟨hlive _ h.1, ihp h.2.1, ihc h.2.2⟩
-  | shrBorrow α τ ih => exact ⟨hlive _ h.1, ih h.2⟩
-  | mutLoan α τ ih => exact ⟨hlive _ h.1, ih h.2⟩
-  | shrLoan α τ ih => exact ⟨hlive _ h.1, ih h.2⟩
-  | box τ ih => exact ih h
-  | bot => trivial
-
-theorem Value.AllLive.mono_live {Γ Δ : BC.LftCtx}
-    (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x) :
-    ∀ {v : Value}, Value.AllLive Γ v → Value.AllLive Δ v := by
-  intro v hal
-  induction hdepth : v.depth using Nat.strong_induction_on generalizing v with
-  | h n ih =>
-    cases v with
-    | lit => trivial
-    | pair v₀ v₁ =>
-        exact ⟨ih v₀.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hal.1 rfl,
-          ih v₁.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hal.2 rfl⟩
-    | mutLoan ℓ α_s α τ_s τ_f =>
-        exact ⟨hlive _ hal.1, hlive _ hal.2.1,
-          bcAllLive_mono_live hlive hal.2.2.1,
-          bcAllLive_mono_live hlive hal.2.2.2⟩
-    | mutBorrow ℓ α τ_p v =>
-        exact ⟨hlive _ hal.1,
-          bcAllLive_mono_live hlive hal.2.1,
-          ih v.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hal.2.2 rfl⟩
-    | virtualMutLoan α_s α v τ_s τ_f =>
-        exact ⟨hlive _ hal.1, hlive _ hal.2.1,
-          ih v.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hal.2.2.1 rfl,
-          bcAllLive_mono_live hlive hal.2.2.2.1,
-          bcAllLive_mono_live hlive hal.2.2.2.2⟩
-    | shrLoan ℓ α v =>
-        exact ⟨hlive _ hal.1,
-          ih v.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hal.2 rfl⟩
-    | shrBorrow ℓ P α τ =>
-        exact ⟨hlive _ hal.1, bcAllLive_mono_live hlive hal.2⟩
-    | box v =>
-        change Value.AllLive Γ v at hal
-        change Value.AllLive Δ v
-        exact ih v.depth (by simp [Value.depth] at hdepth ⊢; omega) hal rfl
-    | bot v τ =>
-        cases v with
-        | none => trivial
-        | some w =>
-            change Value.AllLive Γ w at hal
-            change Value.AllLive Δ w
-            exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hal rfl
 
 theorem Value.AllLive.noLifetimeFor
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1551,10 +1477,11 @@ theorem Env.endLifetimes_lift {Alpha : Finset Lifetime}
 /--
 One-step BC-to-LLBCα reorganization simulation.
 
-This theorem is admitted as a whole with the single user-approved `sorry`.
-Supporting infrastructure and several direct cases are mechanized above, but
-the case split is not yet assembled into this theorem. The remaining work is
-the relaxed ending-phase invariant described in the simulation reference:
+The case split is assembled below. Environment subtyping, fresh-lifetime,
+added-constraint, and cleared-constraint cases are proved. The subtype case
+uses the repository's existing admitted transitivity lemmas; lifetime ending
+is the sole direct admission remaining here. It requires the relaxed
+ending-phase invariant described in the simulation reference:
 bridge BC `all_endable` to its LLBCα counterpart, retain the target
 `EndLifetimes` derivation, and prove existence plus preservation for a chosen
 `ReorgEnd` step while maintaining acyclicity and pending linking facts. The
@@ -1571,7 +1498,40 @@ theorem directReorg_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
       Reorg Γ Ω Γ' Ω' ∧
       Env.SimInvariant Γ' [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  sorry
+  cases hbc with
+  | subtype hΓ hsub hall =>
+      subst_vars
+      exact Env.SimInvariant.retarget hinv hsub hall
+  | freshLifetime hfresh hΓ hΩ =>
+      subst_vars
+      exact ⟨Ω, Reorg.single
+        (DirectReorg.freshLifetime hfresh rfl rfl),
+        Env.SimInvariant.addLive hfresh hinv, rfl⟩
+  | addConstraint hα hβ hΓ hΩ =>
+      subst_vars
+      exact directReorg_addConstraint_sim hinv hα hβ
+  | @clearConstraint c α β hα hc hΓ hΩ =>
+      subst_vars
+      by_cases hmem : c ∈ Γ.constraints
+      · have hshort : ¬ BC.LftLive Γ c.shorter := by
+          rcases hc with hc | hc
+          · subst c
+            exact hinv.1.1.lftWf.not_live_of_dead hα
+          · subst c
+            exact hinv.1.1.lftWf.not_live_of_dead
+              (.leDead hα (.assum hmem))
+        exact ⟨Ω, Reorg.single
+          (DirectReorg.clearConstraint hα hc rfl rfl),
+          Env.SimInvariant.removeConstraint hshort hinv, rfl⟩
+      · have hctx : Γ.removeConstraint c = Γ := by
+          cases Γ
+          simp [BC.LftCtx.removeConstraint, hmem]
+        rw [hctx]
+        exact ⟨Ω, Reorg.single
+          (DirectReorg.clearConstraint hα hc hctx.symm rfl),
+          hinv, rfl⟩
+  | endLifetimes hgroup hall hΓ hend =>
+      sorry
 
 theorem reorganization_sim_aux {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}

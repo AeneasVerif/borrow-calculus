@@ -95,6 +95,7 @@ attribute [typst "vmoveable"]  Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
 attribute [typst "vcopyable"]  Value.isCopyable
 attribute [typst "jalllive"]   Value.AllLive
+attribute [typst "jalllive"]   Env.AllLive
 attribute [typst "pfresh"]     LftCtx.fresh
 attribute [typst "laddlive"]   LftCtx.addLive
 attribute [typst "laddconstraint"] LftCtx.addConstraint

@@ -167,6 +167,7 @@ The reorganization rules are:
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $forall (x, tau) in Omega', thin Gamma tack.r tau$,
       $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
