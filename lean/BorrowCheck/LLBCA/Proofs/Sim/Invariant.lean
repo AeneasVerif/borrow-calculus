@@ -99,6 +99,46 @@ inductive WellTyped (Γ : LftCtx) : Value → Prop where
       (∀ w ∈ v_inner, WellTyped Γ w) →
       WellTyped Γ v
 
+/-- Reading a sub-value of a well-typed value yields a well-typed value. -/
+theorem WellTyped.read {Γ : LftCtx} {w r : Value} {P : BC.PathElems}
+    (hwt : WellTyped Γ w) (hr : Read w P r) : WellTyped Γ r := by
+  induction hr with
+  | base _ hv => subst hv; exact hwt
+  | derefBox he0 _ _ ih =>
+      subst he0; cases hwt with
+      | box he hb => injection he with h; subst h; exact ih hb
+      | _ => simp_all
+  | derefMutBorrow he0 _ _ ih =>
+      subst he0; cases hwt with
+      | mutBorrow he _ _ hb =>
+          injection he with _ _ _ h; subst h; exact ih hb
+      | _ => simp_all
+  | virtualMutLoan he0 _ _ ih =>
+      subst he0; cases hwt with
+      | virtualMutLoan he hb =>
+          injection he with _ _ h _ _
+          subst h
+          exact ih hb
+      | _ => simp_all
+  | bot he0 _ _ ih =>
+      subst he0; cases hwt with
+      | bot he _ _ hb =>
+          injection he with h _; subst h
+          exact ih (hb _ (by simp))
+      | _ => simp_all
+  | shrLoan he0 _ _ ih =>
+      subst he0; cases hwt with
+      | shrLoan he hb => injection he with _ _ h; subst h; exact ih hb
+      | _ => simp_all
+  | fieldFst he0 _ _ ih =>
+      subst he0; cases hwt with
+      | pair he hb1 _ => injection he with h _; subst h; exact ih hb1
+      | _ => simp_all
+  | fieldSnd he0 _ _ ih =>
+      subst he0; cases hwt with
+      | pair he _ hb2 => injection he with _ h; subst h; exact ih hb2
+      | _ => simp_all
+
 /-! ### Environment well-formedness (the simulation invariant)
 
 `Env.WellFormed Γ Ω` bundles all state invariants. Loans/borrows are located by reading the
@@ -161,6 +201,34 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
         LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b ∧ BC.Compat v'.toBC τ_b
+
+theorem Env.virtualBottomForgettable_of_bindingsWt
+    {Γ : LftCtx} {Ω : Env}
+    (hwt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2)
+    {π : Path} {v : Value} {τ : BC.Value}
+    (hread : EnvRead Ω π (.bot (some v) τ)) :
+    Forgettable Γ none v := by
+  cases hread with
+  | base hlook hr =>
+      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
+      have hroot := hwt p (List.mem_of_getElem? hp)
+      rw [hv] at hroot
+      have hbot := WellTyped.read hroot hr
+      cases hbot with
+      | bot he hforget _ _ =>
+          injection he with h _
+          subst h
+          exact hforget v (by simp)
+      | _ => simp_all
+
+/-- Every value retained inside an environment-reachable virtual bottom is
+    forgettable. This is the explicit virtual-bottom certificate of `EnvWf`. -/
+theorem Env.WellFormed.virtualBottomForgettable
+    {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed Γ Ω)
+    {π : Path} {v : Value} {τ : BC.Value}
+    (hread : EnvRead Ω π (.bot (some v) τ)) :
+    Forgettable Γ none v :=
+  Env.virtualBottomForgettable_of_bindingsWt h.bindingsWt hread
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/

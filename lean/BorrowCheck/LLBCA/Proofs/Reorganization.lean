@@ -844,13 +844,6 @@ theorem BC.LftCtx.killSet_kill_mem {Γ : BC.LftCtx}
   cases Γ
   simp [BC.LftCtx.killSet, BC.LftCtx.kill, hα]
 
-theorem BC.Forgettable.mutBorrow_promise
-    {Γ : BC.LftCtx} {α : Lifetime}
-    {τ_p τ_c : BC.Value}
-    (h : BC.Forgettable Γ none (.mutBorrow α τ_p τ_c)) :
-    BC.Subtype (Γ.kill α) τ_c τ_p := by
-  cases h <;> simp_all
-
 theorem BC.AllEndable.visible_named_hasType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     {i : Nat} {P : BC.PathElems} {x : String} {τ : BC.Value}
@@ -1051,6 +1044,54 @@ structure Env.EndingWellFormed (Γ : BC.LftCtx)
         BC.Path.Disjoint π_l π_b ∧ BC.LftLe Γ α β ∧
         PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b
+
+theorem Env.EndingWellFormed.virtualBottomForgettable
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} {τ : BC.Value}
+    (hread : EnvRead Ω π (.bot (some v) τ)) :
+    Forgettable Γ none v :=
+  Env.virtualBottomForgettable_of_bindingsWt h.bindingsWt hread
+
+theorem Env.EndingWellFormed.virtualBottom_mutBorrow_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {τ_bot : BC.Value}
+    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π
+      (.bot (some (.mutBorrow ℓ β τ_p v_c)) τ_bot)) :
+    HasType (Γ.kill β) v_c τ_p :=
+  Env.virtualBottom_mutBorrow_hasType_of_bindingsWt
+    h.bindingsWt hread
+
+theorem Env.EndingWellFormed.virtualBottom_visible_mutBorrow_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {root : Value} {τ_bot : BC.Value}
+    (hbottom : EnvRead Ω π (.bot (some root) τ_bot))
+    {P : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value}
+    (hfind : root.forgetVisibleAt P =
+      some (.mutBorrow ℓ β τ_p v_c)) :
+    HasType (Γ.kill β) v_c τ_p := by
+  have hforget := h.virtualBottomForgettable hbottom
+  exact Forgettable.visibleAt_mutBorrow_hasType P root hforget hfind
+
+theorem Env.EndingWellFormed.virtualBottom_visible_mutBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {root : Value} {τ_bot : BC.Value}
+    (hbottom : EnvRead Ω π (.bot (some root) τ_bot))
+    {P : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value}
+    (hfind : root.forgetVisibleAt P =
+      some (.mutBorrow ℓ β τ_p v_c)) :
+    EnvRead Ω ⟨π.pos, π.projs ++ .bot :: P⟩
+        (.mutBorrow ℓ β τ_p v_c) ∧
+      HasType (Γ.kill β) v_c τ_p := by
+  have hread := Value.forgetVisibleAt_read hfind
+  exact ⟨hbottom.append (.bot rfl rfl hread),
+    h.virtualBottom_visible_mutBorrow_hasType hbottom hfind⟩
 
 theorem Env.WellFormed.toEndingWellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}

@@ -2,6 +2,13 @@ import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
 
 namespace BorrowCheck.LLBCA
 
+theorem BC.Forgettable.mutBorrow_promise
+    {Γ : BC.LftCtx} {track : Option Lifetime} {α : Lifetime}
+    {τ_p τ_c : BC.Value}
+    (h : BC.Forgettable Γ track (.mutBorrow α τ_p τ_c)) :
+    BC.Subtype (Γ.kill α) τ_c τ_p := by
+  cases h <;> simp_all
+
 def Value.pendingCount (Alpha : Finset Lifetime) : Value → Nat
   | .lit _ => 0
   | .pair v₀ v₁ => v₀.pendingCount Alpha + v₁.pendingCount Alpha
@@ -21,7 +28,7 @@ def Value.pendingCount (Alpha : Finset Lifetime) : Value → Nat
   | .bot (some v) _ => v.pendingCount Alpha
 
 def Env.pendingCount (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
-  Ω.bindings.foldl (fun n p => n + p.2.pendingCount Alpha) 0
+  (Ω.bindings.map fun p => p.2.pendingCount Alpha).sum
 
 @[simp] theorem Value.pendingCount_eq_zero {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.pendingCount Alpha = 0 ↔ v.noLifetimeFor Alpha := by
@@ -71,45 +78,24 @@ def Env.pendingCount (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
             simp only [Value.pendingCount, Value.noLifetimeFor]
             exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) rfl
 
-private theorem pendingFold_eq_zero {Alpha : Finset Lifetime} :
-    ∀ (bindings : List (TypedBinder × Value)) (n : Nat),
-      bindings.foldl
-          (fun n p => n + p.2.pendingCount Alpha) n = 0 ↔
-        n = 0 ∧ ∀ p ∈ bindings, p.2.noLifetimeFor Alpha := by
-  intro bindings
-  induction bindings with
-  | nil =>
-      intro n
-      simp
-  | cons p ps ih =>
-      intro n
-      simp only [List.foldl_cons]
-      rw [ih]
-      constructor
-      · rintro ⟨hsum, hall⟩
-        have hn : n = 0 := (Nat.add_eq_zero_iff.mp hsum).1
-        have hp : p.2.pendingCount Alpha = 0 :=
-          (Nat.add_eq_zero_iff.mp hsum).2
-        refine ⟨hn, ?_⟩
-        intro q hq
-        simp only [List.mem_cons] at hq
-        rcases hq with rfl | hq
-        · exact Value.pendingCount_eq_zero.mp hp
-        · exact hall q hq
-      · rintro ⟨hn, hall⟩
-        have hp : p.2.pendingCount Alpha = 0 :=
-          Value.pendingCount_eq_zero.mpr (hall p (by simp))
-        refine ⟨by simp [hn, hp], ?_⟩
-        intro q hq
-        exact hall q (by simp [hq])
-
 @[simp] theorem Env.pendingCount_eq_zero {Alpha : Finset Lifetime}
     {Ω : Env} :
     Ω.pendingCount Alpha = 0 ↔ Ω.noLifetimeFor Alpha := by
   cases Ω with
   | mk bindings =>
-      rw [Env.pendingCount, pendingFold_eq_zero]
-      simp [Env.noLifetimeFor]
+      induction bindings with
+      | nil => simp [Env.pendingCount, Env.noLifetimeFor]
+      | cons p ps ih =>
+          simp only [Env.pendingCount, List.map_cons, List.sum_cons,
+            Nat.add_eq_zero_iff, Env.noLifetimeFor, List.mem_cons]
+          rw [Value.pendingCount_eq_zero]
+          constructor
+          · rintro ⟨hp, hps⟩ q (rfl | hq)
+            · exact hp
+            · exact (ih.mp hps) q hq
+          · intro hall
+            exact ⟨hall p (Or.inl rfl), ih.mpr (fun q hq =>
+              hall q (Or.inr hq))⟩
 
 inductive Value.PendingHead (Alpha : Finset Lifetime) : Value → Prop where
   | mutLoanFixed : α_s ∈ Alpha →
@@ -215,21 +201,533 @@ theorem Env.pendingCount_pos_read {Alpha : Finset Lifetime} {Ω : Env}
     induction bindings with
     | nil => simp at hpos
     | cons p ps ih =>
-        simp only [List.foldl_cons] at hpos
+        simp only [List.map_cons, List.sum_cons] at hpos
         by_cases hp : 0 < p.2.pendingCount Alpha
         · obtain ⟨Q, r, hr, hs⟩ := Value.pendingCount_pos_read hp
           exact ⟨⟨0, Q⟩, r, EnvRead.base (by
             simp [Env.lookup]) hr, hs⟩
         · have hp0 : p.2.pendingCount Alpha = 0 := Nat.eq_zero_of_not_pos hp
           simp [hp0] at hpos
-          have htail : 0 < ({ bindings := ps } : Env).pendingCount Alpha := by
-            exact hpos
-          obtain ⟨π, r, hr, hs⟩ := ih htail
+          obtain ⟨π, r, hr, hs⟩ := ih hpos
           exact ⟨⟨π.pos + 1, π.projs⟩, r, by
             cases hr with
             | base hlook hread =>
                 exact EnvRead.base (by
                   simpa [Env.lookup] using hlook) hread,
             hs⟩
+
+def Value.pendingAt (Alpha : Finset Lifetime)
+    (v : Value) (P : BC.PathElems) : Option Nat :=
+  match P with
+  | [] => some (v.pendingCount Alpha)
+  | e :: P =>
+      match v, e with
+      | .box v, .deref => v.pendingAt Alpha P
+      | .mutBorrow _ _ _ v, .deref => v.pendingAt Alpha P
+      | .virtualMutLoan _ _ v _ _, .loan => v.pendingAt Alpha P
+      | .bot (some v) _, .bot => v.pendingAt Alpha P
+      | .shrLoan _ _ v, .loan => v.pendingAt Alpha P
+      | .pair v₀ _, .fst => v₀.pendingAt Alpha P
+      | .pair _ v₁, .snd => v₁.pendingAt Alpha P
+      | _, _ => none
+
+theorem Read.pendingAt {Alpha : Finset Lifetime}
+    {v old : Value} {P : BC.PathElems}
+    (h : Read v P old) :
+    v.pendingAt Alpha P = some (old.pendingCount Alpha) := by
+  induction h with
+  | base hP hv => subst_vars; simp [Value.pendingAt]
+  | derefBox hv hP _ ih => subst_vars; exact ih
+  | derefMutBorrow hv hP _ ih => subst_vars; exact ih
+  | virtualMutLoan hv hP _ ih => subst_vars; exact ih
+  | bot hv hP _ ih => subst_vars; exact ih
+  | shrLoan hv hP _ ih => subst_vars; exact ih
+  | fieldFst hv hP _ ih => subst_vars; exact ih
+  | fieldSnd hv hP _ ih => subst_vars; exact ih
+
+theorem Write.pendingCount_balance {Alpha : Finset Lifetime}
+    {v new out : Value} {P : BC.PathElems}
+    (h : Write v P new out) :
+    out.pendingCount Alpha + (v.pendingAt Alpha P).getD 0 =
+      v.pendingCount Alpha + new.pendingCount Alpha := by
+  induction h with
+  | base hP hout =>
+      subst_vars
+      simp [Value.pendingAt]
+      omega
+  | derefBox hv hP hout _ ih =>
+      subst_vars
+      simpa [Value.pendingCount, Value.pendingAt] using ih
+  | derefMutBorrow hv hP hout _ ih =>
+      subst_vars
+      simp only [Value.pendingCount, Value.pendingAt]
+      omega
+  | virtualMutLoan hv hP hout _ ih =>
+      subst_vars
+      simp only [Value.pendingCount, Value.pendingAt]
+      omega
+  | bot hv hP hout _ ih =>
+      subst_vars
+      simpa [Value.pendingCount, Value.pendingAt] using ih
+  | shrLoan hv hP hout _ ih =>
+      subst_vars
+      simp only [Value.pendingCount, Value.pendingAt]
+      omega
+  | fieldFst hv hP hout _ ih =>
+      subst_vars
+      simp only [Value.pendingCount, Value.pendingAt]
+      omega
+  | fieldSnd hv hP hout _ ih =>
+      subst_vars
+      simp only [Value.pendingCount, Value.pendingAt]
+      omega
+
+theorem Value.pendingCount_write_balance {Alpha : Finset Lifetime}
+    {v old new out : Value} {P : BC.PathElems}
+    (hread : Read v P old) (hwrite : Write v P new out) :
+    out.pendingCount Alpha + old.pendingCount Alpha =
+      v.pendingCount Alpha + new.pendingCount Alpha := by
+  have hbal := hwrite.pendingCount_balance (Alpha := Alpha)
+  rw [hread.pendingAt] at hbal
+  exact hbal
+
+private theorem pendingSum_set_balance {Alpha : Finset Lifetime} :
+    ∀ {bindings : List (TypedBinder × Value)}
+      {i : Nat} {b : TypedBinder} {old new : Value},
+      bindings[i]? = some (b, old) →
+      ((bindings.set i (b, new)).map
+          fun p => p.2.pendingCount Alpha).sum +
+          old.pendingCount Alpha =
+        (bindings.map fun p => p.2.pendingCount Alpha).sum +
+          new.pendingCount Alpha := by
+  intro bindings
+  induction bindings with
+  | nil => intro i; simp
+  | cons p ps ih =>
+      intro i b old new hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+          subst p
+          simp
+          omega
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.map_cons, List.sum_cons]
+          have hbal := ih (new := new) hget
+          omega
+
+theorem Env.pendingCount_update_balance {Alpha : Finset Lifetime}
+    {Ω : Env} {i : Nat} {b : TypedBinder} {old new : Value}
+    (hget : Ω.bindings[i]? = some (b, old)) :
+    (Ω.update i new).pendingCount Alpha + old.pendingCount Alpha =
+      Ω.pendingCount Alpha + new.pendingCount Alpha := by
+  cases Ω with
+  | mk bindings =>
+    unfold Env.update
+    simp only [hget]
+    exact pendingSum_set_balance hget
+
+theorem Env.pendingCount_write_balance {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω') :
+    Ω'.pendingCount Alpha + old.pendingCount Alpha =
+      Ω.pendingCount Alpha + new.pendingCount Alpha := by
+  cases hread with
+  | base hlook hread =>
+    cases hwrite with
+    | @base root root' hlook' hwrite hΩ =>
+      have hroot := Option.some.inj (hlook.symm.trans hlook')
+      subst hroot
+      subst Ω'
+      obtain ⟨b, hget, hv⟩ := Option.map_eq_some_iff.mp hlook
+      subst hv
+      have henv := Env.pendingCount_update_balance (Alpha := Alpha)
+        (new := root') hget
+      have hvalue := Value.pendingCount_write_balance
+        (Alpha := Alpha) hread hwrite
+      omega
+
+theorem Env.pendingCount_write_lt {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
+    (hlt : new.pendingCount Alpha < old.pendingCount Alpha) :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  have hbal := Env.pendingCount_write_balance
+    (Alpha := Alpha) hread hwrite
+  omega
+
+theorem Value.AllLive.pendingCount_killSet_eq_zero
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    (hal : Value.AllLive (Γ.killSet Alpha) v) :
+    v.pendingCount Alpha = 0 := by
+  induction hdepth : v.depth using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+    cases v with
+    | lit => rfl
+    | pair v₀ v₁ =>
+        simp only [Value.pendingCount]
+        rw [ih v₀.depth (by simp [Value.depth] at hdepth ⊢; omega) hal.1 rfl,
+          ih v₁.depth (by simp [Value.depth] at hdepth ⊢; omega) hal.2 rfl]
+    | mutLoan ℓ α_s α τ_s τ_f =>
+        have hs : α_s ∉ Alpha := hal.1.2
+        have hα : α ∉ Alpha := hal.2.1.2
+        simp [Value.pendingCount, hs, hα]
+    | mutBorrow ℓ α τ_p w =>
+        have hα : α ∉ Alpha := hal.1.2
+        simp [Value.pendingCount, hα,
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+            hal.2.2 rfl]
+    | virtualMutLoan α_s α w τ_s τ_f =>
+        have hs : α_s ∉ Alpha := hal.1.2
+        have hα : α ∉ Alpha := hal.2.1.2
+        simp [Value.pendingCount, hs, hα,
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+            hal.2.2.1 rfl]
+    | shrLoan ℓ α w =>
+        have hα : α ∉ Alpha := hal.1.2
+        simp [Value.pendingCount, hα,
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hal.2 rfl]
+    | shrBorrow ℓ P α τ =>
+        have hα : α ∉ Alpha := hal.1.2
+        simp [Value.pendingCount, hα]
+    | box w =>
+        exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+          (v := w) hal rfl
+    | bot inner τ =>
+        cases inner with
+        | none => rfl
+        | some w =>
+            exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              (v := w) hal rfl
+
+theorem DirectReorgEnd.shrBorrow_pending_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env}
+    {π : BC.Path} {ℓ : LoanId} {P : Projs}
+    {α : Lifetime} {τ τ_bot : BC.Value}
+    (hα : α ∈ Alpha)
+    (hread : EnvRead Ω π (.shrBorrow ℓ P α τ))
+    (hwrite : EnvWrite Ω π (.bot none τ_bot) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hread hwrite
+  simp [Value.pendingCount, hα]
+
+theorem DirectReorgEnd.shrLoan_pending_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env}
+    {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value}
+    (hα : α ∈ Alpha)
+    (hread : EnvRead Ω π (.shrLoan ℓ α v))
+    (hwrite : EnvWrite Ω π v Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hread hwrite
+  simp [Value.pendingCount, hα]
+
+theorem DirectReorgEnd.virtualMutLoanRetargetFixed_pending_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path}
+    {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
+    (hs : α_s ∈ Alpha) (hα : α ∉ Alpha)
+    (hread : EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f))
+    (hwrite : EnvWrite Ω π
+      (.virtualMutLoan α α v τ_s τ_f) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hread hwrite
+  simp [Value.pendingCount, hs, hα]
+
+theorem DirectReorgEnd.virtualMutLoan_pending_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path}
+    {α_s α : Lifetime} {v v' : Value}
+    {τ_s τ_f : BC.Value}
+    (hα : α ∈ Alpha) (hv' : v'.pendingCount Alpha = 0)
+    (hread : EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f))
+    (hwrite : EnvWrite Ω π v' Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hread hwrite
+  by_cases hs : α_s ∈ Alpha
+  · simp [Value.pendingCount, hs, hα, hv']
+    omega
+  · simp [Value.pendingCount, hs, hα, hv']
+    omega
+
+theorem DirectReorgEnd.mutBorrowKeepLoan_pending_lt
+    {Alpha : Finset Lifetime} {Ω Ω₁ Ω' : Env}
+    {π_l π_b : BC.Path} {ℓ : LoanId}
+    {α_s α β γ : Lifetime} {τ_s τ_f τ_p τ_bot : BC.Value}
+    {v v' : Value}
+    (hβ : β ∈ Alpha) (hα : α ∉ Alpha)
+    (hγ : γ = α_s ∨ γ = α)
+    (hv' : v'.pendingCount Alpha = 0)
+    (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
+    (hdisj : BC.Path.Disjoint π_l π_b)
+    (hwrite_l : EnvWrite Ω π_l
+      (.virtualMutLoan γ α v' τ_s τ_f) Ω₁)
+    (hwrite_b : EnvWrite Ω₁ π_b (.bot none τ_bot) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  have hborrow₁ : EnvRead Ω₁ π_b (.mutBorrow ℓ β τ_p v) :=
+    (EnvWrite.read_disjoint hwrite_l hdisj).mpr hborrow
+  have hbal_l := Env.pendingCount_write_balance
+    (Alpha := Alpha) hloan hwrite_l
+  have hbal_b := Env.pendingCount_write_balance
+    (Alpha := Alpha) hborrow₁ hwrite_b
+  rcases hγ with hγ | hγ
+  · rw [hγ] at hbal_l
+    by_cases hs : α_s ∈ Alpha
+    · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+      omega
+    · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+      omega
+  · rw [hγ] at hbal_l
+    by_cases hs : α_s ∈ Alpha
+    · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+      omega
+    · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+      omega
+
+theorem DirectReorgEnd.mutBorrowKillLoan_pending_lt
+    {Alpha : Finset Lifetime} {Ω Ω₁ Ω' : Env}
+    {π_l π_b : BC.Path} {ℓ : LoanId}
+    {α_s α β : Lifetime} {τ_s τ_f τ_p τ_bot : BC.Value}
+    {v v' : Value}
+    (hβ : β ∈ Alpha) (hα : α ∈ Alpha)
+    (hv' : v'.pendingCount Alpha = 0)
+    (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
+    (hdisj : BC.Path.Disjoint π_l π_b)
+    (hwrite_l : EnvWrite Ω π_l v' Ω₁)
+    (hwrite_b : EnvWrite Ω₁ π_b (.bot none τ_bot) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  have hborrow₁ : EnvRead Ω₁ π_b (.mutBorrow ℓ β τ_p v) :=
+    (EnvWrite.read_disjoint hwrite_l hdisj).mpr hborrow
+  have hbal_l := Env.pendingCount_write_balance
+    (Alpha := Alpha) hloan hwrite_l
+  have hbal_b := Env.pendingCount_write_balance
+    (Alpha := Alpha) hborrow₁ hwrite_b
+  by_cases hs : α_s ∈ Alpha
+  · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+    omega
+  · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
+    omega
+
+theorem Env.virtualBottom_mutBorrow_hasType_of_bindingsWt
+    {Γ : BC.LftCtx} {Ω : Env}
+    (hwt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2)
+    {π : BC.Path} {τ_bot : BC.Value}
+    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π
+      (.bot (some (.mutBorrow ℓ β τ_p v_c)) τ_bot)) :
+    HasType (Γ.kill β) v_c τ_p := by
+  obtain ⟨τ, hto, hforget⟩ :=
+    Env.virtualBottomForgettable_of_bindingsWt hwt hread
+  rw [← hto.toBC_eq] at hforget
+  exact ⟨v_c.toBC, ToBC.total v_c,
+    BC.Forgettable.mutBorrow_promise hforget⟩
+
+theorem Forgettable.box_inv {Γ : BC.LftCtx} {track : Option Lifetime}
+    {v : Value} (h : Forgettable Γ track (.box v)) :
+    Forgettable Γ track v := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [← hto.toBC_eq] at hforget
+  change BC.Forgettable Γ track (.box v.toBC) at hforget
+  cases hforget with
+  | box heq hinner =>
+      injection heq with h
+      subst h
+      exact ⟨v.toBC, ToBC.total v, hinner⟩
+  | _ => simp_all
+
+theorem Forgettable.mutBorrow_inv {Γ : BC.LftCtx}
+    {track : Option Lifetime} {ℓ : LoanId} {α : Lifetime}
+    {τ_p : BC.Value} {v : Value}
+    (h : Forgettable Γ track (.mutBorrow ℓ α τ_p v)) :
+    Forgettable Γ (some α) v := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [← hto.toBC_eq] at hforget
+  change BC.Forgettable Γ track
+    (.mutBorrow α τ_p v.toBC) at hforget
+  cases hforget with
+  | mutBorrow heq hsub hinner =>
+      injection heq with hα _ h
+      subst hα
+      subst h
+      exact ⟨v.toBC, ToBC.total v, hinner⟩
+  | _ => simp_all
+
+theorem Forgettable.shrLoan_inv {Γ : BC.LftCtx}
+    {track : Option Lifetime} {ℓ : LoanId} {α : Lifetime}
+    {v : Value} (h : Forgettable Γ track (.shrLoan ℓ α v)) :
+    Forgettable Γ track v := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [← hto.toBC_eq] at hforget
+  change BC.Forgettable Γ track (.shrLoan α v.toBC) at hforget
+  cases track with
+  | none =>
+      cases hforget with
+      | shrLoanOuter heq hinner hdead =>
+          injection heq with _ h
+          subst h
+          exact ⟨v.toBC, ToBC.total v, hinner⟩
+      | _ => simp_all
+  | some β =>
+      cases hforget with
+      | shrLoanInner heq hinner =>
+          injection heq with _ h
+          subst h
+          exact ⟨v.toBC, ToBC.total v, hinner⟩
+      | _ => simp_all
+
+theorem Forgettable.pair_fst_inv {Γ : BC.LftCtx}
+    {track : Option Lifetime} {v₀ v₁ : Value}
+    (h : Forgettable Γ track (.pair v₀ v₁)) :
+    Forgettable Γ track v₀ := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [← hto.toBC_eq] at hforget
+  change BC.Forgettable Γ track
+    (.pair v₀.toBC v₁.toBC) at hforget
+  cases hforget with
+  | pair heq h₀ h₁ =>
+      injection heq with h _
+      subst h
+      exact ⟨v₀.toBC, ToBC.total v₀, h₀⟩
+  | _ => simp_all
+
+theorem Forgettable.pair_snd_inv {Γ : BC.LftCtx}
+    {track : Option Lifetime} {v₀ v₁ : Value}
+    (h : Forgettable Γ track (.pair v₀ v₁)) :
+    Forgettable Γ track v₁ := by
+  obtain ⟨τ, hto, hforget⟩ := h
+  rw [← hto.toBC_eq] at hforget
+  change BC.Forgettable Γ track
+    (.pair v₀.toBC v₁.toBC) at hforget
+  cases hforget with
+  | pair heq h₀ h₁ =>
+      injection heq with _ h
+      subst h
+      exact ⟨v₁.toBC, ToBC.total v₁, h₁⟩
+  | _ => simp_all
+
+def Value.forgetVisibleAt : Value → BC.PathElems → Option Value
+  | v, [] => some v
+  | .box v, .deref :: P => v.forgetVisibleAt P
+  | .mutBorrow _ _ _ v, .deref :: P => v.forgetVisibleAt P
+  | .shrLoan _ _ v, .loan :: P => v.forgetVisibleAt P
+  | .pair v₀ _, .fst :: P => v₀.forgetVisibleAt P
+  | .pair _ v₁, .snd :: P => v₁.forgetVisibleAt P
+  | _, _ => none
+
+theorem Value.forgetVisibleAt_read {root r : Value} {P : BC.PathElems}
+    (h : root.forgetVisibleAt P = some r) :
+    Read root P r := by
+  induction P generalizing root with
+  | nil =>
+      simp only [Value.forgetVisibleAt, Option.some.injEq] at h
+      subst root
+      exact .base rfl rfl
+  | cons e P ih =>
+      cases root with
+      | lit lv => simp [Value.forgetVisibleAt] at h
+      | mutLoan ℓ α_s α τ_s τ_f =>
+          simp [Value.forgetVisibleAt] at h
+      | virtualMutLoan α_s α v τ_s τ_f =>
+          simp [Value.forgetVisibleAt] at h
+      | shrBorrow ℓ Q α τ =>
+          simp [Value.forgetVisibleAt] at h
+      | bot inner τ =>
+          simp [Value.forgetVisibleAt] at h
+      | box v =>
+          cases e with
+          | deref => exact .derefBox rfl rfl (ih h)
+          | loan => simp [Value.forgetVisibleAt] at h
+          | bot => simp [Value.forgetVisibleAt] at h
+          | fst => simp [Value.forgetVisibleAt] at h
+          | snd => simp [Value.forgetVisibleAt] at h
+      | mutBorrow ℓ α τ_p v =>
+          cases e with
+          | deref => exact .derefMutBorrow rfl rfl (ih h)
+          | loan => simp [Value.forgetVisibleAt] at h
+          | bot => simp [Value.forgetVisibleAt] at h
+          | fst => simp [Value.forgetVisibleAt] at h
+          | snd => simp [Value.forgetVisibleAt] at h
+      | shrLoan ℓ α v =>
+          cases e with
+          | deref => simp [Value.forgetVisibleAt] at h
+          | loan => exact .shrLoan rfl rfl (ih h)
+          | bot => simp [Value.forgetVisibleAt] at h
+          | fst => simp [Value.forgetVisibleAt] at h
+          | snd => simp [Value.forgetVisibleAt] at h
+      | pair v₀ v₁ =>
+          cases e with
+          | deref => simp [Value.forgetVisibleAt] at h
+          | loan => simp [Value.forgetVisibleAt] at h
+          | bot => simp [Value.forgetVisibleAt] at h
+          | fst => exact .fieldFst rfl rfl (ih h)
+          | snd => exact .fieldSnd rfl rfl (ih h)
+
+theorem Forgettable.visibleAt_mutBorrow_hasType
+    {Γ : BC.LftCtx} {track : Option Lifetime} :
+    ∀ (P : BC.PathElems) (root : Value),
+      Forgettable Γ track root →
+      root.forgetVisibleAt P =
+        some (.mutBorrow ℓ β τ_p v_c) →
+      HasType (Γ.kill β) v_c τ_p
+  | [], root, hforget, hfind => by
+      simp only [Value.forgetVisibleAt, Option.some.injEq] at hfind
+      subst root
+      obtain ⟨τ, hto, hforget_bc⟩ := hforget
+      rw [← hto.toBC_eq] at hforget_bc
+      exact ⟨v_c.toBC, ToBC.total v_c,
+        BC.Forgettable.mutBorrow_promise hforget_bc⟩
+  | _ :: _, .lit _, _, hfind => by
+      simp [Value.forgetVisibleAt] at hfind
+  | _ :: _, .mutLoan .., _, hfind => by
+      simp [Value.forgetVisibleAt] at hfind
+  | _ :: _, .virtualMutLoan .., _, hfind => by
+      simp [Value.forgetVisibleAt] at hfind
+  | _ :: _, .shrBorrow .., _, hfind => by
+      simp [Value.forgetVisibleAt] at hfind
+  | _ :: _, .bot .., _, hfind => by
+      simp [Value.forgetVisibleAt] at hfind
+  | e :: P, .box v, hforget, hfind => by
+      cases e with
+      | deref =>
+          exact Forgettable.visibleAt_mutBorrow_hasType
+            P v hforget.box_inv hfind
+      | loan => simp [Value.forgetVisibleAt] at hfind
+      | bot => simp [Value.forgetVisibleAt] at hfind
+      | fst => simp [Value.forgetVisibleAt] at hfind
+      | snd => simp [Value.forgetVisibleAt] at hfind
+  | e :: P, .mutBorrow k α τ v, hforget, hfind => by
+      cases e with
+      | deref =>
+          exact Forgettable.visibleAt_mutBorrow_hasType
+            P v hforget.mutBorrow_inv hfind
+      | loan => simp [Value.forgetVisibleAt] at hfind
+      | bot => simp [Value.forgetVisibleAt] at hfind
+      | fst => simp [Value.forgetVisibleAt] at hfind
+      | snd => simp [Value.forgetVisibleAt] at hfind
+  | e :: P, .shrLoan k α v, hforget, hfind => by
+      cases e with
+      | deref => simp [Value.forgetVisibleAt] at hfind
+      | loan =>
+          exact Forgettable.visibleAt_mutBorrow_hasType
+            P v hforget.shrLoan_inv hfind
+      | bot => simp [Value.forgetVisibleAt] at hfind
+      | fst => simp [Value.forgetVisibleAt] at hfind
+      | snd => simp [Value.forgetVisibleAt] at hfind
+  | e :: P, .pair v₀ v₁, hforget, hfind => by
+      cases e with
+      | deref => simp [Value.forgetVisibleAt] at hfind
+      | loan => simp [Value.forgetVisibleAt] at hfind
+      | bot => simp [Value.forgetVisibleAt] at hfind
+      | fst =>
+          exact Forgettable.visibleAt_mutBorrow_hasType
+            P v₀ hforget.pair_fst_inv hfind
+      | snd =>
+          exact Forgettable.visibleAt_mutBorrow_hasType
+            P v₁ hforget.pair_snd_inv hfind
+termination_by P root _ _ => P.length
 
 end BorrowCheck.LLBCA

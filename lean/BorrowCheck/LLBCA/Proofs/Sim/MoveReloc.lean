@@ -34,43 +34,6 @@ theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value} {P : PathElems}
   | fieldFst he0 _ ho _ ih => subst he0; subst ho; exact ⟨ih hal.1 hnt, hal.2⟩
   | fieldSnd he0 _ ho _ ih => subst he0; subst ho; exact ⟨hal.1, ih hal.2 hnt⟩
 
-/-- Reading a sub-value of a well-typed value yields a well-typed value. -/
-theorem WellTyped.read {Γ : LftCtx} {w r : Value} {P : PathElems}
-    (hwt : WellTyped Γ w) (hr : Read w P r) : WellTyped Γ r := by
-  induction hr with
-  | base _ hv => subst hv; exact hwt
-  | derefBox he0 _ _ ih =>
-      subst he0; cases hwt with
-      | box he hb => injection he with h; subst h; exact ih hb
-      | _ => simp_all
-  | derefMutBorrow he0 _ _ ih =>
-      subst he0; cases hwt with
-      | mutBorrow he _ _ hb => injection he with h1 h2 h3 h4; subst h4; exact ih hb
-      | _ => simp_all
-  | virtualMutLoan he0 _ _ ih =>
-      subst he0; cases hwt with
-      | virtualMutLoan he hb =>
-          injection he with h1 h2 h3 h4 h5
-          subst h3
-          exact ih hb
-      | _ => simp_all
-  | bot he0 _ _ ih =>
-      subst he0; cases hwt with
-      | bot he _ _ hb => injection he with h1 h2; subst h1; exact ih (hb _ (by simp))
-      | _ => simp_all
-  | shrLoan he0 _ _ ih =>
-      subst he0; cases hwt with
-      | shrLoan he hb => injection he with h1 h2 h3; subst h3; exact ih hb
-      | _ => simp_all
-  | fieldFst he0 _ _ ih =>
-      subst he0; cases hwt with
-      | pair he hb1 _ => injection he with h1 h2; subst h1; exact ih hb1
-      | _ => simp_all
-  | fieldSnd he0 _ _ ih =>
-      subst he0; cases hwt with
-      | pair he _ hb2 => injection he with h1 h2; subst h2; exact ih hb2
-      | _ => simp_all
-
 /-- `ToBC` is functional: each LLBC^α value has at most one BC type. -/
 theorem ToBC.det {v : Value} {τ τ' : BC.Value} (h : ToBC v τ) (h' : ToBC v τ') : τ = τ' := by
   induction h generalizing τ' with
