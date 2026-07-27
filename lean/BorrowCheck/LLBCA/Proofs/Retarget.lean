@@ -46,13 +46,106 @@ def Value.Retargets (Γ : LftCtx) (Λ : Finset LoanId)
     target.VmlTyped Γ ∧
     target.MutLoanLinked Γ
 
-/-- Retargeting result without target liveness/well-typedness requirements. Used while
-    progressively reorganizing a context in which some dead-lifetime borrows remain. -/
+/-- All lifetime fields that affect LLBCα value structure are live. BC type
+    annotations are intentionally ignored. -/
+def Value.FieldsLive (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .pair v₀ v₁ => v₀.FieldsLive Γ ∧ v₁.FieldsLive Γ
+  | .mutLoan _ α_s α _ _ => BC.LftLive Γ α_s ∧ BC.LftLive Γ α
+  | .mutBorrow _ α _ v => BC.LftLive Γ α ∧ v.FieldsLive Γ
+  | .virtualMutLoan α_s α v _ _ =>
+      BC.LftLive Γ α_s ∧ BC.LftLive Γ α ∧ v.FieldsLive Γ
+  | .shrLoan _ α v => BC.LftLive Γ α ∧ v.FieldsLive Γ
+  | .shrBorrow _ _ α _ => BC.LftLive Γ α
+  | .box v => v.FieldsLive Γ
+  | .bot none _ => True
+  | .bot (some v) _ => v.FieldsLive Γ
+
+theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
+    (hto : ToBC v τ) (h : v.FieldsLive Γ) :
+    BCValueFieldsLive Γ τ := by
+  induction hto with
+  | @lit _ _ lv hv hτ =>
+      subst_vars
+      cases lv <;> trivial
+  | pair hv hτ h₀ h₁ ih₀ ih₁ =>
+      subst_vars
+      exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | mutLoan hv hτ =>
+      subst_vars
+      exact h.2
+  | mutBorrow hv hinner hτ ih =>
+      subst_vars
+      exact ⟨h.1, ih h.2⟩
+  | virtualMutLoan hv hτ =>
+      subst_vars
+      exact h.2.1
+  | shrLoan hv hinner hτ ih =>
+      subst_vars
+      exact ⟨h.1, ih h.2⟩
+  | shrBorrow hv hτ =>
+      subst_vars
+      exact h
+  | box hv hinner hτ ih =>
+      subst_vars
+      exact ih h
+  | bot hv hτ =>
+      subst_vars
+      trivial
+
+theorem Value.AllLive.fieldsLive {Γ : LftCtx} {v : Value}
+    (h : v.AllLive Γ) : v.FieldsLive Γ := by
+  have key : ∀ n, ∀ v : Value, sizeOf v < n →
+      v.AllLive Γ → v.FieldsLive Γ := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hlt
+        exact absurd hlt (Nat.not_lt_zero _)
+    | succ n ih =>
+        intro v hlt hal
+        cases v with
+        | lit => trivial
+        | pair v₀ v₁ =>
+            exact ⟨ih v₀ (by simp at hlt ⊢; omega) hal.1,
+              ih v₁ (by simp at hlt ⊢; omega) hal.2⟩
+        | mutLoan => exact ⟨hal.1, hal.2.1⟩
+        | mutBorrow ℓ α τ_p v =>
+            exact ⟨hal.1, ih v (by simp at hlt ⊢; omega) hal.2.2⟩
+        | virtualMutLoan α_s α v τ_s τ_f =>
+            exact ⟨hal.1, hal.2.1,
+              ih v (by simp at hlt ⊢; omega) hal.2.2.1⟩
+        | shrLoan ℓ α v =>
+            exact ⟨hal.1, ih v (by simp at hlt ⊢; omega) hal.2⟩
+        | shrBorrow => exact hal.1
+        | box v => exact ih v (by simp at hlt ⊢; omega) hal
+        | bot inner τ =>
+            cases inner with
+            | none => trivial
+            | some v => exact ih v (by simp at hlt ⊢; omega) hal
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
+
+theorem BC.Value.AllLive.fieldsLive {Γ : LftCtx} {τ : BC.Value}
+    (h : τ.AllLive Γ) : BCValueFieldsLive Γ τ := by
+  induction τ with
+  | lit => trivial
+  | pair τ₀ τ₁ ih₀ ih₁ => exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | mutBorrow α τ_p τ_c ihp ihc => exact ⟨h.1, ihc h.2.2⟩
+  | shrBorrow => exact h.1
+  | mutLoan => exact h.1
+  | shrLoan α τ ih => exact ⟨h.1, ih h.2⟩
+  | box τ ih => exact ih h
+  | bot => trivial
+
+/-- Retargeting result without target well-typedness requirements. Used while
+    progressively reorganizing a context in which some dead type annotations
+    remain, while value-level lifetime fields stay live. -/
 structure Value.CoreRetargetResult (Γ : LftCtx) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) where
   target : Value
   sub : Subtype Γ Λ source target
   toBC : ToBC target targetTy
+  fieldsLive : target.FieldsLive Γ
   vmlLinked : target.VmlLinked Γ
   mutLoanLinked : target.MutLoanLinked Γ
 
@@ -61,6 +154,7 @@ def Value.CoreRetargets (Γ : LftCtx) (Λ : Finset LoanId)
   ∃ target : Value,
     Subtype Γ Λ source target ∧
     ToBC target targetTy ∧
+    target.FieldsLive Γ ∧
     target.VmlLinked Γ ∧
     target.MutLoanLinked Γ
 
@@ -71,6 +165,7 @@ def Value.RetargetResult.toCore {Γ : LftCtx} {Λ : Finset LoanId}
   target := h.target
   sub := h.sub
   toBC := h.toBC
+  fieldsLive := h.allLive.fieldsLive
   vmlLinked := h.vmlLinked
   mutLoanLinked := h.mutLoanLinked
 
@@ -78,7 +173,7 @@ theorem Value.CoreRetargetResult.toCoreRetargets {Γ : LftCtx}
     {Λ : Finset LoanId} {source : Value} {targetTy : BC.Value}
     (h : Value.CoreRetargetResult Γ Λ source targetTy) :
     Value.CoreRetargets Γ Λ source targetTy :=
-  ⟨h.target, h.sub, h.toBC, h.vmlLinked, h.mutLoanLinked⟩
+  ⟨h.target, h.sub, h.toBC, h.fieldsLive, h.vmlLinked, h.mutLoanLinked⟩
 
 theorem Value.VmlLinked.mono {Γ Δ : LftCtx} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : v.VmlLinked Γ) :

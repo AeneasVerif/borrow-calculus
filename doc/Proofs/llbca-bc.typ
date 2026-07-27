@@ -165,15 +165,15 @@ $
   &::= (Gamma without {alpha}) union {#ldead($alpha$)}.
 $
 
-*Definition (matching mutable loan and borrow).* The promise-to-shared-type
-judgement is checked after killing the fixed shared lifetime. The relations
-between the shared and future types are checked in the current lifetime
-context.
+*Definition (matching mutable loan and borrow).* The promise-to-shared-type,
+regular-future, and shared-future judgements are checked in the current
+lifetime context. Consumers may weaken these facts to a killed context when
+ending a lifetime.
 
 $
   #prelated_mutb($Gamma$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$,
     $beta$, $tau_p$, $tau_c$)
-  &::= (Gamma."kill"(alpha_"&") tack.r tau_p subtype tau_"&") \
+  &::= (Gamma tack.r tau_p subtype tau_"&") \
   &quad and (Gamma tack.r tau_"&" subtype tau_f) \
   &quad and (Gamma tack.r tau_"&" ssubtype tau_f) \
   &quad and #jcompat($tau_c$, $tau_p$) \

@@ -800,11 +800,8 @@ theorem relatedMutb.transport {Γ : LftCtx}
     (hc : τ'_c.shape = τ_c.shape)
     (hlive : BC.LftLive Γ β') :
     relatedMutb Γ α_s α' τ'_s τ'_f β' τ'_p τ'_c := by
-  have hp' : BC.Subtype (Γ.kill α_s) τ'_p τ_p :=
-    hp.mono (BC.Ctx.Le.kill_self Γ α_s)
-  have hpromise : BC.Subtype (Γ.kill α_s) τ'_p τ'_s :=
-    BC.Subtype.trans (BC.Subtype.trans hp' hrel.1)
-      (heq.toSubtype.mono (BC.Ctx.Le.kill_self Γ α_s))
+  have hpromise : BC.Subtype Γ τ'_p τ'_s :=
+    BC.Subtype.trans (BC.Subtype.trans hp hrel.1) heq.toSubtype
   have hcur : BC.Compat τ'_c τ_c := BC.Compat_iff_shape.mpr hc
   have hcompat : BC.Compat τ'_c τ'_p :=
     BC.Compat.trans hcur

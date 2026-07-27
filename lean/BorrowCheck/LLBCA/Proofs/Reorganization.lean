@@ -881,7 +881,7 @@ theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x)
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutb Δ α_s α τ_s τ_f β τ_p τ_c :=
-  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono hΓΔ,
+  ⟨h.1.mono hΓΔ, h.2.1.mono hΓΔ,
     h.2.2.1.mono hΓΔ, h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1,
     hlive _ h.2.2.2.2.2.2⟩
@@ -938,6 +938,127 @@ theorem Value.AllLive.noLifetimeFor_killSet
   intro α hα hlive
   exact hlive.2 hα
 
+theorem Value.FieldsLive.noLifetimeFor
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    (hdead : ∀ α ∈ Alpha, ¬ BC.LftLive Γ α)
+    (h : v.FieldsLive Γ) :
+    v.noLifetimeFor Alpha := by
+  have key : ∀ n, ∀ v : Value, sizeOf v < n →
+      v.FieldsLive Γ → v.noLifetimeFor Alpha := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hlt
+        exact absurd hlt (Nat.not_lt_zero _)
+    | succ n ih =>
+        intro v hlt hal
+        cases v with
+        | lit => trivial
+        | pair v₀ v₁ =>
+            exact ⟨ih v₀ (by simp at hlt ⊢; omega) hal.1,
+              ih v₁ (by simp at hlt ⊢; omega) hal.2⟩
+        | mutLoan =>
+            exact ⟨fun hm => hdead _ hm hal.1,
+              fun hm => hdead _ hm hal.2⟩
+        | mutBorrow ℓ α τ_p v =>
+            exact ⟨fun hm => hdead _ hm hal.1,
+              ih v (by simp at hlt ⊢; omega) hal.2⟩
+        | virtualMutLoan α_s α v τ_s τ_f =>
+            exact ⟨fun hm => hdead _ hm hal.1,
+              fun hm => hdead _ hm hal.2.1,
+              ih v (by simp at hlt ⊢; omega) hal.2.2⟩
+        | shrLoan ℓ α v =>
+            exact ⟨fun hm => hdead _ hm hal.1,
+              ih v (by simp at hlt ⊢; omega) hal.2⟩
+        | shrBorrow => exact fun hm => hdead _ hm hal
+        | box v => exact ih v (by simp at hlt ⊢; omega) hal
+        | bot inner τ =>
+            cases inner with
+            | none => trivial
+            | some v => exact ih v (by simp at hlt ⊢; omega) hal
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
+
+theorem Value.AllLiveOrPending.fieldsLive_of_noLifetime
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
+    ∀ {v : Value},
+      v.AllLiveOrPending Γ Alpha →
+      v.noLifetimeFor Alpha →
+      v.FieldsLive Γ := by
+  intro v hal hnl
+  have key : ∀ n, ∀ v : Value, v.depth < n →
+      v.AllLiveOrPending Γ Alpha →
+      v.noLifetimeFor Alpha →
+      v.FieldsLive Γ := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hlt
+        exact absurd hlt (Nat.not_lt_zero _)
+    | succ n ih =>
+        intro v hlt hal hnl
+        cases v with
+        | lit => trivial
+        | pair v₀ v₁ =>
+            exact ⟨ih v₀ (by simp [Value.depth] at hlt ⊢; omega)
+                hal.1 hnl.1,
+              ih v₁ (by simp [Value.depth] at hlt ⊢; omega)
+                hal.2 hnl.2⟩
+        | mutLoan =>
+            exact ⟨hal.1.resolve_right hnl.1,
+              hal.2.1.resolve_right hnl.2⟩
+        | mutBorrow ℓ α τ_p v =>
+            exact ⟨hal.1.resolve_right hnl.1,
+              ih v (by simp [Value.depth] at hlt ⊢; omega)
+                hal.2.2 hnl.2⟩
+        | virtualMutLoan α_s α v τ_s τ_f =>
+            exact ⟨hal.1.resolve_right hnl.1,
+              hal.2.1.resolve_right hnl.2.1,
+              ih v (by simp [Value.depth] at hlt ⊢; omega)
+                hal.2.2.1 hnl.2.2⟩
+        | shrLoan ℓ α v =>
+            exact ⟨hal.1.resolve_right hnl.1,
+              ih v (by simp [Value.depth] at hlt ⊢; omega)
+                hal.2 hnl.2⟩
+        | shrBorrow => exact hal.1.resolve_right hnl
+        | box v =>
+            exact ih v (by simp [Value.depth] at hlt ⊢; omega) hal hnl
+        | bot inner τ =>
+            cases inner with
+            | none => trivial
+            | some v =>
+                exact ih v (by simp [Value.depth] at hlt ⊢; omega)
+                  hal hnl
+  exact key (v.depth + 1) v (Nat.lt_succ_self _) hal hnl
+
+theorem Value.AllLiveOrPending.read
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {v r : Value} {P : BC.PathElems}
+    (hal : v.AllLiveOrPending Γ Alpha) (hread : Read v P r) :
+    r.AllLiveOrPending Γ Alpha := by
+  induction hread with
+  | base _ hv => subst hv; exact hal
+  | derefBox hv _ _ ih =>
+      subst hv
+      exact ih hal
+  | derefMutBorrow hv _ _ ih =>
+      subst hv
+      exact ih hal.2.2
+  | virtualMutLoan hv _ _ ih =>
+      subst hv
+      exact ih hal.2.2.1
+  | bot hv _ _ ih =>
+      subst hv
+      exact ih hal
+  | shrLoan hv _ _ ih =>
+      subst hv
+      exact ih hal.2
+  | fieldFst hv _ _ ih =>
+      subst hv
+      exact ih hal.1
+  | fieldSnd hv _ _ ih =>
+      subst hv
+      exact ih hal.2
+
 theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x)
@@ -979,7 +1100,7 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
 def relatedMutbPending (Γ : BC.LftCtx)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
-  BC.Subtype (Γ.kill α_s) τ_p τ_s ∧
+  BC.Subtype Γ τ_p τ_s ∧
   BC.Subtype Γ τ_s τ_f ∧
   BC.SharedSubtype Γ τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
@@ -991,7 +1112,7 @@ theorem relatedMutb.toPending {Γ Δ : BC.LftCtx}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutbPending Δ α_s α τ_s τ_f β τ_p τ_c :=
-  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono hΓΔ,
+  ⟨h.1.mono hΓΔ, h.2.1.mono hΓΔ,
     h.2.2.1.mono hΓΔ, h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1⟩
 
@@ -1234,6 +1355,119 @@ structure Env.EndingInvariant (Γ : BC.LftCtx)
   vmlTyped : Env.VmlTyped Γ Ω
   anonDroppable : Env.AnonDroppable Γ Ω
   borrowAcyclic : Ω.BorrowAcyclic
+
+theorem Env.EndingWellFormed.wellTyped_of_envRead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    WellTyped Γ v := by
+  cases hread with
+  | base hlook hr =>
+      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
+      have hwt := h.bindingsWt p (List.mem_of_getElem? hp)
+      rw [hv] at hwt
+      exact WellTyped.read hwt hr
+
+theorem Env.EndingWellFormed.allLiveOrPending_read
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.AllLiveOrPending Γ Alpha := by
+  cases hread with
+  | base hlook hr =>
+      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
+      have hal := h.allLive p (List.mem_of_getElem? hp)
+      rw [hv] at hal
+      exact hal.read hr
+
+theorem Env.EndingWellFormed.mutLoanLinked_of_envRead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.MutLoanLinked Γ := by
+  intro Q ℓ α_s α τ_s τ_f hr
+  obtain ⟨π_b, β, τ_p, v_c, τ_c, hborrow, hto, hdisj, hrel⟩ :=
+    h.mlToMb (hread.append hr)
+  exact ⟨hrel.2.2.2.2.2, hrel.2.1, hrel.2.2.1⟩
+
+theorem Env.EndingWellFormed.mutBorrowLinked_of_envRead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked Γ Ω := by
+  intro Q ℓ β τ_p v_c hr
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hloan, hto, hdisj,
+      hrel⟩ := h.mbToMl (hread.append hr)
+  exact ⟨π_l, α_s, α, τ_s, τ_f, hloan, hrel.2.2.2.2.1⟩
+
+theorem Env.EndingWellFormed.sharedBorrowLinked_of_envRead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked Γ Ω := by
+  intro Q ℓ P α τ hr
+  obtain ⟨π_l, π', β, v_l, v_a, hloan, hdisj, hle, hpe, hrel⟩ :=
+    h.sbToSl (hread.append hr)
+  exact ⟨π_l, π', β, v_l, v_a, hloan, hle, hpe, hrel⟩
+
+theorem Env.EndingInvariant.retargetFutureShared
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hinv : Env.EndingInvariant Γ Alpha Ω)
+    {ρ : BC.Path} {v : Value} {α : Lifetime}
+    {τ_p τ_s τ_f : BC.Value}
+    (hread : EnvRead Ω ρ v) (hnl : v.noLifetimeFor Alpha)
+    (hdead : ∀ δ ∈ Alpha, ¬ BC.LftLive Γ δ)
+    (hty : HasType Γ v τ_p)
+    (hps : BC.Subtype Γ τ_p τ_s)
+    (hreg : BC.Subtype Γ τ_s τ_f) :
+    ∃ v' : Value,
+      Subtype Γ Ω.loanSet v v' ∧
+      HasType (Γ.kill α) v' τ_f ∧
+      SharedSubtypeVT (Γ.kill α) Ω v' τ_s ∧
+      v'.pendingCount Alpha = 0 := by
+  let hwf := hinv.wellFormed
+  obtain ⟨τ_v, hto, hvp⟩ := hty
+  have hv_s : BC.Subtype Γ τ_v τ_s := BC.Subtype.trans hvp hps
+  have hfields : v.FieldsLive Γ :=
+    (hwf.allLiveOrPending_read hread).fieldsLive_of_noLifetime hnl
+  have hwt_v : WellTyped Γ v := hwf.wellTyped_of_envRead hread
+  have hlink_v : v.VmlLinked Γ := by
+    intro P α_s β w σ_s σ_f hr
+    exact hinv.vmlLinked (hread.append hr)
+  have hvml_v : v.VmlTyped Γ :=
+    Env.VmlTyped.value_of_envRead hinv.vmlTyped hread
+  have hmut_v : v.MutLoanLinked Γ :=
+    hwf.mutLoanLinked_of_envRead hread
+  have hborrow_v : v.MutBorrowLinked Γ Ω :=
+    hwf.mutBorrowLinked_of_envRead hread
+  obtain ⟨τ_m, heq, hreg_m, hshared_m, hal_m, hfields_m⟩ :=
+    factorSharedSubtype hwf.lftWf.2 hv_s
+  have hτ_m : BCValueFieldsLive Γ τ_m :=
+    hfields_m (hto.fieldsLive hfields)
+  obtain ⟨v', hsub, hto_m, hfields', hlink_s, hmut_s⟩ :=
+    BC.Subtype.retargetValueCore hwf.lftWf
+      heq.toSubtype hto hfields hwt_v
+      hlink_v hvml_v hmut_v hread.loanSet_subset hτ_m
+  have hctx : BC.Ctx.Le Γ (Γ.kill α) := BC.Ctx.Le.kill_self Γ α
+  have hfuture : HasType (Γ.kill α) v' τ_f :=
+    ⟨τ_m, hto_m,
+      (BC.Subtype.trans hreg_m hreg).mono hctx⟩
+  have hlinked_s : v'.SharedBorrowLinked Γ Ω :=
+    hsub.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hread)
+  have hborrow_s : v'.MutBorrowLinked Γ Ω :=
+    hsub.mutBorrowLinked hborrow_v
+  have hshared_s : SharedSubtypeVT (Γ.kill α) Ω v' τ_s :=
+    (hto_m.sharedSubtype_refl (hlinked_s.mono hctx)
+      (hlink_s.mono hctx) (hmut_s.mono hctx)
+      (by
+        intro Q ℓ β τ_p v_c hr
+        obtain ⟨π_l, α_s, γ, σ_s, σ_f, hloan, hle⟩ :=
+          hborrow_s hr
+        exact ⟨π_l, α_s, γ, σ_s, σ_f, hloan,
+          hctx.lftLe hle⟩)).trans (hshared_m.mono hctx)
+  exact ⟨v', hsub, hfuture, hshared_s,
+    Value.pendingCount_eq_zero.mpr
+      (hfields'.noLifetimeFor hdead)⟩
 
 theorem Env.SimInvariant.toEndingInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}

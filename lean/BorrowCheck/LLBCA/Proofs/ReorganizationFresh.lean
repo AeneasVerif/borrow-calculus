@@ -1243,9 +1243,7 @@ theorem relatedMutb.addLive {Γ : BC.LftCtx} {α : Lifetime}
   have hτ_p := BC.Value.AllLive.not_mem_lifetimes hfresh hal_p
   have hτ_c := BC.Value.AllLive.not_mem_lifetimes hfresh hal_c
   refine ⟨?_, ?_, ?_, h.2.2.2.1, ?_, ?_, ?_⟩
-  · rw [BC.LftCtx.addLive_kill hα_s]
-    exact BC.Subtype.addLive (BC.LftCtx.fresh_kill hfresh)
-      hτ_p hτ_s h.1
+  · exact BC.Subtype.addLive hfresh hτ_p hτ_s h.1
   · exact BC.Subtype.addLive hfresh
       hτ_s hτ_f h.2.1
   · exact BC.SharedSubtype.addLive hfresh
@@ -1692,9 +1690,7 @@ theorem relatedMutb.removeConstraint {Γ : BC.LftCtx}
     relatedMutb (Γ.removeConstraint c)
       α_s α τ_s τ_f β τ_p τ_c := by
   refine ⟨?_, ?_, ?_, h.2.2.2.1, ?_, ?_, h.2.2.2.2.2.2⟩
-  · rw [BC.LftCtx.removeConstraint_kill]
-    exact BC.Subtype.removeConstraint
-      (fun hlive => hshort hlive.1) h.1
+  · exact BC.Subtype.removeConstraint hshort h.1
   · exact BC.Subtype.removeConstraint hshort h.2.1
   · exact BC.SharedSubtype.removeConstraint hshort h.2.2.1
   · exact BC.LftLe.removeConstraint hshort h.2.2.2.2.1

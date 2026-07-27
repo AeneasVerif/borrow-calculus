@@ -40,7 +40,7 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
 /-- Relation between `ML ℓ α_s α τ_s τ_f` and `MB ℓ β (τ_p | v_c)`. -/
 def relatedMutb (Γ : LftCtx) (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
-  BC.Subtype (Γ.kill α_s) τ_p τ_s ∧
+  BC.Subtype Γ τ_p τ_s ∧
   BC.Subtype Γ τ_s τ_f ∧
   BC.SharedSubtype Γ τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
