@@ -1,6 +1,6 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
+import BorrowCheck.LLBCA.Proofs.ReorganizationEnding
 import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.BC
