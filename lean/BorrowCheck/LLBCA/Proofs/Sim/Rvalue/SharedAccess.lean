@@ -66,7 +66,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           obtain ⟨ℓ, P_b, rfl⟩ := toBC_shrBorrow_inv hto
           obtain ⟨π_l, π_a, γ, v_l, v_a, hEl, hd, hl, hpe_prefix, hrel⟩ :=
             hwf.sbToSl hread
-          obtain ⟨σ_a, hto_a, hss_a⟩ := hrel
+          obtain ⟨σ_a, hto_a, hss_a⟩ := hrel.1
           have hss_a' := BC.SharedSubtype.trans hss_a hcur
           obtain ⟨ρ_a, hreal⟩ := hpe_prefix.envRead_output
             (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -224,7 +224,7 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
       obtain ⟨ℓ, P_b, rfl⟩ := toBC_shrBorrow_inv hto
       obtain ⟨π_l, π_a, β, v_l, v_a, hEl, hd, hle, hpe_prefix, hrel⟩ :=
         hwf.sbToSl hread
-      obtain ⟨σ_a, hto_a, hss_a⟩ := hrel
+      obtain ⟨σ_a, hto_a, hss_a⟩ := hrel.1
       obtain ⟨ρ_a, hreal⟩ := hpe_prefix.envRead_output
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       obtain ⟨v_o, π', hpe, hrel_o, hal_o⟩ :=
@@ -292,7 +292,8 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
         hwf.mlToMb hread
-      exact .mutLoan rfl rfl hrel.2.2.2.2.2.1 hrel.2.2.1
+      exact .mutLoan rfl rfl hrel.2.2.2.2.2.1
+        (hrel.2.2.1.mono (BC.Ctx.Le.kill_self Γ _))
   | @mutBorrow v₀ τ₀ ℓ β τ_p v_c τ_c₀ hv hto_c hτ ih =>
       subst hv; subst hτ
       obtain ⟨π_l, α_s, α_cur, τ_s, τ_f, τ_c, hEl, _, _, hrel⟩ :=
@@ -304,7 +305,8 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
       obtain ⟨hle, hreg, hshared⟩ := hvml hread
-      exact .virtualMutLoan rfl rfl hle hshared
+      exact .virtualMutLoan rfl rfl hle
+        (hshared.mono (BC.Ctx.Le.kill_self Γ _))
   | shrLoan hv hto_inner hτ ih =>
       subst hv; subst hτ
       exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
@@ -313,7 +315,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨π_l, π', β, v_l, v_a, hEl, hd, hle, hpe, hrel⟩ :=
         hwf.sbToSl hread
-      exact .shrBorrow rfl rfl hEl hpe hrel hle
+      exact .shrBorrow rfl rfl hEl hpe hrel.1 hle
   | box hv hto_inner hτ ih =>
       subst hv; subst hτ
       exact .box rfl rfl

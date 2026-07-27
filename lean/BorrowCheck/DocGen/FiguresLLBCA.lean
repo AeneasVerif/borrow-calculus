@@ -109,6 +109,7 @@ attribute [docRule "Refl"]            EqSharedSubtype.refl
 attribute [docRule "MutableBorrow"]   EqSharedSubtype.mutBorrow
 attribute [docRule "MutableLoan"]     EqSharedSubtype.mutLoan
 attribute [docRule "SharedLoan"]      EqSharedSubtype.shrLoan
+attribute [docRule "SharedLoan-Right"] EqSharedSubtype.shrLoanRight
 attribute [docRule "Box"]             EqSharedSubtype.box
 attribute [docRule "Tuple"]           EqSharedSubtype.pair
 attribute [docRule "Bot"]             EqSharedSubtype.bot

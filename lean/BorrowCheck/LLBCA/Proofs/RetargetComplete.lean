@@ -60,27 +60,28 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨α_s, v_inner, τ_s, hveq⟩
       · subst hveq
-        have hdeadβ : BC.LftDead (Γ.kill β) β :=
-          BC.LftDead.mem (fun h => h.2 rfl)
-        have hdeadα : BC.LftDead (Γ.kill β) α :=
-          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
-        have hty : HasType (Γ.kill β)
-            (.mutLoan ℓ α_s α τ_s τ) τ' :=
-          ⟨.mutLoan α τ, ToBC.mutLoan rfl rfl,
-            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
-        exact (Value.RetargetResult.mutLoanRightSame (Λ := Λ)
-          hal hwt hlink hvml hmut hal'.1 hal'.2 hty).toRetargets
+        obtain ⟨hle_s, hreg, hshared⟩ := hmut (Read.base rfl rfl)
+        obtain ⟨τ'_s, heq, htarget, hshared', hal_s'⟩ :=
+          retargetSharedFuture hinner hreg hshared
+        exact (Value.RetargetResult.mutLoan (Λ := Λ)
+          hle_s hle heq htarget hshared' hinner
+          hal.1 hal'.1 (hal_s' hal.2.2.1 hal'.2) hal'.2).toRetargets
       · subst hveq
-        have hdeadβ : BC.LftDead (Γ.kill β) β :=
-          BC.LftDead.mem (fun h => h.2 rfl)
-        have hdeadα : BC.LftDead (Γ.kill β) α :=
-          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
-        have hty : HasType (Γ.kill β)
-            (.virtualMutLoan α_s α v_inner τ_s τ) τ' :=
-          ⟨.mutLoan α τ, ToBC.virtualMutLoan rfl rfl,
-            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
-        exact (Value.RetargetResult.mutLoanRightSame (Λ := Λ)
-          hal hwt hlink hvml hmut hal'.1 hal'.2 hty).toRetargets
+        obtain ⟨hle_s, hreg, hshared⟩ := hlink (Read.base rfl rfl)
+        obtain ⟨τ'_s, heq, htarget, hshared', hal_s'⟩ :=
+          retargetSharedFuture hinner hreg hshared
+        have hty : HasType Γ v_inner τ' := by
+          obtain ⟨τ_v, hto_v, hsub_v⟩ := hvml (Read.base rfl rfl)
+          exact ⟨τ_v, hto_v, BC.Subtype.trans hsub_v hinner⟩
+        exact (Value.RetargetResult.virtualMutLoanSame (Λ := Λ)
+          hal.2.2.1 (WellTyped.of_virtualMutLoan hwt)
+          (Value.VmlLinked.of_virtualMutLoan hlink)
+          (Value.VmlTyped.of_virtualMutLoan hvml)
+          (by
+            intro Q k γ_s γ σ_s σ_f hr
+            exact hmut (Read.virtualMutLoan rfl rfl hr))
+          hle_s hle heq htarget hshared' hinner
+          hal.1 hal'.1 (hal_s' hal.2.2.2.1 hal'.2) hal'.2 hty).toRetargets
   | box hv ht hinner =>
       subst hv; subst ht
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
@@ -276,7 +277,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       exact absurd hal.1 (lftDead_not_live hΓ hdead)
   | @mutLoanRight _ _ _ α τ τ' hv ht hinner =>
       subst hv; subst ht
-      have hty : HasType (Γ.kill α) v τ' := ⟨_, hto, hinner⟩
+      have hty : HasType Γ v τ' := ⟨_, hto, hinner⟩
       refine ⟨.virtualMutLoan α α v τ' τ', ?_,
         ToBC.virtualMutLoan rfl rfl,
         Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
@@ -304,51 +305,39 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α_s, τ_s, hveq⟩ | ⟨α_s, v_inner, τ_s, hveq⟩
       · subst hveq
-        have hdeadβ : BC.LftDead (Γ.kill β) β :=
-          BC.LftDead.mem (fun h => h.2 rfl)
-        have hdeadα : BC.LftDead (Γ.kill β) α :=
-          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
-        have hty : HasType (Γ.kill β) (.mutLoan ℓ α_s α τ_s τ) τ' :=
-          ⟨.mutLoan α τ, ToBC.mutLoan rfl rfl,
-            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
-        refine ⟨.virtualMutLoan β β
-            (.mutLoan ℓ α_s α τ_s τ) τ' τ', ?_,
-          ToBC.virtualMutLoan rfl rfl,
-          Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
-            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl), ?_⟩
-        · exact Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
-            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
-            (Subtype.refl rfl) hty
+        obtain ⟨hle_s, hreg, hshared⟩ := hmut (Read.base rfl rfl)
+        obtain ⟨τ'_s, heq, htarget, hshared', _⟩ :=
+          retargetSharedFuture hinner hreg hshared
+        refine ⟨.mutLoan ℓ α_s β τ'_s τ',
+          Subtype.mutLoan rfl rfl hle heq htarget hinner,
+          ToBC.mutLoan rfl rfl, Value.VmlLinked.mutLoan, ?_⟩
         · intro Q k γ_s γ σ_s σ_f hread
           cases hread with
-          | virtualMutLoan hv _ hr =>
-              injection hv with _ _ ev _ _
-              subst ev
-              exact hmut hr
+          | base hQ hv =>
+              injection hv
+              subst_vars
+              exact ⟨BC.LftLe.trans hle_s hle, htarget, hshared'⟩
           | _ => simp_all
       · subst hveq
-        have hdeadβ : BC.LftDead (Γ.kill β) β :=
-          BC.LftDead.mem (fun h => h.2 rfl)
-        have hdeadα : BC.LftDead (Γ.kill β) α :=
-          BC.LftDead.leDead hdeadβ (hle.kill_mono β)
-        have hty : HasType (Γ.kill β)
-            (.virtualMutLoan α_s α v_inner τ_s τ) τ' :=
-          ⟨.mutLoan α τ, ToBC.virtualMutLoan rfl rfl,
-            BC.Subtype.mutLoanDeadLeft rfl rfl hdeadα hinner⟩
-        refine ⟨.virtualMutLoan β β
-            (.virtualMutLoan α_s α v_inner τ_s τ) τ' τ', ?_,
+        obtain ⟨hle_s, hreg, hshared⟩ := hlink (Read.base rfl rfl)
+        obtain ⟨τ'_s, heq, htarget, hshared', _⟩ :=
+          retargetSharedFuture hinner hreg hshared
+        have hty : HasType Γ v_inner τ' := by
+          obtain ⟨τ_v, hto_v, hsub_v⟩ := hvml (Read.base rfl rfl)
+          exact ⟨τ_v, hto_v, BC.Subtype.trans hsub_v hinner⟩
+        refine ⟨.virtualMutLoan α_s β v_inner τ'_s τ',
+          Subtype.virtualMutLoan rfl rfl hle heq htarget hshared'
+            hinner (Subtype.refl rfl) hty,
           ToBC.virtualMutLoan rfl rfl,
-          Value.VmlLinked.virtualMutLoan hlink (BC.LftLe.refl rfl)
-            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl), ?_⟩
-        · exact Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
-            (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
-            (Subtype.refl rfl) hty
+          Value.VmlLinked.virtualMutLoan
+            (Value.VmlLinked.of_virtualMutLoan hlink)
+            (BC.LftLe.trans hle_s hle) htarget hshared', ?_⟩
         · intro Q k γ_s γ σ_s σ_f hread
           cases hread with
           | virtualMutLoan hv _ hr =>
               injection hv with _ _ ev _ _
               subst ev
-              exact hmut hr
+              exact hmut (Read.virtualMutLoan rfl rfl hr)
           | _ => simp_all
   | box hv ht hinner =>
       subst hv; subst ht

@@ -588,7 +588,8 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     obtain ⟨π_l, hc_l, hEl'⟩ := envRead_swap_heads hEl
     obtain ⟨π', hc', hpe'⟩ := hpe.swap_heads hc_l
     exact ⟨π_l, π', β, v_l, v', hEl',
-      headSwapCorr_disj hc_l hc_b.symm hd, hle, hpe', hsub.swap_heads⟩
+      headSwapCorr_disj hc_l hc_b.symm hd, hle, hpe',
+      ⟨hsub.1.swap_heads, hsub.2⟩⟩
 
 theorem Env.VmlTyped.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hvml : Env.VmlTyped Γ (Env.consAnon a (Env.consAnon b Ω))) :
@@ -1536,7 +1537,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
       (by simp) (by simp)
       hEl hEb hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_l, π_out, β, v_l, v_out, hEl, hdisj, hle, hpe,
-      hsub.reloc_in_restore hlook hread_v hwrite⟩
+      ⟨hsub.1.reloc_in_restore hlook hread_v hwrite, hsub.2⟩⟩
 
 /-- Exact conversion preserves assignability. -/
 theorem toBC_isAssignable {v : Value} {τ : BC.Value} (h : ToBC v τ) :
@@ -1695,7 +1696,8 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     obtain ⟨π_l, π', β, v_l, v', hEl, hd, hle, hpe, hsub⟩ :=
       hwf.sbToSl hEb.pushAnon_to_consAnon
     exact ⟨π_l, π', β, v_l, v', hEl.consAnon_to_pushAnon, hd, hle,
-      hpe.consAnon_to_pushAnon, hsub.consAnon_to_pushAnon⟩
+      hpe.consAnon_to_pushAnon,
+      ⟨hsub.1.consAnon_to_pushAnon, hsub.2⟩⟩
 
 theorem EnvWrite.consAnonList {Ω Ω' : Env} {held : List Value} {i : Nat}
     {Pi : BC.PathElems} {v : Value}

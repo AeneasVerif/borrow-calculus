@@ -271,7 +271,7 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     obtain ⟨π'', hcorr', hpe'⟩ := hpe.stack_to_pair hcorr_l
     exact ⟨π_l', π'', β0, v_l, v', hEl',
       pairStackCorr_disj hcorr_l hcorr hdisj, hle, hpe',
-      hsub.stack_to_pair⟩
+      ⟨hsub.1.stack_to_pair, hsub.2⟩⟩
 
 /-- `VmlTyped` transfers from the two-binding held stack to the corresponding held pair. -/
 theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}

@@ -314,7 +314,7 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       hwf.sbToSl h'
     obtain ⟨il, ppl⟩ := π_l
     refine ⟨⟨il + 1, ppl⟩, shiftPath π', β, v_l, v', ?_, ?_, hLe, ?_,
-      hSub.consAnon v0⟩
+      ⟨hSub.1.consAnon v0, hSub.2⟩⟩
     · exact (consAnon_envRead_succ (v := v0)).mpr hEl
     · exact (Path.disjoint_succ).mpr hDisj
     · simpa [shiftPath] using hPlace.consAnon (v₀ := v0)
@@ -374,7 +374,8 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     obtain ⟨jl, rfl, hEl'⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
     exact ⟨⟨jl, ppl⟩, tailPath π', β, v_l, v', hEl',
       (Path.disjoint_succ).mp hDisj, hLe,
-      hPlace.tail_consAnon_loanFree hlf, hSub.tail_consAnon_loanFree hlf⟩
+      hPlace.tail_consAnon_loanFree hlf,
+      ⟨hSub.1.tail_consAnon_loanFree hlf, hSub.2⟩⟩
 
 /-- The prepended value in a well-formed `(v, Ω)` pair is all-live. -/
 theorem WellFormedVal.allLive_val {Γ : LftCtx} {v : Value} {Ω : Env}
@@ -561,7 +562,7 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
       h.sbToSl hread'
     exact ⟨boxShift π_l', boxShift π', β, v_l, v',
       boxShift_read_output hEl, hπb ▸ boxShift_disjoint.mpr hDisj,
-      hLe, hPlace.boxShift, hSub.boxShift⟩
+      hLe, hPlace.boxShift, ⟨hSub.1.boxShift, hSub.2⟩⟩
 
 /-- Inversion of subtyping into a literal type: the subtype is either the literal itself or a
     loan under a dead lifetime. -/

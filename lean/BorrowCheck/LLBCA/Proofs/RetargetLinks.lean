@@ -34,8 +34,8 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
     ∃ Q₀ α τ_s τ_f,
       Read v Q₀ (.mutLoan ℓ α_s α τ_s τ_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s ∧
-      BC.Subtype (Γ.kill β) τ_f τ'_f := by
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_f τ'_f := by
   induction hsub generalizing Q α_s β τ'_s τ'_f with
   | refl hv =>
       subst hv
@@ -264,8 +264,8 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
     ∃ Q' β τ'_s τ'_f,
       Read v' Q' (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s ∧
-      BC.Subtype (Γ.kill β) τ_f τ'_f := by
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_f τ'_f := by
   induction hsub generalizing Q α_s α τ_s τ_f with
   | refl hv =>
       subst hv
@@ -1486,7 +1486,7 @@ theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
   intro Q ℓ P α τ hr
   obtain ⟨π_l, π', β, v_l, v_a, hEl, hdisj, hle, hpe, hrel⟩ :=
     hwf.sbToSl (hread.append hr)
-  exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩
+  exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel.1⟩
 
 /-- Retarget to the shared type while retaining its shared view; after killing `α`, the same
     witness has the future type. -/

@@ -221,7 +221,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau$, $tau'$)$,
+      $#jlftle($Gamma$, $alpha$, $beta$) quad #jsubtype($Gamma$, $tau$, $tau'$)$,
       $#jsubtype($Gamma$, $(#tmutl($alpha$, $tau$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -256,7 +256,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $#jsubtype($(#lkill($Gamma$, $alpha$))$, $tau$, $tau'$)$,
+      $#jsubtype($Gamma$, $tau$, $tau'$)$,
       $#jsubtype($Gamma$, $tau$, $(#tmutl($alpha$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -303,13 +303,23 @@
       $#jforget($Gamma$, $alpha$, $(#tshrb($beta$, $tau$))$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-MutableLoan],
-      $#jlftdead($(#lkillopt($Gamma$, $alpha$))$, $beta$) quad #jforget($(#lkill($Gamma$, $beta$))$, $alpha$, $tau$)$,
+      name: [Forgettable-MutableLoan-Outer],
+      $#jforget($Gamma$, $emptyset$, $tau$) quad #jlftdead($Gamma$, $beta$)$,
+      $#jforget($Gamma$, $emptyset$, $(#tmutl($beta$, $tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-MutableLoan-Inner],
+      $#jforget($Gamma$, $alpha$, $tau$)$,
       $#jforget($Gamma$, $alpha$, $(#tmutl($beta$, $tau$))$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-SharedLoan],
-      $#jlftdead($(#lkillopt($Gamma$, $alpha$))$, $beta$) quad #jforget($(#lkill($Gamma$, $beta$))$, $alpha$, $tau$)$,
+      name: [Forgettable-SharedLoan-Outer],
+      $#jforget($Gamma$, $emptyset$, $tau$) quad #jlftdead($Gamma$, $beta$)$,
+      $#jforget($Gamma$, $emptyset$, $(#tshrl($beta$, $tau$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-SharedLoan-Inner],
+      $#jforget($Gamma$, $alpha$, $tau$)$,
       $#jforget($Gamma$, $alpha$, $(#tshrl($beta$, $tau$))$)$,
     ) $,
     $ #nrule(
@@ -1158,6 +1168,11 @@
       $#jeqssubtype($Gamma$, $(#tshrl($alpha$, $tau$))$, $(#tshrl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
+      name: [EqSharedSubtype-SharedLoan-Right],
+      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$, $tau$, $(#tshrl($alpha$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
       name: [EqSharedSubtype-Box],
       $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
       $#jeqssubtype($Gamma$, $(#tbox($tau$))$, $(#tbox($tau'$))$)$,
@@ -1204,13 +1219,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($(#lkill($Gamma$, $alpha_("&")$))$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau_(f)$, $tau'_(f)$)$,
+      $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($Gamma$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($Gamma$, $tau_(f)$, $tau'_(f)$)$,
       $#javsubtype($Gamma$, $Λ$, $(#avml($ell$, $alpha_("&")$, $alpha$, $tau_("&")$, $tau_(f)$))$, $(#avml($ell$, $alpha_("&")$, $beta$, $tau'_("&")$, $tau'_(f)$))$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($(#lkill($Gamma$, $alpha_("&")$))$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$)$, $#jsubtype($(#lkill($Gamma$, $beta$))$, $tau_(f)$, $tau'_(f)$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #phas_type($(#lkill($Gamma$, $beta$))$, $v'_("inner")$, $tau'_(f)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($Gamma$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jssubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($Gamma$, $tau_(f)$, $tau'_(f)$)$, $#javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #phas_type($Gamma$, $v'_("inner")$, $tau'_(f)$)$),
       $#javsubtype($Gamma$, $Λ$, $(#avvml($alpha_("&")$, $alpha$, $v_("inner")$, $tau_("&")$, $tau_(f)$))$, $(#avvml($alpha_("&")$, $beta$, $v'_("inner")$, $tau'_("&")$, $tau'_(f)$))$)$,
     ) $)
   #v(1.4em)
@@ -1250,7 +1265,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_("&")$, $alpha$) quad #jsubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$)$, $#jssubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#phas_type($(#lkill($Gamma$, $alpha$))$, $v'_("inner")$, $tau_(f)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_("&")$, $alpha$) quad #jsubtype($Gamma$, $tau_("&")$, $tau_(f)$)$, $#jssubtype($Gamma$, $tau_("&")$, $tau_(f)$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#phas_type($Gamma$, $v'_("inner")$, $tau_(f)$)$),
       $#javsubtype($Gamma$, $Λ$, $v_("inner")$, $(#avvml($alpha_("&")$, $alpha$, $v'_("inner")$, $tau_("&")$, $tau_(f)$))$)$,
     ) $,
     $ #nrule(

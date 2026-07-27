@@ -510,10 +510,10 @@ $#jeqssubtype($Gamma$, $tau$, $tau'$)$ is an auxiliary relation used by the
 how the shared component of an #llbca mutable loan may evolve.
 
 The types are equal except that shared loans not protected by a shared borrow
-may have a longer lifetime in $tau'$. The relation is directed: it permits
-those lifetime extensions but not the reverse transformation. Shared borrows
-are opaque, so their lifetime and complete inner type can only be related by
-reflexivity.
+may have a longer lifetime in $tau'$, or new exposed shared loans may be added
+on the right. The relation is directed: it permits those transformations but
+not their reverses. Shared borrows are opaque, so their lifetime and complete
+inner type can only be related by reflexivity.
 
 #figure(
   grid(
@@ -546,6 +546,11 @@ reflexivity.
       $#jeqssubtype($Gamma$,
         $#tshrl($alpha$, $tau$)$,
         $#tshrl($beta$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [EqSharedSubtype-SharedLoan-Right],
+      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jeqssubtype($Gamma$, $tau$, $#tshrl($alpha$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [EqSharedSubtype-Box],
@@ -621,12 +626,9 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta
-        quad (Gamma without {alpha_"&"}) union {#ldead($alpha_"&"$)}
-          tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $(Gamma without {beta}) union {#ldead($beta$)}
-        tack.r tau'_"&" <= tau'_f
-        quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau_f <= tau'_f$,
+        quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
+      $Gamma tack.r tau'_"&" <= tau'_f
+        quad Gamma tack.r tau_f <= tau'_f$,
       $Gamma, Lambda tack.r
         #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)
         <= #avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$,
@@ -634,17 +636,12 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
       $Gamma tack.r alpha <= beta
-        quad (Gamma without {alpha_"&"}) union {#ldead($alpha_"&"$)}
-          tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $(Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau'_"&" <= tau'_f
-        quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau'_"&" ssubtype tau'_f$,
-      $(Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau_f <= tau'_f
+        quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
+      $Gamma tack.r tau'_"&" <= tau'_f
+        quad Gamma tack.r tau'_"&" ssubtype tau'_f$,
+      $Gamma tack.r tau_f <= tau'_f
         quad Gamma, Lambda tack.r v <= v'$,
-      $(Gamma without {beta}) union {#ldead($beta$)}
-        tack.r v' <= tau'_f$,
+      $Gamma tack.r v' <= tau'_f$,
       $Gamma, Lambda tack.r
         #avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)
         <= #avvml($alpha_"&"$, $beta$, $v'$, $tau'_"&"$, $tau'_f$)$,
@@ -699,12 +696,9 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       name: [Subtype-MutableLoan-Right],
       $Gamma, Lambda tack.r v <= v'$,
       $Gamma tack.r alpha_"&" <= alpha$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)}
-          tack.r tau_"&" <= tau_f
-        quad (Gamma without {alpha}) union {#ldead($alpha$)}
-          tack.r tau_"&" ssubtype tau_f$,
-      $(Gamma without {alpha}) union {#ldead($alpha$)}
-        tack.r v' <= tau_f$,
+      $Gamma tack.r tau_"&" <= tau_f
+        quad Gamma tack.r tau_"&" ssubtype tau_f$,
+      $Gamma tack.r v' <= tau_f$,
       $Gamma, Lambda tack.r v
         <= #avvml($alpha_"&"$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$,
     ) $,
@@ -728,8 +722,8 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
   caption: [#llbca subtyping rules],
 )
 
-#info[Some of the subtyping judgements used in the rules above compare #llbca values, while some others compare an #llbca value and a BC type: one has to be careful- note that it wouldn't make sense to use a lifetime context where we kill a lifetime when subtyping #llbca values: it only makes sense when comparing BC types (and thus, when comparing an #llbca value and a BC type, as the latter is defined by reusing BC's subtyping).
-]
+#info[Some of the subtyping judgements used in the rules above compare #llbca values,
+while some others compare an #llbca value and a BC type: one has to be careful.]
 
 #info[
 The relation satisfies the following generalized transitivity property:

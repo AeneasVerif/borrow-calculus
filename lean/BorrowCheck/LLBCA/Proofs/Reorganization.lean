@@ -888,8 +888,8 @@ theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x)
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutb Δ α_s α τ_s τ_f β τ_p τ_c :=
-  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono (hΓΔ.kill _),
-    h.2.2.1.mono (hΓΔ.kill _), h.2.2.2.1,
+  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono hΓΔ,
+    h.2.2.1.mono hΓΔ, h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1,
     hlive _ h.2.2.2.2.2.2⟩
 
@@ -981,14 +981,14 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     obtain ⟨π_l, π', β, v_l, v', hl, hd, hle, hpe, hsub⟩ :=
       h.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hl, hd, hΓΔ.lftLe hle,
-      hpe.mono hΓΔ, hsub.mono hΓΔ⟩
+      hpe.mono hΓΔ, ⟨hsub.1.mono hΓΔ, hsub.2⟩⟩
 
 def relatedMutbPending (Γ : BC.LftCtx)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
   BC.Subtype (Γ.kill α_s) τ_p τ_s ∧
-  BC.Subtype (Γ.kill α) τ_s τ_f ∧
-  BC.SharedSubtype (Γ.kill α) τ_s τ_f ∧
+  BC.Subtype Γ τ_s τ_f ∧
+  BC.SharedSubtype Γ τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
   BC.LftLe Γ β α_s ∧
   BC.LftLe Γ α_s α
@@ -998,8 +998,8 @@ theorem relatedMutb.toPending {Γ Δ : BC.LftCtx}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutbPending Δ α_s α τ_s τ_f β τ_p τ_c :=
-  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono (hΓΔ.kill _),
-    h.2.2.1.mono (hΓΔ.kill _), h.2.2.2.1,
+  ⟨h.1.mono (hΓΔ.kill _), h.2.1.mono hΓΔ,
+    h.2.2.1.mono hΓΔ, h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1⟩
 
 def Env.AllLiveOrPending (Γ : BC.LftCtx)
@@ -1091,7 +1091,7 @@ theorem Env.WellFormed.toEndingWellFormed
     obtain ⟨π_l, π', β, v_l, v', hloan, hdisj, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hloan, hdisj,
-      hctx.lftLe hle, hpe.mono hctx, hsub.mono hctx⟩
+      hctx.lftLe hle, hpe.mono hctx, hsub.1.mono hctx⟩
 
 theorem Env.VmlLinked.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
@@ -1099,15 +1099,14 @@ theorem Env.VmlLinked.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     Env.VmlLinked Δ Ω := by
   intro P α_s α v τ_s τ_f hread
   obtain ⟨hle, hreg, hshared⟩ := h hread
-  exact ⟨hΓΔ.lftLe hle, hreg.mono (hΓΔ.kill _),
-    hshared.mono (hΓΔ.kill _)⟩
+  exact ⟨hΓΔ.lftLe hle, hreg.mono hΓΔ, hshared.mono hΓΔ⟩
 
 theorem Env.VmlTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : Env.VmlTyped Γ Ω) :
     Env.VmlTyped Δ Ω := by
   intro P α_s α v τ_s τ_f hread
-  exact (h hread).mono (hΓΔ.kill _)
+  exact (h hread).mono hΓΔ
 
 theorem Env.AnonDroppable.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
@@ -1131,11 +1130,10 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
   have hlink' : Env.VmlLinked Δ Ω := by
     intro P α_s α v τ_s τ_f hread
     obtain ⟨hle, hreg, hshared⟩ := hlink hread
-    exact ⟨hΓΔ.lftLe hle, hreg.mono (hΓΔ.kill _),
-      hshared.mono (hΓΔ.kill _)⟩
+    exact ⟨hΓΔ.lftLe hle, hreg.mono hΓΔ, hshared.mono hΓΔ⟩
   have hvml' : Env.VmlTyped Δ Ω := by
     intro P α_s α v τ_s τ_f hread
-    exact (hvml hread).mono (hΓΔ.kill _)
+    exact (hvml hread).mono hΓΔ
   have hanon' : Env.AnonDroppable Δ Ω :=
     Env.AnonDroppable.mono hΓΔ hanon
   refine ⟨?_, hacyc⟩

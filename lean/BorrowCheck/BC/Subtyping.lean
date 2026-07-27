@@ -121,12 +121,12 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       LftGe Γ α β →
       SharedSubtype Γ τ τ' →
       Subtype Γ v₀ v₁
-  /-- Subtype-MutableLoan (recurses under `Γ.kill β`, killing the longer lifetime) -/
+  /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      Subtype (Γ.kill β) τ τ' →
+      Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
@@ -169,11 +169,11 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       LftDead Γ α →
       Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
-  /-- Subtype-MutableLoan-Right (recurses under `Γ.kill α`) -/
+  /-- Subtype-MutableLoan-Right -/
   | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      Subtype (Γ.kill α) τ τ' →
+      Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -212,20 +212,32 @@ inductive Forgettable : LftCtx → Option Lifetime → Value → Prop where
       {β : Lifetime} {τ : Value},
       v = .shrBorrow β τ →
       Forgettable Γ α v
-  /-- Forgettable-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+  /-- Forgettable-MutableLoan-Outer -/
+  | mutLoanOuter : ∀ {Γ : LftCtx} {v : Value}
       {β : Lifetime} {τ : Value},
       v = .mutLoan β τ →
-      LftDead (Γ.killOpt α) β →
-      Forgettable (Γ.kill β) α τ →
-      Forgettable Γ α v
-  /-- Forgettable-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+      Forgettable Γ none τ →
+      LftDead Γ β →
+      Forgettable Γ none v
+  /-- Forgettable-MutableLoan-Inner -/
+  | mutLoanInner : ∀ {Γ : LftCtx} {v : Value}
+      {α β : Lifetime} {τ : Value},
+      v = .mutLoan β τ →
+      Forgettable Γ (some α) τ →
+      Forgettable Γ (some α) v
+  /-- Forgettable-SharedLoan-Outer -/
+  | shrLoanOuter : ∀ {Γ : LftCtx} {v : Value}
       {β : Lifetime} {τ : Value},
       v = .shrLoan β τ →
-      LftDead (Γ.killOpt α) β →
-      Forgettable (Γ.kill β) α τ →
-      Forgettable Γ α v
+      Forgettable Γ none τ →
+      LftDead Γ β →
+      Forgettable Γ none v
+  /-- Forgettable-SharedLoan-Inner -/
+  | shrLoanInner : ∀ {Γ : LftCtx} {v : Value}
+      {α β : Lifetime} {τ : Value},
+      v = .shrLoan β τ →
+      Forgettable Γ (some α) τ →
+      Forgettable Γ (some α) v
   /-- Forgettable-Bot -/
   | bot : ∀ {Γ : LftCtx} {α : Option Lifetime} {v τ : Value},
       v = .bot τ →
