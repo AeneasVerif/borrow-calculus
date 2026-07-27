@@ -45,8 +45,8 @@ theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
     ∃ ρ₀ β σ_s σ_f,
       EnvRead Ω ρ₀ (.mutLoan ℓ α_s β σ_s σ_f) ∧
       BC.LftLe Γ β α ∧
-      EqSharedSubtype (Γ.kill α_s) σ_s τ_s ∧
-      BC.Subtype (Γ.kill α) σ_f τ_f := by
+      EqSharedSubtype Γ σ_s τ_s ∧
+      BC.Subtype Γ σ_f τ_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -78,8 +78,8 @@ theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
         (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       ρ'.pos = ρ.pos ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s ∧
-      BC.Subtype (Γ.kill β) τ_f τ'_f := by
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_f τ'_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -459,8 +459,8 @@ theorem Env.WellFormed.update_subtype_relatedMutb
       · rw [Env.lookup_update_ne (fun heq => hpi heq.symm)] at hlook'
         exact (h.allLive_of_envRead (EnvRead.base hlook' hr)).1
   obtain ⟨htarget, hshared⟩ :
-      BC.Subtype (Γ.kill α') τ'_s τ'_f ∧
-      BC.SharedSubtype (Γ.kill α') τ'_s τ'_f := by
+      BC.Subtype Γ τ'_s τ'_f ∧
+      BC.SharedSubtype Γ τ'_s τ'_f := by
     obtain ⟨p, Q⟩ := π'_l
     cases hloan' with
     | base hlook' hr =>
@@ -681,7 +681,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
         PlaceEval.sharedWrite_subtype hlook hsub hpeβ
           (Or.inr ⟨β, rfl⟩) hsub_l π_l
       have hrel : SharedSubtypeVT Γ (Ω.update i out) v'_a τ_b :=
-        ((hrel₀.sharedWrite hlook hsub).subtype hsub_a).trans hss
+        (((hrel₀.1.sharedWrite hlook hsub).subtype hsub_a).trans hss)
       have hdisj : BC.Path.Disjoint π_l π_b := by
         obtain ⟨p_l, Q_l⟩ := π_l
         obtain ⟨p_b, Q_b⟩ := π_b
@@ -719,7 +719,10 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
             fun hpre => hp hpre.1.symm⟩
       exact ⟨π_l, π', δ, v'_l, v'_a, hloan, hdisj,
         BC.LftLe.trans (BC.LftLe.trans hβα hαγ) hγδ,
-        hpe, hrel⟩
+        hpe, hrel, by
+          exact BC.Compat.trans
+            (BC.Compat.symm hsub_a.toBC.toCompat)
+            (BC.Compat.trans hrel₀.2 hss.toCompat)⟩
   exact ⟨⟨hwf',
     hlink.update_subtype hlook hlink_out,
     hvml.update_subtype hlook hvml_out,
