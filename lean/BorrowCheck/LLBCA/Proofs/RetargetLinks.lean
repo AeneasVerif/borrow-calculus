@@ -1518,7 +1518,8 @@ theorem retargetFutureShared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     factorSharedSubtype hwf.lftWf.2 hv_s
   have hτ_m : BCValueFieldsLive Γ τ_m :=
     hfields_m (hto.fieldsLive hal_v.fieldsLive)
-  obtain ⟨v', hsub, hto_m, hfields', hlink_s, hmut_s⟩ :=
+  obtain ⟨v', hsub, hto_m, hfields', hwt_s, hlink_s, hvml_s,
+      hmut_s⟩ :=
     BC.Subtype.retargetValueCore hwf.lftWf
       heq.toSubtype hto hal_v.fieldsLive hwt_v
       hlink_v hvml_v hmut_v hread.loanSet_subset hτ_m

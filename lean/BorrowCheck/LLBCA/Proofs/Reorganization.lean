@@ -796,6 +796,178 @@ theorem VisibleRead.no_strict_sharedBorrow_prefix
   subst mid
   exact htail.shrBorrow_nonempty_false hS
 
+inductive BCVisibleRead : BC.Value → BC.PathElems → BC.Value → Prop where
+  | base : BCVisibleRead τ [] τ
+  | derefBox : BCVisibleRead τ P τ' →
+      BCVisibleRead (.box τ) (.deref :: P) τ'
+  | derefMutBorrow : BCVisibleRead τ_c P τ' →
+      BCVisibleRead (.mutBorrow α τ_p τ_c) (.deref :: P) τ'
+  | mutLoan : BCVisibleRead τ P τ' →
+      BCVisibleRead (.mutLoan α τ) (.loan :: P) τ'
+  | shrLoan : BCVisibleRead τ P τ' →
+      BCVisibleRead (.shrLoan α τ) (.loan :: P) τ'
+  | fieldFst : BCVisibleRead τ₀ P τ' →
+      BCVisibleRead (.pair τ₀ τ₁) (.fst :: P) τ'
+  | fieldSnd : BCVisibleRead τ₁ P τ' →
+      BCVisibleRead (.pair τ₀ τ₁) (.snd :: P) τ'
+
+theorem BCVisibleRead.toRead {τ τ' : BC.Value} {P : BC.PathElems}
+    (h : BCVisibleRead τ P τ') : BC.Read τ P τ' := by
+  induction h with
+  | base => exact .base rfl rfl
+  | derefBox _ ih => exact .derefBox rfl rfl ih
+  | derefMutBorrow _ ih => exact .derefMutBorrow rfl rfl ih
+  | mutLoan _ ih => exact .mutLoan rfl rfl ih
+  | shrLoan _ ih => exact .shrLoan rfl rfl ih
+  | fieldFst _ ih => exact .fieldFst rfl rfl ih
+  | fieldSnd _ ih => exact .fieldSnd rfl rfl ih
+
+theorem BCVisibleRead.append {τ₀ τ₁ τ₂ : BC.Value}
+    {P Q : BC.PathElems}
+    (h₀ : BCVisibleRead τ₀ P τ₁)
+    (h₁ : BCVisibleRead τ₁ Q τ₂) :
+    BCVisibleRead τ₀ (P ++ Q) τ₂ := by
+  induction h₀ with
+  | base => simpa using h₁
+  | derefBox _ ih =>
+      simpa using BCVisibleRead.derefBox (ih h₁)
+  | derefMutBorrow _ ih =>
+      simpa using BCVisibleRead.derefMutBorrow (ih h₁)
+  | mutLoan _ ih =>
+      simpa using BCVisibleRead.mutLoan (ih h₁)
+  | shrLoan _ ih =>
+      simpa using BCVisibleRead.shrLoan (ih h₁)
+  | fieldFst _ ih =>
+      simpa using BCVisibleRead.fieldFst (ih h₁)
+  | fieldSnd _ ih =>
+      simpa using BCVisibleRead.fieldSnd (ih h₁)
+
+theorem BCVisibleRead.split {τ₀ τ₂ : BC.Value} {P Q : BC.PathElems}
+    (h : BCVisibleRead τ₀ (P ++ Q) τ₂) :
+    ∃ τ₁, BCVisibleRead τ₀ P τ₁ ∧ BCVisibleRead τ₁ Q τ₂ := by
+  induction P generalizing τ₀ with
+  | nil => exact ⟨τ₀, .base, by simpa using h⟩
+  | cons e P ih =>
+      cases h with
+      | derefBox hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .derefBox h₀, h₁⟩
+      | derefMutBorrow hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .derefMutBorrow h₀, h₁⟩
+      | mutLoan hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .mutLoan h₀, h₁⟩
+      | shrLoan hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .shrLoan h₀, h₁⟩
+      | fieldFst hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .fieldFst h₀, h₁⟩
+      | fieldSnd hinner =>
+          obtain ⟨τ₁, h₀, h₁⟩ := ih hinner
+          exact ⟨τ₁, .fieldSnd h₀, h₁⟩
+
+theorem BCVisibleRead.no_strict_sharedBorrow_prefix
+    {τ τ_c : BC.Value} {P Q : BC.PathElems}
+    (hread : BCVisibleRead τ P (.mutBorrow α τ_p τ_c))
+    (hpre : Q <+: P) (hne : Q ≠ P)
+    (hshared : BC.Read τ Q (.shrBorrow β σ)) :
+    False := by
+  obtain ⟨S, hP⟩ := PathElems.isPrefix_exists_append hpre
+  have hS : S ≠ [] := by
+    rintro rfl
+    exact hne (by simpa using hP.symm)
+  rw [hP] at hread
+  obtain ⟨τ_mid, hprefix, htail⟩ := hread.split
+  have heq : τ_mid = .shrBorrow β σ :=
+    BC.Read.det hprefix.toRead hshared
+  subst τ_mid
+  cases htail
+
+theorem WellTyped.bot_payload {Γ : BC.LftCtx}
+    {v : Value} {τ : BC.Value}
+    (h : WellTyped Γ (.bot (some v) τ)) :
+    Forgettable Γ none v ∧ WellTyped Γ v := by
+  cases h with
+  | bot heq hforget hcompat hwt =>
+      injection heq with h _
+      subst h
+      exact ⟨hforget _ (by simp), hwt _ (by simp)⟩
+  | _ => simp_all
+
+theorem Forgettable.allLive_read_mutBorrow_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {r : Value}
+    (hforget : Forgettable Γ track v)
+    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v)
+    (hlft : LftCtxWellFormed Γ)
+    (hvml : v.VmlTyped Γ)
+    (hread : Read v P r)
+    (heq : r = Value.mutBorrow ℓ β τ_p v_c)
+    (hβ : β ∈ Alpha) :
+    HasType (Γ.killSet Alpha) v_c τ_p := by
+  induction hread generalizing track ℓ β τ_p v_c with
+  | base hP hv =>
+      subst_vars
+      have hforget' :=
+        hforget.mono (BC.Ctx.Le.killSet Γ Alpha)
+      obtain ⟨τ, hto, hf⟩ := hforget'
+      rw [← hto.toBC_eq] at hf
+      have hp := BC.Forgettable.mutBorrow_promise hf
+      have hk : (Γ.killSet Alpha).kill β = Γ.killSet Alpha := by
+        cases Γ
+        simp [BC.LftCtx.killSet, BC.LftCtx.kill, hβ]
+      rw [hk] at hp
+      exact ⟨v_c.toBC, ToBC.total v_c, hp⟩
+  | derefBox hv hP hr ih =>
+      subst_vars
+      exact ih (hforget := hforget.box_inv) (hal := hal)
+        (hwt := hwt.of_box)
+        (hvml := Value.VmlTyped.of_box hvml) rfl hβ
+  | derefMutBorrow hv hP hr ih =>
+      subst_vars
+      obtain ⟨τ_wt, hty, hc, hwt_inner⟩ :=
+        WellTyped.mutBorrow_info hwt
+      exact ih (hforget := hforget.mutBorrow_inv) (hal := hal.2.2)
+        (hwt := hwt_inner)
+        (hvml := Value.VmlTyped.of_mutBorrow hvml) rfl hβ
+  | virtualMutLoan hv hP hr ih =>
+      subst_vars
+      obtain ⟨τ, hto, hf⟩ := hforget
+      rw [← hto.toBC_eq] at hf
+      have hty := hvml (Read.base rfl rfl)
+      obtain ⟨σ, hto_w, hsub⟩ := hty
+      have hwf : BC.Forgettable Γ track σ := by
+        rcases BorrowCheck.LLBCA.BC.Forgettable.mutLoan_inv hf with
+          ⟨rfl, hinner, hdead⟩ | ⟨δ, rfl, hinner⟩
+        · exact (hlft.not_live_of_dead hdead hal.2.1).elim
+        · exact hsub.forgettable_left hinner
+      exact ih (hforget := ⟨σ, hto_w, hwf⟩) (hal := hal.2.2.1)
+        (hwt := WellTyped.of_virtualMutLoan hwt)
+        (hvml := Value.VmlTyped.of_virtualMutLoan hvml) rfl hβ
+  | bot hv hP hr ih =>
+      subst_vars
+      obtain ⟨hforget_inner, hwt_inner⟩ := hwt.bot_payload
+      exact ih (hforget := hforget_inner) (hal := hal)
+        (hwt := hwt_inner)
+        (hvml := Value.VmlTyped.of_bot hvml) rfl hβ
+  | shrLoan hv hP hr ih =>
+      subst_vars
+      exact ih (hforget := hforget.shrLoan_inv) (hal := hal.2)
+        (hwt := WellTyped.of_shrLoan hwt)
+        (hvml := Value.VmlTyped.of_shrLoan hvml) rfl hβ
+  | fieldFst hv hP hr ih =>
+      subst_vars
+      exact ih (hforget := hforget.pair_fst_inv) (hal := hal.1)
+        (hwt := (WellTyped.of_pair hwt).1)
+        (hvml := Value.VmlTyped.of_pair_fst hvml) rfl hβ
+  | fieldSnd hv hP hr ih =>
+      subst_vars
+      exact ih (hforget := hforget.pair_snd_inv) (hal := hal.2)
+        (hwt := (WellTyped.of_pair hwt).2)
+        (hvml := Value.VmlTyped.of_pair_snd hvml) rfl hβ
+
 theorem bindingsToBC_get_named
     {bindings : List (TypedBinder × Value)}
     {i : Nat} {x : String} {τ : BC.Value} {v : Value}
@@ -874,6 +1046,295 @@ theorem BC.AllEndable.visible_named_hasType
   · have hp := BC.Forgettable.mutBorrow_promise hend
     rw [BC.LftCtx.killSet_kill_mem hα] at hp
     exact ⟨v_c.toBC, ToBC.total v_c, hp⟩
+
+theorem BC.AllEndable.bcVisible_named_promise
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {i : Nat} {P : BC.PathElems} {x : String} {τ : BC.Value}
+    {root : Value} {α : Lifetime} {τ_p τ_c : BC.Value}
+    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    (hα : α ∈ Alpha)
+    (hget : Ω.bindings[i]? = some (⟨.named x, τ⟩, root))
+    (hread : BCVisibleRead root.toBC P
+      (.mutBorrow α τ_p τ_c)) :
+    BC.Subtype (Γ.killSet Alpha) τ_c τ_p := by
+  obtain ⟨j, hget_r⟩ := bindingsToBC_get_named hget
+  have hlook : Ω.toBC.lookup j = some root.toBC := by
+    unfold BC.Env.lookup Env.toBC
+    simpa using congrArg (Option.map Prod.snd) hget_r
+  have henv : BC.EnvRead Ω.toBC ⟨j, P⟩
+      (.mutBorrow α τ_p τ_c) :=
+    BC.EnvRead.base hlook hread.toRead
+  rcases hall henv hα with houter | hend
+  · obtain ⟨π', β, σ, hpre, hne, hshared⟩ := houter
+    have hpos : π'.pos = j := hpre.1
+    obtain ⟨Q, hQ⟩ := PathElems.isPrefix_exists_append hpre.2
+    cases hshared with
+    | @base τ_root hlook' hread_shared =>
+        subst hpos
+        have hroot : τ_root = root.toBC :=
+          Option.some.inj (hlook'.symm.trans hlook)
+        subst τ_root
+        exact (hread.no_strict_sharedBorrow_prefix hpre.2
+          (fun hprojs => hne (by
+            cases π'
+            simp_all [BC.Path.IsPrefix]))
+          hread_shared).elim
+  · have hp := BC.Forgettable.mutBorrow_promise hend
+    rw [BC.LftCtx.killSet_kill_mem hα] at hp
+    exact hp
+
+private theorem BC.AllEndable.named_read_mutBorrow_hasType_aux
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hwf : Env.WellFormed Γ Ω)
+    (hlink : Env.VmlLinked Γ Ω) (hvml_env : Env.VmlTyped Γ Ω)
+    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    {i : Nat} {x : String} {τ_bind : BC.Value} {root : Value}
+    (hget : Ω.bindings[i]? = some (⟨.named x, τ_bind⟩, root))
+    (fuel : Nat) :
+    ∀ {Λ : Finset LoanId} {v r : Value} {R P : BC.PathElems}
+      {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value},
+      sizeOf v.toBC < fuel →
+      BCVisibleRead root.toBC R v.toBC →
+      Value.AllLive Γ v →
+      WellTyped Γ v →
+      v.VmlLinked Γ →
+      v.VmlTyped Γ →
+      v.MutLoanLinked Γ →
+      v.loanSet ⊆ Λ →
+      Read v P r →
+      r = .mutBorrow ℓ β τ_p v_c →
+      β ∈ Alpha →
+      HasType (Γ.killSet Alpha) v_c τ_p := by
+  intro Λ v r R P ℓ β τ_p v_c hsize hvis hal hwt hlink_v
+    hvml_v hmut_v hvalid hread heq hβ
+  cases hread with
+  | base hP hv =>
+      subst_vars
+      have hp :=
+        BorrowCheck.LLBCA.BC.AllEndable.bcVisible_named_promise
+          hall hβ hget hvis
+      exact ⟨v_c.toBC, ToBC.total v_c, hp⟩
+  | derefBox hv hP hr =>
+      subst_vars
+      exact
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ)
+          (by
+            simp [Value.toBC, BC.Value.box.sizeOf_spec] at hsize ⊢
+            omega)
+          (hvis.append (.derefBox .base)) hal hwt.of_box
+          (Value.VmlLinked.of_box hlink_v)
+          (Value.VmlTyped.of_box hvml_v)
+          (by
+            intro Q k α_s α τ_s τ_f hread
+            exact hmut_v (Read.derefBox rfl rfl hread))
+          (by
+            intro k hk
+            exact hvalid (by simpa [Value.loanSet_box] using hk))
+          hr rfl hβ
+  | derefMutBorrow hv hP hr =>
+      subst_vars
+      obtain ⟨τ_wt, hty, hc, hwt_inner⟩ :=
+        WellTyped.mutBorrow_info hwt
+      exact
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ)
+          (by
+            simp [Value.toBC, BC.Value.mutBorrow.sizeOf_spec] at hsize ⊢
+            omega)
+          (hvis.append (.derefMutBorrow .base)) hal.2.2 hwt_inner
+          (Value.VmlLinked.of_mutBorrow hlink_v)
+          (Value.VmlTyped.of_mutBorrow hvml_v)
+          (by
+            intro Q k α_s α τ_s τ_f hread
+            exact hmut_v (Read.derefMutBorrow rfl rfl hread))
+          (by
+            intro k hk
+            exact hvalid (by
+              rw [Value.loanSet_mutBorrow]
+              exact Finset.mem_insert.mpr (Or.inr hk)))
+          hr rfl hβ
+  | @virtualMutLoan _ _ w α_s α τ_s τ_f _ _ hv hP hr =>
+      subst_vars
+      have hty := hvml_v (Read.base rfl rfl)
+      obtain ⟨σ, hto_w, hsub_w⟩ := hty
+      have hvalid_w : w.loanSet ⊆ Λ := by
+        intro k hk
+        exact hvalid (by
+          rw [Value.loanSet_virtualMutLoan]
+          exact hk)
+      have hlink_w : w.VmlLinked Γ :=
+        Value.VmlLinked.of_virtualMutLoan hlink_v
+      have hvml_w : w.VmlTyped Γ :=
+        Value.VmlTyped.of_virtualMutLoan hvml_v
+      have hmut_w : w.MutLoanLinked Γ := by
+        intro Q k γ_s γ σ_s σ_f hread
+        exact hmut_v (Read.virtualMutLoan rfl rfl hread)
+      obtain ⟨w', hsub, hto_f, hal_f, hwt_f, hlink_f, hvml_f,
+          hmut_f⟩ :=
+        BC.Subtype.retargetValue hwf.lftWf hsub_w hto_w hal.2.2.1
+          (WellTyped.of_virtualMutLoan hwt) hlink_w hvml_w hmut_w
+          hvalid_w hal.2.2.2.2
+      obtain ⟨Q', γ, τ'_p, v'_c, hread', hγ, hp, Λ', hcur⟩ :=
+        hsub.mutBorrowTarget hr
+      have hγ_live : BC.LftLive Γ γ :=
+        (Value.AllLive.read hal_f hread').1
+      have hγ_mem : γ ∈ Alpha := by
+        rcases hgroup.2.2 β hβ γ hγ with hdead | hmem
+        · exact (hwf.lftWf.not_live_of_dead hdead hγ_live).elim
+        · exact hmem
+      have hty' : HasType (Γ.killSet Alpha) v'_c τ'_p :=
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ ∪ w'.loanSet)
+          (by
+            rw [hto_f.toBC_eq]
+            simp [Value.toBC, BC.Value.mutLoan.sizeOf_spec] at hsize ⊢
+            omega)
+          (by
+            rw [hto_f.toBC_eq]
+            exact hvis.append (.mutLoan .base))
+          hal_f hwt_f hlink_f hvml_f hmut_f
+          Finset.subset_union_right
+          hread' rfl hγ_mem
+      obtain ⟨σ', hto', hsub'⟩ := hty'
+      have hσ' : σ' = v'_c.toBC := ToBC.det hto' (ToBC.total v'_c)
+      subst σ'
+      let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
+        BC.Ctx.Le.killSet Γ Alpha
+      exact ⟨v_c.toBC, ToBC.total v_c,
+        BC.Subtype.trans
+          (BC.Subtype.trans (hcur.toBC.mono hctx) hsub')
+          (hp.mono hctx)⟩
+  | bot hv hP hr =>
+      subst_vars
+      obtain ⟨hforget, hwt_inner⟩ := hwt.bot_payload
+      exact hforget.allLive_read_mutBorrow_hasType hal hwt_inner hwf.lftWf
+        (Value.VmlTyped.of_bot hvml_v) hr rfl hβ
+  | shrLoan hv hP hr =>
+      subst_vars
+      exact
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ)
+          (by
+            simp [Value.toBC, BC.Value.shrLoan.sizeOf_spec] at hsize ⊢
+            omega)
+          (hvis.append (.shrLoan .base)) hal.2
+          (WellTyped.of_shrLoan hwt)
+          (Value.VmlLinked.of_shrLoan hlink_v)
+          (Value.VmlTyped.of_shrLoan hvml_v)
+          (by
+            intro Q k α_s α τ_s τ_f hread
+            exact hmut_v (Read.shrLoan rfl rfl hread))
+          (by
+            intro k hk
+            exact hvalid (by
+              rw [Value.loanSet_shrLoan]
+              exact Finset.mem_insert.mpr (Or.inr hk)))
+          hr rfl hβ
+  | fieldFst hv hP hr =>
+      subst_vars
+      exact
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ)
+          (by
+            simp [Value.toBC, BC.Value.pair.sizeOf_spec] at hsize ⊢
+            omega)
+          (hvis.append (.fieldFst .base)) hal.1
+          (WellTyped.of_pair hwt).1
+          (Value.VmlLinked.of_pair_fst hlink_v)
+          (Value.VmlTyped.of_pair_fst hvml_v)
+          (by
+            intro Q k α_s α τ_s τ_f hread
+            exact hmut_v (Read.fieldFst rfl rfl hread))
+          (by
+            intro k hk
+            exact hvalid (by
+              rw [Value.loanSet_pair]
+              exact Finset.mem_union.mpr (Or.inl hk)))
+          hr rfl hβ
+  | fieldSnd hv hP hr =>
+      subst_vars
+      exact
+        BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
+          hgroup hwf hlink hvml_env hall hget (fuel - 1)
+          (Λ := Λ)
+          (by
+            simp [Value.toBC, BC.Value.pair.sizeOf_spec] at hsize ⊢
+            omega)
+          (hvis.append (.fieldSnd .base)) hal.2
+          (WellTyped.of_pair hwt).2
+          (Value.VmlLinked.of_pair_snd hlink_v)
+          (Value.VmlTyped.of_pair_snd hvml_v)
+          (by
+            intro Q k α_s α τ_s τ_f hread
+            exact hmut_v (Read.fieldSnd rfl rfl hread))
+          (by
+            intro k hk
+            exact hvalid (by
+              rw [Value.loanSet_pair]
+              exact Finset.mem_union.mpr (Or.inr hk)))
+          hr rfl hβ
+termination_by fuel
+decreasing_by
+  repeat' omega
+
+theorem Env.SimInvariant.ending_mutBorrow_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.mutBorrow ℓ β τ_p v_c))
+    (hβ : β ∈ Alpha) :
+    HasType (Γ.killSet Alpha) v_c τ_p := by
+  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
+  change Env.WellFormed Γ Ω at hwf
+  change Env.VmlLinked Γ Ω at hlink
+  change Env.VmlTyped Γ Ω at hvml
+  cases hread with
+  | @base root hlook hr =>
+      obtain ⟨p, hp, hroot⟩ := Option.map_eq_some_iff.mp hlook
+      obtain ⟨b, root'⟩ := p
+      change root' = root at hroot
+      subst root'
+      have hget : Ω.bindings[π.pos]? = some (b, root) := hp
+      have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
+        EnvRead.base hlook (Read.base rfl rfl)
+      have hal_root : Value.AllLive Γ root :=
+        hwf.allLive (b, root) (List.mem_of_getElem? hp)
+      have hwt_root : WellTyped Γ root :=
+        hwf.bindingsWt (b, root) (List.mem_of_getElem? hp)
+      have hlink_root : root.VmlLinked Γ := by
+        intro P α_s α w τ_s τ_f hinner
+        exact hlink (hrootRead.append hinner)
+      have hvml_root : root.VmlTyped Γ :=
+        Env.VmlTyped.value_of_envRead hvml hrootRead
+      have hmut_root : root.MutLoanLinked Γ :=
+        hwf.mutLoanLinked_of_envRead hrootRead
+      cases b with
+      | mk binder ty =>
+        cases binder with
+        | named x =>
+            exact
+              BC.AllEndable.named_read_mutBorrow_hasType_aux
+                hgroup hwf hlink hvml hall hget
+                (sizeOf root.toBC + 1)
+                (Λ := Ω.loanSet)
+                (Nat.lt_succ_self _)
+                BCVisibleRead.base hal_root hwt_root hlink_root hvml_root
+                hmut_root hrootRead.loanSet_subset hr rfl hβ
+        | anon =>
+            have hforget : Forgettable Γ none root :=
+              hanon (List.mem_of_getElem? hp) rfl
+            exact hforget.allLive_read_mutBorrow_hasType hal_root hwt_root
+              hwf.lftWf hvml_root hr rfl hβ
 
 theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     {α_s α β : Lifetime} {τ_s τ_f τ_p τ_c : BC.Value}
@@ -1444,7 +1905,8 @@ theorem Env.EndingInvariant.retargetFutureShared
     factorSharedSubtype hwf.lftWf.2 hv_s
   have hτ_m : BCValueFieldsLive Γ τ_m :=
     hfields_m (hto.fieldsLive hfields)
-  obtain ⟨v', hsub, hto_m, hfields', hlink_s, hmut_s⟩ :=
+  obtain ⟨v', hsub, hto_m, hfields', hwt_s, hlink_s, hvml_s,
+      hmut_s⟩ :=
     BC.Subtype.retargetValueCore hwf.lftWf
       heq.toSubtype hto hfields hwt_v
       hlink_v hvml_v hmut_v hread.loanSet_subset hτ_m

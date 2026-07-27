@@ -9,6 +9,30 @@ theorem BC.Forgettable.mutBorrow_promise
     BC.Subtype (Γ.kill α) τ_c τ_p := by
   cases h <;> simp_all
 
+theorem BC.Forgettable.mutLoan_inv
+    {Γ : BC.LftCtx} {track : Option Lifetime}
+    {α : Lifetime} {τ : BC.Value}
+    (h : BC.Forgettable Γ track (.mutLoan α τ)) :
+    (track = none ∧ BC.Forgettable Γ none τ ∧ BC.LftDead Γ α) ∨
+    ∃ δ, track = some δ ∧ BC.Forgettable Γ (some δ) τ := by
+  cases h with
+  | box heq hinner => simp at heq
+  | pair heq h₀ h₁ => simp at heq
+  | lit heq => simp at heq
+  | mutBorrow heq hsub hinner => simp at heq
+  | shrBorrow heq => simp at heq
+  | mutLoanOuter heq hinner hdead =>
+      injection heq
+      subst_vars
+      exact Or.inl ⟨rfl, hinner, hdead⟩
+  | mutLoanInner heq hinner =>
+      injection heq
+      subst_vars
+      exact Or.inr ⟨_, rfl, hinner⟩
+  | shrLoanOuter heq hinner hdead => simp at heq
+  | shrLoanInner heq hinner => simp at heq
+  | bot heq => simp at heq
+
 def Value.pendingCount (Alpha : Finset Lifetime) : Value → Nat
   | .lit _ => 0
   | .pair v₀ v₁ => v₀.pendingCount Alpha + v₁.pendingCount Alpha

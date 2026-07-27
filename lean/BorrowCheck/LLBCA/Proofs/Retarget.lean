@@ -146,7 +146,9 @@ structure Value.CoreRetargetResult (Γ : LftCtx) (Λ : Finset LoanId)
   sub : Subtype Γ Λ source target
   toBC : ToBC target targetTy
   fieldsLive : target.FieldsLive Γ
+  wellTyped : WellTyped Γ target
   vmlLinked : target.VmlLinked Γ
+  vmlTyped : target.VmlTyped Γ
   mutLoanLinked : target.MutLoanLinked Γ
 
 def Value.CoreRetargets (Γ : LftCtx) (Λ : Finset LoanId)
@@ -155,7 +157,9 @@ def Value.CoreRetargets (Γ : LftCtx) (Λ : Finset LoanId)
     Subtype Γ Λ source target ∧
     ToBC target targetTy ∧
     target.FieldsLive Γ ∧
+    WellTyped Γ target ∧
     target.VmlLinked Γ ∧
+    target.VmlTyped Γ ∧
     target.MutLoanLinked Γ
 
 def Value.RetargetResult.toCore {Γ : LftCtx} {Λ : Finset LoanId}
@@ -166,14 +170,17 @@ def Value.RetargetResult.toCore {Γ : LftCtx} {Λ : Finset LoanId}
   sub := h.sub
   toBC := h.toBC
   fieldsLive := h.allLive.fieldsLive
+  wellTyped := h.wellTyped
   vmlLinked := h.vmlLinked
+  vmlTyped := h.vmlTyped
   mutLoanLinked := h.mutLoanLinked
 
 theorem Value.CoreRetargetResult.toCoreRetargets {Γ : LftCtx}
     {Λ : Finset LoanId} {source : Value} {targetTy : BC.Value}
     (h : Value.CoreRetargetResult Γ Λ source targetTy) :
     Value.CoreRetargets Γ Λ source targetTy :=
-  ⟨h.target, h.sub, h.toBC, h.fieldsLive, h.vmlLinked, h.mutLoanLinked⟩
+  ⟨h.target, h.sub, h.toBC, h.fieldsLive, h.wellTyped,
+    h.vmlLinked, h.vmlTyped, h.mutLoanLinked⟩
 
 theorem Value.VmlLinked.mono {Γ Δ : LftCtx} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : v.VmlLinked Γ) :

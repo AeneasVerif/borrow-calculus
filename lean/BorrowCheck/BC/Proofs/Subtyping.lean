@@ -2129,6 +2129,149 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
   exact (key (sizeOf v₀ + sizeOf v₁ + sizeOf v₂ + 1)).1
     h₀ h₁ (Nat.lt_succ_self _)
 
+theorem Subtype.forgettable_left {Γ : LftCtx}
+    {track : Option Lifetime} {a b : Value}
+    (h : Subtype Γ a b) (hb : Forgettable Γ track b) :
+    Forgettable Γ track a := by
+  have key : ∀ n, ∀ {track : Option Lifetime} {a b : Value},
+      Subtype Γ a b → Forgettable Γ track b →
+      sizeOf a + sizeOf b < n → Forgettable Γ track a := by
+    intro n
+    induction n with
+    | zero => intro track a b h hb hsize; omega
+    | succ n ih =>
+      intro track a b h hb hsize
+      cases h with
+      | refl he =>
+          subst he
+          exact hb
+      | @mutBorrow _ _ _ α₀ β τ_p τ'_p τ_c τ'_c
+          ha hb' hle hp hc =>
+          subst ha
+          subst hb'
+          cases hb with
+          | mutBorrow hb' hpc hcurrent =>
+              injection hb'
+              subst_vars
+              have hc' := hc.mono (Ctx.Le.kill_self Γ α₀)
+              have hpc' := hpc.mono (Ctx.Le.kill_le hle)
+              have hp' := hp.mono (Ctx.Le.kill_self Γ α₀)
+              have hcp := Subtype.trans (Subtype.trans hc' hpc') hp'
+              exact .mutBorrow rfl hcp
+                ((ih hc hcurrent (by simp_all; omega)).track_mono hle)
+          | _ => simp_all
+      | shrBorrow ha hb' hle hshared =>
+          subst ha
+          subst hb'
+          cases hb with
+          | shrBorrow hb' =>
+              injection hb'
+              exact .shrBorrow rfl
+          | _ => simp_all
+      | mutLoan ha hb' hle hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | mutLoanOuter hb' hforget hdead =>
+              injection hb'
+              subst_vars
+              exact .mutLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega))
+                (LftDead.leDead hdead hle)
+          | mutLoanInner hb' hforget =>
+              injection hb'
+              subst_vars
+              exact .mutLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | shrLoan ha hb' hle hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | shrLoanOuter hb' hforget hdead =>
+              injection hb'
+              subst_vars
+              exact .shrLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega))
+                (LftDead.leDead hdead hle)
+          | shrLoanInner hb' hforget =>
+              injection hb'
+              subst_vars
+              exact .shrLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | box ha hb' hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | box hb' hforget =>
+              injection hb'
+              subst_vars
+              exact .box rfl (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | pair ha hb' hleft hright =>
+          subst ha
+          subst hb'
+          cases hb with
+          | pair hb' hleft' hright' =>
+              injection hb'
+              subst_vars
+              exact .pair rfl
+                (ih hleft hleft' (by simp_all; omega))
+                (ih hright hright' (by simp_all; omega))
+          | _ => simp_all
+      | bot ha hb' hforget' _ =>
+          subst ha
+          subst hb'
+          exact hforget'.of_none
+      | mutLoanDeadLeft ha hb' hdead hinner =>
+          subst ha
+          subst hb'
+          cases track with
+          | none =>
+              exact .mutLoanOuter rfl
+                (ih hinner hb (by simp_all; omega)) hdead
+          | some δ =>
+              exact .mutLoanInner rfl
+                (ih hinner hb (by simp_all; omega))
+      | shrLoanDeadLeft ha hb' hdead hinner =>
+          subst ha
+          subst hb'
+          cases track with
+          | none =>
+              exact .shrLoanOuter rfl
+                (ih hinner hb (by simp_all; omega)) hdead
+          | some δ =>
+              exact .shrLoanInner rfl
+                (ih hinner hb (by simp_all; omega))
+      | mutLoanRight ha hb' hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | mutLoanOuter hb' hforget _ =>
+              injection hb'
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | mutLoanInner hb' hforget =>
+              injection hb'
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | _ => simp_all
+      | shrLoanRight ha hb' hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | shrLoanOuter hb' hforget _ =>
+              injection hb'
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | shrLoanInner hb' hforget =>
+              injection hb'
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | _ => simp_all
+  exact key (sizeOf a + sizeOf b + 1) h hb (Nat.lt_succ_self _)
+
 /-
   suffices key : ∀ m : Nat,
       (∀ {Γ : LftCtx} {a b c : Value}, Subtype Γ a b → Subtype Γ b c →
