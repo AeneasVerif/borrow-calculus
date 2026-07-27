@@ -790,10 +790,10 @@ theorem relatedMutb.transport {Γ : LftCtx}
     {τ_s τ'_s τ_f τ'_f τ_p τ'_p τ_c τ'_c : BC.Value}
     (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c)
     (hα : BC.LftLe Γ α α')
-    (heq : EqSharedSubtype (Γ.kill α_s) τ_s τ'_s)
-    (htarget : BC.Subtype (Γ.kill α') τ'_s τ'_f)
-    (_hfuture : BC.Subtype (Γ.kill α') τ_f τ'_f)
-    (hshared : BC.SharedSubtype (Γ.kill α') τ'_s τ'_f)
+    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (_hfuture : BC.Subtype Γ τ_f τ'_f)
+    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
     (hβ : BC.LftGe Γ β β')
     (hp : BC.Subtype Γ τ'_p τ_p)
     (hc : τ'_c.shape = τ_c.shape)
@@ -802,7 +802,8 @@ theorem relatedMutb.transport {Γ : LftCtx}
   have hp' : BC.Subtype (Γ.kill α_s) τ'_p τ_p :=
     hp.mono (BC.Ctx.Le.kill_self Γ α_s)
   have hpromise : BC.Subtype (Γ.kill α_s) τ'_p τ'_s :=
-    BC.Subtype.trans (BC.Subtype.trans hp' hrel.1) heq.toSubtype
+    BC.Subtype.trans (BC.Subtype.trans hp' hrel.1)
+      (heq.toSubtype.mono (BC.Ctx.Le.kill_self Γ α_s))
   have hcur : BC.Compat τ'_c τ_c := BC.Compat_iff_shape.mpr hc
   have hcompat : BC.Compat τ'_c τ'_p :=
     BC.Compat.trans hcur
@@ -1730,8 +1731,8 @@ theorem sharedWrite_mutLoan_origin {Γ : LftCtx} {Ω : Env}
     ∃ (Q₀ : BC.PathElems) (γ : Lifetime) (σ_s σ_f : BC.Value),
       EnvRead Ω ⟨i, Pi ++ Q₀⟩ (.mutLoan k β_s γ σ_s σ_f) ∧
       BC.LftLe Γ γ β ∧
-      EqSharedSubtype (Γ.kill β_s) σ_s τ_s ∧
-      BC.Subtype (Γ.kill β) σ_f τ_f) := by
+      EqSharedSubtype Γ σ_s τ_s ∧
+      BC.Subtype Γ σ_f τ_f) := by
   obtain ⟨j, R⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -2009,8 +2010,8 @@ inductive MutLoanTargetResult (Γ : LftCtx) (Ω : Env)
   | intro : ∀ (ρ' : BC.Path) (β : Lifetime) (τ'_s τ'_f : BC.Value),
       EnvRead Ω ρ' (.mutLoan k α_s β τ'_s τ'_f) →
       BC.LftLe Γ α β →
-      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
-      BC.Subtype (Γ.kill β) τ_f τ'_f →
+      EqSharedSubtype Γ τ_s τ'_s →
+      BC.Subtype Γ τ_f τ'_f →
       ((ρ' = ρ ∧ BC.Path.Disjoint ⟨i, Pi⟩ ρ) ∨
         (BC.Path.IsPrefix ⟨i, Pi⟩ ρ ∧
           BC.Path.IsPrefix ⟨i, Pi⟩ ρ')) →
@@ -2306,9 +2307,9 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 injection hsrc
                 subst_vars
                 have hrev := heq.toSharedSubtypeRev
-                have hrev' := hrev.mono (BC.Ctx.Le.kill_le hobs)
                 exact .mutLoan rfl rfl hobs
-                  (BC.SharedSubtype.trans hrev' hshared)
+                  (BC.SharedSubtype.trans
+                    (hrev.mono (BC.Ctx.Le.kill_self Γ _)) hshared)
             | bot hτ hto hcompat =>
                 rw [hτ]
                 exact botSubtype hto hcompat
@@ -2317,9 +2318,8 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 injection hsrc
                 subst_vars
                 have hrev := heq.toSharedSubtypeRev
-                have hrev' := hrev.mono (BC.Ctx.Le.kill_dead hdead)
                 exact .mutLoanDeadLeft rfl hdead
-                  (BC.SharedSubtype.trans hrev' hshared)
+                  (BC.SharedSubtype.trans hrev hshared)
             | mutLoanRight hτ hinner =>
                 exact .mutLoanRight hτ
                   (recT hinner
@@ -2339,9 +2339,9 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 injection hsrc
                 subst_vars
                 have hrev := heq.toSharedSubtypeRev
-                have hrev' := hrev.mono (BC.Ctx.Le.kill_le hobs)
                 exact .virtualMutLoan rfl rfl hobs
-                  (BC.SharedSubtype.trans hrev' hold)
+                  (BC.SharedSubtype.trans
+                    (hrev.mono (BC.Ctx.Le.kill_self Γ _)) hold)
             | bot hτ hto hcompat =>
                 rw [hτ]
                 exact botSubtype hto hcompat
@@ -2356,9 +2356,8 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 injection hsrc
                 subst_vars
                 have hrev := heq.toSharedSubtypeRev
-                have hrev' := hrev.mono (BC.Ctx.Le.kill_dead hdead)
                 exact .virtualMutLoanDeadLeft rfl hdead
-                  (BC.SharedSubtype.trans hrev' hold)
+                  (BC.SharedSubtype.trans hrev hold)
             | mutLoanRight hτ hold =>
                 exact .mutLoanRight hτ
                   (recT hold
@@ -2918,8 +2917,8 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
             have hlive : BC.LftLive Γ β :=
               (hall'.of_envRead hread_b).1
             have hcontracts :
-                BC.Subtype (Γ.kill α') τ'_s τ'_f ∧
-                BC.SharedSubtype (Γ.kill α') τ'_s τ'_f := by
+                BC.Subtype Γ τ'_s τ'_f ∧
+                BC.SharedSubtype Γ τ'_s τ'_f := by
               rcases hreloc_l with
                 ⟨hρ_eq, hl_disjoint⟩ |
                 ⟨hl_old_below, hl_new_below⟩

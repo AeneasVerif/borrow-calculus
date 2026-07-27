@@ -210,10 +210,10 @@ theorem forgettable_moveable {Γ : LftCtx} {τ : BC.Value}
       | lit hv => subst hv; rfl
       | mutBorrow hv _ _ => subst hv; rfl
       | shrBorrow hv => subst hv; rfl
-      | mutLoan hv hdead _ =>
+      | mutLoanOuter hv _ hdead =>
           subst hv
           exact absurd hal.1 (lftDead_not_live hwf hdead)
-      | shrLoan hv hdead _ =>
+      | shrLoanOuter hv _ hdead =>
           subst hv
           exact absurd hal.1 (lftDead_not_live hwf hdead)
       | bot hv => subst hv; rfl

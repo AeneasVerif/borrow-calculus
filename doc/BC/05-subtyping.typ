@@ -236,7 +236,7 @@ p1 = &**p0;
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau <= tau'$,
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -272,7 +272,7 @@ p1 = &**p0;
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau <= tau'$,
+      $Gamma tack.r tau <= tau'$,
       $Gamma tack.r tau <= #tmutl($alpha$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -306,9 +306,10 @@ promised types, etc.).
 The forgettable judgement $#jforget($Gamma$, $alpha^?$, $tau$)$ records the
 optional lifetime of the most recent mutable borrow entered since the
 derivation began. We write $emptyset$ when no mutable borrow has been entered.
-We write $Gamma without alpha^?$ for killing the optional lifetime: it is a
-no-op for $emptyset$ and is
-$(Gamma without {alpha}) union {#ldead($alpha$)}$ for $alpha$.
+Consequently, loans encountered with $emptyset$ are outer loans, while loans
+encountered with $alpha$ are behind a mutable borrow. A forgettable type has no
+live outer loan. At every mutable borrow, recursively, its current type must be
+a subtype of its promised type at the moment the borrow's lifetime ends.
 Subtyping and forgettability are mutually recursive.
 
 // TODO: define Forgettable-Adt.
@@ -356,19 +357,29 @@ Subtyping and forgettability are mutually recursive.
         $#tshrb($beta$, $tau$)$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-MutableLoan],
-      $(Gamma without alpha^?) tack.r #ldead($beta$)
-        quad #jforget($(Gamma without {beta}) union {#ldead($beta$)}$,
-          $alpha^?$, $tau$)$,
-      $#jforget($Gamma$, $alpha^?$,
+      name: [Forgettable-MutableLoan-Outer],
+      $#jforget($Gamma$, $emptyset$, $tau$)
+        quad Gamma tack.r #ldead($beta$)$,
+      $#jforget($Gamma$, $emptyset$,
         $#tmutl($beta$, $tau$)$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-SharedLoan],
-      $(Gamma without alpha^?) tack.r #ldead($beta$)
-        quad #jforget($(Gamma without {beta}) union {#ldead($beta$)}$,
-          $alpha^?$, $tau$)$,
-      $#jforget($Gamma$, $alpha^?$,
+      name: [Forgettable-MutableLoan-Inner],
+      $#jforget($Gamma$, $alpha$, $tau$)$,
+      $#jforget($Gamma$, $alpha$,
+        $#tmutl($beta$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-SharedLoan-Outer],
+      $#jforget($Gamma$, $emptyset$, $tau$)
+        quad Gamma tack.r #ldead($beta$)$,
+      $#jforget($Gamma$, $emptyset$,
+        $#tshrl($beta$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-SharedLoan-Inner],
+      $#jforget($Gamma$, $alpha$, $tau$)$,
+      $#jforget($Gamma$, $alpha$,
         $#tshrl($beta$, $tau$)$)$,
     ) $,
     $ #nrule(

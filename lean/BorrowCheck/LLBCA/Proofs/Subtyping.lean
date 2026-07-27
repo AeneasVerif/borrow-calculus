@@ -13,6 +13,7 @@ theorem EqSharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : BC.Value}
   | mutBorrow he0 he1 _ ih => exact .mutBorrow he0 he1 ih
   | mutLoan he0 he1 _ ih => exact .mutLoan he0 he1 ih
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 (hΓΔ.lftLe hle) ih
+  | shrLoanRight he0 he1 _ ih => exact .shrLoanRight he0 he1 ih
   | box he0 he1 _ ih => exact .box he0 he1 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he0 he1 ih₁ ih₂
   | bot he0 he1 _ ih => exact .bot he0 he1 ih
@@ -45,13 +46,12 @@ theorem Subtype.mono {Γ Δ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       exact .shrBorrow hv hv' (hΓΔ.lftLe hle) (hs.mono hΓΔ)
   | mutLoan hv hv' hle heq htarget hfuture =>
       exact .mutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono (hΓΔ.kill _)) (htarget.mono (hΓΔ.kill _))
-        (hfuture.mono (hΓΔ.kill _))
+        (heq.mono hΓΔ) (htarget.mono hΓΔ) (hfuture.mono hΓΔ)
   | virtualMutLoan hv hv' hle heq htarget hshared hfuture _ hty ih =>
       exact .virtualMutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono (hΓΔ.kill _)) (htarget.mono (hΓΔ.kill _))
-        (hshared.mono (hΓΔ.kill _)) (hfuture.mono (hΓΔ.kill _))
-        ih (hty.mono (hΓΔ.kill _))
+        (heq.mono hΓΔ) (htarget.mono hΓΔ)
+        (hshared.mono hΓΔ) (hfuture.mono hΓΔ)
+        ih (hty.mono hΓΔ)
   | shrLoan hv hv' hle _ ih =>
       exact .shrLoan hv hv' (hΓΔ.lftLe hle) ih
   | box hv hv' _ ih => exact .box hv hv' ih
@@ -63,8 +63,7 @@ theorem Subtype.mono {Γ Δ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       exact .botBotValue hv hv' hc ih (hforget.mono hΓΔ) hto hcompat
   | mutLoanRight hv hv' hle hreg hshared _ hty ih =>
       exact .mutLoanRight hv hv' (hΓΔ.lftLe hle)
-        (hreg.mono (hΓΔ.kill _)) (hshared.mono (hΓΔ.kill _))
-        ih (hty.mono (hΓΔ.kill _))
+        (hreg.mono hΓΔ) (hshared.mono hΓΔ) ih (hty.mono hΓΔ)
   | shrLoanRight hv hv' hfresh _ ih =>
       exact .shrLoanRight hv hv' hfresh ih
 
@@ -80,6 +79,9 @@ theorem EqSharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | shrLoan he0 he1 _ _ ih =>
       exact BC.Compat.trans (BC.Compat.shrLoan he0 ih)
         (BC.Compat.symm (BC.Compat.shrLoan he1 BC.Compat.refl))
+  | shrLoanRight he0 he1 _ ih =>
+      subst he0; subst he1
+      exact BC.Compat.symm (BC.Compat.shrLoan rfl (BC.Compat.symm ih))
   | box he0 he1 _ ih => exact BC.Compat.box he0 he1 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact BC.Compat.pair he0 he1 ih₁ ih₂
   | bot he0 he1 _ ih =>
@@ -94,9 +96,9 @@ theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | mutBorrow he0 he1 _ ih =>
       exact .mutBorrow he0 he1 (BC.LftLe.refl rfl) (.refl rfl) ih
   | mutLoan he0 he1 _ ih =>
-      exact .mutLoan he0 he1 (BC.LftLe.refl rfl)
-        (ih.mono (BC.Ctx.Le.kill_self Γ _))
+      exact .mutLoan he0 he1 (BC.LftLe.refl rfl) ih
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 hle ih
+  | shrLoanRight he0 he1 _ ih => exact .shrLoanRight he0 he1 ih
   | box he0 he1 _ ih => exact .box he0 he1 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he0 he1 ih₁ ih₂
   | bot he0 he1 hinner _ =>
@@ -115,6 +117,7 @@ theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
       exact .mutLoan he1 he0 (BC.LftLe.refl rfl)
         (ih.mono (BC.Ctx.Le.kill_self Γ _))
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he1 he0 hle ih
+  | shrLoanRight he0 he1 _ ih => exact .shrLoanLeft he1 he0 ih
   | box he0 he1 _ ih => exact .box he1 he0 ih
   | pair he0 he1 _ _ ih₁ ih₂ => exact .pair he1 he0 ih₁ ih₂
   | bot he0 he1 hinner _ =>
@@ -125,68 +128,196 @@ theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
 theorem EqSharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : BC.Value}
     (h₀ : EqSharedSubtype Γ v₀ v₁) (h₁ : EqSharedSubtype Γ v₁ v₂) :
     EqSharedSubtype Γ v₀ v₂ := by
-  induction h₀ generalizing v₂ with
-  | refl he => subst he; exact h₁
+  induction h₁ generalizing v₀ with
+  | refl he => subst he; exact h₀
   | mutBorrow he0 he1 hcur ih =>
-      subst he0
-      subst he1
-      cases h₁ with
-      | refl he => subst he; exact .mutBorrow rfl rfl hcur
-      | mutBorrow he0 _ hnext =>
-          injection he0
+      subst he0; subst he1
+      cases h₀ with
+      | mutBorrow _ he1 hprev =>
+          injection he1
           subst_vars
-          exact .mutBorrow rfl rfl (ih hnext)
+          exact .mutBorrow rfl rfl (ih hprev)
+      | refl he => subst he; exact .mutBorrow rfl rfl hcur
       | _ => simp_all
   | mutLoan he0 he1 hinner ih =>
-      subst he0
-      subst he1
-      cases h₁ with
-      | refl he => subst he; exact .mutLoan rfl rfl hinner
-      | mutLoan he0 _ hnext =>
-          injection he0
+      subst he0; subst he1
+      cases h₀ with
+      | mutLoan _ he1 hprev =>
+          injection he1
           subst_vars
-          exact .mutLoan rfl rfl (ih hnext)
+          exact .mutLoan rfl rfl (ih hprev)
+      | refl he => subst he; exact .mutLoan rfl rfl hinner
       | _ => simp_all
   | shrLoan he0 he1 hle hinner ih =>
-      subst he0
-      subst he1
-      cases h₁ with
+      subst he0; subst he1
+      cases h₀ with
+      | shrLoan _ he1 hle' hprev =>
+          injection he1
+          subst_vars
+          exact .shrLoan rfl rfl (BC.LftLe.trans hle' hle) (ih hprev)
+      | shrLoanRight _ he1 hprev =>
+          injection he1
+          subst_vars
+          exact .shrLoanRight rfl rfl (ih hprev)
       | refl he => subst he; exact .shrLoan rfl rfl hle hinner
-      | shrLoan he0 _ hle' hnext =>
-          injection he0
-          subst_vars
-          exact .shrLoan rfl rfl (BC.LftLe.trans hle hle') (ih hnext)
       | _ => simp_all
+  | shrLoanRight he0 he1 hinner ih =>
+      subst he0; subst he1
+      exact .shrLoanRight rfl rfl (ih h₀)
   | box he0 he1 hinner ih =>
-      subst he0
-      subst he1
-      cases h₁ with
-      | refl he => subst he; exact .box rfl rfl hinner
-      | box he0 _ hnext =>
-          injection he0
+      subst he0; subst he1
+      cases h₀ with
+      | box _ he1 hprev =>
+          injection he1
           subst_vars
-          exact .box rfl rfl (ih hnext)
+          exact .box rfl rfl (ih hprev)
+      | refl he => subst he; exact .box rfl rfl hinner
       | _ => simp_all
   | pair he0 he1 hleft hright ih₁ ih₂ =>
-      subst he0
-      subst he1
-      cases h₁ with
-      | refl he => subst he; exact .pair rfl rfl hleft hright
-      | pair he0 _ hleft' hright' =>
-          injection he0
+      subst he0; subst he1
+      cases h₀ with
+      | pair _ he1 hleft' hright' =>
+          injection he1
           subst_vars
           exact .pair rfl rfl (ih₁ hleft') (ih₂ hright')
+      | refl he => subst he; exact .pair rfl rfl hleft hright
       | _ => simp_all
   | bot he0 he1 hinner ih =>
-      subst he0
-      subst he1
-      cases h₁ with
-      | refl he => subst he; exact .bot rfl rfl hinner
-      | bot he0 _ hnext =>
-          injection he0
+      subst he0; subst he1
+      cases h₀ with
+      | bot _ he1 hprev =>
+          injection he1
           subst_vars
-          exact .bot rfl rfl (ih hnext)
+          exact .bot rfl rfl (ih hprev)
+      | refl he => subst he; exact .bot rfl rfl hinner
       | _ => simp_all
+
+/-- A regular subtype step factors through an almost-equal evolution of its
+exposed shared loans, followed by both regular and shared subtyping. -/
+theorem factorSharedSubtype {Γ : LftCtx} {τ τ' : BC.Value}
+    (h : BC.Subtype Γ τ τ') :
+    ∃ τ_s,
+      EqSharedSubtype Γ τ τ_s ∧
+      BC.Subtype Γ τ_s τ' ∧
+      BC.SharedSubtype Γ τ_s τ' ∧
+      (BC.Value.AllLive Γ τ → BC.Value.AllLive Γ τ' →
+        BC.Value.AllLive Γ τ_s) := by
+  have key : ∀ n, ∀ {Γ : LftCtx} {τ τ' : BC.Value},
+      BC.Subtype Γ τ τ' → sizeOf τ + sizeOf τ' < n →
+      ∃ τ_s,
+        EqSharedSubtype Γ τ τ_s ∧
+        BC.Subtype Γ τ_s τ' ∧
+        BC.SharedSubtype Γ τ_s τ' ∧
+        (BC.Value.AllLive Γ τ → BC.Value.AllLive Γ τ' →
+          BC.Value.AllLive Γ τ_s) := by
+    intro n
+    induction n with
+    | zero => intro _ _ hsize; omega
+    | succ n ih =>
+        intro Γ τ τ' h hsize
+        cases h with
+        | refl he =>
+            subst he
+            exact ⟨_, .refl rfl, .refl rfl, .refl rfl, fun hal _ => hal⟩
+        | mutBorrow he0 he1 hle hp hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_c, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.mutBorrow _ _ τ_c, .mutBorrow rfl rfl heq,
+              .mutBorrow rfl rfl hle hp hreg,
+              .mutBorrow rfl rfl hle (BC.Compat.symm hp.toCompat) hshared,
+              fun hal₀ hal₁ => ⟨hal₀.1, hal₀.2.1, hal hal₀.2.2 hal₁.2.2⟩⟩
+        | shrBorrow he0 he1 hle hshared =>
+            subst he0; subst he1
+            exact ⟨_, .refl rfl, .shrBorrow rfl rfl hle hshared,
+              .shrBorrow rfl rfl hle hshared, fun hal _ => hal⟩
+        | mutLoan he0 he1 hle hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.mutLoan _ τ_s, .mutLoan rfl rfl heq,
+              .mutLoan rfl rfl hle hreg,
+              .mutLoan rfl rfl hle
+                (hshared.mono (BC.Ctx.Le.kill_self Γ _)),
+              fun hal₀ hal₁ => ⟨hal₀.1, hal hal₀.2 hal₁.2⟩⟩
+        | shrLoan he0 he1 hle hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.shrLoan _ τ_s, .shrLoan rfl rfl hle heq,
+              .shrLoan rfl rfl (BC.LftLe.refl rfl) hreg,
+              .shrLoan rfl rfl (BC.LftLe.refl rfl) hshared,
+              fun hal₀ hal₁ => ⟨hal₁.1, hal hal₀.2 hal₁.2⟩⟩
+        | box he0 he1 hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.box τ_s, .box rfl rfl heq, .box rfl rfl hreg,
+              .box rfl rfl hshared, fun hal₀ hal₁ => hal hal₀ hal₁⟩
+        | pair he0 he1 hinner₁ hinner₂ =>
+            subst he0; subst he1
+            obtain ⟨τ_s₁, heq₁, hreg₁, hshared₁, hal₁⟩ :=
+              ih hinner₁ (by simp_all; omega)
+            obtain ⟨τ_s₂, heq₂, hreg₂, hshared₂, hal₂⟩ :=
+              ih hinner₂ (by simp_all; omega)
+            exact ⟨.pair τ_s₁ τ_s₂, .pair rfl rfl heq₁ heq₂,
+              .pair rfl rfl hreg₁ hreg₂,
+              .pair rfl rfl hshared₁ hshared₂,
+              fun hal₀ hal' =>
+                ⟨hal₁ hal₀.1 hal'.1, hal₂ hal₀.2 hal'.2⟩⟩
+        | bot he0 he1 hforget hcompat =>
+            subst he0; subst he1
+            exact ⟨_, .refl rfl, .bot rfl rfl hforget hcompat,
+              .bot rfl rfl (BC.Compat.symm hcompat), fun hal _ => hal⟩
+        | mutLoanDeadLeft he0 he1 hdead hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.mutLoan _ τ_s, .mutLoan rfl rfl heq,
+              .mutLoanDeadLeft rfl rfl hdead hreg,
+              .mutLoanDeadLeft rfl rfl hdead hshared,
+              fun hal₀ hal₁ => ⟨hal₀.1, hal hal₀.2 hal₁⟩⟩
+        | shrLoanDeadLeft he0 he1 hdead hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.shrLoan _ τ_s,
+              .shrLoan rfl rfl (BC.LftLe.refl rfl) heq,
+              .shrLoanDeadLeft rfl rfl hdead hreg,
+              .shrLoanLeft rfl rfl hshared,
+              fun hal₀ hal₁ => ⟨hal₀.1, hal hal₀.2 hal₁⟩⟩
+        | mutLoanRight he0 he1 hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨τ_s, heq, .mutLoanRight rfl rfl hreg,
+              .mutLoanRight rfl rfl
+                (hshared.mono (BC.Ctx.Le.kill_self Γ _)),
+              fun hal₀ hal₁ => hal hal₀ hal₁.2⟩
+        | shrLoanRight he0 he1 hinner =>
+            subst he0; subst he1
+            obtain ⟨τ_s, heq, hreg, hshared, hal⟩ :=
+              ih hinner (by simp_all; omega)
+            exact ⟨.shrLoan _ τ_s, .shrLoanRight rfl rfl heq,
+              .shrLoan rfl rfl (BC.LftLe.refl rfl) hreg,
+              .shrLoan rfl rfl (BC.LftLe.refl rfl) hshared,
+              fun hal₀ hal₁ => ⟨hal₁.1, hal hal₀ hal₁.2⟩⟩
+  exact key (sizeOf τ + sizeOf τ' + 1) h (Nat.lt_succ_self _)
+
+/-- Retarget a mutable loan's stored shared observation together with an
+evolution of its future type. -/
+theorem retargetSharedFuture {Γ : LftCtx}
+    {τ_s τ_f τ'_f : BC.Value}
+    (hfuture : BC.Subtype Γ τ_f τ'_f)
+    (hreg : BC.Subtype Γ τ_s τ_f)
+    (_hshared : BC.SharedSubtype Γ τ_s τ_f) :
+    ∃ τ'_s,
+      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ'_s τ'_f ∧
+      BC.SharedSubtype Γ τ'_s τ'_f ∧
+      (BC.Value.AllLive Γ τ_s → BC.Value.AllLive Γ τ'_f →
+        BC.Value.AllLive Γ τ'_s) := by
+  exact factorSharedSubtype (BC.Subtype.trans hreg hfuture)
 
 /-- Value subtyping never removes a concrete loan identifier. -/
 theorem Subtype.loans_subset {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
@@ -275,13 +406,11 @@ theorem Subtype.toBC {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
         (BC.Compat.symm (BC.Compat.bot rfl hc))
   | @mutLoanRight Λ v v' v_inner v'_inner α_s α τ_s τ_f
       hv hv' hle hreg hshared hs0 hty ih =>
-      have ih' : BC.Subtype (Γ.kill α) _ _ :=
-        BC.Subtype.mono (BC.Ctx.Le.kill_self Γ α) ih
       subst hv; subst hv'
       obtain ⟨τ_v, hto, hs⟩ := hty
       have hto_eq := hto.toBC_eq
       subst τ_v
-      exact BC.Subtype.mutLoanRight rfl rfl (BC.Subtype.trans ih' hs)
+      exact BC.Subtype.mutLoanRight rfl rfl (BC.Subtype.trans ih hs)
   | shrLoanRight hv hv' _ _ ih =>
       subst hv; subst hv'
       exact BC.Subtype.shrLoanRight rfl rfl ih
@@ -636,8 +765,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
           exact Subtype.mutLoan h00 he1 (BC.LftLe.trans hle0 hle)
             (EqSharedSubtype.trans heq0 heq)
             htarget
-            (BC.Subtype.trans
-              (hfuture0.mono (BC.Ctx.Le.kill_le hle)) hfuture)
+            (BC.Subtype.trans hfuture0 hfuture)
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
@@ -672,8 +800,7 @@ theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' v'' : Value}
             (BC.LftLe.trans hle0 hle)
             (EqSharedSubtype.trans heq0 heq)
             htarget hshared
-            (BC.Subtype.trans
-              (hfuture0.mono (BC.Ctx.Le.kill_le hle)) hfuture)
+            (BC.Subtype.trans hfuture0 hfuture)
             (ih hrec0 hvInner hΛ hvMiddle) hty
       | @mutLoanRight Λ0 x x' x_inner m_inner γ_s γ σ_s σ_f
           h00 h01 hle0 hreg0 hshared0 hrec0 hty0 =>

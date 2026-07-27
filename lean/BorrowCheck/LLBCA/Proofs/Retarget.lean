@@ -85,16 +85,14 @@ theorem Value.VmlLinked.mono {Γ Δ : LftCtx} {v : Value}
     v.VmlLinked Δ := by
   intro P α_s α w τ_s τ_f hread
   obtain ⟨hle, hreg, hshared⟩ := h hread
-  exact ⟨hΓΔ.lftLe hle, hreg.mono (hΓΔ.kill α),
-    hshared.mono (hΓΔ.kill α)⟩
+  exact ⟨hΓΔ.lftLe hle, hreg.mono hΓΔ, hshared.mono hΓΔ⟩
 
 theorem Value.MutLoanLinked.mono {Γ Δ : LftCtx} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : v.MutLoanLinked Γ) :
     v.MutLoanLinked Δ := by
   intro Q ℓ α_s α τ_s τ_f hread
   obtain ⟨hle, hreg, hshared⟩ := h hread
-  exact ⟨hΓΔ.lftLe hle, hreg.mono (hΓΔ.kill α),
-    hshared.mono (hΓΔ.kill α)⟩
+  exact ⟨hΓΔ.lftLe hle, hreg.mono hΓΔ, hshared.mono hΓΔ⟩
 
 def Value.RetargetResult.refl {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
     (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v)
@@ -119,7 +117,7 @@ theorem Value.RetargetResult.toRetargets {Γ : LftCtx} {Λ : Finset LoanId}
 
 theorem Value.VmlTyped.virtualMutLoan {Γ : LftCtx}
     {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
-    (hvml : v.VmlTyped Γ) (hty : HasType (Γ.kill α) v τ_f) :
+    (hvml : v.VmlTyped Γ) (hty : HasType Γ v τ_f) :
     (Value.virtualMutLoan α_s α v τ_s τ_f).VmlTyped Γ := by
   intro P β_s β w σ_s σ_f hread
   cases hread with
@@ -287,8 +285,8 @@ theorem WellTyped.of_virtualMutLoan {Γ : LftCtx} {α_s α : Lifetime}
 theorem Value.VmlLinked.virtualMutLoan {Γ : LftCtx}
     {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
     (hvml : v.VmlLinked Γ) (hle : BC.LftLe Γ α_s α)
-    (hreg : BC.Subtype (Γ.kill α) τ_s τ_f)
-    (hshared : BC.SharedSubtype (Γ.kill α) τ_s τ_f) :
+    (hreg : BC.Subtype Γ τ_s τ_f)
+    (hshared : BC.SharedSubtype Γ τ_s τ_f) :
     (Value.virtualMutLoan α_s α v τ_s τ_f).VmlLinked Γ := by
   intro P β_s β w σ_s σ_f hread
   cases hread with
@@ -450,10 +448,10 @@ def Value.RetargetResult.virtualMutLoan {Γ : LftCtx} {Λ : Finset LoanId}
     (hinner : Value.RetargetResult Γ Λ v τ'_f)
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (heq : EqSharedSubtype (Γ.kill α_s) τ_s τ'_s)
-    (htarget : BC.Subtype (Γ.kill β) τ'_s τ'_f)
-    (hshared : BC.SharedSubtype (Γ.kill β) τ'_s τ'_f)
-    (hsub : BC.Subtype (Γ.kill β) τ_f τ'_f)
+    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
+    (hsub : BC.Subtype Γ τ_f τ'_f)
     (hα_s : BC.LftLive Γ α_s) (hβ : BC.LftLive Γ β)
     (hal_s : BC.Value.AllLive Γ τ'_s)
     (hal_f : BC.Value.AllLive Γ τ'_f) :
@@ -545,18 +543,20 @@ def Value.RetargetResult.shrLoan {Γ : LftCtx} {Λ : Finset LoanId}
     | _ => simp_all
 
 def Value.RetargetResult.mutLoan {Γ : LftCtx} {Λ : Finset LoanId}
-    {ℓ : LoanId} {α_s α β : Lifetime} {τ_s τ_f τ'_f : BC.Value}
+    {ℓ : LoanId} {α_s α β : Lifetime}
+    {τ_s τ'_s τ_f τ'_f : BC.Value}
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (htarget : BC.Subtype (Γ.kill β) τ_s τ'_f)
-    (hshared : BC.SharedSubtype (Γ.kill β) τ_s τ'_f)
-    (hsub : BC.Subtype (Γ.kill β) τ_f τ'_f)
+    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
+    (hsub : BC.Subtype Γ τ_f τ'_f)
     (hα_s : BC.LftLive Γ α_s) (hβ : BC.LftLive Γ β)
-    (hal_s : BC.Value.AllLive Γ τ_s) (hal_f : BC.Value.AllLive Γ τ'_f) :
+    (hal_s : BC.Value.AllLive Γ τ'_s) (hal_f : BC.Value.AllLive Γ τ'_f) :
     Value.RetargetResult Γ Λ
       (.mutLoan ℓ α_s α τ_s τ_f) (.mutLoan β τ'_f) where
-  target := .mutLoan ℓ α_s β τ_s τ'_f
-  sub := Subtype.mutLoan rfl rfl hle (.refl rfl) htarget hsub
+  target := .mutLoan ℓ α_s β τ'_s τ'_f
+  sub := Subtype.mutLoan rfl rfl hle heq htarget hsub
   toBC := ToBC.mutLoan rfl rfl
   allLive := ⟨hα_s, hβ, hal_s, hal_f⟩
   wellTyped := WellTyped.mutLoan rfl
@@ -755,7 +755,7 @@ def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Λ : Finset LoanId}
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ)
     (hmut : v.MutLoanLinked Γ)
     (hα : BC.LftLive Γ α) (halτ : BC.Value.AllLive Γ τ)
-    (hty : HasType (Γ.kill α) v τ) :
+    (hty : HasType Γ v τ) :
     Value.RetargetResult Γ Λ v (.mutLoan α τ) where
   target := .virtualMutLoan α α v τ τ
   sub := Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
@@ -784,14 +784,14 @@ def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Λ : Finset LoanId}
     (hmut : v.MutLoanLinked Γ)
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (heq : EqSharedSubtype (Γ.kill α_s) τ_s τ'_s)
-    (htarget : BC.Subtype (Γ.kill β) τ'_s τ'_f)
-    (hshared : BC.SharedSubtype (Γ.kill β) τ'_s τ'_f)
-    (hsub : BC.Subtype (Γ.kill β) τ_f τ'_f)
+    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
+    (hsub : BC.Subtype Γ τ_f τ'_f)
     (hα_s : BC.LftLive Γ α_s) (hβ : BC.LftLive Γ β)
     (hal_s : BC.Value.AllLive Γ τ'_s)
     (hal_f : BC.Value.AllLive Γ τ'_f)
-    (hty : HasType (Γ.kill β) v τ'_f) :
+    (hty : HasType Γ v τ'_f) :
     Value.RetargetResult Γ Λ
       (.virtualMutLoan α_s α v τ_s τ_f) (.mutLoan β τ'_f) where
   target := .virtualMutLoan α_s β v τ'_s τ'_f
