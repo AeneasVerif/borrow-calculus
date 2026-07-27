@@ -1489,6 +1489,11 @@
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
+      name: [ReorgEnd-MutBorrow-KeepBorrow],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(l)$, $(#avml($ell$, $alpha_("&")$, $alpha$, $tau_("&")$, $tau_(f)$))$)$, $#jenvread($Omega$, $π_(b)$, $(#avmb($ell$, $beta$, $tau_(p)$, $v$))$) quad #jlftdead($Gamma$, $beta$)$, $#jlftlive($Gamma$, $alpha_("&")$) quad #jtobc($(#avmb($ell$, $beta$, $tau_(p)$, $v$))$, $tau_(b)$)$, $#jcompat($tau_(b)$, $tau_("bot")$)$, $#jenvwrite($Omega$, $π_(b)$, $(#avbot($#avmb($ell$, $alpha_("&")$, $tau_(p)$, $v$)$, $tau_("bot")$))$, $Omega'$)$),
+      $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
       name: [ReorgEnd-MutBorrow-KillLoan],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(l)$, $(#avml($ell$, $alpha_("&")$, $alpha$, $tau_("&")$, $tau_(f)$))$)$, $#jenvread($Omega$, $π_(b)$, $(#avmb($ell$, $beta$, $tau_(p)$, $v$))$) quad #jlftdead($Gamma$, $beta$)$, $#jlftdead($Gamma$, $alpha$) quad #phas_type($Gamma$, $v$, $tau_(p)$) quad #javsubtype($Gamma$, $(#loansOf($Omega$))$, $v$, $v'$)$, $#jshared_type($(#lkill($Gamma$, $alpha$))$, $Omega$, $v'$, $tau_("&")$) quad #phas_type($(#lkill($Gamma$, $alpha$))$, $v'$, $tau_(f)$)$, $#jend($Alpha$, $tau_(f)$, $tau'_(f)$) quad #jtobc($v'$, $tau'_(f)$) quad #jenvwrite($Omega$, $π_(l)$, $v'$, $Omega_(1)$)$, $#jtobc($(#avmb($ell$, $beta$, $tau_(p)$, $v$))$, $tau_(b)$) quad #jcompat($tau_(b)$, $tau_("bot")$)$, $#jenvwrite($Omega_(1)$, $π_(b)$, $(#avbot($emptyset$, $tau_("bot")$))$, $Omega'$)$),
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,

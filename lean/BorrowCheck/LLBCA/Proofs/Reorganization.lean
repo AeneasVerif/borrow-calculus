@@ -50,6 +50,83 @@ theorem Value.EndLifetimes.exists (Alpha : Finset Lifetime) :
   | bot τ =>
       exact ⟨.bot τ, rfl⟩
 
+theorem Value.EndLifetimes.refl_of_noLifetime
+    {Alpha : Finset Lifetime} :
+    ∀ {τ : Value}, τ.noLifetimeFor Alpha →
+      τ.EndLifetimes Alpha τ
+  | .lit _, _ => rfl
+  | .pair τ₀ τ₁, hnl =>
+      ⟨τ₀, τ₁, rfl,
+        Value.EndLifetimes.refl_of_noLifetime hnl.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2⟩
+  | .mutBorrow α τ_p τ_c, hnl => by
+      simp [Value.EndLifetimes, hnl.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2.2]
+  | .shrBorrow α τ, hnl => by
+      simp [Value.EndLifetimes, hnl.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2]
+  | .mutLoan α τ, hnl => by
+      simp [Value.EndLifetimes, hnl.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2]
+  | .shrLoan α τ, hnl => by
+      simp [Value.EndLifetimes, hnl.1,
+        Value.EndLifetimes.refl_of_noLifetime hnl.2]
+  | .box τ, hnl =>
+      ⟨τ, rfl, Value.EndLifetimes.refl_of_noLifetime hnl⟩
+  | .bot _, _ => rfl
+
+theorem Value.EndLifetimes.noLifetimeFor_right
+    {Alpha : Finset Lifetime} :
+    ∀ {τ τ' : Value}, τ.EndLifetimes Alpha τ' →
+      τ'.noLifetimeFor Alpha
+  | .lit _, τ', hend => by
+      subst τ'
+      trivial
+  | .pair τ₀ τ₁, _, hend => by
+      obtain ⟨τ'₀, τ'₁, rfl, h₀, h₁⟩ := hend
+      exact ⟨
+        Value.EndLifetimes.noLifetimeFor_right h₀,
+        Value.EndLifetimes.noLifetimeFor_right h₁⟩
+  | .mutBorrow α τ_p τ_c, τ', hend => by
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      · obtain ⟨τ_b, rfl, hc⟩ := hend
+        trivial
+      · obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        exact ⟨by assumption,
+          Value.EndLifetimes.noLifetimeFor_right hp,
+          Value.EndLifetimes.noLifetimeFor_right hc⟩
+  | .shrBorrow α τ, τ', hend => by
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      · obtain ⟨τ_b, rfl, hc⟩ := hend
+        trivial
+      · obtain ⟨τ'₀, rfl, hτ⟩ := hend
+        exact ⟨by assumption,
+          Value.EndLifetimes.noLifetimeFor_right hτ⟩
+  | .mutLoan α τ, τ', hend => by
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      · exact Value.EndLifetimes.noLifetimeFor_right hend
+      · obtain ⟨τ'₀, rfl, hτ⟩ := hend
+        exact ⟨by assumption,
+          Value.EndLifetimes.noLifetimeFor_right hτ⟩
+  | .shrLoan α τ, τ', hend => by
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      · exact Value.EndLifetimes.noLifetimeFor_right hend
+      · obtain ⟨τ'₀, rfl, hτ⟩ := hend
+        exact ⟨by assumption,
+          Value.EndLifetimes.noLifetimeFor_right hτ⟩
+  | .box τ, τ', hend => by
+      obtain ⟨τ'₀, rfl, hτ⟩ := hend
+      change τ'₀.noLifetimeFor Alpha
+      exact Value.EndLifetimes.noLifetimeFor_right hτ
+  | .bot _, τ', hend => by
+      subst τ'
+      trivial
+
 theorem Value.EndLifetimes.toShape {Alpha : Finset Lifetime}
     {τ τ' : Value} (h : τ.EndLifetimes Alpha τ') :
     τ.shape = τ'.shape := by
@@ -212,9 +289,1027 @@ theorem Value.EndLifetimes.bot_inv {Alpha : Finset Lifetime}
     (h : (Value.bot τ).EndLifetimes Alpha τ') :
     τ' = .bot τ := h
 
+theorem Write.read_source
+    {τ new out : Value} {P : PathElems}
+    (hwrite : Write τ P new out) :
+    ∃ old, Read τ P old := by
+  induction hwrite with
+  | base hP hout =>
+      exact ⟨_, .base hP rfl⟩
+  | derefBox hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .derefBox hτ hP hread⟩
+  | derefMutBorrow hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .derefMutBorrow hτ hP hread⟩
+  | derefShrBorrow hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .derefShrBorrow hτ hP hread⟩
+  | mutLoan hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .mutLoan hτ hP hread⟩
+  | shrLoan hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .shrLoan hτ hP hread⟩
+  | fieldFst hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldFst hτ hP hread⟩
+  | fieldSnd hτ hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldSnd hτ hP hread⟩
+
+theorem Write.shape_eq_of_read
+    {τ old new out : Value} {P : PathElems}
+    (hread : Read τ P old) (hwrite : Write τ P new out)
+    (hshape : new.shape = old.shape) :
+    out.shape = τ.shape := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hold := hread.det (.base rfl rfl)
+      subst old
+      exact hshape
+  | derefBox hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefBox rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | derefMutBorrow hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefMutBorrow rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | derefShrBorrow hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefShrBorrow rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | mutLoan hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.mutLoan rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | shrLoan hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.shrLoan rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | fieldFst hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldFst rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+  | fieldSnd hτ hP hout _ ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := ‹Write _ _ _ _›.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldSnd rfl rfl hread₀)
+      subst old
+      simp [Value.shape, ih hread₀ hshape]
+
+theorem Value.EndLifetimes.write_left
+    {Alpha : Finset Lifetime}
+    {τ τ' old new out : Value} {P : PathElems}
+    (hend : τ.EndLifetimes Alpha τ')
+    (hread : Read τ P old)
+    (hwrite : Write τ P new out)
+    (hsame : ∀ {target},
+      old.EndLifetimes Alpha target →
+      new.EndLifetimes Alpha target) :
+    out.EndLifetimes Alpha τ' := by
+  have hlocalShape : new.shape = old.shape := by
+    obtain ⟨target, hold⟩ := Value.EndLifetimes.exists Alpha old
+    exact (hsame hold).toShape.trans hold.toShape.symm
+  induction hwrite generalizing old τ' with
+  | base hP hout =>
+      subst_vars
+      have hold := hread.det (.base rfl rfl)
+      subst old
+      exact hsame hend
+  | derefBox hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefBox rfl rfl hread₀)
+      subst old
+      obtain ⟨target, rfl, hinnerEnd⟩ := hend.box_inv
+      exact ⟨target, rfl,
+        ih hinnerEnd hread₀ hsame hlocalShape⟩
+  | derefMutBorrow hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefMutBorrow rfl rfl hread₀)
+      subst old
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        obtain ⟨τ_b, rfl, hc⟩ := hend
+        apply Value.EndLifetimes.mutBorrow_dead_congr hα
+          (hinner.shape_eq_of_read hread₀ hlocalShape)
+        exact Value.EndLifetimes.mutBorrow_dead hα hc
+      next hα =>
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        have hc' := ih hc hread₀ hsame hlocalShape
+        simp [Value.EndLifetimes, hα, hp, hc']
+  | derefShrBorrow hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefShrBorrow rfl rfl hread₀)
+      subst old
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        obtain ⟨τ_b, rfl, hc⟩ := hend
+        apply Value.EndLifetimes.shrBorrow_dead_congr hα
+          (hinner.shape_eq_of_read hread₀ hlocalShape)
+        exact Value.EndLifetimes.shrBorrow_dead hα hc
+      next hα =>
+        obtain ⟨target, rfl, hinnerEnd⟩ := hend
+        have hinnerEnd' :=
+          ih hinnerEnd hread₀ hsame hlocalShape
+        simp [Value.EndLifetimes, hα, hinnerEnd']
+  | mutLoan hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.mutLoan rfl rfl hread₀)
+      subst old
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        simpa [Value.EndLifetimes, hα] using
+          ih hend hread₀ hsame hlocalShape
+      next hα =>
+        obtain ⟨target, rfl, hinnerEnd⟩ := hend
+        have hinnerEnd' :=
+          ih hinnerEnd hread₀ hsame hlocalShape
+        simp [Value.EndLifetimes, hα, hinnerEnd']
+  | shrLoan hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.shrLoan rfl rfl hread₀)
+      subst old
+      simp only [Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        simpa [Value.EndLifetimes, hα] using
+          ih hend hread₀ hsame hlocalShape
+      next hα =>
+        obtain ⟨target, rfl, hinnerEnd⟩ := hend
+        have hinnerEnd' :=
+          ih hinnerEnd hread₀ hsame hlocalShape
+        simp [Value.EndLifetimes, hα, hinnerEnd']
+  | fieldFst hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldFst rfl rfl hread₀)
+      subst old
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      exact ⟨target₀, target₁, rfl,
+        ih hend₀ hread₀ hsame hlocalShape, hend₁⟩
+  | fieldSnd hτ hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldSnd rfl rfl hread₀)
+      subst old
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      exact ⟨target₀, target₁, rfl, hend₀,
+        ih hend₁ hread₀ hsame hlocalShape⟩
+
+private theorem Env.endLifetimes_set_left
+    {Alpha : Finset Lifetime} :
+    ∀ {bindings targets : List (String × Value)}
+      {i : Nat} {x : String} {root root' : Value},
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧ p.2.EndLifetimes Alpha p'.2)
+        bindings targets →
+      bindings[i]? = some (x, root) →
+      (∀ {target},
+        root.EndLifetimes Alpha target →
+        root'.EndLifetimes Alpha target) →
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧ p.2.EndLifetimes Alpha p'.2)
+        (bindings.set i (x, root')) targets := by
+  intro bindings targets i x root root' hend
+  induction hend generalizing i with
+  | nil =>
+      simp
+  | @cons p p' bindings targets hhead htail ih =>
+      intro hget hsame
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst p
+          simp only [List.set_cons_zero]
+          exact .cons ⟨hhead.1, hsame hhead.2⟩ htail
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ]
+          exact .cons hhead (ih hget hsame)
+
+theorem Env.EndLifetimes.write_left
+    {Alpha : Finset Lifetime}
+    {Ω Ω' Ω_r : Env} {π : Path}
+    {old new : Value}
+    (hend : Env.EndLifetimes Alpha Ω Ω_r)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hsame : ∀ {target},
+      old.EndLifetimes Alpha target →
+      new.EndLifetimes Alpha target) :
+    Env.EndLifetimes Alpha Ω' Ω_r := by
+  cases hread with
+  | base hlook hread =>
+      cases hwrite with
+      | @base root root' hlook' hwrite hΩ =>
+          rw [hlook] at hlook'
+          injection hlook' with hroot
+          subst root
+          subst Ω'
+          obtain ⟨x, hget, hvalue⟩ :=
+            Option.map_eq_some_iff.mp hlook
+          subst hvalue
+          cases Ω with
+          | mk bindings =>
+              cases Ω_r with
+              | mk targets =>
+                  unfold Env.update
+                  simp only [hget]
+                  exact Env.endLifetimes_set_left hend hget
+                    (fun hrootEnd =>
+                      hrootEnd.write_left hread hwrite hsame)
+
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
+
+theorem Write.read_source
+    {v new out : Value} {P : BC.PathElems}
+    (hwrite : Write v P new out) :
+    ∃ old, Read v P old := by
+  induction hwrite with
+  | base hP hout =>
+      exact ⟨_, .base hP rfl⟩
+  | derefBox hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .derefBox hv hP hread⟩
+  | derefMutBorrow hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .derefMutBorrow hv hP hread⟩
+  | virtualMutLoan hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .virtualMutLoan hv hP hread⟩
+  | bot hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .bot hv hP hread⟩
+  | shrLoan hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .shrLoan hv hP hread⟩
+  | fieldFst hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldFst hv hP hread⟩
+  | fieldSnd hv hP hout _ ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldSnd hv hP hread⟩
+
+theorem Write.toBC_shape_eq_of_read
+    {v old new out : Value} {P : BC.PathElems}
+    (hread : Read v P old) (hwrite : Write v P new out)
+    (hshape : new.toBC.shape = old.toBC.shape) :
+    out.toBC.shape = v.toBC.shape := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hold := hread.det (.base rfl rfl)
+      subst old
+      exact hshape
+  | derefBox hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefBox rfl rfl hread₀)
+      subst old
+      simp [Value.toBC, BC.Value.shape, ih hread₀ hshape]
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefMutBorrow rfl rfl hread₀)
+      subst old
+      simp [Value.toBC, BC.Value.shape, ih hread₀ hshape]
+  | virtualMutLoan hv hP hout hinner ih =>
+      subst_vars
+      rfl
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      rfl
+  | shrLoan hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.shrLoan rfl rfl hread₀)
+      subst old
+      simp [Value.toBC, BC.Value.shape, ih hread₀ hshape]
+  | fieldFst hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldFst rfl rfl hread₀)
+      subst old
+      simp [Value.toBC, BC.Value.shape, ih hread₀ hshape]
+  | fieldSnd hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldSnd rfl rfl hread₀)
+      subst old
+      simp [Value.toBC, BC.Value.shape, ih hread₀ hshape]
+
+theorem BC.Value.EndLifetimes.write_left_llbca
+    {Alpha : Finset Lifetime}
+    {v old new out : Value} {τ' : BC.Value}
+    {P : BC.PathElems}
+    (hend : v.toBC.EndLifetimes Alpha τ')
+    (hread : Read v P old)
+    (hwrite : Write v P new out)
+    (hsame : ∀ {target},
+      old.toBC.EndLifetimes Alpha target →
+      new.toBC.EndLifetimes Alpha target) :
+    out.toBC.EndLifetimes Alpha τ' := by
+  have hlocalShape : new.toBC.shape = old.toBC.shape := by
+    obtain ⟨target, hold⟩ :=
+      BC.Value.EndLifetimes.exists Alpha old.toBC
+    exact (hsame hold).toShape.trans hold.toShape.symm
+  induction hwrite generalizing old τ' with
+  | base hP hout =>
+      subst_vars
+      have hold := hread.det (.base rfl rfl)
+      subst old
+      exact hsame hend
+  | derefBox hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefBox rfl rfl hread₀)
+      subst old
+      obtain ⟨target, rfl, hinnerEnd⟩ := hend.box_inv
+      exact ⟨target, rfl,
+        ih hinnerEnd hread₀ hsame hlocalShape⟩
+  | derefMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.derefMutBorrow rfl rfl hread₀)
+      subst old
+      simp only [Value.toBC] at hend ⊢
+      simp only [BC.Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        obtain ⟨τ_b, rfl, hc⟩ := hend
+        apply BC.Value.EndLifetimes.mutBorrow_dead_congr hα
+          (hinner.toBC_shape_eq_of_read hread₀ hlocalShape)
+        exact BC.Value.EndLifetimes.mutBorrow_dead hα hc
+      next hα =>
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        have hc' := ih hc hread₀ hsame hlocalShape
+        simp [BC.Value.EndLifetimes, hα, hp, hc']
+  | virtualMutLoan hv hP hout hinner ih =>
+      subst_vars
+      exact hend
+  | bot hv hP hout hinner ih =>
+      subst_vars
+      rfl
+  | shrLoan hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.shrLoan rfl rfl hread₀)
+      subst old
+      simp only [Value.toBC] at hend ⊢
+      simp only [BC.Value.EndLifetimes] at hend
+      split at hend
+      next hα =>
+        simpa [BC.Value.EndLifetimes, hα] using
+          ih hend hread₀ hsame hlocalShape
+      next hα =>
+        obtain ⟨target, rfl, hinnerEnd⟩ := hend
+        have hinnerEnd' :=
+          ih hinnerEnd hread₀ hsame hlocalShape
+        simp [BC.Value.EndLifetimes, hα, hinnerEnd']
+  | fieldFst hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldFst rfl rfl hread₀)
+      subst old
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      exact ⟨target₀, target₁, rfl,
+        ih hend₀ hread₀ hsame hlocalShape, hend₁⟩
+  | fieldSnd hv hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldSnd rfl rfl hread₀)
+      subst old
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      exact ⟨target₀, target₁, rfl, hend₀,
+        ih hend₁ hread₀ hsame hlocalShape⟩
+
+theorem BC.Value.EndLifetimes.write_endedShrBorrow_llbca
+    {Alpha : Finset Lifetime}
+    {root : Value} {target : BC.Value}
+    {P : BC.PathElems} {r : Value}
+    {ℓ : LoanId} {Q : Projs}
+    {α : Lifetime} {τ : BC.Value}
+    (hend : root.toBC.EndLifetimes Alpha target)
+    (hread : Read root P r)
+    (hr : r = .shrBorrow ℓ Q α τ)
+    (hα : α ∈ Alpha) :
+    ∃ τ_bot out,
+      BC.Compat (.shrBorrow α τ) τ_bot ∧
+      Write root P (.bot none τ_bot) out ∧
+      out.toBC.EndLifetimes Alpha target := by
+  induction hread generalizing target with
+  | base hP hroot =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      simp only [hα, if_true] at hend
+      obtain ⟨τ_bot, rfl, hcompat⟩ := hend
+      exact ⟨τ_bot, .bot none τ_bot, hcompat,
+        .base rfl rfl, rfl⟩
+  | derefBox hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target_inner, rfl, hend_inner⟩ := hend.box_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend_inner rfl
+      exact ⟨τ_bot, .box out, hcompat,
+        .derefBox rfl rfl rfl hwrite,
+        ⟨target_inner, rfl, hout⟩⟩
+  | @derefMutBorrow root result ℓ₀ β τ_p current P Pi
+      hroot hP hread ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      split at hend
+      next hβ =>
+        obtain ⟨τ_b, rfl, hcompat_outer⟩ := hend
+        obtain ⟨out, hwrite⟩ :=
+          read_write_exists hread
+            (.bot none (.shrBorrow α τ))
+        have hshape : out.toBC.shape = current.toBC.shape :=
+          hwrite.toBC_shape_eq_of_read hread (by
+            simp [Value.toBC, BC.Value.shape])
+        have hcompat_new :
+            BC.Compat (.mutBorrow β τ_p out.toBC) τ_b := by
+          apply BC.Compat.trans (BC.Compat.ofShape ?_) hcompat_outer
+          simpa [BC.Value.shape] using hshape
+        exact ⟨.shrBorrow α τ,
+          .mutBorrow ℓ₀ β τ_p out,
+          BC.Compat.refl,
+          .derefMutBorrow rfl rfl rfl hwrite,
+          BC.Value.EndLifetimes.mutBorrow_dead hβ hcompat_new⟩
+      next hβ =>
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hc rfl
+        exact ⟨τ_bot, .mutBorrow ℓ₀ β τ_p out,
+          hcompat, .derefMutBorrow rfl rfl rfl hwrite,
+          by simp [Value.toBC, BC.Value.EndLifetimes,
+            hβ, hp, hout]⟩
+  | @virtualMutLoan root result inner α_s β τ_s τ_f P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨out, hwrite⟩ :=
+        read_write_exists hread
+          (.bot none (.shrBorrow α τ))
+      exact ⟨.shrBorrow α τ,
+        .virtualMutLoan α_s β out τ_s τ_f,
+        BC.Compat.refl,
+        .virtualMutLoan rfl rfl rfl hwrite,
+        hend⟩
+  | @bot root result inner τ_outer P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨out, hwrite⟩ :=
+        read_write_exists hread
+          (.bot none (.shrBorrow α τ))
+      exact ⟨.shrBorrow α τ,
+        .bot (some out) τ_outer,
+        BC.Compat.refl,
+        .bot rfl rfl rfl hwrite,
+        rfl⟩
+  | @shrLoan root result inner ℓ₀ β P Pi
+      hroot hP hread ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      split at hend
+      next hβ =>
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hend rfl
+        exact ⟨τ_bot, .shrLoan ℓ₀ β out,
+          hcompat, .shrLoan rfl rfl rfl hwrite,
+          by simpa [Value.toBC, BC.Value.EndLifetimes, hβ] using hout⟩
+      next hβ =>
+        obtain ⟨target_inner, rfl, hend_inner⟩ := hend
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hend_inner rfl
+        exact ⟨τ_bot, .shrLoan ℓ₀ β out,
+          hcompat, .shrLoan rfl rfl rfl hwrite,
+          by simp [Value.toBC, BC.Value.EndLifetimes, hβ, hout]⟩
+  | @fieldFst root result v₀ v₁ P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend₀ rfl
+      exact ⟨τ_bot, .pair out v₁,
+        hcompat, .fieldFst rfl rfl rfl hwrite,
+        ⟨target₀, target₁, rfl, hout, hend₁⟩⟩
+  | @fieldSnd root result v₀ v₁ P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend₁ rfl
+      exact ⟨τ_bot, .pair v₀ out,
+        hcompat, .fieldSnd rfl rfl rfl hwrite,
+        ⟨target₀, target₁, rfl, hend₀, hout⟩⟩
+
+theorem BC.Value.EndLifetimes.write_keepMutBorrow_llbca
+    {Alpha : Finset Lifetime}
+    {root : Value} {target : BC.Value}
+    {P : BC.PathElems} {r : Value}
+    {ℓ : LoanId} {α_s β : Lifetime}
+    {τ_p : BC.Value} {v : Value}
+    (hend : root.toBC.EndLifetimes Alpha target)
+    (hread : Read root P r)
+    (hr : r = .mutBorrow ℓ β τ_p v)
+    (hβ : β ∈ Alpha) :
+    ∃ τ_bot out,
+      BC.Compat (.mutBorrow β τ_p v.toBC) τ_bot ∧
+      Write root P
+        (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) out ∧
+      out.toBC.EndLifetimes Alpha target := by
+  induction hread generalizing target with
+  | base hP hroot =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      simp only [hβ, if_true] at hend
+      obtain ⟨τ_bot, rfl, hcompat⟩ := hend
+      exact ⟨τ_bot,
+        .bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot,
+        hcompat, .base rfl rfl, rfl⟩
+  | derefBox hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target_inner, rfl, hend_inner⟩ := hend.box_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend_inner rfl
+      exact ⟨τ_bot, .box out, hcompat,
+        .derefBox rfl rfl rfl hwrite,
+        ⟨target_inner, rfl, hout⟩⟩
+  | @derefMutBorrow root result ℓ₀ γ τ'_p current P Pi
+      hroot hP hread ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      split at hend
+      next hγ =>
+        obtain ⟨τ_b, rfl, hcompat_outer⟩ := hend
+        obtain ⟨out, hwrite⟩ :=
+          read_write_exists hread
+            (.bot (some (.mutBorrow ℓ α_s τ_p v))
+              (.mutBorrow β τ_p v.toBC))
+        have hshape : out.toBC.shape = current.toBC.shape :=
+          hwrite.toBC_shape_eq_of_read hread (by
+            simp [Value.toBC, BC.Value.shape])
+        have hcompat_new :
+            BC.Compat (.mutBorrow γ τ'_p out.toBC) τ_b := by
+          apply BC.Compat.trans (BC.Compat.ofShape ?_) hcompat_outer
+          simpa [BC.Value.shape] using hshape
+        exact ⟨.mutBorrow β τ_p v.toBC,
+          .mutBorrow ℓ₀ γ τ'_p out,
+          BC.Compat.refl,
+          .derefMutBorrow rfl rfl rfl hwrite,
+          BC.Value.EndLifetimes.mutBorrow_dead hγ hcompat_new⟩
+      next hγ =>
+        obtain ⟨τ''_p, τ'_c, rfl, hp, hc⟩ := hend
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hc rfl
+        exact ⟨τ_bot, .mutBorrow ℓ₀ γ τ'_p out,
+          hcompat, .derefMutBorrow rfl rfl rfl hwrite,
+          by simp [Value.toBC, BC.Value.EndLifetimes,
+            hγ, hp, hout]⟩
+  | @virtualMutLoan root result inner γ_s γ τ_s τ_f P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨out, hwrite⟩ :=
+        read_write_exists hread
+          (.bot (some (.mutBorrow ℓ α_s τ_p v))
+            (.mutBorrow β τ_p v.toBC))
+      exact ⟨.mutBorrow β τ_p v.toBC,
+        .virtualMutLoan γ_s γ out τ_s τ_f,
+        BC.Compat.refl,
+        .virtualMutLoan rfl rfl rfl hwrite,
+        hend⟩
+  | @bot root result inner τ_outer P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨out, hwrite⟩ :=
+        read_write_exists hread
+          (.bot (some (.mutBorrow ℓ α_s τ_p v))
+            (.mutBorrow β τ_p v.toBC))
+      exact ⟨.mutBorrow β τ_p v.toBC,
+        .bot (some out) τ_outer,
+        BC.Compat.refl,
+        .bot rfl rfl rfl hwrite,
+        rfl⟩
+  | @shrLoan root result inner ℓ₀ γ P Pi
+      hroot hP hread ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.EndLifetimes] at hend
+      split at hend
+      next hγ =>
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hend rfl
+        exact ⟨τ_bot, .shrLoan ℓ₀ γ out,
+          hcompat, .shrLoan rfl rfl rfl hwrite,
+          by simpa [Value.toBC, BC.Value.EndLifetimes, hγ] using hout⟩
+      next hγ =>
+        obtain ⟨target_inner, rfl, hend_inner⟩ := hend
+        obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+          ih hend_inner rfl
+        exact ⟨τ_bot, .shrLoan ℓ₀ γ out,
+          hcompat, .shrLoan rfl rfl rfl hwrite,
+          by simp [Value.toBC, BC.Value.EndLifetimes, hγ, hout]⟩
+  | @fieldFst root result v₀ v₁ P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend₀ rfl
+      exact ⟨τ_bot, .pair out v₁,
+        hcompat, .fieldFst rfl rfl rfl hwrite,
+        ⟨target₀, target₁, rfl, hout, hend₁⟩⟩
+  | @fieldSnd root result v₀ v₁ P Pi
+      hroot hP hread ih =>
+      subst_vars
+      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
+        hend.pair_inv
+      obtain ⟨τ_bot, out, hcompat, hwrite, hout⟩ :=
+        ih hend₁ rfl
+      exact ⟨τ_bot, .pair v₀ out,
+        hcompat, .fieldSnd rfl rfl rfl hwrite,
+        ⟨target₀, target₁, rfl, hend₀, hout⟩⟩
+
+private theorem bindingsToBC_endLifetimes_set_left
+    {Alpha : Finset Lifetime} :
+    ∀ {bindings : List (TypedBinder × Value)}
+      {targets : List (String × BC.Value)}
+      {i : Nat} {b : TypedBinder} {root root' : Value},
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧
+          p.2.EndLifetimes Alpha p'.2)
+        (bindingsToBC bindings) targets →
+      bindings[i]? = some (b, root) →
+      (∀ {target},
+        root.toBC.EndLifetimes Alpha target →
+        root'.toBC.EndLifetimes Alpha target) →
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧
+          p.2.EndLifetimes Alpha p'.2)
+        (bindingsToBC (bindings.set i (b, root'))) targets := by
+  intro bindings
+  induction bindings with
+  | nil =>
+      intro targets i b root root' hend hget
+      simp at hget
+  | cons p bindings ih =>
+      intro targets i b root root' hend hget hsame
+      obtain ⟨b₀, v₀⟩ := p
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          cases hget
+          simp only [List.set_cons_zero]
+          cases b with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  simpa [bindingsToBC] using hend
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      exact .cons
+                        ⟨hhead.1, hsame hhead.2⟩ htail
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ]
+          cases b₀ with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  simpa [bindingsToBC] using
+                    ih hend hget hsame
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      exact .cons hhead
+                        (ih htail hget hsame)
+
+theorem BC.Env.EndLifetimes.write_left_llbca
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {Ω_r : BC.Env} {π : BC.Path}
+    {old new : Value}
+    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hsame : ∀ {target},
+      old.toBC.EndLifetimes Alpha target →
+      new.toBC.EndLifetimes Alpha target) :
+    BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+  cases hread with
+  | base hlook hread =>
+      cases hwrite with
+      | @base root root' hlook' hwrite hΩ =>
+          rw [hlook] at hlook'
+          injection hlook' with hroot
+          subst root
+          subst Ω'
+          obtain ⟨b, hget, hvalue⟩ :=
+            Option.map_eq_some_iff.mp hlook
+          subst hvalue
+          cases Ω with
+          | mk bindings =>
+              cases Ω_r with
+              | mk targets =>
+                  unfold Env.update
+                  simp only [hget]
+                  exact bindingsToBC_endLifetimes_set_left
+                    hend hget (fun hrootEnd =>
+                      BC.Value.EndLifetimes.write_left_llbca
+                        hrootEnd hread hwrite hsame)
+
+private theorem bindingsToBC_write_endedShrBorrow
+    {Alpha : Finset Lifetime} :
+    ∀ {bindings : List (TypedBinder × Value)}
+      {targets : List (String × BC.Value)}
+      {i : Nat} {b : TypedBinder} {root : Value}
+      {P : BC.PathElems} {ℓ : LoanId} {Q : Projs}
+      {α : Lifetime} {τ : BC.Value},
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧
+          p.2.EndLifetimes Alpha p'.2)
+        (bindingsToBC bindings) targets →
+      bindings[i]? = some (b, root) →
+      Read root P (.shrBorrow ℓ Q α τ) →
+      α ∈ Alpha →
+      ∃ τ_bot out,
+        BC.Compat (.shrBorrow α τ) τ_bot ∧
+        Write root P (.bot none τ_bot) out ∧
+        List.Forall₂
+          (fun p p' =>
+            p.1 = p'.1 ∧
+            p.2.EndLifetimes Alpha p'.2)
+          (bindingsToBC (bindings.set i (b, out))) targets := by
+  intro bindings
+  induction bindings with
+  | nil =>
+      intro targets i b root P ℓ Q α τ hend hget
+      simp at hget
+  | cons p bindings ih =>
+      intro targets i b root P ℓ Q α τ hend hget hread hα
+      obtain ⟨b₀, v₀⟩ := p
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          cases hget
+          simp only [List.set_cons_zero]
+          cases b with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  obtain ⟨out, hwrite⟩ :=
+                    read_write_exists hread
+                      (.bot none (.shrBorrow α τ))
+                  exact ⟨.shrBorrow α τ, out,
+                    BC.Compat.refl, hwrite, by
+                      simpa [bindingsToBC] using hend⟩
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      obtain ⟨τ_bot, out, hcompat,
+                          hwrite, hout⟩ :=
+                        BC.Value.EndLifetimes.write_endedShrBorrow_llbca
+                          hhead.2 hread rfl hα
+                      exact ⟨τ_bot, out, hcompat, hwrite,
+                        .cons ⟨hhead.1, hout⟩ htail⟩
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ]
+          cases b₀ with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  obtain ⟨τ_bot, out, hcompat,
+                      hwrite, hout⟩ :=
+                    ih hend hget hread hα
+                  exact ⟨τ_bot, out, hcompat, hwrite,
+                    by simpa [bindingsToBC] using hout⟩
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      obtain ⟨τ_bot, out, hcompat,
+                          hwrite, hout⟩ :=
+                        ih htail hget hread hα
+                      exact ⟨τ_bot, out, hcompat,
+                        hwrite, .cons hhead hout⟩
+
+theorem BC.Env.EndLifetimes.write_endedShrBorrow
+    {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r : BC.Env}
+    {π : BC.Path} {ℓ : LoanId} {P : Projs}
+    {α : Lifetime} {τ : BC.Value}
+    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r)
+    (hread : EnvRead Ω π (.shrBorrow ℓ P α τ))
+    (hα : α ∈ Alpha) :
+    ∃ τ_bot Ω',
+      BC.Compat (.shrBorrow α τ) τ_bot ∧
+      EnvWrite Ω π (.bot none τ_bot) Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+  cases hread with
+  | base hlook hvalue =>
+      obtain ⟨b, hget, hroot⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      subst hroot
+      cases Ω with
+      | mk bindings =>
+          cases Ω_r with
+          | mk targets =>
+              obtain ⟨τ_bot, out, hcompat,
+                  hwrite, htarget⟩ :=
+                bindingsToBC_write_endedShrBorrow
+                  hend hget hvalue hα
+              exact ⟨τ_bot,
+                (⟨bindings⟩ : Env).update π.pos out,
+                hcompat, .base hlook hwrite rfl, by
+                  unfold Env.update
+                  simp only [hget]
+                  exact htarget⟩
+
+private theorem bindingsToBC_write_keepMutBorrow
+    {Alpha : Finset Lifetime} :
+    ∀ {bindings : List (TypedBinder × Value)}
+      {targets : List (String × BC.Value)}
+      {i : Nat} {b : TypedBinder} {root : Value}
+      {P : BC.PathElems} {ℓ : LoanId}
+      {α_s β : Lifetime} {τ_p : BC.Value} {v : Value},
+      List.Forall₂
+        (fun p p' =>
+          p.1 = p'.1 ∧
+          p.2.EndLifetimes Alpha p'.2)
+        (bindingsToBC bindings) targets →
+      bindings[i]? = some (b, root) →
+      Read root P (.mutBorrow ℓ β τ_p v) →
+      β ∈ Alpha →
+      ∃ τ_bot out,
+        BC.Compat (.mutBorrow β τ_p v.toBC) τ_bot ∧
+        Write root P
+          (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) out ∧
+        List.Forall₂
+          (fun p p' =>
+            p.1 = p'.1 ∧
+            p.2.EndLifetimes Alpha p'.2)
+          (bindingsToBC (bindings.set i (b, out))) targets := by
+  intro bindings
+  induction bindings with
+  | nil =>
+      intro targets i b root P ℓ α_s β τ_p v hend hget
+      simp at hget
+  | cons p bindings ih =>
+      intro targets i b root P ℓ α_s β τ_p v
+        hend hget hread hβ
+      obtain ⟨b₀, v₀⟩ := p
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          cases hget
+          simp only [List.set_cons_zero]
+          cases b with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  obtain ⟨out, hwrite⟩ :=
+                    read_write_exists hread
+                      (.bot (some (.mutBorrow ℓ α_s τ_p v))
+                        (.mutBorrow β τ_p v.toBC))
+                  exact ⟨.mutBorrow β τ_p v.toBC, out,
+                    BC.Compat.refl, hwrite, by
+                      simpa [bindingsToBC] using hend⟩
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      obtain ⟨τ_bot, out, hcompat,
+                          hwrite, hout⟩ :=
+                        BC.Value.EndLifetimes.write_keepMutBorrow_llbca
+                          hhead.2 hread rfl hβ
+                      exact ⟨τ_bot, out, hcompat, hwrite,
+                        .cons ⟨hhead.1, hout⟩ htail⟩
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ]
+          cases b₀ with
+          | mk binder ty =>
+              cases binder with
+              | anon =>
+                  obtain ⟨τ_bot, out, hcompat,
+                      hwrite, hout⟩ :=
+                    ih hend hget hread hβ
+                  exact ⟨τ_bot, out, hcompat, hwrite,
+                    by simpa [bindingsToBC] using hout⟩
+              | named x =>
+                  simp only [bindingsToBC,
+                    List.filterMap_cons] at hend ⊢
+                  cases hend with
+                  | cons hhead htail =>
+                      obtain ⟨τ_bot, out, hcompat,
+                          hwrite, hout⟩ :=
+                        ih htail hget hread hβ
+                      exact ⟨τ_bot, out, hcompat,
+                        hwrite, .cons hhead hout⟩
+
+theorem BC.Env.EndLifetimes.write_keepMutBorrow
+    {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r : BC.Env}
+    {π : BC.Path} {ℓ : LoanId}
+    {α_s β : Lifetime} {τ_p : BC.Value} {v : Value}
+    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r)
+    (hread : EnvRead Ω π (.mutBorrow ℓ β τ_p v))
+    (hβ : β ∈ Alpha) :
+    ∃ τ_bot Ω',
+      BC.Compat (.mutBorrow β τ_p v.toBC) τ_bot ∧
+      EnvWrite Ω π
+        (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+  cases hread with
+  | base hlook hvalue =>
+      obtain ⟨b, hget, hroot⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      subst hroot
+      cases Ω with
+      | mk bindings =>
+          cases Ω_r with
+          | mk targets =>
+              obtain ⟨τ_bot, out, hcompat,
+                  hwrite, htarget⟩ :=
+                bindingsToBC_write_keepMutBorrow
+                  hend hget hvalue hβ
+              exact ⟨τ_bot,
+                (⟨bindings⟩ : Env).update π.pos out,
+                hcompat, .base hlook hwrite rfl, by
+                  unfold Env.update
+                  simp only [hget]
+                  exact htarget⟩
 
 @[simp] theorem BC.LftCtx.lftLive_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {α : Lifetime} :
@@ -1871,6 +2966,35 @@ theorem Env.EndingWellFormed.sharedBorrowLinked_of_envRead
     h.sbToSl (hread.append hr)
   exact ⟨π_l, π', β, v_l, v_a, hloan, hle, hpe, hrel⟩
 
+theorem Env.EndingWellFormed.pending_mutLoan_borrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (h : Env.EndingWellFormed Γ Alpha Ω)
+    (hdeadAlpha : ∀ δ ∈ Alpha, BC.LftDead Γ δ)
+    {π_l : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
+    {τ_s τ_f : BC.Value}
+    (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
+    (hpending : α_s ∈ Alpha ∨ α ∈ Alpha) :
+    ∃ (π_b : BC.Path) (β : Lifetime) (τ_p : BC.Value)
+      (v_c : Value) (τ_c : BC.Value),
+      EnvRead Ω π_b (.mutBorrow ℓ β τ_p v_c) ∧
+      ToBC v_c τ_c ∧ BC.Path.Disjoint π_l π_b ∧
+      relatedMutbPending Γ α_s α τ_s τ_f β τ_p τ_c ∧
+      β ∈ Alpha := by
+  obtain ⟨π_b, β, τ_p, v_c, τ_c, hborrow,
+      hto, hdisj, hrel⟩ := h.mlToMb hloan
+  have hdead : BC.LftDead Γ β := by
+    rcases hpending with hs | hα
+    · exact .leDead (hdeadAlpha α_s hs) hrel.2.2.2.2.1
+    · exact .leDead (hdeadAlpha α hα)
+        (.trans hrel.2.2.2.2.1 hrel.2.2.2.2.2)
+  have hal := h.allLiveOrPending_read hborrow
+  have hβ : β ∈ Alpha := by
+    rcases hal.1 with hlive | hβ
+    · exact (h.lftWf.not_live_of_dead hdead hlive).elim
+    · exact hβ
+  exact ⟨π_b, β, τ_p, v_c, τ_c, hborrow,
+    hto, hdisj, hrel, hβ⟩
+
 theorem Env.EndingInvariant.retargetFutureShared
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hinv : Env.EndingInvariant Γ Alpha Ω)
@@ -1947,6 +3071,229 @@ theorem Env.SimInvariant.toEndingInvariant
     borrowAcyclic := by simpa [Env.consAnonList] using hacyc
   }
 
+structure Env.EndingLoopInvariant
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (Ω_r' : BC.Env) : Prop where
+  ending : Env.EndingInvariant (Γ.killSet Alpha) Alpha Ω
+  target : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r'
+  promise : ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
+      {τ_p : BC.Value} {v_c : Value},
+    EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
+    β ∈ Alpha →
+    HasType (Γ.killSet Alpha) v_c τ_p
+
+theorem Env.SimInvariant.toEndingLoopInvariant
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant Γ [] Ω)
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r') :
+    Env.EndingLoopInvariant Γ Alpha Ω Ω_r' := {
+  ending := hinv.toEndingInvariant hgroup
+  target := hend
+  promise := fun hread hβ =>
+    hinv.ending_mutBorrow_hasType hgroup hall hread hβ
+}
+
+def Env.NoPendingShrBorrow (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
+      {α : Lifetime} {τ : BC.Value},
+    EnvRead Ω π (.shrBorrow ℓ P α τ) →
+    α ∉ Alpha
+
+def Env.NoPendingShrLoan (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value},
+    EnvRead Ω π (.shrLoan ℓ α v) →
+    α ∉ Alpha
+
+inductive Env.ReadyEnd (Alpha : Finset Lifetime) (Ω : Env) : Prop where
+  | shrBorrow :
+      r = .shrBorrow ℓ P α τ →
+      EnvRead Ω π r →
+      α ∈ Alpha →
+      Env.ReadyEnd Alpha Ω
+  | shrLoan :
+      r = .shrLoan ℓ α v →
+      EnvRead Ω π r →
+      α ∈ Alpha →
+      Ω.NoPendingShrBorrow Alpha →
+      Env.ReadyEnd Alpha Ω
+  | mutBorrow :
+      r = .mutBorrow ℓ β τ_p v →
+      EnvRead Ω π r →
+      β ∈ Alpha →
+      Env.ReadyEnd Alpha Ω
+  | virtualMutLoanRetargetFixed :
+      r = .virtualMutLoan α_s α v τ_s τ_f →
+      EnvRead Ω π r →
+      α_s ∈ Alpha →
+      α ∉ Alpha →
+      Env.ReadyEnd Alpha Ω
+  | virtualMutLoan :
+      r = .virtualMutLoan α_s α v τ_s τ_f →
+      EnvRead Ω π r →
+      α ∈ Alpha →
+      v.noLifetimeFor Alpha →
+      Env.ReadyEnd Alpha Ω
+
+theorem Env.readyShrBorrow_or_noPendingShrBorrow
+    {Alpha : Finset Lifetime} {Ω : Env} :
+    Env.ReadyEnd Alpha Ω ∨ Ω.NoPendingShrBorrow Alpha := by
+  classical
+  by_cases h :
+      ∃ π ℓ P α τ,
+        EnvRead Ω π (.shrBorrow ℓ P α τ) ∧ α ∈ Alpha
+  · obtain ⟨π, ℓ, P, α, τ, hread, hα⟩ := h
+    exact Or.inl (.shrBorrow rfl hread hα)
+  · apply Or.inr
+    intro π ℓ P α τ hread hα
+    exact h ⟨π, ℓ, P, α, τ, hread, hα⟩
+
+theorem Env.readyMutBorrow_or_noPendingMutBorrow
+    {Alpha : Finset Lifetime} {Ω : Env} :
+    Env.ReadyEnd Alpha Ω ∨
+      ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
+        {τ_p : BC.Value} {v : Value},
+        EnvRead Ω π (.mutBorrow ℓ β τ_p v) →
+        β ∉ Alpha := by
+  classical
+  by_cases h :
+      ∃ π ℓ β τ_p v,
+        EnvRead Ω π (.mutBorrow ℓ β τ_p v) ∧ β ∈ Alpha
+  · obtain ⟨π, ℓ, β, τ_p, v, hread, hβ⟩ := h
+    exact Or.inl (.mutBorrow rfl hread hβ)
+  · apply Or.inr
+    intro π ℓ β τ_p v hread hβ
+    exact h ⟨π, ℓ, β, τ_p, v, hread, hβ⟩
+
+theorem Env.readyShrLoan_or_noPendingShrLoan
+    {Alpha : Finset Lifetime} {Ω : Env}
+    (hnosb : Ω.NoPendingShrBorrow Alpha) :
+    Env.ReadyEnd Alpha Ω ∨ Ω.NoPendingShrLoan Alpha := by
+  classical
+  by_cases h :
+      ∃ π ℓ α v,
+        EnvRead Ω π (.shrLoan ℓ α v) ∧ α ∈ Alpha
+  · obtain ⟨π, ℓ, α, v, hread, hα⟩ := h
+    exact Or.inl (.shrLoan rfl hread hα hnosb)
+  · apply Or.inr
+    intro π ℓ α v hread hα
+    exact h ⟨π, ℓ, α, v, hread, hα⟩
+
+theorem Env.EndingLoopInvariant.step_shrLoan_core
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value}
+    (hread : EnvRead Ω π (.shrLoan ℓ α v))
+    (hα : α ∈ Alpha) :
+    ∃ Ω',
+      DirectReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' ∧
+      Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  obtain ⟨Ω', hwrite⟩ : ∃ Ω', EnvWrite Ω π v Ω' := by
+    cases hread with
+    | base hlook hvalue =>
+        obtain ⟨out, hwrite⟩ := read_write_exists hvalue v
+        exact ⟨Ω.update π.pos out, .base hlook hwrite rfl⟩
+  have htarget : BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' :=
+    BC.Env.EndLifetimes.write_left_llbca
+      hloop.target hread hwrite (by
+      intro target hend
+      simpa [Value.toBC, BC.Value.EndLifetimes, hα] using hend)
+  exact ⟨Ω',
+    .shrLoan hread (BC.LftCtx.dead_killSet hα) hwrite,
+    htarget,
+    DirectReorgEnd.shrLoan_pending_lt hα hread hwrite⟩
+
+theorem Env.EndingLoopInvariant.step_shrBorrow_core
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    {π : BC.Path} {ℓ : LoanId} {P : Projs}
+    {α : Lifetime} {τ : BC.Value}
+    (hread : EnvRead Ω π (.shrBorrow ℓ P α τ))
+    (hα : α ∈ Alpha) :
+    ∃ Ω',
+      DirectReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' ∧
+      Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  obtain ⟨τ_bot, Ω', hcompat, hwrite, htarget⟩ :=
+    BC.Env.EndLifetimes.write_endedShrBorrow
+      hloop.target hread hα
+  exact ⟨Ω',
+    .shrBorrow hread (BC.LftCtx.dead_killSet hα)
+      (.shrBorrow rfl rfl) hcompat hwrite,
+    htarget,
+    DirectReorgEnd.shrBorrow_pending_lt hα hread hwrite⟩
+
+theorem Env.EndingLoopInvariant.step_virtualMutLoanRetargetFixed_core
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    {π : BC.Path} {α_s α : Lifetime}
+    {v : Value} {τ_s τ_f : BC.Value}
+    (hread : EnvRead Ω π
+      (.virtualMutLoan α_s α v τ_s τ_f))
+    (hs : α_s ∈ Alpha) (hα : α ∉ Alpha) :
+    ∃ Ω',
+      DirectReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' ∧
+      Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  obtain ⟨Ω', hwrite⟩ : ∃ Ω', EnvWrite Ω π
+      (.virtualMutLoan α α v τ_s τ_f) Ω' := by
+    cases hread with
+    | base hlook hvalue =>
+        obtain ⟨out, hwrite⟩ := read_write_exists hvalue
+          (.virtualMutLoan α α v τ_s τ_f)
+        exact ⟨Ω.update π.pos out, .base hlook hwrite rfl⟩
+  have hal :=
+    hloop.ending.wellFormed.allLiveOrPending_read hread
+  have hlive : BC.LftLive (Γ.killSet Alpha) α :=
+    hal.2.1.resolve_right hα
+  have htarget : BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' :=
+    BC.Env.EndLifetimes.write_left_llbca
+      hloop.target hread hwrite (by
+      intro target hend
+      exact hend)
+  exact ⟨Ω',
+    .virtualMutLoanRetargetFixed hread
+      (BC.LftCtx.dead_killSet hs) hlive hwrite,
+    htarget,
+    DirectReorgEnd.virtualMutLoanRetargetFixed_pending_lt
+      hs hα hread hwrite⟩
+
+theorem Env.EndingLoopInvariant.step_mutBorrowKeepBorrow_core
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    {π_l π_b : BC.Path} {ℓ : LoanId}
+    {α_s α β : Lifetime} {τ_s τ_f τ_p : BC.Value}
+    {v : Value}
+    (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
+    (hβ : β ∈ Alpha) (hs : α_s ∉ Alpha) :
+    ∃ Ω',
+      DirectReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' ∧
+      Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  obtain ⟨τ_bot, Ω', hcompat, hwrite, htarget⟩ :=
+    BC.Env.EndLifetimes.write_keepMutBorrow
+      (α_s := α_s) hloop.target hborrow hβ
+  have hal :=
+    hloop.ending.wellFormed.allLiveOrPending_read hloan
+  have hlive : BC.LftLive (Γ.killSet Alpha) α_s :=
+    hal.1.resolve_right hs
+  exact ⟨Ω',
+    .mutBorrowKeepBorrow hloan hborrow
+      (BC.LftCtx.dead_killSet hβ) hlive
+      (.mutBorrow rfl (ToBC.total v) rfl)
+      hcompat hwrite,
+    htarget,
+    DirectReorgEnd.mutBorrowKeepBorrow_pending_lt
+      hβ hs hborrow hwrite⟩
+
 theorem Env.AllLiveOrPending.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hal : Env.AllLiveOrPending Γ Alpha Ω)
@@ -2011,6 +3358,110 @@ theorem Env.BorrowAcyclic.exists_innermost_mutBorrow
   obtain ⟨π, α, τ_p, v, hread, hα⟩ :=
     Env.mem_mutBorrowSetFor.mp hℓ
   exact ⟨ℓ, π, α, τ_p, v, hread, hα, hleaf⟩
+
+theorem Env.EndingLoopInvariant.ready_of_mutBorrowSet
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    (hnosb : Ω.NoPendingShrBorrow Alpha)
+    (hnosl : Ω.NoPendingShrLoan Alpha)
+    (hne : (Ω.mutBorrowSetFor Alpha).Nonempty) :
+    Env.ReadyEnd Alpha Ω := by
+  obtain ⟨ℓ, π, β, τ_p, v, hborrow, hβ, hleaf⟩ :=
+    hloop.ending.borrowAcyclic.exists_innermost_mutBorrow hne
+  by_cases hv : 0 < v.pendingCount Alpha
+  · obtain ⟨Q, r, hread, hpending, hfree⟩ :=
+      Value.pendingCount_pos_ready_read hv
+    have henv : EnvRead Ω (π ++ (.deref :: Q)) r :=
+      hborrow.append (.derefMutBorrow rfl rfl hread)
+    cases hpending with
+    | @mutLoanFixed α_s ℓ' α' τ_s τ_f hs =>
+        obtain ⟨π_b, β', τ'_p, v', τ_c, hborrow',
+            hto, hdisj, hrel, hβ'⟩ :=
+          hloop.ending.wellFormed.pending_mutLoan_borrow
+            (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+            henv (Or.inl hs)
+        have hk : ℓ' ∈ Ω.mutBorrowSetFor Alpha :=
+          Env.mem_mutBorrowSetFor.mpr
+            ⟨π_b, β', τ'_p, v', hborrow', hβ'⟩
+        exact (hleaf ℓ' hk (BorrowDep.mutLoan hborrow hread)).elim
+    | @mutLoanCurrent α' ℓ' α_s τ_s τ_f hα =>
+        obtain ⟨π_b, β', τ'_p, v', τ_c, hborrow',
+            hto, hdisj, hrel, hβ'⟩ :=
+          hloop.ending.wellFormed.pending_mutLoan_borrow
+            (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+            henv (Or.inr hα)
+        have hk : ℓ' ∈ Ω.mutBorrowSetFor Alpha :=
+          Env.mem_mutBorrowSetFor.mpr
+            ⟨π_b, β', τ'_p, v', hborrow', hβ'⟩
+        exact (hleaf ℓ' hk (BorrowDep.mutLoan hborrow hread)).elim
+    | @mutBorrow α' ℓ' τ'_p v' hα =>
+        have hk : ℓ' ∈ Ω.mutBorrowSetFor Alpha :=
+          Env.mem_mutBorrowSetFor.mpr
+            ⟨π ++ (.deref :: Q), α', τ'_p, v', henv, hα⟩
+        exact (hleaf ℓ' hk (BorrowDep.mutBorrow hborrow hread)).elim
+    | @virtualMutLoanFixed α_s α' v' τ_s τ_f hs =>
+        by_cases hα : α' ∈ Alpha
+        · exact .virtualMutLoan rfl henv hα
+            (Value.pendingCount_eq_zero.mp hfree)
+        · exact .virtualMutLoanRetargetFixed rfl henv hs hα
+    | @virtualMutLoanCurrent α' α_s v' τ_s τ_f hα =>
+        exact .virtualMutLoan rfl henv hα
+          (Value.pendingCount_eq_zero.mp hfree)
+    | @shrLoan α' ℓ' v' hα =>
+        exact (hnosl henv hα).elim
+    | @shrBorrow α' ℓ' P τ hα =>
+        exact (hnosb henv hα).elim
+  · have hv0 : v.pendingCount Alpha = 0 :=
+      Nat.eq_zero_of_not_pos hv
+    exact .mutBorrow rfl hborrow hβ
+
+theorem Env.EndingLoopInvariant.exists_ready
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    (hpos : 0 < Ω.pendingCount Alpha) :
+    Env.ReadyEnd Alpha Ω := by
+  rcases Env.readyMutBorrow_or_noPendingMutBorrow
+      (Alpha := Alpha) (Ω := Ω) with hready | hnomb
+  · exact hready
+  rcases Env.readyShrBorrow_or_noPendingShrBorrow
+      (Alpha := Alpha) (Ω := Ω) with hready | hnosb
+  · exact hready
+  rcases Env.readyShrLoan_or_noPendingShrLoan hnosb with
+    hready | hnosl
+  · exact hready
+  obtain ⟨π, r, hread, hpending, hfree⟩ :=
+    Env.pendingCount_pos_ready_read hpos
+  cases hpending with
+  | @mutLoanFixed α_s ℓ α τ_s τ_f hs =>
+      obtain ⟨π_b, β, τ_p, v, τ_c, hborrow,
+          hto, hdisj, hrel, hβ⟩ :=
+        hloop.ending.wellFormed.pending_mutLoan_borrow
+          (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+          hread (Or.inl hs)
+      exact (hnomb hborrow hβ).elim
+  | @mutLoanCurrent α ℓ α_s τ_s τ_f hα =>
+      obtain ⟨π_b, β, τ_p, v, τ_c, hborrow,
+          hto, hdisj, hrel, hβ⟩ :=
+        hloop.ending.wellFormed.pending_mutLoan_borrow
+          (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+          hread (Or.inr hα)
+      exact (hnomb hborrow hβ).elim
+  | @mutBorrow β ℓ τ_p v hβ =>
+      exact (hnomb hread hβ).elim
+  | @virtualMutLoanFixed α_s α v τ_s τ_f hs =>
+      by_cases hα : α ∈ Alpha
+      · exact .virtualMutLoan rfl hread hα
+          (Value.pendingCount_eq_zero.mp hfree)
+      · exact .virtualMutLoanRetargetFixed rfl hread hs hα
+  | @virtualMutLoanCurrent α α_s v τ_s τ_f hα =>
+      exact .virtualMutLoan rfl hread hα
+        (Value.pendingCount_eq_zero.mp hfree)
+  | @shrLoan α ℓ v hα =>
+      exact (hnosl hread hα).elim
+  | @shrBorrow α ℓ P τ hα =>
+      exact (hnosb hread hα).elim
 
 theorem Value.EndLifetimes.exists (Alpha : Finset Lifetime) :
     ∀ v : Value, ∃ v', v.EndLifetimes Alpha v'
@@ -2208,6 +3659,16 @@ theorem Env.endLifetimes_lift {Alpha : Finset Lifetime}
                           exact congrArg (fun tail => (x, τ') :: tail) hto⟩
       obtain ⟨bindings', hbindings, hto⟩ := key
       exact ⟨⟨bindings'⟩, hbindings, congrArg BC.Env.mk hto⟩
+
+theorem Env.EndingLoopInvariant.liftTarget
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
+    (hnl : Ω.noLifetimeFor Alpha) :
+    ∃ Ω',
+      Env.EndLifetimes Alpha Ω Ω' ∧
+      Ω'.toBC = Ω_r' :=
+  Env.endLifetimes_lift hnl hloop.target
 
 /--
 One-step BC-to-LLBCα reorganization simulation.

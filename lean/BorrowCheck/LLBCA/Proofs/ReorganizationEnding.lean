@@ -2,6 +2,15 @@ import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
 
 namespace BorrowCheck.LLBCA
 
+theorem EnvRead.write_exists
+    {Ω : Env} {π : BC.Path} {old new : Value}
+    (hread : EnvRead Ω π old) :
+    ∃ Ω', EnvWrite Ω π new Ω' := by
+  cases hread with
+  | base hlook hread =>
+      obtain ⟨out, hwrite⟩ := read_write_exists hread new
+      exact ⟨Ω.update π.pos out, .base hlook hwrite rfl⟩
+
 theorem BC.Forgettable.mutBorrow_promise
     {Γ : BC.LftCtx} {track : Option Lifetime} {α : Lifetime}
     {τ_p τ_c : BC.Value}
@@ -136,6 +145,128 @@ inductive Value.PendingHead (Alpha : Finset Lifetime) : Value → Prop where
       PendingHead Alpha (.shrLoan ℓ α v)
   | shrBorrow : α ∈ Alpha →
       PendingHead Alpha (.shrBorrow ℓ P α τ)
+
+def Value.PendingHead.InnerFree (Alpha : Finset Lifetime) : Value → Prop
+  | .mutBorrow _ _ _ v => v.pendingCount Alpha = 0
+  | .virtualMutLoan _ _ v _ _ => v.pendingCount Alpha = 0
+  | _ => True
+
+theorem Value.pendingCount_pos_ready_read
+    {Alpha : Finset Lifetime} :
+    ∀ {v : Value}, 0 < v.pendingCount Alpha →
+      ∃ Q r, Read v Q r ∧ r.PendingHead Alpha ∧
+        Value.PendingHead.InnerFree Alpha r := by
+  intro v hpos
+  induction hdepth : v.depth using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+    cases v with
+    | lit => simp [Value.pendingCount] at hpos
+    | pair v₀ v₁ =>
+        simp only [Value.pendingCount] at hpos
+        by_cases h₀ : 0 < v₀.pendingCount Alpha
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih v₀.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              h₀ rfl
+          exact ⟨.fst :: Q, r, .fieldFst rfl rfl hr, hp, hf⟩
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih v₁.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              (by
+                have hz : v₀.pendingCount Alpha = 0 :=
+                  Nat.eq_zero_of_not_pos h₀
+                simpa [hz] using hpos) rfl
+          exact ⟨.snd :: Q, r, .fieldSnd rfl rfl hr, hp, hf⟩
+    | mutLoan ℓ α_s α τ_s τ_f =>
+        simp only [Value.pendingCount] at hpos
+        by_cases hs : α_s ∈ Alpha
+        · exact ⟨[], _, .base rfl rfl, .mutLoanFixed hs, trivial⟩
+        · by_cases hα : α ∈ Alpha
+          · exact ⟨[], _, .base rfl rfl, .mutLoanCurrent hα, trivial⟩
+          · simp [hs, hα] at hpos
+    | mutBorrow ℓ α τ_p w =>
+        simp only [Value.pendingCount] at hpos
+        by_cases hw : 0 < w.pendingCount Alpha
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              hw rfl
+          exact ⟨.deref :: Q, r, .derefMutBorrow rfl rfl hr, hp, hf⟩
+        · have hw0 : w.pendingCount Alpha = 0 :=
+            Nat.eq_zero_of_not_pos hw
+          by_cases hα : α ∈ Alpha
+          · exact ⟨[], _, .base rfl rfl, .mutBorrow hα, hw0⟩
+          · simp [hα, hw0] at hpos
+    | virtualMutLoan α_s α w τ_s τ_f =>
+        simp only [Value.pendingCount] at hpos
+        by_cases hw : 0 < w.pendingCount Alpha
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              hw rfl
+          exact ⟨.loan :: Q, r, .virtualMutLoan rfl rfl hr, hp, hf⟩
+        · have hw0 : w.pendingCount Alpha = 0 :=
+            Nat.eq_zero_of_not_pos hw
+          by_cases hs : α_s ∈ Alpha
+          · exact ⟨[], _, .base rfl rfl,
+              .virtualMutLoanFixed hs, hw0⟩
+          · by_cases hα : α ∈ Alpha
+            · exact ⟨[], _, .base rfl rfl,
+                .virtualMutLoanCurrent hα, hw0⟩
+            · simp [hs, hα, hw0] at hpos
+    | shrLoan ℓ α w =>
+        simp only [Value.pendingCount] at hpos
+        by_cases hα : α ∈ Alpha
+        · exact ⟨[], _, .base rfl rfl, .shrLoan hα, trivial⟩
+        · simp [hα] at hpos
+          obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+              hpos rfl
+          exact ⟨.loan :: Q, r, .shrLoan rfl rfl hr, hp, hf⟩
+    | shrBorrow ℓ P α τ =>
+        simp only [Value.pendingCount] at hpos
+        by_cases hα : α ∈ Alpha
+        · exact ⟨[], _, .base rfl rfl, .shrBorrow hα, trivial⟩
+        · simp [hα] at hpos
+    | box w =>
+        simp only [Value.pendingCount] at hpos
+        obtain ⟨Q, r, hr, hp, hf⟩ :=
+          ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+            hpos rfl
+        exact ⟨.deref :: Q, r, .derefBox rfl rfl hr, hp, hf⟩
+    | bot inner τ =>
+        cases inner with
+        | none => simp [Value.pendingCount] at hpos
+        | some w =>
+            simp only [Value.pendingCount] at hpos
+            obtain ⟨Q, r, hr, hp, hf⟩ :=
+              ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+                hpos rfl
+            exact ⟨.bot :: Q, r, .bot rfl rfl hr, hp, hf⟩
+
+theorem Env.pendingCount_pos_ready_read
+    {Alpha : Finset Lifetime} {Ω : Env}
+    (hpos : 0 < Ω.pendingCount Alpha) :
+    ∃ π r, EnvRead Ω π r ∧ r.PendingHead Alpha ∧
+      Value.PendingHead.InnerFree Alpha r := by
+  cases Ω with
+  | mk bindings =>
+    unfold Env.pendingCount at hpos
+    induction bindings with
+    | nil => simp at hpos
+    | cons p ps ih =>
+        simp only [List.map_cons, List.sum_cons] at hpos
+        by_cases hp : 0 < p.2.pendingCount Alpha
+        · obtain ⟨Q, r, hr, hs, hf⟩ :=
+            Value.pendingCount_pos_ready_read hp
+          exact ⟨⟨0, Q⟩, r, EnvRead.base (by
+            simp [Env.lookup]) hr, hs, hf⟩
+        · have hp0 : p.2.pendingCount Alpha = 0 :=
+            Nat.eq_zero_of_not_pos hp
+          simp [hp0] at hpos
+          obtain ⟨π, r, hr, hs, hf⟩ := ih hpos
+          exact ⟨⟨π.pos + 1, π.projs⟩, r, by
+            cases hr with
+            | base hlook hread =>
+                exact EnvRead.base (by
+                  simpa [Env.lookup] using hlook) hread,
+            hs, hf⟩
 
 theorem Value.pendingCount_pos_read {Alpha : Finset Lifetime} :
     ∀ {v : Value}, 0 < v.pendingCount Alpha →
@@ -510,6 +641,19 @@ theorem DirectReorgEnd.mutBorrowKeepLoan_pending_lt
       omega
     · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
       omega
+
+theorem DirectReorgEnd.mutBorrowKeepBorrow_pending_lt
+    {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    {π_b : BC.Path} {ℓ : LoanId}
+    {α_s β : Lifetime} {τ_p τ_bot : BC.Value}
+    {v : Value}
+    (hβ : β ∈ Alpha) (hs : α_s ∉ Alpha)
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
+    (hwrite : EnvWrite Ω π_b
+      (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hborrow hwrite
+  simp [Value.pendingCount, hβ, hs]
 
 theorem DirectReorgEnd.mutBorrowKillLoan_pending_lt
     {Alpha : Finset Lifetime} {Ω Ω₁ Ω' : Env}

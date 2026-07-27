@@ -162,6 +162,7 @@ attribute [rules "LLBCα auxiliary ending rules", "ReorgEnd"] DirectReorgEnd
 attribute [docRule "SharedBorrow"] DirectReorgEnd.shrBorrow
 attribute [docRule "SharedLoan"] DirectReorgEnd.shrLoan
 attribute [docRule "MutBorrow-KeepLoan"] DirectReorgEnd.mutBorrowKeepLoan
+attribute [docRule "MutBorrow-KeepBorrow"] DirectReorgEnd.mutBorrowKeepBorrow
 attribute [docRule "MutBorrow-KillLoan"] DirectReorgEnd.mutBorrowKillLoan
 attribute [docRule "VirtualMutLoan-RetargetFixed"]
   DirectReorgEnd.virtualMutLoanRetargetFixed

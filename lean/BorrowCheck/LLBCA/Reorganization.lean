@@ -102,6 +102,18 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       BC.Compat τ_b τ_bot →
       EnvWrite Ω₁ π_b (.bot none τ_bot) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
+  | mutBorrowKeepBorrow : ∀ {π_l π_b : BC.Path} {ℓ : LoanId}
+      {α_s α β : Lifetime} {τ_s τ_f τ_p τ_b τ_bot : BC.Value}
+      {v : Value},
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
+      EnvRead Ω π_b (.mutBorrow ℓ β τ_p v) →
+      LftDead Γ β →
+      LftLive Γ α_s →
+      ToBC (.mutBorrow ℓ β τ_p v) τ_b →
+      BC.Compat τ_b τ_bot →
+      EnvWrite Ω π_b
+        (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) Ω' →
+      DirectReorgEnd Γ Alpha Ω Ω'
   | mutBorrowKillLoan : ∀ {π_l π_b : BC.Path} {ℓ : LoanId}
       {α_s α β : Lifetime} {τ_s τ_f τ_p τ'_f τ_b τ_bot : BC.Value}
       {v v' : Value} {Ω₁ : Env},

@@ -1340,7 +1340,7 @@ $
       $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha_"&"$,
       $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau_b$)
         quad #jcompat($tau_b$, $tau_"bot"$)
-        quad #jwrite($Omega'$, $pi_b$,
+        quad #jwrite($Omega$, $pi_b$,
           $#avbot($#avmb($ell$, $alpha_"&"$, $tau_p$, $v$)$, $tau_"bot"$)$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
