@@ -1177,5 +1177,5 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
       hpe.reloc_out hlook_i hReadv hwr hrel_l
     exact ⟨π_l', π'', β, v_l, v', hEl',
       reloc_disj hrel_l hrel_b hdisj, hle, hpe',
-      hsub.reloc_out hlook_i hReadv hwr⟩
+      ⟨hsub.1.reloc_out hlook_i hReadv hwr, hsub.2⟩⟩
 end BorrowCheck.LLBCA

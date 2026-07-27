@@ -1486,7 +1486,7 @@ theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
   intro Q ℓ P α τ hr
   obtain ⟨π_l, π', β, v_l, v_a, hEl, hdisj, hle, hpe, hrel⟩ :=
     hwf.sbToSl (hread.append hr)
-  exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩
+  exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel.1⟩
 
 /-- Retarget to the shared type while retaining its shared view; after killing `α`, the same
     witness has the future type. -/

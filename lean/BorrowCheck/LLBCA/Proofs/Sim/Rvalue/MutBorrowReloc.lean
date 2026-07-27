@@ -784,6 +784,6 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
       hpe.relocMB_out hlook_i hReadv hwr hrel_l
     exact ⟨π_l', π'', β0, v_l, v', hEl',
       relocMB_disj hrel_l hrel_b hdisj, hle, hpe',
-      hsub.relocMB_out hlook_i hReadv hwr⟩
+      ⟨hsub.1.relocMB_out hlook_i hReadv hwr, hsub.2⟩⟩
 
 end BorrowCheck.LLBCA

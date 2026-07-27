@@ -66,7 +66,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           obtain ⟨ℓ, P_b, rfl⟩ := toBC_shrBorrow_inv hto
           obtain ⟨π_l, π_a, γ, v_l, v_a, hEl, hd, hl, hpe_prefix, hrel⟩ :=
             hwf.sbToSl hread
-          obtain ⟨σ_a, hto_a, hss_a⟩ := hrel
+          obtain ⟨σ_a, hto_a, hss_a⟩ := hrel.1
           have hss_a' := BC.SharedSubtype.trans hss_a hcur
           obtain ⟨ρ_a, hreal⟩ := hpe_prefix.envRead_output
             (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -224,7 +224,7 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
       obtain ⟨ℓ, P_b, rfl⟩ := toBC_shrBorrow_inv hto
       obtain ⟨π_l, π_a, β, v_l, v_a, hEl, hd, hle, hpe_prefix, hrel⟩ :=
         hwf.sbToSl hread
-      obtain ⟨σ_a, hto_a, hss_a⟩ := hrel
+      obtain ⟨σ_a, hto_a, hss_a⟩ := hrel.1
       obtain ⟨ρ_a, hreal⟩ := hpe_prefix.envRead_output
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       obtain ⟨v_o, π', hpe, hrel_o, hal_o⟩ :=
@@ -313,7 +313,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨π_l, π', β, v_l, v_a, hEl, hd, hle, hpe, hrel⟩ :=
         hwf.sbToSl hread
-      exact .shrBorrow rfl rfl hEl hpe hrel hle
+      exact .shrBorrow rfl rfl hEl hpe hrel.1 hle
   | box hv hto_inner hτ ih =>
       subst hv; subst hτ
       exact .box rfl rfl

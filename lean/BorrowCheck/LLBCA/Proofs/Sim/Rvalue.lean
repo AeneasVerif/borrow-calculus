@@ -307,8 +307,12 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
     have hrel_l' : SharedSubtypeVT Γ Ω' v_l τ_c :=
       (hwf'.sharedSubtype_refl hlink' hread_l hto_l).trans hss
+    have hcompat_l' :=
+      hrel_l'.toCompat_of_invariant hwf' hlink' hvml'
+        ⟨fun _ h => h, fun _ h => BC.LftDead.mem h⟩ hread_l
     simpa [Env.consAnonList] using
-      wf_consAnon_freshShrBorrow hwf' hwl hαβ hrel_l' ⟨hβ, hal_c⟩
+      wf_consAnon_freshShrBorrow hwf' hwl hαβ hrel_l' hcompat_l'
+        ⟨hβ, hal_c⟩
   · change Env.VmlLinked Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
     exact hlink'.consAnon_shrBorrow
   · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
@@ -338,6 +342,9 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       π_a ρ_a (hwf.allLive_read hread_a)
       hal_access.2 hread_a
   have hrel_c := hrel_out.trans hss
+  obtain ⟨ρ_out, hread_out⟩ := hpe.envRead_output hread_a
+  have hcompat_c := hrel_c.toCompat_of_invariant hwf hlink hvml
+    ⟨fun _ h => h, fun _ h => BC.LftDead.mem h⟩ hread_out
   have hα_lβ : LftGe Γ α_l β :=
     BC.LftLe.trans hαβ hα_lα
   have hpe_full :
@@ -351,7 +358,7 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨π_l, π', α_l, v_l, v_out, hEl,
-          hα_lβ, hpe_full, hrel_c⟩
+          hα_lβ, hpe_full, hrel_c, hcompat_c⟩
   · change Env.VmlLinked Γ
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hlink.consAnon_shrBorrow
@@ -383,6 +390,9 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       ρ_l _ (hwf.allLive_read hread_l)
       hal_access.2 hread_l
   have hrel_c := hrel_out.trans hss
+  obtain ⟨ρ_out, hread_out⟩ := hpe_inv.envRead_output hread_l
+  have hcompat_c := hrel_c.toCompat_of_invariant hwf hlink hvml
+    ⟨fun _ h => h, fun _ h => BC.LftDead.mem h⟩ hread_out
   obtain ⟨π_eval, hpe_eval⟩ :=
     hpe_inv.rebase (π_l ++ [BC.PathElem.loan])
   have hα₀β : LftGe Γ α₀ β :=
@@ -395,7 +405,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨ρ_l, π', α₀, v_l, v_out, hEl, hα₀β,
-          hpe_inv, hrel_c⟩
+          hpe_inv, hrel_c, hcompat_c⟩
   · change Env.VmlLinked Γ
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hlink.consAnon_shrBorrow

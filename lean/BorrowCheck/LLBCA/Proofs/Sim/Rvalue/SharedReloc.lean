@@ -1503,11 +1503,12 @@ theorem wf_consAnon_freshShrBorrow {Γ : LftCtx} {Ω Ω' : Env}
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω')
     (hαβ : BC.LftGe Γ α β)
     (hrel : SharedSubtypeVT Γ Ω' v_l τ_c)
+    (hcompat : BC.Compat v_l.toBC τ_c)
     (hal : Value.AllLive Γ (.shrBorrow ℓ [] β τ_c)) :
     Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
   apply wf_consAnon_shrBorrow_existing hwf hal
   exact ⟨π, π, α, v_l, v_l, hwr.read_written, hαβ,
-    PlaceEval.base rfl rfl, hrel⟩
+    PlaceEval.base rfl rfl, hrel, hcompat⟩
 
 theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
@@ -3288,7 +3289,10 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
               PlaceEval.sharedWrite_subtype hlook hroot_sub hpe₀
                 (Or.inr ⟨β₀, rfl⟩) hsub_u π_l
             have hrel' : SharedSubtypeVT Γ (Ω.update i out) x' τ_b :=
-              ((hrel₀.sharedWrite hlook hroot_sub).subtype hsub_x).trans hτ₀
+              ((hrel₀.1.sharedWrite hlook hroot_sub).subtype hsub_x).trans hτ₀
+            have hcompat' : BC.Compat x'.toBC τ_b :=
+              BC.Compat.trans (BC.Compat.symm hsub_x.toBC.toCompat)
+                (BC.Compat.trans hrel₀.2 hτ₀.toCompat)
             have hdisj' : BC.Path.Disjoint π_l π_b := by
               obtain ⟨j_l, Q_l⟩ := π_l
               obtain ⟨j_b, Q_b⟩ := π_b
@@ -3325,6 +3329,6 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
                       fun hp => hj hp.1.symm⟩
             exact ⟨π_l, π', γ, u', x', hread_l, hdisj',
               BC.LftLe.trans hβ₀ (BC.LftLe.trans hδ hγ),
-              hpe'.deref_mono hβ₀, hrel'⟩
+              hpe'.deref_mono hβ₀, hrel', hcompat'⟩
 
 end BorrowCheck.LLBCA

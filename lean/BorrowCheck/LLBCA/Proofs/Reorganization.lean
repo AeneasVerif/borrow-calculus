@@ -1055,7 +1055,7 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     obtain ⟨π_l, π', β, v_l, v', hl, hd, hle, hpe, hsub⟩ :=
       h.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hl, hd, hΓΔ.lftLe hle,
-      hpe.mono hΓΔ, hsub.mono hΓΔ⟩
+      hpe.mono hΓΔ, ⟨hsub.1.mono hΓΔ, hsub.2⟩⟩
 
 def relatedMutbPending (Γ : BC.LftCtx)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
@@ -1165,7 +1165,7 @@ theorem Env.WellFormed.toEndingWellFormed
     obtain ⟨π_l, π', β, v_l, v', hloan, hdisj, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hloan, hdisj,
-      hctx.lftLe hle, hpe.mono hctx, hsub.mono hctx⟩
+      hctx.lftLe hle, hpe.mono hctx, hsub.1.mono hctx⟩
 
 theorem Env.VmlLinked.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
