@@ -1111,7 +1111,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot],
-      $#jtobc($v$, $tau_(v)$) quad #jcompat($tau_(v)$, $tau_(b)$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau_(v)$) quad #jcompat($tau_(v)$, $tau_(b)$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $(#tbot($tau_(b)$))$)$,
     ) $,
     $ #nrule(

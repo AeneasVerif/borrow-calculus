@@ -467,7 +467,8 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot],
-      $#jtobc($v$, $tau$) quad #jcompat($tau$, $tau_b$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau$)
+        quad #jcompat($tau$, $tau_b$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
@@ -500,6 +501,13 @@ rather than through conversion, so that shared borrows can follow their loan.
       [Shared subtyping from #llbca values to BC types],
     ),
   )
+]
+
+#info[
+The premises of `SharedSubtype-Bot` slightly differs from its BC equivalent.
+The reason behind that choice is that it makes #llbca shared subtyping
+transitive without any well-formedness assuming about the environment,
+which is quite convenient in practice.
 ]
 
 === Almost-equal shared subtyping of BC types

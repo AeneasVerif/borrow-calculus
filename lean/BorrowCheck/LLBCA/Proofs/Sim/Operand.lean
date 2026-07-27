@@ -739,9 +739,7 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         intro Q ℓ β τ_p v_c hr
         exact hborrow (Read.derefBox rfl rfl hr)))
   | bot hv hτ =>
-      exact .bot hτ (ToBC.bot hv hτ) (by
-        subst hv; subst hτ
-        exact BC.Compat.bot rfl BC.Compat.refl)
+      exact .botBot hv hτ BC.Compat.refl
 
 def Capa.IsShared : Capa → Prop
   | .immut => True
@@ -1068,11 +1066,11 @@ theorem SharedSubtypeVT.toCompat_of_invariant
       exact .bot rfl
         (BC.Compat.trans (by simpa [heq] using BC.Compat.symm hc₀)
           hinnerCompat)
-  | @bot _ _ v τ τ_v τ_b hτ hto hc =>
+  | @bot _ _ v τ τ_v τ_b hτ hinner hc ih =>
       subst hτ
-      have heq : v.toBC = τ_v := ToBC.det (ToBC.total _) hto
-      rw [heq]
-      exact BC.Compat.symm (.bot rfl (BC.Compat.symm hc))
+      have hinnerCompat := ih hwf hlink hvml hΓΔ hread
+      exact BC.Compat.symm (.bot rfl
+        (BC.Compat.symm (BC.Compat.trans hinnerCompat hc)))
   | @mutLoanDeadLeft _ _ _ _ ℓ α_s α τ_s τ_f hv hd hs =>
       subst hv
       obtain ⟨π_b, β_b, τ_p, v_c, τ_c, hEb, hto, hdisj, hrel⟩ :=

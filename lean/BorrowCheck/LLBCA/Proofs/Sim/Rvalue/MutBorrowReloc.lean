@@ -251,7 +251,7 @@ theorem SharedSubtypeVT.relocMB_out {Γ : LftCtx} {Ω Ω' : Env}
   | box hv hτ _ ih => exact .box hv hτ (ih hlook_i hwr)
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hlook_i hwr)
-  | bot hτ hto hc => exact .bot hτ hto hc
+  | bot hτ _ hc ih => exact .bot hτ (ih hlook_i hwr) hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook_i hwr)
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook_i hwr)

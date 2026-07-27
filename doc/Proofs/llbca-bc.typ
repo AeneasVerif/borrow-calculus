@@ -33,8 +33,18 @@ Write then read, disjoint paths:
 - subtyping implies compatibility
 - BC shared subtyping is transitive.
 
-- #llbca value-to-type shared subtyping is transitive only with the linking
-  information carried by the simulation invariant. Write
+- #llbca value-to-type shared subtyping is transitive without a well-formedness
+  assumption. The recursive premise of `SharedSubtype-Bot` follows an already
+  derived shared view rather than restarting from deterministic conversion:
+
+  $
+    #jshared_type($Gamma$, $Omega$, $v$, $tau$)
+      quad Gamma tack.r tau ssubtype tau'
+      arrow.r.double #jshared_type($Gamma$, $Omega$, $v$, $tau'$).
+  $
+
+- The simulation additionally needs to relate a derived shared view to
+  deterministic conversion. Write
   $#kw("SharedViewLinked") (Gamma, Omega, v)$ for the premises needed by one
   reachable value:
 
@@ -56,22 +66,12 @@ Write then read, disjoint paths:
       arrow.r.double #jcompat($v."toBC"$, $tau$).
   $
 
-  It is essential in the `SharedSubtype-Bot` case, whose premise is about the
-  deterministic conversion. For `SharedSubtype-SharedBorrow`, uniqueness of
-  the matching shared loan and determinism of place evaluation relate the
-  stored borrow annotation to the loan-derived shared view. For
+  For `SharedSubtype-SharedBorrow`, uniqueness of the matching shared loan and
+  compatibility of place-evaluation outputs across shared capabilities relate
+  the stored borrow annotation to the loan-derived shared view. For
   `SharedSubtype-VirtualMutableLoan`, VML linking relates $tau_"&"$ to $tau_f$.
   For `SharedSubtype-MutableBorrow`, the matching mutable loan supplies the
   lifetime bound.
-
-  The invariant-aware transitivity theorem is:
-
-  $
-    #kw("SharedViewLinked") (Gamma, Omega, v)
-      quad #jshared_type($Gamma$, $Omega$, $v$, $tau$)
-      quad Gamma tack.r tau ssubtype tau'
-      arrow.r.double #jshared_type($Gamma$, $Omega$, $v$, $tau'$).
-  $
 
   Finally, `CoreSimInvariant(Gamma, H, Omega)` together with
   $#jread($#pcons_anon_list($H$, $Omega$)$, $pi$, $v$)$ implies
