@@ -1014,23 +1014,16 @@ theorem reloc_read_inj {Ω : Env} {v w0 w' r1 r2 : Value} {i : Nat} {Pi : PathEl
     obtain rfl := List.append_cancel_left (hp1.symm.trans hp2)
     rfl
 
-/-- Moving a value out — writing `⊥` at its path and holding it as a fresh anonymous binding —
-    preserves the well-formedness invariant. -/
-theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value} {i : Nat}
-    {Pi : PathElems} {τ_v : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
+/-- Raw relocation theorem underlying move: a mutable structural read can be
+    replaced by bottom while the old value is retained as a held binding. -/
+theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
+    {w0 v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    (hwf : Env.WellFormed Γ Ω) (hlook_i : Ω.lookup i = some w0)
+    (hReadv : MutRead w0 Pi v)
     (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ v Ω' := by
   intro hnoBot
-  -- extract the read of the moved value, and loan-freeness of the path
-  cases hpl with
-  | base hfind hlook0 hpe =>
-  obtain ⟨Pi0, hπeq, hReadv0⟩ := place_mut_read hpe rfl
-  simp only [Path.mk.injEq, List.nil_append] at hπeq
-  obtain ⟨rfl, rfl⟩ := hπeq
-  obtain ⟨w0, hlook_i, hReadv⟩ : ∃ w0, Ω.lookup i = some w0 ∧ MutRead w0 Pi v :=
-    ⟨_, hlook0, hReadv0⟩
   -- decompose the write
   obtain ⟨w', hWrite, hΩ'⟩ :
       ∃ w', Write w0 Pi (.bot none τ_v) w' ∧ Ω' = Ω.update i w' := by
@@ -1141,4 +1134,20 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v : Value}
     exact ⟨π_l', π'', β, v_l, v', hEl',
       reloc_disj hrel_l hrel_b hdisj, hle, hpe',
       ⟨hsub.1.reloc_out hlook_i hReadv hwr, hsub.2⟩⟩
+
+/-- Moving a value out — writing `⊥` at its path and holding it as a fresh anonymous binding —
+    preserves the well-formedness invariant. -/
+theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+    {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    (hwf : Env.WellFormed Γ Ω) (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
+    (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
+    PathElem.bot ∉ Pi →
+    WellFormedVal Γ v Ω' := by
+  intro hnoBot
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi₀, hπ, hread⟩ := place_mut_read hpe rfl
+      simp only [Path.mk.injEq, List.nil_append] at hπ
+      obtain ⟨rfl, rfl⟩ := hπ
+      exact wf_move_relocate_read hwf hlook hread hto hwr hnoBot
 end BorrowCheck.LLBCA
