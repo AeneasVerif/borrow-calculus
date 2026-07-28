@@ -472,6 +472,23 @@ rather than through conversion, so that shared borrows can follow their loan.
       $#jshared_type($Gamma$, $Omega$, $v$, $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Dead-Right],
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau_0$)
+        quad Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau_0$,
+          $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$,
+        $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Dead-Right],
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau_0$)
+        quad Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau_0$, $#tshrb($alpha$, $tau$)$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$,
+        $#tshrb($alpha$, $tau$)$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha_"&"$)
         quad Gamma tack.r tau_"&" ssubtype tau'$,

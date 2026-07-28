@@ -156,6 +156,20 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau_0$,
+          $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+      $Gamma tack.r tau_0 ssubtype
+        #tmutb($alpha$, $tau_p$, $tau_c$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau_0$, $#tshrb($alpha$, $tau$)$)$,
+      $Gamma tack.r tau_0 ssubtype #tshrb($alpha$, $tau$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$) quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) ssubtype tau'$,
@@ -259,6 +273,22 @@ p1 = &**p0;
       $#jforget($Gamma$, $emptyset$, $tau$)
         quad #jcompat($tau_b$, $tau$)$,
       $Gamma tack.r tau <= #tbot($tau_b$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jforget($Gamma$, $emptyset$, $tau_0$)
+        quad #jcompat($tau_0$,
+          $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+      $Gamma tack.r tau_0 <=
+        #tmutb($alpha$, $tau_p$, $tau_c$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jforget($Gamma$, $emptyset$, $tau_0$)
+        quad #jcompat($tau_0$, $#tshrb($alpha$, $tau$)$)$,
+      $Gamma tack.r tau_0 <= #tshrb($alpha$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
