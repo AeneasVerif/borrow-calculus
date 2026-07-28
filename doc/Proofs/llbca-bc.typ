@@ -559,20 +559,37 @@ lifetime field ($alpha_"&"$ or $alpha$) is in $Alpha$.
 Ordinary `EnvWf` cannot be the intermediate induction invariant: after
 $Gamma_d$ marks $Alpha$ dead, the environment temporarily still contains
 values carrying those lifetimes, so its all-live clause is intentionally
-false. The proof instead uses a relaxed ending invariant containing:
+false. The proof instead uses a direct ending-aware invariant over the single
+current operational environment. No normalized shadow environment is
+maintained.
 
-- the structural matching, disjointness, typing, VML-linking, and VML-typing
-  clauses only for components that survive the group ending; components whose
-  lifetimes belong to $Alpha$ may temporarily be unmatched or nested below
-  already-ended outer components;
-- uniqueness for the remaining concrete mutable and shared components;
+The invariant contains:
+
+- ending-aware well-typedness, mutable contracts, mutable promises,
+  shared-view facts, VML linking/typing, and anonymous droppability;
+- uniqueness, matching paths, and the acyclic mutable-borrow dependency
+  invariant;
 - every value lifetime is either live in $Gamma_d$ or belongs to $Alpha$ and
   is pending elimination;
-- the BC predicate `all_endable(Gamma, Alpha, Omega_l.toBC)`;
-- preservation of
-  $#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$ for the current
-  auxiliary environment $Omega_"step"$;
-- the acyclic mutable-borrow dependency invariant.
+- preservation of the same fixed BC target
+  $#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$ at every operational
+  step.
+
+The ending-aware typing predicate is:
+
+$
+  #kw("EndingHasType") (Gamma, Alpha, v, tau)
+  &::= exists tau_v tau'_v tau',
+    #jtobc($v$, $tau_v$)
+    and #jend($Alpha$, $tau_v$, $tau'_v$)
+    and #jend($Alpha$, $tau$, $tau'$)
+    and Gamma tack.r tau'_v subtype tau'.
+$
+
+The relaxed invariant similarly carries ending-aware forgettability and
+coordinated ended endpoints for the mutable-loan/borrow and VML contracts.
+These predicates are proof invariants, not additional operational rule
+packages.
 
 The individual rules deliberately impose no outer-before-inner ordering.
 `ReorgEnd-SharedBorrow` may end a shared borrow inside another borrow or its
@@ -594,20 +611,27 @@ vacated bottom need only be compatible with the moved value's BC type.
 
 The existence of a next step is then argued as follows.
 
-- Any shared borrow whose lifetime is dead satisfies
-  `ReorgEnd-SharedBorrow`.
 - Any shared loan whose lifetime is dead satisfies
   `ReorgEnd-SharedLoan`.
 - A mutable borrow whose current loan lifetime is dead uses
   `ReorgEnd-MutBorrow-KillLoan`. If the current loan survives, it uses
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
-  Retarget completeness supplies the returned value satisfying the promise,
-  shared-view, and future-type obligations in the current context; the
-  killed-context rule premises follow by weakening.
+  Retarget completeness supplies the returned value satisfying the explicit
+  value-subtyping and shared-view premises. The source and future typing
+  premises use `EndingHasType`, because inner-first ending may already have
+  replaced nested components by bottoms.
 - A VML whose current lifetime is dead is eliminated by
-  `ReorgEnd-VirtualMutLoan`.
+  `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
+  premise.
 - A pre-existing VML whose fixed lifetime is dead but whose current lifetime
   survives uses `ReorgEnd-VirtualMutLoan-RetargetFixed`.
+
+- A scheduled shared borrow is either removed with
+  `ReorgEnd-SharedBorrow`, or retained inside a virtual bottom with
+  `ReorgEnd-SharedBorrow-Keep`. In the latter case the simulation chooses a
+  live $alpha'$ with $alpha' <= alpha$, where $alpha$ is the matching
+  shared-loan lifetime, and proves separately that this choice preserves the
+  complete stored projection path.
 
 This is an existence proof for a chosen auxiliary sequence; it does not claim
 that every possible `ReorgEnd` sequence preserves the relaxed invariant. In
@@ -682,18 +706,24 @@ $Omega''_l$ satisfying $#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
 $Omega''_l."toBC" = Omega'_r$. This $Omega''_l$ is the conclusion of
 `Reorg-EndLifetimes`.
 
-The exact witnesses required by the kill-loan and VML rules come from an
-exact-retarget lemma. It is instantiated with a chosen all-live $tau'_f$
-satisfying $#jend($Alpha$, $tau_f$, $tau'_f$)$, producing $v'$ whose
-conversion is exactly $tau'_f$, rather than merely a subtype of it.
+The kill-loan and VML rules use an intermediate future type:
+
+$
+  #jtobc($v'$, $tau''_f$)
+  quad #jend($Alpha$, $tau''_f$, $tau'_f$)
+  quad #jend($Alpha$, $tau_f$, $tau'_f$).
+$
+
+Thus the returned value and the old future contract need not be equal before
+the terminal type pass; they only have to end at the same target. This avoids
+the inconsistent requirement that a value still be typed at the old future
+type while converting exactly to its already-ended form.
 
 The individual ending rules do not require
-$#pnolft($Alpha$, $v'$)$. The simulation chooses a sequence that first ends
-the scheduled components inside the source value. Retarget completeness then
-produces an all-live witness under the killed context. Since no lifetime of
-$Alpha$ is live in that context, all-live implies
-$#pnolft($Alpha$, $v'$)$. This is a derived property of the witness chosen by
-the proof, not an operational side condition.
+$#pnolft($Alpha$, $v'$)$. A returned value may still contain scheduled inner
+components. The chosen loop ends them later, and
+$#pnolft($Alpha$, $Omega'_l$)$ is derived only when the global pending count
+reaches zero.
 
 The global subtype premise asserting that the source environment subtypes
 every $Omega'$ satisfying
@@ -702,10 +732,11 @@ needed as a separate induction invariant if retarget completeness is invoked
 locally from `all_endable` and the VML typing clauses. It may still be useful
 as a derived summary lemma.
 
-The mutable-borrow promise premise is supplied by the BC `all_endable`
-derivation in $Gamma_d$, not by compatibility alone. A bridging lemma extracts
-the exact current conversion and the `Forgettable-MutableBorrow` promise
-premise to establish $#phas_type($Gamma_d$, $v$, $tau_p$)$.
+The mutable-borrow promise certificate is supplied by the BC `all_endable`
+derivation in $Gamma_d$, not by compatibility alone. During the loop it
+contains both ending-aware typing and ending-aware forgettability, because
+`ReorgEnd-MutBorrow-KeepBorrow` retains the mutable borrow inside a virtual
+bottom.
 
 The five-field keep-loan case requires two dedicated lemmas:
 
@@ -715,8 +746,9 @@ The five-field keep-loan case requires two dedicated lemmas:
    field is retargeted to the surviving current lifetime;
 2. the source mutable-loan contracts, the retarget witness, and
    `retarget_fixed_lft` establish the target VML's lifetime, regular,
-   shared-future, and inner-typing clauses in the target context. Facts needed
-   in a further killed context follow by BC subtyping and typing monotonicity.
+   shared-future, and ending-aware inner-typing clauses in the target context.
+   Facts needed in a further killed context follow by BC subtyping and typing
+   monotonicity.
 
 In particular, the new VML's type-level regular and shared future contracts
 come from the source `relatedMutb` clauses under $Gamma$ and are weakened to
@@ -731,9 +763,10 @@ the simulation theorem never encounters them.
 For the VML ending rule, the source relation
 $alpha_"&" <= alpha$ and group endability imply that killing the current
 lifetime also schedules the fixed lifetime and every associated shared
-observation. No separate shared-view premise is needed in an individual step:
-the full matching invariant is restored only after all scheduled components
-have disappeared.
+observation. Its explicit subtype witness and intermediate future type are
+chosen from the ending-aware VML invariant. No separate shared-view premise
+is needed in the individual step: the full matching invariant is restored
+only after all scheduled components have disappeared.
 
 == Exact simulation
 

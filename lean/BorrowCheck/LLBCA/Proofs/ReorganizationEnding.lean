@@ -568,6 +568,19 @@ theorem DirectReorgEnd.shrBorrow_pending_lt
   apply Env.pendingCount_write_lt hread hwrite
   simp [Value.pendingCount, hα]
 
+theorem DirectReorgEnd.shrBorrowKeep_pending_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env}
+    {π_b : BC.Path} {ℓ : LoanId} {P : Projs}
+    {α β : Lifetime} {τ τ_bot : BC.Value}
+    (hβ : β ∈ Alpha) (hα : α ∉ Alpha)
+    (hread : EnvRead Ω π_b (.shrBorrow ℓ P β τ))
+    (hwrite : EnvWrite Ω π_b
+      (.bot (some (.shrBorrow ℓ P α τ)) τ_bot) Ω') :
+    Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
+  apply Env.pendingCount_write_lt hread hwrite
+  simp [Value.pendingCount, hβ, hα]
+
 theorem DirectReorgEnd.shrLoan_pending_lt
     {Alpha : Finset Lifetime}
     {Ω Ω' : Env}

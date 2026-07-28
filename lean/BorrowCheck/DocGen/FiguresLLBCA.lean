@@ -160,6 +160,7 @@ attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
 
 attribute [rules "LLBCα auxiliary ending rules", "ReorgEnd"] DirectReorgEnd
 attribute [docRule "SharedBorrow"] DirectReorgEnd.shrBorrow
+attribute [docRule "SharedBorrow-Keep"] DirectReorgEnd.shrBorrowKeep
 attribute [docRule "SharedLoan"] DirectReorgEnd.shrLoan
 attribute [docRule "MutBorrow-KeepLoan"] DirectReorgEnd.mutBorrowKeepLoan
 attribute [docRule "MutBorrow-KeepBorrow"] DirectReorgEnd.mutBorrowKeepBorrow

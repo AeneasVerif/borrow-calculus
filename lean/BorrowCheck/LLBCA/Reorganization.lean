@@ -70,6 +70,14 @@ def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
     (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω.loanSet p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (v : Value) (τ : BC.Value) : Prop :=
+  ∃ τ_v τ'_v τ',
+    ToBC v τ_v ∧
+    BC.Value.EndLifetimes Alpha τ_v τ'_v ∧
+    BC.Value.EndLifetimes Alpha τ τ' ∧
+    BC.Subtype Γ τ'_v τ'
+
 inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
   | shrBorrow : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
@@ -79,6 +87,18 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       ToBC (.shrBorrow ℓ P α τ) τ_b →
       BC.Compat τ_b τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
+      DirectReorgEnd Γ Alpha Ω Ω'
+  | shrBorrowKeep : ∀ {π_l π_b : BC.Path} {ℓ : LoanId} {P : Projs}
+      {α β α' : Lifetime} {v : Value} {τ τ_b τ_bot : BC.Value},
+      EnvRead Ω π_l (.shrLoan ℓ α v) →
+      EnvRead Ω π_b (.shrBorrow ℓ P β τ) →
+      LftDead Γ β →
+      LftLive Γ α' →
+      BC.LftLe Γ α' α →
+      ToBC (.shrBorrow ℓ P α' τ) τ_b →
+      BC.Compat τ_b τ_bot →
+      EnvWrite Ω π_b
+        (.bot (some (.shrBorrow ℓ P α' τ)) τ_bot) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | shrLoan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
@@ -93,10 +113,10 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ β →
       LftLive Γ α →
       RetargetFixedLft Γ α_s α γ →
-      HasType Γ v τ_p →
+      EndingHasType Γ Alpha v τ_p →
       Subtype Γ Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
-      HasType (Γ.kill α) v' τ_f →
+      EndingHasType (Γ.kill α) Alpha v' τ_f →
       EnvWrite Ω π_l (.virtualMutLoan γ α v' τ_s τ_f) Ω₁ →
       ToBC (.mutBorrow ℓ β τ_p v) τ_b →
       BC.Compat τ_b τ_bot →
@@ -115,18 +135,20 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
         (.bot (some (.mutBorrow ℓ α_s τ_p v)) τ_bot) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | mutBorrowKillLoan : ∀ {π_l π_b : BC.Path} {ℓ : LoanId}
-      {α_s α β : Lifetime} {τ_s τ_f τ_p τ'_f τ_b τ_bot : BC.Value}
+      {α_s α β : Lifetime}
+      {τ_s τ_f τ_p τ''_f τ'_f τ_b τ_bot : BC.Value}
       {v v' : Value} {Ω₁ : Env},
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
       EnvRead Ω π_b (.mutBorrow ℓ β τ_p v) →
       LftDead Γ β →
       LftDead Γ α →
-      HasType Γ v τ_p →
+      EndingHasType Γ Alpha v τ_p →
       Subtype Γ Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
-      HasType (Γ.kill α) v' τ_f →
+      EndingHasType (Γ.kill α) Alpha v' τ_f →
+      ToBC v' τ''_f →
+      BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha τ_f τ'_f →
-      ToBC v' τ'_f →
       EnvWrite Ω π_l v' Ω₁ →
       ToBC (.mutBorrow ℓ β τ_p v) τ_b →
       BC.Compat τ_b τ_bot →
@@ -140,12 +162,13 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       EnvWrite Ω π (.virtualMutLoan α α v τ_s τ_f) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | virtualMutLoan : ∀ {π : BC.Path} {α_s α : Lifetime}
-      {v v' : Value} {τ_s τ_f τ'_f : BC.Value},
+      {v v' : Value} {τ_s τ_f τ''_f τ'_f : BC.Value},
       EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
       LftDead Γ α →
       Subtype Γ Ω.loanSet v v' →
+      ToBC v' τ''_f →
+      BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha τ_f τ'_f →
-      ToBC v' τ'_f →
       EnvWrite Ω π v' Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
 

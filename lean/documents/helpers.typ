@@ -132,6 +132,7 @@
 #let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy")\(#v\) = #v2$
 #let jshared_type(gamma, omega, v, tau) = $#gamma, #omega tack.r #v ssubtype #tau$
 #let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+#let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
 #let jevalstmt(g, o, s, g2, o2) = $#g, #o tack.r #s arrow.b.double #g2, #o2$

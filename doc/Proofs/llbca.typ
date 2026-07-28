@@ -16,10 +16,10 @@
 #let loansOf(x) = $#kw("loans_of") (#x)$
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
-#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
 #let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 #let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
+#let pending_has_type(gamma, a, v, tau) = $#kw("EndingHasType") (#gamma, #a, #v, #tau)$
 
 /// Access projection on value: Γ, Ω, π ⊢ v[P] ⇒^k v', Π
 #let jplaceval(gamma, omega, pi, ty, projs, k, ty2, path) = $#gamma, #omega, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
@@ -1200,11 +1200,13 @@ constructor. We lift it pointwise to environments using the same notation.
 
 The main reorganization rules are:
 
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 2,
+      column-gutter: 1.5em,
+      row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-Refl],
       $$,
@@ -1250,9 +1252,10 @@ The main reorganization rules are:
       $#jreorg($Gamma$, $Omega$,
         $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega''$)$,
     ) $),
-  ),
-  caption: [#llbca reorganization rules],
-)
+    ),
+    caption: [#llbca reorganization rules],
+  )
+]
 
 The auxiliary judgement
 $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
@@ -1267,10 +1270,29 @@ $
   &quad or ((Gamma tack.r #ldead($alpha_"&"$)) and gamma = alpha).
 $
 
-#figure(
-  grid(
-    columns: 1,
-    row-gutter: 1.5em,
+`ReorgEnd-MutBorrow-KeepLoan` and `ReorgEnd-MutBorrow-KillLoan` use
+ending-aware typing: we need we will $v$ to have a promised type _in the future_,
+once all lifetimes in $Alpha$ are ended. This is because we may end borrows
+out of order.
+
+$
+  #pending_has_type($Gamma$, $Alpha$, $v$, $tau$)
+  &::= exists tau_v tau'_v tau',
+    #jtobc($v$, $tau_v$)
+    and #jend($Alpha$, $tau_v$, $tau'_v$)
+    and #jend($Alpha$, $tau$, $tau'$)
+    and Gamma tack.r tau'_v subtype tau'.
+$
+The ordinary value-subtyping and shared-view premises remain explicit in the
+rules below. KillLoan and VML also state their exact common future endpoint
+directly rather than hiding it in a retargeting package.
+
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 1,
+      row-gutter: 1.5em,
     $ #nrule(
       name: [ReorgEnd-Refl],
       $$,
@@ -1296,11 +1318,11 @@ $
       name: [ReorgEnd-SharedBorrow-Keep],
       $#jread($Omega$, $pi_l$, $#avsl($ell$, $alpha$, $v$)$)$,
       $#jread($Omega$, $pi_b$, $#avsb($ell$, $P$, $beta$, $tau$)$)$,
-      $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
-      $#jtobc($#avsb($ell$, $P$, $alpha$, $tau$)$, $tau_b$)
+      $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha' quad Gamma tack.r alpha' <= alpha$,
+      $#jtobc($#avsb($ell$, $P$, $alpha'$, $tau$)$, $tau_b$)
         quad #jcompat($tau_b$, $tau_"bot"$)$,
-      $#jwrite($Omega$, $pi$,
-        $#avbot($#avsb($ell$, $P$, $alpha$, $tau$)$, $tau_"bot"$)$, $Omega'$)$,
+      $#jwrite($Omega$, $pi_b$,
+        $#avbot($#avsb($ell$, $P$, $alpha'$, $tau$)$, $tau_"bot"$)$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -1318,10 +1340,11 @@ $
           $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
       $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
       $#pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)$,
-      $#phas_type($Gamma$, $v$, $tau_p$)
+      $#pending_has_type($Gamma$, $Alpha$, $v$, $tau_p$)
         quad Gamma, #loansOf($Omega$) tack.r v subtype v'$,
       $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
-        quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)$,
+        quad #pending_has_type(
+          $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,
       $#jwrite($Omega$, $pi_l$,
           $#avvml($gamma$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$,
           $Omega'$)$,
@@ -1351,13 +1374,15 @@ $
         quad #jread($Omega$, $pi_b$,
           $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
       $Gamma tack.r #ldead($beta$)
-        quad Gamma tack.r #ldead($alpha$)
-        quad #phas_type($Gamma$, $v$, $tau_p$)$,
-      $Gamma, #loansOf($Omega$) tack.r v subtype v'
-        quad #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
-        quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)$,
-      $#jend($Alpha$, $tau_f$, $tau'_f$)
-        quad #jtobc($v'$, $tau'_f$)
+        quad Gamma tack.r #ldead($alpha$)$,
+      $#pending_has_type($Gamma$, $Alpha$, $v$, $tau_p$)
+        quad Gamma, #loansOf($Omega$) tack.r v subtype v'$,
+      $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
+        quad #pending_has_type(
+          $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,
+      $#jtobc($v'$, $tau''_f$)
+        quad #jend($Alpha$, $tau''_f$, $tau'_f$)
+        quad #jend($Alpha$, $tau_f$, $tau'_f$)
         quad #jwrite($Omega$, $pi_l$, $v'$, $Omega'$)$,
       $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau_b$)
         quad #jcompat($tau_b$, $tau_"bot"$)
@@ -1382,14 +1407,16 @@ $
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
         quad Gamma tack.r #ldead($alpha$)$,
       $Gamma, #loansOf($Omega$) tack.r v subtype v'
+        quad #jtobc($v'$, $tau''_f$)
         quad #jend($Alpha$, $tau_f$, $tau'_f$)
-        quad #jtobc($v'$, $tau'_f$)$,
+        quad #jend($Alpha$, $tau''_f$, $tau'_f$)$,
       $#jwrite($Omega$, $pi$, $v'$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
-  ),
-  caption: [Rules for ending individual #llbca loans and borrows],
-)
+    ),
+    caption: [Rules for ending individual #llbca loans and borrows],
+  )
+]
 
 #info[
 We deliberately do not force to end outer borrows before inner borrows - the

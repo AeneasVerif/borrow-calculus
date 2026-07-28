@@ -64,6 +64,7 @@ attribute [typst "jcompat"]    Compat
 attribute [typst "jalllive"]   Value.AllLive
 attribute [typst "jalllive"]   Env.AllLive
 attribute [typst "phas_type"]  HasType
+attribute [typst "pending_has_type"] EndingHasType
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup
