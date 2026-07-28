@@ -64,11 +64,6 @@ end(x);
       $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tmutb($beta$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
-      name: [Compat-MutableSharedBorrow],
-      $jcompat(tau_2, tau')$,
-      $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tshrb($beta$, $tau'$))$,
-    ) $,
-    $ #nrule(
       name: [Compat-SharedBorrow],
       $jcompat(tau, tau')$,
       $jcompat(#tshrb($alpha$, $tau$), #tshrb($beta$, $tau'$))$,
@@ -98,11 +93,12 @@ end(x);
       $jcompat(tau, tau')$,
       $jcompat(#tbot($tau$), tau')$,
     ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons],
       $forall i. quad jcompat(tau_i, tau'_i)$,
       $jcompat(#tcons($#ov($tau$)$), #tcons($#ov($tau'$)$))$,
-    ) $,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
@@ -114,4 +110,4 @@ end(x);
   caption: [Compatibility rules],
 )
 
-#remark[Rule Compat-MutableBorrow only constrains the current type. This is on purpose. Similarly, a mutable borrow is compatible with a shared borrow (Compat-MutableSharedBorrow): in terms of memory layout, both are pointers.]
+#remark[Rule Compat-MutableBorrow only constrains the current type. This is on purpose.]
