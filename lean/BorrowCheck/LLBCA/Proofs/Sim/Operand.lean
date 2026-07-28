@@ -1071,6 +1071,12 @@ theorem SharedSubtypeVT.toCompat_of_invariant
       have hinnerCompat := ih hwf hlink hvml hΓΔ hread
       exact BC.Compat.symm (.bot rfl
         (BC.Compat.symm (BC.Compat.trans hinnerCompat hc)))
+  | mutBorrowDeadRight hτ hinner hd hc ih =>
+      subst hτ
+      exact BC.Compat.trans (ih hwf hlink hvml hΓΔ hread) hc
+  | shrBorrowDeadRight hτ hinner hd hc ih =>
+      subst hτ
+      exact BC.Compat.trans (ih hwf hlink hvml hΓΔ hread) hc
   | @mutLoanDeadLeft _ _ _ _ ℓ α_s α τ_s τ_f hv hd hs =>
       subst hv
       obtain ⟨π_b, β_b, τ_p, v_c, τ_c, hEb, hto, hdisj, hrel⟩ :=
@@ -1161,7 +1167,7 @@ theorem Value.SharedBorrowLinked.shrBorrow_of_read {Γ : LftCtx} {Ω : Env}
   | fieldSnd hv _ _ => simp at hv
 
 theorem hasType_shrBorrow_shape {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b : BC.Value}
-    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (hβ : BC.LftLive Γ β)
     (h : HasType Γ v (.shrBorrow β τ_b)) :
     ∃ ℓ P α τ, v = .shrBorrow ℓ P α τ ∧
       BC.LftGe Γ α β ∧ BC.SharedSubtype Γ τ τ_b := by
@@ -1194,6 +1200,12 @@ theorem hasType_shrBorrow_shape {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b 
   | box _ htarget _ => simp at htarget
   | pair _ htarget _ _ => simp at htarget
   | bot _ htarget _ _ => simp at htarget
+  | mutBorrowDeadRight htarget _ _ _ => cases htarget
+  | shrBorrowDeadRight htarget hdead _ _ =>
+      injection htarget with hβ' hτ
+      subst hβ'
+      subst hτ
+      exact absurd hβ (lftDead_not_live hwf hdead)
   | mutLoanRight _ htarget _ => simp at htarget
   | shrLoanRight _ htarget _ => simp at htarget
 
@@ -1221,7 +1233,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
   | @shrBorrow source target β τ_b he he' =>
       subst he; subst he'
       obtain ⟨ℓ, P, α, τ, hv, hle, hss⟩ :=
-        hasType_shrBorrow_shape hwf.lftWf hal hty
+        hasType_shrBorrow_shape hwf.lftWf hal hal'.1 hty
       subst hv
       obtain ⟨π_l, π', γ, v_l, v_a, hEl, hd, hle_l, hpe, hrel⟩ :=
         hwf.sbToSl hread
@@ -1572,6 +1584,12 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         ih hwf hr hal hvalid halτ hcp
       exact ⟨v', v_c, Copy.botSkip rfl hcopy, hsub, hto_c,
         hnv, hwt, halc, hshape, hlinked⟩
+  | mutBorrowDeadRight hτ hinner hd hc ih =>
+      subst hτ
+      exact absurd halτ.1 (lftDead_not_live hwf.lftWf hd)
+  | shrBorrowDeadRight hτ hinner hd hc ih =>
+      subst hτ
+      exact absurd halτ.1 (lftDead_not_live hwf.lftWf hd)
   | @shrLoanLeft _ _ _ _ _ _ v_inner hv hinner ih =>
       subst_vars
       have hr := hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
@@ -2187,6 +2205,12 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
       exact ⟨v_a, v', v_c, π',
         PlaceEval.enterVirtualMutLoan rfl (Or.inl rfl) hpe,
         hcopy, hsub, hto_c, hnv, hwt, halc, hshape, hlinked⟩
+  | mutBorrowDeadRight hσ hinner hd hc ih =>
+      subst hσ
+      exact absurd halσ.1 (lftDead_not_live hwf.lftWf hd)
+  | shrBorrowDeadRight hσ hinner hd hc ih =>
+      subst hσ
+      exact absurd halσ.1 (lftDead_not_live hwf.lftWf hd)
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)

@@ -24,13 +24,6 @@ inductive Compat : Value → Value → Prop where
       v₁ = .mutBorrow β τ'₁ τ'₂ →
       Compat τ₂ τ'₂ →
       Compat v₀ v₁
-  /-- Compat-MutableSharedBorrow: a mutable borrow is compatible with a shared borrow when
-      the mutable borrow's current type is compatible with the shared borrow's type -/
-  | mutShrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ₁ τ₂ τ' : Value},
-      v₀ = .mutBorrow α τ₁ τ₂ →
-      v₁ = .shrBorrow β τ' →
-      Compat τ₂ τ' →
-      Compat v₀ v₁
   /-- Compat-SharedBorrow -/
   | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →

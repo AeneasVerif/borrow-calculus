@@ -345,6 +345,18 @@ theorem factorSharedSubtype {Γ : LftCtx} {τ τ' : BC.Value}
             · exact ⟨τ_s, heq, .shrLoanRight rfl rfl hreg,
                 .shrLoanDeadRight rfl rfl (BC.LftDead.mem hlive) hshared,
                 fun hal₀ hal₁ => (hlive hal₁.1).elim, hfields⟩
+        | mutBorrowDeadRight he1 hdead hforget hc =>
+            subst he1
+            exact ⟨τ, .refl rfl,
+              .mutBorrowDeadRight rfl hdead hforget hc,
+              .mutBorrowDeadRight rfl hdead hc,
+              fun hal _ => hal, fun hf => hf⟩
+        | shrBorrowDeadRight he1 hdead hforget hc =>
+            subst he1
+            exact ⟨τ, .refl rfl,
+              .shrBorrowDeadRight rfl hdead hforget hc,
+              .shrBorrowDeadRight rfl hdead hc,
+              fun hal _ => hal, fun hf => hf⟩
   exact key (sizeOf τ + sizeOf τ' + 1) hclosed h
     (Nat.lt_succ_self _)
 

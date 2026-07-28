@@ -166,6 +166,18 @@ theorem BC.SharedSubtype.addLive {Γ : BC.LftCtx}
         (ih₁ hfresh h₀.2 h₁.2)
   | bot he₀ he₁ hc =>
       exact .bot he₀ he₁ hc
+  | mutBorrowDeadRight he₁ hdead hc =>
+      subst_vars
+      simp only [BC.Value.lifetimes, Finset.mem_union,
+        Finset.mem_singleton, not_or] at h₁
+      exact .mutBorrowDeadRight rfl
+        (BC.LftDead.addLive_of_ne hfresh (Ne.symm h₁.1.1) hdead) hc
+  | shrBorrowDeadRight he₁ hdead hc =>
+      subst_vars
+      simp only [BC.Value.lifetimes, Finset.mem_union,
+        Finset.mem_singleton, not_or] at h₁
+      exact .shrBorrowDeadRight rfl
+        (BC.LftDead.addLive_of_ne hfresh (Ne.symm h₁.1) hdead) hc
   | mutLoanDeadLeft he₀ he₁ hdead hinner ih =>
       subst_vars
       simp only [BC.Value.lifetimes, Finset.mem_union,
@@ -258,6 +270,20 @@ private theorem BC.addLiveBoth : ∀ n,
         | bot he₀ he₁ hforget hc =>
             subst_vars
             exact .bot rfl rfl
+              (ih.2 hfresh h₀ hforget (by simp_all; omega)) hc
+        | mutBorrowDeadRight he₁ hdead hforget hc =>
+            subst_vars
+            simp only [BC.Value.lifetimes, Finset.mem_union,
+              Finset.mem_singleton, not_or] at h₁
+            exact .mutBorrowDeadRight rfl
+              (BC.LftDead.addLive_of_ne hfresh (Ne.symm h₁.1.1) hdead)
+              (ih.2 hfresh h₀ hforget (by simp_all; omega)) hc
+        | shrBorrowDeadRight he₁ hdead hforget hc =>
+            subst_vars
+            simp only [BC.Value.lifetimes, Finset.mem_union,
+              Finset.mem_singleton, not_or] at h₁
+            exact .shrBorrowDeadRight rfl
+              (BC.LftDead.addLive_of_ne hfresh (Ne.symm h₁.1) hdead)
               (ih.2 hfresh h₀ hforget (by simp_all; omega)) hc
         | mutLoanDeadLeft he₀ he₁ hdead hinner =>
             subst_vars
@@ -928,7 +954,8 @@ decreasing_by
   repeat
     rw [hs, hd]
     simp only [Value.toBC, Value.depth, BC.Value.shape,
-      BC.Shape.pair.sizeOf_spec, BC.Shape.borrow.sizeOf_spec]
+      BC.Shape.pair.sizeOf_spec, BC.Shape.mutBorrow.sizeOf_spec,
+      BC.Shape.shrBorrow.sizeOf_spec]
     first
     | apply Prod.Lex.left
       omega
@@ -1111,6 +1138,26 @@ theorem SharedSubtypeVT.addLive_reachable_aux
           hlink hvml hctx
           hfresh₀ hfresh hread)
         (BC.Compat.trans hcompat hc)
+  | mutBorrowDeadRight hτ' hinner hdead hc =>
+      have hallCompat' := hallCompat
+      rw [hτ'] at hτ hallCompat'
+      simp only [BC.Value.lifetimes, Finset.mem_union,
+        Finset.mem_singleton, not_or] at hτ
+      exact .mutBorrowDeadRight hτ'
+        (hwf.sharedSubtype_refl_addLive_aux v₀ rfl s d hs hd
+          hlink hvml hctx hfresh₀ hfresh hread)
+        (BC.LftDead.addLive_of_ne hfresh (Ne.symm hτ.1.1) hdead)
+        hallCompat'
+  | shrBorrowDeadRight hτ' hinner hdead hc =>
+      have hallCompat' := hallCompat
+      rw [hτ'] at hτ hallCompat'
+      simp only [BC.Value.lifetimes, Finset.mem_union,
+        Finset.mem_singleton, not_or] at hτ
+      exact .shrBorrowDeadRight hτ'
+        (hwf.sharedSubtype_refl_addLive_aux v₀ rfl s d hs hd
+          hlink hvml hctx hfresh₀ hfresh hread)
+        (BC.LftDead.addLive_of_ne hfresh (Ne.symm hτ.1) hdead)
+        hallCompat'
   | mutLoanDeadLeft hv hdead hss =>
       subst_vars
       have hsv := henv hread
@@ -1153,7 +1200,8 @@ decreasing_by
   repeat
     rw [hs, hd, hk]
     simp only [Value.toBC, Value.depth, BC.Value.shape,
-      BC.Shape.pair.sizeOf_spec, BC.Shape.borrow.sizeOf_spec]
+      BC.Shape.pair.sizeOf_spec, BC.Shape.mutBorrow.sizeOf_spec,
+      BC.Shape.shrBorrow.sizeOf_spec]
     apply Prod.Lex.left
     omega
   rw [hs]
@@ -1181,16 +1229,18 @@ decreasing_by
   apply Prod.Lex.right
   omega
   repeat
-    rw [hs, hd, hk]
-    simp only [Value.toBC, Value.depth, BC.Value.shape,
-      BC.Value.mutLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]
     first
-    | apply Prod.Lex.right
-      apply Prod.Lex.left
-      omega
-    | apply Prod.Lex.right
-      apply Prod.Lex.right
-      omega
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (by omega))
+    | rw [hs, hd, hk]
+      simp only [Value.toBC, Value.depth, BC.Value.shape,
+        BC.Value.mutLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]
+      first
+      | apply Prod.Lex.right
+        apply Prod.Lex.left
+        omega
+      | apply Prod.Lex.right
+        apply Prod.Lex.right
+        omega
 
 end
 
@@ -1423,6 +1473,12 @@ theorem BC.SharedSubtype.removeConstraint {Γ : BC.LftCtx}
   | pair he₀ he₁ _ _ ih₀ ih₁ =>
       exact .pair he₀ he₁ (ih₀ hshort) (ih₁ hshort)
   | bot he₀ he₁ hc => exact .bot he₀ he₁ hc
+  | mutBorrowDeadRight he₁ hdead hc =>
+      exact .mutBorrowDeadRight he₁
+        (BC.LftDead.removeConstraint hshort hdead) hc
+  | shrBorrowDeadRight he₁ hdead hc =>
+      exact .shrBorrowDeadRight he₁
+        (BC.LftDead.removeConstraint hshort hdead) hc
   | mutLoanDeadLeft he₀ he₁ hdead _ ih =>
       exact .mutLoanDeadLeft he₀ he₁
         (BC.LftDead.removeConstraint hshort hdead) (ih hshort)
@@ -1489,6 +1545,16 @@ private theorem BC.removeConstraintBoth : ∀ n,
         | bot he₀ he₁ hforget hc =>
             subst_vars
             exact .bot rfl rfl
+              (ih.2 hshort hforget (by simp_all; omega)) hc
+        | mutBorrowDeadRight he₁ hdead hforget hc =>
+            subst_vars
+            exact .mutBorrowDeadRight rfl
+              (BC.LftDead.removeConstraint hshort hdead)
+              (ih.2 hshort hforget (by simp_all; omega)) hc
+        | shrBorrowDeadRight he₁ hdead hforget hc =>
+            subst_vars
+            exact .shrBorrowDeadRight rfl
+              (BC.LftDead.removeConstraint hshort hdead)
               (ih.2 hshort hforget (by simp_all; omega)) hc
         | mutLoanDeadLeft he₀ he₁ hdead hinner =>
             subst_vars
@@ -1669,6 +1735,12 @@ theorem SharedSubtypeVT.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hshort)
   | bot hτ hinner hc ih => exact .bot hτ (ih hshort) hc
+  | mutBorrowDeadRight hτ _ hdead hc ih =>
+      exact .mutBorrowDeadRight hτ (ih hshort)
+        (BC.LftDead.removeConstraint hshort hdead) hc
+  | shrBorrowDeadRight hτ _ hdead hc ih =>
+      exact .shrBorrowDeadRight hτ (ih hshort)
+        (BC.LftDead.removeConstraint hshort hdead) hc
   | mutLoanDeadLeft hv hdead hss =>
       exact .mutLoanDeadLeft hv
         (BC.LftDead.removeConstraint hshort hdead)

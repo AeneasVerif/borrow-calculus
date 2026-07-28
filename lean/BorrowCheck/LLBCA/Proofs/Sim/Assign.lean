@@ -516,6 +516,10 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
   | bot hτ _ hc ih => exact .bot hτ (ih hΩ') hc
+  | mutBorrowDeadRight hτ _ hd hc ih =>
+      exact .mutBorrowDeadRight hτ (ih hΩ') hd hc
+  | shrBorrowDeadRight hτ _ hd hc ih =>
+      exact .shrBorrowDeadRight hτ (ih hΩ') hd hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
@@ -1375,6 +1379,10 @@ theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hlook hΩ')
   | bot hτ _ hc ih => exact .bot hτ (ih hlook hΩ') hc
+  | mutBorrowDeadRight hτ _ hd hc ih =>
+      exact .mutBorrowDeadRight hτ (ih hlook hΩ') hd hc
+  | shrBorrowDeadRight hτ _ hd hc ih =>
+      exact .shrBorrowDeadRight hτ (ih hlook hΩ') hd hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook hΩ')
@@ -1642,6 +1650,10 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | botBot hv hτ hc => exact .botBot hv hτ hc
   | botEnter hv _ ih => exact .botEnter hv (ih hΩ')
   | bot hτ _ hc ih => exact .bot hτ (ih hΩ') hc
+  | mutBorrowDeadRight hτ _ hd hc ih =>
+      exact .mutBorrowDeadRight hτ (ih hΩ') hd hc
+  | shrBorrowDeadRight hτ _ hd hc ih =>
+      exact .shrBorrowDeadRight hτ (ih hΩ') hd hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΩ')
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')

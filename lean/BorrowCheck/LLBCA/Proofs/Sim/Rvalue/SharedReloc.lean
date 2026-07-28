@@ -2271,6 +2271,16 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 exact .shrLoanDeadRight hτ hdead
                   (recT hinner (Subtype.mutBorrow rfl rfl hle hp hcur)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.mutBorrow rfl rfl hle hp hcur))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.mutBorrow rfl rfl hle hp hcur))
+                  hdead hcompat
             | _ => simp_all
         | shrBorrow hv hv' hle hshared =>
             subst hv; subst hv'
@@ -2294,6 +2304,16 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                   (recT hinner
                     (Subtype.shrBorrow (Λ := Λ) rfl rfl hle hshared)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.shrBorrow (Λ := Λ) rfl rfl hle hshared))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.shrBorrow (Λ := Λ) rfl rfl hle hshared))
+                  hdead hcompat
             | _ => simp_all
         | mutLoan hv hv' hle heq htarget hfuture =>
             subst hv; subst hv'
@@ -2326,6 +2346,16 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                   (recT hinner
                     (Subtype.mutLoan (Λ := Λ) rfl rfl hle heq htarget hfuture)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.mutLoan (Λ := Λ) rfl rfl hle heq htarget hfuture))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hinner hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hinner.subtype_structural
+                    (Subtype.mutLoan (Λ := Λ) rfl rfl hle heq htarget hfuture))
+                  hdead hcompat
             | _ => simp_all
         | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty =>
             subst hv; subst hv'
@@ -2366,6 +2396,18 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                     (Subtype.virtualMutLoan rfl rfl hle heq htarget
                       hshared hfuture hinner hty)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.virtualMutLoan rfl rfl hle heq htarget
+                      hshared hfuture hinner hty))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hold hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.virtualMutLoan rfl rfl hle heq htarget
+                      hshared hfuture hinner hty))
+                  hdead hcompat
             | _ => simp_all
         | shrLoan hv hv' hle hinner =>
             subst hv; subst hv'
@@ -2394,6 +2436,16 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 exact .shrLoanDeadRight hτ hdead
                   (recT hold (Subtype.shrLoan rfl rfl hle hinner)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.shrLoan rfl rfl hle hinner))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hold hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.shrLoan rfl rfl hle hinner))
+                  hdead hcompat
             | _ => simp_all
         | box hv hv' hinner =>
             subst hv; subst hv'
@@ -2417,6 +2469,14 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 exact .shrLoanDeadRight hτ hdead
                   (recT hold (Subtype.box rfl rfl hinner)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural (Subtype.box rfl rfl hinner))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hold hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural (Subtype.box rfl rfl hinner))
+                  hdead hcompat
             | _ => simp_all
         | pair hv hv' h₁ h₂ =>
             subst hv; subst hv'
@@ -2441,6 +2501,14 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 exact .shrLoanDeadRight hτ hdead
                   (recT hold (Subtype.pair rfl rfl h₁ h₂)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hcompat =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural (Subtype.pair rfl rfl h₁ h₂))
+                  hdead hcompat
+            | shrBorrowDeadRight hτ hold hdead hcompat =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural (Subtype.pair rfl rfl h₁ h₂))
+                  hdead hcompat
             | _ => simp_all
         | botBotEmpty hv hv' hcompat =>
             subst hv; subst hv'
@@ -2464,6 +2532,16 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                 exact .shrLoanDeadRight hτ hdead
                   (recT hold (Subtype.botBotEmpty (Λ := Λ) rfl rfl hcompat)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hc =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.botBotEmpty (Λ := Λ) rfl rfl hcompat))
+                  hdead hc
+            | shrBorrowDeadRight hτ hold hdead hc =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.botBotEmpty (Λ := Λ) rfl rfl hcompat))
+                  hdead hc
             | _ => simp_all
         | botBotValue hv hv' hcompat hinner hforget hto htarget =>
             subst hv; subst hv'
@@ -2497,6 +2575,18 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Ω : Env} {v v' : Value}
                     (Subtype.botBotValue rfl rfl hcompat hinner
                       hforget hto htarget)
                     hvsize (by rw [hτ] at hτsize; simp at hτsize; omega))
+            | mutBorrowDeadRight hτ hold hdead hc =>
+                exact .mutBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.botBotValue rfl rfl hcompat hinner
+                      hforget hto htarget))
+                  hdead hc
+            | shrBorrowDeadRight hτ hold hdead hc =>
+                exact .shrBorrowDeadRight hτ
+                  (hold.subtype_structural
+                    (Subtype.botBotValue rfl rfl hcompat hinner
+                      hforget hto htarget))
+                  hdead hc
             | _ => simp_all
   exact key (sizeOf v + sizeOf v' + 1) (sizeOf τ + 1)
     hrel hsub (by omega) (by omega)
@@ -2566,6 +2656,10 @@ theorem SharedSubtypeVT.sharedWrite {Γ : LftCtx} {Ω : Env}
       exact .botEnter hv (ih hlook hroot)
   | bot hτ _ hcompat ih =>
       exact .bot hτ (ih hlook hroot) hcompat
+  | mutBorrowDeadRight hτ hinner hdead hcompat ih =>
+      exact .mutBorrowDeadRight hτ (ih hlook hroot) hdead hcompat
+  | shrBorrowDeadRight hτ hinner hdead hcompat ih =>
+      exact .shrBorrowDeadRight hτ (ih hlook hroot) hdead hcompat
   | mutLoanDeadLeft hv hdead hshared =>
       exact .mutLoanDeadLeft hv hdead hshared
   | shrLoanLeft hv hinner ih =>

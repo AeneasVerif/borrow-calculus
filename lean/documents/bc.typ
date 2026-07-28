@@ -89,11 +89,6 @@
       $#jcompat($(#tmutb($alpha$, $tau_(1)$, $tau_(2)$))$, $(#tmutb($beta$, $tau'_(1)$, $tau'_(2)$))$)$,
     ) $,
     $ #nrule(
-      name: [Compat-MutableSharedBorrow],
-      $#jcompat($tau_(2)$, $tau'$)$,
-      $#jcompat($(#tmutb($alpha$, $tau_(1)$, $tau_(2)$))$, $(#tshrb($beta$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
       name: [Compat-SharedBorrow],
       $#jcompat($tau$, $tau'$)$,
       $#jcompat($(#tshrb($alpha$, $tau$))$, $(#tshrb($beta$, $tau'$))$)$,
@@ -172,6 +167,16 @@
       $#jssubtype($Gamma$, $tau$, $(#tbot($tau_(p)$))$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Dead-Right],
+      $#jlftdead($Gamma$, $alpha$) quad #jcompat($v_(0)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+      $#jssubtype($Gamma$, $v_(0)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Dead-Right],
+      $#jlftdead($Gamma$, $alpha$) quad #jcompat($v_(0)$, $(#tshrb($alpha$, $tau$))$)$,
+      $#jssubtype($Gamma$, $v_(0)$, $(#tshrb($alpha$, $tau$))$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $#jlftdead($Gamma$, $alpha$) quad #jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $(#tmutl($alpha$, $tau$))$, $tau'$)$,
@@ -243,6 +248,16 @@
       name: [Subtype-Bot],
       $#jforget($Gamma$, $emptyset$, $tau$) quad #jcompat($tau_(b)$, $tau$)$,
       $#jsubtype($Gamma$, $tau$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableBorrow-Dead-Right],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftdead($Gamma$, $alpha$) quad #jforget($Gamma$, $emptyset$, $v_(0)$)$, $#jcompat($v_(0)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$),
+      $#jsubtype($Gamma$, $v_(0)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedBorrow-Dead-Right],
+      $#jlftdead($Gamma$, $alpha$) quad #jforget($Gamma$, $emptyset$, $v_(0)$) quad #jcompat($v_(0)$, $(#tshrb($alpha$, $tau$))$)$,
+      $#jsubtype($Gamma$, $v_(0)$, $(#tshrb($alpha$, $tau$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
@@ -1113,6 +1128,16 @@
       name: [SharedSubtype-Bot],
       $#jshared_type($Gamma$, $Omega$, $v$, $tau_(v)$) quad #jcompat($tau_(v)$, $tau_(b)$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Dead-Right],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jshared_type($Gamma$, $Omega$, $v$, $tau_(0)$) quad #jlftdead($Gamma$, $alpha$)$, $#jcompat($tau_(0)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$),
+      $#jshared_type($Gamma$, $Omega$, $v$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Dead-Right],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jshared_type($Gamma$, $Omega$, $v$, $tau_(0)$) quad #jlftdead($Gamma$, $alpha$)$, $#jcompat($tau_(0)$, $(#tshrb($alpha$, $tau_(b)$))$)$),
+      $#jshared_type($Gamma$, $Omega$, $v$, $(#tshrb($alpha$, $tau_(b)$))$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],

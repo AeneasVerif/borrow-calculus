@@ -517,6 +517,12 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | mutBorrowDeadRight hσ hinner hd hc ih =>
+      subst hσ
+      exact absurd halσ.1 (lftDead_not_live hwf.lftWf hd)
+  | shrBorrowDeadRight hσ hinner hd hc ih =>
+      subst hσ
+      exact absurd halσ.1 (lftDead_not_live hwf.lftWf hd)
   | shrLoanDeadRight hσ hd hinner ih =>
       subst hσ
       cases hacc with
@@ -769,7 +775,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwf : Env.WellFormed Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ Ω v (.shrBorrow β τ))
-    (hal : Value.AllLive Γ v) :
+    (hal : Value.AllLive Γ v) (hβlive : BC.LftLive Γ β) :
     ∃ ℓ P α τ_b π_b ρ_b π_l π_a γ v_l v_a,
       Place Γ Ω p .immut (.shrBorrow ℓ P α τ_b) π_b ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ P α τ_b) ∧
@@ -792,19 +798,24 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         hEl, hd₀, hle, hpe, hinner⟩
   | botEnter hv hinner ih =>
       subst hv
-      exact ih hwf hpl.enter_output_virtualBottom hal htarget
+      exact ih hwf hpl.enter_output_virtualBottom hal hβlive htarget
   | shrLoanLeft hv hinner ih =>
       subst hv
-      exact ih hwf hpl.enter_output_sharedLoan hal.2 htarget
+      exact ih hwf hpl.enter_output_sharedLoan hal.2 hβlive htarget
   | mutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
-      exact ih hwf hpl.enter_output_virtualMutLoan hal.2.2.1 htarget
+      exact ih hwf hpl.enter_output_virtualMutLoan hal.2.2.1 hβlive htarget
   | virtualMutLoanDeadLeft hv hd hs =>
       subst hv
       exact absurd hal.1 (lftDead_not_live hwf.lftWf hd)
+  | shrBorrowDeadRight hτ hinner hd hc ih =>
+      injection (htarget.trans hτ) with hβ hτ'
+      subst hβ
+      subst hτ'
+      exact absurd hβlive (lftDead_not_live hwf.lftWf hd)
   | _ => simp_all [BC.Literal.Val.toType]
 
 theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}

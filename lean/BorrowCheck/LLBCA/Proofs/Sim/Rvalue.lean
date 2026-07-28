@@ -334,7 +334,7 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hal_access := access_toBC_allLive hwf hacc
   obtain ⟨ℓ, P_b, α₀, τ_b, π_b, ρ_b, π_l, π_a, α_l, v_l, v_a,
       hpl, hread_b, hEl, hdisj, hα_lα, hpe_prefix, hrel_a⟩ :=
-    hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀
+    hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀ hal_access.1
   obtain ⟨ρ_a, hread_a⟩ := hpe_prefix.envRead_output
     (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=

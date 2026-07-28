@@ -32,6 +32,8 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | shrLoan _ hb _ _ => simp at hb
   | pair _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
+  | mutBorrowDeadRight he _ _ _ => cases he
+  | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -52,6 +54,8 @@ theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | bot _ hb _ _ => simp at hb
+  | mutBorrowDeadRight he _ _ _ => cases he
+  | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -61,18 +65,28 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {α : Lifetime
     (h : BC.Subtype Γ σ (.mutBorrow α τ_p τ_c)) :
     (∃ β σ_p σ_c, σ = .mutBorrow β σ_p σ_c ∧ BC.Subtype Γ σ_c τ_c) ∨
     (∃ γ τ0, σ = .mutLoan γ τ0 ∧ LftDead Γ γ) ∨
-    (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) := by
+    (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) ∨
+    (BC.Forgettable Γ none σ ∧ LftDead Γ α ∧
+      BC.Compat σ (.mutBorrow α τ_p τ_c)) := by
   cases h with
   | refl he => exact Or.inl ⟨α, τ_p, τ_c, he, BC.Subtype.refl rfl⟩
   | mutBorrow hv0 hv1 _ _ hsc => injection hv1 with _ _ h3; subst h3; exact Or.inl ⟨_, _, _, hv0, hsc⟩
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
-  | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
+  | shrLoanDeadLeft hv0 _ hdead _ =>
+      exact Or.inr (Or.inr (Or.inl ⟨_, _, hv0, hdead⟩))
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
+  | mutBorrowDeadRight he hdead hforget hc =>
+      injection he with hα hτ_p hτ_c
+      subst hα
+      subst hτ_p
+      subst hτ_c
+      exact Or.inr (Or.inr (Or.inr ⟨hforget, hdead, hc⟩))
+  | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -190,10 +204,15 @@ theorem hasType_pair_inv {Γ : LftCtx} {v : Value} {τ₁ τ₂ : BC.Value}
 /-- A live-lifetime value of mutable-borrow type is a mutable borrow whose current value has the
     borrow's current type. -/
 theorem hasType_mutBorrow_inv {Γ : LftCtx} {v : Value} {α : Lifetime} {τ_p τ_c : BC.Value}
-    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (h : HasType Γ v (.mutBorrow α τ_p τ_c)) :
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (hα : LftLive Γ α)
+    (h : HasType Γ v (.mutBorrow α τ_p τ_c)) :
     ∃ ℓ β σ_p v_cur, v = .mutBorrow ℓ β σ_p v_cur ∧ HasType Γ v_cur τ_c ∧ Value.AllLive Γ v_cur := by
   obtain ⟨σ, hto, hsub⟩ := h
-  rcases subtype_mutBorrow_right_inv hsub with ⟨δ, σ_p, σ_c, hσ, hsc⟩ | ⟨γ, τ0, hml, hdead⟩ | ⟨γ, τ0, hsl, hdead⟩
+  rcases subtype_mutBorrow_right_inv hsub with
+    ⟨δ, σ_p, σ_c, hσ, hsc⟩ |
+    ⟨γ, τ0, hml, hdead⟩ |
+    ⟨γ, τ0, hsl, hdead⟩ |
+    ⟨_, hdead, _⟩
   · subst hσ
     obtain ⟨ℓ, v_cur, hv, hc⟩ := toBC_mutBorrow_inv hto
     subst hv
@@ -203,6 +222,7 @@ theorem hasType_mutBorrow_inv {Γ : LftCtx} {v : Value} {α : Lifetime} {τ_p τ
     · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
     · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · exact absurd hα (lftDead_not_live hwf hdead)
 
 
 end BorrowCheck.LLBCA

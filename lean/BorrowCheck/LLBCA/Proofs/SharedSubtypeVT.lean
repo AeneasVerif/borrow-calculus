@@ -10,6 +10,10 @@ theorem SharedSubtypeVT.subtype_structural {Γ : LftCtx} {Ω : Env}
     (hrel : SharedSubtypeVT Γ Ω v τ) (hsub : Subtype Γ Λ v v') :
     SharedSubtypeVT Γ Ω v' τ := by
   induction hrel generalizing v' Λ
+  case mutBorrowDeadRight hτ hinner hd hc ih =>
+    exact .mutBorrowDeadRight hτ (ih hsub) hd hc
+  case shrBorrowDeadRight hτ hinner hd hc ih =>
+    exact .shrBorrowDeadRight hτ (ih hsub) hd hc
   case lit hv hτ hty =>
     induction hsub
     case refl heq =>

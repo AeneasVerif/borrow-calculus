@@ -33,7 +33,9 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime
     (h : BC.Subtype Γ σ (.shrBorrow β τ')) :
     (∃ α τ, σ = .shrBorrow α τ)
     ∨ (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α)
-    ∨ (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) := by
+    ∨ (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α)
+    ∨ (BC.Forgettable Γ none σ ∧ BC.LftDead Γ β ∧
+      BC.Compat σ (.shrBorrow β τ')) := by
   cases h with
   | refl he => exact Or.inl ⟨_, _, he⟩
   | shrBorrow hv0 _ _ _ => exact Or.inl ⟨_, _, hv0⟩
@@ -44,7 +46,14 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime
   | pair _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
-  | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr ⟨_, _, hv0, hdead⟩)
+  | shrLoanDeadLeft hv0 _ hdead _ =>
+      exact Or.inr (Or.inr (Or.inl ⟨_, _, hv0, hdead⟩))
+  | mutBorrowDeadRight he _ _ _ => cases he
+  | shrBorrowDeadRight he hdead hforget hc =>
+      injection he with hβ hτ
+      subst hβ
+      subst hτ
+      exact Or.inr (Or.inr (Or.inr ⟨hforget, hdead, hc⟩))
   | mutLoanRight _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
@@ -68,6 +77,8 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
   | box _ hb _ => simp at hb
   | pair _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
+  | mutBorrowDeadRight he _ _ _ => cases he
+  | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inl ⟨_, _, hv0, hdead⟩))
   | shrLoanDeadLeft hv0 _ hdead _ => exact Or.inr (Or.inr (Or.inr ⟨_, _, hv0, hdead⟩))
   | mutLoanRight _ hb _ => simp at hb
@@ -75,12 +86,15 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
 /-- **Canonical forms for shared borrows.** Under the liveness invariant, a value of
     shared-borrow type is a shared borrow. -/
 theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b : BC.Value}
-    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (hβ : BC.LftLive Γ β)
     (h : HasType Γ v (.shrBorrow β τ_b)) :
     ∃ ℓ P α τ, v = .shrBorrow ℓ P α τ := by
   obtain ⟨σ, hto, hsub⟩ := h
   rcases subtype_shrBorrow_right_inv hsub with
-    ⟨α, τ, hσ⟩ | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
+    ⟨α, τ, hσ⟩ |
+    ⟨α, τ, hml, hdead⟩ |
+    ⟨α, τ, hsl, hdead⟩ |
+    ⟨_, hdead, _⟩
   · subst hσ; obtain ⟨ℓ, P, hv⟩ := toBC_shrBorrow_inv hto; exact ⟨_, _, _, _, hv⟩
   · rcases toBC_mutLoan_inv (hml ▸ hto) with
       ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
@@ -88,5 +102,6 @@ theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_
     · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
     exact absurd hal.1 (lftDead_not_live hwf hdead)
+  · exact absurd hβ (lftDead_not_live hwf hdead)
 
 end BorrowCheck.LLBCA

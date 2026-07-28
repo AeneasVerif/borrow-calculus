@@ -31,6 +31,12 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
         ⟨_, hto, hforget⟩
         ⟨_, hto, BC.Subtype.bot rfl rfl hforget hc⟩).toRetargets
+  | mutBorrowDeadRight ht hdead _ _ =>
+      subst ht
+      exact absurd hal'.1 (lftDead_not_live hΓ hdead)
+  | shrBorrowDeadRight ht hdead _ _ =>
+      subst ht
+      exact absurd hal'.1 (lftDead_not_live hΓ hdead)
   | mutLoanDeadLeft hv ht hdead hinner =>
       subst hv
       rcases toBC_mutLoan_inv hto with ⟨_, _, _, hveq⟩ | ⟨_, hveq⟩
@@ -290,6 +296,12 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
               subst h
               exact hmut hr
           | _ => simp_all⟩
+  | mutBorrowDeadRight ht hdead _ _ =>
+      subst ht
+      exact absurd hal'.1 (lftDead_not_live hΓ hdead)
+  | shrBorrowDeadRight ht hdead _ _ =>
+      subst ht
+      exact absurd hal' (lftDead_not_live hΓ hdead)
   | mutLoanDeadLeft hv ht hdead hinner =>
       subst hv
       rcases toBC_mutLoan_inv hto with ⟨_, _, _, hveq⟩ | ⟨_, hveq⟩

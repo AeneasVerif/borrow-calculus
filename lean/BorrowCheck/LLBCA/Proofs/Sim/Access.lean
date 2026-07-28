@@ -198,7 +198,8 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hty : HasType Γ v_bind _ := ⟨_, hto, BC.Subtype.refl rfl⟩
       have hpre : PathElem.bot ∉ (⟨i_l, []⟩ : Path).projs := List.not_mem_nil
       obtain ⟨v, π, hpe, hty', hal', hnoBot⟩ :=
-        placeEval_sim_shared hwf hacc rfl v_bind ⟨i_l, []⟩ hpre hty hal
+        placeEval_sim_shared hwf hacc (toBC_allLive hal hto) rfl
+          v_bind ⟨i_l, []⟩ hpre hty hal
       exact ⟨v, π, Place.base hf_l hl_l hpe, hty', hal', hnoBot⟩
 
 theorem placeEval_toBC_noShrDeref {Γ : LftCtx} {Ω : Env}

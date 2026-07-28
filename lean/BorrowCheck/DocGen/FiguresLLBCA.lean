@@ -99,6 +99,8 @@ attribute [docRule "Tuple"]                      SharedSubtypeVT.pair
 attribute [docRule "Bot-Bot"]                    SharedSubtypeVT.botBot
 attribute [docRule "Bot-Enter"]                  SharedSubtypeVT.botEnter
 attribute [docRule "Bot"]                        SharedSubtypeVT.bot
+attribute [docRule "MutableBorrow-Dead-Right"]  SharedSubtypeVT.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"]   SharedSubtypeVT.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"]       SharedSubtypeVT.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight

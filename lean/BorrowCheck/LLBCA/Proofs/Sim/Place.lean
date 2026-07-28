@@ -245,6 +245,10 @@ theorem bc_subtype_moveable {Γ : LftCtx} {τ_v τ : BC.Value} (hsub : BC.Subtyp
       | bot hv _ hforget _ =>
           subst hv
           exact forgettable_moveable hforget hal hwf
+      | mutBorrowDeadRight _ _ hforget _ =>
+          exact forgettable_moveable hforget hal hwf
+      | shrBorrowDeadRight _ _ hforget _ =>
+          exact forgettable_moveable hforget hal hwf
       | mutLoan _ hv₁ _ _ =>
           rw [hv₁] at hmv
           simp [BC.Value.isMoveable] at hmv
