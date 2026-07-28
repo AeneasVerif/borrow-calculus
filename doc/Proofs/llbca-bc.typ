@@ -682,10 +682,13 @@ $Omega''_l$ satisfying $#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
 $Omega''_l."toBC" = Omega'_r$. This $Omega''_l$ is the conclusion of
 `Reorg-EndLifetimes`.
 
-The exact witnesses required by the kill-loan and VML rules come from an
-exact-retarget lemma. It is instantiated with a chosen all-live $tau'_f$
-satisfying $#jend($Alpha$, $tau_f$, $tau'_f$)$, producing $v'$ whose
-conversion is exactly $tau'_f$, rather than merely a subtype of it.
+The witnesses required by the kill-loan and VML rules need not already carry
+the final ended annotations. It suffices to produce $v'$ and $tau''_f$ with
+$#jtobc($v'$, $tau''_f$)$ and
+$#jend($Alpha$, $tau''_f$, $tau'_f$)$, where $tau'_f$ is the BC-selected
+endpoint satisfying $#jend($Alpha$, $tau_f$, $tau'_f$)$. The terminal
+`Reorg-EndLifetimes` sweep updates the embedded promise and annotation types,
+yielding a final LLBCα value whose conversion is exactly $tau'_f$.
 
 The individual ending rules do not require
 $#pnolft($Alpha$, $v'$)$. The simulation chooses a sequence that first ends

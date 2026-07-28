@@ -1200,11 +1200,13 @@ constructor. We lift it pointwise to environments using the same notation.
 
 The main reorganization rules are:
 
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 2,
+      column-gutter: 1.5em,
+      row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-Refl],
       $$,
@@ -1252,7 +1254,8 @@ The main reorganization rules are:
     ) $),
   ),
   caption: [#llbca reorganization rules],
-)
+  )
+]
 
 The auxiliary judgement
 $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
@@ -1267,10 +1270,13 @@ $
   &quad or ((Gamma tack.r #ldead($alpha_"&"$)) and gamma = alpha).
 $
 
-#figure(
-  grid(
-    columns: 1,
-    row-gutter: 1.5em,
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 1,
+      column-gutter: 1.5em,
+      row-gutter: 1.5em,
     $ #nrule(
       name: [ReorgEnd-Refl],
       $$,
@@ -1357,7 +1363,8 @@ $
         quad #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
         quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)$,
       $#jend($Alpha$, $tau_f$, $tau'_f$)
-        quad #jtobc($v'$, $tau'_f$)
+        quad #jtobc($v'$, $tau''_f$)
+        quad #jend($Alpha$, $tau''_f$, $tau'_f$)
         quad #jwrite($Omega$, $pi_l$, $v'$, $Omega'$)$,
       $#jtobc($#avmb($ell$, $beta$, $tau_p$, $v$)$, $tau_b$)
         quad #jcompat($tau_b$, $tau_"bot"$)
@@ -1383,13 +1390,15 @@ $
         quad Gamma tack.r #ldead($alpha$)$,
       $Gamma, #loansOf($Omega$) tack.r v subtype v'
         quad #jend($Alpha$, $tau_f$, $tau'_f$)
-        quad #jtobc($v'$, $tau'_f$)$,
+        quad #jtobc($v'$, $tau''_f$)
+        quad #jend($Alpha$, $tau''_f$, $tau'_f$)$,
       $#jwrite($Omega$, $pi$, $v'$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
     ) $,
   ),
   caption: [Rules for ending individual #llbca loans and borrows],
-)
+  )
+]
 
 #info[
 We deliberately do not force to end outer borrows before inner borrows - the
