@@ -591,6 +591,65 @@ coordinated ended endpoints for the mutable-loan/borrow and VML contracts.
 These predicates are proof invariants, not additional operational rule
 packages.
 
+The ending-aware shared-view predicate is:
+
+$
+  #kw("EndingSharedSubtypeVT") (Gamma, Alpha, Omega, v, tau)
+  &::= exists Omega' v' tau',
+    #jend($Alpha$, $Omega$, $Omega'$)
+    and #jend($Alpha$, $v$, $v'$)
+    and #jend($Alpha$, $tau$, $tau'$)
+    and #jshared_type($Gamma$, $Omega'$, $v'$, $tau'$).
+$
+
+The environment, value, and BC-type endpoints are chosen together. At the
+terminal cleanup they are aligned with the actual `Reorg-EndLifetimes` derivation
+by endpoint equivalence and transport.
+
+The ending-aware BC-type compatibility predicate is:
+
+$
+  #kw("EndingCompat") (Alpha, tau_0, tau_1)
+  &::= exists tau'_0 tau'_1,
+    #jend($Alpha$, $tau_0$, $tau'_0$)
+    and #jend($Alpha$, $tau_1$, $tau'_1$)
+    and #jcompat($tau'_0$, $tau'_1$).
+$
+
+For a value and a BC type, use:
+
+$
+  #kw("EndingCompatible") (Alpha, v, tau)
+  &::= exists tau_v,
+    #jtobc($v$, $tau_v$)
+    and #kw("EndingCompat") (Alpha, tau_v, tau).
+$
+
+The ending-aware forgettability predicate is:
+
+$
+  #kw("EndingForgettable") (Gamma, Alpha, alpha^?, v)
+  &::= exists tau_v tau'_v,
+    #jtobc($v$, $tau_v$)
+    and #jend($Alpha$, $tau_v$, $tau'_v$)
+    and #jforget($Gamma$, $alpha^?$, $tau'_v$).
+$
+
+`EndingWellTyped` mirrors the ordinary `WellTyped` judgement structurally.
+For a mutable borrow whose lifetime is outside $Alpha$, its rule replaces
+current-value typing by `EndingHasType` and current/promise compatibility by
+`EndingCompat`. A mutable borrow whose lifetime belongs to $Alpha$ instead
+carries ordinary `HasType` directly at its promise type; such a borrow must be
+eliminated before terminal cleanup and therefore needs no terminal
+current-type compatibility certificate. The loop invariant separately carries
+the stronger `EndingHasType` promise certificate required by the operational
+ending rules. Its virtual-bottom rule
+uses `EndingForgettable`, `EndingCompatible`, and recursively
+`EndingWellTyped` for the payload. The mutable-borrow current value is also
+recursively `EndingWellTyped`; its `EndingHasType` target is the same
+existential current type used by the corresponding `EndingCompat`
+certificate. All other constructors remain structural.
+
 The individual rules deliberately impose no outer-before-inner ordering.
 `ReorgEnd-SharedBorrow` may end a shared borrow inside another borrow or its
 own shared loan, and `ReorgEnd-SharedLoan` may unwrap a shared loan before its
