@@ -91,7 +91,7 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v' = .mutBorrow ℓ β τ'_p v'_c →
       EnvRead Ω π (.mutLoan ℓ α_s α_l τ_s τ_f) →
       LftGe Γ α β →
-      BC.Compat τ_p τ'_p →
+      BC.Subtype Γ τ'_p τ_p →
       Subtype Γ Ω Λ v_c v'_c →
       Subtype Γ Ω Λ v v'
   | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId} {v v' : Value}
@@ -109,8 +109,8 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v' = .mutLoan ℓ α_s β τ'_s τ'_f →
       LftLe Γ α β →
       EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
+      BC.Subtype Γ τ'_s τ'_f →
+      BC.Subtype Γ τ_f τ'_f →
       Subtype Γ Ω Λ v v'
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α_s α β : Lifetime}
@@ -119,9 +119,9 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
       LftLe Γ α β →
       EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
+      BC.Subtype Γ τ'_s τ'_f →
       BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
+      BC.Subtype Γ τ_f τ'_f →
       Subtype Γ Ω Λ v_inner v'_inner →
       HasType Γ Ω v'_inner τ'_f →
       Subtype Γ Ω Λ v v'
@@ -176,7 +176,7 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v = v_inner →
       v' = .virtualMutLoan α_s α v'_inner τ_s τ_f →
       LftLe Γ α_s α →
-      BC.PartialSubtype Γ τ_s τ_f →
+      BC.Subtype Γ τ_s τ_f →
       BC.SharedSubtype Γ τ_s τ_f →
       Subtype Γ Ω Λ v_inner v'_inner →
       HasType Γ Ω v'_inner τ_f →

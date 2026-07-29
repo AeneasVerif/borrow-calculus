@@ -12,20 +12,20 @@ theorem BC.Subtype.partiallyRestorable
     (hwf : Env.WellFormed Γ Ω)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ_c)
-    (hfields : Value.FieldsLive Γ v)
+    (hal : Value.AllLive Γ v)
     (hwt : WellTyped Γ Ω v)
     (hvmlLinked : v.VmlLinked Γ)
     (hvmlTyped : v.VmlTyped Γ Ω)
     (hmut : v.MutLoanLinked Γ)
     (hborrow : v.MutBorrowLinked Γ Ω)
     (hvalid : v.loanSet ⊆ Λ)
-    (hfields_s : BCValueFieldsLive Γ τ_s)
+    (hal_s : BC.Value.AllLive Γ τ_s)
     (hfuture : BC.PartialSubtype (Γ.kill α) τ_s τ_f) :
     PartiallyRestorable Γ Ω Λ α v τ_s τ_f := by
   obtain ⟨v_r, hsub_r, hto_r, hfields_r, hwt_r,
       hvmlLinked_r, hvmlTyped_r, hmut_r⟩ :=
-    BC.Subtype.retargetValueCore hΓ hsub hwf hread hto hfields hwt
-      hvmlLinked hvmlTyped hmut hborrow hvalid hfields_s
+    BC.Subtype.retargetValueCore hΓ hsub hwf hread hto hal hwt
+      hvmlLinked hvmlTyped hmut hborrow hvalid hal_s
   have hctx : BC.Ctx.Le Γ (Γ.kill α) :=
     BC.Ctx.Le.kill_self Γ α
   have hborrow_r : v_r.MutBorrowLinked (Γ.kill α) Ω :=

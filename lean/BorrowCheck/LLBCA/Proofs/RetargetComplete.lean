@@ -103,14 +103,101 @@ theorem Value.sharedSubtypeVT_toBC {Γ : LftCtx} {Ω : Env}
     | bot inner τ =>
         exact .botBot rfl rfl BC.Compat.refl
 
+private theorem toBC_bot_inv {v : Value} {τ : BC.Value}
+    (h : ToBC v (.bot τ)) :
+    ∃ inner, v = .bot inner τ := by
+  cases h with
+  | bot hv hτ =>
+      injection hτ
+      subst_vars
+      exact ⟨_, rfl⟩
+  | _ => simp_all [BC.Literal.Val.toType]
+
+private theorem BC.PartialForgettable.of_none
+    {Γ : LftCtx} {τ : BC.Value}
+    (h : BC.PartialForgettable Γ none τ) :
+    ∀ track, BC.PartialForgettable Γ track τ := by
+  induction hsize : sizeOf τ using Nat.strong_induction_on generalizing τ with
+  | h n ih =>
+    intro track
+    cases h with
+    | box hτ hinner =>
+        subst hτ
+        exact .box rfl
+          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+    | pair hτ h₀ h₁ =>
+        subst hτ
+        exact .pair rfl
+          (ih _ (by simp at hsize ⊢; omega) h₀ rfl track)
+          (ih _ (by simp at hsize ⊢; omega) h₁ rfl track)
+    | lit hτ => exact .lit hτ
+    | mutBorrow hτ hcur hinner =>
+        exact .mutBorrow hτ hcur hinner
+    | shrBorrow hτ => exact .shrBorrow hτ
+    | mutLoanOuter hτ hinner hdead =>
+        subst hτ
+        cases track with
+        | none => exact .mutLoanOuter rfl hinner hdead
+        | some α =>
+            exact .mutLoanInner rfl
+              (ih _ (by simp at hsize ⊢; omega) hinner rfl (some α))
+    | shrLoanOuter hτ hinner hdead =>
+        subst hτ
+        cases track with
+        | none => exact .shrLoanOuter rfl hinner hdead
+        | some α =>
+            exact .shrLoanInner rfl
+              (ih _ (by simp at hsize ⊢; omega) hinner rfl (some α))
+    | bot hτ => exact .bot hτ
+
+private theorem Forgettable.of_none
+    {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Forgettable Γ Ω none v) :
+    ∀ track, Forgettable Γ Ω track v := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+    intro track
+    cases h with
+    | lit hv => exact .lit hv
+    | pair hv h₀ h₁ =>
+        subst hv
+        exact .pair rfl
+          (ih _ (by simp at hsize ⊢; omega) h₀ rfl track)
+          (ih _ (by simp at hsize ⊢; omega) h₁ rfl track)
+    | mutLoan hv hforget =>
+        exact .mutLoan hv
+          (BC.PartialForgettable.of_none hforget track)
+    | mutBorrow hv hloan hty hinner =>
+        exact .mutBorrow hv hloan hty hinner
+    | virtualMutLoan hv hforget hinner =>
+        subst hv
+        exact .virtualMutLoan rfl
+          (BC.PartialForgettable.of_none hforget track)
+          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+    | shrLoan hv hto hforget hinner =>
+        subst hv
+        exact .shrLoan rfl hto
+          (BC.PartialForgettable.of_none hforget track)
+          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+    | shrBorrow hv => exact .shrBorrow hv
+    | box hv hinner =>
+        subst hv
+        exact .box rfl
+          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+    | botNone hv => exact .botNone hv
+    | botSome hv hinner =>
+        subst hv
+        exact .botSome rfl
+          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+
+set_option maxHeartbeats 1000000 in
 private theorem Env.WellFormed.reachableForgettable
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
     {track : Option Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hvml : v.VmlTyped Γ Ω)
     (hto : ToBC v τ) (hpartial : BC.PartialForgettable Γ track τ) :
     Forgettable Γ Ω track v := by
-  sorry
-/-
   cases hpartial with
   | box hτ hinner =>
       subst hτ
@@ -118,15 +205,20 @@ private theorem Env.WellFormed.reachableForgettable
       exact .box rfl
         (Env.WellFormed.reachableForgettable hwf
           (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_box (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
   | pair hτ h₀ h₁ =>
       subst hτ
       obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
       exact .pair rfl
         (Env.WellFormed.reachableForgettable hwf (hread.append
-          (Read.fieldFst rfl rfl (Read.base rfl rfl))) hto₀ h₀)
+          (Read.fieldFst rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_pair_fst (Γ := Γ) (Ω := Ω) hvml)
+          hto₀ h₀)
         (Env.WellFormed.reachableForgettable hwf (hread.append
-          (Read.fieldSnd rfl rfl (Read.base rfl rfl))) hto₁ h₁)
+          (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_pair_snd (Γ := Γ) (Ω := Ω) hvml)
+          hto₁ h₁)
   | lit hτ =>
       subst hτ
       cases hto with
@@ -163,12 +255,12 @@ private theorem Env.WellFormed.reachableForgettable
       exact .mutBorrow rfl hloan ⟨hfuture, hlinked⟩
         (Env.WellFormed.reachableForgettable hwf (hread.append
           (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_mutBorrow (Γ := Γ) (Ω := Ω) hvml)
           hto_c hforget)
   | shrBorrow hτ =>
       subst hτ
-      cases hto with
-      | shrBorrow hv hty => exact .shrBorrow hv
-      | _ => simp_all
+      obtain ⟨ℓ, P, rfl⟩ := toBC_shrBorrow_inv hto
+      exact .shrBorrow rfl
   | mutLoanOuter hτ hinner hdead =>
       subst hτ
       rcases toBC_mutLoan_inv hto with
@@ -178,7 +270,8 @@ private theorem Env.WellFormed.reachableForgettable
           (.mutLoanOuter rfl hinner hdead)
           (Env.WellFormed.reachableForgettable hwf (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
-            (ToBC.total v_inner) hinner)
+            (Value.VmlTyped.of_virtualMutLoan (Γ := Γ) (Ω := Ω) hvml)
+            (hvml (Read.base rfl rfl)) hinner)
   | mutLoanInner hτ hinner =>
       subst hτ
       rcases toBC_mutLoan_inv hto with
@@ -188,7 +281,8 @@ private theorem Env.WellFormed.reachableForgettable
           (.mutLoanInner rfl hinner)
           (Env.WellFormed.reachableForgettable hwf (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
-            (ToBC.total v_inner) hinner)
+            (Value.VmlTyped.of_virtualMutLoan (Γ := Γ) (Ω := Ω) hvml)
+            (hvml (Read.base rfl rfl)) hinner)
   | shrLoanOuter hτ hinner hdead =>
       subst hτ
       obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
@@ -196,6 +290,7 @@ private theorem Env.WellFormed.reachableForgettable
         (.shrLoanOuter rfl hinner hdead)
         (Env.WellFormed.reachableForgettable hwf (hread.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_shrLoan (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
   | shrLoanInner hτ hinner =>
       subst hτ
@@ -204,33 +299,20 @@ private theorem Env.WellFormed.reachableForgettable
         (.shrLoanInner rfl hinner)
         (Env.WellFormed.reachableForgettable hwf (hread.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          (Value.VmlTyped.of_shrLoan (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
   | bot hτ =>
       subst hτ
-      cases hto with
-      | bot hv hty =>
-          subst hty
-          cases inner with
-          | none => exact .botNone hv
-          | some v_inner =>
-              subst hv
-              exact .botSome rfl
-                (hwf.wellTyped_of_envRead_local hread).bot_payload.1
-termination_by sizeOf v
+      obtain ⟨v_inner, rfl⟩ := toBC_bot_inv hto
+      cases v_inner with
+      | none => exact .botNone rfl
+      | some v_inner =>
+          exact .botSome rfl
+            ((hwf.virtualBottomForgettable hread).of_none track)
+termination_by sizeOf v + sizeOf τ
 decreasing_by
-  subst_vars
-  simp_wf
--/
-
-private theorem Env.WellFormed.reachableHasType_trans
-    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
-    {v : Value} {τ τ' : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
-    (hread : EnvRead Ω ρ v)
-    (hty : HasType Γ Ω v τ)
-    (hsub : BC.Subtype Γ τ τ') :
-    HasType Γ Ω v τ' := by
-  sorry
+  all_goals simp_all
+  all_goals omega
 
 set_option maxHeartbeats 1000000 in
 private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
@@ -249,8 +331,6 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       v.loanSet ⊆ Λ →
       BC.Value.AllLive Γ τ' →
       Value.Retargets Γ Ω Λ v τ' := by
-  sorry
-/-
   intro Ω ρ Λ v hwf hread hto hal hwt hlink hvml hmut hborrow hvalid hal'
   cases hsub with
   | refl he =>
@@ -261,7 +341,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
   | bot hv ht hforget hc =>
       subst hv; subst ht
       exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
-        (hwf.reachableForgettable hread hto hforget.toPartial)
+        (hwf.reachableForgettable hread hvml hto hforget.toPartial)
         hto hforget.toPartial (BC.Compat.symm hc)).toRetargets
   | mutBorrowDeadRight ht hdead _ _ =>
       subst ht
@@ -324,13 +404,10 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
             hwf
             (hread.append
               (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
-            (by
-              obtain ⟨τ_v, hto_v, hsub_v⟩ :=
-                hvml (Read.base rfl rfl)
-              exact hto_v)
+            (hvml (Read.base rfl rfl))
             hal.2.2.1 (WellTyped.of_virtualMutLoan hwt)
             (Value.VmlLinked.of_virtualMutLoan hlink)
-            (Value.VmlTyped.of_virtualMutLoan hvml)
+            (Value.VmlTyped.of_virtualMutLoan (Γ := Γ) (Ω := Ω) hvml)
             (by
               intro Q k γ_s γ σ_s σ_f hr
               exact hmut (Read.virtualMutLoan rfl rfl hr))
@@ -361,7 +438,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
             (Read.derefBox rfl rfl (Read.base rfl rfl)))
           hto_inner hal (WellTyped.of_box hwt)
           (Value.VmlLinked.of_box hlink)
-          (Value.VmlTyped.of_box hvml)
+          (Value.VmlTyped.of_box (Γ := Γ) (Ω := Ω) hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.derefBox rfl rfl hr))
@@ -390,7 +467,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
             (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           hto_inner hal.2 (WellTyped.of_shrLoan hwt)
           (Value.VmlLinked.of_shrLoan hlink)
-          (Value.VmlTyped.of_shrLoan hvml)
+          (Value.VmlTyped.of_shrLoan (Γ := Γ) (Ω := Ω) hvml)
           (by
             intro Q k α_s γ τ_s τ_f hr
             exact hmut (Read.shrLoan rfl rfl hr))
@@ -419,7 +496,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
           hwf (hread.append
             (Read.fieldFst rfl rfl (Read.base rfl rfl)))
           hto₁ hal.1 hwt₁ (Value.VmlLinked.of_pair_fst hlink)
-          (Value.VmlTyped.of_pair_fst hvml)
+          (Value.VmlTyped.of_pair_fst (Γ := Γ) (Ω := Ω) hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldFst rfl rfl hr))
@@ -438,7 +515,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
           hwf (hread.append
             (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
           hto₂ hal.2 hwt₂ (Value.VmlLinked.of_pair_snd hlink)
-          (Value.VmlTyped.of_pair_snd hvml)
+          (Value.VmlTyped.of_pair_snd (Γ := Γ) (Ω := Ω) hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.fieldSnd rfl rfl hr))
@@ -478,9 +555,11 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       subst hveq
       obtain ⟨τ_wt, hty_cur, hcompat_cur, hwt_cur⟩ :=
         WellTyped.mutBorrow_info hwt
-      obtain ⟨τ_actual, hto_actual, hsub_actual⟩ := hty_cur
-      have hactual : τ_actual = τ_c := ToBC.det hto_actual hto_cur
-      subst hactual
+      have hsub_actual : BC.PartialSubtype Γ τ_c τ_wt := by
+        rw [← hto_cur.toBC_eq]
+        exact hty_cur.toBCPartial
+      obtain ⟨π_l, α_s, α_l, τ_s, τ_f, hloan, hborrow_lft⟩ :=
+        hborrow (Read.base rfl rfl)
       have hvalid_cur : v_cur.loanSet ⊆ Λ := by
         intro k hk
         exact hvalid (by
@@ -490,17 +569,22 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
           hlink_t, hvml_t, hmut_t⟩ :=
         BC.Subtype.retargetValueAux hΓ hcurrent (fuel - 1)
           (by simp_all [BC.Value.mutBorrow.sizeOf_spec]; omega)
+          hwf (hread.append
+            (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
           hto_cur hal.2.2 hwt_cur
           (Value.VmlLinked.of_mutBorrow hlink)
-          (Value.VmlTyped.of_mutBorrow hvml)
+          (Value.VmlTyped.of_mutBorrow (Γ := Γ) (Ω := Ω) hvml)
           (by
             intro Q k α_s α τ_s τ_f hr
             exact hmut (Read.derefMutBorrow rfl rfl hr))
+          (by
+            intro Q k γ τ_p v_c hr
+            exact hborrow (Read.derefMutBorrow rfl rfl hr))
           hvalid_cur hal'.2.2
       have hcompat_target : BC.Compat τ'_c τ'_p := by
         exact BC.Compat.trans
           (BC.Compat.symm (BC.Subtype.toCompat hcurrent))
-          (BC.Compat.trans (BC.Subtype.toCompat hsub_actual)
+          (BC.Compat.trans hsub_actual.toCompat
             (BC.Compat.trans hcompat_cur
               (BC.Compat.symm (BC.Subtype.toCompat hpromise))))
       exact (Value.RetargetResult.mutBorrow
@@ -508,11 +592,10 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
           allLive := hal_t, wellTyped := hwt_t, vmlLinked := hlink_t,
           vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }
-        hle hpromise hal'.1 hal'.2.1 hcompat_target).toRetargets
+        hloan hle hpromise hal'.1 hal'.2.1 hcompat_target).toRetargets
 termination_by fuel
 decreasing_by
   repeat' exact Nat.sub_lt_self (by decide) (Nat.succ_le_iff.mpr (Nat.zero_lt_of_lt hsize))
--/
 
 theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
@@ -541,15 +624,23 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       Env.WellFormed Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
-      Value.FieldsLive Γ v →
+      Value.AllLive Γ v →
       WellTyped Γ Ω v →
       v.VmlLinked Γ →
       v.VmlTyped Γ Ω →
       v.MutLoanLinked Γ →
       v.MutBorrowLinked Γ Ω →
       v.loanSet ⊆ Λ →
-      BCValueFieldsLive Γ τ' →
+      BC.Value.AllLive Γ τ' →
       Value.CoreRetargets Γ Ω Λ v τ' := by
+  intro Ω ρ Λ v hwf hread hto hal hwt hlink hvml hmut hborrow hvalid hal'
+  obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+      hlink_t, hvml_t, hmut_t⟩ :=
+    BC.Subtype.retargetValue hΓ hsub hwf hread hto hal hwt
+      hlink hvml hmut hborrow hvalid hal'
+  exact ⟨target, hsub_t, hto_t, hal_t.fieldsLive,
+    hwt_t, hlink_t, hvml_t, hmut_t⟩
+/-
   intro Ω ρ Λ v hwf hread hto hal hwt hlink hvml hmut hborrow hvalid hal'
   cases hsub with
   | refl he =>
@@ -558,7 +649,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
   | bot hv ht hforget hc =>
       subst hv; subst ht
       have hforget' : Forgettable Γ Ω none v :=
-        hwf.reachableForgettable hread hto hforget.toPartial
+        hwf.reachableForgettable hread hvml hto hforget.toPartial
       have hwt' : WellTyped Γ Ω (.bot (some v) _) :=
         WellTyped.bot rfl (by
           intro w hw
@@ -615,7 +706,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
           (.intro (.refl rfl) hto) hinner
       exact ⟨.virtualMutLoan α α v τ' τ',
         Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
-          (BC.PartialSubtype.refl rfl) (BC.SharedSubtype.refl rfl)
+          (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
           (Subtype.refl rfl) hty,
         ToBC.virtualMutLoan rfl rfl,
         ⟨hal', hal', hal⟩,
@@ -650,7 +741,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
           retargetSharedFuture hΓ.2 hinner hreg hshared
         refine ⟨.mutLoan ℓ α_s β τ'_s τ',
           Subtype.mutLoan rfl rfl hle heq
-            htarget.toPartial hinner.toPartial,
+            htarget hinner,
           ToBC.mutLoan rfl rfl, ⟨hal.1, hal'⟩,
           WellTyped.mutLoan rfl, Value.VmlLinked.mutLoan,
           Value.VmlTyped.mutLoan, ?_⟩
@@ -671,8 +762,8 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
               (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
             (hvml (Read.base rfl rfl)) hinner
         refine ⟨.virtualMutLoan α_s β v_inner τ'_s τ',
-          Subtype.virtualMutLoan rfl rfl hle heq htarget.toPartial hshared'
-            hinner.toPartial (Subtype.refl rfl) hty,
+          Subtype.virtualMutLoan rfl rfl hle heq htarget hshared'
+            hinner (Subtype.refl rfl) hty,
           ToBC.virtualMutLoan rfl rfl, ⟨hal.1, hal', hal.2.2⟩,
           WellTyped.virtualMutLoan rfl (WellTyped.of_virtualMutLoan hwt),
           Value.VmlLinked.virtualMutLoan
@@ -879,7 +970,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
               (BC.Compat.symm (BC.Subtype.toCompat hpromise))))
       exact ⟨.mutBorrow ℓ β τ'_p target,
         Subtype.mutBorrow rfl rfl hloan hle
-          (BC.Compat.symm hpromise.toCompat) hsub_t,
+          hpromise hsub_t,
         ToBC.mutBorrow rfl hto_t rfl, ⟨hal'.1, hal_t⟩,
         WellTyped.mutBorrow rfl
           (.intro (.refl rfl) hto_t)
@@ -898,6 +989,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
 termination_by fuel
 decreasing_by
   repeat' exact Nat.sub_lt_self (by decide) (Nat.succ_le_iff.mpr (Nat.zero_lt_of_lt hsize))
+-/
 
 /-- Liveness-free retargeting completeness for intermediate reorganization states. -/
 theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
@@ -906,14 +998,14 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
       Env.WellFormed Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
-      Value.FieldsLive Γ v →
+      Value.AllLive Γ v →
       WellTyped Γ Ω v →
       v.VmlLinked Γ →
       v.VmlTyped Γ Ω →
       v.MutLoanLinked Γ →
       v.MutBorrowLinked Γ Ω →
       v.loanSet ⊆ Λ →
-      BCValueFieldsLive Γ τ' →
+      BC.Value.AllLive Γ τ' →
       Value.CoreRetargets Γ Ω Λ v τ' := by
   exact BC.Subtype.retargetValueCoreAux hΓ hsub (sizeOf τ' + 1)
     (Nat.lt_succ_self _)

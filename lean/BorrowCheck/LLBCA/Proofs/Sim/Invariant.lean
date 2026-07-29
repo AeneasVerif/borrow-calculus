@@ -81,7 +81,7 @@ def Value.VmlTyped (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
     {τ_s τ_f : BC.Value},
     Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
-    HasType Γ Ω w τ_f
+    ToBC w τ_f
 
 /-! ### Well-typedness of a value
 
@@ -193,7 +193,7 @@ theorem Value.VmlTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     (h : v.VmlTyped Γ Ω) :
     v.VmlTyped Γ Ω' := by
   intro P α_s α w τ_s τ_f hread
-  exact (h hread).mapEnv hmap
+  exact h hread
 
 /-! ### Environment well-formedness (the simulation invariant)
 
@@ -304,7 +304,7 @@ def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α_s α : Lifetime} {v : Value}
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
-    HasType Γ Ω v τ_f
+    ToBC v τ_f
 
 /-- One direct mutable-borrow dependency edge. -/
 inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where

@@ -35,7 +35,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
       Read v Q₀ (.mutLoan ℓ α_s α τ_s τ_f) ∧
       BC.LftLe Γ α β ∧
       EqSharedSubtype Γ τ_s τ'_s ∧
-      BC.PartialSubtype Γ τ_f τ'_f := by
+      BC.Subtype Γ τ_f τ'_f := by
   revert Q α_s β τ'_s τ'_f
   apply hsub.brecOnly
   intro Γ Ω Λ v v' hsub below Q α_s β τ'_s τ'_f hread
@@ -43,7 +43,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, β, τ'_s, τ'_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.PartialSubtype.refl rfl⟩
+        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
@@ -156,7 +156,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Ω : Env}
     (hread : Read v' Q (.mutBorrow ℓ β τ'_p v'_c)) :
     ∃ Q₀ α τ_p v_c,
       Read v Q₀ (.mutBorrow ℓ α τ_p v_c) ∧
-      BC.LftGe Γ α β ∧ BC.Compat τ_p τ'_p ∧
+      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
       Subtype Γ Ω Λ v_c v'_c := by
   revert Q β τ'_p v'_c
   apply hsub.brecOnly
@@ -165,7 +165,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, β, τ'_p, v'_c, hread, BC.LftLe.refl rfl,
-        BC.Compat.refl, Subtype.refl rfl⟩
+        BC.Subtype.refl rfl, Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
@@ -275,7 +275,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
       Read v' Q' (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       BC.LftLe Γ α β ∧
       EqSharedSubtype Γ τ_s τ'_s ∧
-      BC.PartialSubtype Γ τ_f τ'_f := by
+      BC.Subtype Γ τ_f τ'_f := by
   revert Q α_s α τ_s τ_f
   apply hsub.brecOnly
   intro Γ Ω Λ v v' hsub below Q α_s α τ_s τ_f hread
@@ -283,7 +283,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ_s, τ_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.PartialSubtype.refl rfl⟩
+        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
@@ -491,7 +491,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Ω : Env}
     (hread : Read v Q (.mutBorrow ℓ α τ_p v_c)) :
     ∃ Q' β τ'_p v'_c,
       Read v' Q' (.mutBorrow ℓ β τ'_p v'_c) ∧
-      BC.LftGe Γ α β ∧ BC.Compat τ_p τ'_p ∧
+      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
       ∃ Λ' : Finset LoanId, Subtype Γ Ω Λ' v_c v'_c := by
   revert Q α τ_p v_c
   apply hsub.brecOnly
@@ -500,7 +500,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ_p, v_c, hread, BC.LftLe.refl rfl,
-        BC.Compat.refl, Λ, Subtype.refl rfl⟩
+        BC.Subtype.refl rfl, Λ, Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with

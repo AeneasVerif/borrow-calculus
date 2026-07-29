@@ -19,8 +19,7 @@ theorem Env.VmlTyped.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
       simp at hv
   | succ i =>
       rw [consAnon_envRead_succ] at hread
-      exact (h hread).mapEnv
-        (Env.mutLoansInto_consAnon (by simp [Value.loans]))
+      exact h hread
 
 theorem Env.VmlLinked.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (h : Env.VmlLinked Γ Ω) :
@@ -110,8 +109,7 @@ theorem Env.VmlTyped.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
       exact (hnv hread).elim
   | succ i =>
       rw [consAnon_envRead_succ] at hread
-      exact (h hread).mapEnv
-        (Env.mutLoansInto_consAnon_subset hloans)
+      exact h hread
 
 theorem Env.VmlLinked.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ Ω) (hnv : v.NoVml) :
@@ -137,7 +135,7 @@ theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
   · change Env.VmlLinked Γ (Env.consAnon (.lit lv) Ω)
     exact Env.VmlLinked.consAnon_lit hlink
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω)
-    exact Env.VmlTyped.consAnon_lit hvml
+    exact Env.VmlTyped.consAnon_lit (Γ := Γ) hvml
 
 theorem Env.VmlTyped.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
@@ -842,12 +840,13 @@ theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
           (hread.append (Read.shrLoan rfl rfl (Read.base rfl rfl))) hP)
   | enterVirtualMutLoan hv hallow _ ih =>
       subst hv
-      have hsub := (hvml hread).toBCPartial
       have hc := ih hcap
         (hread.append
           (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))) hP
       exact BC.Compat.mutLoan rfl
-        (BC.Compat.trans (BC.Compat.symm hsub.toCompat) hc)
+        (by
+          rw [← (hvml hread).toBC_eq]
+          exact hc)
   | enterVirtualBottom hv _ ih =>
       subst hv
       obtain ⟨τ_v, hto, hc_annot, hwt⟩ :=
@@ -1079,9 +1078,9 @@ theorem SharedSubtypeVT.toCompat_of_invariant
   | @virtualMutLoanSkip _ _ _ _ α_s α v_inner τ_s τ_f
       hv hinner ih =>
       subst hv
-      have hsub := (hvml hread).toBCPartial
       have hfuture : BC.Compat v_inner.toBC τ_f := by
-        exact hsub.toCompat
+        rw [(hvml hread).toBC_eq]
+        exact BC.Compat.refl
       have hinnerCompat := ih hwf hlink hvml hΓΔ
         (hread.append (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
       exact .mutLoan rfl
@@ -1183,7 +1182,7 @@ theorem wf_consAnon_copyShape {Γ : LftCtx} {Ω : Env} {v : Value}
       have hlink₁ : Env.VmlLinked Γ (Env.consAnon v₁ Ω) :=
         Env.VmlLinked.consAnon_noVml hlink hs₁.noVml
       have hvml₁ : Env.VmlTyped Γ (Env.consAnon v₁ Ω) :=
-        Env.VmlTyped.consAnon_noVml hvml hs₁.noVml
+        Env.VmlTyped.consAnon_noVml (Γ := Γ) hvml hs₁.noVml
           (hs₁.loans_subset_env hlinked₁)
       have hwf₁ := ih₁ hwf hlinked₁ hlink hvml hwt₁ hal₁
       have hlinked₂ : v₂.SharedBorrowLinked Γ (Env.consAnon v₁ Ω) := by
@@ -2567,7 +2566,7 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     exact Env.VmlLinked.consAnon_noVml hlink hnv
   · change Env.VmlTyped Γ
       (Env.consAnon v_c (Env.consAnonList held Ω))
-    exact Env.VmlTyped.consAnon_noVml hvml hnv
+    exact Env.VmlTyped.consAnon_noVml (Γ := Γ) hvml hnv
       (hshape.loans_subset_env hlinked)
 
 theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}

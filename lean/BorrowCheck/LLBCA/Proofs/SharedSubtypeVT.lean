@@ -148,7 +148,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
           injection heq
           subst_vars
           exact .mutBorrow rfl rfl hread hge
-            (BC.Compat.trans (BC.Compat.symm hp) hcompat)
+            (BC.Compat.trans hp.toCompat hcompat)
             (ih (by subst_vars; simp at hsize ⊢; omega) hcur)
         case bot =>
           subst_vars

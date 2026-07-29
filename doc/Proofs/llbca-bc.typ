@@ -412,8 +412,7 @@ $
   &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
     #jread($Omega$, $pi$,
       $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
-    arrow.r.double
-    #phas_type($Gamma$, $v$, $tau_f$), \
+    arrow.r.double #jtobc($v$, $tau_f$), \
   #kw("VirtualBottomPartiallyForgettable") (Gamma, Omega)
   &::= forall pi v tau,
     #jread($Omega$, $pi$, $#avbot($#psome($v$)$, $tau$)$)
@@ -441,6 +440,11 @@ $
   #pcons_anon_list($v :: H$, $Omega$)
     &::= #pcons_anon($v$, $#pcons_anon_list($H$, $Omega$)$).
 $
+
+`VmlTyped` is exact rather than subsumptive. Retargeting a VML future first
+retargets its hidden value and stores the resulting exact endpoint. During
+lifetime ending, `EndingVmlTyped` records a coordinated common endpoint
+rather than relying on endpoint uniqueness.
 
 Here $Omega."bindings"$ is the ordered sequence of binder/value pairs in the
 environment; binders are either named or anonymous, and
@@ -1285,6 +1289,17 @@ certificate, `all_endable`'s current-to-promise evidence, and the
 matching `relatedMutb` contract are strengthened locally to
 `PartiallyRestorable` by retarget completeness. The resulting single witness
 is consumed by the mutable-ending rule.
+
+The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
+$tau'_p <= tau_p$, is essential to this completeness argument. For a
+reachable source borrow, `relatedMutb` supplies $tau_p <= tau_"&" <= tau_f$,
+so every retargeted promise remains below the matching loan's future.
+Ordinary BC subtyping recursively checks nested mutable-borrow promises;
+neither compatibility nor partial subtyping does so. This supplies the
+type-level current-to-future chain used by `Forgettable-MutableBorrow`.
+Preservation of `PartialMutBorrowLinked` separately supplies matching loans
+for nested concrete mutable borrows; both components are needed to construct
+its `PartialHasType` premise.
 
 The global simulation invariant uses partial forgettability for every
 persistent anonymous binding and every payload retained by a reachable

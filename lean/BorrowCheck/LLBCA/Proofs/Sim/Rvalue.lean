@@ -35,8 +35,7 @@ theorem Env.VmlTyped.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlTyped Γ (Env.consAnon v Ω)) :
     Env.VmlTyped Γ Ω := by
   intro π α_s α w τ_s τ_f hread
-  exact (h ((consAnon_envRead_succ (v := v)).mpr hread)).mapEnv
-    (Env.mutLoansInto_tail_loanFree hlf)
+  exact h ((consAnon_envRead_succ (v := v)).mpr hread)
 
 theorem Env.VmlLinked.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) : Env.VmlLinked Γ Ω := by
@@ -48,7 +47,7 @@ theorem Env.VmlTyped.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     Env.VmlTyped Γ (Env.consAnon (.box v) Ω) := by
   intro π α_s α w τ_s τ_f hread
   obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by simp)
-  exact (h hread').mapEnv Env.mutLoansInto_consAnon_box
+  exact h hread'
 
 theorem Env.VmlLinked.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) :
@@ -268,7 +267,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨ρ, hread⟩ := hpl.envRead
   have hwt_a := hwf.wellTyped_of_envRead hread
   have hvml_a : Value.VmlTyped Γ Ω v_a :=
-    Env.VmlTyped.value_of_envRead hvml hread
+    Env.VmlTyped.value_of_envRead (Γ := Γ) hvml hread
   have hlink_a : Value.VmlLinked Γ v_a := by
     intro Q α_s γ w σ_s σ_f hr
     exact hlink (hread.append hr)

@@ -1535,8 +1535,7 @@ theorem Env.VmlTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
   have hv := Value.AllLive.not_mem_lifetimes hfresh hal.2.2.1
   have hτ_f :=
     BC.Value.AllLive.not_mem_lifetimes hfresh hal.2.2.2.2
-  exact HasType.addLive_support hfresh
-    hv hτ_f (h hread)
+  exact h hread
 
 theorem Env.AnonDroppable.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
@@ -2023,7 +2022,8 @@ private theorem subtypeRemoveStep
   | mutBorrow he₀ he₁ hloan hle hc _ _ ih =>
       intro hshort
       exact .mutBorrow he₀ he₁ hloan
-        (BC.LftLe.removeConstraint hshort hle) hc (ih hshort)
+        (BC.LftLe.removeConstraint hshort hle)
+        (BC.Subtype.removeConstraint hshort hc) (ih hshort)
   | shrBorrow he₀ he₁ hle hs =>
       intro hshort
       exact .shrBorrow he₀ he₁
@@ -2034,17 +2034,17 @@ private theorem subtypeRemoveStep
       exact .mutLoan he₀ he₁
         (BC.LftLe.removeConstraint hshort hle)
         (heq.removeConstraint hshort)
-        (BC.PartialSubtype.removeConstraint hshort htarget)
-        (BC.PartialSubtype.removeConstraint hshort hfuture)
+        (BC.Subtype.removeConstraint hshort htarget)
+        (BC.Subtype.removeConstraint hshort hfuture)
   | virtualMutLoan he₀ he₁ hle heq htarget hshared hfuture
       _ _ _ ihSub _ ihTy =>
       intro hshort
       exact .virtualMutLoan he₀ he₁
         (BC.LftLe.removeConstraint hshort hle)
         (heq.removeConstraint hshort)
-        (BC.PartialSubtype.removeConstraint hshort htarget)
+        (BC.Subtype.removeConstraint hshort htarget)
         (BC.SharedSubtype.removeConstraint hshort hshared)
-        (BC.PartialSubtype.removeConstraint hshort hfuture)
+        (BC.Subtype.removeConstraint hshort hfuture)
         (ihSub hshort) (ihTy hshort)
   | shrLoan he₀ he₁ hle _ _ ih =>
       intro hshort
@@ -2073,7 +2073,7 @@ private theorem subtypeRemoveStep
       intro hshort
       exact .mutLoanRight he₀ he₁
         (BC.LftLe.removeConstraint hshort hle)
-        (BC.PartialSubtype.removeConstraint hshort hreg)
+        (BC.Subtype.removeConstraint hshort hreg)
         (BC.SharedSubtype.removeConstraint hshort hshared)
         (ihSub hshort) (ihTy hshort)
   | shrLoanRight he₀ he₁ hfresh _ _ ih =>
@@ -2413,7 +2413,7 @@ theorem Env.VmlTyped.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.VmlTyped Γ Ω) :
     Env.VmlTyped (Γ.removeConstraint c) Ω := by
   intro π α_s α v τ_s τ_f hread
-  exact HasType.removeConstraint hshort (h hread)
+  exact h hread
 
 theorem Env.AnonDroppable.removeConstraint
     {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint}

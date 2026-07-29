@@ -86,7 +86,8 @@ private theorem subtypeMonoStep
       exact .refl hv
   | mutBorrow hv hv' hloan hle hc _ _ ih =>
       intro Δ hΓΔ
-      exact .mutBorrow hv hv' hloan (hΓΔ.lftLe hle) hc (ih hΓΔ)
+      exact .mutBorrow hv hv' hloan (hΓΔ.lftLe hle)
+        (hc.mono hΓΔ) (ih hΓΔ)
   | shrBorrow hv hv' hle hs =>
       intro Δ hΓΔ
       exact .shrBorrow hv hv' (hΓΔ.lftLe hle) (hs.mono hΓΔ)
@@ -776,7 +777,8 @@ private theorem subtypeToBCPartialStep
   | mutBorrow hv hv' hloan hle hc _ _ ih =>
       subst hv
       subst hv'
-      exact .mutBorrow rfl rfl hle hc ih
+      exact .mutBorrow rfl rfl hle
+        (BC.Compat.symm hc.toCompat) ih
   | shrBorrow hv hv' hle hs =>
       subst hv
       subst hv'
@@ -784,12 +786,12 @@ private theorem subtypeToBCPartialStep
   | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv
       subst hv'
-      exact .mutLoan rfl rfl hle hfuture
+      exact .mutLoan rfl rfl hle hfuture.toPartial
   | virtualMutLoan hv hv' hle heq htarget hshared hfuture
       _ hty _ ih _ _ =>
       subst hv
       subst hv'
-      exact .mutLoan rfl rfl hle hfuture
+      exact .mutLoan rfl rfl hle hfuture.toPartial
   | shrLoan hv hv' hle _ _ ih =>
       subst hv
       subst hv'
@@ -1222,7 +1224,7 @@ private theorem subtypeTransStep
             exact hv' (by rw [h01, Value.loanSet_mutBorrow]; exact Finset.mem_insert.mpr (Or.inr hmem))
           exact Subtype.mutBorrow h00 he1 hloan₀
             (BC.LftLe.trans hle hle0)
-            (BC.Compat.trans hp0 hp) (ih hcur0 hvCur hΛ hvMiddle)
+            (BC.Subtype.trans hp hp0) (ih hcur0 hvCur hΛ hvMiddle)
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | mutLoan _ h01 _ _ _ _ => simp [he0] at h01
       | virtualMutLoan _ h01 _ _ _ _ _ _ _ => simp [he0] at h01
@@ -1268,7 +1270,7 @@ private theorem subtypeTransStep
           exact Subtype.mutLoan h00 he1 (BC.LftLe.trans hle0 hle)
             (EqSharedSubtype.trans heq0 heq)
             htarget
-            (BC.PartialSubtype.trans hfuture0 hfuture)
+            (BC.Subtype.trans hfuture0 hfuture)
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01
       | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
@@ -1303,7 +1305,7 @@ private theorem subtypeTransStep
             (BC.LftLe.trans hle0 hle)
             (EqSharedSubtype.trans heq0 heq)
             htarget hshared
-            (BC.PartialSubtype.trans hfuture0 hfuture)
+            (BC.Subtype.trans hfuture0 hfuture)
             (ih hrec0 hvInner hΛ hvMiddle) hty
       | @mutLoanRight Λ0 x x' x_inner m_inner γ_s γ σ_s σ_f
           h00 h01 hle0 hreg0 hshared0 hrec0 hty0 =>

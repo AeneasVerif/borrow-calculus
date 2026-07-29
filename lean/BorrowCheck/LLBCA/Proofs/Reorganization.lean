@@ -925,7 +925,10 @@ def Env.EndingVmlTyped (Γ : BC.LftCtx)
   ∀ {π : BC.Path} {α_s α : Lifetime} {v : Value}
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
-    EndingHasType Γ Alpha v τ_f
+    ∃ v' τ'_f,
+      Value.EndLifetimes Alpha v v' ∧
+      BC.Value.EndLifetimes Alpha τ_f τ'_f ∧
+      ToBC v' τ'_f
 
 theorem Env.EndingVmlTyped.mono {Γ Δ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -933,7 +936,7 @@ theorem Env.EndingVmlTyped.mono {Γ Δ : BC.LftCtx}
     (h : Env.EndingVmlTyped Γ Alpha Ω) :
     Env.EndingVmlTyped Δ Alpha Ω := by
   intro π α_s α v τ_s τ_f hread
-  exact (h hread).mono hΓΔ
+  exact h hread
 
 def Env.EndingAnonDroppable (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
@@ -4016,11 +4019,14 @@ theorem Env.EndingVmlTyped.endLifetimes
       obtain ⟨w, σ_s, σ_f, heq, hv, hs, hf⟩ := hr
       injection heq
       subst_vars
-      exact (htyped hread).endLifetimes hrnl.2.2 hv hf
+      obtain ⟨w', σ'_f, hv', hf', hto'⟩ := htyped hread
+      have hw : w' = w := Value.EndLifetimes.det hv' hv
+      have hf : σ'_f = σ_f := BC.Value.EndLifetimes.det hf' hf
+      subst_vars
+      exact hto'
   | bot inner τ =>
       cases inner <;> simp [Value.EndLifetimes] at hr
   | _ => simp_all [Value.EndLifetimes]
-
 -/
 theorem Env.EndingVmlLinked.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
@@ -5112,7 +5118,7 @@ theorem Env.VmlTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (h : Env.VmlTyped Γ Ω) :
     Env.VmlTyped Δ Ω := by
   intro P α_s α v τ_s τ_f hread
-  exact (h hread).mono hΓΔ
+  exact h hread
 
 theorem Env.AnonDroppable.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
@@ -5139,7 +5145,7 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     exact ⟨hΓΔ.lftLe hle, hreg.mono hΓΔ, hshared.mono hΓΔ⟩
   have hvml' : Env.VmlTyped Δ Ω := by
     intro P α_s α v τ_s τ_f hread
-    exact (hvml hread).mono hΓΔ
+    exact hvml hread
   have hanon' : Env.AnonDroppable Δ Ω :=
     Env.AnonDroppable.mono hΓΔ hanon
   refine ⟨?_, hacyc⟩

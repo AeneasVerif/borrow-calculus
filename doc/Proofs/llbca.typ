@@ -898,7 +898,7 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       $#jread($Omega$, $pi_l$,
         $#avml($ell$, $alpha_"&"$, $alpha_l$, $tau_"&"$, $tau_f$)$)$,
       $Gamma tack.r alpha >= beta
-        quad #jcompat($tau_p$, $tau'_p$)
+        quad Gamma tack.r tau'_p <= tau_p
         quad #jsubv($Gamma$, $Omega$, $Lambda$, $v_c$, $v'_c$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avmb($ell$, $alpha$, $tau_p$, $v_c$)$,
@@ -915,8 +915,8 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta
         quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $#jpartialsub($Gamma$, $tau'_"&"$, $tau'_f$)
-        quad #jpartialsub($Gamma$, $tau_f$, $tau'_f$)$,
+      $Gamma tack.r tau'_"&" <= tau'_f
+        quad Gamma tack.r tau_f <= tau'_f$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
         $#avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$)$,
@@ -925,9 +925,9 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       name: [Subtype-VirtualMutableLoan],
       $Gamma tack.r alpha <= beta
         quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $#jpartialsub($Gamma$, $tau'_"&"$, $tau'_f$)
+      $Gamma tack.r tau'_"&" <= tau'_f
         quad Gamma tack.r tau'_"&" ssubtype tau'_f$,
-      $#jpartialsub($Gamma$, $tau_f$, $tau'_f$)
+      $Gamma tack.r tau_f <= tau'_f
         quad #jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
       $#jtypev($Gamma$, $Omega$, $v'$, $tau'_f$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
@@ -998,7 +998,7 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       name: [Subtype-MutableLoan-Right],
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
       $Gamma tack.r alpha_"&" <= alpha$,
-      $#jpartialsub($Gamma$, $tau_"&"$, $tau_f$)
+      $Gamma tack.r tau_"&" <= tau_f
         quad Gamma tack.r tau_"&" ssubtype tau_f$,
       $#jtypev($Gamma$, $Omega$, $v'$, $tau_f$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$,
@@ -1026,6 +1026,21 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
   ),
   caption: [#llbca subtyping rules],
 )
+
+`Subtype-MutableBorrow` evolves promises contravariantly with ordinary BC
+subtyping. Together with the matching loan invariant
+$tau_p <= tau_"&" <= tau_f$, its promise premise ensures
+$tau'_p <= tau_"&" <= tau_f$. Ordinary BC subtyping recursively constrains
+nested promise types, unlike compatibility or partial subtyping's
+mutable-borrow compatibility premise. The separate
+`PartialMutBorrowLinked` component of `PartialHasType` continues to establish
+that nested concrete mutable borrows have matching loans.
+
+The mutable-loan rules likewise use ordinary BC subtyping for future-type
+evolution. Canonical `Subtype` is an operational retargeting relation, so its
+annotation changes must preserve recursive promise structure. The weaker
+`PartialSubtype` judgement remains confined to proof-only partial typing and
+forgettability certificates used during lifetime ending.
 
 #info[Some of the subtyping judgements used in the rules above compare #llbca values,
 while some others compare an #llbca value and a BC type: one has to be careful.]

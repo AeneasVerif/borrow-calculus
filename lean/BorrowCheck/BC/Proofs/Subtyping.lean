@@ -3279,6 +3279,239 @@ theorem PartialForgettable.mono {Γ Δ : LftCtx}
     PartialForgettable Δ track τ :=
   (partialMonoBoth (2 * sizeOf τ + 1)).2 hΓΔ h (by omega)
 
+theorem PartialForgettable.of_none
+    {Γ : LftCtx} {track : Option Lifetime} {τ : Value}
+    (h : PartialForgettable Γ none τ) :
+    PartialForgettable Γ track τ := by
+  cases track with
+  | none => exact h
+  | some α =>
+    have key : ∀ n, ∀ {τ : Value},
+        PartialForgettable Γ none τ →
+        sizeOf τ < n →
+        PartialForgettable Γ (some α) τ := by
+      intro n
+      induction n with
+      | zero => intro τ h hsize; omega
+      | succ n ih =>
+        intro τ h hsize
+        cases h with
+        | box hτ hinner =>
+            subst hτ
+            exact .box rfl (ih hinner (by simp_all; omega))
+        | pair hτ h₀ h₁ =>
+            subst hτ
+            exact .pair rfl
+              (ih h₀ (by simp_all; omega))
+              (ih h₁ (by simp_all; omega))
+        | lit hτ => exact .lit hτ
+        | mutBorrow hτ hcur hinner =>
+            exact .mutBorrow hτ hcur hinner
+        | shrBorrow hτ => exact .shrBorrow hτ
+        | mutLoanOuter hτ hinner hdead =>
+            subst hτ
+            exact .mutLoanInner rfl
+              (ih hinner (by simp_all; omega))
+        | shrLoanOuter hτ hinner hdead =>
+            subst hτ
+            exact .shrLoanInner rfl
+              (ih hinner (by simp_all; omega))
+        | bot hτ => exact .bot hτ
+    exact key (sizeOf τ + 1) h (Nat.lt_succ_self _)
+
+theorem PartialForgettable.track_mono
+    {Γ : LftCtx} {α β : Lifetime} {τ : Value}
+    (hle : LftLe Γ β α)
+    (h : PartialForgettable Γ (some β) τ) :
+    PartialForgettable Γ (some α) τ := by
+  have key : ∀ n, ∀ {α β : Lifetime} {τ : Value},
+      LftLe Γ β α →
+      PartialForgettable Γ (some β) τ →
+      sizeOf τ < n →
+      PartialForgettable Γ (some α) τ := by
+    intro n
+    induction n with
+    | zero => intro α β τ hle h hsize; omega
+    | succ n ih =>
+      intro α β τ hle h hsize
+      cases h with
+      | box hτ hinner =>
+          subst hτ
+          exact .box rfl (ih hle hinner (by simp_all; omega))
+      | pair hτ h₀ h₁ =>
+          subst hτ
+          exact .pair rfl
+            (ih hle h₀ (by simp_all; omega))
+            (ih hle h₁ (by simp_all; omega))
+      | lit hτ => exact .lit hτ
+      | mutBorrow hτ hcur hinner =>
+          exact .mutBorrow hτ hcur hinner
+      | shrBorrow hτ => exact .shrBorrow hτ
+      | mutLoanInner hτ hinner =>
+          subst hτ
+          exact .mutLoanInner rfl
+            (ih hle hinner (by simp_all; omega))
+      | shrLoanInner hτ hinner =>
+          subst hτ
+          exact .shrLoanInner rfl
+            (ih hle hinner (by simp_all; omega))
+      | bot hτ => exact .bot hτ
+  exact key (sizeOf τ + 1) hle h (Nat.lt_succ_self _)
+
+/-
+theorem Subtype.partialForgettable_left
+    {Γ : LftCtx} {track : Option Lifetime} {τ τ' : Value}
+    (hsub : Subtype Γ τ τ')
+    (hforget : PartialForgettable Γ track τ') :
+    PartialForgettable Γ track τ := by
+  have key : ∀ n, ∀ {track : Option Lifetime} {τ τ' : Value},
+      Subtype Γ τ τ' →
+      PartialForgettable Γ track τ' →
+      sizeOf τ + sizeOf τ' < n →
+      PartialForgettable Γ track τ := by
+    intro n
+    induction n with
+    | zero => intro track τ τ' hsub hforget hsize; omega
+    | succ n ih =>
+      intro track τ τ' hsub hforget hsize
+      cases hsub with
+      | refl he =>
+          subst he
+          exact hforget
+      | mutBorrowDeadRight hτ hdead hsource hcompat =>
+          exact hsource.toPartial.of_none
+      | shrBorrowDeadRight hτ hdead hsource hcompat =>
+          exact hsource.toPartial.of_none
+      | @mutBorrow _ _ _ α β τ_p τ'_p τ_c τ'_c
+          hτ hτ' hle hp hcur =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | mutBorrow hτ hcurrent hinner =>
+              injection hτ
+              subst_vars
+              have hcur' := hcur.mono (Ctx.Le.kill_self Γ α)
+              have hcurrent' := hcurrent.mono (Ctx.Le.kill_le hle)
+              have hp' := hp.toPartial.mono (Ctx.Le.kill_self Γ α)
+              exact .mutBorrow rfl
+                (PartialSubtype.trans
+                  (PartialSubtype.trans hcur' hcurrent') hp')
+                ((ih hcur hinner (by simp_all; omega)).track_mono hle)
+          | _ => simp_all
+      | shrBorrow hτ hτ' hle hshared =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | shrBorrow hτ =>
+              injection hτ
+              exact .shrBorrow rfl
+          | _ => simp_all
+      | mutLoan hτ hτ' hle hinner =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | mutLoanOuter hτ hforget hdead =>
+              injection hτ
+              subst_vars
+              exact .mutLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega))
+                (LftDead.leDead hdead hle)
+          | mutLoanInner hτ hforget =>
+              injection hτ
+              subst_vars
+              exact .mutLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | shrLoan hτ hτ' hle hinner =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | shrLoanOuter hτ hforget hdead =>
+              injection hτ
+              subst_vars
+              exact .shrLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega))
+                (LftDead.leDead hdead hle)
+          | shrLoanInner hτ hforget =>
+              injection hτ
+              subst_vars
+              exact .shrLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | box hτ hτ' hinner =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | box hτ hforget =>
+              injection hτ
+              subst_vars
+              exact .box rfl (ih hinner hforget (by simp_all; omega))
+          | _ => simp_all
+      | pair hτ hτ' h₀ h₁ =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | pair hτ hforget₀ hforget₁ =>
+              injection hτ
+              subst_vars
+              exact .pair rfl
+                (ih h₀ hforget₀ (by simp_all; omega))
+                (ih h₁ hforget₁ (by simp_all; omega))
+          | _ => simp_all
+      | bot hτ hτ' hsource hcompat =>
+          subst hτ
+          subst hτ'
+          exact hsource.toPartial.of_none
+      | mutLoanDeadLeft hτ hτ' hdead hinner =>
+          subst hτ
+          subst hτ'
+          cases track with
+          | none =>
+              exact .mutLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega)) hdead
+          | some α =>
+              exact .mutLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+      | shrLoanDeadLeft hτ hτ' hdead hinner =>
+          subst hτ
+          subst hτ'
+          cases track with
+          | none =>
+              exact .shrLoanOuter rfl
+                (ih hinner hforget (by simp_all; omega)) hdead
+          | some α =>
+              exact .shrLoanInner rfl
+                (ih hinner hforget (by simp_all; omega))
+      | mutLoanRight hτ hτ' hinner =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | mutLoanOuter hτ hforget hdead =>
+              injection hτ
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | mutLoanInner hτ hforget =>
+              injection hτ
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | _ => simp_all
+      | shrLoanRight hτ hτ' hinner =>
+          subst hτ
+          subst hτ'
+          cases hforget with
+          | shrLoanOuter hτ hforget hdead =>
+              injection hτ
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | shrLoanInner hτ hforget =>
+              injection hτ
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
+          | _ => simp_all
+  exact key (sizeOf τ + sizeOf τ' + 1)
+    hsub hforget (Nat.lt_succ_self _)
+-/
+
 theorem PartialSubtype.toCompat {Γ : LftCtx} {τ τ' : Value}
     (h : PartialSubtype Γ τ τ') : Compat τ τ' := by
   have key : ∀ n, ∀ {Γ : LftCtx} {τ τ' : Value},

@@ -1352,7 +1352,7 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
           change Env.VmlTyped Γ
             (Env.consAnon v₁
               (Env.consAnon v₀ (Env.consAnonList held Ω₁))) at hvml₁
-          exact Env.VmlTyped.pair_of_stack hvml₁
+          exact Env.VmlTyped.pair_of_stack (Γ := Γ) hvml₁
         · change (Env.consAnon (.pair v₀ v₁)
             (Env.consAnonList held Ω₁)).BorrowAcyclic
           change (Env.consAnon v₁
@@ -1516,7 +1516,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
   obtain ⟨ρ, hread⟩ := hpl.envRead
   have hwt_a := hwf.wellTyped_of_envRead hread
   have hvml_a : Value.VmlTyped Γ Ω v_a :=
-    Env.VmlTyped.value_of_envRead hvml hread
+    Env.VmlTyped.value_of_envRead (Γ := Γ) hvml hread
   have hlink_a : Value.VmlLinked Γ v_a := by
     intro Q α_s γ w σ_s σ_f hr
     exact hlink (hread.append hr)
