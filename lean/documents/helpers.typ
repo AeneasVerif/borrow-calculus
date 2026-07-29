@@ -51,7 +51,10 @@
 #let avbot(v, t) = $bot\(#v, #t\)$
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
-#let javsubtype(g, loans, v, v2) = $#g, #loans tack.r #v <= #v2$
+#let javsubtype(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <= #v2$
+#let jpartialsub(g, t, t2) = $#g tack.r #t <=^#kw("p") #t2$
+#let jpartialforget(g, a, t) = $#g, #a tack.r #t <=^#kw("p") bot$
+#let jpartialhastype(g, o, v, t) = $#kw("PartialHasType") \(#g, #o, #v, #t\)$
 #let jeqssubtype(g, t, t2) = $#g tack.r #t ⊑^"&" #t2$
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 #let fsetunion(a, b) = $#a union #b$
@@ -127,11 +130,12 @@
 #let jplacety(g, ty, projs, k, ty2, path) = $#g tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
 #let jplace(g, o, place, k, ty, path) = $#g, #o tack.r #place =>^#k \(#ty, #path\)$
 #let jforget(g, a, t) = $#g, #a tack.r #t <= bot$
+#let jforgetv(g, o, a, v) = $#g, #o, #a tack.r #v <= bot$
 #let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
 #let jcopy(t, t2) = $tack.r #kw("copy")\(#t\) = #t2$
 #let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy")\(#v\) = #v2$
 #let jshared_type(gamma, omega, v, tau) = $#gamma, #omega tack.r #v ssubtype #tau$
-#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+#let phas_type(gamma, o, v, tau) = $#gamma, #o tack.r #v subtype #tau$
 #let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$

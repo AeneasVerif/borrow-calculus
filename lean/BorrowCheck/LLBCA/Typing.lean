@@ -3,18 +3,9 @@
 
   Definition: Γ ⊢ v ≤ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
 -/
-import BorrowCheck.LLBCA.ToBC
-import BorrowCheck.BC.Subtyping
+import BorrowCheck.LLBCA.Subtyping
 
 namespace BorrowCheck.LLBCA
-
-/-- Typing judgement: an LLBC^α value `v` has BC type `τ` under lifetime context `Γ`
-    if its BC conversion is a subtype of `τ`. -/
-def HasType (Γ : BC.LftCtx) (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ_v : BC.Value, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
-
-def Forgettable (Γ : BC.LftCtx) (α : Option Lifetime) (v : Value) : Prop :=
-  ∃ τ : BC.Value, ToBC v τ ∧ BC.Forgettable Γ α τ
 
 /-- Alias for BC type liveness, used alongside LLBC^α value liveness. -/
 abbrev BCValueAllLive (Γ : BC.LftCtx) : BC.Value → Prop :=

@@ -85,10 +85,32 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value} {β : Lifetime} 
 
 /-- **Canonical forms for shared borrows.** Under the liveness invariant, a value of
     shared-borrow type is a shared borrow. -/
-theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_b : BC.Value}
+theorem canonical_forms_shrBorrow {Γ : LftCtx} {Ω : Env}
+    {v : Value} {β : Lifetime} {τ_b : BC.Value}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (hβ : BC.LftLive Γ β)
-    (h : HasType Γ v (.shrBorrow β τ_b)) :
+    (h : HasType Γ Ω v (.shrBorrow β τ_b)) :
     ∃ ℓ P α τ, v = .shrBorrow ℓ P α τ := by
+  cases h with
+  | intro hsub hto =>
+    obtain ⟨ℓ, P, htarget⟩ := toBC_shrBorrow_inv hto
+    cases hsub
+    case refl he =>
+      subst_vars
+      exact ⟨_, _, _, _, rfl⟩
+    case shrBorrow hle hs hsource htarget' =>
+      exact ⟨_, _, _, _, hsource⟩
+    case mutBorrow => simp_all
+    case mutLoan => simp_all
+    case virtualMutLoan => simp_all
+    case shrLoan => simp_all
+    case box => simp_all
+    case pair => simp_all
+    case bot => simp_all
+    case botBotEmpty => simp_all
+    case botBotValue => simp_all
+    case mutLoanRight => simp_all
+    case shrLoanRight => simp_all
+/-
   obtain ⟨σ, hto, hsub⟩ := h
   rcases subtype_shrBorrow_right_inv hsub with
     ⟨α, τ, hσ⟩ |
@@ -103,5 +125,6 @@ theorem canonical_forms_shrBorrow {Γ : LftCtx} {v : Value} {β : Lifetime} {τ_
   · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv
     exact absurd hal.1 (lftDead_not_live hwf hdead)
   · exact absurd hβ (lftDead_not_live hwf hdead)
+-/
 
 end BorrowCheck.LLBCA

@@ -201,10 +201,20 @@ theorem envRead_pair_to_stack' {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
 theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     (hwf : Env.WellFormed Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
     Env.WellFormed Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
+  have hmap :
+      (Env.consAnon v₂ (Env.consAnon v₁ Ω)).MutLoansInto
+        (Env.consAnon (.pair v₁ v₂) Ω) := by
+    constructor
+    · intro π_l ℓ α_s α τ_s τ_f hloan
+      obtain ⟨π_l', _, hloan'⟩ := envRead_stack_to_pair hloan
+      exact ⟨π_l', hloan'⟩
+    · ext ℓ
+      simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans,
+        or_left_comm]
   -- `WellTyped`/`AllLive` of the two components (bindings 0 and 1 of the stacked form).
-  have hwt₂ : WellTyped Γ v₂ :=
+  have hwt₂ : WellTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₂ :=
     hwf.bindingsWt _ (List.mem_cons_self)
-  have hwt₁ : WellTyped Γ v₁ :=
+  have hwt₁ : WellTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₁ :=
     hwf.bindingsWt _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hal₂ : Value.AllLive Γ v₂ :=
     hwf.allLive _ (List.mem_cons_self)
@@ -217,9 +227,10 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with rfl | hq
-    · exact WellTyped.pair rfl hwt₁ hwt₂
-    · exact hwf.bindingsWt q (by
-        simp only [Env.consAnon, List.mem_cons]; exact Or.inr (Or.inr hq))
+    · exact WellTyped.pair rfl (hwt₁.mapEnv hmap) (hwt₂.mapEnv hmap)
+    · exact (hwf.bindingsWt q (by
+        simp only [Env.consAnon, List.mem_cons]
+        exact Or.inr (Or.inr hq))).mapEnv hmap
   · -- mlToMb
     intro π_l ℓ0 α_s0 α0 τ_s0 τ_f0 hread
     obtain ⟨σs, hcorr, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
@@ -283,8 +294,23 @@ theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     Env.VmlTyped Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
   intro π α_s α v τ_s τ_f hread
   obtain ⟨σs, _, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
+  have hmap :
+      (Env.consAnon v₂ (Env.consAnon v₁ Ω)).MutLoansInto
+        (Env.consAnon (.pair v₁ v₂) Ω) := by
+    constructor
+    · intro π_l ℓ α_s' α' τ_s' τ_f' hloan
+      obtain ⟨π_l', _, hloan'⟩ := envRead_stack_to_pair hloan
+      exact ⟨π_l', hloan'⟩
+    · ext ℓ
+      simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans,
+        or_left_comm]
+  exact (hvml hread_s).mapEnv hmap
+/-
+  intro π α_s α v τ_s τ_f hread
+  obtain ⟨σs, _, hread_s⟩ := envRead_pair_to_stack' hread (by simp)
   exact hvml hread_s
 
+-/
 theorem Env.VmlLinked.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     (hvml : Env.VmlLinked Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
     Env.VmlLinked Γ (Env.consAnon (.pair v₁ v₂) Ω) := by

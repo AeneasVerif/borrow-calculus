@@ -278,6 +278,150 @@ end
 def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype Γ τ₁ τ₂ ∧ Subtype Γ τ₂ τ₁
 
+mutual
+
+inductive PartialSubtype : LftCtx → Value → Value → Prop where
+  | refl : ∀ {Γ : LftCtx} {τ τ' : Value},
+      τ = τ' →
+      PartialSubtype Γ τ τ'
+  | mutBorrow : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α β : Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      τ' = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
+      Compat τ_p τ'_p →
+      PartialSubtype Γ τ_c τ'_c →
+      PartialSubtype Γ τ τ'
+  | shrBorrow : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α β : Lifetime} {σ σ' : Value},
+      τ = .shrBorrow α σ →
+      τ' = .shrBorrow β σ' →
+      LftGe Γ α β →
+      SharedSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | mutLoan : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α β : Lifetime} {σ σ' : Value},
+      τ = .mutLoan α σ →
+      τ' = .mutLoan β σ' →
+      LftLe Γ α β →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | shrLoan : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α β : Lifetime} {σ σ' : Value},
+      τ = .shrLoan α σ →
+      τ' = .shrLoan β σ' →
+      LftLe Γ α β →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | box : ∀ {Γ : LftCtx} {τ τ' σ σ' : Value},
+      τ = .box σ →
+      τ' = .box σ' →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | pair : ∀ {Γ : LftCtx} {τ τ' σ₀ σ₁ σ'₀ σ'₁ : Value},
+      τ = .pair σ₀ σ₁ →
+      τ' = .pair σ'₀ σ'₁ →
+      PartialSubtype Γ σ₀ σ'₀ →
+      PartialSubtype Γ σ₁ σ'₁ →
+      PartialSubtype Γ τ τ'
+  | bot : ∀ {Γ : LftCtx} {τ τ' σ σ_b : Value},
+      τ = σ →
+      τ' = .bot σ_b →
+      Compat σ_b σ →
+      PartialSubtype Γ τ τ'
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {τ_p τ_c : Value},
+      τ' = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Compat τ (.mutBorrow α τ_p τ_c) →
+      PartialSubtype Γ τ τ'
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {σ : Value},
+      τ' = .shrBorrow α σ →
+      LftDead Γ α →
+      Compat τ (.shrBorrow α σ) →
+      PartialSubtype Γ τ τ'
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {σ σ' : Value},
+      τ = .mutLoan α σ →
+      τ' = σ' →
+      LftDead Γ α →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {σ σ' : Value},
+      τ = .shrLoan α σ →
+      τ' = σ' →
+      LftDead Γ α →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | mutLoanRight : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {σ σ' : Value},
+      τ = σ →
+      τ' = .mutLoan α σ' →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+  | shrLoanRight : ∀ {Γ : LftCtx} {τ τ' : Value}
+      {α : Lifetime} {σ σ' : Value},
+      τ = σ →
+      τ' = .shrLoan α σ' →
+      PartialSubtype Γ σ σ' →
+      PartialSubtype Γ τ τ'
+
+inductive PartialForgettable : LftCtx → Option Lifetime → Value → Prop where
+  | box : ∀ {Γ : LftCtx} {track : Option Lifetime} {τ σ : Value},
+      τ = .box σ →
+      PartialForgettable Γ track σ →
+      PartialForgettable Γ track τ
+  | pair : ∀ {Γ : LftCtx} {track : Option Lifetime}
+      {τ σ₀ σ₁ : Value},
+      τ = .pair σ₀ σ₁ →
+      PartialForgettable Γ track σ₀ →
+      PartialForgettable Γ track σ₁ →
+      PartialForgettable Γ track τ
+  | lit : ∀ {Γ : LftCtx} {track : Option Lifetime}
+      {τ : Value} {l : Literal.Ty},
+      τ = .lit l →
+      PartialForgettable Γ track τ
+  | mutBorrow : ∀ {Γ : LftCtx} {track : Option Lifetime}
+      {τ : Value} {β : Lifetime} {τ_p τ_c : Value},
+      τ = .mutBorrow β τ_p τ_c →
+      PartialSubtype (Γ.kill β) τ_c τ_p →
+      PartialForgettable Γ (some β) τ_c →
+      PartialForgettable Γ track τ
+  | shrBorrow : ∀ {Γ : LftCtx} {track : Option Lifetime}
+      {τ : Value} {β : Lifetime} {σ : Value},
+      τ = .shrBorrow β σ →
+      PartialForgettable Γ track τ
+  | mutLoanOuter : ∀ {Γ : LftCtx} {τ : Value}
+      {β : Lifetime} {σ : Value},
+      τ = .mutLoan β σ →
+      PartialForgettable Γ none σ →
+      LftDead Γ β →
+      PartialForgettable Γ none τ
+  | mutLoanInner : ∀ {Γ : LftCtx} {τ : Value}
+      {α β : Lifetime} {σ : Value},
+      τ = .mutLoan β σ →
+      PartialForgettable Γ (some α) σ →
+      PartialForgettable Γ (some α) τ
+  | shrLoanOuter : ∀ {Γ : LftCtx} {τ : Value}
+      {β : Lifetime} {σ : Value},
+      τ = .shrLoan β σ →
+      PartialForgettable Γ none σ →
+      LftDead Γ β →
+      PartialForgettable Γ none τ
+  | shrLoanInner : ∀ {Γ : LftCtx} {τ : Value}
+      {α β : Lifetime} {σ : Value},
+      τ = .shrLoan β σ →
+      PartialForgettable Γ (some α) σ →
+      PartialForgettable Γ (some α) τ
+  | bot : ∀ {Γ : LftCtx} {track : Option Lifetime}
+      {τ σ : Value},
+      τ = .bot σ →
+      PartialForgettable Γ track τ
+
+end
+
 /-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
     well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
 def Value.AllLive (Γ : LftCtx) : Value → Prop

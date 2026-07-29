@@ -693,102 +693,107 @@ theorem DirectReorgEnd.mutBorrowKillLoan_pending_lt
   · simp [Value.pendingCount, hs, hα, hβ, hv'] at hbal_l hbal_b ⊢
     omega
 
-theorem Env.virtualBottom_mutBorrow_hasType_of_bindingsWt
-    {Γ : BC.LftCtx} {Ω : Env}
-    (hwt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2)
-    {π : BC.Path} {τ_bot : BC.Value}
-    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π
-      (.bot (some (.mutBorrow ℓ β τ_p v_c)) τ_bot)) :
-    HasType (Γ.kill β) v_c τ_p := by
-  obtain ⟨τ, hto, hforget⟩ :=
-    Env.virtualBottomForgettable_of_bindingsWt hwt hread
-  rw [← hto.toBC_eq] at hforget
-  exact ⟨v_c.toBC, ToBC.total v_c,
-    BC.Forgettable.mutBorrow_promise hforget⟩
+theorem Forgettable.box_inv {Γ : BC.LftCtx} {Ω : Env}
+    {track : Option Lifetime} {v : Value}
+    (h : Forgettable Γ Ω track (.box v)) :
+    Forgettable Γ Ω track v := by
+  cases h <;> simp_all
 
-theorem Forgettable.box_inv {Γ : BC.LftCtx} {track : Option Lifetime}
-    {v : Value} (h : Forgettable Γ track (.box v)) :
-    Forgettable Γ track v := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  rw [← hto.toBC_eq] at hforget
-  change BC.Forgettable Γ track (.box v.toBC) at hforget
-  cases hforget with
-  | box heq hinner =>
-      injection heq with h
-      subst h
-      exact ⟨v.toBC, ToBC.total v, hinner⟩
-  | _ => simp_all
-
-theorem Forgettable.mutBorrow_inv {Γ : BC.LftCtx}
+theorem Forgettable.mutBorrow_inv {Γ : BC.LftCtx} {Ω : Env}
     {track : Option Lifetime} {ℓ : LoanId} {α : Lifetime}
     {τ_p : BC.Value} {v : Value}
-    (h : Forgettable Γ track (.mutBorrow ℓ α τ_p v)) :
-    Forgettable Γ (some α) v := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  rw [← hto.toBC_eq] at hforget
-  change BC.Forgettable Γ track
-    (.mutBorrow α τ_p v.toBC) at hforget
-  cases hforget with
-  | mutBorrow heq hsub hinner =>
-      injection heq with hα _ h
-      subst hα
-      subst h
-      exact ⟨v.toBC, ToBC.total v, hinner⟩
-  | _ => simp_all
+    (h : Forgettable Γ Ω track (.mutBorrow ℓ α τ_p v)) :
+    Forgettable Γ Ω (some α) v := by
+  cases h <;> simp_all
 
-theorem Forgettable.shrLoan_inv {Γ : BC.LftCtx}
+theorem Forgettable.shrLoan_inv {Γ : BC.LftCtx} {Ω : Env}
     {track : Option Lifetime} {ℓ : LoanId} {α : Lifetime}
-    {v : Value} (h : Forgettable Γ track (.shrLoan ℓ α v)) :
-    Forgettable Γ track v := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  rw [← hto.toBC_eq] at hforget
-  change BC.Forgettable Γ track (.shrLoan α v.toBC) at hforget
-  cases track with
-  | none =>
-      cases hforget with
-      | shrLoanOuter heq hinner hdead =>
-          injection heq with _ h
-          subst h
-          exact ⟨v.toBC, ToBC.total v, hinner⟩
-      | _ => simp_all
-  | some β =>
-      cases hforget with
-      | shrLoanInner heq hinner =>
-          injection heq with _ h
-          subst h
-          exact ⟨v.toBC, ToBC.total v, hinner⟩
-      | _ => simp_all
+    {v : Value} (h : Forgettable Γ Ω track (.shrLoan ℓ α v)) :
+    Forgettable Γ Ω track v := by
+  cases h <;> simp_all
 
-theorem Forgettable.pair_fst_inv {Γ : BC.LftCtx}
+theorem Forgettable.pair_fst_inv {Γ : BC.LftCtx} {Ω : Env}
     {track : Option Lifetime} {v₀ v₁ : Value}
-    (h : Forgettable Γ track (.pair v₀ v₁)) :
-    Forgettable Γ track v₀ := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  rw [← hto.toBC_eq] at hforget
-  change BC.Forgettable Γ track
-    (.pair v₀.toBC v₁.toBC) at hforget
-  cases hforget with
-  | pair heq h₀ h₁ =>
-      injection heq with h _
-      subst h
-      exact ⟨v₀.toBC, ToBC.total v₀, h₀⟩
-  | _ => simp_all
+    (h : Forgettable Γ Ω track (.pair v₀ v₁)) :
+    Forgettable Γ Ω track v₀ := by
+  cases h <;> simp_all
 
-theorem Forgettable.pair_snd_inv {Γ : BC.LftCtx}
+theorem Forgettable.pair_snd_inv {Γ : BC.LftCtx} {Ω : Env}
     {track : Option Lifetime} {v₀ v₁ : Value}
-    (h : Forgettable Γ track (.pair v₀ v₁)) :
-    Forgettable Γ track v₁ := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  rw [← hto.toBC_eq] at hforget
-  change BC.Forgettable Γ track
-    (.pair v₀.toBC v₁.toBC) at hforget
-  cases hforget with
-  | pair heq h₀ h₁ =>
-      injection heq with _ h
-      subst h
-      exact ⟨v₁.toBC, ToBC.total v₁, h₁⟩
-  | _ => simp_all
+    (h : Forgettable Γ Ω track (.pair v₀ v₁)) :
+    Forgettable Γ Ω track v₁ := by
+  cases h <;> simp_all
+
+theorem Forgettable.virtualMutLoan_inv
+    {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
+    {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
+    (h : Forgettable Γ Ω track
+      (.virtualMutLoan α_s α v τ_s τ_f)) :
+    Forgettable Γ Ω track v := by
+  cases h <;> simp_all
+
+theorem Forgettable.bot_inv
+    {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
+    {v : Value} {τ : BC.Value}
+    (h : Forgettable Γ Ω track (.bot (some v) τ)) :
+    Forgettable Γ Ω track v := by
+  cases h <;> simp_all
+
+private theorem Forgettable.read_mutBorrow_future_aux
+    {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
+    {root r : Value} {P : BC.PathElems}
+    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hforget : Forgettable Γ Ω track root)
+    (hread : Read root P r)
+    (hr : r = .mutBorrow ℓ β τ_p v_c) :
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f := by
+  induction hread generalizing track ℓ β τ_p v_c with
+  | base hP hv =>
+      subst hP
+      subst hv
+      subst hr
+      cases hforget with
+      | mutBorrow hv hloan hty hinner =>
+          injection hv
+          subst_vars
+          exact ⟨_, _, _, _, _, hloan, hty⟩
+      | _ => simp_all
+  | derefBox hv hP hinner ih =>
+      subst hv
+      exact ih hforget.box_inv hr
+  | derefMutBorrow hv hP hinner ih =>
+      subst hv
+      exact ih hforget.mutBorrow_inv hr
+  | virtualMutLoan hv hP hinner ih =>
+      subst hv
+      exact ih hforget.virtualMutLoan_inv hr
+  | bot hv hP hinner ih =>
+      subst hv
+      exact ih hforget.bot_inv hr
+  | shrLoan hv hP hinner ih =>
+      subst hv
+      exact ih hforget.shrLoan_inv hr
+  | fieldFst hv hP hinner ih =>
+      subst hv
+      exact ih hforget.pair_fst_inv hr
+  | fieldSnd hv hP hinner ih =>
+      subst hv
+      exact ih hforget.pair_snd_inv hr
+
+theorem Forgettable.read_mutBorrow_future
+    {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
+    {root : Value} {P : BC.PathElems}
+    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hforget : Forgettable Γ Ω track root)
+    (hread : Read root P (.mutBorrow ℓ β τ_p v_c)) :
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f :=
+  Forgettable.read_mutBorrow_future_aux hforget hread rfl
 
 def Value.forgetVisibleAt : Value → BC.PathElems → Option Value
   | v, [] => some v
@@ -847,20 +852,25 @@ theorem Value.forgetVisibleAt_read {root r : Value} {P : BC.PathElems}
           | fst => exact .fieldFst rfl rfl (ih h)
           | snd => exact .fieldSnd rfl rfl (ih h)
 
-theorem Forgettable.visibleAt_mutBorrow_hasType
-    {Γ : BC.LftCtx} {track : Option Lifetime} :
+theorem Forgettable.visibleAt_mutBorrow_future
+    {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime} :
     ∀ (P : BC.PathElems) (root : Value),
-      Forgettable Γ track root →
+      Forgettable Γ Ω track root →
       root.forgetVisibleAt P =
         some (.mutBorrow ℓ β τ_p v_c) →
-      HasType (Γ.kill β) v_c τ_p
+      ∃ (π_l : BC.Path) (α_s α : Lifetime)
+        (τ_s τ_f : BC.Value),
+        EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+        PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f
   | [], root, hforget, hfind => by
       simp only [Value.forgetVisibleAt, Option.some.injEq] at hfind
       subst root
-      obtain ⟨τ, hto, hforget_bc⟩ := hforget
-      rw [← hto.toBC_eq] at hforget_bc
-      exact ⟨v_c.toBC, ToBC.total v_c,
-        BC.Forgettable.mutBorrow_promise hforget_bc⟩
+      cases hforget with
+      | mutBorrow hv hloan hty hinner =>
+          injection hv
+          subst_vars
+          exact ⟨_, _, _, _, _, hloan, hty⟩
+      | _ => simp_all
   | _ :: _, .lit _, _, hfind => by
       simp [Value.forgetVisibleAt] at hfind
   | _ :: _, .mutLoan .., _, hfind => by
@@ -874,7 +884,7 @@ theorem Forgettable.visibleAt_mutBorrow_hasType
   | e :: P, .box v, hforget, hfind => by
       cases e with
       | deref =>
-          exact Forgettable.visibleAt_mutBorrow_hasType
+          exact Forgettable.visibleAt_mutBorrow_future
             P v hforget.box_inv hfind
       | loan => simp [Value.forgetVisibleAt] at hfind
       | bot => simp [Value.forgetVisibleAt] at hfind
@@ -883,7 +893,7 @@ theorem Forgettable.visibleAt_mutBorrow_hasType
   | e :: P, .mutBorrow k α τ v, hforget, hfind => by
       cases e with
       | deref =>
-          exact Forgettable.visibleAt_mutBorrow_hasType
+          exact Forgettable.visibleAt_mutBorrow_future
             P v hforget.mutBorrow_inv hfind
       | loan => simp [Value.forgetVisibleAt] at hfind
       | bot => simp [Value.forgetVisibleAt] at hfind
@@ -893,7 +903,7 @@ theorem Forgettable.visibleAt_mutBorrow_hasType
       cases e with
       | deref => simp [Value.forgetVisibleAt] at hfind
       | loan =>
-          exact Forgettable.visibleAt_mutBorrow_hasType
+          exact Forgettable.visibleAt_mutBorrow_future
             P v hforget.shrLoan_inv hfind
       | bot => simp [Value.forgetVisibleAt] at hfind
       | fst => simp [Value.forgetVisibleAt] at hfind
@@ -904,10 +914,10 @@ theorem Forgettable.visibleAt_mutBorrow_hasType
       | loan => simp [Value.forgetVisibleAt] at hfind
       | bot => simp [Value.forgetVisibleAt] at hfind
       | fst =>
-          exact Forgettable.visibleAt_mutBorrow_hasType
+          exact Forgettable.visibleAt_mutBorrow_future
             P v₀ hforget.pair_fst_inv hfind
       | snd =>
-          exact Forgettable.visibleAt_mutBorrow_hasType
+          exact Forgettable.visibleAt_mutBorrow_future
             P v₁ hforget.pair_snd_inv hfind
 termination_by P root _ _ => P.length
 

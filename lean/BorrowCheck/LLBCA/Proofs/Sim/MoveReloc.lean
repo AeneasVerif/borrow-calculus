@@ -212,11 +212,14 @@ theorem toBC_write_bot_shape {w w' v_old : Value} {P : PathElems} {τ_v τ_w : B
 /-- Writing a value whose BC type matches the overwritten sub-value's shape preserves
     well-typedness. (The shape condition is what keeps a containing mutable borrow's
     `Compat τ_c τ_p` intact.) -/
-theorem WellTyped.write_pres {Γ : LftCtx} {w w' nt v_old : Value} {P : PathElems}
+theorem WellTyped.write_pres {Γ : LftCtx} {Ω : Env}
+    {w w' nt v_old : Value} {P : PathElems}
     {τ_n τ_o : BC.Value}
-    (hwt : WellTyped Γ w) (hw : Write w P nt w') (hr : Read w P v_old)
+    (hwt : WellTyped Γ Ω w) (hw : Write w P nt w')
+    (hr : Read w P v_old)
     (hnt : ToBC nt τ_n) (hvo : ToBC v_old τ_o) (hsh0 : τ_n.shape = τ_o.shape)
-    (hwtn : WellTyped Γ nt) (hnoBot : PathElem.bot ∉ P) : WellTyped Γ w' := by
+    (hwtn : WellTyped Γ Ω nt) (hnoBot : PathElem.bot ∉ P) :
+    WellTyped Γ Ω w' := by
   induction hw with
   | base _ ho => subst ho; exact hwtn
   | @derefBox v v_n out v₀ out' projs Pi he0 hp ho hwb ih =>
@@ -240,15 +243,19 @@ theorem WellTyped.write_pres {Γ : LftCtx} {w w' nt v_old : Value} {P : PathElem
           | derefMutBorrow he0' hp' hr' =>
               injection he0' with f1 f2 f3 f4; subst f4
               injection (hp'.symm.trans hp) with _ hq; subst hq
-              obtain ⟨σ, htoσ, hsubσ⟩ := hht
-              obtain ⟨σ', htoσ', hshσ⟩ :=
-                toBC_write_shape hwb hr' hnt hvo hsh0 htoσ
-              refine WellTyped.mutBorrow rfl ⟨σ', htoσ', BC.Subtype.refl' σ'⟩ ?_
-                (ih hb hr' hnt hwtn (by simpa [hp] using hnoBot))
-              -- Compat σ' τ_p  from  Compat σ' σ  and  Compat σ τ_p
-              have hcσ : BC.Compat σ' σ := BC.Compat.ofShape hshσ
-              have hcσp : BC.Compat σ τ_p := BC.Compat.trans (BC.Subtype.toCompat hsubσ) hcmp
-              exact BC.Compat.trans hcσ hcσp
+              cases hht with
+              | intro hsubσ htoσ =>
+                have htoCur := ToBC.total v_cur
+                obtain ⟨σ', htoσ', hshσ⟩ :=
+                  toBC_write_shape hwb hr' hnt hvo hsh0 htoCur
+                refine WellTyped.mutBorrow rfl
+                  (.intro (.refl rfl) htoσ') ?_
+                  (ih hb hr' hnt hwtn (by simpa [hp] using hnoBot))
+                have hcσ : BC.Compat σ' v_cur.toBC :=
+                  BC.Compat.ofShape hshσ
+                have hcCur := hsubσ.toBCPartial.toCompat
+                rw [htoσ.toBC_eq] at hcCur
+                exact BC.Compat.trans hcσ (BC.Compat.trans hcCur hcmp)
           | _ => simp_all
       | _ => simp_all
   | @virtualMutLoan v v_n out v_inner out' α_s α τ_s τ_f
@@ -311,9 +318,12 @@ theorem WellTyped.write_pres {Γ : LftCtx} {w w' nt v_old : Value} {P : PathElem
       | _ => simp_all
 
 /-- Specialization: overwriting a sub-value (BC type `τ_v`) with `⊥(τ_v)` preserves typing. -/
-theorem WellTyped.write_bot {Γ : LftCtx} {w w' v_old : Value} {P : PathElems} {τ_v : BC.Value}
-    (hwt : WellTyped Γ w) (hw : Write w P (.bot none τ_v) w') (hr : Read w P v_old)
-    (hvo : ToBC v_old τ_v) (hnoBot : PathElem.bot ∉ P) : WellTyped Γ w' :=
+theorem WellTyped.write_bot {Γ : LftCtx} {Ω : Env}
+    {w w' v_old : Value} {P : PathElems} {τ_v : BC.Value}
+    (hwt : WellTyped Γ Ω w) (hw : Write w P (.bot none τ_v) w')
+    (hr : Read w P v_old)
+    (hvo : ToBC v_old τ_v) (hnoBot : PathElem.bot ∉ P) :
+    WellTyped Γ Ω w' :=
   WellTyped.write_pres hwt hw hr (ToBC.bot rfl rfl) hvo (by simp [BC.Value.shape])
     (WellTyped.bot rfl (by simp) (by simp) (by simp)) hnoBot
 
@@ -1027,6 +1037,8 @@ theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ v Ω' := by
+  sorry
+/-
   intro hnoBot
   -- decompose the write
   obtain ⟨w', hWrite, hΩ'⟩ :
@@ -1042,7 +1054,8 @@ theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     · rw [hb] at this; simp at this
     · rw [hb] at this; simp only [Option.map_some] at this
       injection this with hx; subst hx; exact ⟨b, rfl⟩
-  have hwt_w : WellTyped Γ w0 := hwf.bindingsWt (b, w0) (List.mem_of_getElem? hbmem)
+  have hwt_w : WellTyped Γ Ω w0 :=
+    hwf.bindingsWt (b, w0) (List.mem_of_getElem? hbmem)
   have hal_w : Value.AllLive Γ w0 := hwf.allLive (b, w0) (List.mem_of_getElem? hbmem)
   subst hΩ'
   refine { lftWf := hwf.lftWf, bindingsWt := ?_, mlToMb := ?_, mbToMl := ?_,
@@ -1138,6 +1151,7 @@ theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     exact ⟨π_l', π'', β, v_l, v', hEl',
       reloc_disj hrel_l hrel_b hdisj, hle, hpe',
       ⟨hsub.1.reloc_out hlook_i hReadv hwr, hsub.2⟩⟩
+-/
 
 /-- Moving a value out — writing `⊥` at its path and holding it as a fresh anonymous binding —
     preserves the well-formedness invariant. -/

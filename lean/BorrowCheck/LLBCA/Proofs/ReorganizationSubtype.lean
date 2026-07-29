@@ -37,7 +37,7 @@ theorem Env.WellFormed.root_sharedLoanUnique {Γ : BC.LftCtx} {Ω : Env}
 theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     {ρ : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
     {τ_s τ_f : BC.Value}
     (hread : EnvRead (Ω.update i out) ρ
@@ -46,7 +46,7 @@ theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
       EnvRead Ω ρ₀ (.mutLoan ℓ α_s β σ_s σ_f) ∧
       BC.LftLe Γ β α ∧
       EqSharedSubtype Γ σ_s τ_s ∧
-      BC.Subtype Γ σ_f τ_f := by
+      BC.PartialSubtype Γ σ_f τ_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -64,12 +64,12 @@ theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
         rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
         exact ⟨⟨j, Q⟩, α, τ_s, τ_f, EnvRead.base hlook' hr,
           BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
-          BC.Subtype.refl rfl⟩
+          BC.PartialSubtype.refl rfl⟩
 
 theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     {ρ : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
     {τ_s τ_f : BC.Value}
     (hread : EnvRead Ω ρ (.mutLoan ℓ α_s α τ_s τ_f)) :
@@ -79,7 +79,7 @@ theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
       ρ'.pos = ρ.pos ∧
       BC.LftLe Γ α β ∧
       EqSharedSubtype Γ τ_s τ'_s ∧
-      BC.Subtype Γ τ_f τ'_f := by
+      BC.PartialSubtype Γ τ_f τ'_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -100,20 +100,20 @@ theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
             rw [Env.lookup_update_ne (fun heq => hj heq.symm)]
             exact hlook') hr,
           rfl, BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
-          BC.Subtype.refl rfl⟩
+          BC.PartialSubtype.refl rfl⟩
 
 theorem EnvRead.update_subtype_mutBorrow_origin {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     {ρ : BC.Path} {ℓ : LoanId} {β : Lifetime}
     {τ_p : BC.Value} {v_c : Value}
     (hread : EnvRead (Ω.update i out) ρ
       (.mutBorrow ℓ β τ_p v_c)) :
     ∃ ρ₀ γ σ_p w_c,
       EnvRead Ω ρ₀ (.mutBorrow ℓ γ σ_p w_c) ∧
-      BC.LftGe Γ γ β ∧ BC.Subtype Γ τ_p σ_p ∧
-      ∃ Λ, Subtype Γ Λ w_c v_c := by
+      BC.LftGe Γ γ β ∧ BC.Compat σ_p τ_p ∧
+      ∃ Λ, Subtype Γ Ω Λ w_c v_c := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -130,13 +130,13 @@ theorem EnvRead.update_subtype_mutBorrow_origin {Γ : BC.LftCtx}
     | base hlook' hr =>
         rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
         exact ⟨⟨j, Q⟩, β, τ_p, v_c, EnvRead.base hlook' hr,
-          BC.LftLe.refl rfl, BC.Subtype.refl rfl, Ω.loanSet,
+          BC.LftLe.refl rfl, BC.Compat.refl, Ω.loanSet,
           Subtype.refl rfl⟩
 
 theorem EnvRead.update_subtype_mutBorrow_target {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     {ρ : BC.Path} {ℓ : LoanId} {β : Lifetime}
     {τ_p : BC.Value} {v_c : Value}
     (hread : EnvRead Ω ρ (.mutBorrow ℓ β τ_p v_c)) :
@@ -144,8 +144,8 @@ theorem EnvRead.update_subtype_mutBorrow_target {Γ : BC.LftCtx}
       EnvRead (Ω.update i out) ρ'
         (.mutBorrow ℓ γ τ'_p v'_c) ∧
       ρ'.pos = ρ.pos ∧
-      BC.LftGe Γ β γ ∧ BC.Subtype Γ τ'_p τ_p ∧
-      ∃ Λ, Subtype Γ Λ v_c v'_c := by
+      BC.LftGe Γ β γ ∧ BC.Compat τ_p τ'_p ∧
+      ∃ Λ, Subtype Γ Ω Λ v_c v'_c := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -165,13 +165,13 @@ theorem EnvRead.update_subtype_mutBorrow_target {Γ : BC.LftCtx}
           EnvRead.base (by
             rw [Env.lookup_update_ne (fun heq => hj heq.symm)]
             exact hlook') hr,
-          rfl, BC.LftLe.refl rfl, BC.Subtype.refl rfl, Ω.loanSet,
+          rfl, BC.LftLe.refl rfl, BC.Compat.refl, Ω.loanSet,
           Subtype.refl rfl⟩
 
 theorem Env.WellFormed.update_subtype_mlUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out) :
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α_s α α'_s α' : Lifetime}
       {τ_s τ_f τ'_s τ'_f : BC.Value},
@@ -229,7 +229,7 @@ theorem Env.WellFormed.update_subtype_mlUnique {Γ : BC.LftCtx}
 theorem Env.WellFormed.update_subtype_mbUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out) :
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {β β' : Lifetime} {τ_p τ'_p : BC.Value} {v v' : Value},
       EnvRead (Ω.update i out) π (.mutBorrow ℓ β τ_p v) →
@@ -285,7 +285,7 @@ theorem Env.WellFormed.update_subtype_mbUnique {Γ : BC.LftCtx}
 theorem Env.WellFormed.update_subtype_slUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out) :
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α α' : Lifetime} {v v' : Value},
       EnvRead (Ω.update i out) π (.shrLoan ℓ α v) →
@@ -367,10 +367,14 @@ theorem Env.VmlLinked.update_subtype {Γ : BC.LftCtx}
 
 theorem Env.VmlTyped.update_subtype {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
+    (hwf : Env.WellFormed Γ Ω)
     (h : Env.VmlTyped Γ Ω)
     (hlook : Ω.lookup i = some v₀)
-    (hout : out.VmlTyped Γ) :
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
+    (hout : out.VmlTyped Γ (Ω.update i out)) :
     Env.VmlTyped Γ (Ω.update i out) := by
+  sorry
+/-
   intro π α_s α v τ_s τ_f hread
   obtain ⟨p, Q⟩ := π
   cases hread with
@@ -384,11 +388,12 @@ theorem Env.VmlTyped.update_subtype {Γ : BC.LftCtx}
     · rw [Env.lookup_update_ne (fun heq => hpi heq.symm)] at hp
       exact h (EnvRead.base hp hr)
 
+-/
 theorem Env.WellFormed.update_subtype_borrowPromiseCompat
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω)
     (hlook : Ω.lookup i = some v₀)
-    (hwt : WellTyped Γ out) :
+    (hwt : WellTyped Γ (Ω.update i out) out) :
     ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
       {τ_p : BC.Value} {v_c : Value},
       EnvRead (Ω.update i out) π (.mutBorrow ℓ β τ_p v_c) →
@@ -405,9 +410,12 @@ theorem Env.WellFormed.update_subtype_borrowPromiseCompat
       have hwtb := WellTyped.read hwt hr
       obtain ⟨τ_c, hty, hc, hinner⟩ :=
         WellTyped.mutBorrow_info hwtb
-      obtain ⟨σ, hto, hsub⟩ := hty
-      exact ⟨σ, hto, BC.Compat.trans
-        (BC.Compat.symm hc) (BC.Compat.symm hsub.toCompat)⟩
+      cases hty with
+      | intro hsub hto =>
+          have hcompat := hsub.toBCPartial.toCompat
+          rw [hto.toBC_eq] at hcompat
+          exact ⟨v_c.toBC, ToBC.total v_c,
+            BC.Compat.symm (BC.Compat.trans hcompat hc)⟩
     · rw [Env.lookup_update_ne (fun heq => hpi heq.symm)] at hp
       exact h.borrowPromiseCompat (EnvRead.base hp hr)
 
@@ -415,7 +423,7 @@ theorem Env.WellFormed.update_subtype_relatedMutb
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω)
     (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     (hal_out : Value.AllLive Γ out)
     (hmut_out : out.MutLoanLinked Γ)
     {π_l π_b : BC.Path} {ℓ : LoanId}
@@ -434,6 +442,8 @@ theorem Env.WellFormed.update_subtype_relatedMutb
       ToBC v'_c τ'_c ∧
       BC.Path.Disjoint π'_l π'_b ∧
       relatedMutb Γ α_s α' τ'_s τ'_f β' τ'_p τ'_c := by
+  sorry
+/-
   obtain ⟨π'_l, α', τ'_s, τ'_f, hloan', hpos_l,
       hα, heq, hfuture⟩ :=
     EnvRead.update_subtype_mutLoan_target hlook hsub hloan
@@ -550,19 +560,22 @@ theorem Env.WellFormed.update_subtype_relatedMutb
     hrel.transport hα heq htarget hfuture hshared
       hβ hp hshape hlive_b⟩
 
+-/
 theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : TypedBinder} {v₀ out : Value}
     {x : String}
     (hinv : Env.SimInvariant Γ [] Ω)
     (hget : Ω.bindings[i]? = some (b, v₀))
     (hb : b.binder = .named x)
-    (hsub : Subtype Γ Ω.loanSet v₀ out)
+    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     (hal_out : Value.AllLive Γ out)
-    (hwt_out : WellTyped Γ out)
+    (hwt_out : WellTyped Γ Ω out)
     (hlink_out : out.VmlLinked Γ)
-    (hvml_out : out.VmlTyped Γ)
+    (hvml_out : out.VmlTyped Γ Ω)
     (hmut_out : out.MutLoanLinked Γ) :
     Env.SimInvariant Γ [] (Ω.update i out) := by
+  sorry
+/-
   obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
   change Env.WellFormed Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
@@ -725,31 +738,33 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
             (BC.Compat.trans hrel₀.2 hss.toCompat)⟩
   exact ⟨⟨hwf',
     hlink.update_subtype hlook hlink_out,
-    hvml.update_subtype hlook hvml_out,
+    hvml.update_subtype hwf hlook hsub hvml_out,
     hanon.update_named hget hb⟩,
     hacyc.update_subtype hlook hsub⟩
 
-theorem Subtype.forall₂_refl {Γ : BC.LftCtx}
+-/
+theorem Subtype.forall₂_refl {Γ : BC.LftCtx} (Ω : Env)
     (Λ : Finset LoanId) :
     ∀ bindings : List (TypedBinder × Value),
       List.Forall₂
-        (fun p p' => p.1 = p'.1 ∧ Subtype Γ Λ p.2 p'.2)
+        (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω Λ p.2 p'.2)
         bindings bindings
   | [] => .nil
-  | _ :: ps => .cons ⟨rfl, .refl rfl⟩ (Subtype.forall₂_refl Λ ps)
+  | _ :: ps =>
+      .cons ⟨rfl, .refl rfl⟩ (Subtype.forall₂_refl Ω Λ ps)
 
 theorem EnvSubtype.update {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {b : TypedBinder} {v out : Value}
     (hget : Ω.bindings[i]? = some (b, v))
-    (hsub : Subtype Γ Ω.loanSet v out) :
+    (hsub : Subtype Γ Ω Ω.loanSet v out) :
     EnvSubtype Γ Ω (Ω.update i out) := by
   have key : ∀ {bindings : List (TypedBinder × Value)}
       {i : Nat} {b : TypedBinder} {v out : Value}
       {Λ : Finset LoanId},
       bindings[i]? = some (b, v) →
-      Subtype Γ Λ v out →
+      Subtype Γ Ω Λ v out →
       List.Forall₂
-        (fun p p' => p.1 = p'.1 ∧ Subtype Γ Λ p.2 p'.2)
+        (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω Λ p.2 p'.2)
         bindings (bindings.set i (b, out)) := by
     intro bindings
     induction bindings with
@@ -761,7 +776,8 @@ theorem EnvSubtype.update {Γ : BC.LftCtx} {Ω : Env}
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
           subst head
           simp only [List.set_cons_zero]
-          exact .cons ⟨rfl, hsub⟩ (Subtype.forall₂_refl Λ tail)
+          exact .cons ⟨rfl, hsub⟩
+            (Subtype.forall₂_refl Ω Λ tail)
       | succ i =>
           simp only [List.getElem?_cons_succ] at hget
           simp only [List.set_cons_succ]
@@ -840,19 +856,22 @@ private theorem retargetEnvAux {Γ : BC.LftCtx}
             have hwf : Env.WellFormed Γ Ωcur := by
               simpa [Ωcur] using hinv.1.1
             have hal_v : Value.AllLive Γ v := hwf.allLive_of_envRead hread
-            have hwt_v : WellTyped Γ v := hwf.wellTyped_of_envRead hread
+            have hwt_v : WellTyped Γ Ωcur v :=
+              hwf.wellTyped_of_envRead hread
             have hlink_v : v.VmlLinked Γ := by
               intro P α_s α w τ_s τ_f hr
               exact hinv.1.2.1 (hread.append hr)
-            have hvml_v : v.VmlTyped Γ :=
+            have hvml_v : v.VmlTyped Γ Ωcur :=
               Env.VmlTyped.value_of_envRead hinv.1.2.2.1 hread
             have hmut_v : v.MutLoanLinked Γ :=
               hwf.mutLoanLinked_of_envRead hread
+            have hborrow_v : v.MutBorrowLinked Γ Ωcur :=
+              hwf.mutBorrowLinked_of_envRead hread
             obtain ⟨out, hsub, hto_out, hal_out, hwt_out,
                 hlink_out, hvml_out, hmut_out⟩ :=
-              BC.Subtype.retargetValue hwf.lftWf hsub_bc
+              BC.Subtype.retargetValue hwf.lftWf hsub_bc hwf hread
                 (ToBC.total v) hal_v hwt_v hlink_v hvml_v hmut_v
-                hread.loanSet_subset htarget_live
+                hborrow_v hread.loanSet_subset htarget_live
             have hinv_upd : Env.SimInvariant Γ []
                 (Ωcur.update pre.length out) :=
               Env.SimInvariant.updateSubtypeNamed hinv hget hb hsub

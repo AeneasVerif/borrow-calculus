@@ -15,6 +15,7 @@ import BorrowCheck.LLBCA.EvalRvalue
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Proofs.Path
+import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.LLBCA
@@ -57,12 +58,30 @@ def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
     BC.Subtype Γ τ_s τ_f ∧
     BC.SharedSubtype Γ τ_s τ_f
 
+def Value.MutBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
+  ∀ {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value},
+    Read v Q (.mutBorrow ℓ β τ_p v_c) →
+    ∃ (π_l : BC.Path) (α_s α : Lifetime) (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      BC.LftLe Γ β α_s
+
+def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
+  ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
+    {α : Lifetime} {τ : BC.Value},
+    Read v Q (.shrBorrow ℓ P α τ) →
+    ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
+      EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
+      BC.LftLe Γ α β ∧
+      PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
+      SharedSubtypeVT Γ Ω v' τ
+
 /-- Every virtual mutable loan inside `v` contains a value of its future type. -/
-def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
+def Value.VmlTyped (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
     {τ_s τ_f : BC.Value},
     Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
-    HasType Γ w τ_f
+    HasType Γ Ω w τ_f
 
 /-! ### Well-typedness of a value
 
@@ -70,38 +89,49 @@ def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
 the user) requires the current value to have a type compatible with the promise type. The other
 cases are structural (INFERRED — see the file header). Shared loan/borrow *consistency* is
 handled by `Env.WellFormed`, not here. -/
-inductive WellTyped (Γ : LftCtx) : Value → Prop where
-  | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → WellTyped Γ v
-  | pair : ∀ {v v₁ v₂ : Value}, v = .pair v₁ v₂ → WellTyped Γ v₁ → WellTyped Γ v₂ → WellTyped Γ v
+inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
+  | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → WellTyped Γ Ω v
+  | pair : ∀ {v v₁ v₂ : Value},
+      v = .pair v₁ v₂ →
+      WellTyped Γ Ω v₁ →
+      WellTyped Γ Ω v₂ →
+      WellTyped Γ Ω v
   | mutLoan : ∀ {v : Value} {ℓ : LoanId} {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f → WellTyped Γ v
+      v = .mutLoan ℓ α_s α τ_s τ_f → WellTyped Γ Ω v
   /-- The interesting case: `Γ ⊢ v_cur ≤ τ_c` and `τ_c ~ τ_p`. -/
   | mutBorrow : ∀ {v v_cur : Value} {ℓ : LoanId} {α : Lifetime} {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ α τ_p v_cur →
-      HasType Γ v_cur τ_c →
+      HasType Γ Ω v_cur τ_c →
       BC.Compat τ_c τ_p →
-      WellTyped Γ v_cur →
-      WellTyped Γ v
+      WellTyped Γ Ω v_cur →
+      WellTyped Γ Ω v
   | virtualMutLoan : ∀ {v v_inner : Value} {α_s α : Lifetime}
       {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      WellTyped Γ v_inner →
-      WellTyped Γ v
+      WellTyped Γ Ω v_inner →
+      WellTyped Γ Ω v
   | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
-      v = .shrLoan ℓ α v_inner → WellTyped Γ v_inner → WellTyped Γ v
+      v = .shrLoan ℓ α v_inner →
+      WellTyped Γ Ω v_inner →
+      WellTyped Γ Ω v
   | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P α τ → WellTyped Γ v
-  | box : ∀ {v v_inner : Value}, v = .box v_inner → WellTyped Γ v_inner → WellTyped Γ v
+      v = .shrBorrow ℓ P α τ → WellTyped Γ Ω v
+  | box : ∀ {v v_inner : Value},
+      v = .box v_inner →
+      WellTyped Γ Ω v_inner →
+      WellTyped Γ Ω v
   | bot : ∀ {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
-      (∀ w ∈ v_inner, Forgettable Γ none w) →
+      (∀ w ∈ v_inner, Forgettable Γ Ω none w) →
       (∀ w ∈ v_inner, ∃ τ_w, ToBC w τ_w ∧ BC.Compat τ_w τ) →
-      (∀ w ∈ v_inner, WellTyped Γ w) →
-      WellTyped Γ v
+      (∀ w ∈ v_inner, WellTyped Γ Ω w) →
+      WellTyped Γ Ω v
 
 /-- Reading a sub-value of a well-typed value yields a well-typed value. -/
-theorem WellTyped.read {Γ : LftCtx} {w r : Value} {P : BC.PathElems}
-    (hwt : WellTyped Γ w) (hr : Read w P r) : WellTyped Γ r := by
+theorem WellTyped.read {Γ : LftCtx} {Ω : Env}
+    {w r : Value} {P : BC.PathElems}
+    (hwt : WellTyped Γ Ω w) (hr : Read w P r) :
+    WellTyped Γ Ω r := by
   induction hr with
   | base _ hv => subst hv; exact hwt
   | derefBox he0 _ _ ih =>
@@ -139,6 +169,32 @@ theorem WellTyped.read {Γ : LftCtx} {w r : Value} {P : BC.PathElems}
       | pair he _ hb2 => injection he with _ h; subst h; exact ih hb2
       | _ => simp_all
 
+theorem WellTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env} {v : Value}
+    (hmap : Ω.MutLoansInto Ω') (h : WellTyped Γ Ω v) :
+    WellTyped Γ Ω' v := by
+  induction h with
+  | lit hv => exact .lit hv
+  | pair hv h₀ h₁ ih₀ ih₁ => exact .pair hv ih₀ ih₁
+  | mutLoan hv => exact .mutLoan hv
+  | mutBorrow hv hty hc hinner ih =>
+      exact .mutBorrow hv (hty.mapEnv hmap) hc ih
+  | virtualMutLoan hv hinner ih => exact .virtualMutLoan hv ih
+  | shrLoan hv hinner ih => exact .shrLoan hv ih
+  | shrBorrow hv => exact .shrBorrow hv
+  | box hv hinner ih => exact .box hv ih
+  | bot hv hforget hcompat hinner ih =>
+      exact .bot hv
+        (fun w hw => (hforget w hw).mapEnv hmap)
+        hcompat
+        (fun w hw => ih w hw)
+
+theorem Value.VmlTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
+    {v : Value} (hmap : Ω.MutLoansInto Ω')
+    (h : v.VmlTyped Γ Ω) :
+    v.VmlTyped Γ Ω' := by
+  intro P α_s α w τ_s τ_f hread
+  exact (h hread).mapEnv hmap
+
 /-! ### Environment well-formedness (the simulation invariant)
 
 `Env.WellFormed Γ Ω` bundles all state invariants. Loans/borrows are located by reading the
@@ -157,7 +213,7 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   /-- The lifetime context is well-formed. -/
   lftWf : LftCtxWellFormed Γ
   /-- Every binding value is well-typed. -/
-  bindingsWt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2
+  bindingsWt : ∀ p ∈ Ω.bindings, WellTyped Γ Ω p.2
   /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
   mlToMb : ∀ {π_l : Path} {ℓ : LoanId} {α_s α : Lifetime}
       {τ_s τ_f : BC.Value},
@@ -204,10 +260,10 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
 
 theorem Env.virtualBottomForgettable_of_bindingsWt
     {Γ : LftCtx} {Ω : Env}
-    (hwt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2)
+    (hwt : ∀ p ∈ Ω.bindings, WellTyped Γ Ω p.2)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable Γ none v := by
+    Forgettable Γ Ω none v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
@@ -221,20 +277,18 @@ theorem Env.virtualBottomForgettable_of_bindingsWt
           exact hforget v (by simp)
       | _ => simp_all
 
-/-- Every value retained inside an environment-reachable virtual bottom is
-    forgettable. This is the explicit virtual-bottom certificate of `EnvWf`. -/
 theorem Env.WellFormed.virtualBottomForgettable
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed Γ Ω)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable Γ none v :=
+    Forgettable Γ Ω none v :=
   Env.virtualBottomForgettable_of_bindingsWt h.bindingsWt hread
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
-    Forgettable Γ none v
+    Forgettable Γ Ω none v
 
 /-- Every reachable virtual mutable loan satisfies its fixed shared/current contract. -/
 def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
@@ -250,7 +304,7 @@ def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α_s α : Lifetime} {v : Value}
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
-    HasType Γ v τ_f
+    HasType Γ Ω v τ_f
 
 /-- One direct mutable-borrow dependency edge. -/
 inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where

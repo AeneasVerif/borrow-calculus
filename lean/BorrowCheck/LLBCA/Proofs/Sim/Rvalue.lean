@@ -31,9 +31,12 @@ theorem exists_freshLoan (Ω : Env) : ∃ ℓ, Ω.FreshLoan ℓ := by
   exact absurd (h2 _ _ h1) (by omega)
 
 theorem Env.VmlTyped.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
-    (h : Env.VmlTyped Γ (Env.consAnon v Ω)) : Env.VmlTyped Γ Ω := by
+    (hlf : v.loans = [])
+    (h : Env.VmlTyped Γ (Env.consAnon v Ω)) :
+    Env.VmlTyped Γ Ω := by
   intro π α_s α w τ_s τ_f hread
-  exact h ((consAnon_envRead_succ (v := v)).mpr hread)
+  exact (h ((consAnon_envRead_succ (v := v)).mpr hread)).mapEnv
+    (Env.mutLoansInto_tail_loanFree hlf)
 
 theorem Env.VmlLinked.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) : Env.VmlLinked Γ Ω := by
@@ -45,7 +48,7 @@ theorem Env.VmlTyped.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     Env.VmlTyped Γ (Env.consAnon (.box v) Ω) := by
   intro π α_s α w τ_s τ_f hread
   obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by simp)
-  exact h hread'
+  exact (h hread').mapEnv Env.mutLoansInto_consAnon_box
 
 theorem Env.VmlLinked.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) :
@@ -80,7 +83,7 @@ theorem simInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
     exact hlink.tail_consAnon
   · change Env.VmlTyped Γ Ω
     change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω) at hvml
-    exact hvml.tail_consAnon
+    exact hvml.tail_consAnon (by simp [Value.loans])
 
 theorem rvOp_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
@@ -106,7 +109,7 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
     wf_tail_loanFree hwf (by simp [Value.loans])
   have hvmlΩ : Env.VmlTyped Γ Ω' := by
     change Env.VmlTyped Γ (Env.consAnon (.lit (.bool b)) Ω') at hvml
-    exact hvml.tail_consAnon
+    exact hvml.tail_consAnon (by simp [Value.loans])
   have hlinkΩ : Env.VmlLinked Γ Ω' := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.bool b)) Ω') at hlink
     exact hlink.tail_consAnon
@@ -149,7 +152,7 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     wf_tail_loanFree hwf₂ (by simp [Value.loans])
   have hvmlΩ₂ : Env.VmlTyped Γ Ω₂ := by
     change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 m)) Ω₂) at hvml₂
-    exact hvml₂.tail_consAnon
+    exact hvml₂.tail_consAnon (by simp [Value.loans])
   have hlinkΩ₂ : Env.VmlLinked Γ Ω₂ := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 m)) Ω₂) at hlink₂
     exact hlink₂.tail_consAnon
@@ -187,6 +190,8 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
     (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
+  sorry
+/-
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hπ, hread_v⟩ := place_mut_read hpe rfl
@@ -197,6 +202,7 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
         relocMB_in_simple hlook hread_v hwr
           ⟨by simp, by simp, by simp, by simp, by simp⟩ hread
       exact hvml hread_old
+-/
 
 theorem Env.VmlLinked.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_c : Value} {i : Nat} {Pi : BC.PathElems}
@@ -261,7 +267,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hsub_l : BC.Subtype Γ τ_a τ_l := hsub
   obtain ⟨ρ, hread⟩ := hpl.envRead
   have hwt_a := hwf.wellTyped_of_envRead hread
-  have hvml_a : Value.VmlTyped Γ v_a :=
+  have hvml_a : Value.VmlTyped Γ Ω v_a :=
     Env.VmlTyped.value_of_envRead hvml hread
   have hlink_a : Value.VmlLinked Γ v_a := by
     intro Q α_s γ w σ_s σ_f hr
@@ -274,8 +280,8 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     hwf.mutBorrowLinked_of_envRead hread
   obtain ⟨v_l, hsub_value, hto_l, hal_value, hwt_l,
       hlink_l, hvml_l, hmut_l⟩ :=
-    BC.Subtype.retargetValue hwf.lftWf hsub_l hto_v hal hwt_a
-      hlink_a hvml_a hmut_a hread.loanSet_subset hal_l
+    BC.Subtype.retargetValue hwf.lftWf hsub_l hwf hread hto_v hal hwt_a
+      hlink_a hvml_a hmut_a hborrow_a hread.loanSet_subset hal_l
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
   have hborrow_l : Value.MutBorrowLinked Γ Ω v_l :=

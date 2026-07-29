@@ -31,7 +31,8 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' 
       Place Γ Ω₁ p .mut v_dest π_dest →
       v_dest.isAssignable = true →
       ToBC v_dest τ_dest →
-      Forgettable Γ none v_dest →
+      Forgettable Γ Ω₁ none v_dest →
+      BC.Forgettable Γ none τ_dest →
       Compat v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Γ' = Γ →

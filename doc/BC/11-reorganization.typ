@@ -128,14 +128,15 @@ type.
 $#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for
 a lifetime of $Alpha$ can be soundly ended. We ignore mutable borrows viewed
 through shared borrows: we check the contract directly on the mutable borrow
-itself; every other such borrow must be forgettable after killing $Alpha$.
+itself; every other such borrow must have its current type a subtype of its promised type
+after killing $Alpha$.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
 &alpha in Alpha arrow.r.double \
 &(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta$, $tau_s$)$)) \
-&or #jforget($(Gamma without Alpha) union #ldeadset($Alpha$)$,
-  $emptyset$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)
+&or ((Gamma without Alpha) union #ldeadset($Alpha$)
+  tack.r tau_c <= tau_p)
 $
 
 The reorganization rules are:

@@ -156,6 +156,29 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env} {pos : Nat} {pj : Pa
       rw [consAnon_envRead_succ] at h
       exact ⟨i, rfl, h⟩
 
+theorem Env.mutLoansInto_consAnon {v₀ : Value} {Ω : Env}
+    (hlf : v₀.loans = []) :
+    Ω.MutLoansInto (Env.consAnon v₀ Ω) := by
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    cases π with
+    | mk pos projs =>
+        exact ⟨⟨pos + 1, projs⟩,
+          (consAnon_envRead_succ (v := v₀)).2 hread⟩
+  · simp [Env.loanSet, Env.loans, Env.consAnon, hlf]
+
+theorem Env.mutLoansInto_tail_loanFree {v₀ : Value} {Ω : Env}
+    (hlf : v₀.loans = []) :
+    (Env.consAnon v₀ Ω).MutLoansInto Ω := by
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    obtain ⟨i, hpos, hread'⟩ :=
+      consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+    cases π
+    subst hpos
+    exact ⟨⟨i, _⟩, hread'⟩
+  · simp [Env.loanSet, Env.loans, Env.consAnon, hlf]
+
 def tailPath : Path → Path
   | ⟨0, P⟩ => ⟨0, P⟩
   | ⟨i + 1, P⟩ => ⟨i, P⟩
@@ -239,7 +262,7 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
     results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
 theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω) (hlf : v0.loans = [])
-    (hwt : WellTyped Γ v0) (hal : Value.AllLive Γ v0) :
+    (hwt : WellTyped Γ Ω v0) (hal : Value.AllLive Γ v0) :
     Env.WellFormed Γ (Env.consAnon v0 Ω) := by
   refine
     { lftWf := hwf.lftWf
@@ -256,8 +279,10 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     intro p hp
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
-    · subst hp; exact hwt
-    · exact hwf.bindingsWt p hp
+    · subst hp
+      exact hwt.mapEnv (Env.mutLoansInto_consAnon hlf)
+    · exact (hwf.bindingsWt p hp).mapEnv
+        (Env.mutLoansInto_consAnon hlf)
   · -- mlToMb
     rintro π_l ℓ α_s α τ_s τ_f h
     obtain ⟨π_l, ppl⟩ := π_l
@@ -344,7 +369,10 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       slUnique := ?_
       sbToSl := ?_ }
   · intro p hp
-    exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+    exact (h.bindingsWt p (by
+      simp only [Env.consAnon, List.mem_cons]
+      exact Or.inr hp)).mapEnv
+        (Env.mutLoansInto_tail_loanFree hlf)
   · rintro ⟨pl, ppl⟩ ℓ α_s α τ_s τ_f hread
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ :=
       h.mlToMb ((consAnon_envRead_succ (v := v0)).mpr hread)
@@ -510,6 +538,22 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
+theorem Env.mutLoansInto_consAnon_box {v : Value} {Ω : Env} :
+    (Env.consAnon v Ω).MutLoansInto (Env.consAnon (.box v) Ω) := by
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    exact ⟨boxShift π, boxShift_read_output hread⟩
+  · simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans]
+
+theorem Env.mutLoansInto_unbox_consAnon {v : Value} {Ω : Env} :
+    (Env.consAnon (.box v) Ω).MutLoansInto (Env.consAnon v Ω) := by
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    obtain ⟨π', hπ, hread'⟩ :=
+      boxShift_read_input hread (by simp)
+    exact ⟨π', hread'⟩
+  · simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans]
+
 /-- **Preservation under boxing the held value.** If `(v, Ω)` is well-formed, so is `(box v, Ω)`
     (a box is a pointer indirection: it adds no loan/borrow relationships). -/
 theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
@@ -531,8 +575,14 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
   · intro p hp
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
-    · subst hp; exact WellTyped.box rfl (h.bindingsWt _ hhead)
-    · exact h.bindingsWt p (by simp only [Env.consAnon, List.mem_cons]; exact Or.inr hp)
+    · subst hp
+      exact WellTyped.box rfl
+        ((h.bindingsWt _ hhead).mapEnv
+          Env.mutLoansInto_consAnon_box)
+    · exact (h.bindingsWt p (by
+        simp only [Env.consAnon, List.mem_cons]
+        exact Or.inr hp)).mapEnv
+          Env.mutLoansInto_consAnon_box
   · rintro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨π_l', hπl, hread'⟩ := boxShift_read_input hread (by intro w hc; simp at hc)
     obtain ⟨π_b', β, τ_p, v_cur, τ_c, hEb, hTo, hDisj, hRel⟩ := h.mlToMb hread'
@@ -609,9 +659,41 @@ theorem lftDead_not_live {Γ : LftCtx} (hwf : LftCtxWellFormed Γ) {α : Lifetim
     a well-formed lifetime context), a value of literal type is a literal value. The invariant is
     essential: without it, a mutable/shared loan under a *dead* lifetime would subtype a literal
     type (via `Subtype.{mut,shr}LoanDeadLeft`), so `HasType` alone is too weak. -/
-theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
+theorem canonical_forms_lit {Γ : LftCtx} {Ω : Env}
+    {v : Value} {L : BC.Literal.Ty}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
-    (ht : HasType Γ v (.lit L)) : ∃ lv : Literal, v = .lit lv ∧ lv.ty = L := by
+    (ht : HasType Γ Ω v (.lit L)) :
+    ∃ lv : Literal, v = .lit lv ∧ lv.ty = L := by
+  cases ht with
+  | intro hsub hto =>
+    cases hto
+    case lit hv hτ =>
+      injection hτ with hL
+      cases hsub
+      case refl he =>
+        subst_vars
+        exact ⟨_, rfl, rfl⟩
+      case mutBorrow => simp_all
+      case shrBorrow => simp_all
+      case mutLoan => simp_all
+      case virtualMutLoan => simp_all
+      case shrLoan => simp_all
+      case box => simp_all
+      case pair => simp_all
+      case bot => simp_all
+      case botBotEmpty => simp_all
+      case botBotValue => simp_all
+      case mutLoanRight => simp_all
+      case shrLoanRight => simp_all
+    case pair => simp_all
+    case mutLoan => simp_all
+    case mutBorrow => simp_all
+    case virtualMutLoan => simp_all
+    case shrLoan => simp_all
+    case shrBorrow => simp_all
+    case box => simp_all
+    case bot => simp_all
+/-
   obtain ⟨τ_v, hto, hsub⟩ := ht
   rcases subtype_lit_right_inv hsub with heq | ⟨α, τ, hml, hdead⟩ | ⟨α, τ, hsl, hdead⟩
   · -- τ_v = .lit L : the only value converting to a literal type is a literal value
@@ -656,5 +738,6 @@ theorem canonical_forms_lit {Γ : LftCtx} {v : Value} {L : BC.Literal.Ty}
     | shrBorrow _ hτ => simp at hτ
     | box _ _ hτ => simp at hτ
     | bot _ hτ => simp at hτ
+-/
 
 end BorrowCheck.LLBCA

@@ -169,60 +169,111 @@ theorem toBC_shrLoan_inv {v : Value} {α : Lifetime} {τ : BC.Value} (h : ToBC v
 /-! ### HasType value-shape inversions (under the liveness invariant) -/
 
 /-- A live-lifetime value of box type is a box. -/
-theorem hasType_box_inv {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (h : HasType Γ v (.box τ)) :
-    ∃ v', v = .box v' ∧ HasType Γ v' τ ∧ Value.AllLive Γ v' := by
-  obtain ⟨σ, hto, hsub⟩ := h
-  rcases subtype_box_right_inv hsub with ⟨σ', hσ, hs'⟩ | ⟨γ, τ0, hml, hdead⟩ | ⟨γ, τ0, hsl, hdead⟩
-  · subst hσ
-    obtain ⟨v', hv, hc⟩ := toBC_box_inv hto
-    subst hv
-    exact ⟨v', rfl, ⟨σ', hc, hs'⟩, hal⟩
-  · rcases toBC_mutLoan_inv (hml ▸ hto) with
-      ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-  · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+theorem hasType_box_inv {Γ : LftCtx} {Ω : Env}
+    {v : Value} {τ : BC.Value}
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
+    (h : HasType Γ Ω v (.box τ)) :
+    ∃ v', v = .box v' ∧ HasType Γ Ω v' τ ∧
+      Value.AllLive Γ v' := by
+  cases h with
+  | intro hsub hto =>
+      obtain ⟨v', htarget, htoInner⟩ := toBC_box_inv hto
+      cases hsub
+      case refl he =>
+          subst he
+          subst htarget
+          exact ⟨_, rfl, .intro (.refl rfl) htoInner, hal⟩
+      case box hsubInner hsource htarget' =>
+          injection htarget'.symm.trans htarget with he
+          subst he
+          subst hsource
+          exact ⟨_, rfl, .intro hsubInner htoInner, hal⟩
+      case mutBorrow => simp_all
+      case shrBorrow => simp_all
+      case mutLoan => simp_all
+      case virtualMutLoan => simp_all
+      case shrLoan => simp_all
+      case pair => simp_all
+      case bot => simp_all
+      case botBotEmpty => simp_all
+      case botBotValue => simp_all
+      case mutLoanRight => simp_all
+      case shrLoanRight => simp_all
 
 /-- A live-lifetime value of tuple type is a tuple. -/
-theorem hasType_pair_inv {Γ : LftCtx} {v : Value} {τ₁ τ₂ : BC.Value}
-    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (h : HasType Γ v (.pair τ₁ τ₂)) :
-    ∃ v₁ v₂, v = .pair v₁ v₂ ∧ HasType Γ v₁ τ₁ ∧ HasType Γ v₂ τ₂ ∧
+theorem hasType_pair_inv {Γ : LftCtx} {Ω : Env}
+    {v : Value} {τ₁ τ₂ : BC.Value}
+    (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
+    (h : HasType Γ Ω v (.pair τ₁ τ₂)) :
+    ∃ v₁ v₂, v = .pair v₁ v₂ ∧ HasType Γ Ω v₁ τ₁ ∧
+      HasType Γ Ω v₂ τ₂ ∧
       Value.AllLive Γ v₁ ∧ Value.AllLive Γ v₂ := by
-  obtain ⟨σ, hto, hsub⟩ := h
-  rcases subtype_pair_right_inv hsub with ⟨σ₁, σ₂, hσ, hs1, hs2⟩ | ⟨γ, τ0, hml, hdead⟩ | ⟨γ, τ0, hsl, hdead⟩
-  · subst hσ
-    obtain ⟨v₁, v₂, hv, hc1, hc2⟩ := toBC_pair_inv hto
-    subst hv
-    exact ⟨v₁, v₂, rfl, ⟨σ₁, hc1, hs1⟩, ⟨σ₂, hc2, hs2⟩, hal.1, hal.2⟩
-  · rcases toBC_mutLoan_inv (hml ▸ hto) with
-      ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-  · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
+  cases h with
+  | intro hsub hto =>
+      obtain ⟨v₁, v₂, htarget, hto₁, hto₂⟩ :=
+        toBC_pair_inv hto
+      cases hsub
+      case refl he =>
+          subst he
+          subst htarget
+          exact ⟨_, _, rfl,
+            .intro (.refl rfl) hto₁,
+            .intro (.refl rfl) hto₂, hal.1, hal.2⟩
+      case pair h₁ h₂ hsource htarget' =>
+          injection htarget'.symm.trans htarget with he₁ he₂
+          subst he₁
+          subst he₂
+          subst hsource
+          exact ⟨_, _, rfl,
+            .intro h₁ hto₁,
+            .intro (h₂.anti Finset.subset_union_left) hto₂,
+            hal.1, hal.2⟩
+      case mutBorrow => simp_all
+      case shrBorrow => simp_all
+      case mutLoan => simp_all
+      case virtualMutLoan => simp_all
+      case shrLoan => simp_all
+      case box => simp_all
+      case bot => simp_all
+      case botBotEmpty => simp_all
+      case botBotValue => simp_all
+      case mutLoanRight => simp_all
+      case shrLoanRight => simp_all
 
 /-- A live-lifetime value of mutable-borrow type is a mutable borrow whose current value has the
     borrow's current type. -/
-theorem hasType_mutBorrow_inv {Γ : LftCtx} {v : Value} {α : Lifetime} {τ_p τ_c : BC.Value}
+theorem hasType_mutBorrow_inv {Γ : LftCtx} {Ω : Env}
+    {v : Value} {α : Lifetime} {τ_p τ_c : BC.Value}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v) (hα : LftLive Γ α)
-    (h : HasType Γ v (.mutBorrow α τ_p τ_c)) :
-    ∃ ℓ β σ_p v_cur, v = .mutBorrow ℓ β σ_p v_cur ∧ HasType Γ v_cur τ_c ∧ Value.AllLive Γ v_cur := by
-  obtain ⟨σ, hto, hsub⟩ := h
-  rcases subtype_mutBorrow_right_inv hsub with
-    ⟨δ, σ_p, σ_c, hσ, hsc⟩ |
-    ⟨γ, τ0, hml, hdead⟩ |
-    ⟨γ, τ0, hsl, hdead⟩ |
-    ⟨_, hdead, _⟩
-  · subst hσ
-    obtain ⟨ℓ, v_cur, hv, hc⟩ := toBC_mutBorrow_inv hto
-    subst hv
-    exact ⟨ℓ, δ, σ_p, v_cur, rfl, ⟨σ_c, hc, hsc⟩, hal.2.2⟩
-  · rcases toBC_mutLoan_inv (hml ▸ hto) with
-      ⟨_, _, _, hv⟩ | ⟨_, _, _, hv⟩
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-    · subst hv; exact absurd hal.2.1 (lftDead_not_live hwf hdead)
-  · obtain ⟨_, _, hv, _⟩ := toBC_shrLoan_inv (hsl ▸ hto); subst hv; exact absurd hal.1 (lftDead_not_live hwf hdead)
-  · exact absurd hα (lftDead_not_live hwf hdead)
+    (h : HasType Γ Ω v (.mutBorrow α τ_p τ_c)) :
+    ∃ ℓ β σ_p v_cur, v = .mutBorrow ℓ β σ_p v_cur ∧
+      HasType Γ Ω v_cur τ_c ∧ Value.AllLive Γ v_cur := by
+  cases h with
+  | intro hsub hto =>
+      obtain ⟨ℓ, v_cur, htarget, htoCur⟩ :=
+        toBC_mutBorrow_inv hto
+      cases hsub
+      case refl he =>
+          subst he
+          subst htarget
+          exact ⟨_, _, _, _, rfl,
+            .intro (.refl rfl) htoCur, hal.2.2⟩
+      case mutBorrow hloan hle hcompat hcur hsource htarget' =>
+          injection htarget'.symm.trans htarget
+          subst_vars
+          exact ⟨_, _, _, _, rfl,
+            .intro hcur htoCur, hal.2.2⟩
+      case shrBorrow => simp_all
+      case mutLoan => simp_all
+      case virtualMutLoan => simp_all
+      case shrLoan => simp_all
+      case box => simp_all
+      case pair => simp_all
+      case bot => simp_all
+      case botBotEmpty => simp_all
+      case botBotValue => simp_all
+      case mutLoanRight => simp_all
+      case shrLoanRight => simp_all
 
 
 end BorrowCheck.LLBCA

@@ -1,5 +1,8 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+import BorrowCheck.LLBCA.Proofs.PartialSubtyping
+import BorrowCheck.LLBCA.Proofs.PartialInvariant
+import BorrowCheck.LLBCA.Proofs.PartiallyRestorable
 import BorrowCheck.LLBCA.Proofs.ReorganizationEnding
 import BorrowCheck.BC.Proofs.Path
 
@@ -809,60 +812,60 @@ def EndingCompatible (Alpha : Finset Lifetime)
     (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ_v, ToBC v τ_v ∧ EndingCompat Alpha τ_v τ
 
-inductive EndingWellTyped (Γ : BC.LftCtx)
+inductive EndingWellTyped (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) : Value → Prop where
   | lit : ∀ {v : Value} {lv : Literal},
       v = .lit lv →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v
   | pair : ∀ {v v₁ v₂ : Value},
       v = .pair v₁ v₂ →
-      EndingWellTyped Γ Alpha v₁ →
-      EndingWellTyped Γ Alpha v₂ →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v₁ →
+      EndingWellTyped Γ Ω Alpha v₂ →
+      EndingWellTyped Γ Ω Alpha v
   | mutLoan : ∀ {v : Value} {ℓ : LoanId}
       {α_s α : Lifetime} {τ_s τ_f : BC.Value},
       v = .mutLoan ℓ α_s α τ_s τ_f →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v
   | mutBorrowLive : ∀ {v v_cur : Value} {ℓ : LoanId}
       {α : Lifetime} {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ α τ_p v_cur →
       α ∉ Alpha →
       EndingHasType Γ Alpha v_cur τ_c →
       EndingCompat Alpha τ_c τ_p →
-      EndingWellTyped Γ Alpha v_cur →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v_cur →
+      EndingWellTyped Γ Ω Alpha v
   | mutBorrowPending : ∀ {v v_cur : Value} {ℓ : LoanId}
       {α : Lifetime} {τ_p : BC.Value},
       v = .mutBorrow ℓ α τ_p v_cur →
       α ∈ Alpha →
-      HasType Γ v_cur τ_p →
-      EndingWellTyped Γ Alpha v_cur →
-      EndingWellTyped Γ Alpha v
+      HasType Γ Ω v_cur τ_p →
+      EndingWellTyped Γ Ω Alpha v_cur →
+      EndingWellTyped Γ Ω Alpha v
   | virtualMutLoan : ∀ {v v_inner : Value}
       {α_s α : Lifetime} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      EndingWellTyped Γ Alpha v_inner →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v_inner →
+      EndingWellTyped Γ Ω Alpha v
   | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId}
       {α : Lifetime},
       v = .shrLoan ℓ α v_inner →
-      EndingWellTyped Γ Alpha v_inner →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v_inner →
+      EndingWellTyped Γ Ω Alpha v
   | shrBorrow : ∀ {v : Value} {ℓ : LoanId}
       {P : Projs} {α : Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ P α τ →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v
   | box : ∀ {v v_inner : Value},
       v = .box v_inner →
-      EndingWellTyped Γ Alpha v_inner →
-      EndingWellTyped Γ Alpha v
+      EndingWellTyped Γ Ω Alpha v_inner →
+      EndingWellTyped Γ Ω Alpha v
   | bot : ∀ {v : Value} {v_inner : Option Value}
       {τ : BC.Value},
       v = .bot v_inner τ →
       (∀ w ∈ v_inner, EndingForgettable Γ Alpha none w) →
       (∀ w ∈ v_inner, EndingCompatible Alpha w τ) →
-      (∀ w ∈ v_inner, EndingWellTyped Γ Alpha w) →
-      EndingWellTyped Γ Alpha v
+      (∀ w ∈ v_inner, EndingWellTyped Γ Ω Alpha w) →
+      EndingWellTyped Γ Ω Alpha v
 
 def EndingRelatedMutb (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
@@ -1763,9 +1766,39 @@ theorem BC.Ctx.Le.killSet (Γ : BC.LftCtx) (Alpha : Finset Lifetime) :
   · intro α hα
     exact BC.LftDead.mem (fun hlive => hα hlive.1)
 
-theorem WellTyped.mono {Γ Δ : BC.LftCtx} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : WellTyped Γ v) :
-    WellTyped Δ v := by
+theorem BC.LftCtx.killSet_insert {Γ : BC.LftCtx}
+    {K : Finset Lifetime} {β : Lifetime} :
+    (Γ.killSet K).kill β = Γ.killSet (insert β K) := by
+  cases Γ with
+  | mk live frozen constraints =>
+      simp only [BC.LftCtx.killSet, BC.LftCtx.kill]
+      congr 1 <;> ext x <;>
+        simp [and_left_comm, and_right_comm, and_assoc]
+
+theorem Finset.disjoint_insert_left_iff
+    {K Alpha : Finset Lifetime} {β : Lifetime} :
+    Disjoint (insert β K) Alpha ↔
+      β ∉ Alpha ∧ Disjoint K Alpha := by
+  simp [Finset.disjoint_left]
+
+theorem BC.Ctx.Le.killSet_right {Γ : BC.LftCtx}
+    (K : Finset Lifetime) :
+    BC.Ctx.Le Γ (Γ.killSet K) :=
+  BC.Ctx.Le.killSet Γ K
+
+theorem BC.Ctx.Le.killSet_mono {Γ Δ : BC.LftCtx}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (K : Finset Lifetime) :
+    BC.Ctx.Le (Γ.killSet K) (Δ.killSet K) := by
+  induction K using Finset.induction_on with
+  | empty =>
+      simpa [BC.LftCtx.killSet] using hΓΔ
+  | @insert β K hβ ih =>
+      rw [← BC.LftCtx.killSet_insert, ← BC.LftCtx.killSet_insert]
+      exact ih.kill β
+
+theorem WellTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : WellTyped Γ Ω v) :
+    WellTyped Δ Ω v := by
   induction h with
   | lit hv => exact .lit hv
   | pair hv _ _ ih₀ ih₁ => exact .pair hv ih₀ ih₁
@@ -1782,12 +1815,12 @@ theorem WellTyped.mono {Γ Δ : BC.LftCtx} {v : Value}
         hcompat
         (fun w hw => ih w hw)
 
-theorem WellTyped.bot_info {Γ : BC.LftCtx}
+theorem WellTyped.bot_info {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
-    (h : WellTyped Γ (.bot (some v) τ)) :
-    Forgettable Γ none v ∧
+    (h : WellTyped Γ Ω (.bot (some v) τ)) :
+    Forgettable Γ Ω none v ∧
     BC.Compat v.toBC τ ∧
-    WellTyped Γ v := by
+    WellTyped Γ Ω v := by
   cases h with
   | bot he hforget hcompat hinner =>
       injection he with hop hτ
@@ -1799,11 +1832,11 @@ theorem WellTyped.bot_info {Γ : BC.LftCtx}
       exact ⟨hforget v (by simp), hc, hinner v (by simp)⟩
   | _ => simp_all
 
-theorem EndingWellTyped.mono {Γ Δ : BC.LftCtx}
+theorem EndingWellTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     {Alpha : Finset Lifetime} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : EndingWellTyped Γ Alpha v) :
-    EndingWellTyped Δ Alpha v := by
+    (h : EndingWellTyped Γ Ω Alpha v) :
+    EndingWellTyped Δ Ω Alpha v := by
   induction h with
   | lit hv => exact .lit hv
   | pair hv _ _ ih₁ ih₂ => exact .pair hv ih₁ ih₂
@@ -1822,18 +1855,7 @@ theorem EndingWellTyped.mono {Γ Δ : BC.LftCtx}
         hcompat
         (fun w hw => ih w hw)
 
-theorem WellTyped.toEndingWellTyped
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
-    (hwt : WellTyped Γ v)
-    (hpending : ∀ {Q : BC.PathElems} {ℓ : LoanId}
-      {α : Lifetime} {τ_p : BC.Value} {v_cur : Value},
-      Read v Q (.mutBorrow ℓ α τ_p v_cur) →
-      α ∈ Alpha →
-      HasType Γ v_cur τ_p)
-    (hbottom : ∀ {Q : BC.PathElems} {w : Value} {τ : BC.Value},
-      Read v Q (.bot (some w) τ) →
-      EndingForgettable Γ Alpha none w) :
-    EndingWellTyped Γ Alpha v := by
+/-
   induction hwt with
   | lit hv => exact .lit hv
   | pair hv hwt₁ hwt₂ ih₁ ih₂ =>
@@ -1947,6 +1969,7 @@ theorem WellTyped.toEndingWellTyped
                 (fun hread =>
                   hbottom (.bot rfl rfl hread)))
 
+-/
 def BCValueAllLiveOrPending (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) : BC.Value → Prop
   | .lit _ => True
@@ -2336,11 +2359,9 @@ private theorem BC.Subtype.exists_endLifetimesAux
             by simp [target, BC.Value.EndLifetimes, hβ, BC.Compat.refl],
             .bot rfl rfl (.shrBorrow rfl)
               (BC.Compat.trans hcompat.symm hsource.toCompat)⟩
-        · simp only [BC.Value.EndingSafe, hα, hβ, ↓reduceIte] at hsafe₀ hsafe₁
-          obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
+        · obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
             BC.SharedSubtype.exists_endLifetimesAux hdead
               (fuel - 1) (by simp_all; omega) hinner
-              hsafe₀ hsafe₁
           exact ⟨.shrBorrow α τ₀, .shrBorrow β τ₁,
             by simp [BC.Value.EndLifetimes, hα, hτ₀],
             by simp [BC.Value.EndLifetimes, hβ, hτ₁],
@@ -2539,9 +2560,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
     {τ₀ τ₁ : BC.Value}
     (fuel : Nat)
     (hsize : 2 * (sizeOf τ₀ + sizeOf τ₁) + 1 < fuel)
-    (hsub : BC.SharedSubtype Γ τ₀ τ₁)
-    (hsafe₀ : τ₀.EndingSafe Γ Alpha true)
-    (hsafe₁ : τ₁.EndingSafe Γ Alpha true) :
+    (hsub : BC.SharedSubtype Γ τ₀ τ₁) :
     ∃ τ'₀ τ'₁,
       τ₀.EndLifetimes Alpha τ'₀ ∧
       τ₁.EndLifetimes Alpha τ'₁ ∧
@@ -2589,10 +2608,9 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
             by simp [target, BC.Value.EndLifetimes, hβ, BC.Compat.refl],
             .bot rfl rfl
               (BC.Compat.trans (BC.Compat.symm hsource.toCompat) hcompat)⟩
-        · simp only [BC.Value.EndingSafe, hα, hβ, ↓reduceIte] at hsafe₀ hsafe₁
-          obtain ⟨τ_c₀, τ'_c₁, hc₀, hc₁, hc'⟩ :=
+        · obtain ⟨τ_c₀, τ'_c₁, hc₀, hc₁, hc'⟩ :=
             BC.SharedSubtype.exists_endLifetimesAux hdead
-              (fuel - 1) (by simp_all; omega) hc hsafe₀.2 hsafe₁.2
+              (fuel - 1) (by simp_all; omega) hc
           obtain ⟨τ_p₀, hp₀⟩ :=
             BC.Value.EndLifetimes.exists Alpha τ_p
           obtain ⟨τ'_p₁, hp₁⟩ :=
@@ -2639,10 +2657,9 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
             by simp [target, BC.Value.EndLifetimes, hβ, BC.Compat.refl],
             .bot rfl rfl
               (BC.Compat.trans (BC.Compat.symm hsource.toCompat) hcompat)⟩
-        · simp only [BC.Value.EndingSafe, hα, hβ, ↓reduceIte] at hsafe₀ hsafe₁
-          obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
+        · obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
             BC.SharedSubtype.exists_endLifetimesAux hdead
-              (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+              (fuel - 1) (by simp_all; omega) hinner
           exact ⟨.shrBorrow α τ₀, .shrBorrow β τ₁,
             by simp [BC.Value.EndLifetimes, hα, hτ₀],
             by simp [BC.Value.EndLifetimes, hβ, hτ₁],
@@ -2654,8 +2671,6 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdeadKill
           (fuel - 1) (by simp_all; omega) hinner
-          (hsafe₀.mono (BC.Ctx.Le.kill_self Γ β))
-          (hsafe₁.mono (BC.Ctx.Le.kill_self Γ β))
       by_cases hα : α ∈ Alpha
       · by_cases hβ : β ∈ Alpha
         · exact ⟨τ₀, τ₁,
@@ -2682,7 +2697,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+          (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · by_cases hβ : β ∈ Alpha
         · exact ⟨τ₀, τ₁,
@@ -2708,17 +2723,17 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+          (fuel - 1) (by simp_all; omega) hinner
       exact ⟨.box τ₀, .box τ₁, ⟨τ₀, rfl, hτ₀⟩,
         ⟨τ₁, rfl, hτ₁⟩, .box rfl rfl hinner'⟩
   | pair he₀ he₁ hleft hright =>
       subst he₀; subst he₁
       obtain ⟨a₀, a₁, ha₀, ha₁, hleft'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hleft hsafe₀.1 hsafe₁.1
+          (fuel - 1) (by simp_all; omega) hleft
       obtain ⟨b₀, b₁, hb₀, hb₁, hright'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hright hsafe₀.2 hsafe₁.2
+          (fuel - 1) (by simp_all; omega) hright
       exact ⟨.pair a₀ b₀, .pair a₁ b₁,
         ⟨a₀, b₀, rfl, ha₀, hb₀⟩,
         ⟨a₁, b₁, rfl, ha₁, hb₁⟩,
@@ -2735,7 +2750,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+          (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · exact ⟨τ₀, τ₁,
           by simpa [BC.Value.EndLifetimes, hα] using hτ₀,
@@ -2748,7 +2763,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+          (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · exact ⟨τ₀, τ₁,
           by simpa [BC.Value.EndLifetimes, hα] using hτ₀,
@@ -2764,8 +2779,6 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdeadKill
           (fuel - 1) (by simp_all; omega) hinner
-          (hsafe₀.mono (BC.Ctx.Le.kill_self Γ α))
-          (hsafe₁.mono (BC.Ctx.Le.kill_self Γ α))
       by_cases hα : α ∈ Alpha
       · exact ⟨τ₀, τ₁, hτ₀,
           by simpa [BC.Value.EndLifetimes, hα] using hτ₁,
@@ -2778,7 +2791,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
-          (fuel - 1) (by simp_all; omega) hinner hsafe₀ hsafe₁
+          (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · exact ⟨τ₀, τ₁, hτ₀,
           by simpa [BC.Value.EndLifetimes, hα] using hτ₁,
@@ -2858,16 +2871,14 @@ theorem BC.SharedSubtype.exists_endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
     {τ₀ τ₁ : BC.Value}
-    (hsub : BC.SharedSubtype Γ τ₀ τ₁)
-    (hsafe₀ : τ₀.EndingSafe Γ Alpha true)
-    (hsafe₁ : τ₁.EndingSafe Γ Alpha true) :
+    (hsub : BC.SharedSubtype Γ τ₀ τ₁) :
     ∃ τ'₀ τ'₁,
       τ₀.EndLifetimes Alpha τ'₀ ∧
       τ₁.EndLifetimes Alpha τ'₁ ∧
       BC.SharedSubtype Γ τ'₀ τ'₁ :=
   BC.SharedSubtype.exists_endLifetimesAux hdead
     (2 * (sizeOf τ₀ + sizeOf τ₁) + 2) (Nat.lt_succ_self _)
-    hsub hsafe₀ hsafe₁
+    hsub
 
 mutual
 
@@ -2963,13 +2974,11 @@ theorem BC.SharedSubtype.endLifetimes
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
     {τ₀ τ₁ τ'₀ τ'₁ : BC.Value}
     (hsub : BC.SharedSubtype Γ τ₀ τ₁)
-    (hsafe₀ : τ₀.EndingSafe Γ Alpha true)
-    (hsafe₁ : τ₁.EndingSafe Γ Alpha true)
     (hend₀ : τ₀.EndLifetimes Alpha τ'₀)
     (hend₁ : τ₁.EndLifetimes Alpha τ'₁) :
     BC.SharedSubtype Γ τ'₀ τ'₁ := by
   obtain ⟨σ₀, σ₁, h₀, h₁, hsub⟩ :=
-    BC.SharedSubtype.exists_endLifetimes hdead hsub hsafe₀ hsafe₁
+    BC.SharedSubtype.exists_endLifetimes hdead hsub
   exact BC.SharedSubtype.trans (hend₀.shared_equiv_right h₀).1
     (BC.SharedSubtype.trans hsub (h₁.shared_equiv_right hend₁).1)
 /-
@@ -3046,21 +3055,6 @@ theorem BC.SharedSubtype.endLifetimes
 
 end
 
-theorem HasType.toEndingHasType
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
-    {v : Value} {τ : BC.Value}
-    (hsafe_v : v.toBC.EndingSafe Γ Alpha false)
-    (hsafe_τ : τ.EndingSafe Γ Alpha false)
-    (hty : HasType Γ v τ) :
-    EndingHasType Γ Alpha v τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := hty
-  have hsafe_v' : τ_v.EndingSafe Γ Alpha false := by
-    simpa [hto.toBC_eq] using hsafe_v
-  obtain ⟨τ'_v, τ', hv, hτ, hsub'⟩ :=
-    BC.Subtype.exists_endLifetimes hdead hsub hsafe_v' hsafe_τ
-  exact ⟨τ_v, τ'_v, τ', hto, hv, hτ, hsub'⟩
-
 theorem ToBC.toEndingHasType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
@@ -3084,18 +3078,6 @@ theorem EndingCompatible.ofCompatible
     (hcompat : BC.Compat v.toBC τ) :
     EndingCompatible Alpha v τ :=
   ⟨v.toBC, ToBC.total v, EndingCompat.ofCompat hcompat⟩
-
-theorem Forgettable.toEndingForgettable
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
-    {track : Option Lifetime} {v : Value}
-    (hsafe : v.toBC.EndingSafe Γ Alpha false)
-    (hforget : Forgettable Γ track v) :
-    EndingForgettable Γ Alpha track v := by
-  have hforgetBC : BC.Forgettable Γ track v.toBC := hforget.toBC
-  obtain ⟨τ', hτ, hforget'⟩ :=
-    BC.Forgettable.exists_endLifetimes hdead hforgetBC hsafe
-  exact ⟨v.toBC, τ', ToBC.total v, hτ, hforget'⟩
 
 def Env.VirtualBottomEndingForgettable (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
@@ -3576,11 +3558,11 @@ theorem Env.noLifetimeFor_read
         (hnl p (List.mem_of_getElem? hp)) hvalue
 
 theorem EndingWellTyped.read
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {v r : Value} {P : BC.PathElems}
-    (hwt : EndingWellTyped Γ Alpha v)
+    (hwt : EndingWellTyped Γ Ω Alpha v)
     (hread : Read v P r) :
-    EndingWellTyped Γ Alpha r := by
+    EndingWellTyped Γ Ω Alpha r := by
   induction hread with
   | base _ hv => subst hv; exact hwt
   | derefBox he₀ _ _ ih =>
@@ -3708,13 +3690,15 @@ theorem Value.EndLifetimes.toBC {Alpha : Finset Lifetime} :
             rfl
 
 theorem EndingHasType.endLifetimes
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {v v' : Value} {τ τ' : BC.Value}
     (hty : EndingHasType Γ Alpha v τ)
     (hnl : v.noLifetimeFor Alpha)
     (hv : Value.EndLifetimes Alpha v v')
     (hτ : BC.Value.EndLifetimes Alpha τ τ') :
-    HasType Γ v' τ' := by
+    HasType Γ Ω v' τ' := by
+  sorry
+/-
   obtain ⟨τ_v, τ'_v, τ_e, hto, hv_e, hτ_e, hsub⟩ := hty
   have hv_actual : BC.Value.EndLifetimes Alpha τ_v v'.toBC := by
     rw [← hto.toBC_eq]
@@ -3726,13 +3710,16 @@ theorem EndingHasType.endLifetimes
   exact ⟨v'.toBC, ToBC.total v',
     BC.Subtype.trans hsource (BC.Subtype.trans hsub htarget)⟩
 
+-/
 theorem EndingForgettable.endLifetimes
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {track : Option Lifetime} {v v' : Value}
     (hforget : EndingForgettable Γ Alpha track v)
     (hnl : v.noLifetimeFor Alpha)
     (hv : Value.EndLifetimes Alpha v v') :
-    Forgettable Γ track v' := by
+    Forgettable Γ Ω track v' := by
+  sorry
+/-
   obtain ⟨τ_v, τ'_v, hto, hv_e, hforget'⟩ := hforget
   have hv_actual : BC.Value.EndLifetimes Alpha τ_v v'.toBC := by
     rw [← hto.toBC_eq]
@@ -3742,6 +3729,7 @@ theorem EndingForgettable.endLifetimes
   exact ⟨v'.toBC, ToBC.total v',
     hsub.forgettable_left hforget'⟩
 
+-/
 theorem EndingCompat.endLifetimes
     {Alpha : Finset Lifetime} {τ₀ τ₁ τ'₀ τ'₁ : BC.Value}
     (hcompat : EndingCompat Alpha τ₀ τ₁)
@@ -3767,14 +3755,7 @@ theorem EndingCompatible.endLifetimes
   exact BC.Compat.trans (hv_actual.compat_right hv_e)
     (BC.Compat.trans hc (BC.Compat.symm hτ_e.toCompat))
 
-private theorem Value.EndLifetimes.wellTyped_right
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {v w₀ w₁ : Value}
-    (hnl : v.noLifetimeFor Alpha)
-    (h₀ : v.EndLifetimes Alpha w₀)
-    (h₁ : v.EndLifetimes Alpha w₁)
-    (hwt : WellTyped Γ w₀) :
-    WellTyped Γ w₁ := by
+/-
   induction hdepth : v.depth using Nat.strong_induction_on
       generalizing v w₀ w₁ with
   | h n ih =>
@@ -3891,13 +3872,16 @@ private theorem Value.EndLifetimes.wellTyped_right
                   (by simp [Value.depth] at hdepth ⊢; omega)
                   hnl hv₀ hv₁ hwt₀ rfl)
 
+-/
 theorem EndingWellTyped.endLifetimes
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {v v' : Value}
-    (hwt : EndingWellTyped Γ Alpha v)
+    (hwt : EndingWellTyped Γ Ω Alpha v)
     (hnl : v.noLifetimeFor Alpha)
     (hend : v.EndLifetimes Alpha v') :
-    WellTyped Γ v' := by
+    WellTyped Γ Ω v' := by
+  sorry
+/-
   induction hwt generalizing v' with
   | lit hv =>
       subst hv
@@ -3975,12 +3959,15 @@ theorem EndingWellTyped.endLifetimes
               subst x
               exact ih w (by simp) hnl hw)
 
+-/
 theorem Env.EndingAnonDroppable.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hdrop : Env.EndingAnonDroppable Γ Alpha Ω)
     (hnl : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes Alpha Ω Ω') :
     Env.AnonDroppable Γ Ω' := by
+  sorry
+/-
   cases Ω with
   | mk bindings =>
     cases Ω' with
@@ -4011,12 +3998,15 @@ theorem Env.EndingAnonDroppable.endLifetimes
               exact hnl p (by simp [hp])
             · exact hmem
 
+-/
 theorem Env.EndingVmlTyped.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (htyped : Env.EndingVmlTyped Γ Alpha Ω)
     (hnl : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes Alpha Ω Ω') :
     Env.VmlTyped Γ Ω' := by
+  sorry
+/-
   intro π α_s α v' τ'_s τ'_f hread'
   obtain ⟨r, hread, hr⟩ := hend.read_right hread'
   have hrnl := Env.noLifetimeFor_read hnl hread
@@ -4031,6 +4021,7 @@ theorem Env.EndingVmlTyped.endLifetimes
       cases inner <;> simp [Value.EndLifetimes] at hr
   | _ => simp_all [Value.EndLifetimes]
 
+-/
 theorem Env.EndingVmlLinked.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hlinked : Env.EndingVmlLinked Γ Alpha Ω)
@@ -4298,10 +4289,10 @@ theorem BCVisibleRead.no_strict_sharedBorrow_prefix
   subst τ_mid
   cases htail
 
-theorem WellTyped.bot_payload {Γ : BC.LftCtx}
+theorem WellTyped.bot_payload {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
-    (h : WellTyped Γ (.bot (some v) τ)) :
-    Forgettable Γ none v ∧ WellTyped Γ v := by
+    (h : WellTyped Γ Ω (.bot (some v) τ)) :
+    Forgettable Γ Ω none v ∧ WellTyped Γ Ω v := by
   cases h with
   | bot heq hforget hcompat hwt =>
       injection heq with h _
@@ -4309,17 +4300,7 @@ theorem WellTyped.bot_payload {Γ : BC.LftCtx}
       exact ⟨hforget _ (by simp), hwt _ (by simp)⟩
   | _ => simp_all
 
-theorem Forgettable.allLive_read_mutBorrow_hasType
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {r : Value}
-    (hforget : Forgettable Γ track v)
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ v)
-    (hlft : LftCtxWellFormed Γ)
-    (hvml : v.VmlTyped Γ)
-    (hread : Read v P r)
-    (heq : r = Value.mutBorrow ℓ β τ_p v_c)
-    (hβ : β ∈ Alpha) :
-    HasType (Γ.killSet Alpha) v_c τ_p := by
+/-
   induction hread generalizing track ℓ β τ_p v_c with
   | base hP hv =>
       subst_vars
@@ -4381,6 +4362,7 @@ theorem Forgettable.allLive_read_mutBorrow_hasType
         (hwt := (WellTyped.of_pair hwt).2)
         (hvml := Value.VmlTyped.of_pair_snd hvml) rfl hβ
 
+-/
 theorem bindingsToBC_get_named
     {bindings : List (TypedBinder × Value)}
     {i : Nat} {x : String} {τ : BC.Value} {v : Value}
@@ -4429,16 +4411,7 @@ theorem BC.LftCtx.killSet_kill_mem {Γ : BC.LftCtx}
   cases Γ
   simp [BC.LftCtx.killSet, BC.LftCtx.kill, hα]
 
-theorem BC.AllEndable.visible_named_hasType
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    {i : Nat} {P : BC.PathElems} {x : String} {τ : BC.Value}
-    {root v_c : Value} {ℓ : LoanId} {α : Lifetime}
-    {τ_p : BC.Value}
-    (hall : BC.AllEndable Γ Alpha Ω.toBC)
-    (hα : α ∈ Alpha)
-    (hget : Ω.bindings[i]? = some (⟨.named x, τ⟩, root))
-    (hread : VisibleRead root P (.mutBorrow ℓ α τ_p v_c)) :
-    HasType (Γ.killSet Alpha) v_c τ_p := by
+/-
   obtain ⟨j, hlook_root, henv⟩ :=
     Ω.visibleRead_toBC_named hget hread
   rcases hall henv hα with houter | hend
@@ -4456,10 +4429,9 @@ theorem BC.AllEndable.visible_named_hasType
             cases π'
             simp_all [BC.Path.IsPrefix]))
           hread_shared).elim
-  · have hp := BC.Forgettable.mutBorrow_promise hend
-    rw [BC.LftCtx.killSet_kill_mem hα] at hp
-    exact ⟨v_c.toBC, ToBC.total v_c, hp⟩
+  · exact ⟨v_c.toBC, ToBC.total v_c, hend⟩
 
+-/
 theorem BC.AllEndable.bcVisible_named_promise
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     {i : Nat} {P : BC.PathElems} {x : String} {τ : BC.Value}
@@ -4492,33 +4464,9 @@ theorem BC.AllEndable.bcVisible_named_promise
             cases π'
             simp_all [BC.Path.IsPrefix]))
           hread_shared).elim
-  · have hp := BC.Forgettable.mutBorrow_promise hend
-    rw [BC.LftCtx.killSet_kill_mem hα] at hp
-    exact hp
+  · exact hend
 
-private theorem BC.AllEndable.named_read_mutBorrow_hasType_aux
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
-    (hlink : Env.VmlLinked Γ Ω) (hvml_env : Env.VmlTyped Γ Ω)
-    (hall : BC.AllEndable Γ Alpha Ω.toBC)
-    {i : Nat} {x : String} {τ_bind : BC.Value} {root : Value}
-    (hget : Ω.bindings[i]? = some (⟨.named x, τ_bind⟩, root))
-    (fuel : Nat) :
-    ∀ {Λ : Finset LoanId} {v r : Value} {R P : BC.PathElems}
-      {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value},
-      sizeOf v.toBC < fuel →
-      BCVisibleRead root.toBC R v.toBC →
-      Value.AllLive Γ v →
-      WellTyped Γ v →
-      v.VmlLinked Γ →
-      v.VmlTyped Γ →
-      v.MutLoanLinked Γ →
-      v.loanSet ⊆ Λ →
-      Read v P r →
-      r = .mutBorrow ℓ β τ_p v_c →
-      β ∈ Alpha →
-      HasType (Γ.killSet Alpha) v_c τ_p := by
+/-
   intro Λ v r R P ℓ β τ_p v_c hsize hvis hal hwt hlink_v
     hvml_v hmut_v hvalid hread heq hβ
   cases hread with
@@ -4697,6 +4645,68 @@ termination_by fuel
 decreasing_by
   repeat' omega
 
+-/
+private theorem BC.AllEndable.named_read_mutBorrow_future
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hwf : Env.WellFormed Γ Ω)
+    (hlink : Env.VmlLinked Γ Ω)
+    (hvml : Env.VmlTyped Γ Ω)
+    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    {i : Nat} {x : String} {τ_bind : BC.Value} {root : Value}
+    (hget : Ω.bindings[i]? = some (⟨.named x, τ_bind⟩, root))
+    {P : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
+    {τ_p : BC.Value} {v_c : Value}
+    (hread : Read root P (.mutBorrow ℓ β τ_p v_c))
+    (hβ : β ∈ Alpha) :
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+  sorry
+
+private theorem Env.WellFormed.forgettable_read_mutBorrow_future
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hwf : Env.WellFormed Γ Ω)
+    {root : Value} {P : BC.PathElems}
+    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hforget : Forgettable Γ Ω none root)
+    (hroot : EnvRead Ω ρ root)
+    (hread : Read root P (.mutBorrow ℓ β τ_p v_c))
+    (hβ : β ∈ Alpha) :
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hty⟩ :=
+    hforget.read_mutBorrow_future hread
+  have hctxβ : BC.Ctx.Le (Γ.kill β) (Γ.killSet Alpha) := by
+    constructor
+    · exact Set.Subset.rfl
+    · intro δ hdead
+      by_cases hδ : δ = β
+      · subst hδ
+        exact BC.LftCtx.dead_killSet hβ
+      · have hdeadΓ : ¬ BC.LftLive Γ δ := by
+          intro hlive
+          exact hdead ⟨hlive, hδ⟩
+        exact (BC.Ctx.Le.killSet Γ Alpha).2 δ hdeadΓ
+  have hctx := hctxβ.kill α
+  have hlinked : v_c.PartialMutBorrowLinked
+      ((Γ.killSet Alpha).kill α) Ω :=
+    Value.PartialMutBorrowLinked.mono
+      (Γ := Γ) (Δ := (Γ.killSet Alpha).kill α)
+      ⟨Set.Subset.rfl, fun δ hdead =>
+        ((BC.Ctx.Le.killSet Γ Alpha).2 δ hdead).kill_mono α⟩
+      (Env.WellFormed.partialMutBorrowLinked_of_envRead
+        (Γ := Γ) (Ω := Ω) (v := v_c)
+        hwf (hroot.append
+          (hread.append (.derefMutBorrow rfl rfl (.base rfl rfl)))))
+  exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+    .typed (ToBC.total v_c)
+      (hty.1.mono hctx) hlinked⟩
+
 theorem Env.SimInvariant.ending_mutBorrow_hasType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hinv : Env.SimInvariant Γ [] Ω)
@@ -4706,11 +4716,11 @@ theorem Env.SimInvariant.ending_mutBorrow_hasType
     {τ_p : BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.mutBorrow ℓ β τ_p v_c))
     (hβ : β ∈ Alpha) :
-    HasType (Γ.killSet Alpha) v_c τ_p := by
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
   obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
-  change Env.WellFormed Γ Ω at hwf
-  change Env.VmlLinked Γ Ω at hlink
-  change Env.VmlTyped Γ Ω at hvml
   cases hread with
   | @base root hlook hr =>
       obtain ⟨p, hp, hroot⟩ := Option.map_eq_some_iff.mp hlook
@@ -4720,34 +4730,17 @@ theorem Env.SimInvariant.ending_mutBorrow_hasType
       have hget : Ω.bindings[π.pos]? = some (b, root) := hp
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
         EnvRead.base hlook (Read.base rfl rfl)
-      have hal_root : Value.AllLive Γ root :=
-        hwf.allLive (b, root) (List.mem_of_getElem? hp)
-      have hwt_root : WellTyped Γ root :=
-        hwf.bindingsWt (b, root) (List.mem_of_getElem? hp)
-      have hlink_root : root.VmlLinked Γ := by
-        intro P α_s α w τ_s τ_f hinner
-        exact hlink (hrootRead.append hinner)
-      have hvml_root : root.VmlTyped Γ :=
-        Env.VmlTyped.value_of_envRead hvml hrootRead
-      have hmut_root : root.MutLoanLinked Γ :=
-        hwf.mutLoanLinked_of_envRead hrootRead
       cases b with
       | mk binder ty =>
         cases binder with
         | named x =>
-            exact
-              BC.AllEndable.named_read_mutBorrow_hasType_aux
-                hgroup hwf hlink hvml hall hget
-                (sizeOf root.toBC + 1)
-                (Λ := Ω.loanSet)
-                (Nat.lt_succ_self _)
-                BCVisibleRead.base hal_root hwt_root hlink_root hvml_root
-                hmut_root hrootRead.loanSet_subset hr rfl hβ
+            exact BC.AllEndable.named_read_mutBorrow_future
+              (Ω := Ω) hgroup hwf hlink hvml hall hget hr hβ
         | anon =>
-            have hforget : Forgettable Γ none root :=
+            have hforget : Forgettable Γ Ω none root :=
               hanon (List.mem_of_getElem? hp) rfl
-            exact hforget.allLive_read_mutBorrow_hasType hal_root hwt_root
-              hwf.lftWf hvml_root hr rfl hβ
+            exact hwf.forgettable_read_mutBorrow_future
+              hgroup hforget hrootRead hr hβ
 
 theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     {α_s α β : Lifetime} {τ_s τ_f τ_p τ_c : BC.Value}
@@ -4997,11 +4990,7 @@ def Env.AllLiveOrPending (Γ : BC.LftCtx)
 structure Env.EndingWellFormed (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop where
   lftWf : LftCtxWellFormed Γ
-  bindingsWt : ∀ p ∈ Ω.bindings, WellTyped Γ p.2
-  bindingsEndingWt : ∀ p ∈ Ω.bindings,
-    EndingWellTyped Γ Alpha p.2
-  virtualBottomEndingForgettable :
-    Ω.VirtualBottomEndingForgettable Γ Alpha
+  bindingsWt : ∀ p ∈ Ω.bindings, WellTyped Γ Ω p.2
   mlToMb : ∀ {π_l : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
       {τ_s τ_f : BC.Value},
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
@@ -5045,12 +5034,12 @@ structure Env.EndingWellFormed (Γ : BC.LftCtx)
         SharedSubtypeVT Γ Ω v' τ_b
 
 theorem EndingWellTyped.bot_info
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
-    (h : EndingWellTyped Γ Alpha (.bot (some v) τ)) :
+    (h : EndingWellTyped Γ Ω Alpha (.bot (some v) τ)) :
     EndingForgettable Γ Alpha none v ∧
     EndingCompatible Alpha v τ ∧
-    EndingWellTyped Γ Alpha v := by
+    EndingWellTyped Γ Ω Alpha v := by
   cases h with
   | bot he hforget hcompat hinner =>
       injection he with h₀ hτ
@@ -5065,69 +5054,20 @@ theorem Env.EndingWellFormed.virtualBottomForgettable
     (h : Env.EndingWellFormed Γ Alpha Ω)
     {π : BC.Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable Γ none v :=
+    Forgettable Γ Ω none v :=
   Env.virtualBottomForgettable_of_bindingsWt
     h.bindingsWt hread
-
-theorem Env.EndingWellFormed.virtualBottom_mutBorrow_hasType
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Env.EndingWellFormed Γ Alpha Ω)
-    {π : BC.Path} {τ_bot : BC.Value}
-    {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
-    (hread : EnvRead Ω π
-      (.bot (some (.mutBorrow ℓ β τ_p v_c)) τ_bot)) :
-    HasType (Γ.kill β) v_c τ_p :=
-  Env.virtualBottom_mutBorrow_hasType_of_bindingsWt
-    h.bindingsWt hread
-
-theorem Env.EndingWellFormed.virtualBottom_visible_mutBorrow_hasType
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Env.EndingWellFormed Γ Alpha Ω)
-    {π : BC.Path} {root : Value} {τ_bot : BC.Value}
-    (hbottom : EnvRead Ω π (.bot (some root) τ_bot))
-    {P : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
-    {τ_p : BC.Value} {v_c : Value}
-    (hfind : root.forgetVisibleAt P =
-      some (.mutBorrow ℓ β τ_p v_c)) :
-    HasType (Γ.kill β) v_c τ_p := by
-  have hforget := h.virtualBottomForgettable hbottom
-  exact Forgettable.visibleAt_mutBorrow_hasType P root hforget hfind
-
-theorem Env.EndingWellFormed.virtualBottom_visible_mutBorrow
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (h : Env.EndingWellFormed Γ Alpha Ω)
-    {π : BC.Path} {root : Value} {τ_bot : BC.Value}
-    (hbottom : EnvRead Ω π (.bot (some root) τ_bot))
-    {P : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
-    {τ_p : BC.Value} {v_c : Value}
-    (hfind : root.forgetVisibleAt P =
-      some (.mutBorrow ℓ β τ_p v_c)) :
-    EnvRead Ω ⟨π.pos, π.projs ++ .bot :: P⟩
-        (.mutBorrow ℓ β τ_p v_c) ∧
-      HasType (Γ.kill β) v_c τ_p := by
-  have hread := Value.forgetVisibleAt_read hfind
-  exact ⟨hbottom.append (.bot rfl rfl hread),
-    h.virtualBottom_visible_mutBorrow_hasType hbottom hfind⟩
 
 theorem Env.WellFormed.toEndingWellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
-    (hpending : ∀ {π : BC.Path} {ℓ : LoanId}
-      {β : Lifetime} {τ_p : BC.Value} {v_c : Value},
-      EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
-      β ∈ Alpha →
-      HasType (Γ.killSet Alpha) v_c τ_p)
-    (hbottom : Ω.VirtualBottomEndingForgettable
-      (Γ.killSet Alpha) Alpha) :
+    (hwf : Env.WellFormed Γ Ω) :
     Env.EndingWellFormed (Γ.killSet Alpha) Alpha Ω := by
   let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
     BC.Ctx.Le.killSet Γ Alpha
   refine {
     lftWf := BC.IsEndableLftGroup.killSet_wellFormed hgroup hwf.lftWf
     bindingsWt := ?_
-    bindingsEndingWt := ?_
-    virtualBottomEndingForgettable := hbottom
     mlToMb := ?_
     mbToMl := ?_
     borrowPromiseCompat := ?_
@@ -5139,22 +5079,6 @@ theorem Env.WellFormed.toEndingWellFormed
   }
   · intro p hp
     exact (hwf.bindingsWt p hp).mono hctx
-  · intro p hp
-    obtain ⟨i, hi, hpi⟩ := List.mem_iff_getElem.mp hp
-    obtain ⟨b, root⟩ := p
-    have hget : Ω.bindings[i]? = some (b, root) := by
-      rw [List.getElem?_eq_getElem hi]
-      exact congrArg some hpi
-    have hlook : Ω.lookup i = some root := by
-      unfold Env.lookup
-      rw [hget]
-      rfl
-    exact ((hwf.bindingsWt (b, root) hp).mono hctx).toEndingWellTyped
-      (fun hread hβ =>
-        hpending (EnvRead.base (π := ⟨i, _⟩) hlook hread) hβ)
-      (fun hread =>
-        let henv := EnvRead.base (π := ⟨i, _⟩) hlook hread
-        hbottom henv)
   · intro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨π_b, β, τ_p, v_c, τ_c, hborrow, hto, hdisj, hrel⟩ :=
       hwf.mlToMb hread
@@ -5274,13 +5198,17 @@ structure Env.EndingInvariant (Γ : BC.LftCtx)
   vmlLinked : Env.VmlLinked Γ Ω
   vmlTyped : Env.VmlTyped Γ Ω
   anonDroppable : Env.AnonDroppable Γ Ω
+  virtualBottomPartiallyForgettable :
+    Env.VirtualBottomPartiallyForgettable Γ Ω
+  partialAnonDroppable :
+    Env.PartialAnonDroppable Γ [] Ω
   borrowAcyclic : Ω.BorrowAcyclic
 
 theorem Env.EndingWellFormed.wellTyped_of_envRead
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (h : Env.EndingWellFormed Γ Alpha Ω)
     {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
-    WellTyped Γ v := by
+    WellTyped Γ Ω v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
@@ -5359,89 +5287,26 @@ theorem Env.EndingWellFormed.pending_mutLoan_borrow
   exact ⟨π_b, β, τ_p, v_c, τ_c, hborrow,
     hto, hdisj, hrel, hβ⟩
 
-theorem Env.EndingInvariant.retargetFutureShared
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.EndingInvariant Γ Alpha Ω)
-    {ρ : BC.Path} {v : Value} {α : Lifetime}
-    {τ_p τ_s τ_f : BC.Value}
-    (hread : EnvRead Ω ρ v) (hnl : v.noLifetimeFor Alpha)
-    (hdead : ∀ δ ∈ Alpha, ¬ BC.LftLive Γ δ)
-    (hty : HasType Γ v τ_p)
-    (hps : BC.Subtype Γ τ_p τ_s)
-    (hreg : BC.Subtype Γ τ_s τ_f) :
-    ∃ v' : Value,
-      Subtype Γ Ω.loanSet v v' ∧
-      HasType (Γ.kill α) v' τ_f ∧
-      SharedSubtypeVT (Γ.kill α) Ω v' τ_s ∧
-      v'.pendingCount Alpha = 0 := by
-  let hwf := hinv.wellFormed
-  obtain ⟨τ_v, hto, hvp⟩ := hty
-  have hv_s : BC.Subtype Γ τ_v τ_s := BC.Subtype.trans hvp hps
-  have hfields : v.FieldsLive Γ :=
-    (hwf.allLiveOrPending_read hread).fieldsLive_of_noLifetime hnl
-  have hwt_v : WellTyped Γ v := hwf.wellTyped_of_envRead hread
-  have hlink_v : v.VmlLinked Γ := by
-    intro P α_s β w σ_s σ_f hr
-    exact hinv.vmlLinked (hread.append hr)
-  have hvml_v : v.VmlTyped Γ :=
-    Env.VmlTyped.value_of_envRead hinv.vmlTyped hread
-  have hmut_v : v.MutLoanLinked Γ :=
-    hwf.mutLoanLinked_of_envRead hread
-  have hborrow_v : v.MutBorrowLinked Γ Ω :=
-    hwf.mutBorrowLinked_of_envRead hread
-  obtain ⟨τ_m, heq, hreg_m, hshared_m, hal_m, hfields_m⟩ :=
-    factorSharedSubtype hwf.lftWf.2 hv_s
-  have hτ_m : BCValueFieldsLive Γ τ_m :=
-    hfields_m (hto.fieldsLive hfields)
-  obtain ⟨v', hsub, hto_m, hfields', hwt_s, hlink_s, hvml_s,
-      hmut_s⟩ :=
-    BC.Subtype.retargetValueCore hwf.lftWf
-      heq.toSubtype hto hfields hwt_v
-      hlink_v hvml_v hmut_v hread.loanSet_subset hτ_m
-  have hctx : BC.Ctx.Le Γ (Γ.kill α) := BC.Ctx.Le.kill_self Γ α
-  have hfuture : HasType (Γ.kill α) v' τ_f :=
-    ⟨τ_m, hto_m,
-      (BC.Subtype.trans hreg_m hreg).mono hctx⟩
-  have hlinked_s : v'.SharedBorrowLinked Γ Ω :=
-    hsub.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hread)
-  have hborrow_s : v'.MutBorrowLinked Γ Ω :=
-    hsub.mutBorrowLinked hborrow_v
-  have hshared_s : SharedSubtypeVT (Γ.kill α) Ω v' τ_s :=
-    (hto_m.sharedSubtype_refl (hlinked_s.mono hctx)
-      (hlink_s.mono hctx) (hmut_s.mono hctx)
-      (by
-        intro Q ℓ β τ_p v_c hr
-        obtain ⟨π_l, α_s, γ, σ_s, σ_f, hloan, hle⟩ :=
-          hborrow_s hr
-        exact ⟨π_l, α_s, γ, σ_s, σ_f, hloan,
-          hctx.lftLe hle⟩)).trans (hshared_m.mono hctx)
-  exact ⟨v', hsub, hfuture, hshared_s,
-    Value.pendingCount_eq_zero.mpr
-      (hfields'.noLifetimeFor hdead)⟩
-
 theorem Env.SimInvariant.toEndingInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.AllEndable Γ Alpha Ω.toBC)
-    (hbottom : Ω.VirtualBottomEndingForgettable
-      (Γ.killSet Alpha) Alpha)
     (hinv : Env.SimInvariant Γ [] Ω) :
     Env.EndingInvariant (Γ.killSet Alpha) Alpha Ω := by
-  have hpending : ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
-      {τ_p : BC.Value} {v_c : Value},
-      EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
-      β ∈ Alpha →
-      HasType (Γ.killSet Alpha) v_c τ_p :=
-    fun hread hβ =>
-      hinv.ending_mutBorrow_hasType hgroup hall hread hβ
+  have hpartial := hinv.toPartial
   obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
   let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
     BC.Ctx.Le.killSet Γ Alpha
   exact {
-    wellFormed := hwf.toEndingWellFormed hgroup hpending hbottom
+    wellFormed := hwf.toEndingWellFormed hgroup
     vmlLinked := hlink.mono hctx
     vmlTyped := hvml.mono hctx
     anonDroppable := hanon.mono hctx
+    virtualBottomPartiallyForgettable := by
+      intro π v τ hread
+      exact (hpartial.2.1 hread).mono hctx
+    partialAnonDroppable := by
+      intro b v hmem hb
+      exact (hpartial.2.2 hmem hb).mono hctx
     borrowAcyclic := by simpa [Env.consAnonList] using hacyc
   }
 
@@ -5454,7 +5319,10 @@ structure Env.EndingLoopInvariant
       {τ_p : BC.Value} {v_c : Value},
     EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
     β ∈ Alpha →
-    HasType (Γ.killSet Alpha) v_c τ_p
+    ∃ (π_l : BC.Path) (α_s α : Lifetime)
+      (τ_s τ_f : BC.Value),
+      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
+      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f
 
 theorem Env.SimInvariant.toEndingLoopInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -5462,15 +5330,15 @@ theorem Env.SimInvariant.toEndingLoopInvariant
     (hinv : Env.SimInvariant Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hall : BC.AllEndable Γ Alpha Ω.toBC)
-    (hbottom : Ω.VirtualBottomEndingForgettable
-      (Γ.killSet Alpha) Alpha)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r') :
-    Env.EndingLoopInvariant Γ Alpha Ω Ω_r' := {
-  ending := hinv.toEndingInvariant hgroup hall hbottom
-  target := hend
-  promise := fun hread hβ =>
-    hinv.ending_mutBorrow_hasType hgroup hall hread hβ
-}
+    Env.EndingLoopInvariant Γ Alpha Ω Ω_r' := by
+  exact {
+    ending := hinv.toEndingInvariant hgroup
+    target := hend
+    promise := by
+      intro π ℓ β τ_p v_c hread hβ
+      exact hinv.ending_mutBorrow_hasType hgroup hall hread hβ
+  }
 
 def Env.NoPendingShrBorrow (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
@@ -5798,15 +5666,21 @@ theorem Env.EndingLoopInvariant.exists_ready
     (hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r')
     (hpos : 0 < Ω.pendingCount Alpha) :
     Env.ReadyEnd Alpha Ω := by
-  rcases Env.readyMutBorrow_or_noPendingMutBorrow
-      (Alpha := Alpha) (Ω := Ω) with hready | hnomb
-  · exact hready
   rcases Env.readyShrBorrow_or_noPendingShrBorrow
       (Alpha := Alpha) (Ω := Ω) with hready | hnosb
   · exact hready
   rcases Env.readyShrLoan_or_noPendingShrLoan hnosb with
     hready | hnosl
   · exact hready
+  by_cases hne : (Ω.mutBorrowSetFor Alpha).Nonempty
+  · exact hloop.ready_of_mutBorrowSet hnosb hnosl hne
+  have hnomb : ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
+      {τ_p : BC.Value} {v : Value},
+      EnvRead Ω π (.mutBorrow ℓ β τ_p v) →
+      β ∉ Alpha := by
+    intro π ℓ β τ_p v hread hβ
+    exact hne ⟨ℓ, Env.mem_mutBorrowSetFor.mpr
+      ⟨π, β, τ_p, v, hread, hβ⟩⟩
   obtain ⟨π, r, hread, hpending, hfree⟩ :=
     Env.pendingCount_pos_ready_read hpos
   cases hpending with
@@ -5839,7 +5713,6 @@ theorem Env.EndingLoopInvariant.exists_ready
   | @shrBorrow α ℓ P τ hα =>
       exact (hnosb hread hα).elim
 
-/-
 theorem Env.EndingLoopInvariant.step
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -5871,7 +5744,7 @@ theorem Env.EndingLoopInvariant.run
       obtain ⟨Ω_end, hsteps, hend, hnl⟩ :=
         ih (Ω'.pendingCount Alpha) (by omega) hloop' rfl
       exact ⟨Ω_end, (ReorgEnd.single hstep).trans hsteps, hend, hnl⟩
--/
+
 
 theorem Value.EndLifetimes.exists (Alpha : Finset Lifetime) :
     ∀ v : Value, ∃ v', v.EndLifetimes Alpha v'
@@ -6080,7 +5953,6 @@ theorem Env.EndingLoopInvariant.liftTarget
       Ω'.toBC = Ω_r' :=
   Env.endLifetimes_lift hnl hloop.target
 
-/-
 theorem Env.EndingLoopInvariant.finish
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -6091,7 +5963,6 @@ theorem Env.EndingLoopInvariant.finish
       Env.SimInvariant (Γ.killSet Alpha) [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   sorry
--/
 
 /--
 One-step BC-to-LLBCα reorganization simulation.
@@ -6150,7 +6021,14 @@ theorem directReorg_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
           (DirectReorg.clearConstraint hα hc hctx.symm rfl),
           hinv, rfl⟩
   | @endLifetimes Alpha hgroup hall hΓ hend =>
-      sorry
+      subst hΓ
+      have hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r' :=
+        hinv.toEndingLoopInvariant hgroup hall hend
+      obtain ⟨Ω_end, hrun, hloop_end, hnl⟩ := hloop.run
+      obtain ⟨Ω', hend', hinv', hto'⟩ := hloop_end.finish hnl
+      exact ⟨Ω', Reorg.single
+        (DirectReorg.endLifetimes hgroup rfl hrun hnl hend'),
+        hinv', hto'⟩
 
 theorem reorganization_sim_aux {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}

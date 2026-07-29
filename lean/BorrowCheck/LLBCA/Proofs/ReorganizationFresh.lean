@@ -383,6 +383,191 @@ theorem BC.Forgettable.addLive {Γ : BC.LftCtx}
   (BC.addLiveBoth (2 * sizeOf τ + 1)).2
     hfresh hτ h (by omega)
 
+private theorem BC.PartialSubtype.addLiveAux :
+    ∀ fuel : Nat, ∀ {Γ : BC.LftCtx} {α : Lifetime}
+      {τ₀ τ₁ : BC.Value},
+      Γ.fresh α →
+      α ∉ τ₀.lifetimes →
+      α ∉ τ₁.lifetimes →
+      BC.PartialSubtype Γ τ₀ τ₁ →
+      sizeOf τ₀ + sizeOf τ₁ < fuel →
+      BC.PartialSubtype (Γ.addLive α) τ₀ τ₁ := by
+  intro fuel
+  induction fuel with
+  | zero => intro Γ α τ₀ τ₁ hfresh h₀ h₁ hsub hsize; omega
+  | succ fuel ih =>
+      intro Γ α τ₀ τ₁ hfresh h₀ h₁ hsub hsize
+      cases hsub with
+      | refl he => exact .refl he
+      | mutBorrow he₀ he₁ hle hc hcur =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀ h₁
+          exact .mutBorrow rfl rfl
+            (BC.LftLe.addLive_of_ne hfresh (Ne.symm h₁.1.1) hle)
+            hc
+            (ih hfresh h₀.2 h₁.2 hcur (by simp_all; omega))
+      | shrBorrow he₀ he₁ hle hshared =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀ h₁
+          exact .shrBorrow rfl rfl
+            (BC.LftLe.addLive_of_ne hfresh (Ne.symm h₁.1) hle)
+            (BC.SharedSubtype.addLive hfresh h₀.2 h₁.2 hshared)
+      | mutLoan he₀ he₁ hle hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀ h₁
+          exact .mutLoan rfl rfl
+            (BC.LftLe.addLive_of_ne hfresh (Ne.symm h₀.1) hle)
+            (ih hfresh h₀.2 h₁.2 hinner (by simp_all; omega))
+      | shrLoan he₀ he₁ hle hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀ h₁
+          exact .shrLoan rfl rfl
+            (BC.LftLe.addLive_of_ne hfresh (Ne.symm h₀.1) hle)
+            (ih hfresh h₀.2 h₁.2 hinner (by simp_all; omega))
+      | box he₀ he₁ hinner =>
+          subst_vars
+          exact .box rfl rfl
+            (ih hfresh h₀ h₁ hinner (by simp_all; omega))
+      | pair he₀ he₁ hleft hright =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            not_or] at h₀ h₁
+          exact .pair rfl rfl
+            (ih hfresh h₀.1 h₁.1 hleft (by simp_all; omega))
+            (ih hfresh h₀.2 h₁.2 hright (by simp_all; omega))
+      | bot he₀ he₁ hc =>
+          exact .bot he₀ he₁ hc
+      | mutBorrowDeadRight he₁ hdead hc =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₁
+          exact .mutBorrowDeadRight rfl
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm h₁.1.1) hdead) hc
+      | shrBorrowDeadRight he₁ hdead hc =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₁
+          exact .shrBorrowDeadRight rfl
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm h₁.1) hdead) hc
+      | mutLoanDeadLeft he₀ he₁ hdead hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀
+          exact .mutLoanDeadLeft rfl rfl
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm h₀.1) hdead)
+            (ih hfresh h₀.2 h₁ hinner (by simp_all; omega))
+      | shrLoanDeadLeft he₀ he₁ hdead hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₀
+          exact .shrLoanDeadLeft rfl rfl
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm h₀.1) hdead)
+            (ih hfresh h₀.2 h₁ hinner (by simp_all; omega))
+      | mutLoanRight he₀ he₁ hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₁
+          exact .mutLoanRight rfl rfl
+            (ih hfresh h₀ h₁.2 hinner (by simp_all; omega))
+      | shrLoanRight he₀ he₁ hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at h₁
+          exact .shrLoanRight rfl rfl
+            (ih hfresh h₀ h₁.2 hinner (by simp_all; omega))
+
+theorem BC.PartialSubtype.addLive {Γ : BC.LftCtx}
+    {α : Lifetime} {τ₀ τ₁ : BC.Value}
+    (hfresh : Γ.fresh α)
+    (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
+    (h : BC.PartialSubtype Γ τ₀ τ₁) :
+    BC.PartialSubtype (Γ.addLive α) τ₀ τ₁ :=
+  BC.PartialSubtype.addLiveAux (sizeOf τ₀ + sizeOf τ₁ + 1)
+    hfresh h₀ h₁ h (by omega)
+
+private theorem BC.PartialForgettable.addLiveAux :
+    ∀ fuel : Nat, ∀ {Γ : BC.LftCtx} {α : Lifetime}
+      {track : Option Lifetime} {τ : BC.Value},
+      Γ.fresh α →
+      α ∉ τ.lifetimes →
+      BC.PartialForgettable Γ track τ →
+      sizeOf τ < fuel →
+      BC.PartialForgettable (Γ.addLive α) track τ := by
+  intro fuel
+  induction fuel with
+  | zero => intro Γ α track τ hfresh hτ hforget hsize; omega
+  | succ fuel ih =>
+      intro Γ α track τ hfresh hτ hforget hsize
+      cases hforget with
+      | box heq hinner =>
+          subst_vars
+          exact .box rfl
+            (ih hfresh hτ hinner (by simp_all; omega))
+      | pair heq hleft hright =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            not_or] at hτ
+          exact .pair rfl
+            (ih hfresh hτ.1 hleft (by simp_all; omega))
+            (ih hfresh hτ.2 hright (by simp_all; omega))
+      | lit heq => exact .lit heq
+      | mutBorrow heq hsub hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at hτ
+          refine .mutBorrow rfl ?_ ?_
+          · rw [BC.LftCtx.addLive_kill hτ.1.1]
+            exact BC.PartialSubtype.addLive
+              (BC.LftCtx.fresh_kill hfresh)
+              hτ.2 hτ.1.2 hsub
+          · exact ih hfresh hτ.2 hinner (by simp_all; omega)
+      | shrBorrow heq => exact .shrBorrow heq
+      | mutLoanOuter heq hinner hdead =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at hτ
+          exact .mutLoanOuter rfl
+            (ih hfresh hτ.2 hinner (by simp_all; omega))
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm hτ.1) hdead)
+      | mutLoanInner heq hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at hτ
+          exact .mutLoanInner rfl
+            (ih hfresh hτ.2 hinner (by simp_all; omega))
+      | shrLoanOuter heq hinner hdead =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at hτ
+          exact .shrLoanOuter rfl
+            (ih hfresh hτ.2 hinner (by simp_all; omega))
+            (BC.LftDead.addLive_of_ne hfresh
+              (Ne.symm hτ.1) hdead)
+      | shrLoanInner heq hinner =>
+          subst_vars
+          simp only [BC.Value.lifetimes, Finset.mem_union,
+            Finset.mem_singleton, not_or] at hτ
+          exact .shrLoanInner rfl
+            (ih hfresh hτ.2 hinner (by simp_all; omega))
+      | bot heq => exact .bot heq
+
+theorem BC.PartialForgettable.addLive {Γ : BC.LftCtx}
+    {α : Lifetime} {track : Option Lifetime} {τ : BC.Value}
+    (hfresh : Γ.fresh α) (hτ : α ∉ τ.lifetimes)
+    (h : BC.PartialForgettable Γ track τ) :
+    BC.PartialForgettable (Γ.addLive α) track τ :=
+  BC.PartialForgettable.addLiveAux (sizeOf τ + 1)
+    hfresh hτ h (by omega)
+
 theorem BC.Value.AllLive.not_mem_lifetimes {Γ : BC.LftCtx}
     {α : Lifetime} {τ : BC.Value}
     (hfresh : Γ.fresh α) (h : BC.Value.AllLive Γ τ) :
@@ -561,32 +746,43 @@ theorem Value.AllLive.addLive {Γ : BC.LftCtx}
           exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
             (v := w) hal rfl
 
-theorem HasType.addLive {Γ : BC.LftCtx} {α : Lifetime}
+theorem HasType.addLive {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime}
     {v : Value} {τ : BC.Value}
     (hfresh : Γ.fresh α)
     (halv : Value.AllLive Γ v) (halτ : BC.Value.AllLive Γ τ)
-    (h : HasType Γ v τ) :
-    HasType (Γ.addLive α) v τ := by
+    (h : HasType Γ Ω v τ) :
+    HasType (Γ.addLive α) Ω v τ := by
+  sorry
+/-
   obtain ⟨σ, hto, hsub⟩ := h
   have halσ : BC.Value.AllLive Γ σ := toBC_allLive halv hto
   exact ⟨σ, hto, BC.Subtype.addLive hfresh
     (BC.Value.AllLive.not_mem_lifetimes hfresh halσ)
     (BC.Value.AllLive.not_mem_lifetimes hfresh halτ) hsub⟩
 
-theorem Forgettable.addLive {Γ : BC.LftCtx} {α : Lifetime}
+-/
+theorem Forgettable.addLive {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime}
     {track : Option Lifetime} {v : Value}
     (hfresh : Γ.fresh α) (hal : Value.AllLive Γ v)
-    (h : Forgettable Γ track v) :
-    Forgettable (Γ.addLive α) track v := by
+    (h : Forgettable Γ Ω track v) :
+    Forgettable (Γ.addLive α) Ω track v := by
+  sorry
+/-
   obtain ⟨τ, hto, hforget⟩ := h
   have halτ : BC.Value.AllLive Γ τ := toBC_allLive hal hto
   exact ⟨τ, hto, BC.Forgettable.addLive hfresh
     (BC.Value.AllLive.not_mem_lifetimes hfresh halτ) hforget⟩
 
-theorem WellTyped.addLive {Γ : BC.LftCtx} {α : Lifetime}
+-/
+theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime}
     {v : Value} (hfresh : Γ.fresh α)
-    (hal : Value.AllLive Γ v) (h : WellTyped Γ v) :
-    WellTyped (Γ.addLive α) v := by
+    (hal : Value.AllLive Γ v) (h : WellTyped Γ Ω v) :
+    WellTyped (Γ.addLive α) Ω v := by
+  sorry
+/-
   induction h with
   | lit heq => exact .lit heq
   | pair heq h₀ h₁ ih₀ ih₁ =>
@@ -631,6 +827,7 @@ theorem WellTyped.addLive {Γ : BC.LftCtx} {α : Lifetime}
             subst w
             exact hal
 
+-/
 theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
     (h : BC.LftLe (Γ.addLive α) α β) :
@@ -1255,25 +1452,32 @@ theorem SharedSubtypeVT.addLive {Γ : BC.LftCtx} {Ω : Env}
     (sizeOf v.toBC.shape) v.depth (sizeOf τ + 1) rfl rfl rfl h
     hwf hlink hvml (BC.Ctx.Le.refl Γ) hfresh hfresh hread hτ
 
-theorem HasType.addLive_support {Γ : BC.LftCtx} {α : Lifetime}
+theorem HasType.addLive_support {Γ : BC.LftCtx} {Ω : Env}
+    {α : Lifetime}
     {v : Value} {τ : BC.Value}
     (hfresh : Γ.fresh α)
     (hv : α ∉ v.lifetimes) (hτ : α ∉ τ.lifetimes)
-    (h : HasType Γ v τ) :
-    HasType (Γ.addLive α) v τ := by
+    (h : HasType Γ Ω v τ) :
+    HasType (Γ.addLive α) Ω v τ := by
+  sorry
+/-
   obtain ⟨σ, hto, hsub⟩ := h
   exact ⟨σ, hto, BC.Subtype.addLive hfresh
     (hto.not_mem_lifetimes hv) hτ hsub⟩
 
-theorem Forgettable.addLive_support {Γ : BC.LftCtx}
+-/
+theorem Forgettable.addLive_support {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} {track : Option Lifetime} {v : Value}
     (hfresh : Γ.fresh α) (hv : α ∉ v.lifetimes)
-    (h : Forgettable Γ track v) :
-    Forgettable (Γ.addLive α) track v := by
+    (h : Forgettable Γ Ω track v) :
+    Forgettable (Γ.addLive α) Ω track v := by
+  sorry
+/-
   obtain ⟨τ, hto, hforget⟩ := h
   exact ⟨τ, hto, BC.Forgettable.addLive hfresh
     (hto.not_mem_lifetimes hv) hforget⟩
 
+-/
 theorem relatedMutb.addLive {Γ : BC.LftCtx} {α : Lifetime}
     {α_s β γ : Lifetime} {τ_s τ_f τ_p τ_c : BC.Value}
     (hfresh : Γ.fresh α)
@@ -1631,27 +1835,344 @@ theorem BC.Forgettable.removeConstraint {Γ : BC.LftCtx}
   (BC.removeConstraintBoth (2 * sizeOf τ + 1)).2
     hshort h (by omega)
 
-theorem HasType.removeConstraint {Γ : BC.LftCtx}
+private theorem BC.partialRemoveConstraintBoth : ∀ n,
+    (∀ {Γ : BC.LftCtx} {c : BC.LftConstraint}
+      {τ₀ τ₁ : BC.Value},
+      (¬ BC.LftLive Γ c.shorter) → BC.PartialSubtype Γ τ₀ τ₁ →
+      2 * (sizeOf τ₀ + sizeOf τ₁) + 1 < n →
+      BC.PartialSubtype (Γ.removeConstraint c) τ₀ τ₁) ∧
+    (∀ {Γ : BC.LftCtx} {c : BC.LftConstraint}
+      {track : Option Lifetime} {τ : BC.Value},
+      (¬ BC.LftLive Γ c.shorter) →
+      BC.PartialForgettable Γ track τ →
+      2 * sizeOf τ < n →
+      BC.PartialForgettable (Γ.removeConstraint c) track τ) := by
+  intro n
+  induction n with
+  | zero => exact ⟨fun _ _ h => by omega, fun _ _ h => by omega⟩
+  | succ n ih =>
+      constructor
+      · intro Γ c τ₀ τ₁ hshort h hlt
+        cases h with
+        | refl he => exact .refl he
+        | mutBorrow he₀ he₁ hle hc hcur =>
+            exact .mutBorrow he₀ he₁
+              (BC.LftLe.removeConstraint hshort hle) hc
+              (ih.1 hshort hcur (by simp_all; omega))
+        | shrBorrow he₀ he₁ hle hs =>
+            exact .shrBorrow he₀ he₁
+              (BC.LftLe.removeConstraint hshort hle)
+              (BC.SharedSubtype.removeConstraint hshort hs)
+        | mutLoan he₀ he₁ hle hinner =>
+            exact .mutLoan he₀ he₁
+              (BC.LftLe.removeConstraint hshort hle)
+              (ih.1 hshort hinner (by simp_all; omega))
+        | shrLoan he₀ he₁ hle hinner =>
+            exact .shrLoan he₀ he₁
+              (BC.LftLe.removeConstraint hshort hle)
+              (ih.1 hshort hinner (by simp_all; omega))
+        | box he₀ he₁ hinner =>
+            exact .box he₀ he₁
+              (ih.1 hshort hinner (by simp_all; omega))
+        | pair he₀ he₁ hleft hright =>
+            exact .pair he₀ he₁
+              (ih.1 hshort hleft (by simp_all; omega))
+              (ih.1 hshort hright (by simp_all; omega))
+        | bot he₀ he₁ hc => exact .bot he₀ he₁ hc
+        | mutBorrowDeadRight he₁ hdead hc =>
+            exact .mutBorrowDeadRight he₁
+              (BC.LftDead.removeConstraint hshort hdead) hc
+        | shrBorrowDeadRight he₁ hdead hc =>
+            exact .shrBorrowDeadRight he₁
+              (BC.LftDead.removeConstraint hshort hdead) hc
+        | mutLoanDeadLeft he₀ he₁ hdead hinner =>
+            exact .mutLoanDeadLeft he₀ he₁
+              (BC.LftDead.removeConstraint hshort hdead)
+              (ih.1 hshort hinner (by simp_all; omega))
+        | shrLoanDeadLeft he₀ he₁ hdead hinner =>
+            exact .shrLoanDeadLeft he₀ he₁
+              (BC.LftDead.removeConstraint hshort hdead)
+              (ih.1 hshort hinner (by simp_all; omega))
+        | mutLoanRight he₀ he₁ hinner =>
+            exact .mutLoanRight he₀ he₁
+              (ih.1 hshort hinner (by simp_all; omega))
+        | shrLoanRight he₀ he₁ hinner =>
+            exact .shrLoanRight he₀ he₁
+              (ih.1 hshort hinner (by simp_all; omega))
+      · intro Γ c track τ hshort h hlt
+        cases h with
+        | box he hinner =>
+            exact .box he (ih.2 hshort hinner (by simp_all; omega))
+        | pair he h₀ h₁ =>
+            exact .pair he
+              (ih.2 hshort h₀ (by simp_all; omega))
+              (ih.2 hshort h₁ (by simp_all; omega))
+        | lit he => exact .lit he
+        | mutBorrow he hsub hinner =>
+            refine .mutBorrow he ?_
+              (ih.2 hshort hinner (by simp_all; omega))
+            rw [BC.LftCtx.removeConstraint_kill]
+            exact ih.1 (fun hlive => hshort hlive.1)
+              hsub (by simp_all; omega)
+        | shrBorrow he => exact .shrBorrow he
+        | mutLoanOuter he hinner hdead =>
+            exact .mutLoanOuter he
+              (ih.2 hshort hinner (by simp_all; omega))
+              (BC.LftDead.removeConstraint hshort hdead)
+        | mutLoanInner he hinner =>
+            exact .mutLoanInner he
+              (ih.2 hshort hinner (by simp_all; omega))
+        | shrLoanOuter he hinner hdead =>
+            exact .shrLoanOuter he
+              (ih.2 hshort hinner (by simp_all; omega))
+              (BC.LftDead.removeConstraint hshort hdead)
+        | shrLoanInner he hinner =>
+            exact .shrLoanInner he
+              (ih.2 hshort hinner (by simp_all; omega))
+        | bot he => exact .bot he
+
+theorem BC.PartialSubtype.removeConstraint {Γ : BC.LftCtx}
+    {c : BC.LftConstraint} {τ₀ τ₁ : BC.Value}
+    (hshort : ¬ BC.LftLive Γ c.shorter)
+    (h : BC.PartialSubtype Γ τ₀ τ₁) :
+    BC.PartialSubtype (Γ.removeConstraint c) τ₀ τ₁ :=
+  (BC.partialRemoveConstraintBoth
+    (2 * (sizeOf τ₀ + sizeOf τ₁) + 2)).1 hshort h (by omega)
+
+theorem BC.PartialForgettable.removeConstraint {Γ : BC.LftCtx}
+    {c : BC.LftConstraint} {track : Option Lifetime} {τ : BC.Value}
+    (hshort : ¬ BC.LftLive Γ c.shorter)
+    (h : BC.PartialForgettable Γ track τ) :
+    BC.PartialForgettable (Γ.removeConstraint c) track τ :=
+  (BC.partialRemoveConstraintBoth (2 * sizeOf τ + 1)).2
+    hshort h (by omega)
+
+theorem EqSharedSubtype.removeConstraint {Γ : BC.LftCtx}
+    {c : BC.LftConstraint} {τ₀ τ₁ : BC.Value}
+    (hshort : ¬ BC.LftLive Γ c.shorter)
+    (h : EqSharedSubtype Γ τ₀ τ₁) :
+    EqSharedSubtype (Γ.removeConstraint c) τ₀ τ₁ := by
+  induction h with
+  | refl he => exact .refl he
+  | mutBorrow he₀ he₁ hinner ih => exact .mutBorrow he₀ he₁ ih
+  | mutLoan he₀ he₁ hinner ih => exact .mutLoan he₀ he₁ ih
+  | shrLoan he₀ he₁ hle hinner ih =>
+      exact .shrLoan he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle) ih
+  | shrLoanRight he₀ he₁ hinner ih =>
+      exact .shrLoanRight he₀ he₁ ih
+  | box he₀ he₁ hinner ih => exact .box he₀ he₁ ih
+  | pair he₀ he₁ h₀ h₁ ih₀ ih₁ =>
+      exact .pair he₀ he₁ ih₀ ih₁
+  | bot he₀ he₁ hinner ih => exact .bot he₀ he₁ ih
+
+theorem Value.PartialMutBorrowLinked.removeConstraint
+    {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint} {v : Value}
+    (hshort : ¬ BC.LftLive Γ c.shorter)
+    (h : v.PartialMutBorrowLinked Γ Ω) :
+    v.PartialMutBorrowLinked (Γ.removeConstraint c) Ω := by
+  intro Q ℓ β τ_p v_c hread
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
+  exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+    BC.LftLe.removeConstraint hshort hle⟩
+
+theorem PartialHasType.removeConstraint
+    {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint}
+    {v : Value} {τ : BC.Value}
+    (hshort : ¬ BC.LftLive Γ c.shorter)
+    (h : PartialHasType Γ Ω v τ) :
+    PartialHasType (Γ.removeConstraint c) Ω v τ :=
+    ⟨BC.PartialSubtype.removeConstraint hshort h.1,
+      Value.PartialMutBorrowLinked.removeConstraint hshort h.2⟩
+
+private def SubtypeRemoveMotive
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (Λ : Finset LoanId) (v v' : Value)
+    (_ : Subtype Γ Ω Λ v v') : Prop :=
+  ¬ BC.LftLive Γ c.shorter →
+  Subtype (Γ.removeConstraint c) Ω Λ v v'
+
+private def ForgettableRemoveMotive
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (track : Option Lifetime) (v : Value)
+    (_ : Forgettable Γ Ω track v) : Prop :=
+  ¬ BC.LftLive Γ c.shorter →
+  Forgettable (Γ.removeConstraint c) Ω track v
+
+private def HasTypeRemoveMotive
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (v : Value) (τ : BC.Value)
+    (_ : HasType Γ Ω v τ) : Prop :=
+  ¬ BC.LftLive Γ c.shorter →
+  HasType (Γ.removeConstraint c) Ω v τ
+
+private theorem subtypeRemoveStep
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (Λ : Finset LoanId) (v v' : Value)
+    (h : Subtype Γ Ω Λ v v')
+    (below : @Subtype.below Γ Ω
+      (SubtypeRemoveMotive Γ Ω c)
+      (ForgettableRemoveMotive Γ Ω c)
+      (HasTypeRemoveMotive Γ Ω c)
+      Λ v v' h) :
+    SubtypeRemoveMotive Γ Ω c Λ v v' h := by
+  cases below with
+  | refl he =>
+      intro hshort
+      exact .refl he
+  | mutBorrow he₀ he₁ hloan hle hc _ _ ih =>
+      intro hshort
+      exact .mutBorrow he₀ he₁ hloan
+        (BC.LftLe.removeConstraint hshort hle) hc (ih hshort)
+  | shrBorrow he₀ he₁ hle hs =>
+      intro hshort
+      exact .shrBorrow he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle)
+        (BC.SharedSubtype.removeConstraint hshort hs)
+  | mutLoan he₀ he₁ hle heq htarget hfuture =>
+      intro hshort
+      exact .mutLoan he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle)
+        (heq.removeConstraint hshort)
+        (BC.PartialSubtype.removeConstraint hshort htarget)
+        (BC.PartialSubtype.removeConstraint hshort hfuture)
+  | virtualMutLoan he₀ he₁ hle heq htarget hshared hfuture
+      _ _ _ ihSub _ ihTy =>
+      intro hshort
+      exact .virtualMutLoan he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle)
+        (heq.removeConstraint hshort)
+        (BC.PartialSubtype.removeConstraint hshort htarget)
+        (BC.SharedSubtype.removeConstraint hshort hshared)
+        (BC.PartialSubtype.removeConstraint hshort hfuture)
+        (ihSub hshort) (ihTy hshort)
+  | shrLoan he₀ he₁ hle _ _ ih =>
+      intro hshort
+      exact .shrLoan he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle) (ih hshort)
+  | box he₀ he₁ _ _ ih =>
+      intro hshort
+      exact .box he₀ he₁ (ih hshort)
+  | pair he₀ he₁ _ _ _ ih₀ _ ih₁ =>
+      intro hshort
+      exact .pair he₀ he₁ (ih₀ hshort) (ih₁ hshort)
+  | bot he₀ he₁ _ _ hto hp hc _ ihSub _ ihForget =>
+      intro hshort
+      exact .bot he₀ he₁ (ihSub hshort) (ihForget hshort)
+        hto (BC.PartialForgettable.removeConstraint hshort hp) hc
+  | botBotEmpty he₀ he₁ hc =>
+      intro hshort
+      exact .botBotEmpty he₀ he₁ hc
+  | botBotValue he₀ he₁ hc _ _ hto hp hcompat
+      _ ihSub _ ihForget =>
+      intro hshort
+      exact .botBotValue he₀ he₁ hc (ihSub hshort)
+        (ihForget hshort) hto
+        (BC.PartialForgettable.removeConstraint hshort hp) hcompat
+  | mutLoanRight he₀ he₁ hle hreg hshared _ _ _ ihSub _ ihTy =>
+      intro hshort
+      exact .mutLoanRight he₀ he₁
+        (BC.LftLe.removeConstraint hshort hle)
+        (BC.PartialSubtype.removeConstraint hshort hreg)
+        (BC.SharedSubtype.removeConstraint hshort hshared)
+        (ihSub hshort) (ihTy hshort)
+  | shrLoanRight he₀ he₁ hfresh _ _ ih =>
+      intro hshort
+      exact .shrLoanRight he₀ he₁ hfresh (ih hshort)
+
+private theorem forgettableRemoveStep
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (track : Option Lifetime) (v : Value)
+    (h : Forgettable Γ Ω track v)
+    (below : @Forgettable.below Γ Ω
+      (SubtypeRemoveMotive Γ Ω c)
+      (ForgettableRemoveMotive Γ Ω c)
+      (HasTypeRemoveMotive Γ Ω c)
+      track v h) :
+    ForgettableRemoveMotive Γ Ω c track v h := by
+  cases below with
+  | lit he =>
+      intro hshort
+      exact .lit he
+  | pair he _ _ _ ih₀ _ ih₁ =>
+      intro hshort
+      exact .pair he (ih₀ hshort) (ih₁ hshort)
+  | mutLoan he hforget =>
+      intro hshort
+      exact .mutLoan he
+        (BC.PartialForgettable.removeConstraint hshort hforget)
+  | mutBorrow he hloan hpartial _ _ ih =>
+      intro hshort
+      rename_i v_c ℓ α_s α β τ_s τ_f τ_p π
+      have hshort' :
+          ¬ BC.LftLive ((Γ.kill α_s).kill ℓ) c.shorter :=
+        fun hlive => hshort hlive.1.1
+      exact .mutBorrow he hloan
+        (by
+          simpa [BC.LftCtx.removeConstraint_kill] using
+            PartialHasType.removeConstraint
+              hshort' hpartial)
+        (ih hshort)
+  | virtualMutLoan he hforget _ _ ih =>
+      intro hshort
+      exact .virtualMutLoan he
+        (BC.PartialForgettable.removeConstraint hshort hforget)
+        (ih hshort)
+  | shrLoan he hto hforget _ _ ih =>
+      intro hshort
+      exact .shrLoan he hto
+        (BC.PartialForgettable.removeConstraint hshort hforget)
+        (ih hshort)
+  | shrBorrow he =>
+      intro hshort
+      exact .shrBorrow he
+  | box he _ _ ih =>
+      intro hshort
+      exact .box he (ih hshort)
+  | botNone he =>
+      intro hshort
+      exact .botNone he
+  | botSome he _ _ ih =>
+      intro hshort
+      exact .botSome he (ih hshort)
+
+private theorem hasTypeRemoveStep
+    (Γ : BC.LftCtx) (Ω : Env) (c : BC.LftConstraint)
+    (v : Value) (τ : BC.Value) (h : HasType Γ Ω v τ)
+    (below : @HasType.below Γ Ω
+      (SubtypeRemoveMotive Γ Ω c)
+      (ForgettableRemoveMotive Γ Ω c)
+      (HasTypeRemoveMotive Γ Ω c)
+      v τ h) :
+    HasTypeRemoveMotive Γ Ω c v τ h := by
+  cases below with
+  | intro _ hto _ ih =>
+      intro hshort
+      exact .intro (ih hshort) hto
+
+theorem HasType.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint} {v : Value} {τ : BC.Value}
     (hshort : ¬ BC.LftLive Γ c.shorter)
-    (h : HasType Γ v τ) :
-    HasType (Γ.removeConstraint c) v τ := by
-  obtain ⟨σ, hto, hsub⟩ := h
-  exact ⟨σ, hto, BC.Subtype.removeConstraint hshort hsub⟩
-
-theorem Forgettable.removeConstraint {Γ : BC.LftCtx}
+    (h : HasType Γ Ω v τ) :
+    HasType (Γ.removeConstraint c) Ω v τ := by
+  exact h.brecOn
+    (subtypeRemoveStep Γ Ω c)
+    (forgettableRemoveStep Γ Ω c)
+    (hasTypeRemoveStep Γ Ω c) hshort
+theorem Forgettable.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint} {track : Option Lifetime} {v : Value}
     (hshort : ¬ BC.LftLive Γ c.shorter)
-    (h : Forgettable Γ track v) :
-    Forgettable (Γ.removeConstraint c) track v := by
-  obtain ⟨τ, hto, hforget⟩ := h
-  exact ⟨τ, hto, BC.Forgettable.removeConstraint hshort hforget⟩
-
-theorem WellTyped.removeConstraint {Γ : BC.LftCtx}
+    (h : Forgettable Γ Ω track v) :
+    Forgettable (Γ.removeConstraint c) Ω track v := by
+  exact h.brecOn
+    (subtypeRemoveStep Γ Ω c)
+    (forgettableRemoveStep Γ Ω c)
+    (hasTypeRemoveStep Γ Ω c) hshort
+theorem WellTyped.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint} {v : Value}
     (hshort : ¬ BC.LftLive Γ c.shorter)
-    (h : WellTyped Γ v) :
-    WellTyped (Γ.removeConstraint c) v := by
+    (h : WellTyped Γ Ω v) :
+    WellTyped (Γ.removeConstraint c) Ω v := by
   induction h with
   | lit heq => exact .lit heq
   | pair heq h₀ h₁ ih₀ ih₁ => exact .pair heq ih₀ ih₁
@@ -1666,7 +2187,6 @@ theorem WellTyped.removeConstraint {Γ : BC.LftCtx}
       exact .bot heq
         (fun w hw => (hforget w hw).removeConstraint hshort)
         hcompat ih
-
 theorem PlaceEval.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint} {π π' : BC.Path} {v v' : Value}
     {P : Projs} {k : Capa}

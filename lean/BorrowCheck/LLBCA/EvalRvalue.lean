@@ -129,7 +129,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       op = .copy p →
       Place Γ Ω p .immut v π →
       Copy Γ Ω v v' →
-      Subtype Γ Ω.loanSet v' v_c →
+      Subtype Γ Ω Ω.loanSet v' v_c →
       Ω' = Ω →
       EvalOp Γ Ω op v_c Ω'
   /-- Op-Literal -/
@@ -180,7 +180,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      Subtype Γ Ω.loanSet v_a v_l →
+      Subtype Γ Ω Ω.loanSet v_a v_l →
       SharedSubtypeVT Γ Ω v_l τ_c →
       Value.AllLive Γ v_l →
       BC.Value.AllLive Γ τ_c →

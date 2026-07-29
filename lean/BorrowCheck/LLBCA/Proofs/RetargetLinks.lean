@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.RetargetComplete
-import BorrowCheck.LLBCA.Proofs.Sim.Operand
 
 namespace BorrowCheck.LLBCA
 
@@ -26,8 +25,9 @@ def Value.SharedLoanUnique (v : Value) : Prop :=
     Read v Q' (.shrLoan ℓ α' v'_inner) →
     Q' = Q
 
-theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α_s β : Lifetime}
     {τ'_s τ'_f : BC.Value}
     (hread : Read v' Q (.mutLoan ℓ α_s β τ'_s τ'_f)) :
@@ -35,13 +35,16 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
       Read v Q₀ (.mutLoan ℓ α_s α τ_s τ_f) ∧
       BC.LftLe Γ α β ∧
       EqSharedSubtype Γ τ_s τ'_s ∧
-      BC.Subtype Γ τ_f τ'_f := by
-  induction hsub generalizing Q α_s β τ'_s τ'_f with
+      BC.PartialSubtype Γ τ_f τ'_f := by
+  revert Q α_s β τ'_s τ'_f
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q α_s β τ'_s τ'_f hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, β, τ'_s, τ'_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+        EqSharedSubtype.refl rfl, BC.PartialSubtype.refl rfl⟩
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefMutBorrow _ _ hr =>
@@ -63,7 +66,8 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           subst_vars
           exact ⟨[], _, _, _, Read.base rfl rfl, hle, heq, hfuture⟩
       | _ => simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -73,7 +77,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ_s0, τ_f0,
             Read.virtualMutLoan rfl rfl hr₀, hle₀, heq₀, hfuture₀⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -83,7 +87,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ_s0, τ_f0,
             Read.shrLoan rfl rfl hr₀, hle₀, heq₀, hfuture₀⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -93,7 +97,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q₀, α₀, τ_s0, τ_f0,
             Read.derefBox rfl rfl hr₀, hle₀, heq₀, hfuture₀⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -109,7 +113,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.snd :: Q₀, α₀, τ_s0, τ_f0,
             Read.fieldSnd rfl rfl hr₀, hle₀, heq₀, hfuture₀⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -119,7 +123,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -129,14 +133,14 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q₀, α₀, τ_s0, τ_f0,
             Read.bot rfl rfl hr₀, hle₀, heq₀, hfuture₀⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
           simp_all
           exact ih hr
       | _ => simp_all
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -144,21 +148,25 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ih hr
       | _ => simp_all
 
-theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
     {τ'_p : BC.Value} {v'_c : Value}
     (hread : Read v' Q (.mutBorrow ℓ β τ'_p v'_c)) :
     ∃ Q₀ α τ_p v_c,
       Read v Q₀ (.mutBorrow ℓ α τ_p v_c) ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
-      Subtype Γ Λ v_c v'_c := by
-  induction hsub generalizing Q β τ'_p v'_c with
+      BC.LftGe Γ α β ∧ BC.Compat τ_p τ'_p ∧
+      Subtype Γ Ω Λ v_c v'_c := by
+  revert Q β τ'_p v'_c
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q β τ'_p v'_c hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, β, τ'_p, v'_c, hread, BC.LftLe.refl rfl,
-        BC.Subtype.refl rfl, Subtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+        BC.Compat.refl, Subtype.refl rfl⟩
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | base hQ he =>
@@ -175,10 +183,11 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
   | shrBorrow hv hv' hle hss =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | mutLoan hv hv' hle hs =>
+  | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -187,7 +196,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ₀, v₀,
             Read.virtualMutLoan rfl rfl hr₀, hle₀, hp₀, hs₀⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -196,7 +205,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ₀, v₀,
             Read.shrLoan rfl rfl hr₀, hle₀, hp₀, hs₀⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -205,7 +214,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q₀, α₀, τ₀, v₀,
             Read.derefBox rfl rfl hr₀, hle₀, hp₀, hs₀⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -220,7 +229,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
             Read.fieldSnd rfl rfl hr₀, hle₀, hp₀,
             hs₀.anti Finset.subset_union_left⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -230,7 +239,7 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -239,14 +248,14 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q₀, α₀, τ₀, v₀,
             Read.bot rfl rfl hr₀, hle₀, hp₀, hs₀⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
           simp_all
           exact ih hr
       | _ => simp_all
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -256,8 +265,9 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
             hs₀.anti (Finset.subset_insert _ _)⟩
       | _ => simp_all
 
-theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α_s α : Lifetime}
     {τ_s τ_f : BC.Value}
     (hread : Read v Q (.mutLoan ℓ α_s α τ_s τ_f)) :
@@ -265,13 +275,16 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
       Read v' Q' (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       BC.LftLe Γ α β ∧
       EqSharedSubtype Γ τ_s τ'_s ∧
-      BC.Subtype Γ τ_f τ'_f := by
-  induction hsub generalizing Q α_s α τ_s τ_f with
+      BC.PartialSubtype Γ τ_f τ'_f := by
+  revert Q α_s α τ_s τ_f
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q α_s α τ_s τ_f hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ_s, τ_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+        EqSharedSubtype.refl rfl, BC.PartialSubtype.refl rfl⟩
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefMutBorrow _ _ hr =>
@@ -292,7 +305,8 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           subst_vars
           exact ⟨[], _, _, _, Read.base rfl rfl, hle, heq, hfuture⟩
       | _ => simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -301,7 +315,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', τ'_s, τ'_f,
             Read.virtualMutLoan rfl rfl hr', hle', heq', hfuture'⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -310,7 +324,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', τ'_s, τ'_f,
             Read.shrLoan rfl rfl hr', hle', heq', hfuture'⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -319,7 +333,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q', β', τ'_s, τ'_f,
             Read.derefBox rfl rfl hr', hle', heq', hfuture'⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -333,7 +347,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.snd :: Q', β', τ'_s, τ'_f,
             Read.fieldSnd rfl rfl hr', hle', heq', hfuture'⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ'_s, τ'_f, hr', hle', heq', hfuture'⟩ := ih hread
       exact ⟨.bot :: Q', β', τ'_s, τ'_f, Read.bot rfl rfl hr',
@@ -341,7 +355,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -350,32 +364,36 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q', β', τ'_s, τ'_f,
             Read.bot rfl rfl hr', hle', heq', hfuture'⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ'_s, τ'_f, hr', hle', heq', hfuture'⟩ := ih hread
       exact ⟨.loan :: Q', β', τ'_s, τ'_f,
         Read.virtualMutLoan rfl rfl hr', hle', heq', hfuture'⟩
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ'_s, τ'_f, hr', hle', heq', hfuture'⟩ := ih hread
       exact ⟨.loan :: Q', β', τ'_s, τ'_f,
         Read.shrLoan rfl rfl hr', hle', heq', hfuture'⟩
 
-theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α : Lifetime}
     {v_inner : Value}
     (hread : Read v Q (.shrLoan ℓ α v_inner)) :
     ∃ Q' β v'_inner,
       Read v' Q' (.shrLoan ℓ β v'_inner) ∧
       BC.LftLe Γ α β ∧
-      ∃ Λ', Subtype Γ Λ' v_inner v'_inner := by
-  induction hsub generalizing Q α v_inner with
+      ∃ Λ', Subtype Γ Ω Λ' v_inner v'_inner := by
+  revert Q α v_inner
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q α v_inner hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, α, v_inner, hread, BC.LftLe.refl rfl,
         Λ, Subtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefMutBorrow _ _ hr =>
@@ -390,7 +408,8 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -399,7 +418,7 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', u',
             Read.virtualMutLoan rfl rfl hr', hle', Λ', hs'⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | base hQ he =>
@@ -413,7 +432,7 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', u',
             Read.shrLoan rfl rfl hr', hle', Λ', hs'⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -422,7 +441,7 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q', β', u',
             Read.derefBox rfl rfl hr', hle', Λ', hs'⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -436,7 +455,7 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.snd :: Q', β', u',
             Read.fieldSnd rfl rfl hr', hle', Λ', hs'⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
       exact ⟨.bot :: Q', β', u',
@@ -444,7 +463,7 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -453,32 +472,36 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q', β', u',
             Read.bot rfl rfl hr', hle', Λ', hs'⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
       exact ⟨.loan :: Q', β', u',
         Read.virtualMutLoan rfl rfl hr', hle', Λ', hs'⟩
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       obtain ⟨Q', β', u', hr', hle', Λ', hs'⟩ := ih hread
       exact ⟨.loan :: Q', β', u',
         Read.shrLoan rfl rfl hr', hle', Λ', hs'⟩
 
-theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α : Lifetime}
     {τ_p : BC.Value} {v_c : Value}
     (hread : Read v Q (.mutBorrow ℓ α τ_p v_c)) :
     ∃ Q' β τ'_p v'_c,
       Read v' Q' (.mutBorrow ℓ β τ'_p v'_c) ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
-      ∃ Λ' : Finset LoanId, Subtype Γ Λ' v_c v'_c := by
-  induction hsub generalizing Q α τ_p v_c with
+      BC.LftGe Γ α β ∧ BC.Compat τ_p τ'_p ∧
+      ∃ Λ' : Finset LoanId, Subtype Γ Ω Λ' v_c v'_c := by
+  revert Q α τ_p v_c
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q α τ_p v_c hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ_p, v_c, hread, BC.LftLe.refl rfl,
-        BC.Subtype.refl rfl, Λ, Subtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+        BC.Compat.refl, Λ, Subtype.refl rfl⟩
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | base hQ he =>
@@ -495,10 +518,11 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | shrBorrow hv hv' hle hss =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | mutLoan hv hv' hle hs =>
+  | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -507,7 +531,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', τ', v',
             Read.virtualMutLoan rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -516,7 +540,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q', β', τ', v',
             Read.shrLoan rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -525,7 +549,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q', β', τ', v',
             Read.derefBox rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -539,7 +563,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.snd :: Q', β', τ', v',
             Read.fieldSnd rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ', v', hr', hle', hp', Λ', hs'⟩ := ih hread
       exact ⟨.bot :: Q', β', τ', v',
@@ -547,7 +571,7 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -556,28 +580,31 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q', β', τ', v',
             Read.bot rfl rfl hr', hle', hp', Λ', hs'⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ', v', hr', hle', hp', Λ', hs'⟩ := ih hread
       exact ⟨.loan :: Q', β', τ', v',
         Read.virtualMutLoan rfl rfl hr', hle', hp', Λ', hs'⟩
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       obtain ⟨Q', β', τ', v', hr', hle', hp', Λ', hs'⟩ := ih hread
       exact ⟨.loan :: Q', β', τ', v',
         Read.shrLoan rfl rfl hr', hle', hp', Λ', hs'⟩
 
 set_option maxHeartbeats 1000000 in
-theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutLoanUnique {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     (huniq : v.MutLoanUnique) :
     v'.MutLoanUnique := by
-  induction hsub with
+  revert huniq
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below huniq
+  cases below with
   | refl hv =>
       subst hv
       exact huniq
-  | @mutBorrow Λ₀ v₀ v₁ k α β τ_p τ'_p v_c v'_c
-      hv hv' hle hp hcur ih =>
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -599,7 +626,8 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr <;> cases hr' <;> simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -613,7 +641,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                   (Read.virtualMutLoan rfl rfl h₁))).2) hr hr'
           | _ => simp_all
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -627,7 +655,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                   (Read.shrLoan rfl rfl h₁))).2) hr hr'
           | _ => simp_all
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -641,40 +669,54 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                   (Read.derefBox rfl rfl h₁))).2) hr hr'
           | _ => simp_all
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
-      | fieldFst _ _ hr =>
+      | fieldFst hpair _ hr =>
+          injection hpair with e₁ e₂
+          subst e₁; subst e₂
           cases hr' with
-          | fieldFst _ _ hr' =>
+          | fieldFst hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               simp_all
               exact ih₁ (fun h₀ h₁ =>
                 (List.cons.inj (huniq
                   (Read.fieldFst rfl rfl h₀)
                   (Read.fieldFst rfl rfl h₁))).2) hr hr'
-          | fieldSnd _ _ hr' =>
-              simp_all
+          | fieldSnd hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               obtain ⟨Q₀, δ, ρ_s, ρ_f, hr₀, hle, heq, hs⟩ :=
-                h₁.mutLoanOrigin hr
+                h₁.mutLoanOrigin (α_s := α_s) (β := γ)
+                  (τ'_s := τ_s) (τ'_f := τ_f) hr
               obtain ⟨Q₁, δ', ρ'_s, ρ'_f, hr₁, hle', heq', hs'⟩ :=
-                h₂.mutLoanOrigin hr'
+                h₂.mutLoanOrigin (α_s := α'_s) (β := γ')
+                  (τ'_s := τ'_s) (τ'_f := τ'_f) hr'
               exact absurd (huniq
                 (Read.fieldFst rfl rfl hr₀)
                 (Read.fieldSnd rfl rfl hr₁)) (by simp)
           | _ => simp_all
-      | fieldSnd _ _ hr =>
+      | fieldSnd hpair _ hr =>
+          injection hpair with e₁ e₂
+          subst e₁; subst e₂
           cases hr' with
-          | fieldFst _ _ hr' =>
-              simp_all
+          | fieldFst hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               obtain ⟨Q₀, δ, ρ_s, ρ_f, hr₀, hle, heq, hs⟩ :=
-                h₂.mutLoanOrigin hr
+                h₂.mutLoanOrigin (α_s := α_s) (β := γ)
+                  (τ'_s := τ_s) (τ'_f := τ_f) hr
               obtain ⟨Q₁, δ', ρ'_s, ρ'_f, hr₁, hle', heq', hs'⟩ :=
-                h₁.mutLoanOrigin hr'
+                h₁.mutLoanOrigin (α_s := α'_s) (β := γ')
+                  (τ'_s := τ'_s) (τ'_f := τ'_f) hr'
               exact absurd (huniq
                 (Read.fieldSnd rfl rfl hr₀)
                 (Read.fieldFst rfl rfl hr₁)) (by simp)
-          | fieldSnd _ _ hr' =>
+          | fieldSnd hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               simp_all
               exact ih₂ (fun h₀ h₁ =>
                 (List.cons.inj (huniq
@@ -682,7 +724,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                   (Read.fieldSnd rfl rfl h₁))).2) hr hr'
           | _ => simp_all
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -697,7 +739,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr
       cases hr <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -711,7 +753,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                   (Read.bot rfl rfl h₁))).2) hr hr'
           | _ => simp_all
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -722,7 +764,7 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
               exact ih hr hr'
           | _ => simp_all
       | _ => simp_all
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
       cases hr with
@@ -774,16 +816,20 @@ theorem Read.emptyBot_ne_shrLoan {Q : BC.PathElems} {k : LoanId}
   | fieldSnd hv hP hr => simp_all
 
 set_option maxHeartbeats 1000000 in
-theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime} {v_inner : Value}
     (hread : Read v' Q (.shrLoan ℓ β v_inner)) :
     (∃ Q₀ α v₀, Read v Q₀ (.shrLoan ℓ α v₀)) ∨ ℓ ∉ Λ := by
-  induction hsub generalizing Q β v_inner with
+  revert Q β v_inner
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q β v_inner hread
+  cases below with
   | refl hv =>
       subst hv
       exact Or.inl ⟨Q, β, v_inner, hread⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefMutBorrow _ _ hr =>
@@ -799,7 +845,8 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
   | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       exact (Read.mutLoan_ne_shrLoan hread).elim
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -809,7 +856,7 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
               Read.virtualMutLoan rfl rfl hr₀⟩
           · exact Or.inr hfresh
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | base hQ he =>
@@ -824,7 +871,7 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
               Read.shrLoan rfl rfl hr₀⟩
           · exact Or.inr hfresh
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -834,7 +881,7 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
               Read.derefBox rfl rfl hr₀⟩
           · exact Or.inr hfresh
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -850,7 +897,7 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
               Read.fieldSnd rfl rfl hr₀⟩
           · exact Or.inr hfresh.1
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -860,7 +907,7 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       exact (Read.emptyBot_ne_shrLoan hread).elim
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -870,14 +917,14 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Λ : Finset LoanId}
               Read.bot rfl rfl hr₀⟩
           · exact Or.inr hfresh
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
           simp_all
           exact ih hr
       | _ => simp_all
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | base hQ he =>
@@ -900,16 +947,19 @@ theorem Read.sharedLoan_mem_loanSet {v : Value} {Q : BC.PathElems}
   simpa [Value.loanSet] using hmem
 
 set_option maxHeartbeats 1000000 in
-theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     (huniq : v.SharedLoanUnique) (hvalid : v.loanSet ⊆ Λ) :
     v'.SharedLoanUnique := by
-  induction hsub with
+  revert huniq hvalid
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below huniq hvalid
+  cases below with
   | refl hv =>
       subst hv
       exact huniq
-  | @mutBorrow Λ₀ v₀ v₁ k α β τ_p τ'_p v_c v'_c
-      hv hv' hle hp hcur ih =>
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
@@ -933,11 +983,12 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr
       exact (Read.shrBorrow_ne_shrLoan hr).elim
-  | mutLoan hv hv' hle hs =>
+  | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr
       exact (Read.mutLoan_ne_shrLoan hr).elim
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
@@ -954,15 +1005,19 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
           | _ => simp_all
       | _ => simp_all
   | @shrLoan Λ v v' v_inner v'_inner k α β
-      hv hv' hle hinner ih =>
+      hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
+      have huniqInner : v_inner.SharedLoanUnique := by
+        intro R R' j δ δ' w w' h₀ h₁
+        exact (List.cons.inj (huniq
+          (Read.shrLoan rfl rfl h₀)
+          (Read.shrLoan rfl rfl h₁))).2
       have hvalidInner : v_inner.loanSet ⊆ Λ := by
         intro j hj
         exact hvalid (by
-          simp only [Value.loanSet, Value.loans, List.toFinset_cons,
-            Finset.mem_insert]
-          exact Or.inr hj)
+          rw [Value.loanSet_shrLoan]
+          exact Finset.mem_insert.mpr (Or.inr hj))
       cases hr with
       | base hQ he =>
           subst hQ
@@ -970,8 +1025,11 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
           | base hQ' he' =>
               subst hQ'
               rfl
-          | shrLoan _ _ hr' =>
-              simp_all
+          | shrLoan hwrap _ hr' =>
+              injection hwrap with _ _ ec
+              subst ec
+              injection he with eℓ eγ eu
+              subst eℓ
               rcases hinner.sharedLoanOriginOrFresh hr' with
                 ⟨Q₀, δ, w, hr₀⟩ | hfresh
               · exact absurd
@@ -979,13 +1037,18 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                     (Read.shrLoan rfl rfl hr₀))
                   (by simp)
               · exact absurd
-                  (hvalid (by simp [Value.loanSet])) hfresh
+                  (hvalid (by
+                    rw [Value.loanSet_shrLoan]
+                    simp)) hfresh
           | _ => simp_all
-      | shrLoan _ _ hr =>
+      | shrLoan hwrap hP hr =>
+          injection hwrap with _ _ ec
+          subst ec
           cases hr' with
           | base hQ' he' =>
               subst hQ'
-              simp_all
+              injection he' with eℓ eγ eu
+              subst eℓ
               rcases hinner.sharedLoanOriginOrFresh hr with
                 ⟨Q₀, δ, w, hr₀⟩ | hfresh
               · exact absurd
@@ -993,40 +1056,49 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                     (Read.base rfl rfl))
                   (by simp)
               · exact absurd
-                  (hvalid (by simp [Value.loanSet])) hfresh
-          | shrLoan _ _ hr' =>
-              simp_all
-              exact ih
-                (fun h₀ h₁ =>
-                  (List.cons.inj (huniq
-                    (Read.shrLoan rfl rfl h₀)
-                    (Read.shrLoan rfl rfl h₁))).2)
-                hr hr'
+                  (hvalid (by
+                    rw [Value.loanSet_shrLoan]
+                    simp)) hfresh
+          | shrLoan hwrap' hP' hr' =>
+              injection hwrap' with _ _ ec
+              subst ec
+              have heq := (ih huniqInner hvalidInner) hr hr'
+              rw [hP, hP', heq]
           | _ => simp_all
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | @box Λ v v' v_inner v'_inner hv hv' hinner _ ih =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      have huniqInner : v_inner.SharedLoanUnique := by
+        intro R R' j δ δ' w w' h₀ h₁
+        exact (List.cons.inj (huniq
+          (Read.derefBox rfl rfl h₀)
+          (Read.derefBox rfl rfl h₁))).2
+      have hvalidInner : v_inner.loanSet ⊆ Λ := by
+        simpa [Value.loanSet_box] using hvalid
+      cases hr with
+      | derefBox hbox hP hr =>
+          injection hbox with e
+          subst e
+          cases hr' with
+          | derefBox hbox' hP' hr' =>
+              injection hbox' with e
+              subst e
+              have heq := (ih huniqInner hvalidInner) hr hr'
+              rw [hP, hP', heq]
+          | _ => simp_all
+      | _ => simp_all
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
-      | derefBox _ _ hr =>
+      | fieldFst hpair _ hr =>
+          injection hpair with e₁ e₂
+          subst e₁; subst e₂
           cases hr' with
-          | derefBox _ _ hr' =>
-              simp_all
-              exact ih
-                (fun h₀ h₁ =>
-                  (List.cons.inj (huniq
-                    (Read.derefBox rfl rfl h₀)
-                    (Read.derefBox rfl rfl h₁))).2)
-                hr hr'
-          | _ => simp_all
-      | _ => simp_all
-  | @pair Λ v v' v₁ v₂ v'₁ v'₂ hv hv' h₁ h₂ ih₁ ih₂ =>
-      subst hv; subst hv'
-      intro Q Q' ℓ γ γ' u u' hr hr'
-      cases hr with
-      | fieldFst _ _ hr =>
-          cases hr' with
-          | fieldFst _ _ hr' =>
+          | fieldFst hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               simp_all
               exact ih₁
                 (fun h₀ h₁ =>
@@ -1035,8 +1107,9 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                     (Read.fieldFst rfl rfl h₁))).2)
                 (fun j hj => hvalid (Finset.mem_union_left _ hj))
                 hr hr'
-          | fieldSnd _ _ hr' =>
-              simp_all
+          | fieldSnd hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               rcases h₂.sharedLoanOriginOrFresh hr' with
                 ⟨Q₂, δ₂, w₂, hr₂⟩ | hfresh₂
               · rcases h₁.sharedLoanOriginOrFresh hr with
@@ -1046,18 +1119,23 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                       (Read.fieldSnd rfl rfl hr₂))
                     (by simp)
                 · exact absurd
-                    (hvalid (Finset.mem_union_right _
-                      (Read.sharedLoan_mem_loanSet hr₂)))
+                    (hvalid (by
+                      rw [Value.loanSet_pair]
+                      exact Finset.mem_union_right _
+                        (Read.sharedLoan_mem_loanSet hr₂)))
                     hfresh₁
               · exact absurd
                   (Finset.mem_union_right Λ
                     (Read.sharedLoan_mem_loanSet hr))
                   hfresh₂
           | _ => simp_all
-      | fieldSnd _ _ hr =>
+      | fieldSnd hpair _ hr =>
+          injection hpair with e₁ e₂
+          subst e₁; subst e₂
           cases hr' with
-          | fieldFst _ _ hr' =>
-              simp_all
+          | fieldFst hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               rcases h₂.sharedLoanOriginOrFresh hr with
                 ⟨Q₂, δ₂, w₂, hr₂⟩ | hfresh₂
               · rcases h₁.sharedLoanOriginOrFresh hr' with
@@ -1067,14 +1145,18 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                       (Read.fieldFst rfl rfl hr₁))
                     (by simp)
                 · exact absurd
-                    (hvalid (Finset.mem_union_right _
-                      (Read.sharedLoan_mem_loanSet hr₂)))
+                    (hvalid (by
+                      rw [Value.loanSet_pair]
+                      exact Finset.mem_union_right _
+                        (Read.sharedLoan_mem_loanSet hr₂)))
                     hfresh₁
               · exact absurd
                   (Finset.mem_union_right Λ
                     (Read.sharedLoan_mem_loanSet hr'))
                   hfresh₂
-          | fieldSnd _ _ hr' =>
+          | fieldSnd hpair' _ hr' =>
+              injection hpair' with e₁ e₂
+              subst e₁; subst e₂
               simp_all
               exact ih₂
                 (fun h₀ h₁ =>
@@ -1082,100 +1164,130 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Λ : Finset LoanId}
                     (Read.fieldSnd rfl rfl h₀)
                     (Read.fieldSnd rfl rfl h₁))).2)
                 (fun j hj => Finset.mem_union_left _
-                  (hvalid (Finset.mem_union_right _ hj)))
+                  (hvalid (by
+                    exact Finset.mem_union_right _ hj)))
                 hr hr'
           | _ => simp_all
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
-      | bot _ _ hr =>
+      | bot hbot hP hr =>
+          injection hbot with e _
+          injection e with e
+          subst e
           cases hr' with
-          | bot _ _ hr' =>
-              simp_all
-              exact ih hr hr'
+          | bot hbot' hP' hr' =>
+              injection hbot' with e _
+              injection e with e
+              subst e
+              have heq := (ih huniq hvalid) hr hr'
+              rw [hP, hP', heq]
           | _ => simp_all
       | _ => simp_all
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr
       exact (Read.emptyBot_ne_shrLoan hr).elim
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | @botBotValue Λ v v' v_inner w_inner τ τ_b τ_w
+      hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
+      subst hv; subst hv'
+      intro Q Q' ℓ γ γ' u u' hr hr'
+      have huniqInner : v_inner.SharedLoanUnique := by
+        intro R R' j δ δ' w w' h₀ h₁
+        exact (List.cons.inj (huniq
+          (Read.bot rfl rfl h₀)
+          (Read.bot rfl rfl h₁))).2
+      have hvalidInner : v_inner.loanSet ⊆ Λ := by
+        simpa [Value.loanSet_bot_some] using hvalid
+      cases hr with
+      | bot hbot hP hr =>
+          injection hbot with e _
+          injection e with e
+          subst e
+          cases hr' with
+          | bot hbot' hP' hr' =>
+              injection hbot' with e _
+              injection e with e
+              subst e
+              have heq := (ih huniqInner hvalidInner) hr hr'
+              rw [hP, hP', heq]
+          | _ => simp_all
+      | _ => simp_all
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
-      | bot _ _ hr =>
+      | virtualMutLoan hwrap hP hr =>
+          injection hwrap with _ _ ec _ _
+          subst ec
           cases hr' with
-          | bot _ _ hr' =>
-              simp_all
-              exact ih
-                (fun h₀ h₁ =>
-                  (List.cons.inj (huniq
-                    (Read.bot rfl rfl h₀)
-                    (Read.bot rfl rfl h₁))).2)
-                hr hr'
+          | virtualMutLoan hwrap' hP' hr' =>
+              injection hwrap' with _ _ ec _ _
+              subst ec
+              have heq := (ih huniq hvalid) hr hr'
+              rw [hP, hP', heq]
           | _ => simp_all
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
-      subst hv; subst hv'
-      intro Q Q' ℓ γ γ' u u' hr hr'
-      cases hr with
-      | virtualMutLoan _ _ hr =>
-          cases hr' with
-          | virtualMutLoan _ _ hr' =>
-              simp_all
-              exact ih hr hr'
-          | _ => simp_all
-      | _ => simp_all
-  | @shrLoanRight Λ v v' v_inner v'_inner k α
-      hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr hr'
       cases hr with
       | base hQ he =>
           subst hQ
+          injection he with eℓ eγ eu
+          subst eℓ
           cases hr' with
           | base hQ' he' =>
               subst hQ'
               rfl
-          | shrLoan _ _ hr' =>
-              simp_all
+          | shrLoan hwrap _ hr' =>
+              injection hwrap with _ _ ec
+              subst ec
               rcases hinner.sharedLoanOriginOrFresh hr' with
                 ⟨Q₀, δ, w, hr₀⟩ | hfresh'
               · exact absurd
                   (hvalid (Read.sharedLoan_mem_loanSet hr₀)) hfresh
               · exact absurd (Finset.mem_insert_self _ _) hfresh'
           | _ => simp_all
-      | shrLoan _ _ hr =>
+      | shrLoan hwrap hP hr =>
+          injection hwrap with _ _ ec
+          subst ec
           cases hr' with
           | base hQ' he' =>
               subst hQ'
-              simp_all
+              injection he' with eℓ eγ eu
+              subst eℓ
               rcases hinner.sharedLoanOriginOrFresh hr with
                 ⟨Q₀, δ, w, hr₀⟩ | hfresh'
               · exact absurd
                   (hvalid (Read.sharedLoan_mem_loanSet hr₀)) hfresh
               · exact absurd (Finset.mem_insert_self _ _) hfresh'
-          | shrLoan _ _ hr' =>
-              simp_all
-              exact ih
-                (fun j hj => Finset.mem_insert_of_mem (hvalid hj))
+          | shrLoan hwrap' hP' hr' =>
+              injection hwrap' with _ _ ec
+              subst ec
+              have heq := (ih huniq
+                (fun j hj => Finset.mem_insert_of_mem (hvalid hj)))
                 hr hr'
+              rw [hP, hP', heq]
           | _ => simp_all
       | _ => simp_all
 
 set_option maxHeartbeats 1000000 in
-theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
-   {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Ω : Env}
+   {Λ : Finset LoanId} {v v' : Value}
+   (hsub : Subtype Γ Ω Λ v v')
    (huniq : v.MutBorrowUnique) :
    v'.MutBorrowUnique := by
- induction hsub with
+ revert huniq
+ apply hsub.brecOnly
+ intro Γ Ω Λ v v' hsub below huniq
+ cases below with
  | refl hv =>
      subst hv
      exact huniq
- | @mutBorrow Λ₀ v₀ v₁ k α β τ_p τ'_p v_c v'_c
-     hv hv' hle hp hcur ih =>
+ | mutBorrow hv hv' hloan hle hp hcur _ ih =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1185,22 +1297,31 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
          | base hQ' he' =>
              subst hQ'
              rfl
-         | derefMutBorrow _ _ hr' =>
-             simp_all
+         | derefMutBorrow hmb _ hr' =>
+             injection hmb with _ _ _ ec
+             subst ec
+             injection he with eℓ eγ ep ec'
+             subst eℓ
              obtain ⟨Q₀, δ, ρ_p, d, hr₀, hδ, hp₀, hs₀⟩ :=
-               hcur.mutBorrowOrigin hr'
+               hcur.mutBorrowOrigin (β := γ') (τ'_p := σ'_p)
+                 (v'_c := c') hr'
              have heq := huniq
                (Read.base rfl rfl)
                (Read.derefMutBorrow rfl rfl hr₀)
              exact absurd heq (by simp)
          | _ => simp_all
-     | derefMutBorrow _ _ hr =>
+     | derefMutBorrow hmb _ hr =>
+         injection hmb with _ _ _ ec
+         subst ec
          cases hr' with
          | base hQ' he' =>
              subst hQ'
+             injection he' with eℓ eγ ep ec'
+             subst eℓ
              simp_all
              obtain ⟨Q₀, δ, ρ_p, d, hr₀, hδ, hp₀, hs₀⟩ :=
-               hcur.mutBorrowOrigin hr
+               hcur.mutBorrowOrigin (β := γ) (τ'_p := σ_p)
+                 (v'_c := c) hr
              have heq := huniq
                (Read.derefMutBorrow rfl rfl hr₀)
                (Read.base rfl rfl)
@@ -1221,7 +1342,8 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr
      cases hr <;> simp_all
- | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+ | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+     hinner hty _ ih _ _ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1235,7 +1357,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
                  (Read.virtualMutLoan rfl rfl h₁))).2) hr hr'
          | _ => simp_all
      | _ => simp_all
- | shrLoan hv hv' hle hinner ih =>
+ | shrLoan hv hv' hle hinner _ ih =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1249,7 +1371,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
                  (Read.shrLoan rfl rfl h₁))).2) hr hr'
          | _ => simp_all
      | _ => simp_all
- | box hv hv' hinner ih =>
+ | box hv hv' hinner _ ih =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1263,40 +1385,54 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
                  (Read.derefBox rfl rfl h₁))).2) hr hr'
          | _ => simp_all
      | _ => simp_all
- | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+ | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
-     | fieldFst _ _ hr =>
+     | fieldFst hpair _ hr =>
+         injection hpair with e₁ e₂
+         subst e₁; subst e₂
          cases hr' with
-         | fieldFst _ _ hr' =>
+         | fieldFst hpair' _ hr' =>
+             injection hpair' with e₁ e₂
+             subst e₁; subst e₂
              simp_all
              exact ih₁ (fun h₀ h₁ =>
                (List.cons.inj (huniq
                  (Read.fieldFst rfl rfl h₀)
                  (Read.fieldFst rfl rfl h₁))).2) hr hr'
-         | fieldSnd _ _ hr' =>
-             simp_all
+         | fieldSnd hpair' _ hr' =>
+             injection hpair' with e₁ e₂
+             subst e₁; subst e₂
              obtain ⟨Q₀, δ, ρ_p, d, hr₀, hδ, hp₀, hs₀⟩ :=
-               h₁.mutBorrowOrigin hr
+               h₁.mutBorrowOrigin (β := γ) (τ'_p := σ_p)
+                 (v'_c := c) hr
              obtain ⟨Q₁, δ', ρ'_p, d', hr₁, hδ', hp₁, hs₁⟩ :=
-               h₂.mutBorrowOrigin hr'
+               h₂.mutBorrowOrigin (β := γ') (τ'_p := σ'_p)
+                 (v'_c := c') hr'
              exact absurd (huniq
                (Read.fieldFst rfl rfl hr₀)
                (Read.fieldSnd rfl rfl hr₁)) (by simp)
          | _ => simp_all
-     | fieldSnd _ _ hr =>
+     | fieldSnd hpair _ hr =>
+         injection hpair with e₁ e₂
+         subst e₁; subst e₂
          cases hr' with
-         | fieldFst _ _ hr' =>
-             simp_all
+         | fieldFst hpair' _ hr' =>
+             injection hpair' with e₁ e₂
+             subst e₁; subst e₂
              obtain ⟨Q₀, δ, ρ_p, d, hr₀, hδ, hp₀, hs₀⟩ :=
-               h₂.mutBorrowOrigin hr
+               h₂.mutBorrowOrigin (β := γ) (τ'_p := σ_p)
+                 (v'_c := c) hr
              obtain ⟨Q₁, δ', ρ'_p, d', hr₁, hδ', hp₁, hs₁⟩ :=
-               h₁.mutBorrowOrigin hr'
+               h₁.mutBorrowOrigin (β := γ') (τ'_p := σ'_p)
+                 (v'_c := c') hr'
              exact absurd (huniq
                (Read.fieldSnd rfl rfl hr₀)
                (Read.fieldFst rfl rfl hr₁)) (by simp)
-         | fieldSnd _ _ hr' =>
+         | fieldSnd hpair' _ hr' =>
+             injection hpair' with e₁ e₂
+             subst e₁; subst e₂
              simp_all
              exact ih₂ (fun h₀ h₁ =>
                (List.cons.inj (huniq
@@ -1304,7 +1440,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
                  (Read.fieldSnd rfl rfl h₁))).2) hr hr'
          | _ => simp_all
      | _ => simp_all
- | bot hv hv' hinner _ _ _ ih =>
+ | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1319,7 +1455,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr
      cases hr <;> simp_all
- | botBotValue hv hv' hc hinner _ _ _ ih =>
+ | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1333,7 +1469,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
                  (Read.bot rfl rfl h₁))).2) hr hr'
          | _ => simp_all
      | _ => simp_all
- | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+ | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1344,7 +1480,7 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
              exact ih hr hr'
          | _ => simp_all
      | _ => simp_all
- | shrLoanRight hv hv' hfresh hinner ih =>
+ | shrLoanRight hv hv' hfresh hinner _ ih =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
      cases hr with
@@ -1356,19 +1492,23 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Λ : Finset LoanId}
          | _ => simp_all
      | _ => simp_all
 
-theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v')
+theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value}
     (hread : Read v' Q (.shrBorrow ℓ P α τ)) :
     ∃ Q₀ α₀ τ₀,
       Read v Q₀ (.shrBorrow ℓ P α₀ τ₀) ∧
       BC.LftLe Γ α α₀ ∧
       BC.SharedSubtype Γ τ₀ τ := by
-  induction hsub generalizing Q α τ with
+  revert Q α τ
+  apply hsub.brecOnly
+  intro Γ Ω Λ v v' hsub below Q α τ hread
+  cases below with
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ, hread, BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
-  | mutBorrow hv hv' hle hp hcur ih =>
+  | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefMutBorrow _ _ hr =>
@@ -1386,10 +1526,11 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           subst eℓ; subst eP; subst eα; subst eτ
           exact ⟨[], _, _, Read.base rfl rfl, hle, hss⟩
       | _ => simp_all
-  | mutLoan hv hv' hle hs =>
+  | mutLoan hv hv' hle heq htarget hfuture =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | virtualMutLoan hv hv' hle heq htarget hshared hfuture hinner hty ih =>
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
@@ -1398,7 +1539,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ₀,
             Read.virtualMutLoan rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
-  | shrLoan hv hv' hle hinner ih =>
+  | shrLoan hv hv' hle hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -1407,7 +1548,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.loan :: Q₀, α₀, τ₀,
             Read.shrLoan rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
-  | box hv hv' hinner ih =>
+  | box hv hv' hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | derefBox _ _ hr =>
@@ -1416,7 +1557,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.deref :: Q₀, α₀, τ₀,
             Read.derefBox rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
-  | pair hv hv' h₁ h₂ ih₁ ih₂ =>
+  | pair hv hv' h₁ h₂ _ ih₁ _ ih₂ =>
       subst hv; subst hv'
       cases hread with
       | fieldFst _ _ hr =>
@@ -1430,7 +1571,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.snd :: Q₀, α₀, τ₀,
             Read.fieldSnd rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
-  | bot hv hv' hinner _ _ _ ih =>
+  | bot hv hv' hinner hforget hto hp hc _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -1441,7 +1582,7 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotValue hv hv' hc hinner _ _ _ ih =>
+  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | bot _ _ hr =>
@@ -1450,14 +1591,14 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ⟨.bot :: Q₀, α₀, τ₀,
             Read.bot rfl rfl hr₀, hle₀, hss₀⟩
       | _ => simp_all
-  | mutLoanRight hv hv' hle hreg hshared hinner hty ih =>
+  | mutLoanRight hv hv' hle hreg hshared hinner hty _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
       | virtualMutLoan _ _ hr =>
           simp_all
           exact ih hr
       | _ => simp_all
-  | shrLoanRight hv hv' hfresh hinner ih =>
+  | shrLoanRight hv hv' hfresh hinner _ ih =>
       subst hv; subst hv'
       cases hread with
       | shrLoan _ _ hr =>
@@ -1465,9 +1606,9 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Λ : Finset LoanId}
           exact ih hr
       | _ => simp_all
 
-theorem Subtype.sharedBorrowLinked {Γ : LftCtx} {Λ : Finset LoanId}
-    {Ω : Env} {v v' : Value}
-    (hsub : Subtype Γ Λ v v')
+theorem Subtype.sharedBorrowLinked {Γ : LftCtx} {Ω : Env}
+    {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Ω Λ v v')
     (hlinked : v.SharedBorrowLinked Γ Ω) :
     v'.SharedBorrowLinked Γ Ω := by
   intro Q ℓ P α τ hread
@@ -1487,60 +1628,5 @@ theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
   obtain ⟨π_l, π', β, v_l, v_a, hEl, hdisj, hle, hpe, hrel⟩ :=
     hwf.sbToSl (hread.append hr)
   exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel.1⟩
-
-/-- Retarget to the shared type while retaining its shared view; after killing `α`, the same
-    witness has the future type. -/
-theorem retargetFutureShared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
-    {v : Value} {α : Lifetime} {τ_p τ_s τ_f : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hlink : Env.VmlLinked Γ Ω)
-    (hvml : Env.VmlTyped Γ Ω)
-    (hread : EnvRead Ω ρ v) (_hal_f : BC.Value.AllLive Γ τ_f)
-    (hty : HasType Γ v τ_p)
-    (hps : BC.Subtype Γ τ_p τ_s)
-    (hreg : BC.Subtype (Γ.kill α) τ_s τ_f)
-    (_hshared : BC.SharedSubtype (Γ.kill α) τ_s τ_f) :
-    ∃ v' : Value,
-      Subtype Γ Ω.loanSet v v' ∧
-      HasType (Γ.kill α) v' τ_f ∧
-      SharedSubtypeVT (Γ.kill α) Ω v' τ_s := by
-  obtain ⟨τ_v, hto, hvp⟩ := hty
-  have hv_s : BC.Subtype Γ τ_v τ_s := BC.Subtype.trans hvp hps
-  have hal_v : Value.AllLive Γ v := hwf.allLive_read hread
-  have hwt_v : WellTyped Γ v := hwf.wellTyped_of_envRead hread
-  have hlink_v : v.VmlLinked Γ := by
-    intro P α_s β w σ_s σ_f hr
-    exact hlink (hread.append hr)
-  have hvml_v : v.VmlTyped Γ := Env.VmlTyped.value_of_envRead hvml hread
-  have hmut_v : v.MutLoanLinked Γ := hwf.mutLoanLinked_of_envRead hread
-  have hborrow_v : v.MutBorrowLinked Γ Ω :=
-    hwf.mutBorrowLinked_of_envRead hread
-  obtain ⟨τ_m, heq, hreg_m, hshared_m, hal_m, hfields_m⟩ :=
-    factorSharedSubtype hwf.lftWf.2 hv_s
-  have hτ_m : BCValueFieldsLive Γ τ_m :=
-    hfields_m (hto.fieldsLive hal_v.fieldsLive)
-  obtain ⟨v', hsub, hto_m, hfields', hwt_s, hlink_s, hvml_s,
-      hmut_s⟩ :=
-    BC.Subtype.retargetValueCore hwf.lftWf
-      heq.toSubtype hto hal_v.fieldsLive hwt_v
-      hlink_v hvml_v hmut_v hread.loanSet_subset hτ_m
-  have hctx : BC.Ctx.Le Γ (Γ.kill α) := BC.Ctx.Le.kill_self Γ α
-  have hfuture : HasType (Γ.kill α) v' τ_f :=
-    ⟨τ_m, hto_m,
-      BC.Subtype.trans (hreg_m.mono hctx) hreg⟩
-  have hlinked_v : v.SharedBorrowLinked Γ Ω :=
-    hwf.sharedBorrowLinked_of_envRead hread
-  have hlinked_s : v'.SharedBorrowLinked Γ Ω :=
-    hsub.sharedBorrowLinked hlinked_v
-  have hborrow_s : v'.MutBorrowLinked Γ Ω :=
-    hsub.mutBorrowLinked hborrow_v
-  have hshared_s : SharedSubtypeVT (Γ.kill α) Ω v' τ_s :=
-    (hto_m.sharedSubtype_refl (hlinked_s.mono hctx)
-      (hlink_s.mono hctx) (hmut_s.mono hctx)
-      (by
-        intro Q ℓ β τ_p v_c hr
-        obtain ⟨π_l, α_s, γ, τ_s, τ_f, hEl, hle⟩ := hborrow_s hr
-        exact ⟨π_l, α_s, γ, τ_s, τ_f, hEl,
-          hctx.lftLe hle⟩)).trans (hshared_m.mono hctx)
-  exact ⟨v', hsub, hfuture, hshared_s⟩
 
 end BorrowCheck.LLBCA

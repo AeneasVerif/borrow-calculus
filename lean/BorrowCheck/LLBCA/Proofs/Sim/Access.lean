@@ -185,7 +185,8 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormed Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
-    ∃ v π, Place Γ Ω p .noShrDeref v π ∧ HasType Γ v τ ∧ Value.AllLive Γ v ∧
+    ∃ v π, Place Γ Ω p .noShrDeref v π ∧ HasType Γ Ω v τ ∧
+      Value.AllLive Γ v ∧
       PathElem.bot ∉ π.projs := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -195,7 +196,8 @@ theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
-      have hty : HasType Γ v_bind _ := ⟨_, hto, BC.Subtype.refl rfl⟩
+      have hty : HasType Γ Ω v_bind _ :=
+        .intro (.refl rfl) hto
       have hpre : PathElem.bot ∉ (⟨i_l, []⟩ : Path).projs := List.not_mem_nil
       obtain ⟨v, π, hpe, hty', hal', hnoBot⟩ :=
         placeEval_sim_shared hwf hacc (toBC_allLive hal hto) rfl

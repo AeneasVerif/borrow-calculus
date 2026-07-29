@@ -67,7 +67,7 @@ def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
 
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω.loanSet p.2 p'.2)
+    (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω Ω.loanSet p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
@@ -113,8 +113,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ β →
       LftLive Γ α →
       RetargetFixedLft Γ α_s α γ →
-      EndingHasType Γ Alpha v τ_p →
-      Subtype Γ Ω.loanSet v v' →
+      Subtype Γ Ω Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
       EndingHasType (Γ.kill α) Alpha v' τ_f →
       EnvWrite Ω π_l (.virtualMutLoan γ α v' τ_s τ_f) Ω₁ →
@@ -142,8 +141,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       EnvRead Ω π_b (.mutBorrow ℓ β τ_p v) →
       LftDead Γ β →
       LftDead Γ α →
-      EndingHasType Γ Alpha v τ_p →
-      Subtype Γ Ω.loanSet v v' →
+      Subtype Γ Ω Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
       EndingHasType (Γ.kill α) Alpha v' τ_f →
       ToBC v' τ''_f →
@@ -165,7 +163,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       {v v' : Value} {τ_s τ_f τ''_f τ'_f : BC.Value},
       EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
       LftDead Γ α →
-      Subtype Γ Ω.loanSet v v' →
+      Subtype Γ Ω Ω.loanSet v v' →
       ToBC v' τ''_f →
       BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha τ_f τ'_f →
