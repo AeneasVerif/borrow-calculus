@@ -746,43 +746,99 @@ theorem Value.AllLive.addLive {Γ : BC.LftCtx}
           exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
             (v := w) hal rfl
 
-theorem HasType.addLive {Γ : BC.LftCtx} {Ω : Env}
-    {α : Lifetime}
-    {v : Value} {τ : BC.Value}
-    (hfresh : Γ.fresh α)
-    (halv : Value.AllLive Γ v) (halτ : BC.Value.AllLive Γ τ)
-    (h : HasType Γ Ω v τ) :
-    HasType (Γ.addLive α) Ω v τ := by
-  sorry
-/-
-  obtain ⟨σ, hto, hsub⟩ := h
-  have halσ : BC.Value.AllLive Γ σ := toBC_allLive halv hto
-  exact ⟨σ, hto, BC.Subtype.addLive hfresh
-    (BC.Value.AllLive.not_mem_lifetimes hfresh halσ)
-    (BC.Value.AllLive.not_mem_lifetimes hfresh halτ) hsub⟩
-
--/
 theorem Forgettable.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime}
     {track : Option Lifetime} {v : Value}
-    (hfresh : Γ.fresh α) (hal : Value.AllLive Γ v)
+    (hfresh : Γ.fresh α) (hwf : Env.WellFormed Γ Ω)
+    (hal : Value.AllLive Γ v)
     (h : Forgettable Γ Ω track v) :
     Forgettable (Γ.addLive α) Ω track v := by
-  sorry
-/-
-  obtain ⟨τ, hto, hforget⟩ := h
-  have halτ : BC.Value.AllLive Γ τ := toBC_allLive hal hto
-  exact ⟨τ, hto, BC.Forgettable.addLive hfresh
-    (BC.Value.AllLive.not_mem_lifetimes hfresh halτ) hforget⟩
+  induction hsize : sizeOf v using Nat.strong_induction_on
+      generalizing v track with
+  | h n ih =>
+    cases h with
+    | lit hv => exact .lit hv
+    | pair hv h₀ h₁ =>
+        subst hv
+        exact .pair rfl
+          (ih _ (by simp at hsize ⊢; omega) hal.1 h₀ rfl)
+          (ih _ (by simp at hsize ⊢; omega) hal.2 h₁ rfl)
+    | mutLoan hv hforget =>
+        subst hv
+        have halτ := toBC_allLive hal
+          (ToBC.total (.mutLoan _ _ _ _ _))
+        exact .mutLoan rfl
+          (BC.PartialForgettable.addLive hfresh
+            (BC.Value.AllLive.not_mem_lifetimes hfresh halτ)
+            hforget)
+    | mutBorrow hv hloan hty hinner =>
+        subst hv
+        rename_i v_c ℓ α_s β γ τ_s τ_f τ_p π
+        have hall := hwf.allLive_of_envRead hloan
+        have hαγ : α ≠ γ := fun heq => hfresh.1 (heq ▸ hal.1)
+        have hαβ : α ≠ β := fun heq => hfresh.1 (heq ▸ hall.2.1)
+        have hfresh' : ((Γ.kill γ).kill β).fresh α :=
+          BC.LftCtx.fresh_kill (BC.LftCtx.fresh_kill hfresh)
+        have halc : BC.Value.AllLive Γ v_c.toBC :=
+          toBC_allLive hal.2.2 (ToBC.total v_c)
+        have hpartial :
+            BC.PartialSubtype (((Γ.addLive α).kill γ).kill β)
+              v_c.toBC τ_f := by
+          rw [BC.LftCtx.addLive_kill hαγ,
+            BC.LftCtx.addLive_kill hαβ]
+          exact BC.PartialSubtype.addLive hfresh'
+            (BC.Value.AllLive.not_mem_lifetimes hfresh halc)
+            (BC.Value.AllLive.not_mem_lifetimes hfresh hall.2.2.2)
+            hty.1
+        have hlinked :
+            v_c.PartialMutBorrowLinked
+              (((Γ.addLive α).kill γ).kill β) Ω := by
+          rw [BC.LftCtx.addLive_kill hαγ,
+            BC.LftCtx.addLive_kill hαβ]
+          intro Q k δ τ_q w hread
+          obtain ⟨π_l, δ_s, δ_l, σ_s, σ_f, hloan', hle⟩ :=
+            hty.2 hread
+          have hδLive : BC.LftLive Γ δ :=
+            (Value.AllLive.read hal.2.2 hread).1
+          have hδα : δ ≠ α := fun heq => hfresh.1 (heq ▸ hδLive)
+          exact ⟨π_l, δ_s, δ_l, σ_s, σ_f, hloan',
+            BC.LftLe.addLive_of_ne hfresh' hδα hle⟩
+        exact .mutBorrow rfl hloan ⟨hpartial, hlinked⟩
+          (ih _ (by simp at hsize ⊢; omega) hal.2.2 hinner rfl)
+    | virtualMutLoan hv hforget hinner =>
+        subst hv
+        have halτ := toBC_allLive hal
+          (ToBC.total (.virtualMutLoan _ _ _ _ _))
+        exact .virtualMutLoan rfl
+          (BC.PartialForgettable.addLive hfresh
+            (BC.Value.AllLive.not_mem_lifetimes hfresh halτ)
+            hforget)
+          (ih _ (by simp at hsize ⊢; omega) hal.2.2.1 hinner rfl)
+    | shrLoan hv hto hforget hinner =>
+        subst hv
+        have halτ : BC.Value.AllLive Γ (.shrLoan _ _) :=
+          ⟨hal.1, toBC_allLive hal.2 hto⟩
+        exact .shrLoan rfl hto
+          (BC.PartialForgettable.addLive hfresh
+            (BC.Value.AllLive.not_mem_lifetimes hfresh halτ)
+            hforget)
+          (ih _ (by simp at hsize ⊢; omega) hal.2 hinner rfl)
+    | shrBorrow hv => exact .shrBorrow hv
+    | box hv hinner =>
+        subst hv
+        exact .box rfl
+          (ih _ (by simp at hsize ⊢; omega) hal hinner rfl)
+    | botNone hv => exact .botNone hv
+    | botSome hv hinner =>
+        subst hv
+        exact .botSome rfl
+          (ih _ (by simp at hsize ⊢; omega) hal hinner rfl)
 
--/
 theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime}
-    {v : Value} (hfresh : Γ.fresh α)
+    {v : Value} (hfresh : Γ.fresh α) (hwf : Env.WellFormed Γ Ω)
     (hal : Value.AllLive Γ v) (h : WellTyped Γ Ω v) :
     WellTyped (Γ.addLive α) Ω v := by
-  sorry
-/-
   induction h with
   | lit heq => exact .lit heq
   | pair heq h₀ h₁ ih₀ ih₁ =>
@@ -791,10 +847,9 @@ theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
   | mutLoan heq => exact .mutLoan heq
   | mutBorrow heq hty hc hwt ih =>
       subst_vars
-      obtain ⟨σ, hto, hsub⟩ := hty
       exact .mutBorrow rfl
-        ⟨σ, hto, BC.Subtype.refl rfl⟩
-        (BC.Compat.trans hsub.toCompat hc)
+        (.intro (.refl rfl) (ToBC.total _))
+        (BC.Compat.trans hty.toBCPartial.toCompat hc)
         (ih hal.2.2)
   | virtualMutLoan heq hwt ih =>
       subst_vars
@@ -810,7 +865,7 @@ theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
       subst_vars
       refine .bot rfl ?_ hcompat ?_
       · intro w hw
-        apply Forgettable.addLive hfresh
+        apply Forgettable.addLive hfresh hwf
         · cases inner with
           | none => simp at hw
           | some u =>
@@ -826,8 +881,6 @@ theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
             simp only [Option.mem_def, Option.some.injEq] at hw
             subst w
             exact hal
-
--/
 theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
     (h : BC.LftLe (Γ.addLive α) α β) :
@@ -1452,32 +1505,6 @@ theorem SharedSubtypeVT.addLive {Γ : BC.LftCtx} {Ω : Env}
     (sizeOf v.toBC.shape) v.depth (sizeOf τ + 1) rfl rfl rfl h
     hwf hlink hvml (BC.Ctx.Le.refl Γ) hfresh hfresh hread hτ
 
-theorem HasType.addLive_support {Γ : BC.LftCtx} {Ω : Env}
-    {α : Lifetime}
-    {v : Value} {τ : BC.Value}
-    (hfresh : Γ.fresh α)
-    (hv : α ∉ v.lifetimes) (hτ : α ∉ τ.lifetimes)
-    (h : HasType Γ Ω v τ) :
-    HasType (Γ.addLive α) Ω v τ := by
-  sorry
-/-
-  obtain ⟨σ, hto, hsub⟩ := h
-  exact ⟨σ, hto, BC.Subtype.addLive hfresh
-    (hto.not_mem_lifetimes hv) hτ hsub⟩
-
--/
-theorem Forgettable.addLive_support {Γ : BC.LftCtx} {Ω : Env}
-    {α : Lifetime} {track : Option Lifetime} {v : Value}
-    (hfresh : Γ.fresh α) (hv : α ∉ v.lifetimes)
-    (h : Forgettable Γ Ω track v) :
-    Forgettable (Γ.addLive α) Ω track v := by
-  sorry
-/-
-  obtain ⟨τ, hto, hforget⟩ := h
-  exact ⟨τ, hto, BC.Forgettable.addLive hfresh
-    (hto.not_mem_lifetimes hv) hforget⟩
-
--/
 theorem relatedMutb.addLive {Γ : BC.LftCtx} {α : Lifetime}
     {α_s β γ : Lifetime} {τ_s τ_f τ_p τ_c : BC.Value}
     (hfresh : Γ.fresh α)
@@ -1543,9 +1570,7 @@ theorem Env.AnonDroppable.addLive {Γ : BC.LftCtx} {Ω : Env}
     Env.AnonDroppable (Γ.addLive α) Ω := by
   intro b v hmem hb
   have hal := hwf.allLive (b, v) hmem
-  exact Forgettable.addLive_support hfresh
-    (Value.AllLive.not_mem_lifetimes hfresh hal)
-    (h hmem hb)
+  exact Forgettable.addLive hfresh hwf hal (h hmem hb)
 
 theorem Env.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
@@ -1566,7 +1591,7 @@ theorem Env.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
     sbToSl := ?_
   }
   · intro p hp
-    exact WellTyped.addLive hfresh (h.allLive p hp)
+    exact WellTyped.addLive hfresh h (h.allLive p hp)
       (h.bindingsWt p hp)
   · intro π_l ℓ α_s β τ_s τ_f hloan
     obtain ⟨π_b, γ, τ_p, v_c, τ_c, hborrow, hto,
