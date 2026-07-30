@@ -257,6 +257,73 @@ theorem SharedSubtypeVT.tail_consAnon_loanFree {Γ : LftCtx} {Ω : Env}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
+theorem Value.PartialMutBorrowLinked.tail_consAnon_loanFree
+    {Γ : LftCtx} {Ω : Env} {v₀ v : Value}
+    (hlf : v₀.loans = [])
+    (h : v.PartialMutBorrowLinked Γ (Env.consAnon v₀ Ω)) :
+    v.PartialMutBorrowLinked Γ Ω := by
+  intro Q ℓ β τ_p v_c hread
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
+  obtain ⟨i, hπ, hloan'⟩ :=
+    consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hloan
+  exact ⟨⟨i, π_l.projs⟩, α_s, α, τ_s, τ_f, hloan', hle⟩
+
+theorem PartialSubtypeVT.tail_consAnon_loanFree
+    {Γ : LftCtx} {Ω : Env} {v₀ v : Value} {τ : BC.Value}
+    (hlf : v₀.loans = [])
+    (h : PartialSubtypeVT Γ (Env.consAnon v₀ Ω) v τ) :
+    PartialSubtypeVT Γ Ω v τ := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread => by
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      exact ⟨⟨i, _⟩, hread'⟩
+    shrLoanPlace := fun {Δ} {π} {π'} {ℓ} {α} {β}
+        {v_l} {v'} {P} hread hplace => by
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      obtain ⟨pos, projs⟩ := π
+      simp only at hpos
+      subst pos
+      exact ⟨⟨i, projs⟩, tailPath π',
+        hread', by simpa [tailPath] using
+          hplace.tail_consAnon_loanFree hlf⟩
+  }
+
+theorem PartialForgettable.tail_consAnon_loanFree
+    {Γ : LftCtx} {Ω : Env} {v₀ v : Value}
+    {track : Option Lifetime}
+    (hlf : v₀.loans = [])
+    (h : PartialForgettable Γ (Env.consAnon v₀ Ω) track v) :
+    PartialForgettable Γ Ω track v := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread => by
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      exact ⟨⟨i, _⟩, hread'⟩
+    shrLoanPlace := fun {Δ} {π} {π'} {ℓ} {α} {β}
+        {v_l} {v'} {P} hread hplace => by
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      obtain ⟨pos, projs⟩ := π
+      simp only at hpos
+      subst pos
+      exact ⟨⟨i, projs⟩, tailPath π',
+        hread', by simpa [tailPath] using
+          hplace.tail_consAnon_loanFree hlf⟩
+  }
+
+theorem Env.VirtualBottomPartiallyForgettable.tail_consAnon_loanFree
+    {Γ : LftCtx} {Ω : Env} {v₀ : Value}
+    (hlf : v₀.loans = [])
+    (h : Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon v₀ Ω)) :
+    Env.VirtualBottomPartiallyForgettable Γ Ω := by
+  intro π v τ hread
+  exact (h ((consAnon_envRead_succ (v := v₀)).mpr hread))
+    |>.tail_consAnon_loanFree hlf
+
 /-- **Preservation under prepending a loan-free binding.** If `Ω` is well-formed and `v0` is a
     well-typed, all-live, loan-free value, then `consAnon v0 Ω` is well-formed. Used for operand
     results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
@@ -538,6 +605,60 @@ theorem SharedSubtypeVT.boxShift {Γ : LftCtx} {v w : Value} {Ω : Env}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
+theorem Value.PartialMutBorrowLinked.boxShift
+    {Γ : LftCtx} {Ω : Env} {v w : Value}
+    (h : w.PartialMutBorrowLinked Γ (Env.consAnon v Ω)) :
+    w.PartialMutBorrowLinked Γ (Env.consAnon (.box v) Ω) := by
+  unfold Value.PartialMutBorrowLinked at h ⊢
+  intro Q ℓ β τ_p v_c hread
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ :=
+    h (Q := Q) (ℓ := ℓ) (β := β) (τ_p := τ_p)
+      (v_c := v_c) hread
+  exact ⟨_root_.BorrowCheck.LLBCA.boxShift π_l, α_s, α, τ_s, τ_f,
+    boxShift_read_output hloan, hle⟩
+
+theorem PartialSubtypeVT.boxShift
+    {Γ : LftCtx} {Ω : Env} {v w : Value} {τ : BC.Value}
+    (h : PartialSubtypeVT Γ (Env.consAnon v Ω) w τ) :
+    PartialSubtypeVT Γ (Env.consAnon (.box v) Ω) w τ := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread =>
+      ⟨_root_.BorrowCheck.LLBCA.boxShift _,
+        boxShift_read_output hread⟩
+    shrLoanPlace := fun hread hplace =>
+      ⟨_root_.BorrowCheck.LLBCA.boxShift _,
+        _root_.BorrowCheck.LLBCA.boxShift _,
+        boxShift_read_output hread,
+        hplace.boxShift⟩
+  }
+
+theorem PartialForgettable.boxShift
+    {Γ : LftCtx} {Ω : Env} {v w : Value}
+    {track : Option Lifetime}
+    (h : PartialForgettable Γ (Env.consAnon v Ω) track w) :
+    PartialForgettable Γ (Env.consAnon (.box v) Ω) track w := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread =>
+      ⟨_root_.BorrowCheck.LLBCA.boxShift _,
+        boxShift_read_output hread⟩
+    shrLoanPlace := fun hread hplace =>
+      ⟨_root_.BorrowCheck.LLBCA.boxShift _,
+        _root_.BorrowCheck.LLBCA.boxShift _,
+        boxShift_read_output hread,
+        hplace.boxShift⟩
+  }
+
+theorem Env.VirtualBottomPartiallyForgettable.box_of_held
+    {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon v Ω)) :
+    Env.VirtualBottomPartiallyForgettable Γ
+      (Env.consAnon (.box v) Ω) := by
+  intro π w τ hread
+  obtain ⟨π', hπ, hread'⟩ := boxShift_read_input hread (by simp)
+  exact (h hread').boxShift
+
 theorem Env.mutLoansInto_consAnon_box {v : Value} {Ω : Env} :
     (Env.consAnon v Ω).MutLoansInto (Env.consAnon (.box v) Ω) := by
   constructor
@@ -682,6 +803,7 @@ theorem canonical_forms_lit {Γ : LftCtx} {Ω : Env}
       case pair => simp_all
       case bot => simp_all
       case botBotEmpty => simp_all
+      case botBotSameValue => simp_all
       case botBotValue => simp_all
       case mutLoanRight => simp_all
       case shrLoanRight => simp_all

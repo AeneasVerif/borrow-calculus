@@ -973,6 +973,15 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
         $#avbot($#pnone$, $tau_#kw("b")$)$)$,
     ) $,
     $ #nrule(
+      name: [Subtype-Bot-Bot-Same-Value],
+      $#jcompat($tau$, $tau_#kw("b")$)
+        quad #jtobc($v$, $tau_v$)
+        quad #jcompat($tau_v$, $tau_#kw("b")$)$,
+      $#jsubv($Gamma$, $Omega$, $Lambda$,
+        $#avbot($#psome($v$)$, $tau$)$,
+        $#avbot($#psome($v$)$, $tau_#kw("b")$)$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-Bot-Bot-Value],
       $jcompat(tau, tau_#kw("b"))$,
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $w$)
@@ -1039,8 +1048,10 @@ that nested concrete mutable borrows have matching loans.
 The mutable-loan rules likewise use ordinary BC subtyping for future-type
 evolution. Canonical `Subtype` is an operational retargeting relation, so its
 annotation changes must preserve recursive promise structure. The weaker
-`PartialSubtype` judgement remains confined to proof-only partial typing and
-forgettability certificates used during lifetime ending.
+`PartialSubtype` is used by ending-stable partial typing and forgettability
+certificates and by the `ReorgEnd-MutBorrow-KeepLoan` /
+`ReorgEnd-MutBorrow-KillLoan` current-value retarget. Ordinary source
+subtyping and `ReorgEnd-VirtualMutLoan` retain canonical `Subtype`.
 
 #info[Some of the subtyping judgements used in the rules above compare #llbca values,
 while some others compare an #llbca value and a BC type: one has to be careful.]
@@ -1692,7 +1703,7 @@ $
     and #jend($Alpha$, $tau$, $tau'$)
     and Gamma tack.r tau'_v subtype tau'.
 $
-The ordinary value-subtyping and shared-view premises remain explicit in the
+The partial value-subtyping and shared-view premises remain explicit in the
 rules below. KillLoan and VML also state their exact common future endpoint
 directly rather than hiding it in a retargeting package.
 
@@ -1749,7 +1760,8 @@ directly rather than hiding it in a retargeting package.
           $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
       $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
       $#pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)$,
-      $#jsubv($Gamma$, $Omega$, $#loansOf($Omega$)$, $v$, $v'$)$,
+      $#kw("PartialSubtype") (
+        Gamma, Omega, #loansOf($Omega$), v, v')$,
       $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
         quad #pending_has_type(
           $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,
@@ -1783,7 +1795,8 @@ directly rather than hiding it in a retargeting package.
           $#avmb($ell$, $beta$, $tau_p$, $v$)$)$,
       $Gamma tack.r #ldead($beta$)
         quad Gamma tack.r #ldead($alpha$)$,
-      $#jsubv($Gamma$, $Omega$, $#loansOf($Omega$)$, $v$, $v'$)$,
+      $#kw("PartialSubtype") (
+        Gamma, Omega, #loansOf($Omega$), v, v')$,
       $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
         quad #pending_has_type(
           $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,

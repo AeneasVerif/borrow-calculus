@@ -80,6 +80,7 @@ attribute [docRule "Box"]              Subtype.box
 attribute [docRule "Tuple"]            Subtype.pair
 attribute [docRule "Bot"]              Subtype.bot
 attribute [docRule "Bot-Bot-Empty"]    Subtype.botBotEmpty
+attribute [docRule "Bot-Bot-Same-Value"] Subtype.botBotSameValue
 attribute [docRule "Bot-Bot-Value"]    Subtype.botBotValue
 attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
 attribute [docRule "SharedLoan-Right"]  Subtype.shrLoanRight

@@ -667,7 +667,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
     (hvml_out : out.VmlTyped Γ Ω)
     (hmut_out : out.MutLoanLinked Γ) :
     Env.SimInvariant Γ [] (Ω.update i out) := by
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := hinv
   change Env.WellFormed Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -834,6 +834,9 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
   exact ⟨⟨hwf',
     hlink.update_subtype hlook hlink_out,
     hvml.update_subtype hwf hlook hsub hvml_out,
+    (by
+      intro π v τ hread
+      exact (hwf'.virtualBottomForgettable hread).toPartial),
     hanon.update_named hget hb⟩,
     hacyc.update_subtype hlook hsub⟩
 

@@ -40,19 +40,21 @@ For convenience, we will omit the promised value when the promised and current v
 #info[Why do we need to keep track of *two* types in mutable borrows? There are three reasons.
 
 1. *Assignments*.
-It's the most natural way I found of making the type system work in the presence of assignments. it's actually not  see the mutable iterator example (see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_])).
+It's the most natural way I found of making the type system work in the presence of assignments. See the mutable iterator example (see the #link(<sec-mutable-iterator-example>)[_mutable iterator example_])).
 
 2. *Self-referential types*.
 Without self-referential types, rules are clear: ending a borrow requires ending all inner loans first. For instance, if we have $stmutb(alpha, tmutl(beta, tau))$ in the environment, then necessarily we must end $beta$ before ending $alpha$. As self-referential types turn loans into first-class types, it becomes perfectly fine to end a borrow that still contains loans. We thus need more information to specify the contract that needs to be enforced upon ending a borrow. Note that there are other ways of handling self-referential types, but the current approach with current and promised types seems quite general (in particular, it also allows defining new reference types).
 
 3. *New reference types*.
 We can express types like `&own T` (as $tmutb(alpha, stbot, tau)$). See the #link(<sec-new-reference-types>)[_New reference types_] section.
-
-*Remark:* If the goal is simply to implement a borrow checker that supports the current features of Rust then this is definitely not necessary and the rules can be simplified (it should be relatively straightforward).
-A possibility is to use promised types for the mechanized formalism while having a simpler implementation.
 ]
 
 == Shared (re-)borrows
+
+#todo[Update. Shared borrows now don't use promised/current types. Also add the following explanations:
+
+At some point I considered using promised and current types for shared borrows in a manner similar to mutable borrows. The idea was to have a unified rule to create shared borrows and re-borrows (in the current state we do not use the same rule to create a fresh borrow or a re-borrow: a fresh borrow adds a shared loan in the environment, while a re-borrow is not allowed to do so). I also thought it elegant to have a single mechanism for shared and mutable borrows: they would both express the same idea, but with sligthly different permissions. In practice, it doesn't really work for the main reason that promised and current types naturally give us *invariant* types (we're covariant in the current type and contravariant in the promised type) which is what we want for mutable borrows but not for shared borrows. Tweaking the rules so that shared borrows are covariant naturally led to the current rules: my partial conclusion is, yet ever again, that shared borrows and mutable borrows are objects of a quite different nature.
+]
 
 Shared borrows also have a promised type and a current type, for the same reasons as mutable borrows: self-referential types and reborrows.
 

@@ -113,7 +113,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ β →
       LftLive Γ α →
       RetargetFixedLft Γ α_s α γ →
-      Subtype Γ Ω Ω.loanSet v v' →
+      PartialSubtype Γ Ω Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
       EndingHasType (Γ.kill α) Alpha v' τ_f →
       EnvWrite Ω π_l (.virtualMutLoan γ α v' τ_s τ_f) Ω₁ →
@@ -141,7 +141,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       EnvRead Ω π_b (.mutBorrow ℓ β τ_p v) →
       LftDead Γ β →
       LftDead Γ α →
-      Subtype Γ Ω Ω.loanSet v v' →
+      PartialSubtype Γ Ω Ω.loanSet v v' →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
       EndingHasType (Γ.kill α) Alpha v' τ_f →
       ToBC v' τ''_f →

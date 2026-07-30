@@ -4712,7 +4712,7 @@ theorem Env.SimInvariant.ending_mutBorrow_hasType
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
       PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hlink, hvml, hpartialInv, hanon⟩, hacyc⟩ := hinv
   cases hread with
   | @base root hlook hr =>
       obtain ⟨p, hp, hroot⟩ := Option.map_eq_some_iff.mp hlook
@@ -5119,7 +5119,7 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hlftWf : LftCtxWellFormed Δ)
     (h : Env.SimInvariant Γ [] Ω) :
     Env.SimInvariant Δ [] Ω := by
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := h
+  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := h
   change Env.WellFormed Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -5134,8 +5134,11 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     exact hvml hread
   have hanon' : Env.AnonDroppable Δ Ω :=
     Env.AnonDroppable.mono hΓΔ hanon
+  have hpartial' : Env.VirtualBottomPartiallyForgettable Δ Ω := by
+    intro π v τ hread
+    exact (hwf'.virtualBottomForgettable hread).toPartial
   refine ⟨?_, hacyc⟩
-  exact ⟨hwf', hlink', hvml', hanon'⟩
+  exact ⟨hwf', hlink', hvml', hpartial', hanon'⟩
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint) :
@@ -5189,7 +5192,6 @@ structure Env.EndingInvariant (Γ : BC.LftCtx)
   wellFormed : Env.EndingWellFormed Γ Alpha Ω
   vmlLinked : Env.VmlLinked Γ Ω
   vmlTyped : Env.VmlTyped Γ Ω
-  anonDroppable : Env.AnonDroppable Γ Ω
   virtualBottomPartiallyForgettable :
     Env.VirtualBottomPartiallyForgettable Γ Ω
   partialAnonDroppable :
@@ -5284,21 +5286,20 @@ theorem Env.SimInvariant.toEndingInvariant
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hinv : Env.SimInvariant Γ [] Ω) :
     Env.EndingInvariant (Γ.killSet Alpha) Alpha Ω := by
-  have hpartial := hinv.toPartial
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := hinv
+  have hinvPartial := hinv.toPartial
+  obtain ⟨⟨hwf, hlink, hvml, hpartialInv, hanon⟩, hacyc⟩ := hinv
   let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
     BC.Ctx.Le.killSet Γ Alpha
   exact {
     wellFormed := hwf.toEndingWellFormed hgroup
     vmlLinked := hlink.mono hctx
     vmlTyped := hvml.mono hctx
-    anonDroppable := hanon.mono hctx
     virtualBottomPartiallyForgettable := by
       intro π v τ hread
-      exact (hpartial.2.1 hread).mono hctx
+      exact (hinvPartial.2.1 hread).mono hctx
     partialAnonDroppable := by
       intro b v hmem hb
-      exact (hpartial.2.2 hmem hb).mono hctx
+      exact (hinvPartial.2.2 hmem hb).mono hctx
     borrowAcyclic := by simpa [Env.consAnonList] using hacyc
   }
 

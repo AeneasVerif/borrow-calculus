@@ -351,333 +351,67 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC
 
-inductive PartialSubtypeVT :
-    LftCtx → Env → Value → BC.Value → Prop where
-  | typed : ∀ {Γ : LftCtx} {Ω : Env} {v : Value}
-      {τ_v τ : BC.Value},
-      ToBC v τ_v →
-      BC.PartialSubtype Γ τ_v τ →
-      v.PartialMutBorrowLinked Γ Ω →
-      PartialSubtypeVT Γ Ω v τ
-  | lit : ∀ {Γ : LftCtx} {Ω : Env} {v : Value}
-      {τ : BC.Value} {lv : Literal} {τ_lit : BC.Value},
-      v = .lit lv →
-      τ = τ_lit →
-      τ_lit = lv.toType →
-      PartialSubtypeVT Γ Ω v τ
-  | pair : ∀ {Γ : LftCtx} {Ω : Env} {v : Value}
-      {τ : BC.Value} {v₀ v₁ : Value} {τ₀ τ₁ : BC.Value},
-      v = .pair v₀ v₁ →
-      τ = .pair τ₀ τ₁ →
-      PartialSubtypeVT Γ Ω v₀ τ₀ →
-      PartialSubtypeVT Γ Ω v₁ τ₁ →
-      PartialSubtypeVT Γ Ω v τ
-  | mutBorrow : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α_s α β γ : Lifetime}
-      {τ_s τ_f τ_p τ'_p τ'_c : BC.Value}
-      {v_c : Value} {π : BC.Path},
-      v = .mutBorrow ℓ β τ_p v_c →
-      τ = .mutBorrow γ τ'_p τ'_c →
-      EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
-      LftGe Γ β γ →
-      BC.Compat τ_p τ'_p →
-      PartialSubtypeVT Γ Ω v_c τ'_c →
-      PartialSubtypeVT Γ Ω v τ
-  | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {P : Projs} {α α' β : Lifetime}
-      {τ_b τ' : BC.Value} {π π' : BC.Path} {v_l v' : Value},
-      v = .shrBorrow ℓ P α τ_b →
-      τ = .shrBorrow β τ' →
-      EnvRead Ω π (.shrLoan ℓ α' v_l) →
-      PlaceEval Γ Ω π v_l P (.deref β) v' π' →
-      PartialSubtypeVT Γ Ω v' τ' →
-      LftLe Γ β α' →
-      PartialSubtypeVT Γ Ω v τ
-  | mutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α_s α β : Lifetime}
-      {τ_s τ_f τ' : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      τ = .mutLoan β τ' →
-      LftLe Γ α β →
-      BC.PartialSubtype Γ τ_f τ' →
-      PartialSubtypeVT Γ Ω v τ
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {α_s α β : Lifetime} {v_inner : Value}
-      {τ_s τ_f τ' : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      τ = .mutLoan β τ' →
-      LftLe Γ α β →
-      BC.PartialSubtype Γ τ_f τ' →
-      PartialSubtypeVT Γ Ω v τ
-  | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {α_s α : Lifetime} {v_inner : Value}
-      {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      PartialSubtypeVT Γ Ω v_inner τ →
-      PartialSubtypeVT Γ Ω v τ
-  | shrLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α β : Lifetime}
-      {v_inner : Value} {τ' : BC.Value},
-      v = .shrLoan ℓ α v_inner →
-      τ = .shrLoan β τ' →
-      LftLe Γ α β →
-      PartialSubtypeVT Γ Ω v_inner τ' →
-      PartialSubtypeVT Γ Ω v τ
-  | box : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {v_inner : Value} {τ' : BC.Value},
-      v = .box v_inner →
-      τ = .box τ' →
-      PartialSubtypeVT Γ Ω v_inner τ' →
-      PartialSubtypeVT Γ Ω v τ
-  | botBot : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {v_inner : Option Value} {τ₀ τ_b : BC.Value},
-      v = .bot v_inner τ₀ →
-      τ = .bot τ_b →
-      BC.Compat τ₀ τ_b →
-      PartialSubtypeVT Γ Ω v τ
-  | botEnter : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {v_inner : Value} {τ₀ : BC.Value},
-      v = .bot (some v_inner) τ₀ →
-      PartialSubtypeVT Γ Ω v_inner τ →
-      PartialSubtypeVT Γ Ω v τ
-  | bot : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ τ_v τ_b : BC.Value},
-      τ = .bot τ_b →
-      PartialSubtypeVT Γ Ω v τ_v →
-      BC.Compat τ_v τ_b →
-      PartialSubtypeVT Γ Ω v τ
-  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ τ₀ : BC.Value}
-      {α : Lifetime} {τ_p τ_c : BC.Value},
-      τ = .mutBorrow α τ_p τ_c →
-      PartialSubtypeVT Γ Ω v τ₀ →
-      LftDead Γ α →
-      BC.Compat τ₀ (.mutBorrow α τ_p τ_c) →
-      PartialSubtypeVT Γ Ω v τ
-  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ τ₀ : BC.Value}
-      {α : Lifetime} {τ_b : BC.Value},
-      τ = .shrBorrow α τ_b →
-      PartialSubtypeVT Γ Ω v τ₀ →
-      LftDead Γ α →
-      BC.Compat τ₀ (.shrBorrow α τ_b) →
-      PartialSubtypeVT Γ Ω v τ
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α_s α : Lifetime}
-      {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      LftDead Γ α →
-      BC.PartialSubtype Γ τ_f τ →
-      PartialSubtypeVT Γ Ω v τ
-  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α : Lifetime} {v_inner : Value},
-      v = .shrLoan ℓ α v_inner →
-      LftDead Γ α →
-      PartialSubtypeVT Γ Ω v_inner τ →
-      PartialSubtypeVT Γ Ω v τ
-  | mutLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {α : Lifetime} {τ' : BC.Value},
-      τ = .mutLoan α τ' →
-      PartialSubtypeVT Γ Ω v τ' →
-      PartialSubtypeVT Γ Ω v τ
-  | shrLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {v : Value} {τ : BC.Value}
-      {α : Lifetime} {τ' : BC.Value},
-      τ = .shrLoan α τ' →
-      PartialSubtypeVT Γ Ω v τ' →
-      PartialSubtypeVT Γ Ω v τ
+theorem HasType.toPartialSubtypeVT
+    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
+    (hlinked : v.PartialMutBorrowLinked Γ Ω)
+    (h : HasType Γ Ω v τ) :
+    PartialSubtypeVT Γ Ω v τ :=
+  .typed (ToBC.total v) h.toBCPartial hlinked
 
-inductive PartialForgettable :
-    LftCtx → Env → Option Lifetime → Value → Prop where
-  | lit : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v : Value} {lv : Literal},
-      v = .lit lv →
-      PartialForgettable Γ Ω track v
-  | pair : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v₀ v₁ : Value},
-      v = .pair v₀ v₁ →
-      PartialForgettable Γ Ω track v₀ →
-      PartialForgettable Γ Ω track v₁ →
-      PartialForgettable Γ Ω track v
-  | mutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v : Value}
-      {ℓ : LoanId} {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      BC.PartialForgettable Γ track (.mutLoan α τ_f) →
-      PartialForgettable Γ Ω track v
-  | mutBorrow : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v : Value}
-      {ℓ : LoanId} {α_s α β : Lifetime}
-      {τ_s τ_f τ_p : BC.Value} {v_c : Value} {π : BC.Path},
-      v = .mutBorrow ℓ β τ_p v_c →
-      EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
-      PartialSubtypeVT ((Γ.kill β).kill α) Ω v_c τ_f →
-      PartialForgettable Γ Ω (some β) v_c →
-      PartialForgettable Γ Ω track v
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      BC.PartialForgettable Γ track (.mutLoan α τ_f) →
-      PartialForgettable Γ Ω track v
-  | shrLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value}
-      {ℓ : LoanId} {α : Lifetime},
-      v = .shrLoan ℓ α v_inner →
-      BC.PartialForgettable Γ track (.shrLoan α v_inner.toBC) →
-      PartialForgettable Γ Ω track v_inner →
-      PartialForgettable Γ Ω track v
-  | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v : Value}
-      {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ P α τ →
-      PartialForgettable Γ Ω track v
-  | box : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value},
-      v = .box v_inner →
-      PartialForgettable Γ Ω track v_inner →
-      PartialForgettable Γ Ω track v
-  | botNone : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v : Value} {τ : BC.Value},
-      v = .bot none τ →
-      PartialForgettable Γ Ω track v
-  | botSome : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value} {τ : BC.Value},
-      v = .bot (some v_inner) τ →
-      PartialForgettable Γ Ω track v_inner →
-      PartialForgettable Γ Ω track v
+theorem PartialHasType.toPartialSubtypeVT
+    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
+    (h : PartialHasType Γ Ω v τ) :
+    PartialSubtypeVT Γ Ω v τ :=
+  .typed (ToBC.total v) h.1 h.2
 
-inductive PartialSubtype :
-    LftCtx → Env → Finset LoanId → Value → Value → Prop where
-  | refl : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' : Value},
-      v = v' →
-      PartialSubtype Γ Ω Λ v v'
-  | mutBorrow : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' v_c v'_c : Value} {ℓ : LoanId}
-      {α_s α β β' : Lifetime}
-      {τ_s τ_f τ_p τ'_p : BC.Value} {π : BC.Path},
-      v = .mutBorrow ℓ β τ_p v_c →
-      v' = .mutBorrow ℓ β' τ'_p v'_c →
-      EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
-      LftGe Γ β β' →
-      PartialSubtype Γ Ω Λ v_c v'_c →
-      PartialSubtype Γ Ω Λ v v'
-  | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' : Value} {ℓ : LoanId} {P : Projs}
-      {α β : Lifetime} {τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α τ →
-      v' = .shrBorrow ℓ P β τ' →
-      LftGe Γ α β →
-      BC.SharedSubtype Γ τ τ' →
-      PartialSubtype Γ Ω Λ v v'
-  | mutLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' : Value} {ℓ : LoanId} {α_s α β : Lifetime}
-      {τ_s τ'_s τ_f τ'_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      v' = .mutLoan ℓ α_s β τ'_s τ'_f →
-      LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
-      PartialSubtype Γ Ω Λ v v'
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {Λ : Finset LoanId} {v v' v_inner v'_inner : Value}
-      {α_s α β : Lifetime} {τ_s τ'_s τ_f τ'_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
-      LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
-      BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtypeVT Γ Ω v'_inner τ'_f →
-      PartialSubtype Γ Ω Λ v v'
-  | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' v_inner v'_inner : Value}
-      {ℓ : LoanId} {α β : Lifetime},
-      v = .shrLoan ℓ α v_inner →
-      v' = .shrLoan ℓ β v'_inner →
-      LftLe Γ α β →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtype Γ Ω Λ v v'
-  | box : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' v_inner v'_inner : Value},
-      v = .box v_inner →
-      v' = .box v'_inner →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtype Γ Ω Λ v v'
-  | pair : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' v₀ v₁ v'₀ v'₁ : Value},
-      v = .pair v₀ v₁ →
-      v' = .pair v'₀ v'₁ →
-      PartialSubtype Γ Ω Λ v₀ v'₀ →
-      PartialSubtype Γ Ω (Λ ∪ v'₀.loanSet) v₁ v'₁ →
-      PartialSubtype Γ Ω Λ v v'
-  | bot : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' v_inner v'_inner : Value} {τ τ' : BC.Value},
-      v = v_inner →
-      v' = .bot (some v'_inner) τ →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialForgettable Γ Ω none v'_inner →
-      ToBC v'_inner τ' →
-      BC.Compat τ' τ →
-      PartialSubtype Γ Ω Λ v v'
-  | botBotEmpty : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
-      {v v' : Value} {τ τ_b : BC.Value},
-      v = .bot none τ →
-      v' = .bot none τ_b →
-      BC.Compat τ τ_b →
-      PartialSubtype Γ Ω Λ v v'
-  | botBotValue : ∀ {Γ : LftCtx} {Ω : Env}
-      {Λ : Finset LoanId} {v v' v_inner w_inner : Value}
-      {τ τ_b τ_w : BC.Value},
-      v = .bot (some v_inner) τ →
-      v' = .bot (some w_inner) τ_b →
-      BC.Compat τ τ_b →
-      PartialSubtype Γ Ω Λ v_inner w_inner →
-      PartialForgettable Γ Ω none w_inner →
-      ToBC w_inner τ_w →
-      BC.Compat τ_w τ_b →
-      PartialSubtype Γ Ω Λ v v'
-  | mutLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {Λ : Finset LoanId} {v v' v_inner v'_inner : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = v_inner →
-      v' = .virtualMutLoan α_s α v'_inner τ_s τ_f →
-      LftLe Γ α_s α →
-      BC.PartialSubtype Γ τ_s τ_f →
-      BC.SharedSubtype Γ τ_s τ_f →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtypeVT Γ Ω v'_inner τ_f →
-      PartialSubtype Γ Ω Λ v v'
-  | shrLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
-      {Λ : Finset LoanId} {v v' v_inner v'_inner : Value}
-      {ℓ : LoanId} {α : Lifetime},
-      v = v_inner →
-      v' = .shrLoan ℓ α v'_inner →
-      ℓ ∉ Λ →
-      PartialSubtype Γ Ω (insert ℓ Λ) v_inner v'_inner →
-      PartialSubtype Γ Ω Λ v v'
+theorem Forgettable.toPartial
+    {Γ : LftCtx} {Ω : Env} {track : Option Lifetime} {v : Value}
+    (h : Forgettable Γ Ω track v) :
+    PartialForgettable Γ Ω track v := by
+  induction hd : sizeOf v using Nat.strong_induction_on
+      generalizing v track with
+  | h n ih =>
+      cases h with
+      | lit hv => exact .lit hv
+      | pair hv h₀ h₁ =>
+          subst hv
+          exact .pair rfl
+            (ih _ (by simp at hd ⊢; omega)
+              h₀ rfl)
+            (ih _ (by simp at hd ⊢; omega)
+              h₁ rfl)
+      | mutLoan hv hforget => exact .mutLoan hv hforget
+      | mutBorrow hv hloan hpartial hinner =>
+          subst hv
+          exact .mutBorrow rfl hloan hpartial.toPartialSubtypeVT
+            (ih _ (by simp at hd ⊢; omega)
+              hinner rfl)
+      | virtualMutLoan hv hforget hinner =>
+          exact .virtualMutLoan hv hforget
+      | shrLoan hv hto hforget hinner =>
+          subst hv
+          rw [← hto.toBC_eq] at hforget
+          exact .shrLoan rfl hforget
+            (ih _ (by simp at hd ⊢; omega)
+              hinner rfl)
+      | shrBorrow hv => exact .shrBorrow hv
+      | box hv hinner =>
+          subst hv
+          exact .box rfl
+            (ih _ (by simp at hd ⊢; omega)
+              hinner rfl)
+      | botNone hv => exact .botNone hv
+      | botSome hv hinner =>
+          subst hv
+          exact .botSome rfl
+            (ih _ (by simp at hd ⊢; omega)
+              hinner rfl)
 
 def PartiallyRestorable
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (α : Lifetime) (v : Value) (τ_s τ_f : BC.Value) : Prop :=
   ∃ v_r,
-    Subtype Γ Ω Λ v v_r ∧
+    PartialSubtype Γ Ω Λ v v_r ∧
     SharedSubtypeVT (Γ.kill α) Ω v_r τ_s ∧
     PartialSubtypeVT (Γ.kill α) Ω v_r τ_f
 
@@ -689,78 +423,130 @@ theorem PartiallyRestorable.refl
     PartiallyRestorable Γ Ω Λ α v τ_s τ_f :=
   ⟨v, .refl rfl, hshared, hfuture⟩
 
-theorem PartialSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env}
-    {v : Value} {τ : BC.Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : PartialSubtypeVT Γ Ω v τ) :
-    PartialSubtypeVT Δ Ω v τ := by
-  induction h generalizing Δ with
-  | typed hto hsub hlinked =>
-      exact .typed hto (hsub.mono hΓΔ) (by
-        intro Q ℓ β τ_p v_c hread
-        obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ :=
-          hlinked hread
-        exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
-          hΓΔ.lftLe hle⟩)
-  | lit hv hτ hty => exact .lit hv hτ hty
-  | pair hv hτ _ _ ih₀ ih₁ =>
-      exact .pair hv hτ (ih₀ hΓΔ) (ih₁ hΓΔ)
-  | mutBorrow hv hτ hloan hle hcompat _ ih =>
-      exact .mutBorrow hv hτ hloan (hΓΔ.lftLe hle)
-        hcompat (ih hΓΔ)
-  | shrBorrow hv hτ hloan hplace _ hle ih =>
-      exact .shrBorrow hv hτ hloan (hplace.mono hΓΔ)
-        (ih hΓΔ) (hΓΔ.lftLe hle)
-  | mutLoan hv hτ hle hinner =>
-      exact .mutLoan hv hτ (hΓΔ.lftLe hle)
-        (hinner.mono hΓΔ)
-  | virtualMutLoan hv hτ hle hinner =>
-      exact .virtualMutLoan hv hτ (hΓΔ.lftLe hle)
-        (hinner.mono hΓΔ)
-  | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hΓΔ)
-  | shrLoan hv hτ hle _ ih =>
-      exact .shrLoan hv hτ (hΓΔ.lftLe hle) (ih hΓΔ)
-  | box hv hτ _ ih => exact .box hv hτ (ih hΓΔ)
-  | botBot hv hτ hcompat => exact .botBot hv hτ hcompat
-  | botEnter hv _ ih => exact .botEnter hv (ih hΓΔ)
-  | bot hτ _ hcompat ih => exact .bot hτ (ih hΓΔ) hcompat
-  | mutBorrowDeadRight hτ _ hdead hcompat ih =>
-      exact .mutBorrowDeadRight hτ (ih hΓΔ)
-        (hΓΔ.lftDead hdead) hcompat
-  | shrBorrowDeadRight hτ _ hdead hcompat ih =>
-      exact .shrBorrowDeadRight hτ (ih hΓΔ)
-        (hΓΔ.lftDead hdead) hcompat
-  | mutLoanDeadLeft hv hdead hinner =>
-      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead)
-        (hinner.mono hΓΔ)
-  | shrLoanDeadLeft hv hdead _ ih =>
-      exact .shrLoanDeadLeft hv (hΓΔ.lftDead hdead) (ih hΓΔ)
-  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΓΔ)
-  | shrLoanRight hτ _ ih => exact .shrLoanRight hτ (ih hΓΔ)
+private def SubtypeToPartialMotive
+    (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
+    (v v' : Value) (_ : Subtype Γ Ω Λ v v') : Prop :=
+  v'.PartialMutBorrowLinked Γ Ω →
+  PartialSubtype Γ Ω Λ v v'
 
-theorem _root_.BorrowCheck.LLBCA.PartialForgettable.mono
-    {Γ Δ : LftCtx} {Ω : Env}
-    {track : Option Lifetime} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : PartialForgettable Γ Ω track v) :
-    PartialForgettable Δ Ω track v := by
-  induction h with
-  | lit hv => exact .lit hv
-  | pair hv _ _ ih₀ ih₁ => exact .pair hv ih₀ ih₁
-  | mutLoan hv hforget =>
-      exact .mutLoan hv (hforget.mono hΓΔ)
-  | mutBorrow hv hloan hsub _ ih =>
-      exact .mutBorrow hv hloan
-        (hsub.mono ((hΓΔ.kill _).kill _)) ih
-  | virtualMutLoan hv hforget =>
-      exact .virtualMutLoan hv (hforget.mono hΓΔ)
-  | shrLoan hv hforget _ ih =>
-      exact .shrLoan hv (hforget.mono hΓΔ) ih
-  | shrBorrow hv => exact .shrBorrow hv
-  | box hv _ ih => exact .box hv ih
-  | botNone hv => exact .botNone hv
-  | botSome hv _ ih => exact .botSome hv ih
+private theorem subtypeToPartialStep
+    (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
+    (v v' : Value) (h : Subtype Γ Ω Λ v v')
+    (below : @Subtype.below Γ Ω
+      (SubtypeToPartialMotive Γ Ω)
+      (fun _ _ _ => True)
+      (fun _ _ _ => True)
+      Λ v v' h) :
+    SubtypeToPartialMotive Γ Ω Λ v v' h := by
+  cases below with
+  | refl hv =>
+      intro hlinked
+      exact .refl hv
+  | mutBorrow hv hv' hloan hle hpromise _ _ ih =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .mutBorrow rfl rfl hloan hle (ih (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.derefMutBorrow rfl rfl hread)))
+  | shrBorrow hv hv' hle hshared =>
+      intro hlinked
+      exact .shrBorrow hv hv' hle hshared
+  | mutLoan hv hv' hle heq htarget hfuture =>
+      intro hlinked
+      exact .mutLoan hv hv' hle heq
+        htarget.toPartial hfuture.toPartial
+  | virtualMutLoan hv hv' hle heq htarget hshared hfuture
+      _ htype _ ihSub _ ihType =>
+      intro hlinked
+      subst hv
+      subst hv'
+      have htyped := htype.toPartialSubtypeVT (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.virtualMutLoan rfl rfl hread))
+      exact .virtualMutLoan rfl rfl hle heq
+        htarget.toPartial hshared hfuture.toPartial
+        (ihSub (by
+          intro Q ℓ β τ_p v_c hread
+          exact hlinked (Read.virtualMutLoan rfl rfl hread)))
+        htyped
+  | shrLoan hv hv' hle _ _ ih =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .shrLoan rfl rfl hle (ih (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.shrLoan rfl rfl hread)))
+  | box hv hv' _ _ ih =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .box rfl rfl (ih (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.derefBox rfl rfl hread)))
+  | pair hv hv' _ _ _ ih₀ _ ih₁ =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .pair rfl rfl
+        (ih₀ (by
+          intro Q ℓ β τ_p v_c hread
+          exact hlinked (Read.fieldFst rfl rfl hread)))
+        (ih₁ (by
+          intro Q ℓ β τ_p v_c hread
+          exact hlinked (Read.fieldSnd rfl rfl hread)))
+  | bot hv hv' _ hforget hto hpartial hcompat
+      _ ihSub _ ihForget =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .bot rfl rfl (ihSub (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.bot rfl rfl hread)))
+        hforget.toPartial hto hcompat
+  | botBotEmpty hv hv' hcompat =>
+      intro hlinked
+      exact .botBotEmpty hv hv' hcompat
+  | botBotSameValue hv hv' hcompat hto htarget =>
+      intro hlinked
+      exact .botBotSameValue hv hv' hcompat hto htarget
+  | botBotValue hv hv' hcompat _ hforget hto hpartial htarget
+      _ ihSub _ ihForget =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .botBotValue rfl rfl hcompat
+        (ihSub (by
+          intro Q ℓ β τ_p v_c hread
+          exact hlinked (Read.bot rfl rfl hread)))
+        hforget.toPartial hto htarget
+  | mutLoanRight hv hv' hle hreg hshared _ htype
+      _ ihSub _ ihType =>
+      intro hlinked
+      subst hv
+      subst hv'
+      have htyped := htype.toPartialSubtypeVT (by
+        intro Q ℓ β τ_p v_c hread
+        exact hlinked (Read.virtualMutLoan rfl rfl hread))
+      exact .mutLoanRight rfl rfl hle hreg.toPartial hshared
+        (ihSub (by
+          intro Q ℓ β τ_p v_c hread
+          exact hlinked (Read.virtualMutLoan rfl rfl hread)))
+        htyped
+  | shrLoanRight hv hv' hfresh _ _ ih =>
+      intro hlinked
+      subst hv
+      subst hv'
+      exact .shrLoanRight rfl rfl hfresh (ih (by
+        intro Q ℓ' β τ_p v_c hread
+        exact hlinked (Read.shrLoan rfl rfl hread)))
+
+theorem Subtype.toPartial
+    {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId} {v v' : Value}
+    (hlinked : v'.PartialMutBorrowLinked Γ Ω)
+    (h : Subtype Γ Ω Λ v v') :
+    PartialSubtype Γ Ω Λ v v' :=
+  h.brecOnly subtypeToPartialStep hlinked
 
 theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
@@ -791,6 +577,8 @@ theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
       exact .bot hv hv' ih (hforget.mono hΓΔ) hto hcompat
   | botBotEmpty hv hv' hcompat =>
       exact .botBotEmpty hv hv' hcompat
+  | botBotSameValue hv hv' hcompat hto htarget =>
+      exact .botBotSameValue hv hv' hcompat hto htarget
   | botBotValue hv hv' hcompat _ hforget hto htarget ih =>
       exact .botBotValue hv hv' hcompat ih
         (hforget.mono hΓΔ) hto htarget
@@ -808,7 +596,8 @@ theorem PartiallyRestorable.mono {Γ Δ : LftCtx} {Ω : Env}
     (h : PartiallyRestorable Γ Ω Λ α v τ_s τ_f) :
     PartiallyRestorable Δ Ω Λ α v τ_s τ_f := by
   obtain ⟨v_r, hsub, hshared, hfuture⟩ := h
-  exact ⟨v_r, hsub.mono hΓΔ, hshared.mono (hΓΔ.kill α),
+  exact ⟨v_r, hsub.mono hΓΔ,
+    hshared.mono (hΓΔ.kill α),
     hfuture.mono (hΓΔ.kill α)⟩
 
 end BorrowCheck.LLBCA

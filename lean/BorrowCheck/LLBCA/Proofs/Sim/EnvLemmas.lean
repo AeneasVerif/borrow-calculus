@@ -113,4 +113,42 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
 
+theorem Value.PartialMutBorrowLinked.consAnon
+    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value}
+    (h : v.PartialMutBorrowLinked Γ Ω) :
+    v.PartialMutBorrowLinked Γ (Env.consAnon v₀ Ω) := by
+  intro Q ℓ β τ_p v_c hread
+  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
+  exact ⟨shiftPath π_l, α_s, α, τ_s, τ_f,
+    (consAnon_envRead_succ (v := v₀)).mpr hloan, hle⟩
+
+theorem PartialSubtypeVT.consAnon
+    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value} {τ : BC.Value}
+    (h : PartialSubtypeVT Γ Ω v τ) :
+    PartialSubtypeVT Γ (Env.consAnon v₀ Ω) v τ := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread =>
+      ⟨shiftPath _, (consAnon_envRead_succ (v := v₀)).mpr hread⟩
+    shrLoanPlace := fun hread hplace =>
+      ⟨shiftPath _, shiftPath _,
+        (consAnon_envRead_succ (v := v₀)).mpr hread,
+        hplace.consAnon⟩
+  }
+
+theorem PartialForgettable.consAnon
+    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value}
+    {track : Option Lifetime}
+    (h : PartialForgettable Γ Ω track v) :
+    PartialForgettable Γ (Env.consAnon v₀ Ω) track v := by
+  apply h.mapEnv
+  exact {
+    mutLoan := fun hread =>
+      ⟨shiftPath _, (consAnon_envRead_succ (v := v₀)).mpr hread⟩
+    shrLoanPlace := fun hread hplace =>
+      ⟨shiftPath _, shiftPath _,
+        (consAnon_envRead_succ (v := v₀)).mpr hread,
+        hplace.consAnon⟩
+  }
+
 end BorrowCheck.LLBCA

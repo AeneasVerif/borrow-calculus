@@ -101,6 +101,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case pair hv₀ hτ h₁ h₂ ih₁ ih₂ =>
         have hself := SharedSubtypeVT.pair hv₀ hτ h₁ h₂
@@ -135,6 +136,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case shrLoan => simp_all
         case box => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case mutBorrow hv₀ hτ hread hge hcompat hinner ih =>
         have hself :=
@@ -169,6 +171,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case shrBorrow hv₀ hτ hread hpe hinner hobs ih =>
         have hself :=
@@ -201,6 +204,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case mutLoan hv₀ hτ hobs hshared =>
         cases hsub
@@ -240,6 +244,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case virtualMutLoan hv₀ hτ hobs hold =>
         cases hsub
@@ -279,6 +284,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case virtualMutLoanSkip hv₀ hinner ih =>
         have hself := SharedSubtypeVT.virtualMutLoanSkip hv₀ hinner
@@ -312,6 +318,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case virtualMutLoanDeadLeft hv₀ hdead hold =>
         cases hsub
@@ -352,6 +359,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case shrLoan hv₀ hτ hobs hinner ih =>
         have hself := SharedSubtypeVT.shrLoan hv₀ hτ hobs hinner
@@ -384,6 +392,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case box hv₀ hτ hinner ih =>
         have hself := SharedSubtypeVT.box hv₀ hτ hinner
@@ -416,6 +425,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case shrLoan => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case botBot hv₀ hτ hold =>
         cases hsub
@@ -423,6 +433,12 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
           subst heq
           exact .botBot hv₀ hτ hold
         case botBotEmpty hcompat hv' hv'' =>
+          have hshape := hv'.symm.trans hv₀
+          injection hshape
+          subst_vars
+          exact .botBot rfl rfl
+            (BC.Compat.trans (BC.Compat.symm hcompat) hold)
+        case botBotSameValue hcompat hto hc hv' hv'' =>
           have hshape := hv'.symm.trans hv₀
           injection hshape
           subst_vars
@@ -493,6 +509,12 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue hcompat hto hc hv' hv'' =>
+          have hshape := hv'.symm.trans hv₀
+          injection hshape with hopt hτ
+          injection hopt
+          subst_vars
+          exact .botEnter rfl hinner
       case bot hτ hinner hcompat ih =>
         exact .bot hτ (ih hsize hsub) hcompat
       case mutLoanDeadLeft hv₀ hdead hold =>
@@ -531,6 +553,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case shrLoanLeft hv₀ hinner ih =>
         have hself := SharedSubtypeVT.shrLoanLeft hv₀ hinner
@@ -563,6 +586,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
         case box => simp_all
         case pair => simp_all
         case botBotEmpty => simp_all
+        case botBotSameValue => simp_all
         case botBotValue => simp_all
       case mutLoanRight hτ hinner ih =>
         exact .mutLoanRight hτ

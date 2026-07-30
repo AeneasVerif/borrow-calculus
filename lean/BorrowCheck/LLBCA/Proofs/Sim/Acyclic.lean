@@ -1335,11 +1335,11 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
       obtain ⟨Ω₀, v₀, he₀l, hinv₀, hΩ₀, hto₀⟩ := ih₀ hinv hΩ
       obtain ⟨Ω₁, v₁, he₁l, hinv₁, hΩ₁, hto₁⟩ := ih₁ hinv₀ hΩ₀
       obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
-      obtain ⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hcore₁
+      obtain ⟨hwf₁, hlink₁, hvml₁, hpartial₁, hanon₁⟩ := hcore₁
       refine ⟨Ω₁, .pair v₀ v₁, ?_, ?_, hΩ₁, ?_⟩
       · exact EvalOp.pair rfl rfl he₀l
           (by simpa [Env.consAnonList] using he₁l)
-      · refine ⟨⟨?_, ?_, ?_, hanon₁⟩, ?_⟩
+      · refine ⟨⟨?_, ?_, ?_, ?_, hanon₁⟩, ?_⟩
         · simpa [Env.consAnonList] using wf_pair_of_stack hwf₁
         · change Env.VmlLinked Γ
             (Env.consAnon (.pair v₀ v₁) (Env.consAnonList held Ω₁))
@@ -1353,6 +1353,10 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
             (Env.consAnon v₁
               (Env.consAnon v₀ (Env.consAnonList held Ω₁))) at hvml₁
           exact Env.VmlTyped.pair_of_stack (Γ := Γ) hvml₁
+        · change Env.VirtualBottomPartiallyForgettable Γ
+            (Env.consAnon v₁
+              (Env.consAnon v₀ (Env.consAnonList held Ω₁))) at hpartial₁
+          exact hpartial₁.pair_of_stack
         · change (Env.consAnon (.pair v₀ v₁)
             (Env.consAnonList held Ω₁)).BorrowAcyclic
           change (Env.consAnon v₁
@@ -1391,7 +1395,7 @@ theorem rvBoolNeg_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
   obtain ⟨hcore, hacyc⟩ := hinv'
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   have hwfΩ : Env.WellFormed Γ Ω' :=
     wf_tail_loanFree hwf (by simp [Value.loans])
   have hlinkΩ : Env.VmlLinked Γ Ω' := by
@@ -1403,15 +1407,20 @@ theorem rvBoolNeg_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   have hacycΩ : Ω'.BorrowAcyclic := by
     change (Env.consAnon (.lit (.bool b)) Ω').BorrowAcyclic at hacyc
     exact hacyc.tail_consAnon
+  have hpartialΩ : Env.VirtualBottomPartiallyForgettable Γ Ω' := by
+    change Env.VirtualBottomPartiallyForgettable Γ
+      (Env.consAnon (.lit (.bool b)) Ω') at hpartial
+    exact hpartial.tail_consAnon_loanFree (by simp [Value.loans])
   refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl, ?_, hΩ,
     ToBC.lit rfl rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ rfl (WellTyped.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hlinkΩ.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hvmlΩ.consAnon_lit
+  · exact hpartialΩ.consAnon_lit
   · change (Env.consAnon (.lit (.bool (!b))) Ω').BorrowAcyclic
     exact hacycΩ.consAnon_noMutBorrow Value.NoMutBorrow.lit
 
@@ -1447,7 +1456,7 @@ theorem rvU32Add_sim_full {Γ : LftCtx} {Ω : Env} {o₀ o₁ : BC.Operand}
     | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
   obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
-  obtain ⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hcore₁
+  obtain ⟨hwf₁, hlink₁, hvml₁, hpartial₁, hanon₁⟩ := hcore₁
   have hwfΩ₁ : Env.WellFormed Γ Ω₁ :=
     wf_tail_loanFree hwf₁ (by simp [Value.loans])
   have hlinkΩ₁ : Env.VmlLinked Γ Ω₁ := by
@@ -1459,15 +1468,20 @@ theorem rvU32Add_sim_full {Γ : LftCtx} {Ω : Env} {o₀ o₁ : BC.Operand}
   have hacycΩ₁ : Ω₁.BorrowAcyclic := by
     change (Env.consAnon (.lit (.u32 m)) Ω₁).BorrowAcyclic at hacyc₁
     exact hacyc₁.tail_consAnon
+  have hpartialΩ₁ : Env.VirtualBottomPartiallyForgettable Γ Ω₁ := by
+    change Env.VirtualBottomPartiallyForgettable Γ
+      (Env.consAnon (.lit (.u32 m)) Ω₁) at hpartial₁
+    exact hpartial₁.tail_consAnon_loanFree (by simp [Value.loans])
   refine ⟨Ω₁, .lit (.u32 (n + m)),
     EvalRv.u32Add rfl he₀ he₁ rfl, ?_, hΩ₁, ToBC.lit rfl rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon₁⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, hanon₁⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ₁ rfl (WellTyped.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₁)
     exact hlinkΩ₁.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₁)
     exact hvmlΩ₁.consAnon_lit
+  · exact hpartialΩ₁.consAnon_lit
   · change (Env.consAnon (.lit (.u32 (n + m))) Ω₁).BorrowAcyclic
     exact hacycΩ₁.consAnon_noMutBorrow Value.NoMutBorrow.lit
 
@@ -1478,10 +1492,10 @@ theorem rvNew_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     RvSim Γ Ω (.new o) (.box τ) Ω_r' := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_sim ho hinv
   obtain ⟨hcore, hacyc⟩ := hinv'
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl, ?_, hΩ,
     ToBC.box rfl hto rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hwf
   · change Env.VmlLinked Γ (Env.consAnon (.box v) Ω')
     change Env.VmlLinked Γ (Env.consAnon v Ω') at hlink
@@ -1489,6 +1503,9 @@ theorem rvNew_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   · change Env.VmlTyped Γ (Env.consAnon (.box v) Ω')
     change Env.VmlTyped Γ (Env.consAnon v Ω') at hvml
     exact hvml.box_of_held
+  · change Env.VirtualBottomPartiallyForgettable Γ
+      (Env.consAnon v Ω') at hpartial
+    exact hpartial.box_of_held
   · change (Env.consAnon (.box v) Ω').BorrowAcyclic
     change (Env.consAnon v Ω').BorrowAcyclic at hacyc
     exact hacyc.box_of_held
@@ -1506,7 +1523,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
     RvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   obtain ⟨hcore, hacyc⟩ := hinv
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   change Env.WellFormed Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -1553,29 +1570,30 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
   have hacyc' : Ω'.BorrowAcyclic :=
     hacyc.sharedLoan_write hpl hsub_value hfreshΩ hfreshValue
       hacc.bot_not_mem hwl
-  refine ⟨Ω', .shrBorrow ℓ [] β τ_c,
-    EvalRv.shrBorrowFresh rfl hpl hβ hαβ hsub_value hrel_l
-      hal_value hal_c hfreshΩ hfreshValue hwl rfl, ?_,
-    envWrite_toBC_noShrDeref hpl hacc hwl hwr
-      (ToBC.shrLoan rfl hto_l rfl),
-    ToBC.shrBorrow rfl rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩, ?_⟩
-  · have hread_l := hwl.read_written.append
+  have hwfResult :
+      Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
+    have hread_l := hwl.read_written.append
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
     have hrel_l' : SharedSubtypeVT Γ Ω' v_l τ_c :=
       (hwf'.sharedSubtype_refl hlink' hread_l hto_l).trans hss
     have hcompat_l' :=
       hrel_l'.toCompat_of_invariant hwf' hlink' hvml'
         ⟨fun _ h => h, fun _ h => BC.LftDead.mem h⟩ hread_l
-    simpa [Env.consAnonList] using
-      wf_consAnon_freshShrBorrow hwf' hwl hαβ hrel_l' hcompat_l'
-        ⟨hβ, hal_c⟩
-  · change Env.VmlLinked Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
-    exact hlink'.consAnon_shrBorrow
-  · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
-    exact hvml'.consAnon_shrBorrow
-  · change (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω').BorrowAcyclic
-    exact hacyc'.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
+    exact wf_consAnon_freshShrBorrow hwf' hwl hαβ hrel_l' hcompat_l'
+      ⟨hβ, hal_c⟩
+  refine ⟨Ω', .shrBorrow ℓ [] β τ_c,
+    EvalRv.shrBorrowFresh rfl hpl hβ hαβ hsub_value hrel_l
+      hal_value hal_c hfreshΩ hfreshValue hwl rfl, ?_,
+    envWrite_toBC_noShrDeref hpl hacc hwl hwr
+      (ToBC.shrLoan rfl hto_l rfl),
+    ToBC.shrBorrow rfl rfl⟩
+  refine ⟨⟨by simpa [Env.consAnonList] using hwfResult,
+    ?_, ?_, ?_, hanon.write_place_noShrDeref hpl hwl⟩, ?_⟩
+  · exact hlink'.consAnon_shrBorrow
+  · exact hvml'.consAnon_shrBorrow
+  · intro π v τ hread
+    exact (hwfResult.virtualBottomForgettable hread).toPartial
+  · exact hacyc'.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
 
 theorem rvMutBorrow_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
@@ -1588,7 +1606,7 @@ theorem rvMutBorrow_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan α τ_p) Ω_r') :
     RvSim Γ Ω (.mutBorrow p) (.mutBorrow β τ_p τ_c) Ω_r' := by
   obtain ⟨hcore, hacyc⟩ := hinv
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_c, i_l, hpl, hto_c, hal⟩ := access_toBC_mut hwf hacc
   have hα := hwf.lftWf.live_of_ge hβ hαβ
@@ -1613,10 +1631,12 @@ theorem rvMutBorrow_sim_full {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     ?_, envWrite_toBC hpl hacc hwl hwr (ToBC.mutLoan rfl rfl),
     ToBC.mutBorrow rfl hto_c rfl⟩
   refine ⟨⟨wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat hα hβ hαβ
-    hfresh hwl hacc.bot_not_mem, ?_, ?_, hanon.write_place hpl hwl⟩,
+    hfresh hwl hacc.bot_not_mem, ?_, ?_, ?_,
+    hanon.write_place hpl hwl⟩,
     hacyc'⟩
   · exact hlink.mutBorrow_relocate hpl hwl
   · exact hvml.mutBorrow_relocate hpl hwl
+  · exact hpartial.mutBorrow_relocate hpl hwl hacc.bot_not_mem
 
 theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {P : BC.Projs} {α β : Lifetime}
@@ -1629,7 +1649,7 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
   obtain ⟨hcore, hacyc⟩ := hinv
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
   have hal_access := access_toBC_allLive hwf hacc
@@ -1653,7 +1673,7 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
   refine ⟨Ω, .shrBorrow ℓ (P_b ++ P) β τ_c,
     EvalRv.shrBorrowBorrow rfl hpl hEl hβ hα_lβ hpe_full
       hrel_c hal_c rfl, ?_, rfl, ToBC.shrBorrow rfl rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨π_l, π', α_l, v_l, v_out, hEl,
@@ -1664,6 +1684,9 @@ theorem rvShrBorrowBorrow_sim_full {Γ : LftCtx} {Ω : Env}
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
+  · apply hpartial.consAnon
+    intro Q v τ hread
+    cases hread <;> simp_all
   · change (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω).BorrowAcyclic
     exact hacyc.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
 
@@ -1678,7 +1701,7 @@ theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
     (hal_c : BC.Value.AllLive Γ τ_c) :
     RvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
   obtain ⟨hcore, hacyc⟩ := hinv
-  obtain ⟨hwf, hlink, hvml, hanon⟩ := hcore
+  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
   have hal_access := access_toBC_allLive hwf hacc
@@ -1701,7 +1724,7 @@ theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
   refine ⟨Ω, .shrBorrow ℓ P β τ_c,
     EvalRv.shrBorrowLoan rfl hpl hβ hα₀β hpe_eval
       hrel_c hal_c rfl, ?_, rfl, ToBC.shrBorrow rfl rfl⟩
-  refine ⟨⟨?_, ?_, ?_, hanon⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨ρ_l, π', α₀, v_l, v_out, hEl, hα₀β,
@@ -1710,6 +1733,9 @@ theorem rvShrBorrowLoan_sim_full {Γ : LftCtx} {Ω : Env}
     exact hlink.consAnon_shrBorrow
   · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
+  · apply hpartial.consAnon
+    intro Q v τ hread
+    cases hread <;> simp_all
   · change (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω).BorrowAcyclic
     exact hacyc.consAnon_noMutBorrow Value.NoMutBorrow.shrBorrow
 

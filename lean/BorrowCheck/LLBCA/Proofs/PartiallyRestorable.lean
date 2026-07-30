@@ -28,9 +28,11 @@ theorem BC.Subtype.partiallyRestorable
       hvmlLinked hvmlTyped hmut hborrow hvalid hal_s
   have hctx : BC.Ctx.Le Γ (Γ.kill α) :=
     BC.Ctx.Le.kill_self Γ α
+  have hborrow_r_base : v_r.PartialMutBorrowLinked Γ Ω :=
+    hsub_r.mutBorrowLinked hborrow
   have hborrow_r : v_r.MutBorrowLinked (Γ.kill α) Ω :=
     Value.PartialMutBorrowLinked.mono hctx
-      (hsub_r.mutBorrowLinked hborrow)
+      hborrow_r_base
   have hshared_r : v_r.SharedBorrowLinked (Γ.kill α) Ω :=
     Value.SharedBorrowLinked.mono hctx
       (hsub_r.sharedBorrowLinked
@@ -45,6 +47,7 @@ theorem BC.Subtype.partiallyRestorable
   have hfuture_ty :
       PartialSubtypeVT (Γ.kill α) Ω v_r τ_f :=
     .typed hto_r hfuture hborrow_r
-  exact ⟨v_r, hsub_r, hshared_ty, hfuture_ty⟩
+  exact ⟨v_r, hsub_r.toPartial hborrow_r_base,
+    hshared_ty, hfuture_ty⟩
 
 end BorrowCheck.LLBCA

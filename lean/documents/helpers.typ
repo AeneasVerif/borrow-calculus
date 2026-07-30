@@ -52,6 +52,7 @@
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 #let javsubtype(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <= #v2$
+#let jpartialsubv(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <=^#kw("p") #v2$
 #let jpartialsub(g, t, t2) = $#g tack.r #t <=^#kw("p") #t2$
 #let jpartialforget(g, a, t) = $#g, #a tack.r #t <=^#kw("p") bot$
 #let jpartialhastype(g, o, v, t) = $#kw("PartialHasType") \(#g, #o, #v, #t\)$

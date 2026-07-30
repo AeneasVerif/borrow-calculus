@@ -1639,10 +1639,14 @@ theorem Env.SimInvariant.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
     (h : Env.SimInvariant Γ [] Ω) :
     Env.SimInvariant (Γ.addLive α) [] Ω := by
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := h
-  exact ⟨⟨hwf.addLive hfresh hlink hvml,
+  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := h
+  have hwf' := hwf.addLive hfresh hlink hvml
+  exact ⟨⟨hwf',
     hlink.addLive hfresh hwf,
     hvml.addLive hfresh hwf,
+    (by
+      intro π v τ hread
+      exact (hwf'.virtualBottomForgettable hread).toPartial),
     hanon.addLive hfresh hwf⟩, hacyc⟩
 
 theorem BC.LftLe.removeConstraint {Γ : BC.LftCtx}
@@ -2088,6 +2092,9 @@ private theorem subtypeRemoveStep
   | botBotEmpty he₀ he₁ hc =>
       intro hshort
       exact .botBotEmpty he₀ he₁ hc
+  | botBotSameValue he₀ he₁ hc hto hcompat =>
+      intro hshort
+      exact .botBotSameValue he₀ he₁ hc hto hcompat
   | botBotValue he₀ he₁ hc _ _ hto hp hcompat
       _ ihSub _ ihForget =>
       intro hshort
@@ -2453,10 +2460,14 @@ theorem Env.SimInvariant.removeConstraint
     (hshort : ¬ BC.LftLive Γ c.shorter)
     (h : Env.SimInvariant Γ [] Ω) :
     Env.SimInvariant (Γ.removeConstraint c) [] Ω := by
-  obtain ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩ := h
-  exact ⟨⟨hwf.removeConstraint hshort,
+  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := h
+  have hwf' := hwf.removeConstraint hshort
+  exact ⟨⟨hwf',
     hlink.removeConstraint hshort,
     hvml.removeConstraint hshort,
+    (by
+      intro π v τ hread
+      exact (hwf'.virtualBottomForgettable hread).toPartial),
     hanon.removeConstraint hshort⟩, hacyc⟩
 
 end BorrowCheck.LLBCA

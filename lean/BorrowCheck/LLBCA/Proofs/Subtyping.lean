@@ -4,6 +4,309 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+private def PartialSubtypeVTMonoMotive
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
+    (_ : PartialSubtypeVT Γ Ω v τ) : Prop :=
+  ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ → PartialSubtypeVT Δ Ω v τ
+
+private def PartialForgettableMonoMotive
+    (Γ : LftCtx) (Ω : Env) (track : Option Lifetime) (v : Value)
+    (_ : PartialForgettable Γ Ω track v) : Prop :=
+  ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ →
+    PartialForgettable Δ Ω track v
+
+private theorem partialSubtypeVTMonoStep
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
+    (h : PartialSubtypeVT Γ Ω v τ)
+    (below : @PartialSubtypeVT.below
+      PartialSubtypeVTMonoMotive
+      PartialForgettableMonoMotive
+      Γ Ω v τ h) :
+    PartialSubtypeVTMonoMotive Γ Ω v τ h := by
+  cases below with
+  | typed hto hsub hlinked =>
+      intro Δ hΓΔ
+      exact .typed hto (hsub.mono hΓΔ) (by
+        intro Q ℓ β τ_p v_c hread
+        obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ :=
+          hlinked hread
+        exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+          hΓΔ.lftLe hle⟩)
+  | lit hv hτ hty =>
+      intro Δ hΓΔ
+      exact .lit hv hτ hty
+  | pair hv hτ _ _ _ ih₀ _ ih₁ =>
+      intro Δ hΓΔ
+      exact .pair hv hτ (ih₀ hΓΔ) (ih₁ hΓΔ)
+  | mutBorrow hv hτ hloan hle hcompat _ _ ih =>
+      intro Δ hΓΔ
+      exact .mutBorrow hv hτ hloan (hΓΔ.lftLe hle)
+        hcompat (ih hΓΔ)
+  | shrBorrow hv hτ hloan hplace _ hle _ ih =>
+      intro Δ hΓΔ
+      exact .shrBorrow hv hτ hloan (hplace.mono hΓΔ)
+        (ih hΓΔ) (hΓΔ.lftLe hle)
+  | mutLoan hv hτ hle hinner =>
+      intro Δ hΓΔ
+      exact .mutLoan hv hτ (hΓΔ.lftLe hle)
+        (hinner.mono hΓΔ)
+  | virtualMutLoan hv hτ hle hinner =>
+      intro Δ hΓΔ
+      exact .virtualMutLoan hv hτ (hΓΔ.lftLe hle)
+        (hinner.mono hΓΔ)
+  | virtualMutLoanSkip hv _ _ ih =>
+      intro Δ hΓΔ
+      exact .virtualMutLoanSkip hv (ih hΓΔ)
+  | shrLoan hv hτ hle _ _ ih =>
+      intro Δ hΓΔ
+      exact .shrLoan hv hτ (hΓΔ.lftLe hle) (ih hΓΔ)
+  | box hv hτ _ _ ih =>
+      intro Δ hΓΔ
+      exact .box hv hτ (ih hΓΔ)
+  | botBot hv hτ hcompat =>
+      intro Δ hΓΔ
+      exact .botBot hv hτ hcompat
+  | botEnter hv _ _ hcompat hsub _ ihForget _ ihSubtype =>
+      intro Δ hΓΔ
+      exact .botEnter hv (ihForget hΓΔ) (ihSubtype hΓΔ)
+        hcompat (hsub.mono hΓΔ)
+  | bot hτ _ _ hcompat _ ihForget _ ihSubtype =>
+      intro Δ hΓΔ
+      exact .bot hτ (ihForget hΓΔ) (ihSubtype hΓΔ) hcompat
+  | mutBorrowDeadRight hτ _ hdead hcompat _ ih =>
+      intro Δ hΓΔ
+      exact .mutBorrowDeadRight hτ (ih hΓΔ)
+        (hΓΔ.lftDead hdead) hcompat
+  | shrBorrowDeadRight hτ _ hdead hcompat _ ih =>
+      intro Δ hΓΔ
+      exact .shrBorrowDeadRight hτ (ih hΓΔ)
+        (hΓΔ.lftDead hdead) hcompat
+  | mutLoanDeadLeft hv hdead hinner =>
+      intro Δ hΓΔ
+      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead)
+        (hinner.mono hΓΔ)
+  | shrLoanDeadLeft hv hdead _ _ ih =>
+      intro Δ hΓΔ
+      exact .shrLoanDeadLeft hv (hΓΔ.lftDead hdead) (ih hΓΔ)
+  | mutLoanRight hτ _ _ ih =>
+      intro Δ hΓΔ
+      exact .mutLoanRight hτ (ih hΓΔ)
+  | shrLoanRight hτ _ _ ih =>
+      intro Δ hΓΔ
+      exact .shrLoanRight hτ (ih hΓΔ)
+
+private theorem partialForgettableMonoStep
+    (Γ : LftCtx) (Ω : Env) (track : Option Lifetime) (v : Value)
+    (h : PartialForgettable Γ Ω track v)
+    (below : @PartialForgettable.below
+      PartialSubtypeVTMonoMotive
+      PartialForgettableMonoMotive
+      Γ Ω track v h) :
+    PartialForgettableMonoMotive Γ Ω track v h := by
+  cases below with
+  | lit hv =>
+      intro Δ hΓΔ
+      exact .lit hv
+  | pair hv _ _ _ ih₀ _ ih₁ =>
+      intro Δ hΓΔ
+      exact .pair hv (ih₀ hΓΔ) (ih₁ hΓΔ)
+  | mutLoan hv hforget =>
+      intro Δ hΓΔ
+      exact .mutLoan hv (hforget.mono hΓΔ)
+  | mutBorrow hv hloan _ _ _ ihSubtype _ ihForget =>
+      intro Δ hΓΔ
+      exact .mutBorrow hv hloan
+        (ihSubtype ((hΓΔ.kill _).kill _)) (ihForget hΓΔ)
+  | virtualMutLoan hv hforget =>
+      intro Δ hΓΔ
+      exact .virtualMutLoan hv (hforget.mono hΓΔ)
+  | shrLoan hv hforget _ _ ih =>
+      intro Δ hΓΔ
+      exact .shrLoan hv (hforget.mono hΓΔ) (ih hΓΔ)
+  | shrBorrow hv =>
+      intro Δ hΓΔ
+      exact .shrBorrow hv
+  | box hv _ _ ih =>
+      intro Δ hΓΔ
+      exact .box hv (ih hΓΔ)
+  | botNone hv =>
+      intro Δ hΓΔ
+      exact .botNone hv
+  | botSome hv _ _ ih =>
+      intro Δ hΓΔ
+      exact .botSome hv (ih hΓΔ)
+
+theorem PartialSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env}
+    {v : Value} {τ : BC.Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (h : PartialSubtypeVT Γ Ω v τ) :
+    PartialSubtypeVT Δ Ω v τ :=
+  h.brecOn partialSubtypeVTMonoStep partialForgettableMonoStep hΓΔ
+
+theorem PartialForgettable.mono
+    {Γ Δ : LftCtx} {Ω : Env}
+    {track : Option Lifetime} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (h : PartialForgettable Γ Ω track v) :
+    PartialForgettable Δ Ω track v :=
+  h.brecOn partialSubtypeVTMonoStep partialForgettableMonoStep hΓΔ
+
+structure Env.PartialInto (Ω Ω' : Env) : Prop where
+  mutLoan : ∀ {π : BC.Path} {ℓ : LoanId}
+      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+    EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
+    ∃ π', EnvRead Ω' π' (.mutLoan ℓ α_s α τ_s τ_f)
+  shrLoanPlace : ∀ {Δ : LftCtx} {π π' : BC.Path} {ℓ : LoanId}
+      {α β : Lifetime} {v_l v' : Value}
+      {P : Projs},
+    EnvRead Ω π (.shrLoan ℓ α v_l) →
+    PlaceEval Δ Ω π v_l P (.deref β) v' π' →
+    ∃ ρ ρ',
+      EnvRead Ω' ρ (.shrLoan ℓ α v_l) ∧
+      PlaceEval Δ Ω' ρ v_l P (.deref β) v' ρ'
+
+private def PartialSubtypeVTMapMotive
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
+    (_ : PartialSubtypeVT Γ Ω v τ) : Prop :=
+  ∀ {Ω' : Env}, Env.PartialInto Ω Ω' →
+    PartialSubtypeVT Γ Ω' v τ
+
+private def PartialForgettableMapMotive
+    (Γ : LftCtx) (Ω : Env) (track : Option Lifetime) (v : Value)
+    (_ : PartialForgettable Γ Ω track v) : Prop :=
+  ∀ {Ω' : Env}, Env.PartialInto Ω Ω' →
+    PartialForgettable Γ Ω' track v
+
+private theorem partialSubtypeVTMapStep
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
+    (h : PartialSubtypeVT Γ Ω v τ)
+    (below : @PartialSubtypeVT.below
+      PartialSubtypeVTMapMotive PartialForgettableMapMotive
+      Γ Ω v τ h) :
+    PartialSubtypeVTMapMotive Γ Ω v τ h := by
+  cases below with
+  | typed hto hsub hlinked =>
+      intro Ω' hmap
+      exact .typed hto hsub (by
+        intro Q ℓ β τ_p v_c hread
+        obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ :=
+          hlinked hread
+        obtain ⟨π_l', hloan'⟩ := hmap.mutLoan hloan
+        exact ⟨π_l', α_s, α, τ_s, τ_f, hloan', hle⟩)
+  | lit hv hτ hty =>
+      intro Ω' hmap
+      exact .lit hv hτ hty
+  | pair hv hτ _ _ _ ih₀ _ ih₁ =>
+      intro Ω' hmap
+      exact .pair hv hτ (ih₀ hmap) (ih₁ hmap)
+  | mutBorrow hv hτ hloan hle hcompat _ _ ih =>
+      intro Ω' hmap
+      obtain ⟨π_l', hloan'⟩ := hmap.mutLoan hloan
+      exact .mutBorrow hv hτ hloan' hle hcompat (ih hmap)
+  | shrBorrow hv hτ hloan hplace _ hle _ ih =>
+      intro Ω' hmap
+      obtain ⟨ρ, ρ', hloan', hplace'⟩ :=
+        hmap.shrLoanPlace hloan hplace
+      exact .shrBorrow hv hτ hloan' hplace' (ih hmap) hle
+  | mutLoan hv hτ hle hinner =>
+      intro Ω' hmap
+      exact .mutLoan hv hτ hle hinner
+  | virtualMutLoan hv hτ hle hinner =>
+      intro Ω' hmap
+      exact .virtualMutLoan hv hτ hle hinner
+  | virtualMutLoanSkip hv _ _ ih =>
+      intro Ω' hmap
+      exact .virtualMutLoanSkip hv (ih hmap)
+  | shrLoan hv hτ hle _ _ ih =>
+      intro Ω' hmap
+      exact .shrLoan hv hτ hle (ih hmap)
+  | box hv hτ _ _ ih =>
+      intro Ω' hmap
+      exact .box hv hτ (ih hmap)
+  | botBot hv hτ hcompat =>
+      intro Ω' hmap
+      exact .botBot hv hτ hcompat
+  | botEnter hv _ _ hcompat hsub _ ihForget _ ihSubtype =>
+      intro Ω' hmap
+      exact .botEnter hv (ihForget hmap) (ihSubtype hmap)
+        hcompat hsub
+  | bot hτ _ _ hcompat _ ihForget _ ihSubtype =>
+      intro Ω' hmap
+      exact .bot hτ (ihForget hmap) (ihSubtype hmap) hcompat
+  | mutBorrowDeadRight hτ _ hdead hcompat _ ih =>
+      intro Ω' hmap
+      exact .mutBorrowDeadRight hτ (ih hmap) hdead hcompat
+  | shrBorrowDeadRight hτ _ hdead hcompat _ ih =>
+      intro Ω' hmap
+      exact .shrBorrowDeadRight hτ (ih hmap) hdead hcompat
+  | mutLoanDeadLeft hv hdead hinner =>
+      intro Ω' hmap
+      exact .mutLoanDeadLeft hv hdead hinner
+  | shrLoanDeadLeft hv hdead _ _ ih =>
+      intro Ω' hmap
+      exact .shrLoanDeadLeft hv hdead (ih hmap)
+  | mutLoanRight hτ _ _ ih =>
+      intro Ω' hmap
+      exact .mutLoanRight hτ (ih hmap)
+  | shrLoanRight hτ _ _ ih =>
+      intro Ω' hmap
+      exact .shrLoanRight hτ (ih hmap)
+
+private theorem partialForgettableMapStep
+    (Γ : LftCtx) (Ω : Env) (track : Option Lifetime) (v : Value)
+    (h : PartialForgettable Γ Ω track v)
+    (below : @PartialForgettable.below
+      PartialSubtypeVTMapMotive PartialForgettableMapMotive
+      Γ Ω track v h) :
+    PartialForgettableMapMotive Γ Ω track v h := by
+  cases below with
+  | lit hv =>
+      intro Ω' hmap
+      exact .lit hv
+  | pair hv _ _ _ ih₀ _ ih₁ =>
+      intro Ω' hmap
+      exact .pair hv (ih₀ hmap) (ih₁ hmap)
+  | mutLoan hv hforget =>
+      intro Ω' hmap
+      exact .mutLoan hv hforget
+  | mutBorrow hv hloan _ _ _ ihSubtype _ ihForget =>
+      intro Ω' hmap
+      obtain ⟨π_l', hloan'⟩ := hmap.mutLoan hloan
+      exact .mutBorrow hv hloan'
+        (ihSubtype hmap) (ihForget hmap)
+  | virtualMutLoan hv hforget =>
+      intro Ω' hmap
+      exact .virtualMutLoan hv hforget
+  | shrLoan hv hforget _ _ ih =>
+      intro Ω' hmap
+      exact .shrLoan hv hforget (ih hmap)
+  | shrBorrow hv =>
+      intro Ω' hmap
+      exact .shrBorrow hv
+  | box hv _ _ ih =>
+      intro Ω' hmap
+      exact .box hv (ih hmap)
+  | botNone hv =>
+      intro Ω' hmap
+      exact .botNone hv
+  | botSome hv _ _ ih =>
+      intro Ω' hmap
+      exact .botSome hv (ih hmap)
+
+theorem PartialSubtypeVT.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
+    {v : Value} {τ : BC.Value}
+    (hmap : Env.PartialInto Ω Ω')
+    (h : PartialSubtypeVT Γ Ω v τ) :
+    PartialSubtypeVT Γ Ω' v τ :=
+  h.brecOn partialSubtypeVTMapStep partialForgettableMapStep hmap
+
+theorem PartialForgettable.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
+    {track : Option Lifetime} {v : Value}
+    (hmap : Env.PartialInto Ω Ω')
+    (h : PartialForgettable Γ Ω track v) :
+    PartialForgettable Γ Ω' track v :=
+  h.brecOn partialSubtypeVTMapStep partialForgettableMapStep hmap
+
 def BCValueFieldsLive (Γ : LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .pair τ₀ τ₁ => BCValueFieldsLive Γ τ₀ ∧ BCValueFieldsLive Γ τ₁
@@ -118,6 +421,9 @@ private theorem subtypeMonoStep
   | botBotEmpty hv hv' hc =>
       intro Δ hΓΔ
       exact .botBotEmpty hv hv' hc
+  | botBotSameValue hv hv' hc hto hcompat =>
+      intro Δ hΓΔ
+      exact .botBotSameValue hv hv' hc hto hcompat
   | botBotValue hv hv' hc _ _ hto hp hcompat
       _ ihSub _ ihForget =>
       intro Δ hΓΔ
@@ -292,6 +598,9 @@ private theorem subtypeMapEnvStep
   | botBotEmpty hv hv' hc =>
       intro Ω' hmap
       exact .botBotEmpty hv hv' hc
+  | botBotSameValue hv hv' hc hto hcompat =>
+      intro Ω' hmap
+      exact .botBotSameValue hv hv' hc hto hcompat
   | botBotValue hv hv' hc _ _ hto hp hcompat
       _ ihSub _ ihForget =>
       intro Ω' hmap
@@ -735,6 +1044,9 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans]
+  | botBotSameValue hv hv' _ _ _ =>
+      subst hv; subst hv'
+      simp [Value.loanSet, Value.loans]
   | botBotValue hv hv' _ _ _ _ _ _ _ ih _ _ =>
       subst hv; subst hv'
       simpa [Value.loanSet, Value.loans] using ih
@@ -811,6 +1123,11 @@ private theorem subtypeToBCPartialStep
       exact .bot rfl rfl
         (BC.Compat.symm (BC.Compat.trans ih.toCompat hc))
   | botBotEmpty hv hv' hc =>
+      subst hv
+      subst hv'
+      exact .bot rfl rfl
+        (BC.Compat.symm (BC.Compat.bot rfl hc))
+  | botBotSameValue hv hv' hc hto hcompat =>
       subst hv
       subst hv'
       exact .bot rfl rfl
@@ -905,6 +1222,8 @@ theorem Subtype.anti {Γ : LftCtx} {Ω : Env}
       exact Subtype.bot hv hv' (ih hΛ) hforget hto hp hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
+  | botBotSameValue hv hv' hc hto hcompat =>
+      exact Subtype.botBotSameValue hv hv' hc hto hcompat
   | botBotValue hv hv' hc _ hforget hto hp hcompat
       _ ih _ _ =>
       exact Subtype.botBotValue hv hv' hc (ih hΛ) hforget hto hp hcompat
@@ -974,6 +1293,8 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
       exact Subtype.bot hv rfl (ih hfresh) hforget hto hp hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
+  | botBotSameValue hv hv' hc hto hcompat =>
+      exact Subtype.botBotSameValue hv hv' hc hto hcompat
   | botBotValue hv hv' hc _ hforget hto hp hcompat
       _ ih _ _ =>
       subst hv'
@@ -1046,6 +1367,9 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' _ =>
       subst hv; subst hv'
       simp [Value.loanSet, Value.loans] at htarget
+  | botBotSameValue hv hv' _ _ _ =>
+      subst hv; subst hv'
+      exact absurd htarget hsource
   | botBotValue hv hv' _ _ _ _ _ _ _ ih _ _ =>
       subst hv; subst hv'
       exact ih htarget hsource
@@ -1123,6 +1447,8 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
       exact Subtype.bot hv rfl (ih hΛ hfresh) hforget hto hp hc
   | botBotEmpty hv hv' hc =>
       exact Subtype.botBotEmpty hv hv' hc
+  | botBotSameValue hv hv' hc hto hcompat =>
+      exact Subtype.botBotSameValue hv hv' hc hto hcompat
   | botBotValue hv hv' hc _ hforget hto hp hcompat
       _ ih _ _ =>
       subst hv'
@@ -1233,6 +1559,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ _ _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ _ _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
@@ -1254,6 +1581,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
@@ -1279,6 +1607,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
@@ -1328,6 +1657,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
   | @shrLoan Λ1 w w' w_inner w'_inner k α β
@@ -1373,6 +1703,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ _ _ _ => simp [he0] at h01
   | @box Λ1 w w' v_inner v'_inner he0 he1 hrec _ ih =>
@@ -1398,6 +1729,7 @@ private theorem subtypeTransStep
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
@@ -1463,6 +1795,7 @@ private theorem subtypeTransStep
       | box _ h01 _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
       | botBotEmpty _ h01 _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
@@ -1483,7 +1816,48 @@ private theorem subtypeTransStep
       | box _ h01 _ => simp [he0] at h01
       | pair _ h01 _ _ => simp [he0] at h01
       | bot _ h01 _ _ => simp [he0] at h01
+      | botBotSameValue _ h01 _ _ _ => simp [he0] at h01
       | botBotValue _ h01 _ _ _ => simp [he0] at h01
+      | mutLoanRight _ h01 _ _ => simp [he0] at h01
+      | shrLoanRight _ h01 _ _ => simp [he0] at h01
+  | botBotSameValue he0 he1 hc hto hcompat =>
+      cases h₀ with
+      | refl he =>
+          subst he
+          exact Subtype.botBotSameValue he0 he1 hc hto hcompat
+      | bot h00 h01 hrec hforget hto0 hp hcompat0 =>
+          injection (h01.symm.trans he0) with hinner hτ
+          injection hinner
+          subst_vars
+          exact Subtype.bot rfl rfl hrec hforget hto0 hp
+            (by
+              have heq := hto0.toBC_eq.symm.trans hto.toBC_eq
+              rw [heq]
+              exact hcompat)
+      | botBotSameValue h00 h01 hc0 hto0 hcompat0 =>
+          injection (h01.symm.trans he0) with hinner hτ
+          injection hinner
+          subst_vars
+          exact Subtype.botBotSameValue rfl rfl
+            (BC.Compat.trans hc0 hc) hto hcompat
+      | botBotValue h00 h01 hc0 hrec hforget hto0 hp hcompat0 =>
+          injection (h01.symm.trans he0) with hinner hτ
+          injection hinner
+          subst_vars
+          exact Subtype.botBotValue rfl rfl
+            (BC.Compat.trans hc0 hc) hrec hforget hto0 hp
+            (by
+              have heq := hto0.toBC_eq.symm.trans hto.toBC_eq
+              rw [heq]
+              exact hcompat)
+      | mutBorrow _ h01 _ _ _ => simp [he0] at h01
+      | shrBorrow _ h01 _ _ => simp [he0] at h01
+      | mutLoan _ h01 _ _ => simp [he0] at h01
+      | virtualMutLoan _ h01 _ _ _ _ => simp [he0] at h01
+      | shrLoan _ h01 _ _ => simp [he0] at h01
+      | box _ h01 _ => simp [he0] at h01
+      | pair _ h01 _ _ => simp [he0] at h01
+      | botBotEmpty _ h01 _ => simp [he0] at h01
       | mutLoanRight _ h01 _ _ => simp [he0] at h01
       | shrLoanRight _ h01 _ _ => simp [he0] at h01
   | @botBotValue Λ1 w w' w_inner z_inner τ τ_b τ_w
@@ -1520,6 +1894,13 @@ private theorem subtypeTransStep
             exact hv' (by rw [h01, Value.loanSet_bot_some]; exact hmem)
           exact Subtype.botBotValue h00 he1 (BC.Compat.trans hc0 hc)
             (ih hrec0 hvInner hΛ hvMiddle)
+            hforget hto hp hcompat
+      | botBotSameValue h00 h01 hc0 hto0 hcompat0 =>
+          injection (h01.symm.trans he0) with hinner hτ
+          injection hinner
+          subst_vars
+          exact Subtype.botBotValue rfl rfl
+            (BC.Compat.trans hc0 hc) (hrec.anti hΛ)
             hforget hto hp hcompat
       | mutBorrow _ h01 _ _ _ => simp [he0] at h01
       | shrBorrow _ h01 _ _ => simp [he0] at h01

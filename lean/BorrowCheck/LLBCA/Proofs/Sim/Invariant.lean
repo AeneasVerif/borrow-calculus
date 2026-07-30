@@ -177,7 +177,9 @@ theorem WellTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env} {v : Value}
   | pair hv h₀ h₁ ih₀ ih₁ => exact .pair hv ih₀ ih₁
   | mutLoan hv => exact .mutLoan hv
   | mutBorrow hv hty hc hinner ih =>
-      exact .mutBorrow hv (hty.mapEnv hmap) hc ih
+      exact .mutBorrow hv
+        (.intro (.refl rfl) (ToBC.total _))
+        (BC.Compat.trans hty.toBCPartial.toCompat hc) ih
   | virtualMutLoan hv hinner ih => exact .virtualMutLoan hv ih
   | shrLoan hv hinner ih => exact .shrLoan hv ih
   | shrBorrow hv => exact .shrBorrow hv
@@ -290,6 +292,12 @@ def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable Γ Ω none v
 
+def Env.VirtualBottomPartiallyForgettable
+    (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ {π : BC.Path} {v : Value} {τ : BC.Value},
+    EnvRead Ω π (.bot (some v) τ) →
+    PartialForgettable Γ Ω none v
+
 /-- Every reachable virtual mutable loan satisfies its fixed shared/current contract. -/
 def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α_s α : Lifetime} {v : Value}
@@ -363,6 +371,7 @@ def Env.CoreSimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
   Env.WellFormed Γ (Env.consAnonList held Ω) ∧
   Env.VmlLinked Γ (Env.consAnonList held Ω) ∧
   Env.VmlTyped Γ (Env.consAnonList held Ω) ∧
+  Env.VirtualBottomPartiallyForgettable Γ (Env.consAnonList held Ω) ∧
   Env.AnonDroppable Γ Ω
 
 /-- Full simulation invariant: the core invariant plus an acyclic borrow graph. -/
