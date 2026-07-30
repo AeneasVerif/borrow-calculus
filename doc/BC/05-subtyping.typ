@@ -250,7 +250,9 @@ p1 = &**p0;
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
+      $Gamma tack.r alpha <= beta
+        quad (Gamma without {beta}) union {#ldead($beta$)}
+          tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -302,7 +304,9 @@ p1 = &**p0;
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $Gamma tack.r tau <= tau'$,
+      $(Gamma without {alpha}) union {#ldead($alpha$)}
+          tack.r tau <= tau'
+        quad #jforget($Gamma$, $alpha$, $tau$)$,
       $Gamma tack.r tau <= #tmutl($alpha$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -330,25 +334,20 @@ p1 = &**p0;
 )
 
 #info[
-The subtyping rules for mutable loans used to allow assuming that the loan lifetime is dead when subtyping the inner (promised) value with the rationale was that when we will have access back to the promised value, the lifetime will be dead, meaning we can eagerly assume it is dead.
-More specifically, `Subtype-MutableLoan` was written as follows:
-
-```
-Subtype-MutableLoan
-  Gamma |- alpha <= beta
-  Gamma.kill beta |- tau <= tau'
-  ==============================
-  Gamma |- mut_loan alpha tau <= mut_loan beta tau'
-```
-
-The issue is that this rule is fundamentally not compatible with `Subtype-MutableLoan-Right`, that we need for the view types and for the joins.
-Counter-example:
+`Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-Right` used to be
+inconsistent. More precisely, the original version of `Subtype-MutableLoan-Right`
+did not require the original type to be forgettable, allowing the following
+counterexample:
 ```
 &'a mut (u32|mut_loan 'b u32)
 <= mut_loan 'b (&'a mut (u32|mut_loan 'b u32)) by Subtype-MutableLoan-Right
 <= mut_loan 'b (&'a mut (u32|u32)) by the Subtype-MutableLoan above
 ```
 and now we lost the fact that we can not end 'a without ending 'b first!
+
+The new rule is consistent with the fact that we're essentially creating a "ghost"
+mutable borrow that we then forget (it would be equivalent to create a mutable
+borrow that we then put in an anonymous variable before forgetting it).
 ]
 
 *Forgettable judgement*:
@@ -415,14 +414,16 @@ Subtyping and forgettability are mutually recursive.
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan-Inner],
-      $#jforget($Gamma$, $alpha$, $tau$)$,
+      $#jforget(
+        $(Gamma without {beta}) union {#ldead($beta$)}$,
+        $alpha$, $tau$)$,
       $#jforget($Gamma$, $alpha$,
         $#tmutl($beta$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-SharedLoan-Outer],
-      $#jforget($Gamma$, $emptyset$, $tau$)
-        quad Gamma tack.r #ldead($beta$)$,
+      $Gamma tack.r #ldead($beta$)
+        quad #jforget($Gamma$, $emptyset$, $tau$)$,
       $#jforget($Gamma$, $emptyset$,
         $#tshrl($beta$, $tau$)$)$,
     ) $,
