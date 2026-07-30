@@ -335,6 +335,32 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
     (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     Env.VmlTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
+  /- BLOCKER (documented, not a rule/invariant issue): unlike the move case
+     (`Env.VmlTyped.move_relocate` in `Sim/Operand.lean`, closed via a new
+     `Env.mutLoansInto_move_relocate` lemma), this operation *creates a fresh loan* `ℓ`: the
+     accessed subtree at `⟨i, Pi⟩` is overwritten with `.mutLoan ℓ α α τ_p τ_p` and `v_c` is held
+     as `.mutBorrow ℓ β τ_p v_c` in a new anonymous binding. The combined environment's loan set is
+     `Ω.loanSet ∪ {ℓ}` — a *strict superset* of `Ω.loanSet` whenever `ℓ` is fresh (and this lemma
+     does not even assume `Ω.FreshLoan ℓ`, unlike its `Env.WellFormed`-level counterpart
+     `wf_mutBorrow_relocate` in `Sim/Rvalue/MutBorrowReloc.lean`, which does).
+
+     `Env.MutLoansInto Ω Ω'` (`BC/../Subtyping.lean`) requires *exact* loan-set equality
+     (`Ω.loanSet = Ω'.loanSet`), so it cannot hold here — it was designed for loan-preserving
+     relocations (moves), not loan-*introducing* ones. But `Value.VmlTyped.mapEnv`/
+     `HasType.mapEnv`, the only transport tools available to carry an existing `HasType (Γ.kill
+     α) Ω w τ_f` witness (from `hvml hread_old`) across to the new environment, both require
+     exactly an `Env.MutLoansInto` instance. There is no weaker transport lemma available for
+     "`Ω`'s reachable mutable loans stay reachable, plus one disjoint fresh loan is added" (which
+     is what would actually be needed: reachability-preservation, as already established by
+     `relocMB_out_simple`/`relocMB_in_*` in this file, together with a fact that `Subtype`'s
+     internal `Λ`-threading — the "loan ids already spoken for" side condition used e.g. by
+     `Subtype.shrLoanRight`'s `ℓ ∉ Λ` — remains satisfiable after growing `Λ` by one genuinely
+     fresh element).
+
+     Building that weaker transport principle would mean re-deriving most of `HasType.mapEnv`'s
+     (itself currently `sorry`-blocked in `Subtyping.lean`) structural induction with a different
+     hypothesis — substantial, `Subtyping.lean`-scale infrastructure work belonging to that file,
+     not a `Sim/Rvalue*` proof gap. Left as a documented sorry pending that infrastructure. -/
   sorry
 /-
   cases hpl with
@@ -470,7 +496,36 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     exact hlink'.consAnon_shrBorrow
   · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
     exact hvml'.consAnon_shrBorrow
-  · sorry
+  · /- BLOCKER (documented, not a rule/invariant issue): need
+       `Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')`. Since
+       `.shrBorrow ...` carries no virtual bottom, this reduces (via the generic
+       `Env.VirtualBottomPartiallyForgettable.consAnon`, `Sim/Operand.lean`) to
+       `Env.VirtualBottomPartiallyForgettable Γ Ω'`, i.e. transporting `hpartial`'s witnesses for
+       `Ω` across the shared-loan write `hwl` (which retargets `v_a` to `v_l` via
+       `hsub_value : Subtype Γ Ω Ω.loanSet v_a v_l`, a *general* subtyping derivation, not a
+       plain structural relocation).
+
+       The natural tool is `PartialForgettable.mapEnv` (`Subtyping.lean`), which needs only the
+       *weak* `Env.PartialInto Ω Ω'` (reachability-preserving, not `Env.MutLoansInto`'s exact
+       loan-set equality) — so, unlike `Env.VmlTyped.mutBorrow_relocate`/`sharedLoan_write`
+       above, this is *not* blocked by loan-set growth from the fresh `ℓ`. But two supporting
+       pieces are themselves still `sorry` in files outside this scope: `PartialForgettable.mapEnv`
+       itself (`Subtyping.lean`), and `Forgettable.toPartial` (`PartialSubtyping.lean`), which
+       would be needed to bridge `Env.WellFormed.virtualBottomForgettable`'s `Forgettable`
+       conclusion (available unconditionally from `hwf'`, no transport needed) into the
+       `PartialForgettable` that `Env.VirtualBottomPartiallyForgettable` actually requires.
+       Additionally, building the `Env.PartialInto Ω Ω'` instance itself would need a
+       `sharedWrite`-specific reachability lemma analogous to `relocMB_out_simple`/
+       `PlaceEval.relocMB_out` (`Rvalue/MutBorrowReloc.lean`) adapted to a *retyping* write
+       (general `Subtype`, not a fixed structural replacement) — `sharedWrite_mutLoan_target_simple`
+       (`Rvalue/SharedReloc.lean`) is close but yields a mutLoan with a possibly *different*
+       current lifetime/type after subtyping, not the exact match `Env.PartialInto.mutLoan`
+       requires.
+
+       Left as a documented sorry pending the two unfinished `Subtyping.lean`/
+       `PartialSubtyping.lean` transport lemmas (owned by the parallel proof effort on those
+       files) plus a new `sharedWrite`-reachability helper. -/
+    sorry
 
 theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}

@@ -88,8 +88,6 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {Ω : Env}
     (hvml : v.VmlTyped Γ Ω)
     (hto : ToBC v τ) (hmove : τ.isMoveable = true) :
     v.AssignmentSafe := by
-  sorry
-/-
   induction hwt generalizing τ with
   | lit hv =>
       subst hv
@@ -151,12 +149,18 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {Ω : Env}
           obtain ⟨σ, hto_w, _⟩ := hcompat w hwmem
           change Value.AllLive Γ w at hal
           have hal_w := hal
-          have hf := (hforget w hwmem).toBC
+          /- BLOCKER (documented, not a rule/invariant issue): needs converting
+             `hforget w hwmem : Forgettable Γ Ω none w` into `BC.Forgettable Γ none τ_w` (for
+             `τ_w := w.toBC`) to feed `forgettable_moveable`. No such conversion exists: the only
+             candidate machinery (`ForgettableToBCPartialMotive` in `Subtyping.lean`) is itself
+             inside a commented-out block and is a placeholder (`:= True`), not a real bridge; and
+             `Forgettable.toPartial` (`PartialSubtyping.lean`), a related bridge, is separately
+             `sorry`-blocked. Left as a documented sorry pending that upstream conversion. -/
+          have hf : BC.Forgettable Γ none w.toBC := by sorry
           rw [hto_w.toBC_eq] at hf
           exact ih w hwmem hal_w hvml.of_bot hto_w
             (forgettable_moveable hf (toBC_allLive hal_w hto_w) hlft)
 
--/
 theorem HasType.toBC_shape_eq {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (h : HasType Γ Ω v τ) : v.toBC.shape = τ.shape := by
@@ -171,8 +175,6 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {Ω : Env}
     (hr : Read v P r) (hwt : WellTyped Γ Ω v)
     (hvml : v.VmlTyped Γ Ω) :
     sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
-  sorry
-/-
   induction hr with
   | base hP hv =>
       subst hv
@@ -250,7 +252,6 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx} {Ω : Env}
           omega
       | _ => simp_all
 
--/
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {Ω : Env}
     {v : Value}
     {P : BC.PathElems} {ℓ : LoanId} {α_s α : Lifetime}
@@ -259,8 +260,6 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {Ω : Env}
     (hr : Read v P (.mutLoan ℓ α_s α τ_s τ_f))
     (hwt : WellTyped Γ Ω v) (hvml : v.VmlTyped Γ Ω) :
     sizeOf τ_f.shape < sizeOf v.toBC.shape := by
-  sorry
-/-
   induction hsafe generalizing P with
   | lit =>
       cases hr
@@ -346,7 +345,6 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx} {Ω : Env}
           | _ => simp_all
       | _ => simp_all
 
--/
 theorem _root_.BorrowCheck.BC.Copy.target_moveable {τ τ' : BC.Value}
     (h : BC.Copy τ τ') : τ'.isMoveable = true := by
   induction h with
@@ -544,8 +542,16 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
 theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf : Env.WellFormed Γ (Env.consAnon a (Env.consAnon b Ω))) :
     Env.WellFormed Γ (Env.consAnon b (Env.consAnon a Ω)) := by
-  sorry
-/-
+  have hmap : (Env.consAnon a (Env.consAnon b Ω)).MutLoansInto
+      (Env.consAnon b (Env.consAnon a Ω)) := by
+    constructor
+    · intro π ℓ α_s α τ_s τ_f hread
+      obtain ⟨π', _, hread'⟩ := envRead_swap_heads hread
+      exact ⟨π', hread'⟩
+    · ext ℓ
+      simp only [Env.loanSet, Env.loans, Env.consAnon, List.flatMap_cons,
+        List.mem_toFinset, List.mem_append]
+      tauto
   refine {
     lftWf := hwf.lftWf
     bindingsWt := ?_
@@ -561,9 +567,11 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq ⊢
     rcases hq with rfl | rfl | hq
-    · exact hwf.bindingsWt _ (by simp [Env.consAnon])
-    · exact hwf.bindingsWt _ (by simp [Env.consAnon])
-    · exact hwf.bindingsWt _ (by simp [Env.consAnon, hq])
+    · exact (hwf.bindingsWt (⟨.anon, .bot (.lit .bool)⟩, b)
+        (by simp [Env.consAnon])).mapEnv hmap
+    · exact (hwf.bindingsWt (⟨.anon, .bot (.lit .bool)⟩, a)
+        (by simp [Env.consAnon])).mapEnv hmap
+    · exact (hwf.bindingsWt q (by simp [Env.consAnon, hq])).mapEnv hmap
   · intro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨σ_l, hc_l, hEl⟩ := envRead_swap_heads hread
     obtain ⟨σ_b, β, τ_p, v_cur, τ_c, hEb, hto, hd, hrel⟩ := hwf.mlToMb hEl
@@ -613,17 +621,22 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
       headSwapCorr_disj hc_l hc_b.symm hd, hle, hpe',
       ⟨hsub.1.swap_heads, hsub.2⟩⟩
 
--/
 theorem Env.VmlTyped.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hvml : Env.VmlTyped Γ (Env.consAnon a (Env.consAnon b Ω))) :
     Env.VmlTyped Γ (Env.consAnon b (Env.consAnon a Ω)) := by
-  sorry
-/-
+  have hmap : (Env.consAnon a (Env.consAnon b Ω)).MutLoansInto
+      (Env.consAnon b (Env.consAnon a Ω)) := by
+    constructor
+    · intro π ℓ α_s α τ_s τ_f hread
+      obtain ⟨π', _, hread'⟩ := envRead_swap_heads hread
+      exact ⟨π', hread'⟩
+    · ext ℓ
+      simp only [Env.loanSet, Env.loans, Env.consAnon, List.flatMap_cons,
+        List.mem_toFinset, List.mem_append]
+      tauto
   intro π α_s α v τ_s τ_f hread
   obtain ⟨σ, _, hread'⟩ := envRead_swap_heads hread
-  exact hvml hread'
-
--/
+  exact (hvml hread').mapEnv hmap
 theorem Env.VmlLinked.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hvml : Env.VmlLinked Γ (Env.consAnon a (Env.consAnon b Ω))) :
     Env.VmlLinked Γ (Env.consAnon b (Env.consAnon a Ω)) := by
@@ -640,8 +653,6 @@ theorem WellTyped.write_restore {Γ : LftCtx} {Ω : Env}
     (hshape : τ_n.shape = τ_o.shape)
     (hwt_old : WellTyped Γ Ω old)
     (hnoBot : BC.PathElem.bot ∉ P) : WellTyped Γ Ω w := by
-  sorry
-/-
   induction hw with
   | base hP hout =>
       subst hP; subst hout
@@ -678,17 +689,17 @@ theorem WellTyped.write_restore {Γ : LftCtx} {Ω : Env}
               subst eQ
               have hwt_vc :=
                 ih hwt_vc' hr' hnt (by simpa [hP] using hnoBot)
-              obtain ⟨σ', hto', hsub'⟩ := hty'
+              have hshape_vc := hty'.toBC_shape_eq
               obtain ⟨σ_out, hto_out, hshape_out⟩ :=
                 toBC_write_shape hw hr' hnt hold hshape (ToBC.total vc)
-              have hout_eq : σ_out = σ' := ToBC.det hto_out hto'
+              have hσ_eq : σ_out = vc'.toBC := ToBC.det hto_out (ToBC.total vc')
               have hcompat_exact : BC.Compat vc.toBC σ_out :=
                 BC.Compat.ofShape hshape_out.symm
               have hcompat_sub : BC.Compat σ_out τ_p := by
-                rw [hout_eq]
-                exact BC.Compat.trans (BC.Subtype.toCompat hsub') hcompat'
+                have h1 := BC.Compat.ofShape (hσ_eq ▸ hshape_vc)
+                exact BC.Compat.trans h1 hcompat'
               exact WellTyped.mutBorrow rfl
-                ⟨vc.toBC, ToBC.total vc, BC.Subtype.refl rfl⟩
+                (HasType.intro (Subtype.refl rfl) (ToBC.total vc))
                 (BC.Compat.trans hcompat_exact hcompat_sub) hwt_vc
           | _ => simp_all
       | _ => simp_all
@@ -760,7 +771,6 @@ theorem WellTyped.write_restore {Γ : LftCtx} {Ω : Env}
           | _ => simp_all
       | _ => simp_all
 
--/
 theorem Value.AllLive.write_restore {Γ : LftCtx} {w w' nt old : Value}
     {P : BC.PathElems}
     (hal' : Value.AllLive Γ w') (hw : Write w P nt w')
@@ -1427,8 +1437,6 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : BC.PathElem.bot ∉ Pi) :
     Env.WellFormed Γ Ω := by
-  sorry
-/-
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧ Ω' = Ω.update i w' := by
     cases hwr with
@@ -1458,24 +1466,30 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
       subst hx
       exact ⟨b', rfl⟩
   have hmem' : (b', w') ∈ (Ω.update i w').bindings := List.mem_of_getElem? hbmem'
-  have hwt_v : WellTyped Γ v :=
+  have hwt_v : WellTyped Γ (Env.consAnon v (Ω.update i w')) v :=
     hwf.bindingsWt _ List.mem_cons_self
   have hal_v : Value.AllLive Γ v :=
     hwf.allLive _ List.mem_cons_self
-  have hvml_v : v.VmlTyped Γ :=
+  have hvml_v : v.VmlTyped Γ (Env.consAnon v (Ω.update i w')) :=
     Env.VmlTyped.value_of_envRead hvml
       (EnvRead.base (π := ⟨0, []⟩) (consAnon_lookup_zero _ _) (Read.base rfl rfl))
-  have hwt_w' : WellTyped Γ w' :=
+  have hwt_w' : WellTyped Γ (Env.consAnon v (Ω.update i w')) w' :=
     hwf.bindingsWt (b', w') (List.mem_cons_of_mem _ hmem')
   have hal_w' : Value.AllLive Γ w' :=
     hwf.allLive (b', w') (List.mem_cons_of_mem _ hmem')
-  have hwt_w : WellTyped Γ w :=
-    WellTyped.write_restore hwt_w' hwrite hread_v.toRead
-      (ToBC.bot rfl rfl) hto hshape hwt_v hnoBot
+  have hwt_w : WellTyped Γ Ω w :=
+    (WellTyped.write_restore hwt_w' hwrite hread_v.toRead
+      (ToBC.bot rfl rfl) hto hshape hwt_v hnoBot).mapEnv
+      (Env.mutLoansInto_move_restore hlook hread_v hwrite)
+  have hwt_v' : WellTyped Γ Ω v :=
+    hwt_v.mapEnv (Env.mutLoansInto_move_restore hlook hread_v hwrite)
+  have hvml_v' : v.VmlTyped Γ Ω :=
+    hvml_v.mapEnv (Env.mutLoansInto_move_restore hlook hread_v hwrite)
   have hal_w : Value.AllLive Γ w :=
     Value.AllLive.write_restore hal_w' hwrite hread_v.toRead hal_v
-  have hbindingsWt' : ∀ q ∈ (Ω.update i w').bindings, WellTyped Γ q.2 :=
-    fun q hq => hwf.bindingsWt q (List.mem_cons_of_mem _ hq)
+  have hbindingsWt' : ∀ q ∈ (Ω.update i w').bindings, WellTyped Γ Ω q.2 :=
+    fun q hq => (hwf.bindingsWt q (List.mem_cons_of_mem _ hq)).mapEnv
+      (Env.mutLoansInto_move_restore hlook hread_v hwrite)
   have hallLive' : ∀ q ∈ (Ω.update i w').bindings, Value.AllLive Γ q.2 :=
     fun q hq => hwf.allLive q (List.mem_cons_of_mem _ hq)
   refine {
@@ -1507,7 +1521,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
         BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.2.2.1,
         hrel'.2.2.2.2.1, hrel'.2.2.2.2.2.1, hrel'.2.2.2.2.2.2⟩
     have hdisj := reloc_disj_reflect_matching hlook hread_v hsafe
-      hwt_v hvml_v hnoBot hwrite hEl hEb htc hrel hrel_l hrel_b hEl' hEb' hdisj'
+      hwt_v' hvml_v' hnoBot hwrite hEl hEb htc hrel hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_b, β, τ_p, v_cur, v_cur.toBC, hEb, htc, hdisj, hrel⟩
   · intro π_b ℓ β τ_p v_cur hEb
     obtain ⟨π_b', v_cur', τ_c', hrel_b, hEb', htc', hshape⟩ :=
@@ -1524,7 +1538,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
         BC.Compat.trans (BC.Compat.ofShape hshape.symm) hrel'.2.2.2.1,
         hrel'.2.2.2.2.1, hrel'.2.2.2.2.2.1, hrel'.2.2.2.2.2.2⟩
     have hdisj := reloc_disj_reflect_matching hlook hread_v hsafe
-      hwt_v hvml_v hnoBot hwrite hEl hEb (ToBC.total v_cur) hrel
+      hwt_v' hvml_v' hnoBot hwrite hEl hEb (ToBC.total v_cur) hrel
       hrel_l hrel_b hEl' hEb' hdisj'
     exact ⟨π_l, α_s, α, τ_s, τ_f, v_cur.toBC, hEl,
       ToBC.total v_cur, hdisj, hrel⟩
@@ -1578,7 +1592,6 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
       ⟨hsub.1.reloc_in_restore hlook hread_v hwrite, hsub.2⟩⟩
 
 /-- Exact conversion preserves assignability. -/
--/
 theorem toBC_isAssignable {v : Value} {τ : BC.Value} (h : ToBC v τ) :
     v.isAssignable = τ.isAssignable := by
   induction h with
@@ -1602,6 +1615,18 @@ theorem Env.AnonDroppable.pushAnon {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v :
     (h : Env.AnonDroppable Γ Ω)
     (hdrop : Forgettable Γ Ω none v) :
     Env.AnonDroppable Γ (Ω.pushAnon τ v) := by
+  /- BLOCKER (documented, not a rule/invariant issue): the goal needs `Forgettable Γ
+     (Ω.pushAnon τ v) none v`/`Forgettable Γ (Ω.pushAnon τ v) none w` (for the *new* environment),
+     but `hdrop`/`h ... hAnon` only give these facts for the *old* `Ω`. The natural transport tool
+     `Forgettable.mapEnv` (`Subtyping.lean`, itself `sorry`-blocked) needs an
+     `Ω.MutLoansInto (Ω.pushAnon τ v)` instance, which in turn needs `v.loanSet ⊆ Ω.loanSet`
+     (mirroring `Env.mutLoansInto_consAnon_subset` in `Sim/Operand.lean`, since `pushAnon` and
+     `consAnon` differ only in the placeholder binder type, not in loan-set behaviour) — but this
+     lemma's signature carries no such hypothesis connecting `v` to `Ω`. The only two call sites
+     (`Sim/Assign.lean`, `Sim/Acyclic.lean`) are themselves inside commented-out (not-yet-restored)
+     proof blocks, so it was not possible to confirm from context whether `v.loanSet ⊆ Ω.loanSet`
+     is available there. Left as a documented sorry; likely fix is adding that hypothesis here and
+     threading it from the call sites once those are restored. -/
   sorry
 /-
   intro b w hmem hAnon
@@ -1611,7 +1636,6 @@ theorem Env.AnonDroppable.pushAnon {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v :
     subst b; subst w
     exact hdrop
   · exact h htail hAnon
-
 -/
 theorem EnvRead.pushAnon_to_consAnon {Ω : Env} {τ : BC.Value} {v r : Value}
     {π : BC.Path} (h : EnvRead (Ω.pushAnon τ v) π r) :
@@ -1698,8 +1722,13 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     {τ : BC.Value} {v : Value}
     (hwf : Env.WellFormed Γ (Env.consAnon v Ω)) :
     Env.WellFormed Γ (Ω.pushAnon τ v) := by
-  sorry
-/-
+  have hmap : (Env.consAnon v Ω).MutLoansInto (Ω.pushAnon τ v) := by
+    constructor
+    · intro π ℓ α_s α τ_s τ_f hread
+      exact ⟨π, hread.consAnon_to_pushAnon⟩
+    · ext ℓ
+      simp only [Env.loanSet, Env.loans, Env.consAnon, Env.pushAnon,
+        List.flatMap_cons, List.mem_toFinset, List.mem_append]
   refine {
     lftWf := hwf.lftWf
     bindingsWt := ?_
@@ -1715,9 +1744,9 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
   · intro q hq
     simp only [Env.pushAnon, List.mem_cons] at hq
     rcases hq with rfl | hq
-    · exact hwf.bindingsWt
-        (⟨.anon, .bot (.lit .bool)⟩, v) List.mem_cons_self
-    · exact hwf.bindingsWt _ (List.mem_cons_of_mem _ hq)
+    · exact (hwf.bindingsWt
+        (⟨.anon, .bot (.lit .bool)⟩, v) List.mem_cons_self).mapEnv hmap
+    · exact (hwf.bindingsWt _ (List.mem_cons_of_mem _ hq)).mapEnv hmap
   · intro π_l ℓ α_s α τ_s τ_f hEl
     obtain ⟨π_b, β, τ_p, v_cur, τ_c, hEb, hto, hd, hrel⟩ :=
       hwf.mlToMb hEl.pushAnon_to_consAnon
@@ -1748,7 +1777,6 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
       hpe.consAnon_to_pushAnon,
       ⟨hsub.1.consAnon_to_pushAnon, hsub.2⟩⟩
 
--/
 theorem EnvWrite.consAnonList {Ω Ω' : Env} {held : List Value} {i : Nat}
     {Pi : BC.PathElems} {v : Value}
     (h : EnvWrite Ω ⟨i, Pi⟩ v Ω') :
@@ -1766,6 +1794,19 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     (hpl : Place Γ Ω p .mut v_dest ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ v_rv Ω') :
     Env.VmlTyped Γ (Ω'.pushAnon τ_dest v_dest) := by
+  /- BLOCKER (documented, not a rule/invariant issue): this is an assignment "swap" — `v_rv`
+     (held anonymously at position 0) moves into place at `⟨i, Pi⟩` (replacing `v_dest`), while
+     `v_dest` is pushed as a fresh anonymous binding. Since both `v_rv` and `v_dest` are
+     *pre-existing* values (merely repositioned, not fresh), the combined environment's loan set
+     should be unchanged (no growth) — but transporting `hvml`'s witnesses (stated for
+     `Env.consAnon v_rv Ω`) to the swapped/pushed environment
+     `(Ω.update i _).pushAnon τ_dest v_dest` needs an `Env.MutLoansInto` instance for this
+     specific combined move+swap+push operation, which does not currently exist (it would need to
+     compose the `Env.mutLoansInto_move_relocate`/`_move_restore`-style reasoning with a
+     position-0-to-position-i repositioning, a genuinely new lemma not yet built). `HasType.mapEnv`
+     is available but requires exactly that missing `MutLoansInto` instance. Left as a documented
+     sorry; the commented-out proof below is otherwise structurally complete (its only gap is
+     precisely this environment-transport step, at each `hvml (...)` application). -/
   sorry
 /-
   cases hpl with
@@ -1823,7 +1864,6 @@ theorem Env.VmlTyped.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
                     rw [Env.lookup_update_ne (fun heq => hk heq.symm)] at hlook'
                     exact hvml ((consAnon_envRead_succ (v := v_rv)).mpr
                       (EnvRead.base hlook' hread_out))
-
 -/
 theorem Env.VmlLinked.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v_rv v_dest : Value} {i : Nat} {Pi : BC.PathElems} {τ_dest : BC.Value}
@@ -1894,6 +1934,24 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
     (hbc : BC.EvalStmt Γ Ω.toBC s Γ' Ω_r') :
     CoreStmtSim Γ Ω s Γ' Ω_r' := by
+  /- BLOCKER (documented, not a rule/invariant issue): this top-level assignment-simulation
+     orchestrator is blocked by several compounding drifts from the current definitions, on top
+     of the two already-documented blockers it calls (`Env.VmlTyped.assign_swap`,
+     `Env.AnonDroppable.pushAnon`, both above in this file):
+     - `Env.CoreSimInvariant`'s destructuring `⟨hwf₁, hlink₁, hvml₁, hanon₁⟩` no longer matches:
+       the last component is now a *pair* `Env.VirtualBottomPartiallyForgettable Γ' ... ∧
+       Env.AnonDroppable Γ' Ω₁`, not a single `Env.AnonDroppable` — the invariant apparently grew
+       an extra tracked component that this proof does not yet destructure.
+     - `Forgettable Γ Ω track v`'s constructor no longer accepts the bare
+       `⟨τ_dest, hto_dest, hdrop⟩` triple used to build a `Forgettable` witness.
+     - `WellTyped` now takes an explicit `Env` argument throughout (mechanical fix, as elsewhere
+       in this file), needed for `hwt_rv`/`hvml_rv` here too.
+     Given the scale of these compounding drifts plus the two independently-documented upstream
+     blockers, this was not attempted further; left as a documented sorry. The commented-out body
+     below reflects the pre-drift proof structure and is kept for reference — every step from
+     `wf_move_relocate`/`swap_heads`/`wf_move_restore`/`pushAnon_of_consAnon` onward remains valid
+     in spirit, only the destructuring/argument shapes above need updating once the upstream
+     blockers are resolved. -/
   sorry
 /-
   cases hbc with
@@ -2000,6 +2058,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         exact hvml₁.assign_swap hpl hwl
       · exact Env.AnonDroppable.pushAnon
           (hanon₁.write_place hpl hwl) ⟨τ_dest, hto_dest, hdrop⟩
+
 -/
 
 end BorrowCheck.LLBCA

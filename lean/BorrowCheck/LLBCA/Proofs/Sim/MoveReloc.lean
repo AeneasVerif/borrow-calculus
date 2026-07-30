@@ -1168,4 +1168,227 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
       simp only [Path.mk.injEq, List.nil_append] at hπ
       obtain ⟨rfl, rfl⟩ := hπ
       exact wf_move_relocate_read hwf hlook hread hto hwr hnoBot
+
+/-! ### Loan-set preservation for move-relocation
+
+`Env.mutLoansInto_move_relocate` shows that moving a value out (writing `⊥` at its path and
+holding the moved-out value as a fresh anonymous binding) preserves `Env.MutLoansInto`: every
+mutable loan reachable in `Ω` is still reachable after the move, and the overall loan set is
+unchanged (the loans formerly inside the moved subtree now sit at the fresh anonymous binding
+instead). This is needed to transport `HasType`/`WellTyped`-style facts across a move via
+`.mapEnv`. -/
+
+/-- Splitting a list at a known index `i` into `take`/`drop` pieces around the element. -/
+private theorem list_split_at {α : Type _} (l : List α) (i : Nat) (a : α) (h : l[i]? = some a) :
+    l = l.take i ++ a :: l.drop (i+1) := by
+  have hlt : i < l.length := by
+    by_contra hc
+    rw [not_lt] at hc
+    rw [List.getElem?_eq_none hc] at h
+    simp at h
+  have heq : l[i] = a := by
+    have := (List.getElem?_eq_getElem hlt).symm.trans h
+    exact Option.some.inj this
+  have hd : l.drop i = a :: l.drop (i+1) := by
+    rw [List.drop_eq_getElem_cons hlt, heq]
+  conv_lhs => rw [← List.take_append_drop i l, hd]
+
+/-- Updating the environment at a known index `i` only changes the loan-id contribution of that
+    one binding; the surrounding prefix/suffix (as flattened loan-id lists) is shared between
+    `Ω.loans` and `(Ω.update i w').loans`. -/
+theorem Env.loans_update_splice {Ω : Env} {i : Nat} {b : LLBC.TypedBinder}
+    {w0 w' : Value} (hget : Ω.bindings[i]? = some (b, w0)) :
+    ∃ Pl Sl : List LoanId,
+      Ω.loans = Pl ++ w0.loans ++ Sl ∧ (Ω.update i w').loans = Pl ++ w'.loans ++ Sl := by
+  have hsplit := list_split_at Ω.bindings i (b, w0) hget
+  have hlt : i < Ω.bindings.length := by
+    by_contra hc; rw [not_lt] at hc
+    rw [List.getElem?_eq_none hc] at hget; simp at hget
+  have hupd : (Env.update Ω i w').bindings = Ω.bindings.set i (b, w') := by
+    unfold Env.update
+    rw [hget]
+  have hupd2 :
+      Ω.bindings.set i (b, w') = Ω.bindings.take i ++ (b, w') :: Ω.bindings.drop (i+1) := by
+    have hh := @List.set_eq_take_append_cons_drop _ Ω.bindings i (b, w')
+    rwa [if_pos hlt] at hh
+  refine ⟨(Ω.bindings.take i).flatMap (fun p => p.2.loans),
+    (Ω.bindings.drop (i+1)).flatMap (fun p => p.2.loans), ?_, ?_⟩
+  · simp only [Env.loans]
+    conv_lhs => rw [hsplit]
+    simp [List.flatMap_append, List.flatMap_cons]
+  · simp only [Env.loans, hupd, hupd2, List.flatMap_append, List.flatMap_cons,
+      List.append_assoc]
+
+/-- Splicing a `MutRead`/`Write` pair at the same path: the loan ids of `v` (the accessed value)
+    and of `v_n` (the newly written value) occupy the same "slot" inside the loan-id lists of the
+    surrounding value, sharing the same prefix/suffix. -/
+theorem MutRead.write_loans_splice {v v_n out r : Value} {P : PathElems}
+    (hmr : MutRead v P r) (hw : Write v P v_n out) :
+    ∃ pre post : List LoanId,
+      v.loans = pre ++ r.loans ++ post ∧ out.loans = pre ++ v_n.loans ++ post := by
+  induction hmr generalizing v_n out with
+  | base hp hv =>
+      subst hv
+      cases hw with
+      | base hp' ho => subst ho; exact ⟨[], [], by simp, by simp⟩
+      | derefBox hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | derefMutBorrow hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | virtualMutLoan hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | bot hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | shrLoan hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | fieldFst hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | fieldSnd hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+  | @derefBox v v0 r P Q hv hp hmr' ih =>
+      subst hv
+      cases hw with
+      | base hp' _ => rw [hp] at hp'; simp at hp'
+      | @derefBox _ _ _ v0w outw _ Piw hv0 hp' ho hw' =>
+          have hveq : v0 = v0w := by injection hv0
+          subst hveq
+          have hpeq : Q = Piw := by
+            have h := hp.symm.trans hp'; injection h
+          subst hpeq
+          obtain ⟨pre, post, e1, e2⟩ := ih hw'
+          subst ho
+          exact ⟨pre, post, by simp [Value.loans, e1], by simp [Value.loans, e2]⟩
+      | derefMutBorrow hv0 _ _ _ => simp at hv0
+      | virtualMutLoan hv0 _ _ _ => simp at hv0
+      | bot hv0 _ _ _ => simp at hv0
+      | shrLoan hv0 _ _ _ => simp at hv0
+      | fieldFst hv0 _ _ _ => simp at hv0
+      | fieldSnd hv0 _ _ _ => simp at hv0
+  | @derefMutBorrow v vc r P Q ℓ0 β0 τp0 hv hp hmr' ih =>
+      subst hv
+      cases hw with
+      | base hp' _ => rw [hp] at hp'; simp at hp'
+      | derefBox hv0 _ _ _ => simp at hv0
+      | @derefMutBorrow _ _ _ _ _ _ vcw vcw' _ Piw hv0 hp' ho hw' =>
+          injection hv0 with hℓeq hβeq hτeq hveq
+          subst hveq
+          have hpeq : Q = Piw := by
+            have h := hp.symm.trans hp'; injection h
+          subst hpeq
+          obtain ⟨pre, post, e1, e2⟩ := ih hw'
+          subst ho
+          exact ⟨ℓ0 :: pre, post, by simp [Value.loans, e1],
+            by simp [Value.loans, e2, hℓeq]⟩
+      | virtualMutLoan hv0 _ _ _ => simp at hv0
+      | bot hv0 _ _ _ => simp at hv0
+      | shrLoan hv0 _ _ _ => simp at hv0
+      | fieldFst hv0 _ _ _ => simp at hv0
+      | fieldSnd hv0 _ _ _ => simp at hv0
+  | @virtualBottom v v0 r P Q τ0 hv hp hmr' ih =>
+      subst hv
+      cases hw with
+      | base hp' _ => rw [hp] at hp'; simp at hp'
+      | derefBox hv0 _ _ _ => simp at hv0
+      | derefMutBorrow hv0 _ _ _ => simp at hv0
+      | virtualMutLoan hv0 _ _ _ => simp at hv0
+      | @bot _ _ _ v0w outw τw _ Piw hv0 hp' ho hw' =>
+          injection hv0 with hsome hτeq
+          have hveq : v0 = v0w := Option.some.inj hsome
+          subst hveq; subst hτeq
+          have hpeq : Q = Piw := by
+            have h := hp.symm.trans hp'; injection h
+          subst hpeq
+          obtain ⟨pre, post, e1, e2⟩ := ih hw'
+          subst ho
+          exact ⟨pre, post, by simp [Value.loans, e1], by simp [Value.loans, e2]⟩
+      | shrLoan hv0 _ _ _ => simp at hv0
+      | fieldFst hv0 _ _ _ => simp at hv0
+      | fieldSnd hv0 _ _ _ => simp at hv0
+  | @fieldFst v v1 v2 r P Q hv hp hmr' ih =>
+      subst hv
+      cases hw with
+      | base hp' _ => rw [hp] at hp'; simp at hp'
+      | derefBox hv0 _ _ _ => simp at hv0
+      | derefMutBorrow hv0 _ _ _ => simp at hv0
+      | virtualMutLoan hv0 _ _ _ => simp at hv0
+      | bot hv0 _ _ _ => simp at hv0
+      | shrLoan hv0 _ _ _ => simp at hv0
+      | @fieldFst _ _ _ v1w v1w' v2w _ Piw hv0 hp' ho hw' =>
+          injection hv0 with hveq1 hveq2
+          subst hveq1; subst hveq2
+          have hpeq : Q = Piw := by
+            have h := hp.symm.trans hp'; injection h
+          subst hpeq
+          obtain ⟨pre, post, e1, e2⟩ := ih hw'
+          subst ho
+          exact ⟨pre, post ++ v2.loans, by simp [Value.loans, e1, List.append_assoc],
+            by simp [Value.loans, e2, List.append_assoc]⟩
+      | fieldSnd hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+  | @fieldSnd v v1 v2 r P Q hv hp hmr' ih =>
+      subst hv
+      cases hw with
+      | base hp' _ => rw [hp] at hp'; simp at hp'
+      | derefBox hv0 _ _ _ => simp at hv0
+      | derefMutBorrow hv0 _ _ _ => simp at hv0
+      | virtualMutLoan hv0 _ _ _ => simp at hv0
+      | bot hv0 _ _ _ => simp at hv0
+      | shrLoan hv0 _ _ _ => simp at hv0
+      | fieldFst hv0 hp' _ _ => rw [hp] at hp'; simp at hp'
+      | @fieldSnd _ _ _ v1w v2w v2w' _ Piw hv0 hp' ho hw' =>
+          injection hv0 with hveq1 hveq2
+          subst hveq1; subst hveq2
+          have hpeq : Q = Piw := by
+            have h := hp.symm.trans hp'; injection h
+          subst hpeq
+          obtain ⟨pre, post, e1, e2⟩ := ih hw'
+          subst ho
+          exact ⟨v1.loans ++ pre, post, by simp [Value.loans, e1, List.append_assoc],
+            by simp [Value.loans, e2, List.append_assoc]⟩
+
+/-- Moving a value out (writing `⊥` at its path and holding the old value as a fresh anonymous
+    binding) preserves `Env.MutLoansInto`: reachable mutable loans stay reachable, and the total
+    loan set is unchanged (the moved value's loans relocate from inside `Ω` to the fresh
+    binding). -/
+theorem Env.mutLoansInto_move_relocate {Ω : Env} {v w0 w' : Value} {i : Nat} {Pi : PathElems}
+    {τ_v : BC.Value}
+    (hlook_i : Ω.lookup i = some w0) (hReadv : MutRead w0 Pi v)
+    (hWrite : Write w0 Pi (.bot none τ_v) w') :
+    Ω.MutLoansInto (Env.consAnon v (Ω.update i w')) := by
+  have hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) (Ω.update i w') :=
+    EnvWrite.base hlook_i hWrite rfl
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    obtain ⟨σ, _, hEl⟩ := reloc_out_simple hlook_i hReadv hwr
+      ⟨by simp, by simp, by simp, by simp⟩ hread
+    exact ⟨σ, hEl⟩
+  · have hb : ∃ b, Ω.bindings[i]? = some (b, w0) := by
+      have hthis := hlook_i; unfold Env.lookup at hthis
+      rcases hb : Ω.bindings[i]? with _ | ⟨b, x⟩
+      · rw [hb] at hthis; simp at hthis
+      · rw [hb] at hthis; simp only [Option.map_some] at hthis
+        injection hthis with hx; subst hx; exact ⟨b, rfl⟩
+    obtain ⟨b, hbmem⟩ := hb
+    obtain ⟨Pl, Sl, hΩl, hCupl⟩ := Env.loans_update_splice (w' := w') hbmem
+    obtain ⟨pre, post, e1, e2⟩ := MutRead.write_loans_splice hReadv hWrite
+    simp only [Value.loans] at e2
+    have hcons : (Env.consAnon v (Ω.update i w')).loanSet =
+        v.loanSet ∪ (Ω.update i w').loanSet := by
+      ext ℓ; simp [Env.loanSet, Env.loans, Env.consAnon, Value.loanSet]
+    rw [show Ω.loanSet = (Env.consAnon v (Ω.update i w')).loanSet from ?_]
+    rw [hcons]
+    ext ℓ
+    simp only [Finset.mem_union, Env.loanSet, Value.loanSet, List.mem_toFinset]
+    rw [hΩl, hCupl, e1, e2]
+    simp only [List.mem_append]
+    tauto
+
+/-- The reverse direction of `Env.mutLoansInto_move_relocate`: restoring a moved-out value `v`
+    (held at the fresh anonymous binding) back into its original position undoes the move, and
+    since a move neither creates nor destroys loans, the resulting environment's mutable loans
+    are exactly as reachable as before the move. -/
+theorem Env.mutLoansInto_move_restore {Ω : Env} {v w0 w' : Value} {i : Nat} {Pi : PathElems}
+    {τ_v : BC.Value}
+    (hlook_i : Ω.lookup i = some w0) (hReadv : MutRead w0 Pi v)
+    (hWrite : Write w0 Pi (.bot none τ_v) w') :
+    (Env.consAnon v (Ω.update i w')).MutLoansInto Ω := by
+  constructor
+  · intro π ℓ α_s α τ_s τ_f hread
+    obtain ⟨σ, _, hEl⟩ := reloc_in_simple hlook_i hReadv hWrite
+      ⟨by simp, by simp, by simp, by simp⟩ hread
+    exact ⟨σ, hEl⟩
+  · exact (Env.mutLoansInto_move_relocate hlook_i hReadv hWrite).2.symm
+
 end BorrowCheck.LLBCA
