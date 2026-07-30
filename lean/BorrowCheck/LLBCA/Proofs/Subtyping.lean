@@ -15,7 +15,6 @@ private def PartialForgettableMonoMotive
   ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ →
     PartialForgettable Δ Ω track v
 
-/-
 private theorem partialSubtypeVTMonoStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : PartialSubtypeVT Γ Ω v τ)
@@ -50,11 +49,11 @@ private theorem partialSubtypeVTMonoStep
   | mutLoan hv hτ hle hinner =>
       intro Δ hΓΔ
       exact .mutLoan hv hτ (hΓΔ.lftLe hle)
-        (hinner.mono hΓΔ)
+        (hinner.mono (hΓΔ.kill _))
   | virtualMutLoan hv hτ hle hinner =>
       intro Δ hΓΔ
       exact .virtualMutLoan hv hτ (hΓΔ.lftLe hle)
-        (hinner.mono hΓΔ)
+        (hinner.mono (hΓΔ.kill _))
   | virtualMutLoanSkip hv _ _ ih =>
       intro Δ hΓΔ
       exact .virtualMutLoanSkip hv (ih hΓΔ)
@@ -89,9 +88,10 @@ private theorem partialSubtypeVTMonoStep
   | shrLoanDeadLeft hv hdead _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoanDeadLeft hv (hΓΔ.lftDead hdead) (ih hΓΔ)
-  | mutLoanRight hτ _ _ ih =>
+  | mutLoanRight hτ _ _ _ ihSubtype _ ihForget =>
       intro Δ hΓΔ
-      exact .mutLoanRight hτ (ih hΓΔ)
+      exact .mutLoanRight hτ
+        (ihSubtype (hΓΔ.kill _)) (ihForget hΓΔ)
   | shrLoanRight hτ _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoanRight hτ (ih hΓΔ)
@@ -118,9 +118,14 @@ private theorem partialForgettableMonoStep
       intro Δ hΓΔ
       exact .mutBorrow hv hloan
         (ihSubtype ((hΓΔ.kill _).kill _)) (ihForget hΓΔ)
-  | virtualMutLoan hv hforget =>
+  | virtualMutLoanOuter hv hforget _ _ ih =>
       intro Δ hΓΔ
-      exact .virtualMutLoan hv (hforget.mono hΓΔ)
+      exact .virtualMutLoanOuter hv
+        (hforget.mono hΓΔ) (ih hΓΔ)
+  | virtualMutLoanInner hv hforget _ _ ih =>
+      intro Δ hΓΔ
+      exact .virtualMutLoanInner hv
+        (hforget.mono hΓΔ) (ih (hΓΔ.kill _))
   | shrLoan hv hforget _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoan hv (hforget.mono hΓΔ) (ih hΓΔ)
@@ -136,16 +141,14 @@ private theorem partialForgettableMonoStep
   | botSome hv _ _ ih =>
       intro Δ hΓΔ
       exact .botSome hv (ih hΓΔ)
--/
 
 theorem PartialSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialSubtypeVT Γ Ω v τ) :
     PartialSubtypeVT Δ Ω v τ := by
-  -- MIGRATION: the mutual recursor changed after context-sensitive VML
-  -- forgettability was split into outer/inner constructors.
-  sorry
+  exact h.brecOn partialSubtypeVTMonoStep
+    partialForgettableMonoStep hΓΔ
 
 theorem PartialForgettable.mono
     {Γ Δ : LftCtx} {Ω : Env}
@@ -153,8 +156,8 @@ theorem PartialForgettable.mono
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialForgettable Γ Ω track v) :
     PartialForgettable Δ Ω track v := by
-  -- MIGRATION: simultaneous with `PartialSubtypeVT.mono`.
-  sorry
+  exact h.brecOn partialSubtypeVTMonoStep
+    partialForgettableMonoStep hΓΔ
 
 structure Env.PartialInto (Ω Ω' : Env) : Prop where
   mutLoan : ∀ {π : BC.Path} {ℓ : LoanId}
@@ -182,7 +185,6 @@ private def PartialForgettableMapMotive
   ∀ {Ω' : Env}, Env.PartialInto Ω Ω' →
     PartialForgettable Γ Ω' track v
 
-/-
 private theorem partialSubtypeVTMapStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : PartialSubtypeVT Γ Ω v τ)
@@ -251,9 +253,10 @@ private theorem partialSubtypeVTMapStep
   | shrLoanDeadLeft hv hdead _ _ ih =>
       intro Ω' hmap
       exact .shrLoanDeadLeft hv hdead (ih hmap)
-  | mutLoanRight hτ _ _ ih =>
+  | mutLoanRight hτ _ _ _ ihSubtype _ ihForget =>
       intro Ω' hmap
-      exact .mutLoanRight hτ (ih hmap)
+      exact .mutLoanRight hτ
+        (ihSubtype hmap) (ihForget hmap)
   | shrLoanRight hτ _ _ ih =>
       intro Ω' hmap
       exact .shrLoanRight hτ (ih hmap)
@@ -280,9 +283,12 @@ private theorem partialForgettableMapStep
       obtain ⟨π_l', hloan'⟩ := hmap.mutLoan hloan
       exact .mutBorrow hv hloan'
         (ihSubtype hmap) (ihForget hmap)
-  | virtualMutLoan hv hforget =>
+  | virtualMutLoanOuter hv hforget _ _ ih =>
       intro Ω' hmap
-      exact .virtualMutLoan hv hforget
+      exact .virtualMutLoanOuter hv hforget (ih hmap)
+  | virtualMutLoanInner hv hforget _ _ ih =>
+      intro Ω' hmap
+      exact .virtualMutLoanInner hv hforget (ih hmap)
   | shrLoan hv hforget _ _ ih =>
       intro Ω' hmap
       exact .shrLoan hv hforget (ih hmap)
@@ -298,23 +304,22 @@ private theorem partialForgettableMapStep
   | botSome hv _ _ ih =>
       intro Ω' hmap
       exact .botSome hv (ih hmap)
--/
 
 theorem PartialSubtypeVT.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {v : Value} {τ : BC.Value}
     (hmap : Env.PartialInto Ω Ω')
     (h : PartialSubtypeVT Γ Ω v τ) :
     PartialSubtypeVT Γ Ω' v τ := by
-  -- MIGRATION: mutual environment transport for split VML forgettability.
-  sorry
+  exact h.brecOn partialSubtypeVTMapStep
+    partialForgettableMapStep hmap
 
 theorem PartialForgettable.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {track : Option Lifetime} {v : Value}
     (hmap : Env.PartialInto Ω Ω')
     (h : PartialForgettable Γ Ω track v) :
     PartialForgettable Γ Ω' track v := by
-  -- MIGRATION: simultaneous with `PartialSubtypeVT.mapEnv`.
-  sorry
+  exact h.brecOn partialSubtypeVTMapStep
+    partialForgettableMapStep hmap
 
 def BCValueFieldsLive (Γ : LftCtx) : BC.Value → Prop
   | .lit _ => True
@@ -383,15 +388,12 @@ private def HasTypeMonoMotive
     (_ : HasType Γ Ω v τ) : Prop :=
   ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ → HasType Δ Ω v τ
 
-/-
 private theorem subtypeMonoStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
-    (below : @Subtype.below Γ Ω
-      (SubtypeMonoMotive Γ Ω)
-      (ForgettableMonoMotive Γ Ω)
-      (HasTypeMonoMotive Γ Ω)
-      Λ v v' h) :
+    (below : @Subtype.below
+      SubtypeMonoMotive ForgettableMonoMotive HasTypeMonoMotive
+      Γ Ω Λ v v' h) :
     SubtypeMonoMotive Γ Ω Λ v v' h := by
   cases below with
   | refl hv =>
@@ -407,14 +409,18 @@ private theorem subtypeMonoStep
   | mutLoan hv hv' hle heq htarget hfuture =>
       intro Δ hΓΔ
       exact .mutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono hΓΔ) (htarget.mono hΓΔ) (hfuture.mono hΓΔ)
+        (heq.mono (hΓΔ.kill _))
+        (htarget.mono (hΓΔ.kill _))
+        (hfuture.mono (hΓΔ.kill _))
   | virtualMutLoan hv hv' hle heq htarget hshared hfuture
       _ _ _ ihSub _ ihTy =>
       intro Δ hΓΔ
       exact .virtualMutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono hΓΔ) (htarget.mono hΓΔ)
-        (hshared.mono hΓΔ) (hfuture.mono hΓΔ)
-        (ihSub hΓΔ) (ihTy hΓΔ)
+        (heq.mono (hΓΔ.kill _))
+        (htarget.mono (hΓΔ.kill _))
+        (hshared.mono (hΓΔ.kill _))
+        (hfuture.mono (hΓΔ.kill _))
+        (ihSub (hΓΔ.kill _)) (ihTy (hΓΔ.kill _))
   | shrLoan hv hv' hle _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoan hv hv' (hΓΔ.lftLe hle) (ih hΓΔ)
@@ -439,11 +445,15 @@ private theorem subtypeMonoStep
       intro Δ hΓΔ
       exact .botBotValue hv hv' hc (ihSub hΓΔ)
         (ihForget hΓΔ) hto (hp.mono hΓΔ) hcompat
-  | mutLoanRight hv hv' hle hreg hshared _ _ _ ihSub _ ihTy =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       intro Δ hΓΔ
-      exact .mutLoanRight hv hv' (hΓΔ.lftLe hle)
-        (hreg.mono hΓΔ) (hshared.mono hΓΔ)
-        (ihSub hΓΔ) (ihTy hΓΔ)
+      refine .mutLoanRight hv hv' (hΓΔ.lftLe hle)
+        (hreg.mono (hΓΔ.kill _))
+        (hshared.mono (hΓΔ.kill _))
+        ?_ ?_ ?_
+      · solve_by_elim [hΓΔ.kill _]
+      · solve_by_elim [hΓΔ.kill _]
+      · solve_by_elim [hΓΔ]
   | shrLoanRight hv hv' hfresh _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoanRight hv hv' hfresh (ih hΓΔ)
@@ -451,11 +461,9 @@ private theorem subtypeMonoStep
 private theorem forgettableMonoStep
     (Γ : LftCtx) (Ω : Env) (track : Option Lifetime)
     (v : Value) (h : Forgettable Γ Ω track v)
-    (below : @Forgettable.below Γ Ω
-      (SubtypeMonoMotive Γ Ω)
-      (ForgettableMonoMotive Γ Ω)
-      (HasTypeMonoMotive Γ Ω)
-      track v h) :
+    (below : @Forgettable.below
+      SubtypeMonoMotive ForgettableMonoMotive HasTypeMonoMotive
+      Γ Ω track v h) :
     ForgettableMonoMotive Γ Ω track v h := by
   cases below with
   | lit hv =>
@@ -472,9 +480,14 @@ private theorem forgettableMonoStep
       exact .mutBorrow hv hloan
         (hpartial.mono ((hΓΔ.kill _).kill _))
         (ihForget hΓΔ)
-  | virtualMutLoan hv hforget _ _ ih =>
+  | virtualMutLoanOuter hv hforget _ _ ih =>
       intro Δ hΓΔ
-      exact .virtualMutLoan hv (hforget.mono hΓΔ) (ih hΓΔ)
+      exact .virtualMutLoanOuter hv
+        (hforget.mono hΓΔ) (ih hΓΔ)
+  | virtualMutLoanInner hv hforget _ _ ih =>
+      intro Δ hΓΔ
+      exact .virtualMutLoanInner hv
+        (hforget.mono hΓΔ) (ih (hΓΔ.kill _))
   | shrLoan hv hto hforget _ _ ih =>
       intro Δ hΓΔ
       exact .shrLoan hv hto (hforget.mono hΓΔ) (ih hΓΔ)
@@ -494,39 +507,35 @@ private theorem forgettableMonoStep
 private theorem hasTypeMonoStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : HasType Γ Ω v τ)
-    (below : @HasType.below Γ Ω
-      (SubtypeMonoMotive Γ Ω)
-      (ForgettableMonoMotive Γ Ω)
-      (HasTypeMonoMotive Γ Ω)
-      v τ h) :
+    (below : @HasType.below
+      SubtypeMonoMotive ForgettableMonoMotive HasTypeMonoMotive
+      Γ Ω v τ h) :
     HasTypeMonoMotive Γ Ω v τ h := by
   cases below with
   | intro _ hto _ ih =>
       intro Δ hΓΔ
       exact .intro (ih hΓΔ) hto
--/
 
 theorem Subtype.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : Subtype Γ Ω Λ v v') :
     Subtype Δ Ω Λ v v' := by
-  -- MIGRATION: simultaneous context monotonicity must be rebuilt for
-  -- killed-context recursive premises and split VML forgettability.
-  sorry
+  exact h.brecOn subtypeMonoStep
+    forgettableMonoStep hasTypeMonoStep hΓΔ
 
 theorem Forgettable.mono {Γ Δ : LftCtx} {Ω : Env}
     {track : Option Lifetime} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : Forgettable Γ Ω track v) :
     Forgettable Δ Ω track v := by
-  -- MIGRATION: simultaneous with `Subtype.mono`.
-  sorry
+  exact h.brecOn subtypeMonoStep
+    forgettableMonoStep hasTypeMonoStep hΓΔ
 
 theorem HasType.mono {Γ Δ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : HasType Γ Ω v τ) :
     HasType Δ Ω v τ := by
-  -- MIGRATION: simultaneous with `Subtype.mono`.
-  sorry
+  exact h.brecOn subtypeMonoStep
+    forgettableMonoStep hasTypeMonoStep hΓΔ
 
 def Env.MutLoansInto (Ω Ω' : Env) : Prop :=
   (∀ {π : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
@@ -567,15 +576,12 @@ private def HasTypeMapEnvMotive
     (_ : HasType Γ Ω v τ) : Prop :=
   ∀ {Ω' : Env}, Ω.MutLoansInto Ω' → HasType Γ Ω' v τ
 
-/-
 private theorem subtypeMapEnvStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
-    (below : @Subtype.below Γ Ω
-      (SubtypeMapEnvMotive Γ Ω)
-      (ForgettableMapEnvMotive Γ Ω)
-      (HasTypeMapEnvMotive Γ Ω)
-      Λ v v' h) :
+    (below : @Subtype.below
+      SubtypeMapEnvMotive ForgettableMapEnvMotive HasTypeMapEnvMotive
+      Γ Ω Λ v v' h) :
     SubtypeMapEnvMotive Γ Ω Λ v v' h := by
   cases below with
   | refl hv =>
@@ -619,10 +625,12 @@ private theorem subtypeMapEnvStep
       intro Ω' hmap
       exact .botBotValue hv hv' hc (ihSub hmap)
         (ihForget hmap) hto hp hcompat
-  | mutLoanRight hv hv' hle hreg hshared _ _ _ ihSub _ ihTy =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       intro Ω' hmap
-      exact .mutLoanRight hv hv' hle hreg hshared
-        (ihSub hmap) (ihTy hmap)
+      refine .mutLoanRight hv hv' hle hreg hshared ?_ ?_ ?_
+      · solve_by_elim [hmap]
+      · solve_by_elim [hmap]
+      · solve_by_elim [hmap]
   | shrLoanRight hv hv' hfresh _ _ ih =>
       intro Ω' hmap
       exact .shrLoanRight hv hv' hfresh (ih hmap)
@@ -630,11 +638,9 @@ private theorem subtypeMapEnvStep
 private theorem forgettableMapEnvStep
     (Γ : LftCtx) (Ω : Env) (track : Option Lifetime)
     (v : Value) (h : Forgettable Γ Ω track v)
-    (below : @Forgettable.below Γ Ω
-      (SubtypeMapEnvMotive Γ Ω)
-      (ForgettableMapEnvMotive Γ Ω)
-      (HasTypeMapEnvMotive Γ Ω)
-      track v h) :
+    (below : @Forgettable.below
+      SubtypeMapEnvMotive ForgettableMapEnvMotive HasTypeMapEnvMotive
+      Γ Ω track v h) :
     ForgettableMapEnvMotive Γ Ω track v h := by
   cases below with
   | lit hv =>
@@ -651,9 +657,12 @@ private theorem forgettableMapEnvStep
       obtain ⟨π', hloan'⟩ := hmap.1 hloan
       exact .mutBorrow hv hloan'
         (hpartial.mapEnv hmap) (ihForget hmap)
-  | virtualMutLoan hv hforget _ _ ih =>
+  | virtualMutLoanOuter hv hforget _ _ ih =>
       intro Ω' hmap
-      exact .virtualMutLoan hv hforget (ih hmap)
+      exact .virtualMutLoanOuter hv hforget (ih hmap)
+  | virtualMutLoanInner hv hforget _ _ ih =>
+      intro Ω' hmap
+      exact .virtualMutLoanInner hv hforget (ih hmap)
   | shrLoan hv hto hforget _ _ ih =>
       intro Ω' hmap
       exact .shrLoan hv hto hforget (ih hmap)
@@ -673,11 +682,9 @@ private theorem forgettableMapEnvStep
 private theorem hasTypeMapEnvStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : HasType Γ Ω v τ)
-    (below : @HasType.below Γ Ω
-      (SubtypeMapEnvMotive Γ Ω)
-      (ForgettableMapEnvMotive Γ Ω)
-      (HasTypeMapEnvMotive Γ Ω)
-      v τ h) :
+    (below : @HasType.below
+      SubtypeMapEnvMotive ForgettableMapEnvMotive HasTypeMapEnvMotive
+      Γ Ω v τ h) :
     HasTypeMapEnvMotive Γ Ω v τ h := by
   cases below with
   | intro _ hto _ ih =>
@@ -685,28 +692,27 @@ private theorem hasTypeMapEnvStep
       have hsub := ih hmap
       rw [hmap.2] at hsub
       exact .intro hsub hto
--/
 
 theorem Subtype.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hmap : Ω.MutLoansInto Ω') (h : Subtype Γ Ω Λ v v') :
     Subtype Γ Ω' Λ v v' := by
-  -- MIGRATION: simultaneous environment transport for the redesigned rules.
-  sorry
+  exact h.brecOn subtypeMapEnvStep
+    forgettableMapEnvStep hasTypeMapEnvStep hmap
 
 theorem Forgettable.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {track : Option Lifetime} {v : Value}
     (hmap : Ω.MutLoansInto Ω') (h : Forgettable Γ Ω track v) :
     Forgettable Γ Ω' track v := by
-  -- MIGRATION: simultaneous with `Subtype.mapEnv`.
-  sorry
+  exact h.brecOn subtypeMapEnvStep
+    forgettableMapEnvStep hasTypeMapEnvStep hmap
 
 theorem HasType.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {v : Value} {τ : BC.Value}
     (hmap : Ω.MutLoansInto Ω') (h : HasType Γ Ω v τ) :
     HasType Γ Ω' v τ := by
-  -- MIGRATION: simultaneous with `Subtype.mapEnv`.
-  sorry
+  exact h.brecOn subtypeMapEnvStep
+    forgettableMapEnvStep hasTypeMapEnvStep hmap
 
 theorem Subtype.brecOnly
     {motive :
@@ -750,10 +756,6 @@ theorem EqSharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : BC.Value}
 /-- Almost-equal shared subtyping implies regular subtyping in the forward direction. -/
 theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
     (h : EqSharedSubtype Γ v₀ v₁) : BC.Subtype Γ v₀ v₁ := by
-  -- BLOCKED ON FROZEN BC: construction uses the redesigned BC mutable-loan
-  -- constructor whose proof module is intentionally not edited this session.
-  sorry
-/-
   induction h with
   | refl heq => exact .refl heq
   | mutBorrow he0 he1 _ ih =>
@@ -769,7 +771,6 @@ theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
       subst he0; subst he1
       exact .bot rfl rfl (.bot rfl)
         (BC.Compat.symm (BC.Compat.bot rfl hinner.toCompat))
--/
 
 /-- Almost-equal shared subtyping implies shared subtyping in the reverse direction. -/
 theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
@@ -1034,10 +1035,6 @@ theorem retargetSharedFuture {Γ : LftCtx}
 theorem Subtype.loans_subset {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') : v.loanSet ⊆ v'.loanSet := by
-  -- MIGRATION: structural proof must account for the extra local
-  -- forgettability premise and killed-context recursive derivations.
-  sorry
-/-
   apply h.brecOnly
   intro Γ Ω Λ v v' h below
   cases below with
@@ -1079,14 +1076,14 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Ω : Env}
   | botBotValue hv hv' _ _ _ _ _ _ _ ih _ _ =>
       subst hv; subst hv'
       simpa [Value.loanSet, Value.loans] using ih
-  | mutLoanRight hv hv' _ _ _ _ _ _ ih _ _ =>
+  | mutLoanRight hv hv' =>
       subst hv; subst hv'
-      simpa [Value.loanSet, Value.loans] using ih
+      simpa [Value.loanSet, Value.loans] using
+        (by assumption : _ ⊆ _)
   | shrLoanRight hv hv' _ _ _ ih =>
       subst hv; subst hv'
       simp only [Value.loanSet, Value.loans, List.toFinset_cons]
       exact Finset.Subset.trans ih (Finset.subset_insert _ _)
--/
 
 /-
 private def SubtypeToBCPartialMotive
@@ -1095,9 +1092,9 @@ private def SubtypeToBCPartialMotive
   BC.PartialSubtype Γ v.toBC v'.toBC
 
 private def ForgettableToBCPartialMotive
-    (_Γ : LftCtx) (_Ω : Env) (_track : Option Lifetime)
-    (_v : Value) (_ : Forgettable _Γ _Ω _track _v) : Prop :=
-  True
+    (Γ : LftCtx) (_Ω : Env) (track : Option Lifetime)
+    (v : Value) (_ : Forgettable Γ _Ω track v) : Prop :=
+  BC.PartialForgettable Γ track v.toBC
 
 private def HasTypeToBCPartialMotive
     (Γ : LftCtx) (_Ω : Env) (v : Value) (τ : BC.Value)
@@ -1107,11 +1104,9 @@ private def HasTypeToBCPartialMotive
 private theorem subtypeToBCPartialStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
-    (below : @Subtype.below Γ Ω
-      (SubtypeToBCPartialMotive Γ Ω)
-      (ForgettableToBCPartialMotive Γ Ω)
-      (HasTypeToBCPartialMotive Γ Ω)
-      Λ v v' h) :
+    (below : @Subtype.below
+      SubtypeToBCPartialMotive ForgettableToBCPartialMotive
+      HasTypeToBCPartialMotive Γ Ω Λ v v' h) :
     SubtypeToBCPartialMotive Γ Ω Λ v v' h := by
   cases below with
   | refl he =>
@@ -1169,10 +1164,13 @@ private theorem subtypeToBCPartialStep
       subst hv'
       exact .bot rfl rfl
         (BC.Compat.symm (BC.Compat.bot rfl hc))
-  | mutLoanRight hv hv' hle hreg hshared _ _ _ ih _ ihTy =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       subst hv
       subst hv'
-      exact .mutLoanRight rfl rfl (ih.trans ihTy)
+      exact .mutLoanRight rfl rfl
+        (BC.PartialSubtype.trans
+          (by assumption) (by assumption))
+        (by assumption)
   | shrLoanRight hv hv' hfresh _ _ ih =>
       subst hv
       subst hv'
@@ -1181,22 +1179,51 @@ private theorem subtypeToBCPartialStep
 private theorem forgettableToBCPartialStep
     (Γ : LftCtx) (Ω : Env) (track : Option Lifetime)
     (v : Value) (h : Forgettable Γ Ω track v)
-    (_below : @Forgettable.below Γ Ω
-      (SubtypeToBCPartialMotive Γ Ω)
-      (ForgettableToBCPartialMotive Γ Ω)
-      (HasTypeToBCPartialMotive Γ Ω)
-      track v h) :
-    ForgettableToBCPartialMotive Γ Ω track v h :=
-  True.intro
+    (below : @Forgettable.below
+      SubtypeToBCPartialMotive ForgettableToBCPartialMotive
+      HasTypeToBCPartialMotive Γ Ω track v h) :
+    ForgettableToBCPartialMotive Γ Ω track v h := by
+  cases below with
+  | lit hv =>
+      subst hv
+      exact .lit rfl
+  | pair hv _ _ _ ih₀ _ ih₁ =>
+      subst hv
+      exact .pair rfl ih₀ ih₁
+  | mutLoan hv hforget =>
+      subst hv
+      exact hforget
+  | mutBorrow hv hloan hpartial _ _ ihForget =>
+      subst hv
+      exact .mutBorrow rfl hpartial.1 ihForget
+  | virtualMutLoanOuter hv hforget _ _ ih =>
+      subst hv
+      exact hforget
+  | virtualMutLoanInner hv hforget _ _ ih =>
+      subst hv
+      exact hforget
+  | shrLoan hv hto hforget _ _ ih =>
+      subst hv
+      simpa [hto.toBC_eq] using hforget
+  | shrBorrow hv =>
+      subst hv
+      exact .shrBorrow rfl
+  | box hv _ _ ih =>
+      subst hv
+      exact .box rfl ih
+  | botNone hv =>
+      subst hv
+      exact .bot rfl
+  | botSome hv _ _ ih =>
+      subst hv
+      exact .bot rfl
 
 private theorem hasTypeToBCPartialStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : HasType Γ Ω v τ)
-    (below : @HasType.below Γ Ω
-      (SubtypeToBCPartialMotive Γ Ω)
-      (ForgettableToBCPartialMotive Γ Ω)
-      (HasTypeToBCPartialMotive Γ Ω)
-      v τ h) :
+    (below : @HasType.below
+      SubtypeToBCPartialMotive ForgettableToBCPartialMotive
+      HasTypeToBCPartialMotive Γ Ω v τ h) :
     HasTypeToBCPartialMotive Γ Ω v τ h := by
   cases below with
   | intro _ hto _ ih =>
@@ -1211,15 +1238,16 @@ theorem Subtype.toBCPartial {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') :
     BC.PartialSubtype Γ v.toBC v'.toBC := by
-  -- MIGRATION: conversion now threads killed contexts and source
-  -- partial-forgettability through mutable-loan-right.
+  -- SEMANTIC BLOCKER: mutable-borrow forgettability records a matching-loan
+  -- future certificate, while BC partial forgettability requires the current
+  -- type to be below the stored promise.
   sorry
 
 theorem HasType.toBCPartial {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (h : HasType Γ Ω v τ) :
     BC.PartialSubtype Γ v.toBC τ := by
-  -- MIGRATION: simultaneous with `Subtype.toBCPartial`.
+  -- SEMANTIC BLOCKER: simultaneous with `Subtype.toBCPartial`.
   sorry
 
 /-- Reducing the set of already-used loan identifiers preserves a derivation. -/
@@ -1227,9 +1255,6 @@ theorem Subtype.anti {Γ : LftCtx} {Ω : Env}
     {Λ Λ' : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ' v v') (hΛ : Λ ⊆ Λ') :
     Subtype Γ Ω Λ v v' := by
-  -- MIGRATION: loan-set variance over the redesigned mutual derivation.
-  sorry
-/-
   revert Λ
   apply h.brecOnly
   intro Γ Ω Λ' v v' h below Λ hΛ
@@ -1261,12 +1286,12 @@ theorem Subtype.anti {Γ : LftCtx} {Ω : Env}
   | botBotValue hv hv' hc _ hforget hto hp hcompat
       _ ih _ _ =>
       exact Subtype.botBotValue hv hv' hc (ih hΛ) hforget hto hp hcompat
-  | mutLoanRight hv hv' hle hreg hshared _ hty _ ih _ _ =>
-      exact Subtype.mutLoanRight hv hv' hle hreg hshared (ih hΛ) hty
+  | mutLoanRight hv hv' hle hreg hshared =>
+      exact Subtype.mutLoanRight hv hv' hle hreg hshared
+        (by solve_by_elim [hΛ]) (by assumption) (by assumption)
   | shrLoanRight hv hv' hfresh _ _ ih =>
       exact Subtype.shrLoanRight hv hv' (fun hmem => hfresh (hΛ hmem))
         (ih (Finset.insert_subset_insert _ hΛ))
--/
 
 /-- A fresh identifier may be added to the used-loan set when it does not occur in the target. -/
 theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
@@ -1274,9 +1299,6 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
     (h : Subtype Γ Ω Λ v v') {ℓ : LoanId}
     (hfresh : ℓ ∉ v'.loanSet) :
     Subtype Γ Ω (insert ℓ Λ) v v' := by
-  -- MIGRATION: structural freshness transport.
-  sorry
-/-
   revert hfresh
   apply h.brecOnly
   intro Γ Ω Λ v v' h below hfresh
@@ -1338,10 +1360,10 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
       subst hv'
       exact Subtype.botBotValue hv rfl hc (ih hfresh)
         hforget hto hp hcompat
-  | mutLoanRight hv hv' hle hreg hshared _ hty _ ih _ _ =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       subst hv'
       exact Subtype.mutLoanRight hv rfl hle hreg hshared
-        (ih hfresh) hty
+        (by solve_by_elim [hfresh]) (by assumption) (by assumption)
   | shrLoanRight hv hv' hk _ _ ih =>
       subst hv'
       refine Subtype.shrLoanRight hv rfl ?_ ?_
@@ -1357,16 +1379,12 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
             simp only [Value.loanSet, Value.loans, List.toFinset_cons,
               Finset.mem_insert]
             exact Or.inr hmem))
--/
 
 /-- Any loan newly appearing in the target is fresh for the input loan set. -/
 theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') {ℓ : LoanId}
     (htarget : ℓ ∈ v'.loanSet) (hsource : ℓ ∉ v.loanSet) : ℓ ∉ Λ := by
-  -- MIGRATION: structural new-loan analysis.
-  sorry
-/-
   revert htarget hsource
   apply h.brecOnly
   intro Γ Ω Λ v v' h below htarget hsource
@@ -1415,9 +1433,9 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
   | botBotValue hv hv' _ _ _ _ _ _ _ ih _ _ =>
       subst hv; subst hv'
       exact ih htarget hsource
-  | mutLoanRight hv hv' _ _ _ _ _ _ ih _ _ =>
+  | mutLoanRight hv hv' =>
       subst hv; subst hv'
-      exact ih htarget hsource
+      exact (by solve_by_elim [htarget, hsource])
   | shrLoanRight hv hv' hfresh _ _ ih =>
       subst hv; subst hv'
       simp only [Value.loanSet_shrLoan, Finset.mem_insert] at htarget
@@ -1425,7 +1443,6 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
       · exact hfresh
       · have hrec := ih htarget hsource
         exact fun hmem => hrec (Finset.mem_insert.mpr (Or.inr hmem))
--/
 
 /-- A derivation may be moved to a larger used-loan set when all newly-added identifiers are
     absent from its target. -/
@@ -1434,9 +1451,6 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
     (h : Subtype Γ Ω Λ v v') (hΛ : Λ ⊆ Λ')
     (hfresh : ∀ ℓ ∈ Λ', ℓ ∉ Λ → ℓ ∉ v'.loanSet) :
     Subtype Γ Ω Λ' v v' := by
-  -- MIGRATION: structural used-loan growth.
-  sorry
-/-
   revert Λ'
   apply h.brecOnly
   intro Γ Ω Λ v v' h below Λ' hΛ hfresh
@@ -1500,10 +1514,10 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
       subst hv'
       exact Subtype.botBotValue hv rfl hc (ih hΛ hfresh)
         hforget hto hp hcompat
-  | mutLoanRight hv hv' hle hreg hshared _ hty _ ih _ _ =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       subst hv'
       exact Subtype.mutLoanRight hv rfl hle hreg hshared
-        (ih hΛ hfresh) hty
+        (by solve_by_elim [hΛ, hfresh]) (by assumption) (by assumption)
   | shrLoanRight hv hv' hk _ _ ih =>
       subst hv'
       refine Subtype.shrLoanRight hv rfl ?_ ?_
@@ -1521,7 +1535,6 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
           (by
             rw [Value.loanSet_shrLoan]
             exact Finset.mem_insert.mpr (Or.inr htarget))
--/
 
 /-
 private def SubtypeTransMotive

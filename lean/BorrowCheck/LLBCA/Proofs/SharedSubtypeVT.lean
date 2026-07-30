@@ -47,8 +47,9 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
       SharedSubtypeVT Γ Ω v τ →
       Subtype Γ Ω Λ v v' →
       SharedSubtypeVT Γ Ω v' τ := by
-  -- TEMPORARY: the structural preservation proof must recurse in the
-  -- killed context introduced by mutable-loan/VML subtyping.
+  -- SEMANTIC BLOCKER: `Subtype-MutableLoan-Right` evolves the hidden value
+  -- only in `Γ.kill α`, while the skip view required for an unrelated target
+  -- remains indexed by outer `Γ`.
   sorry
 /-
   intro fuel
@@ -598,6 +599,7 @@ private theorem SharedSubtypeVT.subtype_structural_aux :
       case shrLoanDeadRight hτ hdead hinner ih =>
         exact .shrLoanDeadRight hτ hdead (ih hsize hsub)
 -/
+
 theorem SharedSubtypeVT.subtype_structural {Γ : LftCtx} {Ω : Env}
     {v v' : Value} {τ : BC.Value} {Λ : Finset LoanId}
     (hrel : SharedSubtypeVT Γ Ω v τ) (hsub : Subtype Γ Ω Λ v v') :

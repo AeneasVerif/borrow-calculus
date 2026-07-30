@@ -111,57 +111,12 @@ private theorem toBC_bot_inv {v : Value} {τ : BC.Value}
       exact ⟨_, rfl⟩
   | _ => simp_all [BC.Literal.Val.toType]
 
-private theorem BC.PartialForgettable.of_none
-    {Γ : LftCtx} {τ : BC.Value}
-    (h : BC.PartialForgettable Γ none τ) :
-    ∀ track, BC.PartialForgettable Γ track τ := by
-  -- TEMPORARY: outer-to-inner conversion now changes context under mutable
-  -- loans.
-  sorry
-/-
-  induction hsize : sizeOf τ using Nat.strong_induction_on generalizing τ with
-  | h n ih =>
-    intro track
-    cases h with
-    | box hτ hinner =>
-        subst hτ
-        exact .box rfl
-          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
-    | pair hτ h₀ h₁ =>
-        subst hτ
-        exact .pair rfl
-          (ih _ (by simp at hsize ⊢; omega) h₀ rfl track)
-          (ih _ (by simp at hsize ⊢; omega) h₁ rfl track)
-    | lit hτ => exact .lit hτ
-    | mutBorrow hτ hcur hinner =>
-        exact .mutBorrow hτ hcur hinner
-    | shrBorrow hτ => exact .shrBorrow hτ
-    | mutLoanOuter hτ hinner hdead =>
-        subst hτ
-        cases track with
-        | none => exact .mutLoanOuter rfl hinner hdead
-        | some α =>
-            exact .mutLoanInner rfl
-              (ih _ (by simp at hsize ⊢; omega) hinner rfl (some α))
-    | shrLoanOuter hτ hinner hdead =>
-        subst hτ
-        cases track with
-        | none => exact .shrLoanOuter rfl hinner hdead
-        | some α =>
-            exact .shrLoanInner rfl
-              (ih _ (by simp at hsize ⊢; omega) hinner rfl (some α))
-    | bot hτ => exact .bot hτ
--/
-
 private theorem Forgettable.of_none
     {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Forgettable Γ Ω none v) :
     ∀ track, Forgettable Γ Ω track v := by
-  -- MIGRATION: conversion from outer to inner VML forgettability now changes
-  -- the context to `Γ.kill α`.
-  sorry
-/-
-  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  induction hsize : sizeOf v using Nat.strong_induction_on
+      generalizing Γ v with
   | h n ih =>
     intro track
     cases h with
@@ -173,18 +128,25 @@ private theorem Forgettable.of_none
           (ih _ (by simp at hsize ⊢; omega) h₁ rfl track)
     | mutLoan hv hforget =>
         exact .mutLoan hv
-          (BC.PartialForgettable.of_none hforget track)
+          (BC.PartialForgettable.of_none (track := track) hforget)
     | mutBorrow hv hloan hty hinner =>
         exact .mutBorrow hv hloan hty hinner
-    | virtualMutLoan hv hforget hinner =>
+    | @virtualMutLoanOuter _ _ _ v_inner α_s α τ_s τ_f
+        hv hforget hinner =>
         subst hv
-        exact .virtualMutLoan rfl
-          (BC.PartialForgettable.of_none hforget track)
-          (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
+        cases track with
+        | none =>
+            exact .virtualMutLoanOuter rfl hforget hinner
+        | some β =>
+            exact .virtualMutLoanInner rfl
+              (BC.PartialForgettable.of_none hforget)
+              (ih _ (by simp at hsize ⊢; omega)
+                (hinner.mono (BC.Ctx.Le.kill_self Γ α))
+                rfl (some β))
     | shrLoan hv hto hforget hinner =>
         subst hv
         exact .shrLoan rfl hto
-          (BC.PartialForgettable.of_none hforget track)
+          (BC.PartialForgettable.of_none (track := track) hforget)
           (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
     | shrBorrow hv => exact .shrBorrow hv
     | box hv hinner =>
@@ -196,7 +158,6 @@ private theorem Forgettable.of_none
         subst hv
         exact .botSome rfl
           (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
--/
 
 set_option maxHeartbeats 1000000 in
 private theorem Env.WellFormed.reachableForgettable

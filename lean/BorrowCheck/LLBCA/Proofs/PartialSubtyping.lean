@@ -377,11 +377,8 @@ theorem Forgettable.toPartial
     {Γ : LftCtx} {Ω : Env} {track : Option Lifetime} {v : Value}
     (h : Forgettable Γ Ω track v) :
     PartialForgettable Γ Ω track v := by
-  -- MIGRATION: VML forgettability is now split and context-sensitive.
-  sorry
-/-
   induction hd : sizeOf v using Nat.strong_induction_on
-      generalizing v track with
+      generalizing Γ v track with
   | h n ih =>
       cases h with
       | lit hv => exact .lit hv
@@ -398,8 +395,14 @@ theorem Forgettable.toPartial
           exact .mutBorrow rfl hloan hpartial.toPartialSubtypeVT
             (ih _ (by simp at hd ⊢; omega)
               hinner rfl)
-      | virtualMutLoan hv hforget hinner =>
-          exact .virtualMutLoan hv hforget
+      | virtualMutLoanOuter hv hforget hinner =>
+          subst hv
+          exact .virtualMutLoanOuter rfl hforget
+            (ih _ (by simp at hd ⊢; omega) hinner rfl)
+      | virtualMutLoanInner hv hforget hinner =>
+          subst hv
+          exact .virtualMutLoanInner rfl hforget
+            (ih _ (by simp at hd ⊢; omega) hinner rfl)
       | shrLoan hv hto hforget hinner =>
           subst hv
           rw [← hto.toBC_eq] at hforget
@@ -418,7 +421,6 @@ theorem Forgettable.toPartial
           exact .botSome rfl
             (ih _ (by simp at hd ⊢; omega)
               hinner rfl)
--/
 
 def PartiallyRestorable
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
@@ -438,7 +440,6 @@ theorem PartiallyRestorable.refl
     PartiallyRestorable Γ Ω Λ α v τ_s τ_f :=
   ⟨hforget, v, .refl rfl, hshared, hfuture⟩
 
-/-
 private def SubtypeToPartialMotive
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (_ : Subtype Γ Ω Λ v v') : Prop :=
@@ -448,11 +449,11 @@ private def SubtypeToPartialMotive
 private theorem subtypeToPartialStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
-    (below : @Subtype.below Γ Ω
-      (SubtypeToPartialMotive Γ Ω)
-      (fun _ _ _ => True)
-      (fun _ _ _ => True)
-      Λ v v' h) :
+    (below : @Subtype.below
+      SubtypeToPartialMotive
+      (fun _ _ _ _ _ => True)
+      (fun _ _ _ _ _ => True)
+      Γ Ω Λ v v' h) :
     SubtypeToPartialMotive Γ Ω Λ v v' h := by
   cases below with
   | refl hv =>
@@ -479,12 +480,18 @@ private theorem subtypeToPartialStep
       subst hv'
       have htyped := htype.toPartialSubtypeVT (by
         intro Q ℓ β τ_p v_c hread
-        exact hlinked (Read.virtualMutLoan rfl rfl hread))
+        obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle'⟩ :=
+          hlinked (Read.virtualMutLoan rfl rfl hread)
+        exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+          (BC.Ctx.Le.kill_self Γ _).lftLe hle'⟩)
       exact .virtualMutLoan rfl rfl hle heq
         htarget.toPartial hshared hfuture.toPartial
         (ihSub (by
           intro Q ℓ β τ_p v_c hread
-          exact hlinked (Read.virtualMutLoan rfl rfl hread)))
+          obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle'⟩ :=
+            hlinked (Read.virtualMutLoan rfl rfl hread)
+          exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+            (BC.Ctx.Le.kill_self Γ _).lftLe hle'⟩))
         htyped
   | shrLoan hv hv' hle _ _ ih =>
       intro hlinked
@@ -536,19 +543,25 @@ private theorem subtypeToPartialStep
           intro Q ℓ β τ_p v_c hread
           exact hlinked (Read.bot rfl rfl hread)))
         hforget.toPartial hto htarget
-  | mutLoanRight hv hv' hle hreg hshared _ htype
-      _ ihSub _ ihType =>
+  | mutLoanRight hv hv' hle hreg hshared =>
       intro hlinked
       subst hv
       subst hv'
-      have htyped := htype.toPartialSubtypeVT (by
+      refine .mutLoanRight rfl rfl hle hreg.toPartial hshared ?_ ?_ ?_
+      · apply_assumption
         intro Q ℓ β τ_p v_c hread
-        exact hlinked (Read.virtualMutLoan rfl rfl hread))
-      exact .mutLoanRight rfl rfl hle hreg.toPartial hshared
-        (ihSub (by
-          intro Q ℓ β τ_p v_c hread
-          exact hlinked (Read.virtualMutLoan rfl rfl hread)))
-        htyped
+        obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle'⟩ :=
+          hlinked (Read.virtualMutLoan rfl rfl hread)
+        exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+          (BC.Ctx.Le.kill_self Γ _).lftLe hle'⟩
+      · apply HasType.toPartialSubtypeVT
+        · intro Q ℓ β τ_p v_c hread
+          obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle'⟩ :=
+            hlinked (Read.virtualMutLoan rfl rfl hread)
+          exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
+            (BC.Ctx.Le.kill_self Γ _).lftLe hle'⟩
+        · assumption
+      · solve_by_elim [Forgettable.toPartial]
   | shrLoanRight hv hv' hfresh _ _ ih =>
       intro hlinked
       subst hv
@@ -556,61 +569,64 @@ private theorem subtypeToPartialStep
       exact .shrLoanRight rfl rfl hfresh (ih (by
         intro Q ℓ' β τ_p v_c hread
         exact hlinked (Read.shrLoan rfl rfl hread)))
--/
 
 theorem Subtype.toPartial
     {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId} {v v' : Value}
     (hlinked : v'.PartialMutBorrowLinked Γ Ω)
     (h : Subtype Γ Ω Λ v v') :
     PartialSubtype Γ Ω Λ v v' := by
-  -- MIGRATION: conversion threads killed contexts and local source
-  -- partial-forgettability.
-  sorry
+  exact h.brecOnly subtypeToPartialStep hlinked
 
 theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialSubtype Γ Ω Λ v v') :
     PartialSubtype Δ Ω Λ v v' := by
-  -- MIGRATION: structural context monotonicity for redesigned partial rules.
-  sorry
-/-
-  induction h with
+  induction h generalizing Δ with
   | refl he => exact .refl he
   | mutBorrow hv hv' hloan hle _ ih =>
-      exact .mutBorrow hv hv' hloan (hΓΔ.lftLe hle) ih
+      exact .mutBorrow hv hv' hloan (hΓΔ.lftLe hle) (ih hΓΔ)
   | shrBorrow hv hv' hle hshared =>
       exact .shrBorrow hv hv' (hΓΔ.lftLe hle)
         (hshared.mono hΓΔ)
   | mutLoan hv hv' hle heq hreg hfuture =>
       exact .mutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono hΓΔ) (hreg.mono hΓΔ) (hfuture.mono hΓΔ)
+        (heq.mono (hΓΔ.kill _))
+        (hreg.mono (hΓΔ.kill _))
+        (hfuture.mono (hΓΔ.kill _))
   | virtualMutLoan hv hv' hle heq hreg hshared hfuture
       _ htyped ih =>
       exact .virtualMutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono hΓΔ) (hreg.mono hΓΔ)
-        (hshared.mono hΓΔ) (hfuture.mono hΓΔ)
-        ih (htyped.mono hΓΔ)
+        (heq.mono (hΓΔ.kill _))
+        (hreg.mono (hΓΔ.kill _))
+        (hshared.mono (hΓΔ.kill _))
+        (hfuture.mono (hΓΔ.kill _))
+        (ih (hΓΔ.kill _)) (htyped.mono (hΓΔ.kill _))
   | shrLoan hv hv' hle _ ih =>
-      exact .shrLoan hv hv' (hΓΔ.lftLe hle) ih
-  | box hv hv' _ ih => exact .box hv hv' ih
-  | pair hv hv' _ _ ih₀ ih₁ => exact .pair hv hv' ih₀ ih₁
+      exact .shrLoan hv hv' (hΓΔ.lftLe hle) (ih hΓΔ)
+  | box hv hv' _ ih => exact .box hv hv' (ih hΓΔ)
+  | pair hv hv' _ _ ih₀ ih₁ =>
+      exact .pair hv hv' (ih₀ hΓΔ) (ih₁ hΓΔ)
   | bot hv hv' _ hforget hto hcompat ih =>
-      exact .bot hv hv' ih (hforget.mono hΓΔ) hto hcompat
+      exact .bot hv hv' (ih hΓΔ) (hforget.mono hΓΔ) hto hcompat
   | botBotEmpty hv hv' hcompat =>
       exact .botBotEmpty hv hv' hcompat
   | botBotSameValue hv hv' hcompat hto htarget =>
       exact .botBotSameValue hv hv' hcompat hto htarget
   | botBotValue hv hv' hcompat _ hforget hto htarget ih =>
-      exact .botBotValue hv hv' hcompat ih
+      exact .botBotValue hv hv' hcompat (ih hΓΔ)
         (hforget.mono hΓΔ) hto htarget
-  | mutLoanRight hv hv' hle hreg hshared _ htyped ih =>
-      exact .mutLoanRight hv hv' (hΓΔ.lftLe hle)
-        (hreg.mono hΓΔ) (hshared.mono hΓΔ)
-        ih (htyped.mono hΓΔ)
+  | mutLoanRight hv hv' hle hreg hshared =>
+      refine .mutLoanRight hv hv' (hΓΔ.lftLe hle)
+        (hreg.mono (hΓΔ.kill _))
+        (hshared.mono (hΓΔ.kill _))
+        ?_ ?_ ?_
+      · apply_assumption
+        exact hΓΔ.kill _
+      · exact PartialSubtypeVT.mono (hΓΔ.kill _) (by assumption)
+      · exact PartialForgettable.mono hΓΔ (by assumption)
   | shrLoanRight hv hv' hfresh _ ih =>
-      exact .shrLoanRight hv hv' hfresh ih
--/
+      exact .shrLoanRight hv hv' hfresh (ih hΓΔ)
 
 theorem PartiallyRestorable.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {α : Lifetime}
