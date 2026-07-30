@@ -312,6 +312,9 @@ theorem moveable_transfer {Γ : LftCtx} {Ω : Env}
     (hwf : LftCtxWellFormed Γ) (hal : Value.AllLive Γ v)
     (hty : HasType Γ Ω v τ) (hmv : τ.isMoveable = true) :
     v.isMoveable = true := by
+  -- TEMPORARY: the former proof converted `HasType` to canonical BC
+  -- subtyping. That conversion is false under the current mutable-borrow
+  -- future/promise split, so this needs a direct structural LLBCα proof.
   sorry
 /-
   obtain ⟨τ_v, hto, hsub⟩ := hty

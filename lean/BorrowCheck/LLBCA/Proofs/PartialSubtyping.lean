@@ -236,7 +236,8 @@ private theorem toPartialBoth : ∀ n,
 theorem Subtype.toPartial {Γ : LftCtx} {τ τ' : Value}
     (h : Subtype Γ τ τ') : PartialSubtype Γ τ τ' :=
   by
-    -- MIGRATION: canonical-to-partial conversion for killed mutable loans.
+    -- SEMANTIC/LEGACY: this obsolete partial relation recurses in outer `Γ`,
+    -- unlike the frozen canonical mutable-loan rules.
     sorry
 
 theorem Forgettable.toPartial {Γ : LftCtx}
@@ -244,10 +245,9 @@ theorem Forgettable.toPartial {Γ : LftCtx}
     (h : Forgettable Γ track τ) :
     PartialForgettable Γ track τ :=
   by
-    -- MIGRATION: simultaneous with `Subtype.toPartial`.
+    -- SEMANTIC/LEGACY: simultaneous with `Subtype.toPartial`.
     sorry
 
-/-
 private theorem partialMonoBoth : ∀ n,
     (∀ {Γ Δ : LftCtx} {τ τ' : Value},
       Ctx.Le Γ Δ →
@@ -337,20 +337,19 @@ private theorem partialMonoBoth : ∀ n,
             exact .shrLoanInner he
               (ih.2 hΓΔ hinner (by simp_all; omega))
         | bot he => exact .bot he
--/
 
 theorem PartialSubtype.mono {Γ Δ : LftCtx} {τ τ' : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : PartialSubtype Γ τ τ') :
     PartialSubtype Δ τ τ' := by
-  -- MIGRATION: partial mutable-loan recursion now changes contexts.
-  sorry
+  exact (partialMonoBoth
+    (2 * (sizeOf τ + sizeOf τ') + 2)).1 hΓΔ h (by omega)
 
 theorem PartialForgettable.mono {Γ Δ : LftCtx}
     {track : Option Lifetime} {τ : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : PartialForgettable Γ track τ) :
     PartialForgettable Δ track τ := by
-  -- MIGRATION: simultaneous with `PartialSubtype.mono`.
-  sorry
+  exact (partialMonoBoth (2 * sizeOf τ + 1)).2
+    hΓΔ h (by omega)
 
 end Legacy
 

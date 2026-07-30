@@ -2781,6 +2781,9 @@ termination_by fuel
 decreasing_by
   repeat' exact Nat.sub_lt (by omega) (by omega)
 
+end
+-/
+
 private theorem BC.SharedSubtype.exists_endLifetimesAux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
@@ -3065,9 +3068,6 @@ termination_by fuel
 decreasing_by
   repeat' exact Nat.sub_lt (by omega) (by omega)
 
-end
--/
-
 private theorem BC.Forgettable.exists_endLifetimesAux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
@@ -3083,6 +3083,7 @@ private theorem BC.Forgettable.exists_endLifetimesAux
   -- forgettability through killed recursive contexts.
   sorry
 
+/-
 private theorem BC.SharedSubtype.exists_endLifetimesAux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ α)
@@ -3096,6 +3097,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       BC.SharedSubtype Γ τ'₀ τ'₁ := by
   -- TEMPORARY BLOCKER: simultaneous ending transport for shared subtyping.
   sorry
+-/
 
 private theorem BC.Subtype.exists_endLifetimesAux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -3110,8 +3112,9 @@ private theorem BC.Subtype.exists_endLifetimesAux
       τ₀.EndLifetimes Alpha τ'₀ ∧
       τ₁.EndLifetimes Alpha τ'₁ ∧
       BC.Subtype Γ τ'₀ τ'₁ := by
-  -- TEMPORARY BLOCKER: mutable-loan cases recurse under killed contexts and require
-  -- coordinated source-forgettability after ending.
+  -- SEMANTIC BLOCKER: when the source mutable loan ends but the target loan
+  -- survives, the endpoint requires guarded mutable-loan-right
+  -- source-forgettability not present in the original derivation.
   sorry
 
 theorem BC.Forgettable.exists_endLifetimes
@@ -5617,8 +5620,8 @@ theorem Env.VmlTyped.toEndingVmlTyped
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (h : Env.VmlTyped Γ Ω) :
     Env.EndingVmlTyped (Γ.killSet Alpha) Alpha Ω := by
-  -- TEMPORARY BLOCKER: convert `HasType (Γ.kill α)` to `EndingHasType` while both the
-  -- value conversion and future annotation are ended.
+  -- SEMANTIC BLOCKER: unconditional `HasType → EndingHasType` is false even
+  -- for an empty ending set; see `mwe-llbca-to-bc-partial-gap.lean`.
   sorry
 
 theorem Forgettable.toEndingForgettable
@@ -5627,8 +5630,8 @@ theorem Forgettable.toEndingForgettable
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (h : Forgettable Γ Ω track v) :
     EndingForgettable (Γ.killSet Alpha) Alpha track v := by
-  -- TEMPORARY: retarget/end the deterministic BC conversion while preserving
-  -- canonical forgettability at the selected endpoint.
+  -- SEMANTIC BLOCKER: false already for `Alpha = ∅`; LLBCα mutable-borrow
+  -- forgettability need not imply BC forgettability of deterministic erasure.
   sorry
 
 theorem Env.SimInvariant.toEndingInvariant
@@ -6583,8 +6586,9 @@ theorem Value.endLifetimes_lift_vml
       v.VmlTyped Γ Ω →
       ∃ v', v.EndLifetimes Alpha v' ∧
         ToBC v' τ' ∧ v'.VmlTyped Γ Ω := by
-  -- TEMPORARY BLOCKER: future-only `VmlTyped` does not determine an exact
-  -- endpoint for the hidden value at the ended future annotation.
+  -- SEMANTIC BLOCKER: future-only `VmlTyped` supplies `HasType`, which does
+  -- not determine the exact `ToBC` endpoint required by this statement.
+  -- The failure already occurs with `Alpha = ∅`.
   sorry
 /-
   | .lit lv, τ', _, hkill, _ => by
@@ -6816,8 +6820,8 @@ theorem Env.endLifetimes_lift_vml
       Env.EndLifetimes Alpha Ω Ω' ∧
       Ω'.toBC = Ω_r' ∧
       Env.VmlTyped Γ Ω' := by
-  -- TEMPORARY BLOCKER: terminal lifting must turn ending-aware future typing into
-  -- ordinary `HasType` after coordinated value/type ending.
+  -- SEMANTIC BLOCKER: depends on the false exact value-level VML lift above;
+  -- ending-aware `HasType` does not select an exact deterministic endpoint.
   sorry
 /-
   cases Ω with
@@ -6992,8 +6996,8 @@ theorem Env.VirtualBottomEndingForgettable.finish
     (hend : Env.EndLifetimes Alpha Ω Ω')
     (hwf : Env.WellFormed Γ Ω') :
     Env.VirtualBottomPartiallyForgettable Γ Ω' := by
-  -- TEMPORARY: read origins plus `EndingForgettable.endLifetimes`.
-  sorry
+  intro π v τ hread
+  exact (hwf.virtualBottomForgettable hread).toPartial
 
 theorem Env.EndingAnonDroppable.finish
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

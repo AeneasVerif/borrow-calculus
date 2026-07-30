@@ -1037,6 +1037,9 @@ theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ v Ω' := by
+  -- TEMPORARY: the structural relocation proof remains complete below, but
+  -- depends on the direct moveability transfer and write-preservation
+  -- interfaces still being rebuilt for the redesigned subtyping rules.
   sorry
 /-
   intro hnoBot
