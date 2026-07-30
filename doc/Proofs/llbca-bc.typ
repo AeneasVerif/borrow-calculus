@@ -442,9 +442,43 @@ $
 $
 
 `VmlTyped` is exact rather than subsumptive. Retargeting a VML future first
-retargets its hidden value and stores the resulting exact endpoint. During
-lifetime ending, `EndingVmlTyped` records a coordinated common endpoint
-rather than relying on endpoint uniqueness.
+retargets its hidden value and stores the resulting exact endpoint. No
+separate ending-specific VML typing predicate is required. At terminal
+construction, the fixed BC target first determines the ended future
+$tau'_f$. Exact `VmlTyped` supplies $#jtobc($v$, $tau_f$)$, and
+`no_lifetime_for(Alpha, v)` plus the lifting theorem for `ToBC` constructs
+the matching $v'$ with
+$#jend($Alpha$, $v$, $v'$)$ and $#jtobc($v'$, $tau'_f$)$.
+
+It is not sound to first choose an arbitrary ending of the hidden value and
+an independent arbitrary ending of the future annotation and then try to
+align them: ending a borrow may choose any compatible bottom annotation, so
+the two results are equivalent but need not be equal. Endpoint selection and
+terminal environment construction are therefore one coordinated operation
+driven by the fixed BC target.
+
+The terminal construction has existential, not universal, shape:
+
+$
+  #pvml_typed($Gamma$, $Omega$)
+  and #pnolft($Alpha$, $Omega$)
+  and #jend($Alpha$, $Omega."toBC"$, $Omega'_r$)
+  arrow.r.double
+  exists Omega',
+    #jend($Alpha$, $Omega$, $Omega'$)
+    and Omega'."toBC" = Omega'_r
+    and #pvml_typed($Gamma$, $Omega'$).
+$
+
+Its recursive environment lift follows the fixed BC target binding by
+binding. At a VML occurrence it takes `τ'_f` from the fixed BC target and
+applies the `ToBC` lifting theorem to the exact source premise
+`ToBC v τ_f`, producing the matching `v'`. It uses that same pair in the
+LLBC^$alpha$ value ending and in the final `ToBC` derivation. Other
+annotations and subvalues are lifted against their corresponding fixed BC
+target components. Consequently the former universal statement
+“for every independently supplied `Env.EndLifetimes Alpha Ω Ω'`,
+`VmlTyped Γ Ω'`” is not a valid proof obligation and must not be used.
 
 Here $Omega."bindings"$ is the ordered sequence of binder/value pairs in the
 environment; binders are either named or anonymous, and
@@ -1005,10 +1039,20 @@ $
 $
 
 for the corresponding value-to-BC-type view. Its mutable-borrow rule likewise
-looks up the matching mutable loan and ignores the stored mutable-borrow
-promise while recursively checking the current value. Other rules retain the
-ordinary ownership-sensitive directions; in particular there is no rule that
-turns a real bottom current value into an initialized value.
+looks up the matching mutable loan, compares the stored and target promises
+by compatibility, and recursively checks the current value. This is exactly
+the promise condition of BC partial subtyping, so the mutable-borrow fragment
+can contribute the corresponding BC partial-subtyping constructor. Matching
+loan linkage, including $beta <= alpha_"&"$, remains a separate
+`PartialMutBorrowLinked` obligation. The complete `PartialSubtypeVT`
+relation is strictly more structural than `PartialHasType`: in particular
+its virtual-bottom, VML-skip, and shared-borrow rules are not generally
+packagable as `PartialHasType`. Recursive promise coherence is re-established
+only by the local restoration theorem, using ordinary subtyping from the
+matching `relatedMutb` contract and the selected target; it is not stored in
+this ending-stable structural judgement. Other rules retain the ordinary
+ownership-sensitive directions; in particular there is no rule that turns a
+real bottom current value into an initialized value.
 Virtual bottoms with a hidden value may be entered recursively; real bottoms
 with no hidden value may not.
 
@@ -1059,6 +1103,7 @@ The complete value-to-type rules are:
       $#jread($Omega$, $pi_l$,
           $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)
         quad Gamma tack.r beta >= gamma$,
+      $#jcompat($tau_p$, $tau'_p$)$,
       $#kw("PartialSubtypeVT") (Gamma, Omega, v_c, tau'_c)$,
       $#kw("PartialSubtypeVT") (Gamma, Omega, v, tau)$,
     ) $,

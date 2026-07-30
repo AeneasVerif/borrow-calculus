@@ -381,6 +381,7 @@ inductive PartialSubtypeVT :
       τ = .mutBorrow γ τ'_p τ'_c →
       EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
       LftGe Γ β γ →
+      BC.Compat τ_p τ'_p →
       PartialSubtypeVT Γ Ω v_c τ'_c →
       PartialSubtypeVT Γ Ω v τ
   | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env}
@@ -704,8 +705,9 @@ theorem PartialSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env}
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₀ ih₁ =>
       exact .pair hv hτ (ih₀ hΓΔ) (ih₁ hΓΔ)
-  | mutBorrow hv hτ hloan hle _ ih =>
-      exact .mutBorrow hv hτ hloan (hΓΔ.lftLe hle) (ih hΓΔ)
+  | mutBorrow hv hτ hloan hle hcompat _ ih =>
+      exact .mutBorrow hv hτ hloan (hΓΔ.lftLe hle)
+        hcompat (ih hΓΔ)
   | shrBorrow hv hτ hloan hplace _ hle ih =>
       exact .shrBorrow hv hτ hloan (hplace.mono hΓΔ)
         (ih hΓΔ) (hΓΔ.lftLe hle)
