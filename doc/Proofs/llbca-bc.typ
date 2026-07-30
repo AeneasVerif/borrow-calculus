@@ -165,17 +165,16 @@ $
   &::= (Gamma without {alpha}) union {#ldead($alpha$)}.
 $
 
-*Definition (matching mutable loan and borrow).* The promise-to-shared-type,
-regular-future, and shared-future judgements are checked in the current
-lifetime context. Consumers may weaken these facts to a killed context when
-ending a lifetime.
+*Definition (matching mutable loan and borrow).* The promise-to-shared-type
+judgement is checked in the current context. The regular/shared future
+contracts are checked after killing the mutable loan's current lifetime.
 
 $
   #prelated_mutb($Gamma$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$,
     $beta$, $tau_p$, $tau_c$)
   &::= (Gamma tack.r tau_p subtype tau_"&") \
-  &quad and (Gamma tack.r tau_"&" subtype tau_f) \
-  &quad and (Gamma tack.r tau_"&" ssubtype tau_f) \
+  &quad and (Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f) \
+  &quad and (Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f) \
   &quad and #jcompat($tau_c$, $tau_p$) \
   &quad and (Gamma tack.r beta <= alpha_"&") \
   &quad and (Gamma tack.r alpha_"&" <= alpha) \
@@ -411,13 +410,14 @@ $
       $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
     arrow.r.double \
   & quad (Gamma tack.r alpha_"&" <= alpha) \
-  & quad and (Gamma tack.r tau_"&" subtype tau_f) \
-  & quad and (Gamma tack.r tau_"&" ssubtype tau_f), \
+  & quad and (Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f) \
+  & quad and (Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f), \
   #pvml_typed($Gamma$, $Omega$)
   &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
     #jread($Omega$, $pi$,
       $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
-    arrow.r.double #jtobc($v$, $tau_f$), \
+    arrow.r.double
+    #phas_type($Gamma."kill"(alpha)$, $v$, $tau_f$), \
   #kw("VirtualBottomPartiallyForgettable") (Gamma, Omega)
   &::= forall pi v tau,
     #jread($Omega$, $pi$, $#avbot($#psome($v$)$, $tau$)$)
@@ -451,43 +451,26 @@ $
     &::= #pcons_anon($v$, $#pcons_anon_list($H$, $Omega$)$).
 $
 
-`VmlTyped` is exact rather than subsumptive. Retargeting a VML future first
-retargets its hidden value and stores the resulting exact endpoint.
-At terminal construction, the fixed BC target first determines the ended
-future $tau'_f$. Exact `VmlTyped`,
-`no_lifetime_for(Alpha, v)`, and the fixed target endpoint construct the
-matching $v'$ with
-$#jend($Alpha$, $v$, $v'$)$ and $#jtobc($v'$, $tau'_f$)$.
-
-It is not sound to first choose an arbitrary ending of the hidden value and
-an independent arbitrary ending of the future annotation and then try to
-align them: ending a borrow may choose any compatible bottom annotation, so
-the two results are equivalent but need not be equal. Endpoint selection and
-terminal environment construction are therefore one coordinated operation
-driven by the fixed BC target.
-
-The terminal construction has existential, not universal, shape:
+`VmlTyped` is a future typing contract, not an exact current conversion:
 
 $
   #pvml_typed($Gamma$, $Omega$)
-  and #pnolft($Alpha$, $Omega$)
-  and #jend($Alpha$, $Omega."toBC"$, $Omega'_r$)
-  arrow.r.double
-  exists Omega',
-    #jend($Alpha$, $Omega$, $Omega'$)
-    and Omega'."toBC" = Omega'_r
-    and #pvml_typed($Gamma$, $Omega'$).
+  &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
+    #jread($Omega$, $pi$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    arrow.r.double
+    #phas_type($Gamma."kill"(alpha)$, $v$, $tau_f$).
 $
 
-Its recursive environment lift follows the fixed BC target binding by
-binding. At a VML occurrence it takes `τ'_f` from the fixed BC target and
-applies the `ToBC` lifting theorem to the exact source premise
-`ToBC v τ_f`, producing the matching `v'`. It uses that same pair in the
-LLBC^$alpha$ value ending and in the final `ToBC` derivation. Other
-annotations and subvalues are lifted against their corresponding fixed BC
-target components. Consequently the former universal statement
-“for every independently supplied `Env.EndLifetimes Alpha Ω Ω'`,
-`VmlTyped Γ Ω'`” is not a valid proof obligation and must not be used.
+The hidden value is required to have the future type only after the VML's
+current lifetime is killed. No global hidden-value forgettability condition is
+needed: operations that actually discard a VML obtain the necessary local
+premise from the surrounding forgettability derivation.
+
+Consequently terminal cleanup no longer needs to coordinate an independently
+chosen exact ending of the hidden value with the future annotation. The VML
+erases to `ML α τ_f`, which does not expose the hidden value, and the future
+typing contract is transported to the cleaned environment/type.
 
 Here $Omega."bindings"$ is the ordered sequence of binder/value pairs in the
 environment; binders are either named or anonymous, and
@@ -510,9 +493,9 @@ $
 $Gamma tack.r alpha <= beta$ and:
 
 $
-  Gamma tack.r tau_"&" <= tau_f
-  quad Gamma tack.r tau_"&" ssubtype tau_f
-  quad #phas_type($Gamma$, $v$, $tau_f$).
+  Gamma."kill"(beta) tack.r tau_"&" <= tau_f
+  quad Gamma."kill"(beta) tack.r tau_"&" ssubtype tau_f
+  quad #phas_type($Gamma."kill"(beta)$, $v$, $tau_f$).
 $
 
 Then the VML can evolve its current lifetime directly:
@@ -525,8 +508,7 @@ $
 $
 
 The proof uses `Subtype-VirtualMutableLoan` with reflexive almost-equal shared
-subtyping, reflexive inner-value subtyping, and the contracts supplied directly
-in $Gamma$. No killed-context wrapper is needed.
+subtyping and reflexive inner-value subtyping in $Gamma."kill"(beta)$.
 
 *Theorem (retargeting to the future type while preserving the shared
 view).* Let $v$ be a value reachable in a well-formed environment. Assume:
@@ -543,28 +525,27 @@ $
 and:
 
 $
-  #phas_type($Gamma$, $v$, $tau_p$)
-  quad Gamma tack.r tau_p subtype tau_"&"
-  quad Gamma tack.r tau_"&" subtype tau_f
-  quad Gamma tack.r tau_"&" ssubtype tau_f.
+  #phas_type($Gamma."kill"(alpha)$, $v$, $tau_p$)
+  quad Gamma."kill"(alpha) tack.r tau_p subtype tau_"&"
+  quad Gamma."kill"(alpha) tack.r tau_"&" subtype tau_f
+  quad Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f.
 $
 
 Then there exists a value $v'$ such that:
 
 $
-  Gamma, #loansOf($Omega$) tack.r v subtype v'
-  quad #phas_type($Gamma$, $v'$, $tau_f$)
-  quad #pshared_type($Gamma$, $Omega$, $v'$, $tau_"&"$).
+  Gamma."kill"(alpha), #loansOf($Omega$) tack.r v subtype v'
+  quad #phas_type($Gamma."kill"(alpha)$, $v'$, $tau_f$)
+  quad #pshared_type(
+    $Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$).
 $
 
 The same witness $v'$ satisfies both future typing and the shared-view
-conclusion in $Gamma$. Consumers that end $alpha$ may weaken these facts to
-$Gamma."kill"(alpha)$.
+conclusion in $Gamma."kill"(alpha)$.
 
 The lifetime $alpha$ is the current mutable-loan lifetime whose death exposes
-the future type. The regular and shared future contracts, resulting future
-typing, and shared view remain valid under $Gamma$ and therefore also after
-killing $alpha$.
+the future type, so the restoration conclusions are stated directly in the
+killed context.
 
 == Reorganization simulation
 
@@ -614,14 +595,14 @@ Ordinary `EnvWf` cannot be the intermediate induction invariant: after
 $Gamma_d$ marks $Alpha$ dead, the environment temporarily still contains
 values carrying those lifetimes, so its all-live clause is intentionally
 false. The proof instead uses a direct ending-aware invariant over the single
-current operational environment. No normalized shadow environment is
-maintained.
+current operational environment.
 
 The invariant contains:
 
 - ending-aware well-typedness, mutable contracts, mutable promises,
-  shared-view facts, VML linking/typing,
-  `VirtualBottomPartiallyForgettable`, and `AnonPartiallyDroppable`;
+  shared-view facts, VML linking and future typing,
+  virtual-bottom ending forgettability, and ending-aware anonymous
+  droppability;
 - uniqueness, matching paths, and the acyclic mutable-borrow dependency
   invariant;
 - every value lifetime is either live in $Gamma_d$ or belongs to $Alpha$ and
@@ -641,7 +622,23 @@ $
     and Gamma tack.r tau'_v subtype tau'.
 $
 
-The relaxed invariant similarly carries ending-aware forgettability and
+The ending-phase VML contracts are:
+
+$
+  #kw("EndingVmlTyped") (Gamma, Alpha, Omega)
+  &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
+    #jread($Omega$, $pi$,
+      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+    arrow.r.double
+    #kw("EndingHasType") (
+      Gamma."kill"(alpha), Alpha, v, tau_f).
+$
+
+Ordinary `VmlTyped` initializes this predicate.
+`ReorgEnd-MutBorrow-KeepLoan` supplies the ending-aware future witness for the
+newly created VML.
+
+The relaxed invariant carries ending-aware forgettability and
 coordinated ended endpoints for the mutable-loan/borrow and VML contracts.
 These predicates are proof invariants, not additional operational rule
 packages.
@@ -688,6 +685,21 @@ $
     #jtobc($v$, $tau_v$)
     and #jend($Alpha$, $tau_v$, $tau'_v$)
     and #jforget($Gamma$, $alpha^?$, $tau'_v$).
+$
+
+The environment-level ending droppability fields are:
+
+$
+  #kw("VirtualBottomEndingForgettable") (Gamma, Alpha, Omega)
+  &::= forall pi v tau,
+    #jread($Omega$, $pi$, $#avbot($#psome($v$)$, $tau$)$)
+    arrow.r.double
+    #kw("EndingForgettable") (Gamma, Alpha, emptyset, v), \
+  #kw("EndingAnonDroppable") (Gamma, Alpha, Omega)
+  &::= forall b v,
+    (((b, v) in Omega."bindings") and b = #kw("anon"))
+    arrow.r.double
+    #kw("EndingForgettable") (Gamma, Alpha, emptyset, v).
 $
 
 Ordinary BC forgettability is not stable under out-of-order lifetime ending:
@@ -749,7 +761,8 @@ defined in `doc/Proofs/llbca.typ` and used here unchanged.
       $tau = #tmutl($alpha$, $sigma$)
         quad tau' = #tmutl($beta$, $sigma'$)$,
       $Gamma tack.r alpha <= beta
-        quad #kw("PartialSubtype") (Gamma, sigma, sigma')$,
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(beta), sigma, sigma')$,
       $#kw("PartialSubtype") (Gamma, tau, tau')$,
     ) $,
     $ #nrule(
@@ -811,7 +824,9 @@ defined in `doc/Proofs/llbca.typ` and used here unchanged.
     $ #nrule(
       name: [BCPartialSubtype-MutableLoan-Right],
       $tau = sigma quad tau' = #tmutl($alpha$, $sigma'$)$,
-      $#kw("PartialSubtype") (Gamma, sigma, sigma')$,
+      $#kw("PartialSubtype") (
+        Gamma."kill"(alpha), sigma, sigma')
+        quad #kw("PartialForgettable") (Gamma, alpha, sigma)$,
       $#kw("PartialSubtype") (Gamma, tau, tau')$,
     ) $,
     $ #nrule(
@@ -869,7 +884,8 @@ defined in `doc/Proofs/llbca.typ` and used here unchanged.
     ) $,
     $ #nrule(
       name: [BCPartialForgettable-MutableLoan-Inner],
-      $#kw("PartialForgettable") (Gamma, alpha, sigma)$,
+      $#kw("PartialForgettable") (
+        Gamma."kill"(beta), alpha, sigma)$,
       $#kw("PartialForgettable") (
         Gamma, alpha, #tmutl($beta$, $sigma$))$,
     ) $,
@@ -954,9 +970,12 @@ The complete value-to-value rules are:
       $v = #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
       $v' = #avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$,
       $Gamma tack.r alpha <= beta
-        quad #jeqssubtype($Gamma$, $tau_"&"$, $tau'_"&"$)$,
-      $#kw("PartialSubtype") (Gamma, tau'_"&", tau'_f)
-        quad #kw("PartialSubtype") (Gamma, tau_f, tau'_f)$,
+        quad #jeqssubtype(
+          $Gamma."kill"(alpha_"&")$, $tau_"&"$, $tau'_"&"$)$,
+      $#kw("PartialSubtype") (
+          Gamma."kill"(beta), tau'_"&", tau'_f)
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(beta), tau_f, tau'_f)$,
       $#kw("PartialSubtype") (Gamma, Omega, Lambda, v, v')$,
     ) $,
     $ #nrule(
@@ -964,12 +983,18 @@ The complete value-to-value rules are:
       $v = #avvml($alpha_"&"$, $alpha$, $v_i$, $tau_"&"$, $tau_f$)$,
       $v' = #avvml($alpha_"&"$, $beta$, $v'_i$, $tau'_"&"$, $tau'_f$)$,
       $Gamma tack.r alpha <= beta
-        quad #jeqssubtype($Gamma$, $tau_"&"$, $tau'_"&"$)$,
-      $#kw("PartialSubtype") (Gamma, tau'_"&", tau'_f)
-        quad Gamma tack.r tau'_"&" ssubtype tau'_f
-        quad #kw("PartialSubtype") (Gamma, tau_f, tau'_f)$,
-      $#kw("PartialSubtype") (Gamma, Omega, Lambda, v_i, v'_i)
-        quad #kw("PartialSubtypeVT") (Gamma, Omega, v'_i, tau'_f)$,
+        quad #jeqssubtype(
+          $Gamma."kill"(alpha_"&")$, $tau_"&"$, $tau'_"&"$)$,
+      $#kw("PartialSubtype") (
+          Gamma."kill"(beta), tau'_"&", tau'_f)
+        quad Gamma."kill"(beta) tack.r
+          tau'_"&" ssubtype tau'_f
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(beta), tau_f, tau'_f)$,
+      $#kw("PartialSubtype") (
+          Gamma."kill"(beta), Omega, Lambda, v_i, v'_i)
+        quad #kw("PartialSubtypeVT") (
+          Gamma."kill"(beta), Omega, v'_i, tau'_f)$,
       $#kw("PartialSubtype") (Gamma, Omega, Lambda, v, v')$,
     ) $,
     $ #nrule(
@@ -1033,10 +1058,14 @@ The complete value-to-value rules are:
       $v = v_i
         quad v' = #avvml($alpha_"&"$, $alpha$, $v'_i$, $tau_"&"$, $tau_f$)$,
       $Gamma tack.r alpha_"&" <= alpha
-        quad #kw("PartialSubtype") (Gamma, tau_"&", tau_f)
-        quad Gamma tack.r tau_"&" ssubtype tau_f$,
-      $#kw("PartialSubtype") (Gamma, Omega, Lambda, v_i, v'_i)
-        quad #kw("PartialSubtypeVT") (Gamma, Omega, v'_i, tau_f)$,
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(alpha), tau_"&", tau_f)
+        quad Gamma."kill"(alpha) tack.r tau_"&" ssubtype tau_f$,
+      $#kw("PartialSubtype") (
+          Gamma."kill"(alpha), Omega, Lambda, v_i, v'_i)
+        quad #kw("PartialSubtypeVT") (
+          Gamma."kill"(alpha), Omega, v'_i, tau_f)$,
+      $#kw("PartialForgettable") (Gamma, Omega, alpha, v_i)$,
       $#kw("PartialSubtype") (Gamma, Omega, Lambda, v, v')$,
     ) $,
     $ #nrule(
@@ -1142,7 +1171,8 @@ The complete value-to-type rules are:
       $v = #avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)
         quad tau = #tmutl($beta$, $tau'$)$,
       $Gamma tack.r alpha <= beta
-        quad #kw("PartialSubtype") (Gamma, tau_f, tau')$,
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(beta), tau_f, tau')$,
       $#kw("PartialSubtypeVT") (Gamma, Omega, v, tau)$,
     ) $,
     $ #nrule(
@@ -1150,7 +1180,8 @@ The complete value-to-type rules are:
       $v = #avvml($alpha_"&"$, $alpha$, $v_i$, $tau_"&"$, $tau_f$)
         quad tau = #tmutl($beta$, $tau'$)$,
       $Gamma tack.r alpha <= beta
-        quad #kw("PartialSubtype") (Gamma, tau_f, tau')$,
+        quad #kw("PartialSubtype") (
+          Gamma."kill"(beta), tau_f, tau')$,
       $#kw("PartialSubtypeVT") (Gamma, Omega, v, tau)$,
     ) $,
     $ #nrule(
@@ -1231,8 +1262,10 @@ The complete value-to-type rules are:
     ) $,
     $ #nrule(
       name: [PartialSubtypeVT-MutableLoan-Right],
-      $tau = #tmutl($alpha$, $tau'$)
-        quad #kw("PartialSubtypeVT") (Gamma, Omega, v, tau')$,
+      $tau = #tmutl($alpha$, $tau'$)$,
+      $#kw("PartialSubtypeVT") (
+          Gamma."kill"(alpha), Omega, v, tau')
+        quad #kw("PartialForgettable") (Gamma, Omega, alpha, v)$,
       $#kw("PartialSubtypeVT") (Gamma, Omega, v, tau)$,
     ) $,
     $ #nrule(
@@ -1251,7 +1284,8 @@ $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$, define:
 $
   #kw("PartiallyRestorable") (
     Gamma, Omega, Lambda, alpha, v, tau_"&", tau_f)
-  &::= exists v_r,
+  &::= #kw("PartialForgettable") (Gamma, Omega, alpha, v)
+    and exists v_r,
     #kw("PartialSubtype") (Gamma, Omega, Lambda, v, v_r)
     and #jshared_type($Gamma."kill"(alpha)$, $Omega$, $v_r$, $tau_"&"$)
     and #kw("PartialSubtypeVT") (
@@ -1259,18 +1293,15 @@ $
 $
 
 The same $v_r$ satisfies the loan's shared and partial future contracts.
-This stronger certificate is constructed for a selected mutable-ending step;
-it is still an intermediate partial certificate.
-it is not stored recursively at every mutable borrow in the global invariant.
+This certificate is constructed for a selected mutable-ending step; it is not
+stored recursively at every mutable borrow in the global invariant.
 
-This certificate does not imply exact `ToBC v_r τ_f`.
+This certificate does not imply exact `ToBC v_r τ_f`, nor does it need to.
 `mwe-keep-loan-ending-hastype-not-vmltyped.lean` exhibits a literal with all
 the current partial/ending premises at a bottom future but no value ending to
-an exact representative of that future. Therefore the current
-`ReorgEnd-MutBorrow-KeepLoan` premise set does not preserve exact `VmlTyped`;
-closing the ending proof requires either strengthening that operational rule
-with a sound exact-restoration premise or weakening the persistent VML
-invariant and all later consumers.
+an exact representative of that future. The persistent `VmlTyped` contract is
+therefore future-only `HasType` under the killed current lifetime, and
+`ReorgEnd-MutBorrow-KeepLoan` preserves its ending-aware counterpart.
 
 Partial forgettability is written:
 
@@ -1290,10 +1321,9 @@ $
 $
 
 The stored $tau_p$ is irrelevant. Outer concrete loans still require their
-operative lifetime to be dead. Shared-loan and virtual-bottom payloads are
-traversed. A VML is handled through the partial forgettability of its
-mutable-loan type; its hidden restoration value is governed separately by
-`VmlTyped` and `PartiallyRestorable`.
+operative lifetime to be dead. Shared-loan and virtual-bottom payloads are traversed. VML payloads are also
+traversed locally: inner VML forgettability checks the hidden value after
+killing the VML's current lifetime.
 
 The complete value rules are:
 
@@ -1315,11 +1345,19 @@ PartialForgettable-MutableBorrow
   ------------------------------------------------
   PartialForgettable Γ Ω track v
 
-PartialForgettable-VirtualMutableLoan
+PartialForgettable-VirtualMutableLoan-Outer
   v = VML α_s α v_inner τ_s τ_f
-  BCPartialForgettable Γ track (ML α τ_f)
-  ----------------------------------------
-  PartialForgettable Γ Ω track v
+  BCPartialForgettable Γ none (ML α τ_f)
+  PartialForgettable Γ Ω none v_inner
+  ------------------------------------------
+  PartialForgettable Γ Ω none v
+
+PartialForgettable-VirtualMutableLoan-Inner
+  v = VML α_s α v_inner τ_s τ_f
+  BCPartialForgettable Γ (some β) (ML α τ_f)
+  PartialForgettable (Γ.kill α) Ω (some β) v_inner
+  --------------------------------------------------
+  PartialForgettable Γ Ω (some β) v
 
 PartialForgettable-SharedLoan
   v = SL ℓ α v_inner
@@ -1360,11 +1398,81 @@ simultaneously monotone and stable under lifetime ending. Mutable-borrow
 promises need no endpoint alignment: the ended matching loan supplies the
 authoritative shared and future endpoints.
 
+The frozen BC mutable-loan rules introduce a separate semantic blocker:
+BC subtyping is not transitive. Let $alpha$ be dead and let $beta$, $delta$,
+$kappa$, and $epsilon$ be distinct live lifetimes in a context with no
+constraints. Choose a payload $v$ that is forgettable after killing $beta$,
+because a nested borrow at $beta$ becomes dead, but is not forgettable after
+killing $alpha$, where that nested borrow remains live. Then the following
+derivations exist:
+
+$
+  "ML" alpha v
+  <=
+  "ML" beta v
+  <=
+  "ML" delta ("ML" beta v).
+$
+
+The first step uses `Subtype-MutableLoan`: the dead-left lifetime rule gives
+$alpha <= beta$, and the payload premise is reflexive under
+`Γ.kill β`. The second step uses
+`Subtype-MutableLoan-Right`, whose source-forgettability premise is available
+under `Γ.kill β`. A direct derivation can only use:
+
+- `Subtype-MutableLoan`, which requires
+  $v <= "ML" beta v$ under `Γ.kill δ`, but the source is not
+  forgettable there; or
+- `Subtype-MutableLoan-Dead-Left`, which removes the dead outer $alpha$ but
+  still requires $v <= "ML" beta v$ in $Gamma$, where the same source
+  forgettability premise is unavailable; or
+- `Subtype-MutableLoan-Right`, which requires
+  `Forgettable` for the complete source loan while tracking $delta$, but its
+  inner premise is checked under `Γ.kill α` and fails.
+
+Thus the killed recursive context selected by `Subtype-MutableLoan` is not
+stable under composition with the guarded right-introduction rule. This is
+not only a missing induction lemma: the compiling counterexample is
+`lean/informal-proof/mwe-mutable-loan-transitivity-gap.lean`. The same file
+proves the corresponding non-transitivity result for `BCPartialSubtype`:
+the partial mutable-loan and partial right-introduction rules use the same
+killed contexts and source partial-forgettability gate. It also proves that
+both canonical and partial forgettability fail to be preserved backward
+through these source-to-middle derivations: the middle loan is forgettable
+while tracking $delta$, but the source loan is not.
+
 When a mutable borrow is selected for ending, its partial future-type
-certificate, `all_endable`'s current-to-promise evidence, and the
-matching `relatedMutb` contract are strengthened locally to
-`PartiallyRestorable` by retarget completeness. The resulting single witness
-is consumed by the mutable-ending rule.
+certificate, `all_endable`'s current-to-promise evidence, and the matching
+`relatedMutb` contract construct the retargeted shared/future witness.
+They do *not* in general imply the remaining source
+`PartialForgettable(Gamma, Omega, alpha, v)` premise of
+`PartiallyRestorable`.
+
+This is a semantic blocker for `ReorgEnd-MutBorrow-KeepLoan`. Consider a
+scheduled borrow `MB ell beta tau_p v` whose matching loan is
+`ML ell alpha_s alpha tau_s tau_f`, with `beta, alpha_s` ending and `alpha`
+surviving. Let `tau_p = tau_s = tau_f = toBC(v)`, so `all_endable` and every
+matching-loan future contract are reflexive. The current value `v` may contain
+an unscheduled nested mutable borrow whose current type is compatible with,
+but not partially below, its matching loan future. Such a value is well-typed,
+has no pending lifetime from the selected group, and satisfies the required
+future/shared certificates, but is not partially forgettable while tracking
+`alpha`.
+
+Then `ReorgEnd-MutBorrow-KeepBorrow` is unavailable because `alpha_s` is
+dead, `ReorgEnd-MutBorrow-KillLoan` is unavailable because `alpha` is live,
+and `ReorgEnd-MutBorrow-KeepLoan` is unavailable because its source
+forgettability premise fails. Closing the reorganization theorem therefore
+requires an additional invariant/rule argument, not only a proof repair.
+
+The same missing recursive certificate affects
+`ReorgEnd-MutBorrow-KeepBorrow` when `alpha_s` survives. That rule can fire
+operationally, but it stores
+`MB ell alpha_s tau_p v` inside a virtual bottom. Preserving even
+`VirtualBottomPartiallyForgettable` requires
+`PartialForgettable(Gamma, Omega, alpha_s, v)`, which is likewise not implied
+by readiness or the current invariant. Thus both surviving-loan branches need
+a stronger source-restorability condition.
 
 The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
 $tau'_p <= tau_p$, is essential to this completeness argument. For a
@@ -1389,10 +1497,10 @@ alone is not permission to hide a non-droppable value.
 
 The pre-ending `CoreSimInvariant` uses canonical `AnonDroppable` and
 canonical virtual-bottom payload forgettability inside `WellTyped`; it also
-stores `VirtualBottomPartiallyForgettable` for the ending transition. Source
+stores `VirtualBottomPartiallyForgettable` for partial retargeting. Source
 `Eval-Assign` and ordinary `Subtype-Bot` therefore retain their canonical
 environment-aware premises. Ending initialization converts canonical
-anonymous droppability to `AnonPartiallyDroppable`.
+anonymous and virtual-bottom droppability to `EndingForgettable` witnesses.
 
 The mutable ending rules consume `PartialSubtype` rather than canonical
 LLBC^$alpha$ `Subtype` for the current-value retarget. This is sufficient
@@ -1403,26 +1511,26 @@ out-of-order ending steps.
 Before ending starts, the ordinary invariant retains canonical
 virtual-bottom and anonymous forgettability because the BC subtype prepass
 still constructs canonical LLBC^$alpha$ `Subtype` derivations. Ending
-initialization converts these certificates to
-`VirtualBottomPartiallyForgettable` and `AnonPartiallyDroppable`. The ending loop stores only partial forgettability and partial retargeting
-certificates; it never attempts to recover canonical forgettability after an
-out-of-order lifetime step. Other ending-aware fields may intentionally
-retain ordinary local facts, such as the scheduled mutable-borrow
-`HasType` premise used to initialize its restoration certificate.
+initialization converts these certificates to ending-aware forgettability,
+while partial retargeting certificates remain available separately. The
+ending loop preserves the selected ended endpoints, so terminal cleanup can
+recover ordinary droppability directly rather than attempting a false
+`PartialForgettable → Forgettable` conversion.
 
 `EndingWellTyped` mirrors the ordinary `WellTyped` judgement structurally.
 For a mutable borrow whose lifetime is outside $Alpha$, its rule replaces
 current-value typing by `EndingHasType` and current/promise compatibility by
 `EndingCompat`. A mutable borrow whose lifetime belongs to $Alpha$ instead
-carries ordinary `HasType` directly at its promise type; such a borrow must be
-eliminated before terminal cleanup and therefore needs no terminal
-current-type compatibility certificate. Mutable matching and `all_endable`
-provide the current-to-promise fact needed to initialize the
-matching-loan restoration certificate for scheduled borrows. The
-virtual-bottom rule uses
-partial forgettability, ending compatibility, and recursively
-`EndingWellTyped` for the payload. The mutable-borrow current value is also
-recursively `EndingWellTyped`. All other constructors remain structural.
+carries its matching mutable loan together with
+`PartialSubtypeVT((Gamma.kill alpha), Omega, v_c, tau_f)`, where `alpha` and
+`tau_f` are the matching loan's current lifetime and future type. This is the
+same certificate stored by `EndingLoopInvariant.promise`; it is derivable
+from mutable matching and `all_endable` even when ordinary promise typing is
+not available beneath a shared observation. Such a borrow must be eliminated
+before terminal cleanup. The virtual-bottom rule uses ending forgettability,
+ending compatibility, and recursively `EndingWellTyped` for the payload. The
+mutable-borrow current value is also recursively `EndingWellTyped`. All other
+constructors remain structural.
 
 Consequently the complete lifetime-ending simulation constructs
 $#jreorgend($Gamma_d$, $Alpha$, $Omega$, $Omega_e$)$ and then applies the
@@ -1457,8 +1565,9 @@ The existence of a next step is then argued as follows.
   `ReorgEnd-MutBorrow-KillLoan`. If the current loan survives, it uses
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
   Retarget completeness supplies the returned value satisfying the explicit
-  partial value-subtyping and shared-view premises, together with its exact
-  `ToBC` endpoint at the matching loan future.
+  partial value-subtyping, shared-view, and ending-aware future-typing
+  premises, but the source partial-forgettability premise is not currently
+  implied by the invariant; this is the KeepLoan semantic blocker above.
 - A VML whose current lifetime is dead is eliminated by
   `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
   premise.
@@ -1527,25 +1636,19 @@ preservation show that the ending judgement remains derivable after inner
 values evolve.
 
 Once $#pnolft($Alpha$, $Omega'_l$)$ holds, the terminal value-level ending
-judgement only cleans the embedded BC-type fields. The conversion proof uses the element-wise
-lifting lemma:
+judgement cleans the embedded BC-type fields. Its pointwise environment lift
+constructs $Omega''_l$ satisfying
+$#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
+$Omega''_l."toBC" = Omega'_r$. VML hidden values need no independent exact
+endpoint alignment because their future contract is `HasType` under the
+killed current lifetime rather than `ToBC`.
 
-$
-  #pnolft($Alpha$, $v$)
-  quad #jend($Alpha$, $v."toBC"$, $tau'$)
-  arrow.r.double
-  exists v',
-    #jend($Alpha$, $v$, $v'$)
-    quad #jtobc($v'$, $tau'$).
-$
+The ending invariant deliberately retains ending-aware, rather than merely
+partial, anonymous and virtual-bottom droppability. This avoids the false
+`PartialForgettable → Forgettable` implication exhibited by
+`mwe-partial-anon-not-droppable.lean`.
 
-Its pointwise environment version turns
-$#jend($Alpha$, $Omega'_l."toBC"$, $Omega'_r$)$ into an environment
-$Omega''_l$ satisfying $#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
-$Omega''_l."toBC" = Omega'_r$. This $Omega''_l$ is the conclusion of
-`Reorg-EndLifetimes`.
-
-The kill-loan and VML rules use an intermediate future type:
+The kill-loan and VML rules retain an intermediate future type:
 
 $
   #jtobc($v'$, $tau''_f$)
@@ -1554,28 +1657,9 @@ $
 $
 
 Thus the returned value and the old future contract need not be equal before
-the terminal type pass; they only have to end at the same target. This avoids
-the inconsistent requirement that a value still be typed at the old future
-type while converting exactly to its already-ended form.
-
-The individual ending rules do not require
-$#pnolft($Alpha$, $v'$)$. A returned value may still contain scheduled inner
-components. The chosen loop ends them later, and
-$#pnolft($Alpha$, $Omega'_l$)$ is derived only when the global pending count
-reaches zero.
-
-The global subtype premise asserting that the source environment subtypes
-every $Omega'$ satisfying
-$#jend($Alpha$, $Omega_l."toBC"$, $Omega'$)$ is not
-needed as a separate induction invariant if retarget completeness is invoked
-locally from `all_endable` and the VML typing clauses. It may still be useful
-as a derived summary lemma.
-
-The scheduled mutable-borrow certificate combines BC `all_endable` with the
-matching mutable loan. It records partial future typing at the loan's $tau_f$,
-not typing at the borrow's stored $tau_p$. When a step is selected, retarget
-completeness strengthens this to one value satisfying both the loan's
-$tau_"&"$ shared view and $tau_f$ future contract.
+the terminal type pass; they only have to end at the same target. The
+redesigned killed-context subtyping and VML future-typing invariant supply the
+corresponding operational premises.
 
 The five-field keep-loan case requires two dedicated lemmas:
 

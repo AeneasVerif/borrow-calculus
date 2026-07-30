@@ -23,7 +23,8 @@ theorem BC.Forgettable.mutLoan_inv
     {α : Lifetime} {τ : BC.Value}
     (h : BC.Forgettable Γ track (.mutLoan α τ)) :
     (track = none ∧ BC.Forgettable Γ none τ ∧ BC.LftDead Γ α) ∨
-    ∃ δ, track = some δ ∧ BC.Forgettable Γ (some δ) τ := by
+    ∃ δ, track = some δ ∧
+      BC.Forgettable (Γ.kill α) (some δ) τ := by
   cases h with
   | box heq hinner => simp at heq
   | pair heq h₀ h₁ => simp at heq
@@ -729,8 +730,19 @@ theorem Forgettable.virtualMutLoan_inv
     {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
     (h : Forgettable Γ Ω track
       (.virtualMutLoan α_s α v τ_s τ_f)) :
-    Forgettable Γ Ω track v := by
-  cases h <;> simp_all
+    (track = none ∧ Forgettable Γ Ω none v) ∨
+    ∃ β, track = some β ∧
+      Forgettable (Γ.kill α) Ω (some β) v := by
+  cases h with
+  | virtualMutLoanOuter he htype hinner =>
+      injection he
+      subst_vars
+      exact Or.inl ⟨rfl, hinner⟩
+  | virtualMutLoanInner he htype hinner =>
+      injection he
+      subst_vars
+      exact Or.inr ⟨_, rfl, hinner⟩
+  | _ => simp_all
 
 theorem Forgettable.bot_inv
     {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
@@ -750,6 +762,10 @@ private theorem Forgettable.read_mutBorrow_future_aux
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
       PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f := by
+  -- TEMPORARY: recursive traversal through a VML changes the active context
+  -- to the VML current lifetime killed.
+  sorry
+/-
   induction hread generalizing track ℓ β τ_p v_c with
   | base hP hv =>
       subst hP
@@ -782,6 +798,7 @@ private theorem Forgettable.read_mutBorrow_future_aux
   | fieldSnd hv hP hinner ih =>
       subst hv
       exact ih hforget.pair_snd_inv hr
+-/
 
 theorem Forgettable.read_mutBorrow_future
     {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}

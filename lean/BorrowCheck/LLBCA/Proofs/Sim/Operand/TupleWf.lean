@@ -360,7 +360,7 @@ theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     · ext ℓ
       simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans,
         or_left_comm]
-  exact hvml hread_s
+  exact (hvml hread_s).mapEnv hmap
 /-
   intro π α_s α v τ_s τ_f hread
   obtain ⟨σs, _, hread_s⟩ := envRead_pair_to_stack' hread (by simp)

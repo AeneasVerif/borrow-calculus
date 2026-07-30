@@ -42,8 +42,8 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
 def relatedMutb (Γ : LftCtx) (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
   BC.Subtype Γ τ_p τ_s ∧
-  BC.Subtype Γ τ_s τ_f ∧
-  BC.SharedSubtype Γ τ_s τ_f ∧
+  BC.Subtype (Γ.kill α) τ_s τ_f ∧
+  BC.SharedSubtype (Γ.kill α) τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
   LftLe Γ β α_s ∧
   LftLe Γ α_s α ∧
@@ -55,8 +55,8 @@ def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
     {τ_s τ_f : BC.Value},
     Read v Q (.mutLoan ℓ α_s α τ_s τ_f) →
     BC.LftLe Γ α_s α ∧
-    BC.Subtype Γ τ_s τ_f ∧
-    BC.SharedSubtype Γ τ_s τ_f
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
 def Value.MutBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
@@ -81,7 +81,7 @@ def Value.VmlTyped (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
     {τ_s τ_f : BC.Value},
     Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
-    ToBC w τ_f
+    HasType (Γ.kill α) Ω w τ_f
 
 /-! ### Well-typedness of a value
 
@@ -195,7 +195,7 @@ theorem Value.VmlTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     (h : v.VmlTyped Γ Ω) :
     v.VmlTyped Γ Ω' := by
   intro P α_s α w τ_s τ_f hread
-  exact h hread
+  exact (h hread).mapEnv hmap
 
 /-! ### Environment well-formedness (the simulation invariant)
 
@@ -304,15 +304,15 @@ def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
     BC.LftLe Γ α_s α ∧
-    BC.Subtype Γ τ_s τ_f ∧
-    BC.SharedSubtype Γ τ_s τ_f
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
 /-- Every reachable virtual mutable loan contains a value of its future type. -/
 def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α_s α : Lifetime} {v : Value}
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
-    ToBC v τ_f
+    HasType (Γ.kill α) Ω v τ_f
 
 /-- One direct mutable-borrow dependency edge. -/
 inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where

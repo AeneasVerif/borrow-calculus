@@ -293,7 +293,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
         hwf.mlToMb hread
       exact .mutLoan rfl rfl hrel.2.2.2.2.2.1
-        (hrel.2.2.1.mono (BC.Ctx.Le.kill_self Γ _))
+        hrel.2.2.1
   | @mutBorrow v₀ τ₀ ℓ β τ_p v_c τ_c₀ hv hto_c hτ ih =>
       subst hv; subst hτ
       obtain ⟨π_l, α_s, α_cur, τ_s, τ_f, τ_c, hEl, _, _, hrel⟩ :=
@@ -306,7 +306,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨hle, hreg, hshared⟩ := hvml hread
       exact .virtualMutLoan rfl rfl hle
-        (hshared.mono (BC.Ctx.Le.kill_self Γ _))
+        hshared
   | shrLoan hv hto_inner hτ ih =>
       subst hv; subst hτ
       exact .shrLoan rfl rfl (BC.LftLe.refl rfl)

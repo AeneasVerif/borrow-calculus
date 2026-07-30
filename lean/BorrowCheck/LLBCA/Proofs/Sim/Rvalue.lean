@@ -35,7 +35,8 @@ theorem Env.VmlTyped.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlTyped Γ (Env.consAnon v Ω)) :
     Env.VmlTyped Γ Ω := by
   intro π α_s α w τ_s τ_f hread
-  exact h ((consAnon_envRead_succ (v := v)).mpr hread)
+  exact (h ((consAnon_envRead_succ (v := v)).mpr hread)).mapEnv
+    (Env.mutLoansInto_tail_loanFree hlf)
 
 theorem Env.VmlLinked.tail_consAnon {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) : Env.VmlLinked Γ Ω := by
@@ -47,7 +48,7 @@ theorem Env.VmlTyped.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     Env.VmlTyped Γ (Env.consAnon (.box v) Ω) := by
   intro π α_s α w τ_s τ_f hread
   obtain ⟨π', _, hread'⟩ := boxShift_read_input hread (by simp)
-  exact h hread'
+  exact (h hread').mapEnv Env.mutLoansInto_consAnon_box
 
 theorem Env.VmlLinked.box_of_held {Γ : LftCtx} {Ω : Env} {v : Value}
     (h : Env.VmlLinked Γ (Env.consAnon v Ω)) :

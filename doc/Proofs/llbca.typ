@@ -423,7 +423,8 @@ current-to-promise premise.
     $ #nrule(
       name: [PartialSubtype-MutableLoan],
       $Gamma tack.r alpha <= beta
-        quad #jpartialsub($Gamma$, $tau$, $tau'$)$,
+        quad #jpartialsub(
+          $Gamma."kill"(beta)$, $tau$, $tau'$)$,
       $#jpartialsub($Gamma$,
         $#tmutl($alpha$, $tau$)$, $#tmutl($beta$, $tau'$)$)$,
     ) $,
@@ -486,7 +487,8 @@ current-to-promise premise.
     ) $,
     $ #nrule(
       name: [PartialSubtype-MutableLoan-Right],
-      $#jpartialsub($Gamma$, $tau$, $tau'$)$,
+      $#jpartialsub($Gamma."kill"(alpha)$, $tau$, $tau'$)
+        quad #jpartialforget($Gamma$, $alpha$, $tau$)$,
       $#jpartialsub($Gamma$, $tau$, $#tmutl($alpha$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -591,7 +593,7 @@ The simulation proof refers to this BC-type-level judgement as
     ) $,
     $ #nrule(
       name: [PartialForgettable-MutableLoan-Inner],
-      $#jpartialforget($Gamma$, $alpha$, $tau$)$,
+      $#jpartialforget($Gamma."kill"(beta)$, $alpha$, $tau$)$,
       $#jpartialforget($Gamma$, $alpha$,
         $#tmutl($beta$, $tau$)$)$,
     ) $,
@@ -914,9 +916,10 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta
-        quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $Gamma tack.r tau'_"&" <= tau'_f
-        quad Gamma tack.r tau_f <= tau'_f$,
+        quad Gamma."kill"(alpha_"&") tack.r
+          tau_"&" ⊑^"&" tau'_"&"$,
+      $Gamma."kill"(beta) tack.r tau'_"&" <= tau'_f
+        quad Gamma."kill"(beta) tack.r tau_f <= tau'_f$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
         $#avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$)$,
@@ -924,12 +927,15 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
       $Gamma tack.r alpha <= beta
-        quad Gamma tack.r tau_"&" ⊑^"&" tau'_"&"$,
-      $Gamma tack.r tau'_"&" <= tau'_f
-        quad Gamma tack.r tau'_"&" ssubtype tau'_f$,
-      $Gamma tack.r tau_f <= tau'_f
-        quad #jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
-      $#jtypev($Gamma$, $Omega$, $v'$, $tau'_f$)$,
+        quad Gamma."kill"(alpha_"&") tack.r
+          tau_"&" ⊑^"&" tau'_"&"$,
+      $Gamma."kill"(beta) tack.r tau'_"&" <= tau'_f
+        quad Gamma."kill"(beta) tack.r
+          tau'_"&" ssubtype tau'_f$,
+      $Gamma."kill"(beta) tack.r tau_f <= tau'_f
+        quad #jsubv(
+          $Gamma."kill"(beta)$, $Omega$, $Lambda$, $v$, $v'$)$,
+      $#jtypev($Gamma."kill"(beta)$, $Omega$, $v'$, $tau'_f$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
         $#avvml($alpha_"&"$, $beta$, $v'$, $tau'_"&"$, $tau'_f$)$)$,
@@ -1005,11 +1011,14 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
+      $#jsubv(
+        $Gamma."kill"(alpha)$, $Omega$, $Lambda$, $v$, $v'$)$,
       $Gamma tack.r alpha_"&" <= alpha$,
-      $Gamma tack.r tau_"&" <= tau_f
-        quad Gamma tack.r tau_"&" ssubtype tau_f$,
-      $#jtypev($Gamma$, $Omega$, $v'$, $tau_f$)$,
+      $Gamma."kill"(alpha) tack.r tau_"&" <= tau_f
+        quad Gamma."kill"(alpha) tack.r
+          tau_"&" ssubtype tau_f$,
+      $#jtypev($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_f$)$,
+      $#jforgetv($Gamma$, $Omega$, $alpha$, $v$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$,
         $#avvml($alpha_"&"$, $alpha$, $v'$, $tau_"&"$, $tau_f$)$)$,
     ) $,
@@ -1096,11 +1105,20 @@ while some others compare an #llbca value and a BC type: one has to be careful.]
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-VirtualMutableLoan],
-      $#jpartialforget($Gamma$, $alpha^?$,
-        $#tmutl($alpha$, $tau_f$)$)
-        quad #jforgetv($Gamma$, $Omega$, $alpha^?$, $v$)$,
-      $#jforgetv($Gamma$, $Omega$, $alpha^?$,
+      name: [Forgettable-VirtualMutableLoan-Outer],
+      $#jpartialforget($Gamma$, $emptyset$,
+          $#tmutl($alpha$, $tau_f$)$)
+        quad #jforgetv($Gamma$, $Omega$, $emptyset$, $v$)$,
+      $#jforgetv($Gamma$, $Omega$, $emptyset$,
+        $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-VirtualMutableLoan-Inner],
+      $#jpartialforget($Gamma$, $beta$,
+          $#tmutl($alpha$, $tau_f$)$)
+        quad #jforgetv(
+          $Gamma."kill"(alpha)$, $Omega$, $beta$, $v$)$,
+      $#jforgetv($Gamma$, $Omega$, $beta$,
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)$,
     ) $,
     $ #nrule(
@@ -1761,7 +1779,8 @@ directly rather than hiding it in a retargeting package.
       $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
       $#pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)$,
       $#kw("PartialSubtype") (
-        Gamma, Omega, #loansOf($Omega$), v, v')$,
+        Gamma, Omega, #loansOf($Omega$), v, v')
+        quad #kw("PartialForgettable") (Gamma, Omega, alpha, v)$,
       $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
         quad #pending_has_type(
           $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,

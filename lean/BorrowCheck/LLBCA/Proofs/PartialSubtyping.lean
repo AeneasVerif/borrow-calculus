@@ -150,6 +150,7 @@ inductive PartialForgettable : LftCtx → Option Lifetime → Value → Prop whe
 
 end
 
+/-
 private theorem toPartialBoth : ∀ n,
     (∀ {Γ : LftCtx} {τ τ' : Value},
       Subtype Γ τ τ' →
@@ -230,17 +231,23 @@ private theorem toPartialBoth : ∀ n,
             exact .shrLoanInner he
               (ih.2 hinner (by simp_all; omega))
         | bot he => exact .bot he
+-/
 
 theorem Subtype.toPartial {Γ : LftCtx} {τ τ' : Value}
     (h : Subtype Γ τ τ') : PartialSubtype Γ τ τ' :=
-  (toPartialBoth (2 * (sizeOf τ + sizeOf τ') + 2)).1 h (by omega)
+  by
+    -- MIGRATION: canonical-to-partial conversion for killed mutable loans.
+    sorry
 
 theorem Forgettable.toPartial {Γ : LftCtx}
     {track : Option Lifetime} {τ : Value}
     (h : Forgettable Γ track τ) :
     PartialForgettable Γ track τ :=
-  (toPartialBoth (2 * sizeOf τ + 1)).2 h (by omega)
+  by
+    -- MIGRATION: simultaneous with `Subtype.toPartial`.
+    sorry
 
+/-
 private theorem partialMonoBoth : ∀ n,
     (∀ {Γ Δ : LftCtx} {τ τ' : Value},
       Ctx.Le Γ Δ →
@@ -330,18 +337,20 @@ private theorem partialMonoBoth : ∀ n,
             exact .shrLoanInner he
               (ih.2 hΓΔ hinner (by simp_all; omega))
         | bot he => exact .bot he
+-/
 
 theorem PartialSubtype.mono {Γ Δ : LftCtx} {τ τ' : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : PartialSubtype Γ τ τ') :
-    PartialSubtype Δ τ τ' :=
-  (partialMonoBoth (2 * (sizeOf τ + sizeOf τ') + 2)).1
-    hΓΔ h (by omega)
+    PartialSubtype Δ τ τ' := by
+  -- MIGRATION: partial mutable-loan recursion now changes contexts.
+  sorry
 
 theorem PartialForgettable.mono {Γ Δ : LftCtx}
     {track : Option Lifetime} {τ : Value}
     (hΓΔ : Ctx.Le Γ Δ) (h : PartialForgettable Γ track τ) :
-    PartialForgettable Δ track τ :=
-  (partialMonoBoth (2 * sizeOf τ + 1)).2 hΓΔ h (by omega)
+    PartialForgettable Δ track τ := by
+  -- MIGRATION: simultaneous with `PartialSubtype.mono`.
+  sorry
 
 end Legacy
 
@@ -368,6 +377,9 @@ theorem Forgettable.toPartial
     {Γ : LftCtx} {Ω : Env} {track : Option Lifetime} {v : Value}
     (h : Forgettable Γ Ω track v) :
     PartialForgettable Γ Ω track v := by
+  -- MIGRATION: VML forgettability is now split and context-sensitive.
+  sorry
+/-
   induction hd : sizeOf v using Nat.strong_induction_on
       generalizing v track with
   | h n ih =>
@@ -406,10 +418,12 @@ theorem Forgettable.toPartial
           exact .botSome rfl
             (ih _ (by simp at hd ⊢; omega)
               hinner rfl)
+-/
 
 def PartiallyRestorable
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (α : Lifetime) (v : Value) (τ_s τ_f : BC.Value) : Prop :=
+  PartialForgettable Γ Ω (some α) v ∧
   ∃ v_r,
     PartialSubtype Γ Ω Λ v v_r ∧
     SharedSubtypeVT (Γ.kill α) Ω v_r τ_s ∧
@@ -418,11 +432,13 @@ def PartiallyRestorable
 theorem PartiallyRestorable.refl
     {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
+    (hforget : PartialForgettable Γ Ω (some α) v)
     (hshared : SharedSubtypeVT (Γ.kill α) Ω v τ_s)
     (hfuture : PartialSubtypeVT (Γ.kill α) Ω v τ_f) :
     PartiallyRestorable Γ Ω Λ α v τ_s τ_f :=
-  ⟨v, .refl rfl, hshared, hfuture⟩
+  ⟨hforget, v, .refl rfl, hshared, hfuture⟩
 
+/-
 private def SubtypeToPartialMotive
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (_ : Subtype Γ Ω Λ v v') : Prop :=
@@ -540,19 +556,25 @@ private theorem subtypeToPartialStep
       exact .shrLoanRight rfl rfl hfresh (ih (by
         intro Q ℓ' β τ_p v_c hread
         exact hlinked (Read.shrLoan rfl rfl hread)))
+-/
 
 theorem Subtype.toPartial
     {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId} {v v' : Value}
     (hlinked : v'.PartialMutBorrowLinked Γ Ω)
     (h : Subtype Γ Ω Λ v v') :
-    PartialSubtype Γ Ω Λ v v' :=
-  h.brecOnly subtypeToPartialStep hlinked
+    PartialSubtype Γ Ω Λ v v' := by
+  -- MIGRATION: conversion threads killed contexts and local source
+  -- partial-forgettability.
+  sorry
 
 theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialSubtype Γ Ω Λ v v') :
     PartialSubtype Δ Ω Λ v v' := by
+  -- MIGRATION: structural context monotonicity for redesigned partial rules.
+  sorry
+/-
   induction h with
   | refl he => exact .refl he
   | mutBorrow hv hv' hloan hle _ ih =>
@@ -588,6 +610,7 @@ theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
         ih (htyped.mono hΓΔ)
   | shrLoanRight hv hv' hfresh _ ih =>
       exact .shrLoanRight hv hv' hfresh ih
+-/
 
 theorem PartiallyRestorable.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {α : Lifetime}
@@ -595,8 +618,8 @@ theorem PartiallyRestorable.mono {Γ Δ : LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartiallyRestorable Γ Ω Λ α v τ_s τ_f) :
     PartiallyRestorable Δ Ω Λ α v τ_s τ_f := by
-  obtain ⟨v_r, hsub, hshared, hfuture⟩ := h
-  exact ⟨v_r, hsub.mono hΓΔ,
+  obtain ⟨hforget, v_r, hsub, hshared, hfuture⟩ := h
+  exact ⟨hforget.mono hΓΔ, v_r, hsub.mono hΓΔ,
     hshared.mono (hΓΔ.kill α),
     hfuture.mono (hΓΔ.kill α)⟩
 

@@ -60,6 +60,7 @@ attribute [typst "jend"]      Value.EndLifetimes
 attribute [typst "jend"]      Env.EndLifetimes
 attribute [typst "javsubtype"] Subtype
 attribute [typst "jpartialsubv"] PartialSubtype
+attribute [typst "jpartialforgetv"] PartialForgettable
 attribute [typst "jforgetv"] Forgettable
 attribute [typst "jcompat"]    Compat
 attribute [typst "jalllive"]   Value.AllLive

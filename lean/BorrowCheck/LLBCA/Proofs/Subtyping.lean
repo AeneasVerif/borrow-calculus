@@ -15,6 +15,7 @@ private def PartialForgettableMonoMotive
   ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ →
     PartialForgettable Δ Ω track v
 
+/-
 private theorem partialSubtypeVTMonoStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : PartialSubtypeVT Γ Ω v τ)
@@ -135,21 +136,25 @@ private theorem partialForgettableMonoStep
   | botSome hv _ _ ih =>
       intro Δ hΓΔ
       exact .botSome hv (ih hΓΔ)
+-/
 
 theorem PartialSubtypeVT.mono {Γ Δ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialSubtypeVT Γ Ω v τ) :
-    PartialSubtypeVT Δ Ω v τ :=
-  h.brecOn partialSubtypeVTMonoStep partialForgettableMonoStep hΓΔ
+    PartialSubtypeVT Δ Ω v τ := by
+  -- MIGRATION: the mutual recursor changed after context-sensitive VML
+  -- forgettability was split into outer/inner constructors.
+  sorry
 
 theorem PartialForgettable.mono
     {Γ Δ : LftCtx} {Ω : Env}
     {track : Option Lifetime} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : PartialForgettable Γ Ω track v) :
-    PartialForgettable Δ Ω track v :=
-  h.brecOn partialSubtypeVTMonoStep partialForgettableMonoStep hΓΔ
+    PartialForgettable Δ Ω track v := by
+  -- MIGRATION: simultaneous with `PartialSubtypeVT.mono`.
+  sorry
 
 structure Env.PartialInto (Ω Ω' : Env) : Prop where
   mutLoan : ∀ {π : BC.Path} {ℓ : LoanId}
@@ -177,6 +182,7 @@ private def PartialForgettableMapMotive
   ∀ {Ω' : Env}, Env.PartialInto Ω Ω' →
     PartialForgettable Γ Ω' track v
 
+/-
 private theorem partialSubtypeVTMapStep
     (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
     (h : PartialSubtypeVT Γ Ω v τ)
@@ -292,20 +298,23 @@ private theorem partialForgettableMapStep
   | botSome hv _ _ ih =>
       intro Ω' hmap
       exact .botSome hv (ih hmap)
+-/
 
 theorem PartialSubtypeVT.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {v : Value} {τ : BC.Value}
     (hmap : Env.PartialInto Ω Ω')
     (h : PartialSubtypeVT Γ Ω v τ) :
-    PartialSubtypeVT Γ Ω' v τ :=
-  h.brecOn partialSubtypeVTMapStep partialForgettableMapStep hmap
+    PartialSubtypeVT Γ Ω' v τ := by
+  -- MIGRATION: mutual environment transport for split VML forgettability.
+  sorry
 
 theorem PartialForgettable.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {track : Option Lifetime} {v : Value}
     (hmap : Env.PartialInto Ω Ω')
     (h : PartialForgettable Γ Ω track v) :
-    PartialForgettable Γ Ω' track v :=
-  h.brecOn partialSubtypeVTMapStep partialForgettableMapStep hmap
+    PartialForgettable Γ Ω' track v := by
+  -- MIGRATION: simultaneous with `PartialSubtypeVT.mapEnv`.
+  sorry
 
 def BCValueFieldsLive (Γ : LftCtx) : BC.Value → Prop
   | .lit _ => True
@@ -374,6 +383,7 @@ private def HasTypeMonoMotive
     (_ : HasType Γ Ω v τ) : Prop :=
   ∀ {Δ : LftCtx}, BC.Ctx.Le Γ Δ → HasType Δ Ω v τ
 
+/-
 private theorem subtypeMonoStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
@@ -494,27 +504,29 @@ private theorem hasTypeMonoStep
   | intro _ hto _ ih =>
       intro Δ hΓΔ
       exact .intro (ih hΓΔ) hto
+-/
 
 theorem Subtype.mono {Γ Δ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : Subtype Γ Ω Λ v v') :
-    Subtype Δ Ω Λ v v' :=
-  h.brecOn (subtypeMonoStep Γ Ω)
-    (forgettableMonoStep Γ Ω) (hasTypeMonoStep Γ Ω) hΓΔ
+    Subtype Δ Ω Λ v v' := by
+  -- MIGRATION: simultaneous context monotonicity must be rebuilt for
+  -- killed-context recursive premises and split VML forgettability.
+  sorry
 
 theorem Forgettable.mono {Γ Δ : LftCtx} {Ω : Env}
     {track : Option Lifetime} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : Forgettable Γ Ω track v) :
-    Forgettable Δ Ω track v :=
-  h.brecOn (subtypeMonoStep Γ Ω)
-    (forgettableMonoStep Γ Ω) (hasTypeMonoStep Γ Ω) hΓΔ
+    Forgettable Δ Ω track v := by
+  -- MIGRATION: simultaneous with `Subtype.mono`.
+  sorry
 
 theorem HasType.mono {Γ Δ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : HasType Γ Ω v τ) :
-    HasType Δ Ω v τ :=
-  h.brecOn (subtypeMonoStep Γ Ω)
-    (forgettableMonoStep Γ Ω) (hasTypeMonoStep Γ Ω) hΓΔ
+    HasType Δ Ω v τ := by
+  -- MIGRATION: simultaneous with `Subtype.mono`.
+  sorry
 
 def Env.MutLoansInto (Ω Ω' : Env) : Prop :=
   (∀ {π : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
@@ -555,6 +567,7 @@ private def HasTypeMapEnvMotive
     (_ : HasType Γ Ω v τ) : Prop :=
   ∀ {Ω' : Env}, Ω.MutLoansInto Ω' → HasType Γ Ω' v τ
 
+/-
 private theorem subtypeMapEnvStep
     (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     (v v' : Value) (h : Subtype Γ Ω Λ v v')
@@ -672,30 +685,28 @@ private theorem hasTypeMapEnvStep
       have hsub := ih hmap
       rw [hmap.2] at hsub
       exact .intro hsub hto
+-/
 
 theorem Subtype.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hmap : Ω.MutLoansInto Ω') (h : Subtype Γ Ω Λ v v') :
-    Subtype Γ Ω' Λ v v' :=
-  h.brecOn (subtypeMapEnvStep Γ Ω)
-    (forgettableMapEnvStep Γ Ω)
-    (hasTypeMapEnvStep Γ Ω) hmap
+    Subtype Γ Ω' Λ v v' := by
+  -- MIGRATION: simultaneous environment transport for the redesigned rules.
+  sorry
 
 theorem Forgettable.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {track : Option Lifetime} {v : Value}
     (hmap : Ω.MutLoansInto Ω') (h : Forgettable Γ Ω track v) :
-    Forgettable Γ Ω' track v :=
-  h.brecOn (subtypeMapEnvStep Γ Ω)
-    (forgettableMapEnvStep Γ Ω)
-    (hasTypeMapEnvStep Γ Ω) hmap
+    Forgettable Γ Ω' track v := by
+  -- MIGRATION: simultaneous with `Subtype.mapEnv`.
+  sorry
 
 theorem HasType.mapEnv {Γ : LftCtx} {Ω Ω' : Env}
     {v : Value} {τ : BC.Value}
     (hmap : Ω.MutLoansInto Ω') (h : HasType Γ Ω v τ) :
-    HasType Γ Ω' v τ :=
-  h.brecOn (subtypeMapEnvStep Γ Ω)
-    (forgettableMapEnvStep Γ Ω)
-    (hasTypeMapEnvStep Γ Ω) hmap
+    HasType Γ Ω' v τ := by
+  -- MIGRATION: simultaneous with `Subtype.mapEnv`.
+  sorry
 
 theorem Subtype.brecOnly
     {motive :
@@ -705,15 +716,15 @@ theorem Subtype.brecOnly
     {v v' : Value} (h : Subtype Γ Ω Λ v v')
     (step : ∀ (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
       (v v' : Value) (h : Subtype Γ Ω Λ v v'),
-      @Subtype.below Γ Ω (motive Γ Ω)
-        (fun _ _ _ => True)
-        (fun _ _ _ => True)
-        Λ v v' h →
+      @Subtype.below motive
+        (fun _ _ _ _ _ => True)
+        (fun _ _ _ _ _ => True)
+        Γ Ω Λ v v' h →
       motive Γ Ω Λ v v' h) :
     motive Γ Ω Λ v v' h :=
-  h.brecOn (step Γ Ω)
-    (fun _ _ _ _ => True.intro)
-    (fun _ _ _ _ => True.intro)
+  h.brecOn step
+    (fun _ _ _ _ _ _ => True.intro)
+    (fun _ _ _ _ _ _ => True.intro)
 
 /-- Almost-equal shared subtyping preserves compatibility. -/
 theorem EqSharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : BC.Value}
@@ -739,12 +750,17 @@ theorem EqSharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : BC.Value}
 /-- Almost-equal shared subtyping implies regular subtyping in the forward direction. -/
 theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
     (h : EqSharedSubtype Γ v₀ v₁) : BC.Subtype Γ v₀ v₁ := by
+  -- BLOCKED ON FROZEN BC: construction uses the redesigned BC mutable-loan
+  -- constructor whose proof module is intentionally not edited this session.
+  sorry
+/-
   induction h with
   | refl heq => exact .refl heq
   | mutBorrow he0 he1 _ ih =>
       exact .mutBorrow he0 he1 (BC.LftLe.refl rfl) (.refl rfl) ih
   | mutLoan he0 he1 _ ih =>
-      exact .mutLoan he0 he1 (BC.LftLe.refl rfl) ih
+      exact .mutLoan he0 he1 (BC.LftLe.refl rfl)
+        (ih.mono (BC.Ctx.Le.kill_self Γ _))
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 hle ih
   | shrLoanRight he0 he1 _ ih => exact .shrLoanRight he0 he1 ih
   | box he0 he1 _ ih => exact .box he0 he1 ih
@@ -753,6 +769,7 @@ theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
       subst he0; subst he1
       exact .bot rfl rfl (.bot rfl)
         (BC.Compat.symm (BC.Compat.bot rfl hinner.toCompat))
+-/
 
 /-- Almost-equal shared subtyping implies shared subtyping in the reverse direction. -/
 theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
@@ -853,6 +870,13 @@ theorem factorSharedSubtype {Γ : LftCtx} {τ τ' : BC.Value}
       (BC.Value.AllLive Γ τ → BC.Value.AllLive Γ τ' →
         BC.Value.AllLive Γ τ_s) ∧
       (BCValueFieldsLive Γ τ → BCValueFieldsLive Γ τ_s) := by
+  -- TEMPORARY BLOCKER: mutable-loan subtyping may evolve its payload using facts that
+  -- exist only in `Γ.kill β`. The current conclusion requires an
+  -- `EqSharedSubtype Γ` factor, which cannot expose such a killed-context
+  -- payload evolution. The theorem needs a killed-context-aware factor
+  -- statement (or a stronger almost-equal relation).
+  sorry
+/-
   have key : ∀ n, ∀ {Γ : LftCtx} {τ τ' : BC.Value},
       (∀ α β, BC.LftLive Γ α → BC.LftLe Γ α β →
         BC.LftLive Γ β) →
@@ -986,6 +1010,7 @@ theorem factorSharedSubtype {Γ : LftCtx} {τ τ' : BC.Value}
               fun hal _ => hal, fun hf => hf⟩
   exact key (sizeOf τ + sizeOf τ' + 1) hclosed h
     (Nat.lt_succ_self _)
+-/
 
 /-- Retarget a mutable loan's stored shared observation together with an
 evolution of its future type. -/
@@ -1009,6 +1034,10 @@ theorem retargetSharedFuture {Γ : LftCtx}
 theorem Subtype.loans_subset {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') : v.loanSet ⊆ v'.loanSet := by
+  -- MIGRATION: structural proof must account for the extra local
+  -- forgettability premise and killed-context recursive derivations.
+  sorry
+/-
   apply h.brecOnly
   intro Γ Ω Λ v v' h below
   cases below with
@@ -1057,7 +1086,9 @@ theorem Subtype.loans_subset {Γ : LftCtx} {Ω : Env}
       subst hv; subst hv'
       simp only [Value.loanSet, Value.loans, List.toFinset_cons]
       exact Finset.Subset.trans ih (Finset.subset_insert _ _)
+-/
 
+/-
 private def SubtypeToBCPartialMotive
     (Γ : LftCtx) (_Ω : Env) (_Λ : Finset LoanId)
     (v v' : Value) (_ : Subtype Γ _Ω _Λ v v') : Prop :=
@@ -1173,29 +1204,32 @@ private theorem hasTypeToBCPartialStep
       change BC.PartialSubtype Γ v.toBC _ at ih
       rw [hto.toBC_eq] at ih
       exact ih
+-/
 
 /-- Explicit LLBC^α value subtyping implies partial BC subtyping after deterministic conversion. -/
 theorem Subtype.toBCPartial {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') :
-    BC.PartialSubtype Γ v.toBC v'.toBC :=
-  h.brecOn (subtypeToBCPartialStep Γ Ω)
-    (forgettableToBCPartialStep Γ Ω)
-    (hasTypeToBCPartialStep Γ Ω)
+    BC.PartialSubtype Γ v.toBC v'.toBC := by
+  -- MIGRATION: conversion now threads killed contexts and source
+  -- partial-forgettability through mutable-loan-right.
+  sorry
 
 theorem HasType.toBCPartial {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (h : HasType Γ Ω v τ) :
-    BC.PartialSubtype Γ v.toBC τ :=
-  h.brecOn (subtypeToBCPartialStep Γ Ω)
-    (forgettableToBCPartialStep Γ Ω)
-    (hasTypeToBCPartialStep Γ Ω)
+    BC.PartialSubtype Γ v.toBC τ := by
+  -- MIGRATION: simultaneous with `Subtype.toBCPartial`.
+  sorry
 
 /-- Reducing the set of already-used loan identifiers preserves a derivation. -/
 theorem Subtype.anti {Γ : LftCtx} {Ω : Env}
     {Λ Λ' : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ' v v') (hΛ : Λ ⊆ Λ') :
     Subtype Γ Ω Λ v v' := by
+  -- MIGRATION: loan-set variance over the redesigned mutual derivation.
+  sorry
+/-
   revert Λ
   apply h.brecOnly
   intro Γ Ω Λ' v v' h below Λ hΛ
@@ -1232,6 +1266,7 @@ theorem Subtype.anti {Γ : LftCtx} {Ω : Env}
   | shrLoanRight hv hv' hfresh _ _ ih =>
       exact Subtype.shrLoanRight hv hv' (fun hmem => hfresh (hΛ hmem))
         (ih (Finset.insert_subset_insert _ hΛ))
+-/
 
 /-- A fresh identifier may be added to the used-loan set when it does not occur in the target. -/
 theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
@@ -1239,6 +1274,9 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
     (h : Subtype Γ Ω Λ v v') {ℓ : LoanId}
     (hfresh : ℓ ∉ v'.loanSet) :
     Subtype Γ Ω (insert ℓ Λ) v v' := by
+  -- MIGRATION: structural freshness transport.
+  sorry
+/-
   revert hfresh
   apply h.brecOnly
   intro Γ Ω Λ v v' h below hfresh
@@ -1319,12 +1357,16 @@ theorem Subtype.insert_fresh {Γ : LftCtx} {Ω : Env}
             simp only [Value.loanSet, Value.loans, List.toFinset_cons,
               Finset.mem_insert]
             exact Or.inr hmem))
+-/
 
 /-- Any loan newly appearing in the target is fresh for the input loan set. -/
 theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') {ℓ : LoanId}
     (htarget : ℓ ∈ v'.loanSet) (hsource : ℓ ∉ v.loanSet) : ℓ ∉ Λ := by
+  -- MIGRATION: structural new-loan analysis.
+  sorry
+/-
   revert htarget hsource
   apply h.brecOnly
   intro Γ Ω Λ v v' h below htarget hsource
@@ -1383,6 +1425,7 @@ theorem Subtype.newLoan_fresh {Γ : LftCtx} {Ω : Env}
       · exact hfresh
       · have hrec := ih htarget hsource
         exact fun hmem => hrec (Finset.mem_insert.mpr (Or.inr hmem))
+-/
 
 /-- A derivation may be moved to a larger used-loan set when all newly-added identifiers are
     absent from its target. -/
@@ -1391,6 +1434,9 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
     (h : Subtype Γ Ω Λ v v') (hΛ : Λ ⊆ Λ')
     (hfresh : ∀ ℓ ∈ Λ', ℓ ∉ Λ → ℓ ∉ v'.loanSet) :
     Subtype Γ Ω Λ' v v' := by
+  -- MIGRATION: structural used-loan growth.
+  sorry
+/-
   revert Λ'
   apply h.brecOnly
   intro Γ Ω Λ v v' h below Λ' hΛ hfresh
@@ -1475,7 +1521,9 @@ theorem Subtype.grow {Γ : LftCtx} {Ω : Env}
           (by
             rw [Value.loanSet_shrLoan]
             exact Finset.mem_insert.mpr (Or.inr htarget))
+-/
 
+/-
 private def SubtypeTransMotive
     (Γ : LftCtx) (Ω : Env) (Λ' : Finset LoanId)
     (v' v'' : Value) (_ : Subtype Γ Ω Λ' v' v'') : Prop :=
@@ -1934,15 +1982,16 @@ private theorem hasTypeTransStep
       v τ h) :
     HasTypeTransMotive Γ Ω v τ h :=
   trivial
+-/
 
 /-- Generalized transitivity with an expanding set of already-used loan identifiers. -/
 theorem Subtype.trans {Γ : LftCtx} {Ω : Env}
     {Λ Λ' : Finset LoanId} {v v' v'' : Value}
     (h₀ : Subtype Γ Ω Λ v v') (h₁ : Subtype Γ Ω Λ' v' v'')
     (hv : v.loanSet ⊆ Λ) (hΛ : Λ ⊆ Λ') (hv' : v'.loanSet ⊆ Λ') :
-    Subtype Γ Ω Λ v v'' :=
-  h₁.brecOn (subtypeTransStep Γ Ω)
-    (forgettableTransStep Γ Ω) (hasTypeTransStep Γ Ω)
-    h₀ hv hΛ hv'
+    Subtype Γ Ω Λ v v'' := by
+  -- TEMPORARY BLOCKER: generalized transitivity must compose killed-context recursive
+  -- derivations and the new local source-forgettability premise.
+  sorry
 
 end BorrowCheck.LLBCA

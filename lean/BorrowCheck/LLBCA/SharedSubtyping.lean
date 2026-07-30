@@ -12,8 +12,8 @@ def Value.VmlLinked (Γ : LftCtx) (v : Value) : Prop :=
     {τ_s τ_f : BC.Value},
     Read v P (.virtualMutLoan α_s α w τ_s τ_f) →
     BC.LftLe Γ α_s α ∧
-    BC.Subtype Γ τ_s τ_f ∧
-    BC.SharedSubtype Γ τ_s τ_f
+    BC.Subtype (Γ.kill α) τ_s τ_f ∧
+    BC.SharedSubtype (Γ.kill α) τ_s τ_f
 
 /-- Environment-indexed shared subtyping from an LLBC^α value to a BC type. Shared borrows
     follow their matching shared loan instead of converting the borrow annotation directly. -/

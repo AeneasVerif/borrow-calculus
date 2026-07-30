@@ -127,7 +127,7 @@ inductive PartialSubtypeVT :
       v = .mutLoan ℓ α_s α τ_s τ_f →
       τ = .mutLoan β τ' →
       LftLe Γ α β →
-      BC.PartialSubtype Γ τ_f τ' →
+      BC.PartialSubtype (Γ.kill β) τ_f τ' →
       PartialSubtypeVT Γ Ω v τ
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
       {v : Value} {τ : BC.Value}
@@ -136,7 +136,7 @@ inductive PartialSubtypeVT :
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       τ = .mutLoan β τ' →
       LftLe Γ α β →
-      BC.PartialSubtype Γ τ_f τ' →
+      BC.PartialSubtype (Γ.kill β) τ_f τ' →
       PartialSubtypeVT Γ Ω v τ
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env}
       {v : Value} {τ : BC.Value}
@@ -219,7 +219,8 @@ inductive PartialSubtypeVT :
       {v : Value} {τ : BC.Value}
       {α : Lifetime} {τ' : BC.Value},
       τ = .mutLoan α τ' →
-      PartialSubtypeVT Γ Ω v τ' →
+      PartialSubtypeVT (Γ.kill α) Ω v τ' →
+      PartialForgettable Γ Ω (some α) v →
       PartialSubtypeVT Γ Ω v τ
   | shrLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
       {v : Value} {τ : BC.Value}
@@ -255,12 +256,20 @@ inductive PartialForgettable :
       PartialSubtypeVT ((Γ.kill β).kill α) Ω v_c τ_f →
       PartialForgettable Γ Ω (some β) v_c →
       PartialForgettable Γ Ω track v
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value}
+  | virtualMutLoanOuter : ∀ {Γ : LftCtx} {Ω : Env}
+      {v v_inner : Value}
       {α_s α : Lifetime} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      BC.PartialForgettable Γ track (.mutLoan α τ_f) →
-      PartialForgettable Γ Ω track v
+      BC.PartialForgettable Γ none (.mutLoan α τ_f) →
+      PartialForgettable Γ Ω none v_inner →
+      PartialForgettable Γ Ω none v
+  | virtualMutLoanInner : ∀ {Γ : LftCtx} {Ω : Env}
+      {v v_inner : Value} {α_s α β : Lifetime}
+      {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      BC.PartialForgettable Γ (some β) (.mutLoan α τ_f) →
+      PartialForgettable (Γ.kill α) Ω (some β) v_inner →
+      PartialForgettable Γ Ω (some β) v
   | shrLoan : ∀ {Γ : LftCtx} {Ω : Env}
       {track : Option Lifetime} {v v_inner : Value}
       {ℓ : LoanId} {α : Lifetime},
@@ -320,9 +329,9 @@ inductive PartialSubtype :
       v = .mutLoan ℓ α_s α τ_s τ_f →
       v' = .mutLoan ℓ α_s β τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
+      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
+      BC.PartialSubtype (Γ.kill β) τ'_s τ'_f →
+      BC.PartialSubtype (Γ.kill β) τ_f τ'_f →
       PartialSubtype Γ Ω Λ v v'
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
       {Λ : Finset LoanId} {v v' v_inner v'_inner : Value}
@@ -330,12 +339,12 @@ inductive PartialSubtype :
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.PartialSubtype Γ τ'_s τ'_f →
-      BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.PartialSubtype Γ τ_f τ'_f →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtypeVT Γ Ω v'_inner τ'_f →
+      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
+      BC.PartialSubtype (Γ.kill β) τ'_s τ'_f →
+      BC.SharedSubtype (Γ.kill β) τ'_s τ'_f →
+      BC.PartialSubtype (Γ.kill β) τ_f τ'_f →
+      PartialSubtype (Γ.kill β) Ω Λ v_inner v'_inner →
+      PartialSubtypeVT (Γ.kill β) Ω v'_inner τ'_f →
       PartialSubtype Γ Ω Λ v v'
   | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value}
@@ -399,10 +408,11 @@ inductive PartialSubtype :
       v = v_inner →
       v' = .virtualMutLoan α_s α v'_inner τ_s τ_f →
       LftLe Γ α_s α →
-      BC.PartialSubtype Γ τ_s τ_f →
-      BC.SharedSubtype Γ τ_s τ_f →
-      PartialSubtype Γ Ω Λ v_inner v'_inner →
-      PartialSubtypeVT Γ Ω v'_inner τ_f →
+      BC.PartialSubtype (Γ.kill α) τ_s τ_f →
+      BC.SharedSubtype (Γ.kill α) τ_s τ_f →
+      PartialSubtype (Γ.kill α) Ω Λ v_inner v'_inner →
+      PartialSubtypeVT (Γ.kill α) Ω v'_inner τ_f →
+      PartialForgettable Γ Ω (some α) v_inner →
       PartialSubtype Γ Ω Λ v v'
   | shrLoanRight : ∀ {Γ : LftCtx} {Ω : Env}
       {Λ : Finset LoanId} {v v' v_inner v'_inner : Value}
@@ -447,9 +457,9 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v = .mutLoan ℓ α_s α τ_s τ_f →
       v' = .mutLoan ℓ α_s β τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.Subtype Γ τ'_s τ'_f →
-      BC.Subtype Γ τ_f τ'_f →
+      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
+      BC.Subtype (Γ.kill β) τ'_s τ'_f →
+      BC.Subtype (Γ.kill β) τ_f τ'_f →
       Subtype Γ Ω Λ v v'
   | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α_s α β : Lifetime}
@@ -457,12 +467,12 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
       LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.Subtype Γ τ'_s τ'_f →
-      BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.Subtype Γ τ_f τ'_f →
-      Subtype Γ Ω Λ v_inner v'_inner →
-      HasType Γ Ω v'_inner τ'_f →
+      EqSharedSubtype (Γ.kill α_s) τ_s τ'_s →
+      BC.Subtype (Γ.kill β) τ'_s τ'_f →
+      BC.SharedSubtype (Γ.kill β) τ'_s τ'_f →
+      BC.Subtype (Γ.kill β) τ_f τ'_f →
+      Subtype (Γ.kill β) Ω Λ v_inner v'_inner →
+      HasType (Γ.kill β) Ω v'_inner τ'_f →
       Subtype Γ Ω Λ v v'
   | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {ℓ : LoanId} {α β : Lifetime},
@@ -524,10 +534,11 @@ inductive Subtype : LftCtx → Env → Finset LoanId → Value → Value → Pro
       v = v_inner →
       v' = .virtualMutLoan α_s α v'_inner τ_s τ_f →
       LftLe Γ α_s α →
-      BC.Subtype Γ τ_s τ_f →
-      BC.SharedSubtype Γ τ_s τ_f →
-      Subtype Γ Ω Λ v_inner v'_inner →
-      HasType Γ Ω v'_inner τ_f →
+      BC.Subtype (Γ.kill α) τ_s τ_f →
+      BC.SharedSubtype (Γ.kill α) τ_s τ_f →
+      Subtype (Γ.kill α) Ω Λ v_inner v'_inner →
+      HasType (Γ.kill α) Ω v'_inner τ_f →
+      Forgettable Γ Ω (some α) v_inner →
       Subtype Γ Ω Λ v v'
   | shrLoanRight : ∀ {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {ℓ : LoanId}
@@ -562,13 +573,20 @@ inductive Forgettable : LftCtx → Env → Option Lifetime → Value → Prop wh
       PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f →
       Forgettable Γ Ω (some β) v_c →
       Forgettable Γ Ω track v
-  | virtualMutLoan : ∀ {Γ : LftCtx} {Ω : Env}
-      {track : Option Lifetime} {v v_inner : Value}
+  | virtualMutLoanOuter : ∀ {Γ : LftCtx} {Ω : Env}
+      {v v_inner : Value}
       {α_s α : Lifetime} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      BC.PartialForgettable Γ track (.mutLoan α τ_f) →
-      Forgettable Γ Ω track v_inner →
-      Forgettable Γ Ω track v
+      BC.PartialForgettable Γ none (.mutLoan α τ_f) →
+      Forgettable Γ Ω none v_inner →
+      Forgettable Γ Ω none v
+  | virtualMutLoanInner : ∀ {Γ : LftCtx} {Ω : Env}
+      {v v_inner : Value} {α_s α β : Lifetime}
+      {τ_s τ_f : BC.Value},
+      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      BC.PartialForgettable Γ (some β) (.mutLoan α τ_f) →
+      Forgettable (Γ.kill α) Ω (some β) v_inner →
+      Forgettable Γ Ω (some β) v
   | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {track : Option Lifetime}
       {v v_inner : Value} {ℓ : LoanId} {α : Lifetime} {τ : BC.Value},
       v = .shrLoan ℓ α v_inner →

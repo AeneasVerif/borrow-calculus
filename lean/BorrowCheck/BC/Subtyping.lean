@@ -140,7 +140,7 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      Subtype Γ τ τ' →
+      Subtype (Γ.kill β) τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
@@ -203,7 +203,8 @@ inductive Subtype : LftCtx → Value → Value → Prop where
   | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      Subtype Γ τ τ' →
+      Subtype (Γ.kill α) τ τ' →
+      Forgettable Γ (some α) τ →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -253,7 +254,7 @@ inductive Forgettable : LftCtx → Option Lifetime → Value → Prop where
   | mutLoanInner : ∀ {Γ : LftCtx} {v : Value}
       {α β : Lifetime} {τ : Value},
       v = .mutLoan β τ →
-      Forgettable Γ (some α) τ →
+      Forgettable (Γ.kill β) (some α) τ →
       Forgettable Γ (some α) v
   /-- Forgettable-SharedLoan-Outer -/
   | shrLoanOuter : ∀ {Γ : LftCtx} {v : Value}
@@ -304,7 +305,7 @@ inductive PartialSubtype : LftCtx → Value → Value → Prop where
       τ = .mutLoan α σ →
       τ' = .mutLoan β σ' →
       LftLe Γ α β →
-      PartialSubtype Γ σ σ' →
+      PartialSubtype (Γ.kill β) σ σ' →
       PartialSubtype Γ τ τ'
   | shrLoan : ∀ {Γ : LftCtx} {τ τ' : Value}
       {α β : Lifetime} {σ σ' : Value},
@@ -359,7 +360,8 @@ inductive PartialSubtype : LftCtx → Value → Value → Prop where
       {α : Lifetime} {σ σ' : Value},
       τ = σ →
       τ' = .mutLoan α σ' →
-      PartialSubtype Γ σ σ' →
+      PartialSubtype (Γ.kill α) σ σ' →
+      PartialForgettable Γ (some α) σ →
       PartialSubtype Γ τ τ'
   | shrLoanRight : ∀ {Γ : LftCtx} {τ τ' : Value}
       {α : Lifetime} {σ σ' : Value},
@@ -402,7 +404,7 @@ inductive PartialForgettable : LftCtx → Option Lifetime → Value → Prop whe
   | mutLoanInner : ∀ {Γ : LftCtx} {τ : Value}
       {α β : Lifetime} {σ : Value},
       τ = .mutLoan β σ →
-      PartialForgettable Γ (some α) σ →
+      PartialForgettable (Γ.kill β) (some α) σ →
       PartialForgettable Γ (some α) τ
   | shrLoanOuter : ∀ {Γ : LftCtx} {τ : Value}
       {β : Lifetime} {σ : Value},

@@ -20,6 +20,7 @@ theorem BC.Subtype.partiallyRestorable
     (hborrow : v.MutBorrowLinked Γ Ω)
     (hvalid : v.loanSet ⊆ Λ)
     (hal_s : BC.Value.AllLive Γ τ_s)
+    (hforget : PartialForgettable Γ Ω (some α) v)
     (hfuture : BC.PartialSubtype (Γ.kill α) τ_s τ_f) :
     PartiallyRestorable Γ Ω Λ α v τ_s τ_f := by
   obtain ⟨v_r, hsub_r, hto_r, hfields_r, hwt_r,
@@ -47,7 +48,7 @@ theorem BC.Subtype.partiallyRestorable
   have hfuture_ty :
       PartialSubtypeVT (Γ.kill α) Ω v_r τ_f :=
     .typed hto_r hfuture hborrow_r
-  exact ⟨v_r, hsub_r.toPartial hborrow_r_base,
+  exact ⟨hforget, v_r, hsub_r.toPartial hborrow_r_base,
     hshared_ty, hfuture_ty⟩
 
 end BorrowCheck.LLBCA
