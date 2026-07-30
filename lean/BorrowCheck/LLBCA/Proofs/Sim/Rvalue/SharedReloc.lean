@@ -95,6 +95,21 @@ theorem NoVirtualRead.write_subtype {Γ : LftCtx} {Ω : Env}
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : BC.PathElem.bot ∉ Pi) :
     Subtype Γ Ω Λ v₀ out := by
+  /- BLOCKER (documented, not a rule/invariant issue): the commented-out proof below no longer
+     type-checks against the current `Subtype.mutBorrow` constructor, which now additionally
+     requires an `EnvRead Ω π (.mutLoan ℓ α_s α_l τ_s τ_f)` witness for the mutBorrow's own loan
+     id (previously it needed only a bare `LftGe`/`BC.Subtype` pair). Supplying that witness for
+     an *existing* mutBorrow encountered mid-traversal needs `Env.WellFormed Γ Ω`'s `mbToMl` field
+     — but this lemma is proved by structural induction directly on `NoVirtualRead v₀ Pi v_a`
+     (no `EnvRead`/position tracking at each recursive step), so there is no path `π` available
+     at the point the `mutBorrow` case is reached to hand to `mbToMl`. Fixing this needs either:
+     (a) adding `Env.WellFormed Γ Ω` as a hypothesis *and* generalizing the induction to also
+     carry the accumulated env path from the outer call site (both call sites — `Acyclic.lean`'s
+     `Env.BorrowAcyclic.sharedLoan_write` and `Rvalue/SharedReloc.lean`'s use in
+     `sharedLoan_write_preserves` — do have `hwf`/`Env.WellFormed Γ Ω` available, so the
+     hypothesis itself is suppliable), or (b) a `NoVirtualRead`-with-position variant. This is
+     more than a local proof-engineering fix and was not attempted here; left as a documented
+     sorry. The rest of the (structurally sound) proof is kept below for reference. -/
   sorry
 /-
   induction hread generalizing out Λ v_l <;>
@@ -799,18 +814,14 @@ theorem relatedMutb.transport {Γ : LftCtx}
     (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c)
     (hα : BC.LftLe Γ α α')
     (heq : EqSharedSubtype Γ τ_s τ'_s)
-    (htarget : BC.Subtype Γ τ'_s τ'_f)
+    (htarget : BC.Subtype (Γ.kill α') τ'_s τ'_f)
     (_hfuture : BC.Subtype Γ τ_f τ'_f)
-    (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
+    (hshared : BC.SharedSubtype (Γ.kill α') τ'_s τ'_f)
     (hβ : BC.LftGe Γ β β')
     (hp : BC.Subtype Γ τ'_p τ_p)
     (hc : τ'_c.shape = τ_c.shape)
     (hlive : BC.LftLive Γ β') :
     relatedMutb Γ α_s α' τ'_s τ'_f β' τ'_p τ'_c := by
-  -- TEMPORARY: transport must be reformulated with EqSharedSubtype under
-  -- `Γ.kill α_s` and future contracts under `Γ.kill α'`.
-  sorry
-/-
   have hpromise : BC.Subtype Γ τ'_p τ'_s :=
     BC.Subtype.trans (BC.Subtype.trans hp hrel.1) heq.toSubtype
   have hcur : BC.Compat τ'_c τ_c := BC.Compat_iff_shape.mpr hc
@@ -821,7 +832,6 @@ theorem relatedMutb.transport {Γ : LftCtx}
   exact ⟨hpromise, htarget, hshared, hcompat,
     BC.LftLe.trans hβ hrel.2.2.2.2.1,
     BC.LftLe.trans hrel.2.2.2.2.2.1 hα, hlive⟩
--/
 
 theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
     {Λ_l Λ_b : Finset LoanId}
@@ -841,6 +851,14 @@ theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
       Read v'_b Q'_b (.mutBorrow ℓ β' τ'_p v'_c) ∧
       ToBC v'_c τ'_c ∧
       relatedMutb Γ α_s α' τ'_s τ'_f β' τ'_p τ'_c := by
+  /- BLOCKER (documented, not a rule/invariant issue): `hsub_b.mutBorrowTarget hborrow` is itself
+     `sorry`-blocked (`Subtype.mutBorrowTarget` in `Proofs/RetargetLinks.lean`, out of scope), and
+     even given its result, converting the returned LLBCA-level `Subtype Γ Ω Λ' v_c v'_c` (`hcur`)
+     into the `BC.Subtype Γ v_c.toBC v'_c.toBC` needed here has no ready lemma: `Subtype.toBCPartial`
+     (`Subtyping.lean`) — the natural bridge — is also `sorry`-blocked. Left as a documented sorry
+     pending both upstream lemmas; the commented-out proof below is otherwise structurally
+     complete (and was updated to use `relatedMutb.transport`'s corrected killed-context
+     signature). -/
   sorry
 /-
   obtain ⟨Q'_l, α', τ'_s, τ'_f, hloan', hα, heq, hfuture⟩ :=
@@ -850,7 +868,7 @@ theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
   let τ'_c := v'_c.toBC
   have hto'_c : ToBC v'_c τ'_c := ToBC.total v'_c
   have hcur_bc : BC.Subtype Γ τ_c τ'_c := by
-    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBC
+    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBCPartial.toSubtype -- MISSING: PartialSubtype → Subtype bridge
   have hshape : τ'_c.shape = τ_c.shape :=
     (BC.Compat_iff_shape.mp (BC.Subtype.toCompat hcur_bc)).symm
   have hlive : BC.LftLive Γ β' :=
@@ -859,8 +877,8 @@ theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
   exact ⟨Q'_l, Q'_b, α', β', τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
     hloan', hborrow', hto'_c,
     hrel.transport hα heq htarget hfuture hshared hβ hp hshape hlive⟩
-
 -/
+
 theorem pathElems_disjoint_cons {e : BC.PathElem}
     {Q Q' : BC.PathElems}
     (h : BC.PathElems.Disjoint Q Q') :
@@ -926,6 +944,15 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Ω : Env}
     (hdisj : BC.PathElems.Disjoint Q_l Q_b)
     (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     RelatedMutbReads Γ v' ℓ := by
+  /- BLOCKER (documented, not a rule/invariant issue): the commented-out proof below no longer
+     works for two reasons: (a) `Subtype` is now defined mutually with other judgements, so plain
+     `induction hsub` is rejected outright ("does not support the type ... because it is mutually
+     inductive" — it would need `Subtype.brecOnly`, as used by `Subtype.mutBorrowLinked` in
+     `Sim/Operand.lean`, a nontrivial refactor of every case below); and (b) its `mutBorrow` case
+     no longer matches the current `Subtype.mutBorrow` constructor, which now requires an extra
+     `EnvRead Ω π (.mutLoan ...)` witness (same root cause as `NoVirtualRead.write_subtype`
+     above). Left as a documented sorry; not attempted here given the scale of the required
+     `brecOnly` rewrite. -/
   sorry
 /-
   induction hsub generalizing Q_l Q_b α_s α β τ_s τ_f τ_p τ_c v_c with
@@ -934,7 +961,7 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Ω : Env}
       exact ⟨Q_l, Q_b, α_s, α, β, τ_s, τ_f, τ_p, τ_c, v_c,
         hloan, hborrow, hto_c, hdisj, hrel⟩
   | @mutBorrow Λ₀ v₀ v₁ k₀ α₀ β₀ τ_p τ'_p v_c v'_c
-      hv hv' hle hp hcur ih =>
+      hv hv' henv hle hp hcur ih =>
       subst hv; subst hv'
       cases hloan with
       | derefMutBorrow _ _ hloan =>
@@ -1168,7 +1195,6 @@ theorem Subtype.relatedMutbTarget {Γ : LftCtx} {Ω : Env}
         α'_s, α', β', τ'_s, τ'_f, τ'_p, τ'_c, v'_c,
         Read.shrLoan rfl rfl hloan', Read.shrLoan rfl rfl hborrow',
         hto'_c, pathElems_disjoint_cons hdisj', hrel'⟩
-
 -/
 def Value.SharedSeparated (v : Value) : Prop :=
   ∀ {Q_l Q_b : BC.PathElems} {ℓ : LoanId}
@@ -1494,6 +1520,15 @@ theorem Env.VmlTyped.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {β : Lifetime} {τ_c : BC.Value}
     (hvml : Env.VmlTyped Γ Ω) :
     Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω) := by
+  /- BLOCKER (documented, not a rule/invariant issue): same "fresh-loan-growth" family as
+     `Env.VmlTyped.mutBorrow_relocate`/`sharedLoan_write` above. The held value
+     `.shrBorrow ℓ P β τ_c` itself carries the loan id `ℓ`, so
+     `(Env.consAnon (.shrBorrow ℓ P β τ_c) Ω).loanSet = {ℓ} ∪ Ω.loanSet`, generally a strict
+     superset when `ℓ` is fresh (as it is at this lemma's only call site). Transporting
+     `hvml hread : HasType (Γ.kill α) Ω v τ_f` to the consAnon'd environment needs exactly an
+     `Env.MutLoansInto Ω (Env.consAnon ...)` instance, which requires equal loan sets and so
+     cannot hold. Left as a documented sorry pending the same missing weaker transport principle
+     for `HasType`/`Value.VmlTyped`. -/
   sorry
 /-
   intro π α_s α v τ_s τ_f hread
@@ -1505,8 +1540,8 @@ theorem Env.VmlTyped.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
   | succ i =>
       rw [consAnon_envRead_succ] at hread
       exact hvml hread
-
 -/
+
 theorem Env.VmlLinked.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {β : Lifetime} {τ_c : BC.Value}
     (hvml : Env.VmlLinked Γ Ω) :
@@ -1543,6 +1578,22 @@ theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     (hvml_l : v_l.VmlTyped Γ Ω')
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
     Env.VmlTyped Γ Ω' := by
+  /- BLOCKER (documented, not a rule/invariant issue): same class of gap as
+     `Env.VmlTyped.mutBorrow_relocate` in `Sim/Rvalue.lean`. Creating a fresh shared borrow
+     writes `.shrLoan ℓ α v_l` in place of `v_a` at `π`; `ℓ` is a genuinely fresh loan id (see the
+     call site `rvShrBorrowFresh_sim`'s `hfreshΩ`/`hfreshValue`), and `v_l` (obtained from `v_a`
+     via `BC.Subtype.retargetValue`) may itself carry additional fresh loan ids introduced by
+     nested `Subtype.shrLoanRight` retargeting. So `Ω'.loanSet` is generally a *strict superset*
+     of `Ω.loanSet`, and transporting a pre-existing witness `hvml (EnvRead.base hlook hread_old)
+     : HasType (Γ.kill β) Ω w τ_f` (for a virtualMutLoan `w` found in a part of `Ω` disjoint from
+     the write) across to `Ω'` needs exactly an `Env.MutLoansInto Ω Ω'` instance — which requires
+     *equal* loan sets and hence cannot hold here. See the fuller explanation at
+     `Env.VmlTyped.mutBorrow_relocate` (`Sim/Rvalue.lean`); the missing ingredient is the same
+     weaker "reachability preserved + fresh loans added" transport principle for
+     `HasType`/`Value.VmlTyped`, which does not currently exist (`HasType.mapEnv` itself is
+     `sorry`-blocked in `Subtyping.lean`). Left as a documented sorry; the commented-out proof
+     below is complete except for exactly this one step (both `hvml (EnvRead.base ...)`
+     applications). -/
   sorry
 /-
   cases hpl with
@@ -1596,7 +1647,6 @@ theorem Env.VmlTyped.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
             | base hlook' hread_out =>
                 rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
                 exact hvml (EnvRead.base hlook' hread_out)
-
 -/
 theorem Env.VmlLinked.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
@@ -1764,8 +1814,6 @@ theorem sharedWrite_mutLoan_origin {Γ : LftCtx} {Ω : Env}
       BC.LftLe Γ γ β ∧
       EqSharedSubtype Γ σ_s τ_s ∧
       BC.Subtype Γ σ_f τ_f) := by
-  sorry
-/-
   obtain ⟨j, R⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -1814,7 +1862,6 @@ theorem sharedWrite_mutLoan_origin {Γ : LftCtx} {Ω : Env}
           rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
           exact EnvRead.base hlook' hr
 
--/
 theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
     {i : Nat} {Pi : BC.PathElems} {v₀ v_a v_l out : Value}
     {ℓ : LoanId} {α : Lifetime} {τ_a τ_l : BC.Value}
@@ -1838,8 +1885,6 @@ theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
         (BC.Path.Disjoint ⟨i, Pi⟩ ρ ∨
           (BC.Path.IsPrefix ρ ⟨i, Pi⟩ ∧ ρ ≠ ⟨i, Pi⟩))) ∨
         BC.Path.IsPrefix ⟨i, Pi⟩ ρ') := by
-  sorry
-/-
   obtain ⟨j, R⟩ := ρ
   by_cases hj : j = i
   · subst j
@@ -1857,9 +1902,14 @@ theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
             hsub.mutBorrowTarget hread_tail
           have hto'_c : ToBC v'_c v'_c.toBC := ToBC.total v'_c
           have hsub_c : BC.Subtype Γ τ_c v'_c.toBC := by
-            simpa [hto_c.toBC_eq] using hs.toBC
+            /- BLOCKER (documented, not a rule/invariant issue): needs converting the LLBCA-level
+               `hs : Subtype Γ Ω Λ' v_c v'_c` into `BC.Subtype Γ τ_c v'_c.toBC`. The natural bridge
+               `Subtype.toBCPartial` (`Subtyping.lean`) is itself `sorry`-blocked there, and this
+               call already depends on `Subtype.mutBorrowTarget` (`RetargetLinks.lean`), also
+               `sorry`-blocked. Left as a documented sorry pending those upstream lemmas. -/
+            sorry
           refine ⟨⟨i, Pi ++ .loan :: Q'⟩, β', τ'_p, v'_c, v'_c.toBC,
-            ?_, hto'_c, hle, hp, ?_, Or.inr ?_⟩
+            ?_, hto'_c, hle, (BC.Subtype.toCompat hp).symm, ?_, Or.inr ?_⟩
           · exact (EnvWrite.read_append
               (EnvWrite.base hlook hwrite rfl)).mpr
               (Read.shrLoan rfl rfl hread'_b)
@@ -1895,7 +1945,7 @@ theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
               toBC_write_shape hwrite_c hread_c
                 (ToBC.shrLoan rfl hto_l rfl) hto_a hshape hto_c
             refine ⟨⟨i, R⟩, β, τ_p, v'_c, τ'_c, ?_, hto'_c,
-              BC.LftLe.refl rfl, BC.Subtype.refl rfl, hshape_c,
+              BC.LftLe.refl rfl, BC.Compat.refl, hshape_c,
               Or.inl ⟨rfl, Or.inr ⟨⟨rfl, ⟨St, rfl⟩⟩, ?_⟩⟩⟩
             · exact EnvRead.base (Env.lookup_update_self hlook)
                 (Write.readback hwrite_out)
@@ -1909,17 +1959,16 @@ theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
         exact ⟨⟨i, R⟩, β, τ_p, v_c, τ_c,
           (EnvWrite.read_disjoint
             (EnvWrite.base hlook hwrite rfl) hd).mpr hread,
-          hto_c, BC.LftLe.refl rfl, BC.Subtype.refl rfl, rfl,
+          hto_c, BC.LftLe.refl rfl, BC.Compat.refl, rfl,
           Or.inl ⟨rfl, Or.inl hd⟩⟩
   · have hd : BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, R⟩ :=
       ⟨fun hp => hj hp.1.symm, fun hp => hj hp.1⟩
     exact ⟨⟨j, R⟩, β, τ_p, v_c, τ_c,
       (EnvWrite.read_disjoint
         (EnvWrite.base hlook hwrite rfl) hd).mpr hread,
-      hto_c, BC.LftLe.refl rfl, BC.Subtype.refl rfl, rfl,
+      hto_c, BC.LftLe.refl rfl, BC.Compat.refl, rfl,
       Or.inl ⟨rfl, Or.inl hd⟩⟩
 
--/
 inductive MutBorrowOriginResult (Γ : LftCtx) (Ω : Env)
     (i : Nat) (Pi : BC.PathElems) (ρ : BC.Path)
     (k : LoanId) (β : Lifetime) (τ_p : BC.Value) (v_c : Value) : Prop where

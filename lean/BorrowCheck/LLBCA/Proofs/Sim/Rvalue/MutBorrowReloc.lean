@@ -627,6 +627,22 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan ℓ α α τ_p τ_p) Ω') :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ (.mutBorrow ℓ β τ_p v_c) Ω' := by
+  /- BLOCKER (documented, not a rule/invariant issue): the commented-out proof below no longer
+     type-checks, for two compounding reasons: (a) `WellTyped` now takes an explicit `Env`
+     parameter (`WellTyped Γ Ω v`, not `WellTyped Γ v`), so every `hwf.bindingsWt`/`WellTyped.read`
+     usage below needs an extra `Ω` argument (a mechanical fix); but (b) once fixed, the
+     `bindingsWt` field of the final `WellFormedVal` needs transporting *other* (untouched)
+     bindings' `WellTyped Γ Ω q.2` fact to `WellTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c)
+     (Ω.update i w')) q.2` via `WellTyped.mapEnv`, which requires `Ω.MutLoansInto (Env.consAnon
+     ...)`. Since this operation introduces the *fresh* loan `ℓ` (per `hfresh`), the combined
+     environment's loan set is `Ω.loanSet ∪ {ℓ}`, a strict superset — so `Env.MutLoansInto`'s
+     exact loan-set-equality requirement cannot hold here. This is exactly the same
+     fresh-loan-growth family documented at `Env.VmlTyped.mutBorrow_relocate`
+     (`Sim/Rvalue.lean`); the missing ingredient is a weaker "reachability preserved + one fresh
+     loan added" transport principle for `WellTyped` (mirroring the still-unfinished
+     `WellTyped.mapEnv`'s partner for growth, which does not exist). Also required for the
+     `mutBorrow` case of `WellTyped` itself (its constructor now expects a `HasType`/`Subtype`
+     witness, not the older bare form used below). Left as a documented sorry. -/
   sorry
 /-
   intro hnoBot

@@ -278,8 +278,6 @@ theorem Env.VmlTyped.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     (hvml : Env.VmlTyped Γ Ω) (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) Ω') :
     Env.VmlTyped Γ (Env.consAnon v Ω') := by
-  sorry
-/-
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi0, hπeq, hReadv⟩ := place_mut_read hpe rfl
@@ -294,8 +292,8 @@ theorem Env.VmlTyped.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           obtain ⟨σ, hrel, hread_old⟩ :=
             reloc_in_simple hlook hReadv hWrite
               ⟨by simp, by simp, by simp, by simp⟩ hread
-          exact hvml hread_old
--/
+          exact (hvml hread_old).mapEnv
+            (Env.mutLoansInto_move_relocate hlook hReadv hWrite)
 
 theorem Env.VmlLinked.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
@@ -323,6 +321,42 @@ theorem Env.AnonDroppable.update_named {Γ : LftCtx} {Ω : Env} {i : Nat}
     (hdrop : Env.AnonDroppable Γ Ω)
     (hget : Ω.bindings[i]? = some (b, old)) (hb : b.binder = .named x) :
     Env.AnonDroppable Γ (Ω.update i new) := by
+  /- BLOCKER (documented, not a rule/invariant issue): as stated, this lemma carries *no*
+     connection between `old` and `new` (no `Write`/`EnvWrite` witness, and no
+     `Env.WellFormed Γ Ω` hypothesis). It is not provable in this generality: `Env.AnonDroppable`
+     for the *other* (already-existing, untouched) anonymous bindings `(b', v')` requires
+     `Forgettable Γ (Ω.update i new) none v'`, and `Forgettable.mutBorrow` demands that every
+     mutable-loan witness a mutBorrow inside `v'` depends on remain `EnvRead`-reachable. If some
+     such witness currently lives inside `old`'s subtree (at position `i`) and `new` does not
+     preserve it there (e.g. `new` erases or relocates that subtree, as happens for a move where
+     `new = out` writes `.bot none _` at some sub-path of `old`), the proof breaks.
+
+     Concretely this lemma is only ever invoked (via `write_place`) with `new` the structural
+     `Write`-result of overwriting a *sub-path* of `old` (not `old` itself, and for the only
+     current caller `opMove_sim`, specifically with a `.bot none τ` at the *moved* sub-path).
+     Loans outside that sub-path are preserved verbatim by `Write`, so the only genuine risk is a
+     mutable loan strictly *inside* the moved subtree `v` being referenced by some *other*
+     (already-anon, or even named) binding elsewhere in `Ω`. Ruling that out requires an
+     exclusivity fact: "nothing outside the place being moved (accessed with the exclusive `.mut`
+     capability) holds a live mutable reference into it" — i.e. that mutable place access is
+     exclusive. This is a real borrow-checking soundness property, but no lemma establishing it
+     currently exists in `Sim/*` (the closest candidate machinery — reachability/dependency
+     tracking between loans — lives in `Sim/Acyclic.lean`, whose `DirectBorrowDep`/`BorrowDep`
+     apparatus tracks loan-id dependency edges but does not yet connect "being read via a mutable
+     `Place` at `π`" to "no external mutBorrow depends on a loan inside the subtree at `π`").
+
+     To close this for real, either:
+     (a) add hypotheses to this lemma (or thread them through from `write_place`/`opMove_sim`):
+         `Env.WellFormed Γ Ω`, the actual `MutRead`/`Write` witnesses connecting `old` to `new`,
+         and a new exclusivity lemma (likely built on `Sim/Acyclic.lean`'s dependency graph) that
+         no live mutBorrow outside the moved place points to a loan inside it; or
+     (b) restate `Env.AnonDroppable.write_place`/`update_named` to only require preservation of
+         `Forgettable` for loans *outside* the written sub-path, pushing the exclusivity argument
+         to the (single) actual call site in `opMove_sim`, where the relevant `BC.EnvAccess`
+         premises may already encode the needed exclusivity and could be exploited directly.
+
+     Left as a documented sorry pending that additional infrastructure; not attempting a false
+     proof. -/
   sorry
 
 theorem Env.AnonDroppable.write_place {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
@@ -718,8 +752,41 @@ theorem Subtype.mutBorrowLinked {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype Γ Ω Λ v v') (h : v.MutBorrowLinked Γ Ω) :
     v'.MutBorrowLinked Γ Ω := by
-  -- TEMPORARY: recursive linkage transport must account for VML subtyping
-  -- derivations whose inner proof lives in a killed context.
+  /- BLOCKER (documented, not a rule/invariant issue): `Value.MutBorrowLinked Γ Ω v` is stated
+     uniformly for a *fixed* `Γ` at every depth of `v` (its `Read`-traversal never kills a
+     lifetime). But `Subtype`'s `virtualMutLoan` (and `mutLoanRight`) constructors relate the
+     *inner* values only under a strictly more-killed context (`Subtype (Γ.kill β) Ω Λ v_inner
+     v'_inner`). A structural recursion on `hsub` (as in the commented-out attempt below) reaches
+     that case with an inductive hypothesis about `Γ.kill β`, not `Γ`; but `LftLe.kill_mono`
+     (`BC/Proofs/Subtyping.lean`) only transports `LftLe`/`LftGe` facts from `Γ` *into* a more
+     killed context, never back out. Concretely: to conclude `v'.MutBorrowLinked Γ Ω`, a
+     mutBorrow nested inside `v'_inner` needs a `BC.LftLe Γ β α_s` fact (unkilled); the only
+     ingredients available are (a) `h`'s own witness for the *corresponding* mutBorrow inside
+     `v_inner`, which genuinely is unkilled (`h` is stated for the fixed outer `Γ`), and (b)
+     whatever `LftGe`/`LftLe` chain-connecting fact the nested `Subtype` node used to justify the
+     lifetime change at that depth, which is stated w.r.t. `Γ.kill β` (or deeper) and is not
+     generally re-derivable in the unkilled `Γ` (e.g. if it used `LftLe.deadLe` on `β`'s newly
+     killed liveness). Composing (a) and (b) via `LftLe.trans` requires both facts in the *same*
+     context, and there is no general "un-kill" transport lemma — nor should there be one, since
+     it would be false in general (killing can introduce genuinely new orderings not valid
+     before).
+
+     Resolving this needs one of:
+     (a) a lemma establishing that the specific `LftGe`/`LftLe` fact attached to a `Subtype`
+         `mutBorrow`/`virtualMutLoan` node inside a killed sub-derivation never actually depends
+         on the killed lifetime being dead (i.e. is already derivable in the unkilled `Γ`) — a
+         nontrivial side-condition on well-formed `Subtype` derivations that is not currently
+         established anywhere; or
+     (b) reformulating `Value.MutBorrowLinked`/its transport lemma to thread a killed context
+         alongside the read depth, mirroring `virtualMutLoan`'s own context change — this would
+         be an invariant-level change and is out of scope here.
+
+     The two call sites (`Sim/Acyclic.lean`, `Sim/Rvalue.lean`) both invoke this at a
+     `Subtype`/`retargetValue` result that in practice may never exercise the `virtualMutLoan`
+     case, but proving that specialization is itself a nontrivial fact about `retargetValue`'s
+     shape and was not attempted here. Left as a documented sorry; the commented-out proof below
+     is complete for every other `Subtype` constructor and shows exactly where the gap is (the
+     `virtualMutLoan` case). -/
   sorry
 /-
   revert h
@@ -898,10 +965,6 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
     (hmut : v.MutLoanLinked Γ)
     (hborrow : v.MutBorrowLinked Γ Ω) :
     SharedSubtypeVT Γ Ω v τ := by
-  -- TEMPORARY: reflexive shared-view construction now consumes killed-context
-  -- mutable-loan/VML contracts.
-  sorry
-/-
   induction hto with
   | lit hv hτ => exact .lit hv rfl hτ
   | pair hv hτ _ _ ih₁ ih₂ =>
@@ -929,8 +992,7 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       subst hv; subst hτ
       obtain ⟨hle, hreg, hs⟩ :=
         hmut (Read.base rfl rfl)
-      exact .mutLoan rfl rfl hle
-        (hs.mono (BC.Ctx.Le.kill_self Γ _))
+      exact .mutLoan rfl rfl hle hs
   | mutBorrow hv _ hτ ih =>
       subst hv; subst hτ
       obtain ⟨π_l, α_s, α, τ_s, τ_f, hEl, hle⟩ :=
@@ -948,8 +1010,7 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
   | virtualMutLoan hv hτ =>
       subst hv; subst hτ
       obtain ⟨hle, hreg, hshared⟩ := hvml (Read.base rfl rfl)
-      exact .virtualMutLoan rfl rfl hle
-        (hshared.mono (BC.Ctx.Le.kill_self Γ _))
+      exact .virtualMutLoan rfl rfl hle hshared
   | shrLoan hv _ hτ ih =>
       subst hv; subst hτ
       exact .shrLoan rfl rfl (BC.LftLe.refl rfl)
@@ -980,7 +1041,6 @@ theorem ToBC.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
         exact hborrow (Read.derefBox rfl rfl hr)))
   | bot hv hτ =>
       exact .botBot hv hτ BC.Compat.refl
--/
 
 def Capa.IsShared : Capa → Prop
   | .immut => True

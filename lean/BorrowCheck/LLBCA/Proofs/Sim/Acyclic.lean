@@ -652,8 +652,6 @@ theorem Env.BorrowAcyclic.move_restore {Γ : LftCtx} {Ω Ω' : Env}
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : BC.PathElem.bot ∉ Pi) :
     Ω.BorrowAcyclic := by
-  sorry
-/-
   obtain ⟨w', hwrite, rfl⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧ Ω' = Ω.update i w' := by
     cases hwr with
@@ -663,9 +661,9 @@ theorem Env.BorrowAcyclic.move_restore {Γ : LftCtx} {Ω Ω' : Env}
   let Ωm := Env.consAnon v (Ω.update i w')
   have hwr' : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) (Ω.update i w') :=
     EnvWrite.base hlook hwrite rfl
-  have hwt_v : WellTyped Γ v :=
+  have hwt_v : WellTyped Γ (Env.consAnon v (Ω.update i w')) v :=
     hwf.bindingsWt _ List.mem_cons_self
-  have hvml_v : v.VmlTyped Γ :=
+  have hvml_v : v.VmlTyped Γ (Env.consAnon v (Ω.update i w')) :=
     Env.VmlTyped.value_of_envRead hvml
       (EnvRead.base (π := ⟨0, []⟩) (consAnon_lookup_zero _ _)
         (Read.base rfl rfl))
@@ -823,15 +821,12 @@ theorem Env.BorrowAcyclic.move_restore {Γ : LftCtx} {Ω Ω' : Env}
             simpa [hprojs, List.append_assoc] using hloan_m)
           simp at hbot
 
--/
 theorem Env.BorrowAcyclic.update_subtype {Γ : LftCtx} {Ω : Env}
     {i : Nat} {v₀ out : Value}
     (hacyc : Ω.BorrowAcyclic)
     (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     (Ω.update i out).BorrowAcyclic := by
-  sorry
-/-
   apply hacyc.of_direct_origin
   intro ℓ ℓ' hdep
   cases hdep with
@@ -872,7 +867,6 @@ theorem Env.BorrowAcyclic.update_subtype {Γ : LftCtx} {Ω : Env}
           · rw [Env.lookup_update_ne (fun h => hp h.symm)] at hlook'
             exact BorrowDep.mutBorrow (EnvRead.base hlook' houter) hinner
 
--/
 theorem Env.BorrowAcyclic.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
     {ℓ : LoanId} {α : Lifetime}
@@ -884,8 +878,6 @@ theorem Env.BorrowAcyclic.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
     (hnoBot : BC.PathElem.bot ∉ π.projs)
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
     Ω'.BorrowAcyclic := by
-  sorry
-/-
   cases hpl with
   | @base i v₀ hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread_a⟩ := placeEval_noVirtualRead hpe rfl
@@ -896,7 +888,7 @@ theorem Env.BorrowAcyclic.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
           have hroot := Option.some.inj (hlook.symm.trans hlook_w)
           subst hroot
           subst hΩ
-          have hroot_sub : Subtype Γ Ω.loanSet v₀ out :=
+          have hroot_sub : Subtype Γ Ω Ω.loanSet v₀ out :=
             hread_a.write_subtype hwrite hsub
               (EnvRead.base (π := ⟨i, []⟩) hlook
                 (Read.base rfl rfl)).loanSet_subset
@@ -906,7 +898,6 @@ theorem Env.BorrowAcyclic.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
               hfreshValue hnoBot
           exact hacyc.update_subtype hlook hroot_sub
 
--/
 def Value.NoMutBorrow (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {α : Lifetime}
     {τ_p : BC.Value} {v_c : Value},
@@ -971,14 +962,10 @@ theorem Subtype.noMutBorrow {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') (hnv : v.NoMutBorrow) :
     v'.NoMutBorrow := by
-  sorry
-/-
   intro Q ℓ α τ_p v_c hread
   obtain ⟨Q₀, β, τ'_p, v'_c, hread₀, hle, hp, hcur⟩ :=
     h.mutBorrowOrigin hread
   exact hnv hread₀
-
--/
 theorem Env.BorrowAcyclic.mutBorrow_relocate {Ω Ω' : Env}
     {v_c w : Value} {i : Nat} {Pi : BC.PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p τ_c : BC.Value}
@@ -1776,6 +1763,26 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     (hinv : Env.SimInvariant Γ [] Ω)
     (hbc : BC.EvalStmt Γ Ω.toBC s Γ' Ω_r') :
     StmtSim Γ Ω s Γ' Ω_r' := by
+  /- BLOCKER (documented, not a rule/invariant issue): same compounding-drift family as
+     `assign_core_sim` in `Assign.lean` (which this theorem's proof structure calls via
+     `rvalue_core_sim`/analogous core lemmas). Specifically, on top of `assign_core_sim`'s own
+     already-documented blockers (`Env.CoreSimInvariant` destructuring now yields a pair for the
+     virtual-bottom/anon-droppable component, `Forgettable`'s constructor no longer accepts a bare
+     triple, `WellTyped` needs an explicit `Env` argument), attempting to uncomment this proof
+     surfaces the identical three drifts in-place:
+     - `⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hinv₁` no longer matches `Env.CoreSimInvariant`'s current
+       shape (last component is a conjunction, and `hanon₁.write_place` no longer resolves).
+     - `⟨τ_dest, hto_dest, hdrop⟩ : Forgettable Γ' Ω₁ none v_dest` fails: `Forgettable` now has more
+       than one constructor, so anonymous-constructor notation is rejected.
+     - `WellTyped Γ' v_rv` needs an extra `Env` argument (`WellTyped Γ' Ω₁ v_rv`), same mechanical
+       fix applied elsewhere in this file/`Assign.lean`.
+     Since this is the top-level orchestrator that also transitively depends on the still-blocked
+     `Env.VmlTyped.assign_swap` / `Env.AnonDroppable.pushAnon` (in `Assign.lean`) and
+     `assign_core_sim` itself, this was left as a documented sorry rather than attempting a partial
+     fix that could not be completed without resolving the upstream invariant-shape blockers first.
+     The commented-out body below is the pre-drift proof, kept for reference; it mirrors
+     `assign_core_sim`'s structure closely (rvalue_sim + place/write/forget/pushAnon/move_restore
+     chain) and should transfer once the upstream destructuring/constructor drifts are fixed. -/
   sorry
 /-
   cases hbc with
@@ -1995,6 +2002,8 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                   (BC.Compat.toShape hcompat).symm hrestore
                   hacc.bot_not_mem
               exact hacyc_restored.pushAnon_of_consAnon
+
+
 
 -/
 

@@ -85,6 +85,20 @@ theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ
       ∃ v' π', PlaceEval Γ Ω_l pre v P (.noShrDeref : Capa) v' π' ∧
                HasType Γ Ω_l v' τ' ∧ Value.AllLive Γ v' ∧
                PathElem.bot ∉ π'.projs := by
+  /- BLOCKER (documented, not a rule/invariant issue): the commented-out proof below destructures
+     `hty : HasType Γ Ω_l v_i σ` as `⟨s, hto, hsub⟩` and then feeds `hsub` to `subtype_shrLoan_right_inv`,
+     which expects a `BC.Subtype` witness. But `HasType`'s current definition
+     (`Subtyping.lean`: `HasType.intro : Subtype Γ Ω Ω.loanSet v v' → ToBC v' τ → HasType Γ Ω v τ`)
+     only has 2 explicit fields, and the `Subtype` field is now the richer LLBCA-level
+     `Subtype Γ Ω Λ v v'` relation (over concrete `Value`s), not a `BC.Subtype` over BC shapes —
+     so `subtype_shrLoan_right_inv` (a `BC.Subtype`-level inversion lemma) no longer applies to it
+     directly. Additionally `ToBC` now has more than one constructor, breaking the anonymous
+     `⟨...⟩` constructor notation used in the `derefBox`/`fieldFst`/etc. cases lower down. Fixing
+     this needs an LLBCA-`Subtype`-level analogue of `subtype_shrLoan_right_inv` (inverting on the
+     concrete-value `Subtype` relation, which — per findings elsewhere in this session — is now
+     mutually inductive and requires the `Subtype.brecOnly` custom recursor rather than plain
+     `induction`/`rcases`), a substantial rewrite not attempted here. Left as a documented sorry;
+     the commented-out proof below reflects the pre-drift proof structure. -/
   sorry
 /-
   induction hbc with
