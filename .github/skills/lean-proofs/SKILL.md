@@ -5,6 +5,15 @@ description: Lean proof engineering workflows, termination strategies, and proje
 
 # Lean Proof Engineering
 
+## Sub-agents
+
+You're allowed to use agents to do Lean proofs in this repo.
+However:
+- only do so when I allow it or instruct it explicitly
+- use at most one agent at a time (we don't want several agents working on the
+  proofs in parallel)
+- always use the best possible agents (in the present case: GPT 5.6 Sol)
+
 ## Always use Lean MCP
 
 Use the `lean-lsp-mcp` tools for every proof iteration:
