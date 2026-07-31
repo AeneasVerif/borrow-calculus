@@ -94,10 +94,8 @@ attribute [docRule "Tuple"]              Forgettable.pair
 attribute [docRule "Literal"]            Forgettable.lit
 attribute [docRule "MutableBorrow"]      Forgettable.mutBorrow
 attribute [docRule "SharedBorrow"]       Forgettable.shrBorrow
-attribute [docRule "MutableLoan-Outer"]  Forgettable.mutLoanOuter
-attribute [docRule "MutableLoan-Inner"]  Forgettable.mutLoanInner
-attribute [docRule "SharedLoan-Outer"]   Forgettable.shrLoanOuter
-attribute [docRule "SharedLoan-Inner"]   Forgettable.shrLoanInner
+attribute [docRule "MutableLoan"]        Forgettable.mutLoan
+attribute [docRule "SharedLoan"]         Forgettable.shrLoan
 attribute [docRule "Bot"]                Forgettable.bot
 
 /-! ### Place projection / place evaluation rules -/
@@ -143,6 +141,7 @@ attribute [docRule "Assign"] EvalStmt.assign
 attribute [rules "BC lifetime-ending rules", "End"] Value.EndLifetimes
 attribute [docRule "Literal"]           Value.EndLifetimes
 attribute [docRule "Pair"]              Value.EndLifetimes
+attribute [docRule "Box"]               Value.EndLifetimes
 attribute [docRule "MutBorrow-Dead"]    Value.EndLifetimes
 attribute [docRule "MutBorrow-Live"]    Value.EndLifetimes
 attribute [docRule "SharedBorrow-Dead"] Value.EndLifetimes
@@ -151,14 +150,12 @@ attribute [docRule "MutLoan-Dead"]      Value.EndLifetimes
 attribute [docRule "MutLoan-Live"]      Value.EndLifetimes
 attribute [docRule "SharedLoan-Dead"]   Value.EndLifetimes
 attribute [docRule "SharedLoan-Live"]   Value.EndLifetimes
-attribute [docRule "Box"]               Value.EndLifetimes
 attribute [docRule "Bottom"]            Value.EndLifetimes
 
 /-! ### Reorganization rules -/
 attribute [docRule "Subtype"]         DirectReorg.subtype
 attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"]   DirectReorg.addConstraint
-attribute [docRule "ClearConstraint"] DirectReorg.clearConstraint
 attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
 
 end BorrowCheck.BC

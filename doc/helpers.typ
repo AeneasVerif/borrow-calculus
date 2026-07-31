@@ -136,6 +136,9 @@
 /// Dead lifetime: α†
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
 
+/// Kill an optional lifetime or a set of lifetimes in a lifetime context.
+#let lkill(gamma, lifetimes) = $#gamma.#kw("kill") #lifetimes$
+
 /// Static lifetime
 #let lstatic = `'static`
 
@@ -306,8 +309,11 @@
 /// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(gamma, omega, e, ty, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
-/// Forgettable judgement: Γ, α? ⊢ τ ≤ ⊥
+/// Forgettable judgement used by LLBCα: Γ, α? ⊢ τ ≤ ⊥.
 #let jforget(gamma, lft, ty) = $#gamma, #lft tack.r #ty <= bot$
+
+/// BC forgettable judgement: Γ, α? ⊢_inside τ ≤ ⊥.
+#let jforgetbc(gamma, lft, inside, ty) = $#gamma, #lft tack.r_#inside #ty <= bot$
 
 /// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$

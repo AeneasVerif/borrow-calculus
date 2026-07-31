@@ -27,10 +27,10 @@ def Literal.Val.ty : Literal.Val → Literal.Ty
 inductive Value where
   | lit : Literal.Ty → Value
   | pair : Value → Value → Value
-  | mutBorrow : Lifetime → Value → Value → Value
-  | shrBorrow : Lifetime → Value → Value
-  | mutLoan : Lifetime → Value → Value
-  | shrLoan : Lifetime → Value → Value
+  | mutBorrow : Option Lifetime → Value → Value → Value
+  | shrBorrow : Option Lifetime → Value → Value
+  | mutLoan : Option Lifetime → Value → Value
+  | shrLoan : Option Lifetime → Value → Value
   | box : Value → Value
   | bot : Value → Value
   deriving DecidableEq, Inhabited
@@ -43,10 +43,11 @@ def Literal.Val.toType (lv : Literal.Val) : Value :=
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .pair τ₁ τ₂ => τ₁.lifetimes ∪ τ₂.lifetimes
-  | .mutBorrow α τ_p τ_c => {α} ∪ τ_p.lifetimes ∪ τ_c.lifetimes
-  | .shrBorrow α τ => {α} ∪ τ.lifetimes
-  | .mutLoan α τ => {α} ∪ τ.lifetimes
-  | .shrLoan α τ => {α} ∪ τ.lifetimes
+  | .mutBorrow α τ_p τ_c =>
+      α.toList.toFinset ∪ τ_p.lifetimes ∪ τ_c.lifetimes
+  | .shrBorrow α τ => α.toList.toFinset ∪ τ.lifetimes
+  | .mutLoan α τ => α.toList.toFinset ∪ τ.lifetimes
+  | .shrLoan α τ => α.toList.toFinset ∪ τ.lifetimes
   | .box τ => τ.lifetimes
   | .bot _ => ∅
 

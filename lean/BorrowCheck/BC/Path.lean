@@ -46,22 +46,26 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
-  | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_c : Value} {projs Pi : PathElems},
+  | derefMutBorrow : ∀ {v τ' : Value} {α : Option Lifetime}
+      {τ_p τ_c : Value} {projs Pi : PathElems},
       v = .mutBorrow α τ_p τ_c →
       projs = .deref :: Pi →
       Read τ_c Pi τ' →
       Read v projs τ'
-  | derefShrBorrow : ∀ {v τ' τ : Value} {α : Lifetime} {projs Pi : PathElems},
+  | derefShrBorrow : ∀ {v τ' τ : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
       v = .shrBorrow α τ →
       projs = .deref :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
-  | mutLoan : ∀ {v τ' τ : Value} {α : Lifetime} {projs Pi : PathElems},
+  | mutLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
       v = .mutLoan α τ →
       projs = .loan :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
-  | shrLoan : ∀ {v τ' τ : Value} {α : Lifetime} {projs Pi : PathElems},
+  | shrLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
       v = .shrLoan α τ →
       projs = .loan :: Pi →
       Read τ Pi τ' →
@@ -96,25 +100,29 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .box τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | derefMutBorrow : ∀ {v τ_n out : Value} {α : Lifetime} {τ_p τ_c τ'_c : Value} {projs Pi : PathElems},
+  | derefMutBorrow : ∀ {v τ_n out : Value} {α : Option Lifetime}
+      {τ_p τ_c τ'_c : Value} {projs Pi : PathElems},
       v = .mutBorrow α τ_p τ_c →
       projs = .deref :: Pi →
       out = .mutBorrow α τ_p τ'_c →
       Write τ_c Pi τ_n τ'_c →
       Write v projs τ_n out
-  | derefShrBorrow : ∀ {v τ_n out τ τ' : Value} {α : Lifetime} {projs Pi : PathElems},
+  | derefShrBorrow : ∀ {v τ_n out τ τ' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
       v = .shrBorrow α τ →
       projs = .deref :: Pi →
       out = .shrBorrow α τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | mutLoan : ∀ {v τ_n out τ τ' : Value} {α : Lifetime} {projs Pi : PathElems},
+  | mutLoan : ∀ {v τ_n out τ τ' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
       v = .mutLoan α τ →
       projs = .loan :: Pi →
       out = .mutLoan α τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | shrLoan : ∀ {v τ_n out τ τ' : Value} {α : Lifetime} {projs Pi : PathElems},
+  | shrLoan : ∀ {v τ_n out τ τ' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
       v = .shrLoan α τ →
       projs = .loan :: Pi →
       out = .shrLoan α τ' →

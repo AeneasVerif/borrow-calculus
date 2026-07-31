@@ -19,13 +19,15 @@ inductive Compat : Value → Value → Prop where
       Compat τ₂ τ'₂ →
       Compat v₀ v₁
   /-- Compat-MutableBorrow: checks current types (NOT promise types) -/
-  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ₁ τ'₁ τ₂ τ'₂ : Value},
+  | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Option Lifetime}
+      {τ₁ τ'₁ τ₂ τ'₂ : Value},
       v₀ = .mutBorrow α τ₁ τ₂ →
       v₁ = .mutBorrow β τ'₁ τ'₂ →
       Compat τ₂ τ'₂ →
       Compat v₀ v₁
   /-- Compat-SharedBorrow -/
-  | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
+  | shrBorrow : ∀ {v₀ v₁ : Value} {α β : Option Lifetime}
+      {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       Compat τ τ' →
@@ -37,12 +39,12 @@ inductive Compat : Value → Value → Prop where
       Compat τ τ' →
       Compat v₀ v₁
   /-- Compat-MutableLoan: a mutable loan is compatible with its inner type -/
-  | mutLoan : ∀ {v₀ τ' : Value} {α : Lifetime} {τ : Value},
+  | mutLoan : ∀ {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
       v₀ = .mutLoan α τ →
       Compat τ τ' →
       Compat v₀ τ'
   /-- Compat-SharedLoan: a shared loan is compatible with its inner type -/
-  | shrLoan : ∀ {v₀ τ' : Value} {α : Lifetime} {τ : Value},
+  | shrLoan : ∀ {v₀ τ' : Value} {α : Option Lifetime} {τ : Value},
       v₀ = .shrLoan α τ →
       Compat τ τ' →
       Compat v₀ τ'

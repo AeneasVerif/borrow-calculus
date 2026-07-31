@@ -49,6 +49,15 @@ private def delabArg (i : Nat) : Delab :=
 private def delabExpr (e : Expr) : DelabM Term :=
   withTheReader SubExpr (fun s => { s with expr := e }) delab
 
+private def delabOptionalLifetimeArg (i : Nat) : DelabM Term := do
+  let e ← withNaryArg i getExpr
+  if e.isAppOfArity ``Option.some 2 then
+    delabExpr e.getAppArgs[1]!
+  else if e.isAppOfArity ``Option.none 1 then
+    pure <| identTerm "none"
+  else
+    withNaryArg i delab
+
 private def getStringArg (i : Nat) : DelabM String := do
   let .lit (.strVal s) ← withNaryArg i getExpr | failure
   pure s
@@ -86,14 +95,14 @@ def delabValuePair : Delab := do
 
 @[app_delab BorrowCheck.BC.Value.mutBorrow]
 def delabValueMutBorrow : Delab := do
-  let α ← delabArg 0
+  let α ← delabOptionalLifetimeArg 0
   let promise ← delabArg 1
   let cur ← delabArg 2
   `(& $α mut ($promise | $cur))
 
 @[app_delab BorrowCheck.BC.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
-  let α ← delabArg 0
+  let α ← delabOptionalLifetimeArg 0
   let τ ← delabArg 1
   pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcShrBorrow
     #[.atom .none "&", α.raw, τ.raw]⟩
@@ -110,14 +119,14 @@ def delabValueBox : Delab := do
 
 @[app_delab BorrowCheck.BC.Value.mutLoan]
 def delabValueMutLoan : Delab := do
-  let α ← delabArg 0
+  let α ← delabOptionalLifetimeArg 0
   let v ← delabArg 1
   `(⌊$α mut $v⌋)
 
 @[app_delab BorrowCheck.BC.Value.shrLoan]
 def delabValueShrLoan : Delab := do
   let argExpr ← withNaryArg 1 getExpr
-  let α ← delabArg 0
+  let α ← delabOptionalLifetimeArg 0
   let v ← delabArg 1
   let v' : Term ←
     if isValueAtomExpr argExpr then
@@ -232,17 +241,21 @@ def Value.isAtom : Value → Bool
   | _ => false
 
 /-- Pretty-print a BC value in document style. -/
+private def optionalLifetimeFmt : Option Lifetime → String
+  | none => "∅"
+  | some α => toString α
+
 def Value.fmt : Value → String
   | .lit l => l.fmt
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutBorrow α promise cur =>
-    s!"&{α} mut ({promise.fmt} | {cur.fmt})"
-  | .shrBorrow α τ => s!"&{α} {τ.fmt}"
+    s!"&{optionalLifetimeFmt α} mut ({promise.fmt} | {cur.fmt})"
+  | .shrBorrow α τ => s!"&{optionalLifetimeFmt α} {τ.fmt}"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
-  | .mutLoan α v => s!"⌊{α} mut {v.fmt}⌋"
-  | .shrLoan α v => s!"⌊{α} {v.fmt}⌋"
+  | .mutLoan α v => s!"⌊{optionalLifetimeFmt α} mut {v.fmt}⌋"
+  | .shrLoan α v => s!"⌊{optionalLifetimeFmt α} {v.fmt}⌋"
   | .bot v => s!"⊥({v.fmt})"
 
 instance : Repr Value where
