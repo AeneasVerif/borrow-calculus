@@ -42,8 +42,8 @@ theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
 def relatedMutb (Γ : LftCtx) (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
   BC.Subtype Γ τ_p τ_s ∧
-  BC.Subtype (Γ.kill α) τ_s τ_f ∧
-  BC.SharedSubtype (Γ.kill α) τ_s τ_f ∧
+  BC.Subtype Γ τ_s τ_f ∧
+  BC.SharedSubtype Γ τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
   LftLe Γ β α_s ∧
   LftLe Γ α_s α ∧
@@ -55,8 +55,8 @@ def Value.MutLoanLinked (Γ : LftCtx) (v : Value) : Prop :=
     {τ_s τ_f : BC.Value},
     Read v Q (.mutLoan ℓ α_s α τ_s τ_f) →
     BC.LftLe Γ α_s α ∧
-    BC.Subtype (Γ.kill α) τ_s τ_f ∧
-    BC.SharedSubtype (Γ.kill α) τ_s τ_f
+    BC.Subtype Γ τ_s τ_f ∧
+    BC.SharedSubtype Γ τ_s τ_f
 
 def Value.MutBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
@@ -304,8 +304,8 @@ def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
     BC.LftLe Γ α_s α ∧
-    BC.Subtype (Γ.kill α) τ_s τ_f ∧
-    BC.SharedSubtype (Γ.kill α) τ_s τ_f
+    BC.Subtype Γ τ_s τ_f ∧
+    BC.SharedSubtype Γ τ_s τ_f
 
 /-- Every reachable virtual mutable loan contains a value of its future type. -/
 def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=

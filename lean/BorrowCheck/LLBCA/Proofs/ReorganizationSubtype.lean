@@ -150,9 +150,9 @@ theorem Forgettable.update_subtype {Γ : BC.LftCtx}
           ⟨Set.Subset.rfl, fun δ hdead =>
             ((BC.LftDead.mem hdead).kill_mono β).kill_mono α'⟩
         have hpartial :
-            BC.PartialSubtype ((Γ.kill β).kill α')
+            BC.Subtype ((Γ.kill β).kill α')
               v_c.toBC τ'_f :=
-          BC.PartialSubtype.trans
+          BC.Subtype.trans
             (hty.1.mono hctx)
             (hfuture.toPartial.mono hctxΓ)
         have hlinked :

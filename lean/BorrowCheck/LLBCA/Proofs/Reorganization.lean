@@ -988,8 +988,8 @@ def Env.EndingVmlLinked (Γ : BC.LftCtx)
       BC.Value.EndLifetimes Alpha τ_s τ'_s ∧
       BC.Value.EndLifetimes Alpha τ_f τ'_f ∧
       BC.LftLe Γ α_s α ∧
-      BC.Subtype (Γ.kill α) τ'_s τ'_f ∧
-      BC.SharedSubtype (Γ.kill α) τ'_s τ'_f
+      BC.Subtype Γ τ'_s τ'_f ∧
+      BC.SharedSubtype Γ τ'_s τ'_f
 
 theorem Env.EndingVmlLinked.mono {Γ Δ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -999,7 +999,7 @@ theorem Env.EndingVmlLinked.mono {Γ Δ : BC.LftCtx}
   intro π α_s α v τ_s τ_f hread
   obtain ⟨τ'_s, τ'_f, hs, hf, hle, hsub, hshared⟩ := h hread
   exact ⟨τ'_s, τ'_f, hs, hf, hΓΔ.lftLe hle,
-    hsub.mono (hΓΔ.kill α), hshared.mono (hΓΔ.kill α)⟩
+    hsub.mono hΓΔ, hshared.mono hΓΔ⟩
 
 def Env.EndingVmlTyped (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
@@ -4244,14 +4244,14 @@ theorem Env.EndingVmlLinked.endLifetimes
       subst_vars
       obtain ⟨ρ_s, ρ_f, hsρ, hfρ, hle, hsub, hshared⟩ :=
         hlinked hread
-      have hs_left : BC.Subtype (Γ.kill α₀) σ_s ρ_s :=
-        (hsρ.equiv_right (Γ := Γ.kill α₀) hs).2
-      have hf_right : BC.Subtype (Γ.kill α₀) ρ_f σ_f :=
-        (hfρ.equiv_right (Γ := Γ.kill α₀) hf).1
-      have hs_shared : BC.SharedSubtype (Γ.kill α₀) σ_s ρ_s :=
-        (hsρ.shared_equiv_right (Γ := Γ.kill α₀) hs).2
-      have hf_shared : BC.SharedSubtype (Γ.kill α₀) ρ_f σ_f :=
-        (hfρ.shared_equiv_right (Γ := Γ.kill α₀) hf).1
+      have hs_left : BC.Subtype Γ σ_s ρ_s :=
+        (hsρ.equiv_right (Γ := Γ) hs).2
+      have hf_right : BC.Subtype Γ ρ_f σ_f :=
+        (hfρ.equiv_right (Γ := Γ) hf).1
+      have hs_shared : BC.SharedSubtype Γ σ_s ρ_s :=
+        (hsρ.shared_equiv_right (Γ := Γ) hs).2
+      have hf_shared : BC.SharedSubtype Γ ρ_f σ_f :=
+        (hfρ.shared_equiv_right (Γ := Γ) hf).1
       exact ⟨hle,
         BC.Subtype.trans hs_left (BC.Subtype.trans hsub hf_right),
         BC.SharedSubtype.trans hs_shared
@@ -5027,31 +5027,11 @@ private theorem Env.WellFormed.forgettable_read_mutBorrow_future
       PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
   obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hty⟩ :=
     hforget.read_mutBorrow_future hread
-  have hctxβ : BC.Ctx.Le (Γ.kill β) (Γ.killSet Alpha) := by
-    constructor
-    · exact Set.Subset.rfl
-    · intro δ hdead
-      by_cases hδ : δ = β
-      · subst hδ
-        exact BC.LftCtx.dead_killSet hβ
-      · have hdeadΓ : ¬ BC.LftLive Γ δ := by
-          intro hlive
-          exact hdead ⟨hlive, hδ⟩
-        exact (BC.Ctx.Le.killSet Γ Alpha).2 δ hdeadΓ
-  have hctx := hctxβ.kill α
-  have hlinked : v_c.PartialMutBorrowLinked
-      ((Γ.killSet Alpha).kill α) Ω :=
-    Value.PartialMutBorrowLinked.mono
-      (Γ := Γ) (Δ := (Γ.killSet Alpha).kill α)
-      ⟨Set.Subset.rfl, fun δ hdead =>
-        ((BC.Ctx.Le.killSet Γ Alpha).2 δ hdead).kill_mono α⟩
-      (Env.WellFormed.partialMutBorrowLinked_of_envRead
-        (Γ := Γ) (Ω := Ω) (v := v_c)
-        hwf (hroot.append
-          (hread.append (.derefMutBorrow rfl rfl (.base rfl rfl)))))
+  have hctx :
+      BC.Ctx.Le (Γ.kill α) ((Γ.killSet Alpha).kill α) :=
+    (BC.Ctx.Le.killSet Γ Alpha).kill α
   exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
-    .typed (ToBC.total v_c)
-      (hty.1.mono hctx) hlinked⟩
+    hty.mono hctx⟩
 
 theorem Env.SimInvariant.ending_mutBorrow_hasType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
@@ -5095,8 +5075,8 @@ theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutb Δ α_s α τ_s τ_f β τ_p τ_c :=
   ⟨h.1.mono hΓΔ,
-    h.2.1.mono (hΓΔ.kill α),
-    h.2.2.1.mono (hΓΔ.kill α),
+    h.2.1.mono hΓΔ,
+    h.2.2.1.mono hΓΔ,
     h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.2.1,
@@ -5317,8 +5297,8 @@ def relatedMutbPending (Γ : BC.LftCtx)
     (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
   BC.Subtype Γ τ_p τ_s ∧
-  BC.Subtype (Γ.kill α) τ_s τ_f ∧
-  BC.SharedSubtype (Γ.kill α) τ_s τ_f ∧
+  BC.Subtype Γ τ_s τ_f ∧
+  BC.SharedSubtype Γ τ_s τ_f ∧
   BC.Compat τ_c τ_p ∧
   BC.LftLe Γ β α_s ∧
   BC.LftLe Γ α_s α
@@ -5328,8 +5308,8 @@ theorem relatedMutb.toPending {Γ Δ : BC.LftCtx}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (h : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c) :
     relatedMutbPending Δ α_s α τ_s τ_f β τ_p τ_c :=
-  ⟨h.1.mono hΓΔ, h.2.1.mono (hΓΔ.kill α),
-    h.2.2.1.mono (hΓΔ.kill α), h.2.2.2.1,
+  ⟨h.1.mono hΓΔ, h.2.1.mono hΓΔ,
+    h.2.2.1.mono hΓΔ, h.2.2.2.1,
     hΓΔ.lftLe h.2.2.2.2.1, hΓΔ.lftLe h.2.2.2.2.2.1⟩
 
 def Env.AllLiveOrPending (Γ : BC.LftCtx)
@@ -5487,7 +5467,7 @@ theorem Env.VmlLinked.mono {Γ Δ : BC.LftCtx} {Ω : Env}
   intro P α_s α v τ_s τ_f hread
   obtain ⟨hle, hreg, hshared⟩ := h hread
   exact ⟨hΓΔ.lftLe hle,
-    hreg.mono (hΓΔ.kill α), hshared.mono (hΓΔ.kill α)⟩
+    hreg.mono hΓΔ, hshared.mono hΓΔ⟩
 
 theorem Env.VmlTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
@@ -5519,7 +5499,7 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     intro P α_s α v τ_s τ_f hread
     obtain ⟨hle, hreg, hshared⟩ := hlink hread
     exact ⟨hΓΔ.lftLe hle,
-      hreg.mono (hΓΔ.kill α), hshared.mono (hΓΔ.kill α)⟩
+      hreg.mono hΓΔ, hshared.mono hΓΔ⟩
   have hvml' : Env.VmlTyped Δ Ω := by
     intro P α_s α v τ_s τ_f hread
     exact (hvml hread).mono (hΓΔ.kill α)

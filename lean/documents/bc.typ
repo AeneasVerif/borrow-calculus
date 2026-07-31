@@ -1081,12 +1081,12 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha_("&")$, $beta$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau_("&")$, $tau'$)$,
+      $#jlftle($Gamma$, $alpha_("&")$, $beta$) quad #jssubtype($Gamma$, $tau_("&")$, $tau'$)$,
       $#jshared_type($Gamma$, $Omega$, $(#avml($ell$, $alpha_("&")$, $alpha$, $tau_("&")$, $tau_(f)$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
-      $#jlftle($Gamma$, $alpha_("&")$, $beta$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau_("&")$, $tau'$)$,
+      $#jlftle($Gamma$, $alpha_("&")$, $beta$) quad #jssubtype($Gamma$, $tau_("&")$, $tau'$)$,
       $#jshared_type($Gamma$, $Omega$, $(#avvml($alpha_("&")$, $alpha$, $v_("inner")$, $tau_("&")$, $tau_(f)$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -1151,7 +1151,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jshared_type($(#lkill($Gamma$, $alpha$))$, $Omega$, $v$, $tau'$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau'$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $(#tmutl($alpha$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -1244,13 +1244,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($(#lkill($Gamma$, $alpha_("&")$))$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau_(f)$, $tau'_(f)$)$,
+      $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($Gamma$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($Gamma$, $tau_(f)$, $tau'_(f)$)$,
       $#javsubtype($Gamma$, $Omega$, $Λ$, $(#avml($ell$, $alpha_("&")$, $alpha$, $tau_("&")$, $tau_(f)$))$, $(#avml($ell$, $alpha_("&")$, $beta$, $tau'_("&")$, $tau'_(f)$))$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($(#lkill($Gamma$, $alpha_("&")$))$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau'_("&")$, $tau'_(f)$)$, $#jsubtype($(#lkill($Gamma$, $beta$))$, $tau_(f)$, $tau'_(f)$) quad #javsubtype($(#lkill($Gamma$, $beta$))$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #phas_type($(#lkill($Gamma$, $beta$))$, $Omega$, $v'_("inner")$, $tau'_(f)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha$, $beta$) quad #jeqssubtype($Gamma$, $tau_("&")$, $tau'_("&")$) quad #jsubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jssubtype($Gamma$, $tau'_("&")$, $tau'_(f)$) quad #jsubtype($Gamma$, $tau_(f)$, $tau'_(f)$)$, $#javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #phas_type($Gamma$, $Omega$, $v'_("inner")$, $tau'_(f)$)$),
       $#javsubtype($Gamma$, $Omega$, $Λ$, $(#avvml($alpha_("&")$, $alpha$, $v_("inner")$, $tau_("&")$, $tau_(f)$))$, $(#avvml($alpha_("&")$, $beta$, $v'_("inner")$, $tau'_("&")$, $tau'_(f)$))$)$,
     ) $)
   #v(1.4em)
@@ -1275,7 +1275,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-Bot],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #jforgetv($Gamma$, $Omega$, $emptyset$, $v'_("inner")$)$, $#jtobc($v'_("inner")$, $tau'$) quad #jpartialforget($Gamma$, $emptyset$, $tau'$) quad #jcompat($tau'$, $tau$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$) quad #jforgetv($Gamma$, $Omega$, $emptyset$, $v'_("inner")$)$, $#jtobc($v'_("inner")$, $tau'$) quad #jforget($Gamma$, $emptyset$, $tau'$) quad #jcompat($tau'$, $tau$)$),
       $#javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $(#avbot($v'_("inner")$, $tau$))$)$,
     ) $,
     $ #nrule(
@@ -1290,12 +1290,12 @@
     ) $,
     $ #nrule(
       name: [Subtype-Bot-Bot-Value],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($tau$, $tau_(b)$) quad #javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $w_("inner")$)$, $#jforgetv($Gamma$, $Omega$, $emptyset$, $w_("inner")$) quad #jtobc($w_("inner")$, $tau_(w)$) quad #jpartialforget($Gamma$, $emptyset$, $tau_(w)$)$, $#jcompat($tau_(w)$, $tau_(b)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($tau$, $tau_(b)$) quad #javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $w_("inner")$)$, $#jforgetv($Gamma$, $Omega$, $emptyset$, $w_("inner")$) quad #jtobc($w_("inner")$, $tau_(w)$) quad #jforget($Gamma$, $emptyset$, $tau_(w)$)$, $#jcompat($tau_(w)$, $tau_(b)$)$),
       $#javsubtype($Gamma$, $Omega$, $Λ$, $(#avbot($v_("inner")$, $tau$))$, $(#avbot($w_("inner")$, $tau_(b)$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_("&")$, $alpha$) quad #jsubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$)$, $#jssubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$)$, $#javsubtype($(#lkill($Gamma$, $alpha$))$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#phas_type($(#lkill($Gamma$, $alpha$))$, $Omega$, $v'_("inner")$, $tau_(f)$) quad #jforgetv($Gamma$, $Omega$, $alpha$, $v_("inner")$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftle($Gamma$, $alpha_("&")$, $alpha$) quad #javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $v'_("inner")$)$, $#jtobc($v'_("inner")$, $tau'_("&")$) quad #jeqssubtype($Gamma$, $tau'_("&")$, $tau_("&")$)$, $#jshared_type($Gamma$, $Omega$, $v'_("inner")$, $tau_("&")$) quad #jsubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$)$, $#jssubtype($(#lkill($Gamma$, $alpha$))$, $tau_("&")$, $tau_(f)$)$, $#phas_type($(#lkill($Gamma$, $alpha$))$, $Omega$, $v'_("inner")$, $tau_(f)$) quad #jforgetv($Gamma$, $Omega$, $alpha$, $v_("inner")$)$),
       $#javsubtype($Gamma$, $Omega$, $Λ$, $v_("inner")$, $(#avvml($alpha_("&")$, $alpha$, $v'_("inner")$, $tau_("&")$, $tau_(f)$))$)$,
     ) $,
     $ #nrule(

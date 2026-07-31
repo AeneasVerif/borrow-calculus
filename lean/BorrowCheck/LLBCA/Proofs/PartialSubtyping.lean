@@ -8,12 +8,6 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC
 
 
-theorem PartialHasType.toPartialSubtypeVT
-    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
-    (h : PartialHasType Γ Ω v τ) :
-    PartialSubtypeVT Γ Ω v τ :=
-  .typed (ToBC.total v) h.1 h.2
-
 theorem Forgettable.toPartial
     {Γ : LftCtx} {Ω : Env} {track : Option Lifetime} {v : Value}
     (h : Forgettable Γ Ω track v) :
@@ -33,7 +27,7 @@ theorem Forgettable.toPartial
       | mutLoan hv hforget => exact .mutLoan hv hforget
       | mutBorrow hv hloan hpartial hinner =>
           subst hv
-          exact .mutBorrow rfl hloan hpartial.toPartialSubtypeVT
+          exact .mutBorrow rfl hloan hpartial
             (ih _ (by simp at hd ⊢; omega)
               hinner rfl)
       | virtualMutLoanOuter hv hforget hinner =>
@@ -96,17 +90,17 @@ theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
         (hshared.mono hΓΔ)
   | mutLoan hv hv' hle heq hreg hfuture =>
       exact .mutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono (hΓΔ.kill _))
-        (hreg.mono (hΓΔ.kill _))
-        (hfuture.mono (hΓΔ.kill _))
+        (heq.mono hΓΔ)
+        (hreg.mono hΓΔ)
+        (hfuture.mono hΓΔ)
   | virtualMutLoan hv hv' hle heq hreg hshared hfuture
       _ htyped ih =>
       exact .virtualMutLoan hv hv' (hΓΔ.lftLe hle)
-        (heq.mono (hΓΔ.kill _))
-        (hreg.mono (hΓΔ.kill _))
-        (hshared.mono (hΓΔ.kill _))
-        (hfuture.mono (hΓΔ.kill _))
-        (ih (hΓΔ.kill _)) (htyped.mono (hΓΔ.kill _))
+        (heq.mono hΓΔ)
+        (hreg.mono hΓΔ)
+        (hshared.mono hΓΔ)
+        (hfuture.mono hΓΔ)
+        (ih hΓΔ) (htyped.mono hΓΔ)
   | shrLoan hv hv' hle _ ih =>
       exact .shrLoan hv hv' (hΓΔ.lftLe hle) (ih hΓΔ)
   | box hv hv' _ ih => exact .box hv hv' (ih hΓΔ)
@@ -123,12 +117,12 @@ theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
         (hforget.mono hΓΔ) hto htarget
   | mutLoanRight hv hv' hle hreg hshared =>
       refine .mutLoanRight hv hv' (hΓΔ.lftLe hle)
-        (hreg.mono (hΓΔ.kill _))
-        (hshared.mono (hΓΔ.kill _))
+        (hreg.mono hΓΔ)
+        (hshared.mono hΓΔ)
         ?_ ?_ ?_
       · apply_assumption
-        exact hΓΔ.kill _
-      · exact PartialSubtypeVT.mono (hΓΔ.kill _) (by assumption)
+        exact hΓΔ
+      · exact PartialSubtypeVT.mono hΓΔ (by assumption)
       · exact PartialForgettable.mono hΓΔ (by assumption)
   | shrLoanRight hv hv' hfresh _ ih =>
       exact .shrLoanRight hv hv' hfresh (ih hΓΔ)

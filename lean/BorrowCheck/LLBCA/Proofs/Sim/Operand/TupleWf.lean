@@ -267,6 +267,8 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     · ext ℓ
       simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans,
         or_left_comm]
+    · intro Γ v τ h
+      exact h.stack_to_pair
   -- `WellTyped`/`AllLive` of the two components (bindings 0 and 1 of the stacked form).
   have hwt₂ : WellTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₂ :=
     hwf.bindingsWt _ (List.mem_cons_self)
@@ -360,6 +362,8 @@ theorem Env.VmlTyped.pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     · ext ℓ
       simp [Env.loanSet, Env.loans, Env.consAnon, Value.loans,
         or_left_comm]
+    · intro Γ v τ h
+      exact h.stack_to_pair
   exact (hvml hread_s).mapEnv hmap
 /-
   intro π α_s α v τ_s τ_f hread

@@ -730,18 +730,16 @@ theorem Forgettable.virtualMutLoan_inv
     {α_s α : Lifetime} {v : Value} {τ_s τ_f : BC.Value}
     (h : Forgettable Γ Ω track
       (.virtualMutLoan α_s α v τ_s τ_f)) :
-    (track = none ∧ Forgettable Γ Ω none v) ∨
-    ∃ β, track = some β ∧
-      Forgettable (Γ.kill α) Ω (some β) v := by
+    Forgettable Γ Ω track v := by
   cases h with
   | virtualMutLoanOuter he htype hinner =>
       injection he
       subst_vars
-      exact Or.inl ⟨rfl, hinner⟩
+      exact hinner
   | virtualMutLoanInner he htype hinner =>
       injection he
       subst_vars
-      exact Or.inr ⟨_, rfl, hinner⟩
+      exact hinner
   | _ => simp_all
 
 theorem Forgettable.bot_inv
@@ -761,11 +759,7 @@ private theorem Forgettable.read_mutBorrow_future_aux
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f := by
-  -- TEMPORARY: recursive traversal through a VML changes the active context
-  -- to the VML current lifetime killed.
-  sorry
-/-
+      PartialSubtypeVT (Γ.kill α) Ω v_c τ_f := by
   induction hread generalizing track ℓ β τ_p v_c with
   | base hP hv =>
       subst hP
@@ -798,7 +792,6 @@ private theorem Forgettable.read_mutBorrow_future_aux
   | fieldSnd hv hP hinner ih =>
       subst hv
       exact ih hforget.pair_snd_inv hr
--/
 
 theorem Forgettable.read_mutBorrow_future
     {Γ : BC.LftCtx} {Ω : Env} {track : Option Lifetime}
@@ -809,7 +802,7 @@ theorem Forgettable.read_mutBorrow_future
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f :=
+      PartialSubtypeVT (Γ.kill α) Ω v_c τ_f :=
   Forgettable.read_mutBorrow_future_aux hforget hread rfl
 
 def Value.forgetVisibleAt : Value → BC.PathElems → Option Value
@@ -878,7 +871,7 @@ theorem Forgettable.visibleAt_mutBorrow_future
       ∃ (π_l : BC.Path) (α_s α : Lifetime)
         (τ_s τ_f : BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-        PartialHasType ((Γ.kill β).kill α) Ω v_c τ_f
+        PartialSubtypeVT (Γ.kill α) Ω v_c τ_f
   | [], root, hforget, hfind => by
       simp only [Value.forgetVisibleAt, Option.some.injEq] at hfind
       subst root

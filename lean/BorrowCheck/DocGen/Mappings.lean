@@ -66,8 +66,6 @@ attribute [typst "jwritety"]   Write
 attribute [typst "jenvwrite"]  EnvWrite
 attribute [typst "jcompat"]    Compat
 attribute [typst "jssubtype"]  SharedSubtype
-attribute [typst "jpartialsub"] PartialSubtype
-attribute [typst "jpartialforget"] PartialForgettable
 attribute [typst "jsubtype"]   Subtype
 attribute [typst "jplacety"]   Access
 attribute [typst "jplace"]     EnvAccess

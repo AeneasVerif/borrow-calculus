@@ -56,7 +56,6 @@
 #let jpartialforgetv(g, o, a, v) = $#g, #o, #a tack.r #v <=^#kw("p") bot$
 #let jpartialsub(g, t, t2) = $#g tack.r #t <=^#kw("p") #t2$
 #let jpartialforget(g, a, t) = $#g, #a tack.r #t <=^#kw("p") bot$
-#let jpartialhastype(g, o, v, t) = $#kw("PartialHasType") \(#g, #o, #v, #t\)$
 #let jeqssubtype(g, t, t2) = $#g tack.r #t ⊑^"&" #t2$
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 #let fsetunion(a, b) = $#a union #b$

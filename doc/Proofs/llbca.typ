@@ -25,8 +25,6 @@
 #let jplaceval(gamma, omega, pi, ty, projs, k, ty2, path) = $#gamma, #omega, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
 #let jshared_type(gamma, omega, v, tau) = $#gamma, #omega tack.r #v ssubtype #tau$
 #let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy") (#v) = #v2$
-#let jpartialsub(gamma, tau, tau2) = $#gamma tack.r #tau <=^#kw("p") #tau2$
-#let jpartialforget(gamma, lft, tau) = $#gamma, #lft tack.r #tau <=^#kw("p") bot$
 #let jsubv(gamma, omega, lambda, v, v2) = $#gamma, #omega, #lambda tack.r #v <= #v2$
 #let jtypev(gamma, omega, v, tau) = $#gamma, #omega tack.r #v <= #tau$
 #let jforgetv(gamma, omega, lft, v) = $#gamma, #omega, #lft tack.r #v <= bot$
@@ -370,18 +368,113 @@ $
     and #jtobc($v'$, $tau$).
 $
 
-*Definition (partial typing of an #llbca value as a BC type):*\
-$
-  #kw("PartialHasType") (Gamma, Omega, v, tau)
-  &::= #jpartialsub($Gamma$, $v."toBC"$, $tau$)
-  and #kw("PartialMutBorrowLinked") (Gamma, Omega, v).
-$
+*Definition (BC partial subtyping).*\
+The auxiliary judgement $Gamma tack.r tau <=^p tau'$ is ordinary BC
+subtyping with mutable-borrow promises compared by compatibility and without
+the ordinary forgettability premise when targeting bottom. Its mutable-loan
+rules recurse in the unchanged context:
 
-Here `PartialMutBorrowLinked` requires every mutable borrow reachable inside
-$v$ to have a matching mutable loan in $Omega$, with the borrow lifetime no
-longer than the loan's shared lifetime $alpha_"&"$. This derived judgement is the
-non-circular typed fragment of the stronger simulation-only
-`PartialSubtypeVT` relation.
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1em,
+    $ #nrule(
+      name: [PartialSubtype-Refl],
+      $$,
+      $Gamma tack.r tau <=^p tau$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-MutableBorrow],
+      $Gamma tack.r alpha >= beta
+        quad #jcompat($tau_p$, $tau'_p$)
+        quad Gamma tack.r tau_c <=^p tau'_c$,
+      $Gamma tack.r #tmutb($alpha$, $tau_p$, $tau_c$)
+        <=^p #tmutb($beta$, $tau'_p$, $tau'_c$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-SharedBorrow],
+      $Gamma tack.r alpha >= beta
+        quad Gamma tack.r tau ssubtype tau'$,
+      $Gamma tack.r #tshrb($alpha$, $tau$)
+        <=^p #tshrb($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-MutableLoan],
+      $Gamma tack.r alpha <= beta
+        quad Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$)
+        <=^p #tmutl($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-SharedLoan],
+      $Gamma tack.r alpha <= beta
+        quad Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$)
+        <=^p #tshrl($beta$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-Box],
+      $Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r #tbox($tau$) <=^p #tbox($tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-Tuple],
+      $Gamma tack.r tau_0 <=^p tau'_0
+        quad Gamma tack.r tau_1 <=^p tau'_1$,
+      $Gamma tack.r (tau_0, tau_1) <=^p (tau'_0, tau'_1)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-Bot],
+      $#jcompat($tau_b$, $tau$)$,
+      $Gamma tack.r tau <=^p #tbot($tau_b$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
+      $Gamma tack.r tau <=^p #tmutb($alpha$, $tau_p$, $tau_c$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha$)
+        quad #jcompat($tau$, $#tshrb($alpha$, $tau_b$)$)$,
+      $Gamma tack.r tau <=^p #tshrb($alpha$, $tau_b$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-MutableLoan-Dead-Left],
+      $Gamma tack.r #ldead($alpha$)
+        quad Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r #tmutl($alpha$, $tau$) <=^p tau'$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-SharedLoan-Dead-Left],
+      $Gamma tack.r #ldead($alpha$)
+        quad Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r #tshrl($alpha$, $tau$) <=^p tau'$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-MutableLoan-Right],
+      $Gamma tack.r tau <=^p tau'
+        quad #jforget($Gamma$, $alpha$, $tau$)$,
+      $Gamma tack.r tau <=^p #tmutl($alpha$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [PartialSubtype-SharedLoan-Right],
+      $Gamma tack.r tau <=^p tau'$,
+      $Gamma tack.r tau <=^p #tshrl($alpha$, $tau'$)$,
+    ) $,
+  ),
+  caption: [BC partial-subtyping rules],
+)
+
+*Definition (partial subtyping of an #llbca value as a BC type):*\
+$
+  #kw("PartialSubtypeVT") (Gamma, Omega, v, tau)
+  &::= Gamma tack.r v."toBC" <=^p tau.
+$
+The environment parameter is retained for notational uniformity; the
+judgement itself is defined only through conversion to BC.
 
 *Definition (forgettable #llbca value):*\
 The judgement $#jforgetv($Gamma$, $Omega$, $alpha^?$, $v$)$ is defined
@@ -389,241 +482,6 @@ structurally below. Unlike BC forgettability, it follows mutable-loan
 identifiers in $Omega$ and checks a mutable borrow's current value against the
 type expected by its matching loan. The stored promise inside the mutable
 borrow is not authoritative.
-
-The partial BC relations used below compare mutable-borrow promises by
-compatibility. Partial forgettability uses partial subtyping in its
-current-to-promise premise.
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [PartialSubtype-Refl],
-      $$,
-      $#jpartialsub($Gamma$, $tau$, $tau$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-MutableBorrow],
-      $Gamma tack.r alpha >= beta
-        quad #jcompat($tau_p$, $tau'_p$)
-        quad #jpartialsub($Gamma$, $tau_c$, $tau'_c$)$,
-      $#jpartialsub($Gamma$,
-        $#tmutb($alpha$, $tau_p$, $tau_c$)$,
-        $#tmutb($beta$, $tau'_p$, $tau'_c$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-SharedBorrow],
-      $Gamma tack.r alpha >= beta
-        quad Gamma tack.r tau ssubtype tau'$,
-      $#jpartialsub($Gamma$,
-        $#tshrb($alpha$, $tau$)$, $#tshrb($beta$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-MutableLoan],
-      $Gamma tack.r alpha <= beta
-        quad #jpartialsub(
-          $Gamma."kill"(beta)$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$,
-        $#tmutl($alpha$, $tau$)$, $#tmutl($beta$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-SharedLoan],
-      $Gamma tack.r alpha <= beta
-        quad #jpartialsub($Gamma$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$,
-        $#tshrl($alpha$, $tau$)$, $#tshrl($beta$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-Box],
-      $#jpartialsub($Gamma$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-Tuple],
-      $#jpartialsub($Gamma$, $tau_0$, $tau'_0$)
-        quad #jpartialsub($Gamma$, $tau_1$, $tau'_1$)$,
-      $#jpartialsub($Gamma$,
-        $(tau_0, tau_1)$, $(tau'_0, tau'_1)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-Cons],
-      $forall i. quad #jpartialsub($Gamma$, $tau_i$, $tau'_i$)$,
-      $#jpartialsub($Gamma$,
-        $#tcons($#ov($tau_i$)$)$,
-        $#tcons($#ov($tau'_i$)$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-Bot],
-      $#jcompat($tau_b$, $tau$)$,
-      $#jpartialsub($Gamma$, $tau$, $#tbot($tau_b$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-MutableBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha$)
-        quad #jcompat($tau$,
-          $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
-      $#jpartialsub($Gamma$, $tau$,
-        $#tmutb($alpha$, $tau_p$, $tau_c$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-SharedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha$)
-        quad #jcompat($tau$, $#tshrb($alpha$, $tau_b$)$)$,
-      $#jpartialsub($Gamma$, $tau$, $#tshrb($alpha$, $tau_b$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$)
-        quad #jpartialsub($Gamma$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$, $#tmutl($alpha$, $tau$)$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-SharedLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha$)
-        quad #jpartialsub($Gamma$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$, $#tshrl($alpha$, $tau$)$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-MutableLoan-Right],
-      $#jpartialsub($Gamma."kill"(alpha)$, $tau$, $tau'$)
-        quad #jpartialforget($Gamma$, $alpha$, $tau$)$,
-      $#jpartialsub($Gamma$, $tau$, $#tmutl($alpha$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialSubtype-SharedLoan-Right],
-      $#jpartialsub($Gamma$, $tau$, $tau'$)$,
-      $#jpartialsub($Gamma$, $tau$, $#tshrl($alpha$, $tau'$)$)$,
-    ) $,
-  ),
-  caption: [BC partial-subtyping rules],
-)
-
-#info[
-Initially, the #llbca forgettability was defined in terms of BC's forgettability.
-However, the key property that forgettability must satisfy in the invariant is that if a type $tau$ is forgettable and we end some lifetimes, $tau$ remains forgettable (we need this in the simulation proof). This property does not hold for BC's forgettability.
-
-*Example:*
-Given `δ ≤ γ`, the following type is forgettable:
-```
-MB α
-  (MB β
-    (MB γ u32 (bot u32))
-    (MB γ u32 u32))
-  (MB β
-    (MB δ u32 (bot u32))
-    (MB γ u32 u32))
-```
-
-If we end `δ` we get:
-```
-MB α
-  (MB β
-    (MB γ u32 (bot u32))
-    (MB γ u32 u32))
-  (MB β
-    bot
-    (MB γ u32 u32))
-```
-
-and this type is not forgettable anymore because we need to establish:
-```
-MB β bot (MB γ u32 u32) <= MB β (MB γ u32 (bot u32)) (MB γ u32 u32)
-```
-which requires (constraint about the promised types):
-```
-bot >= MB γ u32 (bot u32)
-```
-that is, we need `MB γ u32 (bot u32)` to be forgettable, which is not the case (because we don't have: `bot <= u32`).
-]
-
-#info[
-The simulation proof refers to this BC-type-level judgement as
-`BCPartialSubtype`, to distinguish it from its environment-aware
-#llbca value-level `PartialSubtype` judgement.
-]
-
-#figure(
-  grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [PartialForgettable-Box],
-      $#jpartialforget($Gamma$, $alpha^?$, $tau$)$,
-      $#jpartialforget($Gamma$, $alpha^?$, $#tbox($tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-Tuple],
-      $#jpartialforget($Gamma$, $alpha^?$, $tau_0$)
-        quad #jpartialforget($Gamma$, $alpha^?$, $tau_1$)$,
-      $#jpartialforget($Gamma$, $alpha^?$, $(tau_0, tau_1)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-Cons],
-      $forall i. quad #jpartialforget($Gamma$, $alpha^?$, $tau_i$)$,
-      $#jpartialforget($Gamma$, $alpha^?$,
-        $#tcons($#ov($tau_i$)$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-Literal],
-      $$,
-      $#jpartialforget($Gamma$, $alpha^?$, $tau_"lit"$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-MutableBorrow],
-      $#jpartialsub($Gamma."kill"(beta)$, $tau_c$, $tau_p$)
-        quad #jpartialforget($Gamma$, $beta$, $tau_c$)$,
-      $#jpartialforget($Gamma$, $alpha^?$,
-        $#tmutb($beta$, $tau_p$, $tau_c$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-SharedBorrow],
-      $$,
-      $#jpartialforget($Gamma$, $alpha^?$,
-        $#tshrb($beta$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-MutableLoan-Outer],
-      $#jpartialforget($Gamma$, $emptyset$, $tau$)
-        quad Gamma tack.r #ldead($beta$)$,
-      $#jpartialforget($Gamma$, $emptyset$,
-        $#tmutl($beta$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-MutableLoan-Inner],
-      $#jpartialforget($Gamma."kill"(beta)$, $alpha$, $tau$)$,
-      $#jpartialforget($Gamma$, $alpha$,
-        $#tmutl($beta$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-SharedLoan-Outer],
-      $#jpartialforget($Gamma$, $emptyset$, $tau$)
-        quad Gamma tack.r #ldead($beta$)$,
-      $#jpartialforget($Gamma$, $emptyset$,
-        $#tshrl($beta$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-SharedLoan-Inner],
-      $#jpartialforget($Gamma$, $alpha$, $tau$)$,
-      $#jpartialforget($Gamma$, $alpha$,
-        $#tshrl($beta$, $tau$)$)$,
-    ) $,
-    $ #nrule(
-      name: [PartialForgettable-Bot],
-      $$,
-      $#jpartialforget($Gamma$, $alpha^?$, $#tbot($tau$)$)$,
-    ) $,
-  ),
-  caption: [BC partial-forgettability rules],
-)
-
-#info[
-The simulation proof refers to this BC-type-level judgement as
-`BCPartialForgettable`, to distinguish it from its environment-aware
-#llbca value-level `PartialForgettable` judgement.
-]
 
 *Definition (shared subtyping of an #llbca value as a BC type):*\
 The judgement $#jshared_type($Gamma$, $Omega$, $v$, $tau$)$ is defined directly,
@@ -665,8 +523,7 @@ rather than through conversion, so that shared borrows can follow their loan.
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
       $Gamma tack.r alpha_"&" <= beta
-        quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau_"&" ssubtype tau'$,
+        quad Gamma tack.r tau_"&" ssubtype tau'$,
       $#jshared_type($Gamma$, $Omega$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
         $#tmutl($beta$, $tau'$)$)$,
@@ -674,8 +531,7 @@ rather than through conversion, so that shared borrows can follow their loan.
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
       $Gamma tack.r alpha_"&" <= beta
-        quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau_"&" ssubtype tau'$,
+        quad Gamma tack.r tau_"&" ssubtype tau'$,
       $#jshared_type($Gamma$, $Omega$,
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
         $#tmutl($beta$, $tau'$)$)$,
@@ -759,8 +615,7 @@ rather than through conversion, so that shared borrows can follow their loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jshared_type($(Gamma without {alpha}) union {#ldead($alpha$)}$,
-        $Omega$, $v$, $tau'$)$,
+      $#jshared_type($Gamma$, $Omega$, $v$, $tau'$)$,
       $#jshared_type($Gamma$, $Omega$, $v$, $#tmutl($alpha$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -916,10 +771,10 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-MutableLoan],
       $Gamma tack.r alpha <= beta
-        quad Gamma."kill"(alpha_"&") tack.r
+        quad Gamma tack.r
           tau_"&" ⊑^"&" tau'_"&"$,
-      $Gamma."kill"(beta) tack.r tau'_"&" <= tau'_f
-        quad Gamma."kill"(beta) tack.r tau_f <= tau'_f$,
+      $Gamma tack.r tau'_"&" <= tau'_f
+        quad Gamma tack.r tau_f <= tau'_f$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$,
         $#avml($ell$, $alpha_"&"$, $beta$, $tau'_"&"$, $tau'_f$)$)$,
@@ -927,15 +782,15 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
       $Gamma tack.r alpha <= beta
-        quad Gamma."kill"(alpha_"&") tack.r
+        quad Gamma tack.r
           tau_"&" ⊑^"&" tau'_"&"$,
-      $Gamma."kill"(beta) tack.r tau'_"&" <= tau'_f
-        quad Gamma."kill"(beta) tack.r
+      $Gamma tack.r tau'_"&" <= tau'_f
+        quad Gamma tack.r
           tau'_"&" ssubtype tau'_f$,
-      $Gamma."kill"(beta) tack.r tau_f <= tau'_f
+      $Gamma tack.r tau_f <= tau'_f
         quad #jsubv(
-          $Gamma."kill"(beta)$, $Omega$, $Lambda$, $v$, $v'$)$,
-      $#jtypev($Gamma."kill"(beta)$, $Omega$, $v'$, $tau'_f$)$,
+          $Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
+      $#jtypev($Gamma$, $Omega$, $v'$, $tau'_f$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$,
         $#avvml($alpha_"&"$, $beta$, $v'$, $tau'_"&"$, $tau'_f$)$)$,
@@ -965,7 +820,7 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       name: [Subtype-Bot],
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
       $#jtobc($v'$, $tau'$)
-        quad #jpartialforget($Gamma$, $emptyset$, $tau'$)
+        quad #jforget($Gamma$, $emptyset$, $tau'$)
         quad #jforgetv($Gamma$, $Omega$, $emptyset$, $v'$)
         quad #jcompat($tau'$, $tau$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$,
@@ -992,7 +847,7 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
       $jcompat(tau, tau_#kw("b"))$,
       $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $w$)
         quad #jtobc($w$, $tau_w$)$,
-      $#jpartialforget($Gamma$, $emptyset$, $tau_w$)
+      $#jforget($Gamma$, $emptyset$, $tau_w$)
         quad #jforgetv($Gamma$, $Omega$, $emptyset$, $w$)
         quad #jcompat($tau_w$, $tau_#kw("b")$)$,
       $#jsubv($Gamma$, $Omega$, $Lambda$,
@@ -1011,9 +866,11 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
     ) $,*/
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $#jsubv(
-        $Gamma."kill"(alpha)$, $Omega$, $Lambda$, $v$, $v'$)$,
       $Gamma tack.r alpha_"&" <= alpha$,
+      $#jsubv($Gamma$, $Omega$, $Lambda$, $v$, $v'$)$,
+      $#jtobc($v'$, $tau'_"&"$)
+        quad #jeqssubtype($Gamma$, $tau'_"&"$, $tau_"&"$)$,
+      $#jshared_type($Gamma$, $Omega$, $v'$, $tau_"&"$)$,
       $Gamma."kill"(alpha) tack.r tau_"&" <= tau_f
         quad Gamma."kill"(alpha) tack.r
           tau_"&" ssubtype tau_f$,
@@ -1049,10 +906,9 @@ The subtyping relation between #llbca values is parameterized by a lifetime cont
 subtyping. Together with the matching loan invariant
 $tau_p <= tau_"&" <= tau_f$, its promise premise ensures
 $tau'_p <= tau_"&" <= tau_f$. Ordinary BC subtyping recursively constrains
-nested promise types, unlike compatibility or partial subtyping's
-mutable-borrow compatibility premise. The separate
-`PartialMutBorrowLinked` component of `PartialHasType` continues to establish
-that nested concrete mutable borrows have matching loans.
+nested promise types. The separate
+`PartialMutBorrowLinked` predicate is retained where ending invariants need to
+record that nested concrete mutable borrows have matching loans.
 
 The mutable-loan rules likewise use ordinary BC subtyping for future-type
 evolution. Canonical `Subtype` is an operational retargeting relation, so its
@@ -1091,22 +947,22 @@ while some others compare an #llbca value and a BC type: one has to be careful.]
       name: [Forgettable-MutableBorrow],
       $#jread($Omega$, $pi_l$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)$,
-      $#kw("PartialHasType") (
-        Gamma."kill"(beta)."kill"(alpha), Omega, v_c, tau_f)$,
+      $#kw("PartialSubtypeVT") (
+        Gamma."kill"(alpha), Omega, v_c, tau_f)$,
       $#jforgetv($Gamma$, $Omega$, $beta$, $v_c$)$,
       $#jforgetv($Gamma$, $Omega$, $alpha^?$,
         $#avmb($ell$, $beta$, $tau_p$, $v_c$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#jpartialforget($Gamma$, $alpha^?$,
+      $#jforget($Gamma$, $alpha^?$,
         $#tmutl($alpha$, $tau_f$)$)$,
       $#jforgetv($Gamma$, $Omega$, $alpha^?$,
         $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan-Outer],
-      $#jpartialforget($Gamma$, $emptyset$,
+      $#jforget($Gamma$, $emptyset$,
           $#tmutl($alpha$, $tau_f$)$)
         quad #jforgetv($Gamma$, $Omega$, $emptyset$, $v$)$,
       $#jforgetv($Gamma$, $Omega$, $emptyset$,
@@ -1114,17 +970,17 @@ while some others compare an #llbca value and a BC type: one has to be careful.]
     ) $,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan-Inner],
-      $#jpartialforget($Gamma$, $beta$,
+      $#jforget($Gamma$, $beta$,
           $#tmutl($alpha$, $tau_f$)$)
         quad #jforgetv(
-          $Gamma."kill"(alpha)$, $Omega$, $beta$, $v$)$,
+          $Gamma$, $Omega$, $beta$, $v$)$,
       $#jforgetv($Gamma$, $Omega$, $beta$,
         $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-SharedLoan],
       $#jtobc($v$, $tau_v$)
-        quad #jpartialforget($Gamma$, $alpha^?$,
+        quad #jforget($Gamma$, $alpha^?$,
           $#tshrl($alpha$, $tau_v$)$)
         quad #jforgetv($Gamma$, $Omega$, $alpha^?$, $v$)$,
       $#jforgetv($Gamma$, $Omega$, $alpha^?$,
@@ -1162,10 +1018,10 @@ loan identifier: the full loan contract is maintained by `EnvWf`, while this
 rule needs only to ensure that the promise-erasing cast concerns a concrete
 matched borrow.
 
-In `Forgettable-MutableBorrow`, the lifetime context kills the borrow and loan
-lifetimes hypothetically, but the environment is unchanged. The subtyping
-judgement uses the environment only for structural loan lookup; it does not
-assume that every value in that intermediate environment is all-live.
+In `Forgettable-MutableBorrow`, partial subtyping of the current value to the
+matching loan's future type is checked after killing only the loan's current
+lifetime. This derived value-to-type judgement converts the current #llbca
+value to BC and therefore does not inspect the environment.
 
 #info[
 The relation satisfies the following generalized transitivity property:

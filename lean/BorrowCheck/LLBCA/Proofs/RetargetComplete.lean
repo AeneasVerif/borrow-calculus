@@ -128,7 +128,7 @@ private theorem Forgettable.of_none
           (ih _ (by simp at hsize ⊢; omega) h₁ rfl track)
     | mutLoan hv hforget =>
         exact .mutLoan hv
-          (BC.PartialForgettable.of_none (track := track) hforget)
+          (BC.Forgettable.of_none (α := track) hforget)
     | mutBorrow hv hloan hty hinner =>
         exact .mutBorrow hv hloan hty hinner
     | @virtualMutLoanOuter _ _ _ v_inner α_s α τ_s τ_f
@@ -139,14 +139,13 @@ private theorem Forgettable.of_none
             exact .virtualMutLoanOuter rfl hforget hinner
         | some β =>
             exact .virtualMutLoanInner rfl
-              (BC.PartialForgettable.of_none hforget)
+              (BC.Forgettable.of_none hforget)
               (ih _ (by simp at hsize ⊢; omega)
-                (hinner.mono (BC.Ctx.Le.kill_self Γ α))
-                rfl (some β))
+                hinner rfl (some β))
     | shrLoan hv hto hforget hinner =>
         subst hv
         exact .shrLoan rfl hto
-          (BC.PartialForgettable.of_none (track := track) hforget)
+          (BC.Forgettable.of_none (α := track) hforget)
           (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
     | shrBorrow hv => exact .shrBorrow hv
     | box hv hinner =>
@@ -165,11 +164,13 @@ private theorem Env.WellFormed.reachableForgettable
     {track : Option Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
     (hvml : v.VmlTyped Γ Ω)
-    (hto : ToBC v τ) (hpartial : BC.PartialForgettable Γ track τ) :
+    (hto : ToBC v τ) (hpartial : BC.Forgettable Γ track τ) :
     Forgettable Γ Ω track v := by
-  -- TEMPORARY BLOCKER: the VML-inner case requires recursively establishing
-  -- forgettability in `Γ.kill α`; the current helper fixes `Γ` and carries
-  -- only outer-context reachability/well-formedness.
+  /- TEMPORARY BLOCKER: the mutable-borrow case must construct
+     `PartialSubtypeVT (Γ.kill α) Ω v_c τ_f`. The available BC forgettability
+     premise and `relatedMutb` contract provide ordinary `BC.Subtype` chains,
+     but ordinary subtyping does not generally imply `BC.PartialSubtype`
+     because their mutable-loan-right recursive contexts intentionally differ. -/
   sorry
 /-
   cases hpartial with
@@ -211,9 +212,9 @@ private theorem Env.WellFormed.reachableForgettable
         ⟨Set.Subset.rfl, fun δ hdead =>
           ((BC.LftDead.mem hdead).kill_mono β).kill_mono α⟩
       have hfuture :
-          BC.PartialSubtype ((Γ.kill β).kill α) v_c.toBC τ_f := by
+          BC.Subtype ((Γ.kill β).kill α) v_c.toBC τ_f := by
         rw [hto_c.toBC_eq]
-        exact BC.PartialSubtype.trans
+        exact BC.Subtype.trans
           (hcur.mono hctx)
           ((BC.Subtype.trans hrel.1 hrel.2.1).toPartial.mono hctxΓ)
       have hlinked :
@@ -342,7 +343,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       obtain ⟨_, _, hveq, _⟩ := toBC_shrLoan_inv hto
       subst hveq
       exact absurd hal.1 (lftDead_not_live hΓ hdead)
-  | @mutLoanRight _ _ _ α τ τ' hv ht hinner =>
+  | @mutLoanRight _ _ _ α τ τ' hv ht hinner hforget =>
       subst hv; subst ht
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
           hlink_t, hvml_t, hmut_t⟩ :=
@@ -350,11 +351,22 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
           (by simp_all [BC.Value.mutLoan.sizeOf_spec]; omega)
           hwf hread hto hal hwt hlink hvml hmut hborrow
           hvalid hal'.2
+      have hborrow_t : target.MutBorrowLinked Γ Ω :=
+        hsub_t.mutBorrowLinked hborrow
+      have hshared_t : target.SharedBorrowLinked Γ Ω :=
+        hsub_t.sharedBorrowLinked hshared
+      have hsharedVT : SharedSubtypeVT Γ Ω target τ' := by
+        rw [← hto_t.toBC_eq]
+        exact target.sharedSubtypeVT_toBC
+          hlink_t hmut_t hborrow_t hshared_t
+      have hforget' : Forgettable Γ Ω (some α) v :=
+        hwf.reachableForgettable hread hvml hto hforget
       exact (Value.RetargetResult.mutLoanRight
         { target := target, sub := hsub_t, toBC := hto_t,
           allLive := hal_t, wellTyped := hwt_t,
           vmlLinked := hlink_t, vmlTyped := hvml_t,
           mutLoanLinked := hmut_t }
+        hsharedVT hforget'
         hal'.1 hal'.2).toRetargets
   | @shrBorrow _ _ _ α β τ τ' hv ht hle hinner =>
       subst hv; subst ht
@@ -680,15 +692,20 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       obtain ⟨_, _, hveq, _⟩ := toBC_shrLoan_inv hto
       subst hveq
       exact absurd hal.1 (lftDead_not_live hΓ hdead)
-  | @mutLoanRight _ _ _ α τ τ' hv ht hinner =>
+  | @mutLoanRight _ _ _ α τ τ' hv ht hinner hforget =>
       subst hv; subst ht
       have hty : HasType Γ Ω v τ' :=
         hwf.reachableHasType_trans hread
           (.intro (.refl rfl) hto) hinner
+      have hsharedVT : SharedSubtypeVT Γ Ω v τ' := by
+        rw [← hto.toBC_eq]
+        exact v.sharedSubtypeVT_toBC hlink hmut hborrow hshared
+      have hforget' : Forgettable Γ Ω (some α) v :=
+        hwf.reachableForgettable hread hvml hto hforget
       exact ⟨.virtualMutLoan α α v τ' τ',
         Subtype.mutLoanRight rfl rfl (BC.LftLe.refl rfl)
-          (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
-          (Subtype.refl rfl) hty,
+          (Subtype.refl rfl) hto (.refl rfl) hsharedVT
+          (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl) hty hforget',
         ToBC.virtualMutLoan rfl rfl,
         ⟨hal', hal', hal⟩,
         WellTyped.virtualMutLoan rfl hwt,

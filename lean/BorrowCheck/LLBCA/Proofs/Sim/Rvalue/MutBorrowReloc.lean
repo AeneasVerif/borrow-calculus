@@ -228,39 +228,39 @@ theorem SharedSubtypeVT.relocMB_out {Γ : LftCtx} {Ω Ω' : Env}
   induction h with
   | lit hv hτ hty => exact .lit hv hτ hty
   | pair hv hτ _ _ ih₁ ih₂ =>
-      exact .pair hv hτ (ih₁ hlook_i hwr) (ih₂ hlook_i hwr)
+      exact .pair hv hτ ih₁ ih₂
   | mutBorrow hv hτ hEl hge hc _ ih =>
       obtain ⟨π_l, _, hEl'⟩ :=
         relocMB_out_simple hlook_i hReadv hwr
           ⟨by simp, by simp, by simp, by simp⟩ hEl
-      exact .mutBorrow hv hτ hEl' hge hc (ih hlook_i hwr)
+      exact .mutBorrow hv hτ hEl' hge hc ih
   | shrBorrow hv hτ hEl hpe _ hle ih =>
       obtain ⟨π_l, hrel_l, hEl'⟩ :=
         relocMB_out_simple hlook_i hReadv hwr
           ⟨by simp, by simp, by simp, by simp⟩ hEl
       obtain ⟨π', hrel', hpe'⟩ :=
         hpe.relocMB_out hlook_i hReadv hwr hrel_l
-      exact .shrBorrow hv hτ hEl' hpe' (ih hlook_i hwr) hle
+      exact .shrBorrow hv hτ hEl' hpe' ih hle
   | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
   | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
   | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hlook_i hwr)
+      exact .virtualMutLoanSkip hv ih
   | virtualMutLoanDeadLeft hv hd hs =>
       exact .virtualMutLoanDeadLeft hv hd hs
-  | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle (ih hlook_i hwr)
-  | box hv hτ _ ih => exact .box hv hτ (ih hlook_i hwr)
+  | shrLoan hv hτ hle _ ih => exact .shrLoan hv hτ hle ih
+  | box hv hτ _ ih => exact .box hv hτ ih
   | botBot hv hτ hc => exact .botBot hv hτ hc
-  | botEnter hv _ ih => exact .botEnter hv (ih hlook_i hwr)
-  | bot hτ _ hc ih => exact .bot hτ (ih hlook_i hwr) hc
+  | botEnter hv _ ih => exact .botEnter hv ih
+  | bot hτ _ hc ih => exact .bot hτ ih hc
   | mutBorrowDeadRight hτ _ hd hc ih =>
-      exact .mutBorrowDeadRight hτ (ih hlook_i hwr) hd hc
+      exact .mutBorrowDeadRight hτ ih hd hc
   | shrBorrowDeadRight hτ _ hd hc ih =>
-      exact .shrBorrowDeadRight hτ (ih hlook_i hwr) hd hc
+      exact .shrBorrowDeadRight hτ ih hd hc
   | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
-  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook_i hwr)
-  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook_i hwr)
+  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv ih
+  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ ih
   | shrLoanDeadRight hτ hd _ ih =>
-      exact .shrLoanDeadRight hτ hd (ih hlook_i hwr)
+      exact .shrLoanDeadRight hτ hd ih
 
 /-- A mutable-borrow witness relocates out, header preserved; ancestors on the move path have
     their current value rewritten but keep their BC current-type shape. -/

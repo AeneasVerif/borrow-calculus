@@ -552,6 +552,8 @@ theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
       simp only [Env.loanSet, Env.loans, Env.consAnon, List.flatMap_cons,
         List.mem_toFinset, List.mem_append]
       tauto
+    · intro Γ v τ h
+      exact h.swap_heads
   refine {
     lftWf := hwf.lftWf
     bindingsWt := ?_
@@ -634,6 +636,8 @@ theorem Env.VmlTyped.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
       simp only [Env.loanSet, Env.loans, Env.consAnon, List.flatMap_cons,
         List.mem_toFinset, List.mem_append]
       tauto
+    · intro Γ v τ h
+      exact h.swap_heads
   intro π α_s α v τ_s τ_f hread
   obtain ⟨σ, _, hread'⟩ := envRead_swap_heads hread
   exact (hvml hread').mapEnv hmap
@@ -1101,56 +1105,6 @@ theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
       congr
       rw [hP, hP', hQ]
 
-theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env} {v w w' : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v)
-    (hwrite : Write w Pi (.bot none τ_v) w')
-    {σ ρ ρ' : BC.Path} {u u' : Value} {P : BC.Projs} {k : Capa}
-    (hrel : Relocated i Pi σ ρ)
-    (h : PlaceEval Γ (Env.consAnon v (Ω.update i w')) ρ u P k u' ρ') :
-    ∃ σ', Relocated i Pi σ' ρ' ∧ PlaceEval Γ Ω σ u P k u' σ' := by
-  induction h generalizing σ with
-  | base hP hu =>
-      exact ⟨σ, hrel, PlaceEval.base hP hu⟩
-  | derefBox hu hP _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨σ', hrel', PlaceEval.derefBox hu hP hpe⟩
-  | derefMutBorrow hu hP hallow _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
-      refine ⟨σ', hrel', PlaceEval.derefMutBorrow hu hP ?_ hpe⟩
-      rcases hallow with hallow | hallow | hallow
-      · exact Or.inl hallow
-      · exact Or.inr (Or.inl hallow)
-      · exact Or.inr (Or.inr hallow)
-  | derefMutBorrowDerefCapa hu hP hk hloan hle _ ih =>
-      obtain ⟨σ_l, _, hloan'⟩ :=
-        reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .deref)
-      exact ⟨σ', hrel',
-        PlaceEval.derefMutBorrowDerefCapa hu hP hk hloan' hle hpe⟩
-  | derefShrBorrow hu hloan hPk hallow _ ih =>
-      obtain ⟨σ_l, hrel_l, hloan'⟩ :=
-        reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨σ', hrel', hpe⟩ := ih hrel_l
-      exact ⟨σ', hrel', PlaceEval.derefShrBorrow hu hloan' hPk hallow hpe⟩
-  | enterSharedLoan hu hk _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
-      exact ⟨σ', hrel', PlaceEval.enterSharedLoan hu hk hpe⟩
-  | enterVirtualMutLoan hu hallow _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .loan)
-      exact ⟨σ', hrel', PlaceEval.enterVirtualMutLoan hu hallow hpe⟩
-  | enterVirtualBottom hu _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .bot)
-      exact ⟨σ', hrel', PlaceEval.enterVirtualBottom hu hpe⟩
-  | fieldFst hu hP _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .fst)
-      exact ⟨σ', hrel', PlaceEval.fieldFst hu hP hpe⟩
-  | fieldSnd hu hP _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ := ih (hrel.append .snd)
-      exact ⟨σ', hrel', PlaceEval.fieldSnd hu hP hpe⟩
-
 theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
     {σ σ' ρ ρ' : BC.Path}
@@ -1375,57 +1329,6 @@ theorem MutRead.write_new {w old new out : Value} {P : BC.PathElems}
           subst eP
           exact MutRead.fieldSnd hout hP (ih hw₂)
       | _ => simp_all
-
-theorem SharedSubtypeVT.reloc_in_restore {Γ : LftCtx} {Ω : Env}
-    {w w' v x : Value} {i : Nat} {Pi : BC.PathElems}
-    {τ τ_h : BC.Value}
-    (hlook : Ω.lookup i = some w)
-    (hread_v : MutRead w Pi v)
-    (hwrite : Write w Pi (.bot none τ_h) w')
-    (h : SharedSubtypeVT Γ (Env.consAnon v (Ω.update i w')) x τ) :
-    SharedSubtypeVT Γ Ω x τ := by
-  generalize hΩ' : Env.consAnon v (Ω.update i w') = Ω' at h
-  induction h generalizing Ω with
-  | lit hv hτ hty => exact .lit hv hτ hty
-  | pair hv hτ _ _ ih₁ ih₂ =>
-      exact .pair hv hτ
-        (ih₁ hlook hΩ') (ih₂ hlook hΩ')
-  | mutBorrow hv hτ hEl hge hc _ ih =>
-      rw [← hΩ'] at hEl
-      obtain ⟨_, _, hEl'⟩ :=
-        reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hEl
-      exact .mutBorrow hv hτ hEl' hge hc (ih hlook hΩ')
-  | shrBorrow hv hτ hEl hpe _ hle ih =>
-      rw [← hΩ'] at hEl hpe
-      obtain ⟨π_l, hrel_l, hEl'⟩ :=
-        reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hEl
-      obtain ⟨π', hrel', hpe'⟩ :=
-        hpe.reloc_in hlook hread_v hwrite hrel_l
-      exact .shrBorrow hv hτ hEl' hpe'
-        (ih hlook hΩ') hle
-  | mutLoan hv hτ hle hs => exact .mutLoan hv hτ hle hs
-  | virtualMutLoan hv hτ hle hs => exact .virtualMutLoan hv hτ hle hs
-  | virtualMutLoanSkip hv _ ih =>
-      exact .virtualMutLoanSkip hv (ih hlook hΩ')
-  | virtualMutLoanDeadLeft hv hd hs =>
-      exact .virtualMutLoanDeadLeft hv hd hs
-  | shrLoan hv hτ hle _ ih =>
-      exact .shrLoan hv hτ hle (ih hlook hΩ')
-  | box hv hτ _ ih => exact .box hv hτ (ih hlook hΩ')
-  | botBot hv hτ hc => exact .botBot hv hτ hc
-  | botEnter hv _ ih => exact .botEnter hv (ih hlook hΩ')
-  | bot hτ _ hc ih => exact .bot hτ (ih hlook hΩ') hc
-  | mutBorrowDeadRight hτ _ hd hc ih =>
-      exact .mutBorrowDeadRight hτ (ih hlook hΩ') hd hc
-  | shrBorrowDeadRight hτ _ hd hc ih =>
-      exact .shrBorrowDeadRight hτ (ih hlook hΩ') hd hc
-  | mutLoanDeadLeft hv hd hs => exact .mutLoanDeadLeft hv hd hs
-  | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hlook hΩ')
-  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hlook hΩ')
-  | shrLoanDeadRight hτ hd _ ih =>
-      exact .shrLoanDeadRight hτ hd (ih hlook hΩ')
 
 theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     {i : Nat} {Pi : BC.PathElems} {τ_v τ_h : BC.Value}
@@ -1729,6 +1632,8 @@ theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     · ext ℓ
       simp only [Env.loanSet, Env.loans, Env.consAnon, Env.pushAnon,
         List.flatMap_cons, List.mem_toFinset, List.mem_append]
+    · intro Γ w σ h
+      exact h.consAnon_to_pushAnon
   refine {
     lftWf := hwf.lftWf
     bindingsWt := ?_
