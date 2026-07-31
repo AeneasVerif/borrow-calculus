@@ -30,8 +30,8 @@ We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
     ) $,
     $ #nrule(
       name: [Copyable-Loan],
-      $forall i. quad #pcopyable($tau$)$,
-      $#pcopyable($#tshrl($alpha$, $tau$)$)$,
+      $#pcopyable($tau$)$,
+      $#pcopyable($#tshrl($alpha^?$, $tau$)$)$,
     ) $,
   ),
   caption: [Copyable types],
@@ -57,12 +57,12 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     $ #nrule(
       name: [Copy-Tuple],
       $forall i. quad #jcopy($tau_i$, $tau'_i$)$,
-      $#jcopy($(#ov($tau_i$))$, $(#ov($tau'_i'$))$)$,
+      $#jcopy($(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedLoan],
       $#jcopy($tau$, $tau'$)$,
-      $#jcopy($#tshrl[$alpha$][$tau$]$, $tau'$)$,
+      $#jcopy($#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
     ) $,
   ),
   caption: [Copy rules],
@@ -74,17 +74,19 @@ A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear beh
 
 A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
+Shared borrows with the empty lifetime are not copyable.
+
 *Definition ($#box[#raw("is_loan")]$):*
 $
-&#pisloan($#tmutl($alpha$, $tau$)$) = #kw("true") \
-&#pisloan($#tshrl($alpha$, $tau$)$) = #kw("true") \
+&#pisloan($#tmutl($alpha^?$, $tau$)$) = #kw("true") \
+&#pisloan($#tshrl($alpha^?$, $tau$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
 $
 
 *Definition ($#box[#raw("is_borrow")]$):*
 $
-&#pisborrow($#stmutb($alpha$, $tau$)$) = #kw("true") \
-&#pisborrow($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#pisborrow($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
+&#pisborrow($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
 &#pisborrow($\_$) = #kw("false")
 $
 
@@ -97,26 +99,28 @@ $
 *Definition (moveable):*
 $
 &#pmoveable($tau_"lit"$) = #kw("true") \
-&#pmoveable($#stmutb($alpha$, $tau$)$) = #kw("true") \
-&#pmoveable($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#pmoveable($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
+&#pmoveable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
 &#pmoveable($#tbox($tau$)$) = #kw("true") \
 &#pmoveable($#tbot($tau$)$) = #kw("true") \
 &#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
-&#pmoveable($#tmutl($alpha$, $tau$)$) = #kw("false") \
-&#pmoveable($#tshrl($alpha$, $tau$)$) = #kw("false")
+&#pmoveable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
+&#pmoveable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
 
 *Definition (assignable):*
 $
 &#passignable($tau_"lit"$) = #kw("true") \
-&#passignable($#stmutb($alpha$, $tau$)$) = #kw("true") \
-&#passignable($#stshrb($alpha$, $tau$)$) = #kw("true") \
+&#passignable($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
+&#passignable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
 &#passignable($#tbot($tau$)$) = #kw("true") \
 &#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
-&#passignable($#tmutl($alpha$, $tau$)$) = #kw("false") \
-&#passignable($#tshrl($alpha$, $tau$)$) = #kw("false")
+&#passignable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
+&#passignable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
+
+#todo[I don't think we need the assignable judgement anymore.]
 
 === Operand evaluation rules
 

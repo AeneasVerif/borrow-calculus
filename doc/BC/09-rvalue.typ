@@ -73,9 +73,9 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
     $ #nrule(
       name: [Rv-SharedBorrow-Loaned],
       $(#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-          $tshrl(alpha, tau_l)$, $pi$))
+          $#tshrl($alpha$, $tau_l$)$, $pi$))
         or (#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-          $tshrb(alpha, tau_l)$, $pi$))$,
+          $#tshrb($alpha$, $tau_l$)$, $pi$))$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
       $Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,

@@ -20,7 +20,10 @@ $
 In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
 They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
-We define two judgements for reading and writing at an environment path $pi$.
+We define two judgements for reading and writing at an environment path $pi$.  These are
+structural operations on already resolved paths: they may traverse a borrow with the empty
+lifetime, but do not that the corresponding place is valid. The place-evaluation rules
+separately require a non-empty borrow lifetime before producing a dereference path.
 
 *Reading:* $#jread($Omega$, $pi$, $tau$)$ reads the type at path $pi$ in environment $Omega$.
 Note that when $pi$ has an empty projection sequence (i.e., it is a variable), the way we write this notation may overload the variable lookup - this is fine as they semantically coincide.
@@ -56,22 +59,22 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Read-MutableBorrow],
       $#jreadty($tau_c$, $Pi$, $tau'$)$,
-      $#jreadty($(#tmutb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$)$,
+      $#jreadty($(#tmutb[$alpha^?$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-MutableLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tmutl[$alpha$][$tau$])$, $#ploan :: Pi$, $tau'$)$,
+      $#jreadty($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedBorrow],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($(#tshrb[$alpha$][$tau$])$, $* :: Pi$, $tau'$)$,
+      $#jreadty($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
-      $#jreadty($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+      $#jreadty($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -113,22 +116,22 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Write-MutableBorrow],
       $#jwritety($tau_c$, $Pi$, $tau_n$, $tau'_c$)$,
-      $#jwritety($(#tmutb[$alpha$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau_n$, $#tmutb[$alpha$][$tau_p$][$tau'_c$]$)$,
+      $#jwritety($(#tmutb[$alpha^?$][$tau_p$][$tau_c$])$, $* :: Pi$, $tau_n$, $#tmutb[$alpha^?$][$tau_p$][$tau'_c$]$)$,
     ) $,
     $ #nrule(
       name: [Write-MutableLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwritety($(#tmutl[$alpha$][$tau$])$, $#ploan :: Pi$, $tau_n$, $#tmutl[$alpha$][$tau'$]$)$,
+      $#jwritety($(#tmutl[$alpha^?$][$tau$])$, $#ploan :: Pi$, $tau_n$, $#tmutl[$alpha^?$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedBorrow],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwritety($(#tshrb[$alpha$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha$][$tau'$]$)$,
+      $#jwritety($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha^?$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwritety($#tshrl[$alpha$][$tau$]$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha$][$tau'$]$)$,
+      $#jwritety($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha^?$][$tau'$]$)$,
     ) $,
     $ #nrule(
       name: [Write-FieldTuple],

@@ -61,12 +61,12 @@ end(x);
     $ #nrule(
       name: [Compat-MutableBorrow],
       $jcompat(tau_2, tau'_2)$,
-      $jcompat(#tmutb($alpha$, $tau_1$, $tau_2$), #tmutb($beta$, $tau'_1$, $tau'_2$))$,
+      $jcompat(#tmutb($alpha^?$, $tau_1$, $tau_2$), #tmutb($beta^?$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
       name: [Compat-SharedBorrow],
       $jcompat(tau, tau')$,
-      $jcompat(#tshrb($alpha$, $tau$), #tshrb($beta$, $tau'$))$,
+      $jcompat(#tshrb($alpha^?$, $tau$), #tshrb($beta^?$, $tau'$))$,
     ) $,
     $ #nrule(
       name: [Compat-Box],
@@ -81,12 +81,12 @@ end(x);
     $ #nrule(
       name: [Compat-MutableLoan],
       $jcompat(tau, tau')$,
-      $jcompat(#tmutl($alpha$, $tau$), tau')$,
+      $jcompat(#tmutl($alpha^?$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-SharedLoan],
       $jcompat(tau, tau')$,
-      $jcompat(#tshrl($alpha$, $tau$), tau')$,
+      $jcompat(#tshrl($alpha^?$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-Bot],

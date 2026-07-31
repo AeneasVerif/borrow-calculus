@@ -7,20 +7,21 @@ $
     & #tbool | #tu32 | #ti32 | ... && "literal types" \
     & a, b, ... && "type variables" \
     & (#ov($tau$)) && "tuple (or unit)" \
-    & #tmutb($alpha$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
-    & #tshrb($alpha$, $tau$) && "shared borrow" \
+    & #tmutb($alpha^?$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
+    & #tshrb($alpha^?$, $tau$) && "shared borrow" \
     & #tresb_old($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($#ov($tau$)$) && "ADT constructor" \
-    & #tmutl($alpha$, $tau$) && "mutable loan" \
-    & #tshrl($alpha$, $tau$) && "shared loan" \
+    & #tmutl($alpha^?$, $tau$) && "mutable loan" \
+    & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tshrresl($alpha$, $tau$) && "uniquely identified shared loan (for reserved borrows)" \
     & #tbot($tau$) && "bottom (invalid) value" \
 $
 where:
 $
   alpha, beta "lifetimes" \
+  alpha^?, beta^? ::= alpha | emptyset "optional lifetimes" \
   #lerased "erased lifetime" \
   #lstatic "static lifetime"
 $
@@ -33,9 +34,11 @@ $
 
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 The types specific to our system:
-- #tmutb($alpha$, $tau_"promised"$, $tau_"actual"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"actual"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
-- #tmutl($alpha$, $tau$): mutable loan. The place is mutably loaned for lifetime $alpha$ and we get access to a value of type $tau$ upon ending the loan.
-- #tshrl($alpha$, $tau$): shared loan for lifetime $alpha$. We retrieve full access to a value of type $tau$ upon ending the loan.
+- #tmutb($alpha^?$, $tau_"promised"$, $tau_"current"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"current"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
+  The lifetime is optional; ending the borrow sets it to $emptyset$.
+- #tshrb($alpha^?$, $tau$): shared borrow. Its lifetime is optional; $emptyset$ denotes an ended borrow.
+- #tmutl($alpha^?$, $tau$): mutable loan. The place is mutably loaned for the optional lifetime $alpha^?$; ending the loan sets this lifetime to $emptyset$.
+- #tshrl($alpha^?$, $tau$): shared loan for the optional lifetime $alpha^?$; ending the loan sets this lifetime to $emptyset$.
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
 - #tcons($#ov($tau$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] to properly handle projections.
 
@@ -131,4 +134,3 @@ $
 $
 
 From now onwards, we implicitly assume a crate $cal(C)$.
-

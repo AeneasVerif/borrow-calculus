@@ -59,7 +59,7 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, $#tshrl[$rho$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
+      $#jplacetyg($Gamma$, $#tshrl[$rho^?$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],

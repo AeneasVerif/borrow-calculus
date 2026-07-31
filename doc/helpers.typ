@@ -134,7 +134,7 @@
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
 
 /// Dead lifetime: α†
-#let ldead(lifetime) = $#lifetime^dagger$
+#let ldead(lifetime) = $#kw("dead") (#lifetime)$
 
 /// Static lifetime
 #let lstatic = `'static`

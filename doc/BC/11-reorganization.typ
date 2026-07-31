@@ -17,10 +17,12 @@ To define what it means to end a set of lifetimes, we need several auxiliary def
 
 *Definition ($#box[#raw("is_borrow_for")]$):* $#pisborrowfor($Alpha$, $tau$)$ holds when $tau$ is a borrow whose lifetime belongs to the set $Alpha$:
 $
-&#pisborrowfor($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) = alpha in Alpha \
-&#pisborrowfor($Alpha$, $#tshrb($alpha$, $tau$)$) = alpha in Alpha \
+&#pisborrowfor($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = alpha^? in Alpha \
+&#pisborrowfor($Alpha$, $#tshrb($alpha^?$, $tau$)$) = alpha^? in Alpha \
 &#pisborrowfor($Alpha$, $\_$) = #kw("false")
 $
+Here $alpha^? in Alpha$ means that $alpha^?$ is non-empty and its lifetime
+belongs to $Alpha$.
 
 
 *Definition ($#box[#raw("is_endable_lft_group")]$):* $#pisendlftgroup($Gamma$, $Alpha$)$ states that $Alpha$ is a self-contained group of lifetimes that can be ended together: all lifetimes are live, none of them is frozen, no live lifetime outside of $Alpha$ is outlived by a lifetime of $Alpha$.
@@ -33,10 +35,9 @@ $
 
 *Definition ($#box[#raw("end")]$ judgement):*
 The judgement $#jend($Alpha$, $tau$, $tau'$)$ ends all the lifetimes of
-$Alpha$ inside $tau$. Borrows whose lifetime is in $Alpha$ become $bot$; the
-bottom annotation may be any compatible type, because it carries layout
-information only. Loans whose lifetime is in $Alpha$ are replaced by their
-recursively ended inner type.
+$Alpha$ inside $tau$. For borrows and loans whose lifetime is in $Alpha$,
+we update the lifetime to the empty lifetime. Their payloads are recursively
+ended.
 
 #figure(
   grid(
@@ -61,51 +62,55 @@ recursively ended inner type.
     ) $,
     $ #nrule(
       name: [End-MutBorrow-Dead],
-      $alpha in Alpha
-        quad #jcompat($#tmutb($alpha$, $tau_p$, $tau_c$)$, $tau_b$)$,
-      $#jend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$,
-        $#tbot($tau_b$)$)$,
+      $alpha^? in Alpha
+        quad #jend($Alpha$, $tau_p$, $tau'_p$)
+        quad #jend($Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        $#tmutb($emptyset$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutBorrow-Live],
-      $alpha in.not Alpha
+      $alpha^? in.not Alpha
         quad #jend($Alpha$, $tau_p$, $tau'_p$)
         quad #jend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jend($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$,
-        $#tmutb($alpha$, $tau'_p$, $tau'_c$)$)$,
+      $#jend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        $#tmutb($alpha^?$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedBorrow-Dead],
-      $alpha in Alpha quad #jcompat($#tshrb($alpha$, $tau$)$, $tau_b$)$,
-      $#jend($Alpha$, $#tshrb($alpha$, $tau$)$, $#tbot($tau_b$)$)$,
+      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+        $#tshrb($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedBorrow-Live],
-      $alpha in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrb($alpha$, $tau$)$,
-        $#tshrb($alpha$, $tau'$)$)$,
+      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+        $#tshrb($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutLoan-Dead],
-      $alpha in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tmutl($alpha$, $tau$)$, $tau'$)$,
+      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+        $#tmutl($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutLoan-Live],
-      $alpha in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tmutl($alpha$, $tau$)$,
-        $#tmutl($alpha$, $tau'$)$)$,
+      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+        $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedLoan-Dead],
-      $alpha in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrl($alpha$, $tau$)$, $tau'$)$,
+      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+        $#tshrl($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedLoan-Live],
-      $alpha in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrl($alpha$, $tau$)$,
-        $#tshrl($alpha$, $tau'$)$)$,
+      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
+      $#jend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+        $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-Bottom],
@@ -116,7 +121,7 @@ recursively ended inner type.
   caption: [BC types: lifetime-ending rules],
 )
 
-The types into the bottom annotations are used only for the layout information:
+The types inside bottom annotations are used only for layout information, so
 we do not dive recursively into bottom to end lifetimes.
 
 We lift the judgement pointwise to environments:
@@ -132,12 +137,21 @@ itself; every other such borrow must have its current type a subtype of its prom
 after killing $Alpha$.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
-&forall pi thin alpha thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha$, $tau_p$, $tau_c$)$) arrow.r.double \
-&alpha in Alpha arrow.r.double \
-&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta$, $tau_s$)$)) \
-&or ((Gamma without Alpha) union #ldeadset($Alpha$)
-  tack.r tau_c <= tau_p)
+&forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
+&alpha^? in Alpha arrow.r.double \
+&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
+&or (#lkill($Gamma$, $Alpha$) tack.r tau_c <= tau_p)
 $
+
+#info[
+The ending judgement was carefully written so that it would preserve forgettability:
+$
+#pisendlftgroup($Gamma$, $Alpha$) arrow.r.double \
+#jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
+#jend($Alpha$, $tau$, $tau'$) arrow.r.double \
+#jforgetbc($#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
+$
+]
 
 The reorganization rules are:
 
@@ -162,8 +176,10 @@ The reorganization rules are:
       $#pisendlftgroup($Gamma$, $Alpha$)$,
       $#pallendable($Gamma$, $Alpha$, $Omega$)$,
       $#jend($Alpha$, $Omega$, $Omega'$)$,
+      $Gamma' = #lkill($Gamma$, $Alpha$)
+        without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
       $#jreorg($Gamma$, $Omega$,
-        $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega'$)$,
+        $Gamma'$, $Omega'$)$,
     ) $),
     $ #nrule(
       name: [Reorg-Subtype],
@@ -180,11 +196,6 @@ The reorganization rules are:
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
       $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
-    ) $,
-    $ #nrule(
-      name: [Reorg-ClearConstraint],
-      $Gamma tack.r #ldead($alpha$) quad c = (alpha <= beta) or c = (beta <= alpha)$,
-      $#jreorg($Gamma$, $Omega$, $Gamma without {c}$, $Omega$)$,
     ) $,
   ),
   caption: [Reorganization rules],
