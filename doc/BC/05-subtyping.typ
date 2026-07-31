@@ -132,7 +132,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $Gamma tack.r alpha <= beta quad (Gamma without {beta}) union {#ldead($beta$)} tack.r tau ssubtype tau'$,
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) ssubtype #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -181,7 +181,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $(Gamma without {alpha}) union {#ldead($alpha$)} tack.r tau ssubtype tau'$,
+      $Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r tau ssubtype #tmutl($alpha$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -250,9 +250,7 @@ p1 = &**p0;
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha <= beta
-        quad (Gamma without {beta}) union {#ldead($beta$)}
-          tack.r tau <= tau'$,
+      $Gamma tack.r alpha <= beta quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha$, $tau$) <= #tmutl($beta$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -414,9 +412,7 @@ Subtyping and forgettability are mutually recursive.
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan-Inner],
-      $#jforget(
-        $(Gamma without {beta}) union {#ldead($beta$)}$,
-        $alpha$, $tau$)$,
+      $#jforget($Gamma$, $alpha$, $tau$)$,
       $#jforget($Gamma$, $alpha$,
         $#tmutl($beta$, $tau$)$)$,
     ) $,

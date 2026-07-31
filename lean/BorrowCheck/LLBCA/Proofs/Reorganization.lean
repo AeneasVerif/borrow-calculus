@@ -319,7 +319,7 @@ private theorem Value.EndLifetimes.end_rel_right
         obtain ⟨τ'₀, rfl, hτ₀⟩ := h₀
         obtain ⟨τ'₁, rfl, hτ₁⟩ := h₁
         obtain ⟨⟨hf, hb⟩, hsf, hsb⟩ :=
-          ih (Γ := Γ.kill α) hτ₀ hτ₁
+          ih (Γ := Γ) hτ₀ hτ₁
         exact ⟨
           ⟨.mutLoan rfl rfl (.refl rfl) hf,
             .mutLoan rfl rfl (.refl rfl) hb⟩,
@@ -2555,7 +2555,8 @@ private theorem BC.Subtype.exists_endLifetimesAux
       subst he
       obtain ⟨τ', hτ⟩ := BC.Value.EndLifetimes.exists Alpha τ₀
       exact ⟨τ', τ', hτ, hτ, .refl rfl⟩
-  | @mutBorrow _ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hle hp hc =>
+  | mutBorrow he₀ he₁ hle hp hc =>
+      rename_i α β τ_p τ'_p τ_c τ'_c
       subst he₀; subst he₁
       let source := BC.Value.mutBorrow α τ_p τ_c
       let target := BC.Value.mutBorrow β τ'_p τ'_c
@@ -2609,7 +2610,8 @@ private theorem BC.Subtype.exists_endLifetimesAux
             by simp [BC.Value.EndLifetimes, hα, hp₀, hc₀],
             by simp [BC.Value.EndLifetimes, hβ, hp₁, hc₁],
             .mutBorrow rfl rfl hle hp' hc'⟩
-  | @shrBorrow _ _ _ α β τ τ' he₀ he₁ hle hinner =>
+  | shrBorrow he₀ he₁ hle hinner =>
+      rename_i α β τ τ'
       subst he₀; subst he₁
       let source := BC.Value.shrBorrow α τ
       let target := BC.Value.shrBorrow β τ'
@@ -2858,7 +2860,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
       subst he
       obtain ⟨τ', hτ⟩ := BC.Value.EndLifetimes.exists Alpha τ₀
       exact ⟨τ', τ', hτ, hτ, .refl rfl⟩
-  | @mutBorrow _ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hle hp hc =>
+  | @mutBorrow _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hle hp hc =>
       subst he₀; subst he₁
       let source := BC.Value.mutBorrow α τ_p τ_c
       let target := BC.Value.mutBorrow β τ'_p τ'_c
@@ -2911,7 +2913,7 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
             by simp [BC.Value.EndLifetimes, hα, hp₀, hc₀],
             by simp [BC.Value.EndLifetimes, hβ, hp₁, hc₁],
             .mutBorrow rfl rfl hle hp' hc'⟩
-  | @shrBorrow _ _ _ α β τ τ' he₀ he₁ hle hinner =>
+  | @shrBorrow _ _ α β τ τ' he₀ he₁ hle hinner =>
       subst he₀; subst he₁
       let source := BC.Value.shrBorrow α τ
       let target := BC.Value.shrBorrow β τ'
@@ -2952,19 +2954,18 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
             by simp [BC.Value.EndLifetimes, hα, hτ₀],
             by simp [BC.Value.EndLifetimes, hβ, hτ₁],
             .shrBorrow rfl rfl hle hinner'⟩
-  | @mutLoan _ _ _ α β τ τ' he₀ he₁ hle hinner =>
+  | mutLoan he₀ he₁ hle hinner =>
+      rename_i α β τ τ'
       subst he₀; subst he₁
-      have hdeadKill : ∀ δ ∈ Alpha, BC.LftDead (Γ.kill β) δ :=
-        fun δ hδ => (BC.Ctx.Le.kill_self Γ β).lftDead (hdead δ hδ)
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
-        BC.SharedSubtype.exists_endLifetimesAux hdeadKill
+        BC.SharedSubtype.exists_endLifetimesAux hdead
           (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · by_cases hβ : β ∈ Alpha
         · exact ⟨τ₀, τ₁,
             by simpa [BC.Value.EndLifetimes, hα] using hτ₀,
             by simpa [BC.Value.EndLifetimes, hβ] using hτ₁,
-            hinner'.mono (BC.Ctx.Le.kill_dead (hdead β hβ))⟩
+            hinner'⟩
         · exact ⟨τ₀, .mutLoan β τ₁,
             by simpa [BC.Value.EndLifetimes, hα] using hτ₀,
             by simp [BC.Value.EndLifetimes, hβ, hτ₁],
@@ -2975,13 +2976,13 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
           exact ⟨.mutLoan α τ₀, τ₁,
             by simp [BC.Value.EndLifetimes, hα, hτ₀],
             by simpa [BC.Value.EndLifetimes, hβ] using hτ₁,
-            .mutLoanDeadLeft rfl rfl hαdead
-              (hinner'.mono (BC.Ctx.Le.kill_dead (hdead β hβ)))⟩
+            .mutLoanDeadLeft rfl rfl hαdead hinner'⟩
         · exact ⟨.mutLoan α τ₀, .mutLoan β τ₁,
             by simp [BC.Value.EndLifetimes, hα, hτ₀],
             by simp [BC.Value.EndLifetimes, hβ, hτ₁],
             .mutLoan rfl rfl hle hinner'⟩
-  | @shrLoan _ _ _ α β τ τ' he₀ he₁ hle hinner =>
+  | shrLoan he₀ he₁ hle hinner =>
+      rename_i α β τ τ'
       subst he₀; subst he₁
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
         BC.SharedSubtype.exists_endLifetimesAux hdead
@@ -3062,15 +3063,13 @@ private theorem BC.SharedSubtype.exists_endLifetimesAux
   | mutLoanRight he₀ he₁ hinner =>
       rename_i α τ τ'
       subst he₀; subst he₁
-      have hdeadKill : ∀ δ ∈ Alpha, BC.LftDead (Γ.kill α) δ :=
-        fun δ hδ => (BC.Ctx.Le.kill_self Γ α).lftDead (hdead δ hδ)
       obtain ⟨τ₀, τ₁, hτ₀, hτ₁, hinner'⟩ :=
-        BC.SharedSubtype.exists_endLifetimesAux hdeadKill
+        BC.SharedSubtype.exists_endLifetimesAux hdead
           (fuel - 1) (by simp_all; omega) hinner
       by_cases hα : α ∈ Alpha
       · exact ⟨τ₀, τ₁, hτ₀,
           by simpa [BC.Value.EndLifetimes, hα] using hτ₁,
-          hinner'.mono (BC.Ctx.Le.kill_dead (hdead α hα))⟩
+          hinner'⟩
       · exact ⟨τ₀, .mutLoan α τ₁, hτ₀,
           by simp [BC.Value.EndLifetimes, hα, hτ₁],
           .mutLoanRight rfl rfl hinner'⟩

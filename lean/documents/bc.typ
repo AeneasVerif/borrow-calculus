@@ -143,7 +143,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jssubtype($(#lkill($Gamma$, $beta$))$, $tau$, $tau'$)$,
+      $#jlftle($Gamma$, $alpha$, $beta$) quad #jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $(#tmutl($alpha$, $tau$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -188,7 +188,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jssubtype($(#lkill($Gamma$, $alpha$))$, $tau$, $tau'$)$,
+      $#jssubtype($Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $tau$, $(#tmutl($alpha$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -226,7 +226,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #jsubtype($(#lkill($Gamma$, $beta$))$, $tau$, $tau'$)$,
+      $#jlftle($Gamma$, $alpha$, $beta$) quad #jsubtype($Gamma$, $tau$, $tau'$)$,
       $#jsubtype($Gamma$, $(#tmutl($alpha$, $tau$))$, $(#tmutl($beta$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -324,7 +324,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan-Inner],
-      $#jforget($(#lkill($Gamma$, $beta$))$, $alpha$, $tau$)$,
+      $#jforget($Gamma$, $alpha$, $tau$)$,
       $#jforget($Gamma$, $alpha$, $(#tmutl($beta$, $tau$))$)$,
     ) $,
     $ #nrule(

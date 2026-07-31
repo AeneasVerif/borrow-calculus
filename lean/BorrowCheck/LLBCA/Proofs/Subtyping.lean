@@ -761,8 +761,7 @@ theorem EqSharedSubtype.toSubtype {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | mutBorrow he0 he1 _ ih =>
       exact .mutBorrow he0 he1 (BC.LftLe.refl rfl) (.refl rfl) ih
   | mutLoan he0 he1 _ ih =>
-      exact .mutLoan he0 he1 (BC.LftLe.refl rfl)
-        (ih.mono (BC.Ctx.Le.kill_self Γ _))
+      exact .mutLoan he0 he1 (BC.LftLe.refl rfl) ih
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he0 he1 hle ih
   | shrLoanRight he0 he1 _ ih => exact .shrLoanRight he0 he1 ih
   | box he0 he1 _ ih => exact .box he0 he1 ih
@@ -780,8 +779,7 @@ theorem EqSharedSubtype.toSharedSubtypeRev {Γ : LftCtx} {v₀ v₁ : BC.Value}
   | mutBorrow he0 he1 _ ih =>
       exact .mutBorrow he1 he0 (BC.LftLe.refl rfl) BC.Compat.refl ih
   | mutLoan he0 he1 _ ih =>
-      exact .mutLoan he1 he0 (BC.LftLe.refl rfl)
-        (ih.mono (BC.Ctx.Le.kill_self Γ _))
+      exact .mutLoan he1 he0 (BC.LftLe.refl rfl) ih
   | shrLoan he0 he1 hle _ ih => exact .shrLoan he1 he0 hle ih
   | shrLoanRight he0 he1 _ ih => exact .shrLoanLeft he1 he0 ih
   | box he0 he1 _ ih => exact .box he1 he0 ih

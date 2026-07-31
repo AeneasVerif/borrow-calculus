@@ -573,7 +573,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -598,7 +599,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -627,7 +629,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -656,7 +659,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -678,7 +682,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 exact SharedSubtypeVT.mutLoan rfl rfl
                   (BC.LftLe.trans hle hle')
                   (BC.SharedSubtype.trans
-                    (hs.mono (BC.Ctx.Le.kill_le hle')) hs')
+                    (hs.mono (BC.Ctx.Le.kill_le hle'))
+                    (hs'.mono (BC.Ctx.Le.kill_self Γ _)))
             | mutLoanDeadLeft he0 he1 hd hs' =>
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
@@ -692,7 +697,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -714,7 +720,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 exact SharedSubtypeVT.virtualMutLoan rfl rfl
                   (BC.LftLe.trans hle hle')
                   (BC.SharedSubtype.trans
-                    (hs.mono (BC.Ctx.Le.kill_le hle')) hs')
+                    (hs.mono (BC.Ctx.Le.kill_le hle'))
+                    (hs'.mono (BC.Ctx.Le.kill_self Γ _)))
             | mutLoanDeadLeft he0 he1 hd hs' =>
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
@@ -728,7 +735,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -768,7 +776,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -792,7 +801,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -813,7 +823,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -835,7 +846,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -859,7 +871,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
                 injection he0 with eα eτ
                 subst eα; subst eτ; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hinner.mono (BC.Ctx.Le.kill_le hle)) hs
+                  (ih (hinner.mono (BC.Ctx.Le.kill_le hle))
+                    (hs.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | mutLoanDeadLeft he0 he1 hd hs =>
                 injection he0 with eα eτ
@@ -872,7 +885,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd hr =>
                 subst he0; subst he1
@@ -900,7 +914,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact SharedSubtypeVT.mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd' hr =>
                 subst he0; subst he1
@@ -927,7 +942,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact .mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd' hr =>
                 subst he0; subst he1
@@ -954,7 +970,8 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {Ω : Env} {v : Value}
             | mutLoanRight he0 he1 hr =>
                 subst he0; subst he1
                 exact .mutLoanRight rfl
-                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _)) hr
+                  (ih (hbase.mono (BC.Ctx.Le.kill_self Γ _))
+                    (hr.mono (BC.Ctx.Le.kill_self Γ _))
                     (by simp at hlt ⊢; omega))
             | shrLoanDeadRight he0 he1 hd' hr =>
                 subst he0; subst he1

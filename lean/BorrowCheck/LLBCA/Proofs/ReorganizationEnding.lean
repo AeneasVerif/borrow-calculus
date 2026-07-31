@@ -24,7 +24,7 @@ theorem BC.Forgettable.mutLoan_inv
     (h : BC.Forgettable Γ track (.mutLoan α τ)) :
     (track = none ∧ BC.Forgettable Γ none τ ∧ BC.LftDead Γ α) ∨
     ∃ δ, track = some δ ∧
-      BC.Forgettable (Γ.kill α) (some δ) τ := by
+      BC.Forgettable Γ (some δ) τ := by
   cases h with
   | box heq hinner => simp at heq
   | pair heq h₀ h₁ => simp at heq

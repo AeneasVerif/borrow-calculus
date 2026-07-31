@@ -37,12 +37,12 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       LftGe Γ α β →
       SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-MutableLoan (recurses under `Γ.kill β`, killing the longer lifetime) -/
+  /-- SharedSubtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      SharedSubtype (Γ.kill β) τ τ' →
+      SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-SharedLoan (reversed lifetime constraint: α ≥ β) -/
   | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
@@ -97,11 +97,11 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       v₁ = τ' →
       SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
-  /-- SharedSubtype-MutableLoan-Right (recurses under `Γ.kill α`) -/
+  /-- SharedSubtype-MutableLoan-Right -/
   | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SharedSubtype (Γ.kill α) τ τ' →
+      SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-SharedLoan-Dead-Right -/
   | shrLoanDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α : Lifetime} {τ τ' : Value},
@@ -140,7 +140,7 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      Subtype (Γ.kill β) τ τ' →
+      Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {α β : Lifetime} {τ τ' : Value},
@@ -254,7 +254,7 @@ inductive Forgettable : LftCtx → Option Lifetime → Value → Prop where
   | mutLoanInner : ∀ {Γ : LftCtx} {v : Value}
       {α β : Lifetime} {τ : Value},
       v = .mutLoan β τ →
-      Forgettable (Γ.kill β) (some α) τ →
+      Forgettable Γ (some α) τ →
       Forgettable Γ (some α) v
   /-- Forgettable-SharedLoan-Outer -/
   | shrLoanOuter : ∀ {Γ : LftCtx} {v : Value}

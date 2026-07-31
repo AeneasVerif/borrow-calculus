@@ -316,7 +316,7 @@ theorem SharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
   | shrBorrow he0 he1 hlt _ ih =>
       exact SharedSubtype.shrBorrow he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | mutLoan he0 he1 hlt _ ih =>
-      exact SharedSubtype.mutLoan he0 he1 (hΓΔ.lftLe hlt) (ih (hΓΔ.kill _))
+      exact SharedSubtype.mutLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | shrLoan he0 he1 hlt _ ih =>
       exact SharedSubtype.shrLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | box he0 he1 _ ih => exact SharedSubtype.box he0 he1 (ih hΓΔ)
@@ -329,7 +329,7 @@ theorem SharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
   | mutLoanDeadLeft he0 he1 hdead _ ih =>
       exact SharedSubtype.mutLoanDeadLeft he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
   | shrLoanLeft he0 he1 _ ih => exact SharedSubtype.shrLoanLeft he0 he1 (ih hΓΔ)
-  | mutLoanRight he0 he1 _ ih => exact SharedSubtype.mutLoanRight he0 he1 (ih (hΓΔ.kill _))
+  | mutLoanRight he0 he1 _ ih => exact SharedSubtype.mutLoanRight he0 he1 (ih hΓΔ)
   | shrLoanDeadRight he0 he1 hdead _ ih =>
       exact SharedSubtype.shrLoanDeadRight he0 he1 (hΓΔ.lftDead hdead) (ih hΓΔ)
 
@@ -358,7 +358,7 @@ private theorem monoBoth : ∀ n,
         | mutLoan he0 he1 hle hinner =>
             subst he0; subst he1
             exact .mutLoan rfl rfl (hΓΔ.lftLe hle)
-              (ih.1 (hΓΔ.kill _) hinner (by simp_all; omega))
+              (ih.1 hΓΔ hinner (by simp_all; omega))
         | shrLoan he0 he1 hle hinner =>
             subst he0; subst he1
             exact .shrLoan rfl rfl (hΓΔ.lftLe hle)
@@ -422,7 +422,7 @@ private theorem monoBoth : ∀ n,
         | mutLoanInner hv hinner =>
             subst hv
             exact .mutLoanInner rfl
-              (ih.2 (hΓΔ.kill _) hinner (by simp_all; omega))
+              (ih.2 hΓΔ hinner (by simp_all; omega))
         | shrLoanOuter hv hinner hdead =>
             subst hv
             exact .shrLoanOuter rfl
@@ -469,13 +469,48 @@ theorem Forgettable.track_mono {Γ : LftCtx} {α β : Lifetime} {v : Value}
       | @mutLoanInner _ _ _ γ _ hv hinner =>
           subst hv
           exact .mutLoanInner rfl
-            (ih (hle.kill_mono γ) hinner (by simp_all; omega))
+            (ih hle hinner (by simp_all; omega))
       | shrLoanInner hv hinner =>
           subst hv
           exact .shrLoanInner rfl
             (ih hle hinner (by simp_all; omega))
       | bot hv => exact .bot hv
   exact key (sizeOf v + 1) hle h (Nat.lt_succ_self _)
+
+theorem Forgettable.retrack {Γ : LftCtx} {α β : Lifetime} {v : Value}
+    (h : Forgettable Γ (some β) v) :
+    Forgettable Γ (some α) v := by
+  have key : ∀ n, ∀ {Γ : LftCtx} {α β : Lifetime} {v : Value},
+      Forgettable Γ (some β) v → sizeOf v < n →
+      Forgettable Γ (some α) v := by
+    intro n
+    induction n with
+    | zero => intro _ hlt; omega
+    | succ n ih =>
+      intro Γ α β v h hlt
+      cases h with
+      | box hv hinner =>
+          subst hv
+          exact .box rfl (ih hinner (by simp_all; omega))
+      | pair hv h₁ h₂ =>
+          subst hv
+          exact .pair rfl
+            (ih h₁ (by simp_all; omega))
+            (ih h₂ (by simp_all; omega))
+      | lit hv => exact .lit hv
+      | mutBorrow hv hsub hinner =>
+          exact .mutBorrow hv hsub hinner
+      | shrBorrow hv => exact .shrBorrow hv
+      | mutLoanInner hv hinner =>
+          subst hv
+          exact .mutLoanInner rfl
+            (ih hinner (by simp_all; omega))
+      | shrLoanInner hv hinner =>
+          subst hv
+          exact .shrLoanInner rfl
+            (ih hinner (by simp_all; omega))
+      | bot hv => exact .bot hv
+  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 theorem Forgettable.of_none {Γ : LftCtx} {α : Option Lifetime} {v : Value}
     (h : Forgettable Γ none v) : Forgettable Γ α v := by
@@ -506,8 +541,7 @@ theorem Forgettable.of_none {Γ : LftCtx} {α : Option Lifetime} {v : Value}
         | @mutLoanOuter _ _ γ _ hv hinner _ =>
             subst hv
             exact .mutLoanInner rfl
-              (ih (hinner.mono (Ctx.Le.kill_self Γ γ))
-                (by simp_all; omega))
+              (ih hinner (by simp_all; omega))
         | shrLoanOuter hv hinner _ =>
             subst hv
             exact .shrLoanInner rfl
@@ -830,7 +864,7 @@ theorem SharedSubtype.forget_mono {Γ : LftCtx} {a b : Value}
 Proven by strong induction on `sizeOf v₀ + sizeOf v₁ + sizeOf v₂`. Mirrors the structure of
 `Subtype.trans`: `mutLoanDeadLeft`/`shrLoanLeft` peel a loan off the left; `mutLoanRight`/
 `shrLoanDeadRight` are the universal second-derivation rules; head-matching rules compose
-componentwise. Mutable-loan rules move a subderivation across `Γ.kill _` using `mono`. -/
+componentwise. -/
 theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀ : SharedSubtype Γ v₀ v₁) (h₁ : SharedSubtype Γ v₁ v₂) : SharedSubtype Γ v₀ v₂ := by
   have key : ∀ n, ∀ {Γ : LftCtx} {v₀ v₁ v₂ : Value},
@@ -881,8 +915,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr
-                  (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -907,8 +940,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr
-                  (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -933,7 +965,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -957,7 +989,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -972,12 +1004,12 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
               injection he0 with _ _
               subst_vars
               exact .mutLoan rfl rfl (LftLe.trans hle hle')
-                (ih (hs.mono (Ctx.Le.kill_le hle')) hs' (by simp_all; omega))
+                (ih hs hs' (by simp_all; omega))
           | mutLoanDeadLeft he0 he1 hd hs' =>
               injection he0 with _ _
               subst_vars
               exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hd hle)
-                (ih (hs.mono (Ctx.Le.kill_dead hd)) hs' (by simp_all; omega))
+                (ih hs hs' (by simp_all; omega))
           | bot he0 he1 hc' =>
               have hbot := SharedSubtype.bot (Γ := Γ) he0 he1 hc'
               subst he0; subst he1
@@ -986,7 +1018,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1014,7 +1046,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1037,7 +1069,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1062,7 +1094,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1081,7 +1113,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1096,11 +1128,11 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
               injection he0 with _ _
               subst_vars
               exact .mutLoanRight rfl rfl
-                (ih (hs.mono (Ctx.Le.kill_le hle)) hs' (by simp_all; omega))
+                (ih hs hs' (by simp_all; omega))
           | mutLoanDeadLeft he0 he1 hd hs' =>
               injection he0 with _ _
               subst_vars
-              exact ih (hs.mono (Ctx.Le.kill_dead hd)) hs' (by simp_all; omega)
+              exact ih hs hs' (by simp_all; omega)
           | bot he0 he1 hc' =>
               have hbot := SharedSubtype.bot (Γ := Γ) he0 he1 hc'
               subst he0; subst he1
@@ -1109,7 +1141,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd
@@ -1137,7 +1169,7 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
           | mutLoanRight he0 he1 hr =>
               subst he0; subst he1
               exact .mutLoanRight rfl rfl
-                (ih (hbase.mono (Ctx.Le.kill_self Γ _)) hr (by simp_all; omega))
+                (ih hbase hr (by simp_all; omega))
           | shrLoanDeadRight he0 he1 hd' hr =>
               subst he0; subst he1
               exact .shrLoanDeadRight rfl rfl hd'
@@ -1776,11 +1808,6 @@ set_option maxHeartbeats 2000000 in
 forgettability is preserved backward through subtyping. -/
 theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀ : Subtype Γ v₀ v₁) (h₁ : Subtype Γ v₁ v₂) : Subtype Γ v₀ v₂ := by
-  -- SEMANTIC BLOCKER: the frozen mutable-loan rule can move a payload proof
-  -- from `Γ.kill α` to `Γ.kill β`, while inner forgettability needed by a
-  -- following right-introduction requires transport in the reverse direction.
-  sorry
-/-
   have key : ∀ n,
       (∀ {Γ : LftCtx} {a b c : Value},
         Subtype Γ a b → Subtype Γ b c →
@@ -1948,29 +1975,24 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 exact .shrLoanRight rfl rfl
                   (ih.1 hbase hinner (by simp_all; omega))
             | _ => simp_all
-        | mutLoan ha hb hle hinner hsource =>
+        | mutLoan ha hb hle hinner =>
             subst ha
             subst hb
-            have hbase := Subtype.mutLoan rfl rfl hle hinner hsource
+            have hbase := Subtype.mutLoan rfl rfl hle hinner
             cases hbc with
             | refl he =>
                 subst he
                 exact hbase
-            | mutLoan hb hc hle' hinner' hsource' =>
+            | mutLoan hb hc hle' hinner' =>
                 injection hb
                 subst_vars
                 exact .mutLoan rfl rfl (LftLe.trans hle hle')
-                  (ih.1
-                    (hinner.mono (Ctx.Le.kill_le hle'))
-                    hinner' (by simp_all; omega))
-                  (hsource.track_mono (hle'.kill_mono _))
+                  (ih.1 hinner hinner' (by simp_all; omega))
             | mutLoanDeadLeft hb hc hdead hinner' =>
                 injection hb
                 subst_vars
                 exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hdead hle)
-                  (ih.1
-                    (hinner.mono (Ctx.Le.kill_dead hdead))
-                    hinner' (by simp_all; omega))
+                  (ih.1 hinner hinner' (by simp_all; omega))
             | bot hb hc hforget hcompat =>
                 subst hb
                 subst hc
@@ -2136,7 +2158,8 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 exact .mutLoanRight rfl rfl
                   (ih.1
                     (hinner.mono (Ctx.Le.kill_le hle))
-                    hinner' (by simp_all; omega))
+                    (hinner'.mono (Ctx.Le.kill_self Γ _))
+                    (by simp_all; omega))
                   (hforgetBase.track_mono hle)
             | mutLoanDeadLeft hb hc hdead hinner' =>
                 injection hb
@@ -2233,29 +2256,21 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 injection hb
                 exact .shrBorrow rfl
             | _ => simp_all
-        | @mutLoan _ _ _ α₀ β τ τ' ha hb hle hinner hsource =>
+        | @mutLoan _ _ _ α₀ β τ τ' ha hb hle hinner =>
             subst ha
             subst hb
             cases hforget with
-            | @mutLoan _ _ _ β' τ'' hb hdead hforget =>
-                injection hb with hβ hτ
-                subst β'
-                subst τ''
-                have hβdead : LftDead ((Γ.kill α₀).killOpt α) β := by
-                  have hcomm :
-                      Ctx.Le ((Γ.killOpt α).kill α₀)
-                        ((Γ.kill α₀).killOpt α) := by
-                    cases α with
-                    | none =>
-                        exact ⟨(fun _ hx => hx), fun _ hx => .mem hx⟩
-                    | some δ =>
-                        refine ⟨subset_rfl, fun x hx => .mem ?_⟩
-                        intro hlive
-                        exact hx ⟨⟨hlive.1.1, hlive.2⟩, hlive.1.2⟩
-                  exact hcomm.lftDead (hdead.kill_mono α₀)
-                exact .mutLoan rfl
-                  (LftDead.leDead hdead (hle.killOpt_mono α))
-                  (Forgettable.retrack_of_dead hβdead hsource)
+            | mutLoanOuter hb hforget hdead =>
+                injection hb
+                subst_vars
+                exact .mutLoanOuter rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
+                  (LftDead.leDead hdead hle)
+            | mutLoanInner hb hforget =>
+                injection hb
+                subst_vars
+                exact .mutLoanInner rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
             | _ => simp_all
         | shrLoan ha hb hle hinner =>
             subst ha
@@ -2300,55 +2315,62 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
         | mutLoanDeadLeft ha hb hdead hinner =>
             subst ha
             subst hb
-            exact .mutLoan rfl
-              (by
-                cases α with
-                | none => exact hdead
-                | some δ => exact hdead.kill_mono δ)
-              ((ih.2 hinner hforget (by simp_all; omega)).mono
-                (Ctx.Le.kill_self Γ _))
+            cases α with
+            | none =>
+                exact .mutLoanOuter rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
+                  hdead
+            | some δ =>
+                exact .mutLoanInner rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
         | shrLoanDeadLeft ha hb hdead hinner =>
             subst ha
             subst hb
-            exact .shrLoan rfl
-              (by
-                cases α with
-                | none => exact hdead
-                | some δ => exact hdead.kill_mono δ)
-              ((ih.2 hinner hforget (by simp_all; omega)).mono
-                (Ctx.Le.kill_self Γ _))
+            cases α with
+            | none =>
+                exact .shrLoanOuter rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
+                  hdead
+            | some δ =>
+                exact .shrLoanInner rfl
+                  (ih.2 hinner hforget (by simp_all; omega))
         | mutLoanRight ha hb hinner hsource =>
             subst ha
             subst hb
             cases hforget with
-            | mutLoan hb hdead hforget =>
+            | mutLoanOuter hb hforget hdead =>
                 injection hb
                 subst_vars
-                exact Forgettable.retrack_of_dead hdead hsource
+                exact ih.2
+                  (hinner.mono (Ctx.Le.kill_dead hdead))
+                  hforget (by simp_all; omega)
+            | mutLoanInner hb hforget =>
+                injection hb
+                subst_vars
+                exact hsource.retrack
             | _ => simp_all
         | shrLoanRight ha hb hinner =>
             subst ha
             subst hb
             cases hforget with
-            | shrLoan hb hdead hforget =>
+            | shrLoanOuter hb hforget hdead =>
+                injection hb
+                subst_vars
+                exact (ih.2 hinner hforget
+                  (by simp_all; omega)).of_none
+            | shrLoanInner hb hforget =>
                 injection hb
                 subst_vars
                 exact ih.2
-                  (hinner.mono (Ctx.Le.kill_self Γ _))
-                  hforget (by simp_all; omega)
+                  hinner hforget (by simp_all; omega)
             | _ => simp_all
   exact (key (sizeOf v₀ + sizeOf v₁ + sizeOf v₂ + 1)).1
     h₀ h₁ (Nat.lt_succ_self _)
--/
 
 theorem Subtype.forgettable_left {Γ : LftCtx}
     {track : Option Lifetime} {a b : Value}
     (h : Subtype Γ a b) (hb : Forgettable Γ track b) :
     Forgettable Γ track a := by
-  -- SEMANTIC BLOCKER: the frozen mutable-loan rules do not preserve
-  -- forgettability backward through subtyping.
-  sorry
-/-
   have key : ∀ n, ∀ {track : Option Lifetime} {a b : Value},
       Subtype Γ a b → Forgettable Γ track b →
       sizeOf a + sizeOf b < n → Forgettable Γ track a := by
@@ -2464,18 +2486,20 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
           | some δ =>
               exact .shrLoanInner rfl
                 (ih hinner hb (by simp_all; omega))
-      | mutLoanRight ha hb' hinner =>
+      | mutLoanRight ha hb' hinner hsource =>
           subst ha
           subst hb'
           cases hb with
-          | mutLoanOuter hb' hforget _ =>
+          | mutLoanOuter hb' hforget hdead =>
               injection hb'
               subst_vars
-              exact ih hinner hforget (by simp_all; omega)
+              exact ih
+                (hinner.mono (Ctx.Le.kill_dead hdead))
+                hforget (by simp_all; omega)
           | mutLoanInner hb' hforget =>
               injection hb'
               subst_vars
-              exact ih hinner hforget (by simp_all; omega)
+              exact hsource.retrack
           | _ => simp_all
       | shrLoanRight ha hb' hinner =>
           subst ha
@@ -2491,7 +2515,6 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
               exact ih hinner hforget (by simp_all; omega)
           | _ => simp_all
   exact key (sizeOf a + sizeOf b + 1) h hb (Nat.lt_succ_self _)
--/
 
 /-
   suffices key : ∀ m : Nat,
@@ -3206,7 +3229,9 @@ private theorem toPartialBoth : ∀ n,
               (ih.1 hc (by simp_all; omega))
         | shrBorrow he₀ he₁ hle hs => exact .shrBorrow he₀ he₁ hle hs
         | mutLoan he₀ he₁ hle hi =>
-            exact .mutLoan he₀ he₁ hle (ih.1 hi (by simp_all; omega))
+            exact .mutLoan he₀ he₁ hle
+              (ih.1 (hi.mono (Ctx.Le.kill_self Γ _))
+                (by simp_all; omega))
         | shrLoan he₀ he₁ hle hi =>
             exact .shrLoan he₀ he₁ hle (ih.1 hi (by simp_all; omega))
         | box he₀ he₁ hi => exact .box he₀ he₁ (ih.1 hi (by simp_all; omega))
@@ -3240,7 +3265,9 @@ private theorem toPartialBoth : ∀ n,
         | mutLoanOuter he hi hd =>
             exact .mutLoanOuter he (ih.2 hi (by simp_all; omega)) hd
         | mutLoanInner he hi =>
-            exact .mutLoanInner he (ih.2 hi (by simp_all; omega))
+            exact .mutLoanInner he
+              (ih.2 (hi.mono (Ctx.Le.kill_self Γ _))
+                (by simp_all; omega))
         | shrLoanOuter he hi hd =>
             exact .shrLoanOuter he (ih.2 hi (by simp_all; omega)) hd
         | shrLoanInner he hi =>
