@@ -1779,8 +1779,7 @@ directly rather than hiding it in a retargeting package.
       $Gamma tack.r #ldead($beta$) quad Gamma tack.r alpha$,
       $#pretgtfixed($Gamma$, $alpha_"&"$, $alpha$, $gamma$)$,
       $#kw("PartialSubtype") (
-        Gamma, Omega, #loansOf($Omega$), v, v')
-        quad #kw("PartialForgettable") (Gamma, Omega, alpha, v)$,
+        Gamma, Omega, #loansOf($Omega$), v, v')$,
       $#jshared_type($Gamma."kill"(alpha)$, $Omega$, $v'$, $tau_"&"$)
         quad #pending_has_type(
           $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,

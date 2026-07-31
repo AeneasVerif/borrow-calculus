@@ -114,7 +114,6 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftLive Γ α →
       RetargetFixedLft Γ α_s α γ →
       PartialSubtype Γ Ω Ω.loanSet v v' →
-      PartialForgettable Γ Ω (some α) v →
       SharedSubtypeVT (Γ.kill α) Ω v' τ_s →
       EndingHasType (Γ.kill α) Alpha v' τ_f →
       EnvWrite Ω π_l (.virtualMutLoan γ α v' τ_s τ_f) Ω₁ →

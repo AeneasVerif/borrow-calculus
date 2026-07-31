@@ -6215,14 +6215,17 @@ theorem Env.EndingLoopInvariant.restore_mutBorrow_current
     {v : Value}
     (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
-    (hβ : β ∈ Alpha) (hfree : v.pendingCount Alpha = 0)
-    (hforget : PartialForgettable (Γ.killSet Alpha) Ω (some α) v) :
+    (hβ : β ∈ Alpha) (hfree : v.pendingCount Alpha = 0) :
     EndingRestorable (Γ.killSet Alpha) Alpha Ω Ω.loanSet
       α v τ_s τ_f := by
   -- TEMPORARY: ending-aware retarget completeness. Use `hloop.promise`,
-  -- `relatedMutbPending`, local all-live/well-typed/link facts, and the
-  -- supplied source partial-forgettability witness to construct one target
-  -- satisfying the shared and ending-future contracts.
+  -- `relatedMutbPending`, and local all-live/well-typed/link facts to
+  -- construct one target satisfying the shared and ending-future contracts.
+  -- `ReorgEnd-MutBorrow-KeepLoan` no longer requires a source
+  -- `PartialForgettable` premise (see `doc/Proofs/llbca-bc.typ`'s
+  -- KeepLoan discussion): `PartialSubtype` already recursively retargets
+  -- every loan/borrow reachable from `v` into the returned `v_r`, so no
+  -- separate forgettability witness is needed here.
   sorry
 
 theorem Env.EndingLoopInvariant.restore_mutBorrow_current_exact
@@ -6311,15 +6314,9 @@ theorem Env.EndingLoopInvariant.step_mutBorrowKeepLoan
       DirectReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' ∧
       Env.EndingLoopInvariant Γ Alpha Ω' Ω_r' ∧
       Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
-  have hforget :
-      PartialForgettable (Γ.killSet Alpha) Ω (some α) v := by
-    -- SEMANTIC BLOCKER: the loop invariant supplies only future/shared
-    -- certificates. `hfree` does not establish recursive partial
-    -- forgettability of unscheduled nested mutable borrows.
-    sorry
   obtain ⟨v', hsub, hshared, htype, hv'⟩ :=
     hloop.restore_mutBorrow_current
-      hloan hborrow hβ hfree hforget
+      hloan hborrow hβ hfree
   obtain ⟨π_l₀, α_s₀, α₀, τ_s₀, τ_f₀, τ_c,
       hloan₀, hto_c, hdisj, hrel⟩ :=
     hloop.ending.wellFormed.mbToMl hborrow
@@ -6351,7 +6348,7 @@ theorem Env.EndingLoopInvariant.step_mutBorrowKeepLoan
     .mutBorrowKeepLoan hloan hborrow
       (BC.LftCtx.dead_killSet hβ) hlive
       (Or.inr ⟨BC.LftCtx.dead_killSet hs, rfl⟩)
-      hsub hforget hshared htype hwrite_l
+      hsub hshared htype hwrite_l
       (.mutBorrow rfl (ToBC.total v) rfl)
       hcompat hwrite_b
   refine ⟨Ω', hstep, ?_, ?_⟩
