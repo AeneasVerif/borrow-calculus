@@ -1233,22 +1233,160 @@ private theorem hasTypeToBCPartialStep
       exact ih
 -/
 
-/-- Explicit LLBC^α value subtyping implies partial BC subtyping after deterministic conversion. -/
-theorem Subtype.toBCPartial {Γ : LftCtx} {Ω : Env}
+private def SubtypeToBCCompatibleMotive
+    (_Γ : LftCtx) (_Ω : Env) (_Λ : Finset LoanId)
+    (v v' : Value) (_ : Subtype _Γ _Ω _Λ v v') : Prop :=
+  BC.Compat v.toBC v'.toBC
+
+private def ForgettableToBCCompatibleMotive
+    (_Γ : LftCtx) (_Ω : Env) (_track : Option Lifetime)
+    (_v : Value) (_ : Forgettable _Γ _Ω _track _v) : Prop :=
+  True
+
+private def HasTypeToBCCompatibleMotive
+    (_Γ : LftCtx) (_Ω : Env) (v : Value) (τ : BC.Value)
+    (_ : HasType _Γ _Ω v τ) : Prop :=
+  BC.Compat v.toBC τ
+
+private theorem subtypeToBCCompatibleStep
+    (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
+    (v v' : Value) (h : Subtype Γ Ω Λ v v')
+    (below : @Subtype.below
+      SubtypeToBCCompatibleMotive
+      ForgettableToBCCompatibleMotive
+      HasTypeToBCCompatibleMotive Γ Ω Λ v v' h) :
+    SubtypeToBCCompatibleMotive Γ Ω Λ v v' h := by
+  cases below with
+  | refl hv =>
+      subst hv
+      exact .refl
+  | mutBorrow hv hv' _ _ _ _ _ ih =>
+      subst hv
+      subst hv'
+      exact .mutBorrow rfl rfl ih
+  | shrBorrow hv hv' _ hshared =>
+      subst hv
+      subst hv'
+      exact .shrBorrow rfl rfl hshared.toCompat
+  | mutLoan hv hv' _ _ _ hfuture =>
+      subst hv
+      subst hv'
+      exact .mutLoan rfl
+        (BC.Compat.symm
+          (.mutLoan rfl (BC.Compat.symm hfuture.toCompat)))
+  | virtualMutLoan hv hv' _ _ _ _ hfuture =>
+      subst hv
+      subst hv'
+      exact .mutLoan rfl
+        (BC.Compat.symm
+          (.mutLoan rfl (BC.Compat.symm hfuture.toCompat)))
+  | shrLoan hv hv' _ _ _ ih =>
+      subst hv
+      subst hv'
+      exact .shrLoan rfl
+        (BC.Compat.symm (.shrLoan rfl (BC.Compat.symm ih)))
+  | box hv hv' _ _ ih =>
+      subst hv
+      subst hv'
+      exact .box rfl rfl ih
+  | pair hv hv' _ _ _ ih₀ _ ih₁ =>
+      subst hv
+      subst hv'
+      exact .pair rfl rfl ih₀ ih₁
+  | bot hv hv' _ _ hto _ hcompat _ ih _ _ =>
+      subst hv
+      subst hv'
+      rw [← hto.toBC_eq] at hcompat
+      exact BC.Compat.symm
+        (.bot rfl (BC.Compat.symm (BC.Compat.trans ih hcompat)))
+  | botBotEmpty hv hv' hcompat =>
+      subst hv
+      subst hv'
+      exact .bot rfl
+        (BC.Compat.symm (.bot rfl (BC.Compat.symm hcompat)))
+  | botBotSameValue hv hv' hcompat _ _ =>
+      subst hv
+      subst hv'
+      exact .bot rfl
+        (BC.Compat.symm (.bot rfl (BC.Compat.symm hcompat)))
+  | botBotValue hv hv' hcompat =>
+      subst hv
+      subst hv'
+      exact .bot rfl
+        (BC.Compat.symm (.bot rfl (BC.Compat.symm hcompat)))
+  | mutLoanRight hv hv' =>
+      subst hv
+      subst hv'
+      exact BC.Compat.symm
+        (.mutLoan rfl
+          (BC.Compat.symm
+            (BC.Compat.trans (by assumption) (by assumption))))
+  | shrLoanRight hv hv' _ _ _ ih =>
+      subst hv
+      subst hv'
+      exact BC.Compat.symm
+        (.shrLoan rfl (BC.Compat.symm ih))
+
+private theorem forgettableToBCCompatibleStep
+    (Γ : LftCtx) (Ω : Env) (track : Option Lifetime)
+    (v : Value) (h : Forgettable Γ Ω track v)
+    (_ : @Forgettable.below
+      SubtypeToBCCompatibleMotive
+      ForgettableToBCCompatibleMotive
+      HasTypeToBCCompatibleMotive Γ Ω track v h) :
+    ForgettableToBCCompatibleMotive Γ Ω track v h :=
+  True.intro
+
+private theorem hasTypeToBCCompatibleStep
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value)
+    (h : HasType Γ Ω v τ)
+    (below : @HasType.below
+      SubtypeToBCCompatibleMotive
+      ForgettableToBCCompatibleMotive
+      HasTypeToBCCompatibleMotive Γ Ω v τ h) :
+    HasTypeToBCCompatibleMotive Γ Ω v τ h := by
+  cases below with
+  | intro _ hto _ ih =>
+      change BC.Compat v.toBC τ
+      change BC.Compat v.toBC _ at ih
+      simpa only [hto.toBC_eq] using ih
+
+/-- Explicit LLBC^α value subtyping preserves the BC memory-layout shape. -/
+theorem Subtype.toBCCompatible {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Ω Λ v v') :
-    BC.PartialSubtype Γ v.toBC v'.toBC := by
-  -- SEMANTIC BLOCKER: mutable-borrow forgettability records a matching-loan
-  -- future certificate, while BC partial forgettability requires the current
-  -- type to be below the stored promise.
-  sorry
+    BC.Compat v.toBC v'.toBC := by
+  change SubtypeToBCCompatibleMotive Γ Ω Λ v v' h
+  exact h.brecOn subtypeToBCCompatibleStep
+    forgettableToBCCompatibleStep hasTypeToBCCompatibleStep
 
-theorem HasType.toBCPartial {Γ : LftCtx} {Ω : Env}
+/-- LLBC^α typing preserves the BC memory-layout shape. -/
+theorem HasType.toBCCompatible {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
     (h : HasType Γ Ω v τ) :
-    BC.PartialSubtype Γ v.toBC τ := by
-  -- SEMANTIC BLOCKER: simultaneous with `Subtype.toBCPartial`.
-  sorry
+    BC.Compat v.toBC τ := by
+  cases h with
+  | intro hsub hto =>
+      simpa only [hto.toBC_eq] using hsub.toBCCompatible
+
+inductive RetargetFutureTyped
+    (Γ : LftCtx) (Ω : Env) (v : Value) (τ : BC.Value) : Prop where
+  | hasType :
+      HasType Γ Ω v τ →
+      RetargetFutureTyped Γ Ω v τ
+  | partialSubtypeVT :
+      PartialSubtypeVT Γ Ω v τ →
+      RetargetFutureTyped Γ Ω v τ
+
+theorem RetargetFutureTyped.mono {Γ Δ : LftCtx}
+    {Ω : Env} {v : Value} {τ : BC.Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (h : RetargetFutureTyped Γ Ω v τ) :
+    RetargetFutureTyped Δ Ω v τ := by
+  cases h with
+  | hasType hty => exact .hasType (hty.mono hΓΔ)
+  | partialSubtypeVT hty =>
+      exact .partialSubtypeVT (hty.mono hΓΔ)
 
 /-- Reducing the set of already-used loan identifiers preserves a derivation. -/
 theorem Subtype.anti {Γ : LftCtx} {Ω : Env}

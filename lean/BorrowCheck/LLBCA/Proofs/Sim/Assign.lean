@@ -166,7 +166,7 @@ theorem HasType.toBC_shape_eq {Γ : LftCtx} {Ω : Env}
     (h : HasType Γ Ω v τ) : v.toBC.shape = τ.shape := by
   cases h with
   | intro hsub hto =>
-      have hc := hsub.toBCPartial.toCompat
+      have hc := hsub.toBCCompatible
       rw [hto.toBC_eq] at hc
       exact BC.Compat.toShape hc
 

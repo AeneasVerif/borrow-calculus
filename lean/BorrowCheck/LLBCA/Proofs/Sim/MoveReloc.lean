@@ -253,7 +253,7 @@ theorem WellTyped.write_pres {Γ : LftCtx} {Ω : Env}
                   (ih hb hr' hnt hwtn (by simpa [hp] using hnoBot))
                 have hcσ : BC.Compat σ' v_cur.toBC :=
                   BC.Compat.ofShape hshσ
-                have hcCur := hsubσ.toBCPartial.toCompat
+                have hcCur := hsubσ.toBCCompatible
                 rw [htoσ.toBC_eq] at hcCur
                 exact BC.Compat.trans hcσ (BC.Compat.trans hcCur hcmp)
           | _ => simp_all

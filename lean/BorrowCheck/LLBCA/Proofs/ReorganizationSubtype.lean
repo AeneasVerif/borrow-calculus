@@ -195,7 +195,7 @@ theorem WellTyped.update_subtype {Γ : BC.LftCtx}
   | mutBorrow hv hty hcompat _ ih =>
       exact .mutBorrow hv
         (.intro (.refl rfl) (ToBC.total _))
-        (BC.Compat.trans hty.toBCPartial.toCompat hcompat) ih
+        (BC.Compat.trans hty.toBCCompatible hcompat) ih
   | virtualMutLoan hv _ ih => exact .virtualMutLoan hv ih
   | shrLoan hv _ ih => exact .shrLoan hv ih
   | shrBorrow hv => exact .shrBorrow hv
@@ -518,7 +518,7 @@ theorem Env.WellFormed.update_subtype_borrowPromiseCompat
         WellTyped.mutBorrow_info hwtb
       cases hty with
       | intro hsub hto =>
-          have hcompat := hsub.toBCPartial.toCompat
+          have hcompat := hsub.toBCCompatible
           rw [hto.toBC_eq] at hcompat
           exact ⟨v_c.toBC, ToBC.total v_c,
             BC.Compat.symm (BC.Compat.trans hcompat hc)⟩
@@ -560,10 +560,10 @@ theorem Env.WellFormed.update_subtype_relatedMutb
     EnvRead.update_subtype_mutBorrow_target hlook hsub hborrow
   let τ'_c := v'_c.toBC
   have hto'_c : ToBC v'_c τ'_c := ToBC.total v'_c
-  have hcur_bc : BC.PartialSubtype Γ τ_c τ'_c := by
-    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBCPartial
+  have hcur_bc : BC.Compat τ_c τ'_c := by
+    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBCCompatible
   have hshape : τ'_c.shape = τ_c.shape :=
-    (BC.Compat_iff_shape.mp hcur_bc.toCompat).symm
+    (BC.Compat_iff_shape.mp hcur_bc).symm
   have hlive_b : BC.LftLive Γ β' := by
     obtain ⟨p, Q⟩ := π'_b
     cases hborrow' with
@@ -848,7 +848,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
         BC.LftLe.trans (BC.LftLe.trans hβα hαγ) hγδ,
         hpe, hrel, by
           exact BC.Compat.trans
-            (BC.Compat.symm hsub_a.toBCPartial.toCompat)
+            (BC.Compat.symm hsub_a.toBCCompatible)
             (BC.Compat.trans hrel₀.2 hss.toCompat)⟩
   exact ⟨⟨hwf',
     hlink.update_subtype hlook hlink_out,

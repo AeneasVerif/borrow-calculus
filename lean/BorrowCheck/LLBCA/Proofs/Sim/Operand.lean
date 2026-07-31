@@ -1096,7 +1096,7 @@ theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
       exact BC.Compat.mutLoan rfl
         (by
           exact BC.Compat.trans
-            (BC.Compat.symm (hvml hread).toBCPartial.toCompat) hc)
+            (BC.Compat.symm (hvml hread).toBCCompatible) hc)
   | enterVirtualBottom hv _ ih =>
       subst hv
       obtain ⟨τ_v, hto, hc_annot, hwt⟩ :=
@@ -1329,7 +1329,7 @@ theorem SharedSubtypeVT.toCompat_of_invariant
       hv hinner ih =>
       subst hv
       have hfuture : BC.Compat v_inner.toBC τ_f :=
-        (hvml hread).toBCPartial.toCompat
+        (hvml hread).toBCCompatible
       have hinnerCompat := ih hwf hlink hvml hΓΔ
         (hread.append (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
       exact .mutLoan rfl

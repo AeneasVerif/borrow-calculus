@@ -179,7 +179,7 @@ theorem WellTyped.mapEnv {Γ : LftCtx} {Ω Ω' : Env} {v : Value}
   | mutBorrow hv hty hc hinner ih =>
       exact .mutBorrow hv
         (.intro (.refl rfl) (ToBC.total _))
-        (BC.Compat.trans hty.toBCPartial.toCompat hc) ih
+        (BC.Compat.trans hty.toBCCompatible hc) ih
   | virtualMutLoan hv hinner ih => exact .virtualMutLoan hv ih
   | shrLoan hv hinner ih => exact .shrLoan hv ih
   | shrBorrow hv => exact .shrBorrow hv

@@ -854,11 +854,9 @@ theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
   /- BLOCKER (documented, not a rule/invariant issue): `hsub_b.mutBorrowTarget hborrow` is itself
      `sorry`-blocked (`Subtype.mutBorrowTarget` in `Proofs/RetargetLinks.lean`, out of scope), and
      even given its result, converting the returned LLBCA-level `Subtype Γ Ω Λ' v_c v'_c` (`hcur`)
-     into the `BC.Subtype Γ v_c.toBC v'_c.toBC` needed here has no ready lemma: `Subtype.toBCPartial`
-     (`Subtyping.lean`) — the natural bridge — is also `sorry`-blocked. Left as a documented sorry
-     pending both upstream lemmas; the commented-out proof below is otherwise structurally
-     complete (and was updated to use `relatedMutb.transport`'s corrected killed-context
-     signature). -/
+     into the outer-context relation needed by `relatedMutb.transport` still depends on the
+     active-context retarget-link interface. Left as a documented sorry pending that upstream
+     lemma; the commented-out proof below is otherwise structurally complete. -/
   sorry
 /-
   obtain ⟨Q'_l, α', τ'_s, τ'_f, hloan', hα, heq, hfuture⟩ :=
@@ -867,10 +865,10 @@ theorem Subtype.relatedMutbSeparate {Γ : LftCtx} {Ω : Env}
     hsub_b.mutBorrowTarget hborrow
   let τ'_c := v'_c.toBC
   have hto'_c : ToBC v'_c τ'_c := ToBC.total v'_c
-  have hcur_bc : BC.Subtype Γ τ_c τ'_c := by
-    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBCPartial.toSubtype -- MISSING: PartialSubtype → Subtype bridge
+  have hcur_bc : BC.Compat τ_c τ'_c := by
+    simpa [τ'_c, hto_c.toBC_eq] using hcur.toBCCompatible
   have hshape : τ'_c.shape = τ_c.shape :=
-    (BC.Compat_iff_shape.mp (BC.Subtype.toCompat hcur_bc)).symm
+    (BC.Compat_iff_shape.mp hcur_bc).symm
   have hlive : BC.LftLive Γ β' :=
     (Value.AllLive.read hal_b hborrow').1
   obtain ⟨hα_s, htarget, hshared⟩ := hmut_l hloan'
@@ -1720,7 +1718,7 @@ theorem WellTyped.borrowPromiseCompat_read {Γ : LftCtx} {Ω : Env}
       subst hℓ; subst hβ; subst hp; subst hc
       cases hty with
       | intro hsub hto =>
-          have hc := hsub.toBCPartial.toCompat
+          have hc := hsub.toBCCompatible
           rw [hto.toBC_eq] at hc
           exact ⟨v_c.toBC, ToBC.total v_c,
             BC.Compat.symm (BC.Compat.trans hc hcompat)⟩
@@ -1901,20 +1899,15 @@ theorem sharedWrite_mutBorrow_target {Γ : LftCtx} {Ω : Env}
           obtain ⟨Q', β', τ'_p, v'_c, hread'_b, hle, hp, Λ', hs⟩ :=
             hsub.mutBorrowTarget hread_tail
           have hto'_c : ToBC v'_c v'_c.toBC := ToBC.total v'_c
-          have hsub_c : BC.Subtype Γ τ_c v'_c.toBC := by
-            /- BLOCKER (documented, not a rule/invariant issue): needs converting the LLBCA-level
-               `hs : Subtype Γ Ω Λ' v_c v'_c` into `BC.Subtype Γ τ_c v'_c.toBC`. The natural bridge
-               `Subtype.toBCPartial` (`Subtyping.lean`) is itself `sorry`-blocked there, and this
-               call already depends on `Subtype.mutBorrowTarget` (`RetargetLinks.lean`), also
-               `sorry`-blocked. Left as a documented sorry pending those upstream lemmas. -/
-            sorry
+          have hsub_c : BC.Compat τ_c v'_c.toBC := by
+            simpa [hto_c.toBC_eq] using hs.toBCCompatible
           refine ⟨⟨i, Pi ++ .loan :: Q'⟩, β', τ'_p, v'_c, v'_c.toBC,
             ?_, hto'_c, hle, (BC.Subtype.toCompat hp).symm, ?_, Or.inr ?_⟩
           · exact (EnvWrite.read_append
               (EnvWrite.base hlook hwrite rfl)).mpr
               (Read.shrLoan rfl rfl hread'_b)
           · exact (BC.Compat.toShape
-              (BC.Compat.symm (BC.Subtype.toCompat hsub_c)))
+              (BC.Compat.symm hsub_c))
           · exact ⟨rfl, ⟨_, rfl⟩⟩
     · rcases Classical.em (R <+: Pi) with habove | hdis
       · obtain ⟨St, rfl⟩ := habove

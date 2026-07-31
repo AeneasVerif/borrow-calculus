@@ -1073,7 +1073,7 @@ theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
       subst_vars
       exact .mutBorrow rfl
         (.intro (.refl rfl) (ToBC.total _))
-        (BC.Compat.trans hty.toBCPartial.toCompat hc)
+        (BC.Compat.trans hty.toBCCompatible hc)
         (ih hal.2.2)
   | virtualMutLoan heq hwt ih =>
       subst_vars

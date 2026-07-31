@@ -535,9 +535,9 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       subst hveq
       obtain ⟨τ_wt, hty_cur, hcompat_cur, hwt_cur⟩ :=
         WellTyped.mutBorrow_info hwt
-      have hsub_actual : BC.PartialSubtype Γ τ_c τ_wt := by
+      have hcompat_actual : BC.Compat τ_c τ_wt := by
         rw [← hto_cur.toBC_eq]
-        exact hty_cur.toBCPartial
+        exact hty_cur.toBCCompatible
       obtain ⟨π_l, α_s, α_l, τ_s, τ_f, hloan, hborrow_lft⟩ :=
         hborrow (Read.base rfl rfl)
       have hvalid_cur : v_cur.loanSet ⊆ Λ := by
@@ -564,7 +564,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       have hcompat_target : BC.Compat τ'_c τ'_p := by
         exact BC.Compat.trans
           (BC.Compat.symm (BC.Subtype.toCompat hcurrent))
-          (BC.Compat.trans hsub_actual.toCompat
+          (BC.Compat.trans hcompat_actual
             (BC.Compat.trans hcompat_cur
               (BC.Compat.symm (BC.Subtype.toCompat hpromise))))
       exact (Value.RetargetResult.mutBorrow
@@ -916,9 +916,9 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       subst hveq
       obtain ⟨τ_wt, hty_cur, hcompat_cur, hwt_cur⟩ :=
         WellTyped.mutBorrow_info hwt
-      have hsub_actual : BC.PartialSubtype Γ τ_c τ_wt := by
+      have hcompat_actual : BC.Compat τ_c τ_wt := by
         rw [← hto_cur.toBC_eq]
-        exact hty_cur.toBCPartial
+        exact hty_cur.toBCCompatible
       obtain ⟨π_l, α_s, α_l, τ_s, τ_f, hloan, hborrow_lft⟩ :=
         hborrow (Read.base rfl rfl)
       have hvalid_cur : v_cur.loanSet ⊆ Λ := by
@@ -946,7 +946,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
       have hcompat_target : BC.Compat τ'_c τ'_p := by
         exact BC.Compat.trans
           (BC.Compat.symm (BC.Subtype.toCompat hcurrent))
-          (BC.Compat.trans hsub_actual.toCompat
+          (BC.Compat.trans hcompat_actual
             (BC.Compat.trans hcompat_cur
               (BC.Compat.symm (BC.Subtype.toCompat hpromise))))
       exact ⟨.mutBorrow ℓ β τ'_p target,

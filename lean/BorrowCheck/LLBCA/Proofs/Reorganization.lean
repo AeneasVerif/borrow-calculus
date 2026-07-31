@@ -2,7 +2,6 @@ import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.PartialSubtyping
 import BorrowCheck.LLBCA.Proofs.PartialInvariant
-import BorrowCheck.LLBCA.Proofs.PartiallyRestorable
 import BorrowCheck.LLBCA.Proofs.ReorganizationEnding
 import BorrowCheck.BC.Proofs.Path
 
@@ -781,6 +780,65 @@ theorem EndingForgettable.mono {Γ Δ : BC.LftCtx}
   obtain ⟨τ_v, τ'_v, hto, hend, hforget⟩ := h
   exact ⟨τ_v, τ'_v, hto, hend, hforget.mono hΓΔ⟩
 
+inductive EndingFutureTyped
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (v : Value) (τ : BC.Value) : Prop where
+  | exact :
+      EndingHasType Γ Alpha v τ →
+      EndingFutureTyped Γ Alpha Ω v τ
+  | future : ∀ {τ_r τ_e : BC.Value},
+      RetargetFutureTyped Γ Ω v τ_r →
+      BC.Value.EndLifetimes Alpha τ_r τ_e →
+      BC.Value.EndLifetimes Alpha τ τ_e →
+      EndingFutureTyped Γ Alpha Ω v τ
+
+theorem EndingFutureTyped.mono {Γ Δ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env}
+    {v : Value} {τ : BC.Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (h : EndingFutureTyped Γ Alpha Ω v τ) :
+    EndingFutureTyped Δ Alpha Ω v τ := by
+  cases h with
+  | exact hty => exact .exact (hty.mono hΓΔ)
+  | future hty hr hτ =>
+      exact .future (hty.mono hΓΔ) hr hτ
+
+theorem EndingFutureTyped.ofHasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {v : Value} {τ : BC.Value}
+    (h : HasType Γ Ω v τ) :
+    EndingFutureTyped Γ Alpha Ω v τ := by
+  obtain ⟨τ_e, hend⟩ := BC.Value.EndLifetimes.exists Alpha τ
+  exact .future (.hasType h) hend hend
+
+theorem EndingFutureTyped.ofPartial
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {v : Value} {τ : BC.Value}
+    (h : PartialSubtypeVT Γ Ω v τ) :
+    EndingFutureTyped Γ Alpha Ω v τ := by
+  obtain ⟨τ_e, hend⟩ := BC.Value.EndLifetimes.exists Alpha τ
+  exact .future (.partialSubtypeVT h) hend hend
+
+inductive EndingDropCert
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (track : Option Lifetime) (v : Value) : Prop where
+  | exact :
+      EndingForgettable Γ Alpha track v →
+      EndingDropCert Γ Alpha Ω track v
+  | source :
+      Forgettable Γ Ω track v →
+      EndingDropCert Γ Alpha Ω track v
+
+theorem EndingDropCert.mono {Γ Δ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env}
+    {track : Option Lifetime} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (h : EndingDropCert Γ Alpha Ω track v) :
+    EndingDropCert Δ Alpha Ω track v := by
+  cases h with
+  | exact hforget => exact .exact (hforget.mono hΓΔ)
+  | source hforget => exact .source (hforget.mono hΓΔ)
+
 def EndingSharedSubtypeVT (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env)
     (v : Value) (τ : BC.Value) : Prop :=
@@ -849,7 +907,7 @@ inductive EndingWellTyped (Γ : BC.LftCtx) (Ω : Env)
       {α : Lifetime} {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ α τ_p v_cur →
       α ∉ Alpha →
-      EndingHasType Γ Alpha v_cur τ_c →
+      EndingFutureTyped Γ Alpha Ω v_cur τ_c →
       EndingCompat Alpha τ_c τ_p →
       EndingWellTyped Γ Ω Alpha v_cur →
       EndingWellTyped Γ Ω Alpha v
@@ -884,7 +942,7 @@ inductive EndingWellTyped (Γ : BC.LftCtx) (Ω : Env)
   | bot : ∀ {v : Value} {v_inner : Option Value}
       {τ : BC.Value},
       v = .bot v_inner τ →
-      (∀ w ∈ v_inner, EndingForgettable Γ Alpha none w) →
+      (∀ w ∈ v_inner, EndingDropCert Γ Alpha Ω none w) →
       (∀ w ∈ v_inner, EndingCompatible Alpha w τ) →
       (∀ w ∈ v_inner, EndingWellTyped Γ Ω Alpha w) →
       EndingWellTyped Γ Ω Alpha v
@@ -948,7 +1006,7 @@ def Env.EndingVmlTyped (Γ : BC.LftCtx)
   ∀ {π : BC.Path} {α_s α : Lifetime} {v : Value}
     {τ_s τ_f : BC.Value},
     EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f) →
-    EndingHasType (Γ.kill α) Alpha v τ_f
+    EndingFutureTyped (Γ.kill α) Alpha Ω v τ_f
 
 theorem Env.EndingVmlTyped.mono {Γ Δ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -963,7 +1021,7 @@ def Env.EndingAnonDroppable (Γ : BC.LftCtx)
   ∀ {b : TypedBinder} {v : Value},
     (b, v) ∈ Ω.bindings →
     b.binder = .anon →
-    EndingForgettable Γ Alpha none v
+    EndingDropCert Γ Alpha Ω none v
 
 theorem Env.EndingAnonDroppable.mono {Γ Δ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -3360,7 +3418,7 @@ def Env.VirtualBottomEndingForgettable (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ {π : BC.Path} {v : Value} {τ : BC.Value},
     EnvRead Ω π (.bot (some v) τ) →
-    EndingForgettable Γ Alpha none v
+    EndingDropCert Γ Alpha Ω none v
 
 def Value.AllLiveOrPending (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) : Value → Prop
@@ -5329,7 +5387,7 @@ theorem EndingWellTyped.bot_info
     {Γ : BC.LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (h : EndingWellTyped Γ Ω Alpha (.bot (some v) τ)) :
-    EndingForgettable Γ Alpha none v ∧
+    EndingDropCert Γ Alpha Ω none v ∧
     EndingCompatible Alpha v τ ∧
     EndingWellTyped Γ Ω Alpha v := by
   cases h with
@@ -5346,7 +5404,7 @@ theorem Env.EndingWellFormed.virtualBottomForgettable
     (h : Env.EndingWellFormed Γ Alpha Ω)
     {π : BC.Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    EndingForgettable Γ Alpha none v := by
+    EndingDropCert Γ Alpha Ω none v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
@@ -5617,22 +5675,11 @@ theorem Env.EndingWellFormed.pending_mutLoan_borrow
 
 theorem Env.VmlTyped.toEndingVmlTyped
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (h : Env.VmlTyped Γ Ω) :
     Env.EndingVmlTyped (Γ.killSet Alpha) Alpha Ω := by
-  -- SEMANTIC BLOCKER: unconditional `HasType → EndingHasType` is false even
-  -- for an empty ending set; see `mwe-llbca-to-bc-partial-gap.lean`.
-  sorry
-
-theorem Forgettable.toEndingForgettable
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {track : Option Lifetime} {v : Value}
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (h : Forgettable Γ Ω track v) :
-    EndingForgettable (Γ.killSet Alpha) Alpha track v := by
-  -- SEMANTIC BLOCKER: false already for `Alpha = ∅`; LLBCα mutable-borrow
-  -- forgettability need not imply BC forgettability of deterministic erasure.
-  sorry
+  intro π α_s α v τ_s τ_f hread
+  exact EndingFutureTyped.ofHasType
+    ((h hread).mono ((BC.Ctx.Le.killSet Γ Alpha).kill α))
 
 theorem Env.SimInvariant.toEndingInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
@@ -5658,14 +5705,13 @@ theorem Env.SimInvariant.toEndingInvariant
     wellFormed := hwf.toEndingWellFormed hgroup
       (fun hread hβ => hpending hread hβ)
     vmlLinked := hlink.mono hctx
-    vmlTyped := hvml.toEndingVmlTyped hgroup
+    vmlTyped := hvml.toEndingVmlTyped
     virtualBottomForgettable := by
       intro π v τ hread
-      exact (hwf.virtualBottomForgettable hread)
-        |>.toEndingForgettable hgroup
+      exact .source ((hwf.virtualBottomForgettable hread).mono hctx)
     anonDroppable := by
       intro b v hmem hb
-      exact (hanon hmem hb).toEndingForgettable hgroup
+      exact .source ((hanon hmem hb).mono hctx)
     borrowAcyclic := by simpa [Env.consAnonList] using hacyc
   }
 
@@ -5952,7 +5998,7 @@ theorem Env.EndingLoopInvariant.step_mutBorrowKeepBorrow
   obtain ⟨Ω', hstep, htarget, hlt⟩ :=
     hloop.step_mutBorrowKeepBorrow_core hloan hborrow hβ hs
   have hdrop :
-      EndingForgettable (Γ.killSet Alpha) Alpha none
+      EndingDropCert (Γ.killSet Alpha) Alpha Ω' none
         (.mutBorrow ℓ α_s τ_p v) := by
     -- SEMANTIC BLOCKER: KeepBorrow stores this mutable borrow inside a
     -- virtual bottom, but neither readiness nor the current invariant implies
