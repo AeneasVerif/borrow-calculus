@@ -33,7 +33,7 @@
   inset: 0.8em,
   radius: 4pt,
   width: 100%,
-  text(orange.darken(20%), weight: "bold")[🔧 #body]
+  [🔧 #body]
 )
 
 /// Blue remark box for noteworthy observations.
