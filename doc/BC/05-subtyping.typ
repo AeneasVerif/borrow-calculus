@@ -156,20 +156,6 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-MutableBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jcompat($tau_0$,
-          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $Gamma tack.r tau_0 ssubtype
-        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-SharedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $Gamma tack.r tau_0 ssubtype #tshrb($alpha^?$, $tau$)$,
-    ) $,
-    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype tau'$,
@@ -274,22 +260,6 @@ p1 = &**p0;
       $Gamma tack.r tau <= #tbot($tau_b$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
-        quad #jcompat($tau_0$,
-          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $Gamma tack.r tau_0 <=
-        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-SharedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
-        quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $Gamma tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha^?$, $tau$) <= tau'$,
@@ -328,10 +298,6 @@ p1 = &**p0;
   ),
   caption: [Subtyping rules (definition)],
 )
-
-#todo[I don't remember why we need (Shared)Subtype-MutableBorrow-Dead-Right and (Shared)Subtype-SharedBorrow-Dead-Right. I think it's linked to the problem of
-having a relation that is transitive, but it would be good to record an example
-somewhere.]
 
 #info[
 `Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-Right` used to be

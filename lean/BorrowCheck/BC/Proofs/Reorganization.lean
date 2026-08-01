@@ -426,22 +426,6 @@ theorem SharedSubtype.endLifetimes {Γ Δ : LftCtx}
       subst τ'₁
       exact .bot rfl rfl
         (Compat.ofShape (h₀.shape.trans hc.toShape))
-  | mutBorrowDeadRight he₁ hdead hc =>
-      subst he₁
-      obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
-        Value.EndLifetimes.mutBorrow_inv (out := τ'₁) h₁
-      rw [hout₁]
-      exact .mutBorrowDeadRight rfl
-        (hctx.lftDead hdead)
-        (hc.endLifetimes h₀ (hout₁ ▸ h₁))
-  | shrBorrowDeadRight he₁ hdead hc =>
-      subst he₁
-      obtain ⟨b, hout₁, hb⟩ :=
-        Value.EndLifetimes.shrBorrow_inv (out := τ'₁) h₁
-      rw [hout₁]
-      exact .shrBorrowDeadRight rfl
-        (hctx.lftDead hdead)
-        (hc.endLifetimes h₀ (hout₁ ▸ h₁))
   | mutLoanDeadLeft he₀ he₁ hdead hinner ih =>
       subst he₀
       subst he₁
@@ -573,24 +557,6 @@ private theorem endSubtypeForget : ∀ n,
             exact .bot rfl rfl
               (ih.2 hctx hforget h₀ (by simp_all; omega))
               (Compat.ofShape (hc.toShape.trans h₀.shape.symm))
-        | mutBorrowDeadRight he₁ hdead hforget hc =>
-            subst he₁
-            obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
-              Value.EndLifetimes.mutBorrow_inv (out := τ'₁) h₁
-            rw [hout₁]
-            exact .mutBorrowDeadRight rfl
-              (hctx.lftDead hdead)
-              (ih.2 hctx hforget h₀ (by simp_all; omega))
-              (hc.endLifetimes h₀ (hout₁ ▸ h₁))
-        | shrBorrowDeadRight he₁ hdead hforget hc =>
-            subst he₁
-            obtain ⟨b, hout₁, hb⟩ :=
-              Value.EndLifetimes.shrBorrow_inv (out := τ'₁) h₁
-            rw [hout₁]
-            exact .shrBorrowDeadRight rfl
-              (hctx.lftDead hdead)
-              (ih.2 hctx hforget h₀ (by simp_all; omega))
-              (hc.endLifetimes h₀ (hout₁ ▸ h₁))
         | mutLoanDeadLeft he₀ he₁ hdead hinner =>
             subst he₀
             subst he₁
