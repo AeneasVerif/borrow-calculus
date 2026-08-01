@@ -89,6 +89,7 @@ attribute [docRule "Box"]                Forgettable.box
 attribute [docRule "Tuple"]              Forgettable.pair
 attribute [docRule "Literal"]            Forgettable.lit
 attribute [docRule "MutableBorrow"]      Forgettable.mutBorrow
+attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
 attribute [docRule "SharedBorrow"]       Forgettable.shrBorrow
 attribute [docRule "MutableLoan"]        Forgettable.mutLoan
 attribute [docRule "SharedLoan"]         Forgettable.shrLoan

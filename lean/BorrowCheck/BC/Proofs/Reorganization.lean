@@ -625,6 +625,13 @@ private theorem endSubtypeForget : ∀ n,
             exact .mutBorrow rfl
               (ih.1 (hctx.kill _) hsub hc hp (by simp_all; omega))
               (ih.2 hctx hcurrent hc (by simp_all; omega))
+        | mutBorrowEndable hv hsub =>
+            subst hv
+            obtain ⟨out_p, out_c, hout, hp, hc⟩ :=
+              Value.EndLifetimes.mutBorrow_inv (out := τ') hend
+            rw [hout]
+            exact .mutBorrowEndable rfl
+              (ih.1 hctx hsub hc hp (by simp_all; omega))
         | shrBorrow hv =>
             subst hv
             obtain ⟨out, hout, hinner⟩ :=

@@ -363,6 +363,13 @@ lifetime is dead. Subtyping and forgettability are mutually recursive.
       $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $Gamma tack.r tau_c <= tau_p$,
+      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,

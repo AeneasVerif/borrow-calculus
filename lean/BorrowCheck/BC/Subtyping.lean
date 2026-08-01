@@ -233,6 +233,13 @@ inductive Forgettable :
       Subtype (Γ.kill β) τ_c τ_p →
       Forgettable Γ β true τ_c →
       Forgettable Γ α inside v
+  /-- Forgettable-MutableBorrow-Endable -/
+  | mutBorrowEndable : ∀ {Γ : LftCtx} {α : Option Lifetime}
+      {inside : Bool} {v : Value}
+      {β : Option Lifetime} {τ_p τ_c : Value},
+      v = .mutBorrow β τ_p τ_c →
+      Subtype Γ τ_c τ_p →
+      Forgettable Γ α inside v
   /-- Forgettable-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {α : Option Lifetime}
       {inside : Bool} {v : Value}
