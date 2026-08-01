@@ -133,14 +133,13 @@ type.
 $#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for
 a lifetime of $Alpha$ can be soundly ended. We ignore mutable borrows viewed
 through shared borrows: we check the contract directly on the mutable borrow
-itself; every other such borrow must have its current type a subtype of its promised type
-after killing $Alpha$.
+itself; every other such borrow must be forgettable after killing $Alpha$.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
 &alpha^? in Alpha arrow.r.double \
 &(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
-&or (#lkill($Gamma$, $Alpha$) tack.r tau_c <= tau_p)
+&or (#jforgetbc($#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$))
 $
 
 #info[
@@ -200,6 +199,35 @@ The reorganization rules are:
   ),
   caption: [Reorganization rules],
 )
+
+#todo[
+I think it would be possible to relax the rule $#pallendable($Gamma$, $Alpha$, $Omega$)$ to the following (only require that the current types are subtypes of the promised types for the borrows we want to end, rather than require that the mutable borrow is forgettable):
+
+$
+#pallendable($Gamma$, $Alpha$, $Omega$) &::= \
+&forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
+&alpha^? in Alpha arrow.r.double \
+&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
+&or (#lkill($Gamma$, $Alpha$) tack.r tau_c <= tau_p)
+$
+
+and add the following forgettability rule (to make sure forgettability is consistent with ending
+mutable borrows):
+
+#figure(
+  grid(
+    columns: 1,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $Gamma tack.r tau_c <= tau_p$,
+      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+  caption: [Additional forgettability rules (experimental)],
+)
+]
 
 #todo[
   Something to consider: if $Gamma$ is (semantically) equivalent to $Gamma'$: reorg rule that swaps Gamma for Gamma'?

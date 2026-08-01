@@ -103,7 +103,8 @@ def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
     (∃ (π' : Path) (β : Option Lifetime) (τ : Value),
       π'.IsPrefix π ∧ π' ≠ π ∧
       EnvRead Ω π' (.shrBorrow β τ)) ∨
-    Subtype (Γ.killSet Alpha) τ_c τ_p
+    Forgettable (Γ.killSet Alpha) none false
+      (.mutBorrow α τ_p τ_c)
 
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂

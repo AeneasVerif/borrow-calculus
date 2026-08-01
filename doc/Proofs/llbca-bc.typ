@@ -992,10 +992,13 @@ forgettability judgement. In the mutable-borrow case,
 current lifetime $alpha$, so the canonical premise directly supplies the
 simulation-side partial future-type premise.
 
-For scheduled borrows, `all_endable` supplies current-to-promise subtyping in
-$Gamma_d$. Composing it with `relatedMutb`'s
-$tau_p <= tau_"&" <= tau_f$ initializes the same retargeting construction in
-the killed context.
+For scheduled borrows, `all_endable` supplies forgettability of the whole
+mutable borrow in $Gamma_d$. By `Forgettable-MutableBorrow`, this includes both
+current-to-promise subtyping and recursive forgettability of the current value.
+Composing the former with `relatedMutb`'s
+$tau_p <= tau_"&" <= tau_f$ initializes the retargeting construction in the
+killed context. The simulation development does not thread the latter through
+the separate `PartialForgettable` judgement.
 
 Partial value typing, partial restoration, and environment-aware partial
 forgettability are proved simultaneously monotone and stable under lifetime
@@ -1003,52 +1006,11 @@ ending. Their BC-type premises use ordinary `Subtype` and `Forgettable`; the
 separate pure-BC partial relations are unnecessary.
 
 When a mutable borrow is selected for ending, its partial future-type
-certificate, `all_endable`'s current-to-promise evidence, and the matching
+certificate, `all_endable`'s forgettability evidence, and the matching
 `relatedMutb` contract construct the retargeted shared/future witness.
-They do *not* in general imply the source
-`PartialForgettable(Gamma, Omega, alpha, v)` premise used by the general
-`PartiallyRestorable` certificate above.
-
-This was a semantic blocker for `ReorgEnd-MutBorrow-KeepLoan`. Consider a
-scheduled borrow `MB ell beta tau_p v` whose matching loan is
-`ML ell alpha_s alpha tau_s tau_f`, with `beta, alpha_s` ending and `alpha`
-surviving. Let `tau_p = tau_s = tau_f = toBC(v)`, so `all_endable` and every
-matching-loan future contract are reflexive. The current value `v` may contain
-an unscheduled nested mutable borrow whose current type is compatible with,
-but not partially below, its matching loan future. Such a value is well-typed,
-has no pending lifetime from the selected group, and satisfies the required
-future/shared certificates, but is not partially forgettable while tracking
-`alpha`.
-
-With a source `PartialForgettable` premise, `ReorgEnd-MutBorrow-KeepBorrow`
-would be unavailable because `alpha_s` is dead, `ReorgEnd-MutBorrow-KillLoan`
-would be unavailable because `alpha` is live, and `ReorgEnd-MutBorrow-KeepLoan`
-would be unavailable because its source forgettability premise fails: no rule
-could fire. `ReorgEnd-MutBorrow-KeepLoan` therefore drops that premise. The
-rule only needs `PartialSubtype(Gamma, Omega, loansOf(Omega), v, v')`: this
-relation already recursively retargets every loan/borrow reachable from `v`
-into `v'`, the value written into the surviving virtual mutable loan at
-`pi_l`. The discarded borrow position `pi_b` becomes an empty bottom (no
-stored payload), so nothing about `v`'s structure is inspected again once the
-rule fires. An unscheduled nested mutable borrow inside `v` keeps its own
-identity inside `v'` and is retargeted again, under its own future/shared
-contracts, exactly when *it* is later selected for ending by whichever
-`ReorgEnd-MutBorrow-*` rule applies to it then; the outer `KeepLoan` step does
-not need to anticipate that check. Recursive source forgettability was
-therefore an unnecessary strengthening of this rule rather than a load-bearing
-soundness premise: it forced every nested, not-yet-scheduled borrow to already
-satisfy a killed-context future obligation before its own turn.
-
-The same missing recursive certificate still affects
-`ReorgEnd-MutBorrow-KeepBorrow` when `alpha_s` survives. That rule can fire
-operationally, but it stores
-`MB ell alpha_s tau_p v` inside a virtual bottom. Preserving even
-`VirtualBottomPartiallyForgettable` requires
-`PartialForgettable(Gamma, Omega, alpha_s, v)`, which is likewise not implied
-by readiness or the current invariant. Unlike `KeepLoan`, `KeepBorrow` keeps
-`v` unretargeted as the visible payload of the virtual bottom rather than
-routing it through `PartialSubtype`, so this branch retains its stronger
-source-restorability condition.
+The stronger premise rules out the former counterexample based on a
+non-forgettable nested mutable borrow. No new dependency on
+`PartialForgettable` is introduced here.
 
 The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
 $tau'_p <= tau_p$, is essential to this completeness argument. For a
@@ -1131,9 +1093,7 @@ The existence of a next step is then argued as follows.
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
   Retarget completeness supplies the returned value satisfying the explicit
   partial value-subtyping, shared-view, and ending-aware future-typing
-  premises; `ReorgEnd-MutBorrow-KeepLoan` has no further source
-  partial-forgettability premise to discharge, resolving the former
-  KeepLoan semantic blocker above.
+  premises; this step has no source `PartialForgettable` premise.
 - A VML whose current lifetime is dead is eliminated by
   `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
   premise.

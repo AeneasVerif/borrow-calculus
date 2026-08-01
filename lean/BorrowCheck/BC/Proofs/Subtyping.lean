@@ -468,10 +468,6 @@ private theorem monoBoth : ∀ n,
             exact .mutBorrow rfl
               (ih.1 (hΓΔ.kill _) hsub (by simp_all; omega))
               (ih.2 hΓΔ hcurrent (by simp_all; omega))
-        | mutBorrowEndable hv hsub =>
-            subst hv
-            exact .mutBorrowEndable rfl
-              (ih.1 hΓΔ hsub (by simp_all; omega))
         | shrBorrow hv => exact .shrBorrow hv
         | mutLoan hv hinner hallow =>
             subst hv
@@ -539,8 +535,6 @@ theorem Forgettable.retrack {Γ : LftCtx}
       | lit hv => exact .lit hv
       | mutBorrow hv hsub hinner =>
           exact .mutBorrow hv hsub hinner
-      | mutBorrowEndable hv hsub =>
-          exact .mutBorrowEndable hv hsub
       | shrBorrow hv => exact .shrBorrow hv
       | mutLoan hv hinner hallow =>
           subst hv
@@ -591,8 +585,6 @@ theorem Forgettable.inside_true {Γ : LftCtx}
         | lit hv => exact .lit hv
         | mutBorrow hv hsub hinner =>
             exact .mutBorrow hv hsub hinner
-        | mutBorrowEndable hv hsub =>
-            exact .mutBorrowEndable hv hsub
         | shrBorrow hv => exact .shrBorrow hv
         | mutLoan hv hinner _ =>
             subst hv
@@ -2199,12 +2191,6 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                   hp' (by simp_all; omega)
                 exact .mutBorrow rfl hcp
                   ((ih.2 hc hcurrent (by simp_all; omega)).retrack)
-            | mutBorrowEndable hb hpc =>
-                injection hb
-                subst_vars
-                exact .mutBorrowEndable rfl
-                  (ih.1 (ih.1 hc hpc (by simp_all; omega))
-                    hp (by simp_all; omega))
             | _ => simp_all
         | shrBorrow ha hb hle hshared =>
             subst ha
@@ -2333,11 +2319,6 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
               have hcp := Subtype.trans (Subtype.trans hc' hpc') hp'
               exact .mutBorrow rfl hcp
                 ((ih hc hcurrent (by simp_all; omega)).retrack)
-          | mutBorrowEndable hb' hpc =>
-              injection hb'
-              subst_vars
-              exact .mutBorrowEndable rfl
-                (Subtype.trans (Subtype.trans hc hpc) hp)
           | _ => simp_all
       | shrBorrow ha hb' hle hshared =>
           subst ha

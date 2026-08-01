@@ -4671,7 +4671,18 @@ theorem BC.AllEndable.bcVisible_named_promise
             cases π'
             simp_all [BC.Path.IsPrefix]))
           hread_shared).elim
-  · exact hend
+  · cases hend with
+    | mutBorrow hv hsub hinner =>
+        injection hv
+        subst_vars
+        simpa [BC.LftCtx.killSet, BC.LftCtx.kill, hα] using hsub
+    | box hv hinner => simp at hv
+    | pair hv hleft hright => simp at hv
+    | lit hv => simp at hv
+    | shrBorrow hv => simp at hv
+    | mutLoan hv hinner hallow => simp at hv
+    | shrLoan hv hinner hallow => simp at hv
+    | bot hv => simp at hv
 
 private theorem BC.AllEndable.named_read_mutBorrow_future_aux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
