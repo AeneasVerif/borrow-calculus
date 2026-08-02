@@ -29,6 +29,12 @@ check. A global build is only for refreshing stale imports/oleans when MCP
 explicitly reports that imports are out of date, or for the final end-to-end
 check.
 
+## Explanations
+
+When presenting theorem statements, MWEs, or counterexamples to the user, follow
+the inline-term and indentation convention in the `mechanizing-in-lean` skill.
+Do not obscure a nested example behind a sequence of one-use type aliases.
+
 ## Mutual recursion and lexicographic measures
 
 For `Prod.Lex ra rb`:

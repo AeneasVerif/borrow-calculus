@@ -160,3 +160,37 @@ Lean names may be mentioned only when needed to locate the mechanization
 corresponding to the reference statement. Introduce them after the reference
 name and qualify them explicitly as Lean names; never substitute them for the
 reference names in the explanation.
+
+## Present theorem examples and counterexamples inline
+
+When explaining a theorem, failed theorem, MWE, or counterexample:
+
+- avoid introducing a chain of one-use abbreviations for nested types or values;
+- inline one-use components into the main term;
+- use line breaks and indentation to expose the nesting and align corresponding
+  promise/current fields;
+- introduce a name only when that component is referenced independently several
+  times in the subsequent explanation or naming it materially clarifies the
+  argument;
+- after displaying the main term, explain the relevant derivation by referring
+  directly to its visible subterms rather than requiring the reader to expand
+  several aliases mentally.
+
+For example, prefer:
+
+```text
+T = &β mut (&γ mut (&α mut (u32 | mut_loan δ u32)
+                  | &α mut (u32 | u32))
+          | &γ mut (&α mut (u32 | mut_loan δ u32)
+                  | &α mut (u32 | u32)))
+```
+
+over:
+
+```text
+I = u32
+Q = &α mut (I | mut_loan δ I)
+R = &α mut (I | I)
+P = &γ mut (Q | R)
+T = &β mut (P | P)
+```
