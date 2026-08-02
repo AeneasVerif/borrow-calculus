@@ -129,15 +129,110 @@ $#jend($Alpha$, $Omega$, $Omega'$)$ holds when the bindings have the same
 names and the judgement relates each input type to the corresponding output
 type.
 
+*Definition ($#box[#raw("send")]$ judgement):*
+The simple-ending judgement $#jsend($Alpha$, $tau$, $tau'$)$ removes loans
+whose lifetime is empty or belongs to $Alpha$, and replaces corresponding
+borrows with a compatible bottom. Live loans and borrows are preserved and
+their payloads are recursively simple-ended.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [SimpleEnd-Literal],
+      $$,
+      $#jsend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Pair],
+      $#jsend($Alpha$, $tau_0$, $tau'_0$)
+        quad #jsend($Alpha$, $tau_1$, $tau'_1$)$,
+      $#jsend($Alpha$, $(tau_0, tau_1)$, $(tau'_0, tau'_1)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Box],
+      $#jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutBorrow-Dead],
+      $(alpha^? = emptyset or alpha^? in Alpha)
+        quad #jcompat($tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jsend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        $#tbot($tau_b$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutBorrow-Live],
+      $alpha^? != emptyset quad alpha^? in.not Alpha
+        quad #jsend($Alpha$, $tau_p$, $tau'_p$)
+        quad #jsend($Alpha$, $tau_c$, $tau'_c$)$,
+      $#jsend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        $#tmutb($alpha^?$, $tau'_p$, $tau'_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedBorrow-Dead],
+      $(alpha^? = emptyset or alpha^? in Alpha)
+        quad #jcompat($tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#jsend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+        $#tbot($tau_b$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedBorrow-Live],
+      $alpha^? != emptyset quad alpha^? in.not Alpha
+        quad #jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+        $#tshrb($alpha^?$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutLoan-Dead],
+      $(alpha^? = emptyset or alpha^? in Alpha)
+        quad #jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutLoan-Live],
+      $alpha^? != emptyset quad alpha^? in.not Alpha
+        quad #jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+        $#tmutl($alpha^?$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedLoan-Dead],
+      $(alpha^? = emptyset or alpha^? in Alpha)
+        quad #jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedLoan-Live],
+      $alpha^? != emptyset quad alpha^? in.not Alpha
+        quad #jsend($Alpha$, $tau$, $tau'$)$,
+      $#jsend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+        $#tshrl($alpha^?$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Bottom],
+      $$,
+      $#jsend($Alpha$, $#tbot($tau$)$, $#tbot($tau$)$)$,
+    ) $,
+  ),
+  caption: [BC types: simple lifetime-ending rules],
+)
+
+We lift simple ending pointwise to environments, again preserving binding
+names.
+
 *Definition ($#box[#raw("all_endable")]$):*
-$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow for
-a lifetime of $Alpha$ can be soundly ended. We ignore mutable borrows viewed
-through shared borrows: we check the contract directly on the mutable borrow
-itself; every other such borrow must be forgettable after killing $Alpha$.
+$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow
+whose lifetime is already empty or belongs to $Alpha$ can be soundly ended.
+We ignore mutable borrows viewed through shared borrows: shared subtyping does
+not inspect their current type. Every other such borrow must be forgettable
+after killing $Alpha$.
 $
 #pallendable($Gamma$, $Alpha$, $Omega$) &::= \
 &forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
-&alpha^? in Alpha arrow.r.double \
+&(alpha^? = emptyset or alpha^? in Alpha) arrow.r.double \
 &(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
 &or (#jforgetbc($#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$))
 $

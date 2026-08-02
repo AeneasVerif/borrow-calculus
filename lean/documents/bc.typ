@@ -188,7 +188,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jssubtype($Gamma$, $tau$, $tau'$)$,
+      $#jssubtype($(#lkill($Gamma$, $alpha$))$, $tau$, $tau'$)$,
       $#jssubtype($Gamma$, $tau$, $(#tmutl($alpha$, $tau'$))$)$,
     ) $,
     $ #nrule(
@@ -765,6 +765,79 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [SimpleEnd-Literal],
+      $$,
+      $#jsend($Alpha$, $(#tlit($l$))$, $(#tlit($l$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Pair],
+      $#jsend($Alpha$, $tau_(0)$, $tau'_(0)$) quad #jsend($Alpha$, $tau_(1)$, $tau'_(1)$)$,
+      $#jsend($Alpha$, $(#tpair($tau_(0)$, $tau_(1)$))$, $(#tpair($tau'_(0)$, $tau'_(1)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Box],
+      $#jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tbox($tau_(0)$))$, $(#tbox($tau'_(0)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutBorrow-Dead],
+      $alpha = emptyset or #jlftmem($alpha$, $Alpha$) quad #jcompat($tau_(b)$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$)$,
+      $#jsend($Alpha$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutBorrow-Live],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $alpha != emptyset quad not (#jlftmem($alpha$, $Alpha$)) quad #jsend($Alpha$, $tau_(p)$, $tau'_(p)$)$, $#jsend($Alpha$, $tau_(c)$, $tau'_(c)$)$),
+      $#jsend($Alpha$, $(#tmutb($alpha$, $tau_(p)$, $tau_(c)$))$, $(#tmutb($alpha$, $tau'_(p)$, $tau'_(c)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedBorrow-Dead],
+      $alpha = emptyset or #jlftmem($alpha$, $Alpha$) quad #jcompat($tau_(b)$, $(#tshrb($alpha$, $tau_(0)$))$)$,
+      $#jsend($Alpha$, $(#tshrb($alpha$, $tau_(0)$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedBorrow-Live],
+      $alpha != emptyset quad not (#jlftmem($alpha$, $Alpha$)) quad #jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tshrb($alpha$, $tau_(0)$))$, $(#tshrb($alpha$, $tau'_(0)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutLoan-Dead],
+      $alpha = emptyset or #jlftmem($alpha$, $Alpha$) quad #jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tmutl($alpha$, $tau_(0)$))$, $tau'_(0)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-MutLoan-Live],
+      $alpha != emptyset quad not (#jlftmem($alpha$, $Alpha$)) quad #jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tmutl($alpha$, $tau_(0)$))$, $(#tmutl($alpha$, $tau'_(0)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedLoan-Dead],
+      $alpha = emptyset or #jlftmem($alpha$, $Alpha$) quad #jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tshrl($alpha$, $tau_(0)$))$, $tau'_(0)$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-SharedLoan-Live],
+      $alpha != emptyset quad not (#jlftmem($alpha$, $Alpha$)) quad #jsend($Alpha$, $tau_(0)$, $tau'_(0)$)$,
+      $#jsend($Alpha$, $(#tshrl($alpha$, $tau_(0)$))$, $(#tshrl($alpha$, $tau'_(0)$))$)$,
+    ) $,
+    $ #nrule(
+      name: [SimpleEnd-Bottom],
+      $$,
+      $#jsend($Alpha$, $(#tbot($tau_(b)$))$, $(#tbot($tau_(b)$))$)$,
+    ) $,
+  )
+],
+  caption: [BC simple lifetime-ending rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($Gamma$, $Omega$, $Omega'$) quad #jalllive($Gamma$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
@@ -1028,7 +1101,7 @@
     $ #nrule(
       name: [ToBc-DeadMutLoan],
       $#jtobc($v_("inner")$, $tau_("inner")$)$,
-      $#jtobc($(#avdml($alpha$, $v_("inner")$))$, $(#tmutl($emptyset$, $tau_("inner")$))$)$,
+      $#jtobc($(#avdml($alpha$, $v_("inner")$))$, $(#tmutl($alpha$, $tau_("inner")$))$)$,
     ) $,
     $ #nrule(
       name: [ToBc-MutBorrow],
@@ -1384,8 +1457,8 @@
     ) $,
     $ #nrule(
       name: [Subtype-DeadMutableLoan-Left],
-      $#jlftle($Gamma$, $alpha$, $beta$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$)$,
-      $#javsubtype($Gamma$, $Λ$, $(#avdml($alpha$, $v_("inner")$))$, $(#avdml($beta$, $v'_("inner")$))$)$,
+      $#jlftdead($Gamma$, $alpha$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'$)$,
+      $#javsubtype($Gamma$, $Λ$, $(#avdml($alpha$, $v_("inner")$))$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Right],

@@ -7074,7 +7074,7 @@ theorem Env.EndingLoopInvariant.finish
 One-step BC-to-LLBCα reorganization simulation.
 
 The case split is assembled below. Environment subtyping, fresh-lifetime,
-added-constraint, and cleared-constraint cases are proved. The subtype case
+and added-constraint cases are proved. The subtype case
 uses the repository's existing admitted transitivity lemmas; lifetime ending
 is the sole direct admission remaining here. It requires the relaxed
 ending-phase invariant described in the simulation reference:
@@ -7106,26 +7106,6 @@ theorem directReorg_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
   | addConstraint hα hβ hΓ hΩ =>
       subst_vars
       exact directReorg_addConstraint_sim hinv hα hβ
-  | @clearConstraint c α β hα hc hΓ hΩ =>
-      subst_vars
-      by_cases hmem : c ∈ Γ.constraints
-      · have hshort : ¬ BC.LftLive Γ c.shorter := by
-          rcases hc with hc | hc
-          · subst c
-            exact hinv.1.1.lftWf.not_live_of_dead hα
-          · subst c
-            exact hinv.1.1.lftWf.not_live_of_dead
-              (.leDead hα (.assum hmem))
-        exact ⟨Ω, Reorg.single
-          (DirectReorg.clearConstraint hα hc rfl rfl),
-          Env.SimInvariant.removeConstraint hshort hinv, rfl⟩
-      · have hctx : Γ.removeConstraint c = Γ := by
-          cases Γ
-          simp [BC.LftCtx.removeConstraint, hmem]
-        rw [hctx]
-        exact ⟨Ω, Reorg.single
-          (DirectReorg.clearConstraint hα hc hctx.symm rfl),
-          hinv, rfl⟩
   | @endLifetimes Alpha hgroup hall hΓ hend =>
       subst hΓ
       have hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r' :=

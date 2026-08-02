@@ -95,6 +95,14 @@ def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
     BC.Value.EndLifetimes Alpha τ τ' ∧
     BC.Subtype Γ τ'_v τ'
 
+def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
+    EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v_c) →
+    (α = none ∨ BC.LftMem α Alpha) →
+    Forgettable (Γ.killSet Alpha) none false
+      (.mutBorrow ℓ α₀ α τ_p v_c)
+
 inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
   | shrBorrow : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
@@ -232,18 +240,11 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg Γ Ω Γ' Ω'
-  | clearConstraint : ∀ {c : BC.LftConstraint} {α β : Lifetime},
-      LftDead Γ α →
-      (c = ⟨α, β⟩ ∨ c = ⟨β, α⟩) →
-      Γ' = Γ.removeConstraint c →
-      Ω' = Ω →
-      DirectReorg Γ Ω Γ' Ω'
-  | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ω₁ : Env},
+  | endLifetimes : ∀ {Alpha : Finset Lifetime},
       BC.IsEndableLftGroup Γ Alpha →
+      AllEndable Γ Alpha Ω →
       Γ' = Γ.endLifetimes Alpha →
-      ReorgEnd Γ' Alpha Ω Ω₁ →
-      Ω₁.noLifetimeFor Alpha →
-      Env.EndLifetimes Alpha Ω₁ Ω' →
+      ReorgEnd (Γ.killSet Alpha) Alpha Ω Ω' →
       DirectReorg Γ Ω Γ' Ω'
 
 def Reorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=

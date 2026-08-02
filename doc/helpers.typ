@@ -314,6 +314,8 @@
 
 /// BC forgettable judgement: Γ, α? ⊢_inside τ ≤ ⊥.
 #let jforgetbc(gamma, lft, inside, ty) = $#gamma, #lft tack.r_#inside #ty <= bot$
+/// LLBCα forgettable judgement: Γ, α? ⊢_inside v ≤ ⊥.
+#let jforgetv(gamma, lft, inside, value) = $#gamma, #lft tack.r_#inside #value <= bot$
 
 /// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
@@ -355,6 +357,7 @@
 
 /// A† ⊢ x ⇒† x': end the lifetimes of A in a type, value, or environment
 #let jend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq #x2$
+#let jsend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: Γ ⊢ Ω ≤ Ω'
 #let jsubenv(gamma, omega, omega2) = $#gamma tack.r #omega <= #omega2$

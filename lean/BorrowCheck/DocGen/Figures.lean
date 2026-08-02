@@ -152,6 +152,20 @@ attribute [docRule "SharedLoan-Dead"]   Value.EndLifetimes
 attribute [docRule "SharedLoan-Live"]   Value.EndLifetimes
 attribute [docRule "Bottom"]            Value.EndLifetimes
 
+/-! ### Simple lifetime-ending rules -/
+attribute [docRule "Literal"]             Value.SimpleEndLifetimes.lit
+attribute [docRule "Pair"]                Value.SimpleEndLifetimes.pair
+attribute [docRule "Box"]                 Value.SimpleEndLifetimes.box
+attribute [docRule "MutBorrow-Dead"]      Value.SimpleEndLifetimes.mutBorrowDead
+attribute [docRule "MutBorrow-Live"]      Value.SimpleEndLifetimes.mutBorrowLive
+attribute [docRule "SharedBorrow-Dead"]   Value.SimpleEndLifetimes.shrBorrowDead
+attribute [docRule "SharedBorrow-Live"]   Value.SimpleEndLifetimes.shrBorrowLive
+attribute [docRule "MutLoan-Dead"]        Value.SimpleEndLifetimes.mutLoanDead
+attribute [docRule "MutLoan-Live"]        Value.SimpleEndLifetimes.mutLoanLive
+attribute [docRule "SharedLoan-Dead"]     Value.SimpleEndLifetimes.shrLoanDead
+attribute [docRule "SharedLoan-Live"]     Value.SimpleEndLifetimes.shrLoanLive
+attribute [docRule "Bottom"]              Value.SimpleEndLifetimes.bot
+
 /-! ### Reorganization rules -/
 attribute [docRule "Subtype"]         DirectReorg.subtype
 attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime

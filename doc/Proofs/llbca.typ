@@ -1736,6 +1736,22 @@ $#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
 the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
 
+*Definition ($#box[#raw("all_endable")]$):*
+$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires every mutable borrow whose
+current lifetime is already empty or belongs to $Alpha$ to be forgettable
+after killing $Alpha$:
+$
+#pallendable($Gamma$, $Alpha$, $Omega$) &::= \
+&forall pi thin ell thin alpha_0 thin alpha^? thin tau_p thin v_c,
+  #jread($Omega$, $pi$,
+    $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+  arrow.r.double \
+&(alpha^? = emptyset or alpha^? in Alpha) arrow.r.double \
+&#jforgetv(
+  $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
+  $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+$
+
 The main reorganization rules are:
 
 #[
@@ -1767,28 +1783,24 @@ The main reorganization rules are:
       $#palpha_not_in($alpha$, $Gamma$)$,
       $#jreorg($Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
     ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
       $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
-    ) $,
-    $ #nrule(
-      name: [Reorg-ClearConstraint],
-      $Gamma tack.r #ldead($alpha$)
-        quad c = (alpha <= beta) or c = (beta <= alpha)$,
-      $#jreorg($Gamma$, $Omega$, $Gamma without {c}$, $Omega$)$,
-    ) $,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
+      $#pallendable($Gamma$, $Alpha$, $Omega$)$,
       $#jreorgend(
-        $(Gamma without Alpha) union #ldeadset($Alpha$)$,
+        $#lkill($Gamma$, $Alpha$)$,
         $Alpha$, $Omega$, $Omega'$)$,
-      $#pnolft($Alpha$, $Omega'$)
-        quad #jend($Alpha$, $Omega'$, $Omega''$)$,
+      $Gamma' = #lkill($Gamma$, $Alpha$)
+        without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
       $#jreorg($Gamma$, $Omega$,
-        $(Gamma without Alpha) union #ldeadset($Alpha$)$, $Omega''$)$,
+        $Gamma'$, $Omega'$)$,
     ) $),
     ),
     caption: [#llbca reorganization rules],
