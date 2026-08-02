@@ -13,4 +13,8 @@ namespace BorrowCheck.LLBCA
 def Compat (v v' : Value) : Prop :=
   ∃ τ τ' : BC.Value, ToBC v τ ∧ ToBC v' τ' ∧ BC.Compat τ τ'
 
+/-- Compatibility between an LLBC^α value and a BC type, `v ~ τ`. -/
+def CompatType (v : Value) (τ : BC.Value) : Prop :=
+  ∃ τ' : BC.Value, ToBC v τ' ∧ BC.Compat τ' τ
+
 end BorrowCheck.LLBCA

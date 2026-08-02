@@ -16,25 +16,12 @@ import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Proofs.Path
 import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftLe Path)
-
-/-! ### Lifetime-context well-formedness -/
-
-/-- `LftCtx.WellFormed Γ`: the frozen lifetimes are a subset of the live ones, and the live set
-    is closed under outliving (`Γ ⊢ α`, `Γ ⊢ α ≤ β` ⇒ `Γ ⊢ β`). In particular, renaming the
-    variables gives the rvalue-rule form `Γ ⊢ β`, `Γ ⊢ α ≥ β` ⇒ `Γ ⊢ α`. -/
-def LftCtxWellFormed (Γ : LftCtx) : Prop :=
-  Γ.frozen ⊆ Γ.live ∧ (∀ α β : Lifetime, LftLive Γ α → LftLe Γ α β → LftLive Γ β)
-
-/-- If `β` is live and `α` outlives `β`, then `α` is live. -/
-theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
-    {α β : Lifetime} (hβ : LftLive Γ β) (hαβ : BorrowCheck.BC.LftGe Γ α β) :
-    LftLive Γ α :=
-  hwf.2 β α hβ hαβ
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
 

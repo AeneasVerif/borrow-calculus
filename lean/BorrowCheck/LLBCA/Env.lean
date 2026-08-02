@@ -26,21 +26,22 @@ abbrev Projs := BC.Projs
 inductive Value where
   | lit : Literal → Value
   | pair : Value → Value → Value
-  /-- Mutable loan `ML ℓ α_s α τ_s τ_f`: fixed shared lifetime/type and evolving current
+  /-- Mutable loan `ML ℓ α₀ α τ_& τ_f`: fixed initial lifetime/shared type and evolving current
       lifetime/future type. It carries no value and cannot be projected into. -/
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → BC.Value → Value
-  /-- Mutable borrow `MB ℓ α (τ_p | v_cur)`: promise *type* `τ_p` and current *value* `v_cur`. -/
-  | mutBorrow : LoanId → Lifetime → BC.Value → Value → Value
-  /-- Virtual mutable loan `VML α_s α v τ_s τ_f`: fixed shared lifetime/type and evolving
-      current lifetime/future type, without a concrete loan identifier. -/
-  | virtualMutLoan : Lifetime → Lifetime → Value → BC.Value → BC.Value → Value
-  /-- Shared loan `SL ℓ α v`: carries the shared *value* `v` (its BC type is recovered by
-      recursing through `ToBC`). -/
-  | shrLoan : LoanId → Lifetime → Value → Value
-  /-- Shared borrow `SB ℓ p α τ`: points to the shared loan identified by `ℓ`; `p` is the list
-      of projections from that loan reaching the borrowed sub-value; `α` is the lifetime and
-      `τ` the (single) type. -/
-  | shrBorrow : LoanId → Projs → Lifetime → BC.Value → Value
+  | deadMutLoan : Option Lifetime → Value → Value
+  /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
+  | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
+  | deadMutBorrow : BC.Value → Value → Value
+  /-- Virtual mutable loan `VML α?_& α? v τ_& τ_f`. -/
+  | virtualMutLoan :
+      Option Lifetime → Option Lifetime → Value → BC.Value → BC.Value → Value
+  /-- Shared loan `SL ℓ α? v`. -/
+  | shrLoan : LoanId → Option Lifetime → Value → Value
+  /-- Shared borrow `SB ℓ P α₀ τ₀ α? τ`. -/
+  | shrBorrow :
+      LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
+  | deadShrBorrow : BC.Value → Value
   | box : Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
@@ -51,10 +52,13 @@ def Value.loans : Value → List LoanId
   | .lit _ => []
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
   | .mutLoan ℓ _ _ _ _ => [ℓ]
-  | .mutBorrow ℓ _ _ v_cur => ℓ :: v_cur.loans
+  | .deadMutLoan _ v => v.loans
+  | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
+  | .deadMutBorrow _ v_cur => v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
-  | .shrBorrow ℓ _ _ _ => [ℓ]
+  | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
+  | .deadShrBorrow _ => []
   | .box v => v.loans
   | .bot none _ => []
   | .bot (some v) _ => v.loans
@@ -67,18 +71,18 @@ def Value.loanSet (v : Value) : Finset LoanId :=
   ext ℓ
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_mutBorrow (ℓ : LoanId) (α : Lifetime)
-    (τ : BC.Value) (v : Value) :
-    (Value.mutBorrow ℓ α τ v).loanSet = insert ℓ v.loanSet := by
+@[simp] theorem Value.loanSet_mutBorrow (ℓ : LoanId) (α₀ : Lifetime)
+    (α : Option Lifetime) (τ : BC.Value) (v : Value) :
+    (Value.mutBorrow ℓ α₀ α τ v).loanSet = insert ℓ v.loanSet := by
   ext k
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_shrLoan (ℓ : LoanId) (α : Lifetime) (v : Value) :
+@[simp] theorem Value.loanSet_shrLoan (ℓ : LoanId) (α : Option Lifetime) (v : Value) :
     (Value.shrLoan ℓ α v).loanSet = insert ℓ v.loanSet := by
   ext k
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_virtualMutLoan (α_s α : Lifetime) (v : Value)
+@[simp] theorem Value.loanSet_virtualMutLoan (α_s α : Option Lifetime) (v : Value)
     (τ_s τ_f : BC.Value) :
     (Value.virtualMutLoan α_s α v τ_s τ_f).loanSet = v.loanSet := by
   rfl
@@ -91,17 +95,28 @@ def Value.loanSet (v : Value) : Finset LoanId :=
     (Value.bot (some v) τ).loanSet = v.loanSet := by
   rfl
 
+/-- The singleton set of an optional lifetime, or the empty set for `none`. -/
+def optionalLifetimeSet : Option Lifetime → Finset Lifetime
+  | none => ∅
+  | some α => {α}
+
 /-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .pair v₁ v₂ => v₁.lifetimes ∪ v₂.lifetimes
-  | .mutLoan _ α_s α τ_s τ_f =>
-      {α_s, α} ∪ τ_s.lifetimes ∪ τ_f.lifetimes
-  | .mutBorrow _ α τ_p v => {α} ∪ τ_p.lifetimes ∪ v.lifetimes
+  | .mutLoan _ α₀ α τ_s τ_f =>
+      {α₀, α} ∪ τ_s.lifetimes ∪ τ_f.lifetimes
+  | .deadMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
+  | .mutBorrow _ α₀ α τ_p v =>
+      {α₀} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪ v.lifetimes
+  | .deadMutBorrow τ_p v => τ_p.lifetimes ∪ v.lifetimes
   | .virtualMutLoan α_s α v τ_s τ_f =>
-      {α_s, α} ∪ v.lifetimes ∪ τ_s.lifetimes ∪ τ_f.lifetimes
-  | .shrLoan _ α v => {α} ∪ v.lifetimes
-  | .shrBorrow _ _ α τ => {α} ∪ τ.lifetimes
+      optionalLifetimeSet α_s ∪ optionalLifetimeSet α ∪
+        v.lifetimes ∪ τ_s.lifetimes ∪ τ_f.lifetimes
+  | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
+  | .shrBorrow _ _ α₀ τ₀ α τ =>
+      {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
+  | .deadShrBorrow τ => τ.lifetimes
   | .box v => v.lifetimes
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes

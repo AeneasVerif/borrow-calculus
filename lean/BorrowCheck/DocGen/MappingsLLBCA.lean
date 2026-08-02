@@ -1,6 +1,5 @@
 import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -19,10 +18,13 @@ namespace BorrowCheck.LLBCA
 attribute [typst "avlit"]  Value.lit
 attribute [typst "tpair"]  Value.pair
 attribute [typst "avml"]   Value.mutLoan
+attribute [typst "avdml"]  Value.deadMutLoan
 attribute [typst "avmb"]   Value.mutBorrow
+attribute [typst "avdmb"]  Value.deadMutBorrow
 attribute [typst "avvml"]  Value.virtualMutLoan
 attribute [typst "avsl"]   Value.shrLoan
 attribute [typst "avsb"]   Value.shrBorrow
+attribute [typst "avdsb"]  Value.deadShrBorrow
 attribute [typst "tbox"]   Value.box
 attribute [typst "avbot"]  Value.bot
 
@@ -47,26 +49,17 @@ attribute [typst "jplace"]    Place
 attribute [typst "jtobc"]     ToBC
 attribute [typst "jshared_type"] SharedSubtypeVT
 attribute [typst "jeqssubtype"] EqSharedSubtype
-attribute [typst "jcopyable"] Copyable
 attribute [typst "jacopy"]    Copy
 attribute [typst "jevalop"]   EvalOp
 attribute [typst "jevalrv"]   EvalRv
 attribute [typst "jevalstmt"] EvalStmt
-attribute [typst "jreorg"]    DirectReorg
-attribute [typst "jreorgend"] DirectReorgEnd
-attribute [typst "jreorgend"] ReorgEnd
-attribute [typst "jsubenv"]   EnvSubtype
-attribute [typst "jend"]      Value.EndLifetimes
-attribute [typst "jend"]      Env.EndLifetimes
 attribute [typst "javsubtype"] Subtype
-attribute [typst "jpartialsubv"] PartialSubtype
-attribute [typst "jpartialforgetv"] PartialForgettable
 attribute [typst "jforgetv"] Forgettable
 attribute [typst "jcompat"]    Compat
-attribute [typst "jalllive"]   Value.AllLive
-attribute [typst "jalllive"]   Env.AllLive
+attribute [typst "jcompat"]    CompatType
+attribute [typst "jalllive"]   Value.AllValidLifetimes
+attribute [typst "jalllive"]   Env.AllValidLifetimes
 attribute [typst "phas_type"]  HasType
-attribute [typst "pending_has_type"] EndingHasType
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup
@@ -79,10 +72,8 @@ attribute [typst "loansOf"]     Value.loanSet
 attribute [typst "loansOf"]     Env.loanSet
 attribute [typst "fsetunion"]   Union.union
 attribute [typst "fsetinsert"]  Insert.insert
+attribute [typst "lltrue"]      Bool.true
+attribute [typst "llfalse"]     Bool.false
 attribute [typst "vmoveable"]   Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
-attribute [typst "pretgtfixed"] RetargetFixedLft
-attribute [typst "pnolft"]      Value.noLifetimeFor
-attribute [typst "pnolft"]      Env.noLifetimeFor
-
 end BorrowCheck.LLBCA

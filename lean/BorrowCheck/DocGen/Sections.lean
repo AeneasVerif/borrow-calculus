@@ -33,8 +33,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.SharedSubtypeVT,
         ``LLBCA.EqSharedSubtype,
         ``LLBCA.Subtype,
-        ``LLBCA.Copyable, ``LLBCA.Copy,
-        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt,
-        ``LLBCA.DirectReorgEnd, ``LLBCA.DirectReorg ]) ]
+        ``LLBCA.Forgettable, ``LLBCA.Copy,
+        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt ]) ]
 
 end BorrowCheck.DocGen

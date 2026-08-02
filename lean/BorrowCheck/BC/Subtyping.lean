@@ -77,6 +77,20 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       v₁ = .bot τ_p →
       Compat τ τ_p →
       SharedSubtype Γ v₀ v₁
+  /-- SharedSubtype-MutableBorrow-Dead-Right -/
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ_p τ_c : Value},
+      v₁ = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Compat v₀ (.mutBorrow α τ_p τ_c) →
+      SharedSubtype Γ v₀ v₁
+  /-- SharedSubtype-SharedBorrow-Dead-Right -/
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ : Value},
+      v₁ = .shrBorrow α τ →
+      LftDead Γ α →
+      Compat v₀ (.shrBorrow α τ) →
+      SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
@@ -97,7 +111,7 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SharedSubtype Γ τ τ' →
+      SharedSubtype (Γ.kill α) τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-SharedLoan-Dead-Right -/
   | shrLoanDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
@@ -170,6 +184,22 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₁ = .bot τ_b →
       Forgettable Γ none false τ →
       Compat τ_b τ →
+      Subtype Γ v₀ v₁
+  /-- Subtype-MutableBorrow-Dead-Right -/
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ_p τ_c : Value},
+      v₁ = .mutBorrow α τ_p τ_c →
+      LftDead Γ α →
+      Forgettable Γ none false v₀ →
+      Compat v₀ (.mutBorrow α τ_p τ_c) →
+      Subtype Γ v₀ v₁
+  /-- Subtype-SharedBorrow-Dead-Right -/
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ : Value},
+      v₁ = .shrBorrow α τ →
+      LftDead Γ α →
+      Forgettable Γ none false v₀ →
+      Compat v₀ (.shrBorrow α τ) →
       Subtype Γ v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}

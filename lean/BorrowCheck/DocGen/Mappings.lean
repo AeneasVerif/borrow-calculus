@@ -103,5 +103,8 @@ attribute [typst "lkillset"]   LftCtx.killSet
 attribute [typst "pisendlftgroup"] IsEndableLftGroup
 attribute [typst "pallendable"] AllEndable
 attribute [typst "jforgetbc"] Forgettable
+attribute [typst "jlftlive"] LftLiveOpt
+attribute [typst "jlftmem"] LftMem
+attribute [typst "lkillset"] LftCtx.endLifetimes
 
 end BorrowCheck.BC

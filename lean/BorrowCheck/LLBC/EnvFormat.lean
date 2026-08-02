@@ -267,7 +267,8 @@ info: (x : «u32») : TypedBinder
 
 private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
-  (⟨.named "p", .mutBorrow ⟨"a"⟩ (.lit .u32) (.lit .u32)⟩, Value.mutBorrow l0 (.lit (.u32 0))),
+  (⟨.named "p", .mutBorrow (some ⟨"a"⟩) (.lit .u32) (.lit .u32)⟩,
+    Value.mutBorrow l0 (.lit (.u32 0))),
   (⟨.anon, .lit .bool⟩, Value.bot)
 ]⟩
 

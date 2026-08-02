@@ -1985,16 +1985,6 @@ theorem BC.Env.EndLifetimes.write_keepMutBorrow
       BC.LftLive Γ α ∧ α ∉ Alpha := by
   simp [BC.LftLive, BC.LftCtx.killSet]
 
-theorem LftCtxWellFormed.not_live_of_dead {Γ : BC.LftCtx}
-    (hwf : LftCtxWellFormed Γ) {α : Lifetime}
-    (hdead : BC.LftDead Γ α) :
-    ¬ BC.LftLive Γ α := by
-  induction hdead with
-  | mem hnot => exact hnot
-  | @leDead β α hdead hle ih =>
-      intro hα
-      exact ih (hwf.2 α β hα hle)
-
 theorem BC.IsEndableLftGroup.killSet_wellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)

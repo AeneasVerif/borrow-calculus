@@ -10,10 +10,13 @@ def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
   | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
   | .mutLoan _ _ α _ τ_f => .mutLoan α τ_f
-  | .mutBorrow _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
+  | .deadMutLoan α v => .mutLoan α v.toBC
+  | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
+  | .deadMutBorrow τ_p v_c => .mutBorrow none τ_p v_c.toBC
   | .virtualMutLoan _ α _ _ τ_f => .mutLoan α τ_f
   | .shrLoan _ α v => .shrLoan α v.toBC
-  | .shrBorrow _ _ α τ => .shrBorrow α τ
+  | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
+  | .deadShrBorrow τ => .shrBorrow none τ
   | .box v => .box v.toBC
   | .bot _ τ => .bot τ
 
@@ -46,18 +49,33 @@ inductive ToBC : Value → BC.Value → Prop where
       v = .mutLoan ℓ α_s α τ_s τ_f →
       τ = .mutLoan α τ_f →
       ToBC v τ
-  | mutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
+  | deadMutLoan : ∀ {v : Value} {τ : BC.Value}
+      {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},
+      v = .deadMutLoan α v_inner →
+      ToBC v_inner τ_inner →
+      τ = .mutLoan α τ_inner →
+      ToBC v τ
+  | mutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v_c : Value} {τ_c : BC.Value},
-      v = .mutBorrow ℓ α τ_p v_c →
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
       ToBC v_c τ_c →
       τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
-  | virtualMutLoan : ∀ {v : Value} {τ : BC.Value} {α_s α : Lifetime}
+  | deadMutBorrow : ∀ {v : Value} {τ : BC.Value}
+      {τ_p : BC.Value} {v_c : Value} {τ_c : BC.Value},
+      v = .deadMutBorrow τ_p v_c →
+      ToBC v_c τ_c →
+      τ = .mutBorrow none τ_p τ_c →
+      ToBC v τ
+  | virtualMutLoan : ∀ {v : Value} {τ : BC.Value}
+      {α_s α : Option Lifetime}
       {v_inner : Value} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       τ = .mutLoan α τ_f →
       ToBC v τ
-  | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {α : Lifetime}
+  | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α : Option Lifetime}
       {v_inner : Value} {τ_inner : BC.Value},
       v = .shrLoan ℓ α v_inner →
       ToBC v_inner τ_inner →
@@ -65,10 +83,15 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v τ
   -- ToBc-SharedBorrow. The reference names the borrow's stored type plain `τ`, but that name
   -- is the judgement's result index here, so the stored type is named `τ_b`.
-  | shrBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {P : Projs} {α : Lifetime}
-      {τ_b : BC.Value},
-      v = .shrBorrow ℓ P α τ_b →
+  | shrBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId} {P : Projs}
+      {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime} {τ_b : BC.Value},
+      v = .shrBorrow ℓ P α₀ τ₀ α τ_b →
       τ = .shrBorrow α τ_b →
+      ToBC v τ
+  | deadShrBorrow : ∀ {v : Value} {τ : BC.Value}
+      {τ_b : BC.Value},
+      v = .deadShrBorrow τ_b →
+      τ = .shrBorrow none τ_b →
       ToBC v τ
   | box : ∀ {v : Value} {τ : BC.Value} {v_inner : Value} {τ_inner : BC.Value},
       v = .box v_inner →
@@ -86,10 +109,15 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
   | lit lv => exact ToBC.lit rfl rfl
   | pair v₁ v₂ => exact ToBC.pair rfl rfl (ToBC.total v₁) (ToBC.total v₂)
   | mutLoan ℓ α_s α τ_s τ_f => exact ToBC.mutLoan rfl rfl
-  | mutBorrow ℓ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
-  | virtualMutLoan α v τ => exact ToBC.virtualMutLoan rfl rfl
+  | deadMutLoan α v =>
+      exact ToBC.deadMutLoan rfl (ToBC.total v) rfl
+  | mutBorrow ℓ α₀ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
+  | deadMutBorrow τ_p v_c =>
+      exact ToBC.deadMutBorrow rfl (ToBC.total v_c) rfl
+  | virtualMutLoan α_s α v τ_s τ_f => exact ToBC.virtualMutLoan rfl rfl
   | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl
-  | shrBorrow ℓ P α τ => exact ToBC.shrBorrow rfl rfl
+  | shrBorrow ℓ P α₀ τ₀ α τ => exact ToBC.shrBorrow rfl rfl
+  | deadShrBorrow τ => exact ToBC.deadShrBorrow rfl rfl
   | box v => exact ToBC.box rfl (ToBC.total v) rfl
   | bot v τ => exact ToBC.bot rfl rfl
 termination_by sizeOf v
@@ -100,10 +128,13 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | lit hv hτ => subst hv; exact hτ.symm
   | pair hv hτ _ _ ih₁ ih₂ => subst hv; subst hτ; simp only [Value.toBC, ih₁, ih₂]
   | mutLoan hv hτ => subst hv; exact hτ.symm
+  | deadMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | deadMutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | virtualMutLoan hv hτ => subst hv; exact hτ.symm
   | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrBorrow hv hτ => subst hv; exact hτ.symm
+  | deadShrBorrow hv hτ => subst hv; exact hτ.symm
   | box hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | bot hv hτ => subst hv; exact hτ.symm
 

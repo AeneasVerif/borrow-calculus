@@ -44,14 +44,17 @@
 #let lvu32(n) = $#n$
 #let lvi32(n) = $#n$
 #let avml(l, a_s, a, t_s, t_f) = $#kw("ML") thin #l thin #a_s thin #a thin #t_s thin #t_f$
+#let avdml(a, v) = $#kw("DML") thin #a thin #v$
 #let avvml(a_s, a, v, t_s, t_f) = $#kw("VML") thin #a_s thin #a thin #v thin #t_s thin #t_f$
-#let avmb(l, a, tp, vc) = $#kw("MB") thin #l thin #a thin \(#tp | #vc\)$
+#let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
+#let avdmb(tp, vc) = $#kw("DMB") thin \(#tp | #vc\)$
 #let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
-#let avsb(l, p, a, tc) = $#kw("SB") thin #l thin #p thin #a thin #tc$
+#let avsb(l, p, a0, t0, a, tc) = $#kw("SB") thin #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+#let avdsb(t) = $#kw("DSB") thin #t$
 #let avbot(v, t) = $bot\(#v, #t\)$
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
-#let javsubtype(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <= #v2$
+#let javsubtype(g, loans, v, v2) = $#g, #loans tack.r #v <= #v2$
 #let jpartialsubv(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <=^#kw("p") #v2$
 #let jpartialforgetv(g, o, a, v) = $#g, #o, #a tack.r #v <=^#kw("p") bot$
 #let jpartialsub(g, t, t2) = $#g tack.r #t <=^#kw("p") #t2$
@@ -131,12 +134,16 @@
 #let jplacety(g, ty, projs, k, ty2, path) = $#g tack.r #ty [#projs] =>^#k \(#ty2, #path\)$
 #let jplace(g, o, place, k, ty, path) = $#g, #o tack.r #place =>^#k \(#ty, #path\)$
 #let jforget(g, a, t) = $#g, #a tack.r #t <= bot$
-#let jforgetv(g, o, a, v) = $#g, #o, #a tack.r #v <= bot$
+#let jforgetv(g, a, inside, v) = $#g, #a tack.r_#inside #v <= bot$
+#let jforgetbc(g, a, inside, t) = $#g, #a tack.r_#inside #t <= bot$
+#let jlftmem(a, alpha) = $#a in #alpha$
+#let lltrue = kw("true")
+#let llfalse = kw("false")
 #let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
 #let jcopy(t, t2) = $tack.r #kw("copy")\(#t\) = #t2$
-#let jacopy(gamma, omega, v, v2) = $#gamma, #omega tack.r #kw("copy")\(#v\) = #v2$
-#let jshared_type(gamma, omega, v, tau) = $#gamma, #omega tack.r #v ssubtype #tau$
-#let phas_type(gamma, o, v, tau) = $#gamma, #o tack.r #v subtype #tau$
+#let jacopy(gamma, v, v2) = $#gamma tack.r #kw("copy")\(#v\) = #v2$
+#let jshared_type(gamma, v, tau) = $#gamma tack.r #v ssubtype #tau$
+#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
 #let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$

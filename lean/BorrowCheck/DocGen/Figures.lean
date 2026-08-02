@@ -65,6 +65,8 @@ attribute [docRule "SharedLoan"]             SharedSubtype.shrLoan
 attribute [docRule "Box"]                    SharedSubtype.box
 attribute [docRule "Tuple"]                  SharedSubtype.pair
 attribute [docRule "Bot"]                    SharedSubtype.bot
+attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"]  SharedSubtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"]        SharedSubtype.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]      SharedSubtype.mutLoanRight
@@ -79,6 +81,8 @@ attribute [docRule "SharedLoan"]             Subtype.shrLoan
 attribute [docRule "Box"]                    Subtype.box
 attribute [docRule "Tuple"]                  Subtype.pair
 attribute [docRule "Bot"]                    Subtype.bot
+attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"]  Subtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Dead-Left"]   Subtype.shrLoanDeadLeft
 attribute [docRule "MutableLoan-Right"]      Subtype.mutLoanRight

@@ -31,15 +31,22 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read v₀ Pi v' →
       Read v projs v'
-  | derefMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_c : Value} {projs Pi : PathElems},
-      v = .mutBorrow ℓ α τ_p v_c →
+  | derefMutBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value} {projs Pi : PathElems},
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
-  | virtualMutLoan : ∀ {v v' v_inner : Value} {α_s α : Lifetime}
+  | virtualMutLoan : ∀ {v v' v_inner : Value} {α_s α : Option Lifetime}
       {τ_s τ_f : BC.Value}
       {projs Pi : PathElems},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      projs = .loan :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
+  | deadMutLoan : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
+      v = .deadMutLoan α v_inner →
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
@@ -48,7 +55,8 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .bot :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
-  | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
+  | shrLoan : ∀ {v v' v_inner : Value} {ℓ : LoanId} {α : Option Lifetime}
+      {projs Pi : PathElems},
       v = .shrLoan ℓ α v_inner →
       projs = .loan :: Pi →
       Read v_inner Pi v' →
@@ -81,18 +89,27 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .box out' →
       Write v₀ Pi v_n out' →
       Write v projs v_n out
-  | derefMutBorrow : ∀ {v v_n out : Value} {ℓ : LoanId} {α : Lifetime} {τ_p : BC.Value} {v_cur v'_cur : Value} {projs Pi : PathElems},
-      v = .mutBorrow ℓ α τ_p v_cur →
+  | derefMutBorrow : ∀ {v v_n out : Value} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p : BC.Value} {v_cur v'_cur : Value}
+      {projs Pi : PathElems},
+      v = .mutBorrow ℓ α₀ α τ_p v_cur →
       projs = .deref :: Pi →
-      out = .mutBorrow ℓ α τ_p v'_cur →
+      out = .mutBorrow ℓ α₀ α τ_p v'_cur →
       Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value}
+      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value}
       {projs Pi : PathElems},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       projs = .loan :: Pi →
       out = .virtualMutLoan α_s α out' τ_s τ_f →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  | deadMutLoan : ∀ {v v_n out v_inner out' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
+      v = .deadMutLoan α v_inner →
+      projs = .loan :: Pi →
+      out = .deadMutLoan α out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | bot : ∀ {v v_n out v_inner out' : Value} {τ : BC.Value} {projs Pi : PathElems},
@@ -101,7 +118,8 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .bot (some out') τ →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
-  | shrLoan : ∀ {v v_n out v_inner out' : Value} {ℓ : LoanId} {α : Lifetime} {projs Pi : PathElems},
+  | shrLoan : ∀ {v v_n out v_inner out' : Value} {ℓ : LoanId}
+      {α : Option Lifetime} {projs Pi : PathElems},
       v = .shrLoan ℓ α v_inner →
       projs = .loan :: Pi →
       out = .shrLoan ℓ α out' →
@@ -152,44 +170,47 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v₀ Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-MutableBorrow -/
-  | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId} {β : Lifetime}
-      {τ_p : BC.Value} {P Q : Projs} {k : Capa},
-      v = .mutBorrow ℓ β τ_p v_c →
+  | derefMutBorrow : ∀ {π π' : Path} {v v_c v' : Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value}
+      {P Q : Projs} {k : Capa},
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
       P = Proj.deref :: Q →
       (k = .mut ∨ k = .immut ∨ k = .noShrDeref) →
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
-  | derefMutBorrowDerefCapa : ∀ {π π' π_l : Path}
-      {v v_c v' : Value} {ℓ : LoanId} {β γ α_s α : Lifetime}
-      {τ_p τ_s τ_f : BC.Value} {P Q : Projs} {k : Capa},
-      v = .mutBorrow ℓ β τ_p v_c →
+  | derefMutBorrowDerefCapa : ∀ {π π' : Path}
+      {v v_c v' : Value} {ℓ : LoanId} {α₀ γ : Lifetime}
+      {α : Option Lifetime} {τ_p : BC.Value} {P Q : Projs} {k : Capa},
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
       P = Proj.deref :: Q →
       k = .deref γ →
-      EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
-      BC.LftLe Γ γ α_s →
+      BC.LftLe Γ γ α₀ →
       PlaceEval Γ Ω (π ++ [PathElem.deref]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Deref-SharedBorrow: immutable dereferencing jumps to the matching shared loan and
       continues from its value with the borrow's stored projections prepended. -/
   | derefShrBorrow : ∀ {π π' π'' : Path} {v vl v' : Value}
-      {ℓ : LoanId} {α β : Lifetime} {τ : BC.Value}
-      {P P' P_k : Projs} {k : Capa},
-      v = .shrBorrow ℓ P α τ →
+      {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α β : Option Lifetime} {τ : BC.Value}
+      {P' P_k : Projs} {k : Capa},
+      v = .shrBorrow ℓ P_b α₀ τ₀ α τ →
       EnvRead Ω π' (.shrLoan ℓ β vl) →
-      P_k = P ++ P' →
-      (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ β) →
-      PlaceEval Γ Ω π' vl P_k k v' π'' →
+      P_k = P_b ++ P' →
+      α ≠ none →
+      (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
+      PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P_k k v' π'' →
       PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
-  | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId} {α : Lifetime}
+  | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId}
+      {α : Option Lifetime}
       {P : Projs} {k : Capa},
       v = .shrLoan ℓ α v₀ →
       k ≠ .mut →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterVirtualMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value} {P : Projs} {k : Capa},
+      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value} {P : Projs} {k : Capa},
       v = .virtualMutLoan α_s α v₀ τ_s τ_f →
       (k = .immut ∨ ∃ β, k = .deref β) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
@@ -237,10 +258,10 @@ theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr h)
-  | derefMutBorrowDerefCapa hv hP hk hread hle _ ih =>
-      exact .derefMutBorrowDerefCapa hv hP hk hread (hΓΔ.lftLe hle) ih
-  | derefShrBorrow hv hread hPk hallow _ ih =>
-      refine .derefShrBorrow hv hread hPk ?_ ih
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      exact .derefMutBorrowDerefCapa hv hP hk (hΓΔ.lftLe hle) ih
+  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
+      refine .derefShrBorrow hv hread hPk hactive ?_ ih
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΔ.lftLe hle⟩
@@ -266,20 +287,20 @@ private theorem PlaceEval.deref_mono_aux
       · rw [hk] at h; cases h
       · rw [hk] at h; cases h
       · rw [hk] at h; cases h
-  | derefMutBorrowDerefCapa hv hP hk' hread hδ _ ih =>
+  | derefMutBorrowDerefCapa hv hP hk' hδ _ ih =>
       have he := hk.symm.trans hk'
       injection he with e
       subst e
-      exact .derefMutBorrowDerefCapa hv hP rfl hread
+      exact .derefMutBorrowDerefCapa hv hP rfl
         (BC.LftLe.trans hle hδ) (ih hle hk)
-  | derefShrBorrow hv hread hPk hallow _ ih =>
+  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
       have ih' := ih hle hk
       rcases hallow with h | ⟨δ, hk', hδ⟩
       · rw [hk] at h; cases h
       · have he : Capa.deref β = Capa.deref δ := hk.symm.trans hk'
         injection he with e
         subst e
-        exact .derefShrBorrow hv hread hPk
+        exact .derefShrBorrow hv hread hPk hactive
           (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
@@ -307,10 +328,10 @@ private theorem PlaceEval.deref_to_immut_aux
   | derefBox hv hP _ ih => exact .derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hallow _ ih =>
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
-  | derefMutBorrowDerefCapa hv hP hk' hread hle _ ih =>
+  | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
-  | derefShrBorrow hv hread hPk hallow _ ih =>
-      exact .derefShrBorrow hv hread hPk (Or.inl rfl) (ih hk)
+  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
+      exact .derefShrBorrow hv hread hPk hactive (Or.inl rfl) (ih hk)
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by decide) (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>

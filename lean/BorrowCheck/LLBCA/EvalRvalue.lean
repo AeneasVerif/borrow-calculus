@@ -15,8 +15,7 @@ import BorrowCheck.LLBCA.ToBC
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.LLBCA.SharedSubtyping
-import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.EvalRvalue
 
 namespace BorrowCheck.LLBCA
 
@@ -42,9 +41,12 @@ def Value.isMoveable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isMoveable && v₂.isMoveable
   | .mutBorrow .. => true
+  | .deadMutBorrow .. => true
   | .shrBorrow .. => true
+  | .deadShrBorrow .. => true
   | .box _ => true
   | .mutLoan .. => false
+  | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
   | .shrLoan .. => false
   | .bot .. => true
@@ -55,60 +57,45 @@ def Value.isAssignable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isAssignable && v₂.isAssignable
   | .mutBorrow .. => true
+  | .deadMutBorrow .. => true
   | .shrBorrow .. => true
+  | .deadShrBorrow .. => true
   | .box v => v.isAssignable
   | .mutLoan .. => false
+  | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
   | .shrLoan .. => false
   | .bot .. => true
 
-/-! ### Copyable and copy
+/-! ### Copy -/
 
-`Copyable` / `Copy` mirror BC's, but on LLBC^α values. Copying a shared loan copies its inner
-value. -/
-
-inductive Copyable : Value → Prop where
-  /-- Copyable-Literal -/
-  | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → Copyable v
-  /-- Copyable-SharedBorrow -/
-  | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {p : Projs} {α : Lifetime} {τ : BC.Value},
-      v = .shrBorrow ℓ p α τ → Copyable v
-  /-- Copyable-Tuple -/
-  | pair : ∀ {v v₁ v₂ : Value}, v = .pair v₁ v₂ → Copyable v₁ → Copyable v₂ → Copyable v
-  /-- Copyable-SharedLoan -/
-  | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
-      v = .shrLoan ℓ α v_inner → Copyable v_inner → Copyable v
-
-inductive Copy : LftCtx → Env → Value → Value → Prop where
+inductive Copy : LftCtx → Value → Value → Prop where
   /-- Copy-Literal -/
-  | lit : ∀ {Γ : LftCtx} {Ω : Env} {v v' : Value} {lv : Literal},
-      v = .lit lv → v' = .lit lv → Copy Γ Ω v v'
+  | lit : ∀ {Γ : LftCtx} {v v' : Value} {lv : Literal},
+      v = .lit lv → v' = .lit lv → Copy Γ v v'
   /-- Copy-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_l v_a : Value}
-      {ℓ : LoanId} {P : Projs} {α α' β : Lifetime} {τ_b τ' : BC.Value}
-      {π π' : BC.Path},
-      v = .shrBorrow ℓ P α τ_b →
-      v' = .shrBorrow ℓ P β τ' →
-      EnvRead Ω π (.shrLoan ℓ α' v_l) →
-      PlaceEval Γ Ω π v_l P .immut v_a π' →
-      SharedSubtypeVT Γ Ω v_a τ' →
-      LftGe Γ α' β →
-      Copy Γ Ω v v'
+  | shrBorrow : ∀ {Γ : LftCtx} {v v' : Value}
+      {ℓ : LoanId} {P : Projs} {α₀ α β : Lifetime} {τ₀ τ τ' : BC.Value},
+      v = .shrBorrow ℓ P α₀ τ₀ (some α) τ →
+      v' = .shrBorrow ℓ P β τ' (some β) τ' →
+      BC.SharedSubtype Γ τ₀ τ' →
+      LftGe Γ α₀ β →
+      Copy Γ v v'
   /-- Copy-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {Ω : Env} {v v' v₁ v₂ v₁' v₂' : Value},
+  | pair : ∀ {Γ : LftCtx} {v v' v₁ v₂ v₁' v₂' : Value},
       v = .pair v₁ v₂ → v' = .pair v₁' v₂' →
-      Copy Γ Ω v₁ v₁' → Copy Γ Ω v₂ v₂' → Copy Γ Ω v v'
+      Copy Γ v₁ v₁' → Copy Γ v₂ v₂' → Copy Γ v v'
   /-- Copy-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_inner : Value}
-      {ℓ : LoanId} {α : Lifetime},
-      v = .shrLoan ℓ α v_inner → Copy Γ Ω v_inner v' → Copy Γ Ω v v'
-  | virtualMutLoanSkip : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_inner : Value}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+  | shrLoan : ∀ {Γ : LftCtx} {v v' v_inner : Value}
+      {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan ℓ α v_inner → Copy Γ v_inner v' → Copy Γ v v'
+  | virtualMutLoanSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
+      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      Copy Γ Ω v_inner v' → Copy Γ Ω v v'
-  | botSkip : ∀ {Γ : LftCtx} {Ω : Env} {v v' v_inner : Value}
+      Copy Γ v_inner v' → Copy Γ v v'
+  | botSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
-      v = .bot (some v_inner) τ → Copy Γ Ω v_inner v' → Copy Γ Ω v v'
+      v = .bot (some v_inner) τ → Copy Γ v_inner v' → Copy Γ v v'
 
 /-! ### Operand evaluation
 
@@ -128,8 +115,8 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   | copy : ∀ {Γ Ω op v v' v_c Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
-      Copy Γ Ω v v' →
-      Subtype Γ Ω Ω.loanSet v' v_c →
+      Copy Γ v v' →
+      Subtype Γ Ω.loanSet v' v_c →
       Ω' = Ω →
       EvalOp Γ Ω op v_c Ω'
   /-- Op-Literal -/
@@ -161,7 +148,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EvalRv Γ Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {Γ Ω rv v Ω' p v_c τ_p τ_c π α β ℓ},
+  | mutBorrow : ∀ {Γ Ω rv v Ω' p v_c τ_p τ_c π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
       ToBC v_c τ_c →
@@ -171,46 +158,45 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan ℓ α α τ_p τ_p) Ω' →
-      v = .mutBorrow ℓ β τ_p v_c →
+      v = .mutBorrow ℓ α (some β) τ_p v_c →
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in
       the new shared loan; the loan-id set records all identifiers already used by `Ω`. -/
-  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a v_l τ_c π α β ℓ},
+  | shrBorrowFresh : ∀ {Γ Ω rv v Ω' p v_a v_l τ_c π ℓ}
+      {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      Subtype Γ Ω Ω.loanSet v_a v_l →
-      SharedSubtypeVT Γ Ω v_l τ_c →
-      Value.AllLive Γ v_l →
+      Subtype Γ Ω.loanSet v_a v_l →
+      SharedSubtypeVT Γ v_l τ_c →
+      Value.AllValidLifetimes Γ v_l →
       BC.Value.AllLive Γ τ_c →
       Ω.FreshLoan ℓ →
       ℓ ∉ v_l.loanSet →
-      EnvWrite Ω π (.shrLoan ℓ α v_l) Ω' →
-      v = .shrBorrow ℓ [] β τ_c →
+      EnvWrite Ω π (.shrLoan ℓ (some α) v_l) Ω' →
+      v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
-  | shrBorrowBorrow : ∀ {Γ Ω rv v p v_l v_a τ_b τ_c π_b π_l π α α' β ℓ P_b P},
-      rv = .shrBorrow (p ++ P) →
-      Place Γ Ω p .immut (.shrBorrow ℓ P_b α τ_b) π_b →
-      EnvRead Ω π_l (.shrLoan ℓ α' v_l) →
-      LftLive Γ β →
-      LftGe Γ α' β →
-      PlaceEval Γ Ω π_l v_l (P_b ++ P) (.deref β) v_a π →
-      SharedSubtypeVT Γ Ω v_a τ_c →
-      BC.Value.AllLive Γ τ_c →
-      v = .shrBorrow ℓ (P_b ++ P) β τ_c →
+  | shrBorrowBorrow : ∀ {Γ Ω rv v p τ₀ τ τ_c τ'_c π_b Pi ℓ P_b P}
+      {α₀ α β : Lifetime},
+      rv = .shrBorrow (p ++ .deref :: P) →
+      Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ (some α) τ) π_b →
+      BC.Access Γ τ₀ P (.deref β) τ_c Pi →
+      LftGe Γ α₀ β →
+      BC.SharedSubtype Γ τ_c τ'_c →
+      v = .shrBorrow ℓ (P_b ++ P) β τ'_c (some β) τ'_c →
       EvalRv Γ Ω rv v Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
-      Place Γ Ω p .immut (.shrLoan ℓ α v_l) π →
+      Place Γ Ω p .immut (.shrLoan ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT Γ Ω v_a τ_c →
+      SharedSubtypeVT Γ v_a τ_c →
       BC.Value.AllLive Γ τ_c →
-      v = .shrBorrow ℓ P β τ_c →
+      v = .shrBorrow ℓ P β τ_c (some β) τ_c →
       EvalRv Γ Ω rv v Ω
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
   | boolNeg : ∀ {Γ Ω rv v Ω' o b},

@@ -1,6 +1,5 @@
 import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.DocGen.Attr
 
 /-!
@@ -23,6 +22,7 @@ attribute [docRule "Empty"]         Read.base
 attribute [docRule "DerefBox"]      Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
+attribute [docRule "DeadMutableLoan"] Read.deadMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
 attribute [docRule "SharedLoan"]    Read.shrLoan
 attribute [docRule "FieldFst"]      Read.fieldFst
@@ -36,6 +36,7 @@ attribute [docRule "Empty"]         Write.base
 attribute [docRule "DerefBox"]      Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
+attribute [docRule "DeadMutableLoan"] Write.deadMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
 attribute [docRule "SharedLoan"]    Write.shrLoan
 attribute [docRule "FieldFst"]      Write.fieldFst
@@ -62,38 +63,66 @@ attribute [rules "Conversion to BC", "ToBc"] ToBC
 attribute [docRule "Literal"]       ToBC.lit
 attribute [docRule "Tuple"]         ToBC.pair
 attribute [docRule "MutLoan"]       ToBC.mutLoan
+attribute [docRule "DeadMutLoan"]   ToBC.deadMutLoan
 attribute [docRule "MutBorrow"]     ToBC.mutBorrow
+attribute [docRule "DeadMutBorrow"] ToBC.deadMutBorrow
 attribute [docRule "VirtualMutLoan"] ToBC.virtualMutLoan
 attribute [docRule "SharedLoan"]    ToBC.shrLoan
 attribute [docRule "SharedBorrow"]  ToBC.shrBorrow
+attribute [docRule "DeadSharedBorrow"] ToBC.deadShrBorrow
 attribute [docRule "Box"]           ToBC.box
 attribute [docRule "Bottom"]        ToBC.bot
 
 /-! ### Explicit LLBC^α value subtyping -/
 attribute [docRule "Refl"]             Subtype.refl
 attribute [docRule "MutableBorrow"]    Subtype.mutBorrow
+attribute [docRule "DeadMutableBorrow"] Subtype.deadMutBorrow
 attribute [docRule "SharedBorrow"]     Subtype.shrBorrow
+attribute [docRule "DeadSharedBorrow"] Subtype.deadShrBorrow
 attribute [docRule "MutableLoan"]      Subtype.mutLoan
+attribute [docRule "DeadMutableLoan"]  Subtype.deadMutLoan
 attribute [docRule "VirtualMutableLoan"] Subtype.virtualMutLoan
+attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeft
 attribute [docRule "SharedLoan"]       Subtype.shrLoan
+attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
 attribute [docRule "Box"]              Subtype.box
 attribute [docRule "Tuple"]            Subtype.pair
 attribute [docRule "Bot"]              Subtype.bot
+attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "Bot-Bot-Empty"]    Subtype.botBotEmpty
 attribute [docRule "Bot-Bot-Same-Value"] Subtype.botBotSameValue
 attribute [docRule "Bot-Bot-Value"]    Subtype.botBotValue
-attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
+attribute [docRule "DeadMutableLoan-Left"] Subtype.deadMutLoanLeft
+attribute [docRule "VirtualMutableLoan-Right"] Subtype.virtualMutLoanRight
 attribute [docRule "SharedLoan-Right"]  Subtype.shrLoanRight
+
+/-! ### Forgettability -/
+attribute [rules "LLBCα forgettability rules", "Forgettable"] Forgettable
+attribute [docRule "Literal"]             Forgettable.lit
+attribute [docRule "Tuple"]               Forgettable.pair
+attribute [docRule "MutableBorrow"]       Forgettable.mutBorrow
+attribute [docRule "DeadMutableBorrow"]   Forgettable.deadMutBorrow
+attribute [docRule "MutableLoan"]         Forgettable.mutLoan
+attribute [docRule "DeadMutableLoan"]     Forgettable.deadMutLoan
+attribute [docRule "VirtualMutableLoan"]  Forgettable.virtualMutLoan
+attribute [docRule "SharedLoan"]          Forgettable.shrLoan
+attribute [docRule "SharedBorrow"]        Forgettable.shrBorrow
+attribute [docRule "DeadSharedBorrow"]    Forgettable.deadShrBorrow
+attribute [docRule "Box"]                 Forgettable.box
+attribute [docRule "Bottom"]              Forgettable.bot
 
 /-! ### Direct shared subtyping from LLBC^α values to BC types -/
 attribute [rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype"] SharedSubtypeVT
 attribute [docRule "Literal"]                    SharedSubtypeVT.lit
 attribute [docRule "MutableBorrow"]              SharedSubtypeVT.mutBorrow
+attribute [docRule "DeadMutableBorrow"]          SharedSubtypeVT.deadMutBorrow
 attribute [docRule "SharedBorrow"]               SharedSubtypeVT.shrBorrow
+attribute [docRule "DeadSharedBorrow"]           SharedSubtypeVT.deadShrBorrow
 attribute [docRule "MutableLoan"]                SharedSubtypeVT.mutLoan
+attribute [docRule "DeadMutableLoan"]            SharedSubtypeVT.deadMutLoan
 attribute [docRule "VirtualMutableLoan"]         SharedSubtypeVT.virtualMutLoan
 attribute [docRule "VirtualMutableLoan-Skip"]    SharedSubtypeVT.virtualMutLoanSkip
-attribute [docRule "VirtualMutableLoan-Dead-Left"] SharedSubtypeVT.virtualMutLoanDeadLeft
 attribute [docRule "SharedLoan"]                 SharedSubtypeVT.shrLoan
 attribute [docRule "Box"]                        SharedSubtypeVT.box
 attribute [docRule "Tuple"]                      SharedSubtypeVT.pair
@@ -103,6 +132,7 @@ attribute [docRule "Bot"]                        SharedSubtypeVT.bot
 attribute [docRule "MutableBorrow-Dead-Right"]  SharedSubtypeVT.mutBorrowDeadRight
 attribute [docRule "SharedBorrow-Dead-Right"]   SharedSubtypeVT.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"]       SharedSubtypeVT.mutLoanDeadLeft
+attribute [docRule "DeadMutableLoan-Left"]        SharedSubtypeVT.deadMutLoanLeft
 attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Dead-Right"]       SharedSubtypeVT.shrLoanDeadRight
@@ -116,13 +146,6 @@ attribute [docRule "SharedLoan-Right"] EqSharedSubtype.shrLoanRight
 attribute [docRule "Box"]             EqSharedSubtype.box
 attribute [docRule "Tuple"]           EqSharedSubtype.pair
 attribute [docRule "Bot"]             EqSharedSubtype.bot
-
-/-! ### Copyable / copy rules -/
-attribute [rules "Copyable types", "Copyable"] Copyable
-attribute [docRule "Literal"]      Copyable.lit
-attribute [docRule "SharedBorrow"] Copyable.shrBorrow
-attribute [docRule "Tuple"]        Copyable.pair
-attribute [docRule "Loan"]         Copyable.shrLoan
 
 attribute [rules "Copy rules", "Copy"] Copy
 attribute [docRule "Literal"]      Copy.lit
@@ -152,24 +175,5 @@ attribute [docRule "New"]                  EvalRv.new
 /-! ### Statement (assignment) evaluation rule -/
 attribute [rules "Assignment rule", "Eval"] EvalStmt
 attribute [docRule "Assign"] EvalStmt.assign
-
-/-! ### Reorganization rules -/
-attribute [rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg"] DirectReorg
-attribute [docRule "Subtype"]         DirectReorg.subtype
-attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime
-attribute [docRule "AddConstraint"]   DirectReorg.addConstraint
-attribute [docRule "ClearConstraint"] DirectReorg.clearConstraint
-attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
-
-attribute [rules "LLBCα auxiliary ending rules", "ReorgEnd"] DirectReorgEnd
-attribute [docRule "SharedBorrow"] DirectReorgEnd.shrBorrow
-attribute [docRule "SharedBorrow-Keep"] DirectReorgEnd.shrBorrowKeep
-attribute [docRule "SharedLoan"] DirectReorgEnd.shrLoan
-attribute [docRule "MutBorrow-KeepLoan"] DirectReorgEnd.mutBorrowKeepLoan
-attribute [docRule "MutBorrow-KeepBorrow"] DirectReorgEnd.mutBorrowKeepBorrow
-attribute [docRule "MutBorrow-KillLoan"] DirectReorgEnd.mutBorrowKillLoan
-attribute [docRule "VirtualMutLoan-RetargetFixed"]
-  DirectReorgEnd.virtualMutLoanRetargetFixed
-attribute [docRule "VirtualMutLoan"] DirectReorgEnd.virtualMutLoan
 
 end BorrowCheck.LLBCA

@@ -156,6 +156,20 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
+      name: [SharedSubtype-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jcompat($tau_0$,
+          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $Gamma tack.r tau_0 ssubtype
+        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+      $Gamma tack.r tau_0 ssubtype #tshrb($alpha^?$, $tau$)$,
+    ) $,
+    $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau ssubtype tau'$,
       $Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype tau'$,
@@ -167,7 +181,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $Gamma tack.r tau ssubtype tau'$,
+      $Gamma."kill"(alpha^?) tack.r tau ssubtype tau'$,
       $Gamma tack.r tau ssubtype #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -260,6 +274,22 @@ p1 = &**p0;
       $Gamma tack.r tau <= #tbot($tau_b$)$,
     ) $,
     $ #nrule(
+      name: [Subtype-MutableBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
+        quad #jcompat($tau_0$,
+          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $Gamma tack.r tau_0 <=
+        #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
+        quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
+      $Gamma tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau <= tau'$,
       $Gamma tack.r #tmutl($alpha^?$, $tau$) <= tau'$,
@@ -298,6 +328,10 @@ p1 = &**p0;
   ),
   caption: [Subtyping rules (definition)],
 )
+
+#info[
+The borrow dead-right rules are useful to subtype a $#tmutb($emptyset$, $tau_p$, $tau_c$)$ to a $bot$ in a promised type (we need $#tmutb($emptyset$, $tau_p$, $tau_c$) >= bot$, not $#tmutb($emptyset$, $tau_p$, $tau_c$) <= bot$).
+]
 
 #info[
 `Subtype-MutableLoan` used in combination with `Subtype-MutableLoan-Right` used to be

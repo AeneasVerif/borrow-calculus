@@ -30,7 +30,8 @@ open scoped BorrowCheck.LLBCA.PathFormat
 
 variable {Ω : Env} {i : Nat} {π : Path}
 variable {v v' v₀ v₁ v₁' v₂ v₂' v_cur v'_cur v_inner out' v_new : Value}
-variable {P P' Q : PathElems} {l : LoanId} {α : Lifetime} {τ_p : BC.Value}
+variable {P P' Q : PathElems} {l : LoanId} {α₀ : Lifetime}
+variable {α : Option Lifetime} {τ_p : BC.Value}
 
 namespace Read
 
@@ -45,8 +46,13 @@ theorem derefBoxThm
 
 theorem derefMutBorrowThm
     (h : ⊢ v_cur⟦Q⟧ = v') :
-    ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q⟧ = v' :=
+    ⊢ (.mutBorrow l α₀ α τ_p v_cur)⟦.deref :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBCA.Read.derefMutBorrow rfl rfl h
+
+theorem deadMutLoanThm
+    (h : ⊢ v_inner⟦Q⟧ = v') :
+    ⊢ (.deadMutLoan α v_inner)⟦.loan :: Q⟧ = v' :=
+  _root_.BorrowCheck.LLBCA.Read.deadMutLoan rfl rfl h
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q⟧ = v') :
@@ -88,8 +94,14 @@ theorem derefBoxThm
 
 theorem derefMutBorrowThm
     (h : ⊢ v_cur⟦Q ← v_new⟧ = v'_cur) :
-    ⊢ (.mutBorrow l α τ_p v_cur)⟦.deref :: Q ← v_new⟧ = .mutBorrow l α τ_p v'_cur :=
+    ⊢ (.mutBorrow l α₀ α τ_p v_cur)⟦.deref :: Q ← v_new⟧ =
+        .mutBorrow l α₀ α τ_p v'_cur :=
   _root_.BorrowCheck.LLBCA.Write.derefMutBorrow rfl rfl rfl h
+
+theorem deadMutLoanThm
+    (h : ⊢ v_inner⟦Q ← v_new⟧ = out') :
+    ⊢ (.deadMutLoan α v_inner)⟦.loan :: Q ← v_new⟧ = .deadMutLoan α out' :=
+  _root_.BorrowCheck.LLBCA.Write.deadMutLoan rfl rfl rfl h
 
 theorem shrLoanThm
     (h : ⊢ v_inner⟦Q ← v_new⟧ = out') :
