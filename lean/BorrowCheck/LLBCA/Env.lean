@@ -28,7 +28,6 @@ inductive Value where
   | pair : Value → Value → Value
   /-- Mutable loan `ML ℓ α₀ α τ_f τs`: a base future type and its successive subtype views. -/
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
-  | deadMutLoan : Option Lifetime → Value → Value
   /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
   | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
   | deadMutBorrow : BC.Value → Value → Value
@@ -53,7 +52,6 @@ def Value.loans : Value → List LoanId
   | .lit _ => []
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
   | .mutLoan ℓ _ _ _ _ => [ℓ]
-  | .deadMutLoan _ v => v.loans
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ v_cur => v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
@@ -113,7 +111,6 @@ def Value.lifetimes : Value → Finset Lifetime
   | .mutLoan _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
-  | .deadMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
   | .mutBorrow _ α₀ α τ_p v =>
       {α₀} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪ v.lifetimes
   | .deadMutBorrow τ_p v => τ_p.lifetimes ∪ v.lifetimes

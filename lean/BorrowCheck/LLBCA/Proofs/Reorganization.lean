@@ -6365,10 +6365,12 @@ theorem Env.EndingLoopInvariant.step_mutBorrowKillLoan
   have hπ : π_l₀ = π_l :=
     hloop.ending.wellFormed.mlUnique hloan hloan₀
   subst π_l₀
-  obtain ⟨Ω₁, hwrite_l⟩ : ∃ Ω₁, EnvWrite Ω π_l v' Ω₁ := by
+  obtain ⟨Ω₁, hwrite_l⟩ :
+      ∃ Ω₁, EnvWrite Ω π_l (.fakeMutLoan none v') Ω₁ := by
     cases hloan with
     | base hlook hvalue =>
-        obtain ⟨out, hwrite⟩ := read_write_exists hvalue v'
+        obtain ⟨out, hwrite⟩ :=
+          read_write_exists hvalue (.fakeMutLoan none v')
         exact ⟨Ω.update π_l.pos out, .base hlook hwrite rfl⟩
   have htarget₁ : BC.Env.EndLifetimes Alpha Ω₁.toBC Ω_r' :=
     by
@@ -6408,10 +6410,12 @@ theorem Env.EndingLoopInvariant.step_virtualMutLoan
       Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
   obtain ⟨v', τ''_f, τ'_f, hsub, hto, hτ'', hτ, hv'⟩ :=
     hloop.restore_vml_exact hread hα hnl
-  obtain ⟨Ω', hwrite⟩ : ∃ Ω', EnvWrite Ω π v' Ω' := by
+  obtain ⟨Ω', hwrite⟩ :
+      ∃ Ω', EnvWrite Ω π (.fakeMutLoan none v') Ω' := by
     cases hread with
     | base hlook hvalue =>
-        obtain ⟨out, hwrite⟩ := read_write_exists hvalue v'
+        obtain ⟨out, hwrite⟩ :=
+          read_write_exists hvalue (.fakeMutLoan none v')
         exact ⟨Ω.update π.pos out, .base hlook hwrite rfl⟩
   have htarget : BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r' :=
     by

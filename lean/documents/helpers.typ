@@ -44,9 +44,9 @@
 #let lvu32(n) = $#n$
 #let lvi32(n) = $#n$
 #let avml(l, a0, a, t_f, ts) = $#kw("ML") thin #l thin #a0 thin #a thin #t_f thin #ts$
-#let avdml(a, v) = $#kw("DML") thin #a thin #v$
 #let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
 #let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
+#let psubtype_seq(le, gamma, lambda, vf, v, taus) = $#kw("subtypeSeq") (#le, #gamma, #lambda, #vf, #v, #taus)$
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 #let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$
@@ -58,7 +58,16 @@
 #let avbot(v, t) = $bot\(#v, #t\)$
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
-#let javsubtype(g, loans, v, v2) = $#g, #loans tack.r #v <= #v2$
+#let javsubtype(g, loans, ..args) = {
+  let values = args.pos()
+  if values.len() == 0 {
+    $#kw("Subtype") (#g, #loans)$
+  } else {
+    let v = values.at(0)
+    let v2 = values.at(1)
+    $#g, #loans tack.r #v <= #v2$
+  }
+}
 #let jpartialsubv(g, o, loans, v, v2) = $#g, #o, #loans tack.r #v <=^#kw("p") #v2$
 #let jpartialforgetv(g, o, a, v) = $#g, #o, #a tack.r #v <=^#kw("p") bot$
 #let jpartialsub(g, t, t2) = $#g tack.r #t <=^#kw("p") #t2$

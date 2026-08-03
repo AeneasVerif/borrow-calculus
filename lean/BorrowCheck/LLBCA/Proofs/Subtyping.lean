@@ -63,16 +63,12 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
       exact .deadShrBorrow hv hτ hcompat
   | mutLoan hv hτ hα hmem hshared =>
       exact .mutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
-  | deadMutLoan hv hτ _ ih =>
-      exact .deadMutLoan hv hτ (ih hΓΔ)
   | virtualMutLoan hv hτ hα hmem hshared =>
       exact .virtualMutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
   | fakeMutLoan hv hτ hα _ ih =>
       exact .fakeMutLoan hv hτ (hΓΔ.lftLe hα) (ih hΓΔ)
   | mutLoanDeadLeft hv hdead hmem hshared =>
       exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead) hmem (hshared.mono hΓΔ)
-  | deadMutLoanLeft hv _ ih =>
-      exact .deadMutLoanLeft hv (ih hΓΔ)
   | virtualMutLoanSkip hv _ ih =>
       exact .virtualMutLoanSkip hv (ih hΓΔ)
   | fakeMutLoanSkip hv _ ih =>

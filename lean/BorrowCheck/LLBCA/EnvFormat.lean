@@ -28,7 +28,6 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 5 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
@@ -160,7 +159,7 @@ def projsFmt (P : Projs) : String :=
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .lit _ | .bot .. | .mutLoan .. | .deadMutLoan ..
+  | .lit _ | .bot .. | .mutLoan ..
   | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow _ => true
   | .fakeMutLoan .. => true
   | _ => false
@@ -170,7 +169,6 @@ def Value.fmt : Value → String
   | .lit lv => lv.fmt
   | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
   | .mutLoan l α₀ α τ_f τs => s!"ML {l} {α₀} {α} {τ_f} {τs}"
-  | .deadMutLoan α v => s!"DML {α} {v.fmt}"
   | .mutBorrow l α₀ α τp vc =>
     s!"MB {l} {α₀} {α} ({τp} | {vc.fmt})"
   | .deadMutBorrow τp vc => s!"DMB ({τp} | {vc.fmt})"

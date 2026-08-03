@@ -170,10 +170,6 @@ $
       and (Gamma tack.r tau_f)
       and (forall tau_i in tau_s, Gamma tack.r tau_i) \
   #pall_valid_v($Gamma$,
-      $#avdml($alpha^?$, $v$)$)
-    &::= #pvalid_lft($Gamma$, $alpha^?$)
-      and #pall_valid_v($Gamma$, $v$) \
-  #pall_valid_v($Gamma$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
     &::= (Gamma tack.r alpha_0)
       and #pvalid_lft($Gamma$, $alpha^?$)
@@ -239,9 +235,6 @@ $
     &::= forall i, #pwell_typed($Gamma$, $v_i$) \
   #pwell_typed($Gamma$,
       $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) &::= top \
-  #pwell_typed($Gamma$,
-      $#avdml($alpha^?$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
     &::= exists tau_c,
@@ -498,10 +491,10 @@ $
 Canonical #llbca forgettability and the stored initial/shared views provide
 the obligations needed by the non-reorganization simulation, without any
 environment-indexed typing or forgettability judgement. In particular,
-`ToBc-DeadMutLoan` preserves the dead mutable loan's tracked optional
+`ToBc-FakeMutableLoan` preserves the fake mutable loan's tracked optional
 lifetime, so BC `Forgettable-MutableLoan` supplies the same
 `inside`/deadness gate required by #llbca
-`Forgettable-DeadMutableLoan`.
+`Forgettable-FakeMutableLoan`.
 
 *Theorem (shared-view link for reachable values).* If
 $#pcore_sim_invariant($Gamma$, $H$, $Omega$)$ and
@@ -813,19 +806,23 @@ The existence of a next step is then argued as follows.
 - Any shared loan whose lifetime is dead satisfies
   `ReorgEnd-SharedLoan`.
 - A mutable borrow whose current loan lifetime is dead uses
-  `ReorgEnd-MutBorrow-KillLoan`. If the current loan survives, it uses
+  `ReorgEnd-MutBorrow-KillLoan`, replacing the linked ML by
+  $#avfml($emptyset$, $v'$)$. If the current loan survives, it uses
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
   Retarget completeness supplies the returned value satisfying the explicit
   value-subtyping, shared-view, and ending-aware future-typing premises; this
   step needs no separate forgettability premise beyond the one already
   supplied by canonical `Forgettable-MutableBorrow`.
-- A VML whose current lifetime is dead is eliminated by
+- A VML whose current lifetime is dead becomes
+  $#avfml($emptyset$, $v'$)$ through
   `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
   premise.
 - A pre-existing VML whose fixed lifetime is dead but whose current lifetime
   survives uses `ReorgEnd-VirtualMutLoan-RetargetFixed`.
-- An FML whose lifetime is dead uses `ReorgEnd-FakeMutableLoan`, replacing
-  that lifetime by $emptyset$ and strictly decreasing the measure.
+- An FML with a nonempty lifetime in $Alpha$ uses
+  `ReorgEnd-FakeMutableLoan`, replacing that lifetime by $emptyset$ and
+  strictly decreasing the measure. An $#avfml($emptyset$, $v$)$ already
+  contributes no pending lifetime and needs no such step.
 
 - A scheduled shared borrow is either removed with
   `ReorgEnd-SharedBorrow`, or retained inside a virtual bottom with

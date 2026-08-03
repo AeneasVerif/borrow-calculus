@@ -46,7 +46,6 @@ def Value.isMoveable : Value → Bool
   | .deadShrBorrow .. => true
   | .box _ => true
   | .mutLoan .. => false
-  | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
   | .fakeMutLoan .. => false
   | .shrLoan .. => false
@@ -63,7 +62,6 @@ def Value.isAssignable : Value → Bool
   | .deadShrBorrow .. => true
   | .box v => v.isAssignable
   | .mutLoan .. => false
-  | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
   | .fakeMutLoan .. => false
   | .shrLoan .. => false

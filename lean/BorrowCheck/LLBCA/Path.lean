@@ -50,12 +50,6 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
-  | deadMutLoan : ∀ {v v' v_inner : Value} {α : Option Lifetime}
-      {projs Pi : PathElems},
-      v = .deadMutLoan α v_inner →
-      projs = .loan :: Pi →
-      Read v_inner Pi v' →
-      Read v projs v'
   | bot : ∀ {v v' v_inner : Value} {τ : BC.Value} {projs Pi : PathElems},
       v = .bot (some v_inner) τ →
       projs = .bot :: Pi →
@@ -116,13 +110,6 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .fakeMutLoan α v_inner →
       projs = .loan :: Pi →
       out = .fakeMutLoan α out' →
-      Write v_inner Pi v_n out' →
-      Write v projs v_n out
-  | deadMutLoan : ∀ {v v_n out v_inner out' : Value}
-      {α : Option Lifetime} {projs Pi : PathElems},
-      v = .deadMutLoan α v_inner →
-      projs = .loan :: Pi →
-      out = .deadMutLoan α out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | bot : ∀ {v v_n out v_inner out' : Value} {τ : BC.Value} {projs Pi : PathElems},

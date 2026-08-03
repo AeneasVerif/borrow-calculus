@@ -614,7 +614,7 @@ theorem DirectReorgEnd.virtualMutLoan_pending_lt
     {τ_s τ_f : BC.Value}
     (hα : α ∈ Alpha) (hv' : v'.pendingCount Alpha = 0)
     (hread : EnvRead Ω π (.virtualMutLoan α_s α v τ_s τ_f))
-    (hwrite : EnvWrite Ω π v' Ω') :
+    (hwrite : EnvWrite Ω π (.fakeMutLoan none v') Ω') :
     Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
   apply Env.pendingCount_write_lt hread hwrite
   by_cases hs : α_s ∈ Alpha
@@ -681,7 +681,7 @@ theorem DirectReorgEnd.mutBorrowKillLoan_pending_lt
     (hloan : EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f))
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ β τ_p v))
     (hdisj : BC.Path.Disjoint π_l π_b)
-    (hwrite_l : EnvWrite Ω π_l v' Ω₁)
+    (hwrite_l : EnvWrite Ω π_l (.fakeMutLoan none v') Ω₁)
     (hwrite_b : EnvWrite Ω₁ π_b (.bot none τ_bot) Ω') :
     Ω'.pendingCount Alpha < Ω.pendingCount Alpha := by
   have hborrow₁ : EnvRead Ω₁ π_b (.mutBorrow ℓ β τ_p v) :=

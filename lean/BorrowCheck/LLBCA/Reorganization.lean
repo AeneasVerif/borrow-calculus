@@ -9,7 +9,6 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
   | .pair v₀ v₁ => v₀.noLifetimeFor Alpha ∧ v₁.noLifetimeFor Alpha
   | .mutLoan _ α_s α _ _ => α_s ∉ Alpha ∧ α ∉ Alpha
-  | .deadMutLoan α v => ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
   | .mutBorrow _ α₀ α _ v =>
       α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
   | .deadMutBorrow _ v => v.noLifetimeFor Alpha
@@ -36,9 +35,6 @@ def Value.EndLifetimes (Alpha : Finset Lifetime) : Value → Value → Prop
         v' = .mutLoan ℓ α₀ α τ'_f τs' ∧
         τ_f.EndLifetimes Alpha τ'_f ∧
         List.Forall₂ (BC.Value.EndLifetimes Alpha) τs τs'
-  | .deadMutLoan α v, v' =>
-      ∃ v'₀, v' = .deadMutLoan α v'₀ ∧
-        v.EndLifetimes Alpha v'₀
   | .mutBorrow ℓ α₀ α τ_p v, v' =>
       ∃ τ'_p v'₀,
         v' = .mutBorrow ℓ α₀ α τ'_p v'₀ ∧
@@ -184,7 +180,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       ToBC v' τ''_f →
       BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha (latestFuture τ_f τs) τ'_f →
-      EnvWrite Ω π_l v' Ω₁ →
+      EnvWrite Ω π_l (.fakeMutLoan none v') Ω₁ →
       ToBC (.mutBorrow ℓ α₀ β τ_p v) τ_b →
       BC.Compat τ_b τ_bot →
       EnvWrite Ω₁ π_b (.bot none τ_bot) Ω' →
@@ -207,7 +203,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       ToBC v' τ''_f →
       BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha (latestFuture τ_f τs) τ'_f →
-      EnvWrite Ω π v' Ω' →
+      EnvWrite Ω π (.fakeMutLoan none v') Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →

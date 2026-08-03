@@ -8,11 +8,11 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 attribute [local aesop safe]
-  ToBC.lit ToBC.pair ToBC.mutLoan ToBC.deadMutLoan
+  ToBC.lit ToBC.pair ToBC.mutLoan
   ToBC.mutBorrow ToBC.deadMutBorrow ToBC.virtualMutLoan
   ToBC.shrLoan ToBC.shrBorrow ToBC.deadShrBorrow ToBC.box ToBC.bot
   Forgettable.lit Forgettable.pair Forgettable.mutBorrow
-  Forgettable.deadMutBorrow Forgettable.mutLoan Forgettable.deadMutLoan
+  Forgettable.deadMutBorrow Forgettable.mutLoan
   Forgettable.virtualMutLoan Forgettable.shrLoan Forgettable.shrBorrow
   Forgettable.fakeMutLoan Forgettable.deadShrBorrow Forgettable.box Forgettable.bot
 
@@ -22,7 +22,6 @@ def Value.SubtypingInvariant (Γ : LftCtx) : Value → Prop
   | .pair v₁ v₂ => v₁.SubtypingInvariant Γ ∧ v₂.SubtypingInvariant Γ
   | .mutLoan _ _ _ τ_f τs =>
       subtypeSequence Γ τ_f τs
-  | .deadMutLoan _ v => v.SubtypingInvariant Γ
   | .mutBorrow _ _ _ _ v => v.SubtypingInvariant Γ
   | .deadMutBorrow _ v => v.SubtypingInvariant Γ
   | .virtualMutLoan α₀ α v τ_f τs =>

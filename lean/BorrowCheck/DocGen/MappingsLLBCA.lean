@@ -18,7 +18,6 @@ namespace BorrowCheck.LLBCA
 attribute [typst "avlit"]  Value.lit
 attribute [typst "tpair"]  Value.pair
 attribute [typst "avml"]   Value.mutLoan
-attribute [typst "avdml"]  Value.deadMutLoan
 attribute [typst "avmb"]   Value.mutBorrow
 attribute [typst "avdmb"]  Value.deadMutBorrow
 attribute [typst "avvml"]  Value.virtualMutLoan
@@ -62,6 +61,7 @@ attribute [typst "jalllive"]   Value.AllValidLifetimes
 attribute [typst "jalllive"]   Env.AllValidLifetimes
 attribute [typst "phas_type"]  HasType
 attribute [typst "psubtype_sequence"] subtypeSequence
+attribute [typst "psubtype_seq"] subtypeSeq
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup
