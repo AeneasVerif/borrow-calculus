@@ -1391,7 +1391,15 @@ private theorem SharedSubtypeVT.subtype_structural {Γ : LftCtx}
       case bot => intros; trivial
   exact key (sizeOf τ + 1) (by omega) hwf hshared hsub
 
-/-- Ordinary LLBCα subtyping preserves every shared view of a well-formed value. -/
+/-- Ordinary LLBCα subtyping preserves every shared view of a well-formed value.
+
+This is one of the the key theorems to prove that ending a (virtual) mutable loan is sound:
+when doing so we have to make sure the shared views over the mutable loan are preserved.
+The idea (and it is actually used in the proof of the theorem itself) is that when ending
+the (virtual) mutable loan, we can update the hidden/given back value through subtyping
+by making it go through the chain of future views stored in the loan. As subtyping preserves
+shared views, we know that the final value we derive will respect all the intermediate shared
+views we saved in the snapshot. -/
 theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} {τ : BC.Value}
     (hwf : v.WellFormed Γ)
