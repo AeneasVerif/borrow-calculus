@@ -90,8 +90,6 @@ attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
 attribute [docRule "Box"]              Subtype.box
 attribute [docRule "Tuple"]            Subtype.pair
 attribute [docRule "Bot"]              Subtype.bot
-attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
-attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "Bot-Bot-Empty"]    Subtype.botBotEmpty
 attribute [docRule "Bot-Bot-Same-Value"] Subtype.botBotSameValue
 attribute [docRule "Bot-Bot-Value"]    Subtype.botBotValue

@@ -404,22 +404,6 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Forgettable Γ none false v'_inner →
       CompatType v'_inner τ_b →
       Subtype Γ Λ v v'
-  /-- Subtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v out v_inner : Value} {τ_p τ_c : BC.Value},
-      out = .deadMutBorrow τ_p v_inner →
-      Subtype Γ Λ v v_inner →
-      Forgettable Γ none false v_inner →
-      CompatType v_inner (.mutBorrow none τ_p τ_c) →
-      Subtype Γ Λ v out
-  /-- Subtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v out v_inner : Value} {τ : BC.Value},
-      out = .deadShrBorrow τ →
-      Subtype Γ Λ v v_inner →
-      Forgettable Γ none false v_inner →
-      CompatType v_inner (.shrBorrow none τ) →
-      Subtype Γ Λ v out
   /-- Subtype-Bot-Bot-Empty -/
   | botBotEmpty : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       {τ τ_b : BC.Value},

@@ -956,22 +956,6 @@ $
         $#avbot($#psome($v'$)$, $tau_b$)$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-MutableBorrow-Dead-Right],
-      $#jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v'$)$,
-      $v' ~ #tmutb($emptyset$, $tau_p$, $tau_c$)$,
-      $#jsubv($Gamma$, $Lambda$, $v$,
-        $#avdmb($tau_p$, $v'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-SharedBorrow-Dead-Right],
-      $#jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v'$)$,
-      $v' ~ #tshrb($emptyset$, $tau$)$,
-      $#jsubv($Gamma$, $Lambda$, $v$,
-        $#avdsb($tau$)$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-Bot-Bot-Empty],
       $#jcompat($tau$, $tau_b$)$,
       $#jsubv($Gamma$, $Lambda$,
