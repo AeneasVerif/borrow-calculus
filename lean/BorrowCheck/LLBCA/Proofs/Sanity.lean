@@ -20,18 +20,16 @@ attribute [local aesop safe]
 def Value.SubtypingInvariant (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .pair v₁ v₂ => v₁.SubtypingInvariant Γ ∧ v₂.SubtypingInvariant Γ
-  | .mutLoan _ _ _ τ_s τ_f =>
-      BC.Subtype Γ τ_s τ_f ∧ BC.SharedSubtype Γ τ_s τ_f
+  | .mutLoan _ _ _ τ_f τs =>
+      subtypeSequence Γ τ_f τs
   | .deadMutLoan _ v => v.SubtypingInvariant Γ
   | .mutBorrow _ _ _ _ v => v.SubtypingInvariant Γ
   | .deadMutBorrow _ v => v.SubtypingInvariant Γ
-  | .virtualMutLoan α_s _ v τ_s τ_f =>
+  | .virtualMutLoan α₀ α v τ_f τs =>
       v.SubtypingInvariant Γ ∧
-      SharedSubtypeVT (Γ.kill α_s) v τ_s ∧
-      HasType (Γ.kill α_s) v τ_f ∧
-      Forgettable Γ α_s true v ∧
-      BC.Subtype Γ τ_s τ_f ∧
-      BC.SharedSubtype Γ τ_s τ_f
+      subtypeSequence (Γ.kill α) τ_f τs ∧
+      HasType (Γ.kill α) v τ_f ∧
+      Forgettable Γ α₀ true v
   | .fakeMutLoan _ v => v.SubtypingInvariant Γ
   | .shrLoan _ _ v => v.SubtypingInvariant Γ
   | .shrBorrow _ _ _ _ _ _ => True

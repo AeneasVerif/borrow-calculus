@@ -5,6 +5,31 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem subtypeSequence.baseToLatest {Γ : LftCtx} {τ_f : BC.Value}
+    {τs : List BC.Value} (h : subtypeSequence Γ τ_f τs) :
+    BC.Subtype Γ τ_f (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact .refl rfl
+  | cons τ τs ih =>
+      exact BC.Subtype.trans h.1 (ih h.2)
+
+theorem subtypeSequence.ofAppend {Γ : LftCtx} {τ_f : BC.Value}
+    {τs τs' : List BC.Value}
+    (h : subtypeSequence Γ τ_f (τs ++ τs')) :
+    subtypeSequence Γ (latestFuture τ_f τs) τs' := by
+  induction τs generalizing τ_f with
+  | nil => exact h
+  | cons τ τs ih => exact ih h.2
+
+theorem subtypeSequence.prefixLatest {Γ : LftCtx} {τ_f : BC.Value}
+    {τs τs' : List BC.Value} (hp : List.IsPrefix τs τs')
+    (h : subtypeSequence Γ τ_f τs') :
+    BC.Subtype Γ (latestFuture τ_f τs) (latestFuture τ_f τs') := by
+  obtain ⟨suffix, rfl⟩ := hp
+  induction τs generalizing τ_f with
+  | nil => exact subtypeSequence.baseToLatest h
+  | cons τ τs ih => exact ih h.2
+
 /-- Almost-equal shared subtyping is preserved by context weakening. -/
 theorem EqSharedSubtype.mono {Γ Δ : LftCtx} {τ τ' : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : EqSharedSubtype Γ τ τ') :
@@ -36,16 +61,16 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
       exact .shrBorrow hv hτ (hΓΔ.lftLe hα) (hshared.mono hΓΔ)
   | deadShrBorrow hv hτ hcompat =>
       exact .deadShrBorrow hv hτ hcompat
-  | mutLoan hv hτ hα hshared =>
-      exact .mutLoan hv hτ (hΓΔ.lftLe hα) (hshared.mono hΓΔ)
+  | mutLoan hv hτ hα hmem hshared =>
+      exact .mutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
   | deadMutLoan hv hτ _ ih =>
       exact .deadMutLoan hv hτ (ih hΓΔ)
-  | virtualMutLoan hv hτ hα hshared =>
-      exact .virtualMutLoan hv hτ (hΓΔ.lftLe hα) (hshared.mono hΓΔ)
+  | virtualMutLoan hv hτ hα hmem hshared =>
+      exact .virtualMutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
   | fakeMutLoan hv hτ hα _ ih =>
       exact .fakeMutLoan hv hτ (hΓΔ.lftLe hα) (ih hΓΔ)
-  | mutLoanDeadLeft hv hdead hshared =>
-      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead) (hshared.mono hΓΔ)
+  | mutLoanDeadLeft hv hdead hmem hshared =>
+      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead) hmem (hshared.mono hΓΔ)
   | deadMutLoanLeft hv _ ih =>
       exact .deadMutLoanLeft hv (ih hΓΔ)
   | virtualMutLoanSkip hv _ ih =>

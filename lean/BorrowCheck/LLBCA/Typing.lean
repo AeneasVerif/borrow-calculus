@@ -16,9 +16,9 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .pair v₁ v₂ =>
       Value.AllValidLifetimes Γ v₁ ∧ Value.AllValidLifetimes Γ v₂
-  | .mutLoan _ α₀ α τ_s τ_f =>
+  | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧
-      BCValueAllLive Γ τ_s ∧ BCValueAllLive Γ τ_f
+      BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
   | .deadMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
   | .mutBorrow _ α₀ α τ_p v_cur =>
@@ -26,10 +26,10 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BCValueAllLive Γ τ_p ∧ Value.AllValidLifetimes Γ v_cur
   | .deadMutBorrow τ_p v_cur =>
       BCValueAllLive Γ τ_p ∧ Value.AllValidLifetimes Γ v_cur
-  | .virtualMutLoan α_s α v τ_s τ_f =>
-      BC.LftLiveOpt Γ α_s ∧ BC.LftLiveOpt Γ α ∧
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      BC.LftLiveOpt Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
       Value.AllValidLifetimes Γ v ∧
-      BCValueAllLive Γ τ_s ∧ BCValueAllLive Γ τ_f
+      BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
   | .shrLoan _ α v => BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v

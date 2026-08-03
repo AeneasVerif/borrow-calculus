@@ -37,10 +37,10 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
-  | virtualMutLoan : ∀ {v v' v_inner : Value} {α_s α : Option Lifetime}
-      {τ_s τ_f : BC.Value}
+  | virtualMutLoan : ∀ {v v' v_inner : Value} {α₀ α : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq : List BC.Value}
       {projs Pi : PathElems},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
@@ -104,11 +104,11 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v_cur Pi v_n v'_cur →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
-      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value}
+      {α₀ α : Option Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
       {projs Pi : PathElems},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       projs = .loan :: Pi →
-      out = .virtualMutLoan α_s α out' τ_s τ_f →
+      out = .virtualMutLoan α₀ α out' τ_f τ_seq →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | fakeMutLoan : ∀ {v v_n out v_inner out' : Value}
@@ -223,8 +223,9 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterVirtualMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
-      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value} {P : Projs} {k : Capa},
-      v = .virtualMutLoan α_s α v₀ τ_s τ_f →
+      {α₀ α : Option Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
+      {P : Projs} {k : Capa},
+      v = .virtualMutLoan α₀ α v₀ τ_f τ_seq →
       (k = .immut ∨ ∃ β, k = .deref β) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'

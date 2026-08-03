@@ -36,6 +36,7 @@ Write then read, disjoint paths:
 
   $
     #jshared_type($Gamma$, $v$, $tau$)
+      quad v ~ tau
       quad Gamma tack.r tau ssubtype tau'
       arrow.r.double #jshared_type($Gamma$, $v$, $tau'$).
   $
@@ -75,10 +76,10 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 
 #let pctxwf(gamma) = $#kw("LftCtxWf") (#gamma)$
 #let pvalid_lft(gamma, alpha) = $#kw("ValidLifetime") (#gamma, #alpha)$
-#let prelated_mutb(gamma, alpha_l0, alpha_l, tau_and, tau_f,
-    alpha_b0, alpha_b, tau_p, tau_c) = $#kw("relatedMutb") (
-  #gamma, #alpha_l0, #alpha_l, #tau_and, #tau_f,
-  #alpha_b0, #alpha_b, #tau_p, #tau_c)$
+#let prelated_mutb(gamma, alpha_l0, alpha_l, tau_f,
+    alpha_b0, alpha_b, tau_p) = $#kw("relatedMutb") (
+  #gamma, #alpha_l0, #alpha_l, #tau_f,
+  #alpha_b0, #alpha_b, #tau_p)$
 #let phas_type(gamma, v, tau) = jtypev(gamma, v, tau)
 #let pshared_type(gamma, v, tau) = jshared_type(gamma, v, tau)
 #let pall_valid_v(gamma, v) = $#kw("AllValidLifetimesV") (#gamma, #v)$
@@ -145,15 +146,11 @@ the borrow may expose a shorter optional lifetime.
 
 $
   #prelated_mutb($Gamma$, $alpha_(l,0)$, $alpha_l$,
-    $tau_"&"$, $tau_f$, $alpha_(b,0)$, $alpha_b^?$,
-    $tau_p$, $tau_c$)
+    $tau_f$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$)
   &::= alpha_(l,0) = alpha_(b,0) \\
   &quad and (Gamma tack.r alpha_(l,0) <= alpha_l) \\
   &quad and (Gamma tack.r alpha_b^? <= alpha_(b,0)) \\
-  &quad and (Gamma tack.r tau_p subtype tau_"&") \\
-  &quad and (Gamma tack.r tau_"&" subtype tau_f) \\
-  &quad and (Gamma tack.r tau_"&" ssubtype tau_f) \\
-  &quad and #jcompat($tau_c$, $tau_p$).
+  &quad and (Gamma tack.r tau_p subtype tau_f).
 $
 
 *Definition (all valid lifetimes in an #llbca value).* Here $Gamma tack.r tau$
@@ -168,9 +165,10 @@ $
   #pall_valid_v($Gamma$, $(#ov($v_i$))$)
     &::= forall i, #pall_valid_v($Gamma$, $v_i$) \
   #pall_valid_v($Gamma$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$)
+      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
     &::= (Gamma tack.r alpha_0) and (Gamma tack.r alpha)
-      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \
+      and (Gamma tack.r tau_f)
+      and (forall tau_i in tau_s, Gamma tack.r tau_i) \
   #pall_valid_v($Gamma$,
       $#avdml($alpha^?$, $v$)$)
     &::= #pvalid_lft($Gamma$, $alpha^?$)
@@ -186,11 +184,12 @@ $
     &::= (Gamma tack.r tau_p)
       and #pall_valid_v($Gamma$, $v_c$) \
   #pall_valid_v($Gamma$,
-      $#avvml($alpha^?_"&"$, $alpha^?$, $v$, $tau_"&"$, $tau_f$)$)
-    &::= #pvalid_lft($Gamma$, $alpha^?_"&"$)
+      $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?_0$)
       and #pvalid_lft($Gamma$, $alpha^?$)
       and #pall_valid_v($Gamma$, $v$)
-      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \
+      and (Gamma tack.r tau_f)
+      and (forall tau_i in tau_s, Gamma tack.r tau_i) \
   #pall_valid_v($Gamma$, $#avfml($alpha^?$, $v$)$)
     &::= #pvalid_lft($Gamma$, $alpha^?$)
       and #pall_valid_v($Gamma$, $v$) \
@@ -239,7 +238,7 @@ $
   #pwell_typed($Gamma$, $(#ov($v_i$))$)
     &::= forall i, #pwell_typed($Gamma$, $v_i$) \
   #pwell_typed($Gamma$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$) &::= top \
+      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) &::= top \
   #pwell_typed($Gamma$,
       $#avdml($alpha^?$, $v$)$)
     &::= #pwell_typed($Gamma$, $v$) \
@@ -256,7 +255,7 @@ $
       and #jcompat($tau_c$, $tau_p$)
       and #pwell_typed($Gamma$, $v_c$) \
   #pwell_typed($Gamma$,
-      $#avvml($alpha^?_"&"$, $alpha^?$, $v$, $tau_"&"$, $tau_f$)$)
+      $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$)
     &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$, $#avfml($alpha^?$, $v$)$)
     &::= #pwell_typed($Gamma$, $v$) \
@@ -286,30 +285,26 @@ $
 
 $
   #pmut_links($Gamma$, $Omega$) &::= \\
-  & (forall pi_l ell alpha_(l,0) alpha_l tau_"&" tau_f,
+  & (forall pi_l ell alpha_(l,0) alpha_l tau_f tau_s,
       #jread($Omega$, $pi_l$,
-        $#avml($ell$, $alpha_(l,0)$, $alpha_l$, $tau_"&"$, $tau_f$)$)
+        $#avml($ell$, $alpha_(l,0)$, $alpha_l$, $tau_f$, $tau_s$)$)
       arrow.r.double \\
-  & quad exists pi_b alpha_(b,0) alpha_b^? tau_p v_c tau_c,
+  & quad exists pi_b alpha_(b,0) alpha_b^? tau_p v_c,
       #jread($Omega$, $pi_b$,
         $#avmb($ell$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$, $v_c$)$)
-      and #jtobc($v_c$, $tau_c$)
       and #kw("disjoint") (pi_l, pi_b)
       and #prelated_mutb($Gamma$, $alpha_(l,0)$, $alpha_l$,
-        $tau_"&"$, $tau_f$, $alpha_(b,0)$, $alpha_b^?$,
-        $tau_p$, $tau_c$)) \\
+        $tau_f$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$)) \\
   & and (forall pi_b ell alpha_(b,0) alpha_b^? tau_p v_c,
       #jread($Omega$, $pi_b$,
         $#avmb($ell$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$, $v_c$)$)
       arrow.r.double \\
-  & quad exists pi_l alpha_(l,0) alpha_l tau_"&" tau_f tau_c,
+  & quad exists pi_l alpha_(l,0) alpha_l tau_f tau_s,
       #jread($Omega$, $pi_l$,
-        $#avml($ell$, $alpha_(l,0)$, $alpha_l$, $tau_"&"$, $tau_f$)$)
-      and #jtobc($v_c$, $tau_c$)
+        $#avml($ell$, $alpha_(l,0)$, $alpha_l$, $tau_f$, $tau_s$)$)
       and #kw("disjoint") (pi_l, pi_b)
       and #prelated_mutb($Gamma$, $alpha_(l,0)$, $alpha_l$,
-        $tau_"&"$, $tau_f$, $alpha_(b,0)$, $alpha_b^?$,
-        $tau_p$, $tau_c$)).
+        $tau_f$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$)).
 $
 
 *Definition (mutable loan/borrow uniqueness).*
@@ -317,12 +312,12 @@ $
 $
   #pmut_unique($Omega$) &::= \\
   & (forall pi pi' ell alpha_0 alpha alpha'_0 alpha'
-      tau_"&" tau_f tau'_"&" tau'_f,
+      tau_f tau_s tau'_f tau'_s,
       #jread($Omega$, $pi$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$)
+        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
       arrow.r.double
       #jread($Omega$, $pi'$,
-        $#avml($ell$, $alpha'_0$, $alpha'$, $tau'_"&"$, $tau'_f$)$)
+        $#avml($ell$, $alpha'_0$, $alpha'$, $tau'_f$, $tau'_s$)$)
       arrow.r.double pi' = pi) \\
   & and (forall pi pi' ell alpha_0 alpha^? alpha'_0 alpha'^?
       tau_p tau'_p v_c v'_c,
@@ -338,47 +333,35 @@ $
 
 $
   #pml_invariant($Gamma$, $Omega$)
-  &::= forall pi ell alpha_0 alpha tau_"&" tau_f,
+  &::= forall pi ell alpha_0 alpha tau_f tau_s,
     #jread($Omega$, $pi$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$)
+      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
     arrow.r.double \\
   &quad (Gamma tack.r alpha_0 <= alpha) \\
-  &quad and (Gamma tack.r tau_"&" subtype tau_f) \\
-  &quad and (Gamma tack.r tau_"&" ssubtype tau_f).
+  &quad and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$).
 $
 
 *Definition (VML invariant).*
 
 $
   #pvml_invariant($Gamma$, $Omega$)
-  &::= forall pi alpha^?_"&" alpha^? v tau_"&" tau_f,
+  &::= forall pi alpha^?_0 alpha^? v tau_f tau_s,
     #jread($Omega$, $pi$,
-      $#avvml($alpha^?_"&"$, $alpha^?$, $v$, $tau_"&"$, $tau_f$)$)
+      $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$)
     arrow.r.double \\
-  &quad (Gamma tack.r alpha^?_"&" <= alpha^?) \\
-  &quad and #pshared_type(
-    $Gamma."kill"(alpha^?_"&" )$, $v$, $tau_"&"$) \\
-  &quad and #pshared_type(
-    $Gamma."kill"(alpha^? )$, $v$, $tau_"&"$) \\
-  &quad and #phas_type(
-    $Gamma."kill"(alpha^?_"&" )$, $v$, $tau_f$) \\
-  &quad and #phas_type(
-    $Gamma."kill"(alpha^? )$, $v$, $tau_f$) \\
-  &quad and (Gamma tack.r tau_"&" subtype tau_f) \\
-  &quad and (Gamma tack.r tau_"&" ssubtype tau_f) \\
-  &quad and #jforgetv($Gamma$, $alpha^?_"&"$, $#kw("true")$, $v$).
+  &quad (Gamma tack.r alpha^?_0 <= alpha^?) \\
+  &quad and #psubtype_sequence(
+    $Gamma."kill"(alpha^? )$, $tau_f$, $tau_s$) \\
+  &quad and #phas_type($Gamma."kill"(alpha^? )$, $v$, $tau_f$) \\
+  &quad and #jforgetv($Gamma$, $alpha^?_0$, $#kw("true")$, $v$).
 $
-The two `HasType` clauses (one at $Gamma."kill"(alpha^?_"&" )$, one at
-$Gamma."kill"(alpha^? )$) and the added `HasSharedType` clause at
-$Gamma."kill"(alpha^? )$ are exactly
-$#phas_type($Gamma."kill"(alpha^?_"&" )$, $v$, $tau_f$)$,
-$#phas_type($Gamma."kill"(alpha^? )$, $v$, $tau_f$)$, and
-$#pshared_type($Gamma."kill"(alpha^? )$, $v$, $tau_"&"$)$: they use the
-environment index already carried by $#pvml_invariant$ itself. The final
-clause is exactly the hidden-value obligation used by #llbca
-`Subtype-VirtualMutableLoan`/`Subtype-VirtualMutableLoan-Right`: the value is
-forgettable from inside the ghost mutable borrow while tracking the VML's
-fixed lifetime $alpha^?_"&"$, not its current lifetime $alpha^?$.
+The subtype sequence records every future-type view exposed by VML subtyping.
+The inner value is checked against the base future type in the context where
+the current lifetime is dead; transitivity through the sequence therefore
+types it at the most up-to-date view. The final clause is the hidden-value
+obligation used by `Subtype-VirtualMutableLoan` and
+`Subtype-VirtualMutableLoan-Right`, tracking the VML's fixed lifetime
+$alpha^?_0$.
 
 *Definition (shared-loan uniqueness).* Shared borrows are intentionally not
 unique.
@@ -450,10 +433,10 @@ constructors have no identifier and therefore add no graph node.
       name: [BorrowDep-MutBorrow],
       $#jread($Omega$, $pi$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)$,
-      $(exists Q alpha'_0 alpha' tau'_"&" tau'_f,
+      $(exists Q alpha'_0 alpha' tau'_f tau'_s,
           #jreadty($v$, $Q$,
             $#avml($ell'$, $alpha'_0$, $alpha'$,
-              $tau'_"&"$, $tau'_f$)$))
+              $tau'_f$, $tau'_s$)$))
         quad or (exists Q beta_0 beta^? tau'_p v'_c,
           #jreadty($v$, $Q$,
             $#avmb($ell'$, $beta_0$, $beta^?$, $tau'_p$, $v'_c$)$))$,
@@ -533,9 +516,9 @@ whenever the outer BC constructor selected by the shared view is live; dead
 constructors carry no separate initial view and use their retained current
 data directly.
 
-The subtyping, shared-subtyping, ending, forgettability, ML/VML preservation,
-and shared-view-preserving update sanity theorems are stated in
-`llbca.typ`, under `Sanity-check theorems`.
+The subtyping, shared-subtyping, ending, forgettability,
+`subtypeSequence` prefix/base-to-latest, and shared-view-preserving update
+sanity theorems are stated in `llbca.typ`, under `Sanity-check theorems`.
 
 == Reorganization simulation
 
@@ -579,7 +562,7 @@ $#jreorgend($Gamma_d$, $Alpha$, $Omega_l$, $Omega'_l$)$ derivation, where
 $Gamma_d = (Gamma without Alpha) union #ldeadset($Alpha$)$. The induction
 measure is the total number of #llbca mutable/shared borrows, concrete
 mutable/shared loans, virtual mutable loans for which either value-level
-lifetime field ($alpha_"&"$ or $alpha$) is in $Alpha$, and fake mutable loans
+lifetime field ($alpha_0$ or $alpha$) is in $Alpha$, and fake mutable loans
 whose lifetime is in $Alpha$.
 
 Ordinary `EnvWf` cannot be the intermediate induction invariant: after
@@ -617,19 +600,20 @@ The ending-phase VML contracts are:
 
 $
   #kw("EndingVmlTyped") (Gamma, Alpha, Omega)
-  &::= forall pi alpha_"&" alpha v tau_"&" tau_f,
+  &::= forall pi alpha_0 alpha v tau_f tau_s,
     #jread($Omega$, $pi$,
-      $#avvml($alpha_"&"$, $alpha$, $v$, $tau_"&"$, $tau_f$)$)
+      $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
     arrow.r.double
     #kw("EndingHasType") (
-      Gamma."kill"(alpha), Alpha, v, tau_f).
+      Gamma."kill"(alpha), Alpha, v, tau_f)
+    and #psubtype_sequence(
+      $Gamma."kill"(alpha)$, $tau_f$, $tau_s$).
 $
 
 Ordinary `VmlInvariant` initializes this predicate: its
-$#phas_type($Gamma."kill"(alpha^?_"&" )$, $v$, $tau_f$)$ clause supplies the
-future witness, and its added
-$#pshared_type($Gamma."kill"(alpha^? )$, $v$, $tau_"&"$)$ clause supplies the
-shared-view witness under the current (not just the fixed) killed lifetime.
+$#phas_type($Gamma."kill"(alpha^? )$, $v$, $tau_f$)$ clause supplies the
+future witness, and its subtype-sequence clause supplies every stored shared
+view under the killed current lifetime.
 `ReorgEnd-MutBorrow-KeepLoan` supplies the ending-aware future witness for the
 newly created VML.
 
@@ -710,39 +694,37 @@ $Omega$, so no separate environment-indexed relation is needed for the
 current-value retarget performed while ending a mutable borrow.
 
 For a mutable loan
-$#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$, define:
+$#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$, define:
 
 $
-  #kw("Restorable") (Gamma, Lambda, alpha, v, tau_"&", tau_f)
+  #kw("Restorable") (Gamma, Lambda, alpha, v, tau_f, tau_s)
   &::= #jforgetv($Gamma$, $alpha$, $#kw("true")$, $v$)
     and exists v_r,
     #jsubv($Gamma$, $Lambda$, $v$, $v_r$)
-    and #jshared_type($Gamma."kill"(alpha)$, $v_r$, $tau_"&"$)
-    and #phas_type($Gamma."kill"(alpha)$, $v_r$, $tau_f$).
+    and #phas_type($Gamma."kill"(alpha)$, $v_r$, $tau_f$)
+    and #psubtype_sequence(
+      $Gamma."kill"(alpha)$, $tau_f$, $tau_s$).
 $
 
-The same $v_r$ satisfies the loan's shared and future contracts. This
-certificate is constructed for a selected mutable-ending step; it is not
-stored recursively at every mutable borrow in the global invariant.
+The same $v_r$ satisfies the base future contract, while the subtype sequence
+provides every stored shared view. This certificate is constructed for a
+selected mutable-ending step; it is not stored recursively at every mutable
+borrow in the global invariant.
 
 This certificate does not imply exact `ToBC v_r τ_f`, nor does it need to.
 `mwe-keep-loan-ending-hastype-not-vmltyped.lean` exhibits a literal with all
 the current ending premises at a bottom future but no value ending to an
-exact representative of that future. The persistent `VmlInvariant` contract
-is therefore future-only
-$#phas_type($Gamma."kill"(alpha^?_"&" )$, $v$, $tau_f$)$ (`HasType` under the
-killed fixed lifetime) together with
-$#phas_type($Gamma."kill"(alpha^? )$, $v$, $tau_f$)$ and
-$#pshared_type($Gamma."kill"(alpha^? )$, $v$, $tau_"&"$)$ (`HasType`/
-`HasSharedType` under the killed current lifetime), and
+exact representative of that future. The persistent `VmlInvariant` contract is therefore
+$#phas_type($Gamma."kill"(alpha^? )$, $v$, $tau_f$)$ together with
+$#psubtype_sequence($Gamma."kill"(alpha^? )$, $tau_f$, $tau_s$)$, and
 `ReorgEnd-MutBorrow-KeepLoan` preserves its ending-aware counterpart.
 
 Canonical `Forgettable-MutableBorrow` already carries exactly the certificate
 this step needs: for $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$, the
 rule requires $#jtypev($Gamma$, $v_c$, $tau_p$)$ and
 $#jforgetv($Gamma$, $beta^?$, $#kw("true")$, $v_c$)$. Composing the promise
-typing with `relatedMutb`'s $tau_p <= tau_"&" <= tau_f$ initializes the
-retargeting construction in the killed context, and the recursive
+typing with `relatedMutb`'s $tau_p <= tau_f$ initializes
+the retargeting construction in the killed context, and the recursive
 forgettability premise directly supplies $#kw("Restorable")$'s first
 conjunct.
 
@@ -763,7 +745,7 @@ nested mutable borrow.
 
 The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
 $tau'_p <= tau_p$, is essential to this completeness argument. For a
-reachable source borrow, `relatedMutb` supplies $tau_p <= tau_"&" <= tau_f$,
+reachable source borrow, `relatedMutb` supplies $tau_p <= tau_f$,
 so every retargeted promise remains below the matching loan's future.
 Ordinary BC subtyping recursively checks nested mutable-borrow promises;
 compatibility does not. This supplies the
@@ -877,11 +859,11 @@ turned into an identifier-free VML. Thus no new mutable cycle is introduced.
 Acyclicity also excludes direct and mutual loan/borrow containment such as:
 
 $
-  #avmb($ell$, $alpha$, $tau_p$,
-    $#avml($ell'$, $alpha'_"&"$, $alpha'$, $tau'_"&"$, $tau'_f$)$)
+  #avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$,
+    $#avml($ell'$, $alpha'_0$, $alpha'$, $tau'_f$, $tau'_s$)$)
   quad
-  #avmb($ell'$, $beta$, $tau'_p$,
-    $#avml($ell$, $alpha_"&"$, $alpha$, $tau_"&"$, $tau_f$)$).
+  #avmb($ell'$, $beta_0$, $beta^?$, $tau'_p$,
+    $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$).
 $
 
 Assignment preservation is non-trivial but compatible with this restricted
@@ -924,7 +906,7 @@ The kill-loan and VML rules retain an intermediate future type:
 $
   #jtobc($v'$, $tau''_f$)
   quad #jend($Alpha$, $tau''_f$, $tau'_f$)
-  quad #jend($Alpha$, $tau_f$, $tau'_f$).
+  quad #jend($Alpha$, $#platest($tau_f$, $tau_s$)$, $tau'_f$).
 $
 
 Thus the returned value and the old future contract need not be equal before
@@ -944,9 +926,10 @@ The five-field keep-loan case requires two dedicated lemmas:
    Facts needed in a further killed context follow by BC subtyping and typing
    monotonicity.
 
-In particular, the new VML's type-level regular and shared future contracts
-come from the source `relatedMutb` clauses under $Gamma$ and are weakened to
-the target or further killed contexts when required.
+In particular, `relatedMutb` supplies the promise-to-base relation
+$tau_p <= tau_f$, while `MutLoanInvariant` supplies the source subtype
+sequence. These facts are weakened to the target or further killed contexts
+when required.
 
 Reserved loans and borrows occur in the paper grammar but are outside the
 BC-convertible subset covered by the current Lean mechanization. Their
@@ -955,7 +938,7 @@ completeness;
 the simulation theorem never encounters them.
 
 For the VML ending rule, the source relation
-$alpha_"&" <= alpha$ and group endability imply that killing the current
+$alpha_0 <= alpha$ and group endability imply that killing the current
 lifetime also schedules the fixed lifetime and every associated shared
 observation. Its explicit subtype witness and intermediate future type are
 chosen from the ending-aware VML invariant. No separate shared-view premise

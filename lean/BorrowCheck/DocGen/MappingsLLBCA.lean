@@ -61,6 +61,7 @@ attribute [typst "jcompat"]    CompatType
 attribute [typst "jalllive"]   Value.AllValidLifetimes
 attribute [typst "jalllive"]   Env.AllValidLifetimes
 attribute [typst "phas_type"]  HasType
+attribute [typst "psubtype_sequence"] subtypeSequence
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup
@@ -73,8 +74,10 @@ attribute [typst "loansOf"]     Value.loanSet
 attribute [typst "loansOf"]     Env.loanSet
 attribute [typst "fsetunion"]   Union.union
 attribute [typst "fsetinsert"]  Insert.insert
+attribute [typst "pprefix"]     List.IsPrefix
 attribute [typst "lltrue"]      Bool.true
 attribute [typst "llfalse"]     Bool.false
 attribute [typst "vmoveable"]   Value.isMoveable
 attribute [typst "vassignable"] Value.isAssignable
+attribute [typst "platest"] latestFuture
 end BorrowCheck.LLBCA

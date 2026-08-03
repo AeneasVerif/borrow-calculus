@@ -92,8 +92,8 @@ inductive Copy : LftCtx → Value → Value → Prop where
       {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan ℓ α v_inner → Copy Γ v_inner v' → Copy Γ v v'
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
-      {α_s α : Option Lifetime} {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      {α₀ α : Option Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       Copy Γ v_inner v' → Copy Γ v v'
   | fakeMutLoanSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {α : Option Lifetime},
@@ -163,7 +163,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftLive Γ β →
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
-      EnvWrite Ω π (.mutLoan ℓ α α τ_p τ_p) Ω' →
+      EnvWrite Ω π (.mutLoan ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p v_c →
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in

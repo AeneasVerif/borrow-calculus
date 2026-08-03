@@ -26,16 +26,15 @@ abbrev Projs := BC.Projs
 inductive Value where
   | lit : Literal → Value
   | pair : Value → Value → Value
-  /-- Mutable loan `ML ℓ α₀ α τ_& τ_f`: fixed initial lifetime/shared type and evolving current
-      lifetime/future type. It carries no value and cannot be projected into. -/
-  | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → BC.Value → Value
+  /-- Mutable loan `ML ℓ α₀ α τ_f τs`: a base future type and its successive subtype views. -/
+  | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
   | deadMutLoan : Option Lifetime → Value → Value
   /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
   | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
   | deadMutBorrow : BC.Value → Value → Value
-  /-- Virtual mutable loan `VML α?_& α? v τ_& τ_f`. -/
+  /-- Virtual mutable loan `VML α₀? α? v τ_f τs`. -/
   | virtualMutLoan :
-      Option Lifetime → Option Lifetime → Value → BC.Value → BC.Value → Value
+      Option Lifetime → Option Lifetime → Value → BC.Value → List BC.Value → Value
   /-- Fake mutable loan `FML α? v`, representing `Subtype-MutableLoan-Same`. -/
   | fakeMutLoan : Option Lifetime → Value → Value
   /-- Shared loan `SL ℓ α? v`. -/
@@ -85,9 +84,9 @@ def Value.loanSet (v : Value) : Finset LoanId :=
   ext k
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_virtualMutLoan (α_s α : Option Lifetime) (v : Value)
-    (τ_s τ_f : BC.Value) :
-    (Value.virtualMutLoan α_s α v τ_s τ_f).loanSet = v.loanSet := by
+@[simp] theorem Value.loanSet_virtualMutLoan (α₀ α : Option Lifetime) (v : Value)
+    (τ_f : BC.Value) (τs : List BC.Value) :
+    (Value.virtualMutLoan α₀ α v τ_f τs).loanSet = v.loanSet := by
   rfl
 
 @[simp] theorem Value.loanSet_fakeMutLoan (α : Option Lifetime) (v : Value) :
@@ -111,15 +110,17 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .pair v₁ v₂ => v₁.lifetimes ∪ v₂.lifetimes
-  | .mutLoan _ α₀ α τ_s τ_f =>
-      {α₀, α} ∪ τ_s.lifetimes ∪ τ_f.lifetimes
+  | .mutLoan _ α₀ α τ_f τs =>
+      {α₀, α} ∪ τ_f.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .deadMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
   | .mutBorrow _ α₀ α τ_p v =>
       {α₀} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪ v.lifetimes
   | .deadMutBorrow τ_p v => τ_p.lifetimes ∪ v.lifetimes
-  | .virtualMutLoan α_s α v τ_s τ_f =>
-      optionalLifetimeSet α_s ∪ optionalLifetimeSet α ∪
-        v.lifetimes ∪ τ_s.lifetimes ∪ τ_f.lifetimes
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      optionalLifetimeSet α₀ ∪ optionalLifetimeSet α ∪
+        v.lifetimes ∪ τ_f.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
@@ -130,6 +131,19 @@ def Value.lifetimes : Value → Finset Lifetime
   | .bot (some v) _ => v.lifetimes
 
 abbrev TypedBinder := LLBC.TypedBinder
+
+/-- The latest future-type view stored by a mutable or virtual mutable loan. -/
+def latestFuture : BC.Value → List BC.Value → BC.Value
+  | τ_f, [] => τ_f
+  | _, τ :: τs => latestFuture τ τs
+
+@[simp] theorem latestFuture_append (τ_f : BC.Value)
+    (τs τs' : List BC.Value) :
+    latestFuture τ_f (τs ++ τs') =
+      latestFuture (latestFuture τ_f τs) τs' := by
+  induction τs generalizing τ_f with
+  | nil => rfl
+  | cons τ τs ih => exact ih τ
 
 /-- An LLBC^α environment: a list of (typed binder, value) pairs.
     Reuses the LLBC typed binder (binder + BC type). -/

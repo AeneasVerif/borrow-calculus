@@ -43,9 +43,12 @@
 #let lvbool(b) = $#b$
 #let lvu32(n) = $#n$
 #let lvi32(n) = $#n$
-#let avml(l, a_s, a, t_s, t_f) = $#kw("ML") thin #l thin #a_s thin #a thin #t_s thin #t_f$
+#let avml(l, a0, a, t_f, ts) = $#kw("ML") thin #l thin #a0 thin #a thin #t_f thin #ts$
 #let avdml(a, v) = $#kw("DML") thin #a thin #v$
-#let avvml(a_s, a, v, t_s, t_f) = $#kw("VML") thin #a_s thin #a thin #v thin #t_s thin #t_f$
+#let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
+#let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
+#let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
+#let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$
 #let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
 #let avdmb(tp, vc) = $#kw("DMB") thin \(#tp | #vc\)$

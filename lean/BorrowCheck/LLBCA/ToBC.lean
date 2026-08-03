@@ -9,11 +9,11 @@ namespace BorrowCheck.LLBCA
 def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
   | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
-  | .mutLoan _ _ α _ τ_f => .mutLoan α τ_f
+  | .mutLoan _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .deadMutLoan α v => .mutLoan α v.toBC
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow τ_p v_c => .mutBorrow none τ_p v_c.toBC
-  | .virtualMutLoan _ α _ _ τ_f => .mutLoan α τ_f
+  | .virtualMutLoan _ α _ τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan _ α v => .shrLoan α v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
@@ -46,9 +46,9 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v₂ τ₂ →
       ToBC v τ
   | mutLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      τ = .mutLoan α τ_f →
+      {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan ℓ α₀ α τ_f τ_seq →
+      τ = .mutLoan α (latestFuture τ_f τ_seq) →
       ToBC v τ
   | deadMutLoan : ∀ {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},
@@ -70,10 +70,10 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .mutBorrow none τ_p τ_c →
       ToBC v τ
   | virtualMutLoan : ∀ {v : Value} {τ : BC.Value}
-      {α_s α : Option Lifetime}
-      {v_inner : Value} {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      τ = .mutLoan α τ_f →
+      {α₀ α : Option Lifetime}
+      {v_inner : Value} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
+      τ = .mutLoan α (latestFuture τ_f τ_seq) →
       ToBC v τ
   | fakeMutLoan : ∀ {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},

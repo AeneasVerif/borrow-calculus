@@ -68,6 +68,11 @@ inductive EqSharedSubtype : LftCtx → BC.Value → BC.Value → Prop where
       EqSharedSubtype Γ τ τ' →
       EqSharedSubtype Γ v₀ v₁
 
+/-- The stored future views form a chain of ordinary BC subtypes. -/
+def subtypeSequence (Γ : LftCtx) : BC.Value → List BC.Value → Prop
+  | _, [] => True
+  | τ, τ' :: τ_seq => BC.Subtype Γ τ τ' ∧ subtypeSequence Γ τ' τ_seq
+
 /-- Shared subtyping from an LLBC^α value to a BC type, `Γ ⊢ v ≤ˢ τ`. This judgement is
     fully environment-free: mutable borrows, shared borrows, and their dead counterparts use
     only their own stored initial lifetime/type views, so no rule looks up a matching loan. -/
@@ -122,12 +127,13 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α_s α : Lifetime} {β : Option Lifetime}
-      {τ_s τ_f τ' : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
+      {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime}
+      {τ_f τ_view τ' : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan ℓ α₀ α τ_f τ_seq →
       τ = .mutLoan β τ' →
-      LftLe Γ (some α_s) β →
-      BC.SharedSubtype Γ τ_s τ' →
+      LftLe Γ (some α₀) β →
+      τ_view ∈ τ_f :: τ_seq →
+      BC.SharedSubtype Γ τ_view τ' →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-DeadMutableLoan -/
   | deadMutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -138,11 +144,13 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {α_s α β : Option Lifetime} {v_inner : Value} {τ_s τ_f τ' : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      {α₀ α β : Option Lifetime} {v_inner : Value}
+      {τ_f τ_view τ' : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       τ = .mutLoan β τ' →
-      LftLe Γ α_s β →
-      BC.SharedSubtype Γ τ_s τ' →
+      LftLe Γ α₀ β →
+      τ_view ∈ τ_f :: τ_seq →
+      BC.SharedSubtype Γ τ_view τ' →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -154,10 +162,12 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-MutableLoan-Dead-Left -/
   | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      LftDead Γ (some α_s) →
-      BC.SharedSubtype Γ τ_s τ →
+      {ℓ : LoanId} {α₀ α : Lifetime}
+      {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan ℓ α₀ α τ_f τ_seq →
+      LftDead Γ (some α₀) →
+      τ_view ∈ τ_f :: τ_seq →
+      BC.SharedSubtype Γ τ_view τ →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-DeadMutableLoan-Left -/
   | deadMutLoanLeft : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -167,8 +177,9 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-VirtualMutableLoan-Skip -/
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {α_s α : Option Lifetime} {v_inner : Value} {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      {α₀ α : Option Lifetime} {v_inner : Value}
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       SharedSubtypeVT Γ v_inner τ →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-FakeMutableLoan-Skip -/
@@ -307,15 +318,13 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Subtype Γ Λ v v'
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-      {ℓ : LoanId} {α_s α β : Lifetime}
-      {τ_s τ'_s τ_f τ'_f : BC.Value},
-      v = .mutLoan ℓ α_s α τ_s τ_f →
-      v' = .mutLoan ℓ α_s β τ'_s τ'_f →
+      {ℓ : LoanId} {α₀ α β : Lifetime}
+      {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
+      v = .mutLoan ℓ α₀ α τ_f τ_seq →
+      v' = .mutLoan ℓ α₀ β τ_f τ'_seq →
       LftLe Γ (some α) (some β) →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.Subtype Γ τ'_s τ'_f →
-      BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.Subtype Γ τ_f τ'_f →
+      List.IsPrefix τ_seq τ'_seq →
+      subtypeSequence Γ τ_f τ'_seq →
       Subtype Γ Λ v v'
   /-- Subtype-DeadMutableLoan -/
   | deadMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
@@ -327,19 +336,16 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Subtype Γ Λ v v'
   /-- Subtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v v' v_inner v'_inner : Value} {α_s α β : Option Lifetime}
-      {τ_s τ'_s τ_f τ'_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
-      v' = .virtualMutLoan α_s β v'_inner τ'_s τ'_f →
+      {v v' v_inner v'_inner : Value} {α₀ α β : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
+      v' = .virtualMutLoan α₀ β v'_inner τ_f τ'_seq →
       LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
-      BC.Subtype Γ τ'_s τ'_f →
-      BC.SharedSubtype Γ τ'_s τ'_f →
-      BC.Subtype Γ τ_f τ'_f →
+      List.IsPrefix τ_seq τ'_seq →
       Subtype Γ Λ v_inner v'_inner →
-      SharedSubtypeVT (Γ.kill α_s) v'_inner τ'_s →
-      HasType (Γ.kill α_s) v'_inner τ'_f →
-      Forgettable Γ α_s true v'_inner →
+      subtypeSequence (Γ.kill β) τ_f τ'_seq →
+      HasType (Γ.kill β) v'_inner τ_f →
+      Forgettable Γ α₀ true v'_inner →
       Subtype Γ Λ v v'
   /-- Subtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
@@ -351,9 +357,9 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Subtype Γ Λ v v'
   /-- Subtype-VirtualMutableLoan-Dead-Left -/
   | virtualMutLoanDeadLeft : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v v' v_inner : Value} {α_s α : Option Lifetime}
-      {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      {v v' v_inner : Value} {α₀ α : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       LftDead Γ α →
       Subtype Γ Λ v_inner v' →
       Subtype Γ Λ v v'
@@ -453,15 +459,14 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   /-- Subtype-VirtualMutableLoan-Right -/
   | virtualMutLoanRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α : Option Lifetime}
-      {τ_s τ_f : BC.Value},
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = v_inner →
-      v' = .virtualMutLoan α α v'_inner τ_s τ_f →
+      v' = .virtualMutLoan α α v'_inner τ_f τ_seq →
       BC.LftLiveOpt Γ α →
       Subtype Γ Λ v_inner v'_inner →
       Forgettable Γ α true v'_inner →
-      SharedSubtypeVT (Γ.kill α) v'_inner τ_s →
       HasType (Γ.kill α) v'_inner τ_f →
-      BC.Subtype Γ τ_s τ_f →
+      subtypeSequence (Γ.kill α) τ_f τ_seq →
       Subtype Γ Λ v v'
   /-- Subtype-FakeMutableLoan-Right -/
   | fakeMutLoanRight : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
@@ -513,9 +518,10 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
       Forgettable Γ α inside v
   /-- Forgettable-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-      {v : Value} {ℓ : LoanId} {β₀ β : Lifetime} {τ_s τ_f : BC.Value},
-      v = .mutLoan ℓ β₀ β τ_s τ_f →
-      BC.Forgettable Γ α inside (.mutLoan (some β) τ_f) →
+      {v : Value} {ℓ : LoanId} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan ℓ β₀ β τ_f τ_seq →
+      BC.Forgettable Γ α inside (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
       Forgettable Γ α inside v
   /-- Forgettable-DeadMutableLoan -/
   | deadMutLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
@@ -526,9 +532,10 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
       Forgettable Γ α inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-      {v v_inner : Value} {β_s β : Option Lifetime} {τ_s τ_f : BC.Value},
-      v = .virtualMutLoan β_s β v_inner τ_s τ_f →
-      BC.Forgettable Γ α inside (.mutLoan β τ_f) →
+      {v v_inner : Value} {β₀ β : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .virtualMutLoan β₀ β v_inner τ_f τ_seq →
+      BC.Forgettable Γ α inside (.mutLoan β (latestFuture τ_f τ_seq)) →
       Forgettable Γ α inside v_inner →
       Forgettable Γ α inside v
   /-- Forgettable-FakeMutableLoan -/
