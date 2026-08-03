@@ -628,20 +628,20 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ (.mutBorrow ℓ β τ_p v_c) Ω' := by
   /- BLOCKER (documented, not a rule/invariant issue): the commented-out proof below no longer
-     type-checks, for two compounding reasons: (a) `WellTyped` now takes an explicit `Env`
-     parameter (`WellTyped Γ Ω v`, not `WellTyped Γ v`), so every `hwf.bindingsWt`/`WellTyped.read`
+     type-checks, for two compounding reasons: (a) `Value.WellFormed` now takes an explicit `Env`
+     parameter (`Value.WellFormed Γ Ω v`, not `Value.WellFormed Γ v`), so every `hwf.bindingsWf`/`Value.WellFormed.read`
      usage below needs an extra `Ω` argument (a mechanical fix); but (b) once fixed, the
-     `bindingsWt` field of the final `WellFormedVal` needs transporting *other* (untouched)
-     bindings' `WellTyped Γ Ω q.2` fact to `WellTyped Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c)
-     (Ω.update i w')) q.2` via `WellTyped.mapEnv`, which requires `Ω.MutLoansInto (Env.consAnon
+     `bindingsWf` field of the final `WellFormedVal` needs transporting *other* (untouched)
+     bindings' `Value.WellFormed Γ Ω q.2` fact to `Value.WellFormed Γ (Env.consAnon (.mutBorrow ℓ β τ_p v_c)
+     (Ω.update i w')) q.2` via `Value.WellFormed.mapEnv`, which requires `Ω.MutLoansInto (Env.consAnon
      ...)`. Since this operation introduces the *fresh* loan `ℓ` (per `hfresh`), the combined
      environment's loan set is `Ω.loanSet ∪ {ℓ}`, a strict superset — so `Env.MutLoansInto`'s
      exact loan-set-equality requirement cannot hold here. This is exactly the same
      fresh-loan-growth family documented at `Env.VmlTyped.mutBorrow_relocate`
      (`Sim/Rvalue.lean`); the missing ingredient is a weaker "reachability preserved + one fresh
-     loan added" transport principle for `WellTyped` (mirroring the still-unfinished
-     `WellTyped.mapEnv`'s partner for growth, which does not exist). Also required for the
-     `mutBorrow` case of `WellTyped` itself (its constructor now expects a `HasType`/`Subtype`
+     loan added" transport principle for `Value.WellFormed` (mirroring the still-unfinished
+     `Value.WellFormed.mapEnv`'s partner for growth, which does not exist). Also required for the
+     `mutBorrow` case of `Value.WellFormed` itself (its constructor now expects a `HasType`/`Subtype`
      witness, not the older bare form used below). Left as a documented sorry. -/
   sorry
 /-
@@ -666,30 +666,30 @@ theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c :
     · rw [hb] at this; simp at this
     · rw [hb] at this; simp only [Option.map_some] at this
       injection this with hx; subst hx; exact ⟨b, rfl⟩
-  have hwt_w : WellTyped Γ w0 := hwf.bindingsWt (b, w0) (List.mem_of_getElem? hbmem)
+  have hwt_w : Value.WellFormed Γ w0 := hwf.bindingsWf (b, w0) (List.mem_of_getElem? hbmem)
   have hal_w : Value.AllLive Γ w0 := hwf.allLive (b, w0) (List.mem_of_getElem? hbmem)
   -- shape of the written loan matches the overwritten value
   have hshape : (BC.Value.mutLoan α τ_p).shape = σ_c.shape := by
     simp only [BC.Value.shape]; exact BC.Compat.toShape hcompat
-  have hwt_vc : WellTyped Γ v_c := WellTyped.read hwt_w hReadv.toRead
+  have hwt_vc : Value.WellFormed Γ v_c := Value.WellFormed.read hwt_w hReadv.toRead
   have hal_vc : Value.AllLive Γ v_c := Value.AllLive.read hal_w hReadv.toRead
   have hbc_τp : BCValueAllLive Γ τ_p := bcAllLive_of hwfτ
-  -- WellTyped/AllLive of the written binding `w'`
-  have hwt_w' : WellTyped Γ w' :=
-    WellTyped.write_pres hwt_w hWrite hReadv.toRead
-      (ToBC.mutLoan rfl rfl) hto hshape (WellTyped.mutLoan rfl) hnoBot
+  -- Value.WellFormed/AllLive of the written binding `w'`
+  have hwt_w' : Value.WellFormed Γ w' :=
+    Value.WellFormed.write_pres hwt_w hWrite hReadv.toRead
+      (ToBC.mutLoan rfl rfl) hto hshape (Value.WellFormed.mutLoan rfl) hnoBot
   have hal_w' : Value.AllLive Γ w' :=
     Value.AllLive.write hal_w hWrite ⟨hα, hα, hbc_τp, hbc_τp⟩
   subst hΩ'
-  refine { lftWf := hwf.lftWf, bindingsWt := ?_, mlToMb := ?_, mbToMl := ?_,
+  refine { lftWf := hwf.lftWf, bindingsWf := ?_, mlToMb := ?_, mbToMl := ?_,
            borrowPromiseCompat := ?_, allLive := ?_, mlUnique := ?_, mbUnique := ?_,
            slUnique := ?_, sbToSl := ?_ }
-  · -- bindingsWt
+  · -- bindingsWf
     intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with rfl | hq
-    · exact WellTyped.mutBorrow rfl ⟨σ_c, hto, BC.Subtype.refl rfl⟩ (BC.Compat.symm hcompat) hwt_vc
-    · exact update_forall hbmem hwf.bindingsWt hwt_w' q hq
+    · exact Value.WellFormed.mutBorrow rfl ⟨σ_c, hto, BC.Subtype.refl rfl⟩ (BC.Compat.symm hcompat) hwt_vc
+    · exact update_forall hbmem hwf.bindingsWf hwt_w' q hq
   · -- mlToMb
     intro π_l ℓ0 α_s0 α0 τ_s0 τ_f0 hread
     rcases relocMB_in_mutLoan hlook_i hReadv hwr hread with

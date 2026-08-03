@@ -333,11 +333,11 @@ theorem Env.VirtualBottomPartiallyForgettable.tail_consAnon_loanFree
     results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
 theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω) (hlf : v0.loans = [])
-    (hwt : WellTyped Γ Ω v0) (hal : Value.AllLive Γ v0) :
+    (hwt : Value.WellFormed Γ Ω v0) (hal : Value.AllLive Γ v0) :
     Env.WellFormed Γ (Env.consAnon v0 Ω) := by
   refine
     { lftWf := hwf.lftWf
-      bindingsWt := ?_
+      bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
       borrowPromiseCompat := ?_
@@ -346,13 +346,13 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       mbUnique := ?_
       slUnique := ?_
       sbToSl := ?_ }
-  · -- bindingsWt
+  · -- bindingsWf
     intro p hp
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       exact hwt.mapEnv (Env.mutLoansInto_consAnon hlf)
-    · exact (hwf.bindingsWt p hp).mapEnv
+    · exact (hwf.bindingsWf p hp).mapEnv
         (Env.mutLoansInto_consAnon hlf)
   · -- mlToMb
     rintro π_l ℓ α_s α τ_s τ_f h
@@ -430,7 +430,7 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
     Env.WellFormed Γ Ω := by
   refine
     { lftWf := h.lftWf
-      bindingsWt := ?_
+      bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
       borrowPromiseCompat := ?_
@@ -440,7 +440,7 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       slUnique := ?_
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWt p (by
+    exact (h.bindingsWf p (by
       simp only [Env.consAnon, List.mem_cons]
       exact Or.inr hp)).mapEnv
         (Env.mutLoansInto_tail_loanFree hlf)
@@ -777,7 +777,7 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     simp [Env.consAnon]
   refine
     { lftWf := h.lftWf
-      bindingsWt := ?_
+      bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
       borrowPromiseCompat := ?_
@@ -790,10 +790,10 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
-      exact WellTyped.box rfl
-        ((h.bindingsWt _ hhead).mapEnv
+      exact Value.WellFormed.box rfl
+        ((h.bindingsWf _ hhead).mapEnv
           Env.mutLoansInto_consAnon_box)
-    · exact (h.bindingsWt p (by
+    · exact (h.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]
         exact Or.inr hp)).mapEnv
           Env.mutLoansInto_consAnon_box

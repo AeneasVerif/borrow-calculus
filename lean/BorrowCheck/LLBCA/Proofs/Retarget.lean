@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
@@ -30,7 +30,7 @@ structure Value.RetargetResult (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
   sub : Subtype Γ Ω Λ source target
   toBC : ToBC target targetTy
   allLive : Value.AllLive Γ target
-  wellTyped : WellTyped Γ Ω target
+  wellFormed : Value.WellFormed Γ Ω target
   vmlLinked : target.VmlLinked Γ
   vmlTyped : target.VmlTyped Γ Ω
   mutLoanLinked : target.MutLoanLinked Γ
@@ -41,7 +41,7 @@ def Value.Retargets (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     Subtype Γ Ω Λ source target ∧
     ToBC target targetTy ∧
     Value.AllLive Γ target ∧
-    WellTyped Γ Ω target ∧
+    Value.WellFormed Γ Ω target ∧
     target.VmlLinked Γ ∧
     target.VmlTyped Γ Ω ∧
     target.MutLoanLinked Γ
@@ -148,7 +148,7 @@ structure Value.CoreRetargetResult (Γ : LftCtx) (Ω : Env)
   sub : Subtype Γ Ω Λ source target
   toBC : ToBC target targetTy
   fieldsLive : target.FieldsLive Γ
-  wellTyped : WellTyped Γ Ω target
+  wellFormed : Value.WellFormed Γ Ω target
   vmlLinked : target.VmlLinked Γ
   vmlTyped : target.VmlTyped Γ Ω
   mutLoanLinked : target.MutLoanLinked Γ
@@ -159,7 +159,7 @@ def Value.CoreRetargets (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
     Subtype Γ Ω Λ source target ∧
     ToBC target targetTy ∧
     target.FieldsLive Γ ∧
-    WellTyped Γ Ω target ∧
+    Value.WellFormed Γ Ω target ∧
     target.VmlLinked Γ ∧
     target.VmlTyped Γ Ω ∧
     target.MutLoanLinked Γ
@@ -173,7 +173,7 @@ def Value.RetargetResult.toCore {Γ : LftCtx} {Ω : Env}
   sub := h.sub
   toBC := h.toBC
   fieldsLive := h.allLive.fieldsLive
-  wellTyped := h.wellTyped
+  wellFormed := h.wellFormed
   vmlLinked := h.vmlLinked
   vmlTyped := h.vmlTyped
   mutLoanLinked := h.mutLoanLinked
@@ -183,7 +183,7 @@ theorem Value.CoreRetargetResult.toCoreRetargets {Γ : LftCtx}
     {targetTy : BC.Value}
     (h : Value.CoreRetargetResult Γ Ω Λ source targetTy) :
     Value.CoreRetargets Γ Ω Λ source targetTy :=
-  ⟨h.target, h.sub, h.toBC, h.fieldsLive, h.wellTyped,
+  ⟨h.target, h.sub, h.toBC, h.fieldsLive, h.wellFormed,
     h.vmlLinked, h.vmlTyped, h.mutLoanLinked⟩
 
 theorem Value.VmlLinked.mono {Γ Δ : LftCtx} {v : Value}
@@ -204,7 +204,7 @@ theorem Value.MutLoanLinked.mono {Γ Δ : LftCtx} {v : Value}
 
 def Value.RetargetResult.refl {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v : Value}
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ Ω v)
+    (hal : Value.AllLive Γ v) (hwt : Value.WellFormed Γ Ω v)
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ Ω)
     (hmut : v.MutLoanLinked Γ) :
     Value.RetargetResult Γ Ω Λ v v.toBC where
@@ -212,7 +212,7 @@ def Value.RetargetResult.refl {Γ : LftCtx} {Ω : Env}
   sub := Subtype.refl rfl
   toBC := ToBC.total v
   allLive := hal
-  wellTyped := hwt
+  wellFormed := hwt
   vmlLinked := hlink
   vmlTyped := hvml
   mutLoanLinked := hmut
@@ -221,7 +221,7 @@ theorem Value.RetargetResult.toRetargets {Γ : LftCtx} {Λ : Finset LoanId}
     {Ω : Env} {source : Value} {targetTy : BC.Value}
     (h : Value.RetargetResult Γ Ω Λ source targetTy) :
     Value.Retargets Γ Ω Λ source targetTy :=
-  ⟨h.target, h.sub, h.toBC, h.allLive, h.wellTyped, h.vmlLinked, h.vmlTyped,
+  ⟨h.target, h.sub, h.toBC, h.allLive, h.wellFormed, h.vmlLinked, h.vmlTyped,
     h.mutLoanLinked⟩
 
 theorem Value.VmlTyped.virtualMutLoan {Γ : LftCtx} {Ω : Env}
@@ -395,11 +395,11 @@ theorem Value.VmlTyped.of_virtualMutLoan {Γ : LftCtx} {Ω : Env}
   intro P β_s β w σ_s σ_f hr
   exact h (Read.virtualMutLoan rfl rfl hr)
 
-theorem WellTyped.of_virtualMutLoan {Γ : LftCtx} {Ω : Env}
+theorem Value.WellFormed.of_virtualMutLoan {Γ : LftCtx} {Ω : Env}
     {α_s α : Lifetime}
     {v : Value} {τ_s τ_f : BC.Value}
-    (h : WellTyped Γ Ω (.virtualMutLoan α_s α v τ_s τ_f)) :
-    WellTyped Γ Ω v := by
+    (h : Value.WellFormed Γ Ω (.virtualMutLoan α_s α v τ_s τ_f)) :
+    Value.WellFormed Γ Ω v := by
   cases h <;> simp_all
 
 theorem Value.VmlLinked.virtualMutLoan {Γ : LftCtx}
@@ -530,32 +530,32 @@ theorem Value.VmlLinked.of_bot {Γ : LftCtx} {v : Value} {τ : BC.Value}
   intro P α_s α w τ_s τ_f hr
   exact h (Read.bot rfl rfl hr)
 
-theorem WellTyped.of_box {Γ : LftCtx} {Ω : Env} {v : Value}
-    (h : WellTyped Γ Ω (.box v)) : WellTyped Γ Ω v := by
+theorem Value.WellFormed.of_box {Γ : LftCtx} {Ω : Env} {v : Value}
+    (h : Value.WellFormed Γ Ω (.box v)) : Value.WellFormed Γ Ω v := by
   cases h <;> simp_all
 
-theorem WellTyped.of_pair {Γ : LftCtx} {Ω : Env} {v₁ v₂ : Value}
-    (h : WellTyped Γ Ω (.pair v₁ v₂)) :
-    WellTyped Γ Ω v₁ ∧ WellTyped Γ Ω v₂ := by
+theorem Value.WellFormed.of_pair {Γ : LftCtx} {Ω : Env} {v₁ v₂ : Value}
+    (h : Value.WellFormed Γ Ω (.pair v₁ v₂)) :
+    Value.WellFormed Γ Ω v₁ ∧ Value.WellFormed Γ Ω v₂ := by
   cases h <;> simp_all
 
-theorem WellTyped.of_shrLoan {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
+theorem Value.WellFormed.of_shrLoan {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
     {α : Lifetime} {v : Value}
-    (h : WellTyped Γ Ω (.shrLoan ℓ α v)) : WellTyped Γ Ω v := by
+    (h : Value.WellFormed Γ Ω (.shrLoan ℓ α v)) : Value.WellFormed Γ Ω v := by
   cases h <;> simp_all
 
-theorem WellTyped.of_mutBorrow {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
+theorem Value.WellFormed.of_mutBorrow {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
     {α : Lifetime} {τ_p : BC.Value} {v : Value}
-    (h : WellTyped Γ Ω (.mutBorrow ℓ α τ_p v)) :
-    WellTyped Γ Ω v := by
+    (h : Value.WellFormed Γ Ω (.mutBorrow ℓ α τ_p v)) :
+    Value.WellFormed Γ Ω v := by
   cases h <;> simp_all
 
-theorem WellTyped.mutBorrow_info {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
+theorem Value.WellFormed.mutBorrow_info {Γ : LftCtx} {Ω : Env} {ℓ : LoanId}
     {α : Lifetime} {τ_p : BC.Value} {v : Value}
-    (h : WellTyped Γ Ω (.mutBorrow ℓ α τ_p v)) :
+    (h : Value.WellFormed Γ Ω (.mutBorrow ℓ α τ_p v)) :
     ∃ τ_c : BC.Value,
       HasType Γ Ω v τ_c ∧ BC.Compat τ_c τ_p ∧
-      WellTyped Γ Ω v := by
+      Value.WellFormed Γ Ω v := by
   cases h with
   | mutBorrow he hty hcompat hwt =>
       injection he with eℓ eα eτ ev
@@ -585,7 +585,7 @@ def Value.RetargetResult.virtualMutLoan {Γ : LftCtx} {Ω : Env}
     (.intro (.refl rfl) hinner.toBC)
   toBC := ToBC.virtualMutLoan rfl rfl
   allLive := ⟨hα_s, hβ, hinner.allLive, hal_s, hal_f⟩
-  wellTyped := WellTyped.virtualMutLoan rfl hinner.wellTyped
+  wellFormed := Value.WellFormed.virtualMutLoan rfl hinner.wellFormed
   vmlLinked := Value.VmlLinked.virtualMutLoan hinner.vmlLinked
     (BC.LftLe.trans hle_s hle)
     htarget hshared
@@ -610,7 +610,7 @@ def Value.RetargetResult.box {Γ : LftCtx} {Ω : Env}
   sub := Subtype.box rfl rfl hinner.sub
   toBC := ToBC.box rfl hinner.toBC rfl
   allLive := hinner.allLive
-  wellTyped := WellTyped.box rfl hinner.wellTyped
+  wellFormed := Value.WellFormed.box rfl hinner.wellFormed
   vmlLinked := Value.VmlLinked.box hinner.vmlLinked
   vmlTyped := Value.VmlTyped.box (Γ := Γ) (Ω := Ω) hinner.vmlTyped
   mutLoanLinked := by
@@ -632,7 +632,7 @@ def Value.RetargetResult.pair {Γ : LftCtx} {Ω : Env}
   sub := Subtype.pair rfl rfl h₁.sub h₂.sub
   toBC := ToBC.pair rfl rfl h₁.toBC h₂.toBC
   allLive := ⟨h₁.allLive, h₂.allLive⟩
-  wellTyped := WellTyped.pair rfl h₁.wellTyped h₂.wellTyped
+  wellFormed := Value.WellFormed.pair rfl h₁.wellFormed h₂.wellFormed
   vmlLinked := Value.VmlLinked.pair h₁.vmlLinked h₂.vmlLinked
   vmlTyped := Value.VmlTyped.pair (Γ := Γ) (Ω := Ω)
     h₁.vmlTyped h₂.vmlTyped
@@ -659,7 +659,7 @@ def Value.RetargetResult.shrLoan {Γ : LftCtx} {Ω : Env}
   sub := Subtype.shrLoan rfl rfl hle hinner.sub
   toBC := ToBC.shrLoan rfl hinner.toBC rfl
   allLive := ⟨hβ, hinner.allLive⟩
-  wellTyped := WellTyped.shrLoan rfl hinner.wellTyped
+  wellFormed := Value.WellFormed.shrLoan rfl hinner.wellFormed
   vmlLinked := Value.VmlLinked.shrLoan hinner.vmlLinked
   vmlTyped := Value.VmlTyped.shrLoan (Γ := Γ) (Ω := Ω)
     hinner.vmlTyped
@@ -690,7 +690,7 @@ def Value.RetargetResult.mutLoan {Γ : LftCtx} {Ω : Env}
   sub := Subtype.mutLoan rfl rfl hle heq htarget hsub
   toBC := ToBC.mutLoan rfl rfl
   allLive := ⟨hα_s, hβ, hal_s, hal_f⟩
-  wellTyped := WellTyped.mutLoan rfl
+  wellFormed := Value.WellFormed.mutLoan rfl
   vmlLinked := Value.VmlLinked.mutLoan
   vmlTyped := Value.VmlTyped.mutLoan (Γ := Γ) (Ω := Ω)
   mutLoanLinked := by
@@ -714,7 +714,7 @@ def Value.RetargetResult.shrBorrow {Γ : LftCtx} {Ω : Env}
   sub := Subtype.shrBorrow rfl rfl hle hsub
   toBC := ToBC.shrBorrow rfl rfl
   allLive := ⟨hβ, halτ'⟩
-  wellTyped := WellTyped.shrBorrow rfl
+  wellFormed := Value.WellFormed.shrBorrow rfl
   vmlLinked := Value.VmlLinked.shrBorrow
   vmlTyped := Value.VmlTyped.shrBorrow (Γ := Γ) (Ω := Ω)
   mutLoanLinked := by
@@ -732,7 +732,7 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Ω : Env}
     (.bot rfl) (BC.Compat.bot rfl BC.Compat.refl)
   toBC := ToBC.bot rfl rfl
   allLive := hinner.allLive
-  wellTyped := WellTyped.bot rfl (by
+  wellFormed := Value.WellFormed.bot rfl (by
     intro w hw
     simp only [Option.mem_def] at hw
     injection hw with hw
@@ -747,7 +747,7 @@ def Value.RetargetResult.bot {Γ : LftCtx} {Ω : Env}
     simp only [Option.mem_def] at hw
     injection hw with hw
     subst w
-    exact hinner.wellTyped)
+    exact hinner.wellFormed)
   vmlLinked := Value.VmlLinked.bot hinner.vmlLinked
   vmlTyped := Value.VmlTyped.bot (Γ := Γ) (Ω := Ω) hinner.vmlTyped
   mutLoanLinked := by
@@ -777,8 +777,8 @@ def Value.RetargetResult.mutBorrow {Γ : LftCtx} {Ω : Env}
   sub := Subtype.mutBorrow rfl rfl hloan hle hpromise hinner.sub
   toBC := ToBC.mutBorrow rfl hinner.toBC rfl
   allLive := ⟨hβ, hal_p, hinner.allLive⟩
-  wellTyped := WellTyped.mutBorrow rfl
-    (.intro (.refl rfl) hinner.toBC) hcompat hinner.wellTyped
+  wellFormed := Value.WellFormed.mutBorrow rfl
+    (.intro (.refl rfl) hinner.toBC) hcompat hinner.wellFormed
   vmlLinked := Value.VmlLinked.mutBorrow hinner.vmlLinked
   vmlTyped := Value.VmlTyped.mutBorrow (Γ := Γ) (Ω := Ω)
     hinner.vmlTyped
@@ -806,7 +806,7 @@ def Value.RetargetResult.mutLoanRight {Γ : LftCtx} {Ω : Env}
     (.intro (.refl rfl) hinner.toBC) hforget
   toBC := ToBC.virtualMutLoan rfl rfl
   allLive := ⟨hα, hα, hinner.allLive, halτ, halτ⟩
-  wellTyped := WellTyped.virtualMutLoan rfl hinner.wellTyped
+  wellFormed := Value.WellFormed.virtualMutLoan rfl hinner.wellFormed
   vmlLinked := Value.VmlLinked.virtualMutLoan hinner.vmlLinked
     (BC.LftLe.refl rfl) (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
   vmlTyped := Value.VmlTyped.virtualMutLoan (Γ := Γ) (Ω := Ω)
@@ -831,7 +831,7 @@ def Value.RetargetResult.shrLoanRight {Γ : LftCtx} {Ω : Env}
   sub := Subtype.shrLoanRight rfl rfl hfresh hinner.sub
   toBC := ToBC.shrLoan rfl hinner.toBC rfl
   allLive := ⟨hα, hinner.allLive⟩
-  wellTyped := WellTyped.shrLoan rfl hinner.wellTyped
+  wellFormed := Value.WellFormed.shrLoan rfl hinner.wellFormed
   vmlLinked := Value.VmlLinked.shrLoan hinner.vmlLinked
   vmlTyped := Value.VmlTyped.shrLoan (Γ := Γ) (Ω := Ω)
     hinner.vmlTyped
@@ -847,7 +847,7 @@ def Value.RetargetResult.shrLoanRight {Γ : LftCtx} {Ω : Env}
 noncomputable def Value.RetargetResult.toBot {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId}
     {v : Value} {τ : BC.Value}
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ Ω v)
+    (hal : Value.AllLive Γ v) (hwt : Value.WellFormed Γ Ω v)
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ Ω)
     (hmut : v.MutLoanLinked Γ)
     (hforget : Forgettable Γ Ω none v)
@@ -862,7 +862,7 @@ noncomputable def Value.RetargetResult.toBot {Γ : LftCtx} {Ω : Env}
       hforget hto hpartial hcompat
     toBC := ToBC.bot rfl rfl
     allLive := hal
-    wellTyped := WellTyped.bot rfl (by
+    wellFormed := Value.WellFormed.bot rfl (by
       intro w hw
       simp only [Option.mem_def] at hw
       injection hw with hw
@@ -894,7 +894,7 @@ noncomputable def Value.RetargetResult.toBot {Γ : LftCtx} {Ω : Env}
 def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId}
     {v : Value} {α : Lifetime} {τ : BC.Value}
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ Ω v)
+    (hal : Value.AllLive Γ v) (hwt : Value.WellFormed Γ Ω v)
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ Ω)
     (hmut : v.MutLoanLinked Γ)
     (hsharedVT : SharedSubtypeVT Γ Ω v τ)
@@ -909,7 +909,7 @@ def Value.RetargetResult.mutLoanRightSame {Γ : LftCtx} {Ω : Env}
     (.intro (.refl rfl) hto) hforget
   toBC := ToBC.virtualMutLoan rfl rfl
   allLive := ⟨hα, hα, hal, halτ, halτ⟩
-  wellTyped := WellTyped.virtualMutLoan rfl hwt
+  wellFormed := Value.WellFormed.virtualMutLoan rfl hwt
   vmlLinked := Value.VmlLinked.virtualMutLoan hlink
     (BC.LftLe.refl rfl) (BC.Subtype.refl rfl) (BC.SharedSubtype.refl rfl)
   vmlTyped := Value.VmlTyped.virtualMutLoan (Γ := Γ) (Ω := Ω) hvml
@@ -927,7 +927,7 @@ def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId}
     {v : Value} {α_s α β : Lifetime}
     {τ_s τ'_s τ_f τ'_f : BC.Value}
-    (hal : Value.AllLive Γ v) (hwt : WellTyped Γ Ω v)
+    (hal : Value.AllLive Γ v) (hwt : Value.WellFormed Γ Ω v)
     (hlink : v.VmlLinked Γ) (hvml : v.VmlTyped Γ Ω)
     (hmut : v.MutLoanLinked Γ)
     (hle_s : BC.LftLe Γ α_s α)
@@ -948,7 +948,7 @@ def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Ω : Env}
     (Subtype.refl rfl) (.intro (.refl rfl) hto)
   toBC := ToBC.virtualMutLoan rfl rfl
   allLive := ⟨hα_s, hβ, hal, hal_s, hal_f⟩
-  wellTyped := WellTyped.virtualMutLoan rfl hwt
+  wellFormed := Value.WellFormed.virtualMutLoan rfl hwt
   vmlLinked := Value.VmlLinked.virtualMutLoan hlink
     (BC.LftLe.trans hle_s hle)
     htarget hshared
@@ -973,13 +973,13 @@ theorem Env.VmlTyped.value_of_envRead {Γ : LftCtx} {Ω : Env}
 theorem Env.WellFormed.wellTyped_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
-    WellTyped Γ Ω v := by
+    Value.WellFormed Γ Ω v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨pr, hpr, hval⟩ := Option.map_eq_some_iff.mp hlook
-      have hwt := hwf.bindingsWt pr (List.mem_of_getElem? hpr)
+      have hwt := hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       rw [hval] at hwt
-      exact WellTyped.read hwt hr
+      exact Value.WellFormed.read hwt hr
 
 theorem Env.WellFormed.allLive_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}

@@ -50,13 +50,9 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : BC.PathElems} {r :
 theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Path)
     (happend : ∀ (π : BC.Path) (e : BC.PathElem),
       f (π ++ [e]) = f π ++ [e])
-    (hloan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Lifetime} {v : Value},
+    (hloan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       EnvRead Ω' (f π) (.shrLoan ℓ α v))
-    (hmutLoan : ∀ {π : BC.Path} {ℓ : LoanId}
-      {α_s α : Lifetime} {τ_s τ_f : BC.Value},
-      EnvRead Ω π (.mutLoan ℓ α_s α τ_s τ_f) →
-      EnvRead Ω' (f π) (.mutLoan ℓ α_s α τ_s τ_f))
     {π π' : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω' (f π) v P k v' (f π') := by
@@ -73,17 +69,20 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Pat
       · exact Or.inr (Or.inl hk)
       · exact Or.inr (Or.inr hk)
       simpa [happend] using ih
-  | derefMutBorrowDerefCapa hv hP hk hread hle _ ih =>
-      apply PlaceEval.derefMutBorrowDerefCapa hv hP hk
-        (hmutLoan hread) hle
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      apply PlaceEval.derefMutBorrowDerefCapa hv hP hk hle
       simpa [happend] using ih
-  | derefShrBorrow hv hread hPk hk _ ih =>
-      exact PlaceEval.derefShrBorrow hv (hloan hread) hPk hk ih
+  | derefShrBorrow hv hread hPk halive hk _ ih =>
+      apply PlaceEval.derefShrBorrow hv (hloan hread) hPk halive hk
+      simpa [happend] using ih
   | enterSharedLoan hv hk _ ih =>
       apply PlaceEval.enterSharedLoan hv hk
       simpa [happend] using ih
   | enterVirtualMutLoan hv hk _ ih =>
       apply PlaceEval.enterVirtualMutLoan hv hk
+      simpa [happend] using ih
+  | enterFakeMutLoan hv hk _ ih =>
+      apply PlaceEval.enterFakeMutLoan hv hk
       simpa [happend] using ih
   | enterVirtualBottom hv _ ih =>
       apply PlaceEval.enterVirtualBottom hv
@@ -111,44 +110,5 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
       (shiftPath π') :=
   h.mapEnv shiftPath shiftPath_append
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
-    (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
-
-theorem Value.PartialMutBorrowLinked.consAnon
-    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value}
-    (h : v.PartialMutBorrowLinked Γ Ω) :
-    v.PartialMutBorrowLinked Γ (Env.consAnon v₀ Ω) := by
-  intro Q ℓ β τ_p v_c hread
-  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
-  exact ⟨shiftPath π_l, α_s, α, τ_s, τ_f,
-    (consAnon_envRead_succ (v := v₀)).mpr hloan, hle⟩
-
-theorem PartialSubtypeVT.consAnon
-    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value} {τ : BC.Value}
-    (h : PartialSubtypeVT Γ Ω v τ) :
-    PartialSubtypeVT Γ (Env.consAnon v₀ Ω) v τ := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hread =>
-      ⟨shiftPath _, (consAnon_envRead_succ (v := v₀)).mpr hread⟩
-    shrLoanPlace := fun hread hplace =>
-      ⟨shiftPath _, shiftPath _,
-        (consAnon_envRead_succ (v := v₀)).mpr hread,
-        hplace.consAnon⟩
-  }
-
-theorem PartialForgettable.consAnon
-    {Γ : BC.LftCtx} {Ω : Env} {v v₀ : Value}
-    {track : Option Lifetime}
-    (h : PartialForgettable Γ Ω track v) :
-    PartialForgettable Γ (Env.consAnon v₀ Ω) track v := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hread =>
-      ⟨shiftPath _, (consAnon_envRead_succ (v := v₀)).mpr hread⟩
-    shrLoanPlace := fun hread hplace =>
-      ⟨shiftPath _, shiftPath _,
-        (consAnon_envRead_succ (v := v₀)).mpr hread,
-        hplace.consAnon⟩
-  }
 
 end BorrowCheck.LLBCA

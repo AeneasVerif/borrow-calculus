@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Sanity
+import BorrowCheck.LLBCA.Proofs.Subtyping.Sanity
 
 namespace BorrowCheck.LLBCA
 
@@ -187,7 +187,9 @@ theorem Value.WellFormed.subtype {Γ : LftCtx} {Λ : Finset LoanId}
       hv hv' hpromise hsubInner ih hwf
     subst v
     subst v'
-    exact ih hwf
+    exact ⟨(hwf.1.subtype hsubInner).compat
+        (BC.Compat.symm hpromise.toCompat),
+      ih hwf.2⟩
   case shrBorrow =>
     intro Λ v v' ℓ P α₀ τ₀ α β τ τ'
       hv hv' hα hshared hwf
@@ -250,7 +252,7 @@ theorem Value.WellFormed.subtype {Γ : LftCtx} {Λ : Finset LoanId}
       hforget hcompat ih _ hwf
     subst v
     subst v'
-    exact ih hwf
+    exact ⟨hforget, hcompat, ih hwf⟩
   case botBotEmpty =>
     intros
     subst_vars
@@ -260,13 +262,13 @@ theorem Value.WellFormed.subtype {Γ : LftCtx} {Λ : Finset LoanId}
       hinnerCompat hwf
     subst v
     subst v'
-    exact hwf
+    exact ⟨hwf.1, ⟨τ_v, hto, hinnerCompat⟩, hwf.2.2⟩
   case botBotValue =>
     intro Λ v v' v_inner w_inner τ τ' hv hv' hcompat hsubInner
       hforget hinnerCompat ih _ hwf
     subst v
     subst v'
-    exact ih hwf
+    exact ⟨hforget, hinnerCompat, ih hwf.2.2⟩
   case virtualMutLoanRight =>
     intro Λ v v' v_inner v'_inner α τ_f τ_v τs
       hv hv' hlive hsubInner hforget hto hbase hseq ih _ hwf
@@ -378,8 +380,8 @@ private theorem SharedSubtypeVT.chain_from_stored_view {Γ : LftCtx}
   rw [hto.toBC_eq] at hanchorExact
   have hanchor : SharedSubtypeVT Γ
       (vl[j + 1]?.getD default) τ :=
-    SharedSubtypeVT.trans hanchorExact
-      ⟨τ_view, hto, BC.Compat.refl⟩ hview
+    SharedSubtypeVT.trans (hwfs (j + 1) (by omega))
+      hanchorExact hview
   have hafter : ∀ k, j + 1 ≤ k → k ≤ views.length →
       SharedSubtypeVT Γ (vl[k]?.getD default) τ := by
     intro k hjk hk
@@ -499,7 +501,7 @@ private theorem SharedSubtypeVT.subtype_structural {Γ : LftCtx}
               (BC.Compat.trans hpromise.toCompat hcompat) ?_
             exact ih _ (by
               simp only [BC.Value.mutBorrow.sizeOf_spec] at hsize
-              omega) hwf hinner
+              omega) hwf.2 hinner
         | bot hτ hcompat =>
             exact .bot hτ
               (hcompat.subtype
@@ -1324,7 +1326,7 @@ private theorem SharedSubtypeVT.subtype_structural {Γ : LftCtx}
             injection hsource with heqv heqτ
             injection heqv
             subst_vars
-            exact .botEnter rfl (ih τ hsize hwf hinner)
+            exact .botEnter rfl (ih τ hsize hwf.2.2 hinner)
         | bot hτ hview =>
             exact .bot hτ (hview.subtype hsubSelf)
         | mutLoanRight hτ hinner =>

@@ -182,12 +182,12 @@ theorem Forgettable.update_subtype {Γ : BC.LftCtx}
           (ih _ (by simp at hsize ⊢; omega) hinner rfl)
 -/
 
-theorem WellTyped.update_subtype {Γ : BC.LftCtx}
+theorem Value.WellFormed.update_subtype {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out v : Value}
     (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
-    (h : WellTyped Γ Ω v) :
-    WellTyped Γ (Ω.update i out) v := by
+    (h : Value.WellFormed Γ Ω v) :
+    Value.WellFormed Γ (Ω.update i out) v := by
   induction h with
   | lit hv => exact .lit hv
   | pair hv _ _ ih₀ ih₁ => exact .pair hv ih₀ ih₁
@@ -499,7 +499,7 @@ theorem Env.WellFormed.update_subtype_borrowPromiseCompat
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out : Value}
     (h : Env.WellFormed Γ Ω)
     (hlook : Ω.lookup i = some v₀)
-    (hwt : WellTyped Γ (Ω.update i out) out) :
+    (hwt : Value.WellFormed Γ (Ω.update i out) out) :
     ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
       {τ_p : BC.Value} {v_c : Value},
       EnvRead (Ω.update i out) π (.mutBorrow ℓ β τ_p v_c) →
@@ -513,9 +513,9 @@ theorem Env.WellFormed.update_subtype_borrowPromiseCompat
       rw [Env.lookup_update_self hlook] at hp
       injection hp with heq
       subst out
-      have hwtb := WellTyped.read hwt hr
+      have hwtb := Value.WellFormed.read hwt hr
       obtain ⟨τ_c, hty, hc, hinner⟩ :=
-        WellTyped.mutBorrow_info hwtb
+        Value.WellFormed.mutBorrow_info hwtb
       cases hty with
       | intro hsub hto =>
           have hcompat := hsub.toBCCompatible
@@ -677,7 +677,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
     (hb : b.binder = .named x)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     (hal_out : Value.AllLive Γ out)
-    (hwt_out : WellTyped Γ Ω out)
+    (hwt_out : Value.WellFormed Γ Ω out)
     (hlink_out : out.VmlLinked Γ)
     (hvml_out : out.VmlTyped Γ Ω)
     (hmut_out : out.MutLoanLinked Γ) :
@@ -737,9 +737,9 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
   have hwf' : Env.WellFormed Γ (Ω.update i out) := by
     refine {
       lftWf := hwf.lftWf
-      bindingsWt := update_forall hget
+      bindingsWf := update_forall hget
         (fun p hp =>
-          (hwf.bindingsWt p hp).update_subtype hlook hsub)
+          (hwf.bindingsWf p hp).update_subtype hlook hsub)
         (hwt_out.update_subtype hlook hsub)
       mlToMb := ?_
       mbToMl := ?_
@@ -973,7 +973,7 @@ private theorem retargetEnvAux {Γ : BC.LftCtx}
             have hwf : Env.WellFormed Γ Ωcur := by
               simpa [Ωcur] using hinv.1.1
             have hal_v : Value.AllLive Γ v := hwf.allLive_of_envRead hread
-            have hwt_v : WellTyped Γ Ωcur v :=
+            have hwt_v : Value.WellFormed Γ Ωcur v :=
               hwf.wellTyped_of_envRead hread
             have hlink_v : v.VmlLinked Γ := by
               intro P α_s α w τ_s τ_f hr

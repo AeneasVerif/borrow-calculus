@@ -78,7 +78,7 @@ theorem Value.AssignmentSafe.mutBorrow_shape_lt {Γ : LftCtx} {Ω : Env}
     {τ_p : BC.Value} {v_c : Value}
     (_hsafe : v.AssignmentSafe)
     (hr : Read v P (.mutBorrow ℓ α τ_p v_c))
-    (hwt : WellTyped Γ Ω v) (hvml : v.VmlTyped Γ Ω) :
+    (hwt : Value.WellFormed Γ Ω v) (hvml : v.VmlTyped Γ Ω) :
     sizeOf v_c.toBC.shape < sizeOf v.toBC.shape := by
   have hle := hr.toBC_shape_size_le hwt hvml
   simp [Value.toBC, BC.Value.shape] at hle
@@ -108,7 +108,7 @@ theorem DirectBorrowDep.rank_le {Γ : LftCtx} {Ω : Env}
       have hinEq := EnvRead.det hinnerEnv hinner₀
       injection hinEq with _ _ _ ev
       subst ev
-      have hwt := WellTyped.of_mutBorrow
+      have hwt := Value.WellFormed.of_mutBorrow
         (hwf.wellTyped_of_envRead houter)
       have hvmlv : Value.VmlTyped Γ Ω v := by
         intro P α_s γ w τ_s τ_f hr
@@ -135,7 +135,7 @@ theorem DirectBorrowDep.rank_le {Γ : LftCtx} {Ω : Env}
       have hbEq := EnvRead.det hborrow₀ hborrow
       injection hbEq with _ _ _ ev
       subst ev
-      have hwt := WellTyped.of_mutBorrow
+      have hwt := Value.WellFormed.of_mutBorrow
         (hwf.wellTyped_of_envRead houter)
       have hvmlv : Value.VmlTyped Γ Ω v := by
         intro P α_s γ w τ_s τ_f hr
@@ -661,8 +661,8 @@ theorem Env.BorrowAcyclic.move_restore {Γ : LftCtx} {Ω Ω' : Env}
   let Ωm := Env.consAnon v (Ω.update i w')
   have hwr' : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) (Ω.update i w') :=
     EnvWrite.base hlook hwrite rfl
-  have hwt_v : WellTyped Γ (Env.consAnon v (Ω.update i w')) v :=
-    hwf.bindingsWt _ List.mem_cons_self
+  have hwt_v : Value.WellFormed Γ (Env.consAnon v (Ω.update i w')) v :=
+    hwf.bindingsWf _ List.mem_cons_self
   have hvml_v : v.VmlTyped Γ (Env.consAnon v (Ω.update i w')) :=
     Env.VmlTyped.value_of_envRead hvml
       (EnvRead.base (π := ⟨0, []⟩) (consAnon_lookup_zero _ _)
@@ -1402,7 +1402,7 @@ theorem rvBoolNeg_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     ToBC.lit rfl rfl⟩
   refine ⟨⟨?_, ?_, ?_, ?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwfΩ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hlinkΩ.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.bool (!b))) Ω')
@@ -1463,7 +1463,7 @@ theorem rvU32Add_sim_full {Γ : LftCtx} {Ω : Env} {o₀ o₁ : BC.Operand}
     EvalRv.u32Add rfl he₀ he₁ rfl, ?_, hΩ₁, ToBC.lit rfl rfl⟩
   refine ⟨⟨?_, ?_, ?_, ?_, hanon₁⟩, ?_⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ₁ rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwfΩ₁ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₁)
     exact hlinkΩ₁.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₁)
@@ -1768,13 +1768,13 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
      `rvalue_core_sim`/analogous core lemmas). Specifically, on top of `assign_core_sim`'s own
      already-documented blockers (`Env.CoreSimInvariant` destructuring now yields a pair for the
      virtual-bottom/anon-droppable component, `Forgettable`'s constructor no longer accepts a bare
-     triple, `WellTyped` needs an explicit `Env` argument), attempting to uncomment this proof
+     triple, `Value.WellFormed` needs an explicit `Env` argument), attempting to uncomment this proof
      surfaces the identical three drifts in-place:
      - `⟨hwf₁, hlink₁, hvml₁, hanon₁⟩ := hinv₁` no longer matches `Env.CoreSimInvariant`'s current
        shape (last component is a conjunction, and `hanon₁.write_place` no longer resolves).
      - `⟨τ_dest, hto_dest, hdrop⟩ : Forgettable Γ' Ω₁ none v_dest` fails: `Forgettable` now has more
        than one constructor, so anonymous-constructor notation is rejected.
-     - `WellTyped Γ' v_rv` needs an extra `Env` argument (`WellTyped Γ' Ω₁ v_rv`), same mechanical
+     - `Value.WellFormed Γ' v_rv` needs an extra `Env` argument (`Value.WellFormed Γ' Ω₁ v_rv`), same mechanical
        fix applied elsewhere in this file/`Assign.lean`.
      Since this is the top-level orchestrator that also transitively depends on the still-blocked
      `Env.VmlTyped.assign_swap` / `Env.AnonDroppable.pushAnon` (in `Assign.lean`) and
@@ -1814,8 +1814,8 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         · change Env.WellFormed Γ' (Ω₂.pushAnon τ_dest v_dest)
           change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
           change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
-          have hwt_rv : WellTyped Γ' v_rv :=
-            hwf₁.bindingsWt _ List.mem_cons_self
+          have hwt_rv : Value.WellFormed Γ' v_rv :=
+            hwf₁.bindingsWf _ List.mem_cons_self
           have hal_rv : Value.AllLive Γ' v_rv :=
             hwf₁.allLive _ List.mem_cons_self
           have hvml_rv : v_rv.VmlTyped Γ' :=
@@ -1908,8 +1908,8 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         change (Env.consAnon v_rv Ω₁).BorrowAcyclic at hacyc₁
         change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
         change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
-        have hwt_rv : WellTyped Γ' v_rv :=
-          hwf₁.bindingsWt _ List.mem_cons_self
+        have hwt_rv : Value.WellFormed Γ' v_rv :=
+          hwf₁.bindingsWf _ List.mem_cons_self
         have hal_rv : Value.AllLive Γ' v_rv :=
           hwf₁.allLive _ List.mem_cons_self
         have hvml_rv : v_rv.VmlTyped Γ' :=

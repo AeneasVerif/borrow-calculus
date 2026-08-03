@@ -269,24 +269,24 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
         or_left_comm]
     · intro Γ v τ h
       exact h.stack_to_pair
-  -- `WellTyped`/`AllLive` of the two components (bindings 0 and 1 of the stacked form).
-  have hwt₂ : WellTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₂ :=
-    hwf.bindingsWt _ (List.mem_cons_self)
-  have hwt₁ : WellTyped Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₁ :=
-    hwf.bindingsWt _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  -- `Value.WellFormed`/`AllLive` of the two components (bindings 0 and 1 of the stacked form).
+  have hwt₂ : Value.WellFormed Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₂ :=
+    hwf.bindingsWf _ (List.mem_cons_self)
+  have hwt₁ : Value.WellFormed Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v₁ :=
+    hwf.bindingsWf _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hal₂ : Value.AllLive Γ v₂ :=
     hwf.allLive _ (List.mem_cons_self)
   have hal₁ : Value.AllLive Γ v₁ :=
     hwf.allLive _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  refine { lftWf := hwf.lftWf, bindingsWt := ?_, mlToMb := ?_, mbToMl := ?_,
+  refine { lftWf := hwf.lftWf, bindingsWf := ?_, mlToMb := ?_, mbToMl := ?_,
            borrowPromiseCompat := ?_, allLive := ?_, mlUnique := ?_, mbUnique := ?_,
            slUnique := ?_, sbToSl := ?_ }
-  · -- bindingsWt
+  · -- bindingsWf
     intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with rfl | hq
-    · exact WellTyped.pair rfl (hwt₁.mapEnv hmap) (hwt₂.mapEnv hmap)
-    · exact (hwf.bindingsWt q (by
+    · exact Value.WellFormed.pair rfl (hwt₁.mapEnv hmap) (hwt₂.mapEnv hmap)
+    · exact (hwf.bindingsWf q (by
         simp only [Env.consAnon, List.mem_cons]
         exact Or.inr (Or.inr hq))).mapEnv hmap
   · -- mlToMb

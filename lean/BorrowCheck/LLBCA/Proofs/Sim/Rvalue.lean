@@ -124,7 +124,7 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
     ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwfΩ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hlinkΩ.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.bool (!b))) Ω')
@@ -172,7 +172,7 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, ?_, hanon₂⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwfΩ₂ rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwfΩ₂ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₂)
     exact hlinkΩ₂.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₂)

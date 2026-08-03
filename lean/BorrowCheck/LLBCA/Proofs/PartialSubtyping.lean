@@ -1,6 +1,5 @@
 import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.SharedSubtyping
-import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
 
 
 namespace BorrowCheck.LLBCA

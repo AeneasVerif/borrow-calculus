@@ -2071,9 +2071,9 @@ theorem BC.Ctx.Le.killSet_mono {Γ Δ : BC.LftCtx}
       rw [← BC.LftCtx.killSet_insert, ← BC.LftCtx.killSet_insert]
       exact ih.kill β
 
-theorem WellTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : WellTyped Γ Ω v) :
-    WellTyped Δ Ω v := by
+theorem Value.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env} {v : Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : Value.WellFormed Γ Ω v) :
+    Value.WellFormed Δ Ω v := by
   induction h with
   | lit hv => exact .lit hv
   | pair hv _ _ ih₀ ih₁ => exact .pair hv ih₀ ih₁
@@ -2090,12 +2090,12 @@ theorem WellTyped.mono {Γ Δ : BC.LftCtx} {Ω : Env} {v : Value}
         hcompat
         (fun w hw => ih w hw)
 
-theorem WellTyped.bot_info {Γ : BC.LftCtx} {Ω : Env}
+theorem Value.WellFormed.bot_info {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
-    (h : WellTyped Γ Ω (.bot (some v) τ)) :
+    (h : Value.WellFormed Γ Ω (.bot (some v) τ)) :
     Forgettable Γ Ω none v ∧
     BC.Compat v.toBC τ ∧
-    WellTyped Γ Ω v := by
+    Value.WellFormed Γ Ω v := by
   cases h with
   | bot he hforget hcompat hinner =>
       injection he with hop hτ
@@ -4117,7 +4117,7 @@ theorem EndingCompatible.endLifetimes
         simp only [Value.EndLifetimes] at h₀ h₁
         obtain ⟨a₀, b₀, rfl, ha₀, hb₀⟩ := h₀
         obtain ⟨a₁, b₁, rfl, ha₁, hb₁⟩ := h₁
-        obtain ⟨hwta, hwtb⟩ := WellTyped.of_pair hwt
+        obtain ⟨hwta, hwtb⟩ := Value.WellFormed.of_pair hwt
         exact .pair rfl
           (ih v₀.depth (by simp [Value.depth] at hdepth ⊢; omega)
             hnl.1 ha₀ ha₁ hwta rfl)
@@ -4133,7 +4133,7 @@ theorem EndingCompatible.endLifetimes
         obtain ⟨τ_p₀, v₀, rfl, hp₀, hv₀⟩ := h₀
         obtain ⟨τ_p₁, v₁, rfl, hp₁, hv₁⟩ := h₁
         obtain ⟨τ_c, hty, hcompat, hwtv⟩ :=
-          WellTyped.mutBorrow_info hwt
+          Value.WellFormed.mutBorrow_info hwt
         obtain ⟨τ_v₀, hto₀, hsub₀⟩ := hty
         have hto₀' : τ_v₀ = v₀.toBC :=
           ToBC.det hto₀ (ToBC.total v₀)
@@ -4155,14 +4155,14 @@ theorem EndingCompatible.endLifetimes
         obtain ⟨v₁, τ_s₁, τ_f₁, rfl, hv₁, hs₁, hf₁⟩ := h₁
         exact .virtualMutLoan rfl
           (ih inner.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hnl.2.2 hv₀ hv₁ (WellTyped.of_virtualMutLoan hwt) rfl)
+            hnl.2.2 hv₀ hv₁ (Value.WellFormed.of_virtualMutLoan hwt) rfl)
     | shrLoan ℓ α inner =>
         simp only [Value.EndLifetimes] at h₀ h₁
         obtain ⟨v₀, rfl, hv₀⟩ := h₀
         obtain ⟨v₁, rfl, hv₁⟩ := h₁
         exact .shrLoan rfl
           (ih inner.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hnl.2 hv₀ hv₁ (WellTyped.of_shrLoan hwt) rfl)
+            hnl.2 hv₀ hv₁ (Value.WellFormed.of_shrLoan hwt) rfl)
     | shrBorrow ℓ P α τ =>
         simp only [Value.EndLifetimes] at h₀ h₁
         obtain ⟨τ₀, rfl, hτ₀⟩ := h₀
@@ -4175,7 +4175,7 @@ theorem EndingCompatible.endLifetimes
         change inner.noLifetimeFor Alpha at hnl
         exact .box rfl
           (ih inner.depth (by simp [Value.depth] at hdepth ⊢; omega)
-            hnl hv₀ hv₁ (WellTyped.of_box hwt) rfl)
+            hnl hv₀ hv₁ (Value.WellFormed.of_box hwt) rfl)
     | bot inner τ =>
         cases inner with
         | none =>
@@ -4488,10 +4488,10 @@ theorem BCVisibleRead.no_strict_sharedBorrow_prefix
   subst τ_mid
   cases htail
 
-theorem WellTyped.bot_payload {Γ : BC.LftCtx} {Ω : Env}
+theorem Value.WellFormed.bot_payload {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
-    (h : WellTyped Γ Ω (.bot (some v) τ)) :
-    Forgettable Γ Ω none v ∧ WellTyped Γ Ω v := by
+    (h : Value.WellFormed Γ Ω (.bot (some v) τ)) :
+    Forgettable Γ Ω none v ∧ Value.WellFormed Γ Ω v := by
   cases h with
   | bot heq hforget hcompat hwt =>
       injection heq with h _
@@ -4521,7 +4521,7 @@ theorem WellTyped.bot_payload {Γ : BC.LftCtx} {Ω : Env}
   | derefMutBorrow hv hP hr ih =>
       subst_vars
       obtain ⟨τ_wt, hty, hc, hwt_inner⟩ :=
-        WellTyped.mutBorrow_info hwt
+        Value.WellFormed.mutBorrow_info hwt
       exact ih (hforget := hforget.mutBorrow_inv) (hal := hal.2.2)
         (hwt := hwt_inner)
         (hvml := Value.VmlTyped.of_mutBorrow hvml) rfl hβ
@@ -4537,7 +4537,7 @@ theorem WellTyped.bot_payload {Γ : BC.LftCtx} {Ω : Env}
         · exact (hlft.not_live_of_dead hdead hal.2.1).elim
         · exact hsub.forgettable_left hinner
       exact ih (hforget := ⟨σ, hto_w, hwf⟩) (hal := hal.2.2.1)
-        (hwt := WellTyped.of_virtualMutLoan hwt)
+        (hwt := Value.WellFormed.of_virtualMutLoan hwt)
         (hvml := Value.VmlTyped.of_virtualMutLoan hvml) rfl hβ
   | bot hv hP hr ih =>
       subst_vars
@@ -4548,17 +4548,17 @@ theorem WellTyped.bot_payload {Γ : BC.LftCtx} {Ω : Env}
   | shrLoan hv hP hr ih =>
       subst_vars
       exact ih (hforget := hforget.shrLoan_inv) (hal := hal.2)
-        (hwt := WellTyped.of_shrLoan hwt)
+        (hwt := Value.WellFormed.of_shrLoan hwt)
         (hvml := Value.VmlTyped.of_shrLoan hvml) rfl hβ
   | fieldFst hv hP hr ih =>
       subst_vars
       exact ih (hforget := hforget.pair_fst_inv) (hal := hal.1)
-        (hwt := (WellTyped.of_pair hwt).1)
+        (hwt := (Value.WellFormed.of_pair hwt).1)
         (hvml := Value.VmlTyped.of_pair_fst hvml) rfl hβ
   | fieldSnd hv hP hr ih =>
       subst_vars
       exact ih (hforget := hforget.pair_snd_inv) (hal := hal.2)
-        (hwt := (WellTyped.of_pair hwt).2)
+        (hwt := (Value.WellFormed.of_pair hwt).2)
         (hvml := Value.VmlTyped.of_pair_snd hvml) rfl hβ
 
 -/
@@ -4840,7 +4840,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
   | derefMutBorrow hv hP hr =>
       subst_vars
       obtain ⟨τ_wt, hty, hc, hwt_inner⟩ :=
-        WellTyped.mutBorrow_info hwt
+        Value.WellFormed.mutBorrow_info hwt
       exact
         BorrowCheck.LLBCA.BC.AllEndable.named_read_mutBorrow_hasType_aux
           hgroup hwf hlink hvml_env hall hget (fuel - 1)
@@ -4879,7 +4879,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
       obtain ⟨w', hsub, hto_f, hal_f, hwt_f, hlink_f, hvml_f,
           hmut_f⟩ :=
         BC.Subtype.retargetValue hwf.lftWf hsub_w hto_w hal.2.2.1
-          (WellTyped.of_virtualMutLoan hwt) hlink_w hvml_w hmut_w
+          (Value.WellFormed.of_virtualMutLoan hwt) hlink_w hvml_w hmut_w
           hvalid_w hal.2.2.2.2
       obtain ⟨Q', γ, τ'_p, v'_c, hread', hγ, hp, Λ', hcur⟩ :=
         hsub.mutBorrowTarget hr
@@ -4927,7 +4927,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
             simp [Value.toBC, BC.Value.shrLoan.sizeOf_spec] at hsize ⊢
             omega)
           (hvis.append (.shrLoan .base)) hal.2
-          (WellTyped.of_shrLoan hwt)
+          (Value.WellFormed.of_shrLoan hwt)
           (Value.VmlLinked.of_shrLoan hlink_v)
           (Value.VmlTyped.of_shrLoan hvml_v)
           (by
@@ -4949,7 +4949,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
             simp [Value.toBC, BC.Value.pair.sizeOf_spec] at hsize ⊢
             omega)
           (hvis.append (.fieldFst .base)) hal.1
-          (WellTyped.of_pair hwt).1
+          (Value.WellFormed.of_pair hwt).1
           (Value.VmlLinked.of_pair_fst hlink_v)
           (Value.VmlTyped.of_pair_fst hvml_v)
           (by
@@ -4971,7 +4971,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
             simp [Value.toBC, BC.Value.pair.sizeOf_spec] at hsize ⊢
             omega)
           (hvis.append (.fieldSnd .base)) hal.2
-          (WellTyped.of_pair hwt).2
+          (Value.WellFormed.of_pair hwt).2
           (Value.VmlLinked.of_pair_snd hlink_v)
           (Value.VmlTyped.of_pair_snd hvml_v)
           (by
@@ -5266,7 +5266,7 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     Env.WellFormed Δ Ω := by
   refine {
     lftWf := hlftWf
-    bindingsWt := ?_
+    bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
     borrowPromiseCompat := h.borrowPromiseCompat
@@ -5277,7 +5277,7 @@ theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     sbToSl := ?_
   }
   · intro p hp
-    exact (h.bindingsWt p hp).mono hΓΔ
+    exact (h.bindingsWf p hp).mono hΓΔ
   · intro π_l ℓ α_s α τ_s τ_f hread
     obtain ⟨π_b, β, τ_p, v_c, τ_c, hb, hto, hd, hr⟩ :=
       h.mlToMb hread
@@ -5322,7 +5322,7 @@ def Env.AllLiveOrPending (Γ : BC.LftCtx)
 structure Env.EndingWellFormed (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop where
   lftWf : LftCtxWellFormed Γ
-  bindingsWt : ∀ p ∈ Ω.bindings, EndingWellTyped Γ Ω Alpha p.2
+  bindingsWf : ∀ p ∈ Ω.bindings, EndingWellTyped Γ Ω Alpha p.2
   mlToMb : ∀ {π_l : BC.Path} {ℓ : LoanId} {α_s α : Lifetime}
       {τ_s τ_f : BC.Value},
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
@@ -5390,7 +5390,7 @@ theorem Env.EndingWellFormed.virtualBottomForgettable
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hwt := h.bindingsWt p (List.mem_of_getElem? hp)
+      have hwt := h.bindingsWf p (List.mem_of_getElem? hp)
       rw [hv] at hwt
       exact (EndingWellTyped.read hwt hr).bot_info.1
 
@@ -5430,7 +5430,7 @@ theorem Env.WellFormed.toEndingWellFormed
     BC.Ctx.Le.killSet Γ Alpha
   refine {
     lftWf := BC.IsEndableLftGroup.killSet_wellFormed hgroup hwf.lftWf
-    bindingsWt := ?_
+    bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
     borrowPromiseCompat := ?_
@@ -5580,7 +5580,7 @@ theorem Env.EndingWellFormed.endingWellTyped_of_envRead
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hwt := h.bindingsWt p (List.mem_of_getElem? hp)
+      have hwt := h.bindingsWf p (List.mem_of_getElem? hp)
       rw [hv] at hwt
       exact EndingWellTyped.read hwt hr
 

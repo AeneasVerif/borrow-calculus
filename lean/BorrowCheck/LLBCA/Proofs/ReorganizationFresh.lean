@@ -867,11 +867,11 @@ theorem Forgettable.addLive {Γ : BC.LftCtx} {Ω : Env}
           (ih _ (by simp at hsize ⊢; omega) hal hinner rfl)
 -/
 
-theorem WellTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
+theorem Value.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime}
     {v : Value} (hfresh : Γ.fresh α) (hwf : Env.WellFormed Γ Ω)
-    (hal : Value.AllLive Γ v) (h : WellTyped Γ Ω v) :
-    WellTyped (Γ.addLive α) Ω v := by
+    (hal : Value.AllLive Γ v) (h : Value.WellFormed Γ Ω v) :
+    Value.WellFormed (Γ.addLive α) Ω v := by
   induction h with
   | lit heq => exact .lit heq
   | pair heq h₀ h₁ ih₀ ih₁ =>
@@ -1611,7 +1611,7 @@ theorem Env.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
   have henv : Ω.NoLifetime α := h.noLifetime hfresh
   refine {
     lftWf := h.lftWf.addLive hfresh
-    bindingsWt := ?_
+    bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
     borrowPromiseCompat := h.borrowPromiseCompat
@@ -1622,8 +1622,8 @@ theorem Env.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
     sbToSl := ?_
   }
   · intro p hp
-    exact WellTyped.addLive hfresh h (h.allLive p hp)
-      (h.bindingsWt p hp)
+    exact Value.WellFormed.addLive hfresh h (h.allLive p hp)
+      (h.bindingsWf p hp)
   · intro π_l ℓ α_s β τ_s τ_f hloan
     obtain ⟨π_b, γ, τ_p, v_c, τ_c, hborrow, hto,
       hdisj, hrel⟩ := h.mlToMb hloan
@@ -2259,11 +2259,11 @@ theorem Forgettable.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     (subtypeRemoveStep (c := c))
     (forgettableRemoveStep (c := c))
     (hasTypeRemoveStep (c := c)) hshort
-theorem WellTyped.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
+theorem Value.WellFormed.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint} {v : Value}
     (hshort : ¬ BC.LftLive Γ c.shorter)
-    (h : WellTyped Γ Ω v) :
-    WellTyped (Γ.removeConstraint c) Ω v := by
+    (h : Value.WellFormed Γ Ω v) :
+    Value.WellFormed (Γ.removeConstraint c) Ω v := by
   induction h with
   | lit heq => exact .lit heq
   | pair heq h₀ h₁ ih₀ ih₁ => exact .pair heq ih₀ ih₁
@@ -2368,8 +2368,8 @@ theorem Env.WellFormed.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
   refine {
     lftWf := ⟨h.lftWf.1, fun α β hα hle =>
       h.lftWf.2 α β hα (hback.lftLe hle)⟩
-    bindingsWt := fun p hp =>
-      (h.bindingsWt p hp).removeConstraint hshort
+    bindingsWf := fun p hp =>
+      (h.bindingsWf p hp).removeConstraint hshort
     mlToMb := ?_
     mbToMl := ?_
     borrowPromiseCompat := h.borrowPromiseCompat

@@ -1147,147 +1147,6 @@ $
 $
 ]
 
-=== Sanity-check theorems
-
-In the statements below, $Gamma$ and every displayed value, BC type, optional
-lifetime, path, and loan set are well formed. Every existential witness is
-required to be well formed in the stated result context. Write $x."kill"(Alpha)$
-for the structural lifetime-ending map on a BC type or #llbca value; this is a
-meta-level map used by these sanity statements and does not change the
-reorganization rules below.
-
-Write $#kw("WellFormed") (Gamma, v)$ for the recursive value obligations. In
-particular:
-$
-  #kw("WellFormed") (
-    $Gamma$, $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
-  &::= (Gamma tack.r alpha_0 <= alpha)
-    and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$), \\
-  #kw("WellFormed") (
-    $Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)
-  &::= (Gamma tack.r alpha^? <= alpha_0)
-    and (v ~ tau_p)
-    and #kw("WellFormed") (Gamma, v), \\
-  #kw("WellFormed") (
-    $Gamma$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-  &::= #kw("WellFormed") (Gamma, v)
-    and (Gamma tack.r alpha_0 <= alpha)
-    and #jtypev($Gamma."kill"(alpha_0)$, $v$, $tau_f$)
-    and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$)
-    and #jforgetv($Gamma$, $alpha_0$, $#kw("true")$, $v$).
-$
-Shared borrows additionally retain the lifetime and stored-view relations
-required for their own `ToBc` images to be shared observations; all
-value-bearing constructors recurse into their contained values.
-
-*Theorem (subtyping transport to BC).*
-$
-  #kw("LftCtxWf") (Gamma)
-  quad
-  #jtobc($v$, $tau$)
-  quad Gamma tack.r tau subtype tau'
-  quad Gamma tack.r tau'
-  quad #kw("WellFormed") (Gamma, v)
-$
-implies that there exists $v'$ such that
-$
-  #jsubv($Gamma$, $#loansOf($v$)$, $v$, $v'$)
-  quad #jtobc($v'$, $tau'$).
-$
-Here $Gamma tack.r tau'$ is *Definition (all live)* from the BC reference:
-every lifetime used by $tau'$ is live in $Gamma$; an absent optional lifetime
-is allowed, and lifetimes inside bottom annotations are ignored.
-`LftCtxWf(Γ)` is *Definition (well-formed lifetime context)* from the
-LLBCα-to-BC invariant: liveness is closed along lifetime constraints.
-
-*Theorem (shared subtyping composition with BC).* No general well-formedness
-side condition on $v$ or $tau'$ is required, but the current BC view of $v$
-must be compatible with the intermediate type. This premise is necessary
-because a shared borrow's stored initial view may differ from its current
-`toBC` type.
-$
-  #jshared_type($Gamma$, $v$, $tau$)
-  quad v ~ tau
-  quad Gamma tack.r tau ssubtype tau'
-  arrow.r.double #jshared_type($Gamma$, $v$, $tau'$).
-$
-The conclusion intentionally refers to $v$, not to an unbound $v'$.
-
-*Theorem (subtyping preservation under ending).*
-$
-  #pisendlftgroup($Gamma$, $Alpha$)
-  quad #jtypev($Gamma$, $v$, $tau$)
-  arrow.r.double
-  #jtypev($Gamma."kill"(Alpha)$,
-    $v."kill"(Alpha)$, $tau."kill"(Alpha)$).
-$
-
-*Theorem (shared-subtyping preservation under ending).*
-$
-  #pisendlftgroup($Gamma$, $Alpha$)
-  quad #jshared_type($Gamma$, $v$, $tau$)
-  arrow.r.double
-  #jshared_type($Gamma."kill"(Alpha)$,
-    $v."kill"(Alpha)$, $tau."kill"(Alpha)$).
-$
-
-*Theorem (forgettability transport from BC typing).* One direction of the
-forgettability equivalence: if $v$ has a forgettable BC type, then $v$ is
-#llbca forgettable.
-$
-  #kw("LftCtxWf") (Gamma)
-  quad Gamma tack.r tau
-  quad
-  #jtypev($Gamma$, $v$, $tau$)
-  quad #jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)
-  arrow.r.double
-  #jforgetv($Gamma$, $alpha^?$, $#kw("inside")$, $v$).
-$
-
-The proof transports forgettability backwards through the BC subtyping
-derivation contained in the typing premise. At an `FML`,
-`ToBc-FakeMutableLoan` preserves the tracked optional lifetime, so BC
-`Forgettable-MutableLoan` supplies the same `inside = true` or `dead(β^?)`
-gate as `Forgettable-FakeMutableLoan`.
-
-*Theorem (`EqSharedSubtype` ending preservation).*
-If
-$
-  #pisendlftgroup($Gamma$, $Alpha$)
-  quad #jeqssubtype($Gamma$, $tau$, $tau'$),
-$
-then
-$
-  #jeqssubtype($Gamma."kill"(Alpha)$,
-    $tau."kill"(Alpha)$, $tau'."kill"(Alpha)$).
-$
-
-*Theorem (`subtypeSequence` prefix extension).* If
-$#psubtype_sequence($Gamma$, $tau_f$, $tau'_s$)$ and
-$#pprefix($tau_s$, $tau'_s$)$, then the latest view of the shorter sequence is
-a subtype of the latest view of the longer sequence:
-$
-  Gamma tack.r #platest($tau_f$, $tau_s$)
-    subtype #platest($tau_f$, $tau'_s$).
-$
-
-*Theorem (`subtypeSequence` base-to-latest).* If
-$#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$, then
-$
-  Gamma tack.r tau_f subtype #platest($tau_f$, $tau_s$).
-$
-
-*Theorem (shared-view preservation by subtyping).* If
-$
-  #kw("WellFormed") (Gamma, v)
-  quad #jshared_type($Gamma$, $v$, $tau$)
-  quad #jsubv($Gamma$, $Lambda$, $v$, $v'$),
-$
-then
-$
-  #jshared_type($Gamma$, $v'$, $tau$).
-$
-
 == Copy
 
 There is no separate #llbca `Copyable` predicate. It was redundant and mixed
@@ -1881,10 +1740,9 @@ $
     and #jend($Alpha$, $tau$, $tau'$)
     and Gamma tack.r tau'_v subtype tau'.
 $
-The value-subtyping premises remain explicit in the rules below. Their
-required shared views follow from shared-view preservation by subtyping.
-KillLoan and VML also state their exact common future endpoint directly
-rather than hiding it in a retargeting package.
+The value-subtyping and required shared-view premises remain explicit in the
+rules below. KillLoan and VML also state their exact common future endpoint
+directly rather than hiding it in a retargeting package.
 
 #[
   #show figure: set block(breakable: true)

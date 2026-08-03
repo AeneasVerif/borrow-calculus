@@ -32,20 +32,6 @@ Write then read, disjoint paths:
 = Warming up proofs:
 - subtyping implies compatibility;
 - BC shared subtyping is transitive;
-- #llbca value-to-type shared subtyping composes with BC shared subtyping:
-
-  $
-    #jshared_type($Gamma$, $v$, $tau$)
-      quad v ~ tau
-      quad Gamma tack.r tau ssubtype tau'
-      arrow.r.double #jshared_type($Gamma$, $v$, $tau'$).
-  $
-
-  The conclusion uses $v$ (not an unbound $v'$). No environment hypothesis is
-  needed: live mutable/shared borrows and VMLs carry the initial lifetime/type
-  views used by the corresponding rules, while dead mutable/shared borrows
-  carry only the current data their rules need, with target lifetime
-  $emptyset$.
 
 - The simulation still relates each stored view to the concrete value from
   which it originated. `CoreSimInvariant` supplies the mutable and shared
@@ -84,13 +70,11 @@ If $v$ has type $tau$ and $tau <= tau'$ then $v$ has type $tau'$.
 #let pshared_type(gamma, v, tau) = jshared_type(gamma, v, tau)
 #let pall_valid_v(gamma, v) = $#kw("AllValidLifetimesV") (#gamma, #v)$
 #let pall_valid_e(gamma, omega) = $#kw("AllValidLifetimesE") (#gamma, #omega)$
-#let pwell_typed(gamma, v) = $#kw("WellTyped") (#gamma, #v)$
+#let pwell_formed(gamma, v) = $#kw("WellFormed") (#gamma, #v)$
 #let pmut_links(gamma, omega) = $#kw("MutLinks") (#gamma, #omega)$
 #let pmut_unique(omega) = $#kw("MutUnique") (#omega)$
 #let pshared_links(gamma, omega) = $#kw("SharedLinks") (#gamma, #omega)$
 #let pshared_loan_unique(omega) = $#kw("SharedLoanUnique") (#omega)$
-#let pml_invariant(gamma, omega) = $#kw("MutLoanInvariant") (#gamma, #omega)$
-#let pvml_invariant(gamma, omega) = $#kw("VmlInvariant") (#gamma, #omega)$
 #let pexposed_dead_mutb(gamma, omega) = $#kw("ExposedDeadMutBorrowForgettable") (#gamma, #omega)$
 #let pborrow_dep(omega, l, l2) = $#omega tack.r #l arrow.l.tail #l2$
 #let pborrow_acyclic(omega) = $#kw("BorrowAcyclic") (#omega)$
@@ -148,8 +132,6 @@ $
   #prelated_mutb($Gamma$, $alpha_(l,0)$, $alpha_l$,
     $tau_f$, $alpha_(b,0)$, $alpha_b^?$, $tau_p$)
   &::= alpha_(l,0) = alpha_(b,0) \\
-  &quad and (Gamma tack.r alpha_(l,0) <= alpha_l) \\
-  &quad and (Gamma tack.r alpha_b^? <= alpha_(b,0)) \\
   &quad and (Gamma tack.r tau_p subtype tau_f).
 $
 
@@ -222,55 +204,62 @@ $
     #pall_valid_v($Gamma$, $v$).
 $
 
-*Definition (well-typed #llbca value).* This predicate is no longer indexed by
-an environment. Mutable borrows use their own promise/current value, and
-virtual bottoms retain the canonical forgettability certificate.
+*Definition (well-formed #llbca value).* This environment-independent predicate
+collects the local consistency obligations formerly split between value typing,
+mutable-loan contracts, and VML contracts.
 
 #block(width: 100%)[
   #set text(size: 8pt)
 $
-  #pwell_typed($Gamma$, $v_"lit"$) &::= top \
-  #pwell_typed($Gamma$, $x$) &::= top \
-  #pwell_typed($Gamma$, $(#ov($v_i$))$)
-    &::= forall i, #pwell_typed($Gamma$, $v_i$) \
-  #pwell_typed($Gamma$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) &::= top \
-  #pwell_typed($Gamma$,
+  #pwell_formed($Gamma$, $v_"lit"$) &::= top \
+  #pwell_formed($Gamma$, $x$) &::= top \
+  #pwell_formed($Gamma$, $(#ov($v_i$))$)
+    &::= forall i, #pwell_formed($Gamma$, $v_i$) \
+  #pwell_formed($Gamma$,
+      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    &::= (Gamma tack.r alpha_0 <= alpha)
+      and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$) \
+  #pwell_formed($Gamma$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
-    &::= exists tau_c,
-      #phas_type($Gamma$, $v_c$, $tau_c$)
-      and #jcompat($tau_c$, $tau_p$)
-      and #pwell_typed($Gamma$, $v_c$) \
-  #pwell_typed($Gamma$,
+    &::= (Gamma tack.r alpha^? <= alpha_0)
+      and (exists tau_c,
+        #jtobc($v_c$, $tau_c$) and #jcompat($tau_c$, $tau_p$))
+      and #pwell_formed($Gamma$, $v_c$) \
+  #pwell_formed($Gamma$,
       $#avdmb($tau_p$, $v_c$)$)
-    &::= exists tau_c,
-      #phas_type($Gamma$, $v_c$, $tau_c$)
-      and #jcompat($tau_c$, $tau_p$)
-      and #pwell_typed($Gamma$, $v_c$) \
-  #pwell_typed($Gamma$,
+    &::= (exists tau_c,
+        #jtobc($v_c$, $tau_c$) and #jcompat($tau_c$, $tau_p$))
+      and #pwell_formed($Gamma$, $v_c$) \
+  #pwell_formed($Gamma$,
       $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
-  #pwell_typed($Gamma$, $#avfml($alpha^?$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
-  #pwell_typed($Gamma$, $#avsl($ell$, $alpha^?$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
-  #pwell_typed($Gamma$,
-      $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) &::= top \
-  #pwell_typed($Gamma$,
+    &::= #pwell_formed($Gamma$, $v$)
+      and (Gamma tack.r alpha_0 <= alpha)
+      and #phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)
+      and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$)
+      and #jforgetv($Gamma$, $alpha_0$, $#kw("true")$, $v$) \
+  #pwell_formed($Gamma$, $#avfml($alpha^?$, $v$)$)
+    &::= #pwell_formed($Gamma$, $v$) \
+  #pwell_formed($Gamma$, $#avsl($ell$, $alpha^?$, $v$)$)
+    &::= #pwell_formed($Gamma$, $v$) \
+  #pwell_formed($Gamma$,
+      $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    &::= (Gamma tack.r alpha^? <= alpha_0)
+      and (Gamma tack.r tau_0 <=^& tau) \
+  #pwell_formed($Gamma$,
       $#avdsb($tau$)$) &::= top \
-  #pwell_typed($Gamma$, $#avbox($v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
-  #pwell_typed($Gamma$, $#avcons($(#ov($v_f$))$)$)
-    &::= forall f, #pwell_typed($Gamma$, $v_f$) \
-  #pwell_typed($Gamma$, $#avrl($ell$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \
-  #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \
-  #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
-  #pwell_typed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
+  #pwell_formed($Gamma$, $#avbox($v$)$)
+    &::= #pwell_formed($Gamma$, $v$) \
+  #pwell_formed($Gamma$, $#avcons($(#ov($v_f$))$)$)
+    &::= forall f, #pwell_formed($Gamma$, $v_f$) \
+  #pwell_formed($Gamma$, $#avrl($ell$, $v$)$)
+    &::= #pwell_formed($Gamma$, $v$) \
+  #pwell_formed($Gamma$, $#avrb($ell$)$) &::= top \
+  #pwell_formed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
+  #pwell_formed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
       and (exists tau_v,
         #jtobc($v$, $tau_v$) and #jcompat($tau_v$, $tau$))
-      and #pwell_typed($Gamma$, $v$).
+      and #pwell_formed($Gamma$, $v$).
 $
 ]
 
@@ -322,35 +311,6 @@ $
       arrow.r.double pi' = pi).
 $
 
-*Definition (mutable-loan contracts).*
-
-$
-  #pml_invariant($Gamma$, $Omega$)
-  &::= forall pi ell alpha_0 alpha tau_f tau_s,
-    #jread($Omega$, $pi$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
-    arrow.r.double \\
-  &quad (Gamma tack.r alpha_0 <= alpha) \\
-  &quad and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$).
-$
-
-*Definition (VML invariant).*
-
-$
-  #pvml_invariant($Gamma$, $Omega$)
-  &::= forall pi alpha_0 alpha v tau_f tau_s,
-    #jread($Omega$, $pi$,
-      $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-    arrow.r.double \\
-  &quad (Gamma tack.r alpha_0 <= alpha) \\
-  &quad and #phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$) \\
-  &quad and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$) \\
-  &quad and #jforgetv($Gamma$, $alpha_0$, $#kw("true")$, $v$).
-$
-The subtype sequence records every future-type view exposed by VML subtyping.
-The inner value is checked against the base future type in the context where
-the fixed lifetime is dead. Both VML lifetime fields are concrete.
-
 *Definition (shared-loan uniqueness).* Shared borrows are intentionally not
 unique.
 
@@ -377,8 +337,6 @@ $
     #jread($Omega$, $pi_l$, $#avsl($ell$, $alpha_l^?$, $v_l$)$)
     and #kw("disjoint") (pi_l, pi_b) \\
   &quad and (Gamma tack.r alpha_0 <= alpha_l^?) \\
-  &quad and (Gamma tack.r alpha_b^? <= alpha_0) \\
-  &quad and (Gamma tack.r tau_0 ssubtype tau) \\
   &quad and #jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$, $v_l$, $P$,
       $#kderef($alpha_0$)$, $v'$, $pi'$) \\
   &quad and #pshared_type($Gamma$, $v'$, $tau_0$).
@@ -458,9 +416,7 @@ $
     &::= #pcons_anon($v$, $#pcons_anon_list($H$, $Omega$)$).
 $
 
-`Env.WellFormed` is not retained as a separate presented predicate. Its
-clauses are merged into `CoreSimInvariant`, since this intended presentation
-does not need to manipulate them independently. Let
+Let
 $Xi = #pcons_anon_list($H$, $Omega$)$. Then:
 
 $
@@ -468,12 +424,10 @@ $
   &::= #pctxwf($Gamma$) \\
   &quad and (forall b v,
     ((b, v) in Xi."bindings") arrow.r.double
-    #pwell_typed($Gamma$, $v$)) \\
+    #pwell_formed($Gamma$, $v$)) \\
   &quad and #pall_valid_e($Gamma$, $Xi$) \\
   &quad and #pmut_links($Gamma$, $Xi$) \\
   &quad and #pmut_unique($Xi$) \\
-  &quad and #pml_invariant($Gamma$, $Xi$) \\
-  &quad and #pvml_invariant($Gamma$, $Xi$) \\
   &quad and #pshared_loan_unique($Xi$) \\
   &quad and #pshared_links($Gamma$, $Xi$) \\
   &quad and #pexposed_dead_mutb($Gamma$, $Xi$) \\
@@ -503,10 +457,6 @@ $
 whenever the outer BC constructor selected by the shared view is live; dead
 constructors carry no separate initial view and use their retained current
 data directly.
-
-The subtyping, shared-subtyping, ending, forgettability,
-`subtypeSequence` prefix/base-to-latest, and shared-view preservation by subtyping
-sanity theorems are stated in `llbca.typ`, under `Sanity-check theorems`.
 
 == Reorganization simulation
 
@@ -561,7 +511,7 @@ current operational environment.
 
 The invariant contains:
 
-- ending-aware well-typedness, mutable contracts, mutable promises,
+- ending-aware well-formedness, mutable promises,
   shared-view facts, VML linking and future typing,
   virtual-bottom ending forgettability, and ending-aware anonymous
   droppability;
@@ -598,11 +548,11 @@ $
     and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$).
 $
 
-Ordinary `VmlInvariant` initializes this predicate: its
+Ordinary value well-formedness initializes this predicate: its
 $#phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)$ clause supplies the
 future witness, and its subtype-sequence clause supplies every stored future
-snapshot in $Gamma$. Existing shared observations are transported by
-shared-view preservation.
+snapshot in $Gamma$. The ending rules retain the corresponding shared
+observations explicitly.
 `ReorgEnd-MutBorrow-KeepLoan` supplies the ending-aware future witness for the
 newly created VML.
 
@@ -697,14 +647,14 @@ $
 
 The same $v_r$ satisfies the base future contract, while the subtype sequence
 records every subsequent future snapshot. Existing shared observations are
-transported separately by shared-view preservation. This certificate is
-constructed for a selected mutable-ending step; it is not stored recursively
-at every mutable borrow in the global invariant.
+transported separately along the explicit value-subtyping derivation. This
+certificate is constructed for a selected mutable-ending step; it is not
+stored recursively at every mutable borrow in the global invariant.
 
 This certificate does not imply exact `ToBC v_r τ_f`, nor does it need to.
 `mwe-keep-loan-ending-hastype-not-vmltyped.lean` exhibits a literal with all
 the current ending premises at a bottom future but no value ending to an
-exact representative of that future. The persistent `VmlInvariant` contract is therefore
+exact representative of that future. The persistent value well-formedness contract is therefore
 $#phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)$ together with
 $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$, and
 `ReorgEnd-MutBorrow-KeepLoan` preserves its ending-aware counterpart.
@@ -729,10 +679,10 @@ relation.
 
 When a mutable borrow is selected for ending, its future-type certificate,
 `all_endable`'s forgettability evidence, and the matching `relatedMutb`
-contract construct the retargeted value and future witness. Shared-view
-preservation transports any existing observation to that value. The stronger
-premise rules out the former counterexample based on a non-forgettable nested
-mutable borrow.
+contract construct the retargeted value and future witness. The corresponding
+shared-view obligation transports any existing observation to that value. The
+stronger premise rules out the former counterexample based on a non-forgettable
+nested mutable borrow.
 
 The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
 $tau'_p <= tau_p$, is essential to this completeness argument. For a
@@ -750,7 +700,7 @@ forgettability, and ending initialization converts those certificates to
 
 The mutable ending rules consume canonical LLBC^$alpha$ `Subtype` for the
 current-value retarget. $#kw("Restorable")$ states the future contract, while
-shared-view preservation derives the returned value's shared observation.
+the returned value's shared observation is carried separately.
 
 Before ending starts, the ordinary invariant retains canonical virtual-bottom
 and anonymous forgettability because the BC subtype prepass still constructs
@@ -759,7 +709,7 @@ these certificates to ending-aware forgettability. The ending loop preserves
 the selected ended endpoints, so terminal cleanup can recover ordinary
 droppability directly.
 
-`EndingWellTyped` mirrors the ordinary `WellTyped` judgement structurally.
+`EndingWellTyped` mirrors ordinary value well-formedness structurally.
 For a mutable borrow whose lifetime is outside $Alpha$, its rule replaces
 current-value typing by `EndingHasType` and current/promise compatibility by
 `EndingCompat`. A mutable borrow whose lifetime belongs to $Alpha$ instead
@@ -808,10 +758,10 @@ The existence of a next step is then argued as follows.
   $#avfml($emptyset$, $v'$)$. If the current loan survives, it uses
   `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
   Retarget completeness supplies the returned value satisfying the explicit
-  value-subtyping and ending-aware future-typing premises. Shared-view
-  preservation derives the corresponding old shared observation; this step
-  needs no separate forgettability premise beyond the one already supplied
-  by canonical `Forgettable-MutableBorrow`.
+  value-subtyping and ending-aware future-typing premises. The corresponding
+  old shared observation is carried separately; this step needs no separate
+  forgettability premise beyond the one already supplied by canonical
+  `Forgettable-MutableBorrow`.
 - A VML whose current lifetime is dead becomes
   $#avfml($emptyset$, $v'$)$ through
   `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
@@ -923,7 +873,7 @@ The five-field keep-loan case requires two dedicated lemmas:
    monotonicity.
 
 In particular, `relatedMutb` supplies the promise-to-base relation
-$tau_p <= tau_f$, while `MutLoanInvariant` supplies the source subtype
+$tau_p <= tau_f$, while value well-formedness supplies the source subtype
 sequence. These facts are weakened to the target or further killed contexts
 when required.
 

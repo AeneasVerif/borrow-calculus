@@ -167,7 +167,7 @@ theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwf rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwf rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit lv) Ω)
     exact Env.VmlLinked.consAnon_lit hlink
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω)
@@ -552,7 +552,7 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
     Env.mutLoansInto_consAnon_subset hloans
   refine
     { lftWf := hwf.lftWf
-      bindingsWt := ?_
+      bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
       borrowPromiseCompat := ?_
@@ -564,8 +564,8 @@ theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with rfl | hq
-    · exact WellTyped.shrBorrow rfl
-    · exact (hwf.bindingsWt q hq).mapEnv hmap
+    · exact Value.WellFormed.shrBorrow rfl
+    · exact (hwf.bindingsWf q hq).mapEnv hmap
   · intro π_l k α_s β τ_s τ_f hread
     rcases consAnon_shrBorrow_read hread with ⟨_, hv⟩ | ⟨π, hπ, hr⟩
     · simp at hv
@@ -1054,19 +1054,19 @@ def Capa.IsShared : Capa → Prop
 theorem Env.WellFormed.wellTyped_of_envRead_local
     {Γ : LftCtx} {Ω : Env} {π : BC.Path} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
-    WellTyped Γ Ω v := by
+    Value.WellFormed Γ Ω v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨pr, hpr, hval⟩ := Option.map_eq_some_iff.mp hlook
-      have hwt := hwf.bindingsWt pr (List.mem_of_getElem? hpr)
+      have hwt := hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       rw [hval] at hwt
-      exact WellTyped.read hwt hr
+      exact Value.WellFormed.read hwt hr
 
-theorem WellTyped.bot_some_info {Γ : LftCtx} {Ω : Env}
+theorem Value.WellFormed.bot_some_info {Γ : LftCtx} {Ω : Env}
     {v : Value} {τ : BC.Value}
-    (h : WellTyped Γ Ω (.bot (some v) τ)) :
+    (h : Value.WellFormed Γ Ω (.bot (some v) τ)) :
     ∃ τ_v, ToBC v τ_v ∧ BC.Compat τ_v τ ∧
-      WellTyped Γ Ω v := by
+      Value.WellFormed Γ Ω v := by
   cases h with
   | bot hv hforget hcompat hwt =>
       injection hv
@@ -1104,7 +1104,7 @@ theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
   | enterVirtualBottom hv _ ih =>
       subst hv
       obtain ⟨τ_v, hto, hc_annot, hwt⟩ :=
-        WellTyped.bot_some_info (hwf.wellTyped_of_envRead_local hread)
+        Value.WellFormed.bot_some_info (hwf.wellTyped_of_envRead_local hread)
       have hc := ih hcap
         (hread.append (Read.bot rfl rfl (Read.base rfl rfl))) hP
       rw [← hto.toBC_eq] at hc_annot
@@ -1394,17 +1394,17 @@ theorem SharedSubtypeVT.toCompat_of_invariant
       subst hτ
       have hc := ih hread
       exact BC.Compat.symm (.shrLoan rfl (BC.Compat.symm hc))
-theorem WellTyped.pair_inv {Γ : LftCtx} {Ω : Env}
+theorem Value.WellFormed.pair_inv {Γ : LftCtx} {Ω : Env}
     {v₁ v₂ : Value}
-    (h : WellTyped Γ Ω (.pair v₁ v₂)) :
-    WellTyped Γ Ω v₁ ∧ WellTyped Γ Ω v₂ := by
+    (h : Value.WellFormed Γ Ω (.pair v₁ v₂)) :
+    Value.WellFormed Γ Ω v₁ ∧ Value.WellFormed Γ Ω v₂ := by
   cases h <;> simp_all
 
 theorem wf_consAnon_copyShape {Γ : LftCtx} {Ω : Env} {v : Value}
     (hwf : Env.WellFormed Γ Ω) (hshape : v.CopyShape)
     (hlinked : v.SharedBorrowLinked Γ Ω)
     (hlink : Env.VmlLinked Γ Ω) (hvml : Env.VmlTyped Γ Ω)
-    (hwt : WellTyped Γ Ω v) (hal : Value.AllLive Γ v) :
+    (hwt : Value.WellFormed Γ Ω v) (hal : Value.AllLive Γ v) :
     Env.WellFormed Γ (Env.consAnon v Ω) := by
   induction hshape generalizing Ω with
   | lit =>
@@ -1436,7 +1436,7 @@ theorem wf_consAnon_copyShape {Γ : LftCtx} {Ω : Env} {v : Value}
         apply Value.SharedBorrowLinked.consAnon
         intro Q ℓ P α τ hread
         exact hlinked (Read.fieldSnd rfl rfl hread)
-      have hwt₂' : WellTyped Γ (Env.consAnon v₁ Ω) v₂ :=
+      have hwt₂' : Value.WellFormed Γ (Env.consAnon v₁ Ω) v₂ :=
         hwt₂.mapEnv
           (Env.mutLoansInto_consAnon_subset
             (hs₁.loans_subset_env hlinked₁))
@@ -1551,7 +1551,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     (hal' : BCValueAllLive Γ τ') :
     ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Ω Λ v' v_c ∧
       ToBC v_c τ' ∧
-      v_c.NoVml ∧ WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
+      v_c.NoVml ∧ Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   induction hcp generalizing Λ v ρ with
   | lit he he' =>
@@ -1560,7 +1560,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
       subst v
       exact ⟨.lit lv, .lit lv, Copy.lit rfl rfl, Subtype.refl rfl,
         ToBC.lit rfl (by simpa [BC.Literal.Val.toType] using hty_lit.symm), Value.NoVml.lit,
-        WellTyped.lit rfl, trivial, .lit, by
+        Value.WellFormed.lit rfl, trivial, .lit, by
           intro Q k P α τ hr
           cases hr <;> simp_all⟩
   | @shrBorrow source target β τ_b he he' =>
@@ -1575,7 +1575,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         Copy.shrBorrow rfl rfl hEl hpe.deref_to_immut hrel'
           (BC.LftLe.trans hle hle_l),
         Subtype.refl rfl,
-        ToBC.shrBorrow rfl rfl, Value.NoVml.shrBorrow, WellTyped.shrBorrow rfl, hal',
+        ToBC.shrBorrow rfl rfl, Value.NoVml.shrBorrow, Value.WellFormed.shrBorrow rfl, hal',
         .shrBorrow, Value.SharedBorrowLinked.shrBorrow_of_read hwf hread hle hss⟩
   | pair he he' hcp₁ hcp₂ ih₁ ih₂ =>
       subst he; subst he'
@@ -1601,7 +1601,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
       exact ⟨.pair v₁' v₂', .pair v_c₁ v_c₂,
         Copy.pair rfl rfl hcopy₁ hcopy₂, Subtype.pair rfl rfl hsub₁ hsub₂,
         ToBC.pair rfl rfl hto₁ hto₂, hnv₁.pair hnv₂,
-        WellTyped.pair rfl hwt₁ hwt₂, ⟨halc₁, halc₂⟩, .pair hshape₁ hshape₂, by
+        Value.WellFormed.pair rfl hwt₁ hwt₂, ⟨halc₁, halc₂⟩, .pair hshape₁ hshape₂, by
           intro Q k P α τ hr
           cases hr with
           | base _ hv => simp at hv
@@ -1688,7 +1688,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     (hto : ToBC v σ) (hss : BC.SharedSubtype Γ σ τ)
     (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
     ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Λ v' v_c ∧ ToBC v_c τ' ∧
-      v_c.NoVml ∧ WellTyped Γ v_c ∧ Value.AllLive Γ v_c ∧
+      v_c.NoVml ∧ Value.WellFormed Γ v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   induction hss generalizing Λ v ρ τ' with
   | refl heq =>
@@ -1715,7 +1715,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
               (BC.LftLe.trans hle hle_l),
             Subtype.refl rfl,
             ToBC.shrBorrow rfl rfl, Value.NoVml.shrBorrow,
-            WellTyped.shrBorrow rfl, halτ, .shrBorrow,
+            Value.WellFormed.shrBorrow rfl, halτ, .shrBorrow,
             Value.SharedBorrowLinked.shrBorrow_of_read hwf hread hle hinner⟩
       | lit hsrc _ => simp_all
       | pair hsrc _ _ _ => simp_all
@@ -1778,7 +1778,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
           exact ⟨.pair v₁' v₂', .pair v_c₁ v_c₂,
             Copy.pair rfl rfl hcopy₁ hcopy₂, Subtype.pair rfl rfl hsub₁ hsub₂,
             ToBC.pair rfl rfl hto_c₁ hto_c₂, hnv₁.pair hnv₂,
-            WellTyped.pair rfl hwt₁ hwt₂, ⟨halc₁, halc₂⟩,
+            Value.WellFormed.pair rfl hwt₁ hwt₂, ⟨halc₁, halc₂⟩,
             .pair hshape₁ hshape₂, by
               intro Q k P α τ hread_pair
               cases hread_pair with
@@ -1846,7 +1846,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
     ∃ v' v_c, Copy Γ Ω v v' ∧ Subtype Γ Ω Λ v' v_c ∧
       ToBC v_c τ' ∧
-      v_c.NoVml ∧ WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
+      v_c.NoVml ∧ Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   induction hrel generalizing Λ ρ τ' with
   | @lit _ _ lv _ hv hτ hty =>
@@ -1855,7 +1855,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
       | lit hs ht =>
           subst ht
           exact ⟨_, _, Copy.lit rfl rfl, Subtype.refl rfl,
-            ToBC.lit rfl hs.symm, Value.NoVml.lit, WellTyped.lit rfl,
+            ToBC.lit rfl hs.symm, Value.NoVml.lit, Value.WellFormed.lit rfl,
             trivial, .lit, by
               intro Q k P α σ hr
               exact (Read.loanFree_ne_shrBorrow
@@ -1891,7 +1891,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
             Copy.pair rfl rfl hcopy₁ hcopy₂,
             Subtype.pair rfl rfl hsub₁ hsub₂,
             ToBC.pair rfl rfl hto₁ hto₂, hnv₁.pair hnv₂,
-            WellTyped.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
+            Value.WellFormed.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
             .pair hshape₁ hshape₂, by
               intro Q k P α σ hr
               cases hr with
@@ -1913,7 +1913,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
           subst e₁; subst e₂; subst ht
           exact ⟨_, _, Copy.shrBorrow rfl rfl hEl hpe.deref_to_immut hinner hle,
             Subtype.refl rfl, ToBC.shrBorrow rfl rfl,
-            Value.NoVml.shrBorrow, WellTyped.shrBorrow rfl, halτ,
+            Value.NoVml.shrBorrow, Value.WellFormed.shrBorrow rfl, halτ,
             .shrBorrow, by
               intro Q k R γ σ hr
               cases hr with
@@ -2089,7 +2089,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
     ∃ v_a v' v_c π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
       Subtype Γ Ω Ω.loanSet v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
-      WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
+      Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
       v_c.SharedBorrowLinked Γ Ω := by
   /- Superseded legacy proof body; the active theorem below is proved. -/
 
@@ -2278,7 +2278,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
     ∃ v_a v' v_c π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
       Subtype Γ Ω Λ v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
-      WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
+      Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
       v_c.SharedBorrowLinked Γ Ω := by
   intro τ' hcp pre ρ hal halσ hread
   induction hrel generalizing Λ P τ Pi pre ρ τ' with
@@ -2344,7 +2344,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
                 PlaceEval.base rfl rfl, Copy.pair rfl rfl hcopy₁ hcopy₂,
                 Subtype.pair rfl rfl hsub₁ hsub₂,
                 ToBC.pair rfl rfl hto₁ hto₂, hnv₁.pair hnv₂,
-                WellTyped.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
+                Value.WellFormed.pair rfl hwt₁ hwt₂, ⟨hal₁, hal₂⟩,
                 .pair hshape₁ hshape₂, by
                   intro Q k R α σ hr
                   cases hr with
@@ -2588,7 +2588,7 @@ theorem placeEval_copy {Γ : LftCtx} {Ω : Env}
     ∃ v_a v' v_c π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧ Copy Γ Ω v_a v' ∧
       Subtype Γ Ω Ω.loanSet v' v_c ∧ ToBC v_c τ' ∧ v_c.NoVml ∧
-      WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
+      Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧ v_c.CopyShape ∧
       v_c.SharedBorrowLinked Γ Ω := by
   cases hacc with
   | base hP hτ hPi =>
@@ -2704,7 +2704,7 @@ theorem access_copy {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       Place Γ Ω p .immut v π' ∧ Copy Γ Ω v v' ∧
       Subtype Γ Ω Ω.loanSet v' v_c ∧
       ToBC v_c τ' ∧ v_c.NoVml ∧
-      WellTyped Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
+      Value.WellFormed Γ Ω v_c ∧ Value.AllLive Γ v_c ∧
       v_c.CopyShape ∧ v_c.SharedBorrowLinked Γ Ω := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -2757,7 +2757,7 @@ theorem opLit_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : Litera
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
   refine ⟨?_, ?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
-      wf_consAnon_loanFree hwf rfl (WellTyped.lit rfl) trivial
+      wf_consAnon_loanFree hwf rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))
     exact hlink.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))

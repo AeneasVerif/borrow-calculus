@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.SharedSubtypeVT
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
@@ -1704,14 +1703,14 @@ theorem Env.VmlLinked.sharedLoan_write {Γ : LftCtx} {Ω Ω' : Env}
                 rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
                 exact hvml (EnvRead.base hlook' hread_out)
 
-theorem WellTyped.borrowPromiseCompat_read {Γ : LftCtx} {Ω : Env}
+theorem Value.WellFormed.borrowPromiseCompat_read {Γ : LftCtx} {Ω : Env}
     {v : Value}
     {Q : BC.PathElems} {ℓ : LoanId} {β : Lifetime}
     {τ_p : BC.Value} {v_c : Value}
-    (hwt : WellTyped Γ Ω v)
+    (hwt : Value.WellFormed Γ Ω v)
     (hread : Read v Q (.mutBorrow ℓ β τ_p v_c)) :
     ∃ τ_c, ToBC v_c τ_c ∧ BC.Compat τ_p τ_c := by
-  have hwt_b := WellTyped.read hwt hread
+  have hwt_b := Value.WellFormed.read hwt hread
   cases hwt_b with
   | mutBorrow hv hty hcompat hwt_c =>
       injection hv with hℓ hβ hp hc
@@ -2776,7 +2775,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hsub : Subtype Γ Ω Ω.loanSet v_a v_l)
     (hto_l : ToBC v_l τ_l)
     (hal_l : Value.AllLive Γ v_l)
-    (hwt_l : WellTyped Γ Ω v_l)
+    (hwt_l : Value.WellFormed Γ Ω v_l)
     (hlink_l : v_l.VmlLinked Γ)
     (hvml_l : v_l.VmlTyped Γ Ω)
     (hmut_l : v_l.MutLoanLinked Γ)
@@ -2807,8 +2806,8 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
               injection hlookup with hw
               subst hw
               exact ⟨b, rfl⟩
-          have hwt₀ : WellTyped Γ Ω v₀ :=
-            hwf.bindingsWt (b, v₀) (List.mem_of_getElem? hbmem)
+          have hwt₀ : Value.WellFormed Γ Ω v₀ :=
+            hwf.bindingsWf (b, v₀) (List.mem_of_getElem? hbmem)
           have hal₀ : Value.AllLive Γ v₀ :=
             hwf.allLive (b, v₀) (List.mem_of_getElem? hbmem)
           have hbcsub : BC.Subtype Γ τ_a τ_l := by
@@ -2816,10 +2815,10 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
           have hshape : (BC.Value.shrLoan α τ_l).shape = τ_a.shape := by
             simpa [BC.Value.shape] using
               (BC.Compat.toShape (BC.Compat.symm (BC.Subtype.toCompat hbcsub)))
-          have hwt' : WellTyped Γ out :=
-            WellTyped.write_pres hwt₀ hwrite hread_a.toRead
+          have hwt' : Value.WellFormed Γ out :=
+            Value.WellFormed.write_pres hwt₀ hwrite hread_a.toRead
               (ToBC.shrLoan rfl hto_l rfl) hto_a hshape
-              (WellTyped.shrLoan rfl hwt_l) hnoBot
+              (Value.WellFormed.shrLoan rfl hwt_l) hnoBot
           have hal' : Value.AllLive Γ out :=
             Value.AllLive.write hal₀ hwrite ⟨hα, hal_l⟩
           have hall' : Env.AllLive Γ (Ω.update i out) :=
@@ -2885,7 +2884,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
           subst hΩ
           refine ⟨{
             lftWf := hwf.lftWf
-            bindingsWt := ?_
+            bindingsWf := ?_
             mlToMb := ?_
             mbToMl := ?_
             borrowPromiseCompat := ?_
@@ -2901,7 +2900,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
             (Place.base hfind hlook hpe) hvml_l
             (EnvWrite.base hlook_w hwrite rfl)⟩
           · intro q hq
-            exact update_forall hbmem hwf.bindingsWt hwt' q hq
+            exact update_forall hbmem hwf.bindingsWf hwt' q hq
           · intro ρ_l k β_s β τ_s τ_f hread_l
             rcases sharedWrite_mutLoan_origin hlook hread_a hsub hwrite hread_l with
               ⟨hd_write_l, hread_l_old⟩ |
