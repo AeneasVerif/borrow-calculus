@@ -27,3 +27,4 @@
 #include "BC/11-reorganization.typ"
 #include "BC/12-statements.typ"
 #include "BC/13-questions.typ"
+#include "BC/14-strong-reorg.typ"

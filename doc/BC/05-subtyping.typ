@@ -306,6 +306,11 @@ p1 = &**p0;
       $Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [Subtype-MutableLoan-Same],
+      $Gamma tack.r tau <= tau'$,
+      $Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-SharedLoan-Right],
       $Gamma tack.r tau <= tau'$,
       $Gamma tack.r tau <= #tshrl($alpha^?$, $tau'$)$,

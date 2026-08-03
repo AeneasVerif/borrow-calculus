@@ -80,102 +80,142 @@ def Value.EndLifetimes (Alpha : Finset Lifetime) :
       ∃ τ'₀, τ' = .box τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
   | .bot τ, τ' => τ' = .bot τ
 
-/-- Simple lifetime ending removes dead loans and replaces dead borrows with
+/-- Strong lifetime ending removes dead loans and replaces dead borrows with
     compatible bottom values. -/
-@[rules "BC simple lifetime-ending rules", "SimpleEnd"]
-inductive Value.SimpleEndLifetimes (Alpha : Finset Lifetime) :
+@[rules "BC strong lifetime-ending rules", "StrongEnd"]
+inductive Value.StrongEndLifetimes (Alpha : Finset Lifetime) :
     Value → Value → Prop where
   | lit : ∀ {τ τ' : Value} {l : Literal.Ty},
       τ = .lit l →
       τ' = .lit l →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ τ'
   | pair : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value},
       τ = .pair τ₀ τ₁ →
       τ' = .pair τ'₀ τ'₁ →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ₁ τ'₁ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ₁ τ'₁ →
+      StrongEndLifetimes Alpha τ τ'
   | box : ∀ {τ τ' τ₀ τ'₀ : Value},
       τ = .box τ₀ →
       τ' = .box τ'₀ →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | mutBorrowDead : ∀ {τ τ' τ_p τ_c τ_b : Value}
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .bot τ_b →
       (α = none ∨ LftMem α Alpha) →
       Compat τ_b (.mutBorrow α τ_p τ_c) →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ τ'
   | mutBorrowLive : ∀ {τ τ' τ_p τ_c τ'_p τ'_c : Value}
       {α : Option Lifetime},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
       α ≠ none →
       ¬ LftMem α Alpha →
-      SimpleEndLifetimes Alpha τ_p τ'_p →
-      SimpleEndLifetimes Alpha τ_c τ'_c →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ_p τ'_p →
+      StrongEndLifetimes Alpha τ_c τ'_c →
+      StrongEndLifetimes Alpha τ τ'
   | shrBorrowDead : ∀ {τ τ' τ₀ τ_b : Value}
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .bot τ_b →
       (α = none ∨ LftMem α Alpha) →
       Compat τ_b (.shrBorrow α τ₀) →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ τ'
   | shrBorrowLive : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
       α ≠ none →
       ¬ LftMem α Alpha →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | mutLoanDead : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .mutLoan α τ₀ →
       τ' = τ'₀ →
       (α = none ∨ LftMem α Alpha) →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | mutLoanLive : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan α τ'₀ →
       α ≠ none →
       ¬ LftMem α Alpha →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | shrLoanDead : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .shrLoan α τ₀ →
       τ' = τ'₀ →
       (α = none ∨ LftMem α Alpha) →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | shrLoanLive : ∀ {τ τ' τ₀ τ'₀ : Value}
       {α : Option Lifetime},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan α τ'₀ →
       α ≠ none →
       ¬ LftMem α Alpha →
-      SimpleEndLifetimes Alpha τ₀ τ'₀ →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ₀ τ'₀ →
+      StrongEndLifetimes Alpha τ τ'
   | bot : ∀ {τ τ' τ_b : Value},
       τ = .bot τ_b →
       τ' = .bot τ_b →
-      SimpleEndLifetimes Alpha τ τ'
+      StrongEndLifetimes Alpha τ τ'
 
 def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-def Env.SimpleEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' =>
-      p.1 = p'.1 ∧ Value.SimpleEndLifetimes Alpha p.2 p'.2)
+      p.1 = p'.1 ∧ Value.StrongEndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
+
+def Value.StrongForgettable (Γ : LftCtx) (track : Option Lifetime)
+    (inside : Bool) : Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ =>
+      τ₀.StrongForgettable Γ track inside ∧
+      τ₁.StrongForgettable Γ track inside
+  | .mutBorrow β τ_p τ_c =>
+      Subtype (Γ.kill β) τ_c τ_p ∧
+      τ_p.StrongForgettable Γ β true ∧
+      τ_c.StrongForgettable Γ β true
+  | .shrBorrow _ _ => True
+  | .mutLoan β τ =>
+      τ.StrongForgettable Γ track inside ∧
+      (inside = true ∨ LftDead Γ β)
+  | .shrLoan β τ =>
+      τ.StrongForgettable Γ track inside ∧
+      (inside = true ∨ LftDead Γ β)
+  | .box τ => τ.StrongForgettable Γ track inside
+  | .bot _ => True
+
+def Value.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ =>
+      τ₀.StrongEndable Γ Alpha ∧ τ₁.StrongEndable Γ Alpha
+  | .mutBorrow α τ_p τ_c =>
+      τ_p.StrongEndable Γ Alpha ∧
+      τ_c.StrongEndable Γ Alpha ∧
+      ((α = none ∨ LftMem α Alpha) →
+        StrongForgettable (Γ.killSet Alpha) none false
+          (.mutBorrow α τ_p τ_c))
+  | .shrBorrow _ _ => True
+  | .mutLoan _ τ => τ.StrongEndable Γ Alpha
+  | .shrLoan _ τ => τ.StrongEndable Γ Alpha
+  | .box τ => τ.StrongEndable Γ Alpha
+  | .bot _ => True
+
+def Env.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) : Prop :=
+  Ω.bindings.Forall (fun p => p.2.StrongEndable Γ Alpha)
 
 def Value.isBorrowFor (Alpha : Finset Lifetime) : Value → Prop
   | .mutBorrow α _ _ => LftMem α Alpha
@@ -187,6 +227,10 @@ def IsEndableLftGroup (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   (∀ α ∈ Alpha, α ∉ Γ.frozen) ∧
   (∀ α ∈ Alpha, ∀ β, LftLe Γ (some β) (some α) →
     LftDead Γ (some β) ∨ β ∈ Alpha)
+
+def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
+  ∀ c ∈ Γ.constraints,
+    LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
 def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ {π : Path} {α : Option Lifetime} {τ_p τ_c : Value},

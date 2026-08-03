@@ -86,7 +86,8 @@ attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"]  Subtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Dead-Left"]   Subtype.shrLoanDeadLeft
 attribute [docRule "MutableLoan-Right"]      Subtype.mutLoanRight
-attribute [docRule "SharedLoan-Right"]       Subtype.shrLoanRight
+attribute [docRule "MutableLoan-Same"]          Subtype.mutLoanSame
+attribute [docRule "SharedLoan-Right"]          Subtype.shrLoanRight
 
 /-! ### Forgettable rules -/
 attribute [docRule "Box"]                Forgettable.box
@@ -141,7 +142,6 @@ attribute [docRule "Assign"] EvalStmt.assign
 attribute [rules "BC lifetime-ending rules", "End"] Value.EndLifetimes
 attribute [docRule "Literal"]           Value.EndLifetimes
 attribute [docRule "Pair"]              Value.EndLifetimes
-attribute [docRule "Box"]               Value.EndLifetimes
 attribute [docRule "MutBorrow-Dead"]    Value.EndLifetimes
 attribute [docRule "MutBorrow-Live"]    Value.EndLifetimes
 attribute [docRule "SharedBorrow-Dead"] Value.EndLifetimes
@@ -150,21 +150,24 @@ attribute [docRule "MutLoan-Dead"]      Value.EndLifetimes
 attribute [docRule "MutLoan-Live"]      Value.EndLifetimes
 attribute [docRule "SharedLoan-Dead"]   Value.EndLifetimes
 attribute [docRule "SharedLoan-Live"]   Value.EndLifetimes
+attribute [docRule "Box"]               Value.EndLifetimes
 attribute [docRule "Bottom"]            Value.EndLifetimes
 
-/-! ### Simple lifetime-ending rules -/
-attribute [docRule "Literal"]             Value.SimpleEndLifetimes.lit
-attribute [docRule "Pair"]                Value.SimpleEndLifetimes.pair
-attribute [docRule "Box"]                 Value.SimpleEndLifetimes.box
-attribute [docRule "MutBorrow-Dead"]      Value.SimpleEndLifetimes.mutBorrowDead
-attribute [docRule "MutBorrow-Live"]      Value.SimpleEndLifetimes.mutBorrowLive
-attribute [docRule "SharedBorrow-Dead"]   Value.SimpleEndLifetimes.shrBorrowDead
-attribute [docRule "SharedBorrow-Live"]   Value.SimpleEndLifetimes.shrBorrowLive
-attribute [docRule "MutLoan-Dead"]        Value.SimpleEndLifetimes.mutLoanDead
-attribute [docRule "MutLoan-Live"]        Value.SimpleEndLifetimes.mutLoanLive
-attribute [docRule "SharedLoan-Dead"]     Value.SimpleEndLifetimes.shrLoanDead
-attribute [docRule "SharedLoan-Live"]     Value.SimpleEndLifetimes.shrLoanLive
-attribute [docRule "Bottom"]              Value.SimpleEndLifetimes.bot
+/-! ### Strong lifetime-ending rules -/
+/- The reference also has `End-Cons` and `StrongEnd-Cons`; Lean's current BC
+   `Value` subset has no constructor form, so those rules are reference-only. -/
+attribute [docRule "Literal"]             Value.StrongEndLifetimes.lit
+attribute [docRule "Pair"]                Value.StrongEndLifetimes.pair
+attribute [docRule "Box"]                 Value.StrongEndLifetimes.box
+attribute [docRule "MutBorrow-Dead"]      Value.StrongEndLifetimes.mutBorrowDead
+attribute [docRule "MutBorrow-Live"]      Value.StrongEndLifetimes.mutBorrowLive
+attribute [docRule "SharedBorrow-Dead"]   Value.StrongEndLifetimes.shrBorrowDead
+attribute [docRule "SharedBorrow-Live"]   Value.StrongEndLifetimes.shrBorrowLive
+attribute [docRule "MutLoan-Dead"]        Value.StrongEndLifetimes.mutLoanDead
+attribute [docRule "MutLoan-Live"]        Value.StrongEndLifetimes.mutLoanLive
+attribute [docRule "SharedLoan-Dead"]     Value.StrongEndLifetimes.shrLoanDead
+attribute [docRule "SharedLoan-Live"]     Value.StrongEndLifetimes.shrLoanLive
+attribute [docRule "Bottom"]              Value.StrongEndLifetimes.bot
 
 /-! ### Reorganization rules -/
 attribute [docRule "Subtype"]         DirectReorg.subtype

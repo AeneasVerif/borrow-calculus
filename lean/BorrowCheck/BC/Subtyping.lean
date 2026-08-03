@@ -225,6 +225,13 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype (Γ.kill α) τ τ' →
       Forgettable Γ α true τ →
       Subtype Γ v₀ v₁
+  /-- Subtype-MutableLoan-Same -/
+  | mutLoanSame : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {α : Option Lifetime} {τ τ' : Value},
+      v₀ = τ →
+      v₁ = .mutLoan α τ' →
+      Subtype Γ τ τ' →
+      Subtype Γ v₀ v₁
   /-- Subtype-SharedLoan-Right -/
   | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},

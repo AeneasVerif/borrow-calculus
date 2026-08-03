@@ -78,8 +78,8 @@ attribute [typst "jreorg"]     DirectReorg
 attribute [typst "jsubenv"]    EnvSubtype
 attribute [typst "jend"]       Value.EndLifetimes
 attribute [typst "jend"]       Env.EndLifetimes
-attribute [typst "jsend"]      Value.SimpleEndLifetimes
-attribute [typst "jsend"]      Env.SimpleEndLifetimes
+attribute [typst "jstrongend"] Value.StrongEndLifetimes
+attribute [typst "jstrongend"] Env.StrongEndLifetimes
 attribute [typst "jlftle"]     LftLe
 attribute [typst "jlftdead"]   LftDead
 attribute [typst "jlftlive"]   LftLive

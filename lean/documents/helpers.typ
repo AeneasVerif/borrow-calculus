@@ -151,7 +151,7 @@
 #let jreorg(g, o, g2, o2) = $tack.r #g, #o arrow.r.triple #g2, #o2$
 #let jreorgend(g, a, o, o2) = $#g tack.r #o arrow.r.triple^(#a^dagger) #o2$
 #let jend(a, x, x2) = $#a^dagger tack.r #x tilde.eq #x2$
-#let jsend(a, x, x2) = $#a^dagger tack.r #x tilde.eq_"s" #x2$
+#let jstrongend(a, x, x2) = $#a^dagger tack.r #x tilde.eq_"s" #x2$
 #let jsubenv(g, o, o2) = $#g tack.r #o <= #o2$
 #let jlftle(g, a, b) = $#g tack.r #a <= #b$
 #let jlftge(g, a, b) = $#g tack.r #a >= #b$

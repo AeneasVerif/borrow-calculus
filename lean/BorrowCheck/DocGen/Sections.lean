@@ -25,7 +25,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy,
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt,
-        ``BC.Value.EndLifetimes, ``BC.Value.SimpleEndLifetimes,
+        ``BC.Value.EndLifetimes, ``BC.Value.StrongEndLifetimes,
         ``BC.DirectReorg ])
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,

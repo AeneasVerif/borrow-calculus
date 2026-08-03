@@ -219,6 +219,10 @@ theorem Subtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
           subst he0; subst he1
           exact Compat.symm (Compat.mutLoan rfl
             (Compat.symm (ih hinner (by simp_all; omega))))
+      | mutLoanSame he0 he1 hinner =>
+          subst he0; subst he1
+          exact Compat.symm (Compat.mutLoan rfl
+            (Compat.symm (ih hinner (by simp_all; omega))))
       | shrLoanRight he0 he1 hinner =>
           subst he0; subst he1
           exact Compat.symm (Compat.shrLoan rfl
@@ -467,6 +471,10 @@ private theorem monoBoth : ∀ n,
             exact .mutLoanRight rfl rfl
               (ih.1 (hΓΔ.kill _) hinner (by simp_all; omega))
               (ih.2 hΓΔ hforget (by simp_all; omega))
+        | mutLoanSame he0 he1 hinner =>
+            subst he0; subst he1
+            exact .mutLoanSame rfl rfl
+              (ih.1 hΓΔ hinner (by simp_all; omega))
         | shrLoanRight he0 he1 hinner =>
             subst he0; subst he1
             exact .shrLoanRight rfl rfl
@@ -1802,6 +1810,7 @@ theorem Subtype.retarget {Γ : LftCtx} {a b c : Value}
       | mutBorrowDeadRight he1 _ _ _ => simp at he1
       | shrBorrowDeadRight he1 _ _ _ => simp at he1
       | mutLoanRight _ he1 _ => simp at he1
+      | mutLoanSame _ he1 _ => simp at he1
       | shrLoanRight _ he1 _ => simp at he1
   exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
 
@@ -1855,6 +1864,7 @@ theorem Subtype.canonicalBot_forgettable {Γ : LftCtx} {a : Value}
       | mutBorrowDeadRight ht _ _ _ => simp at ht
       | shrBorrowDeadRight ht _ _ _ => simp at ht
       | mutLoanRight _ ht _ => simp at ht
+      | mutLoanSame _ ht _ => simp at ht
       | shrLoanRight _ ht _ => simp at ht
   exact key (sizeOf a + 1) h (Nat.lt_succ_self _)
 
@@ -1982,6 +1992,10 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc' hinner =>
+                subst hb; subst hc'
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc' hinner =>
                 subst hb; subst hc'
                 exact .shrLoanRight rfl rfl
@@ -2010,6 +2024,10 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc' hinner =>
+                subst hb; subst hc'
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc' hinner =>
                 subst hb; subst hc'
                 exact .shrLoanRight rfl rfl
@@ -2043,6 +2061,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc hinner =>
                 subst hb
                 subst hc
@@ -2076,6 +2099,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc hinner =>
                 subst hb
                 subst hc
@@ -2114,6 +2142,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
             | shrLoanRight hb hc hinner' =>
                 subst hb
                 subst hc
@@ -2152,6 +2185,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
             | shrLoanRight hb hc hinner' =>
                 subst hb
                 subst hc
@@ -2184,6 +2222,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
             | shrLoanRight hb hc hinner' =>
                 subst hb
                 subst hc
@@ -2218,6 +2261,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc hinner =>
                 subst hb
                 subst hc
@@ -2245,6 +2293,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner (by simp_all; omega))
             | shrLoanRight hb hc hinner =>
                 subst hb
                 subst hc
@@ -2288,6 +2341,53 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
+            | shrLoanRight hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .shrLoanRight rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
+            | _ => simp_all
+        | @mutLoanSame _ _ _ δ τ τ' ha hb hinner =>
+            have hbase := Subtype.mutLoanSame ha hb hinner
+            subst ha
+            subst hb
+            cases hbc with
+            | refl he =>
+                subst he
+                exact hbase
+            | mutLoan hb hc _ hinner' =>
+                injection hb
+                subst_vars
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hinner hinner' (by simp_all; omega))
+            | mutLoanDeadLeft hb hc _ hinner' =>
+                injection hb
+                subst_vars
+                exact ih.1 hinner hinner' (by simp_all; omega)
+            | bot hb hc hforget hcompat =>
+                subst hb
+                subst hc
+                exact .bot rfl rfl
+                  (ih.2 hbase hforget (by simp_all; omega))
+                  (Compat.trans hcompat (Compat.symm hbase.toCompat))
+            | mutLoanRight hb hc hinner' hforget' =>
+                subst hb
+                subst hc
+                exact .mutLoanRight rfl rfl
+                  (ih.1
+                    (hbase.mono (Ctx.Le.kill_self Γ _))
+                    hinner' (by simp_all; omega))
+                  (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
             | shrLoanRight hb hc hinner' =>
                 subst hb
                 subst hc
@@ -2325,6 +2425,11 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' (by simp_all; omega))
                   (ih.2 hbase hforget' (by simp_all; omega))
+            | mutLoanSame hb hc hinner' =>
+                subst hb
+                subst hc
+                exact .mutLoanSame rfl rfl
+                  (ih.1 hbase hinner' (by simp_all; omega))
             | shrLoanRight hb hc hinner' =>
                 subst hb
                 subst hc
@@ -2435,6 +2540,15 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 · exact ih.2
                     (hinner.mono (Ctx.Le.kill_dead hdead))
                     hforget (by simp_all; omega)
+            | _ => simp_all
+        | mutLoanSame ha hb hinner =>
+            subst ha
+            subst hb
+            cases hforget with
+            | mutLoan hb hforget _ =>
+                injection hb
+                subst_vars
+                exact ih.2 hinner hforget (by simp_all; omega)
             | _ => simp_all
         | shrLoanRight ha hb hinner =>
             subst ha
@@ -2567,6 +2681,15 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
               · exact ih
                   (hinner.mono (Ctx.Le.kill_dead hdead))
                   hforget (by simp_all; omega)
+          | _ => simp_all
+      | mutLoanSame ha hb' hinner =>
+          subst ha
+          subst hb'
+          cases hb with
+          | mutLoan hb' hforget _ =>
+              injection hb'
+              subst_vars
+              exact ih hinner hforget (by simp_all; omega)
           | _ => simp_all
       | shrLoanRight ha hb' hinner =>
           subst ha

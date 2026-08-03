@@ -1217,6 +1217,7 @@ $
   quad Gamma tack.r tau'_"&" ssubtype tau'_f
   quad Gamma tack.r tau'_"&" subtype tau'_f.
 $
+#todo[the ML invariant preservation theorem is false]
 
 *Theorem (VML invariant preservation).* Assume
 $
