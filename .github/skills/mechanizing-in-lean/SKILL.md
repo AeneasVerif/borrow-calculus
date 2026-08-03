@@ -5,6 +5,14 @@ description: Use for borrow-calculus Lean definitions/proofs, formal reference e
 
 # Mechanizing in Lean — Style Conventions
 
+## Explicit proof cases
+
+Prefer explicit, named `case` branches for inductions and recursors, especially
+for large formal judgements. Do not use `all_goals`, `any_goals`, or broad `<;>`
+tactic broadcasting in maintained proofs. Constructor-by-constructor proofs are
+longer but make the correspondence with reference rules visible, localize
+failures, and avoid automation explosions.
+
 ## Inductive Judgements
 When defining inductive judgements (Props) in Lean, **avoid dependently typed indices**. Instead, use parameters with equality premises.
 

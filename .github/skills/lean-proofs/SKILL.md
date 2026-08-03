@@ -29,6 +29,17 @@ check. A global build is only for refreshing stale imports/oleans when MCP
 explicitly reports that imports are out of date, or for the final end-to-end
 check.
 
+## Prefer explicit proof cases
+
+Write maintained proofs with explicit, named `case` branches. In particular,
+when an induction or recursor produces many constructor cases, spell out those
+cases rather than broadcasting tactics across every goal.
+
+Do not use `all_goals`, `any_goals`, or broad `<;>` tactic broadcasting in
+maintained proofs. These forms obscure which rule each argument discharges,
+make proof failures harder to localize, and can cause tactic-search explosions.
+Small tactic sequences inside one explicit case are fine.
+
 ## Explanations
 
 When presenting theorem statements, MWEs, or counterexamples to the user, follow
