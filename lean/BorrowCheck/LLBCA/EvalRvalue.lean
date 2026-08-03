@@ -48,6 +48,7 @@ def Value.isMoveable : Value → Bool
   | .mutLoan .. => false
   | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
+  | .fakeMutLoan .. => false
   | .shrLoan .. => false
   | .bot .. => true
 
@@ -64,6 +65,7 @@ def Value.isAssignable : Value → Bool
   | .mutLoan .. => false
   | .deadMutLoan .. => false
   | .virtualMutLoan .. => false
+  | .fakeMutLoan .. => false
   | .shrLoan .. => false
   | .bot .. => true
 
@@ -92,6 +94,10 @@ inductive Copy : LftCtx → Value → Value → Prop where
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {α_s α : Option Lifetime} {τ_s τ_f : BC.Value},
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
+      Copy Γ v_inner v' → Copy Γ v v'
+  | fakeMutLoanSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
+      {α : Option Lifetime},
+      v = .fakeMutLoan α v_inner →
       Copy Γ v_inner v' → Copy Γ v v'
   | botSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},

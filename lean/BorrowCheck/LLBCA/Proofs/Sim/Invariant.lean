@@ -97,6 +97,10 @@ inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       WellTyped Γ Ω v_inner →
       WellTyped Γ Ω v
+  | fakeMutLoan : ∀ {v v_inner : Value} {α : Option Lifetime},
+      v = .fakeMutLoan α v_inner →
+      WellTyped Γ Ω v_inner →
+      WellTyped Γ Ω v
   | shrLoan : ∀ {v v_inner : Value} {ℓ : LoanId} {α : Lifetime},
       v = .shrLoan ℓ α v_inner →
       WellTyped Γ Ω v_inner →
@@ -134,6 +138,13 @@ theorem WellTyped.read {Γ : LftCtx} {Ω : Env}
       subst he0; cases hwt with
       | virtualMutLoan he hb =>
           injection he with _ _ h _ _
+          subst h
+          exact ih hb
+      | _ => simp_all
+  | fakeMutLoan he0 _ _ ih =>
+      subst he0; cases hwt with
+      | fakeMutLoan he hb =>
+          injection he with _ h
           subst h
           exact ih hb
       | _ => simp_all

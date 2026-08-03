@@ -69,6 +69,8 @@ def Value.endingTarget (Alpha : Finset Lifetime) : Value → Value
   | .shrLoan α τ =>
       if α ∈ Alpha then τ.endingTarget Alpha
       else .shrLoan α (τ.endingTarget Alpha)
+  | .fakeMutLoan α τ =>
+      .fakeMutLoan α (τ.endingTarget Alpha)
   | .box τ => .box (τ.endingTarget Alpha)
   | .bot τ => .bot τ
 

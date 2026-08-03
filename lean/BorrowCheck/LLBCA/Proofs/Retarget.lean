@@ -55,6 +55,7 @@ def Value.FieldsLive (Γ : LftCtx) : Value → Prop
   | .mutBorrow _ α _ v => BC.LftLive Γ α ∧ v.FieldsLive Γ
   | .virtualMutLoan α_s α v _ _ =>
       BC.LftLive Γ α_s ∧ BC.LftLive Γ α ∧ v.FieldsLive Γ
+  | .fakeMutLoan α v => BC.LftLiveOpt Γ α ∧ v.FieldsLive Γ
   | .shrLoan _ α v => BC.LftLive Γ α ∧ v.FieldsLive Γ
   | .shrBorrow _ _ α _ => BC.LftLive Γ α
   | .box v => v.FieldsLive Γ

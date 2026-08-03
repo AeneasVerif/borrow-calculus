@@ -14,6 +14,7 @@ def Value.toBC : Value → BC.Value
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow τ_p v_c => .mutBorrow none τ_p v_c.toBC
   | .virtualMutLoan _ α _ _ τ_f => .mutLoan α τ_f
+  | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan _ α v => .shrLoan α v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow τ => .shrBorrow none τ
@@ -74,6 +75,12 @@ inductive ToBC : Value → BC.Value → Prop where
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       τ = .mutLoan α τ_f →
       ToBC v τ
+  | fakeMutLoan : ∀ {v : Value} {τ : BC.Value}
+      {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},
+      v = .fakeMutLoan α v_inner →
+      ToBC v_inner τ_inner →
+      τ = .mutLoan α τ_inner →
+      ToBC v τ
   | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α : Option Lifetime}
       {v_inner : Value} {τ_inner : BC.Value},
@@ -115,6 +122,7 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
   | deadMutBorrow τ_p v_c =>
       exact ToBC.deadMutBorrow rfl (ToBC.total v_c) rfl
   | virtualMutLoan α_s α v τ_s τ_f => exact ToBC.virtualMutLoan rfl rfl
+  | fakeMutLoan α v => exact ToBC.fakeMutLoan rfl (ToBC.total v) rfl
   | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl
   | shrBorrow ℓ P α₀ τ₀ α τ => exact ToBC.shrBorrow rfl rfl
   | deadShrBorrow τ => exact ToBC.deadShrBorrow rfl rfl
@@ -132,6 +140,7 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | deadMutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | virtualMutLoan hv hτ => subst hv; exact hτ.symm
+  | fakeMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrBorrow hv hτ => subst hv; exact hτ.symm
   | deadShrBorrow hv hτ => subst hv; exact hτ.symm

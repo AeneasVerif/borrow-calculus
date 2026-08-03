@@ -551,6 +551,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .box t, .deref => some t
   | .mutBorrow _ _ _ c, .deref => some c
   | .virtualMutLoan _ _ v _ _, .loan => some v
+  | .fakeMutLoan _ v, .loan => some v
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ t, .loan => some t
   | .pair t₁ _, .fst => some t₁

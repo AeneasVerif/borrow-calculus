@@ -42,12 +42,16 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
       exact .deadMutLoan hv hτ (ih hΓΔ)
   | virtualMutLoan hv hτ hα hshared =>
       exact .virtualMutLoan hv hτ (hΓΔ.lftLe hα) (hshared.mono hΓΔ)
+  | fakeMutLoan hv hτ hα _ ih =>
+      exact .fakeMutLoan hv hτ (hΓΔ.lftLe hα) (ih hΓΔ)
   | mutLoanDeadLeft hv hdead hshared =>
       exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead) (hshared.mono hΓΔ)
   | deadMutLoanLeft hv _ ih =>
       exact .deadMutLoanLeft hv (ih hΓΔ)
   | virtualMutLoanSkip hv _ ih =>
       exact .virtualMutLoanSkip hv (ih hΓΔ)
+  | fakeMutLoanSkip hv _ ih =>
+      exact .fakeMutLoanSkip hv (ih hΓΔ)
   | shrLoan hv hτ hα _ ih =>
       exact .shrLoan hv hτ (hΓΔ.lftLe hα) (ih hΓΔ)
   | box hv hτ _ ih => exact .box hv hτ (ih hΓΔ)

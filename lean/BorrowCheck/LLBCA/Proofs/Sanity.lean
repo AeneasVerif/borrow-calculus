@@ -14,7 +14,7 @@ attribute [local aesop safe]
   Forgettable.lit Forgettable.pair Forgettable.mutBorrow
   Forgettable.deadMutBorrow Forgettable.mutLoan Forgettable.deadMutLoan
   Forgettable.virtualMutLoan Forgettable.shrLoan Forgettable.shrBorrow
-  Forgettable.deadShrBorrow Forgettable.box Forgettable.bot
+  Forgettable.fakeMutLoan Forgettable.deadShrBorrow Forgettable.box Forgettable.bot
 
 /-- Recursive obligations needed to transport BC subtyping through an LLBCα value. -/
 def Value.SubtypingInvariant (Γ : LftCtx) : Value → Prop
@@ -32,6 +32,7 @@ def Value.SubtypingInvariant (Γ : LftCtx) : Value → Prop
       Forgettable Γ α_s true v ∧
       BC.Subtype Γ τ_s τ_f ∧
       BC.SharedSubtype Γ τ_s τ_f
+  | .fakeMutLoan _ v => v.SubtypingInvariant Γ
   | .shrLoan _ _ v => v.SubtypingInvariant Γ
   | .shrBorrow _ _ _ _ _ _ => True
   | .deadShrBorrow _ => True

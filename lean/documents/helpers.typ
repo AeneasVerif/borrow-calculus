@@ -46,6 +46,7 @@
 #let avml(l, a_s, a, t_s, t_f) = $#kw("ML") thin #l thin #a_s thin #a thin #t_s thin #t_f$
 #let avdml(a, v) = $#kw("DML") thin #a thin #v$
 #let avvml(a_s, a, v, t_s, t_f) = $#kw("VML") thin #a_s thin #a thin #v thin #t_s thin #t_f$
+#let avfml(a, v) = $#kw("FML") thin #a thin #v$
 #let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
 #let avdmb(tp, vc) = $#kw("DMB") thin \(#tp | #vc\)$
 #let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$

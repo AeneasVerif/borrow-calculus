@@ -160,57 +160,63 @@ $
 is BC's existing lifetime-validity judgement. Bottom annotations remain
 opaque; a virtual bottom recurses into its retained value.
 
+#block(width: 100%)[
+  #set text(size: 8pt)
 $
-  #pall_valid_v($Gamma$, $v_"lit"$) &::= top \\
-  #pall_valid_v($Gamma$, $x$) &::= top \\
+  #pall_valid_v($Gamma$, $v_"lit"$) &::= top \
+  #pall_valid_v($Gamma$, $x$) &::= top \
   #pall_valid_v($Gamma$, $(#ov($v_i$))$)
-    &::= forall i, #pall_valid_v($Gamma$, $v_i$) \\
+    &::= forall i, #pall_valid_v($Gamma$, $v_i$) \
   #pall_valid_v($Gamma$,
       $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$)
     &::= (Gamma tack.r alpha_0) and (Gamma tack.r alpha)
-      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \\
+      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \
   #pall_valid_v($Gamma$,
       $#avdml($alpha^?$, $v$)$)
     &::= #pvalid_lft($Gamma$, $alpha^?$)
-      and #pall_valid_v($Gamma$, $v$) \\
+      and #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
     &::= (Gamma tack.r alpha_0)
       and #pvalid_lft($Gamma$, $alpha^?$)
       and (Gamma tack.r tau_p)
-      and #pall_valid_v($Gamma$, $v_c$) \\
+      and #pall_valid_v($Gamma$, $v_c$) \
   #pall_valid_v($Gamma$,
       $#avdmb($tau_p$, $v_c$)$)
     &::= (Gamma tack.r tau_p)
-      and #pall_valid_v($Gamma$, $v_c$) \\
+      and #pall_valid_v($Gamma$, $v_c$) \
   #pall_valid_v($Gamma$,
       $#avvml($alpha^?_"&"$, $alpha^?$, $v$, $tau_"&"$, $tau_f$)$)
     &::= #pvalid_lft($Gamma$, $alpha^?_"&"$)
       and #pvalid_lft($Gamma$, $alpha^?$)
       and #pall_valid_v($Gamma$, $v$)
-      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \\
+      and (Gamma tack.r tau_"&") and (Gamma tack.r tau_f) \
+  #pall_valid_v($Gamma$, $#avfml($alpha^?$, $v$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?$)
+      and #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$, $#avsl($ell$, $alpha^?$, $v$)$)
     &::= #pvalid_lft($Gamma$, $alpha^?$)
-      and #pall_valid_v($Gamma$, $v$) \\
+      and #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$,
       $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
     &::= (Gamma tack.r alpha_0)
       and #pvalid_lft($Gamma$, $alpha^?$)
-      and (Gamma tack.r tau_0) and (Gamma tack.r tau) \\
+      and (Gamma tack.r tau_0) and (Gamma tack.r tau) \
   #pall_valid_v($Gamma$,
       $#avdsb($tau$)$)
-    &::= (Gamma tack.r tau) \\
+    &::= (Gamma tack.r tau) \
   #pall_valid_v($Gamma$, $#avbox($v$)$)
-    &::= #pall_valid_v($Gamma$, $v$) \\
+    &::= #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$, $#avcons($(#ov($v_f$))$)$)
-    &::= forall f, #pall_valid_v($Gamma$, $v_f$) \\
+    &::= forall f, #pall_valid_v($Gamma$, $v_f$) \
   #pall_valid_v($Gamma$, $#avrl($ell$, $v$)$)
-    &::= #pall_valid_v($Gamma$, $v$) \\
-  #pall_valid_v($Gamma$, $#avrb($ell$)$) &::= top \\
-  #pall_valid_v($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \\
+    &::= #pall_valid_v($Gamma$, $v$) \
+  #pall_valid_v($Gamma$, $#avrb($ell$)$) &::= top \
+  #pall_valid_v($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pall_valid_v($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #pall_valid_v($Gamma$, $v$).
 $
+]
 
 *Definition (all valid lifetimes in an environment).*
 
@@ -225,51 +231,56 @@ $
 an environment. Mutable borrows use their own promise/current value, and
 virtual bottoms retain the canonical forgettability certificate.
 
+#block(width: 100%)[
+  #set text(size: 8pt)
 $
-  #pwell_typed($Gamma$, $v_"lit"$) &::= top \\
-  #pwell_typed($Gamma$, $x$) &::= top \\
+  #pwell_typed($Gamma$, $v_"lit"$) &::= top \
+  #pwell_typed($Gamma$, $x$) &::= top \
   #pwell_typed($Gamma$, $(#ov($v_i$))$)
-    &::= forall i, #pwell_typed($Gamma$, $v_i$) \\
+    &::= forall i, #pwell_typed($Gamma$, $v_i$) \
   #pwell_typed($Gamma$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$) &::= top \\
+      $#avml($ell$, $alpha_0$, $alpha$, $tau_"&"$, $tau_f$)$) &::= top \
   #pwell_typed($Gamma$,
       $#avdml($alpha^?$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \\
+    &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
     &::= exists tau_c,
       #phas_type($Gamma$, $v_c$, $tau_c$)
       and #jcompat($tau_c$, $tau_p$)
-      and #pwell_typed($Gamma$, $v_c$) \\
+      and #pwell_typed($Gamma$, $v_c$) \
   #pwell_typed($Gamma$,
       $#avdmb($tau_p$, $v_c$)$)
     &::= exists tau_c,
       #phas_type($Gamma$, $v_c$, $tau_c$)
       and #jcompat($tau_c$, $tau_p$)
-      and #pwell_typed($Gamma$, $v_c$) \\
+      and #pwell_typed($Gamma$, $v_c$) \
   #pwell_typed($Gamma$,
       $#avvml($alpha^?_"&"$, $alpha^?$, $v$, $tau_"&"$, $tau_f$)$)
-    &::= #pwell_typed($Gamma$, $v$) \\
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avfml($alpha^?$, $v$)$)
+    &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$, $#avsl($ell$, $alpha^?$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \\
+    &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$,
-      $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) &::= top \\
+      $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) &::= top \
   #pwell_typed($Gamma$,
-      $#avdsb($tau$)$) &::= top \\
+      $#avdsb($tau$)$) &::= top \
   #pwell_typed($Gamma$, $#avbox($v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \\
+    &::= #pwell_typed($Gamma$, $v$) \
   #pwell_typed($Gamma$, $#avcons($(#ov($v_f$))$)$)
-    &::= forall f, #pwell_typed($Gamma$, $v_f$) \\
+    &::= forall f, #pwell_typed($Gamma$, $v_f$) \
   #pwell_typed($Gamma$, $#avrl($ell$, $v$)$)
-    &::= #pwell_typed($Gamma$, $v$) \\
-  #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \\
-  #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \\
+    &::= #pwell_typed($Gamma$, $v$) \
+  #pwell_typed($Gamma$, $#avrb($ell$)$) &::= top \
+  #pwell_typed($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pwell_typed($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
       and (exists tau_v,
         #jtobc($v$, $tau_v$) and #jcompat($tau_v$, $tau$))
       and #pwell_typed($Gamma$, $v$).
 $
+]
 
 *Definition (mutable loan/borrow links).*
 
@@ -567,8 +578,9 @@ The `Reorg-EndLifetimes` case is proved by constructing an auxiliary
 $#jreorgend($Gamma_d$, $Alpha$, $Omega_l$, $Omega'_l$)$ derivation, where
 $Gamma_d = (Gamma without Alpha) union #ldeadset($Alpha$)$. The induction
 measure is the total number of #llbca mutable/shared borrows, concrete
-mutable/shared loans, and virtual mutable loans for which either value-level
-lifetime field ($alpha_"&"$ or $alpha$) is in $Alpha$.
+mutable/shared loans, virtual mutable loans for which either value-level
+lifetime field ($alpha_"&"$ or $alpha$) is in $Alpha$, and fake mutable loans
+whose lifetime is in $Alpha$.
 
 Ordinary `EnvWf` cannot be the intermediate induction invariant: after
 $Gamma_d$ marks $Alpha$ dead, the environment temporarily still contains
@@ -830,6 +842,8 @@ The existence of a next step is then argued as follows.
   premise.
 - A pre-existing VML whose fixed lifetime is dead but whose current lifetime
   survives uses `ReorgEnd-VirtualMutLoan-RetargetFixed`.
+- An FML whose lifetime is dead uses `ReorgEnd-FakeMutableLoan`, replacing
+  that lifetime by $emptyset$ and strictly decreasing the measure.
 
 - A scheduled shared borrow is either removed with
   `ReorgEnd-SharedBorrow`, or retained inside a virtual bottom with

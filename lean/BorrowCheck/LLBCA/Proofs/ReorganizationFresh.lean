@@ -10,6 +10,7 @@ def Value.depth : Value → Nat
   | .mutLoan .. => 1
   | .mutBorrow _ _ _ v => 1 + v.depth
   | .virtualMutLoan _ _ v _ _ => 1 + v.depth
+  | .fakeMutLoan _ v => 1 + v.depth
   | .shrLoan _ _ v => 1 + v.depth
   | .shrBorrow .. => 1
   | .box v => 1 + v.depth

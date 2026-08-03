@@ -22,6 +22,7 @@ attribute [typst "avdml"]  Value.deadMutLoan
 attribute [typst "avmb"]   Value.mutBorrow
 attribute [typst "avdmb"]  Value.deadMutBorrow
 attribute [typst "avvml"]  Value.virtualMutLoan
+attribute [typst "avfml"]  Value.fakeMutLoan
 attribute [typst "avsl"]   Value.shrLoan
 attribute [typst "avsb"]   Value.shrBorrow
 attribute [typst "avdsb"]  Value.deadShrBorrow

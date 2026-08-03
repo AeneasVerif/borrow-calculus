@@ -36,6 +36,8 @@ inductive Value where
   /-- Virtual mutable loan `VML α?_& α? v τ_& τ_f`. -/
   | virtualMutLoan :
       Option Lifetime → Option Lifetime → Value → BC.Value → BC.Value → Value
+  /-- Fake mutable loan `FML α? v`, representing `Subtype-MutableLoan-Same`. -/
+  | fakeMutLoan : Option Lifetime → Value → Value
   /-- Shared loan `SL ℓ α? v`. -/
   | shrLoan : LoanId → Option Lifetime → Value → Value
   /-- Shared borrow `SB ℓ P α₀ τ₀ α? τ`. -/
@@ -56,6 +58,7 @@ def Value.loans : Value → List LoanId
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ v_cur => v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
+  | .fakeMutLoan _ v => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
   | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ => []
@@ -87,6 +90,10 @@ def Value.loanSet (v : Value) : Finset LoanId :=
     (Value.virtualMutLoan α_s α v τ_s τ_f).loanSet = v.loanSet := by
   rfl
 
+@[simp] theorem Value.loanSet_fakeMutLoan (α : Option Lifetime) (v : Value) :
+    (Value.fakeMutLoan α v).loanSet = v.loanSet := by
+  rfl
+
 @[simp] theorem Value.loanSet_box (v : Value) :
     (Value.box v).loanSet = v.loanSet := by
   rfl
@@ -113,6 +120,7 @@ def Value.lifetimes : Value → Finset Lifetime
   | .virtualMutLoan α_s α v τ_s τ_f =>
       optionalLifetimeSet α_s ∪ optionalLifetimeSet α ∪
         v.lifetimes ∪ τ_s.lifetimes ∪ τ_f.lifetimes
+  | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes

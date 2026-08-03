@@ -16,6 +16,8 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .virtualMutLoan α_s α v _ _ =>
       ¬ BC.LftMem α_s Alpha ∧ ¬ BC.LftMem α Alpha ∧
         v.noLifetimeFor Alpha
+  | .fakeMutLoan α v =>
+      ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
   | .shrLoan _ α v => ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
   | .shrBorrow _ _ α₀ _ α _ =>
       α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha
@@ -53,6 +55,9 @@ def Value.EndLifetimes (Alpha : Finset Lifetime) : Value → Value → Prop
         v.EndLifetimes Alpha v'₀ ∧
         τ_s.EndLifetimes Alpha τ'_s ∧
         τ_f.EndLifetimes Alpha τ'_f
+  | .fakeMutLoan α v, v' =>
+      ∃ v'₀, v' = .fakeMutLoan α v'₀ ∧
+        v.EndLifetimes Alpha v'₀
   | .shrLoan ℓ α v, v' =>
       ∃ v'₀, v' = .shrLoan ℓ α v'₀ ∧ v.EndLifetimes Alpha v'₀
   | .shrBorrow ℓ P α₀ τ₀ α τ, v' =>
@@ -201,6 +206,11 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       BC.Value.EndLifetimes Alpha τ''_f τ'_f →
       BC.Value.EndLifetimes Alpha τ_f τ'_f →
       EnvWrite Ω π v' Ω' →
+      DirectReorgEnd Γ Alpha Ω Ω'
+  | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime} {v : Value},
+      EnvRead Ω π (.fakeMutLoan α v) →
+      LftDead Γ α →
+      EnvWrite Ω π (.fakeMutLoan none v) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
 
 def ReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=

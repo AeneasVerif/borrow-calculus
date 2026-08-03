@@ -31,6 +31,7 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 1
 
@@ -77,6 +78,13 @@ def delabValueVirtualMutLoan : Delab := do
   let τf ← delabArg 4
   let vml := identTerm "VML"
   `($vml $αs $α $v $τs $τf)
+
+@[app_delab BorrowCheck.LLBCA.Value.fakeMutLoan]
+def delabValueFakeMutLoan : Delab := do
+  let α ← delabArg 0
+  let v ← delabArg 1
+  let fml := identTerm "FML"
+  `($fml $α $v)
 
 @[app_delab BorrowCheck.LLBCA.Value.shrLoan]
 def delabValueShrLoan : Delab := do
@@ -154,6 +162,7 @@ def projsFmt (P : Projs) : String :=
 def Value.isAtom : Value → Bool
   | .lit _ | .bot .. | .mutLoan .. | .deadMutLoan ..
   | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow _ => true
+  | .fakeMutLoan .. => true
   | _ => false
 
 /-- Pretty-print an LLBC^α value in document style. -/
@@ -167,6 +176,7 @@ def Value.fmt : Value → String
   | .deadMutBorrow τp vc => s!"DMB ({τp} | {vc.fmt})"
   | .virtualMutLoan α_s α v τ_s τ_f =>
     s!"VML {α_s} {α} {v.fmt} {τ_s} {τ_f}"
+  | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
   | .shrLoan l α v =>
     let inner := v.fmt
     s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"

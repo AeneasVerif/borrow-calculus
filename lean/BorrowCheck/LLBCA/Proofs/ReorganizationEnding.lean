@@ -54,6 +54,8 @@ def Value.pendingCount (Alpha : Finset Lifetime) : Value → Nat
   | .virtualMutLoan α_s α v _ _ =>
       (if α_s ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0) + v.pendingCount Alpha
+  | .fakeMutLoan α v =>
+      (if BC.LftMem α Alpha then 1 else 0) + v.pendingCount Alpha
   | .shrLoan _ α v =>
       (if α ∈ Alpha then 1 else 0) + v.pendingCount Alpha
   | .shrBorrow _ _ α _ => if α ∈ Alpha then 1 else 0

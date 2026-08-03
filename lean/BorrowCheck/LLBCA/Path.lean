@@ -44,6 +44,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
+  | fakeMutLoan : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
+      v = .fakeMutLoan α v_inner →
+      projs = .loan :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
   | deadMutLoan : ∀ {v v' v_inner : Value} {α : Option Lifetime}
       {projs Pi : PathElems},
       v = .deadMutLoan α v_inner →
@@ -103,6 +109,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       projs = .loan :: Pi →
       out = .virtualMutLoan α_s α out' τ_s τ_f →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  | fakeMutLoan : ∀ {v v_n out v_inner out' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
+      v = .fakeMutLoan α v_inner →
+      projs = .loan :: Pi →
+      out = .fakeMutLoan α out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
   | deadMutLoan : ∀ {v v_n out v_inner out' : Value}
@@ -215,6 +228,12 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       (k = .immut ∨ ∃ β, k = .deref β) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  | enterFakeMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
+      {α : Option Lifetime} {P : Projs} {k : Capa},
+      v = .fakeMutLoan α v₀ →
+      (k = .immut ∨ ∃ β, k = .deref β) →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
       (record a `bot` path element and recurse into the preserved value). -/
   | enterVirtualBottom : ∀ {π π' : Path} {v v₀ v' : Value} {τ : BC.Value}
@@ -268,6 +287,8 @@ theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow ih
+  | enterFakeMutLoan hv hallow _ ih =>
+      exact .enterFakeMutLoan hv hallow ih
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv ih
   | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
@@ -306,6 +327,8 @@ private theorem PlaceEval.deref_mono_aux
       exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterFakeMutLoan hv hallow _ ih =>
+      exact .enterFakeMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hle hk)
   | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hle hk)
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hle hk)
@@ -336,6 +359,8 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .enterSharedLoan hv (by decide) (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv (Or.inl rfl) (ih hk)
+  | enterFakeMutLoan hv hallow _ ih =>
+      exact .enterFakeMutLoan hv (Or.inl rfl) (ih hk)
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hk)
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hk)
