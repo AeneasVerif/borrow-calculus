@@ -12,7 +12,7 @@ def Value.toBC : Value → BC.Value
   | .mutLoan _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow τ_p v_c => .mutBorrow none τ_p v_c.toBC
-  | .virtualMutLoan _ α _ τ_f τs => .mutLoan α (latestFuture τ_f τs)
+  | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan _ α v => .shrLoan α v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
@@ -63,10 +63,10 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .mutBorrow none τ_p τ_c →
       ToBC v τ
   | virtualMutLoan : ∀ {v : Value} {τ : BC.Value}
-      {α₀ α : Option Lifetime}
+      {α₀ α : Lifetime}
       {v_inner : Value} {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      τ = .mutLoan α (latestFuture τ_f τ_seq) →
+      τ = .mutLoan (some α) (latestFuture τ_f τ_seq) →
       ToBC v τ
   | fakeMutLoan : ∀ {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},

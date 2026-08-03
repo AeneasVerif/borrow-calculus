@@ -77,7 +77,7 @@
 #let jforgetv(gamma, lft, inside, v) = $#gamma, #lft tack.r_#inside #v <= bot$
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
-Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$) for the same reason (we sometimes want to type a value as a mutable loan).
+Note that we make all typing explicit. For instance, the $bot$ value contains a type _and_ an optional value (e.g., $#avbot($v^?$, $tau$)$): if it contains no value, then it is a "real" bottom (that is, an uninitialized value, a moved value, or a borrow that ended), while if it contains a value then it means it is a value that we type as a bottom. We also introduce "virtual" mutable loans (e.g., $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$) for the same reason (we sometimes want to type a value as a mutable loan).
 Fake mutable loans $#avfml($alpha^?$, $v$)$ represent the simpler
 `Subtype-MutableLoan-Same` case: they store only the target lifetime and the
 wrapped value.
@@ -91,7 +91,7 @@ $
     & #avml($ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
     & #avmb($ell$, $alpha_0$, $alpha^?$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avdmb($tau_"promise"$, $v_"cur"$) && "dead mutable borrow" \
-    & #avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $(#ov($tau_f^i$))$) && "\"virtual\" mutable loan" \
+    & #avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$) && "\"virtual\" mutable loan" \
     & #avfml($alpha^?$, $v$) && "fake mutable loan" \
     & #avsl($ell$, $alpha^?$, $v$) && "shared loan" \
     & #avsb($ell$, $p$, $alpha_0$, $tau_0$, $alpha^?$, $tau$) && "shared borrow (p is a list of projection elements)" \
@@ -104,7 +104,8 @@ $
 $
 
 where $ell$ is a unique loan identifier, $alpha_0, alpha$ are lifetimes, and
-$alpha^? ::= alpha | emptyset$ is an optional lifetime.
+$alpha^? ::= alpha | emptyset$ is an optional lifetime. Both VML lifetime
+fields are concrete lifetimes.
 
 Mutable and virtual mutable loans store a base future type followed by the
 successive future-type snapshots produced by subtyping. The snapshots form a
@@ -144,7 +145,7 @@ current type $tau$; it also converts to BC with target lifetime $emptyset$.
 Similarly to BC, an access is controlled by a capability
 $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans
-(`ML ℓ α₀ α τ_& τ_f`) contain only lifetime and type annotations (not a
+(`ML ℓ α₀ α τ_f τ_s`) contain only lifetime and type annotations (not a
 value): they cannot be projected into. Values retained by fake and virtual
 mutable loans can be reached through loan traversal.
 Path elements distinguish loan traversal $arrow.b$ from virtual-bottom traversal
@@ -181,7 +182,7 @@ $arrow.b_"bot"$.
       name: [Read-VirtualMutableLoan],
       $#jreadty($v$, $Pi$, $v'$)$,
       $#jreadty(
-        $(#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$))$,
+        $(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$,
         $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
@@ -250,9 +251,9 @@ $arrow.b_"bot"$.
       name: [Write-VirtualMutableLoan],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
       $#jwritety(
-        $(#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$))$,
+        $(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$,
         $#ploan :: Pi$, $v_n$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v'$, $tau_f$, $tau_s$)$)$,
+        $#avvml($alpha_0$, $alpha$, $v'$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Write-FakeMutableLoan],
@@ -372,7 +373,7 @@ variable from $Omega$.
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
         $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
-        $(#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$))$,
+        $(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$,
         $P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
@@ -459,8 +460,8 @@ borrow's own stored initial lifetime $alpha_0$, exactly like
     $ #nrule(
       name: [ToBc-VirtualMutLoan],
       $#jtobc(
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
-        $#tmutl($alpha^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
+        $#tmutl($alpha$, $#platest($tau_f$, $tau_s$)$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-FakeMutableLoan],
@@ -529,12 +530,12 @@ $Gamma tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$
 $v ~ tau := exists tau', #jtobc($v$, $tau'$) and #jcompat($tau'$, $tau$)$.
 
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
-The judgement is derived from environment-free value subtyping:
+The value is converted exactly, then its BC type may be widened:
 $
   #jtypev($Gamma$, $v$, $tau$)
-  &::= exists v',
-    #jsubv($Gamma$, $#loansOf($v$)$, $v$, $v'$)
-    and #jtobc($v'$, $tau$).
+  &::= exists tau',
+    #jtobc($v$, $tau'$)
+    and Gamma tack.r tau' <= tau.
 $
 
 *Definition (forgettable #llbca value):*\
@@ -605,11 +606,11 @@ current data; no rule looks up a matching loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
-      $Gamma tack.r alpha^?_0 <= beta^?
+      $Gamma tack.r alpha_0 <= beta^?
         quad tau_"&" in tau_f :: tau_s
         quad Gamma tack.r tau_"&" ssubtype tau'$,
       $#jshared_type($Gamma$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $#tmutl($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -633,7 +634,7 @@ current data; no rule looks up a matching loan.
       name: [SharedSubtype-VirtualMutableLoan-Skip],
       $#jshared_type($Gamma$, $v$, $tau'$)$,
       $#jshared_type($Gamma$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $tau'$)$,
     ) $,
     $ #nrule(
@@ -890,15 +891,16 @@ $
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
-      $Gamma tack.r alpha^? <= beta^?
+      $Gamma tack.r alpha <= beta
         quad #pprefix($tau_s$, $tau'_s$)$,
       $#jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
-      $#psubtype_sequence($Gamma."kill"(beta^? )$, $tau_f$, $tau'_s$)$,
-      $#jtypev($Gamma."kill"(beta^? )$, $v'$, $tau_f$)
-        quad #jforgetv($Gamma$, $alpha^?_0$, $#kw("true")$, $v'$)$,
+      $#psubtype_sequence($Gamma$, $tau_f$, $tau'_s$)$,
+      $#jtobc($v'$, $tau_v$)
+        quad Gamma."kill"(alpha_0) tack.r tau_v <= tau_f
+        quad #jforgetv($Gamma$, $alpha_0$, $#kw("true")$, $v'$)$,
       $#jsubv($Gamma$, $Lambda$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
-        $#avvml($alpha^?_0$, $beta^?$, $v'$, $tau_f$, $tau'_s$)$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
+        $#avvml($alpha_0$, $beta$, $v'$, $tau_f$, $tau'_s$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-FakeMutableLoan],
@@ -910,12 +912,12 @@ $
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$)
+      $Gamma tack.r #ldead($alpha$)
         quad #psubtype_seq(
           $lambda v_0 v_1. #jsubv($Gamma$, $Lambda$, $v_0$, $v_1$)$,
           $Gamma$, $Lambda$, $v'$, $v$, $tau_f :: tau_s$)$,
       $#jsubv($Gamma$, $Lambda$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $v'$)$,
     ) $,
     $ #nrule(
@@ -991,13 +993,14 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Right],
-      $Gamma tack.r alpha^?$,
+      $Gamma tack.r alpha$,
       $#jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
-      $#jforgetv($Gamma$, $alpha^?$, $#kw("true")$, $v'$)$,
-      $#jtypev($Gamma."kill"(alpha^? )$, $v'$, $tau_f$)$,
-      $#psubtype_sequence($Gamma."kill"(alpha^? )$, $tau_f$, $tau_s$)$,
+      $#jforgetv($Gamma$, $alpha$, $#kw("true")$, $v'$)$,
+      $#jtobc($v'$, $tau_v$)
+        quad Gamma."kill"(alpha) tack.r tau_v <= tau_f$,
+      $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$,
       $#jsubv($Gamma$, $Lambda$, $v$,
-        $#avvml($alpha^?$, $alpha^?$, $v'$, $tau_f$, $tau_s$)$)$,
+        $#avvml($alpha$, $alpha$, $v'$, $tau_f$, $tau_s$)$)$,
     ) $),
     $ #nrule(
       name: [Subtype-FakeMutableLoan-Right],
@@ -1024,10 +1027,10 @@ $
   )
 ]
 
-The initial fields $alpha_0$ (mutable loan/borrow) and $tau_0$ (shared
-borrow) are immutable under ordinary subtyping, as is the VML's fixed
-lifetime $alpha^?_0$. Dead mutable and shared borrows retain no lifetime
-field at all, so there is nothing initial left to keep fixed. Current borrow
+The initial fields $alpha_0$ (mutable loan/borrow/VML) and $tau_0$ (shared
+borrow) are immutable under ordinary subtyping. Dead mutable and shared
+borrows retain no lifetime field at all, so there is nothing initial left to
+keep fixed. Current borrow
 lifetimes are contravariant, current loan lifetimes are covariant, promise
 types are contravariant, and future-view sequences grow by prefix extension.
 Ending a lifetime is not encoded by changing constructors through these
@@ -1059,14 +1062,16 @@ rules; the dedicated ending phase introduces dead values.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $#jtypev($Gamma."kill"(beta^?)$, $v_c$, $tau_p$)
+      $#jtobc($v_c$, $tau_c$)
+        quad Gamma."kill"(beta^?) tack.r tau_c <= tau_p
         quad #jforgetv($Gamma$, $beta^?$, $#kw("true")$, $v_c$)$,
       $#jforgetv($Gamma$, $alpha^?$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
-      $#jtypev($Gamma$, $v_c$, $tau_p$)
+      $#jtobc($v_c$, $tau_c$)
+        quad Gamma tack.r tau_c <= tau_p
         quad #jforgetv($Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
       $#jforgetv($Gamma$, $alpha^?$, $#kw("inside")$,
         $#avdmb($tau_p$, $v_c$)$)$,
@@ -1081,10 +1086,10 @@ rules; the dedicated ending phase introduces dead values.
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
       $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
-        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)
         quad #jforgetv($Gamma$, $alpha^?$, $#kw("inside")$, $v$)$,
       $#jforgetv($Gamma$, $alpha^?$, $#kw("inside")$,
-        $#avvml($beta^?_0$, $beta^?$, $v$, $tau_f$, $tau_s$)$)$,
+        $#avvml($beta_0$, $beta$, $v$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-FakeMutableLoan],
@@ -1151,11 +1156,29 @@ for the structural lifetime-ending map on a BC type or #llbca value; this is a
 meta-level map used by these sanity statements and does not change the
 reorganization rules below.
 
-Write $#kw("SubtypingInvariant") (Gamma, v)$ for the recursive obligations
-needed to retarget $v$: every mutable loan satisfies
-`subtypeSequence` for its stored future views; every VML satisfies its
-subtype-sequence, hidden-value typing, and forgettability contracts; and
-retained virtual-bottom payloads are forgettable with the current track.
+Write $#kw("WellFormed") (Gamma, v)$ for the recursive value obligations. In
+particular:
+$
+  #kw("WellFormed") (
+    $Gamma$, $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+  &::= (Gamma tack.r alpha_0 <= alpha)
+    and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$), \\
+  #kw("WellFormed") (
+    $Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)
+  &::= (Gamma tack.r alpha^? <= alpha_0)
+    and (v ~ tau_p)
+    and #kw("WellFormed") (Gamma, v), \\
+  #kw("WellFormed") (
+    $Gamma$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+  &::= #kw("WellFormed") (Gamma, v)
+    and (Gamma tack.r alpha_0 <= alpha)
+    and #jtypev($Gamma."kill"(alpha_0)$, $v$, $tau_f$)
+    and #psubtype_sequence($Gamma$, $tau_f$, $tau_s$)
+    and #jforgetv($Gamma$, $alpha_0$, $#kw("true")$, $v$).
+$
+Shared borrows additionally retain the lifetime and stored-view relations
+required for their own `ToBc` images to be shared observations; all
+value-bearing constructors recurse into their contained values.
 
 *Theorem (subtyping transport to BC).*
 $
@@ -1164,7 +1187,7 @@ $
   #jtobc($v$, $tau$)
   quad Gamma tack.r tau subtype tau'
   quad Gamma tack.r tau'
-  quad #kw("SubtypingInvariant") (Gamma, v)
+  quad #kw("WellFormed") (Gamma, v)
 $
 implies that there exists $v'$ such that
 $
@@ -1221,7 +1244,7 @@ $
   #jforgetv($Gamma$, $alpha^?$, $#kw("inside")$, $v$).
 $
 
-The proof transports forgettability backwards through the #llbca subtyping
+The proof transports forgettability backwards through the BC subtyping
 derivation contained in the typing premise. At an `FML`,
 `ToBc-FakeMutableLoan` preserves the tracked optional lifetime, so BC
 `Forgettable-MutableLoan` supplies the same `inside = true` or `dead(β^?)`
@@ -1252,6 +1275,17 @@ $
 $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$, then
 $
   Gamma tack.r tau_f subtype #platest($tau_f$, $tau_s$).
+$
+
+*Theorem (shared-view preservation by subtyping).* If
+$
+  #kw("WellFormed") (Gamma, v)
+  quad #jshared_type($Gamma$, $v$, $tau$)
+  quad #jsubv($Gamma$, $Lambda$, $v$, $v'$),
+$
+then
+$
+  #jshared_type($Gamma$, $v'$, $tau$).
 $
 
 == Copy
@@ -1293,7 +1327,7 @@ concrete current lifetime, so an ended shared borrow is not copyable.
       name: [Copy-VirtualMutableLoan-Skip],
       $#jacopy($Gamma$, $v$, $v'$)$,
       $#jacopy($Gamma$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $v'$)$,
     ) $,
     $ #nrule(
@@ -1319,7 +1353,7 @@ A type is *assignable* (i.e., can be overwritten) if all loans appear behind a b
 *Definition ($#box[#raw("is_loan")]$):*
 $
 &#pisloan($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
-&#pisloan($#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$) = #kw("true") \
+&#pisloan($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("true") \
 &#pisloan($#avfml($alpha^?$, $v$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $alpha^?$, $v$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
@@ -1353,7 +1387,7 @@ $
 &#pmoveable($#avbot($v^?$, $tau$)$) = #kw("true") \
 &#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
 &#pmoveable($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#pmoveable($#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
+&#pmoveable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($#avfml($alpha^?$, $v$)$) = #kw("false") \
 &#pmoveable($#avsl($ell$, $alpha^?$, $v$)$) = #kw("false")
 $
@@ -1370,7 +1404,7 @@ $
 &#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
 &#passignable($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#passignable($#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
+&#passignable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#passignable($#avfml($alpha^?$, $v$)$) = #kw("false") \
 &#passignable($#avsl($ell$, $alpha^?$, $v$)$) = #kw("false")
 $
@@ -1590,8 +1624,8 @@ $
       $#avdmb($tau_p$, $v$)$)
     &::= #pnolft($Alpha$, $v$) \
   #pnolft($Alpha$,
-      $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$)
-    &::= alpha^?_0 in.not Alpha and alpha^? in.not Alpha
+      $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    &::= alpha_0 in.not Alpha and alpha in.not Alpha
       and #pnolft($Alpha$, $v$) \
   #pnolft($Alpha$, $#avfml($alpha^?$, $v$)$)
     &::= alpha^? in.not Alpha and #pnolft($Alpha$, $v$) \
@@ -1676,8 +1710,8 @@ leaves the concrete values unmodified.
         quad #jend($Alpha$, $tau_f$, $tau'_f$)
         quad forall i. #jend($Alpha$, $tau_f^i$, $tau_f'^i$)$,
       $#jend($Alpha$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v'$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$,
+        $#avvml($alpha_0$, $alpha$, $v'$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-FakeMutableLoan],
@@ -1847,9 +1881,10 @@ $
     and #jend($Alpha$, $tau$, $tau'$)
     and Gamma tack.r tau'_v subtype tau'.
 $
-The value-subtyping and shared-view premises remain explicit in the
-rules below. KillLoan and VML also state their exact common future endpoint
-directly rather than hiding it in a retargeting package.
+The value-subtyping premises remain explicit in the rules below. Their
+required shared views follow from shared-view preservation by subtyping.
+KillLoan and VML also state their exact common future endpoint directly
+rather than hiding it in a retargeting package.
 
 #[
   #show figure: set block(breakable: true)
@@ -1915,9 +1950,9 @@ directly rather than hiding it in a retargeting package.
       $Gamma tack.r #ldead($beta^?$) quad Gamma tack.r alpha$,
       $#pretgtfixed($Gamma$, $alpha_0$, $alpha$, $gamma$)$,
       $#jsubv($Gamma$, $#loansOf($Omega$)$, $v$, $v'$)$,
-      $#psubtype_sequence($Gamma."kill"(alpha)$, $tau_f$, $tau_s$)
+      $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)
         quad #pending_has_type(
-          $Gamma."kill"(alpha)$, $Alpha$, $v'$, $tau_f$)$,
+          $Gamma."kill"(gamma)$, $Alpha$, $v'$, $tau_f$)$,
       $#jwrite($Omega$, $pi_l$,
           $#avvml($gamma$, $alpha$, $v'$, $tau_f$, $tau_s$)$,
           $Omega'$)$,
@@ -1971,8 +2006,8 @@ directly rather than hiding it in a retargeting package.
     $ #nrule(
       name: [ReorgEnd-VirtualMutLoan-RetargetFixed],
       $#jread($Omega$, $pi$,
-        $#avvml($alpha^?_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-        quad Gamma tack.r #ldead($alpha^?_0$)
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+        quad Gamma tack.r #ldead($alpha_0$)
         quad Gamma tack.r alpha$,
       $#jwrite($Omega$, $pi$,
         $#avvml($alpha$, $alpha$, $v$, $tau_f$, $tau_s$)$,
@@ -1982,8 +2017,8 @@ directly rather than hiding it in a retargeting package.
     $ #nrule(
       name: [ReorgEnd-VirtualMutLoan],
       $#jread($Omega$, $pi$,
-        $#avvml($alpha^?_0$, $alpha^?$, $v$, $tau_f$, $tau_s$)$)
-        quad Gamma tack.r #ldead($alpha^?$)$,
+        $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+        quad Gamma tack.r #ldead($alpha$)$,
       $#jsubv($Gamma$, $#loansOf($Omega$)$, $v$, $v'$)
         quad #jtobc($v'$, $tau''_f$)
         quad #jend($Alpha$, $#platest($tau_f$, $tau_s$)$, $tau'_f$)

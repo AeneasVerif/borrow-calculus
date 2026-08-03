@@ -28,6 +28,10 @@ open BorrowCheck.BC (LftCtx LftLive LftLe Path)
 /-- Relation between `ML ℓ α_s α τ_s τ_f` and `MB ℓ β (τ_p | v_c)`. -/
 def relatedMutb (Γ : LftCtx) (α_s α : Lifetime) (τ_s τ_f : BC.Value)
     (β : Lifetime) (τ_p τ_c : BC.Value) : Prop :=
+  -- TODO: for `ML ℓ α_0 α τ_f τ_s` and `MB ℓ beta_0 beta^? (τ_p | v_c)` we should have (note that part
+  -- of the current invariant is subsumed by WellTyped):
+  -- Gamma |- τ_p <= τ_f
+  -- Gamma |- beta_0 = α_0
   BC.Subtype Γ τ_p τ_s ∧
   BC.Subtype Γ τ_s τ_f ∧
   BC.SharedSubtype Γ τ_s τ_f ∧
@@ -76,6 +80,7 @@ def Value.VmlTyped (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
 the user) requires the current value to have a type compatible with the promise type. The other
 cases are structural (INFERRED — see the file header). Shared loan/borrow *consistency* is
 handled by `Env.WellFormed`, not here. -/
+-- TODO: remove the `Ω : Env`: we don't need it
 inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
   | lit : ∀ {v : Value} {lv : Literal}, v = .lit lv → WellTyped Γ Ω v
   | pair : ∀ {v v₁ v₂ : Value},
@@ -84,9 +89,15 @@ inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
       WellTyped Γ Ω v₂ →
       WellTyped Γ Ω v
   | mutLoan : ∀ {v : Value} {ℓ : LoanId} {α_s α : Lifetime} {τ_s τ_f : BC.Value},
+      -- TODO: for `ML l alpha_0 alpha tau_f tau_s` we should have:
+      -- Gamma |- alpha_s <= alpha
+      -- subtypeSeq Gamma (tau_f :: tau_s)
       v = .mutLoan ℓ α_s α τ_s τ_f → WellTyped Γ Ω v
   /-- The interesting case: `Γ ⊢ v_cur ≤ τ_c` and `τ_c ~ τ_p`. -/
   | mutBorrow : ∀ {v v_cur : Value} {ℓ : LoanId} {α : Lifetime} {τ_p τ_c : BC.Value},
+      -- TODO: for MB l alpha_0 alpha^? tau_p v_c we should have:
+      -- Gamma |- alpha^? <= alpha_0
+      -- v_c ~ tau_p
       v = .mutBorrow ℓ α τ_p v_cur →
       HasType Γ Ω v_cur τ_c →
       BC.Compat τ_c τ_p →
@@ -94,6 +105,10 @@ inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
       WellTyped Γ Ω v
   | virtualMutLoan : ∀ {v v_inner : Value} {α_s α : Lifetime}
       {τ_s τ_f : BC.Value},
+      -- TODO: for `VML l alpha_0 alpha v tau_f tau_s` we should have:
+      -- Gamma |- alpha_0 <= alpha
+      -- subtypeSequence (Gamma.kill alpha_0) tau_f tau_s
+      -- Gamma.kill alpha_0 |- v <= tau_f // this means: ∃ tau, v.toBC tau /\ Gamma.kill alpha_0 |- tau <= tau_f
       v = .virtualMutLoan α_s α v_inner τ_s τ_f →
       WellTyped Γ Ω v_inner →
       WellTyped Γ Ω v
@@ -106,6 +121,9 @@ inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
       WellTyped Γ Ω v_inner →
       WellTyped Γ Ω v
   | shrBorrow : ∀ {v : Value} {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value},
+      -- TODO: for SB l p alpha_0 tau_0 alpha^? tau we should have:
+      -- Gamma |- alpha^? <= alpha_0
+      -- Gamma |- tau_0 <=^& tau
       v = .shrBorrow ℓ P α τ → WellTyped Γ Ω v
   | box : ∀ {v v_inner : Value},
       v = .box v_inner →
@@ -113,6 +131,9 @@ inductive WellTyped (Γ : LftCtx) (Ω : Env) : Value → Prop where
       WellTyped Γ Ω v
   | bot : ∀ {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
+      -- TODO: this is wrong. We should have:
+      -- Gamma |- v_inner <= bot // forgettable
+      -- v_inner ~ tau
       (∀ w ∈ v_inner, Forgettable Γ Ω none w) →
       (∀ w ∈ v_inner, ∃ τ_w, ToBC w τ_w ∧ BC.Compat τ_w τ) →
       (∀ w ∈ v_inner, WellTyped Γ Ω w) →
@@ -230,6 +251,7 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
         BC.Path.Disjoint π_l π_b ∧
         relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c
   /-- For every mutable borrow, the promise type is compatible with the current type. -/
+  -- TODO: remove: this is a local property, subsumed by WellTyped
   borrowPromiseCompat : ∀ {π : Path} {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_cur : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v_cur) →
       ∃ τ_c : BC.Value, ToBC v_cur τ_c ∧ BC.Compat τ_p τ_c
@@ -255,7 +277,10 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       EnvRead Ω π_b (.shrBorrow ℓ P α τ_b) →
       ∃ (π_l π' : Path) (β : Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
-        LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
+        -- TODO: the lifetime comparison should be between the borrow initial lifetime α_0 and the loan lifetime
+        -- TODO: no need for `BC.Compat v'.toBC τ_b`: this should be implied by
+        -- `SharedSubtypeVT Γ Ω v' τ_b` (you will prove the relevant theorem if needs be)
+        LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l Pv'.toBC τ_b (.deref α) v' π' ∧
         SharedSubtypeVT Γ Ω v' τ_b ∧ BC.Compat v'.toBC τ_b
 
 theorem Env.virtualBottomForgettable_of_bindingsWt
