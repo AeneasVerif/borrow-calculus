@@ -1,18 +1,11 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping.TransportForgettableBackward
+import BorrowCheck.LLBCA.Proofs.Subtyping.SubtypeTrans
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.BC.Proofs.Reorganization
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
-
-theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
-    latestFuture τ_f τs ∈ τ_f :: τs := by
-  induction τs generalizing τ_f with
-  | nil => simp [latestFuture]
-  | cons τ τs ih =>
-      simp only [latestFuture]
-      exact List.mem_cons_of_mem τ_f (ih τ)
 
 theorem subtypeSequence.append_one {Γ : LftCtx} {τ_f τ' : BC.Value}
     {τs : List BC.Value}
@@ -221,17 +214,6 @@ theorem Subtype.antiLoanSet {Γ : LftCtx} {Λ Λ' : Finset LoanId}
   case refine_33 => intros; trivial
   case refine_34 => intros; trivial
   case refine_35 => intros; trivial
-
-/-- Generalized transitivity of LLBCα value subtyping. -/
-theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId}
-    {v v' v'' : Value}
-    (h₀₁ : Subtype Γ Λ v v')
-    (h₁₂ : Subtype Γ Λ' v' v'')
-    (hloans : v.loanSet ⊆ Λ)
-    (hΛ : Λ ⊆ Λ')
-    (hloans' : v'.loanSet ⊆ Λ') :
-    Subtype Γ Λ v v'' := by
-  sorry
 
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
     live current lifetimes because they contain no value that

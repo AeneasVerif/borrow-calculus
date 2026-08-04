@@ -1,5 +1,10 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.Subtyping.ToBC
 import BorrowCheck.LLBCA.Proofs.Subtyping.TransportForgettableBackward
-import BorrowCheck.LLBCA.Proofs.Subtyping.TransportBackward
-import BorrowCheck.LLBCA.Proofs.Subtyping.Sanity
+import BorrowCheck.LLBCA.Proofs.Subtyping.SubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Subtyping.TransportSubtypeBackward
+import BorrowCheck.LLBCA.Proofs.Subtyping.ToCompat
+import BorrowCheck.LLBCA.Proofs.Subtyping.SharedSubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Subtyping.HasTypeEndLifetimes
+import BorrowCheck.LLBCA.Proofs.Subtyping.SharedSubtypeEndLifetimes
 import BorrowCheck.LLBCA.Proofs.Subtyping.SharedViewPreservation
