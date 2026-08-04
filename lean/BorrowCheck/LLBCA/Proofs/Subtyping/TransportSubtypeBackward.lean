@@ -217,7 +217,25 @@ theorem Subtype.antiLoanSet {Γ : LftCtx} {Λ Λ' : Finset LoanId}
 
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
     live current lifetimes because they contain no value that
-    `Subtype-MutableLoan-Dead-Left` could expose. -/
+    `Subtype-MutableLoan-Dead-Left` could expose (we may eliminate
+    virtual mutable loans or fake mutable loans through subtyping, but real
+    mutable loans can only be eliminated by reorganizing the context).
+
+    This is a key lemma to prove the case `Subtype-VirtualMutableLoan-Right`
+    of the theorem that states that there is a forward simulation when
+    applying `Reorg-Subtype` (the proof of `transportSubtypeBackward` itself
+    actually also has to do something similar in the case `Subtype-VirtualMutableLoan-Right`),
+    and when proving the cases `ReorgEnd-VirtualMutLoan` and `ReorgEnd-MutableBorrow-Kill` of
+    the forward simulation about `ReorgEnd`.
+
+    For the `ReorgEnd` theorems in particular, the key difficulty is to prove that
+    the shared views over the mutable loan are preserved: the idea is to prove that
+    there exists a sequence of subtypes (by means of this theorem) that satisfies the
+    stored future views, then use the fact that shared views are preserved by subtyping
+    (see the shared view preservation theorem). As we need the precondition `v.MutLoansLive Γ`,
+    the proof of simulation about reorganization must end the inner mutable loans before
+    ending the outer mutable borrows.
+-/
 theorem transportSubtypeBackward
     {Γ : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
