@@ -759,7 +759,7 @@ no rule looks up a matching loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $#jshared_type($Gamma$, $v$, $tau'$)$,
+      $#jshared_type($Gamma."kill"(alpha^?)$, $v$, $tau'$)$,
       $#jshared_type($Gamma$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
