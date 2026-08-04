@@ -114,7 +114,9 @@ $
   &::= (Gamma without {alpha}) union {#ldead($alpha$)}.
 $
 The set-valued form $Gamma."kill"(Alpha)$ kills every lifetime in $Alpha$ and
-removes constraints mentioning one of them.
+retains the lifetime constraints during the operational ending phase.
+Constraints mentioning $Alpha$ are removed only when constructing the final
+context $Gamma'$.
 
 *Definition (valid optional lifetime).*
 
@@ -158,9 +160,14 @@ $
       and (Gamma tack.r tau_p)
       and #pall_valid_v($Gamma$, $v_c$) \
   #pall_valid_v($Gamma$,
-      $#avdmb($tau_p$, $v_c$)$)
-    &::= (Gamma tack.r tau_p)
-      and #pall_valid_v($Gamma$, $v_c$) \
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?$)
+      and (Gamma tack.r tau_p) and (Gamma tack.r tau_c) \
+  #pall_valid_v($Gamma$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?$)
+      and (Gamma tack.r tau_p) and (Gamma tack.r tau_c)
+      and #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$,
       $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
     &::= (Gamma tack.r alpha_0)
@@ -180,8 +187,12 @@ $
       and #pvalid_lft($Gamma$, $alpha^?$)
       and (Gamma tack.r tau_0) and (Gamma tack.r tau) \
   #pall_valid_v($Gamma$,
-      $#avdsb($tau$)$)
-    &::= (Gamma tack.r tau) \
+      $#avdsb($alpha^?$, $tau$, $#pnone$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?$) and (Gamma tack.r tau) \
+  #pall_valid_v($Gamma$,
+      $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)
+    &::= #pvalid_lft($Gamma$, $alpha^?$)
+      and (Gamma tack.r tau) and #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$, $#avbox($v$)$)
     &::= #pall_valid_v($Gamma$, $v$) \
   #pall_valid_v($Gamma$, $#avcons($(#ov($v_f$))$)$)
@@ -226,10 +237,16 @@ $
         #jtobc($v_c$, $tau_c$) and #jcompat($tau_c$, $tau_p$))
       and #pwell_formed($Gamma$, $v_c$) \
   #pwell_formed($Gamma$,
-      $#avdmb($tau_p$, $v_c$)$)
-    &::= (exists tau_c,
-        #jtobc($v_c$, $tau_c$) and #jcompat($tau_c$, $tau_p$))
-      and #pwell_formed($Gamma$, $v_c$) \
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)
+    &::= #jcompat($tau_p$, $tau_c$)
+      and (Gamma tack.r #ldead($alpha^?$)) \
+  #pwell_formed($Gamma$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)
+    &::= #jcompat($tau_p$, $tau_c$)
+      and (Gamma tack.r #ldead($alpha^?$))
+      and (v ~ #tmutb($alpha^?$, $tau_p$, $tau_c$))
+      and #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
+      and #pwell_formed($Gamma$, $v$) \
   #pwell_formed($Gamma$,
       $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
     &::= #pwell_formed($Gamma$, $v$)
@@ -246,7 +263,14 @@ $
     &::= (Gamma tack.r alpha^? <= alpha_0)
       and (Gamma tack.r tau_0 <=^& tau) \
   #pwell_formed($Gamma$,
-      $#avdsb($tau$)$) &::= top \
+      $#avdsb($alpha^?$, $tau$, $#pnone$)$)
+    &::= Gamma tack.r #ldead($alpha^?$) \
+  #pwell_formed($Gamma$,
+      $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)
+    &::= (Gamma tack.r #ldead($alpha^?$))
+      and (v ~ #tshrb($alpha^?$, $tau$))
+      and #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
+      and #pwell_formed($Gamma$, $v$) \
   #pwell_formed($Gamma$, $#avbox($v$)$)
     &::= #pwell_formed($Gamma$, $v$) \
   #pwell_formed($Gamma$, $#avcons($(#ov($v_f$))$)$)
@@ -342,23 +366,29 @@ $
   &quad and #pshared_type($Gamma$, $v'$, $tau_0$).
 $
 
-*Definition (remembered forgettability of exposed ended mutable borrows).* A
-BC mutable borrow with empty lifetime may occur after ending. If it is not
-behind a shared loan, the corresponding #llbca value retains evidence that it
-was legal to end: it is forgettable in the current (already-killed) context,
-by `Forgettable-MutableBorrow`.
+*Definition (remembered forgettability of exposed ended mutable borrows).*
+Operational borrow ending creates either an MB with empty current lifetime
+(when its fixed lifetime survives) or a payload-free DMB with empty lifetime
+(when the fixed lifetime dies). The ending invariant retains evidence that
+every such wrapper was legal to end, including occurrences below shared
+loans. A DMB created by subtype transport has a hidden payload instead; its
+well-formedness stores the payload's forgettability directly.
 
 $
   #pexposed_dead_mutb($Gamma$, $Omega$)
-  &::= forall pi v_b tau_p tau_c,
-    #jread($Omega$, $pi$, $v_b$)
-    and #jtobc($v_b$, $#tmutb($emptyset$, $tau_p$, $tau_c$)$)
-    and not (exists #pstrict_prefix($pi'$, $pi$),
-      exists alpha^? tau,
-      #jread($Omega."toBC"$, $pi'$,
-        $#tshrl($alpha^?$, $tau$)$)) \\
-  &quad arrow.r.double
-    #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v_b$).
+  &::= \\
+  &quad (forall pi ell alpha_0 tau_p v_c,
+    #jread($Omega$, $pi$,
+      $#avmb($ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$)$)
+    arrow.r.double
+    #jforgetv($Gamma$, $emptyset$, $#kw("false")$,
+      $#avmb($ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$)$)) \\
+  &quad and (forall pi alpha^? tau_p tau_c,
+    #jread($Omega$, $pi$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)
+    arrow.r.double
+    #jforgetv($Gamma$, $emptyset$, $#kw("false")$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)).
 $
 
 *Definition (mutable-borrow dependency).* We retain the existing acyclicity
@@ -498,10 +528,11 @@ change the environment.
 The `Reorg-EndLifetimes` case is proved by constructing an auxiliary
 $#jreorgend($Gamma_d$, $Alpha$, $Omega_l$, $Omega'_l$)$ derivation, where
 $Gamma_d = (Gamma without Alpha) union #ldeadset($Alpha$)$. The induction
-measure is the total number of #llbca mutable/shared borrows, concrete
-mutable/shared loans, virtual mutable loans for which either value-level
-lifetime field ($alpha_0$ or $alpha$) is in $Alpha$, and fake mutable loans
-whose lifetime is in $Alpha$.
+measure is the total number of value-level lifetime fields belonging to
+$Alpha$. It recurses through hidden values and counts the current/fixed
+lifetimes carried by loans and borrows, including retained DMB/DSB lifetimes.
+The measure-guided construction selects rules at nonempty pending fields, so
+each chosen step clears or removes at least one counted occurrence.
 
 Ordinary `EnvWf` cannot be the intermediate induction invariant: after
 $Gamma_d$ marks $Alpha$ dead, the environment temporarily still contains
@@ -515,6 +546,8 @@ The invariant contains:
   shared-view facts, VML linking and future typing,
   virtual-bottom ending forgettability, and ending-aware anonymous
   droppability;
+- ending-aware remembered forgettability for every readable payload-free DMB,
+  including nested occurrences;
 - uniqueness, matching paths, and the acyclic mutable-borrow dependency
   invariant;
 - every value lifetime is either live in $Gamma_d$ or belongs to $Alpha$ and
@@ -553,8 +586,10 @@ $#phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)$ clause supplies the
 future witness, and its subtype-sequence clause supplies every stored future
 snapshot in $Gamma$. The ending rules retain the corresponding shared
 observations explicitly.
-`ReorgEnd-MutBorrow-KeepLoan` supplies the ending-aware future witness for the
-newly created VML.
+The new ending rules do not use a VML as the top-level replacement for an ML;
+when a matching ML or an existing VML is removed, `subtypeSeq` constructs the
+final hidden value stored in an FML. Ordinary subtyping steps inside that
+hidden value remain unrestricted.
 
 The relaxed invariant carries ending-aware forgettability and
 coordinated ended endpoints for the mutable-loan/borrow and VML contracts.
@@ -618,6 +653,12 @@ $
     #kw("EndingForgettable") (Gamma, Alpha, emptyset, v).
 $
 
+The ending loop also retains the corresponding ending-aware certificate for
+every readable payload-free DMB. `ReorgEnd-MutableBorrow-Kill` initializes
+this field from `all_endable`; ordinary ending steps preserve it, and the
+terminal structural pass converts it into
+`ExposedDeadMutBorrowForgettable` in the final context.
+
 Ordinary BC forgettability is not stable under out-of-order lifetime ending:
 ending a lifetime that occurs only in a nested mutable-borrow promise may
 replace that promise by bottom and invalidate an enclosing contravariant
@@ -652,12 +693,10 @@ certificate is constructed for a selected mutable-ending step; it is not
 stored recursively at every mutable borrow in the global invariant.
 
 This certificate does not imply exact `ToBC v_r τ_f`, nor does it need to.
-`mwe-keep-loan-ending-hastype-not-vmltyped.lean` exhibits a literal with all
-the current ending premises at a bottom future but no value ending to an
-exact representative of that future. The persistent value well-formedness contract is therefore
+The persistent value well-formedness contract is therefore
 $#phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)$ together with
-$#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$, and
-`ReorgEnd-MutBorrow-KeepLoan` preserves its ending-aware counterpart.
+$#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$. The ending rules consume
+these stored views through `subtypeSeq`.
 
 Canonical `Forgettable-MutableBorrow` already carries exactly the certificate
 this step needs: for $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$, the
@@ -677,12 +716,10 @@ monotone and stable under lifetime ending; their BC-type premises use
 ordinary `Subtype` and `Forgettable` throughout, with no separate pure-BC
 relation.
 
-When a mutable borrow is selected for ending, its future-type certificate,
-`all_endable`'s forgettability evidence, and the matching `relatedMutb`
-contract construct the retargeted value and future witness. The corresponding
-shared-view obligation transports any existing observation to that value. The
-stronger premise rules out the former counterexample based on a non-forgettable
-nested mutable borrow.
+When a mutable borrow whose fixed lifetime is dead is selected for ending,
+the matching ML contract and its stored future sequence construct the final
+hidden value placed in the replacement FML. The borrow itself becomes an
+exact DMB with lifetime $emptyset$.
 
 The ordinary contravariant promise premise of `Subtype-MutableBorrow`,
 $tau'_p <= tau_p$, is essential to this completeness argument. For a
@@ -698,9 +735,9 @@ The current invariant uses canonical anonymous and virtual-bottom
 forgettability, and ending initialization converts those certificates to
 `EndingForgettable` witnesses.
 
-The mutable ending rules consume canonical LLBC^$alpha$ `Subtype` for the
-current-value retarget. $#kw("Restorable")$ states the future contract, while
-the returned value's shared observation is carried separately.
+The mutable ending rules consume canonical LLBC^$alpha$ `subtypeSeq` directly.
+It records the value-subtyping chain and exact `ToBc` image at every stored
+future snapshot.
 
 Before ending starts, the ordinary invariant retains canonical virtual-bottom
 and anonymous forgettability because the BC subtype prepass still constructs
@@ -732,53 +769,37 @@ lifetimes in $Alpha$, and the structural phase establishes the exact BC
 target.
 
 The individual rules deliberately impose no outer-before-inner ordering.
-`ReorgEnd-SharedBorrow` may end a shared borrow inside another borrow or its
-own shared loan, and `ReorgEnd-SharedLoan` may unwrap a shared loan before its
-borrows are removed. Such steps may temporarily break the ordinary matching
-clauses, which is why the relaxed invariant distinguishes scheduled
-$Alpha$-components from surviving components. BC `all_endable` requires a
-scheduled mutable borrow's current type to be below its promised type after
-killing the complete group $Alpha$.
-
-When a borrow is ended, its newly created bottom annotation may be any type
-compatible with the borrow's current BC type. Existing bottom annotations
-remain opaque. This flexibility is necessary for exact simulation: ending an
-inner mutable borrow may update the current value of a scheduled outer
-mutable borrow before that outer borrow is ended, while preserving its layout.
-The same BC-chosen annotation therefore remains available after the update.
-The ordinary `Op-Move` rule uses the same principle: the type written into the
-vacated bottom need only be compatible with the moved value's BC type.
+Ending may temporarily break ordinary matching clauses, which is why the
+relaxed invariant distinguishes scheduled $Alpha$-components from surviving
+components. Active borrows are preserved exactly: a surviving fixed lifetime
+produces an empty-current-lifetime MB/SB, while a dead fixed lifetime produces
+an exact DMB/DSB. Shared loans likewise remain as `SL ℓ ∅ v`.
 
 The existence of a next step is then argued as follows.
 
+- A DMB or DSB retaining a nonempty lifetime in $Alpha$ uses
+  `ReorgEnd-DeadMutableBorrow` or `ReorgEnd-DeadSharedBorrow`, respectively,
+  replacing that lifetime by $emptyset$ and strictly decreasing the measure.
 - Any shared loan whose lifetime is dead satisfies
-  `ReorgEnd-SharedLoan`.
-- A mutable borrow whose current loan lifetime is dead uses
-  `ReorgEnd-MutBorrow-KillLoan`, replacing the linked ML by
-  $#avfml($emptyset$, $v'$)$. If the current loan survives, it uses
-  `ReorgEnd-MutBorrow-KeepLoan`, replacing the concrete loan by a VML.
-  Retarget completeness supplies the returned value satisfying the explicit
-  value-subtyping and ending-aware future-typing premises. The corresponding
-  old shared observation is carried separately; this step needs no separate
-  forgettability premise beyond the one already supplied by canonical
-  `Forgettable-MutableBorrow`.
-- A VML whose current lifetime is dead becomes
-  $#avfml($emptyset$, $v'$)$ through
-  `ReorgEnd-VirtualMutLoan`. The rule retains its explicit value-subtyping
-  premise.
-- A pre-existing VML whose fixed lifetime is dead but whose current lifetime
-  survives uses `ReorgEnd-VirtualMutLoan-RetargetFixed`.
+  `ReorgEnd-SharedLoan`, replacing its lifetime by $emptyset$.
+- A mutable borrow with a live fixed lifetime uses
+  `ReorgEnd-MutableBorrow-Keep`, replacing its current lifetime by
+  $emptyset$.
+- A mutable borrow with a dead fixed lifetime uses
+  `ReorgEnd-MutableBorrow-Kill`. The borrow becomes an exact DMB; `subtypeSeq`
+  follows the matching ML's stored future views and replaces that ML by an
+  FML whose lifetime is retained exactly when it is live.
+- A VML with a dead fixed lifetime uses `ReorgEnd-VirtualMutLoan`.
+  `subtypeSeq` follows its stored future views and produces an FML, retaining
+  the current lifetime exactly when it is live.
 - An FML with a nonempty lifetime in $Alpha$ uses
   `ReorgEnd-FakeMutableLoan`, replacing that lifetime by $emptyset$ and
   strictly decreasing the measure. An $#avfml($emptyset$, $v$)$ already
   contributes no pending lifetime and needs no such step.
-
-- A scheduled shared borrow is either removed with
-  `ReorgEnd-SharedBorrow`, or retained inside a virtual bottom with
-  `ReorgEnd-SharedBorrow-Keep`. In the latter case the simulation chooses a
-  live $alpha'$ with $alpha' <= alpha$, where $alpha$ is the matching
-  shared-loan lifetime, and proves separately that this choice preserves the
-  complete stored projection path.
+- A shared borrow with a live fixed lifetime uses
+  `ReorgEnd-SharedBorrow-Keep`, replacing its current lifetime by
+  $emptyset$; with a dead fixed lifetime it uses
+  `ReorgEnd-SharedBorrow-Kill` and becomes an exact DSB.
 
 This is an existence proof for a chosen auxiliary sequence; it does not claim
 that every possible `ReorgEnd` sequence preserves the relaxed invariant. In
@@ -798,10 +819,9 @@ of mutable borrow $k$. Before ending mutable borrow $ell$ there is an edge
 $k arrow.l.tail ell$.
 If the returned value contains a mutable component $ell'$, there was also an
 edge $ell arrow.l.tail ell'$. Moving that value to the mutable-loan position
-$ell$
-therefore creates only the shortcut $k arrow.l.tail ell'$, which was already
-present in the transitive closure. The node $ell$ itself is then removed or
-turned into an identifier-free VML. Thus no new mutable cycle is introduced.
+$ell$ therefore creates only the shortcut $k arrow.l.tail ell'$, which was
+already present in the transitive closure. The node $ell$ itself is then
+replaced by an identifier-free FML. Thus no new mutable cycle is introduced.
 Acyclicity also excludes direct and mutual loan/borrow containment such as:
 
 $
@@ -829,53 +849,24 @@ components below it are therefore detected, and the same shortcut argument
 applies.
 
 At every ending step, the invariant retains
-$#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$. A newly ended borrow
-chooses the annotation occurring in $Omega'_r$; compatibility and layout
-preservation show that the ending judgement remains derivable after inner
-values evolve.
+$#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$. The Keep rules change
+only current lifetimes to $emptyset$. The Kill rules produce DMB/DSB values
+whose `ToBc` images are the corresponding empty-lifetime BC borrows. ML and
+VML removal follows the complete stored future sequence and produces an FML
+whose exact hidden value is the final `subtypeSeq` witness.
 
 Once $#pnolft($Alpha$, $Omega'_l$)$ holds, the terminal value-level ending
-judgement cleans the embedded BC-type fields. Its pointwise environment lift
-constructs $Omega''_l$ satisfying
+judgement cleans embedded BC-type fields other than intentionally opaque
+bottom annotations, and recursively processes hidden DMB/DSB, FML, and
+virtual-bottom values while retaining already-cleared wrapper lifetimes. Its
+pointwise environment lift constructs $Omega''_l$ satisfying
 $#jend($Alpha$, $Omega'_l$, $Omega''_l$)$ and
-$Omega''_l."toBC" = Omega'_r$. VML hidden values need no independent exact
-endpoint alignment because their future contract is `HasType` under the
-killed fixed lifetime rather than `ToBC`.
+$Omega''_l."toBC" = Omega'_r$.
 
 The ending invariant deliberately retains ending-aware, rather than ordinary,
-anonymous and virtual-bottom droppability. `EndingForgettable` does not imply
-ordinary `Forgettable` in general, as exhibited by
-`mwe-partial-anon-not-droppable.lean`.
-
-The kill-loan and VML rules retain an intermediate future type:
-
-$
-  #jtobc($v'$, $tau''_f$)
-  quad #jend($Alpha$, $tau''_f$, $tau'_f$)
-  quad #jend($Alpha$, $#platest($tau_f$, $tau_s$)$, $tau'_f$).
-$
-
-Thus the returned value and the old future contract need not be equal before
-the terminal type pass; they only have to end at the same target. The
-redesigned subtyping and VML future-typing invariant supply the
-corresponding operational premises.
-
-The five-field keep-loan case requires two dedicated lemmas:
-
-1. `is_endable_lft_group` and the source lifetime chain determine whether the
-   fixed lifetime survives; if it does not, the relaxed invariant permits
-   observations scheduled for $Alpha$ to remain temporarily while the fixed
-   field is retargeted to the surviving current lifetime;
-2. the source mutable-loan contracts, the retarget witness, and
-   `retarget_fixed_lft` establish the target VML's lifetime, regular,
-   future-snapshot, and ending-aware inner-typing clauses in the target context.
-   Facts needed in a further killed context follow by BC subtyping and typing
-   monotonicity.
-
-In particular, `relatedMutb` supplies the promise-to-base relation
-$tau_p <= tau_f$, while value well-formedness supplies the source subtype
-sequence. These facts are weakened to the target or further killed contexts
-when required.
+anonymous and hidden-value droppability during the operational phase. The
+terminal structural pass restores the ordinary invariant in the final
+context.
 
 Reserved loans and borrows occur in the paper grammar but are outside the
 BC-convertible subset covered by the current Lean mechanization. Their
@@ -883,13 +874,9 @@ recursive `no_lifetime_for` and lifetime-ending clauses are included for
 completeness;
 the simulation theorem never encounters them.
 
-For the VML ending rule, the source relation
-$alpha_0 <= alpha$ and group endability imply that killing the current
-lifetime also schedules the fixed lifetime and every associated shared
-observation. Its explicit subtype witness and intermediate future type are
-chosen from the ending-aware VML invariant. No separate shared-view premise
-is needed in the individual step: the full matching invariant is restored
-only after all scheduled components have disappeared.
+For the VML ending rule, `subtypeSeq` follows the base future and every stored
+snapshot. The resulting FML retains $alpha$ when it is live and uses
+$emptyset$ otherwise.
 
 == Exact simulation
 
