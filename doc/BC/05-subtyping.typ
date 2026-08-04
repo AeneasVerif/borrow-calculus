@@ -277,6 +277,7 @@ p1 = &**p0;
       name: [Subtype-MutableBorrow-Dead-Right],
       $Gamma tack.r #ldead($alpha^?$)
         quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
+        quad #jcompat($tau_p$, $tau_c$)
         quad #jcompat($tau_0$,
           $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
       $Gamma tack.r tau_0 <=
