@@ -60,7 +60,8 @@ end(x);
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
-      $jcompat(tau_2, tau'_2)$,
+      $jcompat(tau_1, tau'_1)
+        quad jcompat(tau_2, tau'_2)$,
       $jcompat(#tmutb($alpha^?$, $tau_1$, $tau_2$), #tmutb($beta^?$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
@@ -109,5 +110,3 @@ end(x);
   ),
   caption: [Compatibility rules],
 )
-
-#remark[Rule Compat-MutableBorrow only constrains the current type. This is on purpose.]
