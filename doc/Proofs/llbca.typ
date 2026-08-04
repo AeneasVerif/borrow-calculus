@@ -1935,7 +1935,8 @@ $emptyset$.
       $#jread($Omega$, $pi_b$,
           $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
         quad #jread($Omega$, $pi_l$,
-          $#avml($ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)$,
+          $#avml($ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)
+        quad #kw("disjoint") (pi_b, pi_l)$,
       $Gamma tack.r #ldead($alpha_0$)
         quad ((Gamma tack.r alpha_l) and alpha'_l = alpha_l
           or (Gamma tack.r #ldead($alpha_l$))

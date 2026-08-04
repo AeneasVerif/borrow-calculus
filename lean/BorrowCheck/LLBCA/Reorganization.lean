@@ -166,6 +166,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       {v_c v_f : Value} {Ω₁ : Env},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+      BC.Path.Disjoint π_b π_l →
       LftDead Γ (some α₀) →
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
