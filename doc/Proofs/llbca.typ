@@ -673,19 +673,19 @@ no rule looks up a matching loan.
       name: [SharedSubtype-MutableLoan],
       $Gamma tack.r alpha_0 <= beta^?
         quad tau_"&" in tau_f :: tau_s
-        quad Gamma tack.r tau_"&" ssubtype tau'$,
+        quad Gamma tack.r #tmutl($beta^?$, $tau_"&"$) ssubtype tau'$,
       $#jshared_type($Gamma$,
         $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
-        $#tmutl($beta^?$, $tau'$)$)$,
+        $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan],
       $Gamma tack.r alpha_0 <= beta^?
         quad tau_"&" in tau_f :: tau_s
-        quad Gamma tack.r tau_"&" ssubtype tau'$,
+        quad Gamma tack.r #tmutl($beta^?$, $tau_"&"$) ssubtype tau'$,
       $#jshared_type($Gamma$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
-        $#tmutl($beta^?$, $tau'$)$)$,
+        $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-FakeMutableLoan],
@@ -694,15 +694,6 @@ no rule looks up a matching loan.
       $#jshared_type($Gamma$,
         $#avfml($alpha^?$, $v$)$,
         $#tmutl($beta^?$, $tau'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [SharedSubtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha_0$)
-        quad tau_"&" in tau_f :: tau_s
-        quad Gamma tack.r tau_"&" ssubtype tau'$,
-      $#jshared_type($Gamma$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
-        $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-VirtualMutableLoan-Skip],
