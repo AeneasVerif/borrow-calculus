@@ -171,8 +171,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
       ToBC v_c τ_c →
       EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
-      subtypeSeq (Subtype Γ Ω.loanSet) Γ Ω.loanSet
-        v_f v_c (τ_f :: τs) →
+      subtypedValSequence Γ Ω.loanSet v_c (τ_f :: τs) v_f →
       EnvWrite Ω₁ π_l (.fakeMutLoan α'_l v_f) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | virtualMutLoan : ∀ {π : BC.Path} {α₀ α : Lifetime}
@@ -182,8 +181,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ (some α₀) →
       ((LftLive Γ α ∧ α' = some α) ∨
         (LftDead Γ (some α) ∧ α' = none)) →
-      subtypeSeq (Subtype Γ Ω.loanSet) Γ Ω.loanSet
-        v_f v (τ_f :: τs) →
+      subtypedValSequence Γ Ω.loanSet v (τ_f :: τs) v_f →
       EnvWrite Ω π (.fakeMutLoan α' v_f) Ω' →
       DirectReorgEnd Γ Alpha Ω Ω'
   | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime} {v : Value},

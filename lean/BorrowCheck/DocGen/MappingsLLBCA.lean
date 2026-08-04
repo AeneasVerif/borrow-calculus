@@ -61,7 +61,7 @@ attribute [typst "jalllive"]   Value.AllValidLifetimes
 attribute [typst "jalllive"]   Env.AllValidLifetimes
 attribute [typst "phas_type"]  HasType
 attribute [typst "psubtype_sequence"] subtypeSequence
-attribute [typst "psubtype_seq"] subtypeSeq
+attribute [typst "psubtyped_val_sequence"] subtypedValSequence
 
 /-! ### Helper functions appearing in premises -/
 attribute [typst "elookup"]     Env.lookup

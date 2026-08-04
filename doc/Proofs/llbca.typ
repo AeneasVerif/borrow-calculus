@@ -40,7 +40,7 @@
 #let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
 #let pending_has_type(gamma, a, v, tau) = $#kw("EndingHasType") (#gamma, #a, #v, #tau)$
 #let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
-#let psubtype_seq(le, gamma, lambda, vf, v, taus) = $#kw("subtypeSeq") (#le, #gamma, #lambda, #vf, #v, #taus)$
+#let psubtyped_val_sequence(gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#gamma, #lambda, #v, #taus, #vf)$
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 #let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
 
@@ -897,19 +897,19 @@ when the shared component of an #llbca value evolves (for instance, a mutable lo
 The value relation is parameterized by a lifetime context and a set of loan
 identifiers that we use to express the freshness of the loan identifiers we introduce.
 
-The auxiliary sequence relation is parameterized by the value relation used
-between successive snapshots. It records steps whose targets convert to the
-corresponding BC future views:
+The value relation and the auxiliary sequence relation are mutually
+inductively defined. The sequence relation records subtyping steps whose
+targets convert to the corresponding BC future views:
 $
-  #psubtype_seq($#kw("le")$, $Gamma$, $Lambda$, $v_f$, $v$, $[]$)
+  #psubtyped_val_sequence($Gamma$, $Lambda$, $v$, $[]$, $v_f$)
     &::= v = v_f \
-  #psubtype_seq(
-    $#kw("le")$, $Gamma$, $Lambda$, $v_f$, $v$, $tau :: tau_s$)
+  #psubtyped_val_sequence(
+    $Gamma$, $Lambda$, $v$, $tau :: tau_s$, $v_f$)
     &::= exists v',
-      #kw("le") (v, v')
+      #jsubv($Gamma$, $Lambda$, $v$, $v'$)
       and #jtobc($v'$, $tau$)
-      and #psubtype_seq(
-        $#kw("le")$, $Gamma$, $Lambda$, $v_f$, $v'$, $tau_s$).
+      and #psubtyped_val_sequence(
+        $Gamma$, $Lambda$, $v'$, $tau_s$, $v_f$).
 $
 
 #[
@@ -991,9 +991,8 @@ $
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$)
-        quad #psubtype_seq(
-          $lambda v_0 v_1. #jsubv($Gamma$, $Lambda$, $v_0$, $v_1$)$,
-          $Gamma$, $Lambda$, $v'$, $v$, $tau_f :: tau_s$)$,
+        quad #psubtyped_val_sequence(
+          $Gamma$, $Lambda$, $v$, $tau_f :: tau_s$, $v'$)$,
       $#jsubv($Gamma$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $v'$)$,
@@ -1854,7 +1853,7 @@ borrows for $Alpha$. Its rules do not impose a global order; an existence proof
 may choose any sequence that reaches an environment satisfying
 $#pnolft($Alpha$, $Omega'$)$.
 
-When a mutable loan or VML is removed, `subtypeSeq` constructs the final
+When a mutable loan or VML is removed, `subtypedValSequence` constructs the final
 hidden value by following every stored future snapshot. A surviving current
 loan lifetime is retained by the resulting FML; a dead one is replaced by
 $emptyset$.
@@ -1945,11 +1944,9 @@ $emptyset$.
         quad #jwrite($Omega$, $pi_b$,
           $#avdmb($emptyset$, $tau_p$, $tau_c$, $#pnone$)$,
           $Omega'$)$,
-      $#psubtype_seq(
-        $lambda v_0 v_1. #jsubv(
-          $Gamma$, $#loansOf($Omega$)$, $v_0$, $v_1$)$,
-        $Gamma$, $#loansOf($Omega$)$, $v_f$, $v_c$,
-        $tau_f :: tau_s$)$,
+      $#psubtyped_val_sequence(
+        $Gamma$, $#loansOf($Omega$)$, $v_c$,
+        $tau_f :: tau_s$, $v_f$)$,
       $#jwrite($Omega'$, $pi_l$,
         $#avfml($alpha'_l$, $v_f$)$, $Omega''$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega''$)$,
@@ -1961,11 +1958,9 @@ $emptyset$.
         quad Gamma tack.r #ldead($alpha_0$)$,
       $((Gamma tack.r alpha) and alpha' = alpha
           or (Gamma tack.r #ldead($alpha$)) and alpha' = emptyset)$,
-      $#psubtype_seq(
-        $lambda v_0 v_1. #jsubv(
-          $Gamma$, $#loansOf($Omega$)$, $v_0$, $v_1$)$,
-        $Gamma$, $#loansOf($Omega$)$, $v_f$, $v$,
-        $tau_f :: tau_s$)$,
+      $#psubtyped_val_sequence(
+        $Gamma$, $#loansOf($Omega$)$, $v$,
+        $tau_f :: tau_s$, $v_f$)$,
       $#jwrite($Omega$, $pi_l$,
         $#avfml($alpha'$, $v_f$)$, $Omega'$)$,
       $#jreorgend($Gamma$, $Alpha$, $Omega$, $Omega'$)$,
@@ -2007,5 +2002,5 @@ fn counterexample() {
 ]
 
 `ReorgEnd-MutableBorrow-Kill` and `ReorgEnd-VirtualMutLoan` consume the stored
-future snapshots with `subtypeSeq`. Their resulting FML retains the current
+future snapshots with `subtypedValSequence`. Their resulting FML retains the current
 loan lifetime when it is live and uses $emptyset$ otherwise.

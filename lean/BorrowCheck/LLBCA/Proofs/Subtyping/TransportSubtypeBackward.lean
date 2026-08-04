@@ -248,7 +248,7 @@ theorem transportSubtypeBackward
         v.MutLoansLive Γ →
         subtypeSequence Γ τ τs →
         v.transportWork + bcListWork τs + τs.length < n →
-        ∃ v', subtypeSeq (Subtype Γ Λ₀) Γ Λ₀ v' v τs ∧
+        ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
           ToBC v' (latestFuture τ τs) ∧
           v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
           v'.transportWork ≤ v.transportWork + bcListWork τs) := by

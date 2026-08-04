@@ -1463,7 +1463,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha$) quad #psubtype_seq($(#javsubtype($Gamma$, $Λ$))$, $Gamma$, $Λ$, $v'$, $v_("inner")$, $tau_(f) :: tau_("seq")$)$,
+      $#jlftdead($Gamma$, $alpha$) quad #psubtyped_val_sequence($Gamma$, $Λ$, $v_("inner")$, $tau_(f) :: tau_("seq")$, $v'$)$,
       $#javsubtype($Gamma$, $Λ$, $(#avvml($alpha_(0)$, $alpha$, $v_("inner")$, $tau_(f)$, $tau_("seq")$))$, $v'$)$,
     ) $,
     $ #nrule(

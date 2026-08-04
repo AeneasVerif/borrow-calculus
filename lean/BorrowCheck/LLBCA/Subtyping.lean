@@ -73,14 +73,6 @@ def subtypeSequence (Γ : LftCtx) : BC.Value → List BC.Value → Prop
   | _, [] => True
   | τ, τ' :: τ_seq => BC.Subtype Γ τ τ' ∧ subtypeSequence Γ τ' τ_seq
 
-/-- Successive value-relation steps whose targets realize the stored BC future views. -/
-def subtypeSeq (le : Value → Value → Prop) (Γ : LftCtx) (Λ : Finset LoanId)
-    (v_f v : Value) : List BC.Value → Prop
-  | [] => v = v_f
-  | τ :: τ_seq =>
-      ∃ v', le v v' ∧ ToBC v' τ ∧
-        subtypeSeq le Γ Λ v_f v' τ_seq
-
 /-- Shared subtyping from an LLBC^α value to a BC type, `Γ ⊢ v ≤ˢ τ`. This judgement is
     fully environment-free: mutable borrows, shared borrows, and their dead counterparts use
     only their own stored initial lifetime/type views, so no rule looks up a matching loan. -/
@@ -589,30 +581,41 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
 
 end
 
+/-- Successive subtyping steps whose targets realize the stored BC future
+    views, ending at `v_f`. -/
+def subtypedValSequence (Γ : LftCtx) (Λ : Finset LoanId)
+    (v : Value) : List BC.Value → Value → Prop
+  | [], v_f => v = v_f
+  | τ :: τ_seq, v_f =>
+      ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ ∧
+        subtypedValSequence Γ Λ v' τ_seq v_f
+
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
     ordinary BC subtyping. -/
 def HasType (Γ : LftCtx) (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ', ToBC v τ' ∧ BC.Subtype Γ τ' τ
 
-theorem subtypeSeq.exists_chain {le : Value → Value → Prop}
-    {Γ : LftCtx} {Λ : Finset LoanId} {v_f v : Value}
+theorem subtypedValSequence.exists_chain
+    {Γ : LftCtx} {Λ : Finset LoanId} {v v_f : Value}
     {τ_seq : List BC.Value}
-    (h : subtypeSeq le Γ Λ v_f v τ_seq) :
+    (h : subtypedValSequence Γ Λ v τ_seq v_f) :
     ∃ vl : List Value,
       vl.length = τ_seq.length + 1 ∧
       vl[0]? = some v ∧
       vl[τ_seq.length]? = some v_f ∧
       (∀ i, i < τ_seq.length →
-        le (vl[i]?.getD default) (vl[i + 1]?.getD default)) ∧
+        Subtype Γ Λ
+          (vl[i]?.getD default)
+          (vl[i + 1]?.getD default)) ∧
       (∀ i, i < τ_seq.length →
         ToBC (vl[i + 1]?.getD default) (τ_seq[i]?.getD default)) := by
   induction τ_seq generalizing v with
   | nil =>
-      simp [subtypeSeq] at h
+      simp [subtypedValSequence] at h
       subst v_f
       exact ⟨[v], by simp⟩
   | cons τ τ_seq ih =>
-      simp only [subtypeSeq] at h
+      simp only [subtypedValSequence] at h
       obtain ⟨v', hle, hto, hrest⟩ := h
       obtain ⟨vl, hlen, hfirst, hlast, hles, htos⟩ := ih hrest
       refine ⟨v :: vl, ?_, ?_, ?_, ?_, ?_⟩
@@ -638,10 +641,10 @@ theorem Subtype.virtualMutLoanDeadLeftRule {Γ : LftCtx}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
     (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_seq)
     (hdead : LftDead Γ (some α))
-    (hseq : subtypeSeq (Subtype Γ Λ) Γ Λ v' v_inner (τ_f :: τ_seq)) :
+    (hseq : subtypedValSequence Γ Λ v_inner (τ_f :: τ_seq) v') :
     Subtype Γ Λ v v' := by
   obtain ⟨vl, hlen, hfirst, hlast, hsub, hto⟩ :=
-    subtypeSeq.exists_chain hseq
+    subtypedValSequence.exists_chain hseq
   exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst hlast hsub hto
 
 end BorrowCheck.LLBCA

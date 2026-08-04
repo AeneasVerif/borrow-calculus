@@ -46,7 +46,7 @@
 #let avml(l, a0, a, t_f, ts) = $#kw("ML") thin #l thin #a0 thin #a thin #t_f thin #ts$
 #let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
 #let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
-#let psubtype_seq(le, gamma, lambda, vf, v, taus) = $#kw("subtypeSeq") (#le, #gamma, #lambda, #vf, #v, #taus)$
+#let psubtyped_val_sequence(gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#gamma, #lambda, #v, #taus, #vf)$
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 #let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$

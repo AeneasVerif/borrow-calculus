@@ -587,7 +587,7 @@ future witness, and its subtype-sequence clause supplies every stored future
 snapshot in $Gamma$. The ending rules retain the corresponding shared
 observations explicitly.
 The new ending rules do not use a VML as the top-level replacement for an ML;
-when a matching ML or an existing VML is removed, `subtypeSeq` constructs the
+when a matching ML or an existing VML is removed, `subtypedValSequence` constructs the
 final hidden value stored in an FML. Ordinary subtyping steps inside that
 hidden value remain unrestricted.
 
@@ -696,7 +696,7 @@ This certificate does not imply exact `ToBC v_r τ_f`, nor does it need to.
 The persistent value well-formedness contract is therefore
 $#phas_type($Gamma."kill"(alpha_0)$, $v$, $tau_f$)$ together with
 $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$. The ending rules consume
-these stored views through `subtypeSeq`.
+these stored views through `subtypedValSequence`.
 
 Canonical `Forgettable-MutableBorrow` already carries exactly the certificate
 this step needs: for $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$, the
@@ -735,7 +735,7 @@ The current invariant uses canonical anonymous and virtual-bottom
 forgettability, and ending initialization converts those certificates to
 `EndingForgettable` witnesses.
 
-The mutable ending rules consume canonical LLBC^$alpha$ `subtypeSeq` directly.
+The mutable ending rules consume canonical LLBC^$alpha$ `subtypedValSequence` directly.
 It records the value-subtyping chain and exact `ToBc` image at every stored
 future snapshot.
 
@@ -786,11 +786,11 @@ The existence of a next step is then argued as follows.
   `ReorgEnd-MutableBorrow-Keep`, replacing its current lifetime by
   $emptyset$.
 - A mutable borrow with a dead fixed lifetime uses
-  `ReorgEnd-MutableBorrow-Kill`. The borrow becomes an exact DMB; `subtypeSeq`
+  `ReorgEnd-MutableBorrow-Kill`. The borrow becomes an exact DMB; `subtypedValSequence`
   follows the matching ML's stored future views and replaces that ML by an
   FML whose lifetime is retained exactly when it is live.
 - A VML with a dead fixed lifetime uses `ReorgEnd-VirtualMutLoan`.
-  `subtypeSeq` follows its stored future views and produces an FML, retaining
+  `subtypedValSequence` follows its stored future views and produces an FML, retaining
   the current lifetime exactly when it is live.
 - An FML with a nonempty lifetime in $Alpha$ uses
   `ReorgEnd-FakeMutableLoan`, replacing that lifetime by $emptyset$ and
@@ -853,7 +853,7 @@ $#jend($Alpha$, $Omega_"step"."toBC"$, $Omega'_r$)$. The Keep rules change
 only current lifetimes to $emptyset$. The Kill rules produce DMB/DSB values
 whose `ToBc` images are the corresponding empty-lifetime BC borrows. ML and
 VML removal follows the complete stored future sequence and produces an FML
-whose exact hidden value is the final `subtypeSeq` witness.
+whose exact hidden value is the final `subtypedValSequence` witness.
 
 Once $#pnolft($Alpha$, $Omega'_l$)$ holds, the terminal value-level ending
 judgement cleans embedded BC-type fields other than intentionally opaque
@@ -874,7 +874,7 @@ recursive `no_lifetime_for` and lifetime-ending clauses are included for
 completeness;
 the simulation theorem never encounters them.
 
-For the VML ending rule, `subtypeSeq` follows the base future and every stored
+For the VML ending rule, `subtypedValSequence` follows the base future and every stored
 snapshot. The resulting FML retains $alpha$ when it is live and uses
 $emptyset$ otherwise.
 
