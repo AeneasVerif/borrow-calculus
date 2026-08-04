@@ -1,5 +1,7 @@
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.LLBCA.Path
+import BorrowCheck.LLBCA.Typing
+import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
@@ -17,8 +19,13 @@ def Value.WellFormed (Γ : LftCtx) : Value → Prop
       BC.LftLe Γ α (some α₀) ∧
       CompatType v τ_p ∧
       v.WellFormed Γ
-  | .deadMutBorrow τ_p v =>
-      CompatType v τ_p ∧
+  | .deadMutBorrow α τ_p τ_c none =>
+      BC.Compat τ_p τ_c ∧ BC.LftDead Γ α
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      BC.Compat τ_p τ_c ∧
+      BC.LftDead Γ α ∧
+      CompatType v (.mutBorrow α τ_p τ_c) ∧
+      Forgettable Γ none false v ∧
       v.WellFormed Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed Γ ∧
@@ -30,7 +37,12 @@ def Value.WellFormed (Γ : LftCtx) : Value → Prop
   | .shrLoan _ _ v => v.WellFormed Γ
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype Γ τ₀ τ
-  | .deadShrBorrow _ => True
+  | .deadShrBorrow α _ none => BC.LftDead Γ α
+  | .deadShrBorrow α τ (some v) =>
+      BC.LftDead Γ α ∧
+      CompatType v (.shrBorrow α τ) ∧
+      Forgettable Γ none false v ∧
+      v.WellFormed Γ
   | .box v => v.WellFormed Γ
   | .bot none _ => True
   | .bot (some v) τ =>
@@ -52,6 +64,12 @@ theorem Value.WellFormed.read {Γ : LftCtx} {v r : Value}
   | derefMutBorrow hv _ _ ih =>
       subst hv
       exact ih hwf.2.2
+  | deadMutBorrow hv _ _ ih =>
+      subst hv
+      exact ih hwf.2.2.2.2
+  | deadShrBorrow hv _ _ ih =>
+      subst hv
+      exact ih hwf.2.2.2
   | virtualMutLoan hv _ _ ih =>
       subst hv
       exact ih hwf.1
@@ -114,6 +132,8 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
   case botBotEmpty => intros; trivial
   case botBotSameValue => intros; trivial
   case botBotValue => intros; trivial
+  case mutBorrowDeadRight => intros; trivial
+  case shrBorrowDeadRight => intros; trivial
   case virtualMutLoanRight => intros; trivial
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
@@ -130,9 +150,8 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
       (by assumption)
   case deadMutBorrow =>
     intros
-    exact .deadMutBorrow (by assumption) (by assumption)
-      ((by assumption : BC.Subtype _ _ _).mono hΓΔ)
-      (by assumption)
+    exact .deadMutBorrow (by assumption)
+      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΔ)
   case mutLoan =>
     intros
     exact .mutLoan (by assumption)
@@ -165,6 +184,54 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
     intros
     exact .bot (by assumption)
 
+/-- The tracked optional lifetime does not affect forgettability. -/
+theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
+    {inside : Bool} {v : Value}
+    (h : Forgettable Γ β inside v) :
+    Forgettable Γ α inside v := by
+  have key : ∀ n, ∀ {α β : Option Lifetime} {inside : Bool}
+      {v : Value}, Forgettable Γ β inside v → sizeOf v < n →
+      Forgettable Γ α inside v := by
+    intro n
+    induction n with
+    | zero =>
+        intro α β inside v h hsize
+        omega
+    | succ n ih =>
+        intro α β inside v h hsize
+        cases h with
+        | lit hv => exact .lit hv
+        | pair hv hleft hright =>
+            subst hv
+            exact .pair rfl
+              (ih hleft (by simp_all; omega))
+              (ih hright (by simp_all; omega))
+        | mutBorrow hv hto hsub hinner =>
+            exact .mutBorrow hv hto hsub hinner
+        | deadMutBorrow hv hforget =>
+            exact .deadMutBorrow hv hforget.retrack
+        | mutLoan hv hforget =>
+            exact .mutLoan hv hforget.retrack
+        | virtualMutLoan hv hforget hinner =>
+            subst hv
+            exact .virtualMutLoan rfl hforget.retrack
+              (ih hinner (by simp_all; omega))
+        | fakeMutLoan hv hallow hinner =>
+            subst hv
+            exact .fakeMutLoan rfl hallow
+              (ih hinner (by simp_all; omega))
+        | shrLoan hv hallow hinner =>
+            subst hv
+            exact .shrLoan rfl hallow
+              (ih hinner (by simp_all; omega))
+        | shrBorrow hv => exact .shrBorrow hv
+        | deadShrBorrow hv => exact .deadShrBorrow hv
+        | box hv hinner =>
+            subst hv
+            exact .box rfl (ih hinner (by simp_all; omega))
+        | bot hv => exact .bot hv
+  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
+
 /-- Value well-formedness is preserved by lifetime-context weakening. -/
 theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (hwf : v.WellFormed Γ) :
@@ -179,8 +246,12 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
   | .mutBorrow _ _ _ _ v =>
       ⟨hΓΔ.lftLe hwf.1, hwf.2.1,
         Value.WellFormed.mono (v := v) hΓΔ hwf.2.2⟩
-  | .deadMutBorrow _ v =>
-      ⟨hwf.1, Value.WellFormed.mono (v := v) hΓΔ hwf.2⟩
+  | .deadMutBorrow _ _ _ none =>
+      ⟨hwf.1, hΓΔ.lftDead hwf.2⟩
+  | .deadMutBorrow _ _ _ (some v) =>
+      ⟨hwf.1, hΓΔ.lftDead hwf.2.1, hwf.2.2.1,
+        hwf.2.2.2.1.mono hΓΔ,
+        Value.WellFormed.mono (v := v) hΓΔ hwf.2.2.2.2⟩
   | .virtualMutLoan _ _ v _ _ =>
       ⟨Value.WellFormed.mono (v := v) hΓΔ hwf.1,
         hΓΔ.lftLe hwf.2.1,
@@ -193,7 +264,10 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
       Value.WellFormed.mono (v := v) hΓΔ hwf
   | .shrBorrow _ _ _ _ _ _ =>
       ⟨hΓΔ.lftLe hwf.1, hwf.2.mono hΓΔ⟩
-  | .deadShrBorrow _ => trivial
+  | .deadShrBorrow _ _ none => hΓΔ.lftDead hwf
+  | .deadShrBorrow _ _ (some v) =>
+      ⟨hΓΔ.lftDead hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΔ,
+        Value.WellFormed.mono (v := v) hΓΔ hwf.2.2.2⟩
   | .box v =>
       Value.WellFormed.mono (v := v) hΓΔ hwf
   | .bot none _ => trivial
@@ -251,12 +325,18 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
       exact .pair hv hτ (ih₁ hΓΔ) (ih₂ hΓΔ)
   | mutBorrow hv hτ hα hcompat _ ih =>
       exact .mutBorrow hv hτ (hΓΔ.lftLe hα) hcompat (ih hΓΔ)
-  | deadMutBorrow hv hτ hcompat _ ih =>
-      exact .deadMutBorrow hv hτ hcompat (ih hΓΔ)
+  | deadMutBorrow hv hτ hα hpromise hcurrent =>
+      exact .deadMutBorrow hv hτ (hΓΔ.lftLe hα)
+        hpromise (hcurrent.mono hΓΔ)
+  | deadMutBorrowSkip hv _ ih =>
+      exact .deadMutBorrowSkip hv (ih hΓΔ)
   | shrBorrow hv hτ hα hshared =>
       exact .shrBorrow hv hτ (hΓΔ.lftLe hα) (hshared.mono hΓΔ)
-  | deadShrBorrow hv hτ hcompat =>
-      exact .deadShrBorrow hv hτ hcompat
+  | deadShrBorrow hv hτ hα hshared =>
+      exact .deadShrBorrow hv hτ (hΓΔ.lftLe hα)
+        (hshared.mono hΓΔ)
+  | deadShrBorrowSkip hv _ ih =>
+      exact .deadShrBorrowSkip hv (ih hΓΔ)
   | mutLoan hv hτ hα hmem hshared =>
       exact .mutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
   | virtualMutLoan hv hτ hα hmem hshared =>
@@ -279,9 +359,175 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΓΔ)
   | shrLoanDeadRight hτ hdead _ ih =>
       exact .shrLoanDeadRight hτ (hΓΔ.lftDead hdead) (ih hΓΔ)
-  | mutBorrowDeadRight hτ hcompat =>
-      exact .mutBorrowDeadRight hτ hcompat
-  | shrBorrowDeadRight hτ hcompat =>
-      exact .shrBorrowDeadRight hτ hcompat
+  | mutBorrowDeadRight hτ hdead hcompat =>
+      exact .mutBorrowDeadRight hτ (hΓΔ.lftDead hdead) hcompat
+  | shrBorrowDeadRight hτ hdead hcompat =>
+      exact .shrBorrowDeadRight hτ (hΓΔ.lftDead hdead) hcompat
+
+/-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
+theorem Value.MutLoansLive.subtype {Γ : LftCtx}
+    (hΓ : LftCtxWellFormed Γ) {Λ : Finset LoanId} {v v' : Value}
+    (h : v.MutLoansLive Γ) (hsub : Subtype Γ Λ v v') :
+    v'.MutLoansLive Γ := by
+  revert h
+  apply Subtype.rec (t := hsub)
+    (motive_1 := fun _ v v' _ =>
+      v.MutLoansLive Γ → v'.MutLoansLive Γ)
+    (motive_2 := fun _ _ _ _ => True)
+  case refl =>
+    intro Λ v v' hv h
+    subst v'
+    exact h
+  case mutBorrow =>
+    intro Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
+      hv hv' hα hpromise hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case deadMutBorrow =>
+    intro Λ v v' α β τ_p τ'_p τ_c τ'_c v_inner
+      hv hv' hα hpromise hcurrent h
+    subst v
+    subst v'
+    cases v_inner with
+    | none => trivial
+    | some v_inner => exact h
+  case shrBorrow =>
+    intros
+    subst_vars
+    trivial
+  case deadShrBorrow =>
+    intro Λ v v' α β τ τ' v_inner hv hv' hα hshared h
+    subst v
+    subst v'
+    cases v_inner with
+    | none => trivial
+    | some v_inner => exact h
+  case mutLoan =>
+    intro Λ v v' ℓ α₀ α β τ_f τs τs'
+      hv hv' hα hprefix hseq h
+    subst v
+    subst v'
+    exact hΓ.2 α β h hα
+  case virtualMutLoan =>
+    intro Λ v v' v_inner v'_inner α₀ α β τ_f τ_v
+      τs τs' hv hv' hα hprefix hinner hseq hto hbase
+      hforget ih _ h
+    subst v
+    subst v'
+    change v_inner.MutLoansLive Γ at h
+    exact ih h
+  case fakeMutLoan =>
+    intro Λ v v' v_inner v'_inner α β
+      hv hv' hα hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case virtualMutLoanDeadLeft =>
+    intro Λ v v' v_inner α₀ α τ_f τs vl hv hdead hlen
+      hfirst hlast hsubs htos ih h
+    subst v
+    change v_inner.MutLoansLive Γ at h
+    have hmll : ∀ i, i ≤ (τ_f :: τs).length →
+        (vl[i]?.getD default).MutLoansLive Γ := by
+      intro i hi
+      induction i with
+      | zero =>
+          simpa [hfirst] using h
+      | succ i ihIndex =>
+          exact ih i (Nat.lt_of_succ_le hi)
+            (ihIndex (Nat.le_of_succ_le hi))
+    have hlastMll :=
+      hmll (τ_f :: τs).length (Nat.le_refl _)
+    have hlastEq :
+        vl[(τ_f :: τs).length]?.getD default = v' := by
+      rw [hlast]
+      rfl
+    rw [hlastEq] at hlastMll
+    exact hlastMll
+  case fakeMutLoanDeadLeft =>
+    intro Λ v v' v_inner α hv hdead hinner ih h
+    subst v
+    exact ih h
+  case shrLoan =>
+    intro Λ v v' v_inner v'_inner ℓ α β
+      hv hv' hα hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case shrLoanDeadLeft =>
+    intro Λ v v' v_inner ℓ α hv hdead hinner ih h
+    subst v
+    exact ih h
+  case box =>
+    intro Λ v v' v_inner v'_inner hv hv' hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case pair =>
+    intro Λ v v' v₁ v₂ v'₁ v'₂ hv hv' hleft hright
+      ihleft ihright h
+    subst v
+    subst v'
+    exact ⟨ihleft h.1, ihright h.2⟩
+  case bot =>
+    intro Λ v v' v_inner v'_inner τ hv hv' hinner
+      hforget hcompat ih _ h
+    subst v
+    subst v'
+    exact ih h
+  case botBotEmpty =>
+    intros
+    subst_vars
+    trivial
+  case botBotSameValue =>
+    intro Λ v v' v_inner τ τ' τ_v hv hv'
+      hcompat hto hinner h
+    subst v
+    subst v'
+    exact h
+  case botBotValue =>
+    intro Λ v v' v_inner w_inner τ τ' hv hv' hcompat
+      hinner hforget hinnerCompat ih _ h
+    subst v
+    subst v'
+    exact ih h
+  case mutBorrowDeadRight =>
+    intros
+    subst_vars
+    assumption
+  case shrBorrowDeadRight =>
+    intros
+    subst_vars
+    assumption
+  case virtualMutLoanRight =>
+    intro Λ v v' v_inner v'_inner α τ_f τ_v τs
+      hv hv' hlive hinner hforget hto hbase hseq ih _ h
+    subst v
+    subst v'
+    exact ih h
+  case fakeMutLoanRight =>
+    intro Λ v v' v_inner v'_inner α hv hv' hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case shrLoanRight =>
+    intro Λ v v' v_inner v'_inner ℓ α hv hv' hfresh
+      hinner ih h
+    subst v
+    subst v'
+    exact ih h
+  case lit => intros; trivial
+  case pair => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case box => intros; trivial
+  case bot => intros; trivial
 
 end BorrowCheck.LLBCA

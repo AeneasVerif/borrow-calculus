@@ -97,6 +97,14 @@ inductive Copy : LftCtx → Value → Value → Prop where
       {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
       Copy Γ v_inner v' → Copy Γ v v'
+  | deadMutBorrowSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
+      {α : Option Lifetime} {τ_p τ_c : BC.Value},
+      v = .deadMutBorrow α τ_p τ_c (some v_inner) →
+      Copy Γ v_inner v' → Copy Γ v v'
+  | deadShrBorrowSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
+      {α : Option Lifetime} {τ : BC.Value},
+      v = .deadShrBorrow α τ (some v_inner) →
+      Copy Γ v_inner v' → Copy Γ v v'
   | botSkip : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {τ : BC.Value},
       v = .bot (some v_inner) τ → Copy Γ v_inner v' → Copy Γ v v'

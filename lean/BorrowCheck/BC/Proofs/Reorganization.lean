@@ -277,10 +277,10 @@ theorem Value.EndLifetimes.shape {Alpha : Finset Lifetime}
       by_cases hm : LftMem α Alpha
       · simp only [hm, if_pos] at h
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := h
-        simp only [Value.shape, ihc hc]
+        simp only [Value.shape, ihp hp, ihc hc]
       · simp only [hm] at h
         obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := h
-        simp only [Value.shape, ihc hc]
+        simp only [Value.shape, ihp hp, ihc hc]
   | shrBorrow α τ ih =>
       unfold Value.EndLifetimes at h
       by_cases hm : LftMem α Alpha
@@ -710,7 +710,7 @@ private theorem endSubtypeForget : ∀ n,
             exact .bot rfl rfl
               (ih.2 hctx hforget h₀ (by simp_all; omega))
               (Compat.ofShape (hc.toShape.trans h₀.shape.symm))
-        | mutBorrowDeadRight he₁ hdead hforget hc =>
+        | mutBorrowDeadRight he₁ hdead hforget hpc hc =>
             subst he₁
             obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
               Value.EndLifetimes.mutBorrow_inv (out := τ'₁) h₁
@@ -718,6 +718,7 @@ private theorem endSubtypeForget : ∀ n,
             exact .mutBorrowDeadRight rfl
               (hctx.lftDead hdead)
               (ih.2 hctx hforget h₀ (by simp_all; omega))
+              (hpc.endLifetimes hb_p hb_c)
               (hc.endLifetimes h₀ (hout₁ ▸ h₁))
         | shrBorrowDeadRight he₁ hdead hforget hc =>
             subst he₁
@@ -943,7 +944,7 @@ theorem Value.StrongEndLifetimes.shape
       simpa only [Value.shape] using hcompat.toShape
   | mutBorrowLive hτ hτ' _ _ _ _ ihp ihc =>
       subst_vars
-      simp only [Value.shape, ihc]
+      simp only [Value.shape, ihp, ihc]
   | shrBorrowDead hτ hτ' _ hcompat =>
       subst_vars
       simpa only [Value.shape] using hcompat.toShape
@@ -1208,13 +1209,32 @@ private theorem Value.endLifetimes_strongEnd
           Compat τ_b (Value.mutBorrow none τ_ep τ_ec) :=
         Compat.ofShape
           (hcompat.toShape.trans hend'.shape.symm)
+      have hforget' :
+          Forgettable (Γ.endLifetimes Alpha) none false
+            (.mutBorrow none τ_ep τ_ec) :=
+        (hendable.2.2 hdead).endLifetimes hwf hgroup hend'
       cases polarity
       · apply Subtype.bot rfl rfl
-        · exact (hendable.2.2 hdead).endLifetimes
-            hwf hgroup hend'
+        · exact hforget'
         · exact hcompat'
-      · exact .mutBorrowDeadRight rfl LftDead.empty
-          (.bot rfl) (Compat.bot rfl hcompat')
+      · have hsub' :
+            Subtype (Γ.endLifetimes Alpha) τ_ec τ_ep := by
+          cases hforget' with
+          | mutBorrow hv hsub _ =>
+              injection hv
+              subst_vars
+              exact hsub
+          | box hv _ => simp at hv
+          | pair hv _ _ => simp at hv
+          | lit hv => simp at hv
+          | shrBorrow hv => simp at hv
+          | mutLoan hv _ _ => simp at hv
+          | shrLoan hv _ _ => simp at hv
+          | bot hv => simp at hv
+        have hpc : Compat τ_ep τ_ec :=
+          Compat.symm hsub'.toCompat
+        exact .mutBorrowDeadRight rfl LftDead.empty
+          (.bot rfl) hpc (Compat.bot rfl hcompat')
   | mutBorrowLive hτ hτs hnone hmem hstrongp hstrongc ihp ihc =>
       rename_i τ_p τ_c τ'_p τ'_c α
       subst hτ

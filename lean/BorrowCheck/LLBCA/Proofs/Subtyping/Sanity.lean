@@ -1,5 +1,8 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.Subtyping.TransportForgettableBackward
+import BorrowCheck.LLBCA.Proofs.Subtyping.TransportBackward
 import BorrowCheck.LLBCA.Proofs.Lifetime
+import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
 
@@ -15,14 +18,6 @@ attribute [local aesop safe]
   Forgettable.deadMutBorrow Forgettable.mutLoan
   Forgettable.virtualMutLoan Forgettable.shrLoan Forgettable.shrBorrow
   Forgettable.fakeMutLoan Forgettable.deadShrBorrow Forgettable.box Forgettable.bot
-
-theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
-    latestFuture τ_f τs ∈ τ_f :: τs := by
-  induction τs generalizing τ_f with
-  | nil => simp [latestFuture]
-  | cons τ τs ih =>
-      simp only [latestFuture]
-      exact List.mem_cons_of_mem τ_f (ih τ)
 
 /-- A well-formed value admits its deterministic BC conversion as a shared view. -/
 theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
@@ -40,9 +35,9 @@ theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
   | .mutBorrow ℓ α₀ α τ_p v =>
       .mutBorrow rfl rfl hwf.1 BC.Compat.refl
         (Value.WellFormed.shared_toBC hwf.2.2)
-  | .deadMutBorrow τ_p v =>
-      .deadMutBorrow rfl rfl BC.Compat.refl
-        (Value.WellFormed.shared_toBC hwf.2)
+  | .deadMutBorrow α τ_p τ_c v_inner =>
+      .deadMutBorrow rfl rfl (BC.LftLe.refl rfl)
+        BC.Compat.refl (BC.SharedSubtype.refl rfl)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan rfl rfl hwf.2.1 (latestFuture_mem τ_f τs)
         (BC.SharedSubtype.refl rfl)
@@ -54,8 +49,9 @@ theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
         (Value.WellFormed.shared_toBC hwf)
   | .shrBorrow ℓ P α₀ τ₀ α τ =>
       .shrBorrow rfl rfl hwf.1 hwf.2
-  | .deadShrBorrow τ =>
-      .deadShrBorrow rfl rfl BC.Compat.refl
+  | .deadShrBorrow α τ v_inner =>
+      .deadShrBorrow rfl rfl (BC.LftLe.refl rfl)
+        (BC.SharedSubtype.refl rfl)
   | .box v =>
       .box rfl rfl (Value.WellFormed.shared_toBC hwf)
   | .bot v τ =>
@@ -63,7 +59,7 @@ theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
 termination_by sizeOf v
 decreasing_by
   repeat' (simp only [Value.pair.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
-    Value.deadMutBorrow.sizeOf_spec, Value.fakeMutLoan.sizeOf_spec,
+    Value.fakeMutLoan.sizeOf_spec,
     Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec]; omega)
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
@@ -92,72 +88,6 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
     (h' : BC.SharedSubtype Γ τ τ') :
     SharedSubtypeVT Γ v τ' := by
   sorry
-
-/-- Generalized transitivity of LLBCα value subtyping. -/
-theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId}
-    {v v' v'' : Value}
-    (h₀₁ : Subtype Γ Λ v v')
-    (h₁₂ : Subtype Γ Λ' v' v'')
-    (hloans : v.loanSet ⊆ Λ)
-    (hΛ : Λ ⊆ Λ')
-    (hloans' : v'.loanSet ⊆ Λ') :
-    Subtype Γ Λ v v'' := by
-  sorry
-
-set_option maxHeartbeats 10000000 in
-set_option maxRecDepth 10000 in
-private theorem transportSubtypeBackward
-    {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
-    (hto : ToBC v τ) (hwf : v.WellFormed Γ)
-    (hsub : BC.Subtype Γ τ τ')
-    (hlive : BC.Value.AllLive Γ τ') -- TODO: do we need hlive?
-    :
-    ∃ v', Subtype Γ v.loanSet v v' ∧ ToBC v' τ' := by
-  sorry
-
-private theorem transportForgettableBackward
-    {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-    {v : Value} {τ : BC.Value}
-    (hto : ToBC v τ)
-    (hforget : BC.Forgettable Γ α inside τ) :
-    Forgettable Γ α inside v := by
-  sorry
-/-
-  have key : ∀ n,
-      (∀ {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
-        {τ τ' : BC.Value},
-        LftCtxWellFormed Γ →
-        v.loanSet ⊆ Λ →
-        ToBC v τ → v.WellFormed Γ → BC.Subtype Γ τ τ' →
-        BC.Value.AllLive Γ τ' →
-        sizeOf τ + sizeOf τ' < n →
-        ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ') ∧
-      (∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-        {v : Value} {τ : BC.Value},
-        ToBC v τ → BC.Forgettable Γ α inside τ →
-        sizeOf τ < n → Forgettable Γ α inside v) := by
-    intro n
-    induction n with
-    | zero =>
-        constructor <;> intro <;> omega
-    | succ n ih =>
-        constructor
-        · intro Γ Λ v τ τ' hΓ hΛ hto hinv hsub hlive hsize
-          cases hsub <;>
-            simp_all [BC.Literal.Val.toType] <;>
-            try { exact ⟨v, .refl rfl, hto⟩ } <;>
-            cases hto <;> simp_all [BC.Literal.Val.toType] <;> aesop
-        · intro Γ α inside v τ hto hforget hsize
-          cases hforget <;> cases hto <;>
-            simp_all [BC.Literal.Val.toType] <;> aesop
-  constructor
-  · intro Γ v τ τ' hΓ hto hinv hsub hlive
-    exact (key (sizeOf τ + sizeOf τ' + 1)).1
-      hΓ Finset.Subset.rfl hto hinv hsub hlive (by omega)
-  · intro Γ α inside v τ hto hforget
-    exact (key (sizeOf τ + 1)).2 hto hforget (by omega)
--/
 
 /-- BC forgettability of an LLBCα value's type implies LLBCα forgettability. -/
 theorem HasType.forgettable {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
@@ -264,11 +194,18 @@ theorem EqSharedSubtype.endLifetimes {Γ : LftCtx}
       exact .bot rfl rfl
         (hinner.mono (BC.Ctx.Le.killSet_self Γ Alpha))
 
+/-- Transporting BC subtyping back to LLBCα requires concrete mutable loans
+    in the source to have live current lifetimes. Without this premise,
+    BC `Subtype-MutableLoan-Dead-Left` can erase an `ML`, while an LLBCα
+    concrete `ML` stores no value and therefore has no corresponding
+    value-level dead-left rule. VML, FML, and shared-loan dead-left cases have
+    explicit LLBCα rules and need no analogous liveness restriction. -/
 theorem subtypingTransportToBC {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hto : ToBC v τ) (hinv : v.WellFormed Γ)
-    (hsub : BC.Subtype Γ τ τ') (hlive : BC.Value.AllLive Γ τ') :
+    (hml : v.MutLoansLive Γ)
+    (hsub : BC.Subtype Γ τ τ') :
     ∃ v', Subtype Γ v.loanSet v v' ∧ ToBC v' τ' :=
-  transportSubtypeBackward hΓ hto hinv hsub hlive
+  transportSubtypeBackward hΓ Finset.Subset.rfl hml hinv hto hsub
 
 end BorrowCheck.LLBCA

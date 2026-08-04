@@ -18,11 +18,12 @@ inductive Compat : Value → Value → Prop where
       Compat τ₁ τ'₁ →
       Compat τ₂ τ'₂ →
       Compat v₀ v₁
-  /-- Compat-MutableBorrow: checks current types (NOT promise types) -/
+  /-- Compat-MutableBorrow -/
   | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Option Lifetime}
       {τ₁ τ'₁ τ₂ τ'₂ : Value},
       v₀ = .mutBorrow α τ₁ τ₂ →
       v₁ = .mutBorrow β τ'₁ τ'₂ →
+      Compat τ₁ τ'₁ →
       Compat τ₂ τ'₂ →
       Compat v₀ v₁
   /-- Compat-SharedBorrow -/

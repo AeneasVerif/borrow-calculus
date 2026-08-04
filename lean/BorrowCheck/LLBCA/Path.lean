@@ -37,6 +37,18 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read v_c Pi v' →
       Read v projs v'
+  | deadMutBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .deadMutBorrow α τ_p τ_c (some v_inner) →
+      projs = .bot :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
+  | deadShrBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ (some v_inner) →
+      projs = .bot :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
   | virtualMutLoan : ∀ {v v' v_inner : Value} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value}
       {projs Pi : PathElems},
@@ -96,6 +108,20 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .deref :: Pi →
       out = .mutBorrow ℓ α₀ α τ_p v'_cur →
       Write v_cur Pi v_n v'_cur →
+      Write v projs v_n out
+  | deadMutBorrow : ∀ {v v_n out v_inner out' : Value}
+      {α : Option Lifetime} {τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .deadMutBorrow α τ_p τ_c (some v_inner) →
+      projs = .bot :: Pi →
+      out = .deadMutBorrow α τ_p τ_c (some out') →
+      Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  | deadShrBorrow : ∀ {v v_n out v_inner out' : Value}
+      {α : Option Lifetime} {τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ (some v_inner) →
+      projs = .bot :: Pi →
+      out = .deadShrBorrow α τ (some out') →
+      Write v_inner Pi v_n out' →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
@@ -200,6 +226,20 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
       PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P_k k v' π'' →
       PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
+  | enterDeadMutBorrow : ∀ {π π' : Path} {v v₀ v' : Value}
+      {α : Option Lifetime} {τ_p τ_c : BC.Value}
+      {P : Projs} {k : Capa},
+      v = .deadMutBorrow α τ_p τ_c (some v₀) →
+      (k = .immut ∨ ∃ β, k = .deref β) →
+      PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  | enterDeadShrBorrow : ∀ {π π' : Path} {v v₀ v' : Value}
+      {α : Option Lifetime} {τ : BC.Value}
+      {P : Projs} {k : Capa},
+      v = .deadShrBorrow α τ (some v₀) →
+      (k = .immut ∨ ∃ β, k = .deref β) →
+      PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Enter-SharedLoan: for any non-`mut` capability, a shared loan is transparent
       (record a `loan` path element and recurse). -/
   | enterSharedLoan : ∀ {π π' : Path} {v v₀ v' : Value} {ℓ : LoanId}
@@ -272,6 +312,10 @@ theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΔ.lftLe hle⟩
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv hallow ih
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv hallow ih
   | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow ih
@@ -311,6 +355,10 @@ private theorem PlaceEval.deref_mono_aux
         subst e
         exact .derefShrBorrow hv hread hPk hactive
           (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
   | enterVirtualMutLoan hv hallow _ ih =>
@@ -343,6 +391,10 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
   | derefShrBorrow hv hread hPk hactive hallow _ ih =>
       exact .derefShrBorrow hv hread hPk hactive (Or.inl rfl) (ih hk)
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv (Or.inl rfl) (ih hk)
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv (Or.inl rfl) (ih hk)
   | enterSharedLoan hv hne _ ih =>
       exact .enterSharedLoan hv (by decide) (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>

@@ -22,8 +22,11 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ α₀ α τ_p v_cur =>
       BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
       BCValueAllLive Γ τ_p ∧ Value.AllValidLifetimes Γ v_cur
-  | .deadMutBorrow τ_p v_cur =>
-      BCValueAllLive Γ τ_p ∧ Value.AllValidLifetimes Γ v_cur
+  | .deadMutBorrow α τ_p τ_c none =>
+      BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ_p ∧ BCValueAllLive Γ τ_c
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ_p ∧
+      BCValueAllLive Γ τ_c ∧ Value.AllValidLifetimes Γ v
   | .virtualMutLoan α₀ α v τ_f τs =>
       BC.LftLiveOpt Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
       Value.AllValidLifetimes Γ v ∧
@@ -34,10 +37,33 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       BC.LftLive Γ α₀ ∧ BCValueAllLive Γ τ₀ ∧
       BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ
-  | .deadShrBorrow τ => BCValueAllLive Γ τ
+  | .deadShrBorrow α τ none => BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ
+  | .deadShrBorrow α τ (some v) =>
+      BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ ∧
+      Value.AllValidLifetimes Γ v
   | .box v => Value.AllValidLifetimes Γ v
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
+
+/-- Every concrete mutable loan nested in a value has a live current lifetime.
+    Unlike `AllValidLifetimes`, this deliberately imposes no condition on
+    borrows, virtual/fake loans, shared loans, or BC-type annotations. -/
+def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
+  | .lit _ => True
+  | .pair v₁ v₂ => v₁.MutLoansLive Γ ∧ v₂.MutLoansLive Γ
+  | .mutLoan _ _ α _ _ => BC.LftLive Γ α
+  | .mutBorrow _ _ _ _ v => v.MutLoansLive Γ
+  | .deadMutBorrow _ _ _ none => True
+  | .deadMutBorrow _ _ _ (some v) => v.MutLoansLive Γ
+  | .virtualMutLoan _ _ v _ _ => v.MutLoansLive Γ
+  | .fakeMutLoan _ v => v.MutLoansLive Γ
+  | .shrLoan _ _ v => v.MutLoansLive Γ
+  | .shrBorrow _ _ _ _ _ _ => True
+  | .deadShrBorrow _ _ none => True
+  | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
+  | .box v => v.MutLoansLive Γ
+  | .bot none _ => True
+  | .bot (some v) _ => v.MutLoansLive Γ
 
 /-- Every binding value in the environment has only valid optional lifetimes. -/
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=

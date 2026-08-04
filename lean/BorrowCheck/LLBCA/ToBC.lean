@@ -11,12 +11,12 @@ def Value.toBC : Value → BC.Value
   | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
   | .mutLoan _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
-  | .deadMutBorrow τ_p v_c => .mutBorrow none τ_p v_c.toBC
+  | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan _ α v => .shrLoan α v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
-  | .deadShrBorrow τ => .shrBorrow none τ
+  | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .box v => .box v.toBC
   | .bot _ τ => .bot τ
 
@@ -57,10 +57,9 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
   | deadMutBorrow : ∀ {v : Value} {τ : BC.Value}
-      {τ_p : BC.Value} {v_c : Value} {τ_c : BC.Value},
-      v = .deadMutBorrow τ_p v_c →
-      ToBC v_c τ_c →
-      τ = .mutBorrow none τ_p τ_c →
+      {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_inner : Option Value},
+      v = .deadMutBorrow α τ_p τ_c v_inner →
+      τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
   | virtualMutLoan : ∀ {v : Value} {τ : BC.Value}
       {α₀ α : Lifetime}
@@ -89,9 +88,9 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .shrBorrow α τ_b →
       ToBC v τ
   | deadShrBorrow : ∀ {v : Value} {τ : BC.Value}
-      {τ_b : BC.Value},
-      v = .deadShrBorrow τ_b →
-      τ = .shrBorrow none τ_b →
+      {α : Option Lifetime} {τ_b : BC.Value} {v_inner : Option Value},
+      v = .deadShrBorrow α τ_b v_inner →
+      τ = .shrBorrow α τ_b →
       ToBC v τ
   | box : ∀ {v : Value} {τ : BC.Value} {v_inner : Value} {τ_inner : BC.Value},
       v = .box v_inner →
@@ -110,13 +109,13 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
   | pair v₁ v₂ => exact ToBC.pair rfl rfl (ToBC.total v₁) (ToBC.total v₂)
   | mutLoan ℓ α_s α τ_s τ_f => exact ToBC.mutLoan rfl rfl
   | mutBorrow ℓ α₀ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
-  | deadMutBorrow τ_p v_c =>
-      exact ToBC.deadMutBorrow rfl (ToBC.total v_c) rfl
+  | deadMutBorrow α τ_p τ_c v_inner =>
+      exact ToBC.deadMutBorrow rfl rfl
   | virtualMutLoan α_s α v τ_s τ_f => exact ToBC.virtualMutLoan rfl rfl
   | fakeMutLoan α v => exact ToBC.fakeMutLoan rfl (ToBC.total v) rfl
   | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl
   | shrBorrow ℓ P α₀ τ₀ α τ => exact ToBC.shrBorrow rfl rfl
-  | deadShrBorrow τ => exact ToBC.deadShrBorrow rfl rfl
+  | deadShrBorrow α τ v_inner => exact ToBC.deadShrBorrow rfl rfl
   | box v => exact ToBC.box rfl (ToBC.total v) rfl
   | bot v τ => exact ToBC.bot rfl rfl
 termination_by sizeOf v
@@ -128,7 +127,7 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | pair hv hτ _ _ ih₁ ih₂ => subst hv; subst hτ; simp only [Value.toBC, ih₁, ih₂]
   | mutLoan hv hτ => subst hv; exact hτ.symm
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
-  | deadMutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | deadMutBorrow hv hτ => subst hv; exact hτ.symm
   | virtualMutLoan hv hτ => subst hv; exact hτ.symm
   | fakeMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
@@ -139,6 +138,104 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
 
 theorem toBC_iff {v : Value} {τ : BC.Value} : ToBC v τ ↔ v.toBC = τ :=
   ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total v⟩
+
+private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
+    (τs : List BC.Value) :
+    sizeOf (latestFuture τ_f τs) ≤ sizeOf τ_f + sizeOf τs := by
+  induction τs generalizing τ_f with
+  | nil => simp [latestFuture]
+  | cons τ τs ih =>
+      simp only [latestFuture, List.cons.sizeOf_spec]
+      have h := ih τ
+      omega
+
+/-- Exact BC conversion does not increase structural size. -/
+theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
+    (h : ToBC v τ) : sizeOf τ ≤ 2 * sizeOf v := by
+  induction h with
+  | lit hv hτ =>
+      subst hv
+      subst hτ
+      rename_i lv
+      cases lv with
+      | bool b =>
+          simp [Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
+            BC.Literal.Val.toType, BC.Literal.Val.ty]
+      | u32 n =>
+          simp [Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
+            BC.Literal.Val.toType, BC.Literal.Val.ty]
+          omega
+      | i32 n =>
+          simp [Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
+            BC.Literal.Val.toType, BC.Literal.Val.ty]
+          omega
+  | pair hv hτ _ _ ih₁ ih₂ =>
+      subst hv
+      subst hτ
+      simp only [Value.pair.sizeOf_spec, BC.Value.pair.sizeOf_spec]
+      omega
+  | mutLoan hv hτ =>
+      subst hv
+      subst hτ
+      rename_i ℓ α₀ α τ_f τ_seq
+      simp only [Value.mutLoan.sizeOf_spec,
+        BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+      have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | mutBorrow hv _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.mutBorrow.sizeOf_spec,
+        BC.Value.mutBorrow.sizeOf_spec]
+      omega
+  | deadMutBorrow hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.deadMutBorrow.sizeOf_spec,
+        BC.Value.mutBorrow.sizeOf_spec]
+      omega
+  | virtualMutLoan hv hτ =>
+      subst hv
+      subst hτ
+      rename_i α₀ α v_inner τ_f τ_seq
+      simp only [Value.virtualMutLoan.sizeOf_spec,
+        BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+      have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | fakeMutLoan hv _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.fakeMutLoan.sizeOf_spec,
+        BC.Value.mutLoan.sizeOf_spec]
+      omega
+  | shrLoan hv _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.shrLoan.sizeOf_spec,
+        BC.Value.shrLoan.sizeOf_spec]
+      omega
+  | shrBorrow hv hτ =>
+      subst hv
+      subst hτ
+      simp only [Value.shrBorrow.sizeOf_spec,
+        BC.Value.shrBorrow.sizeOf_spec]
+      omega
+  | deadShrBorrow hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.deadShrBorrow.sizeOf_spec,
+        BC.Value.shrBorrow.sizeOf_spec]
+      omega
+  | box hv _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.box.sizeOf_spec, BC.Value.box.sizeOf_spec]
+      omega
+  | bot hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
+      omega
 
 @[simp] theorem Env.toBC_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).toBC = Ω.toBC := by

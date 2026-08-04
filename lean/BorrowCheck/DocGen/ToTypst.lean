@@ -146,7 +146,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
   match e with
   | .fvar fid =>
     let decl ← fid.getDecl
-    return translateName decl.userName
+    let name := translateName decl.userName
+    let ty ← whnf (← inferType e)
+    if ty.isAppOf ``Option then
+      return s!"{name}^?"
+    return name
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
   | _ =>

@@ -30,7 +30,9 @@ inductive Value where
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
   /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
   | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
-  | deadMutBorrow : BC.Value → Value → Value
+  /-- Dead mutable borrow `DMB α? (τ_p | τ_c) v?`. -/
+  | deadMutBorrow :
+      Option Lifetime → BC.Value → BC.Value → Option Value → Value
   /-- Virtual mutable loan `VML α₀ α v τ_f τs`. -/
   | virtualMutLoan :
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
@@ -41,7 +43,8 @@ inductive Value where
   /-- Shared borrow `SB ℓ P α₀ τ₀ α? τ`. -/
   | shrBorrow :
       LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
-  | deadShrBorrow : BC.Value → Value
+  /-- Dead shared borrow `DSB α? τ v?`. -/
+  | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   | box : Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
@@ -53,12 +56,14 @@ def Value.loans : Value → List LoanId
   | .pair v₁ v₂ => v₁.loans ++ v₂.loans
   | .mutLoan ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
-  | .deadMutBorrow _ v_cur => v_cur.loans
+  | .deadMutBorrow _ _ _ none => []
+  | .deadMutBorrow _ _ _ (some v) => v.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
   | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
-  | .deadShrBorrow _ => []
+  | .deadShrBorrow _ _ none => []
+  | .deadShrBorrow _ _ (some v) => v.loans
   | .box v => v.loans
   | .bot none _ => []
   | .bot (some v) _ => v.loans
@@ -113,7 +118,10 @@ def Value.lifetimes : Value → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .mutBorrow _ α₀ α τ_p v =>
       {α₀} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪ v.lifetimes
-  | .deadMutBorrow τ_p v => τ_p.lifetimes ∪ v.lifetimes
+  | .deadMutBorrow α τ_p τ_c none =>
+      optionalLifetimeSet α ∪ τ_p.lifetimes ∪ τ_c.lifetimes
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      optionalLifetimeSet α ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪
         v.lifetimes ∪ τ_f.lifetimes ∪
@@ -122,7 +130,9 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
-  | .deadShrBorrow τ => τ.lifetimes
+  | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
+  | .deadShrBorrow α τ (some v) =>
+      optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes
   | .box v => v.lifetimes
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes

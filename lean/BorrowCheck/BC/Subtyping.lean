@@ -191,6 +191,7 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       v₁ = .mutBorrow α τ_p τ_c →
       LftDead Γ α →
       Forgettable Γ none false v₀ →
+      Compat τ_p τ_c →
       Compat v₀ (.mutBorrow α τ_p τ_c) →
       Subtype Γ v₀ v₁
   /-- Subtype-SharedBorrow-Dead-Right -/

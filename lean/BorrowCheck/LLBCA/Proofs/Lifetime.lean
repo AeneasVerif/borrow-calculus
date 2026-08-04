@@ -1,4 +1,4 @@
-import BorrowCheck.BC.Lifetime
+import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
 
@@ -56,5 +56,78 @@ theorem LftCtxWellFormed.not_le_none {Γ : LftCtx}
             (hwf.2 γ δ hγlive (by simpa [hγ] using hle)))
     hle
   exact hmain α rfl hlive rfl
+
+/-- A lifetime cannot be both live and dead in a well-formed context. -/
+theorem LftCtxWellFormed.not_live_of_dead {Γ : LftCtx}
+    (hwf : LftCtxWellFormed Γ) {α : BC.Lifetime}
+    (hdead : BC.LftDead Γ (some α)) :
+    ¬ BC.LftLive Γ α := by
+  intro hlive
+  exact hwf.not_le_none hlive (.deadLe hdead)
+
+/-- Killing an already-dead lifetime preserves context well-formedness. -/
+theorem LftCtxWellFormed.kill_dead {Γ : LftCtx}
+    (hwf : LftCtxWellFormed Γ) {α : BC.Lifetime}
+    (hdead : BC.LftDead Γ (some α)) :
+    LftCtxWellFormed (Γ.kill (some α)) := by
+  have hnot : ¬ BC.LftLive Γ α := hwf.not_live_of_dead hdead
+  constructor
+  · intro β hβ
+    exact ⟨hwf.1 hβ.1, hβ.2⟩
+  · intro β γ hβ hle
+    let Alive : Option BC.Lifetime → Prop
+      | none => False
+      | some δ => BC.LftLive (Γ.kill (some α)) δ
+    let PLe := fun a b (_ : BC.LftLe (Γ.kill (some α)) a b) =>
+      ∀ β, a = some β → BC.LftLive (Γ.kill (some α)) β →
+        Alive b
+    let PDead := fun a (_ : BC.LftDead (Γ.kill (some α)) a) =>
+      ∀ β, a = some β → ¬ BC.LftLive (Γ.kill (some α)) β
+    have hmain : PLe (some β) (some γ) hle := BC.LftLe.rec
+      (motive_1 := PLe) (motive_2 := PDead)
+      (fun {_ _} heq β ha hβ => by
+        subst heq
+        simpa [Alive, ha] using hβ)
+      (fun hmem δ ha hδ => by
+        injection ha with heq
+        subst heq
+        simp only [Alive]
+        have hleΓ : BC.LftLe Γ _ _ :=
+          .assum (by simpa [BC.LftCtx.kill] using hmem)
+        have hlongΓ : BC.LftLive Γ _ :=
+          hwf.2 _ _ hδ.1 hleΓ
+        exact ⟨hlongΓ, fun heq => hnot (heq ▸ hlongΓ)⟩)
+      (fun {a b c} hab hbc ihab ihbc β ha hβ => by
+        cases b with
+        | none => exact False.elim (ihab β ha hβ)
+        | some δ => exact ihbc δ rfl (ihab β ha hβ))
+      (fun {_ _} hdead ihdead β ha hβ =>
+        False.elim (ihdead β ha hβ))
+      (fun {_} hnotLive β ha => by
+        injection ha with heq
+        subst heq
+        exact hnotLive)
+      (fun β ha => by simp at ha)
+      (fun {a b} hdead hle ihdead ihle β ha hβ => by
+        cases a with
+        | none => exact ihle β ha hβ
+        | some δ =>
+            exact ihdead δ rfl (ihle β ha hβ))
+      hle
+    exact hmain β rfl hβ
+
+/-- Killing a lifetime that is already dead is reversible as a context
+    weakening. -/
+theorem BC.Ctx.Le.kill_dead_reverse {Γ : LftCtx} {α : BC.Lifetime}
+    (hdead : BC.LftDead Γ (some α)) :
+    BC.Ctx.Le (Γ.kill (some α)) Γ := by
+  constructor
+  · intro c hc
+    simpa [BC.LftCtx.kill] using hc
+  · intro β hnot
+    by_cases heq : β = α
+    · simpa [heq] using hdead
+    · exact .mem (fun hlive =>
+        hnot ⟨hlive, heq⟩)
 
 end BorrowCheck.LLBCA

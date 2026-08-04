@@ -51,10 +51,10 @@
 #let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$
 #let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
-#let avdmb(tp, vc) = $#kw("DMB") thin \(#tp | #vc\)$
+#let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
 #let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
 #let avsb(l, p, a0, t0, a, tc) = $#kw("SB") thin #l thin #p thin #a0 thin #t0 thin #a thin #tc$
-#let avdsb(t) = $#kw("DSB") thin #t$
+#let avdsb(a, t, v) = $#kw("DSB") thin #a thin #t thin #v$
 #let avbot(v, t) = $bot\(#v, #t\)$
 #let pconcat(a, b) = $#a + +#h(0.05em) #b$
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$

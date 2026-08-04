@@ -28,11 +28,11 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 5 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 2 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 4 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 1
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 3
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
 def delabValueLit : Delab := do
@@ -160,7 +160,7 @@ def projsFmt (P : Projs) : String :=
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
   | .lit _ | .bot .. | .mutLoan ..
-  | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow _ => true
+  | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow .. => true
   | .fakeMutLoan .. => true
   | _ => false
 
@@ -171,7 +171,10 @@ def Value.fmt : Value → String
   | .mutLoan l α₀ α τ_f τs => s!"ML {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp vc =>
     s!"MB {l} {α₀} {α} ({τp} | {vc.fmt})"
-  | .deadMutBorrow τp vc => s!"DMB ({τp} | {vc.fmt})"
+  | .deadMutBorrow α τp τc v =>
+      match v with
+      | none => s!"DMB {α} ({τp} | {τc}) none"
+      | some v => s!"DMB {α} ({τp} | {τc}) (some {v.fmt})"
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
@@ -180,7 +183,10 @@ def Value.fmt : Value → String
     s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"
   | .shrBorrow l p α₀ τ₀ α τ =>
     s!"SB {l} {projsFmt p} {α₀} {τ₀} {α} {τ}"
-  | .deadShrBorrow τ => s!"DSB {τ}"
+  | .deadShrBorrow α τ v =>
+      match v with
+      | none => s!"DSB {α} {τ} none"
+      | some v => s!"DSB {α} {τ} (some {v.fmt})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
