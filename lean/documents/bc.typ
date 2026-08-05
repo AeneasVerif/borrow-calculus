@@ -1401,7 +1401,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Subtype-Trans],
-      $#javsubtype($Gamma$, $Λ$, $v_(0)$, $v_(1)$) quad #javsubtype($Gamma$, $Λ$, $v_(1)$, $v_(2)$)$,
+      $#javsubtype($Gamma$, $Λ$, $v_(0)$, $v_(1)$) quad #javsubtype($Gamma$, $(#fsetunion($Λ$, $(#loansOf($v_(0)$))$))$, $v_(1)$, $v_(2)$)$,
       $#javsubtype($Gamma$, $Λ$, $v_(0)$, $v_(2)$)$,
     ) $,
     $ #nrule(
@@ -1413,7 +1413,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-MutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jsubtype($Gamma$, $tau'_(p)$, $tau_(p)$) quad #javsubtype($Gamma$, $Λ$, $v_(c)$, $v'_(c)$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jsubtype($Gamma$, $tau'_(p)$, $tau_(p)$) quad #javsubtype($Gamma$, $(#fsetinsert($ell$, $Λ$))$, $v_(c)$, $v'_(c)$)$,
       $#javsubtype($Gamma$, $Λ$, $(#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$))$, $(#avmb($ell$, $alpha_(0)$, $beta^?$, $tau'_(p)$, $v'_(c)$))$)$,
     ) $)
   #v(1.4em)
@@ -1473,12 +1473,12 @@
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'_("inner")$)$,
+      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #javsubtype($Gamma$, $(#fsetinsert($ell$, $Λ$))$, $v_("inner")$, $v'_("inner")$)$,
       $#javsubtype($Gamma$, $Λ$, $(#avsl($ell$, $alpha^?$, $v_("inner")$))$, $(#avsl($ell$, $beta^?$, $v'_("inner")$))$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
-      $#jlftdead($Gamma$, $alpha^?$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $v'$)$,
+      $#jlftdead($Gamma$, $alpha^?$) quad #javsubtype($Gamma$, $(#fsetinsert($ell$, $Λ$))$, $v_("inner")$, $v'$)$,
       $#javsubtype($Gamma$, $Λ$, $(#avsl($ell$, $alpha^?$, $v_("inner")$))$, $v'$)$,
     ) $,
     $ #nrule(
@@ -1488,7 +1488,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-Tuple],
-      $#javsubtype($Gamma$, $Λ$, $v_(1)$, $v'_(1)$) quad #javsubtype($Gamma$, $(#fsetunion($Λ$, $(#loansOf($v'_(1)$))$))$, $v_(2)$, $v'_(2)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#javsubtype($Gamma$, $(#fsetunion($Λ$, $(#loansOf($v_(2)$))$))$, $v_(1)$, $v'_(1)$)$, $#javsubtype($Gamma$, $(#fsetunion($(#fsetunion($Λ$, $(#loansOf($v_(1)$))$))$, $(#loansOf($v'_(1)$))$))$, $v_(2)$, $v'_(2)$)$),
       $#javsubtype($Gamma$, $Λ$, $(#tpair($v_(1)$, $v_(2)$))$, $(#tpair($v'_(1)$, $v'_(2)$))$)$,
     ) $,
     $ #nrule(
@@ -1528,7 +1528,7 @@
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
-      $ell in.not Λ quad #javsubtype($Gamma$, $(#fsetinsert($ell$, $Λ$))$, $v_("inner")$, $v'_("inner")$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $ell in.not Λ quad ell in.not #loansOf($v_("inner")$)$, $#javsubtype($Gamma$, $(#fsetinsert($ell$, $Λ$))$, $v_("inner")$, $v'_("inner")$)$),
       $#javsubtype($Gamma$, $Λ$, $v_("inner")$, $(#avsl($ell$, $alpha^?$, $v'_("inner")$))$)$,
     ) $,
   )

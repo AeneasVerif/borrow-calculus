@@ -509,7 +509,7 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     exact ih h
   case shrLoanRight =>
     intro Λ v v' v_inner v'_inner ℓ α hv hv' hfresh
-      hinner ih h
+      _hvalueFresh hinner ih h
     subst v
     subst v'
     exact ih h

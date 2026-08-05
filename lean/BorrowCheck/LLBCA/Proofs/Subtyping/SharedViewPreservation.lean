@@ -170,7 +170,7 @@ private theorem Value.WellFormed.subtype_of_le
     exact ih hwf
   case shrLoanRight =>
     intro Λ v v' v_inner v'_inner ℓ α hv hv' hfresh
-      hsubInner ih hwf
+      _hvalueFresh hsubInner ih hwf
     subst v
     subst v'
     exact ih hwf
@@ -1314,7 +1314,7 @@ private theorem SharedSubtypeVT.subtype_structural {Γ Δ : LftCtx}
           (ih Δ τ hsize hΓΔ hwf hshared)
       case shrLoanRight =>
         intro Λ v v' v_inner v'_inner ℓ α hv hv' hfresh
-          hsubInner ih Δ τ hsize hΓΔ hwf hshared
+          _hvalueFresh hsubInner ih Δ τ hsize hΓΔ hwf hshared
         subst v
         subst v'
         exact .shrLoanLeft rfl

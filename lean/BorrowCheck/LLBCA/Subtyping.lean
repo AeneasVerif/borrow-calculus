@@ -270,7 +270,7 @@ mutual
 /-- Explicit subtyping/retargeting between LLBC^α values, `Γ, Λ ⊢ v ≤ v'`. This judgement is
     environment-free apart from the lifetime context `Γ` and the set `Λ` of loan identifiers
     already in use; rules which introduce a shared loan require freshness with respect to
-    `Λ`. -/
+    both `Λ` and the source value. -/
 @[rules "LLBCα subtyping rules", "Subtype"]
 inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   /-- Subtype-Refl -/
@@ -281,7 +281,7 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   | transRule : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v₀ v₁ v₂ : Value},
       Subtype Γ Λ v₀ v₁ →
-      Subtype Γ Λ v₁ v₂ →
+      Subtype Γ (Λ ∪ v₀.loanSet) v₁ v₂ →
       Subtype Γ Λ v₀ v₂
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
@@ -291,7 +291,7 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v' = .mutBorrow ℓ α₀ β τ'_p v'_c →
       LftGe Γ α β →
       BC.Subtype Γ τ'_p τ_p →
-      Subtype Γ Λ v_c v'_c →
+      Subtype Γ (insert ℓ Λ) v_c v'_c →
       Subtype Γ Λ v v'
   /-- Subtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
@@ -384,14 +384,14 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v = .shrLoan ℓ α v_inner →
       v' = .shrLoan ℓ β v'_inner →
       LftLe Γ α β →
-      Subtype Γ Λ v_inner v'_inner →
+      Subtype Γ (insert ℓ Λ) v_inner v'_inner →
       Subtype Γ Λ v v'
   /-- Subtype-SharedLoan-Dead-Left -/
   | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner : Value} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan ℓ α v_inner →
       LftDead Γ α →
-      Subtype Γ Λ v_inner v' →
+      Subtype Γ (insert ℓ Λ) v_inner v' →
       Subtype Γ Λ v v'
   /-- Subtype-Box -/
   | box : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' v_inner v'_inner : Value},
@@ -403,8 +403,8 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   | pair : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' v₁ v₂ v'₁ v'₂ : Value},
       v = .pair v₁ v₂ →
       v' = .pair v'₁ v'₂ →
-      Subtype Γ Λ v₁ v'₁ →
-      Subtype Γ (Λ ∪ v'₁.loanSet) v₂ v'₂ →
+      Subtype Γ (Λ ∪ v₂.loanSet) v₁ v'₁ →
+      Subtype Γ ((Λ ∪ v₁.loanSet) ∪ v'₁.loanSet) v₂ v'₂ →
       Subtype Γ Λ v v'
   /-- Subtype-Bot -/
   | bot : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
@@ -475,6 +475,7 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v = v_inner →
       v' = .shrLoan ℓ α v'_inner →
       ℓ ∉ Λ →
+      ℓ ∉ v.loanSet →
       Subtype Γ (insert ℓ Λ) v_inner v'_inner →
       Subtype Γ Λ v v'
 
@@ -566,6 +567,147 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
 
 end
 
+/-- LLBCα subtyping is antitone in the set of reserved loan identifiers. -/
+theorem Subtype.narrowLoans
+    {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
+    (hsub : Subtype Γ Λ' v v')
+    (hΛ : Λ ⊆ Λ') :
+    Subtype Γ Λ v v' := by
+  revert Λ
+  apply Subtype.rec (t := hsub)
+    (motive_1 := fun Λ' v v' _ =>
+      ∀ Λ, Λ ⊆ Λ' → Subtype Γ Λ v v')
+    (motive_2 := fun _ _ _ _ => True)
+  case refl =>
+    intros
+    subst_vars
+    exact .refl rfl
+  case transRule =>
+    intro Λ' v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ Λ hΛ
+    exact .transRule
+      (ih₀₁ Λ hΛ)
+      (ih₁₂ (Λ ∪ v₀.loanSet)
+        (Finset.union_subset_union hΛ subset_rfl))
+  case mutBorrow =>
+    intros
+    subst_vars
+    exact .mutBorrow rfl rfl (by assumption) (by assumption)
+      (by aesop)
+  case deadMutBorrow =>
+    intros
+    subst_vars
+    exact .deadMutBorrow rfl rfl (by assumption)
+      (by assumption) (by assumption)
+  case shrBorrow =>
+    intros
+    subst_vars
+    exact .shrBorrow rfl rfl (by assumption) (by assumption)
+  case deadShrBorrow =>
+    intros
+    subst_vars
+    exact .deadShrBorrow rfl rfl (by assumption) (by assumption)
+  case mutLoan =>
+    intros
+    subst_vars
+    exact .mutLoan rfl rfl (by assumption)
+      (by assumption) (by assumption)
+  case virtualMutLoan =>
+    intros
+    subst_vars
+    exact .virtualMutLoan rfl rfl (by assumption) (by assumption)
+      (by aesop) (by assumption) (by assumption)
+      (by assumption) (by assumption)
+  case fakeMutLoan =>
+    intros
+    subst_vars
+    exact .fakeMutLoan rfl rfl (by assumption) (by aesop)
+  case virtualMutLoanDeadLeft =>
+    intro Λ' v v' v_inner α₀ α τ_f τs vl
+      hv hdead hlen hfirst hlast hsubs htos ih Λ hΛ
+    subst v
+    exact .virtualMutLoanDeadLeft vl rfl hdead hlen
+      hfirst hlast (fun i hi => ih i hi Λ hΛ) htos
+  case fakeMutLoanDeadLeft =>
+    intros
+    subst_vars
+    exact .fakeMutLoanDeadLeft rfl (by assumption) (by aesop)
+  case shrLoan =>
+    intros
+    subst_vars
+    exact .shrLoan rfl rfl (by assumption) (by aesop)
+  case shrLoanDeadLeft =>
+    intros
+    subst_vars
+    exact .shrLoanDeadLeft rfl (by assumption) (by aesop)
+  case box =>
+    intros
+    subst_vars
+    exact .box rfl rfl (by aesop)
+  case pair =>
+    intro Λ' v v' v₁ v₂ v'₁ v'₂ hv hv' hleft hright
+      ihleft ihright Λ hΛ
+    subst v
+    subst v'
+    exact .pair rfl rfl
+      (ihleft (Λ ∪ v₂.loanSet)
+        (Finset.union_subset_union hΛ subset_rfl))
+      (ihright ((Λ ∪ v₁.loanSet) ∪ v'₁.loanSet)
+        (Finset.union_subset_union
+          (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+  case bot =>
+    intros
+    subst_vars
+    exact .bot rfl rfl (by aesop) (by assumption) (by assumption)
+  case botBotEmpty =>
+    intros
+    subst_vars
+    exact .botBotEmpty rfl rfl (by assumption)
+  case botBotValue =>
+    intros
+    subst_vars
+    exact .botBotValue rfl rfl (by assumption) (by aesop)
+      (by assumption) (by assumption)
+  case mutBorrowDeadRight =>
+    intros
+    subst_vars
+    exact .mutBorrowDeadRight rfl (by assumption)
+      (by assumption) (by assumption) (by assumption)
+  case shrBorrowDeadRight =>
+    intros
+    subst_vars
+    exact .shrBorrowDeadRight rfl (by assumption)
+      (by assumption) (by assumption)
+  case virtualMutLoanRight =>
+    intros
+    subst_vars
+    exact .virtualMutLoanRight rfl rfl (by assumption) (by aesop)
+      (by assumption) (by assumption) (by assumption) (by assumption)
+  case fakeMutLoanRight =>
+    intros
+    subst_vars
+    exact .fakeMutLoanRight rfl rfl (by aesop)
+  case shrLoanRight =>
+    intro Λ' v v' v_inner v'_inner ℓ α hv hv' hfresh hfreshValue
+      hinner ih Λ hΛ
+    subst v
+    subst v'
+    exact .shrLoanRight rfl rfl
+      (fun hmem => hfresh (hΛ hmem))
+      hfreshValue
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
+  case lit => intros; trivial
+  case pair => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case box => intros; trivial
+  case bot => intros; trivial
+
 /-- Successive subtyping steps whose targets realize the stored BC future
     views, ending at `v_f`. -/
 def subtypedValSequence (Γ : LftCtx) (Λ : Finset LoanId)
@@ -573,7 +715,7 @@ def subtypedValSequence (Γ : LftCtx) (Λ : Finset LoanId)
   | [], v_f => v = v_f
   | τ :: τ_seq, v_f =>
       ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ ∧
-        subtypedValSequence Γ Λ v' τ_seq v_f
+        subtypedValSequence Γ (Λ ∪ v.loanSet) v' τ_seq v_f
 
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
     ordinary BC subtyping. -/
@@ -594,7 +736,7 @@ theorem subtypedValSequence.exists_chain
           (vl[i + 1]?.getD default)) ∧
       (∀ i, i < τ_seq.length →
         ToBC (vl[i + 1]?.getD default) (τ_seq[i]?.getD default)) := by
-  induction τ_seq generalizing v with
+  induction τ_seq generalizing Λ v with
   | nil =>
       simp [subtypedValSequence] at h
       subst v_f
@@ -612,7 +754,8 @@ theorem subtypedValSequence.exists_chain
         | zero => simpa [hfirst] using hle
         | succ i =>
             have hi' : i < τ_seq.length := Nat.succ_lt_succ_iff.mp hi
-            simpa using hles i hi'
+            simpa using (hles i hi').narrowLoans
+              Finset.subset_union_left
       · intro i hi
         cases i with
         | zero => simpa [hfirst] using hto

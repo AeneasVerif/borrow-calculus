@@ -891,6 +891,8 @@ identifiers that we use to express the freshness of the loan identifiers we intr
 The value relation and the auxiliary sequence relation are mutually
 inductively defined. The sequence relation records subtyping steps whose
 targets convert to the corresponding BC future views:
+#block(width: 100%)[
+  #set text(size: 8pt)
 $
   #psubtyped_val_sequence($Gamma$, $Lambda$, $v$, $[]$, $v_f$)
     &::= v = v_f \
@@ -900,8 +902,10 @@ $
       #jsubv($Gamma$, $Lambda$, $v$, $v'$)
       and #jtobc($v'$, $tau$)
       and #psubtyped_val_sequence(
-        $Gamma$, $Lambda$, $v'$, $tau_s$, $v_f$).
+        $Gamma$, $Lambda union loansOf(v)$,
+        $v'$, $tau_s$, $v_f$).
 $
+]
 
 #[
   #show figure: set block(breakable: true)
@@ -918,14 +922,16 @@ $
     $ #nrule(
       name: [Subtype-Trans],
       $#jsubv($Gamma$, $Lambda$, $v_0$, $v_1$)
-        quad #jsubv($Gamma$, $Lambda$, $v_1$, $v_2$)$,
+        quad #jsubv($Gamma$, $Lambda union loansOf(v_0)$,
+          $v_1$, $v_2$)$,
       $#jsubv($Gamma$, $Lambda$, $v_0$, $v_2$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?
         quad Gamma tack.r tau_p >= tau'_p
-        quad #jsubv($Gamma$, $Lambda$, $v_c$, $v'_c$)$,
+        quad #jsubv($Gamma$, $Lambda union {ell}$,
+          $v_c$, $v'_c$)$,
       $#jsubv($Gamma$, $Lambda$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
         $#avmb($ell$, $alpha_0$, $beta^?$, $tau'_p$, $v'_c$)$)$,
@@ -1005,7 +1011,7 @@ $
     $ #nrule(
       name: [Subtype-SharedLoan],
       $Gamma tack.r alpha^? <= beta^?
-        quad #jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
+        quad #jsubv($Gamma$, $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($Gamma$, $Lambda$,
         $#avsl($ell$, $alpha^?$, $v$)$,
         $#avsl($ell$, $beta^?$, $v'$)$)$,
@@ -1019,7 +1025,9 @@ $
     $ #nrule(
       name: [Subtype-Tuple],
       $forall i. quad #jsubv($Gamma$,
-        $Lambda union loansOf({ v'_j | j < i })$, $v_i$, $v'_i$)$,
+        $Lambda union loansOf({v_j | j != i})
+          union loansOf({v'_j | j < i})$,
+        $v_i$, $v'_i$)$,
       $#jsubv($Gamma$, $Lambda$,
         $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
     ) $,
@@ -1068,7 +1076,7 @@ $
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha^?$)
-        quad #jsubv($Gamma$, $Lambda$, $v$, $v'$)$,
+        quad #jsubv($Gamma$, $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($Gamma$, $Lambda$,
         $#avsl($ell$, $alpha^?$, $v$)$, $v'$)$,
     ) $,
@@ -1091,7 +1099,8 @@ $
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
-      $ell in.not Lambda$,
+      $ell in.not Lambda
+        quad ell in.not loansOf(v)$,
       $#jsubv($Gamma$, $Lambda union {ell}$, $v$, $v'$)$,
       $#jsubv($Gamma$, $Lambda$, $v$,
         $#avsl($ell$, $alpha^?$, $v'$)$)$,
@@ -1099,7 +1108,9 @@ $
     $ #nrule(
       name: [Subtype-Cons],
       $forall i. quad #jsubv($Gamma$,
-        $Lambda union loansOf({ v'_j | j < i })$, $v_i$, $v'_i$)$,
+        $Lambda union loansOf({v_j | j != i})
+          union loansOf({v'_j | j < i})$,
+        $v_i$, $v'_i$)$,
       $#jsubv($Gamma$, $Lambda$,
         $#tcons($#ov($v_i$)$)$, $#tcons($#ov($v'_i$)$)$)$,
     ) $,

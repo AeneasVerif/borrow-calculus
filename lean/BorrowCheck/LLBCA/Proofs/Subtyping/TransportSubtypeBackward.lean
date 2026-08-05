@@ -283,7 +283,8 @@ theorem transportSubtypeBackward
                       BC.Value.shrLoan.sizeOf_spec] at hsize ⊢
                     omega)
               exact ⟨.shrLoan ℓ _ v',
-                .shrLoanRight rfl rfl hfresh hsubV,
+                .shrLoanRight rfl rfl hfresh
+                  (fun hmem => hfresh (hΛ hmem)) hsubV,
                 .shrLoan rfl hto' rfl, hwf', hml',
                 by
                   simp only [Value.transportWork, bcValueWork,
@@ -304,7 +305,10 @@ theorem transportSubtypeBackward
                       rw [Value.loanSet_mutBorrow]
                       exact Finset.mem_insert_of_mem hk)
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
-                    ih.1 hΓ hΛInner htoInner hwf.2.2 hml hcurrent (by
+                    ih.1 (Λ := insert ℓ Λ) hΓ
+                      (Finset.Subset.trans hΛInner
+                        (Finset.subset_insert ℓ Λ))
+                      htoInner hwf.2.2 hml hcurrent (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.mutBorrow.sizeOf_spec] at hsize ⊢
                       omega)
@@ -506,9 +510,10 @@ theorem transportSubtypeBackward
                           Subtype Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             (.fakeMutLoan none v') :=
-                        Subtype.trans hsubExpose hwrap hΛ
-                          Finset.subset_union_left
-                          Finset.subset_union_right
+                        Subtype.trans hsubExpose hwrap
+                          (Finset.union_subset Finset.subset_union_left
+                            (Finset.Subset.trans hΛ
+                              Finset.subset_union_left))
                       exact ⟨.fakeMutLoan none v', hsubResult,
                         .fakeMutLoan rfl hto' rfl, hwf', hml',
                         by
@@ -573,7 +578,10 @@ theorem transportSubtypeBackward
                       rw [Value.loanSet_shrLoan]
                       exact Finset.mem_insert_of_mem hk)
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
-                    ih.1 hΓ hΛInner htoInner hwf hml hinner (by
+                    ih.1 (Λ := insert ℓ Λ) hΓ
+                      (Finset.Subset.trans hΛInner
+                        (Finset.subset_insert ℓ Λ))
+                      htoInner hwf hml hinner (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.shrLoan.sizeOf_spec] at hsize ⊢
                       omega)
@@ -616,27 +624,30 @@ theorem transportSubtypeBackward
                   injection htype
                   subst_vars
                   rename_i v₁ v₂ τ₁ τ₂
-                  have hΛLeft : v₁.loanSet ⊆ Λ := by
+                  have hΛLeft : v₁.loanSet ⊆ Λ ∪ v₂.loanSet := by
                     intro k hk
-                    exact hΛ (by
+                    exact Finset.mem_union_left _ (hΛ (by
                       rw [Value.loanSet_pair]
-                      exact Finset.mem_union_left _ hk)
+                      exact Finset.mem_union_left _ hk))
                   obtain ⟨v'₁, hsubLeft, hto'Left, hwfLeft, hmlLeft,
                       hworkLeft⟩ :=
-                    ih.1 (Λ := Λ) hΓ hΛLeft htoLeft
+                    ih.1 (Λ := Λ ∪ v₂.loanSet) hΓ hΛLeft htoLeft
                       hwf.1 hml.1 hleft (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.pair.sizeOf_spec] at hsize ⊢
                       omega)
                   have hΛRight :
-                      v₂.loanSet ⊆ Λ ∪ v'₁.loanSet := by
+                      v₂.loanSet ⊆
+                        (Λ ∪ v₁.loanSet) ∪ v'₁.loanSet := by
                     intro k hk
-                    exact Finset.mem_union_left _ (hΛ (by
-                      rw [Value.loanSet_pair]
-                      exact Finset.mem_union_right _ hk))
+                    exact Finset.mem_union_left _ (Finset.mem_union_left _
+                      (hΛ (by
+                        rw [Value.loanSet_pair]
+                        exact Finset.mem_union_right _ hk)))
                   obtain ⟨v'₂, hsubRight, hto'Right, hwfRight, hmlRight,
                       hworkRight⟩ :=
-                    ih.1 (Λ := Λ ∪ v'₁.loanSet) hΓ hΛRight htoRight
+                    ih.1 (Λ := (Λ ∪ v₁.loanSet) ∪ v'₁.loanSet)
+                      hΓ hΛRight htoRight
                       hwf.2 hml.2 hright (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.pair.sizeOf_spec] at hsize ⊢
@@ -701,9 +712,10 @@ theorem transportSubtypeBackward
                       Subtype Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v' :=
-                    Subtype.trans hsubExpose hsubFinal hΛ
-                      Finset.subset_union_left
-                      Finset.subset_union_right
+                    Subtype.trans hsubExpose hsubFinal
+                      (Finset.union_subset Finset.subset_union_left
+                        (Finset.Subset.trans hΛ
+                          Finset.subset_union_left))
                   exact ⟨v', hsubResult, hto', hwf', hml',
                     by
                       simp only [Value.transportWork, bcValueWork,
@@ -743,7 +755,10 @@ theorem transportSubtypeBackward
                       rw [Value.loanSet_shrLoan]
                       exact Finset.mem_insert_of_mem hk)
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
-                    ih.1 hΓ hΛInner htoInner hwf hml hinner (by
+                    ih.1 (Λ := insert ℓ Λ) hΓ
+                      (Finset.Subset.trans hΛInner
+                        (Finset.subset_insert ℓ Λ))
+                      htoInner hwf hml hinner (by
                       simp only [Value.transportWork, bcValueWork] at hsize ⊢
                       omega)
                   exact ⟨v', .shrLoanDeadLeft rfl hdead hsubV,
@@ -764,8 +779,11 @@ theorem transportSubtypeBackward
                   omega)
               have hsub₁Base : Subtype Γ Λ₀ v v₁ :=
                 hsub₁.antiLoanSet hΛ₀
-              have hΛ₀Next : Λ₀ ⊆ Λ ∪ v₁.loanSet :=
-                Finset.Subset.trans hΛ₀ Finset.subset_union_left
+              have hΛ₀Next :
+                  Λ₀ ∪ v.loanSet ⊆ Λ ∪ v₁.loanSet :=
+                Finset.union_subset
+                  (Finset.Subset.trans hΛ₀ Finset.subset_union_left)
+                  (Finset.Subset.trans hΛ Finset.subset_union_left)
               have hΛNext : v₁.loanSet ⊆ Λ ∪ v₁.loanSet :=
                 Finset.subset_union_right
               obtain ⟨v_f, hrest, hto_f, hwf_f, hml_f, hwork_f⟩ :=
