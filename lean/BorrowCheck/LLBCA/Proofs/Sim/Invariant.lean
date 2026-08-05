@@ -54,7 +54,9 @@ def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
         v_l P (.deref α₀) v' π' ∧
       SharedSubtypeVT Γ v' τ₀
 
-/-- Every virtual mutable loan inside `v` contains a value of its future type. -/
+/-- Deprecated compatibility predicate. VML typing is a direct consequence of
+    `Value.WellFormed`; use `Value.WellFormed.vmlTyped` to query a reachable
+    virtual mutable loan. -/
 def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
@@ -63,9 +65,12 @@ def Value.VmlTyped (Γ : LftCtx) (v : Value) : Prop :=
 
 /-! ### Environment well-formedness (the simulation invariant)
 
-`Env.WellFormed Γ Ω` bundles all state invariants. Loans/borrows are located by reading the
-environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint* (`Path.Disjoint`)
-means the loan and borrow occupy distinct, non-nested locations. -/
+`Env.WellFormed Γ Ω` contains structural cross-value obligations;
+`Env.WellFormedAndLive Γ Ω` additionally carries lifetime-context
+well-formedness and validity. Loans/borrows are located by reading the
+environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
+(`Path.Disjoint`) means the loan and borrow occupy distinct, non-nested
+locations. -/
 
 /-- Interpret a place projection as a path projection, so a shared borrow's stored projection
     can be followed into the shared loan's value via `Read`. (INFERRED modeling of the
@@ -163,20 +168,16 @@ def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable Γ none false v
 
-/-- Deprecated compatibility view of the VML linking facts contained in
-    `Env.WellFormed`. New proofs should use `Env.WellFormed.vmlLinked`.
-    The predicate remains temporarily so legacy simulation theorem signatures
-    can migrate independently of the invariant definition. -/
+/-- Deprecated compatibility predicate. Use
+    `Env.WellFormed.vmlLinked` on the relevant environment read. -/
 def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence Γ τ_f τs
 
-/-- Deprecated compatibility view of VML typing contained in
-    `Env.WellFormed`. New proofs should use `Env.WellFormed.vmlTyped`.
-    The predicate remains temporarily so legacy simulation theorem signatures
-    can migrate independently of the invariant definition. -/
+/-- Deprecated compatibility predicate. Use
+    `Env.WellFormed.vmlTyped` on the relevant environment read. -/
 def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
@@ -194,15 +195,19 @@ theorem Value.WellFormed.vmlLinked
   exact ⟨htarget.2.1, htarget.2.2.2.1⟩
 
 theorem Value.WellFormed.vmlTyped
-    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed Γ) :
-    v.VmlTyped Γ := by
-  intro P α₀ α w τ_f τs hread
+    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed Γ)
+    {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
+    HasType (Γ.kill (some α₀)) w τ_f := by
   exact (hwf.read hread).2.2.1
 
 theorem Env.WellFormed.vmlLinked
-    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ) :
-    Ω.VmlLinked Γ := by
-  intro π α₀ α v τ_f τs hread
+    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ)
+    {π : Path} {α₀ α : Lifetime} {v : Value}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
+    BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence Γ τ_f τs := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
@@ -211,9 +216,11 @@ theorem Env.WellFormed.vmlLinked
       exact hroot.vmlLinked hinner
 
 theorem Env.WellFormed.vmlTyped
-    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ) :
-    Ω.VmlTyped Γ := by
-  intro π α₀ α v τ_f τs hread
+    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ)
+    {π : Path} {α₀ α : Lifetime} {v : Value}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
+    HasType (Γ.kill (some α₀)) v τ_f := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
@@ -221,6 +228,8 @@ theorem Env.WellFormed.vmlTyped
       rw [hvalue] at hroot
       exact hroot.vmlTyped hinner
 
+attribute [deprecated Value.WellFormed.vmlTyped (since := "2026-08-05")]
+  Value.VmlTyped
 attribute [deprecated Env.WellFormed.vmlLinked (since := "2026-08-05")]
   Env.VmlLinked
 attribute [deprecated Env.WellFormed.vmlTyped (since := "2026-08-05")]
