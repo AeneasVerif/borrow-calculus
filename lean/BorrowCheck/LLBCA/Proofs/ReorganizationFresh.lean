@@ -670,7 +670,7 @@ theorem Value.AllLive.addLive {Γ : BC.LftCtx}
 theorem Forgettable.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime}
     {track : Option Lifetime} {v : Value}
-    (hfresh : Γ.fresh α) (hwf : Env.WellFormed Γ Ω)
+    (hfresh : Γ.fresh α) (hwf : Env.WellFormedAndLive Γ Ω)
     (hal : Value.AllLive Γ v)
     (h : Forgettable Γ Ω track v) :
     Forgettable (Γ.addLive α) Ω track v := by
@@ -869,7 +869,7 @@ theorem Forgettable.addLive {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Value.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime}
-    {v : Value} (hfresh : Γ.fresh α) (hwf : Env.WellFormed Γ Ω)
+    {v : Value} (hfresh : Γ.fresh α) (hwf : Env.WellFormedAndLive Γ Ω)
     (hal : Value.AllLive Γ v) (h : Value.WellFormed Γ Ω v) :
     Value.WellFormed (Γ.addLive α) Ω v := by
   induction h with
@@ -1008,9 +1008,9 @@ theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
 def Env.NoLifetime (α : Lifetime) (Ω : Env) : Prop :=
   ∀ {π : BC.Path} {v : Value}, EnvRead Ω π v → α ∉ v.lifetimes
 
-theorem Env.WellFormed.noLifetime {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.noLifetime {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.WellFormed Γ Ω) :
+    (h : Env.WellFormedAndLive Γ Ω) :
     Ω.NoLifetime α := by
   intro π v hread
   exact Value.AllLive.not_mem_lifetimes hfresh
@@ -1126,12 +1126,12 @@ private theorem BC.Ctx.Le.refl (Γ : BC.LftCtx) : BC.Ctx.Le Γ Γ :=
 
 mutual
 
-theorem Env.WellFormed.sharedSubtype_refl_addLive_aux
+theorem Env.WellFormedAndLive.sharedSubtype_refl_addLive_aux
     {Γ₀ Γ : BC.LftCtx} {Ω : Env} {δ : Lifetime}
     {ρ : BC.Path} {v : Value}
     (v₀ : Value) (hv : v = v₀)
     (s d : Nat) (hs : s = sizeOf v₀.toBC.shape) (hd : d = v₀.depth)
-    (hwf : Env.WellFormed Γ₀ Ω) (hlink : Env.VmlLinked Γ₀ Ω)
+    (hwf : Env.WellFormedAndLive Γ₀ Ω) (hlink : Env.VmlLinked Γ₀ Ω)
     (hvml : Env.VmlTyped Γ₀ Ω) (hctx : BC.Ctx.Le Γ₀ Γ)
     (hfresh₀ : Γ₀.fresh δ) (hfresh : Γ.fresh δ)
     (hread : EnvRead Ω ρ v) :
@@ -1265,7 +1265,7 @@ theorem SharedSubtypeVT.addLive_reachable_aux
     (s d k : Nat) (hs : s = sizeOf v₀.toBC.shape)
     (hd : d = v₀.depth) (hk : k = sizeOf τ₀ + 1)
     (h : SharedSubtypeVT Γ Ω v τ)
-    (hwf : Env.WellFormed Γ₀ Ω) (hlink : Env.VmlLinked Γ₀ Ω)
+    (hwf : Env.WellFormedAndLive Γ₀ Ω) (hlink : Env.VmlLinked Γ₀ Ω)
     (hvml : Env.VmlTyped Γ₀ Ω) (hctx : BC.Ctx.Le Γ₀ Γ)
     (hfresh₀ : Γ₀.fresh δ) (hfresh : Γ.fresh δ)
     (hread : EnvRead Ω ρ v) (hτ : δ ∉ τ.lifetimes) :
@@ -1528,7 +1528,7 @@ end
 theorem SharedSubtypeVT.addLive {Γ : BC.LftCtx} {Ω : Env}
     {δ : Lifetime} {ρ : BC.Path} {v : Value} {τ : BC.Value}
     (hfresh : Γ.fresh δ)
-    (hwf : Env.WellFormed Γ Ω) (hlink : Env.VmlLinked Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω) (hread : EnvRead Ω ρ v)
     (hτ : δ ∉ τ.lifetimes) (h : SharedSubtypeVT Γ Ω v τ) :
     SharedSubtypeVT (Γ.addLive δ) Ω v τ :=
@@ -1566,7 +1566,7 @@ theorem relatedMutb.addLive {Γ : BC.LftCtx} {α : Lifetime}
 
 theorem Env.VmlLinked.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (hwf : Env.WellFormed Γ Ω) (h : Env.VmlLinked Γ Ω) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (h : Env.VmlLinked Γ Ω) :
     Env.VmlLinked (Γ.addLive α) Ω := by
   intro π α_s β v τ_s τ_f hread
   have hal := hwf.allLive_of_envRead hread
@@ -1581,7 +1581,7 @@ theorem Env.VmlLinked.addLive {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Env.VmlTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (hwf : Env.WellFormed Γ Ω) (h : Env.VmlTyped Γ Ω) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (h : Env.VmlTyped Γ Ω) :
     Env.VmlTyped (Γ.addLive α) Ω := by
   -- TEMPORARY: add-live transport for future-only VML typing.
   sorry
@@ -1597,17 +1597,17 @@ theorem Env.VmlTyped.addLive {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Env.AnonDroppable.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (hwf : Env.WellFormed Γ Ω) (h : Env.AnonDroppable Γ Ω) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (h : Env.AnonDroppable Γ Ω) :
     Env.AnonDroppable (Γ.addLive α) Ω := by
   intro b v hmem hb
   have hal := hwf.allLive (b, v) hmem
   exact Forgettable.addLive hfresh hwf hal (h hmem hb)
 
-theorem Env.WellFormed.addLive {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.WellFormed Γ Ω) (hlink : Env.VmlLinked Γ Ω)
+    (h : Env.WellFormedAndLive Γ Ω) (hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω) :
-    Env.WellFormed (Γ.addLive α) Ω := by
+    Env.WellFormedAndLive (Γ.addLive α) Ω := by
   have henv : Ω.NoLifetime α := h.noLifetime hfresh
   refine {
     lftWf := h.lftWf.addLive hfresh
@@ -2356,11 +2356,11 @@ theorem Value.AllLive.mono_live {Γ Δ : BC.LftCtx}
             exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
               hal rfl
 
-theorem Env.WellFormed.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.removeConstraint {Γ : BC.LftCtx} {Ω : Env}
     {c : BC.LftConstraint}
     (hshort : ¬ BC.LftLive Γ c.shorter)
-    (h : Env.WellFormed Γ Ω) :
-    Env.WellFormed (Γ.removeConstraint c) Ω := by
+    (h : Env.WellFormedAndLive Γ Ω) :
+    Env.WellFormedAndLive (Γ.removeConstraint c) Ω := by
   have hback : BC.Ctx.Le (Γ.removeConstraint c) Γ := by
     refine ⟨?_, fun x hx => BC.LftDead.mem hx⟩
     intro d hd

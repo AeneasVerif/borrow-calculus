@@ -75,8 +75,6 @@ def projToPathElem : BC.Proj → BC.PathElem
   | .snd => .snd
 
 structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
-  /-- The lifetime context is well-formed. -/
-  lftWf : LftCtxWellFormed Γ
   /-- Every binding value is well-formed. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed Γ
   /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
@@ -97,8 +95,6 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
         EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) ∧
         BC.Path.Disjoint π_l π_b ∧
         relatedMutb Γ α_l₀ α_b₀ τ_f τ_p
-  /-- All lifetimes stored in the environment are valid. -/
-  allLive : Env.AllValidLifetimes Γ Ω
   /-- Mutable loans are unique per loan id. -/
   mlUnique : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
@@ -130,6 +126,15 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
         PlaceEval Γ Ω π_l v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT Γ v' τ₀
 
+/-- Environment well-formedness together with the lifetime validity assumptions
+    required by execution and simulation proofs. -/
+structure Env.WellFormedAndLive (Γ : LftCtx) (Ω : Env) : Prop
+    extends Env.WellFormed Γ Ω where
+  /-- The lifetime context is well-formed. -/
+  lftWf : LftCtxWellFormed Γ
+  /-- All lifetimes stored in the environment are valid. -/
+  allLive : Env.AllValidLifetimes Γ Ω
+
 theorem Env.virtualBottomForgettable_of_bindingsWf
     {Γ : LftCtx} {Ω : Env}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed Γ)
@@ -156,19 +161,68 @@ def Env.AnonDroppable (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable Γ none false v
 
-/-- Every reachable virtual mutable loan satisfies its fixed shared/current contract. -/
+/-- Deprecated compatibility view of the VML linking facts contained in
+    `Env.WellFormed`. New proofs should use `Env.WellFormed.vmlLinked`.
+    The predicate remains temporarily so legacy simulation theorem signatures
+    can migrate independently of the invariant definition. -/
 def Env.VmlLinked (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence Γ τ_f τs
 
-/-- Every reachable virtual mutable loan contains a value of its future type. -/
+/-- Deprecated compatibility view of VML typing contained in
+    `Env.WellFormed`. New proofs should use `Env.WellFormed.vmlTyped`.
+    The predicate remains temporarily so legacy simulation theorem signatures
+    can migrate independently of the invariant definition. -/
 def Env.VmlTyped (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
     HasType (Γ.kill (some α₀)) v τ_f
+
+theorem Value.WellFormed.vmlLinked
+    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed Γ) :
+    ∀ {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      Read v P (.virtualMutLoan α₀ α w τ_f τs) →
+      BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence Γ τ_f τs := by
+  intro P α₀ α w τ_f τs hread
+  have htarget := hwf.read hread
+  exact ⟨htarget.2.1, htarget.2.2.2.1⟩
+
+theorem Value.WellFormed.vmlTyped
+    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed Γ) :
+    v.VmlTyped Γ := by
+  intro P α₀ α w τ_f τs hread
+  exact (hwf.read hread).2.2.1
+
+theorem Env.WellFormed.vmlLinked
+    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ) :
+    Ω.VmlLinked Γ := by
+  intro π α₀ α v τ_f τs hread
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
+      have hroot := hwf.bindingsWf p (List.mem_of_getElem? hp)
+      rw [hvalue] at hroot
+      exact hroot.vmlLinked hinner
+
+theorem Env.WellFormed.vmlTyped
+    {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed Γ) :
+    Ω.VmlTyped Γ := by
+  intro π α₀ α v τ_f τs hread
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
+      have hroot := hwf.bindingsWf p (List.mem_of_getElem? hp)
+      rw [hvalue] at hroot
+      exact hroot.vmlTyped hinner
+
+attribute [deprecated Env.WellFormed.vmlLinked (since := "2026-08-05")]
+  Env.VmlLinked
+attribute [deprecated Env.WellFormed.vmlTyped (since := "2026-08-05")]
+  Env.VmlTyped
 
 /-- One direct mutable-borrow dependency edge. -/
 inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where
@@ -229,7 +283,7 @@ def Env.BorrowAcyclic (Ω : Env) : Prop :=
     distinguished prefix of intermediate operand results; only anonymous bindings in the
     persistent base `Ω` must be droppable. -/
 def Env.CoreSimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
-  Env.WellFormed Γ (Env.consAnonList held Ω) ∧
+  Env.WellFormedAndLive Γ (Env.consAnonList held Ω) ∧
   Env.AnonDroppable Γ Ω
 
 /-- Full simulation invariant: the core invariant plus an acyclic borrow graph. -/
@@ -245,6 +299,6 @@ immaterial to `Env.WellFormed` (whose conditions read binding *values*, not thei
 
 /-- `Γ ⊢ wellFormed (v, Ω)`. -/
 def WellFormedVal (Γ : LftCtx) (v : Value) (Ω : Env) : Prop :=
-  Env.WellFormed Γ (Env.consAnon v Ω)
+  Env.WellFormedAndLive Γ (Env.consAnon v Ω)
 
 end BorrowCheck.LLBCA

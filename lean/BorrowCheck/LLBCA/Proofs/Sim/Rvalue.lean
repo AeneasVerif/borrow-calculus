@@ -108,7 +108,7 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
     | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
   obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv'
-  have hwfΩ : Env.WellFormed Γ Ω' :=
+  have hwfΩ : Env.WellFormedAndLive Γ Ω' :=
     wf_tail_loanFree hwf (by simp [Value.loans])
   have hvmlΩ : Env.VmlTyped Γ Ω' := by
     change Env.VmlTyped Γ (Env.consAnon (.lit (.bool b)) Ω') at hvml
@@ -156,7 +156,7 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
   obtain ⟨hwf₂, hlink₂, hvml₂, hpartial₂, hanon₂⟩ := hinv₂
-  have hwfΩ₂ : Env.WellFormed Γ Ω₂ :=
+  have hwfΩ₂ : Env.WellFormedAndLive Γ Ω₂ :=
     wf_tail_loanFree hwf₂ (by simp [Value.loans])
   have hvmlΩ₂ : Env.VmlTyped Γ Ω₂ := by
     change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 m)) Ω₂) at hvml₂
@@ -341,7 +341,7 @@ theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pla
      accessed subtree at `⟨i, Pi⟩` is overwritten with `.mutLoan ℓ α α τ_p τ_p` and `v_c` is held
      as `.mutBorrow ℓ β τ_p v_c` in a new anonymous binding. The combined environment's loan set is
      `Ω.loanSet ∪ {ℓ}` — a *strict superset* of `Ω.loanSet` whenever `ℓ` is fresh (and this lemma
-     does not even assume `Ω.FreshLoan ℓ`, unlike its `Env.WellFormed`-level counterpart
+     does not even assume `Ω.FreshLoan ℓ`, unlike its `Env.WellFormedAndLive`-level counterpart
      `wf_mutBorrow_relocate` in `Sim/Rvalue/MutBorrowReloc.lean`, which does).
 
      `Env.MutLoansInto Ω Ω'` (`BC/../Subtyping.lean`) requires *exact* loan-set equality
@@ -430,7 +430,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
     CoreRvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
-  change Env.WellFormed Γ Ω at hwf
+  change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
   obtain ⟨i, Pi⟩ := π
@@ -445,7 +445,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     intro Q α_s γ w σ_s σ_f hr
     exact hlink (hread.append hr)
   have hlinked_a : Value.SharedBorrowLinked Γ Ω v_a :=
-    Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
+    Env.WellFormedAndLive.sharedBorrowLinked_of_envRead hwf hread
   have hmut_a : Value.MutLoanLinked Γ v_a :=
     hwf.mutLoanLinked_of_envRead hread
   have hborrow_a : Value.MutBorrowLinked Γ Ω v_a :=
@@ -511,7 +511,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
        above, this is *not* blocked by loan-set growth from the fresh `ℓ`. But two supporting
        pieces are themselves still `sorry` in files outside this scope: `PartialForgettable.mapEnv`
        itself (`Subtyping.lean`), and `Forgettable.toPartial` (`PartialSubtyping.lean`), which
-       would be needed to bridge `Env.WellFormed.virtualBottomForgettable`'s `Forgettable`
+       would be needed to bridge `Env.WellFormedAndLive.virtualBottomForgettable`'s `Forgettable`
        conclusion (available unconditionally from `hwf'`, no transport needed) into the
        `PartialForgettable` that `Env.VirtualBottomPartiallyForgettable` actually requires.
        Additionally, building the `Env.PartialInto Ω Ω'` instance itself would need a

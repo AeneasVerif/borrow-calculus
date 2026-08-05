@@ -115,6 +115,7 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun α inside v _ => Forgettable Δ α inside v)
   case refl => intros; trivial
+  case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case deadMutBorrow => intros; trivial
   case shrBorrow => intros; trivial
@@ -337,14 +338,12 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
         (hshared.mono hΓΔ)
   | deadShrBorrowSkip hv _ ih =>
       exact .deadShrBorrowSkip hv (ih hΓΔ)
-  | mutLoan hv hτ hα hmem hshared =>
-      exact .mutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
-  | virtualMutLoan hv hτ hα hmem hshared =>
-      exact .virtualMutLoan hv hτ (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
+  | mutLoan hv hα hmem hshared =>
+      exact .mutLoan hv (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
+  | virtualMutLoan hv hα hmem hshared =>
+      exact .virtualMutLoan hv (hΓΔ.lftLe hα) hmem (hshared.mono hΓΔ)
   | fakeMutLoan hv hτ hα _ ih =>
       exact .fakeMutLoan hv hτ (hΓΔ.lftLe hα) (ih hΓΔ)
-  | mutLoanDeadLeft hv hdead hmem hshared =>
-      exact .mutLoanDeadLeft hv (hΓΔ.lftDead hdead) hmem (hshared.mono hΓΔ)
   | virtualMutLoanSkip hv _ ih =>
       exact .virtualMutLoanSkip hv (ih hΓΔ)
   | fakeMutLoanSkip hv _ ih =>
@@ -356,7 +355,8 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
   | botEnter hv _ ih => exact .botEnter hv (ih hΓΔ)
   | bot hτ hcompat => exact .bot hτ hcompat
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΓΔ)
-  | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΓΔ)
+  | mutLoanRight hτ _ ih =>
+      exact .mutLoanRight hτ (ih (hΓΔ.kill _))
   | shrLoanDeadRight hτ hdead _ ih =>
       exact .shrLoanDeadRight hτ (hΓΔ.lftDead hdead) (ih hΓΔ)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -378,6 +378,9 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     intro Λ v v' hv h
     subst v'
     exact h
+  case transRule =>
+    intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ h
+    exact ih₁₂ (ih₀₁ h)
   case mutBorrow =>
     intro Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
       hv hv' hα hpromise hinner ih h
@@ -424,8 +427,8 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     subst v'
     exact ih h
   case virtualMutLoanDeadLeft =>
-    intro Λ v v' v_inner α₀ α τ_f τs vl hv hdead hlen
-      hfirst hlast hsubs htos ih h
+    intro Λ v v' v_inner α₀ α τ_f τs vl
+      hv hdead hlen hfirst hlast hsubs htos ih h
     subst v
     change v_inner.MutLoansLive Γ at h
     have hmll : ∀ i, i ≤ (τ_f :: τs).length →
@@ -493,13 +496,13 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     subst v'
     exact ih h
   case mutBorrowDeadRight =>
-    intros
-    subst_vars
-    assumption
+    intro Λ v v' α τ_p τ_c hv' hdead hforget hpc hcompat _ h
+    subst v'
+    exact h
   case shrBorrowDeadRight =>
-    intros
-    subst_vars
-    assumption
+    intro Λ v v' α τ hv' hdead hforget hcompat _ h
+    subst v'
+    exact h
   case virtualMutLoanRight =>
     intro Λ v v' v_inner v'_inner α τ_f τ_v τs
       hv hv' hlive hinner hforget hto hbase hseq ih _ h

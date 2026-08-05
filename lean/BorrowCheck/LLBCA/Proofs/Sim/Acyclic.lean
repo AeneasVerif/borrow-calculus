@@ -54,7 +54,7 @@ def MutRank (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
     EnvRead Ω π (.mutBorrow ℓ α τ_p v) ∧ n = sizeOf v.toBC.shape
 
 theorem MutRank.unique {Ω : Env} {ℓ : LoanId} {n n' : Nat}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (h : MutRank Ω ℓ n) (h' : MutRank Ω ℓ n') : n = n' := by
   obtain ⟨π, α, τ_p, v, hread, rfl⟩ := h
   obtain ⟨π', α', τ'_p, v', hread', rfl⟩ := h'
@@ -85,7 +85,7 @@ theorem Value.AssignmentSafe.mutBorrow_shape_lt {Γ : LftCtx} {Ω : Env}
   omega
 
 theorem DirectBorrowDep.rank_le {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {ℓ ℓ' : LoanId} (hdep : DirectBorrowDep Ω ℓ ℓ')
     {n n' : Nat} (hrank : MutRank Ω ℓ n)
     (hrank' : MutRank Ω ℓ' n') :
@@ -162,7 +162,7 @@ theorem DirectBorrowDep.source_rank_exists {Ω : Env} {ℓ ℓ' : LoanId}
       exact ⟨_, houter.mutRank⟩
 
 theorem DirectBorrowDep.target_rank_exists {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) {ℓ ℓ' : LoanId}
+    (hwf : Env.WellFormedAndLive Γ Ω) {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
     ∃ n, MutRank Ω ℓ' n := by
   cases hdep with
@@ -178,7 +178,7 @@ theorem DirectBorrowDep.target_rank_exists {Γ : LftCtx} {Ω : Env}
       exact ⟨_, hborrow.mutRank⟩
 
 theorem BorrowDep.source_rank_exists {Γ : LftCtx} {Ω : Env}
-    (_hwf : Env.WellFormed Γ Ω) {ℓ ℓ' : LoanId}
+    (_hwf : Env.WellFormedAndLive Γ Ω) {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
     ∃ n, MutRank Ω ℓ n := by
   induction hdep with
@@ -186,7 +186,7 @@ theorem BorrowDep.source_rank_exists {Γ : LftCtx} {Ω : Env}
   | tail _ _ ih => exact ih
 
 theorem BorrowDep.target_rank_exists {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) {ℓ ℓ' : LoanId}
+    (hwf : Env.WellFormedAndLive Γ Ω) {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
     ∃ n, MutRank Ω ℓ' n := by
   induction hdep with
@@ -194,7 +194,7 @@ theorem BorrowDep.target_rank_exists {Γ : LftCtx} {Ω : Env}
   | tail _ hlast _ => exact hlast.target_rank_exists hwf
 
 theorem BorrowDep.rank_le {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {ℓ ℓ' : LoanId} (hdep : BorrowDep Ω ℓ ℓ')
     {n n' : Nat} (hrank : MutRank Ω ℓ n)
     (hrank' : MutRank Ω ℓ' n') :
@@ -208,7 +208,7 @@ theorem BorrowDep.rank_le {Γ : LftCtx} {Ω : Env}
 
 theorem Env.BorrowAcyclic.of_ranked_edges {Γ : LftCtx} {Ω Ω' : Env}
     (hacyc : Ω.BorrowAcyclic)
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     (hranks : ∀ {ℓ ℓ' : LoanId}, DirectBorrowDep Ω' ℓ ℓ' →
       (∃ n, MutRank Ω ℓ n) ∧ ∃ n', MutRank Ω ℓ' n')
     (hedges : ∀ {ℓ ℓ' : LoanId} (_h : DirectBorrowDep Ω' ℓ ℓ')
@@ -642,7 +642,7 @@ theorem Env.BorrowAcyclic.move_relocate {Ω : Env}
 theorem Env.BorrowAcyclic.move_restore {Γ : LftCtx} {Ω Ω' : Env}
     {v w : Value} {i : Nat} {Pi : BC.PathElems} {τ_v τ_h : BC.Value}
     (hacyc : (Env.consAnon v Ω').BorrowAcyclic)
-    (hwf : Env.WellFormed Γ (Env.consAnon v Ω'))
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v Ω'))
     (hvml : Env.VmlTyped Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
@@ -1383,7 +1383,7 @@ theorem rvBoolNeg_sim_full {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
   obtain ⟨hcore, hacyc⟩ := hinv'
   obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
-  have hwfΩ : Env.WellFormed Γ Ω' :=
+  have hwfΩ : Env.WellFormedAndLive Γ Ω' :=
     wf_tail_loanFree hwf (by simp [Value.loans])
   have hlinkΩ : Env.VmlLinked Γ Ω' := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.bool b)) Ω') at hlink
@@ -1444,7 +1444,7 @@ theorem rvU32Add_sim_full {Γ : LftCtx} {Ω : Env} {o₀ o₁ : BC.Operand}
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₁
   obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
   obtain ⟨hwf₁, hlink₁, hvml₁, hpartial₁, hanon₁⟩ := hcore₁
-  have hwfΩ₁ : Env.WellFormed Γ Ω₁ :=
+  have hwfΩ₁ : Env.WellFormedAndLive Γ Ω₁ :=
     wf_tail_loanFree hwf₁ (by simp [Value.loans])
   have hlinkΩ₁ : Env.VmlLinked Γ Ω₁ := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 m)) Ω₁) at hlink₁
@@ -1511,7 +1511,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     RvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hcore
-  change Env.WellFormed Γ Ω at hwf
+  change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
   obtain ⟨i, Pi⟩ := π
@@ -1533,7 +1533,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     BC.Subtype.retargetValue hwf.lftWf hsub hwf hread hto_v hal hwt_a
       hlink_a hvml_a hmut_a hborrow_a hread.loanSet_subset hal_l
   have hlinked_a : Value.SharedBorrowLinked Γ Ω v_a :=
-    Env.WellFormed.sharedBorrowLinked_of_envRead hwf hread
+    Env.WellFormedAndLive.sharedBorrowLinked_of_envRead hwf hread
   have hlinked_l : Value.SharedBorrowLinked Γ Ω v_l :=
     Subtype.sharedBorrowLinked hsub_value hlinked_a
   have hborrow_l : Value.MutBorrowLinked Γ Ω v_l :=
@@ -1558,7 +1558,7 @@ theorem rvShrBorrowFresh_sim_full {Γ : LftCtx} {Ω : Env}
     hacyc.sharedLoan_write hpl hsub_value hfreshΩ hfreshValue
       hacc.bot_not_mem hwl
   have hwfResult :
-      Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
+      Env.WellFormedAndLive Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
     have hread_l := hwl.read_written.append
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
     have hrel_l' : SharedSubtypeVT Γ Ω' v_l τ_c :=
@@ -1811,8 +1811,8 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         ?_, by simpa using hΩ₂⟩
       refine ⟨?_, ?_⟩
       · refine ⟨?_, ?_, ?_, ?_⟩
-        · change Env.WellFormed Γ' (Ω₂.pushAnon τ_dest v_dest)
-          change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
+        · change Env.WellFormedAndLive Γ' (Ω₂.pushAnon τ_dest v_dest)
+          change Env.WellFormedAndLive Γ' (Env.consAnon v_rv Ω₁) at hwf₁
           change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
           have hwt_rv : Value.WellFormed Γ' v_rv :=
             hwf₁.bindingsWf _ List.mem_cons_self
@@ -1830,7 +1830,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           have hpl_held := place_mut_lift (held := [v_rv]) hpl
           have hbot_held := hbot.consAnonList (held := [v_rv])
           have hwf_moved :
-              Env.WellFormed Γ'
+              Env.WellFormedAndLive Γ'
                 (Env.consAnon v_dest (Env.consAnon v_rv Ω_b)) := by
             change WellFormedVal Γ' v_dest
               (Env.consAnonList [v_rv] Ω_b)
@@ -1895,7 +1895,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     hread_new hto_rv hsafe_rv
                     (BC.Compat.toShape hcompat).symm hrestore
                     hacc.bot_not_mem
-                exact Env.WellFormed.pushAnon_of_consAnon hwf_restored
+                exact Env.WellFormedAndLive.pushAnon_of_consAnon hwf_restored
         · change Env.VmlLinked Γ' (Ω₂.pushAnon τ_dest v_dest)
           change Env.VmlLinked Γ' (Env.consAnon v_rv Ω₁) at hlink₁
           exact hlink₁.assign_swap hpl hwl
@@ -1906,7 +1906,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             (hanon₁.write_place hpl hwl) ⟨τ_dest, hto_dest, hdrop⟩
       · change (Ω₂.pushAnon τ_dest v_dest).BorrowAcyclic
         change (Env.consAnon v_rv Ω₁).BorrowAcyclic at hacyc₁
-        change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
+        change Env.WellFormedAndLive Γ' (Env.consAnon v_rv Ω₁) at hwf₁
         change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
         have hwt_rv : Value.WellFormed Γ' v_rv :=
           hwf₁.bindingsWf _ List.mem_cons_self
@@ -1924,7 +1924,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         have hpl_held := place_mut_lift (held := [v_rv]) hpl
         have hbot_held := hbot.consAnonList (held := [v_rv])
         have hwf_moved :
-            Env.WellFormed Γ'
+            Env.WellFormedAndLive Γ'
               (Env.consAnon v_dest (Env.consAnon v_rv Ω_b)) := by
           change WellFormedVal Γ' v_dest
             (Env.consAnonList [v_rv] Ω_b)

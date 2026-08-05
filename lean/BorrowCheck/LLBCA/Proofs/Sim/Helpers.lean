@@ -3,7 +3,7 @@
 
   Small, fully-proved helper lemmas about reads, loans, and path disjointness, culminating in
   `wf_consAnon_loanFree`: prepending a *loan-free* value as an anonymous binding preserves the
-  `Env.WellFormed` invariant. This file is `sorry`-free; the remaining hard obligations stay
+  `Env.WellFormedAndLive` invariant. This file is `sorry`-free; the remaining hard obligations stay
   documented beside the public simulation theorems that depend on them.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Contracts
@@ -86,9 +86,9 @@ theorem allLive_of_read {Γ : LftCtx} {w r : Value} {P : PathElems}
   | fieldFst he0 _ _ ih => subst he0; exact ih hal.1
   | fieldSnd he0 _ _ ih => subst he0; exact ih hal.2
 
-theorem Env.WellFormed.allLive_read {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.allLive_read {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     Value.AllLive Γ v := by
   cases hread with
   | base hlook hr =>
@@ -332,9 +332,9 @@ theorem Env.VirtualBottomPartiallyForgettable.tail_consAnon_loanFree
     well-typed, all-live, loan-free value, then `consAnon v0 Ω` is well-formed. Used for operand
     results that introduce no new loans/borrows (e.g. literals, tuples of such). -/
 theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) (hlf : v0.loans = [])
+    (hwf : Env.WellFormedAndLive Γ Ω) (hlf : v0.loans = [])
     (hwt : Value.WellFormed Γ Ω v0) (hal : Value.AllLive Γ v0) :
-    Env.WellFormed Γ (Env.consAnon v0 Ω) := by
+    Env.WellFormedAndLive Γ (Env.consAnon v0 Ω) := by
   refine
     { lftWf := hwf.lftWf
       bindingsWf := ?_
@@ -426,8 +426,8 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
 /-- **Preservation under dropping a loan-free binding** (converse of `wf_consAnon_loanFree`).
     If `consAnon v0 Ω` is well-formed and `v0` is loan-free, then `Ω` is well-formed. -/
 theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (h : Env.WellFormed Γ (Env.consAnon v0 Ω)) (hlf : v0.loans = []) :
-    Env.WellFormed Γ Ω := by
+    (h : Env.WellFormedAndLive Γ (Env.consAnon v0 Ω)) (hlf : v0.loans = []) :
+    Env.WellFormedAndLive Γ Ω := by
   refine
     { lftWf := h.lftWf
       bindingsWf := ?_
@@ -491,11 +491,11 @@ theorem WellFormedVal.allLive_val {Γ : LftCtx} {v : Value} {Ω : Env}
 
 /-- The lifetime context of a well-formed `(v, Ω)` pair is well-formed. -/
 theorem WellFormedVal.lftWf {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : WellFormedVal Γ v Ω) : LftCtxWellFormed Γ := Env.WellFormed.lftWf h
+    (h : WellFormedVal Γ v Ω) : LftCtxWellFormed Γ := Env.WellFormedAndLive.lftWf h
 
 /-- Dropping a loan-free held value: `(v0, Ω)` well-formed with `v0` loan-free ⇒ `Ω` well-formed. -/
 theorem WellFormedVal.tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (h : WellFormedVal Γ v0 Ω) (hlf : v0.loans = []) : Env.WellFormed Γ Ω :=
+    (h : WellFormedVal Γ v0 Ω) (hlf : v0.loans = []) : Env.WellFormedAndLive Γ Ω :=
   wf_tail_loanFree h hlf
 
 /-! ### Preservation under wrapping the held value in a `box`
@@ -771,8 +771,8 @@ theorem Env.mutLoansInto_unbox_consAnon {v : Value} {Ω : Env} :
 /-- **Preservation under boxing the held value.** If `(v, Ω)` is well-formed, so is `(box v, Ω)`
     (a box is a pointer indirection: it adds no loan/borrow relationships). -/
 theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
-    (h : Env.WellFormed Γ (Env.consAnon v Ω)) :
-    Env.WellFormed Γ (Env.consAnon (.box v) Ω) := by
+    (h : Env.WellFormedAndLive Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive Γ (Env.consAnon (.box v) Ω) := by
   have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈ (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine

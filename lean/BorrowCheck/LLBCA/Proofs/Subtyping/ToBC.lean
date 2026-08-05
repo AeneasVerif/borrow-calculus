@@ -23,7 +23,7 @@ theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
         (Value.WellFormed.shared_toBC hwf.1)
         (Value.WellFormed.shared_toBC hwf.2)
   | .mutLoan ℓ α₀ α τ_f τs =>
-      .mutLoan rfl rfl hwf.1 (latestFuture_mem τ_f τs)
+      .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
         (BC.SharedSubtype.refl rfl)
   | .mutBorrow ℓ α₀ α τ_p v =>
       .mutBorrow rfl rfl hwf.1 BC.Compat.refl
@@ -32,7 +32,7 @@ theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
       .deadMutBorrow rfl rfl (BC.LftLe.refl rfl)
         BC.Compat.refl (BC.SharedSubtype.refl rfl)
   | .virtualMutLoan α₀ α v τ_f τs =>
-      .virtualMutLoan rfl rfl hwf.2.1 (latestFuture_mem τ_f τs)
+      .virtualMutLoan rfl hwf.2.1 (latestFuture_mem τ_f τs)
         (BC.SharedSubtype.refl rfl)
   | .fakeMutLoan α v =>
       .fakeMutLoan rfl rfl (BC.LftLe.refl rfl)

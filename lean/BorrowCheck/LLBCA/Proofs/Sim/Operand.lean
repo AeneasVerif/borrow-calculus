@@ -327,7 +327,7 @@ theorem Env.AnonDroppable.update_named {Γ : LftCtx} {Ω : Env} {i : Nat}
     Env.AnonDroppable Γ (Ω.update i new) := by
   /- BLOCKER (documented, not a rule/invariant issue): as stated, this lemma carries *no*
      connection between `old` and `new` (no `Write`/`EnvWrite` witness, and no
-     `Env.WellFormed Γ Ω` hypothesis). It is not provable in this generality: `Env.AnonDroppable`
+     `Env.WellFormedAndLive Γ Ω` hypothesis). It is not provable in this generality: `Env.AnonDroppable`
      for the *other* (already-existing, untouched) anonymous bindings `(b', v')` requires
      `Forgettable Γ (Ω.update i new) none v'`, and `Forgettable.mutBorrow` demands that every
      mutable-loan witness a mutBorrow inside `v'` depends on remain `EnvRead`-reachable. If some
@@ -351,7 +351,7 @@ theorem Env.AnonDroppable.update_named {Γ : LftCtx} {Ω : Env} {i : Nat}
 
      To close this for real, either:
      (a) add hypotheses to this lemma (or thread them through from `write_place`/`opMove_sim`):
-         `Env.WellFormed Γ Ω`, the actual `MutRead`/`Write` witnesses connecting `old` to `new`,
+         `Env.WellFormedAndLive Γ Ω`, the actual `MutRead`/`Write` witnesses connecting `old` to `new`,
          and a new exclusivity lemma (likely built on `Sim/Acyclic.lean`'s dependency graph) that
          no live mutBorrow outside the moved place points to a loan inside it; or
      (b) restate `Env.AnonDroppable.write_place`/`update_named` to only require preservation of
@@ -531,13 +531,13 @@ theorem consAnon_shrBorrow_read {Ω : Env} {ℓ : LoanId} {P : Projs}
 
 theorem wf_consAnon_shrBorrow_existing {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {α : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hal : Value.AllLive Γ (.shrBorrow ℓ P α τ))
     (hmatch : ∃ (π_l π' : BC.Path) (β : Lifetime) (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ α β ∧ PlaceEval Γ Ω π_l v_l P (.deref α) v' π' ∧
       SharedSubtypeVT Γ Ω v' τ ∧ BC.Compat v'.toBC τ) :
-    Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ P α τ) Ω) := by
+    Env.WellFormedAndLive Γ (Env.consAnon (.shrBorrow ℓ P α τ) Ω) := by
   have hloans :
       (Value.shrBorrow ℓ P α τ).loanSet ⊆ Ω.loanSet := by
     intro k hk
@@ -934,18 +934,18 @@ theorem Subtype.mutBorrowLinked {Γ : LftCtx} {Ω : Env}
       | _ => simp_all
 -/
 
-theorem Env.WellFormed.mutLoanLinked_of_envRead {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.mutLoanLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     v.MutLoanLinked Γ := by
   intro Q ℓ α_s α τ_s τ_f hr
   obtain ⟨π_b, β, τ_p, v_c, τ_c, hEb, hto, hd, hrel⟩ :=
     hwf.mlToMb (hread.append hr)
   exact ⟨hrel.2.2.2.2.2.1, hrel.2.1, hrel.2.2.1⟩
 
-theorem Env.WellFormed.mutBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     v.MutBorrowLinked Γ Ω := by
   intro Q ℓ β τ_p v_c hr
   obtain ⟨π_l, α_s, α, τ_s, τ_f, τ_c, hEl, _, _, hrel⟩ :=
@@ -1051,9 +1051,9 @@ def Capa.IsShared : Capa → Prop
   | .deref _ => True
   | _ => False
 
-theorem Env.WellFormed.wellTyped_of_envRead_local
+theorem Env.WellFormedAndLive.wellTyped_of_envRead_local
     {Γ : LftCtx} {Ω : Env} {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     Value.WellFormed Γ Ω v := by
   cases hread with
   | base hlook hr =>
@@ -1076,7 +1076,7 @@ theorem Value.WellFormed.bot_some_info {Γ : LftCtx} {Ω : Env}
   | _ => simp_all
 
 theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {π π' ρ : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
     (hcap : k.IsShared)
     (hread : EnvRead Ω ρ v)
@@ -1117,7 +1117,7 @@ theorem PlaceEval.empty_toBC_compat {Γ Δ : LftCtx} {Ω : Env}
   | fieldSnd hv hprojs _ ih => simp_all
 theorem PlaceEval.outputs_toBC_compat
     {Γ Δ₁ Δ₂ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlTyped Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     {π π₁ π₂ ρ : BC.Path} {v v₁ v₂ : Value} {P : Projs}
     {k₁ k₂ : Capa}
     (hcap₁ : k₁.IsShared) (hcap₂ : k₂.IsShared)
@@ -1272,7 +1272,7 @@ private theorem ctxLeRefl (Γ : LftCtx) : BC.Ctx.Le Γ Γ :=
 theorem SharedSubtypeVT.toCompat_of_invariant
     {Γ Δ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
     {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hlink : Env.VmlLinked Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω) (hΓΔ : BC.Ctx.Le Γ Δ)
     (hread : EnvRead Ω ρ v) (h : SharedSubtypeVT Δ Ω v τ) :
     BC.Compat v.toBC τ := by
@@ -1401,11 +1401,11 @@ theorem Value.WellFormed.pair_inv {Γ : LftCtx} {Ω : Env}
   cases h <;> simp_all
 
 theorem wf_consAnon_copyShape {Γ : LftCtx} {Ω : Env} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hshape : v.CopyShape)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hshape : v.CopyShape)
     (hlinked : v.SharedBorrowLinked Γ Ω)
     (hlink : Env.VmlLinked Γ Ω) (hvml : Env.VmlTyped Γ Ω)
     (hwt : Value.WellFormed Γ Ω v) (hal : Value.AllLive Γ v) :
-    Env.WellFormed Γ (Env.consAnon v Ω) := by
+    Env.WellFormedAndLive Γ (Env.consAnon v Ω) := by
   induction hshape generalizing Ω with
   | lit =>
       exact wf_consAnon_loanFree hwf rfl hwt hal
@@ -1444,7 +1444,7 @@ theorem wf_consAnon_copyShape {Γ : LftCtx} {Ω : Env} {v : Value}
       exact wf_pair_of_stack hwf₂
 theorem Value.SharedBorrowLinked.shrBorrow_of_read {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {ℓ : LoanId} {P : Projs} {α β : Lifetime} {τ τ_b : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hread : EnvRead Ω ρ (.shrBorrow ℓ P α τ))
     (hle : BC.LftLe Γ β α) (hsub : BC.SharedSubtype Γ τ τ_b) :
     Value.SharedBorrowLinked Γ Ω (.shrBorrow ℓ P β τ_b) := by
@@ -1545,7 +1545,7 @@ theorem hasType_shrBorrow_shape {Γ : LftCtx} {Ω : Env}
 -/
 theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v) (hal : Value.AllLive Γ v)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω ρ v) (hal : Value.AllLive Γ v)
     (hvalid : v.loanSet ⊆ Λ) (hty : HasType Γ Ω v τ)
     (hcp : BC.Copy τ τ')
     (hal' : BCValueAllLive Γ τ') :
@@ -1683,7 +1683,7 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
 /-
 theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {Λ : Finset LoanId} {v : Value} {σ τ τ' : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω ρ v)
     (hal : Value.AllLive Γ v) (hvalid : v.loanSet ⊆ Λ)
     (hto : ToBC v σ) (hss : BC.SharedSubtype Γ σ τ)
     (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
@@ -1840,7 +1840,7 @@ theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
 -/
 theorem copy_value_shared {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω ρ v)
     (hal : Value.AllLive Γ v) (hvalid : v.loanSet ⊆ Λ)
     (hrel : SharedSubtypeVT Γ Ω v τ)
     (halτ : BC.Value.AllLive Γ τ) (hcp : BC.Copy τ τ') :
@@ -2078,7 +2078,7 @@ set_option maxHeartbeats 1000000 in
 
 /-
 theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     {σ₀ σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P .immut τ Pi) (hss : BC.SharedSubtype Γ σ₀ σ)
     (v : Value) :
@@ -2264,7 +2264,7 @@ decreasing_by
 -/
 
 theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     {Λ : Finset LoanId} {σ : BC.Value} {P : BC.Projs}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P .immut τ Pi) (v : Value)
@@ -2578,7 +2578,7 @@ theorem placeEval_copy_shared {Γ : LftCtx} {Ω : Env}
       | fieldSnd hv hP hPi hinner => simp_all
 
 theorem placeEval_copy {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
     (P₀ : BC.Projs) (hP₀ : P = P₀) (τ₀ : BC.Value) (hτ₀ : τ = τ₀) :
@@ -2697,7 +2697,7 @@ decreasing_by
   all_goals decreasing_tactic
 theorem access_copy {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     ∃ v v' v_c π',

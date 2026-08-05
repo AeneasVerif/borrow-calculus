@@ -146,7 +146,7 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env} {σ : BC.Value} {P : BC.Proj
 
 theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
   cases hbc with
@@ -168,7 +168,7 @@ theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
     BCValueAllLive Γ τ := by
   cases hbc with
@@ -183,7 +183,7 @@ theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem access_toBC_noShrDeref_typed {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
     ∃ v π, Place Γ Ω p .noShrDeref v π ∧ HasType Γ Ω v τ ∧
       Value.AllLive Γ v ∧
@@ -270,7 +270,7 @@ theorem placeEval_toBC_noShrDeref {Γ : LftCtx} {Ω : Env}
 
 theorem access_toBC_noShrDeref {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
@@ -293,7 +293,7 @@ theorem access_toBC_noShrDeref {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem access_toBC_mut_held {Γ : LftCtx} {Ω : Env} {held : List Value}
     {p : BC.Place} {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormed Γ (Env.consAnonList held Ω))
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnonList held Ω))
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧ ToBC v τ ∧ Value.AllLive Γ v := by
   cases hbc with

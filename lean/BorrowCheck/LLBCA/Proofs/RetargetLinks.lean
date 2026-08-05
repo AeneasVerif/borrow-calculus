@@ -1768,9 +1768,9 @@ theorem Subtype.sharedBorrowLinked {Γ : LftCtx} {Ω : Env}
     hpe.deref_mono hle,
     SharedSubtypeVT.trans hrel hss⟩
 
-theorem Env.WellFormed.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     v.SharedBorrowLinked Γ Ω := by
   intro Q ℓ P α τ hr
   obtain ⟨π_l, π', β, v_l, v_a, hEl, hdisj, hle, hpe, hrel⟩ :=

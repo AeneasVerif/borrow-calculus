@@ -4,8 +4,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 
 namespace BorrowCheck.LLBCA
 
-theorem Env.WellFormed.root_mutLoanUnique {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormed Γ Ω) {i : Nat} {v : Value}
+theorem Env.WellFormedAndLive.root_mutLoanUnique {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {i : Nat} {v : Value}
     (hlook : Ω.lookup i = some v) :
     v.MutLoanUnique := by
   intro Q Q' ℓ α_s α α'_s α' τ_s τ_f τ'_s τ'_f h₀ h₁
@@ -14,8 +14,8 @@ theorem Env.WellFormed.root_mutLoanUnique {Γ : BC.LftCtx} {Ω : Env}
     (EnvRead.base (π := ⟨i, Q'⟩) hlook h₁)
   exact congrArg BC.Path.projs heq
 
-theorem Env.WellFormed.root_mutBorrowUnique {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormed Γ Ω) {i : Nat} {v : Value}
+theorem Env.WellFormedAndLive.root_mutBorrowUnique {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {i : Nat} {v : Value}
     (hlook : Ω.lookup i = some v) :
     v.MutBorrowUnique := by
   intro Q Q' ℓ β β' τ_p τ'_p w w' h₀ h₁
@@ -24,8 +24,8 @@ theorem Env.WellFormed.root_mutBorrowUnique {Γ : BC.LftCtx} {Ω : Env}
     (EnvRead.base (π := ⟨i, Q'⟩) hlook h₁)
   exact congrArg BC.Path.projs heq
 
-theorem Env.WellFormed.root_sharedLoanUnique {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.WellFormed Γ Ω) {i : Nat} {v : Value}
+theorem Env.WellFormedAndLive.root_sharedLoanUnique {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {i : Nat} {v : Value}
     (hlook : Ω.lookup i = some v) :
     v.SharedLoanUnique := by
   intro Q Q' ℓ α α' w w' h₀ h₁
@@ -272,9 +272,9 @@ theorem EnvRead.update_subtype_mutBorrow_target {Γ : BC.LftCtx}
           rfl, BC.LftLe.refl rfl, BC.Subtype.refl rfl,
           Ω.loanSet, Subtype.refl rfl⟩
 
-theorem Env.WellFormed.update_subtype_mlUnique {Γ : BC.LftCtx}
+theorem Env.WellFormedAndLive.update_subtype_mlUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
-    (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
+    (h : Env.WellFormedAndLive Γ Ω) (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α_s α α'_s α' : Lifetime}
@@ -330,9 +330,9 @@ theorem Env.WellFormed.update_subtype_mlUnique {Γ : BC.LftCtx}
           exact h.mlUnique (EnvRead.base hp hread)
             (EnvRead.base hp' hread')
 
-theorem Env.WellFormed.update_subtype_mbUnique {Γ : BC.LftCtx}
+theorem Env.WellFormedAndLive.update_subtype_mbUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
-    (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
+    (h : Env.WellFormedAndLive Γ Ω) (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {β β' : Lifetime} {τ_p τ'_p : BC.Value} {v v' : Value},
@@ -386,9 +386,9 @@ theorem Env.WellFormed.update_subtype_mbUnique {Γ : BC.LftCtx}
           exact h.mbUnique (EnvRead.base hp hread)
             (EnvRead.base hp' hread')
 
-theorem Env.WellFormed.update_subtype_slUnique {Γ : BC.LftCtx}
+theorem Env.WellFormedAndLive.update_subtype_slUnique {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
-    (h : Env.WellFormed Γ Ω) (hlook : Ω.lookup i = some v₀)
+    (h : Env.WellFormedAndLive Γ Ω) (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α α' : Lifetime} {v v' : Value},
@@ -471,7 +471,7 @@ theorem Env.VmlLinked.update_subtype {Γ : BC.LftCtx}
 
 theorem Env.VmlTyped.update_subtype {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out : Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (h : Env.VmlTyped Γ Ω)
     (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
@@ -495,9 +495,9 @@ theorem Env.VmlTyped.update_subtype {Γ : BC.LftCtx}
       exact h (EnvRead.base hp hr)
 -/
 
-theorem Env.WellFormed.update_subtype_borrowPromiseCompat
+theorem Env.WellFormedAndLive.update_subtype_borrowPromiseCompat
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out : Value}
-    (h : Env.WellFormed Γ Ω)
+    (h : Env.WellFormedAndLive Γ Ω)
     (hlook : Ω.lookup i = some v₀)
     (hwt : Value.WellFormed Γ (Ω.update i out) out) :
     ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
@@ -525,9 +525,9 @@ theorem Env.WellFormed.update_subtype_borrowPromiseCompat
     · rw [Env.lookup_update_ne (fun heq => hpi heq.symm)] at hp
       exact h.borrowPromiseCompat (EnvRead.base hp hr)
 
-theorem Env.WellFormed.update_subtype_relatedMutb
+theorem Env.WellFormedAndLive.update_subtype_relatedMutb
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out : Value}
-    (h : Env.WellFormed Γ Ω)
+    (h : Env.WellFormedAndLive Γ Ω)
     (hlook : Ω.lookup i = some v₀)
     (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
     (hal_out : Value.AllLive Γ out)
@@ -687,7 +687,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
   sorry
 /-
   obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := hinv
-  change Env.WellFormed Γ Ω at hwf
+  change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
   change Env.BorrowAcyclic Ω at hacyc
@@ -734,7 +734,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
       (by simp [Value.loanSet, Value.loans])
   have hsep_out : out.SharedSeparated :=
     hsub.sharedSeparated hsep₀ hids₀
-  have hwf' : Env.WellFormed Γ (Ω.update i out) := by
+  have hwf' : Env.WellFormedAndLive Γ (Ω.update i out) := by
     refine {
       lftWf := hwf.lftWf
       bindingsWf := update_forall hget
@@ -970,7 +970,7 @@ private theorem retargetEnvAux {Γ : BC.LftCtx}
                 unfold Env.lookup
                 rw [hget]
                 rfl) (Read.base rfl rfl)
-            have hwf : Env.WellFormed Γ Ωcur := by
+            have hwf : Env.WellFormedAndLive Γ Ωcur := by
               simpa [Ωcur] using hinv.1.1
             have hal_v : Value.AllLive Γ v := hwf.allLive_of_envRead hread
             have hwt_v : Value.WellFormed Γ Ωcur v :=

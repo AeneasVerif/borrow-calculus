@@ -4,7 +4,7 @@
   Creating a fresh mutable borrow: the accessed value `v_c` (at path `⟨i, Pi⟩`) is replaced by a
   fresh mutable loan `.mutLoan ℓ α τ_p`, and a new mutable borrow `.mutBorrow ℓ β τ_p v_c` (holding
   `v_c` as its current value) is prepended as a fresh anonymous binding. This preserves
-  `Env.WellFormed`: the new loan/borrow form a matched `relatedMutb` pair (freshness of `ℓ` gives
+  `Env.WellFormedAndLive`: the new loan/borrow form a matched `relatedMutb` pair (freshness of `ℓ` gives
   uniqueness), and every other loan/borrow relocates as in `MoveReloc` — except reads of the held
   `v_c` now go through the new borrow's `deref` (position 0 gains a leading `deref`).
 -/
@@ -616,10 +616,10 @@ theorem bcAllLive_of {Γ : LftCtx} {v : BC.Value} (h : BC.Value.AllLive Γ v) :
 
 /-- **Creating a fresh mutable borrow preserves the invariant.** Writing the fresh loan
     `.mutLoan ℓ α τ_p` at the accessed path and holding `v_c` in a new borrow `.mutBorrow ℓ β τ_p v_c`
-    (as a fresh anonymous binding) preserves `Env.WellFormed`. -/
+    (as a fresh anonymous binding) preserves `Env.WellFormedAndLive`. -/
 theorem wf_mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place} {v_c : Value} {i : Nat}
     {Pi : PathElems} {ℓ : LoanId} {α β : Lifetime} {τ_p σ_c : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hto : ToBC v_c σ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p) (hcompat : BC.Compat τ_p σ_c)
     (hα : LftLive Γ α) (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)

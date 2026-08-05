@@ -94,126 +94,8 @@ theorem Subtype.antiLoanSet {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')
     (hsub : Subtype Γ Λ' v v') :
-    Subtype Γ Λ v v' := by
-  revert Λ
-  change (fun (_ : Subtype Γ Λ' v v') =>
-    ∀ {Λ_target}, Λ_target ⊆ Λ' →
-      Subtype Γ Λ_target v v') hsub
-  refine Subtype.rec (t := hsub)
-    (motive_1 := fun Λ_source source target
-      (_ : Subtype Γ Λ_source source target) =>
-      ∀ {Λ_target}, Λ_target ⊆ Λ_source →
-        Subtype Γ Λ_target source target)
-    (motive_2 := fun α inside value
-      (_ : Forgettable Γ α inside value) => True)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  case refine_1 =>
-    intro Λ' v v' hv Λ hΛ
-    exact .refl hv
-  case refine_2 =>
-    intro Λ' v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
-      hv hv' hα hpromise hinner ih Λ hΛ
-    exact .mutBorrow hv hv' hα hpromise (ih hΛ)
-  case refine_3 =>
-    intro Λ' v v' α β τ_p τ'_p τ_c τ'_c v_inner
-      hv hv' hα hpromise hcurrent Λ hΛ
-    exact .deadMutBorrow hv hv' hα hpromise hcurrent
-  case refine_4 =>
-    intro Λ' v v' ℓ P α₀ τ₀ α β τ τ'
-      hv hv' hα hshared Λ hΛ
-    exact .shrBorrow hv hv' hα hshared
-  case refine_5 =>
-    intro Λ' v v' α β τ τ' v_inner
-      hv hv' hα hshared Λ hΛ
-    exact .deadShrBorrow hv hv' hα hshared
-  case refine_6 =>
-    intro Λ' v v' ℓ α₀ α β τ_f τ_seq τ'_seq
-      hv hv' hα hprefix hseq Λ hΛ
-    exact .mutLoan hv hv' hα hprefix hseq
-  case refine_7 =>
-    intro Λ' v v' v_inner v'_inner α₀ α β τ_f τ_v
-      τ_seq τ'_seq hv hv' hα hprefix hinner hseq hto hbase
-      hforget ih _ Λ hΛ
-    exact .virtualMutLoan hv hv' hα hprefix (ih hΛ) hseq hto
-      hbase hforget
-  case refine_8 =>
-    intro Λ' v v' v_inner v'_inner α β
-      hv hv' hα hinner ih Λ hΛ
-    exact .fakeMutLoan hv hv' hα (ih hΛ)
-  case refine_9 =>
-    intro Λ' v v' v_inner α₀ α τ_f τ_seq vl
-      hv hdead hlen hfirst hlast hsteps htos ih Λ hΛ
-    exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst hlast
-      (fun i hi => ih i hi hΛ) htos
-  case refine_10 =>
-    intro Λ' v v' v_inner α hv hdead hinner ih Λ hΛ
-    exact .fakeMutLoanDeadLeft hv hdead (ih hΛ)
-  case refine_11 =>
-    intro Λ' v v' v_inner v'_inner ℓ α β
-      hv hv' hα hinner ih Λ hΛ
-    exact .shrLoan hv hv' hα (ih hΛ)
-  case refine_12 =>
-    intro Λ' v v' v_inner ℓ α hv hdead hinner ih Λ hΛ
-    exact .shrLoanDeadLeft hv hdead (ih hΛ)
-  case refine_13 =>
-    intro Λ' v v' v_inner v'_inner hv hv' hinner ih Λ hΛ
-    exact .box hv hv' (ih hΛ)
-  case refine_14 =>
-    intro Λ' v v' v₁ v₂ v'₁ v'₂ hv hv'
-      hleft hright ihleft ihright Λ hΛ
-    exact .pair hv hv' (ihleft hΛ)
-      (ihright (Finset.union_subset_union hΛ Finset.Subset.rfl))
-  case refine_15 =>
-    intro Λ' v v' v_inner v'_inner τ_b hv hv'
-      hinner hforget hcompat ih _ Λ hΛ
-    exact .bot hv hv' (ih hΛ) hforget hcompat
-  case refine_16 =>
-    intro Λ' v v' τ τ_b hv hv' hcompat Λ hΛ
-    exact .botBotEmpty hv hv' hcompat
-  case refine_17 =>
-    intro Λ' v v' v_inner τ τ_b τ_v hv hv'
-      hcompat hto hinner Λ hΛ
-    exact .botBotSameValue hv hv' hcompat hto hinner
-  case refine_18 =>
-    intro Λ' v v' v_inner w_inner τ τ' hv hv'
-      hcompat hinner hforget hinnerCompat ih _ Λ hΛ
-    exact .botBotValue hv hv' hcompat (ih hΛ) hforget hinnerCompat
-  case refine_19 =>
-    intro Λ' v v' α τ_p τ_c hv hdead hforget hcompat
-      hinnerCompat _ Λ hΛ
-    exact .mutBorrowDeadRight hv hdead hforget hcompat hinnerCompat
-  case refine_20 =>
-    intro Λ' v v' α τ hv hdead hforget hinnerCompat _ Λ hΛ
-    exact .shrBorrowDeadRight hv hdead hforget hinnerCompat
-  case refine_21 =>
-    intro Λ' v v' v_inner v'_inner α τ_f τ_v τ_seq
-      hv hv' hlive hinner hforget hto hbase hseq ih _ Λ hΛ
-    exact .virtualMutLoanRight hv hv' hlive (ih hΛ) hforget hto
-      hbase hseq
-  case refine_22 =>
-    intro Λ' v v' v_inner v'_inner α hv hv'
-      hinner ih Λ hΛ
-    exact .fakeMutLoanRight hv hv' (ih hΛ)
-  case refine_23 =>
-    intro Λ' v v' v_inner v'_inner ℓ α hv hv'
-      hfresh hinner ih Λ hΛ
-    have hfresh' : ℓ ∉ Λ := fun hmem => hfresh (hΛ hmem)
-    exact .shrLoanRight hv hv' hfresh'
-      (ih (Finset.insert_subset_insert ℓ hΛ))
-  case refine_24 => intros; trivial
-  case refine_25 => intros; trivial
-  case refine_26 => intros; trivial
-  case refine_27 => intros; trivial
-  case refine_28 => intros; trivial
-  case refine_29 => intros; trivial
-  case refine_30 => intros; trivial
-  case refine_31 => intros; trivial
-  case refine_32 => intros; trivial
-  case refine_33 => intros; trivial
-  case refine_34 => intros; trivial
-  case refine_35 => intros; trivial
+    Subtype Γ Λ v v' :=
+  hsub.narrowLoans hΛ
 
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
     live current lifetimes because they contain no value that
@@ -348,7 +230,8 @@ theorem transportSubtypeBackward
                   · have hforgetV : Forgettable Γ (some α) true v :=
                       transportForgettableBackward hwf hto hforget
                     exact ⟨.virtualMutLoan α α v _ [],
-                      .virtualMutLoanRight rfl rfl hlive (.refl rfl)
+                      .virtualMutLoanRight rfl rfl hlive
+                        (.refl rfl)
                         hforgetV hto hinner trivial,
                       .virtualMutLoan rfl rfl,
                       ⟨hwf, BC.LftLe.refl rfl,
@@ -603,8 +486,8 @@ theorem transportSubtypeBackward
                           Subtype Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             v_f :=
-                        Subtype.virtualMutLoanDeadLeftRule rfl
-                          hcurrentDead hseqV
+                        Subtype.virtualMutLoanDeadLeftRule
+                          rfl hcurrentDead hseqV
                       have hΛFinal :
                           v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                         Finset.subset_union_right
@@ -803,7 +686,8 @@ theorem transportSubtypeBackward
                       Subtype Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v_f :=
-                    Subtype.virtualMutLoanDeadLeftRule rfl hdead hseqV
+                    Subtype.virtualMutLoanDeadLeftRule
+                      rfl hdead hseqV
                   have hΛFinal :
                       v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                     Finset.subset_union_right

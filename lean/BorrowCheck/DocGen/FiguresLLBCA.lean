@@ -81,6 +81,7 @@ attribute [docRule "Box"]           ToBC.box
 attribute [docRule "Bottom"]        ToBC.bot
 
 /-! ### Explicit LLBC^α value subtyping -/
+attribute [docRule "Trans"]            Subtype.transRule
 attribute [docRule "Refl"]             Subtype.refl
 attribute [docRule "MutableBorrow"]    Subtype.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Subtype.deadMutBorrow
@@ -142,7 +143,6 @@ attribute [docRule "Bot-Enter"]                  SharedSubtypeVT.botEnter
 attribute [docRule "Bot"]                        SharedSubtypeVT.bot
 attribute [docRule "MutableBorrow-Dead-Right"]  SharedSubtypeVT.mutBorrowDeadRight
 attribute [docRule "SharedBorrow-Dead-Right"]   SharedSubtypeVT.shrBorrowDeadRight
-attribute [docRule "MutableLoan-Dead-Left"]       SharedSubtypeVT.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"]            SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"]           SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Dead-Right"]       SharedSubtypeVT.shrLoanDeadRight

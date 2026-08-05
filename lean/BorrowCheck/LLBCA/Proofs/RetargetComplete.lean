@@ -159,10 +159,10 @@ private theorem Forgettable.of_none
           (ih _ (by simp at hsize ⊢; omega) hinner rfl track)
 
 set_option maxHeartbeats 1000000 in
-private theorem Env.WellFormed.reachableForgettable
+private theorem Env.WellFormedAndLive.reachableForgettable
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
     {track : Option Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω ρ v)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω ρ v)
     (hvml : v.VmlTyped Γ Ω)
     (hto : ToBC v τ) (hpartial : BC.Forgettable Γ track τ) :
     Forgettable Γ Ω track v := by
@@ -178,7 +178,7 @@ private theorem Env.WellFormed.reachableForgettable
       subst hτ
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
       exact .box rfl
-        (Env.WellFormed.reachableForgettable hwf
+        (Env.WellFormedAndLive.reachableForgettable hwf
           (hread.append (Read.derefBox rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_box (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
@@ -186,11 +186,11 @@ private theorem Env.WellFormed.reachableForgettable
       subst hτ
       obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
       exact .pair rfl
-        (Env.WellFormed.reachableForgettable hwf (hread.append
+        (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.fieldFst rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_pair_fst (Γ := Γ) (Ω := Ω) hvml)
           hto₀ h₀)
-        (Env.WellFormed.reachableForgettable hwf (hread.append
+        (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_pair_snd (Γ := Γ) (Ω := Ω) hvml)
           hto₁ h₁)
@@ -228,7 +228,7 @@ private theorem Env.WellFormed.reachableForgettable
         exact ⟨π_l', γ_s, γ_l, σ_s, σ_f, hloan',
           hctxΓ.lftLe hrel'.2.2.2.2.1⟩
       exact .mutBorrow rfl hloan ⟨hfuture, hlinked⟩
-        (Env.WellFormed.reachableForgettable hwf (hread.append
+        (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_mutBorrow (Γ := Γ) (Ω := Ω) hvml)
           hto_c hforget)
@@ -243,7 +243,7 @@ private theorem Env.WellFormed.reachableForgettable
       · exact .mutLoan rfl (.mutLoanOuter rfl hinner hdead)
       · exact .virtualMutLoan rfl
           (.mutLoanOuter rfl hinner hdead)
-          (Env.WellFormed.reachableForgettable hwf (hread.append
+          (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
             (Value.VmlTyped.of_virtualMutLoan (Γ := Γ) (Ω := Ω) hvml)
             (hvml (Read.base rfl rfl)) hinner)
@@ -254,7 +254,7 @@ private theorem Env.WellFormed.reachableForgettable
       · exact .mutLoan rfl (.mutLoanInner rfl hinner)
       · exact .virtualMutLoan rfl
           (.mutLoanInner rfl hinner)
-          (Env.WellFormed.reachableForgettable hwf (hread.append
+          (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
             (Value.VmlTyped.of_virtualMutLoan (Γ := Γ) (Ω := Ω) hvml)
             (hvml (Read.base rfl rfl)) hinner)
@@ -263,7 +263,7 @@ private theorem Env.WellFormed.reachableForgettable
       obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
       exact .shrLoan rfl hto_inner
         (.shrLoanOuter rfl hinner hdead)
-        (Env.WellFormed.reachableForgettable hwf (hread.append
+        (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_shrLoan (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
@@ -272,7 +272,7 @@ private theorem Env.WellFormed.reachableForgettable
       obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
       exact .shrLoan rfl hto_inner
         (.shrLoanInner rfl hinner)
-        (Env.WellFormed.reachableForgettable hwf (hread.append
+        (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_shrLoan (Γ := Γ) (Ω := Ω) hvml)
           hto_inner hinner)
@@ -295,7 +295,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ')
     (fuel : Nat) (hsize : sizeOf τ' < fuel) :
     ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormed Γ Ω →
+      Env.WellFormedAndLive Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
       Value.AllLive Γ v →
@@ -593,7 +593,7 @@ decreasing_by
 theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
     ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormed Γ Ω →
+      Env.WellFormedAndLive Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
       Value.AllLive Γ v →
@@ -614,7 +614,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
     (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ')
     (fuel : Nat) (hsize : sizeOf τ' < fuel) :
     ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormed Γ Ω →
+      Env.WellFormedAndLive Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
       Value.AllLive Γ v →
@@ -993,7 +993,7 @@ decreasing_by
 theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
     ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
-      Env.WellFormed Γ Ω →
+      Env.WellFormedAndLive Γ Ω →
       EnvRead Ω ρ v →
       ToBC v τ →
       Value.AllLive Γ v →

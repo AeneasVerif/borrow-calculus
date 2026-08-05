@@ -98,14 +98,14 @@ theorem NoVirtualRead.write_subtype {Γ : LftCtx} {Ω : Env}
      type-checks against the current `Subtype.mutBorrow` constructor, which now additionally
      requires an `EnvRead Ω π (.mutLoan ℓ α_s α_l τ_s τ_f)` witness for the mutBorrow's own loan
      id (previously it needed only a bare `LftGe`/`BC.Subtype` pair). Supplying that witness for
-     an *existing* mutBorrow encountered mid-traversal needs `Env.WellFormed Γ Ω`'s `mbToMl` field
+     an *existing* mutBorrow encountered mid-traversal needs `Env.WellFormedAndLive Γ Ω`'s `mbToMl` field
      — but this lemma is proved by structural induction directly on `NoVirtualRead v₀ Pi v_a`
      (no `EnvRead`/position tracking at each recursive step), so there is no path `π` available
      at the point the `mutBorrow` case is reached to hand to `mbToMl`. Fixing this needs either:
-     (a) adding `Env.WellFormed Γ Ω` as a hypothesis *and* generalizing the induction to also
+     (a) adding `Env.WellFormedAndLive Γ Ω` as a hypothesis *and* generalizing the induction to also
      carry the accumulated env path from the outer call site (both call sites — `Acyclic.lean`'s
      `Env.BorrowAcyclic.sharedLoan_write` and `Rvalue/SharedReloc.lean`'s use in
-     `sharedLoan_write_preserves` — do have `hwf`/`Env.WellFormed Γ Ω` available, so the
+     `sharedLoan_write_preserves` — do have `hwf`/`Env.WellFormedAndLive Γ Ω` available, so the
      hypothesis itself is suppliable), or (b) a `NoVirtualRead`-with-position variant. This is
      more than a local proof-engineering fix and was not attempted here; left as a documented
      sorry. The rest of the (structurally sound) proof is kept below for reference. -/
@@ -1556,13 +1556,13 @@ theorem Env.VmlLinked.consAnon_shrBorrow {Γ : LftCtx} {Ω : Env}
 theorem wf_consAnon_freshShrBorrow {Γ : LftCtx} {Ω Ω' : Env}
     {π : BC.Path} {v_l : Value} {ℓ : LoanId} {α β : Lifetime}
     {τ_c : BC.Value}
-    (hwf : Env.WellFormed Γ Ω')
+    (hwf : Env.WellFormedAndLive Γ Ω')
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω')
     (hαβ : BC.LftGe Γ α β)
     (hrel : SharedSubtypeVT Γ Ω' v_l τ_c)
     (hcompat : BC.Compat v_l.toBC τ_c)
     (hal : Value.AllLive Γ (.shrBorrow ℓ [] β τ_c)) :
-    Env.WellFormed Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
+    Env.WellFormedAndLive Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω') := by
   apply wf_consAnon_shrBorrow_existing hwf hal
   exact ⟨π, π, α, v_l, v_l, hwr.read_written, hαβ,
     PlaceEval.base rfl rfl, hrel, hcompat⟩
@@ -2766,7 +2766,7 @@ theorem SharedSubtypeVT.sharedWrite {Γ : LftCtx} {Ω : Env}
 theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {π : BC.Path} {v_a v_l : Value}
     {ℓ : LoanId} {α : Lifetime} {τ_a τ_l : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a π)
@@ -2783,7 +2783,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : BC.PathElem.bot ∉ π.projs)
     (hwr : EnvWrite Ω π (.shrLoan ℓ α v_l) Ω') :
-    Env.WellFormed Γ Ω' ∧ Env.VmlLinked Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
+    Env.WellFormedAndLive Γ Ω' ∧ Env.VmlLinked Γ Ω' ∧ Env.VmlTyped Γ Ω' := by
   sorry
 /-
   cases hpl with

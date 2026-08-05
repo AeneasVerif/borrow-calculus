@@ -916,6 +916,12 @@ $
       $#jsubv($Gamma$, $Lambda$, $v$, $v$)$,
     ) $,
     $ #nrule(
+      name: [Subtype-Trans],
+      $#jsubv($Gamma$, $Lambda$, $v_0$, $v_1$)
+        quad #jsubv($Gamma$, $Lambda$, $v_1$, $v_2$)$,
+      $#jsubv($Gamma$, $Lambda$, $v_0$, $v_2$)$,
+    ) $,
+    $ #nrule(
       name: [Subtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?
         quad Gamma tack.r tau_p >= tau'_p
@@ -1075,7 +1081,6 @@ $
       $#jsubv($Gamma$, $Lambda$,
         $#avsl($ell$, $alpha^?$, $v$)$, $v'$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Right],
       $Gamma tack.r alpha$,
@@ -1086,7 +1091,7 @@ $
       $#psubtype_sequence($Gamma$, $tau_f$, $tau_s$)$,
       $#jsubv($Gamma$, $Lambda$, $v$,
         $#avvml($alpha$, $alpha$, $v'$, $tau_f$, $tau_s$)$)$,
-    ) $),
+    ) $,
     $ #nrule(
       name: [Subtype-FakeMutableLoan-Right],
       $#jsubv($Gamma$, $Lambda$, $v$, $v'$)$,

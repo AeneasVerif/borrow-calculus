@@ -539,9 +539,9 @@ theorem SharedSubtypeVT.swap_heads {Γ : LftCtx} {a b v : Value}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
-theorem Env.WellFormed.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
-    (hwf : Env.WellFormed Γ (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.WellFormed Γ (Env.consAnon b (Env.consAnon a Ω)) := by
+theorem Env.WellFormedAndLive.swap_heads {Γ : LftCtx} {a b : Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnon a (Env.consAnon b Ω))) :
+    Env.WellFormedAndLive Γ (Env.consAnon b (Env.consAnon a Ω)) := by
   have hmap : (Env.consAnon a (Env.consAnon b Ω)).MutLoansInto
       (Env.consAnon b (Env.consAnon a Ω)) := by
     constructor
@@ -1332,14 +1332,14 @@ theorem MutRead.write_new {w old new out : Value} {P : BC.PathElems}
 
 theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env} {w v : Value}
     {i : Nat} {Pi : BC.PathElems} {τ_v τ_h : BC.Value}
-    (hwf : Env.WellFormed Γ (Env.consAnon v Ω'))
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v Ω'))
     (hvml : Env.VmlTyped Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v)
     (hto : ToBC v τ_v) (hsafe : v.AssignmentSafe)
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : BC.PathElem.bot ∉ Pi) :
-    Env.WellFormed Γ Ω := by
+    Env.WellFormedAndLive Γ Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧ Ω' = Ω.update i w' := by
     cases hwr with
@@ -1621,10 +1621,10 @@ theorem SharedSubtypeVT.consAnon_to_pushAnon {Γ : LftCtx} {Ω : Env}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
-theorem Env.WellFormed.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Γ : LftCtx} {Ω : Env}
     {τ : BC.Value} {v : Value}
-    (hwf : Env.WellFormed Γ (Env.consAnon v Ω)) :
-    Env.WellFormed Γ (Ω.pushAnon τ v) := by
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive Γ (Ω.pushAnon τ v) := by
   have hmap : (Env.consAnon v Ω).MutLoansInto (Ω.pushAnon τ v) := by
     constructor
     · intro π ℓ α_s α τ_s τ_f hread
@@ -1882,8 +1882,8 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           ⟨τ_dest, hto_dest, hdrop⟩ hcompat_l hwl rfl rfl,
         ?_, by simpa using hΩ₂⟩
       refine ⟨?_, ?_, ?_, ?_⟩
-      · change Env.WellFormed Γ' (Ω₂.pushAnon τ_dest v_dest)
-        change Env.WellFormed Γ' (Env.consAnon v_rv Ω₁) at hwf₁
+      · change Env.WellFormedAndLive Γ' (Ω₂.pushAnon τ_dest v_dest)
+        change Env.WellFormedAndLive Γ' (Env.consAnon v_rv Ω₁) at hwf₁
         change Env.VmlTyped Γ' (Env.consAnon v_rv Ω₁) at hvml₁
         have hwt_rv : Value.WellFormed Γ' v_rv :=
           hwf₁.bindingsWf _ List.mem_cons_self
@@ -1900,7 +1900,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
         have hpl_held := place_mut_lift (held := [v_rv]) hpl
         have hbot_held := hbot.consAnonList (held := [v_rv])
         have hwf_moved :
-            Env.WellFormed Γ'
+            Env.WellFormedAndLive Γ'
               (Env.consAnon v_dest (Env.consAnon v_rv Ω_b)) := by
           change WellFormedVal Γ' v_dest (Env.consAnonList [v_rv] Ω_b)
           exact wf_move_relocate hwf₁ hpl_held hto_dest hbot_held hacc.bot_not_mem
@@ -1954,7 +1954,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                 wf_move_restore hwf_swapped hvml_swapped hlook_new' hread_new
                   hto_rv hsafe_rv (BC.Compat.toShape hcompat).symm
                   hrestore hacc.bot_not_mem
-              exact Env.WellFormed.pushAnon_of_consAnon hwf_restored
+              exact Env.WellFormedAndLive.pushAnon_of_consAnon hwf_restored
       · change Env.VmlLinked Γ' (Ω₂.pushAnon τ_dest v_dest)
         change Env.VmlLinked Γ' (Env.consAnon v_rv Ω₁) at hlink₁
         exact hlink₁.assign_swap hpl hwl

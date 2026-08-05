@@ -4678,7 +4678,7 @@ theorem BC.AllEndable.bcVisible_named_promise
 
 private theorem BC.AllEndable.named_read_mutBorrow_future_aux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hvml : Env.VmlTyped Γ Ω)
     (hall : BC.AllEndable Γ Alpha Ω.toBC)
     {i : Nat} {x : String} {τ_bind : BC.Value} {root : Value}
@@ -4720,7 +4720,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
       have hlinked :
           v_c.PartialMutBorrowLinked ((Γ.killSet Alpha).kill α) Ω :=
         Value.PartialMutBorrowLinked.mono hctx
-          (Env.WellFormed.partialMutBorrowLinked_of_envRead hwf
+          (Env.WellFormedAndLive.partialMutBorrowLinked_of_envRead hwf
             (hcur.append
               (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))))
       exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
@@ -4782,7 +4782,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
           (Γ := Γ) (Δ := (Γ.killSet Alpha).kill α)
           ⟨Set.Subset.rfl, fun δ hdead =>
             ((BC.Ctx.Le.killSet Γ Alpha).2 δ hdead).kill_mono α⟩
-          (Env.WellFormed.partialMutBorrowLinked_of_envRead hwf
+          (Env.WellFormedAndLive.partialMutBorrowLinked_of_envRead hwf
             (hroot.append
               (hr'.append
                 (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))))
@@ -4991,7 +4991,7 @@ decreasing_by
 private theorem BC.AllEndable.named_read_mutBorrow_future
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (_hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (_hlink : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlTyped Γ Ω)
     (hall : BC.AllEndable Γ Alpha Ω.toBC)
@@ -5014,10 +5014,10 @@ private theorem BC.AllEndable.named_read_mutBorrow_future
     (R := []) (ρ := ⟨i, []⟩) .base
     (EnvRead.base hlook (Read.base rfl rfl)) hread rfl hβ
 
-private theorem Env.WellFormed.forgettable_read_mutBorrow_future
+private theorem Env.WellFormedAndLive.forgettable_read_mutBorrow_future
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (_hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     {root : Value} {P : BC.PathElems}
     {ℓ : LoanId} {β : Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hforget : Forgettable Γ Ω none root)
@@ -5258,12 +5258,12 @@ theorem Value.AllLiveOrPending.read
       subst hv
       exact ih hal.2
 
-theorem Env.WellFormed.mono {Γ Δ : BC.LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (hlive : ∀ x, BC.LftLive Γ x → BC.LftLive Δ x)
     (hlftWf : LftCtxWellFormed Δ)
-    (h : Env.WellFormed Γ Ω) :
-    Env.WellFormed Δ Ω := by
+    (h : Env.WellFormedAndLive Γ Ω) :
+    Env.WellFormedAndLive Δ Ω := by
   refine {
     lftWf := hlftWf
     bindingsWf := ?_
@@ -5394,10 +5394,10 @@ theorem Env.EndingWellFormed.virtualBottomForgettable
       rw [hv] at hwt
       exact (EndingWellTyped.read hwt hr).bot_info.1
 
-theorem Env.WellFormed.endingBindingsWt
+theorem Env.WellFormedAndLive.endingBindingsWt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpending : ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
       {τ_p : BC.Value} {v_c : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
@@ -5413,10 +5413,10 @@ theorem Env.WellFormed.endingBindingsWt
   -- canonical-to-ending forgettability at virtual bottoms.
   sorry
 
-theorem Env.WellFormed.toEndingWellFormed
+theorem Env.WellFormedAndLive.toEndingWellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpending : ∀ {π : BC.Path} {ℓ : LoanId} {β : Lifetime}
       {τ_p : BC.Value} {v_c : Value},
       EnvRead Ω π (.mutBorrow ℓ β τ_p v_c) →
@@ -5493,11 +5493,11 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant Γ [] Ω) :
     Env.SimInvariant Δ [] Ω := by
   obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := h
-  change Env.WellFormed Γ Ω at hwf
+  change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
-  have hwf' : Env.WellFormed Δ Ω := by
-    exact Env.WellFormed.mono hΓΔ hlive hlftWf hwf
+  have hwf' : Env.WellFormedAndLive Δ Ω := by
+    exact Env.WellFormedAndLive.mono hΓΔ hlive hlftWf hwf
   have hlink' : Env.VmlLinked Δ Ω := by
     intro P α_s α v τ_s τ_f hread
     obtain ⟨hle, hreg, hshared⟩ := hlink hread
@@ -7004,7 +7004,7 @@ theorem Env.EndingWellFormed.finish
     (hwf : Env.EndingWellFormed Γ Alpha Ω)
     (hnl : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes Alpha Ω Ω') :
-    Env.WellFormed Γ Ω' := by
+    Env.WellFormedAndLive Γ Ω' := by
   -- TEMPORARY: transport ending-aware binding typing and matching
   -- loan/borrow/shared-borrow clauses to the actual terminal endpoints.
   sorry
@@ -7023,7 +7023,7 @@ theorem Env.VirtualBottomEndingForgettable.finish
     (h : Env.VirtualBottomEndingForgettable Γ Alpha Ω)
     (hnl : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes Alpha Ω Ω')
-    (hwf : Env.WellFormed Γ Ω') :
+    (hwf : Env.WellFormedAndLive Γ Ω') :
     Env.VirtualBottomPartiallyForgettable Γ Ω' := by
   intro π v τ hread
   exact (hwf.virtualBottomForgettable hread).toPartial
@@ -7034,7 +7034,7 @@ theorem Env.EndingAnonDroppable.finish
     (h : Env.EndingAnonDroppable Γ Alpha Ω)
     (hnl : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes Alpha Ω Ω')
-    (hwf : Env.WellFormed Γ Ω') :
+    (hwf : Env.WellFormedAndLive Γ Ω') :
     Env.AnonDroppable Γ Ω' := by
   -- TEMPORARY: binding correspondence plus
   -- `EndingForgettable.endLifetimes`.
@@ -7048,7 +7048,7 @@ theorem Env.EndingInvariant.finish
     (hend : Env.EndLifetimes Alpha Ω Ω')
     (hvml : Env.VmlTyped (Γ.killSet Alpha) Ω') :
     Env.SimInvariant (Γ.killSet Alpha) [] Ω' := by
-  have hwf : Env.WellFormed (Γ.killSet Alpha) Ω' :=
+  have hwf : Env.WellFormedAndLive (Γ.killSet Alpha) Ω' :=
     hinv.wellFormed.finish hnl hend
   have hlink : Env.VmlLinked (Γ.killSet Alpha) Ω' :=
     Env.EndingVmlLinked.endLifetimes

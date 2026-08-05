@@ -3,7 +3,7 @@
   invariant for the move case.
 
   Moving a value `v` out (writing `⊥(τ_v)` at its path `⟨i, Pi⟩` and holding `v` as a fresh
-  anonymous binding) preserves `Env.WellFormed`. Every `EnvRead` in `consAnon v Ω'` corresponds to
+  anonymous binding) preserves `Env.WellFormedAndLive`. Every `EnvRead` in `consAnon v Ω'` corresponds to
   one in `Ω`: reads under `⟨i, Pi⟩` relocate to position `0` (the held `v`); disjoint reads are
   unchanged; the vacated slot holds `⊥`. Mutable borrows on the (loan-free) `.mut` path have their
   current value rewritten but keep their BC shape, so `relatedMutb`/`Compat` transfer.
@@ -1208,7 +1208,7 @@ theorem reloc_read_inj {Ω : Env} {v w0 w' r1 r2 : Value} {i : Nat} {Pi : PathEl
     replaced by bottom while the old value is retained as a held binding. -/
 theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     {w0 v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hlook_i : Ω.lookup i = some w0)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hlook_i : Ω.lookup i = some w0)
     (hReadv : MutRead w0 Pi v)
     (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
     PathElem.bot ∉ Pi →
@@ -1336,7 +1336,7 @@ theorem wf_move_relocate_read {Γ : LftCtx} {Ω Ω' : Env}
     preserves the well-formedness invariant. -/
 theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
     (hto : ToBC v τ_v) (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
     PathElem.bot ∉ Pi →
     WellFormedVal Γ v Ω' := by

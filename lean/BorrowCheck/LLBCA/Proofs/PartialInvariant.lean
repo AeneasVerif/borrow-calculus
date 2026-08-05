@@ -6,9 +6,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC
 
-theorem Env.WellFormed.partialMutBorrowLinked_of_envRead
+theorem Env.WellFormedAndLive.partialMutBorrowLinked_of_envRead
     {Γ : LftCtx} {Ω : Env} {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hread : EnvRead Ω π v) :
     v.PartialMutBorrowLinked Γ Ω := by
   intro Q ℓ β τ_p v_c hr

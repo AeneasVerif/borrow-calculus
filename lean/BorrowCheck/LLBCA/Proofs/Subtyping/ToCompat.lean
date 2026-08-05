@@ -1,25 +1,381 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.Subtyping.ToBC
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
+    latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
+  induction τs generalizing τ_f with
+  | nil => simp [latestFuture]
+  | cons τ τs ih =>
+      simp only [latestFuture, List.length_cons]
+      simpa using ih τ
+
+/-- Ordinary LLBCα subtyping preserves the shape of deterministic conversion. -/
+theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Γ Λ v v') :
+    v.toBC.shape = v'.toBC.shape := by
+  apply Subtype.rec (t := hsub)
+    (motive_1 := fun _ v v' _ =>
+      v.toBC.shape = v'.toBC.shape)
+    (motive_2 := fun _ _ _ _ => True)
+  case refl =>
+    intros
+    subst_vars
+    rfl
+  case transRule =>
+    intros
+    exact (by assumption : _ = _).trans (by assumption : _ = _)
+  case mutBorrow =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    exact congrArg₂ BC.Shape.mutBorrow
+      (BC.Subtype.toCompat (by assumption)).toShape.symm
+      (by assumption)
+  case deadMutBorrow =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    exact congrArg₂ BC.Shape.mutBorrow
+      (BC.Subtype.toCompat (by assumption)).toShape.symm
+      (BC.Subtype.toCompat (by assumption)).toShape
+  case shrBorrow =>
+    intros
+    subst_vars
+    simpa [Value.toBC, BC.Value.shape] using
+      BC.SharedSubtype.toCompat (by assumption) |>.toShape
+  case deadShrBorrow =>
+    intros
+    subst_vars
+    simpa [Value.toBC, BC.Value.shape] using
+      BC.SharedSubtype.toCompat (by assumption) |>.toShape
+  case mutBorrowDeadRight =>
+    intros
+    subst_vars
+    simp only [Value.toBC]
+    rcases (by assumption : CompatType _ _) with ⟨τ_v, hto, hcompat⟩
+    exact (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
+  case shrBorrowDeadRight =>
+    intros
+    subst_vars
+    simp only [Value.toBC]
+    rcases (by assumption : CompatType _ _) with ⟨τ_v, hto, hcompat⟩
+    exact (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
+  case mutLoan =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    exact (subtypeSequence.prefixLatest
+      (by assumption) (by assumption)).toCompat.toShape
+  case virtualMutLoan =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    exact (subtypeSequence.prefixLatest
+      (by assumption) (by assumption)).toCompat.toShape
+  case fakeMutLoan =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case virtualMutLoanDeadLeft =>
+    intro Λ v v' v_inner α₀ α τ_f τ_seq vl
+      hv hdead hlen hfirst hlast hsubs htos ihSubs
+    subst v
+    simp only [Value.toBC, BC.Value.shape]
+    let stored := τ_f :: τ_seq
+    have hj : τ_seq.length < stored.length := by
+      simp [stored]
+    have hto := htos τ_seq.length hj
+    change (latestFuture τ_f τ_seq).shape = v'.toBC.shape
+    calc
+      (latestFuture τ_f τ_seq).shape =
+          (vl[τ_seq.length + 1]?.getD default).toBC.shape := by
+        rw [hto.toBC_eq]
+        rw [latestFuture_eq_getElem?]
+        rw [List.getElem?_eq_getElem hj]
+        rfl
+      _ = v'.toBC.shape := by
+        have hindex : τ_seq.length + 1 = stored.length := by
+          simp [stored]
+        rw [hindex]
+        rw [hlast]
+        rfl
+  case fakeMutLoanDeadLeft =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case shrLoan =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case shrLoanDeadLeft =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case box =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case pair =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case bot =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    rcases (by assumption : CompatType _ _) with ⟨τ_v, hto, hcompat⟩
+    exact (by assumption : _ = _).trans
+      ((congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape)
+  case botBotEmpty =>
+    intros
+    subst_vars
+    simpa [Value.toBC, BC.Value.shape] using
+      BC.Compat.toShape (by assumption)
+  case botBotSameValue =>
+    intros
+    subst_vars
+    simpa [Value.toBC, BC.Value.shape] using
+      BC.Compat.toShape (by assumption)
+  case botBotValue =>
+    intros
+    subst_vars
+    simpa [Value.toBC, BC.Value.shape] using
+      BC.Compat.toShape (by assumption)
+  case virtualMutLoanRight =>
+    intros
+    subst_vars
+    simp only [Value.toBC, BC.Value.shape]
+    have hto := (by assumption : ToBC _ _)
+    have hbase := (by assumption : BC.Subtype _ _ _)
+    have hseq := (by assumption : subtypeSequence _ _ _)
+    exact (by assumption : _ = _).trans
+      ((congrArg BC.Value.shape hto.toBC_eq).trans
+        (hbase.toCompat.toShape.trans hseq.baseToLatest.toCompat.toShape))
+  case fakeMutLoanRight =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case shrLoanRight =>
+    intros
+    subst_vars
+    simp_all [Value.toBC, BC.Value.shape]
+  case lit => intros; trivial
+  case pair => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case box => intros; trivial
+  case bot => intros; trivial
+
+/-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
+theorem CompatType.subtype {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} {τ : BC.Value}
+    (hcompat : CompatType v τ)
+    (hsub : Subtype Γ Λ v v') :
+    CompatType v' τ := by
+  rcases hcompat with ⟨τ_v, hto, hcompat⟩
+  refine ⟨v'.toBC, ToBC.total v', BC.Compat.ofShape ?_⟩
+  exact hsub.toBC_shape.symm.trans
+    (hto.toBC_eq ▸ hcompat.toShape)
+
+theorem CompatType.compat {v : Value} {τ τ' : BC.Value}
+    (hcompat : CompatType v τ) (hτ : BC.Compat τ τ') :
+    CompatType v τ' := by
+  rcases hcompat with ⟨τ_v, hto, hcompat⟩
+  exact ⟨τ_v, hto, BC.Compat.trans hcompat hτ⟩
+
+private theorem subtypeSequence.mem_shape {Γ : LftCtx}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hseq : subtypeSequence Γ τ_f τs)
+    {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
+    τ_f.shape = τ.shape := by
+  induction τs generalizing τ_f with
+  | nil =>
+      simp at hτ
+      subst τ
+      rfl
+  | cons τ₁ τs ih =>
+      rcases List.mem_cons.mp hτ with rfl | hτ
+      · rfl
+      · exact hseq.1.toCompat.toShape.trans (ih hseq.2 hτ)
+
+private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
+    {v : Value} {τ : BC.Value}
+    (hwf : v.WellFormed Γ) (h : SharedSubtypeVT Γ v τ) :
+    v.toBC.shape = τ.shape := by
+  revert hwf
+  induction h with
+  | lit hv hτ =>
+      intro hwf
+      subst_vars
+      rfl
+  | pair hv hτ hleft hright ihleft ihright =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.pair (ihleft hwf.1) (ihright hwf.2)
+  | mutBorrow hv hτ hα hpromise hcurrent ih =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
+        (ih hwf.2.2)
+  | deadMutBorrow hv hτ hα hpromise hcurrent =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
+        hcurrent.toCompat.toShape
+  | deadMutBorrowSkip hv hinner ih =>
+      rename_i Γ₀ v₀ τ₀ α τ_p τ_c v_inner
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.2.1
+      have hinnerShape :
+          v_inner.toBC.shape =
+            (BC.Value.mutBorrow α τ_p τ_c).shape :=
+        (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
+      exact hinnerShape.symm.trans (ih hwf.2.2.2.2)
+  | shrBorrow hv hτ hα hshared =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using
+        hwf.2.toCompat.toShape.symm.trans hshared.toCompat.toShape
+  | deadShrBorrow hv hτ hα hshared =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using hshared.toCompat.toShape
+  | deadShrBorrowSkip hv hinner ih =>
+      rename_i Γ₀ v₀ τ₀ α τ_b v_inner
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.1
+      have hinnerShape :
+          v_inner.toBC.shape = (BC.Value.shrBorrow α τ_b).shape :=
+        (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
+      exact hinnerShape.symm.trans (ih hwf.2.2.2)
+  | mutLoan hv hα hmem hshared =>
+      rename_i Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
+      intro hwf
+      subst_vars
+      have hlatest :
+          (latestFuture τ_f τ_seq).shape = τ_view.shape :=
+        (subtypeSequence.mem_shape hwf.2
+          (latestFuture_mem τ_f τ_seq)).symm.trans
+          (subtypeSequence.mem_shape hwf.2 hmem)
+      simpa [Value.toBC, BC.Value.shape] using
+        hlatest.trans hshared.toCompat.toShape
+  | virtualMutLoan hv hα hmem hshared =>
+      rename_i Γ₀ v₀ τ₀ α₀ α β v_inner τ_f τ_view τ_seq
+      intro hwf
+      subst_vars
+      have hlatest :
+          (latestFuture τ_f τ_seq).shape = τ_view.shape :=
+        (subtypeSequence.mem_shape hwf.2.2.2.1
+          (latestFuture_mem τ_f τ_seq)).symm.trans
+          (subtypeSequence.mem_shape hwf.2.2.2.1 hmem)
+      simpa [Value.toBC, BC.Value.shape] using
+        hlatest.trans hshared.toCompat.toShape
+  | fakeMutLoan hv hτ hα hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | virtualMutLoanSkip hv hinner ih =>
+      rename_i Γ₀ v₀ τ₀ α₀ α v_inner τ_f τ_seq
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hbase⟩ := hwf.2.2.1
+      have hinnerBase :
+          v_inner.toBC.shape = τ_f.shape :=
+        (congrArg BC.Value.shape hto.toBC_eq).trans hbase.toCompat.toShape
+      have hbaseLatest :
+          τ_f.shape = (latestFuture τ_f τ_seq).shape :=
+        subtypeSequence.mem_shape hwf.2.2.2.1
+          (latestFuture_mem τ_f τ_seq)
+      simpa [Value.toBC, BC.Value.shape] using
+        hbaseLatest.symm.trans (hinnerBase.symm.trans (ih hwf.1))
+  | fakeMutLoanSkip hv hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | shrLoan hv hτ hα hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | box hv hτ hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | botBot hv hτ hcompat =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using hcompat.toShape
+  | botEnter hv hinner ih =>
+      rename_i Γ₀ v₀ τ₀ v_inner τ_b
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.1
+      have hinnerShape : v_inner.toBC.shape = τ_b.shape :=
+        (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
+      simpa [Value.toBC, BC.Value.shape] using
+        hinnerShape.symm.trans (ih hwf.2.2)
+  | bot hτ hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hcompat
+      simpa [Value.toBC, BC.Value.shape, hto.toBC_eq] using hcompat.toShape
+  | shrLoanLeft hv hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [Value.toBC, BC.Value.shape] using ih hwf
+  | mutLoanRight hτ hinner ih =>
+      rename_i Γ₀ v₀ τ₀ α τ'
+      intro hwf
+      subst_vars
+      have hwfKill := hwf.mono (BC.Ctx.Le.kill_self Γ₀ α)
+      simpa [BC.Value.shape] using ih hwfKill
+  | shrLoanDeadRight hτ hdead hinner ih =>
+      intro hwf
+      subst_vars
+      simpa [BC.Value.shape] using ih hwf
+  | mutBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hcompat
+      simpa [hto.toBC_eq] using hcompat.toShape
+  | shrBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hcompat⟩ := hcompat
+      simpa [hto.toBC_eq] using hcompat.toShape
+
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
 theorem SharedSubtypeVT.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed Γ) (h : SharedSubtypeVT Γ v τ) :
-    CompatType v τ := by
-  sorry
+    CompatType v τ :=
+  ⟨v.toBC, ToBC.total v, BC.Compat.ofShape (h.toBC_shape hwf)⟩
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
 theorem HasType.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : HasType Γ v τ) :
     CompatType v τ := by
-  sorry
+  obtain ⟨τ_v, hto, hsub⟩ := h
+  exact ⟨τ_v, hto, hsub.toCompat⟩
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
 theorem Subtype.toCompat {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (h : Subtype Γ Λ v v') :
-    Compat v v' := by
-  sorry
+    Compat v v' :=
+  ⟨v.toBC, v'.toBC, ToBC.total v, ToBC.total v',
+    BC.Compat.ofShape h.toBC_shape⟩
 
 end BorrowCheck.LLBCA

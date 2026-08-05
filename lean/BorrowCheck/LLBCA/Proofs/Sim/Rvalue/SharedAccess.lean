@@ -15,7 +15,7 @@ set_option maxHeartbeats 1000000 in
 mutual
 
 theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ₀ σ : BC.Value} {P : BC.Projs} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P .immut τ Pi)
@@ -179,7 +179,7 @@ decreasing_by
   all_goals decreasing_tactic
 
 theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
@@ -275,9 +275,9 @@ decreasing_by
 end
 -/
 
-theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω) (hvml : Env.VmlLinked Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω) (hvml : Env.VmlLinked Γ Ω)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ) :
     SharedSubtypeVT Γ Ω v τ := by
@@ -325,7 +325,7 @@ theorem Env.WellFormed.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       exact .botBot rfl rfl BC.Compat.refl
 
 theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
@@ -543,7 +543,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
       | _ => simp_all
 
 theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
@@ -561,7 +561,7 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
 
 theorem access_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hvml : Env.VmlLinked Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
@@ -683,7 +683,7 @@ theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : BC.Pat
 /-
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) :
@@ -724,7 +724,7 @@ decreasing_by all_goals decreasing_tactic
 
 theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ v (.shrLoan β τ))
     (hal : Value.AllLive Γ v)
@@ -772,7 +772,7 @@ decreasing_by all_goals decreasing_tactic
 
 theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ Ω v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) (hβlive : BC.LftLive Γ β) :
@@ -820,7 +820,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 
 theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormedAndLive Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT Γ Ω v (.shrLoan β τ))
     (hal : Value.AllLive Γ v)

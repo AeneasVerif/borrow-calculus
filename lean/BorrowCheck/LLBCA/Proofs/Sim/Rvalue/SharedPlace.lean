@@ -76,7 +76,7 @@ theorem writeExists_of_place_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact ⟨_, EnvWrite.base hlook hw rfl⟩
 
 /-- Structural place-evaluation simulation for `.noShrDeref`. -/
-theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormed Γ Ω_l)
+theorem placeEval_sim_shared {Γ : LftCtx} {Ω_l : Env} (hwf : Env.WellFormedAndLive Γ Ω_l)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ' : BC.Value} {Pi : PathElems}
     (hbc : BC.Access Γ σ P k τ' Pi) :
     BCValueAllLive Γ σ → k = .noShrDeref →

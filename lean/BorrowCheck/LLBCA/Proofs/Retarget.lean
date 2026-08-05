@@ -970,9 +970,9 @@ theorem Env.VmlTyped.value_of_envRead {Γ : LftCtx} {Ω : Env}
   intro P α_s α w τ_s τ_f hr
   exact hvml (hread.append hr)
 
-theorem Env.WellFormed.wellTyped_of_envRead {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.wellTyped_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     Value.WellFormed Γ Ω v := by
   cases hread with
   | base hlook hr =>
@@ -981,9 +981,9 @@ theorem Env.WellFormed.wellTyped_of_envRead {Γ : LftCtx} {Ω : Env}
       rw [hval] at hwt
       exact Value.WellFormed.read hwt hr
 
-theorem Env.WellFormed.allLive_of_envRead {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.allLive_of_envRead {Γ : LftCtx} {Ω : Env}
     {π : BC.Path} {v : Value}
-    (hwf : Env.WellFormed Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     Value.AllLive Γ v := by
   cases hread with
   | base hlook hr =>

@@ -144,22 +144,20 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
   /-- SharedSubtype-MutableLoan -/
   | mutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime}
-      {τ_f τ_view τ' : BC.Value} {τ_seq : List BC.Value},
+      {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
       v = .mutLoan ℓ α₀ α τ_f τ_seq →
-      τ = .mutLoan β τ' →
       LftLe Γ (some α₀) β →
       τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype Γ τ_view τ' →
+      BC.SharedSubtype Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {α₀ α : Lifetime} {β : Option Lifetime} {v_inner : Value}
-      {τ_f τ_view τ' : BC.Value} {τ_seq : List BC.Value},
+      {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
-      τ = .mutLoan β τ' →
       LftLe Γ (some α₀) β →
       τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype Γ τ_view τ' →
+      BC.SharedSubtype Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -168,15 +166,6 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       τ = .mutLoan β τ' →
       LftLe Γ α β →
       SharedSubtypeVT Γ v_inner τ' →
-      SharedSubtypeVT Γ v τ
-  /-- SharedSubtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan ℓ α₀ α τ_f τ_seq →
-      LftDead Γ (some α₀) →
-      τ_view ∈ τ_f :: τ_seq →
-      BC.SharedSubtype Γ τ_view τ →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-VirtualMutableLoan-Skip -/
   | virtualMutLoanSkip : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -235,7 +224,7 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
   | mutLoanRight : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {τ' : BC.Value},
       τ = .mutLoan α τ' →
-      SharedSubtypeVT Γ v τ' →
+      SharedSubtypeVT (Γ.kill α) v τ' →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-SharedLoan-Dead-Right -/
   | shrLoanDeadRight : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -268,7 +257,6 @@ attribute [aesop safe]
   SharedSubtypeVT.mutLoan
   SharedSubtypeVT.virtualMutLoan
   SharedSubtypeVT.fakeMutLoan
-  SharedSubtypeVT.mutLoanDeadLeft
   SharedSubtypeVT.virtualMutLoanSkip
   SharedSubtypeVT.fakeMutLoanSkip
   SharedSubtypeVT.shrLoan SharedSubtypeVT.box SharedSubtypeVT.botBot
@@ -289,6 +277,12 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   | refl : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value},
       v = v' →
       Subtype Γ Λ v v'
+  /-- Subtype-Trans -/
+  | transRule : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
+      {v₀ v₁ v₂ : Value},
+      Subtype Γ Λ v₀ v₁ →
+      Subtype Γ Λ v₁ v₂ →
+      Subtype Γ Λ v₀ v₂
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {α β : Option Lifetime}
@@ -638,13 +632,16 @@ theorem subtypedValSequence.exists_chain
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
 theorem Subtype.virtualMutLoanDeadLeftRule {Γ : LftCtx}
     {Λ : Finset LoanId} {v v' v_inner : Value}
-    {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
+    {α₀ α : Lifetime} {τ_f : BC.Value}
+    {τ_seq : List BC.Value}
     (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_seq)
     (hdead : LftDead Γ (some α))
-    (hseq : subtypedValSequence Γ Λ v_inner (τ_f :: τ_seq) v') :
+    (hseq : subtypedValSequence Γ Λ v_inner
+      (τ_f :: τ_seq) v') :
     Subtype Γ Λ v v' := by
   obtain ⟨vl, hlen, hfirst, hlast, hsub, hto⟩ :=
     subtypedValSequence.exists_chain hseq
-  exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst hlast hsub hto
+  exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst
+    hlast hsub hto
 
 end BorrowCheck.LLBCA

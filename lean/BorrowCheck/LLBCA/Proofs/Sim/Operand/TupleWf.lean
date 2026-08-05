@@ -6,7 +6,7 @@
   `consAnon v₂ (consAnon v₁ Ω)` — two anonymous bindings stacked over `Ω`. The tuple result value
   is `pair v₁ v₂`, whose well-formedness is `WellFormed (consAnon (pair v₁ v₂) Ω)`. These two
   environments have the *same* loan/borrow structure (two separate anon bindings vs. one anon pair
-  binding), so `Env.WellFormed` transfers between them.
+  binding), so `Env.WellFormedAndLive` transfers between them.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
@@ -253,10 +253,10 @@ theorem envRead_pair_to_stack' {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
   · exact absurd he hr
   · exact h'
 
-/-- `Env.WellFormed` transfers from the stacked form to the pair form. -/
+/-- `Env.WellFormedAndLive` transfers from the stacked form to the pair form. -/
 theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
-    (hwf : Env.WellFormed Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
-    Env.WellFormed Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
+    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
+    Env.WellFormedAndLive Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
   have hmap :
       (Env.consAnon v₂ (Env.consAnon v₁ Ω)).MutLoansInto
         (Env.consAnon (.pair v₁ v₂) Ω) := by
