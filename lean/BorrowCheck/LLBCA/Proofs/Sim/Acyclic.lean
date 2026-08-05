@@ -1733,10 +1733,10 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       exact rvNew_sim_full hinv ho
 
 theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
-    {Γ' : LftCtx} {Ω_r' : BC.Env}
+    {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
-    (hbc : BC.EvalStmt Γ Ω.toBC s Γ' Ω_r') :
-    StmtSim Γ Ω s Γ' Ω_r' := by
+    (hbc : BC.EvalStmt Γ Ω.toBC s Ω_r') :
+    StmtSim Γ Ω s Ω_r' := by
   /- BLOCKER (documented, not a rule/invariant issue): same compounding-drift family as
      `assign_core_sim` in `Assign.lean` (which this theorem's proof structure calls via
      `rvalue_core_sim`/analogous core lemmas). Specifically, on top of `assign_core_sim`'s own

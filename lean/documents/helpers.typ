@@ -155,7 +155,7 @@
 #let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
 #let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
 #let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
-#let jevalstmt(g, o, s, g2, o2) = $#g, #o tack.r #s arrow.b.double #g2, #o2$
+#let jevalstmt(g, o, s, o2) = $#g, #o tack.r #s arrow.b.double #o2$
 #let jreorg(g, o, g2, o2) = $tack.r #g, #o arrow.r.triple #g2, #o2$
 #let lsubst(sigma, value) = $#sigma \(#value\)$
 #let jreorgend(g, a, o, o2) = $#g tack.r #o arrow.r.triple^(#a^dagger) #o2$

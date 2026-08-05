@@ -9,7 +9,7 @@
       assignable(τ_dest)    Γ ⊢ τ_dest ≤ ⊥(τ_dest)    Ω₁ ⊢ π_dest ← τ_rv ⇒ Ω₂
       Ω' = (_ ↦ τ_dest), Ω₂
       ─────────────────────────────────────────────────────────────
-      Γ,Ω ⊢ p := rv ⇓ Γ, Ω'
+      Γ,Ω ⊢ p := rv ⇓ Ω'
 -/
 import BorrowCheck.BC.Statement
 import BorrowCheck.LLBCA.EvalRvalue
@@ -19,8 +19,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Statement)
 
-/-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Γ', Ω'`. -/
-inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' : Env) : Prop where
+/-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'`. -/
+inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
   /-- Eval-Assign: evaluate the rvalue, access the (assignable, droppable) destination, write the
       rvalue there, and move the overwritten value `v_dest` to a fresh anonymous binding at the
       front of the resulting environment. The new and displaced values must be compatible. -/
@@ -35,8 +35,7 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Γ' : LftCtx) (Ω' 
       BC.Forgettable Γ none false τ_dest →
       Compat v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
-      Γ' = Γ →
       Ω' = Ω₂.pushAnon τ_dest v_dest →
-      EvalStmt Γ Ω s Γ' Ω'
+      EvalStmt Γ Ω s Ω'
 
 end BorrowCheck.LLBCA

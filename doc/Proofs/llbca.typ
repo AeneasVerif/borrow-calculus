@@ -1447,7 +1447,7 @@ rvalue and destination values must be compatible.
       quad Gamma tack.r v_"rv" ~ v_"dest"$,
     $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
     $Omega' = \_ -> v_"dest", Omega_2$,
-    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega'$,
+    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega'$,
   ) $,
   caption: [Assignment rule],
 )

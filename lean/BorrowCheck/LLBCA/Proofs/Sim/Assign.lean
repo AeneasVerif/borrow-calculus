@@ -1833,10 +1833,10 @@ theorem Env.VmlLinked.assign_swap {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
 /-- Exact assignment simulation. The displaced destination is moved to a held binding, the two
     held values are swapped, and the rvalue is safely restored into the destination. -/
 theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
-    {Γ' : LftCtx} {Ω_r' : BC.Env}
+    {Ω_r' : BC.Env}
     (hinv : Env.CoreSimInvariant Γ [] Ω)
-    (hbc : BC.EvalStmt Γ Ω.toBC s Γ' Ω_r') :
-    CoreStmtSim Γ Ω s Γ' Ω_r' := by
+    (hbc : BC.EvalStmt Γ Ω.toBC s Ω_r') :
+    CoreStmtSim Γ Ω s Ω_r' := by
   /- BLOCKER (documented, not a rule/invariant issue): this top-level assignment-simulation
      orchestrator is blocked by several compounding drifts from the current definitions, on top
      of the two already-documented blockers it calls (`Env.VmlTyped.assign_swap`,

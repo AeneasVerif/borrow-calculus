@@ -32,9 +32,9 @@ def CoreRvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value)
 
 /-- Core statement simulation with exact final environment conversion. -/
 def CoreStmtSim (Γ : LftCtx) (Ω : Env) (s : Statement)
-    (Γ' : LftCtx) (Ω_r' : BC.Env) : Prop :=
+    (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' : Env,
-    EvalStmt Γ Ω s Γ' Ω' ∧ Env.CoreSimInvariant Γ' [] Ω' ∧ Ω'.toBC = Ω_r'
+    EvalStmt Γ Ω s Ω' ∧ Env.CoreSimInvariant Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 /-- Operand simulation including borrow-graph acyclicity. -/
 def OpSim (Γ : LftCtx) (Ω : Env) (op : Operand) (τ : BC.Value)
@@ -59,8 +59,8 @@ def RvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value)
 
 /-- Statement simulation including borrow-graph acyclicity. -/
 def StmtSim (Γ : LftCtx) (Ω : Env) (s : Statement)
-    (Γ' : LftCtx) (Ω_r' : BC.Env) : Prop :=
+    (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' : Env,
-    EvalStmt Γ Ω s Γ' Ω' ∧ Env.SimInvariant Γ' [] Ω' ∧ Ω'.toBC = Ω_r'
+    EvalStmt Γ Ω s Ω' ∧ Env.SimInvariant Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 end BorrowCheck.LLBCA

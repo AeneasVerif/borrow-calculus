@@ -16,7 +16,7 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
       quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)
       quad #jcompat($tau_"rv"$, $tau_"dest"$)$,
     $#jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
-    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Gamma, Omega_2$,
+    $Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega_2$,
   ) $,
   caption: [Assignment rule],
 )
