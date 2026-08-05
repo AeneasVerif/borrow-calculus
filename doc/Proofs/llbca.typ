@@ -1055,7 +1055,7 @@ $
       $#jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
         quad v ~ #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
       $#jsubv($Gamma$, $Lambda$, $v$,
-        $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)$,
+        $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow-Dead-Right],
@@ -1063,7 +1063,7 @@ $
       $#jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v$)
         quad v ~ #tshrb($alpha^?$, $tau$)$,
       $#jsubv($Gamma$, $Lambda$, $v$,
-        $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)$,
+        $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
