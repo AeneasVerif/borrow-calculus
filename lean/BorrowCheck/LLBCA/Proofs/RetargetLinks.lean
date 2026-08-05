@@ -127,15 +127,6 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot _ _ hr =>
-          simp_all
-          exact ⟨_, β, τ'_s, τ'_f, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
-            BC.Subtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -256,15 +247,6 @@ theorem Subtype.mutBorrowOrigin {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot _ _ hr =>
-          simp_all
-          exact ⟨_, β, τ'_p, v'_c, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, BC.Subtype.refl rfl,
-            Subtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -385,17 +367,6 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot he _ hr =>
-          injection he with hopt _
-          injection hopt
-          subst_vars
-          exact ⟨_, α, τ_s, τ_f, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
-            BC.Subtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -509,16 +480,6 @@ theorem Subtype.sharedLoanTarget {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot he _ hr =>
-          injection he with hopt _
-          injection hopt
-          subst_vars
-          exact ⟨_, α, v_inner, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, Λ, Subtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -631,17 +592,6 @@ theorem Subtype.mutBorrowTarget {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot he _ hr =>
-          injection he with hopt _
-          injection hopt
-          subst_vars
-          exact ⟨_, α, τ_p, v_c, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, BC.Subtype.refl rfl,
-            Λ, Subtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -814,19 +764,6 @@ theorem Subtype.mutLoanUnique {Γ : LftCtx} {Ω : Env}
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr
       cases hr <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst hv; subst hv'
-      intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
-      cases hr with
-      | bot _ _ hr =>
-          cases hr' with
-          | bot _ _ hr' =>
-              simp_all
-              exact (List.cons.inj
-                (huniq (Read.bot rfl rfl hr)
-                  (Read.bot rfl rfl hr'))).2
-          | _ => simp_all
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       intro Q Q' k α_s γ α'_s γ' τ_s τ_f τ'_s τ'_f hr hr'
@@ -999,13 +936,6 @@ theorem Subtype.sharedLoanOriginOrFresh {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       exact (Read.emptyBot_ne_shrLoan hread).elim
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst hv; subst hv'
-      cases hread with
-      | bot _ _ hr =>
-          simp_all
-          exact Or.inl ⟨_, _, _, Read.bot rfl rfl hr⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with
@@ -1293,19 +1223,6 @@ theorem Subtype.sharedLoanUnique {Γ : LftCtx} {Ω : Env}
       subst hv; subst hv'
       intro Q Q' ℓ γ γ' u u' hr
       exact (Read.emptyBot_ne_shrLoan hr).elim
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst hv; subst hv'
-      intro Q Q' ℓ γ γ' u u' hr hr'
-      cases hr with
-      | bot _ _ hr =>
-          cases hr' with
-          | bot _ _ hr' =>
-              simp_all
-              exact (List.cons.inj
-                (huniq (Read.bot rfl rfl hr)
-                  (Read.bot rfl rfl hr'))).2
-          | _ => simp_all
-      | _ => simp_all
   | @botBotValue Λ v v' v_inner w_inner τ τ_b τ_w
       hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
@@ -1575,19 +1492,6 @@ theorem Subtype.mutBorrowUnique {Γ : LftCtx} {Ω : Env}
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr
      cases hr <;> simp_all
- | botBotSameValue hv hv' hc hto hcompat =>
-     subst hv; subst hv'
-     intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
-     cases hr with
-     | bot _ _ hr =>
-         cases hr' with
-         | bot _ _ hr' =>
-             simp_all
-             exact (List.cons.inj
-               (huniq (Read.bot rfl rfl hr)
-                 (Read.bot rfl rfl hr'))).2
-         | _ => simp_all
-     | _ => simp_all
  | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
      subst hv; subst hv'
      intro Q Q' ℓ γ γ' σ_p σ'_p c c' hr hr'
@@ -1719,16 +1623,6 @@ theorem Subtype.sharedBorrowOrigin {Γ : LftCtx} {Ω : Env}
   | botBotEmpty hv hv' hc =>
       subst hv; subst hv'
       cases hread <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst v; subst v'
-      cases hread with
-      | bot he _ hr =>
-          injection he with hopt _
-          injection hopt
-          subst_vars
-          exact ⟨_, α, τ, Read.bot rfl rfl hr,
-            BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
-      | _ => simp_all
   | botBotValue hv hv' hc hinner hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       cases hread with

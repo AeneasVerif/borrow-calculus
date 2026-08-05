@@ -1502,11 +1502,6 @@
       $#javsubtype($Gamma$, $Λ$, $(#avbot($emptyset$, $tau$))$, $(#avbot($emptyset$, $tau_(b)$))$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-Bot-Bot-Same-Value],
-      $#jcompat($tau$, $tau_(b)$) quad #jtobc($v_("inner")$, $tau_(v)$) quad #jcompat($tau_(v)$, $tau_(b)$)$,
-      $#javsubtype($Gamma$, $Λ$, $(#avbot($v_("inner")$, $tau$))$, $(#avbot($v_("inner")$, $tau_(b)$))$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-Bot-Bot-Value],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($tau$, $tau'$) quad #javsubtype($Gamma$, $Λ$, $v_("inner")$, $w_("inner")$) quad #jforgetv($Gamma$, $emptyset$, $#llfalse$, $w_("inner")$)$, $#jcompat($w_("inner")$, $tau'$)$),
       $#javsubtype($Gamma$, $Λ$, $(#avbot($v_("inner")$, $tau$))$, $(#avbot($w_("inner")$, $tau'$))$)$,

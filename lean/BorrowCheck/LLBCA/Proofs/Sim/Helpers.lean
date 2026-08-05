@@ -896,7 +896,6 @@ theorem canonical_forms_lit {Γ : LftCtx} {Ω : Env}
       case pair => simp_all
       case bot => simp_all
       case botBotEmpty => simp_all
-      case botBotSameValue => simp_all
       case botBotValue => simp_all
       case mutLoanRight => simp_all
       case shrLoanRight => simp_all

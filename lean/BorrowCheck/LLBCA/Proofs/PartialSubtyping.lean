@@ -109,8 +109,6 @@ theorem PartialSubtype.mono {Γ Δ : LftCtx} {Ω : Env}
       exact .bot hv hv' (ih hΓΔ) (hforget.mono hΓΔ) hto hcompat
   | botBotEmpty hv hv' hcompat =>
       exact .botBotEmpty hv hv' hcompat
-  | botBotSameValue hv hv' hcompat hto htarget =>
-      exact .botBotSameValue hv hv' hcompat hto htarget
   | botBotValue hv hv' hcompat _ hforget hto htarget ih =>
       exact .botBotValue hv hv' hcompat (ih hΓΔ)
         (hforget.mono hΓΔ) hto htarget

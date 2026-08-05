@@ -2135,9 +2135,6 @@ private theorem subtypeRemoveStep
   | botBotEmpty he₀ he₁ hc =>
       intro hshort
       exact .botBotEmpty he₀ he₁ hc
-  | botBotSameValue he₀ he₁ hc hto hcompat =>
-      intro hshort
-      exact .botBotSameValue he₀ he₁ hc hto hcompat
   | botBotValue he₀ he₁ hc _ _ hto hp hcompat
       _ ihSub _ ihForget =>
       intro hshort

@@ -131,7 +131,6 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
   case pair => intros; trivial
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
-  case botBotSameValue => intros; trivial
   case botBotValue => intros; trivial
   case mutBorrowDeadRight => intros; trivial
   case shrBorrowDeadRight => intros; trivial
@@ -483,12 +482,6 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     intros
     subst_vars
     trivial
-  case botBotSameValue =>
-    intro Λ v v' v_inner τ τ' τ_v hv hv'
-      hcompat hto hinner h
-    subst v
-    subst v'
-    exact h
   case botBotValue =>
     intro Λ v v' v_inner w_inner τ τ' hv hv' hcompat
       hinner hforget hinnerCompat ih _ h

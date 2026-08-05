@@ -196,7 +196,6 @@ theorem hasType_box_inv {Γ : LftCtx} {Ω : Env}
       case pair => simp_all
       case bot => simp_all
       case botBotEmpty => simp_all
-      case botBotSameValue => simp_all
       case botBotValue => simp_all
       case mutLoanRight => simp_all
       case shrLoanRight => simp_all
@@ -237,7 +236,6 @@ theorem hasType_pair_inv {Γ : LftCtx} {Ω : Env}
       case box => simp_all
       case bot => simp_all
       case botBotEmpty => simp_all
-      case botBotSameValue => simp_all
       case botBotValue => simp_all
       case mutLoanRight => simp_all
       case shrLoanRight => simp_all
@@ -273,7 +271,6 @@ theorem hasType_mutBorrow_inv {Γ : LftCtx} {Ω : Env}
       case pair => simp_all
       case bot => simp_all
       case botBotEmpty => simp_all
-      case botBotSameValue => simp_all
       case botBotValue => simp_all
       case mutLoanRight => simp_all
       case shrLoanRight => simp_all

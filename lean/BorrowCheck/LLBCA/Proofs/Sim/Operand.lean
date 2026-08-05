@@ -892,16 +892,6 @@ theorem Subtype.mutBorrowLinked {Γ : LftCtx} {Ω : Env}
       subst hv; subst hv'
       intro Q ℓ β τ_p v_c hr
       cases hr <;> simp_all
-  | botBotSameValue hv hv' hc hto hcompat =>
-      subst hv; subst hv'
-      intro Q ℓ β τ_p v_c hr
-      cases hr with
-      | bot hv hQ hr =>
-          injection hv with hinner _
-          injection hinner with hinner
-          subst hinner
-          exact h (Read.bot rfl rfl hr)
-      | _ => simp_all
   | botBotValue hv hv' hc hcur hforget hto hp hcompat _ ih _ _ =>
       subst hv; subst hv'
       intro Q ℓ β τ_p v_c hr
@@ -1494,9 +1484,6 @@ theorem hasType_shrBorrow_shape {Γ : LftCtx} {Ω : Env}
     case pair => simp_all
     case bot => simp_all
     case botBotEmpty => simp_all
-    case botBotSameValue hc htoInner hcompatInner hsource htarget' =>
-      have hfalse := htarget.symm.trans htarget'
-      simp at hfalse
     case botBotValue => simp_all
     case mutLoanRight => simp_all
     case shrLoanRight => simp_all
@@ -1676,7 +1663,6 @@ theorem copy_value_toBC {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
         case pair => simp_all
         case bot => simp_all
         case botBotEmpty => simp_all
-        case botBotSameValue => subst_vars; simp_all
         case botBotValue => simp_all
         case mutLoanRight => simp_all
 

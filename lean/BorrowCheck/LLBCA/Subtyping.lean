@@ -422,15 +422,6 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       v' = .bot none τ_b →
       BC.Compat τ τ_b →
       Subtype Γ Λ v v'
-  /-- Subtype-Bot-Bot-Same-Value -/
-  | botBotSameValue : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
-      {v v' v_inner : Value} {τ τ_b τ_v : BC.Value},
-      v = .bot (some v_inner) τ →
-      v' = .bot (some v_inner) τ_b →
-      BC.Compat τ τ_b →
-      ToBC v_inner τ_v →
-      BC.Compat τ_v τ_b →
-      Subtype Γ Λ v v'
   /-- Subtype-Bot-Bot-Value -/
   | botBotValue : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' v_inner w_inner : Value} {τ τ' : BC.Value},

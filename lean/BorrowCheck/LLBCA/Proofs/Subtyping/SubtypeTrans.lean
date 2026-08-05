@@ -93,11 +93,6 @@ theorem Subtype.narrowLoans
     intros
     subst_vars
     exact .botBotEmpty rfl rfl (by assumption)
-  case botBotSameValue =>
-    intros
-    subst_vars
-    exact .botBotSameValue rfl rfl (by assumption)
-      (by assumption) (by assumption)
   case botBotValue =>
     intros
     subst_vars

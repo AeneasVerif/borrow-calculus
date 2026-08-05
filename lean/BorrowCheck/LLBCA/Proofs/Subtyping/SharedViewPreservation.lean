@@ -137,12 +137,6 @@ private theorem Value.WellFormed.subtype_of_le
     intros
     subst_vars
     trivial
-  case botBotSameValue =>
-    intro Λ v v' v_inner τ τ_b τ_v hv hv' hcompat hto
-      hinnerCompat hwf
-    subst v
-    subst v'
-    exact ⟨hwf.1, ⟨τ_v, hto, hinnerCompat⟩, hwf.2.2⟩
   case botBotValue =>
     intro Λ v v' v_inner w_inner τ τ' hv hv' hcompat hsubInner
       hforget hinnerCompat ih _ hwf
@@ -1218,61 +1212,6 @@ private theorem SharedSubtypeVT.subtype_structural {Γ Δ : LftCtx}
         | shrBorrowDeadRight hτ hdead hview =>
             exact .shrBorrowDeadRight hτ hdead (hview.subtype hsubSelf)
         | botEnter hsource _ => simp at hsource
-        | lit hv _ => simp at hv
-        | pair hv _ _ _ => simp at hv
-        | mutBorrow hv _ _ _ _ => simp at hv
-        | deadMutBorrow hv _ _ _ _ => simp at hv
-        | deadMutBorrowSkip hv _ => simp at hv
-        | shrBorrow hv _ _ _ => simp at hv
-        | deadShrBorrow hv _ _ _ => simp at hv
-        | deadShrBorrowSkip hv _ => simp at hv
-        | mutLoan hv _ _ _ => simp at hv
-        | virtualMutLoan hv _ _ _ => simp at hv
-        | fakeMutLoan hv _ _ _ => simp at hv
-        | virtualMutLoanSkip hv _ => simp at hv
-        | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
-        | box hv _ _ => simp at hv
-        | shrLoanLeft hv _ => simp at hv
-      case botBotSameValue =>
-        intro Λ v v' v_inner τ₀ τ₁ τ_v hv hv' hcompat hto
-          hinnerCompat Δ τ hsize hΓΔ hwf hshared
-        subst v
-        subst v'
-        have hsubSelf : Subtype Γ Λ
-            (.bot (some v_inner) τ₀) (.bot (some v_inner) τ₁) :=
-          .botBotSameValue rfl rfl hcompat hto hinnerCompat
-        cases hshared with
-        | botBot hsource hτ hview =>
-            injection hsource
-            subst_vars
-            exact .botBot rfl rfl
-              (BC.Compat.trans (BC.Compat.symm hcompat) hview)
-        | botEnter hsource hinner =>
-            injection hsource with heqv heqτ
-            injection heqv
-            subst_vars
-            exact .botEnter rfl hinner
-        | bot hτ hview =>
-            exact .bot hτ (hview.subtype hsubSelf)
-        | mutLoanRight hτ hinner =>
-            refine .mutLoanRight hτ ?_
-            exact ihFuel (by
-              rw [hτ] at hsize
-              simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
-              omega)
-              (ctxLe_trans hΓΔ (BC.Ctx.Le.kill_self Δ _))
-              (hwf.mono (BC.Ctx.Le.kill_self Δ _)) hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
-            exact ihFuel (by
-              rw [hτ] at hsize
-              simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
-              omega) hΓΔ hwf hinner hsubSelf
-        | mutBorrowDeadRight hτ hdead hview =>
-            exact .mutBorrowDeadRight hτ hdead (hview.subtype hsubSelf)
-        | shrBorrowDeadRight hτ hdead hview =>
-            exact .shrBorrowDeadRight hτ hdead (hview.subtype hsubSelf)
         | lit hv _ => simp at hv
         | pair hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv

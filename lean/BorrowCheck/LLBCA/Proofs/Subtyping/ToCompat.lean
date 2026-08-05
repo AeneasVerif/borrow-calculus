@@ -135,11 +135,6 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simpa [Value.toBC, BC.Value.shape] using
       BC.Compat.toShape (by assumption)
-  case botBotSameValue =>
-    intros
-    subst_vars
-    simpa [Value.toBC, BC.Value.shape] using
-      BC.Compat.toShape (by assumption)
   case botBotValue =>
     intros
     subst_vars

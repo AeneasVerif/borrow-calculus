@@ -1039,15 +1039,6 @@ $
         $#avbot($#pnone$, $tau_b$)$)$,
     ) $,
     $ #nrule(
-      name: [Subtype-Bot-Bot-Same-Value],
-      $#jcompat($tau$, $tau_b$)
-        quad #jtobc($v$, $tau_v$)
-        quad #jcompat($tau_v$, $tau_b$)$,
-      $#jsubv($Gamma$, $Lambda$,
-        $#avbot($#psome($v$)$, $tau$)$,
-        $#avbot($#psome($v$)$, $tau_b$)$)$,
-    ) $,
-    $ #nrule(
       name: [Subtype-Bot-Bot-Value],
       $#jcompat($tau$, $tau'$)$,
       $#jsubv($Gamma$, $Lambda$, $v$, $w$)$,
