@@ -18,4 +18,3 @@
 
 #include "Proofs/llbc.typ"
 #include "Proofs/llbca.typ"
-#include "Proofs/llbca-bc.typ"
