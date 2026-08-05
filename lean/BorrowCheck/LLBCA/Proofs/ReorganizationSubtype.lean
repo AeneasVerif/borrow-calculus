@@ -45,7 +45,7 @@ theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
     ∃ ρ₀ β σ_s σ_f,
       EnvRead Ω ρ₀ (.mutLoan ℓ α_s β σ_s σ_f) ∧
       BC.LftLe Γ β α ∧
-      EqSharedSubtype Γ σ_s τ_s ∧
+      BC.Subtype Γ σ_s τ_s ∧
       BC.Subtype Γ σ_f τ_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
@@ -63,7 +63,7 @@ theorem EnvRead.update_subtype_mutLoan_origin {Γ : BC.LftCtx}
     | base hlook' hr =>
         rw [Env.lookup_update_ne (fun heq => hj heq.symm)] at hlook'
         exact ⟨⟨j, Q⟩, α, τ_s, τ_f, EnvRead.base hlook' hr,
-          BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
+          BC.LftLe.refl rfl, BC.Subtype.refl rfl,
           BC.Subtype.refl rfl⟩
 
 theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
@@ -78,7 +78,7 @@ theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
         (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       ρ'.pos = ρ.pos ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_s τ'_s ∧
       BC.Subtype Γ τ_f τ'_f := by
   obtain ⟨j, Q⟩ := ρ
   by_cases hj : j = i
@@ -99,20 +99,8 @@ theorem EnvRead.update_subtype_mutLoan_target {Γ : BC.LftCtx}
           EnvRead.base (by
             rw [Env.lookup_update_ne (fun heq => hj heq.symm)]
             exact hlook') hr,
-          rfl, BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
+          rfl, BC.LftLe.refl rfl, BC.Subtype.refl rfl,
           BC.Subtype.refl rfl⟩
-
-theorem Value.PartialMutBorrowLinked.update_subtype
-    {Γ Δ : BC.LftCtx} {Ω : Env} {i : Nat} {v₀ out v : Value}
-    (hlook : Ω.lookup i = some v₀)
-    (hsub : Subtype Γ Ω Ω.loanSet v₀ out)
-    (h : v.PartialMutBorrowLinked Δ Ω) :
-    v.PartialMutBorrowLinked Δ (Ω.update i out) := by
-  intro Q ℓ β τ_p v_c hread
-  obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
-  obtain ⟨π'_l, α', τ'_s, τ'_f, hloan', _, _, _, _⟩ :=
-    EnvRead.update_subtype_mutLoan_target hlook hsub hloan
-  exact ⟨π'_l, α_s, α', τ'_s, τ'_f, hloan', hle⟩
 
 theorem Forgettable.update_subtype {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v₀ out v : Value}
@@ -149,18 +137,13 @@ theorem Forgettable.update_subtype {Γ : BC.LftCtx}
         have hctxΓ : BC.Ctx.Le Γ ((Γ.kill β).kill α') :=
           ⟨Set.Subset.rfl, fun δ hdead =>
             ((BC.LftDead.mem hdead).kill_mono β).kill_mono α'⟩
-        have hpartial :
+        have hfutureSub :
             BC.Subtype ((Γ.kill β).kill α')
               v_c.toBC τ'_f :=
           BC.Subtype.trans
             (hty.1.mono hctx)
-            (hfuture.toPartial.mono hctxΓ)
-        have hlinked :
-            v_c.PartialMutBorrowLinked ((Γ.kill β).kill α')
-              (Ω.update i out) :=
-          Value.PartialMutBorrowLinked.update_subtype hlook hsub
-            (Value.PartialMutBorrowLinked.mono hctx hty.2)
-        exact .mutBorrow rfl hloan' ⟨hpartial, hlinked⟩
+            (hfuture.mono hctxΓ)
+        exact .mutBorrow rfl hloan' hfutureSub
           (ih _ (by simp at hsize ⊢; omega) hinner rfl)
     | virtualMutLoan hv hforget hinner =>
         subst hv
@@ -686,7 +669,7 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
   -- for VML typing, related mutable loans, and acyclicity.
   sorry
 /-
-  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hlink, hvml, _, hanon⟩, hacyc⟩ := hinv
   change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -853,9 +836,6 @@ theorem Env.SimInvariant.updateSubtypeNamed {Γ : BC.LftCtx}
   exact ⟨⟨hwf',
     hlink.update_subtype hlook hlink_out,
     hvml.update_subtype hwf hlook hsub hvml_out,
-    (by
-      intro π v τ hread
-      exact (hwf'.virtualBottomForgettable hread).toPartial),
     hanon.update_named hget hb⟩,
     hacyc.update_subtype hlook hsub⟩
 -/

@@ -8,66 +8,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
 
-/-- Almost-equal shared subtyping on BC types, used only by the LLBC^α proofs. The types
-    are structurally equal except that exposed shared loans may have longer lifetimes on
-    the right, or new exposed shared loans may be added on the right. There is deliberately
-    no shared-borrow congruence rule: shared borrows are opaque, so their lifetime and
-    complete inner type can only be related by reflexivity. -/
-@[rules "Almost-equal shared subtyping rules", "EqSharedSubtype"]
-inductive EqSharedSubtype : LftCtx → BC.Value → BC.Value → Prop where
-  /-- EqSharedSubtype-Refl -/
-  | refl : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value},
-      v₀ = v₁ →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-MutableBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
-      {α : Option Lifetime} {τ_p τ_c τ'_c : BC.Value},
-      v₀ = .mutBorrow α τ_p τ_c →
-      v₁ = .mutBorrow α τ_p τ'_c →
-      EqSharedSubtype Γ τ_c τ'_c →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
-      {α : Option Lifetime} {τ τ' : BC.Value},
-      v₀ = .mutLoan α τ →
-      v₁ = .mutLoan α τ' →
-      EqSharedSubtype Γ τ τ' →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
-      {α β : Option Lifetime} {τ τ' : BC.Value},
-      v₀ = .shrLoan α τ →
-      v₁ = .shrLoan β τ' →
-      LftLe Γ α β →
-      EqSharedSubtype Γ τ τ' →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : BC.Value}
-      {α : Option Lifetime} {τ τ' : BC.Value},
-      v₀ = τ →
-      v₁ = .shrLoan α τ' →
-      EqSharedSubtype Γ τ τ' →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-Box -/
-  | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : BC.Value},
-      v₀ = .box τ →
-      v₁ = .box τ' →
-      EqSharedSubtype Γ τ τ' →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : BC.Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ'₁ τ'₂ →
-      EqSharedSubtype Γ τ₁ τ'₁ →
-      EqSharedSubtype Γ τ₂ τ'₂ →
-      EqSharedSubtype Γ v₀ v₁
-  /-- EqSharedSubtype-Bot -/
-  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : BC.Value},
-      v₀ = .bot τ →
-      v₁ = .bot τ' →
-      EqSharedSubtype Γ τ τ' →
-      EqSharedSubtype Γ v₀ v₁
-
 /-- The stored future views form a chain of ordinary BC subtypes. -/
 def subtypeSequence (Γ : LftCtx) : BC.Value → List BC.Value → Prop
   | _, [] => True

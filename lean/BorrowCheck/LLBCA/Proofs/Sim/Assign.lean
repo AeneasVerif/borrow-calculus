@@ -152,10 +152,8 @@ theorem Value.assignmentSafe_of_wellTyped {Γ : LftCtx} {Ω : Env}
           /- BLOCKER (documented, not a rule/invariant issue): needs converting
              `hforget w hwmem : Forgettable Γ Ω none w` into `BC.Forgettable Γ none τ_w` (for
              `τ_w := w.toBC`) to feed `forgettable_moveable`. No such conversion exists: the only
-             candidate machinery (`ForgettableToBCPartialMotive` in `Subtyping.lean`) is itself
-             inside a commented-out block and is a placeholder (`:= True`), not a real bridge; and
-             `Forgettable.toPartial` (`PartialSubtyping.lean`), a related bridge, is separately
-             `sorry`-blocked. Left as a documented sorry pending that upstream conversion. -/
+             available machinery does not provide that bridge. Left as a documented sorry
+             pending the upstream conversion. -/
           have hf : BC.Forgettable Γ none w.toBC := by sorry
           rw [hto_w.toBC_eq] at hf
           exact ih w hwmem hal_w hvml.of_bot hto_w
@@ -1843,10 +1841,6 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
      orchestrator is blocked by several compounding drifts from the current definitions, on top
      of the two already-documented blockers it calls (`Env.VmlTyped.assign_swap`,
      `Env.AnonDroppable.pushAnon`, both above in this file):
-     - `Env.CoreSimInvariant`'s destructuring `⟨hwf₁, hlink₁, hvml₁, hanon₁⟩` no longer matches:
-       the last component is now a *pair* `Env.VirtualBottomPartiallyForgettable Γ' ... ∧
-       Env.AnonDroppable Γ' Ω₁`, not a single `Env.AnonDroppable` — the invariant apparently grew
-       an extra tracked component that this proof does not yet destructure.
      - `Forgettable Γ Ω track v`'s constructor no longer accepts the bare
        `⟨τ_dest, hto_dest, hdrop⟩` triple used to build a `Forgettable` witness.
      - `Value.WellFormed` now takes an explicit `Env` argument throughout (mechanical fix, as elsewhere

@@ -1,7 +1,5 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.PartialSubtyping
-import BorrowCheck.LLBCA.Proofs.PartialInvariant
 import BorrowCheck.LLBCA.Proofs.ReorganizationEnding
 import BorrowCheck.BC.Proofs.Path
 
@@ -813,14 +811,6 @@ theorem EndingFutureTyped.ofHasType
   obtain ⟨τ_e, hend⟩ := BC.Value.EndLifetimes.exists Alpha τ
   exact .future (.hasType h) hend hend
 
-theorem EndingFutureTyped.ofPartial
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {v : Value} {τ : BC.Value}
-    (h : PartialSubtypeVT Γ Ω v τ) :
-    EndingFutureTyped Γ Alpha Ω v τ := by
-  obtain ⟨τ_e, hend⟩ := BC.Value.EndLifetimes.exists Alpha τ
-  exact .future (.partialSubtypeVT h) hend hend
-
 inductive EndingDropCert
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (track : Option Lifetime) (v : Value) : Prop where
@@ -920,7 +910,7 @@ inductive EndingWellTyped (Γ : BC.LftCtx) (Ω : Env)
       v = .mutBorrow ℓ β τ_p v_cur →
       β ∈ Alpha →
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) →
-      PartialSubtypeVT (Γ.kill α) Ω v_cur τ_f →
+      HasType (Γ.kill α) v_cur τ_f →
       EndingWellTyped Γ Ω Alpha v_cur →
       EndingWellTyped Γ Ω Alpha v
   | virtualMutLoan : ∀ {v v_inner : Value}
@@ -4694,7 +4684,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+      HasType ((Γ.killSet Alpha).kill α) v_c τ_f := by
   -- TEMPORARY BLOCKER: VML reads now provide future-only `HasType`; the old proof
   -- extracts an exact `ToBC` endpoint and composes future contracts in `Γ`.
   sorry
@@ -4717,17 +4707,9 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
       have hctx : BC.Ctx.Le Γ ((Γ.killSet Alpha).kill α) :=
         ⟨Set.Subset.rfl, fun δ hdead =>
           ((BC.Ctx.Le.killSet Γ Alpha).2 δ hdead).kill_mono α⟩
-      have hlinked :
-          v_c.PartialMutBorrowLinked ((Γ.killSet Alpha).kill α) Ω :=
-        Value.PartialMutBorrowLinked.mono hctx
-          (Env.WellFormedAndLive.partialMutBorrowLinked_of_envRead hwf
-            (hcur.append
-              (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))))
       exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
-        .typed (ToBC.total v_c)
-          (hchain.toPartial.mono
-            (BC.Ctx.Le.kill_self (Γ.killSet Alpha) α))
-          hlinked⟩
+        ⟨v_c.toBC, ToBC.total v_c,
+          hchain.mono (BC.Ctx.Le.kill_self (Γ.killSet Alpha) α)⟩⟩
   | derefBox hv hP hr ih =>
       subst hv
       subst hP
@@ -4776,18 +4758,8 @@ private theorem BC.AllEndable.named_read_mutBorrow_future_aux
       have hctx := hctxβ.kill α
       have hroot :=
         hcur.append (Read.bot rfl rfl (Read.base rfl rfl))
-      have hlinked :
-          v_c.PartialMutBorrowLinked ((Γ.killSet Alpha).kill α) Ω :=
-        Value.PartialMutBorrowLinked.mono
-          (Γ := Γ) (Δ := (Γ.killSet Alpha).kill α)
-          ⟨Set.Subset.rfl, fun δ hdead =>
-            ((BC.Ctx.Le.killSet Γ Alpha).2 δ hdead).kill_mono α⟩
-          (Env.WellFormedAndLive.partialMutBorrowLinked_of_envRead hwf
-            (hroot.append
-              (hr'.append
-                (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))))
       exact ⟨π_l, α_s, α, τ_s, τ_f, hloan,
-        .typed (ToBC.total v_c) (hty.1.mono hctx) hlinked⟩
+        hty.mono hctx⟩
   | shrLoan hv hP hr ih =>
       subst hv
       subst hP
@@ -5004,7 +4976,7 @@ private theorem BC.AllEndable.named_read_mutBorrow_future
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+      HasType ((Γ.killSet Alpha).kill α) v_c τ_f := by
   have hlook : Ω.lookup i = some root := by
     unfold Env.lookup
     rw [hget]
@@ -5027,7 +4999,7 @@ private theorem Env.WellFormedAndLive.forgettable_read_mutBorrow_future
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+      HasType ((Γ.killSet Alpha).kill α) v_c τ_f := by
   obtain ⟨π_l, α_s, α, τ_s, τ_f, hloan, hty⟩ :=
     hforget.read_mutBorrow_future hread
   have hctx :
@@ -5048,8 +5020,8 @@ theorem Env.SimInvariant.ending_mutBorrow_hasType
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
-  obtain ⟨⟨hwf, hlink, hvml, hpartialInv, hanon⟩, hacyc⟩ := hinv
+      HasType ((Γ.killSet Alpha).kill α) v_c τ_f := by
+  obtain ⟨⟨hwf, hlink, hvml, _, hanon⟩, hacyc⟩ := hinv
   cases hread with
   | @base root hlook hr =>
       obtain ⟨p, hp, hroot⟩ := Option.map_eq_some_iff.mp hlook
@@ -5405,7 +5377,7 @@ theorem Env.WellFormedAndLive.endingBindingsWt
       ∃ (π_l : BC.Path) (α_s α : Lifetime)
         (τ_s τ_f : BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-        PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f) :
+        HasType ((Γ.killSet Alpha).kill α) v_c τ_f) :
     ∀ p ∈ Ω.bindings,
       EndingWellTyped (Γ.killSet Alpha) Ω Alpha p.2 := by
   -- TEMPORARY: structural conversion of ordinary binding typing to
@@ -5424,7 +5396,7 @@ theorem Env.WellFormedAndLive.toEndingWellFormed
       ∃ (π_l : BC.Path) (α_s α : Lifetime)
         (τ_s τ_f : BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-        PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f) :
+        HasType ((Γ.killSet Alpha).kill α) v_c τ_f) :
     Env.EndingWellFormed (Γ.killSet Alpha) Alpha Ω := by
   let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
     BC.Ctx.Le.killSet Γ Alpha
@@ -5492,7 +5464,7 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hlftWf : LftCtxWellFormed Δ)
     (h : Env.SimInvariant Γ [] Ω) :
     Env.SimInvariant Δ [] Ω := by
-  obtain ⟨⟨hwf, hlink, hvml, hpartial, hanon⟩, hacyc⟩ := h
+  obtain ⟨⟨hwf, hlink, hvml, _, hanon⟩, hacyc⟩ := h
   change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -5508,11 +5480,8 @@ theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     exact (hvml hread).mono (hΓΔ.kill α)
   have hanon' : Env.AnonDroppable Δ Ω :=
     Env.AnonDroppable.mono hΓΔ hanon
-  have hpartial' : Env.VirtualBottomPartiallyForgettable Δ Ω := by
-    intro π v τ hread
-    exact (hwf'.virtualBottomForgettable hread).toPartial
   refine ⟨?_, hacyc⟩
-  exact ⟨hwf', hlink', hvml', hpartial', hanon'⟩
+  exact ⟨hwf', hlink', hvml', hanon'⟩
 
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint) :
@@ -5676,11 +5645,11 @@ theorem Env.SimInvariant.toEndingInvariant
       ∃ (π_l : BC.Path) (α_s α : Lifetime)
         (τ_s τ_f : BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-        PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f := by
+        HasType ((Γ.killSet Alpha).kill α) v_c τ_f := by
     intro π ℓ β τ_p v_c hread hβ
     exact Env.SimInvariant.ending_mutBorrow_hasType
       hinv hgroup hall hread hβ
-  obtain ⟨⟨hwf, hlink, hvml, hpartialInv, hanon⟩, hacyc⟩ := hinv
+  obtain ⟨⟨hwf, hlink, hvml, _, hanon⟩, hacyc⟩ := hinv
   let hctx : BC.Ctx.Le Γ (Γ.killSet Alpha) :=
     BC.Ctx.Le.killSet Γ Alpha
   exact {
@@ -5709,7 +5678,7 @@ structure Env.EndingLoopInvariant
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT ((Γ.killSet Alpha).kill α) Ω v_c τ_f
+      HasType ((Γ.killSet Alpha).kill α) v_c τ_f
 
 theorem Env.SimInvariant.toEndingLoopInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -6170,7 +6139,7 @@ def EndingRestorable
     (Ω : Env) (Λ : Finset LoanId)
     (α : Lifetime) (v : Value) (τ_s τ_f : BC.Value) : Prop :=
   ∃ v_r,
-    PartialSubtype Γ Ω Λ v v_r ∧
+    Subtype Γ Λ v v_r ∧
     SharedSubtypeVT (Γ.kill α) Ω v_r τ_s ∧
     EndingHasType (Γ.kill α) Alpha v_r τ_f ∧
     v_r.pendingCount Alpha = 0
@@ -6180,7 +6149,7 @@ def EndingExactRestorable
     (Ω : Env) (Λ : Finset LoanId)
     (α : Lifetime) (v : Value) (τ_s τ_f : BC.Value) : Prop :=
   ∃ v_r τ''_f τ'_f,
-    PartialSubtype Γ Ω Λ v v_r ∧
+    Subtype Γ Λ v v_r ∧
     SharedSubtypeVT (Γ.kill α) Ω v_r τ_s ∧
     EndingHasType (Γ.kill α) Alpha v_r τ_f ∧
     ToBC v_r τ''_f ∧
@@ -6203,11 +6172,6 @@ theorem Env.EndingLoopInvariant.restore_mutBorrow_current
   -- TEMPORARY: ending-aware retarget completeness. Use `hloop.promise`,
   -- `relatedMutbPending`, and local all-live/well-typed/link facts to
   -- construct one target satisfying the shared and ending-future contracts.
-  -- `ReorgEnd-MutBorrow-KeepLoan` no longer requires a source
-  -- `PartialForgettable` premise (see `doc/Proofs/llbca-bc.typ`'s
-  -- KeepLoan discussion): `PartialSubtype` already recursively retargets
-  -- every loan/borrow reachable from `v` into the returned `v_r`, so no
-  -- separate forgettability witness is needed here.
   sorry
 
 theorem Env.EndingLoopInvariant.restore_mutBorrow_current_exact
@@ -6225,8 +6189,7 @@ theorem Env.EndingLoopInvariant.restore_mutBorrow_current_exact
       α v τ_s τ_f := by
   -- TEMPORARY: exact ending-aware retarget completeness under the full
   -- `AllEndable`/matching-loan hypotheses. The weaker theorem from only
-  -- `PartialSubtypeVT` and `SharedSubtypeVT` is false for shared borrows, so
-  -- this proof must use the ordinary current-to-promise-to-future chain.
+  -- The proof must use the ordinary current-to-promise-to-future chain.
   sorry
 
 theorem Env.EndingLoopInvariant.restore_vml_exact
@@ -7017,17 +6980,6 @@ theorem Env.VmlLinked.toEndingVmlLinked
   -- killed-context regular/shared contracts.
   sorry
 
-theorem Env.VirtualBottomEndingForgettable.finish
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env}
-    (h : Env.VirtualBottomEndingForgettable Γ Alpha Ω)
-    (hnl : Ω.noLifetimeFor Alpha)
-    (hend : Env.EndLifetimes Alpha Ω Ω')
-    (hwf : Env.WellFormedAndLive Γ Ω') :
-    Env.VirtualBottomPartiallyForgettable Γ Ω' := by
-  intro π v τ hread
-  exact (hwf.virtualBottomForgettable hread).toPartial
-
 theorem Env.EndingAnonDroppable.finish
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
@@ -7053,16 +7005,12 @@ theorem Env.EndingInvariant.finish
   have hlink : Env.VmlLinked (Γ.killSet Alpha) Ω' :=
     Env.EndingVmlLinked.endLifetimes
       (Env.VmlLinked.toEndingVmlLinked hinv.vmlLinked) hend
-  have hbottom : Env.VirtualBottomPartiallyForgettable
-      (Γ.killSet Alpha) Ω' :=
-    Env.VirtualBottomEndingForgettable.finish
-      hinv.virtualBottomForgettable hnl hend hwf
   have hanon : Env.AnonDroppable (Γ.killSet Alpha) Ω' :=
     Env.EndingAnonDroppable.finish
       hinv.anonDroppable hnl hend hwf
   have hacyc : Ω'.BorrowAcyclic :=
     hinv.borrowAcyclic.endLifetimes hend
-  exact ⟨⟨hwf, hlink, hvml, hbottom, hanon⟩, hacyc⟩
+  exact ⟨⟨hwf, hlink, hvml, hanon⟩, hacyc⟩
 
 theorem Env.EndingLoopInvariant.finish
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

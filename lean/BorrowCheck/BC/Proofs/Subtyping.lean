@@ -2710,65 +2710,6 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
           | _ => simp_all
   exact key (sizeOf a + sizeOf b + 1) h hb (Nat.lt_succ_self _)
 
-theorem PartialSubtype.toCompat {Γ : LftCtx} {τ τ' : Value}
-    (h : PartialSubtype Γ τ τ') : Compat τ τ' := by
-  induction h with
-  | refl he => subst he; exact .refl
-  | mutBorrow he₀ he₁ _ hp _ ih =>
-      exact .mutBorrow he₀ he₁ hp ih
-  | shrBorrow he₀ he₁ _ hshared =>
-      exact .shrBorrow he₀ he₁ hshared.toCompat
-  | mutLoan he₀ he₁ _ _ ih =>
-      exact Compat.trans (.mutLoan he₀ ih)
-        (Compat.symm (.mutLoan he₁ .refl))
-  | shrLoan he₀ he₁ _ _ ih =>
-      exact Compat.trans (.shrLoan he₀ ih)
-        (Compat.symm (.shrLoan he₁ .refl))
-  | box he₀ he₁ _ ih => exact .box he₀ he₁ ih
-  | pair he₀ he₁ _ _ ih₀ ih₁ => exact .pair he₀ he₁ ih₀ ih₁
-  | bot he₀ he₁ hcompat =>
-      subst he₀; subst he₁; exact Compat.symm (.bot rfl hcompat)
-  | mutBorrowDeadRight he₁ _ hcompat => exact he₁ ▸ hcompat
-  | shrBorrowDeadRight he₁ _ hcompat => exact he₁ ▸ hcompat
-  | mutLoanDeadLeft he₀ he₁ _ _ ih =>
-      subst he₀; subst he₁; exact .mutLoan rfl ih
-  | shrLoanDeadLeft he₀ he₁ _ _ ih =>
-      subst he₀; subst he₁; exact .shrLoan rfl ih
-  | mutLoanRight he₀ he₁ _ _ ih =>
-      subst he₀; subst he₁
-      exact Compat.symm (.mutLoan rfl (Compat.symm ih))
-  | shrLoanRight he₀ he₁ _ ih =>
-      subst he₀; subst he₁
-      exact Compat.symm (.shrLoan rfl (Compat.symm ih))
-
-theorem PartialSubtype.mono {Γ Δ : LftCtx} {τ τ' : Value}
-    (hΓΔ : Ctx.Le Γ Δ) (h : PartialSubtype Γ τ τ') :
-    PartialSubtype Δ τ τ' := by
-  induction h with
-  | refl he => exact .refl he
-  | mutBorrow he₀ he₁ hle hcompat _ ih =>
-      exact .mutBorrow he₀ he₁ (hΓΔ.lftLe hle) hcompat ih
-  | shrBorrow he₀ he₁ hle hshared =>
-      exact .shrBorrow he₀ he₁ (hΓΔ.lftLe hle) (hshared.mono hΓΔ)
-  | mutLoan he₀ he₁ hle _ ih =>
-      exact .mutLoan he₀ he₁ (hΓΔ.lftLe hle) ih
-  | shrLoan he₀ he₁ hle _ ih =>
-      exact .shrLoan he₀ he₁ (hΓΔ.lftLe hle) ih
-  | box he₀ he₁ _ ih => exact .box he₀ he₁ ih
-  | pair he₀ he₁ _ _ ih₀ ih₁ => exact .pair he₀ he₁ ih₀ ih₁
-  | bot he₀ he₁ hcompat => exact .bot he₀ he₁ hcompat
-  | mutBorrowDeadRight he₁ hdead hcompat =>
-      exact .mutBorrowDeadRight he₁ (hΓΔ.lftDead hdead) hcompat
-  | shrBorrowDeadRight he₁ hdead hcompat =>
-      exact .shrBorrowDeadRight he₁ (hΓΔ.lftDead hdead) hcompat
-  | mutLoanDeadLeft he₀ he₁ hdead _ ih =>
-      exact .mutLoanDeadLeft he₀ he₁ (hΓΔ.lftDead hdead) ih
-  | shrLoanDeadLeft he₀ he₁ hdead _ ih =>
-      exact .shrLoanDeadLeft he₀ he₁ (hΓΔ.lftDead hdead) ih
-  | mutLoanRight he₀ he₁ _ hforget ih =>
-      exact .mutLoanRight he₀ he₁ ih (hforget.mono hΓΔ)
-  | shrLoanRight he₀ he₁ _ ih => exact .shrLoanRight he₀ he₁ ih
-
 /-
   suffices key : ∀ m : Nat,
       (∀ {Γ : LftCtx} {a b c : Value}, Subtype Γ a b → Subtype Γ b c →

@@ -44,30 +44,6 @@ theorem Env.VmlLinked.consAnon_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
       rw [consAnon_envRead_succ] at hread
       exact h hread
 
-theorem Env.VirtualBottomPartiallyForgettable.consAnon
-    {Γ : LftCtx} {Ω : Env} {v₀ : Value}
-    (h : Env.VirtualBottomPartiallyForgettable Γ Ω)
-    (h₀ : ∀ {P : BC.PathElems} {v : Value} {τ : BC.Value},
-      Read v₀ P (.bot (some v) τ) →
-      PartialForgettable Γ (Env.consAnon v₀ Ω) none v) :
-    Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon v₀ Ω) := by
-  intro π v τ hread
-  obtain ⟨i, P⟩ := π
-  cases i with
-  | zero =>
-      exact h₀ ((consAnon_envRead_zero (v := v₀) (Ω := Ω)).mp hread)
-  | succ i =>
-      exact (h ((consAnon_envRead_succ (v := v₀)).mp hread)).consAnon
-
-theorem Env.VirtualBottomPartiallyForgettable.consAnon_lit
-    {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (h : Env.VirtualBottomPartiallyForgettable Γ Ω) :
-    Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.lit lv) Ω) := by
-  apply h.consAnon
-  intro P v τ hread
-  cases hread <;> simp_all
-
 def Value.NoVml (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α_s α : Lifetime} {w : Value}
       {τ_s τ_f : BC.Value},
@@ -163,67 +139,15 @@ theorem Env.VmlLinked.consAnon_noVml {Γ : LftCtx} {Ω : Env} {v : Value}
 theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (hinv : Env.CoreSimInvariant Γ [] Ω) :
     CoreOpSim Γ Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit lv) Ω)
     exact Env.VmlLinked.consAnon_lit hlink
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω)
     exact Env.VmlTyped.consAnon_lit (Γ := Γ) hvml
-  · change Env.VirtualBottomPartiallyForgettable Γ Ω at hpartial
-    exact Env.VirtualBottomPartiallyForgettable.consAnon_lit
-      (lv := lv) hpartial
-
-theorem PartialSubtypeVT.move_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {v w : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
-    {u : Value} {τ : BC.Value}
-    (h : PartialSubtypeVT Γ Ω u τ) :
-    PartialSubtypeVT Γ (Env.consAnon v Ω') u τ := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hloan => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        reloc_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      exact ⟨ρ_l, hloan'⟩
-    shrLoanPlace := fun hloan hplace => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        reloc_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨ρ', hrel', hplace'⟩ :=
-        PlaceEval.reloc_out hlook hread_v hwr hrel hplace
-      exact ⟨ρ_l, ρ', hloan', hplace'⟩
-  }
-
-theorem PartialForgettable.move_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {v w : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
-    {u : Value} {track : Option Lifetime}
-    (h : PartialForgettable Γ Ω track u) :
-    PartialForgettable Γ (Env.consAnon v Ω') track u := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hloan => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        reloc_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      exact ⟨ρ_l, hloan'⟩
-    shrLoanPlace := fun hloan hplace => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        reloc_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨ρ', hrel', hplace'⟩ :=
-        PlaceEval.reloc_out hlook hread_v hwr hrel hplace
-      exact ⟨ρ_l, ρ', hloan', hplace'⟩
-  }
-
 theorem reloc_in_virtualBottom
     {Ω Ω' : Env} {v w : Value} {i : Nat} {Pi : BC.PathElems}
     {τ_v : BC.Value}
@@ -257,25 +181,6 @@ theorem reloc_in_virtualBottom
             · cases hwrite_mid <;> simp_all
           · exact ⟨⟨k, P⟩,
               (reloc_succ_ne (v := v) (w' := out) hk).mp hread⟩
-
-theorem Env.VirtualBottomPartiallyForgettable.move_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
-    {v : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
-    (hpartial : Env.VirtualBottomPartiallyForgettable Γ Ω)
-    (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ) Ω')
-    (hnoBot : BC.PathElem.bot ∉ Pi) :
-    Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon v Ω') := by
-  cases hpl with
-  | base hfind hlook hpe =>
-      obtain ⟨Pi0, hπeq, hread_v⟩ := place_mut_read hpe rfl
-      simp only [BC.Path.mk.injEq, List.nil_append] at hπeq
-      obtain ⟨rfl, rfl⟩ := hπeq
-      intro ρ u τ_u hread
-      obtain ⟨σ, hread_old⟩ :=
-        reloc_in_virtualBottom hlook hread_v hwr hnoBot hread
-      exact (hpartial hread_old).move_relocate hlook hread_v hwr
 
 theorem Env.VmlTyped.move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : BC.PathElems} {τ : BC.Value}
@@ -395,7 +300,7 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     CoreOpSim Γ Ω (.move p) τ Ω_r' := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal⟩ := access_toBC_mut hwf hacc
   have hmv_v : v.isMoveable = true := by
@@ -404,10 +309,9 @@ theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨Ω', hwl⟩ := writeExists_of_place hpl (.bot none τ)
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto .refl hwl, ?_,
     envWrite_toBC hpl hacc hwl hwr (ToBC.bot rfl rfl), hto⟩
-  refine ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem, ?_, ?_, ?_, ?_⟩
+  refine ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem, ?_, ?_, ?_⟩
   · exact hlink.move_relocate hpl hwl
   · exact hvml.move_relocate hpl hwl
-  · exact hpartial.move_relocate hpl hwl hacc.bot_not_mem
   · exact hanon.write_place hpl hwl
 
 theorem Copy.loans_subset {Γ : LftCtx} {Ω : Env} {v v' : Value}
@@ -680,15 +584,6 @@ theorem Value.CopyShape.noVirtualBottom
           subst_vars
           exact ih₁ hread
       | _ => simp_all
-
-theorem Env.VirtualBottomPartiallyForgettable.consAnon_copyShape
-    {Γ : LftCtx} {Ω : Env} {v : Value}
-    (h : Env.VirtualBottomPartiallyForgettable Γ Ω)
-    (hshape : v.CopyShape) :
-    Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon v Ω) := by
-  apply h.consAnon
-  intro P w τ hread
-  exact (hshape.noVirtualBottom hread).elim
 
 theorem Value.CopyShape.loans_subset_env
     {Γ : LftCtx} {Ω : Env} {v : Value}
@@ -2716,11 +2611,11 @@ theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     CoreOpSim Γ Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨v, v', v_c, π', hpl, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlinked⟩ :=
     access_copy hwf hacc hcp
   refine ⟨Ω, v_c, EvalOp.copy rfl hpl hcopy hsub rfl, ?_, rfl, hto⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_copyShape hwf hshape hlinked hlink hvml hwt halc
   · change Env.VmlLinked Γ (Env.consAnon v_c Ω)
@@ -2730,25 +2625,20 @@ theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     intro ρ α_s α w σ_s σ_f hread'
     exact (@Env.VmlTyped.consAnon_noVml Γ Ω v_c hvml hnv
       (hshape.loans_subset_env hlinked)) hread'
-  · change Env.VirtualBottomPartiallyForgettable Γ Ω at hpartial
-    exact Env.VirtualBottomPartiallyForgettable.consAnon_copyShape
-      hpartial hshape
-
 /-- Exact operand simulation. The tuple case requires a held-prefix version of the exact
     contract: the first component is deliberately non-droppable while the second is evaluated. -/
 theorem opLit_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env} {lv : Literal}
     (hinv : Env.CoreSimInvariant Γ held Ω) :
     CoreOpSimHeld Γ held Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl, ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))
     exact hlink.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit lv) (Env.consAnonList held Ω))
     exact hvml.consAnon_lit
-  · exact hpartial.consAnon_lit
 
 theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     {p : BC.Place} {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
@@ -2757,7 +2647,7 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hmv : τ.isMoveable = true)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     CoreOpSimHeld Γ held Ω (.move p) τ Ω_r' := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal⟩ := access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
@@ -2776,7 +2666,7 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
   have hto_env :=
     envWrite_toBC hpl hacc_full hwl hwr_full (ToBC.bot rfl rfl)
   refine ⟨Ω', v, EvalOp.move rfl hpl hmv_v hto .refl hwl, ?_, ?_, hto⟩
-  · refine ⟨?_, ?_, ?_, ?_,
+  · refine ⟨?_, ?_, ?_,
       hanon.write_place hpl_base hwl_base⟩
     · change WellFormedVal Γ v (Env.consAnonList held Ω')
       exact wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem
@@ -2784,7 +2674,6 @@ theorem opMove_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
       exact hlink.move_relocate hpl hwl
     · change Env.VmlTyped Γ (Env.consAnon v (Env.consAnonList held Ω'))
       exact hvml.move_relocate hpl hwl
-    · exact hpartial.move_relocate hpl hwl hacc.bot_not_mem
   · simpa using hto_env
 
 theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
@@ -2793,7 +2682,7 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy τ τ') :
     CoreOpSimHeld Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨i, Pi⟩ := π
   have hacc_full :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC p .immut τ ⟨i, Pi⟩ := by
@@ -2801,7 +2690,7 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
   obtain ⟨v, v', v_c, π', hpl, hcopy, hsub, hto, hnv, hwt, halc, hshape, hlinked⟩ :=
     access_copy hwf hacc_full hcp
   refine ⟨Ω, v_c, EvalOp.copy rfl hpl hcopy hsub rfl, ?_, rfl, hto⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_copyShape hwf hshape hlinked hlink hvml hwt halc
   · change Env.VmlLinked Γ
@@ -2811,7 +2700,6 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value} {Ω : Env}
       (Env.consAnon v_c (Env.consAnonList held Ω))
     exact Env.VmlTyped.consAnon_noVml (Γ := Γ) hvml hnv
       (hshape.loans_subset_env hlinked)
-  · exact hpartial.consAnon_copyShape hshape
 
 theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
@@ -2839,10 +2727,10 @@ theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
       subst hop
       obtain ⟨Ω₁, v₁, he₁l, hinv₁, hΩ₁, hto₁⟩ := ih₁ hinv hΩ
       obtain ⟨Ω₂, v₂, he₂l, hinv₂, hΩ₂, hto₂⟩ := ih₂ hinv₁ hΩ₁
-      obtain ⟨hwf₂, hlink₂, hvml₂, hpartial₂, hanon₂⟩ := hinv₂
+      obtain ⟨hwf₂, hlink₂, hvml₂, _, hanon₂⟩ := hinv₂
       refine ⟨Ω₂, .pair v₁ v₂, ?_, ?_, hΩ₂, ?_⟩
       · exact EvalOp.pair rfl rfl he₁l (by simpa [Env.consAnonList] using he₂l)
-      · refine ⟨?_, ?_, ?_, ?_, hanon₂⟩
+      · refine ⟨?_, ?_, ?_, hanon₂⟩
         · simpa [Env.consAnonList] using wf_pair_of_stack hwf₂
         · change Env.VmlLinked Γ
             (Env.consAnon (.pair v₁ v₂) (Env.consAnonList held Ω₂))
@@ -2856,10 +2744,6 @@ theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env} {op : BC.Operand}
           intro ρ α_s α w σ_s σ_f hread
           exact (@Env.VmlTyped.pair_of_stack Γ v₁ v₂
             (Env.consAnonList held Ω₂) hvml₂) hread
-        · change Env.VirtualBottomPartiallyForgettable Γ
-            (Env.consAnon v₂
-              (Env.consAnon v₁ (Env.consAnonList held Ω₂))) at hpartial₂
-          exact Env.VirtualBottomPartiallyForgettable.pair_of_stack hpartial₂
       · subst hτ
         exact ToBC.pair rfl rfl hto₁ hto₂
 

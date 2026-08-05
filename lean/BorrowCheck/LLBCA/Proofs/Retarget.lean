@@ -570,7 +570,7 @@ def Value.RetargetResult.virtualMutLoan {Γ : LftCtx} {Ω : Env}
     (hinner : Value.RetargetResult Γ Ω Λ v τ'_f)
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (heq : BC.Subtype Γ τ_s τ'_s)
     (htarget : BC.Subtype Γ τ'_s τ'_f)
     (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
     (hsub : BC.Subtype Γ τ_f τ'_f)
@@ -678,7 +678,7 @@ def Value.RetargetResult.mutLoan {Γ : LftCtx} {Ω : Env}
     {τ_s τ'_s τ_f τ'_f : BC.Value}
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (heq : BC.Subtype Γ τ_s τ'_s)
     (htarget : BC.Subtype Γ τ'_s τ'_f)
     (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
     (hsub : BC.Subtype Γ τ_f τ'_f)
@@ -853,13 +853,13 @@ noncomputable def Value.RetargetResult.toBot {Γ : LftCtx} {Ω : Env}
     (hforget : Forgettable Γ Ω none v)
     {τ_v : BC.Value}
     (hto : ToBC v τ_v)
-    (hpartial : BC.Forgettable Γ none τ_v)
+    (hforgetBC : BC.Forgettable Γ none τ_v)
     (hcompat : BC.Compat τ_v τ) :
     Value.RetargetResult Γ Ω Λ v (.bot τ) := by
   exact {
     target := .bot (some v) τ
     sub := Subtype.bot rfl rfl (Subtype.refl rfl)
-      hforget hto hpartial hcompat
+      hforget hto hforgetBC hcompat
     toBC := ToBC.bot rfl rfl
     allLive := hal
     wellFormed := Value.WellFormed.bot rfl (by
@@ -932,7 +932,7 @@ def Value.RetargetResult.virtualMutLoanSame {Γ : LftCtx} {Ω : Env}
     (hmut : v.MutLoanLinked Γ)
     (hle_s : BC.LftLe Γ α_s α)
     (hle : BC.LftLe Γ α β)
-    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (heq : BC.Subtype Γ τ_s τ'_s)
     (htarget : BC.Subtype Γ τ'_s τ'_f)
     (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
     (hsub : BC.Subtype Γ τ_f τ'_f)

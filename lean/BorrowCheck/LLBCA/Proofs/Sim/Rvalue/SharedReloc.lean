@@ -812,7 +812,7 @@ theorem relatedMutb.transport {Γ : LftCtx}
     {τ_s τ'_s τ_f τ'_f τ_p τ'_p τ_c τ'_c : BC.Value}
     (hrel : relatedMutb Γ α_s α τ_s τ_f β τ_p τ_c)
     (hα : BC.LftLe Γ α α')
-    (heq : EqSharedSubtype Γ τ_s τ'_s)
+    (heq : BC.Subtype Γ τ_s τ'_s)
     (htarget : BC.Subtype Γ τ'_s τ'_f)
     (_hfuture : BC.Subtype Γ τ_f τ'_f)
     (hshared : BC.SharedSubtype Γ τ'_s τ'_f)
@@ -822,7 +822,7 @@ theorem relatedMutb.transport {Γ : LftCtx}
     (hlive : BC.LftLive Γ β') :
     relatedMutb Γ α_s α' τ'_s τ'_f β' τ'_p τ'_c := by
   have hpromise : BC.Subtype Γ τ'_p τ'_s :=
-    BC.Subtype.trans (BC.Subtype.trans hp hrel.1) heq.toSubtype
+    BC.Subtype.trans (BC.Subtype.trans hp hrel.1) heq
   have hcur : BC.Compat τ'_c τ_c := BC.Compat_iff_shape.mpr hc
   have hcompat : BC.Compat τ'_c τ'_p :=
     BC.Compat.trans hcur
@@ -1809,7 +1809,7 @@ theorem sharedWrite_mutLoan_origin {Γ : LftCtx} {Ω : Env}
     ∃ (Q₀ : BC.PathElems) (γ : Lifetime) (σ_s σ_f : BC.Value),
       EnvRead Ω ⟨i, Pi ++ Q₀⟩ (.mutLoan k β_s γ σ_s σ_f) ∧
       BC.LftLe Γ γ β ∧
-      EqSharedSubtype Γ σ_s τ_s ∧
+      BC.Subtype Γ σ_s τ_s ∧
       BC.Subtype Γ σ_f τ_f) := by
   obtain ⟨j, R⟩ := ρ
   by_cases hj : j = i
@@ -2091,7 +2091,7 @@ inductive MutLoanTargetResult (Γ : LftCtx) (Ω : Env)
   | intro : ∀ (ρ' : BC.Path) (β : Lifetime) (τ'_s τ'_f : BC.Value),
       EnvRead Ω ρ' (.mutLoan k α_s β τ'_s τ'_f) →
       BC.LftLe Γ α β →
-      EqSharedSubtype Γ τ_s τ'_s →
+      BC.Subtype Γ τ_s τ'_s →
       BC.Subtype Γ τ_f τ'_f →
       ((ρ' = ρ ∧ BC.Path.Disjoint ⟨i, Pi⟩ ρ) ∨
         (BC.Path.IsPrefix ⟨i, Pi⟩ ρ ∧
@@ -2157,7 +2157,7 @@ theorem sharedWrite_mutLoan_target {Γ : LftCtx} {Ω : Env}
         exact ⟨⟨i, R⟩, β, τ_s, τ_f,
           (EnvWrite.read_disjoint
             (EnvWrite.base hlook hwrite rfl) hd).mpr hread,
-          BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
+          BC.LftLe.refl rfl, BC.Subtype.refl rfl,
           BC.Subtype.refl rfl,
           Or.inl ⟨rfl, hd⟩⟩
   · have hd : BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, R⟩ :=
@@ -2165,7 +2165,7 @@ theorem sharedWrite_mutLoan_target {Γ : LftCtx} {Ω : Env}
     exact ⟨⟨j, R⟩, β, τ_s, τ_f,
       (EnvWrite.read_disjoint
         (EnvWrite.base hlook hwrite rfl) hd).mpr hread,
-      BC.LftLe.refl rfl, EqSharedSubtype.refl rfl,
+      BC.LftLe.refl rfl, BC.Subtype.refl rfl,
       BC.Subtype.refl rfl,
       Or.inl ⟨rfl, hd⟩⟩
 
@@ -2916,7 +2916,7 @@ theorem sharedLoan_write_preserves {Γ : LftCtx} {Ω Ω' : Env}
               have hlive : BC.LftLive Γ γ' :=
                 (hall'.of_envRead hread_b).1
               have hrel' := hrel.transport (BC.LftLe.refl rfl)
-                (EqSharedSubtype.refl rfl) hrel.2.1
+                (BC.Subtype.refl rfl) hrel.2.1
                 (BC.Subtype.refl rfl) hrel.2.2.1
                 hγ hp hshape_c hlive
               have hdisj' : BC.Path.Disjoint ρ_l ρ'_b := by

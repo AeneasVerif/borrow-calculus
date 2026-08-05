@@ -300,21 +300,6 @@ theorem subtypeSequence.prefixLatest {Γ : LftCtx} {τ_f : BC.Value}
   | nil => exact subtypeSequence.baseToLatest h
   | cons τ τs ih => exact ih h.2
 
-/-- Almost-equal shared subtyping is preserved by context weakening. -/
-theorem EqSharedSubtype.mono {Γ Δ : LftCtx} {τ τ' : BC.Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : EqSharedSubtype Γ τ τ') :
-    EqSharedSubtype Δ τ τ' := by
-  induction h with
-  | refl h => exact .refl h
-  | mutBorrow hτ hτ' _ ih => exact .mutBorrow hτ hτ' ih
-  | mutLoan hτ hτ' _ ih => exact .mutLoan hτ hτ' ih
-  | shrLoan hτ hτ' hα _ ih =>
-      exact .shrLoan hτ hτ' (hΓΔ.lftLe hα) ih
-  | shrLoanRight hτ hτ' _ ih => exact .shrLoanRight hτ hτ' ih
-  | box hτ hτ' _ ih => exact .box hτ hτ' ih
-  | pair hτ hτ' _ _ ih₁ ih₂ => exact .pair hτ hτ' ih₁ ih₂
-  | bot hτ hτ' _ ih => exact .bot hτ hτ' ih
-
 /-- LLBC^α shared subtyping is preserved by context weakening. -/
 theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
     (hΓΔ : BC.Ctx.Le Γ Δ) (h : SharedSubtypeVT Γ v τ) :

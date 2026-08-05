@@ -34,7 +34,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
     ∃ Q₀ α τ_s τ_f,
       Read v Q₀ (.mutLoan ℓ α_s α τ_s τ_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_s τ'_s ∧
       BC.Subtype Γ τ_f τ'_f := by
   -- TEMPORARY BLOCKER: recursive reads below a VML carry evidence in `Γ.kill β`,
   -- while this legacy interface requires outer-context evidence.
@@ -47,7 +47,7 @@ theorem Subtype.mutLoanOrigin {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, β, τ'_s, τ'_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
+        BC.Subtype.refl rfl, BC.Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with
@@ -283,7 +283,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
     ∃ Q' β τ'_s τ'_f,
       Read v' Q' (.mutLoan ℓ α_s β τ'_s τ'_f) ∧
       BC.LftLe Γ α β ∧
-      EqSharedSubtype Γ τ_s τ'_s ∧
+      BC.Subtype Γ τ_s τ'_s ∧
       BC.Subtype Γ τ_f τ'_f := by
   -- TEMPORARY BLOCKER: nested mutable-loan targets need the active killed context.
   sorry
@@ -295,7 +295,7 @@ theorem Subtype.mutLoanTarget {Γ : LftCtx} {Ω : Env}
   | refl hv =>
       subst hv
       exact ⟨Q, α, τ_s, τ_f, hread, BC.LftLe.refl rfl,
-        EqSharedSubtype.refl rfl, BC.Subtype.refl rfl⟩
+        BC.Subtype.refl rfl, BC.Subtype.refl rfl⟩
   | mutBorrow hv hv' hloan hle hp hcur _ ih =>
       subst hv; subst hv'
       cases hread with

@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.PartialSubtyping
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 
 namespace BorrowCheck.LLBCA
@@ -164,16 +163,11 @@ private theorem Env.WellFormedAndLive.reachableForgettable
     {track : Option Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω ρ v)
     (hvml : v.VmlTyped Γ Ω)
-    (hto : ToBC v τ) (hpartial : BC.Forgettable Γ track τ) :
+    (hto : ToBC v τ) (hforgetBC : BC.Forgettable Γ track τ) :
     Forgettable Γ Ω track v := by
-  /- TEMPORARY BLOCKER: the mutable-borrow case must construct
-     `PartialSubtypeVT (Γ.kill α) Ω v_c τ_f`. The available BC forgettability
-     premise and `relatedMutb` contract provide ordinary `BC.Subtype` chains,
-     but ordinary subtyping does not generally imply `BC.PartialSubtype`
-     because their mutable-loan-right recursive contexts intentionally differ. -/
   sorry
 /-
-  cases hpartial with
+  cases hforgetBC with
   | box hτ hinner =>
       subst hτ
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
@@ -216,18 +210,8 @@ private theorem Env.WellFormedAndLive.reachableForgettable
         rw [hto_c.toBC_eq]
         exact BC.Subtype.trans
           (hcur.mono hctx)
-          ((BC.Subtype.trans hrel.1 hrel.2.1).toPartial.mono hctxΓ)
-      have hlinked :
-          v_c.PartialMutBorrowLinked ((Γ.kill β).kill α) Ω := by
-        intro Q k γ τ_q w hr
-        obtain ⟨π_l', γ_s, γ_l, σ_s, σ_f, σ_c,
-            hloan', hto', hdisj', hrel'⟩ :=
-          hwf.mbToMl
-            (hread.append
-              (Read.derefMutBorrow rfl rfl hr))
-        exact ⟨π_l', γ_s, γ_l, σ_s, σ_f, hloan',
-          hctxΓ.lftLe hrel'.2.2.2.2.1⟩
-      exact .mutBorrow rfl hloan ⟨hfuture, hlinked⟩
+          ((BC.Subtype.trans hrel.1 hrel.2.1).mono hctxΓ)
+      exact .mutBorrow rfl hloan hfuture
         (Env.WellFormedAndLive.reachableForgettable hwf (hread.append
           (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
           (Value.VmlTyped.of_mutBorrow (Γ := Γ) (Ω := Ω) hvml)
@@ -322,8 +306,8 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
   | bot hv ht hforget hc =>
       subst hv; subst ht
       exact (Value.RetargetResult.toBot (Λ := Λ) hal hwt hlink hvml hmut
-        (hwf.reachableForgettable hread hvml hto hforget.toPartial)
-        hto hforget.toPartial (BC.Compat.symm hc)).toRetargets
+        (hwf.reachableForgettable hread hvml hto hforget)
+        hto hforget (BC.Compat.symm hc)).toRetargets
   | mutBorrowDeadRight ht hdead _ _ =>
       subst ht
       exact absurd hal'.1 (lftDead_not_live hΓ hdead)
@@ -642,7 +626,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
   | bot hv ht hforget hc =>
       subst hv; subst ht
       have hforget' : Forgettable Γ Ω none v :=
-        hwf.reachableForgettable hread hvml hto hforget.toPartial
+        hwf.reachableForgettable hread hvml hto hforget
       have hwt' : Value.WellFormed Γ Ω (.bot (some v) _) :=
         Value.WellFormed.bot rfl (by
           intro w hw
@@ -661,7 +645,7 @@ private theorem BC.Subtype.retargetValueCoreAux {Γ : LftCtx} {τ τ' : BC.Value
           subst w
           exact hwt)
       exact ⟨.bot (some v) _, Subtype.bot rfl rfl
-        (Subtype.refl rfl) hforget' hto hforget.toPartial
+        (Subtype.refl rfl) hforget' hto hforget
         (BC.Compat.symm hc),
         ToBC.bot rfl rfl, hal, hwt',
         Value.VmlLinked.bot hlink, Value.VmlTyped.bot hvml, by

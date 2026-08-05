@@ -74,8 +74,8 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
 theorem simInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (h : Env.CoreSimInvariant Γ [.lit lv] Ω) :
     Env.CoreSimInvariant Γ [] Ω := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := h
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   · change Env.VmlLinked Γ Ω
@@ -84,9 +84,6 @@ theorem simInvariant_tail_lit {Γ : LftCtx} {Ω : Env} {lv : Literal}
   · change Env.VmlTyped Γ Ω
     change Env.VmlTyped Γ (Env.consAnon (.lit lv) Ω) at hvml
     exact hvml.tail_consAnon (by simp [Value.loans])
-  · change Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.lit lv) Ω) at hpartial
-    exact hpartial.tail_consAnon_loanFree (by simp [Value.loans])
 
 theorem rvOp_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
@@ -107,7 +104,7 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
     | bool b => exact ⟨b, rfl⟩
     | u32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv'
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv'
   have hwfΩ : Env.WellFormedAndLive Γ Ω' :=
     wf_tail_loanFree hwf (by simp [Value.loans])
   have hvmlΩ : Env.VmlTyped Γ Ω' := by
@@ -116,20 +113,15 @@ theorem rvBoolNeg_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {Ω_r' : BC.Env}
   have hlinkΩ : Env.VmlLinked Γ Ω' := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.bool b)) Ω') at hlink
     exact hlink.tail_consAnon
-  have hpartialΩ : Env.VirtualBottomPartiallyForgettable Γ Ω' := by
-    change Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.lit (.bool b)) Ω') at hpartial
-    exact hpartial.tail_consAnon_loanFree (by simp [Value.loans])
   refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl, ?_, hΩ,
     ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hlinkΩ.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.bool (!b))) Ω')
     exact hvmlΩ.consAnon_lit
-  · exact hpartialΩ.consAnon_lit
 
 theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     {Ω_r₁ Ω_r' : BC.Env}
@@ -155,7 +147,7 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
     | u32 m => exact ⟨m, rfl⟩
     | bool _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
     | i32 _ => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at hty₂
-  obtain ⟨hwf₂, hlink₂, hvml₂, hpartial₂, hanon₂⟩ := hinv₂
+  obtain ⟨hwf₂, hlink₂, hvml₂, _, hanon₂⟩ := hinv₂
   have hwfΩ₂ : Env.WellFormedAndLive Γ Ω₂ :=
     wf_tail_loanFree hwf₂ (by simp [Value.loans])
   have hvmlΩ₂ : Env.VmlTyped Γ Ω₂ := by
@@ -164,20 +156,15 @@ theorem rvU32Add_sim {Γ : LftCtx} {Ω : Env} {o₁ o₂ : BC.Operand}
   have hlinkΩ₂ : Env.VmlLinked Γ Ω₂ := by
     change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 m)) Ω₂) at hlink₂
     exact hlink₂.tail_consAnon
-  have hpartialΩ₂ : Env.VirtualBottomPartiallyForgettable Γ Ω₂ := by
-    change Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.lit (.u32 m)) Ω₂) at hpartial₂
-    exact hpartial₂.tail_consAnon_loanFree (by simp [Value.loans])
   refine ⟨Ω₂, .lit (.u32 (n + m)), EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂,
     ToBC.lit rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon₂⟩
+  refine ⟨?_, ?_, ?_, hanon₂⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ₂ rfl (Value.WellFormed.lit rfl) trivial
   · change Env.VmlLinked Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₂)
     exact hlinkΩ₂.consAnon_lit
   · change Env.VmlTyped Γ (Env.consAnon (.lit (.u32 (n + m))) Ω₂)
     exact hvmlΩ₂.consAnon_lit
-  · exact hpartialΩ₂.consAnon_lit
 
 theorem rvNew_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     {Ω_r' : BC.Env}
@@ -185,9 +172,9 @@ theorem rvNew_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
     (ho : BC.EvalOp Γ Ω.toBC o τ Ω_r') :
     CoreRvSim Γ Ω (.new o) (.box τ) Ω_r' := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ := operand_core_sim ho hinv
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv'
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv'
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl, ?_, hΩ, ToBC.box rfl hto rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using wf_consAnon_box hwf
   · change Env.VmlLinked Γ (Env.consAnon (.box v) Ω')
     change Env.VmlLinked Γ (Env.consAnon v Ω') at hlink
@@ -195,138 +182,6 @@ theorem rvNew_sim {Γ : LftCtx} {Ω : Env} {o : BC.Operand} {τ : BC.Value}
   · change Env.VmlTyped Γ (Env.consAnon (.box v) Ω')
     change Env.VmlTyped Γ (Env.consAnon v Ω') at hvml
     exact hvml.box_of_held
-  · change Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon v Ω') at hpartial
-    exact hpartial.box_of_held
-
-theorem PartialSubtypeVT.mutBorrow_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v_c)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩
-      (.mutLoan ℓ α α τ_p τ_p) Ω')
-    {u : Value} {τ : BC.Value}
-    (h : PartialSubtypeVT Γ Ω u τ) :
-    PartialSubtypeVT Γ
-      (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') u τ := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hloan => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        relocMB_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      exact ⟨ρ_l, hloan'⟩
-    shrLoanPlace := fun hloan hplace => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        relocMB_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨ρ', hrel', hplace'⟩ :=
-        PlaceEval.relocMB_out hlook hread_v hwr hrel hplace
-      exact ⟨ρ_l, ρ', hloan', hplace'⟩
-  }
-
-theorem PartialForgettable.mutBorrow_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v_c)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩
-      (.mutLoan ℓ α α τ_p τ_p) Ω')
-    {u : Value} {track : Option Lifetime}
-    (h : PartialForgettable Γ Ω track u) :
-    PartialForgettable Γ
-      (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') track u := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hloan => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        relocMB_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      exact ⟨ρ_l, hloan'⟩
-    shrLoanPlace := fun hloan hplace => by
-      obtain ⟨ρ_l, hrel, hloan'⟩ :=
-        relocMB_out_simple hlook hread_v hwr
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
-      obtain ⟨ρ', hrel', hplace'⟩ :=
-        PlaceEval.relocMB_out hlook hread_v hwr hrel hplace
-      exact ⟨ρ_l, ρ', hloan', hplace'⟩
-  }
-
-theorem relocMB_in_virtualBottom
-    {Ω Ω' : Env} {v_c w : Value}
-    {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
-    (hlook : Ω.lookup i = some w) (hread_v : MutRead w Pi v_c)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩
-      (.mutLoan ℓ α α τ_p τ_p) Ω')
-    (hnoBot : BC.PathElem.bot ∉ Pi)
-    {ρ : BC.Path} {u : Value} {τ : BC.Value}
-    (hread : EnvRead
-      (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω')
-      ρ (.bot (some u) τ)) :
-    ∃ σ, EnvRead Ω σ (.bot (some u) τ) := by
-  cases hwr with
-  | @base old out hlook_w hwrite hΩ =>
-      subst hΩ
-      have hold := Option.some.inj (hlook.symm.trans hlook_w)
-      subst old
-      obtain ⟨pos, P⟩ := ρ
-      cases pos with
-      | zero =>
-          rw [consAnon_envRead_zero] at hread
-          cases hread with
-          | derefMutBorrow he hP hread_inner =>
-              injection he with hℓ hβ hτ hv
-              subst_vars
-              exact ⟨⟨i, _⟩, EnvRead.base hlook
-                (hread_v.toRead.append hread_inner)⟩
-          | _ => simp_all
-      | succ k =>
-          by_cases hk : k = i
-          · subst k
-            rw [consAnon_envRead_succ] at hread
-            cases hread with
-            | base hlook' hread' =>
-                rw [Env.lookup_update_self hlook] at hlook'
-                injection hlook' with hout
-                subst out
-                rcases write_readI hwrite hread' with
-                  ⟨hdisj, hread_old⟩ |
-                  ⟨St, hP, hread_new⟩ |
-                  ⟨St, hPi, hSt, mid, hread_mid, hwrite_mid⟩
-                · exact ⟨⟨i, P⟩, EnvRead.base hlook hread_old⟩
-                · cases hread_new <;> simp_all
-                · cases hwrite_mid <;> simp_all
-          · rw [consAnon_envRead_succ] at hread
-            exact ⟨⟨k, P⟩,
-              (reloc_succ_ne
-                (v := .mutBorrow ℓ β τ_p v_c)
-                (w' := out) hk).mp
-                ((consAnon_envRead_succ
-                  (v := .mutBorrow ℓ β τ_p v_c)).mpr hread)⟩
-
-theorem Env.VirtualBottomPartiallyForgettable.mutBorrow_relocate
-    {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
-    {v_c : Value} {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
-    {α β : Lifetime} {τ_p : BC.Value}
-    (hpartial : Env.VirtualBottomPartiallyForgettable Γ Ω)
-    (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩
-      (.mutLoan ℓ α α τ_p τ_p) Ω')
-    (hnoBot : BC.PathElem.bot ∉ Pi) :
-    Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.mutBorrow ℓ β τ_p v_c) Ω') := by
-  cases hpl with
-  | base hfind hlook hpe =>
-      obtain ⟨Pi₀, hπ, hread_v⟩ := place_mut_read hpe rfl
-      simp only [BC.Path.mk.injEq, List.nil_append] at hπ
-      obtain ⟨rfl, rfl⟩ := hπ
-      intro ρ u τ hread
-      obtain ⟨σ, hread_old⟩ :=
-        relocMB_in_virtualBottom hlook hread_v hwr hnoBot hread
-      exact (hpartial hread_old).mutBorrow_relocate
-        hlook hread_v hwr
 
 theorem Env.VmlTyped.mutBorrow_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v_c : Value} {i : Nat} {Pi : BC.PathElems} {ℓ : LoanId}
@@ -402,7 +257,7 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hβ : LftLive Γ β) (hαβ : LftGe Γ α β)
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan α τ_p) Ω_r') :
     CoreRvSim Γ Ω (.mutBorrow p) (.mutBorrow β τ_p τ_c) Ω_r' := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_c, i_l, hpl, hto_c, hal⟩ := access_toBC_mut hwf hacc
   have hα := hwf.lftWf.live_of_ge hβ hαβ
@@ -415,10 +270,9 @@ theorem rvMutBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     ToBC.mutBorrow rfl hto_c rfl⟩
   refine ⟨wf_mutBorrow_relocate hwf hpl hto_c hwfτ hcompat hα hβ hαβ hfresh hwl
       hacc.bot_not_mem,
-    ?_, ?_, ?_, hanon.write_place hpl hwl⟩
+    ?_, ?_, hanon.write_place hpl hwl⟩
   · exact hlink.mutBorrow_relocate hpl hwl
   · exact hvml.mutBorrow_relocate hpl hwl
-  · exact hpartial.mutBorrow_relocate hpl hwl hacc.bot_not_mem
 
 theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime} {Ω_r' : BC.Env}
@@ -429,7 +283,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hal_l : BC.Value.AllLive Γ τ_l) (hal_c : BC.Value.AllLive Γ τ_c)
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan α τ_l) Ω_r') :
     CoreRvSim Γ Ω (.shrBorrow p) (.shrBorrow β τ_c) Ω_r' := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   change Env.WellFormedAndLive Γ Ω at hwf
   change Env.VmlLinked Γ Ω at hlink
   change Env.VmlTyped Γ Ω at hvml
@@ -480,7 +334,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (hwf.lftWf.live_of_ge hβ hαβ) hsub_value hto_l
       hal_value hwt_l hlink_l hvml_l hmut_l hfreshΩ hfreshValue
       hacc.bot_not_mem hwl
-  refine ⟨?_, ?_, ?_, ?_,
+  refine ⟨?_, ?_, ?_,
     hanon.write_place_noShrDeref hpl hwl⟩
   · have hread_l := hwl.read_written.append
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
@@ -496,37 +350,6 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     exact hlink'.consAnon_shrBorrow
   · change Env.VmlTyped Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')
     exact hvml'.consAnon_shrBorrow
-  · /- BLOCKER (documented, not a rule/invariant issue): need
-       `Env.VirtualBottomPartiallyForgettable Γ (Env.consAnon (.shrBorrow ℓ [] β τ_c) Ω')`. Since
-       `.shrBorrow ...` carries no virtual bottom, this reduces (via the generic
-       `Env.VirtualBottomPartiallyForgettable.consAnon`, `Sim/Operand.lean`) to
-       `Env.VirtualBottomPartiallyForgettable Γ Ω'`, i.e. transporting `hpartial`'s witnesses for
-       `Ω` across the shared-loan write `hwl` (which retargets `v_a` to `v_l` via
-       `hsub_value : Subtype Γ Ω Ω.loanSet v_a v_l`, a *general* subtyping derivation, not a
-       plain structural relocation).
-
-       The natural tool is `PartialForgettable.mapEnv` (`Subtyping.lean`), which needs only the
-       *weak* `Env.PartialInto Ω Ω'` (reachability-preserving, not `Env.MutLoansInto`'s exact
-       loan-set equality) — so, unlike `Env.VmlTyped.mutBorrow_relocate`/`sharedLoan_write`
-       above, this is *not* blocked by loan-set growth from the fresh `ℓ`. But two supporting
-       pieces are themselves still `sorry` in files outside this scope: `PartialForgettable.mapEnv`
-       itself (`Subtyping.lean`), and `Forgettable.toPartial` (`PartialSubtyping.lean`), which
-       would be needed to bridge `Env.WellFormedAndLive.virtualBottomForgettable`'s `Forgettable`
-       conclusion (available unconditionally from `hwf'`, no transport needed) into the
-       `PartialForgettable` that `Env.VirtualBottomPartiallyForgettable` actually requires.
-       Additionally, building the `Env.PartialInto Ω Ω'` instance itself would need a
-       `sharedWrite`-specific reachability lemma analogous to `relocMB_out_simple`/
-       `PlaceEval.relocMB_out` (`Rvalue/MutBorrowReloc.lean`) adapted to a *retyping* write
-       (general `Subtype`, not a fixed structural replacement) — `sharedWrite_mutLoan_target_simple`
-       (`Rvalue/SharedReloc.lean`) is close but yields a mutLoan with a possibly *different*
-       current lifetime/type after subtyping, not the exact match `Env.PartialInto.mutLoan`
-       requires.
-
-       Left as a documented sorry pending the two unfinished `Subtyping.lean`/
-       `PartialSubtyping.lean` transport lemmas (owned by the parallel proof effort on those
-       files) plus a new `sharedWrite`-reachability helper. -/
-    sorry
-
 theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π_b : Path} {Pi : BC.PathElems}
@@ -537,7 +360,7 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
   have hal_access := access_toBC_allLive hwf hacc
@@ -563,7 +386,7 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     EvalRv.shrBorrowBorrow rfl hpl hEl hβ hα_lβ hpe_full
       hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨π_l, π', α_l, v_l, v_out, hEl,
@@ -574,9 +397,6 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ (P_b ++ P) β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
-  · apply hpartial.consAnon
-    intro Q v τ hread
-    cases hread <;> simp_all
 
 theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
@@ -588,7 +408,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hss : BC.SharedSubtype Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
     CoreRvSim Γ Ω (.shrBorrow (p ++ P)) (.shrBorrow β τ_c) Ω.toBC := by
-  obtain ⟨hwf, hlink, hvml, hpartial, hanon⟩ := hinv
+  obtain ⟨hwf, hlink, hvml, _, hanon⟩ := hinv
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hlink hacc
   have hal_access := access_toBC_allLive hwf hacc
@@ -613,7 +433,7 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     EvalRv.shrBorrowLoan rfl hpl hβ hα₀β hpe_eval
       hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, hanon⟩
+  refine ⟨?_, ?_, ?_, hanon⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_shrBorrow_existing hwf ⟨hβ, bcAllLive_of hal_c⟩
         ⟨ρ_l, π', α₀, v_l, v_out, hEl, hα₀β,
@@ -624,9 +444,6 @@ theorem rvShrBorrowLoan_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   · change Env.VmlTyped Γ
       (Env.consAnon (.shrBorrow ℓ P β τ_c) Ω)
     exact hvml.consAnon_shrBorrow
-  · apply hpartial.consAnon
-    intro Q v τ hread
-    cases hread <;> simp_all
 
 theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue} {τ : BC.Value}
     {Ω_r' : BC.Env}

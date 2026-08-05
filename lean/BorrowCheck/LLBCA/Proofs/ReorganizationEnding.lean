@@ -761,7 +761,7 @@ private theorem Forgettable.read_mutBorrow_future_aux
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT (Γ.kill α) Ω v_c τ_f := by
+      HasType (Γ.kill α) v_c τ_f := by
   induction hread generalizing track ℓ β τ_p v_c with
   | base hP hv =>
       subst hP
@@ -804,7 +804,7 @@ theorem Forgettable.read_mutBorrow_future
     ∃ (π_l : BC.Path) (α_s α : Lifetime)
       (τ_s τ_f : BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-      PartialSubtypeVT (Γ.kill α) Ω v_c τ_f :=
+      HasType (Γ.kill α) v_c τ_f :=
   Forgettable.read_mutBorrow_future_aux hforget hread rfl
 
 def Value.forgetVisibleAt : Value → BC.PathElems → Option Value
@@ -873,7 +873,7 @@ theorem Forgettable.visibleAt_mutBorrow_future
       ∃ (π_l : BC.Path) (α_s α : Lifetime)
         (τ_s τ_f : BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_s α τ_s τ_f) ∧
-        PartialSubtypeVT (Γ.kill α) Ω v_c τ_f
+        HasType (Γ.kill α) v_c τ_f
   | [], root, hforget, hfind => by
       simp only [Value.forgetVisibleAt, Option.some.injEq] at hfind
       subst root

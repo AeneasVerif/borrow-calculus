@@ -1347,59 +1347,6 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [EqSharedSubtype-Refl],
-      $$,
-      $#jeqssubtype($Gamma$, $v_(1)$, $v_(1)$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-MutableBorrow],
-      $#jeqssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$,
-      $#jeqssubtype($Gamma$, $(#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$))$, $(#tmutb($alpha^?$, $tau_(p)$, $tau'_(c)$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-MutableLoan],
-      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
-      $#jeqssubtype($Gamma$, $(#tmutl($alpha^?$, $tau$))$, $(#tmutl($alpha^?$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-SharedLoan],
-      $#jlftle($Gamma$, $alpha^?$, $beta^?$) quad #jeqssubtype($Gamma$, $tau$, $tau'$)$,
-      $#jeqssubtype($Gamma$, $(#tshrl($alpha^?$, $tau$))$, $(#tshrl($beta^?$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-SharedLoan-Right],
-      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
-      $#jeqssubtype($Gamma$, $tau$, $(#tshrl($alpha^?$, $tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-Box],
-      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
-      $#jeqssubtype($Gamma$, $(#tbox($tau$))$, $(#tbox($tau'$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-Tuple],
-      $#jeqssubtype($Gamma$, $tau_(1)$, $tau'_(1)$) quad #jeqssubtype($Gamma$, $tau_(2)$, $tau'_(2)$)$,
-      $#jeqssubtype($Gamma$, $(#tpair($tau_(1)$, $tau_(2)$))$, $(#tpair($tau'_(1)$, $tau'_(2)$))$)$,
-    ) $,
-    $ #nrule(
-      name: [EqSharedSubtype-Bot],
-      $#jeqssubtype($Gamma$, $tau$, $tau'$)$,
-      $#jeqssubtype($Gamma$, $(#tbot($tau$))$, $(#tbot($tau'$))$)$,
-    ) $,
-  )
-],
-  caption: [Almost-equal shared subtyping rules],
-)
-
-#v(2em)
-
-#figure(
-[
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
       name: [Subtype-Trans],
       $#javsubtype($Gamma$, $Λ$, $v_(0)$, $v_(1)$) quad #javsubtype($Gamma$, $(#fsetunion($Λ$, $(#loansOf($v_(0)$))$))$, $v_(1)$, $v_(2)$)$,
       $#javsubtype($Gamma$, $Λ$, $v_(0)$, $v_(2)$)$,

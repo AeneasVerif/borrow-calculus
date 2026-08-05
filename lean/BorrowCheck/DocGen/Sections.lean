@@ -32,7 +32,6 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.PlaceEval,
         ``LLBCA.ToBC,
         ``LLBCA.SharedSubtypeVT,
-        ``LLBCA.EqSharedSubtype,
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Copy,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt ]) ]

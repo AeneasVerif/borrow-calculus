@@ -187,62 +187,6 @@ theorem SharedSubtypeVT.stack_to_pair {Γ : LftCtx} {v₁ v₂ v : Value}
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hΩ')
   | shrLoanDeadRight hτ hd _ ih => exact .shrLoanDeadRight hτ hd (ih hΩ')
 
-theorem Value.PartialMutBorrowLinked.pair_of_stack
-    {Γ : LftCtx} {Ω : Env} {v v₁ v₂ : Value}
-    (h : v.PartialMutBorrowLinked Γ
-      (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
-    v.PartialMutBorrowLinked Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
-  intro Q ℓ β τ_p v_c hread
-  obtain ⟨σs, α_s, α, τ_s, τ_f, hloan, hle⟩ := h hread
-  obtain ⟨σp, hcorr, hloan'⟩ := envRead_stack_to_pair hloan
-  exact ⟨σp, α_s, α, τ_s, τ_f, hloan', hle⟩
-
-theorem PartialSubtypeVT.pair_of_stack
-    {Γ : LftCtx} {Ω : Env} {v v₁ v₂ : Value} {τ : BC.Value}
-    (h : PartialSubtypeVT Γ
-      (Env.consAnon v₂ (Env.consAnon v₁ Ω)) v τ) :
-    PartialSubtypeVT Γ (Env.consAnon (.pair v₁ v₂) Ω) v τ := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hread => by
-      obtain ⟨σp, hcorr, hread'⟩ := envRead_stack_to_pair hread
-      exact ⟨σp, hread'⟩
-    shrLoanPlace := fun hread hplace => by
-      obtain ⟨σp, hcorr, hread'⟩ := envRead_stack_to_pair hread
-      obtain ⟨σp', hcorr', hplace'⟩ :=
-        PlaceEval.stack_to_pair hcorr hplace
-      exact ⟨σp, σp', hread', hplace'⟩
-  }
-
-theorem PartialForgettable.pair_of_stack
-    {Γ : LftCtx} {Ω : Env} {v v₁ v₂ : Value}
-    {track : Option Lifetime}
-    (h : PartialForgettable Γ
-      (Env.consAnon v₂ (Env.consAnon v₁ Ω)) track v) :
-    PartialForgettable Γ (Env.consAnon (.pair v₁ v₂) Ω) track v := by
-  apply h.mapEnv
-  exact {
-    mutLoan := fun hread => by
-      obtain ⟨σp, hcorr, hread'⟩ := envRead_stack_to_pair hread
-      exact ⟨σp, hread'⟩
-    shrLoanPlace := fun hread hplace => by
-      obtain ⟨σp, hcorr, hread'⟩ := envRead_stack_to_pair hread
-      obtain ⟨σp', hcorr', hplace'⟩ :=
-        PlaceEval.stack_to_pair hcorr hplace
-      exact ⟨σp, σp', hread', hplace'⟩
-  }
-
-theorem Env.VirtualBottomPartiallyForgettable.pair_of_stack
-    {Γ : LftCtx} {Ω : Env} {v₁ v₂ : Value}
-    (h : Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
-    Env.VirtualBottomPartiallyForgettable Γ
-      (Env.consAnon (.pair v₁ v₂) Ω) := by
-  intro σp v τ hread
-  rcases envRead_pair_to_stack hread with hroot | ⟨σs, hcorr, hread'⟩
-  · simp_all
-  · exact (h hread').pair_of_stack
-
 /-- A read of the pair form that yields a value which is *not* the whole pair corresponds to a
     read of the stacked form (helper specialising `envRead_pair_to_stack` for loan/borrow reads,
     which never read to the bare pair). -/
