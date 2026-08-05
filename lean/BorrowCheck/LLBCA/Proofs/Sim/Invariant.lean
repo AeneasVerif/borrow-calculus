@@ -50,7 +50,8 @@ def Value.SharedBorrowLinked (Γ : LftCtx) (Ω : Env) (v : Value) : Prop :=
     ∃ (π_l π' : BC.Path) (β : Option Lifetime) (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω π_l v_l P (.deref α₀) v' π' ∧
+      PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+        v_l P (.deref α₀) v' π' ∧
       SharedSubtypeVT Γ v' τ₀
 
 /-- Every virtual mutable loan inside `v` contains a value of its future type. -/
@@ -123,7 +124,8 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
         LftLe Γ (some α₀) β ∧
-        PlaceEval Γ Ω π_l v_l P (.deref α₀) v' π' ∧
+        PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+          v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT Γ v' τ₀
 
 /-- Environment well-formedness together with the lifetime validity assumptions
