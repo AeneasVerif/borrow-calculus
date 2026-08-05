@@ -173,6 +173,7 @@ attribute [docRule "Bottom"]              Value.StrongEndLifetimes.bot
 attribute [docRule "Subtype"]         DirectReorg.subtype
 attribute [docRule "FreshLifetime"]   DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"]   DirectReorg.addConstraint
+attribute [docRule "SubstLifetimes"]  DirectReorg.substLifetimes
 attribute [docRule "EndLifetimes"]    DirectReorg.endLifetimes
 
 end BorrowCheck.BC

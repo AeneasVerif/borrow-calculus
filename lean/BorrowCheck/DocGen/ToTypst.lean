@@ -154,6 +154,23 @@ partial def ppTypst (e : Expr) : TypstM String := do
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
   | _ =>
+    if e.isForall then
+      return ← forallTelescopeReducing e fun xs body => do
+        if xs.size == 2 then
+          let membershipTy ← inferType xs[1]!
+          let (membershipFn, membershipArgs) := membershipTy.getAppFnArgs
+          if membershipFn == ``Membership.mem then
+            let αName := translateName (← xs[0]!.fvarId!.getDecl).userName
+            let collection := membershipArgs[membershipArgs.size - 2]!
+            return s!"forall {αName} in {← ppTypst collection}, {← ppTypst body}"
+        let names ← xs.mapM fun x => do
+          return translateName (← x.fvarId!.getDecl).userName
+        return s!"forall {String.intercalate " " names.toList}, {← ppTypst body}"
+    let appFn := e.getAppFn
+    if let .fvar _ := appFn then
+      let fnName ← ppTypst appFn
+      let renderedArgs ← e.getAppArgs.mapM ppArg
+      return s!"{fnName} \\({String.intercalate ", " renderedArgs.toList}\\)"
     let (fn, args) := e.getAppFnArgs
     -- Structural list syntax
     if fn == ``List.nil then
@@ -183,6 +200,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- Boolean negation `!b`
     if fn == ``Bool.not then
       return s!"not {← ppArg args[args.size - 1]!}"
+    if fn == ``Function.Injective then
+      let σ ← ppArg args[args.size - 1]!
+      return s!"{σ} : #kw(\"Lifetime\") arrow #kw(\"Lifetime\") quad \
+        #kw(\"injective\") thin {σ}"
     -- Tuples `(a, b, …)` (right-nested `Prod.mk` flattened)
     if fn == ``Prod.mk then
       let a ← ppTypst args[2]!

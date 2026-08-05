@@ -865,6 +865,11 @@
       $#jreorg($Gamma$, $Omega$, $(#laddconstraint($Gamma$, $(#lconstr($alpha$, $beta$))$))$, $Omega$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-SubstLifetimes],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $sigma : #kw("Lifetime") arrow #kw("Lifetime") quad #kw("injective") thin sigma$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad #lsubst($sigma$, $Gamma$) = Gamma'$, $#lsubst($sigma$, $Omega$) = Omega'$),
+      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$) quad #pallendable($Gamma$, $Alpha$, $Omega$) quad #jend($Alpha$, $Omega$, $Omega'$)$,
       $#jreorg($Gamma$, $Omega$, $(#lkillset($Gamma$, $Alpha$))$, $Omega'$)$,

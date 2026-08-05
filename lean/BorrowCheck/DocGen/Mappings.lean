@@ -108,5 +108,8 @@ attribute [typst "jforgetbc"] Forgettable
 attribute [typst "jlftlive"] LftLiveOpt
 attribute [typst "jlftmem"] LftMem
 attribute [typst "lkillset"] LftCtx.endLifetimes
+attribute [typst "lsubst"] LftCtx.substLifetimes
+attribute [typst "lsubst"] Value.substLifetimes
+attribute [typst "lsubst"] Env.substLifetimes
 
 end BorrowCheck.BC

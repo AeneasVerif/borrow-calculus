@@ -320,6 +320,9 @@
 /// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
 
+/// Apply a lifetime substitution.
+#let lsubst(sigma, value) = $#sigma \(#value\)$
+
 /// Compatibility judgement: τ₀ ≈ τ₁
 #let jcompat(t0, t1) = $#t0 ~ #t1$
 

@@ -25,6 +25,36 @@ def LftConstraint.mentions (c : LftConstraint)
     (Alpha : Finset Lifetime) : Prop :=
   c.shorter ∈ Alpha ∨ c.longer ∈ Alpha
 
+def LftConstraint.substLifetimes
+    (σ : Lifetime → Lifetime) (c : LftConstraint) : LftConstraint :=
+  ⟨σ c.shorter, σ c.longer⟩
+
+def LftCtx.substLifetimes
+    (σ : Lifetime → Lifetime) (Γ : LftCtx) : LftCtx :=
+  { live := σ '' Γ.live
+    frozen := σ '' Γ.frozen
+    constraints := LftConstraint.substLifetimes σ '' Γ.constraints }
+
+def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
+  | .lit l => .lit l
+  | .pair τ₀ τ₁ =>
+      .pair (τ₀.substLifetimes σ) (τ₁.substLifetimes σ)
+  | .mutBorrow α τ_p τ_c =>
+      .mutBorrow (α.map σ)
+        (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
+  | .shrBorrow α τ =>
+      .shrBorrow (α.map σ) (τ.substLifetimes σ)
+  | .mutLoan α τ =>
+      .mutLoan (α.map σ) (τ.substLifetimes σ)
+  | .shrLoan α τ =>
+      .shrLoan (α.map σ) (τ.substLifetimes σ)
+  | .box τ => .box (τ.substLifetimes σ)
+  | .bot τ => .bot (τ.substLifetimes σ)
+
+def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
+  { bindings := Ω.bindings.map
+      (fun (x, τ) => (x, τ.substLifetimes σ)) }
+
 /-- Kill `Alpha` and discard constraints mentioning an ended lifetime. -/
 def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
   { Γ.killSet Alpha with
@@ -282,6 +312,12 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       LftLive Γ β →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
+      DirectReorg Γ Ω Γ' Ω'
+  | substLifetimes : ∀ {σ : Lifetime → Lifetime},
+      Function.Injective σ →
+      (∀ α ∈ Γ.frozen, σ α = α) →
+      LftCtx.substLifetimes σ Γ = Γ' →
+      Env.substLifetimes σ Ω = Ω' →
       DirectReorg Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       IsEndableLftGroup Γ Alpha →

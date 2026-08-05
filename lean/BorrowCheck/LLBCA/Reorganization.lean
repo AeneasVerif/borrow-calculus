@@ -95,6 +95,55 @@ def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       Value.EndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
+  | .lit l => .lit l
+  | .pair v₀ v₁ =>
+      .pair (v₀.substLifetimes σ) (v₁.substLifetimes σ)
+  | .mutLoan ℓ α₀ α τ_f τs =>
+      .mutLoan ℓ (σ α₀) (σ α)
+        (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
+  | .mutBorrow ℓ α₀ α τ_p v =>
+      .mutBorrow ℓ (σ α₀) (α.map σ)
+        (τ_p.substLifetimes σ) (v.substLifetimes σ)
+  | .deadMutBorrow α τ_p τ_c none =>
+      .deadMutBorrow (α.map σ)
+        (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
+        none
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      .deadMutBorrow (α.map σ)
+        (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
+        (some (v.substLifetimes σ))
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan (σ α₀) (σ α) (v.substLifetimes σ)
+        (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
+  | .fakeMutLoan α v =>
+      .fakeMutLoan (α.map σ) (v.substLifetimes σ)
+  | .shrLoan ℓ α v =>
+      .shrLoan ℓ (α.map σ) (v.substLifetimes σ)
+  | .shrBorrow ℓ P α₀ τ₀ α τ =>
+      .shrBorrow ℓ P (σ α₀) (τ₀.substLifetimes σ)
+        (α.map σ) (τ.substLifetimes σ)
+  | .deadShrBorrow α τ none =>
+      .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
+        none
+  | .deadShrBorrow α τ (some v) =>
+      .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
+        (some (v.substLifetimes σ))
+  | .box v => .box (v.substLifetimes σ)
+  | .bot none τ =>
+      .bot none (τ.substLifetimes σ)
+  | .bot (some v) τ =>
+      .bot (some (v.substLifetimes σ)) (τ.substLifetimes σ)
+
+def substTypedBinderLifetimes
+    (σ : Lifetime → Lifetime) (b : TypedBinder) : TypedBinder :=
+  { binder := b.binder
+    ty := b.ty.substLifetimes σ }
+
+def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
+  { bindings := Ω.bindings.map (fun (b, v) =>
+      (substTypedBinderLifetimes σ b, v.substLifetimes σ)) }
+
 def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
   (LftLive Γ α_s ∧ γ = α_s) ∨ (LftDead Γ α_s ∧ γ = α)
 
@@ -227,6 +276,12 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       LftLive Γ β →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
+      DirectReorg Γ Ω Γ' Ω'
+  | substLifetimes : ∀ {σ : Lifetime → Lifetime},
+      Function.Injective σ →
+      (∀ α ∈ Γ.frozen, σ α = α) →
+      BC.LftCtx.substLifetimes σ Γ = Γ' →
+      Env.substLifetimes σ Ω = Ω' →
       DirectReorg Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.IsEndableLftGroup Γ Alpha →

@@ -7030,7 +7030,8 @@ One-step BC-to-LLBCα reorganization simulation.
 The case split is assembled below. Environment subtyping, fresh-lifetime,
 and added-constraint cases are proved. The subtype case
 uses the repository's existing admitted transitivity lemmas; lifetime ending
-is the sole direct admission remaining here. It requires the relaxed
+and lifetime substitution require dedicated invariant transport. Lifetime
+ending requires the relaxed
 ending-phase invariant described in the simulation reference:
 bridge BC `all_endable` to its LLBCα counterpart, retain the target
 `EndLifetimes` derivation, and prove existence plus preservation for a chosen
@@ -7060,6 +7061,12 @@ theorem directReorg_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
   | addConstraint hα hβ hΓ hΩ =>
       subst_vars
       exact directReorg_addConstraint_sim hinv hα hβ
+  | substLifetimes hinjective hfixes hΓ hΩ =>
+      subst_vars
+      /- Transporting the simulation invariant requires the equivariance
+         lemmas for reads, typing, subtyping, linking, and borrow acyclicity
+         under an injective lifetime substitution. -/
+      sorry
   | @endLifetimes Alpha hgroup hall hΓ hend =>
       subst hΓ
       have hloop : Env.EndingLoopInvariant Γ Alpha Ω Ω_r' :=

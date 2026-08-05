@@ -1701,6 +1701,13 @@ $
 
 The main reorganization rules are:
 
+For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
+$sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
+both endpoints of every constraint. The notation $sigma(v)$ recursively maps
+every lifetime stored directly in an #llbca value and in its embedded BC
+types. The notation $sigma(Omega)$ also maps the BC type annotation of each
+typed binder, while preserving binders and loan identifiers.
+
 #[
   #show figure: set block(breakable: true)
   #figure(
@@ -1735,6 +1742,16 @@ The main reorganization rules are:
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
       $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-SubstLifetimes],
+      $sigma : #kw("Lifetime") arrow #kw("Lifetime")
+        quad #kw("injective") thin sigma$,
+      $forall alpha in Gamma.#kw("frozen"), thin sigma(alpha) = alpha$,
+      $sigma(Gamma) = Gamma'
+        quad sigma(Omega) = Omega'$,
+      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
