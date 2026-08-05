@@ -1632,7 +1632,9 @@ judgement is, after we ended all borrows and loans for a given lifetime group,
 to eliminate the occurrences remaining in their _types_. This judgement
 leaves the concrete values unmodified.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -1660,40 +1662,44 @@ leaves the concrete values unmodified.
         $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$)$,
         $#avml($ell$, $alpha_0$, $alpha$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-MutBorrow],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($Alpha$, $v$, $v'$)$,
       $#jend($Alpha$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'$)$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-DeadMutBorrow-None],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jend($Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($Alpha$, $tau_c$, $tau'_c$)$,
       $#jend($Alpha$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$,
         $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $#pnone$)$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-DeadMutBorrow-Some],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jend($Alpha$, $tau_c$, $tau'_c$)
-        quad #jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($Alpha$, $v$, $v'$)$,
       $#jend($Alpha$,
-        $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$,
-        $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $#psome($v'$)$)$)$,
-    ) $,
+        $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$)$,
+        $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $(#psome($v'$))$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-VirtualMutLoan],
-      $#jend($Alpha$, $v$, $v'$)
-        quad #jend($Alpha$, $tau_f$, $tau'_f$)
-        quad forall i. #jend($Alpha$, $tau_f^i$, $tau_f'^i$)$,
+      $#jend($Alpha$, $v$, $v'$)$,
+      $#jend($Alpha$, $tau_f$, $tau'_f$)$,
+      $forall i. #jend($Alpha$, $tau_f^i$, $tau_f'^i$)$,
       $#jend($Alpha$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$,
         $#avvml($alpha_0$, $alpha$, $v'$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
-    ) $,
+    ) $),
     $ #nrule(
       name: [EndValue-FakeMutableLoan],
       $#jend($Alpha$, $v$, $v'$)$,
@@ -1727,8 +1733,8 @@ leaves the concrete values unmodified.
       $#jend($Alpha$, $tau$, $tau'$)
         quad #jend($Alpha$, $v$, $v'$)$,
       $#jend($Alpha$,
-        $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$,
-        $#avdsb($alpha^?$, $tau'$, $#psome($v'$)$)$)$,
+        $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$,
+        $#avdsb($alpha^?$, $tau'$, $(#psome($v'$))$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Box],
@@ -1765,7 +1771,7 @@ leaves the concrete values unmodified.
     ) $,
   ),
   caption: [#llbca lifetime-ending rules],
-)
+)]
 
 Existing bottom annotations are left unchanged. Because
 $#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
