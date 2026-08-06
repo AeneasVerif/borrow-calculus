@@ -386,8 +386,7 @@ variable from $Omega$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      $alpha^? != emptyset
-        quad k = #kimmut
+      $k = #kimmut
         quad or (exists gamma, k = #kderef($gamma$)
           and Gamma tack.r gamma <= alpha_0)$,
       $#jread($Omega$, $pi_l$, $#avsl($ell$, $beta^?$, $v_l$)$)$,
@@ -1148,9 +1147,8 @@ $
 There is no separate #llbca `Copyable` predicate. It was redundant and mixed
 BC types with #llbca values. A value is copyable exactly when the `Copy`
 judgement below has a result. In particular, `Copy-SharedBorrow` requires a
-concrete current lifetime, so an ordinary ended shared borrow is not copied
-as a borrow. A DSB with a hidden value may instead be skipped when that hidden
-value is copyable.
+shared borrow with any optional current lifetime. A DSB with a hidden value
+may instead be skipped when that hidden value is copyable.
 
 #figure(
   grid(
@@ -1167,7 +1165,7 @@ value is copyable.
       $Gamma tack.r tau_0 ssubtype tau'
         quad Gamma tack.r alpha_0 >= beta$,
       $#jacopy($Gamma$,
-        $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha$, $tau$)$,
+        $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
         $#avsb($ell$, $P$, $beta$, $tau'$, $beta$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -1378,7 +1376,7 @@ are introduced only by ending.
     $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha$, $tau$)$,
+        $#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
         $pi_b$)$,
       $#jplacetyg($Gamma$, $tau_0$, $P$, $#kderef($beta$)$, $tau_c$, $Pi$)$,
       $Gamma tack.r alpha_0 >= beta
