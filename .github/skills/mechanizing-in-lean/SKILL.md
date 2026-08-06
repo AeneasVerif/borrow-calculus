@@ -142,9 +142,6 @@ definition that appears in the reference:
     judgement (not the aggregators `doc/BC.typ` or `doc/BC-rules.typ`);
   - LLBC: `doc/Proofs/llbc.typ`;
   - LLBCα: `doc/Proofs/llbca.typ`;
-  - all LLBCα-to-BC simulation material, including invariants, auxiliary
-    predicates, and exact simulation statements:
-    `doc/Proofs/llbca-bc.typ`.
 - Exclude `doc/draft/`, `doc/TODO.typ`, files whose names contain
   `deprecated`, question files, generated documents, and PDFs. Within a
   canonical source, named formal rules and definitions are authoritative;
