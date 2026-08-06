@@ -29,6 +29,26 @@ check. A global build is only for refreshing stale imports/oleans when MCP
 explicitly reports that imports are out of date, or for the final end-to-end
 check.
 
+## Address Lean linter warnings
+
+Treat Lean linter warnings as proof obligations, not optional cleanup. In
+particular:
+
+- remove every argument reported by `This simp argument is unused`;
+- replace `simpa` with `simp` when Lean reports
+  `try 'simp' instead of 'simpa'`;
+- when Lean reports an unused variable, do not silence the warning by prefixing
+  the variable name with `_`. Determine whether the variable is logically
+  necessary first. Remove it, and update affected declarations and call sites,
+  only when it is genuinely unnecessary. If it is an assumption needed by the
+  intended proof but is unused only because the proof is incomplete, keep its
+  meaningful name and repair the proof rather than weakening the statement;
+- apply other concrete `Try this` linter suggestions unless they conflict with
+  an explicit proof-style rule.
+
+Re-run the targeted file check after each fix and do not declare the proof
+complete while these warnings remain.
+
 ## Prefer explicit proof cases
 
 Write maintained proofs with explicit, named `case` branches. In particular,
@@ -39,6 +59,12 @@ Do not use `all_goals`, `any_goals`, or broad `<;>` tactic broadcasting in
 maintained proofs. These forms obscure which rule each argument discharges,
 make proof failures harder to localize, and can cause tactic-search explosions.
 Small tactic sequences inside one explicit case are fine.
+
+Exception: inside a `decreasing_by` block, `all_goals` and tactic chaining are
+allowed to discharge mechanically identical termination obligations. When the
+context contains generated `invImage` assumptions, remove them before broad
+simplification. This exception applies only to termination proofs, not to the
+semantic proof body.
 
 ## Explanations
 
@@ -66,6 +92,26 @@ necessarily the final accessed output.
 Do not use `sizeOf` on an inductive judgement in `Prop` as a recursion measure:
 proof sizes erase to zero. Rank explicit data carried by the judgement instead
 (source type, remaining projection list, or an explicit call-state field).
+
+## Expensive termination contexts
+
+Well-founded equation compilation can add large local assumptions containing
+`invImage`/`InvImage`. Running `simp`, `simp_all`, `subst_vars`, or automation
+while those assumptions remain may trigger enormous reductions and turn a
+seconds-long proof into a minutes-long kernel check.
+
+- Import `BorrowCheck.Tactics.Termination` and run
+  `remove_invImage_assumptions` at the start of `decreasing_by` before any
+  simplification.
+- Clear other large recursion hypotheses before `simp_all` once a branch no
+  longer needs them.
+- If generated packed aliases still make the decrease inaccessible, replace
+  equation-compiler recursion with an explicit strong induction on the actual
+  decreasing source datum. Use the size induction for genuinely smaller
+  source values and structural induction only for transparent wrappers whose
+  source rank is unchanged.
+- Time the containing file after the repair; termination proofs must elaborate
+  in seconds, not minutes.
 
 ## Equality-premise judgements
 

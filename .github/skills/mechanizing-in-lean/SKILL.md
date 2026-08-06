@@ -13,6 +13,11 @@ tactic broadcasting in maintained proofs. Constructor-by-constructor proofs are
 longer but make the correspondence with reference rules visible, localize
 failures, and avoid automation explosions.
 
+Exception: `decreasing_by` termination proofs may use `all_goals` and tactic
+chaining for mechanically identical decrease obligations. This exception does
+not apply to the semantic proof body; generated `invImage` assumptions must be
+removed before broad simplification.
+
 ## Inductive Judgements
 When defining inductive judgements (Props) in Lean, **avoid dependently typed indices**. Instead, use parameters with equality premises.
 

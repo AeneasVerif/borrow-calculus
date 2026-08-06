@@ -292,6 +292,19 @@ you add a tactic at the bottom, only that tactic should elaborate; everything
 above is cached. Multi-second delays mean big chunks are being re-elaborated —
 **stop and restructure** rather than tolerate it.
 
+### Cause 0 — generated `invImage` assumptions in `decreasing_by`
+
+Well-founded recursion can put large propositions containing
+`invImage`/`InvImage` in the local context. Simplifying the whole context then
+causes extremely expensive reductions.
+
+**Fix:** import `BorrowCheck.Tactics.Termination` and begin the termination
+proof with `remove_invImage_assumptions`. Clear any other large recursion
+hypothesis before broad simplification once it is no longer needed. If packed
+equation-compiler aliases still hide the actual decrease, use explicit strong
+induction on the decreasing source datum instead of fighting the generated
+`decreasing_by` context.
+
 ### Cause 1 — `by …` inside `apply`/`exact`/`refine` arguments
 
 The whole `apply`/`exact`/`refine` expression elaborates as a single unit.
