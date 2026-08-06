@@ -15,7 +15,7 @@ It is defined in terms of an auxiliary _projection evaluation_ judgement $#jplac
 accessed type $tau'$ and path projections $Pi$.
 Shared loans are transparent whenever the capability is not #kmut: we can
 silently enter the loan (recording $#ploan$ in $Pi$).
-Mutable loans block evaluation entirely.
+Live mutable loans block evaluation while dead mutable loans are transparent.
 We can only project fields of constructors (not of a non-expanded ADT).
 
 #figure(
@@ -60,6 +60,14 @@ We can only project fields of constructors (not of a non-expanded ADT).
       name: [PlaceProj-Enter-SharedLoan],
       $k != kmut quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacetyg($Gamma$, $#tshrl[$rho^?$][$tau$]$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
+    ) $,
+    $ #nrule(
+      name: [PlaceProj-Enter-MutableLoan],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad (k = #kimmut or (exists beta, k = #kderef($beta$)))
+        quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, $#tmutl[$alpha^?$][$tau$]$,
+        $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
