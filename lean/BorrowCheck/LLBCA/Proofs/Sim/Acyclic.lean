@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Assign
 import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
+import Mathlib.Order.Preorder.Finite
 
 namespace BorrowCheck.LLBCA
 
@@ -47,6 +48,47 @@ theorem Env.BorrowAcyclic.of_direct_origin
   intro ℓ hmem hcycle
   have hcycle' := hcycle.map_direct_acyclic hmap
   exact hacyc ℓ hcycle'.source_mem_acyclic hcycle'
+
+theorem Env.BorrowAcyclic.exists_leaf {Ω : Env}
+    {S : Finset LoanId}
+    (hacyc : Ω.BorrowAcyclic)
+    (hne : S.Nonempty) :
+    ∃ ℓ ∈ S, ∀ k ∈ S, ¬ BorrowDep Ω ℓ k := by
+  let T := {ℓ : LoanId // ℓ ∈ S}
+  letI : PartialOrder T := {
+    le a b := a = b ∨ BorrowDep Ω a b
+    le_refl a := Or.inl rfl
+    le_trans a b c hab hbc := by
+      rcases hab with rfl | hab
+      · exact hbc
+      · rcases hbc with rfl | hbc
+        · exact Or.inr hab
+        · exact Or.inr (hab.trans hbc)
+    le_antisymm a b hab hba := by
+      rcases hab with hab | hab
+      · exact hab
+      · rcases hba with hba | hba
+        · exact hba.symm
+        · have hcycle := hab.trans hba
+          exact (hacyc a hab.source_mem_acyclic hcycle).elim
+  }
+  have hnonempty : Set.Nonempty (Set.univ : Set T) := by
+    obtain ⟨ℓ, hℓ⟩ := hne
+    exact ⟨⟨ℓ, hℓ⟩, Set.mem_univ _⟩
+  obtain ⟨leaf, hleaf⟩ :=
+    (Set.univ : Set T).toFinite.exists_maximal hnonempty
+  refine ⟨leaf, leaf.property, ?_⟩
+  intro k hk hdep
+  let target : T := ⟨k, hk⟩
+  have hle : leaf ≤ target := Or.inr hdep
+  have hback : target ≤ leaf :=
+    hleaf.2 (Set.mem_univ target) hle
+  rcases hback with hEq | hback
+  · have hvalue : k = leaf := congrArg Subtype.val hEq
+    subst k
+    exact hacyc leaf hdep.source_mem_acyclic hdep
+  · exact hacyc leaf hdep.source_mem_acyclic
+      (hdep.trans hback)
 
 def Value.NoMutBorrow (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId}
