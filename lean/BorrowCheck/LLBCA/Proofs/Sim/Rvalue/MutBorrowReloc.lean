@@ -1137,7 +1137,7 @@ theorem wf_mutBorrow_relocate
                 ⟨by simp, by simp, by simp, by simp,
                   by simp⟩ hborrow
             obtain ⟨source_l, sourceOut, γ, v_l, value,
-                hloanSource, hdisjoint, hle, hpeSource,
+                hloanSource, hle, hpeSource,
                 hshared⟩ := hwf.sbToSl hborrowSource
             obtain ⟨π_l, hrel_l, hloan⟩ :=
               mutBorrowReloc_out_simple
@@ -1151,8 +1151,6 @@ theorem wf_mutBorrow_relocate
                 (EnvWrite.base hlook hwriteValue rfl)
                 (hrel_l.append .loan)
             exact ⟨π_l, π', γ, v_l, value, hloan,
-              mutBorrowRelocated_disjoint
-                hrel_l hrel_b hdisjoint,
               hle, hpe, hshared⟩
           · intro entry hmem
             simp only [Env.consAnon, List.mem_cons] at hmem

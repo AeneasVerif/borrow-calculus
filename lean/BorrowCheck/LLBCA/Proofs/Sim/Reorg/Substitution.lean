@@ -1457,14 +1457,14 @@ theorem Env.WellFormedAndLive.substLifetimes
     have hread₀ := EnvRead.unsubstLifetimes hleft hread
     have hround := EnvRead.substLifetimes_roundtrip hleft hread
     simp only [Value.substLifetimes] at hread₀ hround
-    obtain ⟨π_l, π', β, v_l, v', hloan, hdisj,
+    obtain ⟨π_l, π', β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread₀
     simp only [Value.shrBorrow.injEq, true_and] at hround
     rcases hround with
       ⟨hα₀, hτ₀, hα, hτ⟩
     refine ⟨π_l, π', β.map σ,
       v_l.substLifetimes σ, v'.substLifetimes σ,
-      EnvRead.substLifetimes σ hloan, hdisj, ?_, ?_, ?_⟩
+      EnvRead.substLifetimes σ hloan, ?_, ?_, ?_⟩
     ·     simpa only [Option.map_some, hα₀] using
         BC.LftLe.substLifetimes σ hinjective hle
     · simpa only [hα₀, Capa.substLifetimes] using
@@ -1670,9 +1670,9 @@ theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     exact ⟨π_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel.mono hΓΔ⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', β, v_l, v', hloan, hdisj,
+    obtain ⟨π_l, π', β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, π', β, v_l, v', hloan, hdisj,
+    exact ⟨π_l, π', β, v_l, v', hloan,
       hΓΔ.lftLe hle, hpe.mono hΓΔ, hsub.mono hΓΔ⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive

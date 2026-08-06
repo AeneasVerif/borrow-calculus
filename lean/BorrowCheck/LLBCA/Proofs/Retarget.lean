@@ -123,7 +123,7 @@ theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead
     (hread : EnvRead Ω π v) :
     v.SharedBorrowLinked Γ Ω := by
   intro Q ℓ P α₀ τ₀ α τ hr
-  obtain ⟨π_l, π', β, v_l, v', hloan, _, hle, hpe, hshared⟩ :=
+  obtain ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩ :=
     h.sbToSl (hread.append hr)
   exact ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩
 

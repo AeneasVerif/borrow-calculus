@@ -241,25 +241,16 @@ theorem wf_consAnon_shrBorrow_existing
       hzero | ⟨ρ, hpath, hsource⟩
     · cases hzero.2 with
       | base hQ hvalue =>
-          obtain ⟨pos, projs⟩ := π_b
-          simp only at hzero hQ
-          have hprojs := hQ
           injection hvalue with hk hQ hβ₀ hσ₀ hβ hσ
           subst_vars
           obtain ⟨π_l, π', γ, v_l, v',
               hloan, hle, hpe, hshared⟩ := hmatch
           have hpe' := hpe.consAnon
             (v₀ := Value.shrBorrow k Q β₀ σ₀ β σ)
-          rw [hzero.1, hprojs]
           exact ⟨⟨π_l.pos + 1, π_l.projs⟩,
             shiftPath π', γ, v_l, v',
             (consAnon_envRead_succ
               (v := Value.shrBorrow k Q β₀ σ₀ β σ)).mpr hloan,
-            by
-              exact ⟨fun hprefix => by
-                simp [BC.Path.IsPrefix] at hprefix,
-                fun hprefix => by
-                  simp [BC.Path.IsPrefix] at hprefix⟩,
             hle, by
               change PlaceEval Γ
                 (Env.consAnon
@@ -281,12 +272,12 @@ theorem wf_consAnon_shrBorrow_existing
       | fieldSnd hv _ _ => simp at hv
     · subst π_b
       obtain ⟨π_l, π', γ, v_l, v',
-          hloan, hdisjoint, hle, hpe, hshared⟩ :=
+          hloan, hle, hpe, hshared⟩ :=
         hwf.sbToSl hsource
       exact ⟨⟨π_l.pos + 1, π_l.projs⟩,
         shiftPath π', γ, v_l, v',
         (consAnon_envRead_succ (v := head)).mpr hloan,
-        Path.disjoint_succ.mpr hdisjoint, hle,
+        hle,
         by
           change PlaceEval Γ (Env.consAnon head Ω)
             ⟨π_l.pos + 1,
@@ -350,7 +341,7 @@ theorem Value.exactCopy
         have hwt := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
         obtain ⟨π_l, π', β, v_l, v',
-            hloan, hdisjoint, hle, hpe, hshared⟩ :=
+            hloan, hle, hpe, hshared⟩ :=
           hwf.sbToSl hread
         let copied :=
           Value.shrBorrow ℓ P α τ (some α) τ
@@ -556,7 +547,7 @@ theorem Value.sharedCopy
                 exact h,
               halτ.2⟩
           obtain ⟨π_l, π', γ, v_l, v',
-              hloan, hdisjoint, hα₀γ, hpe, hrel₀⟩ :=
+              hloan, hα₀γ, hpe, hrel₀⟩ :=
             hwf.sbToSl hread
           have hrootLoan := hloan.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl))

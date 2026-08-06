@@ -252,15 +252,13 @@ theorem Env.WellFormedAndLive.swap_heads
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
       envRead_swap_heads hborrow
     obtain ⟨source_l, sourceOut, β, v_l, value,
-        hloanSource, hdisjoint, hle, hpe, hshared⟩ :=
+        hloanSource, hle, hpe, hshared⟩ :=
       hwf.sbToSl hborrowSource
     obtain ⟨π_l, hcorr_l, hloan⟩ :=
       envRead_swap_heads hloanSource
     obtain ⟨π', hcorrOut, hpe'⟩ :=
       hpe.swap_heads (hcorr_l.append .loan)
     exact ⟨π_l, π', β, v_l, value, hloan,
-      headSwapCorr_disjoint
-        hcorr_l hcorr_b.symm hdisjoint,
       hle, hpe', hshared⟩
   · intro entry hmem
     simp only [Env.consAnon, List.mem_cons] at hmem ⊢
@@ -382,11 +380,11 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon
       hread₁.pushAnon_to_consAnon
   · intro π_b ℓ P α₀ τ₀ α τ_b hborrow
     obtain ⟨π_l, π', β, v_l, out, hloan,
-        hdisjoint, hle, hpe, hshared⟩ :=
+        hle, hpe, hshared⟩ :=
       hwf.sbToSl hborrow.pushAnon_to_consAnon
     exact ⟨π_l, π', β, v_l, out,
       hloan.consAnon_to_pushAnon,
-      hdisjoint, hle,
+      hle,
       hpe.consAnon_to_pushAnon, hshared⟩
   · intro entry hmem
     simp only [Env.pushAnon, List.mem_cons] at hmem
@@ -1630,7 +1628,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
     obtain ⟨π_l', π_out', β, v_l, v_out,
-        hloan', hdisjoint', hle, hpe', hshared⟩ :=
+        hloan', hle, hpe', hshared⟩ :=
       hwf.sbToSl hborrow'
     obtain ⟨π_l, hrel_l, hloan⟩ :=
       reloc_in_simple hlook hread_v hwrite
@@ -1638,15 +1636,8 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨π_out, hrel_out, hpe⟩ :=
       hpe'.reloc_in hlook hread_v hwrite
         (hrel_l.append .loan)
-    have hdisjoint :=
-      reloc_disj_reflect_simple hlook hread_v hwrite
-        ⟨by simp, by simp, by simp, by simp, by simp⟩
-        ⟨by simp, by simp, by simp, by simp, by simp⟩
-        (by simp) (by simp)
-        hloan hborrow hrel_l hrel_b
-        hloan' hborrow' hdisjoint'
     exact ⟨π_l, π_out, β, v_l, v_out,
-      hloan, hdisjoint, hle, hpe, hshared⟩
+      hloan, hle, hpe, hshared⟩
 
 theorem Forgettable.of_toBC
     {Γ : LftCtx} {track : Option Lifetime} {inside : Bool}

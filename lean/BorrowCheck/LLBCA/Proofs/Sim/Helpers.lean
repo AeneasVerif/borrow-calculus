@@ -251,12 +251,12 @@ theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
   · rintro ⟨ib, ppb⟩ ℓ P α₀ τ₀ α τ hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
-    obtain ⟨π_l, π', β, v_l, v', hEl, hdisj, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl hread'
     obtain ⟨il, ppl⟩ := π_l
     exact ⟨⟨il + 1, ppl⟩, shiftPath π', β, v_l, v',
       (consAnon_envRead_succ (v := v0)).mpr hEl,
-      Path.disjoint_succ.mpr hdisj, hle,
+      hle,
       by
         change PlaceEval Γ (Env.consAnon v0 Ω)
           ⟨il + 1, ppl ++ [PathElem.loan]⟩
@@ -349,13 +349,13 @@ theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
       ((consAnon_envRead_succ (v := v0)).mpr hr')
     exact shiftPath_injective heq
   · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', β, v_l, v', hEl, hdisj, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨j, rfl, hEl'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
     exact ⟨⟨j, ppl⟩, tailPath π', β, v_l, v', hEl',
-      Path.disjoint_succ.mp hdisj, hle,
+      hle,
       hplace.tail_consAnon_loanFree hlf, hsub⟩
   · intro p hp
     exact hwf.allLive p (by
@@ -527,11 +527,11 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hdisj, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl hread'
     exact ⟨boxShift π_l, boxShift π', β, v_l, v',
       boxShift_read_output hEl,
-      hπb ▸ boxShift_disjoint.mpr hdisj, hle,
+      hle,
       by simpa only [boxShift_append] using hplace.boxShift,
       hsub⟩
   · intro p hp

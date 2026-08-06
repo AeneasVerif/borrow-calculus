@@ -897,7 +897,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           injection hv with e₁ e₂
           subst e₁; subst e₂
           obtain ⟨π_l, π_prefix, γ, v_l, v_prefix,
-              hloan, hdisjoint, hα₀γ, hpePrefix, hprefixRel⟩ :=
+              hloan, hα₀γ, hpePrefix, hprefixRel⟩ :=
             hwf.sbToSl hread
           obtain ⟨ρ_a, hreal⟩ := hpePrefix.envRead_output
             (hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -1440,7 +1440,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       BC.LftGe Γ (some α₀) (some β) ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
-      BC.Path.Disjoint π_l ρ_b ∧ BC.LftGe Γ γ β ∧
+      BC.LftGe Γ γ β ∧
       PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
         v_l P (.deref β) v_a π_a ∧
       SharedSubtypeVT Γ v_a τ := by
@@ -1452,7 +1452,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       injection (htarget.trans hτ)
       subst_vars
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
-      obtain ⟨π_l, π_a, γ, v_l, v_a, hEl, hdisjoint,
+      obtain ⟨π_l, π_a, γ, v_l, v_a, hEl,
           hα₀γ, hpe, hrel_a⟩ := hwf.sbToSl hread_b
       obtain ⟨ρ_a, hread_a⟩ := hpe.envRead_output
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -1460,7 +1460,7 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         SharedSubtypeVT.trans (hwf.wellFormed_of_envRead hread_a)
           hrel_a hinner
       exact ⟨ℓ, P, α₀, τ₀, α, τ_b, π, ρ_b, π_l, π_a,
-        γ, v_l, v_a, hpl, hinner, hge, hread_b, hEl, hdisjoint,
+        γ, v_l, v_a, hpl, hinner, hge, hread_b, hEl,
         BC.LftLe.trans hge hα₀γ, hpe.deref_mono hge, hrel_a'⟩
   | botEnter hv hinner ih =>
       subst hv

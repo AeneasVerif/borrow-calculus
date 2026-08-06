@@ -5530,7 +5530,7 @@ theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Γ : LftCtx} {Ω : 
     (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
     v.SharedBorrowLinked Γ Ω := by
   intro Q ℓ P α τ hr
-  obtain ⟨π_l, π', β, v_l, v_a, hEl, hdisj, hle, hpe, hrel⟩ :=
+  obtain ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel⟩ :=
     hwf.sbToSl (hread.append hr)
   exact ⟨π_l, π', β, v_l, v_a, hEl, hle, hpe, hrel.1⟩
 

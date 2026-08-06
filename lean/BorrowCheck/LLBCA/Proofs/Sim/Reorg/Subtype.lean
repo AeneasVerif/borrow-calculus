@@ -1268,7 +1268,7 @@ theorem PlaceEval.retargetEnv
       hv hloan hPk hallow hinner ih =>
       subst hv
       obtain ⟨π_l₀, π_a₀, β₀, v_l₀, v_a₀,
-          hloan₀, hdisjoint₀, hα₀β₀, hprefix₀, hrel₀⟩ :=
+          hloan₀, hα₀β₀, hprefix₀, hrel₀⟩ :=
         hwf.sbToSl hroot
       have hloan₀' : EnvRead Ω π_l₀
           (.shrLoan ℓ β₀ v_l₀) := by
@@ -1401,7 +1401,6 @@ theorem RetargetedBindings.sbToSl
       ∃ (π_l' π_a' : BC.Path) (β' : Option Lifetime)
         (v_l' v_a' : Value),
         EnvRead Ω' π_l' (.shrLoan ℓ β' v_l') ∧
-        BC.Path.Disjoint π_l' π_b' ∧
         BC.LftLe Γ (some α₀) β' ∧
         PlaceEval Γ Ω' (π_l' ++ [BC.PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
@@ -1416,7 +1415,7 @@ theorem RetargetedBindings.sbToSl
     BindingRetargets.envRead_sharedBorrow_origin
       hpointwise hborrow'
   obtain ⟨π_l, π_a, β, v_l, v_a,
-      hloan, hdisjoint, hα₀β, hpe, hshared⟩ :=
+      hloan, hα₀β, hpe, hshared⟩ :=
     hwf.sbToSl hborrow
   have hallBorrow := hwf.allLive_of_envRead hborrow
   have husable : UsableSharedLifetime Γ β :=
@@ -1442,12 +1441,8 @@ theorem RetargetedBindings.sbToSl
   have hwf_a := hwf.wellTyped_of_envRead hread_a
   have hshared' : SharedSubtypeVT Γ v_a' τ₀ :=
     hsteps.sharedSubtype hwf_a hshared
-  have hdisjoint' : BC.Path.Disjoint π_l' π_b' :=
-    BC.Path.disjoint_of_transport hdisjoint hloan hborrow
-      hposLoan hposBorrow.symm
-      hbranchesLoan hbranchesBorrow.symm
   exact ⟨π_l', π_a', γ, v_l', v_a',
-    hloan', hdisjoint', .trans hα₀β hβγ,
+    hloan', .trans hα₀β hβγ,
     hpe', hshared'⟩
 
 theorem BindingRetargets.mlToMbData

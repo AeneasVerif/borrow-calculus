@@ -260,13 +260,13 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_pair_to_stack' hread (by simp)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hdisj, hle, hpe, hsub⟩ :=
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
     obtain ⟨π'', hcorr', hpe'⟩ :=
       hpe.stack_to_pair (hcorr_l.append .loan)
     exact ⟨π_l', π'', β, v_l, v', hEl',
-      pairStackCorr_disj hcorr_l hcorr hdisj, hle, hpe', hsub⟩
+      hle, hpe', hsub⟩
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

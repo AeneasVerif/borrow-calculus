@@ -1309,7 +1309,7 @@ theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
       hloan, hdisj,
       relatedMutb.addLive hfresh hall.2.2.1 halb.2.2.1 hrel⟩
   · intro π_b ℓ P α₀ τ₀ β τ hborrow
-    obtain ⟨π_l, π', γ, v_l, v', hloan, hdisj,
+    obtain ⟨π_l, π', γ, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hborrow
     have halb := h.allLive_read hborrow
     have hall := h.allLive_read hloan
@@ -1317,7 +1317,7 @@ theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
       (fun hread => h.allLive_read hread) hall.2 hpe
     have hα₀ : (some α₀ : Option Lifetime) ≠ some α :=
       BC.LftLiveOpt.ne_fresh hfresh halb.1
-    exact ⟨π_l, π', γ, v_l, v', hloan, hdisj,
+    exact ⟨π_l, π', γ, v_l, v', hloan,
       BC.LftLe.addLive_of_ne hfresh hα₀ hle,
       PlaceEval.addLive hfresh (by
         change α₀ ≠ α

@@ -464,14 +464,6 @@ variable from $Omega$.
   caption: [#llbca place evaluation rules],
 )
 
-`PlaceProj-Deref-SharedBorrow` looks up the matching shared loan by $ell$
-anywhere in $Omega$ (at some path $pi_l$, disjoint from the borrow's own
-path), then continues evaluation through the loan's hidden value, composing
-the stored projection $P_b$ (recorded in the shared borrow) with the further
-projection $P'$. Its capability check compares directly against the shared
-borrow's own stored initial lifetime $alpha_0$, exactly like
-`PlaceProj-Deref-MutableBorrow-DerefCapa`.
-
 == Conversion from #llbca to BC
 
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$

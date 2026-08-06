@@ -1178,7 +1178,7 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
               reloc_in_simple hlook hreadV hwrite
                 ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
             obtain ⟨source_l, sourceOut, β, v_l, value,
-                hloanSource, hdisjoint, hle, hpe, hsub⟩ :=
+                hloanSource, hle, hpe, hsub⟩ :=
               hwf.sbToSl hborrowSource
             obtain ⟨π_l, hrel_l, hloan⟩ :=
               reloc_out_simple hlook hreadV
@@ -1190,7 +1190,6 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
                 (EnvWrite.base hlook hwrite rfl)
                 (hrel_l.append .loan)
             exact ⟨π_l, π', β, v_l, value, hloan,
-              reloc_disj hrel_l hrel_b hdisjoint,
               hle, hpe', hsub⟩
           · intro entry hmem
             simp only [Env.consAnon, List.mem_cons] at hmem

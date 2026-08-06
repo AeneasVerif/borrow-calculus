@@ -263,7 +263,7 @@ theorem rvShrBorrowBorrow_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨ℓ, P_b, α₀, τ₀, currentα, τ_b,
       π_b', ρ_b, π_l, π_a, γ, v_l, v_a,
       hpl, hstored, hα₀α, hread_b, hloan,
-      hdisjoint, hγα, hpePrefix, hrel_a⟩ :=
+      hγα, hpePrefix, hrel_a⟩ :=
     hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀ hαlive
   have halBorrow := hwf.allLive_read hread_b
   obtain ⟨τ_a₀, Pi₀, hproj₀, hτ_a₀τ_a⟩ :=
@@ -431,4 +431,3 @@ theorem rvalue_core_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       exact rvNew_sim hinv ho
 
 end BorrowCheck.LLBCA
-

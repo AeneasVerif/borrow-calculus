@@ -9,6 +9,7 @@
   retains cross-value and environment-level obligations.
 -/
 import BorrowCheck.LLBCA.EvalRvalue
+import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Proofs.WellFormed
@@ -118,17 +119,17 @@ structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
       {α α' : Option Lifetime} {v v' : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       EnvRead Ω π' (.shrLoan ℓ α' v') → π' = π
-  /-- Every shared borrow has a corresponding, disjoint shared loan; following the borrow's
-      place projections into the loan value yields a value that shared-subtypes the borrow's
-      type. Place evaluation is used here because it is insensitive to explicit retargeting
-      wrappers such as shared loans and virtual bottoms. -/
+  /-- Every shared borrow has a corresponding shared loan; following the borrow's place
+      projections into the loan value yields a value that shared-subtypes the borrow's type.
+      The borrow may be nested inside its matching loan. Place evaluation is used here because
+      it is insensitive to explicit retargeting wrappers such as shared loans and virtual
+      bottoms. -/
   sbToSl : ∀ {π_b : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
-        EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ BC.Path.Disjoint π_l π_b ∧
-        LftLe Γ (some α₀) β ∧
+        EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
         PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT Γ v' τ₀
@@ -301,6 +302,20 @@ def Env.CoreSimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
 def Env.SimInvariant (Γ : LftCtx) (held : List Value) (Ω : Env) : Prop :=
   Env.CoreSimInvariant Γ held Ω ∧
   Env.BorrowAcyclic (Env.consAnonList held Ω)
+
+/-- Invariant maintained while simulating `Reorg-EndLifetimes`.
+    `Ω'_r` is the final BC environment fixed by the source derivation. -/
+def Env.ReorgInvariant (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (Ω'_r : BC.Env) (Ω : Env) : Prop :=
+  LftCtxWellFormed Γ ∧
+  BC.IsEndableLftGroup Γ Alpha ∧
+  AllEndable Γ Alpha Ω ∧
+  Env.AllValidLifetimes Γ Ω ∧
+  (∃ Ω' : BC.Env,
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes Alpha Ω' Ω'_r) ∧
+  Env.WellFormed (Γ.killSet Alpha) Ω ∧
+  Env.AnonDroppable (Γ.killSet Alpha) Ω ∧
+  Env.BorrowAcyclic Ω
 
 /-! ### Well-formedness of a value paired with an environment
 
