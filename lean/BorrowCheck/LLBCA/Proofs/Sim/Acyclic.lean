@@ -1703,12 +1703,11 @@ theorem restore_outer_shape_ge_current
           exact absurd hpath hT
       | _ => simp_all
 
-theorem Value.AssignmentSafe.mutBorrow_shape_lt_current
+theorem Value.mutBorrow_shape_lt_current
     {Γ : LftCtx} {v : Value}
     {P : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
-    (_hsafe : v.AssignmentSafe)
     (hread : Read v P
       (.mutBorrow ℓ α₀ α τ_p v_c))
     (hwf : v.WellFormed Γ) :
@@ -1833,8 +1832,7 @@ theorem Env.BorrowAcyclic.move_restore_current
             rw [consAnon_envRead_zero] at hinner_m
             exact hinner_m
           have hlt :=
-            hsafe.mutBorrow_shape_lt_current
-              hreadInner hwf_v
+            Value.mutBorrow_shape_lt_current hreadInner hwf_v
           have hle :=
             restore_outer_shape_ge_current hlook
               hread_v hwrite hnoBot houter houter_m
@@ -2149,4 +2147,3 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     hacycRestored.pushAnon_of_consAnon_current⟩
 
 end BorrowCheck.LLBCA
-
