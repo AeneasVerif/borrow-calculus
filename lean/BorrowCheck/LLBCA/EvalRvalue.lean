@@ -75,8 +75,9 @@ inductive Copy : LftCtx → Value → Value → Prop where
       v = .lit lv → v' = .lit lv → Copy Γ v v'
   /-- Copy-SharedBorrow -/
   | shrBorrow : ∀ {Γ : LftCtx} {v v' : Value}
-      {ℓ : LoanId} {P : Projs} {α₀ α β : Lifetime} {τ₀ τ τ' : BC.Value},
-      v = .shrBorrow ℓ P α₀ τ₀ (some α) τ →
+      {ℓ : LoanId} {P : Projs} {α₀ β : Lifetime}
+      {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
+      v = .shrBorrow ℓ P α₀ τ₀ α τ →
       v' = .shrBorrow ℓ P β τ' (some β) τ' →
       BC.SharedSubtype Γ τ₀ τ' →
       LftGe Γ α₀ β →
@@ -191,9 +192,9 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EvalRv Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {Γ Ω rv v p τ₀ τ τ_c τ'_c π_b Pi ℓ P_b P}
-      {α₀ α β : Lifetime},
+      {α₀ β : Lifetime} {α : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
-      Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ (some α) τ) π_b →
+      Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ α τ) π_b →
       BC.Access Γ τ₀ P (.deref β) τ_c Pi →
       LftGe Γ α₀ β →
       BC.SharedSubtype Γ τ_c τ'_c →

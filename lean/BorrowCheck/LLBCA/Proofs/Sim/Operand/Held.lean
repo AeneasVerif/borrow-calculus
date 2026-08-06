@@ -71,7 +71,7 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
   | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hallow _ ih =>
       exact PlaceEval.derefMutBorrow hv hP (Or.inl hk) (ih hk)
-  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ _ =>
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       rw [hk] at hkcap
       cases hkcap
   | derefShrBorrow _ _ _ hallow _ _ =>
@@ -79,8 +79,23 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
       rcases hallow with h | ⟨β, h, _⟩
       · cases h
       · cases h
+  | enterDeadMutBorrow _ hallow _ _ =>
+      subst hk
+      rcases hallow with h | ⟨β, h⟩
+      · cases h
+      · cases h
+  | enterDeadShrBorrow _ hallow _ _ =>
+      subst hk
+      rcases hallow with h | ⟨β, h⟩
+      · cases h
+      · cases h
   | enterSharedLoan _ hkne _ _ => exact absurd hk hkne
   | enterVirtualMutLoan _ hallow _ _ =>
+      subst hk
+      rcases hallow with h | ⟨β, h⟩
+      · cases h
+      · cases h
+  | enterFakeMutLoan _ hallow _ _ =>
       subst hk
       rcases hallow with h | ⟨β, h⟩
       · cases h

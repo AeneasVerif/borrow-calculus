@@ -46,6 +46,17 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
         ∃ β, k = .deref β ∧ LftLe Γ (some β) (some α)) →
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
+  /-- PlaceProj-Enter-MutableLoan: a dead mutable loan is transparent and
+      records a loan path element. -/
+  | enterMutableLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .mutLoan α τ →
+      LftDead Γ α →
+      (k = .immut ∨ ∃ β, k = .deref β) →
+      ps = P →
+      ps' = PathElem.loan :: Pi →
+      Access Γ τ P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Enter-SharedLoan (transparent for any non-mut capability). The reference writes
       the loan lifetime `ρ` (a don't-care here), unlike the shared-borrow rules which use `α`. -/
   | enterSharedLoan : ∀ {v τ' τ : Value} {ρ : Option Lifetime}
@@ -243,7 +254,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EvalRv Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
   | shrBorrowBorrow : ∀ {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π_b Pi P},
-      rv = .shrBorrow (p ++ P) →
+      rv = .shrBorrow (p ++ .deref :: P) →
       EnvAccess Γ Ω p .immut (.shrBorrow (some α) τ_l) π_b →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →

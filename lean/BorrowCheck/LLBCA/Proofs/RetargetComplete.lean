@@ -1,4 +1,970 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
+import BorrowCheck.LLBCA.Proofs.Retarget
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
+import BorrowCheck.LLBCA.Proofs.Subtyping.SharedViewPreservation
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx)
+
+private structure Value.RetargetResult (Γ : LftCtx) (Ω : Env)
+    (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value) where
+  target : Value
+  sub : Subtype Γ Λ source target
+  toBC : ToBC target targetTy
+  allLive : Value.AllValidLifetimes Γ target
+  wellFormed : Value.WellFormed Γ target
+  mutBorrowLinked : target.MutBorrowLinked Γ Ω
+  sharedBorrowLinked : target.SharedBorrowLinked Γ Ω
+
+private theorem Value.RetargetResult.toRetargets
+    {Γ : LftCtx} {Ω : Env} {Λ : Finset LoanId}
+    {source : Value} {targetTy : BC.Value}
+    (h : Value.RetargetResult Γ Ω Λ source targetTy) :
+    Value.Retargets Γ Ω Λ source targetTy :=
+  ⟨h.target, h.sub, h.toBC, h.allLive, h.wellFormed,
+    h.wellFormed.mutLoanLinked, h.mutBorrowLinked,
+    h.sharedBorrowLinked⟩
+
+private theorem Forgettable.of_toBC
+    {Γ : LftCtx} {track : Option Lifetime} {inside : Bool}
+    {v : Value} {τ : BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hal : Value.AllValidLifetimes Γ v)
+    (hwt : v.WellFormed Γ) (hto : ToBC v τ)
+    (h : BC.Forgettable Γ track inside τ) :
+    Forgettable Γ track inside v := by
+  have key : ∀ n, ∀ {track : Option Lifetime} {inside : Bool}
+      {v : Value} {τ : BC.Value},
+      Value.AllValidLifetimes Γ v → v.WellFormed Γ → ToBC v τ →
+      BC.Forgettable Γ track inside τ → sizeOf τ < n →
+      Forgettable Γ track inside v := by
+    intro n
+    induction n with
+    | zero =>
+        intro track inside v τ hal hwt hto h hsize
+        omega
+    | succ n ih =>
+      intro track inside v τ hal hwt hto h hsize
+      cases h with
+      | box hτ hinner =>
+          subst hτ
+          obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
+          exact .box rfl
+            (ih hal hwt hto_inner hinner (by simp_all; omega))
+      | pair hτ h₀ h₁ =>
+          subst hτ
+          obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
+          exact .pair rfl
+            (ih hal.1 hwt.1 hto₀ h₀ (by simp_all; omega))
+            (ih hal.2 hwt.2 hto₁ h₁ (by simp_all; omega))
+      | lit hτ =>
+          subst hτ
+          cases hto with
+          | lit hv hty => exact .lit hv
+          | _ => simp_all
+      | mutBorrow hτ hsub hinner =>
+          subst hτ
+          rcases toBC_mutBorrow_inv hto with
+            ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
+          · exact .mutBorrow rfl hto_cur hsub
+              (ih hal.2.2.2 hwt.2.2 hto_cur hinner
+                (by simp_all; omega))
+          · exact .deadMutBorrow rfl
+              (.mutBorrow rfl hsub hinner)
+      | shrBorrow hτ =>
+          subst hτ
+          rcases toBC_shrBorrow_inv hto with
+            ⟨ℓ, P, α₀, τ₀, rfl⟩ | ⟨v_inner, rfl⟩
+          · exact .shrBorrow rfl
+          · exact .deadShrBorrow rfl
+      | mutLoan hτ hinner hallow =>
+          subst hτ
+          rcases toBC_mutLoan_inv hto with
+            ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+            ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
+            ⟨v_inner, rfl, hto_inner⟩
+          · subst hlatest
+            exact .mutLoan rfl (.mutLoan rfl hinner hallow)
+          · subst hlatest
+            cases inside with
+            | false =>
+                rcases hallow with hfalse | hdead
+                · simp at hfalse
+                · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+            | true =>
+                exact .virtualMutLoan rfl
+                  (.mutLoan rfl hinner hallow)
+                  hwt.2.2.2.2.retrack
+          · exact .fakeMutLoan rfl hallow
+              (ih hal.2 hwt hto_inner hinner (by simp_all; omega))
+      | shrLoan hτ hinner hallow =>
+          subst hτ
+          obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
+          exact .shrLoan rfl hallow
+            (ih hal.2 hwt hto_inner hinner (by simp_all; omega))
+      | bot hτ =>
+          subst hτ
+          cases hto with
+          | bot hv hty => exact .bot hv
+          | lit _ hty => simp [BC.Literal.Val.toType] at hty
+          | pair _ hty _ _ => simp at hty
+          | mutLoan _ hty => simp at hty
+          | mutBorrow _ _ hty => simp at hty
+          | deadMutBorrow _ hty => simp at hty
+          | virtualMutLoan _ hty => simp at hty
+          | fakeMutLoan _ _ hty => simp at hty
+          | shrLoan _ _ hty => simp at hty
+          | shrBorrow _ hty => simp at hty
+          | deadShrBorrow _ hty => simp at hty
+          | box _ _ hty => simp at hty
+  exact key (sizeOf τ + 1) hal hwt hto h (Nat.lt_succ_self _)
+
+private theorem subtypeSequence.append_one
+    {Γ : LftCtx} {τ_f τ' : BC.Value} {τs : List BC.Value}
+    (hseq : subtypeSequence Γ τ_f τs)
+    (hsub : BC.Subtype Γ (latestFuture τ_f τs) τ') :
+    subtypeSequence Γ τ_f (τs ++ [τ']) := by
+  induction τs generalizing τ_f with
+  | nil => exact ⟨hsub, trivial⟩
+  | cons τ τs ih =>
+      exact ⟨hseq.1, ih hseq.2 hsub⟩
+
+private theorem BC.Value.sizeOf_lt_shrLoan
+    {α : Option Lifetime} {τ : BC.Value} :
+    sizeOf τ < sizeOf (BC.Value.shrLoan α τ) := by
+  simp_wf
+  omega
+
+@[simp] private theorem Nat.sub_one_lt_of_lt
+    {m n : Nat} (h : m < n) : n - 1 < n :=
+  Nat.sub_lt (Nat.zero_lt_of_lt h) (by omega)
+
+set_option maxHeartbeats 1000000 in
+private theorem BC.Subtype.retargetValueAux
+    {Γ : LftCtx} {τ targetTy : BC.Value}
+    {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value}
+    (rank sourceRank : Nat)
+    (hrank : sizeOf targetTy < rank)
+    (hsourceRank : sizeOf v < sourceRank)
+    (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ targetTy)
+    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hread : EnvRead Ω ρ v)
+    (hto : ToBC v τ)
+    (hal : Value.AllValidLifetimes Γ v)
+    (hwt : Value.WellFormed Γ v)
+    (hmutb : v.MutBorrowLinked Γ Ω)
+    (hshared : v.SharedBorrowLinked Γ Ω)
+    (hvalid : v.loanSet ⊆ Λ)
+    (hal' : BC.Value.AllLive Γ targetTy) :
+    Value.Retargets Γ Ω Λ v targetTy := by
+  cases hsub with
+  | refl heq =>
+      subst heq
+      exact ⟨v, .refl rfl, hto, hal, hwt,
+        hwt.mutLoanLinked, hmutb, hshared⟩
+  | box hv ht hinner =>
+      subst hv
+      subst ht
+      obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
+      have hread_inner := hread.append
+        (Read.derefBox rfl rfl (Read.base rfl rfl))
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+        hmutl_t, hmutb_t, hshared_t⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+        (by simp_all; omega) (by simp_all; omega) hΓ hinner
+        hwf hread_inner hto_inner hal hwt
+        (by
+          intro Q ℓ α₀ α τ_p v_c hr
+          exact hmutb (Read.derefBox rfl rfl hr))
+        (by
+          intro Q ℓ P α₀ τ₀ α τ hr
+          exact hshared (Read.derefBox rfl rfl hr))
+        hvalid hal'
+      exact ⟨.box target, .box rfl rfl hsub_t,
+        .box rfl hto_t rfl, hal_t, hwt_t,
+        (by
+          intro Q ℓ α₀ α τ_f τs hr
+          cases hr with
+          | derefBox hv _ hr =>
+              injection hv with hv
+              subst hv
+              exact hmutl_t hr
+          | _ => simp_all), (by
+            intro Q ℓ α₀ α τ_p v_c hr
+            cases hr with
+            | derefBox hv _ hr =>
+                injection hv with hv
+                subst hv
+                exact hmutb_t hr
+            | _ => simp_all), (by
+            intro Q ℓ P α₀ τ₀ α τ hr
+            cases hr with
+            | derefBox hv _ hr =>
+                injection hv with hv
+                subst hv
+                exact hshared_t hr
+            | _ => simp_all)⟩
+  | pair hv ht hleft hright =>
+      subst hv
+      subst ht
+      obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
+      have hvalid₀ : v₀.loanSet ⊆ Λ ∪ v₁.loanSet := by
+        intro ℓ hℓ
+        exact Finset.mem_union.mpr (Or.inl
+          (hvalid (by simp [Value.loanSet_pair, hℓ])))
+      obtain ⟨target₀, hsub₀, hto_t₀, hal_t₀, hwt_t₀,
+        hmutl_t₀, hmutb_t₀, hshared_t₀⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+        (by simp_all; omega) (by simp_all; omega) hΓ hleft
+        (Λ := Λ ∪ v₁.loanSet)
+        hwf (hread.append
+          (Read.fieldFst rfl rfl (Read.base rfl rfl)))
+        hto₀ hal.1 hwt.1
+        (by
+          intro Q ℓ α₀ α τ_p v_c hr
+          exact hmutb (Read.fieldFst rfl rfl hr))
+        (by
+          intro Q ℓ P α₀ τ₀ α τ hr
+          exact hshared (Read.fieldFst rfl rfl hr))
+        hvalid₀ hal'.1
+      have hvalid₁ : v₁.loanSet ⊆
+          (Λ ∪ v₀.loanSet) ∪ target₀.loanSet := by
+        intro ℓ hℓ
+        exact Finset.mem_union.mpr (Or.inl
+          (Finset.mem_union.mpr (Or.inl
+            (hvalid (by simp [Value.loanSet_pair, hℓ])))))
+      obtain ⟨target₁, hsub₁, hto_t₁, hal_t₁, hwt_t₁,
+        hmutl_t₁, hmutb_t₁, hshared_t₁⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+        (by simp_all; omega) (by simp_all; omega) hΓ hright
+        (Λ := (Λ ∪ v₀.loanSet) ∪ target₀.loanSet)
+        hwf (hread.append
+          (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
+        hto₁ hal.2 hwt.2
+        (by
+          intro Q ℓ α₀ α τ_p v_c hr
+          exact hmutb (Read.fieldSnd rfl rfl hr))
+        (by
+          intro Q ℓ P α₀ τ₀ α τ hr
+          exact hshared (Read.fieldSnd rfl rfl hr))
+        hvalid₁ hal'.2
+      exact ⟨.pair target₀ target₁,
+        .pair rfl rfl hsub₀ hsub₁,
+        .pair rfl rfl hto_t₀ hto_t₁,
+        ⟨hal_t₀, hal_t₁⟩, ⟨hwt_t₀, hwt_t₁⟩,
+        (by
+          intro Q ℓ α₀ α τ_f τs hr
+          cases hr with
+          | fieldFst hv _ hr =>
+              injection hv with hv₀ hv₁
+              subst hv₀
+              exact hmutl_t₀ hr
+          | fieldSnd hv _ hr =>
+              injection hv with hv₀ hv₁
+              subst hv₁
+              exact hmutl_t₁ hr
+          | _ => simp_all), (by
+            intro Q ℓ α₀ α τ_p v_c hr
+            cases hr with
+            | fieldFst hv _ hr =>
+                injection hv with hv₀ hv₁
+                subst hv₀
+                exact hmutb_t₀ hr
+            | fieldSnd hv _ hr =>
+                injection hv with hv₀ hv₁
+                subst hv₁
+                exact hmutb_t₁ hr
+            | _ => simp_all), (by
+            intro Q ℓ P α₀ τ₀ α τ hr
+            cases hr with
+            | fieldFst hv _ hr =>
+                injection hv with hv₀ hv₁
+                subst hv₀
+                exact hshared_t₀ hr
+            | fieldSnd hv _ hr =>
+                injection hv with hv₀ hv₁
+                subst hv₁
+                exact hshared_t₁ hr
+            | _ => simp_all)⟩
+  | shrLoan hv ht hle hinner =>
+      subst hv
+      subst ht
+      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
+      have hvalid_inner : v_inner.loanSet ⊆ insert ℓ Λ := by
+        intro k hk
+        exact Finset.mem_insert.mpr (Or.inr
+          (hvalid (by simp [Value.loanSet_shrLoan, hk])))
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+        hmutl_t, hmutb_t, hshared_t⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+        (by simp_all; omega) (by simp_all; omega) hΓ hinner
+        (Λ := insert ℓ Λ)
+          hwf (hread.append
+            (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+          hto_inner hal.2 hwt
+          (by
+            intro Q k α₀ α τ_p v_c hr
+            exact hmutb (Read.shrLoan rfl rfl hr))
+          (by
+            intro Q k P α₀ τ₀ α τ hr
+            exact hshared (Read.shrLoan rfl rfl hr))
+          hvalid_inner hal'.2
+      have hsub_out : Subtype Γ Λ
+          (.shrLoan ℓ _ v_inner) (.shrLoan ℓ _ target) :=
+        .shrLoan rfl rfl hle hsub_t
+      have hwt_out := hwt.subtype hsub_out
+      exact ⟨.shrLoan ℓ _ target, hsub_out,
+        .shrLoan rfl hto_t rfl, ⟨hal'.1, hal_t⟩, hwt_out,
+        hwt_out.mutLoanLinked, (by
+          intro Q k α₀ α τ_p v_c hr
+          cases hr with
+          | shrLoan hv _ hr =>
+              injection hv with _ _ hv
+              subst hv
+              exact hmutb_t hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α τ hr
+          cases hr with
+          | shrLoan hv _ hr =>
+              injection hv with _ _ hv
+              subst hv
+              exact hshared_t hr
+          | _ => simp_all)⟩
+  | shrBorrow hv ht hle hinner =>
+      rename_i α β τ τ'
+      subst hv
+      subst ht
+      rcases toBC_shrBorrow_inv hto with
+        ⟨ℓ, P, α₀, τ₀, rfl⟩ | ⟨v_inner, rfl⟩
+      · have hsub_out : Subtype Γ Λ
+          (.shrBorrow ℓ P α₀ τ₀ α τ)
+          (.shrBorrow ℓ P α₀ τ₀ β τ') :=
+          .shrBorrow rfl rfl hle hinner
+        have hwt_out := hwt.subtype hsub_out
+        have hshared_out : Value.SharedBorrowLinked Γ Ω
+            (.shrBorrow ℓ P α₀ τ₀ β τ') := by
+          intro Q k P' β₀ σ₀ β σ hr
+          cases hr with
+          | base hQ heq =>
+              subst hQ
+              injection heq with _ _ _ _ _ _
+              subst_vars
+              exact hshared (Read.base rfl rfl)
+          | _ => simp_all
+        exact ⟨.shrBorrow ℓ P α₀ τ₀ β τ', hsub_out,
+          .shrBorrow rfl rfl,
+          ⟨hal.1, hal.2.1, hal'.1, hal'.2⟩, hwt_out,
+          hwt_out.mutLoanLinked, (by
+            intro Q k α₀ α τ_p v_c hr
+            cases hr <;> simp_all), hshared_out⟩
+      · cases v_inner with
+        | none =>
+            have hsub_out : Subtype Γ Λ
+                (.deadShrBorrow α τ none)
+                (.deadShrBorrow β τ' none) :=
+              .deadShrBorrow rfl rfl hle hinner
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.deadShrBorrow β τ' none, hsub_out,
+              .deadShrBorrow rfl rfl,
+              ⟨hal'.1, hal'.2⟩, hwt_out,
+              hwt_out.mutLoanLinked, (by
+                intro Q k α₀ α τ_p v_c hr
+                cases hr <;> simp_all), (by
+                intro Q k P α₀ τ₀ α τ hr
+                cases hr <;> simp_all)⟩
+        | some w =>
+            have hsub_out : Subtype Γ Λ
+                (.deadShrBorrow α τ (some w))
+                (.deadShrBorrow β τ' (some w)) :=
+              .deadShrBorrow rfl rfl hle hinner
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.deadShrBorrow β τ' (some w), hsub_out,
+              .deadShrBorrow rfl rfl,
+              ⟨hal'.1, hal'.2, hal.2.2⟩, hwt_out,
+              hwt_out.mutLoanLinked, (by
+                intro Q k α₀ α τ_p v_c hr
+                cases hr with
+                | deadShrBorrow hv _ hr =>
+                    injection hv with _ _ hw
+                    injection hw with hw
+                    subst hw
+                    exact hmutb (Read.deadShrBorrow rfl rfl hr)
+                | _ => simp_all), (by
+                intro Q k P α₀ τ₀ α τ hr
+                cases hr with
+                | deadShrBorrow hv _ hr =>
+                    injection hv with _ _ hw
+                    injection hw with hw
+                    subst hw
+                    exact hshared (Read.deadShrBorrow rfl rfl hr)
+                | _ => simp_all)⟩
+  | mutBorrow hv ht hle hpromise hcurrent =>
+      rename_i α β τ_p τ'_p τ_c τ'_c
+      subst hv
+      subst ht
+      rcases toBC_mutBorrow_inv hto with
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
+      · have hvalid_cur : v_cur.loanSet ⊆ insert ℓ Λ := by
+          intro k hk
+          exact Finset.mem_insert.mpr (Or.inr
+            (hvalid (by simp [Value.loanSet_mutBorrow, hk])))
+        obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+          hmutl_t, hmutb_t, hshared_t⟩ :=
+          BC.Subtype.retargetValueAux (rank - 1) sourceRank
+            (by simp_all; omega) (by simp_all; omega) hΓ hcurrent
+            (Λ := insert ℓ Λ)
+            hwf (hread.append
+              (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+            hto_cur hal.2.2.2 hwt.2.2
+            (by
+              intro Q k α₀' α' τ_p' v_c hr
+              exact hmutb (Read.derefMutBorrow rfl rfl hr))
+            (by
+              intro Q k P α₀' τ₀ α' τ hr
+              exact hshared (Read.derefMutBorrow rfl rfl hr))
+            hvalid_cur hal'.2.2
+        have hsub_out : Subtype Γ Λ
+            (.mutBorrow ℓ α₀ α τ_p v_cur)
+            (.mutBorrow ℓ α₀ β τ'_p target) :=
+          .mutBorrow rfl rfl hle hpromise hsub_t
+        have hwt_out := hwt.subtype hsub_out
+        have hmutb_out : Value.MutBorrowLinked Γ Ω
+            (.mutBorrow ℓ α₀ β τ'_p target) := by
+          intro Q k α₀' α' σ_p v_c hr
+          cases hr with
+          | base hQ heq =>
+              subst hQ
+              injection heq with hk hα₀ hβ hσ hv
+              subst_vars
+              obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+                hloan, hrel⟩ := hmutb (Read.base rfl rfl)
+              exact ⟨π_l, α_l₀, α_l, τ_f, τs, hloan,
+                ⟨hrel.1, BC.Subtype.trans hpromise hrel.2⟩⟩
+          | derefMutBorrow hv _ hr =>
+              injection hv with _ _ _ _ hv
+              subst hv
+              exact hmutb_t hr
+          | _ => simp_all
+        exact ⟨.mutBorrow ℓ α₀ β τ'_p target, hsub_out,
+          .mutBorrow rfl hto_t rfl,
+          ⟨hal.1, hal'.1, hal'.2.1, hal_t⟩, hwt_out,
+          hwt_out.mutLoanLinked, hmutb_out, (by
+            intro Q k P α₀' τ₀ α' τ hr
+            cases hr with
+            | derefMutBorrow hv _ hr =>
+                injection hv with _ _ _ _ hv
+                subst hv
+                exact hshared_t hr
+            | _ => simp_all)⟩
+      · cases v_inner with
+        | none =>
+            have hsub_out : Subtype Γ Λ
+                (.deadMutBorrow α τ_p τ_c none)
+                (.deadMutBorrow β τ'_p τ'_c none) :=
+              .deadMutBorrow rfl rfl hle hpromise hcurrent
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.deadMutBorrow β τ'_p τ'_c none, hsub_out,
+              .deadMutBorrow rfl rfl,
+              ⟨hal'.1, hal'.2.1, hal'.2.2⟩, hwt_out,
+              hwt_out.mutLoanLinked, (by
+                intro Q k α₀ α τ_p v_c hr
+                cases hr <;> simp_all), (by
+                intro Q k P α₀ τ₀ α τ hr
+                cases hr <;> simp_all)⟩
+        | some w =>
+            have hsub_out : Subtype Γ Λ
+                (.deadMutBorrow α τ_p τ_c (some w))
+                (.deadMutBorrow β τ'_p τ'_c (some w)) :=
+              .deadMutBorrow rfl rfl hle hpromise hcurrent
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.deadMutBorrow β τ'_p τ'_c (some w), hsub_out,
+              .deadMutBorrow rfl rfl,
+              ⟨hal'.1, hal'.2.1, hal'.2.2, hal.2.2.2⟩, hwt_out,
+              hwt_out.mutLoanLinked, (by
+                intro Q k α₀ α τ_p v_c hr
+                cases hr with
+                | deadMutBorrow hv _ hr =>
+                    injection hv with _ _ _ hw
+                    injection hw with hw
+                    subst hw
+                    exact hmutb (Read.deadMutBorrow rfl rfl hr)
+                | _ => simp_all), (by
+                intro Q k P α₀ τ₀ α τ hr
+                cases hr with
+                | deadMutBorrow hv _ hr =>
+                    injection hv with _ _ _ hw
+                    injection hw with hw
+                    subst hw
+                    exact hshared (Read.deadMutBorrow rfl rfl hr)
+                | _ => simp_all)⟩
+  | bot hv ht hforget hc =>
+      subst hv
+      subst ht
+      have hforget' := Forgettable.of_toBC hΓ hal hwt hto hforget
+      have hcompat : CompatType v _ :=
+        ⟨_, hto, BC.Compat.symm hc⟩
+      have hsub_out : Subtype Γ Λ v (.bot (some v) _) :=
+        .bot rfl rfl (.refl rfl) hforget' hcompat
+      have hwt_out : Value.WellFormed Γ (.bot (some v) _) :=
+        ⟨hforget', hcompat, hwt⟩
+      exact ⟨.bot (some v) _, hsub_out, .bot rfl rfl,
+        hal, hwt_out, hwt_out.mutLoanLinked, (by
+          intro Q k α₀ α τ_p v_c hr
+          cases hr with
+          | bot hv _ hr =>
+              injection hv with hv _
+              injection hv with hv
+              subst hv
+              exact hmutb hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α τ hr
+          cases hr with
+          | bot hv _ hr =>
+              injection hv with hv _
+              injection hv with hv
+              subst hv
+              exact hshared hr
+          | _ => simp_all)⟩
+  | mutLoanRight hv ht hinner hforget =>
+      rename_i α τ τ'
+      subst hv
+      subst ht
+      cases α with
+      | none =>
+          obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+            hmutl_t, hmutb_t, hshared_t⟩ :=
+            BC.Subtype.retargetValueAux (rank - 1) sourceRank
+              (by simp_all; omega) hsourceRank hΓ hinner
+              hwf hread hto hal hwt hmutb hshared hvalid hal'.2
+          have hsub_out : Subtype Γ Λ v (.fakeMutLoan none target) :=
+            .fakeMutLoanRight rfl rfl hsub_t
+          have hwt_out := hwt.subtype hsub_out
+          exact ⟨.fakeMutLoan none target, hsub_out,
+            .fakeMutLoan rfl hto_t rfl,
+            ⟨trivial, hal_t⟩, hwt_out, hwt_out.mutLoanLinked,
+            (by
+              intro Q k α₀ α τ_p v_c hr
+              cases hr with
+              | fakeMutLoan hv _ hr =>
+                  injection hv with _ hv
+                  subst hv
+                  exact hmutb_t hr
+              | _ => simp_all), (by
+              intro Q k P α₀ τ₀ α τ hr
+              cases hr with
+              | fakeMutLoan hv _ hr =>
+                  injection hv with _ hv
+                  subst hv
+                  exact hshared_t hr
+              | _ => simp_all)⟩
+      | some α =>
+          have hforget' :=
+            Forgettable.of_toBC hΓ hal hwt hto hforget
+          have hsub_out : Subtype Γ Λ v
+              (.virtualMutLoan α α v τ' []) :=
+            .virtualMutLoanRight rfl rfl hal'.1 (.refl rfl)
+              hforget' hto hinner trivial
+          have hwt_out : Value.WellFormed Γ
+              (.virtualMutLoan α α v τ' []) :=
+            ⟨hwt, .refl rfl, ⟨_, hto, hinner⟩, trivial, hforget'⟩
+          exact ⟨.virtualMutLoan α α v τ' [], hsub_out,
+            .virtualMutLoan rfl rfl,
+            ⟨hal'.1, hal'.1, hal, hal'.2, by simp⟩,
+            hwt_out, hwt_out.mutLoanLinked, (by
+              intro Q k α₀ α' τ_p v_c hr
+              cases hr with
+              | virtualMutLoan hv _ hr =>
+                  injection hv with _ _ hv _ _
+                  subst hv
+                  exact hmutb hr
+              | _ => simp_all), (by
+              intro Q k P α₀ τ₀ α' τ hr
+              cases hr with
+              | virtualMutLoan hv _ hr =>
+                  injection hv with _ _ hv _ _
+                  subst hv
+                  exact hshared hr
+              | _ => simp_all)⟩
+  | mutLoanSame hv ht hinner =>
+      rename_i α τ τ'
+      subst hv
+      subst ht
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+        hmutl_t, hmutb_t, hshared_t⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+          (by simp_all; omega) hsourceRank hΓ hinner
+          hwf hread hto hal hwt hmutb hshared
+          hvalid hal'.2
+      have hsub_out : Subtype Γ Λ v (.fakeMutLoan α target) :=
+        .fakeMutLoanRight rfl rfl hsub_t
+      have hwt_out := hwt.subtype hsub_out
+      exact ⟨.fakeMutLoan α target, hsub_out,
+        .fakeMutLoan rfl hto_t rfl,
+        ⟨hal'.1, hal_t⟩, hwt_out, hwt_out.mutLoanLinked,
+        (by
+          intro Q k α₀ α' τ_p v_c hr
+          cases hr with
+          | fakeMutLoan hv _ hr =>
+              injection hv with _ hv
+              subst hv
+              exact hmutb_t hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α' τ hr
+          cases hr with
+          | fakeMutLoan hv _ hr =>
+              injection hv with _ hv
+              subst hv
+              exact hshared_t hr
+          | _ => simp_all)⟩
+  | shrLoanRight hv ht hinner =>
+      rename_i α τ τ'
+      subst hv
+      subst ht
+      obtain ⟨ℓ, hℓ⟩ := exists_freshLoanSet Λ
+      obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+        hmutl_t, hmutb_t, hshared_t⟩ :=
+        BC.Subtype.retargetValueAux (rank - 1) sourceRank
+          (by simp_all; omega) hsourceRank hΓ hinner
+          (Λ := insert ℓ Λ)
+          hwf hread hto hal hwt hmutb hshared
+          (Finset.Subset.trans hvalid
+            (Finset.subset_insert _ _)) hal'.2
+      have hsub_out : Subtype Γ Λ v (.shrLoan ℓ α target) :=
+        .shrLoanRight rfl rfl hℓ
+          (fun hmem => hℓ (hvalid hmem)) hsub_t
+      have hwt_out := hwt.subtype hsub_out
+      exact ⟨.shrLoan ℓ α target, hsub_out,
+        .shrLoan rfl hto_t rfl, ⟨hal'.1, hal_t⟩,
+        hwt_out, hwt_out.mutLoanLinked, (by
+          intro Q k α₀ α' τ_p v_c hr
+          cases hr with
+          | shrLoan hv _ hr =>
+              injection hv with _ _ hv
+              subst hv
+              exact hmutb_t hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α' τ hr
+          cases hr with
+          | shrLoan hv _ hr =>
+              injection hv with _ _ hv
+              subst hv
+              exact hshared_t hr
+          | _ => simp_all)⟩
+  | mutLoan hv ht hle hinner =>
+      rename_i α β τ τ'
+      subst hv
+      subst ht
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α₀, α', τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨α₀, α', v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨v_inner, rfl, hto_inner⟩
+      · subst hα
+        cases β with
+        | none =>
+            exact (hΓ.not_le_none hal.2.1 hle).elim
+        | some β =>
+            have hseq := subtypeSequence.append_one hwt.2
+              (hlatest ▸ hinner)
+            have hsub_out : Subtype Γ Λ
+                (.mutLoan ℓ α₀ α' τ_f τs)
+                (.mutLoan ℓ α₀ β τ_f (τs ++ [τ'])) :=
+              .mutLoan rfl rfl hle ⟨[τ'], rfl⟩ hseq
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.mutLoan ℓ α₀ β τ_f (τs ++ [τ']),
+              hsub_out, .mutLoan rfl (by
+                simp [latestFuture_append, latestFuture]),
+              ⟨hal.1, hal'.1, hal.2.2.1, by
+                intro σ hσ
+                simp at hσ
+                rcases hσ with hσ | rfl
+                · exact hal.2.2.2 σ hσ
+                · exact hal'.2⟩,
+              hwt_out, hwt_out.mutLoanLinked, (by
+                intro Q k α₀ α τ_p v_c hr
+                cases hr <;> simp_all), (by
+                intro Q k P α₀ τ₀ α τ hr
+                cases hr <;> simp_all)⟩
+      · subst hα
+        cases β with
+        | none =>
+            exact (hΓ.not_le_none hal.2.1 hle).elim
+        | some β =>
+            have hseq := subtypeSequence.append_one hwt.2.2.2.1
+              (hlatest ▸ hinner)
+            obtain ⟨τ_v, hto_v, hbase⟩ := hwt.2.2.1
+            have hsub_out : Subtype Γ Λ
+                (.virtualMutLoan α₀ α' v_inner τ_f τs)
+                (.virtualMutLoan α₀ β v_inner τ_f (τs ++ [τ'])) :=
+              .virtualMutLoan rfl rfl hle ⟨[τ'], rfl⟩
+                (.refl rfl) hseq hto_v hbase hwt.2.2.2.2
+            have hwt_out := hwt.subtype hsub_out
+            exact ⟨.virtualMutLoan α₀ β v_inner τ_f (τs ++ [τ']),
+              hsub_out, .virtualMutLoan rfl (by
+                simp [latestFuture_append, latestFuture]),
+              ⟨hal.1, hal'.1, hal.2.2.1, hal.2.2.2.1, by
+                intro σ hσ
+                simp at hσ
+                rcases hσ with hσ | rfl
+                · exact hal.2.2.2.2 σ hσ
+                · exact hal'.2⟩,
+              hwt_out, hwt_out.mutLoanLinked, (by
+                intro Q k α_b₀ α_b τ_p v_c hr
+                cases hr with
+                | virtualMutLoan hv _ hr =>
+                    injection hv with _ _ hv _ _
+                    subst hv
+                    exact hmutb
+                      (Read.virtualMutLoan rfl rfl hr)
+                | _ => simp_all), (by
+                intro Q k P α_b₀ τ₀ α_b τ_b hr
+                cases hr with
+                | virtualMutLoan hv _ hr =>
+                    injection hv with _ _ hv _ _
+                    subst hv
+                    exact hshared
+                      (Read.virtualMutLoan rfl rfl hr)
+                | _ => simp_all)⟩
+      · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+          hmutl_t, hmutb_t, hshared_t⟩ :=
+          BC.Subtype.retargetValueAux (rank - 1) sourceRank
+            (by simp_all; omega) (by simp_all; omega) hΓ hinner
+            hwf (hread.append
+              (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
+            hto_inner hal.2 hwt
+            (by
+              intro Q k α₀ α τ_p v_c hr
+              exact hmutb (Read.fakeMutLoan rfl rfl hr))
+            (by
+              intro Q k P α₀ τ₀ α τ hr
+              exact hshared (Read.fakeMutLoan rfl rfl hr))
+            hvalid hal'.2
+        have hsub_out : Subtype Γ Λ
+            (.fakeMutLoan α v_inner) (.fakeMutLoan β target) :=
+          .fakeMutLoan rfl rfl hle hsub_t
+        have hwt_out := hwt.subtype hsub_out
+        exact ⟨.fakeMutLoan β target, hsub_out,
+          .fakeMutLoan rfl hto_t rfl, ⟨hal'.1, hal_t⟩,
+          hwt_out, hwt_out.mutLoanLinked, (by
+            intro Q k α₀ α τ_p v_c hr
+            cases hr with
+            | fakeMutLoan hv _ hr =>
+                injection hv with _ hv
+                subst hv
+                exact hmutb_t hr
+            | _ => simp_all), (by
+            intro Q k P α₀ τ₀ α τ hr
+            cases hr with
+            | fakeMutLoan hv _ hr =>
+                injection hv with _ hv
+                subst hv
+                exact hshared_t hr
+            | _ => simp_all)⟩
+  | mutLoanDeadLeft hv ht hdead hinner =>
+      rename_i α τ τ'
+      subst hv
+      subst ht
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α₀, α', τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨α₀, α', v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨v_inner, rfl, hto_inner⟩
+      · subst hα
+        exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · subst hα
+        exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+          hmutl_t, hmutb_t, hshared_t⟩ :=
+          BC.Subtype.retargetValueAux rank (sourceRank - 1)
+            hrank (by simp_all; omega) hΓ hinner
+            hwf (hread.append
+              (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
+            hto_inner hal.2 hwt
+            (by
+              intro Q k α₀ α τ_p v_c hr
+              exact hmutb (Read.fakeMutLoan rfl rfl hr))
+            (by
+              intro Q k P α₀ τ₀ α τ hr
+              exact hshared (Read.fakeMutLoan rfl rfl hr))
+            hvalid hal'
+        exact ⟨target,
+          .fakeMutLoanDeadLeft rfl hdead hsub_t,
+          hto_t, hal_t, hwt_t, hmutl_t, hmutb_t, hshared_t⟩
+  | shrLoanDeadLeft hv ht hdead hinner =>
+      rename_i α τ τ'
+      subst hv
+      subst ht
+      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
+      cases α with
+      | some α =>
+          exact (hΓ.not_live_of_dead hdead hal.1).elim
+      | none =>
+          obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
+            hmutl_t, hmutb_t, hshared_t⟩ :=
+            BC.Subtype.retargetValueAux rank (sourceRank - 1)
+              hrank (by simp_all; omega) hΓ hinner
+              (Λ := insert ℓ Λ)
+              hwf (hread.append
+                (Read.shrLoan rfl rfl (Read.base rfl rfl)))
+              hto_inner hal.2 hwt
+              (by
+                intro Q k α₀ α τ_p v_c hr
+                exact hmutb (Read.shrLoan rfl rfl hr))
+              (by
+                intro Q k P α₀ τ₀ α τ hr
+                exact hshared (Read.shrLoan rfl rfl hr))
+              (by
+                intro k hk
+                exact Finset.mem_insert.mpr (Or.inr
+                  (hvalid (by simp [Value.loanSet_shrLoan, hk]))))
+              hal'
+          exact ⟨target,
+            .shrLoanDeadLeft rfl hdead hsub_t,
+            hto_t, hal_t, hwt_t, hmutl_t, hmutb_t, hshared_t⟩
+  | mutBorrowDeadRight ht hdead hforget hpc hcompat =>
+      subst ht
+      have hforget' := Forgettable.of_toBC hΓ hal hwt hto hforget
+      have hcompat' : CompatType v (.mutBorrow _ _ _) :=
+        ⟨_, hto, hcompat⟩
+      have hsub_out : Subtype Γ Λ v
+          (.deadMutBorrow _ _ _ (some v)) :=
+        .mutBorrowDeadRight rfl hdead hforget' hpc hcompat'
+      have hwt_out := hwt.subtype hsub_out
+      exact ⟨.deadMutBorrow _ _ _ (some v), hsub_out,
+        .deadMutBorrow rfl rfl,
+        ⟨hal'.1, hal'.2.1, hal'.2.2, hal⟩,
+        hwt_out, hwt_out.mutLoanLinked, (by
+          intro Q k α₀ α τ_p v_c hr
+          cases hr with
+          | deadMutBorrow hv _ hr =>
+              injection hv with _ _ _ hv
+              injection hv with hv
+              subst hv
+              exact hmutb hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α τ hr
+          cases hr with
+          | deadMutBorrow hv _ hr =>
+              injection hv with _ _ _ hv
+              injection hv with hv
+              subst hv
+              exact hshared hr
+          | _ => simp_all)⟩
+  | shrBorrowDeadRight ht hdead hforget hcompat =>
+      subst ht
+      have hforget' := Forgettable.of_toBC hΓ hal hwt hto hforget
+      have hcompat' : CompatType v (.shrBorrow _ _) :=
+        ⟨_, hto, hcompat⟩
+      have hsub_out : Subtype Γ Λ v
+          (.deadShrBorrow _ _ (some v)) :=
+        .shrBorrowDeadRight rfl hdead hforget' hcompat'
+      have hwt_out := hwt.subtype hsub_out
+      exact ⟨.deadShrBorrow _ _ (some v), hsub_out,
+        .deadShrBorrow rfl rfl, ⟨hal'.1, hal'.2, hal⟩,
+        hwt_out, hwt_out.mutLoanLinked, (by
+          intro Q k α₀ α τ_p v_c hr
+          cases hr with
+          | deadShrBorrow hv _ hr =>
+              injection hv with _ _ hv
+              injection hv with hv
+              subst hv
+              exact hmutb hr
+          | _ => simp_all), (by
+          intro Q k P α₀ τ₀ α τ hr
+          cases hr with
+          | deadShrBorrow hv _ hr =>
+              injection hv with _ _ hv
+              injection hv with hv
+              subst hv
+              exact hshared hr
+          | _ => simp_all)⟩
+termination_by (rank, sourceRank)
+decreasing_by
+  try decreasing_tactic
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.right _ (Nat.sub_one_lt_of_lt hsourceRank)
+  exact Prod.Lex.right _ (Nat.sub_one_lt_of_lt hsourceRank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
+
+theorem BC.Subtype.retargetValue
+    {Γ : LftCtx} {τ τ' : BC.Value}
+    (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
+    ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
+      Env.WellFormedAndLive Γ Ω →
+      EnvRead Ω ρ v →
+      ToBC v τ →
+      Value.AllValidLifetimes Γ v →
+      Value.WellFormed Γ v →
+      v.MutBorrowLinked Γ Ω →
+      v.SharedBorrowLinked Γ Ω →
+      v.loanSet ⊆ Λ →
+      BC.Value.AllLive Γ τ' →
+      Value.Retargets Γ Ω Λ v τ' := by
+  intro Ω ρ Λ v hwf hread hto hal hwt hmutb hshared hvalid hal'
+  exact BC.Subtype.retargetValueAux (sizeOf τ' + 1)
+    (sizeOf v + 1) (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+    hΓ hsub
+    hwf hread hto hal hwt hmutb hshared
+    hvalid hal'
+
+end BorrowCheck.LLBCA
+
+/-
+ARCHIVED OBSOLETE PROOF MODULE
+
+import BorrowCheck.LLBCA.Proofs.Retarget
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx)
+
+theorem BC.Subtype.retargetValue {Γ : LftCtx} {τ τ' : BC.Value}
+    (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
+    ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
+      Env.WellFormedAndLive Γ Ω →
+      EnvRead Ω ρ v →
+      ToBC v τ →
+      Value.AllLive Γ v →
+      Value.WellFormed Γ v →
+      v.MutLoanLinked Γ →
+      v.MutBorrowLinked Γ Ω →
+      v.SharedBorrowLinked Γ Ω →
+      v.loanSet ⊆ Λ →
+      BC.Value.AllLive Γ τ' →
+      Value.Retargets Γ Ω Λ v τ' := by
+  /- INCOMPLETE PROOF: completeness must be rebuilt for the current `Subtype`
+     constructors and environment-free `Value.WellFormed`. -/
+  sorry
+
+theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
+    (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype Γ τ τ') :
+    ∀ {Ω : Env} {ρ : BC.Path} {Λ : Finset LoanId} {v : Value},
+      Env.WellFormedAndLive Γ Ω →
+      EnvRead Ω ρ v →
+      ToBC v τ →
+      Value.AllLive Γ v →
+      Value.WellFormed Γ v →
+      v.MutLoanLinked Γ →
+      v.MutBorrowLinked Γ Ω →
+      v.SharedBorrowLinked Γ Ω →
+      v.loanSet ⊆ Λ →
+      BC.Value.AllLive Γ τ' →
+      Value.CoreRetargets Γ Ω Λ v τ' := by
+  /- INCOMPLETE PROOF: same completeness obligation as `retargetValue`, without
+     requiring target annotation liveness. -/
+  sorry
+
+end BorrowCheck.LLBCA
+
+/-
+ARCHIVED PRE-REPAIR PROOF BODY
+
+import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 
 namespace BorrowCheck.LLBCA
@@ -291,7 +1257,7 @@ private theorem BC.Subtype.retargetValueAux {Γ : LftCtx} {τ τ' : BC.Value}
       v.loanSet ⊆ Λ →
       BC.Value.AllLive Γ τ' →
       Value.Retargets Γ Ω Λ v τ' := by
-  -- TEMPORARY BLOCKER: mutable-loan branches recurse in `Γ.kill β`, but this helper
+  -- INCOMPLETE PROOF: mutable-loan branches recurse in `Γ.kill β`, but this helper
   -- fixes the outer `Γ` and its well-formedness/reachability evidence.
   -- Generalize the recursive state over the active lifetime context.
   sorry
@@ -993,3 +1959,7 @@ theorem BC.Subtype.retargetValueCore {Γ : LftCtx} {τ τ' : BC.Value}
     (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA
+
+-/
+
+-/

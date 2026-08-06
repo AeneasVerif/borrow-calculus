@@ -50,6 +50,39 @@ def Value.WellFormed (Γ : LftCtx) : Value → Prop
       CompatType v τ ∧
       v.WellFormed Γ
 
+theorem Value.WellFormed.deadMutBorrow_lifetime_eq_none
+    {Γ : LftCtx} {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    {v : Option Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hwf : (Value.deadMutBorrow α τ_p τ_c v).WellFormed Γ)
+    (hal : Value.AllValidLifetimes Γ
+      (.deadMutBorrow α τ_p τ_c v)) :
+    α = none := by
+  cases α with
+  | none => rfl
+  | some α =>
+      cases v with
+      | none =>
+          exact (hΓ.not_live_of_dead hwf.2 hal.1).elim
+      | some v =>
+          exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+
+theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none
+    {Γ : LftCtx} {α : Option Lifetime} {τ : BC.Value}
+    {v : Option Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hwf : (Value.deadShrBorrow α τ v).WellFormed Γ)
+    (hal : Value.AllValidLifetimes Γ (.deadShrBorrow α τ v)) :
+    α = none := by
+  cases α with
+  | none => rfl
+  | some α =>
+      cases v with
+      | none =>
+          exact (hΓ.not_live_of_dead hwf hal.1).elim
+      | some v =>
+          exact (hΓ.not_live_of_dead hwf.1 hal.1).elim
+
 /-- Every value reachable inside a well-formed value is well-formed. -/
 theorem Value.WellFormed.read {Γ : LftCtx} {v r : Value}
     {P : BC.PathElems} (hwf : v.WellFormed Γ) (hread : Read v P r) :

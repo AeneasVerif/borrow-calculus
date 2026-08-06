@@ -222,7 +222,6 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       v = .shrBorrow ℓ P_b α₀ τ₀ α τ →
       EnvRead Ω π' (.shrLoan ℓ β vl) →
       P_k = P_b ++ P' →
-      α ≠ none →
       (k = .immut ∨ ∃ γ, k = .deref γ ∧ BC.LftLe Γ γ α₀) →
       PlaceEval Γ Ω (π' ++ [PathElem.loan]) vl P_k k v' π'' →
       PlaceEval Γ Ω π v (Proj.deref :: P') k v' π''
@@ -307,8 +306,8 @@ theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inr (Or.inr h)
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       exact .derefMutBorrowDerefCapa hv hP hk (hΓΔ.lftLe hle) ih
-  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
-      refine .derefShrBorrow hv hread hPk hactive ?_ ih
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      refine .derefShrBorrow hv hread hPk ?_ ih
       rcases hallow with h | ⟨β, h, hle⟩
       · exact Or.inl h
       · exact Or.inr ⟨β, h, hΓΔ.lftLe hle⟩
@@ -346,14 +345,14 @@ private theorem PlaceEval.deref_mono_aux
       subst e
       exact .derefMutBorrowDerefCapa hv hP rfl
         (BC.LftLe.trans hle hδ) (ih hle hk)
-  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
+  | derefShrBorrow hv hread hPk hallow _ ih =>
       have ih' := ih hle hk
       rcases hallow with h | ⟨δ, hk', hδ⟩
       · rw [hk] at h; cases h
       · have he : Capa.deref β = Capa.deref δ := hk.symm.trans hk'
         injection he with e
         subst e
-        exact .derefShrBorrow hv hread hPk hactive
+        exact .derefShrBorrow hv hread hPk
           (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
   | enterDeadMutBorrow hv hallow _ ih =>
       exact .enterDeadMutBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
@@ -389,8 +388,8 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
   | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
       exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
-  | derefShrBorrow hv hread hPk hactive hallow _ ih =>
-      exact .derefShrBorrow hv hread hPk hactive (Or.inl rfl) (ih hk)
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      exact .derefShrBorrow hv hread hPk (Or.inl rfl) (ih hk)
   | enterDeadMutBorrow hv hallow _ ih =>
       exact .enterDeadMutBorrow hv (Or.inl rfl) (ih hk)
   | enterDeadShrBorrow hv hallow _ ih =>

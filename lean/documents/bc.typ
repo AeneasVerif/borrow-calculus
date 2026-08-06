@@ -650,7 +650,7 @@
     $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Gamma$, $Omega$, $p$, $#kimmut$, $(#tshrb($alpha$, $tau_(l)$))$, $π_(b)$) quad #jlftlive($Gamma$, $beta$)$, $#jlftge($Gamma$, $alpha$, $beta$) quad #jplacety($Gamma$, $tau_(l)$, $P$, $(#kderef($beta$))$, $tau_(a)$, $Pi$)$, $#jssubtype($Gamma$, $tau_(a)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(c)$)$),
-      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double P$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega$)$,
+      $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double #pderef :: P$))$, $(#tshrb($beta$, $tau_(c)$))$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
@@ -1081,7 +1081,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Deref-SharedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π'$, $(#avsl($ell$, $beta^?$, $"vl"$))$) quad alpha^? != emptyset quad k = #kimmut or exists gamma, k = #kderef($gamma$) quad #jlftle($Gamma$, $gamma$, $alpha_(0)$)$, $#jplaceval($Gamma$, $Omega$, $π' plus.double [#ploan]$, $"vl"$, $P_(b) plus.double P'$, $k$, $v'$, $π''$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π'$, $(#avsl($ell$, $beta^?$, $"vl"$))$) quad k = #kimmut or exists gamma, k = #kderef($gamma$) quad #jlftle($Gamma$, $gamma$, $alpha_(0)$)$, $#jplaceval($Gamma$, $Omega$, $π' plus.double [#ploan]$, $"vl"$, $P_(b) plus.double P'$, $k$, $v'$, $π''$)$),
       $#jplaceval($Gamma$, $Omega$, $π$, $(#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$))$, $#pderef :: P'$, $k$, $v'$, $π''$)$,
     ) $)
   #v(1.4em)
@@ -1579,7 +1579,7 @@
   #align(center, $ #nrule(
       name: [Copy-SharedBorrow],
       $#jssubtype($Gamma$, $tau_(0)$, $tau'$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$,
-      $#jacopy($Gamma$, $(#avsb($ell$, $P$, $alpha_(0)$, $tau_(0)$, $alpha$, $tau$))$, $(#avsb($ell$, $P$, $beta$, $tau'$, $beta$, $tau'$))$)$,
+      $#jacopy($Gamma$, $(#avsb($ell$, $P$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$))$, $(#avsb($ell$, $P$, $beta$, $tau'$, $beta$, $tau'$))$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -1686,7 +1686,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Gamma$, $Omega$, $p$, $#kimmut$, $(#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha$, $tau$))$, $π_(b)$) quad #jplacety($Gamma$, $tau_(0)$, $P$, $(#kderef($beta$))$, $tau_(c)$, $Pi$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$, $#jssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Gamma$, $Omega$, $p$, $#kimmut$, $(#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$))$, $π_(b)$) quad #jplacety($Gamma$, $tau_(0)$, $P$, $(#kderef($beta$))$, $tau_(c)$, $Pi$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$, $#jssubtype($Gamma$, $tau_(c)$, $tau'_(c)$)$),
       $#jevalrv($Gamma$, $Omega$, $(#rshrbrw($p plus.double #pderef :: P$))$, $(#avsb($ell$, $P_(b) plus.double P$, $beta$, $tau'_(c)$, $beta$, $tau'_(c)$))$, $Omega$)$,
     ) $)
   #v(1.4em)

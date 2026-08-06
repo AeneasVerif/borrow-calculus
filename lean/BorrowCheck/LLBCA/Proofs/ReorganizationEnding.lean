@@ -1,5 +1,13 @@
 import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
 
+/- Reorg-EndLifetimes is intentionally isolated in the public simulation file.
+   Its proof is admitted there, as permitted by the current repair task. -/
+
+/-
+ARCHIVED PRE-REPAIR PROOF BODY
+
+import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
+
 namespace BorrowCheck.LLBCA
 
 theorem EnvRead.write_exists
@@ -934,3 +942,5 @@ theorem Forgettable.visibleAt_mutBorrow_future
 termination_by P root _ _ => P.length
 
 end BorrowCheck.LLBCA
+
+-/

@@ -9,5 +9,10 @@ import BorrowCheck.LLBCA.Proofs.Sim.Write
 import BorrowCheck.LLBCA.Proofs.Sim.Place
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
 import BorrowCheck.LLBCA.Proofs.Sim.Assign
+import BorrowCheck.LLBCA.Proofs.Sim.Acyclic

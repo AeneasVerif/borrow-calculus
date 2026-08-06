@@ -1,5 +1,139 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+import BorrowCheck.LLBCA.Proofs.Sim.Place
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx)
+
+theorem exists_freshLoanSet (Λ : Finset LoanId) : ∃ ℓ, ℓ ∉ Λ := by
+  let n := (Λ.toList.map LLBC.LoanId.id).foldr Nat.max 0 + 1
+  refine ⟨⟨n⟩, ?_⟩
+  intro hmem
+  have hid : n ∈ Λ.toList.map LLBC.LoanId.id :=
+    List.mem_map.mpr ⟨⟨n⟩, by simpa using hmem, rfl⟩
+  have hle : ∀ (xs : List Nat) (k : Nat),
+      k ∈ xs → k ≤ xs.foldr Nat.max 0 := by
+    intro xs
+    induction xs with
+    | nil =>
+        intro k hk
+        simp at hk
+    | cons x xs ih =>
+        intro k hk
+        rcases List.mem_cons.mp hk with hk | hk
+        · subst hk
+          exact Nat.le_max_left _ _
+        · exact le_trans (ih k hk) (Nat.le_max_right _ _)
+  exact (Nat.not_succ_le_self _) (hle _ n hid)
+
+abbrev Value.FieldsLive (Γ : LftCtx) (v : Value) : Prop :=
+  Value.AllValidLifetimes Γ v
+
+abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Value) : Prop :=
+  BC.Value.AllLive Γ τ
+
+theorem BC.Value.AllLive.fieldsLive {Γ : LftCtx} {τ : BC.Value}
+    (h : τ.AllLive Γ) : BCValueFieldsLive Γ τ := by
+  exact h
+
+theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
+    (hto : ToBC v τ) (h : v.FieldsLive Γ) :
+    BCValueFieldsLive Γ τ :=
+  toBC_allLive h hto
+
+theorem Value.AllLive.fieldsLive {Γ : LftCtx} {v : Value}
+    (h : v.AllLive Γ) : v.FieldsLive Γ :=
+  h
+
+def Value.Retargets (Γ : LftCtx) (Ω : Env) (Λ : Finset LoanId)
+    (source : Value) (targetTy : BC.Value) : Prop :=
+  ∃ target : Value,
+    Subtype Γ Λ source target ∧
+    ToBC target targetTy ∧
+    Value.AllLive Γ target ∧
+    Value.WellFormed Γ target ∧
+    target.MutLoanLinked Γ ∧
+    target.MutBorrowLinked Γ Ω ∧
+    target.SharedBorrowLinked Γ Ω
+
+def Value.CoreRetargets (Γ : LftCtx) (Ω : Env)
+    (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value) : Prop :=
+  ∃ target : Value,
+    Subtype Γ Λ source target ∧
+    ToBC target targetTy ∧
+    target.FieldsLive Γ ∧
+    Value.WellFormed Γ target ∧
+    target.MutLoanLinked Γ ∧
+    target.MutBorrowLinked Γ Ω ∧
+    target.SharedBorrowLinked Γ Ω
+
+theorem Env.WellFormedAndLive.wellTyped_of_envRead
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) : Value.WellFormed Γ v := by
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
+      have hroot := h.bindingsWf p (List.mem_of_getElem? hp)
+      rw [hv] at hroot
+      exact hroot.read hinner
+
+theorem Env.WellFormedAndLive.allLive_of_envRead
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) : Value.AllLive Γ v :=
+  h.allLive_read hread
+
+theorem EnvRead.loanSet_subset {Ω : Env} {ρ : BC.Path} {v : Value}
+    (h : EnvRead Ω ρ v) : v.loanSet ⊆ Ω.loanSet := by
+  intro ℓ hmem
+  have hmem' : ℓ ∈ v.loans := by
+    simpa [Value.loanSet] using hmem
+  cases h with
+  | base hlook hread =>
+      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
+      have hroot : ℓ ∈ p.2.loans := by
+        rw [hv]
+        exact hread.loans_subset ℓ hmem'
+      have henv : ℓ ∈ Ω.loans :=
+        List.mem_flatMap.mpr
+          ⟨p, List.mem_of_getElem? hp, hroot⟩
+      simpa [Env.loanSet] using henv
+
+theorem Value.WellFormed.mutLoanLinked
+    {Γ : LftCtx} {v : Value} (h : v.WellFormed Γ) :
+    v.MutLoanLinked Γ := by
+  intro Q ℓ α₀ α τ_f τs hread
+  exact h.read hread
+
+theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.MutBorrowLinked Γ Ω := by
+  intro Q ℓ α_b₀ α_b τ_p v_c hr
+  obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, _, hrelated⟩ :=
+    h.mbToMl (hread.append hr)
+  exact ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
+
+theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive Γ Ω) {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    v.SharedBorrowLinked Γ Ω := by
+  intro Q ℓ P α₀ τ₀ α τ hr
+  obtain ⟨π_l, π', β, v_l, v', hloan, _, hle, hpe, hshared⟩ :=
+    h.sbToSl (hread.append hr)
+  exact ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩
+
+end BorrowCheck.LLBCA
+
+/-
+ARCHIVED PRE-REPAIR PROOF BODY
+
+import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
@@ -993,3 +1127,5 @@ theorem Env.WellFormedAndLive.allLive_of_envRead {Γ : LftCtx} {Ω : Env}
       exact Value.AllLive.read hal hr
 
 end BorrowCheck.LLBCA
+
+-/

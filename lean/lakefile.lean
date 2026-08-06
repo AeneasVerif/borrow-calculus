@@ -29,5 +29,6 @@ lean_exe «borrowcheck» where
 /-- `lake exe bcdoc` generates the typst document(s) describing the BC rules from the
 Lean mechanization. Its root only depends on the BC definitions (via `DocGen.Mappings`),
 not on the proofs. -/
+@[default_target]
 lean_exe «bcdoc» where
   root := `BorrowCheck.DocGen.Main
