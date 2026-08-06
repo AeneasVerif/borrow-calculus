@@ -11,7 +11,7 @@
 import BorrowCheck.LLBCA.EvalRvalue
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
-import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Subtyping
 

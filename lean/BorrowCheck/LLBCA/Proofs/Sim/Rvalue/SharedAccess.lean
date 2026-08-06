@@ -1,9 +1,9 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Access
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 import BorrowCheck.Tactics.Termination
-import BorrowCheck.LLBCA.Proofs.Subtyping.ToBC
-import BorrowCheck.LLBCA.Proofs.Subtyping.SharedSubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Subtyping.ToCompat
+import BorrowCheck.LLBCA.Proofs.Typing.ToBC
+import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA

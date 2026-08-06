@@ -2,7 +2,7 @@ import BorrowCheck.LLBCA.Proofs.RetargetLinks
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
-import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
 
 namespace BorrowCheck.LLBCA
@@ -149,7 +149,7 @@ theorem sharedWriteRead_ancestor_descendable
           exact Or.inr (Or.inr
             (Or.inr (Or.inl ⟨_, _, hv⟩)))
 
-theorem placeEval_shared_read_current
+theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {capa : Capa}
     (hpe : PlaceEval Γ Ω π v P capa v' π') :
@@ -239,7 +239,7 @@ theorem placeEval_shared_read_current
         simp [List.append_assoc],
         SharedWriteRead.fieldSnd hv rfl hread⟩
 
-theorem writeExists_of_place_shared_current
+theorem writeExists_of_place_shared
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
     (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
@@ -248,7 +248,7 @@ theorem writeExists_of_place_shared_current
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi', hpath, hread⟩ :=
-        placeEval_shared_read_current hpe rfl
+        placeEval_shared_read hpe rfl
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨hpos, hprojs⟩ := hpath
       subst hpos
@@ -257,7 +257,7 @@ theorem writeExists_of_place_shared_current
         read_write_exists hread.toRead new
       exact ⟨_, EnvWrite.base hlook hwrite rfl⟩
 
-theorem placeEval_toBC_noShrDeref_current
+theorem placeEval_toBC_noShrDeref
     {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ)
     {σ : BC.Value} {P : BC.Projs}
@@ -376,7 +376,7 @@ theorem placeEval_toBC_noShrDeref_current
             (Ω := Ω) (π := pre) rfl rfl hpe,
         htoOut⟩
 
-theorem access_toBC_noShrDeref_current
+theorem access_toBC_noShrDeref
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormedAndLive Γ Ω)
@@ -404,16 +404,16 @@ theorem access_toBC_noShrDeref_current
       have htoRoot : ToBC root _ := ToBC.total root
       rw [htoEq] at htoRoot
       obtain ⟨v, hpe, htoV⟩ :=
-        placeEval_toBC_noShrDeref_current
+        placeEval_toBC_noShrDeref
           hwf.lftWf hacc rfl root ⟨i_l, []⟩
           hwfRoot halRoot htoRoot
       obtain ⟨Pi', hpath', hread⟩ :=
-        placeEval_shared_read_current hpe rfl
+        placeEval_shared_read hpe rfl
       exact ⟨v, i_l,
         Place.base hfind_l hlook_l (by simpa using hpe),
         htoV, Value.AllLive.read halRoot hread.toRead⟩
 
-theorem EnvWrite.read_written_current
+theorem EnvWrite.read_written
     {Ω Ω' : Env} {π : Path} {v : Value}
     (hwrite : EnvWrite Ω π v Ω') :
     EnvRead Ω' π v := by
@@ -424,7 +424,7 @@ theorem EnvWrite.read_written_current
         (Env.lookup_update_self hlook)
         (Write.readback hwriteValue)
 
-theorem envWrite_toBC_noShrDeref_current
+theorem envWrite_toBC_noShrDeref
     {Γ : LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems}
@@ -449,7 +449,7 @@ theorem envWrite_toBC_noShrDeref_current
       cases hpl with
       | base hfind_l hlook_l hpe =>
           obtain ⟨Pi_l, hpath_l, hread_l⟩ :=
-            placeEval_shared_read_current hpe rfl
+            placeEval_shared_read hpe rfl
           simp only [Path.mk.injEq,
             List.nil_append] at hpath_l
           obtain ⟨hil, hPi_l⟩ := hpath_l
@@ -954,7 +954,7 @@ theorem RetargetedBindings.updateNamed
   rw [hsplit, hupdate]
   exact hrelation
 
-theorem sharedLoan_write_retargetedBindings_current
+theorem sharedLoan_write_retargetedBindings
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_a v_l : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
@@ -977,7 +977,7 @@ theorem sharedLoan_write_retargetedBindings_current
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hpath, hreadA⟩ :=
-        placeEval_shared_read_current hpe rfl
+        placeEval_shared_read hpe rfl
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨rfl, rfl⟩ := hpath
       cases hwrite with
@@ -1039,7 +1039,7 @@ theorem sharedLoan_write_retargetedBindings_current
           exact RetargetedBindings.updateNamed hwf hget hb
             hrootSub halOut hwfOut hmutOut hsharedOut
 
-theorem sharedLoan_write_preserves_current
+theorem sharedLoan_write_preserves
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_a v_l : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
@@ -1062,7 +1062,7 @@ theorem sharedLoan_write_preserves_current
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hpath, hreadA⟩ :=
-        placeEval_shared_read_current hpe rfl
+        placeEval_shared_read hpe rfl
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨rfl, rfl⟩ := hpath
       cases hwrite with
@@ -1125,39 +1125,7 @@ theorem sharedLoan_write_preserves_current
               hrootSub halOut hwfOut hmutOut hsharedOut
           exact hbindings.wellFormedAndLive hwf
 
-private theorem List.mem_of_mem_set_named_shared
-    {bindings : List (TypedBinder × Value)}
-    {i : Nat} {b b' : TypedBinder}
-    {old new v' : Value} {x : String}
-    (hget : bindings[i]? = some (b, old))
-    (hb : b.binder = .named x)
-    (hmem : (b', v') ∈ bindings.set i (b, new))
-    (hAnon : b'.binder = .anon) :
-    (b', v') ∈ bindings := by
-  induction bindings generalizing i with
-  | nil => simp at hget
-  | cons head tail ih =>
-      cases i with
-      | zero =>
-          simp only [List.getElem?_cons_zero,
-            Option.some.injEq] at hget
-          subst head
-          simp only [List.set_cons_zero,
-            List.mem_cons] at hmem ⊢
-          rcases hmem with heq | hmem
-          · injection heq with hb'
-            subst b'
-            simp [hb] at hAnon
-          · exact Or.inr hmem
-      | succ i =>
-          simp only [List.getElem?_cons_succ] at hget
-          simp only [List.set_cons_succ,
-            List.mem_cons] at hmem ⊢
-          rcases hmem with heq | hmem
-          · exact Or.inl heq
-          · exact Or.inr (ih hget hmem)
-
-theorem Env.AnonDroppable.write_place_shared_current
+theorem Env.AnonDroppable.write_place_shared
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
     (hdrop : Env.AnonDroppable Γ Ω)
@@ -1167,7 +1135,7 @@ theorem Env.AnonDroppable.write_place_shared_current
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread⟩ :=
-        placeEval_shared_read_current hpe rfl
+        placeEval_shared_read hpe rfl
       cases hwrite with
       | @base old out hlook' hwriteValue hΩ =>
           subst hΩ
@@ -1189,7 +1157,7 @@ theorem Env.AnonDroppable.write_place_shared_current
           apply hdrop
           · unfold Env.update at hmem
             rw [hget] at hmem
-            exact List.mem_of_mem_set_named_shared
+            exact List.mem_of_mem_set_named
               hget hb hmem hAnon
           · exact hAnon
 

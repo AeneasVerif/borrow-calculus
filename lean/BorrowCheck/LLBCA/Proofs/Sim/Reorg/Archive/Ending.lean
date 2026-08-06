@@ -1,8 +1,3 @@
-import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
-
-/- Reorg-EndLifetimes is intentionally isolated in the public simulation file.
-   Its proof is admitted there, as permitted by the current repair task. -/
-
 /-
 ARCHIVED PRE-REPAIR PROOF BODY
 

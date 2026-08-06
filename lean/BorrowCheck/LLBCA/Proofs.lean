@@ -1,10 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.Typing
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.RetargetComplete
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.ReorganizationFresh
-import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
-import BorrowCheck.LLBCA.Proofs.ReorganizationEnding
-import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim

@@ -1,7 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
-import BorrowCheck.LLBCA.Proofs.Subtyping.SharedViewPreservation
+import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 
 namespace BorrowCheck.LLBCA
 

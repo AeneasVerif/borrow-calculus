@@ -1,5 +1,5 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping.TransportForgettableBackward
-import BorrowCheck.LLBCA.Proofs.Subtyping.SubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.BC.Proofs.Reorganization
 

@@ -1,5 +1,5 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping.SharedSubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Subtyping.ToBC
+import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 
 namespace BorrowCheck.LLBCA
 

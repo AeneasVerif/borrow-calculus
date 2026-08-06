@@ -2097,7 +2097,7 @@ theorem SubtypeSteps.mutBorrowOrigin
         ih₁₂ hread
       exact ih₀₁ hread₁
 
-theorem Subtype.sharedLoanUniqueCurrent
+theorem Subtype.sharedLoanUnique_of_retarget
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype Γ Λ v v')
     (huniq : v.SharedLoanUnique) :

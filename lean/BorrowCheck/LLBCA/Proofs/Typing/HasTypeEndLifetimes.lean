@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
+import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
 

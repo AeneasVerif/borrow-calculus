@@ -1,5 +1,5 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping.WellFormed
-import BorrowCheck.LLBCA.Proofs.Subtyping.ToBC
+import BorrowCheck.LLBCA.Proofs.WellFormed
+import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 
 namespace BorrowCheck.LLBCA
 

@@ -1,5 +1,5 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Assign
-import BorrowCheck.LLBCA.Proofs.ReorganizationSubtype
+import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignCore
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import Mathlib.Order.Preorder.Finite
 
 namespace BorrowCheck.LLBCA
@@ -343,7 +343,7 @@ theorem Env.consAnonList_inj {held : List Value}
       apply ih
       exact congrArg Env.mk (List.cons.inj hbindings).2
 
-theorem opMove_sim_held_full
+theorem opMove_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env}
@@ -373,7 +373,7 @@ theorem opMove_sim_held_full
         simp at hop
   exact ⟨Ω', v, heval, ⟨hcore, hacyc⟩, htoEnv, hto⟩
 
-theorem opCopy_sim_held_full
+theorem opCopy_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
@@ -404,7 +404,7 @@ theorem opCopy_sim_held_full
   exact ⟨Ω', out, heval, ⟨hcore, hacyc⟩,
     htoEnv, hto⟩
 
-theorem opLit_sim_held_full
+theorem opLit_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
     (hinv : Env.SimInvariant Γ held Ω) :
@@ -447,20 +447,20 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
       intro held Ω hinv hΩ
       subst hop
       rw [← hΩ] at hacc hwrite
-      exact opMove_sim_held_full hinv hacc hmove hwrite
+      exact opMove_sim_held_acyclic hinv hacc hmove hwrite
   | copy hop hacc hcopy hΩ' =>
       intro held Ω hinv hΩ
       subst hop
       subst hΩ'
       rw [← hΩ] at hacc
       simpa [hΩ] using
-        opCopy_sim_held_full hinv hacc hcopy
+        opCopy_sim_held_acyclic hinv hacc hcopy
   | lit hop hτ hΩ' =>
       intro held Ω hinv hΩ
       subst hop
       subst hτ
       subst hΩ'
-      simpa [hΩ] using opLit_sim_held_full hinv
+      simpa [hΩ] using opLit_sim_held_acyclic hinv
   | pair hop hτ heval₀ heval₁ ih₀ ih₁ =>
       intro held Ω hinv hΩ
       subst hop
@@ -581,7 +581,7 @@ theorem MutBorrowRelocated.source_append
       · exact hpos
       · simpa [List.append_assoc] using hprojs
 
-theorem Env.BorrowAcyclic.mutBorrow_relocate_current
+theorem Env.BorrowAcyclic.mutBorrow_relocate
     {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : BC.PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
@@ -805,7 +805,7 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate_current
                   (by simp [Value.loanSet, Value.loans]))
                 hfresh
 
-theorem Env.BorrowAcyclic.of_mutBorrow_read_origin_current
+theorem Env.BorrowAcyclic.of_mutBorrow_read_origin
     {Ω Ω' : Env}
     (hacyc : Ω.BorrowAcyclic)
     (horigin : ∀ {π : BC.Path} {ℓ : LoanId}
@@ -827,33 +827,33 @@ theorem Env.BorrowAcyclic.of_mutBorrow_read_origin_current
       obtain ⟨π₀, hread₀⟩ := horigin hread
       exact BorrowDep.mutBorrow hread₀ hinner
 
-theorem Env.BorrowAcyclic.tail_consAnon_current
+theorem Env.BorrowAcyclic.tail_consAnon
     {Ω : Env} {v : Value}
     (hacyc : (Env.consAnon v Ω).BorrowAcyclic) :
     Ω.BorrowAcyclic := by
-  apply hacyc.of_mutBorrow_read_origin_current
+  apply hacyc.of_mutBorrow_read_origin
   intro π ℓ α₀ α τ_p current hread
   exact ⟨⟨π.pos + 1, π.projs⟩,
     (consAnon_envRead_succ (v := v)).mpr hread⟩
 
-theorem Env.BorrowAcyclic.box_of_held_current
+theorem Env.BorrowAcyclic.box_of_held
     {Ω : Env} {v : Value}
     (hacyc : (Env.consAnon v Ω).BorrowAcyclic) :
     (Env.consAnon (.box v) Ω).BorrowAcyclic := by
-  apply hacyc.of_mutBorrow_read_origin_current
+  apply hacyc.of_mutBorrow_read_origin
   intro π ℓ α₀ α τ_p current hread
   obtain ⟨π₀, hπ, hread₀⟩ :=
     boxShift_read_input hread
       (by intro w h; simp at h)
   exact ⟨π₀, hread₀⟩
 
-theorem Value.NoMutBorrow.lit_current {lv : Literal} :
+theorem Value.NoMutBorrow.lit {lv : Literal} :
     (Value.lit lv).NoMutBorrow := by
   intro Q ℓ α₀ α τ_p current hread
   cases hread with
   | _ => simp_all
 
-theorem Value.NoMutBorrow.shrBorrow_current
+theorem Value.NoMutBorrow.shrBorrow
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime}
     {τ : BC.Value} :
@@ -862,15 +862,15 @@ theorem Value.NoMutBorrow.shrBorrow_current
   cases hread with
   | _ => simp_all
 
-theorem simInvariant_tail_lit_full_current
+theorem simInvariant_tail_lit_acyclic
     {Γ : LftCtx} {Ω : Env} {lv : Literal}
     (hinv : Env.SimInvariant Γ [.lit lv] Ω) :
     Env.SimInvariant Γ [] Ω := by
   obtain ⟨hcore, hacyc⟩ := hinv
   exact ⟨simInvariant_tail_lit hcore,
-    hacyc.tail_consAnon_current⟩
+    hacyc.tail_consAnon⟩
 
-theorem rvMutBorrow_sim_full_current
+theorem rvMutBorrow_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path}
     {α β : Lifetime} {Ω_r' : BC.Env}
@@ -924,7 +924,7 @@ theorem rvMutBorrow_sim_full_current
         exact ⟨_, hlook, hread⟩
   have hacycTarget :
       (Env.consAnon target Ω').BorrowAcyclic := by
-    apply hacycΩ.mutBorrow_relocate_current
+    apply hacycΩ.mutBorrow_relocate
       (i := i_l) (Pi := Pi)
       (ℓ := ℓ) (α := α) (β := β) (τ_p := τ_p)
     · simpa [Env.loanSet] using hfreshSet
@@ -942,7 +942,7 @@ theorem rvMutBorrow_sim_full_current
       (ToBC.mutLoan rfl rfl),
     ToBC.mutBorrow rfl hto rfl⟩
 
-theorem rvShrBorrowFresh_sim_full_current
+theorem rvShrBorrowFresh_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : BC.Path}
     {α β : Lifetime} {Ω_r' : BC.Env}
@@ -964,7 +964,7 @@ theorem rvShrBorrowFresh_sim_full_current
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_a, i_l, hpl, hto_a, hal_a⟩ :=
-    access_toBC_noShrDeref_current hwf hacc
+    access_toBC_noShrDeref hwf hacc
   obtain ⟨ρ, hread_a⟩ := hpl.envRead
   have hwf_a : v_a.WellFormed Γ :=
     hwf.wellTyped_of_envRead hread_a
@@ -992,16 +992,16 @@ theorem rvShrBorrowFresh_sim_full_current
     intro hmem
     exact hfresh (Finset.mem_union.mpr (Or.inr hmem))
   obtain ⟨Ω', hwrite⟩ :=
-    writeExists_of_place_shared_current hpl
+    writeExists_of_place_shared hpl
       (.shrLoan ℓ (some α) v_l)
   have hα : BC.LftLive Γ α :=
     hwf.lftWf.live_of_ge hβ hαβ
   have hwf' : Env.WellFormedAndLive Γ Ω' :=
-    sharedLoan_write_preserves_current hwf hpl
+    sharedLoan_write_preserves hwf hpl
       hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
   have hbindings :=
-    sharedLoan_write_retargetedBindings_current
+    sharedLoan_write_retargetedBindings
       hwf hpl hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
   have hacyc' : Ω'.BorrowAcyclic :=
@@ -1017,30 +1017,30 @@ theorem rvShrBorrowFresh_sim_full_current
   have hwfResult :
       Env.WellFormedAndLive Γ
         (Env.consAnon target Ω') := by
-    apply wf_consAnon_shrBorrow_existing_current
+    apply wf_consAnon_shrBorrow_existing
       hwf' hwfTarget halTarget
     exact ⟨⟨i_l, Pi⟩,
       ⟨i_l, Pi ++ [BC.PathElem.loan]⟩,
       some α, v_l, v_l,
-      hwrite.read_written_current, hαβ,
+      hwrite.read_written, hαβ,
       PlaceEval.base rfl rfl, hrel_l⟩
   have hacycResult :
       (Env.consAnon target Ω').BorrowAcyclic :=
     hacyc'.consAnon_noMutBorrow
-      Value.NoMutBorrow.shrBorrow_current
+      Value.NoMutBorrow.shrBorrow
   refine ⟨Ω', target,
     EvalRv.shrBorrowFresh rfl hpl hβ hαβ
       hsub_l hrel_l hal_v_l hal_c hfreshΩ
       hfreshValue hwrite rfl,
     ⟨⟨by
       simpa [Env.consAnonList, target] using hwfResult,
-      hanon.write_place_shared_current hpl hwrite⟩,
+      hanon.write_place_shared hpl hwrite⟩,
       by simpa [Env.consAnonList] using hacycResult⟩,
-    envWrite_toBC_noShrDeref_current hpl hacc
+    envWrite_toBC_noShrDeref hpl hacc
       hwrite hwr (ToBC.shrLoan rfl hto_l rfl),
     ToBC.shrBorrow rfl rfl⟩
 
-theorem rvShrBorrowBorrow_sim_full_current
+theorem rvShrBorrowBorrow_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value}
@@ -1113,7 +1113,7 @@ theorem rvShrBorrowBorrow_sim_full_current
   have hwfResult :
       Env.WellFormedAndLive Γ
         (Env.consAnon target Ω) :=
-    wf_consAnon_shrBorrow_existing_current
+    wf_consAnon_shrBorrow_existing
       hwf hwfTarget halTarget
       ⟨π_l, π', γ, v_l, v_out,
         hloan, hγβ, hpeFull, hrel_c⟩
@@ -1122,7 +1122,7 @@ theorem rvShrBorrowBorrow_sim_full_current
   have hacycResult :
       (Env.consAnon target Ω).BorrowAcyclic :=
     hacycΩ.consAnon_noMutBorrow
-      Value.NoMutBorrow.shrBorrow_current
+      Value.NoMutBorrow.shrBorrow
   refine ⟨Ω, target,
     EvalRv.shrBorrowBorrow rfl hpl hproj₀
       hα₀β hss₀ rfl,
@@ -1132,7 +1132,7 @@ theorem rvShrBorrowBorrow_sim_full_current
       by simpa [Env.consAnonList] using hacycResult⟩,
     rfl, ToBC.shrBorrow rfl rfl⟩
 
-theorem rvShrBorrowLoan_sim_full_current
+theorem rvShrBorrowLoan_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value}
@@ -1198,7 +1198,7 @@ theorem rvShrBorrowLoan_sim_full_current
   have hwfResult :
       Env.WellFormedAndLive Γ
         (Env.consAnon target Ω) :=
-    wf_consAnon_shrBorrow_existing_current
+    wf_consAnon_shrBorrow_existing
       hwf hwfTarget halTarget
       ⟨ρ_l, π', some α_l, v_l, v_out, hloan,
         hα₀β, hpe, hrel_c⟩
@@ -1207,7 +1207,7 @@ theorem rvShrBorrowLoan_sim_full_current
   have hacycResult :
       (Env.consAnon target Ω).BorrowAcyclic :=
     hacycΩ.consAnon_noMutBorrow
-      Value.NoMutBorrow.shrBorrow_current
+      Value.NoMutBorrow.shrBorrow
   refine ⟨Ω, target,
     EvalRv.shrBorrowLoan rfl hpl hβ hα₀β hpe_eval
       hrel_c hal_c rfl,
@@ -1240,27 +1240,27 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
       subst hτ
-      exact rvMutBorrow_sim_full_current hinv hacc
+      exact rvMutBorrow_sim_acyclic hinv hacc
         hcompat hwfτ hβ hαβ hwr
   | shrBorrowFresh hrv hacc hβ hαβ hsub hss
       hal_l hal_c hwr hτ =>
       subst hrv
       subst hτ
-      exact rvShrBorrowFresh_sim_full_current hinv hacc
+      exact rvShrBorrowFresh_sim_acyclic hinv hacc
         hβ hαβ hsub hss hal_l hal_c hwr
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss
       hal_c hτ hΩ =>
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowBorrow_sim_full_current hinv
+      exact rvShrBorrowBorrow_sim_acyclic hinv
         hacc hβ hαβ hproj hss hal_c
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss
       hal_c hτ hΩ =>
       subst hrv
       subst hτ
       subst hΩ
-      exact rvShrBorrowLoan_sim_full_current hinv
+      exact rvShrBorrowLoan_sim_acyclic hinv
         hacc hβ hαβ hproj hss hal_c
   | boolNeg hrv hop hτ =>
       subst hrv
@@ -1279,7 +1279,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
             simp [BC.Literal.Val.toType,
               BC.Literal.Val.ty] at hty
       have hinvTail :=
-        simInvariant_tail_lit_full_current hinv'
+        simInvariant_tail_lit_acyclic hinv'
       obtain ⟨hcoreTail, hacycTail⟩ := hinvTail
       obtain ⟨hwfTail, hanon⟩ := hcoreTail
       have hwfΩ' : Env.WellFormedAndLive Γ Ω' := by
@@ -1289,7 +1289,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       have hacycResult :
           (Env.consAnon (.lit (.bool (!b))) Ω').BorrowAcyclic :=
         hacycΩ'.consAnon_noMutBorrow
-          Value.NoMutBorrow.lit_current
+          Value.NoMutBorrow.lit
       refine ⟨Ω', .lit (.bool (!b)),
         EvalRv.boolNeg rfl heval rfl, ?_, hΩ',
         ToBC.lit rfl rfl⟩
@@ -1316,7 +1316,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
             simp [BC.Literal.Val.toType,
               BC.Literal.Val.ty] at hty₁
       have hinv₁' :=
-        simInvariant_tail_lit_full_current hinv₁
+        simInvariant_tail_lit_acyclic hinv₁
       rw [← hΩ₁] at hop₂
       obtain ⟨Ω₂, v₂, heval₂, hinv₂, hΩ₂, hto₂⟩ :=
         operand_sim hop₂ hinv₁'
@@ -1332,7 +1332,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
             simp [BC.Literal.Val.toType,
               BC.Literal.Val.ty] at hty₂
       have hinv₂' :=
-        simInvariant_tail_lit_full_current hinv₂
+        simInvariant_tail_lit_acyclic hinv₂
       obtain ⟨hcore₂, hacyc₂⟩ := hinv₂'
       obtain ⟨hwf₂, hanon₂⟩ := hcore₂
       have hwfΩ₂ : Env.WellFormedAndLive Γ Ω₂ := by
@@ -1342,7 +1342,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       have hacycResult :
           (Env.consAnon (.lit (.u32 (n + m))) Ω₂).BorrowAcyclic :=
         hacycΩ₂.consAnon_noMutBorrow
-          Value.NoMutBorrow.lit_current
+          Value.NoMutBorrow.lit
       refine ⟨Ω₂, .lit (.u32 (n + m)),
         EvalRv.u32Add rfl heval₁ heval₂ rfl,
         ?_, hΩ₂, ToBC.lit rfl rfl⟩
@@ -1367,19 +1367,19 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
         hanon'⟩,
         by
           simpa [Env.consAnonList] using
-            hacyc'.box_of_held_current⟩
+            hacyc'.box_of_held⟩
 
-def MutRankCurrent (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
+def MutBorrowRank (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
   ∃ (π : BC.Path) (α₀ : Lifetime)
     (α : Option Lifetime) (τ_p : BC.Value) (v : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) ∧
       n = sizeOf v.toBC.shape
 
-theorem MutRankCurrent.unique {Γ : LftCtx} {Ω : Env}
+theorem MutBorrowRank.unique {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {n n' : Nat}
     (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : MutRankCurrent Ω ℓ n)
-    (h' : MutRankCurrent Ω ℓ n') :
+    (h : MutBorrowRank Ω ℓ n)
+    (h' : MutBorrowRank Ω ℓ n') :
     n = n' := by
   obtain ⟨π, α₀, α, τ_p, v, hread, rfl⟩ := h
   obtain ⟨π', α'₀, α', τ'_p, v', hread', rfl⟩ := h'
@@ -1390,23 +1390,23 @@ theorem MutRankCurrent.unique {Γ : LftCtx} {Ω : Env}
   subst_vars
   rfl
 
-theorem EnvRead.mutRankCurrent {Ω : Env}
+theorem EnvRead.mutBorrowRank {Ω : Env}
     {π : BC.Path} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
       (.mutBorrow ℓ α₀ α τ_p v)) :
-    MutRankCurrent Ω ℓ (sizeOf v.toBC.shape) :=
+    MutBorrowRank Ω ℓ (sizeOf v.toBC.shape) :=
   ⟨π, α₀, α, τ_p, v, hread, rfl⟩
 
-theorem DirectBorrowDep.rank_le_current
+theorem DirectBorrowDep.rank_le
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ')
     {n n' : Nat}
-    (hrank : MutRankCurrent Ω ℓ n)
-    (hrank' : MutRankCurrent Ω ℓ' n') :
+    (hrank : MutBorrowRank Ω ℓ n)
+    (hrank' : MutBorrowRank Ω ℓ' n') :
     n' ≤ n := by
   cases hdep with
   | @mutBorrow π Q l l' α₀ β₀ α β
@@ -1473,27 +1473,27 @@ theorem DirectBorrowDep.rank_le_current
         ← hlatestShape]
       exact hle
 
-theorem DirectBorrowDep.source_rank_exists_current
+theorem DirectBorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
-    ∃ n, MutRankCurrent Ω ℓ n := by
+    ∃ n, MutBorrowRank Ω ℓ n := by
   cases hdep with
   | mutLoan _ _ houter _
   | mutBorrow _ _ houter _ =>
       subst_vars
-      exact ⟨_, houter.mutRankCurrent⟩
+      exact ⟨_, houter.mutBorrowRank⟩
 
-theorem DirectBorrowDep.target_rank_exists_current
+theorem DirectBorrowDep.target_rank_exists
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
-    ∃ n, MutRankCurrent Ω ℓ' n := by
+    ∃ n, MutBorrowRank Ω ℓ' n := by
   cases hdep with
   | mutBorrow _ _ houter hinner =>
       subst_vars
       exact ⟨_, (houter.append
-        (Read.derefMutBorrow rfl rfl hinner)).mutRankCurrent⟩
+        (Read.derefMutBorrow rfl rfl hinner)).mutBorrowRank⟩
   | mutLoan _ _ houter hinner =>
       subst_vars
       have hloan :=
@@ -1502,69 +1502,69 @@ theorem DirectBorrowDep.target_rank_exists_current
       obtain ⟨π_b, α₀, α, τ_p, current,
           hborrow, hdisjoint, hrelated⟩ :=
         hwf.mlToMb hloan
-      exact ⟨_, hborrow.mutRankCurrent⟩
+      exact ⟨_, hborrow.mutBorrowRank⟩
 
-theorem BorrowDep.source_rank_exists_current
+theorem BorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
-    ∃ n, MutRankCurrent Ω ℓ n := by
+    ∃ n, MutBorrowRank Ω ℓ n := by
   induction hdep with
   | single hedge =>
-      exact hedge.source_rank_exists_current
+      exact hedge.source_rank_exists
   | tail _ _ ih =>
       exact ih
 
-theorem BorrowDep.target_rank_exists_current
+theorem BorrowDep.target_rank_exists
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
-    ∃ n, MutRankCurrent Ω ℓ' n := by
+    ∃ n, MutBorrowRank Ω ℓ' n := by
   induction hdep with
   | single hedge =>
-      exact hedge.target_rank_exists_current hwf
+      exact hedge.target_rank_exists hwf
   | tail _ hedge _ =>
-      exact hedge.target_rank_exists_current hwf
+      exact hedge.target_rank_exists hwf
 
-theorem BorrowDep.rank_le_current
+theorem BorrowDep.rank_le
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ')
     {n n' : Nat}
-    (hrank : MutRankCurrent Ω ℓ n)
-    (hrank' : MutRankCurrent Ω ℓ' n') :
+    (hrank : MutBorrowRank Ω ℓ n)
+    (hrank' : MutBorrowRank Ω ℓ' n') :
     n' ≤ n := by
   induction hdep generalizing n n' with
   | single hedge =>
-      exact hedge.rank_le_current hwf hrank hrank'
+      exact hedge.rank_le hwf hrank hrank'
   | tail hprefix hedge ih =>
       obtain ⟨m, hrankm⟩ :=
-        hedge.source_rank_exists_current
+        hedge.source_rank_exists
       exact Nat.le_trans
-        (hedge.rank_le_current hwf hrankm hrank')
+        (hedge.rank_le hwf hrankm hrank')
         (ih hrank hrankm)
 
-theorem Env.BorrowAcyclic.of_ranked_edges_current
+theorem Env.BorrowAcyclic.of_ranked_edges
     {Γ : LftCtx} {Ω Ω' : Env}
     (hacyc : Ω.BorrowAcyclic)
     (hwf : Env.WellFormedAndLive Γ Ω)
     (hranks : ∀ {ℓ ℓ' : LoanId},
       DirectBorrowDep Ω' ℓ ℓ' →
-      (∃ n, MutRankCurrent Ω ℓ n) ∧
-        ∃ n', MutRankCurrent Ω ℓ' n')
+      (∃ n, MutBorrowRank Ω ℓ n) ∧
+        ∃ n', MutBorrowRank Ω ℓ' n')
     (hedges : ∀ {ℓ ℓ' : LoanId}
       (_h : DirectBorrowDep Ω' ℓ ℓ')
       {n n' : Nat},
-      MutRankCurrent Ω ℓ n →
-      MutRankCurrent Ω ℓ' n' →
+      MutBorrowRank Ω ℓ n →
+      MutBorrowRank Ω ℓ' n' →
       BorrowDep Ω ℓ ℓ' ∨ n' < n) :
     Ω'.BorrowAcyclic := by
   have hsummary : ∀ {ℓ ℓ' : LoanId}
       (h : BorrowDep Ω' ℓ ℓ')
       {n n' : Nat},
-      MutRankCurrent Ω ℓ n →
-      MutRankCurrent Ω ℓ' n' →
+      MutBorrowRank Ω ℓ n →
+      MutBorrowRank Ω ℓ' n' →
       BorrowDep Ω ℓ ℓ' ∨ n' < n := by
     intro ℓ ℓ' h n n' hrank hrank'
     induction h generalizing n n' with
@@ -1577,26 +1577,26 @@ theorem Env.BorrowAcyclic.of_ranked_edges_current
             hsource' | hlt'
           · exact Or.inl (hsource.trans hsource')
           · have hle :=
-              hsource.rank_le_current hwf hrank hrankm
+              hsource.rank_le hwf hrank hrankm
             exact Or.inr (by omega)
         · rcases hedges hedge hrankm hrank' with
             hsource' | hlt'
           · have hle :=
-              hsource'.rank_le_current hwf
+              hsource'.rank_le hwf
                 hrankm hrank'
             exact Or.inr (by omega)
           · exact Or.inr (by omega)
   intro ℓ hmem hcycle
   have hstart : ∀ {a b : LoanId},
       BorrowDep Ω' a b →
-      ∃ n, MutRankCurrent Ω a n := by
+      ∃ n, MutBorrowRank Ω a n := by
     intro a b h
     induction h with
     | single hedge => exact (hranks hedge).1
     | tail _ _ ih => exact ih
   have hend : ∀ {a b : LoanId},
       BorrowDep Ω' a b →
-      ∃ n, MutRankCurrent Ω b n := by
+      ∃ n, MutBorrowRank Ω b n := by
     intro a b h
     induction h with
     | single hedge => exact (hranks hedge).2
@@ -1611,7 +1611,7 @@ theorem Env.BorrowAcyclic.of_ranked_edges_current
   · exact hacyc ℓ hsource.source_mem_acyclic hsource
   · omega
 
-theorem Relocated.nested_cases_current
+theorem Relocated.nested_cases
     {i : Nat} {Pi S : BC.PathElems}
     {π ρ ρ' : BC.Path}
     (houter : Relocated i Pi π ρ)
@@ -1648,7 +1648,7 @@ theorem Relocated.nested_cases_current
       subst Q'
       rfl
 
-theorem restore_outer_shape_ge_current
+theorem restore_outer_shape_ge
     {Ω : Env} {v w w' v_c v'_c : Value}
     {i : Nat} {Pi P S : BC.PathElems}
     {τ_h τ_p : BC.Value} {ℓ : LoanId}
@@ -1703,7 +1703,7 @@ theorem restore_outer_shape_ge_current
           exact absurd hpath hT
       | _ => simp_all
 
-theorem Value.mutBorrow_shape_lt_current
+theorem Value.mutBorrow_shape_lt
     {Γ : LftCtx} {v : Value}
     {P : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
@@ -1716,7 +1716,7 @@ theorem Value.mutBorrow_shape_lt_current
   simp [Value.toBC, BC.Value.shape] at hle
   omega
 
-theorem Env.BorrowAcyclic.move_restore_current
+theorem Env.BorrowAcyclic.move_restore
     {Γ : LftCtx} {Ω Ω' : Env}
     {v w : Value} {i : Nat} {Pi : BC.PathElems}
     {τ_h : BC.Value}
@@ -1747,7 +1747,7 @@ theorem Env.BorrowAcyclic.move_restore_current
     hwfMoved.bindingsWf
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
-  apply hacyc.of_ranked_edges_current hwfMoved
+  apply hacyc.of_ranked_edges hwfMoved
   · intro ℓ ℓ' hdep
     cases hdep with
     | @mutBorrow π Q k k' α₀ β₀ α β
@@ -1763,8 +1763,8 @@ theorem Env.BorrowAcyclic.move_restore_current
         obtain ⟨ρ', v'_m, hrel', hinner_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr'
             hcombined
-        exact ⟨⟨_, houter_m.mutRankCurrent⟩,
-          ⟨_, hinner_m.mutRankCurrent⟩⟩
+        exact ⟨⟨_, houter_m.mutBorrowRank⟩,
+          ⟨_, hinner_m.mutBorrowRank⟩⟩
     | @mutLoan π Q k k' α₀ α
         α'₀ α' τ_p τ'_f τs' v_c
         hs ht houter hinner =>
@@ -1783,8 +1783,8 @@ theorem Env.BorrowAcyclic.move_restore_current
         obtain ⟨π_b, β₀, β, τ'_p, v'_c,
             hborrow_m, hdisjoint, hrelated⟩ :=
           hwfMoved.mlToMb hloan_m
-        exact ⟨⟨_, houter_m.mutRankCurrent⟩,
-          ⟨_, hborrow_m.mutRankCurrent⟩⟩
+        exact ⟨⟨_, houter_m.mutBorrowRank⟩,
+          ⟨_, hborrow_m.mutBorrowRank⟩⟩
   · intro ℓ ℓ' hdep n n' hrank hrank'
     cases hdep with
     | @mutBorrow π Q k k' α₀ β₀ α β
@@ -1793,7 +1793,7 @@ theorem Env.BorrowAcyclic.move_restore_current
         obtain ⟨ρ, v_m, hrel, houter_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr' houter
         have hn : n = sizeOf v_m.toBC.shape :=
-          hrank.unique hwfMoved houter_m.mutRankCurrent
+          hrank.unique hwfMoved houter_m.mutBorrowRank
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
               (.mutBorrow k' β₀ β τ'_p v'_c) :=
@@ -1804,8 +1804,8 @@ theorem Env.BorrowAcyclic.move_restore_current
             hcombined
         have hn' : n' = sizeOf v'_m.toBC.shape :=
           hrank'.unique hwfMoved
-            hinner_m.mutRankCurrent
-        rcases hrel.nested_cases_current hrel' with
+            hinner_m.mutBorrowRank
+        rcases hrel.nested_cases hrel' with
           hold | hnew | hbad
         · left
           rw [hold] at hinner_m
@@ -1832,9 +1832,9 @@ theorem Env.BorrowAcyclic.move_restore_current
             rw [consAnon_envRead_zero] at hinner_m
             exact hinner_m
           have hlt :=
-            Value.mutBorrow_shape_lt_current hreadInner hwf_v
+            Value.mutBorrow_shape_lt hreadInner hwf_v
           have hle :=
-            restore_outer_shape_ge_current hlook
+            restore_outer_shape_ge hlook
               hread_v hwrite hnoBot houter houter_m
               ⟨R, hunder.symm⟩
           have hwfOuterSource :=
@@ -1865,7 +1865,7 @@ theorem Env.BorrowAcyclic.move_restore_current
         obtain ⟨ρ, v_m, hrel, houter_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr' houter
         have hn : n = sizeOf v_m.toBC.shape :=
-          hrank.unique hwfMoved houter_m.mutRankCurrent
+          hrank.unique hwfMoved houter_m.mutBorrowRank
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
               (.mutLoan k' α'₀ α' τ'_f τs') :=
@@ -1880,8 +1880,8 @@ theorem Env.BorrowAcyclic.move_restore_current
           hwfMoved.mlToMb hloan_m
         have hn' : n' = sizeOf v'_c.toBC.shape :=
           hrank'.unique hwfMoved
-            hborrow_m.mutRankCurrent
-        rcases hrel.nested_cases_current hrel' with
+            hborrow_m.mutBorrowRank
+        rcases hrel.nested_cases hrel' with
           hold | hnew | hbad
         · left
           rw [hold] at hloan_m
@@ -1910,7 +1910,7 @@ theorem Env.BorrowAcyclic.move_restore_current
           have hlt :=
             hsafe.mutLoan_shape_lt hreadInner hwf_v
           have hle :=
-            restore_outer_shape_ge_current hlook
+            restore_outer_shape_ge hlook
               hread_v hwrite hnoBot houter houter_m
               ⟨R, hunder.symm⟩
           have hwfOuterSource :=
@@ -1946,204 +1946,24 @@ theorem Env.BorrowAcyclic.move_restore_current
             simpa [hprojs, List.append_assoc] using hloan_m)
           simp at hbot
 
-theorem Env.BorrowAcyclic.swap_heads_current
+theorem Env.BorrowAcyclic.swap_heads
     {Ω : Env} {v₀ v₁ : Value}
     (hacyc :
       (Env.consAnon v₀ (Env.consAnon v₁ Ω)).BorrowAcyclic) :
     (Env.consAnon v₁ (Env.consAnon v₀ Ω)).BorrowAcyclic := by
-  apply hacyc.of_mutBorrow_read_origin_current
+  apply hacyc.of_mutBorrow_read_origin
   intro π ℓ α₀ α τ_p current hread
   obtain ⟨π₀, hcorr, hread₀⟩ :=
     envRead_swap_heads (a := v₁) (b := v₀) hread
   exact ⟨π₀, hread₀⟩
 
-theorem Env.BorrowAcyclic.pushAnon_of_consAnon_current
+theorem Env.BorrowAcyclic.pushAnon_of_consAnon
     {Ω : Env} {v : Value} {τ : BC.Value}
     (hacyc : (Env.consAnon v Ω).BorrowAcyclic) :
     (Ω.pushAnon τ v).BorrowAcyclic := by
-  apply hacyc.of_mutBorrow_read_origin_current
+  apply hacyc.of_mutBorrow_read_origin
   intro π ℓ α₀ α τ_p current hread
   exact ⟨π, hread.pushAnon_to_consAnon⟩
 
-theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
-    {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hbc : BC.EvalStmt Γ Ω.toBC s Ω_r') :
-    StmtSim Γ Ω s Ω_r' := by
-  cases hbc with
-  | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
-      hs hrv hacc hassign hdrop hcompat hwr hΩ =>
-      subst hs
-      subst hΩ
-      obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_sim hrv hinv
-      rw [← hΩ₁] at hacc hwr
-      obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
-      obtain ⟨hwf₁, hanon₁⟩ := hcore₁
-      obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest⟩ :=
-        access_toBC_mut_held (held := [v_rv]) hwf₁ hacc
-      cases hpl with
-      | base hfind hlook_dest hpe =>
-          obtain ⟨Pi₀, hπ, hread_dest⟩ :=
-            place_mut_read hpe rfl
-          simp only [BC.Path.mk.injEq, List.nil_append] at hπ
-          obtain ⟨rfl, rfl⟩ := hπ
-          have hlookHeld :
-              (Env.consAnon v_rv Ω₁).lookup (i_l + 1) =
-                some _ :=
-            (consAnon_lookup_succ v_rv Ω₁ i_l).trans
-              hlook_dest
-          have hreadHeld :
-              EnvRead (Env.consAnonList [v_rv] Ω₁)
-                ⟨i_l + 1, Pi⟩ v_dest := by
-            change EnvRead (Env.consAnon v_rv Ω₁)
-              ⟨i_l + 1, Pi⟩ v_dest
-            exact EnvRead.base hlookHeld hread_dest.toRead
-          have hwf_dest : v_dest.WellFormed Γ :=
-            hwf₁.wellFormed_of_envRead hreadHeld
-          have hforget_dest :
-              Forgettable Γ none false v_dest :=
-            Forgettable.of_toBC hwf₁.lftWf hal_dest
-              hwf_dest hto_dest hdrop
-          have hassign_dest :
-              v_dest.isAssignable = true := by
-            rw [toBC_isAssignable hto_dest]
-            exact hassign
-          have hcompat_l : Compat v_rv v_dest :=
-            ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
-          obtain ⟨Ω₂, hwl⟩ :=
-            writeExists_of_place
-              (.base hfind hlook_dest hpe) v_rv
-          have hΩ₂ :=
-            envWrite_toBC
-              (.base hfind hlook_dest hpe)
-              hacc hwl hwr hto_rv
-          have hwf_v : v_rv.WellFormed Γ :=
-            hwf₁.bindingsWf
-              (⟨.anon, .bot (.lit .bool)⟩, v_rv)
-              (by simp [Env.consAnonList, Env.consAnon])
-          have hal_v : v_rv.AllLive Γ :=
-            hwf₁.allLive
-              (⟨.anon, .bot (.lit .bool)⟩, v_rv)
-              (by simp [Env.consAnonList, Env.consAnon])
-          have hmove_v : v_rv.isMoveable = true := by
-            rw [toBC_isMoveable hto_rv]
-            exact hrv.result_moveable
-          have hsafe_rv : v_rv.AssignmentSafe :=
-            Value.assignmentSafe_of_wellFormed
-              hwf₁.lftWf hwf_v hal_v hmove_v
-          obtain ⟨Ω_b, hbot⟩ :=
-            writeExists_of_place
-              (.base hfind hlook_dest hpe)
-              (.bot none τ_dest)
-          have hplHeld :=
-            place_mut_lift (held := [v_rv])
-              (.base hfind hlook_dest hpe)
-          have hbotHeld :=
-            hbot.consAnonList (held := [v_rv])
-          have hwfMoved :
-              Env.WellFormedAndLive Γ
-                (Env.consAnon v_dest
-                  (Env.consAnon v_rv Ω_b)) := by
-            change WellFormedVal Γ v_dest
-              (Env.consAnonList [v_rv] Ω_b)
-            exact wf_move_relocate hwf₁ hplHeld
-              hto_dest hbotHeld hacc.bot_not_mem
-          have hacycMoved :
-              (Env.consAnon v_dest
-                (Env.consAnon v_rv Ω_b)).BorrowAcyclic := by
-            change
-              (Env.consAnon v_dest
-                (Env.consAnonList [v_rv] Ω_b)).BorrowAcyclic
-            exact hacyc₁.move_relocate hplHeld hbotHeld
-          have hwfSwapped := hwfMoved.swap_heads
-          have hacycSwapped :=
-            hacycMoved.swap_heads_current
-          cases hwl with
-          | @base old_new out_new hlook_new
-              hwrite_new hΩ₂ =>
-              have hrootNew :=
-                Option.some.inj
-                  (hlook_dest.symm.trans hlook_new)
-              subst hrootNew
-              cases hbot with
-              | @base old_bot out_bot hlook_bot
-                  hwrite_bot hΩ_b =>
-                  have hrootBot :=
-                    Option.some.inj
-                      (hlook_dest.symm.trans hlook_bot)
-                  subst hrootBot
-                  subst hΩ₂
-                  subst hΩ_b
-                  have hreadNew :
-                      MutRead out_new Pi v_rv :=
-                    hread_dest.write_new hwrite_new
-                  have hlookNew :
-                      (Env.consAnon v_dest
-                        (Ω₁.update i_l out_new)).lookup
-                          (i_l + 1) = some out_new :=
-                    (consAnon_lookup_succ v_dest
-                      (Ω₁.update i_l out_new) i_l).trans
-                      (Env.lookup_update_self hlook_dest)
-                  have hwriteRestore :
-                      Write out_new Pi
-                        (.bot none τ_dest) out_bot :=
-                    hwrite_new.replace hwrite_bot
-                  have hrestore :
-                      EnvWrite
-                        (Env.consAnon v_dest
-                          (Ω₁.update i_l out_new))
-                        ⟨i_l + 1, Pi⟩
-                        (.bot none τ_dest)
-                        (Env.consAnon v_dest
-                          (Ω₁.update i_l out_bot)) := by
-                    exact EnvWrite.base hlookNew
-                      hwriteRestore
-                      (calc
-                        Env.consAnon v_dest
-                            (Ω₁.update i_l out_bot) =
-                          Env.consAnon v_dest
-                            ((Ω₁.update i_l out_new).update
-                              i_l out_bot) := by
-                                rw [Env.update_override
-                                  hlook_dest]
-                        _ =
-                          (Env.consAnon v_dest
-                            (Ω₁.update i_l out_new)).update
-                              (i_l + 1) out_bot :=
-                          (update_consAnon v_dest
-                            (Ω₁.update i_l out_new)
-                            i_l out_bot).symm)
-                  have hwfRestored :=
-                    wf_move_restore hwfSwapped hlookNew
-                      hreadNew hto_rv hsafe_rv
-                      (BC.Compat.toShape hcompat).symm
-                      hrestore hacc.bot_not_mem
-                  have hacycRestored :=
-                    hacycSwapped.move_restore_current
-                      hwfSwapped hwfRestored hlookNew
-                      hreadNew hsafe_rv hrestore
-                      hacc.bot_not_mem
-                  refine ⟨
-                    (Ω₁.update i_l out_new).pushAnon
-                      τ_dest v_dest,
-                    EvalStmt.assign rfl hrv_l
-                      (.base hfind hlook_dest hpe)
-                      hassign_dest hto_dest hforget_dest
-                      hdrop hcompat_l
-                      (EnvWrite.base hlook_new hwrite_new rfl)
-                      rfl,
-                    ?_, by simpa using hΩ₂⟩
-                  exact ⟨⟨
-                    Env.WellFormedAndLive.pushAnon_of_consAnon
-                      hwfRestored,
-                    Env.AnonDroppable.pushAnon
-                      (hanon₁.write_place
-                        (.base hfind hlook_dest hpe)
-                        (EnvWrite.base hlook_new
-                          hwrite_new rfl))
-                      hforget_dest⟩,
-                    hacycRestored.pushAnon_of_consAnon_current⟩
 
 end BorrowCheck.LLBCA

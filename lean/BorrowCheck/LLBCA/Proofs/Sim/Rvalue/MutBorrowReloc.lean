@@ -93,7 +93,7 @@ theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
         subst mid
         exact Read.derefMutBorrow rfl rfl hrest
 
-theorem Write.mutBorrow_inv_current
+theorem Write.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current nt out : Value}
     {P : PathElems}
@@ -112,7 +112,7 @@ theorem Write.mutBorrow_inv_current
       exact ⟨_, _, rfl, rfl, hinner⟩
   | _ => simp_all
 
-theorem Read.mutBorrow_inv_current
+theorem Read.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current r : Value} {P : PathElems}
     (hread :
@@ -374,7 +374,7 @@ theorem mutBorrowReloc_out_mutBorrow
                 subst mid
                 obtain ⟨Q, current', hpath, hout,
                     hwriteCurrent⟩ :=
-                  hwriteMid.mutBorrow_inv_current hsuffix
+                  hwriteMid.mutBorrow_inv hsuffix
                 subst hout
                 exact ⟨⟨i + 1, S⟩, current',
                   Or.inl rfl,
@@ -587,7 +587,7 @@ theorem mutBorrowReloc_in_mutBorrow
                   · subst hx
                     obtain ⟨Q, current', hpath, hout,
                         hwriteCurrent⟩ :=
-                      hwriteMid.mutBorrow_inv_current hsuffix
+                      hwriteMid.mutBorrow_inv hsuffix
                     injection hout
                     subst_vars
                     exact ⟨⟨i, projs⟩, current₀,

@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping.ToCompat
+import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 
 namespace BorrowCheck.LLBCA
 
