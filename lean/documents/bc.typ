@@ -506,6 +506,11 @@
       $#jplacety($Gamma$, $(#tshrb($alpha$, $tau$))$, $#pderef :: P$, $k$, $tau'$, $#pderef :: Pi$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-Enter-MutableLoan],
+      $#jlftdead($Gamma$, $alpha^?$) quad #jplacety($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacety($Gamma$, $(#tmutl($alpha^?$, $tau$))$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-SharedLoan],
       $k != #kmut quad #jplacety($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacety($Gamma$, $(#tshrl($rho^?$, $tau$))$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
@@ -1111,7 +1116,7 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-FakeMutableLoan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $k = #kimmut or exists beta, k = #kderef($beta$)$, $#jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $k$, $v'$, $π'$)$),
+      $#jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $k$, $v'$, $π'$)$,
       $#jplaceval($Gamma$, $Omega$, $π$, $(#avfml($alpha^?$, $v_(0)$))$, $P$, $k$, $v'$, $π'$)$,
     ) $,
     $ #nrule(

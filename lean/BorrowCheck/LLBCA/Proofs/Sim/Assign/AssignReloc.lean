@@ -147,11 +147,11 @@ theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorr.append .loan)
       exact ⟨targetOut, hcorrOut,
         .enterVirtualMutLoan hv hallow hpe⟩
-  | enterFakeMutLoan hv hallow hinner ih =>
+  | enterFakeMutLoan hv hinner ih =>
       obtain ⟨targetOut, hcorrOut, hpe⟩ :=
         ih (hcorr.append .loan)
       exact ⟨targetOut, hcorrOut,
-        .enterFakeMutLoan hv hallow hpe⟩
+        .enterFakeMutLoan hv hpe⟩
   | enterVirtualBottom hv hinner ih =>
       obtain ⟨targetOut, hcorrOut, hpe⟩ :=
         ih (hcorr.append .bot)
@@ -321,8 +321,8 @@ theorem PlaceEval.consAnon_to_pushAnon
       exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow hinner ih =>
       exact .enterVirtualMutLoan hv hallow ih
-  | enterFakeMutLoan hv hallow hinner ih =>
-      exact .enterFakeMutLoan hv hallow ih
+  | enterFakeMutLoan hv hinner ih =>
+      exact .enterFakeMutLoan hv ih
   | enterVirtualBottom hv hinner ih =>
       exact .enterVirtualBottom hv ih
   | fieldFst hv hP hinner ih => exact .fieldFst hv hP ih
@@ -783,6 +783,11 @@ theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
       have hle := ih (by simpa [hP] using hnoBot)
       simp [Value.toBC, BC.Value.shape] at hle ⊢
       omega
+  | fakeMutLoan hv hP _ ih =>
+      subst hv
+      have hle := ih (by simpa [hP] using hnoBot)
+      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      omega
   | virtualBottom _ hP _ _ =>
       exact (hnoBot (by rw [hP]; simp)).elim
   | fieldFst hv hP _ ih =>
@@ -885,7 +890,9 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
               ⟨x, hx⟩ |
               ⟨a, b, c, d, e, hx⟩ |
               ⟨x, σ, hx⟩ |
-              ⟨a, b, hx⟩
+              ⟨a, b, hx⟩ |
+              ⟨α, x, hx⟩
+            · simp at hx
             · simp at hx
             · simp at hx
             · simp at hx
@@ -989,7 +996,8 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hnd : (∀ x, r ≠ .box x) ∧
       (∀ a b c d e, r ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r ≠ .bot (some x) τ) ∧
-      (∀ a b, r ≠ .pair a b))
+      (∀ a b, r ≠ .pair a b) ∧
+      (∀ α x, r ≠ .fakeMutLoan α x))
     (hnotBot : ∀ x τ, r ≠ .bot x τ)
     (hread : EnvRead Ω σ r)
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
@@ -1022,11 +1030,13 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨x, hx⟩ |
           ⟨a, b, c, d, e, hx⟩ |
           ⟨x, τ, hx⟩ |
-          ⟨a, b, hx⟩
+          ⟨a, b, hx⟩ |
+          ⟨α, x, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
-        · exact absurd hx (hnd.2.2.2 a b)
+        · exact absurd hx (hnd.2.2.2.1 a b)
+        · exact absurd hx (hnd.2.2.2.2 α x)
   simp only [BC.Path.Disjoint, BC.Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
@@ -1049,11 +1059,13 @@ theorem reloc_disj_reflect_simple {Ω : Env}
     (hnd₁ : (∀ x, r₁ ≠ .box x) ∧
       (∀ a b c d e, r₁ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₁ ≠ .bot (some x) τ) ∧
-      (∀ a b, r₁ ≠ .pair a b))
+      (∀ a b, r₁ ≠ .pair a b) ∧
+      (∀ α x, r₁ ≠ .fakeMutLoan α x))
     (hnd₂ : (∀ x, r₂ ≠ .box x) ∧
       (∀ a b c d e, r₂ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₂ ≠ .bot (some x) τ) ∧
-      (∀ a b, r₂ ≠ .pair a b))
+      (∀ a b, r₂ ≠ .pair a b) ∧
+      (∀ α x, r₂ ≠ .fakeMutLoan α x))
     (hnotBot₁ : ∀ x τ, r₁ ≠ .bot x τ)
     (hnotBot₂ : ∀ x τ, r₂ ≠ .bot x τ)
     (h₁ : EnvRead Ω σ₁ r₁)
@@ -1231,6 +1243,15 @@ theorem MutRead.write_new {w old new out : Value}
           subst eP
           exact MutRead.derefMutBorrow hout hP (ih hw₂)
       | _ => simp_all
+  | fakeMutLoan he hP _ ih =>
+      subst he
+      cases hwrite with
+      | fakeMutLoan he₂ hP₂ hout hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          exact MutRead.fakeMutLoan hout hP (ih hw₂)
+      | _ => simp_all
   | virtualBottom he hP _ ih =>
       subst he
       cases hwrite with
@@ -1273,6 +1294,9 @@ theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
   | derefMutBorrow he hP _ ih =>
       subst he
       exact Write.derefMutBorrow rfl hP rfl ih
+  | fakeMutLoan he hP _ ih =>
+      subst he
+      exact Write.fakeMutLoan rfl hP rfl ih
   | virtualBottom he hP _ ih =>
       subst he
       exact Write.bot rfl hP rfl ih
@@ -1363,7 +1387,7 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
   | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨σ_l, hrel_l, hloan'⟩ :=
         reloc_in_simple hlook hread_v hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
+          ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨σ', hrel', hpe⟩ :=
         ih (hrel_l.append .loan)
       exact ⟨σ', hrel',
@@ -1388,11 +1412,11 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel.append .loan)
       exact ⟨σ', hrel',
         .enterVirtualMutLoan hu hallow hpe⟩
-  | enterFakeMutLoan hu hallow _ ih =>
+  | enterFakeMutLoan hu _ ih =>
       obtain ⟨σ', hrel', hpe⟩ :=
         ih (hrel.append .loan)
       exact ⟨σ', hrel',
-        .enterFakeMutLoan hu hallow hpe⟩
+        .enterFakeMutLoan hu hpe⟩
   | enterVirtualBottom hu _ ih =>
       obtain ⟨σ', hrel', hpe⟩ :=
         ih (hrel.append .bot)
@@ -1534,7 +1558,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
   · intro π_l ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hloan
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
     obtain ⟨π_b', α_b₀, α_b, τ_p, v'_cur,
         hborrow', hdisjoint', hrelated⟩ :=
       hwf.mlToMb hloan'
@@ -1560,7 +1584,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       hwf.mbToMl hborrow'
     obtain ⟨π_l, hrel_l, hloan⟩ :=
       reloc_in_simple hlook hread_v hwrite
-        ⟨by simp, by simp, by simp, by simp⟩ hloan'
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan'
     have hwfBorrow := sourceReadWf hborrow
     have hcurShape :=
       CompatType.toBC_shape hwfBorrow.2.1
@@ -1575,10 +1599,10 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       τs τs' hread₀ hread₁
     obtain ⟨ρ₀, hrel₀, htarget₀⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hread₀
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₀
     obtain ⟨ρ₁, hrel₁, htarget₁⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hread₁
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₁
     have heq := hwf.mlUnique htarget₀ htarget₁
     subst ρ₁
     exact (hrel₀.source_inj hrel₁).symm
@@ -1594,30 +1618,30 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
   · intro π₀ π₁ ℓ α α' value value' hread₀ hread₁
     obtain ⟨ρ₀, hrel₀, htarget₀⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hread₀
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₀
     obtain ⟨ρ₁, hrel₁, htarget₁⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hread₁
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₁
     have heq := hwf.slUnique htarget₀ htarget₁
     subst ρ₁
     exact (hrel₀.source_inj hrel₁).symm
   · intro π_b ℓ P α₀ τ₀ α τ hborrow
     obtain ⟨π_b', hrel_b, hborrow'⟩ :=
       reloc_out_simple hlook hread_v hwr'
-        ⟨by simp, by simp, by simp, by simp⟩ hborrow
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
     obtain ⟨π_l', π_out', β, v_l, v_out,
         hloan', hdisjoint', hle, hpe', hshared⟩ :=
       hwf.sbToSl hborrow'
     obtain ⟨π_l, hrel_l, hloan⟩ :=
       reloc_in_simple hlook hread_v hwrite
-        ⟨by simp, by simp, by simp, by simp⟩ hloan'
+        ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan'
     obtain ⟨π_out, hrel_out, hpe⟩ :=
       hpe'.reloc_in hlook hread_v hwrite
         (hrel_l.append .loan)
     have hdisjoint :=
       reloc_disj_reflect_simple hlook hread_v hwrite
-        ⟨by simp, by simp, by simp, by simp⟩
-        ⟨by simp, by simp, by simp, by simp⟩
+        ⟨by simp, by simp, by simp, by simp, by simp⟩
+        ⟨by simp, by simp, by simp, by simp, by simp⟩
         (by simp) (by simp)
         hloan hborrow hrel_l hrel_b
         hloan' hborrow' hdisjoint'

@@ -32,7 +32,7 @@ theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
       subst hP
       subst hPi
       simpa using ih
-  | enterMutableLoan hv hdead hallow hP hPi _ ih =>
+  | enterMutableLoan hv hdead hP hPi _ ih =>
       subst hv
       subst hP
       subst hPi
@@ -115,12 +115,23 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env}
       rcases hallow with h | ⟨β, h, _⟩
       · cases h
       · cases h
-  | enterMutableLoan _ _ hallow _ _ _ _ =>
-      intro hk
-      subst hk
-      rcases hallow with h | ⟨β, h⟩
-      · cases h
-      · cases h
+  | enterMutableLoan hv hdead hP hPi _ ih =>
+      intro hk v pre hwf hal hto
+      subst hv
+      subst hP
+      subst hPi
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨v_inner, rfl, hto_inner⟩
+      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · obtain ⟨v', hpe, hto'⟩ :=
+          ih hk v_inner (pre ++ [PathElem.loan])
+            hwf hal.2 hto_inner
+        exact ⟨v', by simpa [List.append_assoc] using
+          PlaceEval.enterFakeMutLoan (Ω := Ω) (π := pre) rfl hpe,
+          hto'⟩
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
@@ -220,7 +231,7 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
   | derefSharedBorrow hv hP hPi _ _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal.2
-  | enterMutableLoan hv hdead hallow hP hPi _ ih =>
+  | enterMutableLoan hv hdead hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal.2
   | enterSharedLoan hv hk hP hPi _ ih =>
@@ -251,4 +262,3 @@ theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
 
 end BorrowCheck.LLBCA
-

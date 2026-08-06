@@ -1334,14 +1334,14 @@ theorem PlaceEval.retargetEnv
         ih hroot' hcap (pre' ++ [BC.PathElem.loan])
       exact ⟨out', π',
         .enterVirtualMutLoan rfl hallow hpe', hsteps⟩
-  | enterFakeMutLoan hv hallow hinner ih =>
+  | enterFakeMutLoan hv hinner ih =>
       subst hv
       have hroot' := hroot.append
         (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hsteps⟩ :=
         ih hroot' hcap (pre' ++ [BC.PathElem.loan])
       exact ⟨out', π',
-        .enterFakeMutLoan rfl hallow hpe', hsteps⟩
+        .enterFakeMutLoan rfl hpe', hsteps⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append

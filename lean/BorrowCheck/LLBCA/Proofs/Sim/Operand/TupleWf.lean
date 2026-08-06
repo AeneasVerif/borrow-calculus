@@ -171,9 +171,9 @@ theorem PlaceEval.stack_to_pair {Γ : LftCtx} {v₁ v₂ w w' : Value}
   | enterVirtualMutLoan hv hk _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σp', hcorr', .enterVirtualMutLoan hv hk hpe⟩
-  | enterFakeMutLoan hv hk _ ih =>
+  | enterFakeMutLoan hv _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σp', hcorr', .enterFakeMutLoan hv hk hpe⟩
+      exact ⟨σp', hcorr', .enterFakeMutLoan hv hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σp', hcorr', .enterVirtualBottom hv hpe⟩
@@ -277,4 +277,3 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
         exact Or.inr (Or.inr hq))
 
 end BorrowCheck.LLBCA
-

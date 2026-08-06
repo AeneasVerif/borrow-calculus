@@ -104,6 +104,7 @@ attribute [docRule "Base"]                 Access.base
 attribute [docRule "Deref-Box"]            Access.derefBox
 attribute [docRule "Deref-MutableBorrow"]  Access.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"]   Access.derefSharedBorrow
+attribute [docRule "Enter-MutableLoan"]    Access.enterMutableLoan
 attribute [docRule "Enter-SharedLoan"]     Access.enterSharedLoan
 attribute [docRule "Field-Fst"]            Access.fieldFst
 attribute [docRule "Field-Snd"]            Access.fieldSnd

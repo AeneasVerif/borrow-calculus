@@ -95,11 +95,8 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
       rcases hallow with h | ⟨β, h⟩
       · cases h
       · cases h
-  | enterFakeMutLoan _ hallow _ _ =>
-      subst hk
-      rcases hallow with h | ⟨β, h⟩
-      · cases h
-      · cases h
+  | enterFakeMutLoan hv _ ih =>
+      exact PlaceEval.enterFakeMutLoan hv (ih hk)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP (ih hk)

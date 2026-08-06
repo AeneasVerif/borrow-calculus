@@ -178,7 +178,8 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
       (∀ k α₀ α' τ current,
         witness ≠ .mutBorrow k α₀ α' τ current) ∧
       (∀ value τ, witness ≠ .bot value τ) ∧
-      (∀ left right, witness ≠ .pair left right))
+      (∀ left right, witness ≠ .pair left right) ∧
+      (∀ α value, witness ≠ .fakeMutLoan α value))
     (hread : EnvRead Ω source witness) :
     ∃ target,
       MutBorrowRelocated i Pi source target ∧
@@ -209,12 +210,14 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
               ⟨x, hx⟩ |
               ⟨k, α₀, α', τ, current, hx⟩ |
               ⟨x, τ, hx⟩ |
-              ⟨left, right, hx⟩
+              ⟨left, right, hx⟩ |
+              ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact
                 (hnd.2.1 k α₀ α' τ current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
-            · exact (hnd.2.2.2 left right hx).elim
+            · exact (hnd.2.2.2.1 left right hx).elim
+            · exact (hnd.2.2.2.2 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2,
@@ -272,7 +275,7 @@ theorem PlaceEval.mutBorrowReloc_out
   | derefShrBorrow hv hloan hPk hallow hinner ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         mutBorrowReloc_out_simple hlook hreadV hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
+          ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel_l.append .loan)
       exact ⟨ρ', hrel',
@@ -298,11 +301,11 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append .loan)
       exact ⟨ρ', hrel',
         PlaceEval.enterVirtualMutLoan hv hallow hpe'⟩
-  | enterFakeMutLoan hv hallow hinner ih =>
+  | enterFakeMutLoan hv hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .loan)
       exact ⟨ρ', hrel',
-        PlaceEval.enterFakeMutLoan hv hallow hpe'⟩
+        PlaceEval.enterFakeMutLoan hv hpe'⟩
   | enterVirtualBottom hv hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .bot)
@@ -484,7 +487,9 @@ theorem mutBorrowReloc_in_mutLoan
                     ⟨x, hx⟩ |
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
-                    ⟨left, right, hx⟩
+                    ⟨left, right, hx⟩ |
+                    ⟨α_f, value_f, hx⟩
+                  · simp_all
                   · simp_all
                   · simp_all
                   · simp_all
@@ -578,7 +583,8 @@ theorem mutBorrowReloc_in_mutBorrow
                     ⟨x, hx⟩ |
                     ⟨k₀, δ₀, δ, τ₀, current₀, hx⟩ |
                     ⟨x, τ₀, hx⟩ |
-                    ⟨left, right, hx⟩
+                    ⟨left, right, hx⟩ |
+                    ⟨α_f, value_f, hx⟩
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
@@ -592,6 +598,11 @@ theorem mutBorrowReloc_in_mutBorrow
                     subst_vars
                     exact ⟨⟨i, projs⟩, current₀,
                       Or.inl rfl, EnvRead.base hlook hmid⟩
+                  · subst hx
+                    cases hwriteMid with
+                    | base hP hout =>
+                        exact (hsuffix hP).elim
+                    | _ => simp_all
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
@@ -627,7 +638,8 @@ theorem mutBorrowReloc_in_simple
       (∀ value τ, witness ≠ .bot value τ) ∧
       (∀ left right, witness ≠ .pair left right) ∧
       (∀ k α₀ α' τ_f τs,
-        witness ≠ .mutLoan k α₀ α' τ_f τs))
+        witness ≠ .mutLoan k α₀ α' τ_f τs) ∧
+      (∀ α value, witness ≠ .fakeMutLoan α value))
     (hread :
       EnvRead
         (Env.consAnon
@@ -680,7 +692,7 @@ theorem mutBorrowReloc_in_simple
                   | base hP hv =>
                       subst hv
                       exact
-                        (hnd.2.2.2.2 _ _ _ _ _ rfl).elim
+                        (hnd.2.2.2.2.1 _ _ _ _ _ rfl).elim
                   | _ => simp_all
                 · have hprefix : projs <+: Pi :=
                     ⟨suffix, hPi.symm⟩
@@ -695,7 +707,8 @@ theorem mutBorrowReloc_in_simple
                     ⟨x, hx⟩ |
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
-                    ⟨left, right, hx⟩
+                    ⟨left, right, hx⟩ |
+                    ⟨α_f, value_f, hx⟩
                   · exact (hnd.1 x hx).elim
                   · exact
                       (hnd.2.1 k δ₀ δ τ current hx).elim
@@ -703,6 +716,8 @@ theorem mutBorrowReloc_in_simple
                       (hnd.2.2.1 (some x) τ hx).elim
                   · exact
                       (hnd.2.2.2.1 left right hx).elim
+                  · exact
+                      (hnd.2.2.2.2.2 α_f value_f hx).elim
           · refine ⟨⟨j, projs⟩, Or.inl rfl, ?_⟩
             cases hread with
             | base hlookTarget hinner =>
@@ -1000,7 +1015,7 @@ theorem wf_mutBorrow_relocate
                 mutBorrowReloc_out_simple
                   hlook hreadV
                   (EnvWrite.base hlook hwriteValue rfl)
-                  ⟨by simp, by simp, by simp, by simp⟩
+                  ⟨by simp, by simp, by simp, by simp, by simp⟩
                   hloanSource
               exact ⟨π_l, α_l₀, α_l, τ_f, τs,
                 hloan,
@@ -1128,7 +1143,7 @@ theorem wf_mutBorrow_relocate
               mutBorrowReloc_out_simple
                 hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)
-                ⟨by simp, by simp, by simp, by simp⟩
+                ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
             obtain ⟨π', hrelOut, hpe⟩ :=
               hpeSource.mutBorrowReloc_out

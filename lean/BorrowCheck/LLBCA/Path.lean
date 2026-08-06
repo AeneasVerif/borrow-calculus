@@ -258,7 +258,6 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
   | enterFakeMutLoan : ∀ {π π' : Path} {v v₀ v' : Value}
       {α : Option Lifetime} {P : Projs} {k : Capa},
       v = .fakeMutLoan α v₀ →
-      (k = .immut ∨ ∃ β, k = .deref β) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
@@ -318,8 +317,8 @@ theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow ih
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan hv hallow ih
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv ih
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv ih
   | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
@@ -362,8 +361,8 @@ private theorem PlaceEval.deref_mono_aux
       exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hle hk)
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hle hk)
   | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hle hk)
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hle hk)
@@ -398,8 +397,8 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .enterSharedLoan hv (by decide) (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv (Or.inl rfl) (ih hk)
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan hv (Or.inl rfl) (ih hk)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hk)
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hk)
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hk)

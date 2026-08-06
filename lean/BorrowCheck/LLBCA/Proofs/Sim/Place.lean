@@ -57,6 +57,190 @@ theorem Value.AllLive.read {Γ : LftCtx} {w r : Value}
     (hr : Read w P r) : Value.AllLive Γ r :=
   Value.AllValidLifetimes.read hal hr
 
+inductive WriteRead : Value → PathElems → Value → Prop where
+  | base : ∀ {v out : Value} {Pi : PathElems},
+      Pi = [] → out = v → WriteRead v Pi out
+  | derefBox : ∀ {v inner out : Value} {Pi Q : PathElems},
+      v = .box inner → Pi = .deref :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | derefMutBorrow : ∀ {v current out : Value}
+      {Pi Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+      {α : Option Lifetime} {τ_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p current →
+      Pi = .deref :: Q →
+      WriteRead current Q out → WriteRead v Pi out
+  | shrLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
+      {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan ℓ α inner → Pi = .loan :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | fakeMutLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
+      {α : Option Lifetime},
+      v = .fakeMutLoan α inner → Pi = .loan :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | virtualBottom : ∀ {v inner out : Value}
+      {Pi Q : PathElems} {τ : BC.Value},
+      v = .bot (some inner) τ → Pi = .bot :: Q →
+      WriteRead inner Q out → WriteRead v Pi out
+  | fieldFst : ∀ {v left right out : Value} {Pi Q : PathElems},
+      v = .pair left right → Pi = .fst :: Q →
+      WriteRead left Q out → WriteRead v Pi out
+  | fieldSnd : ∀ {v left right out : Value} {Pi Q : PathElems},
+      v = .pair left right → Pi = .snd :: Q →
+      WriteRead right Q out → WriteRead v Pi out
+
+theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
+    (hread : WriteRead v Pi out) : Read v Pi out := by
+  induction hread with
+  | base hPi hout => exact .base hPi hout
+  | derefBox hv hPi hinner ih => exact .derefBox hv hPi ih
+  | derefMutBorrow hv hPi hinner ih =>
+      exact .derefMutBorrow hv hPi ih
+  | shrLoan hv hPi hinner ih => exact .shrLoan hv hPi ih
+  | fakeMutLoan hv hPi hinner ih => exact .fakeMutLoan hv hPi ih
+  | virtualBottom hv hPi hinner ih => exact .bot hv hPi ih
+  | fieldFst hv hPi hinner ih => exact .fieldFst hv hPi ih
+  | fieldSnd hv hPi hinner ih => exact .fieldSnd hv hPi ih
+
+theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
+    (hread : WriteRead v₀ (P₀ ++ P₁) v₂) :
+    ∃ v₁, WriteRead v₀ P₀ v₁ ∧ WriteRead v₁ P₁ v₂ := by
+  induction P₀ generalizing v₀ with
+  | nil => exact ⟨v₀, .base rfl rfl, hread⟩
+  | cons e P ih =>
+      cases hread with
+      | base hP hv => simp at hP
+      | derefBox hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .derefBox hv rfl hleft, hright⟩
+      | derefMutBorrow hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .derefMutBorrow hv rfl hleft, hright⟩
+      | shrLoan hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .shrLoan hv rfl hleft, hright⟩
+      | fakeMutLoan hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fakeMutLoan hv rfl hleft, hright⟩
+      | virtualBottom hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .virtualBottom hv rfl hleft, hright⟩
+      | fieldFst hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fieldFst hv rfl hleft, hright⟩
+      | fieldSnd hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fieldSnd hv rfl hleft, hright⟩
+
+theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : BC.Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    k = .mut ∨ k = .noShrDeref →
+      ∃ Pi : PathElems,
+        π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ WriteRead v Pi v' := by
+  induction h with
+  | base hP hv =>
+      intro _
+      subst hv
+      exact ⟨[], by simp, .base rfl rfl⟩
+  | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.deref :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .derefBox hv rfl hread⟩
+  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
+      hv hP _ _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.deref :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .derefMutBorrow hv rfl hread⟩
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hkcap
+      · simp at hkcap
+  | derefShrBorrow _ _ _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | enterDeadMutBorrow _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | enterDeadShrBorrow _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hkne _ ih =>
+      intro hk
+      rcases hk with rfl | rfl
+      · exact (hkne rfl).elim
+      · obtain ⟨Pi, hπ, hread⟩ := ih (Or.inr rfl)
+        exact ⟨.loan :: Pi, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .shrLoan hv rfl hread⟩
+  | enterVirtualMutLoan _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | @enterFakeMutLoan π π' v v₀ v' α P k hv _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.loan :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .fakeMutLoan hv rfl hread⟩
+  | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.bot :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .virtualBottom hv rfl hread⟩
+  | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.fst :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .fieldFst hv rfl hread⟩
+  | @fieldSnd π π' v v₁ v₂ v' P Q k hv hP _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.snd :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .fieldSnd hv rfl hread⟩
+
 theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -115,12 +299,12 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with hk | ⟨β, hk⟩
       · cases hk
       · cases hk
-  | enterFakeMutLoan _ hk _ _ =>
-      intro hmut
-      subst hmut
-      rcases hk with hk | ⟨β, hk⟩
-      · cases hk
-      · cases hk
+  | @enterFakeMutLoan π π' v v₀ v' α P k hv _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      refine ⟨PathElem.loan :: Pi, ?_, .fakeMutLoan hv rfl hread⟩
+      rw [hπ]
+      simp [List.append_assoc]
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
@@ -287,4 +471,3 @@ theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
     (BC.Compat.symm (BC.Compat.bot rfl hsub.toCompat))
 
 end BorrowCheck.LLBCA
-

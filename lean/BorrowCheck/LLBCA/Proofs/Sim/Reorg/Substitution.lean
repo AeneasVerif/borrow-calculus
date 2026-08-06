@@ -1378,12 +1378,8 @@ theorem PlaceEval.substLifetimes
         · exact Or.inl (congrArg (Capa.substLifetimes σ) h)
         · exact Or.inr ⟨σ β,
             congrArg (Capa.substLifetimes σ) h⟩) ih
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan (congrArg _ hv) (by
-        rcases hallow with h | ⟨β, h⟩
-        · exact Or.inl (congrArg (Capa.substLifetimes σ) h)
-        · exact Or.inr ⟨σ β,
-            congrArg (Capa.substLifetimes σ) h⟩) ih
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan (congrArg _ hv) ih
   | enterVirtualBottom hv _ ih =>
       exact .enterVirtualBottom (congrArg _ hv) ih
   | fieldFst hv hP _ ih =>

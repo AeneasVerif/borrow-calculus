@@ -69,6 +69,11 @@ inductive MutRead : Value → PathElems → Value → Prop where
       v = .mutBorrow ℓ α₀ α τ_p v_c →
       P = .deref :: Q →
       MutRead v_c Q v' → MutRead v P v'
+  | fakeMutLoan : ∀ {v v₀ v' : Value} {P Q : PathElems}
+      {α : Option Lifetime},
+      v = .fakeMutLoan α v₀ →
+      P = .loan :: Q →
+      MutRead v₀ Q v' → MutRead v P v'
   | virtualBottom : ∀ {v v₀ v' : Value} {P Q : PathElems}
       {τ : BC.Value},
       v = .bot (some v₀) τ → P = .bot :: Q →
@@ -87,6 +92,7 @@ theorem MutRead.toRead {v v' : Value} {P : PathElems}
   | base hP hv => exact .base hP hv
   | derefBox hv hP _ ih => exact .derefBox hv hP ih
   | derefMutBorrow hv hP _ ih => exact .derefMutBorrow hv hP ih
+  | fakeMutLoan hv hP _ ih => exact .fakeMutLoan hv hP ih
   | virtualBottom hv hP _ ih => exact .bot hv hP ih
   | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
   | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
@@ -251,8 +257,16 @@ theorem Value.WellFormed.write_pres {Γ : LftCtx}
       | base _ he => simp_all
       | _ => simp_all
   | fakeMutLoan hv hP hout hinner ih =>
+      subst hv
+      subst hout
       cases hread with
-      | base _ he => simp_all
+      | fakeMutLoan hv' hP' hreadInner =>
+          injection hv'
+          subst_vars
+          injection hP' with _ hrest
+          subst hrest
+          exact ih hwf hreadInner hnt hshape
+            (by simpa using hnoBot)
       | _ => simp_all
   | bot hv hP hout hinner ih =>
       exact (hnoBot (by rw [hP]; simp)).elim
@@ -482,6 +496,12 @@ theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .derefMutBorrow hv rfl hleft, hright⟩
+      | fakeMutLoan hv hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fakeMutLoan hv rfl hleft, hright⟩
       | virtualBottom hv hP hinner =>
           injection hP with he hrest
           subst he
@@ -538,13 +558,19 @@ theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · cases h
   | enterDeadMutBorrow hv hallow _ ih
   | enterDeadShrBorrow hv hallow _ ih
-  | enterVirtualMutLoan hv hallow _ ih
-  | enterFakeMutLoan hv hallow _ ih =>
+  | enterVirtualMutLoan hv hallow _ ih =>
       intro hk
       rw [hk] at hallow
       rcases hallow with h | ⟨β, h⟩
       · cases h
       · cases h
+  | enterFakeMutLoan hv _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.loan :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .fakeMutLoan hv rfl hread⟩
   | enterSharedLoan hv hk _ ih =>
       intro hmut
       exact (hk hmut).elim
@@ -579,7 +605,8 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
     (∃ ℓ α₀ α τ_p current,
       mid = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, mid = .bot (some x) τ) ∨
-    (∃ left right, mid = .pair left right) := by
+    (∃ left right, mid = .pair left right) ∨
+    (∃ α x, mid = .fakeMutLoan α x) := by
   obtain ⟨rest, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := hreadV.split
   have heq := Read.det hleft.toRead hmid
@@ -592,12 +619,14 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
       | derefBox hv hP hinner => exact Or.inl ⟨_, hv⟩
       | derefMutBorrow hv hP hinner =>
           exact Or.inr (Or.inl ⟨_, _, _, _, _, hv⟩)
+      | fakeMutLoan hv hP hinner =>
+          exact Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv⟩)))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
       | fieldFst hv hP hinner =>
-          exact Or.inr (Or.inr (Or.inr ⟨_, _, hv⟩))
+          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))
       | fieldSnd hv hP hinner =>
-          exact Or.inr (Or.inr (Or.inr ⟨_, _, hv⟩))
+          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))
 
 theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     (hwrite : Write mid S nt r)
@@ -607,15 +636,18 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
       (∃ ℓ α₀ α τ_p current,
         mid = .mutBorrow ℓ α₀ α τ_p current) ∨
       (∃ x τ, mid = .bot (some x) τ) ∨
-      (∃ left right, mid = .pair left right)) :
+      (∃ left right, mid = .pair left right) ∨
+      (∃ α x, mid = .fakeMutLoan α x)) :
     (∃ x, r = .box x) ∨
     (∃ ℓ α₀ α τ_p current,
       r = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, r = .bot (some x) τ) ∨
-    (∃ left right, r = .pair left right) := by
+    (∃ left right, r = .pair left right) ∨
+    (∃ α x, r = .fakeMutLoan α x) := by
   rcases hdesc with ⟨x, rfl⟩ |
       ⟨ℓ, α₀, α, τ_p, current, rfl⟩ |
-      ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩
+      ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩ |
+      ⟨α, x, rfl⟩
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | derefBox hv hP hout hinner => exact Or.inl ⟨_, hout⟩
@@ -633,9 +665,14 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | fieldFst hv hP hout hinner =>
-        exact Or.inr (Or.inr (Or.inr ⟨_, _, hout⟩))
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hout⟩)))
     | fieldSnd hv hP hout hinner =>
-        exact Or.inr (Or.inr (Or.inr ⟨_, _, hout⟩))
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hout⟩)))
+    | _ => simp_all
+  · cases hwrite with
+    | base hP hout => exact (hS hP).elim
+    | fakeMutLoan hv hP hout hinner =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hout⟩)))
     | _ => simp_all
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
@@ -648,7 +685,8 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
       (∀ ℓ α₀ α τ_p current,
         r ≠ .mutBorrow ℓ α₀ α τ_p current) ∧
       (∀ left right, r ≠ .pair left right) ∧
-      (∀ value τ, r ≠ .bot value τ))
+      (∀ value τ, r ≠ .bot value τ) ∧
+      (∀ α value, r ≠ .fakeMutLoan α value))
     (hread : EnvRead
       (Env.consAnon v (Ω.update i w')) π r) :
     ∃ source,
@@ -675,7 +713,7 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
             · exact ⟨⟨i, projs⟩, Or.inl rfl,
                 EnvRead.base hlook hsource⟩
             · obtain ⟨_, hvalue⟩ := read_bot_eq hbottom
-              exact (hnd.2.2.2 _ _ hvalue).elim
+              exact (hnd.2.2.2.1 _ _ hvalue).elim
             · have hprefix : projs <+: Pi := ⟨S, hPi.symm⟩
               have hne : projs ≠ Pi := by
                 rintro rfl
@@ -684,11 +722,13 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
                   (ancestor_descendable hreadV hmid hprefix hne) with
                 ⟨x, hx⟩ |
                 ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
-                ⟨x, τ, hx⟩ | ⟨left, right, hx⟩
+                ⟨x, τ, hx⟩ | ⟨left, right, hx⟩ |
+                ⟨α, value, hx⟩
               · exact (hnd.1 x hx).elim
               · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
-              · exact (hnd.2.2.2 (some x) τ hx).elim
+              · exact (hnd.2.2.2.1 (some x) τ hx).elim
               · exact (hnd.2.2.1 left right hx).elim
+              · exact (hnd.2.2.2.2 α value hx).elim
       · refine ⟨⟨k, projs⟩, Or.inl rfl, ?_⟩
         cases hread with
         | base hlook' hinner =>
@@ -757,7 +797,8 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (∀ ℓ α₀ α τ_p current,
         witness ≠ .mutBorrow ℓ α₀ α τ_p current) ∧
       (∀ value τ, witness ≠ .bot value τ) ∧
-      (∀ left right, witness ≠ .pair left right))
+      (∀ left right, witness ≠ .pair left right) ∧
+      (∀ α value, witness ≠ .fakeMutLoan α value))
     (hread : EnvRead Ω source witness) :
     ∃ target,
       Relocated i Pi source target ∧
@@ -782,11 +823,13 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
                 hreadV hinner hprefix' hne with
               ⟨x, hx⟩ |
               ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
-              ⟨x, τ, hx⟩ | ⟨left, right, hx⟩
+              ⟨x, τ, hx⟩ | ⟨left, right, hx⟩ |
+              ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
-            · exact (hnd.2.2.2 left right hx).elim
+            · exact (hnd.2.2.2.1 left right hx).elim
+            · exact (hnd.2.2.2.2 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2, fun h => hprefix' h.2⟩
@@ -827,7 +870,7 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
   | derefShrBorrow hu hloan hPk hallow _ ih =>
       obtain ⟨ρ_l, hrel_l, hloan'⟩ :=
         reloc_out_simple hlook hreadV hwrite
-          ⟨by simp, by simp, by simp, by simp⟩ hloan
+          ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel_l.append .loan)
       exact ⟨ρ', hrel',
         .derefShrBorrow hu hloan' hPk hallow hpe⟩
@@ -843,9 +886,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
   | enterVirtualMutLoan hu hallow _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterVirtualMutLoan hu hallow hpe⟩
-  | enterFakeMutLoan hu hallow _ ih =>
+  | enterFakeMutLoan hu _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .loan)
-      exact ⟨ρ', hrel', .enterFakeMutLoan hu hallow hpe⟩
+      exact ⟨ρ', hrel', .enterFakeMutLoan hu hpe⟩
   | enterVirtualBottom hu _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', .enterVirtualBottom hu hpe⟩
@@ -899,7 +942,8 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                   hreadV hmid hprefix hne with
                 ⟨x, rfl⟩ |
                 ⟨ℓ₀, α₀₀, α₀', τ_p₀, current₀, rfl⟩ |
-                ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩
+                ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩ |
+                ⟨α_f, value_f, rfl⟩
               · cases hwriteMid with
                 | base _ _ => simp_all
                 | _ => simp_all
@@ -916,6 +960,9 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                     exact ⟨⟨i, projs⟩, current₀, Or.inl rfl,
                       EnvRead.base hlook hmid⟩
                 | base hP hout => exact (hS hP).elim
+                | _ => simp_all
+              · cases hwriteMid with
+                | base _ _ => simp_all
                 | _ => simp_all
               · cases hwriteMid with
                 | base _ _ => simp_all
@@ -1069,7 +1116,7 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           · intro π_l ℓ α_l₀ α_l τ_f τs hloan
             obtain ⟨source_l, hrel_l, hloanSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hloan
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
             obtain ⟨source_b, α_b₀, α_b, τ_p, current,
                 hborrowSource, hdisjoint, hrelated⟩ :=
               hwf.mlToMb hloanSource
@@ -1088,7 +1135,7 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
             obtain ⟨π_l, hrel_l, hloan⟩ :=
               reloc_out_simple hlook hreadV
                 (EnvWrite.base hlook hwrite rfl)
-                ⟨by simp, by simp, by simp, by simp⟩
+                ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
             exact ⟨π_l, α_l₀, α_l, τ_f, τs,
               hloan, reloc_disj hrel_l hrel_b hdisjoint,
@@ -1097,10 +1144,10 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
               hread₀ hread₁
             obtain ⟨source₀, hrel₀, hsource₀⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hread₀
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₀
             obtain ⟨source₁, hrel₁, hsource₁⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hread₁
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₁
             have heq := hwf.mlUnique hsource₀ hsource₁
             subst source₁
             exact (reloc_read_inj hlook hwrite hrel₀ hrel₁
@@ -1118,10 +1165,10 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           · intro π₀ π₁ ℓ α α' value value' hread₀ hread₁
             obtain ⟨source₀, hrel₀, hsource₀⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hread₀
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₀
             obtain ⟨source₁, hrel₁, hsource₁⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hread₁
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hread₁
             have heq := hwf.slUnique hsource₀ hsource₁
             subst source₁
             exact (reloc_read_inj hlook hwrite hrel₀ hrel₁
@@ -1129,14 +1176,14 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
           · intro π_b ℓ P α₀ τ₀ α τ hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
-                ⟨by simp, by simp, by simp, by simp⟩ hborrow
+                ⟨by simp, by simp, by simp, by simp, by simp⟩ hborrow
             obtain ⟨source_l, sourceOut, β, v_l, value,
                 hloanSource, hdisjoint, hle, hpe, hsub⟩ :=
               hwf.sbToSl hborrowSource
             obtain ⟨π_l, hrel_l, hloan⟩ :=
               reloc_out_simple hlook hreadV
                 (EnvWrite.base hlook hwrite rfl)
-                ⟨by simp, by simp, by simp, by simp⟩
+                ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
             obtain ⟨π', hrelOut, hpe'⟩ :=
               hpe.reloc_out hlook hreadV

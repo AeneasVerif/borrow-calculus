@@ -61,7 +61,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hv
       exact ih (hread.append
         (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
-  | enterFakeMutLoan hv _ _ ih =>
+  | enterFakeMutLoan hv _ ih =>
       subst hv
       exact ih (hread.append
         (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
@@ -111,8 +111,8 @@ theorem PlaceEval.then {Ω : Env}
       exact .enterSharedLoan hv hk (ih hnext)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow (ih hnext)
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan hv hallow (ih hnext)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact .enterVirtualBottom hv (ih hnext)
   | fieldFst hv hP _ ih =>
@@ -240,7 +240,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
-  | enterMutableLoan hv hdead hallow hP hPi hinner =>
+  | enterMutableLoan hv hdead hP hPi hinner =>
       cases hshared with
       | refl heq =>
           injection (heq.trans hv) with hβ hτ
@@ -364,7 +364,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -430,7 +430,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -493,7 +493,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -516,15 +516,15 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanDeadRight hsource htarget' hdead hsub => simp_all
-  | enterMutableLoan htarget hdead hallow hP hPi hinner =>
+  | enterMutableLoan htarget hdead hP hPi hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
-        .enterMutableLoan htarget hdead hallow hP hPi hinner
+        .enterMutableLoan htarget hdead hP hPi hinner
       cases hsub with
       | refl heq =>
           subst_vars
           exact ⟨out, _, .enterMutableLoan rfl hdead
-            hallow rfl rfl hinner, .refl rfl⟩
+            rfl rfl hinner, .refl rfl⟩
       | mutLoan hsource htarget' hle hsub =>
           injection (htarget'.symm.trans htarget) with hβ hinnerEq
           subst_vars
@@ -535,7 +535,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget.2 hinner
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hsourceDead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | mutLoanRight hsource htarget' hsub =>
           injection (htarget'.symm.trans htarget) with hα hinnerEq
@@ -551,7 +551,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead'
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -600,7 +600,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -644,7 +644,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -689,7 +689,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
               halSource.2 halTarget haccWhole
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterMutableLoan rfl hdead
-              (Or.inr ⟨δ, rfl⟩) rfl rfl hacc',
+              rfl rfl hacc',
             hrel⟩
       | shrLoanLeft hsource htarget' hsub =>
           subst_vars
@@ -1122,18 +1122,11 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | @enterMutableLoan source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
-          hv hdead hallow hP hPi haccInner =>
+          hv hdead hP hPi haccInner =>
           subst hP
           subst hPi
           injection hv
           subst_vars
-          have hallow' :
-              k' = .immut ∨ ∃ β, k' = .deref β := by
-            cases hcap with
-            | immut hk hk' =>
-                exact Or.inl hk'
-            | deref δ hk hk' =>
-                exact Or.inr ⟨δ, hk'⟩
           have hreadInner :
               EnvRead Ω (ρ ++ [BC.PathElem.loan]) v_inner :=
             hread.append
@@ -1146,7 +1139,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
               (ρ ++ [BC.PathElem.loan])
               hal.2 halσ.2 hreadInner
           exact ⟨v_a, π',
-            .enterFakeMutLoan rfl hallow' hpe,
+            .enterFakeMutLoan rfl hpe,
             hrel, hal_a⟩
       | _ =>
           clear decr
@@ -1161,7 +1154,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           subst hτ
           subst hPi
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
-      | enterMutableLoan hv hdead hallow hP hPi haccInner =>
+      | enterMutableLoan hv hdead hP hPi haccInner =>
           simp at hv
       | _ =>
           clear decr
@@ -1190,7 +1183,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | @enterMutableLoan source targetValue targetInner
           targetLifetime ps P ps' targetPi capa
-          hv hdead hallow hP hPi haccInner =>
+          hv hdead hP hPi haccInner =>
           subst hP
           subst hPi
           injection hv
@@ -1275,11 +1268,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
           (hread.append
             (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
           hacc hinner
-      have hallow : k' = .immut ∨ ∃ δ, k' = .deref δ := by
-        cases hcap with
-        | immut hk hk' => exact Or.inl hk'
-        | deref δ hk hk' => exact Or.inr ⟨δ, hk'⟩
-      exact ⟨v_a, π', .enterFakeMutLoan rfl hallow hpe,
+      exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
   }
 
@@ -1348,8 +1337,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
       exact PlaceEval.enterSharedLoan hv hk (ih hnext)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact PlaceEval.enterVirtualMutLoan hv hallow (ih hnext)
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact PlaceEval.enterFakeMutLoan hv hallow (ih hnext)
+  | enterFakeMutLoan hv _ ih =>
+      exact PlaceEval.enterFakeMutLoan hv (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
   | fieldFst hv hP _ ih =>
@@ -1427,7 +1416,7 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
       exact Place.base hfind hlook
         (hpe.then_empty
           (PlaceEval.enterFakeMutLoan rfl
-            (Or.inl rfl) (PlaceEval.base rfl rfl)))
+            (PlaceEval.base rfl rfl)))
 
 theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
     {v : Value} {π : BC.Path}

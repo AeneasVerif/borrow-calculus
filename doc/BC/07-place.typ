@@ -64,7 +64,6 @@ We can only project fields of constructors (not of a non-expanded ADT).
     $ #nrule(
       name: [PlaceProj-Enter-MutableLoan],
       $Gamma tack.r #ldead($alpha^?$)
-        quad (k = #kimmut or (exists beta, k = #kderef($beta$)))
         quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
       $#jplacetyg($Gamma$, $#tmutl[$alpha^?$][$tau$]$,
         $P$, $k$, $tau'$, $#ploan :: Pi$)$,

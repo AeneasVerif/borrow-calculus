@@ -9,112 +9,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-inductive SharedWriteRead : Value → PathElems → Value → Prop where
-  | base : ∀ {v out : Value} {Pi : PathElems},
-      Pi = [] → out = v → SharedWriteRead v Pi out
-  | derefBox : ∀ {v inner out : Value} {Pi Q : PathElems},
-      v = .box inner → Pi = .deref :: Q →
-      SharedWriteRead inner Q out →
-      SharedWriteRead v Pi out
-  | derefMutBorrow : ∀ {v current out : Value}
-      {Pi Q : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
-      {α : Option Lifetime} {τ_p : BC.Value},
-      v = .mutBorrow ℓ α₀ α τ_p current →
-      Pi = .deref :: Q →
-      SharedWriteRead current Q out →
-      SharedWriteRead v Pi out
-  | shrLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
-      {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan ℓ α inner → Pi = .loan :: Q →
-      SharedWriteRead inner Q out →
-      SharedWriteRead v Pi out
-  | virtualBottom : ∀ {v inner out : Value}
-      {Pi Q : PathElems} {τ : BC.Value},
-      v = .bot (some inner) τ → Pi = .bot :: Q →
-      SharedWriteRead inner Q out →
-      SharedWriteRead v Pi out
-  | fieldFst : ∀ {v left right out : Value}
-      {Pi Q : PathElems},
-      v = .pair left right → Pi = .fst :: Q →
-      SharedWriteRead left Q out →
-      SharedWriteRead v Pi out
-  | fieldSnd : ∀ {v left right out : Value}
-      {Pi Q : PathElems},
-      v = .pair left right → Pi = .snd :: Q →
-      SharedWriteRead right Q out →
-      SharedWriteRead v Pi out
-
-theorem SharedWriteRead.toRead {v out : Value}
-    {Pi : PathElems}
-    (hread : SharedWriteRead v Pi out) :
-    Read v Pi out := by
-  induction hread with
-  | base hPi hout => exact Read.base hPi hout
-  | derefBox hv hPi hinner ih =>
-      exact Read.derefBox hv hPi ih
-  | derefMutBorrow hv hPi hinner ih =>
-      exact Read.derefMutBorrow hv hPi ih
-  | shrLoan hv hPi hinner ih =>
-      exact Read.shrLoan hv hPi ih
-  | virtualBottom hv hPi hinner ih =>
-      exact Read.bot hv hPi ih
-  | fieldFst hv hPi hinner ih =>
-      exact Read.fieldFst hv hPi ih
-  | fieldSnd hv hPi hinner ih =>
-      exact Read.fieldSnd hv hPi ih
-
-theorem SharedWriteRead.split {v₀ v₂ : Value}
-    {P₀ P₁ : PathElems}
-    (hread : SharedWriteRead v₀ (P₀ ++ P₁) v₂) :
-    ∃ v₁,
-      SharedWriteRead v₀ P₀ v₁ ∧
-      SharedWriteRead v₁ P₁ v₂ := by
-  induction P₀ generalizing v₀ with
-  | nil =>
-      exact ⟨v₀, .base rfl rfl, hread⟩
-  | cons e P ih =>
-      cases hread with
-      | base hP hv => simp at hP
-      | derefBox hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .derefBox hv rfl hleft, hright⟩
-      | derefMutBorrow hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .derefMutBorrow hv rfl hleft, hright⟩
-      | shrLoan hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .shrLoan hv rfl hleft, hright⟩
-      | virtualBottom hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .virtualBottom hv rfl hleft, hright⟩
-      | fieldFst hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldFst hv rfl hleft, hright⟩
-      | fieldSnd hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldSnd hv rfl hleft, hright⟩
-
-theorem sharedWriteRead_ancestor_descendable
+theorem writeRead_ancestor_descendable
     {root accessed mid : Value} {Pi Q : PathElems}
-    (haccess : SharedWriteRead root Pi accessed)
+    (haccess : WriteRead root Pi accessed)
     (hmid : Read root Q mid)
     (hprefix : Q <+: Pi)
     (hne : Q ≠ Pi) :
@@ -123,7 +20,8 @@ theorem sharedWriteRead_ancestor_descendable
       mid = .mutBorrow k α₀ α τ_p current) ∨
     (∃ inner τ, mid = .bot (some inner) τ) ∨
     (∃ left right, mid = .pair left right) ∨
-    (∃ k α inner, mid = .shrLoan k α inner) := by
+    (∃ k α inner, mid = .shrLoan k α inner) ∨
+    (∃ α inner, mid = .fakeMutLoan α inner) := by
   obtain ⟨suffix, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := haccess.split
   have heq := Read.det hleft.toRead hmid
@@ -139,7 +37,10 @@ theorem sharedWriteRead_ancestor_descendable
           exact Or.inr (Or.inl ⟨_, _, _, _, _, hv⟩)
       | shrLoan hv hP hinner =>
           exact Or.inr (Or.inr (Or.inr
-            (Or.inr ⟨_, _, _, hv⟩)))
+            (Or.inr (Or.inl ⟨_, _, _, hv⟩))))
+      | fakeMutLoan hv hP hinner =>
+          exact Or.inr (Or.inr (Or.inr
+            (Or.inr (Or.inr ⟨_, _, hv⟩))))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
       | fieldFst hv hP hinner =>
@@ -156,26 +57,26 @@ theorem placeEval_shared_read
     capa = .noShrDeref →
     ∃ Pi : PathElems,
       π' = ⟨π.pos, π.projs ++ Pi⟩ ∧
-      SharedWriteRead v Pi v' := by
+      WriteRead v Pi v' := by
   induction hpe with
   | base hP hv =>
       intro hcapa
       subst hv
-      exact ⟨[], by simp, SharedWriteRead.base rfl rfl⟩
+      exact ⟨[], by simp, WriteRead.base rfl rfl⟩
   | derefBox hv hP hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
       exact ⟨.deref :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.derefBox hv rfl hread⟩
+        WriteRead.derefBox hv rfl hread⟩
   | derefMutBorrow hv hP hallow hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
       exact ⟨.deref :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.derefMutBorrow hv rfl hread⟩
+        WriteRead.derefMutBorrow hv rfl hread⟩
   | derefMutBorrowDerefCapa hv hP hk hle hinner ih =>
       intro hcapa
       subst hcapa
@@ -204,40 +105,41 @@ theorem placeEval_shared_read
       exact ⟨.loan :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.shrLoan hv rfl hread⟩
+        WriteRead.shrLoan hv rfl hread⟩
   | enterVirtualMutLoan hv hallow hinner ih =>
       intro hcapa
       subst hcapa
       rcases hallow with hallow | ⟨β, hallow⟩
       · cases hallow
       · cases hallow
-  | enterFakeMutLoan hv hallow hinner ih =>
+  | enterFakeMutLoan hv hinner ih =>
       intro hcapa
-      subst hcapa
-      rcases hallow with hallow | ⟨β, hallow⟩
-      · cases hallow
-      · cases hallow
+      obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+      exact ⟨.loan :: Pi, by
+        rw [hpath]
+        simp [List.append_assoc],
+        WriteRead.fakeMutLoan hv rfl hread⟩
   | enterVirtualBottom hv hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
       exact ⟨.bot :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.virtualBottom hv rfl hread⟩
+        WriteRead.virtualBottom hv rfl hread⟩
   | fieldFst hv hP hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
       exact ⟨.fst :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.fieldFst hv rfl hread⟩
+        WriteRead.fieldFst hv rfl hread⟩
   | fieldSnd hv hP hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
       exact ⟨.snd :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        SharedWriteRead.fieldSnd hv rfl hread⟩
+        WriteRead.fieldSnd hv rfl hread⟩
 
 theorem writeExists_of_place_shared
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -323,12 +225,26 @@ theorem placeEval_toBC_noShrDeref
       rcases hallow with hallow | ⟨β, hallow, hle⟩
       · cases hallow
       · cases hallow
-  | enterMutableLoan hv hdead hallow hP hPi hinner ih =>
-      intro hcapa
+  | enterMutableLoan hv hdead hP hPi hinner ih =>
+      intro hcapa v pre hwf hal hto
       subst hcapa
-      rcases hallow with hallow | ⟨β, hallow⟩
-      · cases hallow
-      · cases hallow
+      subst hv
+      subst hP
+      subst hPi
+      rcases toBC_mutLoan_inv hto with
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨v_inner, rfl, htoInner⟩
+      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · obtain ⟨out, hpe, htoOut⟩ :=
+          ih rfl v_inner (pre ++ [PathElem.loan])
+            hwf hal.2 htoInner
+        exact ⟨out, by
+          simpa [List.append_assoc] using
+            PlaceEval.enterFakeMutLoan
+              (Ω := Ω) (π := pre) rfl hpe,
+          htoOut⟩
   | enterSharedLoan hv hk hP hPi hinner ih =>
       intro hcapa v pre hwf hal hto
       subst hv
@@ -447,7 +363,7 @@ theorem envWrite_toBC_noShrDeref
       obtain ⟨i, root, hfind, hlook, htoEq⟩ :=
         Ω.toBC_resolve hfind_r hlook_r
       cases hpl with
-      | base hfind_l hlook_l hpe =>
+      | @base i_l source hfind_l hlook_l hpe =>
           obtain ⟨Pi_l, hpath_l, hread_l⟩ :=
             placeEval_shared_read hpe rfl
           simp only [Path.mk.injEq,
@@ -458,6 +374,9 @@ theorem envWrite_toBC_noShrDeref
           have hi : i = i_l :=
             Option.some.inj (hfind.symm.trans hfind_l)
           subst i
+          have hsource : source = root :=
+            Option.some.inj (hlook_l.symm.trans hlook)
+          subst source
           cases hwrite with
           | @base old_l out_l hlook_wl hwrite_l hΩl =>
               have hold_l : root = old_l :=
@@ -479,7 +398,7 @@ theorem envWrite_toBC_noShrDeref
                   have htoOut :=
                     write_toBC_along_access haccInner
                       (Or.inr rfl) htoOld htoNew
-                      hwrite_l hwrite_r
+                      hread_l hwrite_l hwrite_r
                   obtain ⟨b_l, hget_l, hbval⟩ :=
                     Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ :=
@@ -512,11 +431,11 @@ theorem envWrite_toBC_noShrDeref
                   simp only [hget_l, hget_r']
                   exact congrArg BC.Env.mk hupdate
 
-theorem SharedWriteRead.write_freshSharedLoan_subtype
+theorem WriteRead.write_freshSharedLoan_subtype
     {Γ : LftCtx} {root accessed out v_l : Value}
     {Pi : PathElems} {Λ : Finset LoanId}
     {ℓ : LoanId} {α : Lifetime}
-    (hread : SharedWriteRead root Pi accessed)
+    (hread : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
     (hsub : Subtype Γ Λ accessed v_l)
@@ -591,8 +510,18 @@ theorem SharedWriteRead.write_freshSharedLoan_subtype
       | base _ hv => simp_all
       | _ => simp_all
   | fakeMutLoan hroot hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
       cases hread with
-      | base _ hv => simp_all
+      | fakeMutLoan hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with _ hrest
+          subst hrest
+          exact Subtype.fakeMutLoan rfl rfl
+            (BC.LftLe.refl rfl)
+            (ih hreadInner hsub hvalid hfresh
+              hfreshValue (by simpa using hnoBot) rfl)
       | _ => simp_all
   | bot hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
@@ -714,7 +643,7 @@ theorem Write.mutBorrowLinked_freshSharedLoan
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
-    (haccess : SharedWriteRead root Pi accessed)
+    (haccess : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
     (hsource : root.MutBorrowLinked Γ Ω)
@@ -746,7 +675,7 @@ theorem Write.sharedBorrowLinked_freshSharedLoan
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
-    (haccess : SharedWriteRead root Pi accessed)
+    (haccess : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
     (hsource : root.SharedBorrowLinked Γ Ω)

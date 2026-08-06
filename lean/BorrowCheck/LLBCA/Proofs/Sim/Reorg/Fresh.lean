@@ -755,8 +755,8 @@ theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
       exact .enterSharedLoan hv hne (ih hk)
   | enterVirtualMutLoan hv hallow _ ih =>
       exact .enterVirtualMutLoan hv hallow (ih hk)
-  | enterFakeMutLoan hv hallow _ ih =>
-      exact .enterFakeMutLoan hv hallow (ih hk)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hk)
   | enterVirtualBottom hv _ ih =>
       exact .enterVirtualBottom hv (ih hk)
   | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hk)
@@ -799,7 +799,7 @@ theorem PlaceEval.allValidLifetimes
   | enterVirtualMutLoan heq _ _ ih =>
       subst heq
       exact ih hv.2.2.1
-  | enterFakeMutLoan heq _ _ ih =>
+  | enterFakeMutLoan heq _ ih =>
       subst heq
       exact ih hv.2
   | enterVirtualBottom heq _ ih =>

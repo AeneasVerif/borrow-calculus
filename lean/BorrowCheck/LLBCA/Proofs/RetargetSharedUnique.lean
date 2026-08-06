@@ -100,10 +100,10 @@ theorem PlaceEval.rebase
       obtain ⟨ρ', hinner⟩ :=
         ih (ρ ++ [BC.PathElem.loan])
       exact ⟨ρ', .enterVirtualMutLoan hv hallow hinner⟩
-  | enterFakeMutLoan hv hallow _ ih =>
+  | enterFakeMutLoan hv _ ih =>
       obtain ⟨ρ', hinner⟩ :=
         ih (ρ ++ [BC.PathElem.loan])
-      exact ⟨ρ', .enterFakeMutLoan hv hallow hinner⟩
+      exact ⟨ρ', .enterFakeMutLoan hv hinner⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hinner⟩ :=
         ih (ρ ++ [BC.PathElem.bot])
@@ -163,7 +163,7 @@ theorem PlaceEval.outputEnvRead
       subst hv
       exact ih (hread.append
         (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
-  | enterFakeMutLoan hv hallow _ ih =>
+  | enterFakeMutLoan hv _ ih =>
       subst hv
       exact ih (hread.append
         (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
@@ -1459,7 +1459,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1491,7 +1491,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1521,7 +1521,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1553,7 +1553,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadMutBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1579,7 +1579,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1612,7 +1612,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadMutBorrow hv _ _ => simp at hv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1629,13 +1629,13 @@ theorem Subtype.placeEvalTargets_sameEnv
         subst hout
         exact ⟨_, pre', .base rfl rfl,
           .step (.fakeMutLoan rfl rfl hle hinner)⟩
-    | enterFakeMutLoan hv hallow hinnerPe =>
+    | enterFakeMutLoan hv hinnerPe =>
         injection hv with hα hinner
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
           ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.loan])
         exact ⟨out', π',
-          .enterFakeMutLoan rfl hallow hpe', hsteps⟩
+          .enterFakeMutLoan rfl hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -1715,7 +1715,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadMutBorrow hv _ _ => simp at hv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1730,7 +1730,7 @@ theorem Subtype.placeEvalTargets_sameEnv
         subst hout
         exact ⟨_, pre', .base rfl rfl,
           .step (.fakeMutLoanDeadLeft rfl hdead hinner)⟩
-    | enterFakeMutLoan hv hallow hinnerPe =>
+    | enterFakeMutLoan hv hinnerPe =>
         injection hv with hα hinner
         subst_vars
         exact ih.eval hinnerPe hcap pre'
@@ -1772,7 +1772,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadMutBorrow hv _ _ => simp at hv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1799,7 +1799,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadMutBorrow hv _ _ => simp at hv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1829,7 +1829,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1866,7 +1866,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
   case bot =>
     intro Λ source target inner inner' τ
@@ -1901,7 +1901,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
@@ -1935,7 +1935,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     | enterDeadShrBorrow hv _ _ => simp at hv
     | enterSharedLoan hv _ _ => simp at hv
     | enterVirtualMutLoan hv _ _ => simp at hv
-    | enterFakeMutLoan hv _ _ => simp at hv
+    | enterFakeMutLoan hv _ => simp at hv
     | fieldFst hv _ _ => simp at hv
     | fieldSnd hv _ _ => simp at hv
   case mutBorrowDeadRight =>
@@ -1979,7 +1979,7 @@ theorem Subtype.placeEvalTargets_sameEnv
     obtain ⟨out', π', hpe', hsteps⟩ :=
       ih.eval hpe hcap (pre' ++ [BC.PathElem.loan])
     exact ⟨out', π',
-      .enterFakeMutLoan rfl hcap hpe', hsteps⟩
+      .enterFakeMutLoan rfl hpe', hsteps⟩
   case shrLoanRight =>
     intro Λ source target inner inner' ℓ α
       hsource htarget hfresh hfreshSource hinner ih

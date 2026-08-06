@@ -4,16 +4,102 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (PathElems)
 
+private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.box v) (.deref :: Pi) out) :
+    WriteRead v Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
+private theorem WriteRead.derefMutBorrow_inv
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p : BC.Value} {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.mutBorrow ℓ α₀ α τ_p v) (.deref :: Pi) out) :
+    WriteRead v Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
+private theorem WriteRead.shrLoan_inv
+    {ℓ : LoanId} {α : Option Lifetime}
+    {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.shrLoan ℓ α v) (.loan :: Pi) out) :
+    WriteRead v Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
+private theorem WriteRead.fakeMutLoan_inv
+    {α : Option Lifetime} {v out : Value} {Pi : PathElems}
+    (h : WriteRead (.fakeMutLoan α v) (.loan :: Pi) out) :
+    WriteRead v Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
+private theorem WriteRead.fieldFst_inv
+    {v₁ v₂ out : Value} {Pi : PathElems}
+    (h : WriteRead (.pair v₁ v₂) (.fst :: Pi) out) :
+    WriteRead v₁ Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
+private theorem WriteRead.fieldSnd_inv
+    {v₁ v₂ out : Value} {Pi : PathElems}
+    (h : WriteRead (.pair v₁ v₂) (.snd :: Pi) out) :
+    WriteRead v₂ Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldFst hv hPi hinner => simp_all
+  | fieldSnd hv hPi hinner => simp_all
+
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
-    {P : BC.Projs} {Pi : PathElems} {k : BC.Capa}
+    {P : BC.Projs} {Pi : PathElems} {k : BC.Capa} {read_l : Value}
     (hacc : BC.Access Γ old_r P k nt Pi)
     (hk : k = .mut ∨ k = .noShrDeref)
     (hto_old : ToBC old_l old_r) (hto_new : ToBC nv new_r)
+    (hread : WriteRead old_l Pi read_l)
     (hwl : Write old_l Pi nv new_l)
     (hwr : BC.Write old_r Pi new_r new_r') :
     ToBC new_l new_r' := by
-  induction hacc generalizing old_l new_l new_r' with
+  induction hacc generalizing old_l new_l new_r' read_l with
   | base hP hnt hPi =>
       subst hP
       subst hnt
@@ -62,7 +148,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
               subst hPiR
               subst hout
               exact ToBC.box rfl
-                (ih hk hto_inner hwl' hwr') rfl
+                (ih hk hto_inner hread.derefBox_inv hwl' hwr') rfl
           | base hp _ => simp at hp
           | derefMutBorrow h _ _ _ => simp at h
           | derefShrBorrow h _ _ _ => simp at h
@@ -80,16 +166,53 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | shrLoan h _ _ _ => simp at h
       | fieldFst h _ _ _ => simp at h
       | fieldSnd h _ _ _ => simp at h
-  | enterMutableLoan hv hdead hallow hP hPi hinner ih =>
-      rcases hk with hk | hk
-      · subst hk
-        rcases hallow with hallow | ⟨β, hallow⟩
-        · cases hallow
-        · cases hallow
-      · subst hk
-        rcases hallow with hallow | ⟨β, hallow⟩
-        · cases hallow
-        · cases hallow
+  | enterMutableLoan hv hdead hP hPi hinner ih =>
+      subst hv
+      subst hP
+      subst hPi
+      rcases toBC_mutLoan_inv hto_old with
+        ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨v_inner, rfl, hto_inner⟩
+      · cases hread with
+        | base hPi hout => simp_all
+        | derefBox hv hPi hinner => simp_all
+        | derefMutBorrow hv hPi hinner => simp_all
+        | shrLoan hv hPi hinner => simp_all
+        | fakeMutLoan hv hPi hinner => simp_all
+        | virtualBottom hv hPi hinner => simp_all
+        | fieldFst hv hPi hinner => simp_all
+        | fieldSnd hv hPi hinner => simp_all
+      · cases hread with
+        | base hPi hout => simp_all
+        | derefBox hv hPi hinner => simp_all
+        | derefMutBorrow hv hPi hinner => simp_all
+        | shrLoan hv hPi hinner => simp_all
+        | fakeMutLoan hv hPi hinner => simp_all
+        | virtualBottom hv hPi hinner => simp_all
+        | fieldFst hv hPi hinner => simp_all
+        | fieldSnd hv hPi hinner => simp_all
+      · cases hwl with
+        | fakeMutLoan hvl hpL hout hwl' =>
+            injection hvl with hα hv
+            subst hα
+            subst hv
+            injection hpL with _ hPi
+            subst hPi
+            subst hout
+            cases hwr with
+            | mutLoan hvr hpR hout hwr' =>
+                injection hvr with hα hτ
+                subst hα
+                subst hτ
+                injection hpR with _ hPiR
+                subst hPiR
+                subst hout
+                exact ToBC.fakeMutLoan rfl
+                  (ih hk hto_inner
+                    hread.fakeMutLoan_inv hwl' hwr') rfl
+            | _ => simp_all
+        | _ => simp_all
   | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv
       subst hP
@@ -117,7 +240,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 subst hPiR
                 subst hout
                 exact ToBC.mutBorrow rfl
-                  (ih hk hto_cur hwl' hwr') rfl
+                  (ih hk hto_cur
+                    hread.derefMutBorrow_inv hwl' hwr') rfl
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefShrBorrow h _ _ _ => simp at h
@@ -183,7 +307,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 subst hPiR
                 subst hout
                 exact ToBC.shrLoan rfl
-                  (ih (Or.inr hk) hto_inner hwl' hwr') rfl
+                  (ih (Or.inr hk) hto_inner
+                    hread.shrLoan_inv hwl' hwr') rfl
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefMutBorrow h _ _ _ => simp at h
@@ -223,7 +348,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
               subst hPiR
               subst hout
               exact ToBC.pair rfl rfl
-                (ih hk hto₁ hwl' hwr') hto₂
+                (ih hk hto₁
+                  hread.fieldFst_inv hwl' hwr') hto₂
           | base hp _ => simp at hp
           | derefBox h _ _ _ => simp at h
           | derefMutBorrow h _ _ _ => simp at h
@@ -263,7 +389,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
               subst hPiR
               subst hout
               exact ToBC.pair rfl rfl hto₁
-                (ih hk hto₂ hwl' hwr')
+                (ih hk hto₂
+                  hread.fieldSnd_inv hwl' hwr')
           | base hp _ => simp at hp
           | derefBox h _ _ _ => simp at h
           | derefMutBorrow h _ _ _ => simp at h
@@ -300,9 +427,9 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
       obtain ⟨i, w, hfind, hlook, hto_eq⟩ :=
         Ω.toBC_resolve hfind_r hlook_r
       cases hpl with
-      | base hfind_l hlook_l hpe =>
+      | @base i_l source hfind_l hlook_l hpe =>
           obtain ⟨Pi_l, hpath_l, hread_l⟩ :=
-            placeEval_mut_read hpe rfl
+            placeEval_writeRead hpe (Or.inl rfl)
           simp only [BC.Path.mk.injEq, List.nil_append] at hpath_l
           obtain ⟨hil, hPi_l⟩ := hpath_l
           subst hil
@@ -310,6 +437,9 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
           have hi : i = i_l :=
             Option.some.inj (hfind.symm.trans hfind_l)
           subst i
+          have hsource : source = w :=
+            Option.some.inj (hlook_l.symm.trans hlook)
+          subst source
           cases hwl with
           | @base old_l out_l hlook_wl hwrite_l hΩl =>
               have hold_l : w = old_l :=
@@ -328,7 +458,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                     exact ht
                   have hto_out :=
                     write_toBC_along_access hacc_inner (Or.inl rfl)
-                      hto_old hto_new hwrite_l hwrite_r
+                      hto_old hto_new hread_l hwrite_l hwrite_r
                   obtain ⟨b_l, hget_l, hbval⟩ :=
                     Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ :=
@@ -358,4 +488,3 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   exact congrArg BC.Env.mk hupd
 
 end BorrowCheck.LLBCA
-

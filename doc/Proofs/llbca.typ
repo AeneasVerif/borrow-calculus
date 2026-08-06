@@ -433,7 +433,6 @@ variable from $Omega$.
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-FakeMutableLoan],
-      $k = #kimmut or (exists beta, k = #kderef($beta$))$,
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
         $v$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,

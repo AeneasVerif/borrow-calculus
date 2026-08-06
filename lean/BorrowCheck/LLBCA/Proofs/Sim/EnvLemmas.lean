@@ -87,8 +87,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Pat
   | enterVirtualMutLoan hv hk _ ih =>
       apply PlaceEval.enterVirtualMutLoan hv hk
       simpa [happend] using ih
-  | enterFakeMutLoan hv hk _ ih =>
-      apply PlaceEval.enterFakeMutLoan hv hk
+  | enterFakeMutLoan hv _ ih =>
+      apply PlaceEval.enterFakeMutLoan hv
       simpa [happend] using ih
   | enterVirtualBottom hv _ ih =>
       apply PlaceEval.enterVirtualBottom hv
