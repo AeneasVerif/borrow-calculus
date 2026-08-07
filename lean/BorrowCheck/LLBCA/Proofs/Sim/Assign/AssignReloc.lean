@@ -451,6 +451,9 @@ theorem Value.assignmentSafe_of_forgettable
   | mutBorrow hv _ _ _ =>
       subst hv
       exact .mutBorrow
+  | mutBorrowEndable hv _ _ =>
+      subst hv
+      exact .mutBorrow
   | deadMutBorrow hv _ =>
       rename_i β τ_p τ_c v_inner
       subst hv

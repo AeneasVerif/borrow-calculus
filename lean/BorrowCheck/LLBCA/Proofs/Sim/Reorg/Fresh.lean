@@ -403,6 +403,13 @@ private theorem BC.addLiveBoth : ∀ n,
             exact .mutBorrow rfl
               hsub'
               (ih.2 hfresh hτ.2 hinner (by simp_all; omega))
+        | mutBorrowEndable heq hsub =>
+            subst_vars
+            simp only [BC.Value.lifetimes, Finset.mem_union,
+              not_or] at hτ
+            exact .mutBorrowEndable rfl
+              (ih.1 hfresh hτ.2 hτ.1.2 hsub
+                (by simp_all; omega))
         | shrBorrow heq => exact .shrBorrow heq
         | mutLoan heq hinner hallow =>
             subst_vars
@@ -876,6 +883,16 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
     rw [← BC.LftCtx.addLive_kill
       (BC.LftLiveOpt.ne_fresh hfresh hal.2.1)] at hsub'
     exact .mutBorrow rfl hto hsub' (ih hal.2.2.2)
+  case mutBorrowEndable =>
+    intro track inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub hal
+    subst hv
+    have hτ_c : BC.Value.AllLive Γ τ_c :=
+      toBC_allLive hal.2.2.2 hto
+    have hsub' := BC.Subtype.addLive hfresh
+      (BC.Value.AllLive.not_mem_lifetimes hfresh hτ_c)
+      (BC.Value.AllLive.not_mem_lifetimes
+        hfresh hal.2.2.1) hsub
+    exact .mutBorrowEndable rfl hto hsub'
   case deadMutBorrow =>
     intro track inside v β τ_p τ_c v_inner hv hforget hal
     subst hv

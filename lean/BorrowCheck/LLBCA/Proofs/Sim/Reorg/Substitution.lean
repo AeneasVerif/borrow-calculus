@@ -465,6 +465,10 @@ private theorem BC.substLifetimesBoth
             exact .mutBorrow rfl
               hsub'
               (ih.2 hinner (by simp_all; omega))
+        | mutBorrowEndable hτ hsub =>
+            subst hτ
+            exact .mutBorrowEndable rfl
+              (ih.1 hsub (by simp_all; omega))
         | shrBorrow hτ =>
             exact .shrBorrow (congrArg _ hτ)
         | mutLoan hτ hinner hallow =>
@@ -577,6 +581,11 @@ theorem Forgettable.substLifetimes
     rw [BC.LftCtx.substLifetimes_kill σ hinjective] at hsub'
     exact .mutBorrow (congrArg _ hv)
       (hto.substLifetimes σ) hsub' ih
+  case mutBorrowEndable =>
+    intro α inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
+    exact .mutBorrowEndable (congrArg _ hv)
+      (hto.substLifetimes σ)
+      (BC.Subtype.substLifetimes σ hinjective hsub)
   case deadMutBorrow =>
     intro α inside v β τ_p τ_c v_inner hv hforget
     subst hv

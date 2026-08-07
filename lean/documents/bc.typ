@@ -328,6 +328,11 @@
       $#jforgetbc($Gamma$, $alpha^?$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
     ) $,
     $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $#jsubtype($Gamma$, $tau_(c)$, $tau_(p)$)$,
+      $#jforgetbc($Gamma$, $alpha^?$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
       $#jforgetbc($Gamma$, $alpha^?$, $"inside"$, $#tshrb($beta^?$, $tau$)$)$,
@@ -1520,6 +1525,11 @@
     $ #nrule(
       name: [Forgettable-MutableBorrow],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jtobc($v_(c)$, $tau_(c)$) quad #jsubtype($#lkill($Gamma$, $beta^?$)$, $tau_(c)$, $tau_(p)$)$, $#jforgetv($Gamma$, $beta^?$, $#lltrue$, $v_(c)$)$),
+      $#jforgetv($Gamma$, $alpha^?$, $"inside"$, $#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p)$, $v_(c)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $#jtobc($v_(c)$, $tau_(c)$) quad #jsubtype($Gamma$, $tau_(c)$, $tau_(p)$)$,
       $#jforgetv($Gamma$, $alpha^?$, $"inside"$, $#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p)$, $v_(c)$)$)$,
     ) $,
     $ #nrule(

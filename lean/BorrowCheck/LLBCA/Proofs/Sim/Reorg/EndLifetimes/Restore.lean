@@ -219,7 +219,10 @@ theorem Env.ReorgInvariant.restore_mutBorrow
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p v_c))
-    (htyped : HasType (Γ.killSet Alpha) v_c τ_p)
+    (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+      HasType (Γ.killSet Alpha) v_c τ_f)
     (hhard : v_c.NoHardPending Alpha)
     (hmlive : v_c.MutLoansLive (Γ.killSet Alpha)) :
     ∃ π_l α_l τ_f τs,
@@ -230,11 +233,11 @@ theorem Env.ReorgInvariant.restore_mutBorrow
       hloan, hdisj, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
-  obtain ⟨τ_c, hto_c, hcurrent⟩ := htyped
+  obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan
   have hseq :
       subtypeSequence (Γ.killSet Alpha)
         τ_c (τ_f :: τs) :=
-    ⟨BC.Subtype.trans hcurrent hrel.2,
+    ⟨hcurrent,
       (hinv.2.2.2.2.2.1.wellFormed_read hloan).2⟩
   have hvalueWf :=
     (hinv.2.2.2.2.2.1.wellFormed_read hborrow).2.2

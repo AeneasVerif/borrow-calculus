@@ -295,7 +295,10 @@ theorem Env.ReorgInvariant.end_mutBorrow
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p v))
     (hα₀ : α₀ ∈ Alpha)
-    (htyped : HasType (Γ.killSet Alpha) v τ_p)
+    (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+      HasType (Γ.killSet Alpha) v τ_f)
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∃ π_l,
@@ -307,7 +310,7 @@ theorem Env.ReorgInvariant.end_mutBorrow
   obtain ⟨π_l, α_l, τ_f, τs, hloan, hdisj,
       v_r, hsequence, hto_r, hwf_r, hml_r,
       hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
-    hinv.restore_mutBorrow hborrow htyped hhard hmlive
+    hinv.restore_mutBorrow hborrow hfuture hhard hmlive
   have hendable_r : ∀ hidden,
       (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
         Γ Alpha hidden →

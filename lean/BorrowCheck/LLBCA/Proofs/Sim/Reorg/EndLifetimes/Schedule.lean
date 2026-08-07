@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 
@@ -410,7 +411,833 @@ noncomputable def Env.hardMutBorrowSetFor
         simp [Value.loanSet, Value.loans]),
       ⟨π, α₀, α, τ_p, v, hread, hα₀⟩⟩
 
-private theorem Env.ReorgInvariant.pending_mutBorrow_hasType
+private def BCValueEndableSource
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (τ : BC.Value) : Prop :=
+  (∃ τ',
+    BC.Subtype (Γ.killSet Alpha) τ τ' ∧
+    τ'.AllEndable Γ Alpha ∧
+    τ'.AllLive Γ) ∨
+  ∃ track inside,
+    BC.Forgettable (Γ.killSet Alpha) track inside τ
+
+private theorem BCValueEndableSource_of_forgettable
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {track : Option Lifetime} {inside : Bool} {τ : BC.Value}
+    (h : BC.Forgettable (Γ.killSet Alpha) track inside τ) :
+    BCValueEndableSource Γ Alpha τ :=
+  Or.inr ⟨track, inside, h⟩
+
+private theorem BCValueEndableSource_mono
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {τ₀ τ₁ : BC.Value}
+    (hsub : BC.Subtype (Γ.killSet Alpha) τ₀ τ₁)
+    (hsource : BCValueEndableSource Γ Alpha τ₁) :
+    BCValueEndableSource Γ Alpha τ₀ := by
+  rcases hsource with
+    ⟨τ₂, h₁₂, hend, hlive⟩ |
+    ⟨track, inside, hforget⟩
+  · exact Or.inl
+      ⟨τ₂, BC.Subtype.trans hsub h₁₂, hend, hlive⟩
+  · exact Or.inr
+      ⟨track, inside, hsub.forgettable_left hforget⟩
+
+private def BCValueChildSources
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime) :
+    BC.Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ =>
+      BCValueEndableSource Γ Alpha τ₀ ∧
+      BCValueEndableSource Γ Alpha τ₁
+  | .mutBorrow _ τ_p τ_c =>
+      BCValueEndableSource Γ Alpha τ_c ∨
+      BC.Subtype (Γ.killSet Alpha) τ_c τ_p
+  | .shrBorrow _ _ => True
+  | .mutLoan _ τ =>
+      BCValueEndableSource Γ Alpha τ
+  | .shrLoan _ τ =>
+      BCValueEndableSource Γ Alpha τ
+  | .box τ =>
+      BCValueEndableSource Γ Alpha τ
+  | .bot _ => True
+
+private theorem BCValueChildSources_of_forgettable
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {track : Option Lifetime} {inside : Bool} {τ : BC.Value}
+    (hforget :
+      BC.Forgettable (Γ.killSet Alpha) track inside τ) :
+    BCValueChildSources Γ Alpha τ := by
+  cases hforget with
+  | box htarget hinner =>
+      subst_vars
+      exact BCValueEndableSource_of_forgettable hinner
+  | pair htarget hleft hright =>
+      subst_vars
+      exact ⟨BCValueEndableSource_of_forgettable hleft,
+        BCValueEndableSource_of_forgettable hright⟩
+  | lit htarget =>
+      subst_vars
+      trivial
+  | mutBorrow htarget hsub hinner =>
+      subst_vars
+      exact Or.inl
+        (BCValueEndableSource_of_forgettable hinner)
+  | mutBorrowEndable htarget hsub =>
+      subst_vars
+      exact Or.inr hsub
+  | shrBorrow htarget =>
+      subst_vars
+      trivial
+  | mutLoan htarget hinner hallow =>
+      subst_vars
+      exact BCValueEndableSource_of_forgettable hinner
+  | shrLoan htarget hinner hallow =>
+      subst_vars
+      exact BCValueEndableSource_of_forgettable hinner
+  | bot htarget =>
+      subst_vars
+      trivial
+
+private theorem BCValueEndableSource_childSources
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
+    (hsource : BCValueEndableSource Γ Alpha τ) :
+    BCValueChildSources Γ Alpha τ := by
+  let Δ := Γ.killSet Alpha
+  rcases hsource with
+    ⟨target, hsub, hend, hlive⟩ |
+    ⟨track, inside, hforget⟩
+  · have key :
+        ∀ {source target : BC.Value},
+          BC.Subtype Δ source target →
+          target.AllEndable Γ Alpha →
+          target.AllLive Γ →
+          BCValueChildSources Γ Alpha source := by
+      intro source target hsub
+      apply BC.Subtype.rec (t := hsub)
+        (motive_1 := fun ctx source target _ =>
+          ctx = Δ →
+          target.AllEndable Γ Alpha →
+          target.AllLive Γ →
+          BCValueChildSources Γ Alpha source)
+        (motive_2 := fun _ _ _ _ _ => True)
+      case refl =>
+          intro Γ₀ source target heq hctx hend hlive
+          subst Γ₀
+          subst target
+          cases source with
+          | lit =>
+              trivial
+          | pair τ₀ τ₁ =>
+              exact ⟨Or.inl ⟨τ₀, .refl rfl,
+                    hend.1, hlive.1⟩,
+                Or.inl ⟨τ₁, .refl rfl,
+                    hend.2, hlive.2⟩⟩
+          | mutBorrow α τ_p τ_c =>
+              simp only [BC.Value.AllEndable] at hend
+              by_cases hpending :
+                  α = none ∨ BC.LftMem α Alpha
+              · exact Or.inr (by
+                  simpa [hpending] using hend)
+              · exact Or.inl (Or.inl
+                  ⟨τ_c, .refl rfl,
+                    by simpa [hpending] using hend,
+                    hlive.2.2⟩)
+          | shrBorrow =>
+              trivial
+          | mutLoan α τ =>
+              exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
+          | shrLoan α τ =>
+              exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
+          | box τ =>
+              exact Or.inl ⟨τ, .refl rfl, hend, hlive⟩
+          | bot =>
+              trivial
+      case mutBorrow =>
+          intro Γ₀ source target α β τ_p τ'_p τ_c τ'_c
+            hsource htarget hle hpromise hcurrent
+            ihPromise ihCurrent hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          simp only [BC.Value.AllEndable] at hend
+          by_cases hpending :
+              β = none ∨ BC.LftMem β Alpha
+          · have htargetCurrent :
+                BC.Subtype Δ τ'_c τ'_p := by
+                simpa [hpending] using hend
+            exact Or.inr
+              (BC.Subtype.trans hcurrent
+                (BC.Subtype.trans htargetCurrent hpromise))
+          · exact Or.inl (Or.inl
+              ⟨τ'_c, hcurrent,
+                by simpa [hpending] using hend,
+                hlive.2.2⟩)
+      case shrBorrow =>
+          intros
+          subst_vars
+          trivial
+      case mutLoan =>
+          intro Γ₀ source target α β τ τ'
+            hsource htarget hle hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
+      case shrLoan =>
+          intro Γ₀ source target α β τ τ'
+            hsource htarget hle hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
+      case box =>
+          intro Γ₀ source target τ τ'
+            hsource htarget hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact Or.inl ⟨τ', hinner, hend, hlive⟩
+      case pair =>
+          intro Γ₀ source target τ₀ τ₁ τ'₀ τ'₁
+            hsource htarget hleft hright ihLeft ihRight
+            hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact ⟨Or.inl ⟨τ'₀, hleft, hend.1, hlive.1⟩,
+            Or.inl ⟨τ'₁, hright, hend.2, hlive.2⟩⟩
+      case bot =>
+          intro Γ₀ source target τ τ_b hsource htarget
+            hforget hcompat ihForget hctx hend hlive
+          subst Γ₀
+          subst source
+          exact BCValueChildSources_of_forgettable hforget
+      case mutBorrowDeadRight =>
+          intro Γ₀ source target α τ_p τ_c htarget hdead
+            hforget hcompatPromise hcompat ihForget
+            hctx hend hlive
+          subst Γ₀
+          exact BCValueChildSources_of_forgettable hforget
+      case shrBorrowDeadRight =>
+          intro Γ₀ source target α τ htarget hdead
+            hforget hcompat ihForget hctx hend hlive
+          subst Γ₀
+          exact BCValueChildSources_of_forgettable hforget
+      case mutLoanDeadLeft =>
+          intro Γ₀ source target α τ τ'
+            hsource htarget hdead hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          exact Or.inl ⟨τ', hinner, by simpa [htarget] using hend,
+            by simpa [htarget] using hlive⟩
+      case shrLoanDeadLeft =>
+          intro Γ₀ source target α τ τ'
+            hsource htarget hdead hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          exact Or.inl ⟨τ', hinner, by simpa [htarget] using hend,
+            by simpa [htarget] using hlive⟩
+      case mutLoanRight =>
+          intro Γ₀ source target α τ τ'
+            hsource htarget hinner hforget ihInner ihForget
+            hctx hend hlive
+          subst Γ₀
+          subst source
+          exact BCValueChildSources_of_forgettable hforget
+      case mutLoanSame =>
+          intro Γ₀ source target α τ τ'
+            hsource htarget hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact ih rfl hend hlive.2
+      case shrLoanRight =>
+          intro Γ₀ source target α τ τ'
+            hsource htarget hinner ih hctx hend hlive
+          subst Γ₀
+          subst source
+          subst target
+          exact ih rfl hend hlive.2
+      case box => intros; trivial
+      case pair => intros; trivial
+      case lit => intros; trivial
+      case mutBorrow => intros; trivial
+      case mutBorrowEndable => intros; trivial
+      case shrBorrow => intros; trivial
+      case mutLoan => intros; trivial
+      case shrLoan => intros; trivial
+      case bot => intros; trivial
+      case a => rfl
+    exact key hsub hend hlive
+  · exact BCValueChildSources_of_forgettable hforget
+
+private theorem BCValueEndableSource_mutBorrow_current
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hsource :
+      BCValueEndableSource Γ Alpha
+        (.mutBorrow α τ_p τ_c)) :
+    BCValueEndableSource Γ Alpha τ_c ∨
+      BC.Subtype (Γ.killSet Alpha) τ_c τ_p := by
+  exact BCValueEndableSource_childSources hsource
+
+private theorem BCValueEndableSource_pending_mutBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hΓ : LftCtxWellFormed Γ)
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hpending : α = none ∨ BC.LftMem α Alpha)
+    (hsource :
+      BCValueEndableSource Γ Alpha
+        (.mutBorrow α τ_p τ_c)) :
+    BC.Subtype (Γ.killSet Alpha) τ_c τ_p := by
+  let Δ := Γ.killSet Alpha
+  have hdead : BC.LftDead Δ α := by
+    rcases hpending with rfl | hpending
+    · exact BC.LftDead.empty
+    · cases α with
+      | none =>
+          exact BC.LftDead.empty
+      | some β =>
+          exact BC.LftCtx.dead_killSet hpending
+  have fromForgettable :
+      ∀ {track : Option Lifetime} {inside : Bool},
+        BC.Forgettable Δ track inside
+          (.mutBorrow α τ_p τ_c) →
+        BC.Subtype Δ τ_c τ_p := by
+    intro track inside hforget
+    cases hforget with
+    | mutBorrow htarget hsub hinner =>
+        injection htarget
+        subst_vars
+        exact hsub.mono (BC.Ctx.Le.kill_dead hdead)
+    | mutBorrowEndable htarget hsub =>
+        injection htarget
+        subst_vars
+        exact hsub
+    | box htarget hinner =>
+        simp at htarget
+    | pair htarget hleft hright =>
+        simp at htarget
+    | lit htarget =>
+        simp at htarget
+    | shrBorrow htarget =>
+        simp at htarget
+    | mutLoan htarget hinner hallow =>
+        simp at htarget
+    | shrLoan htarget hinner hallow =>
+        simp at htarget
+    | bot htarget =>
+        simp at htarget
+  rcases hsource with
+    ⟨target, hsub, hend, hlive⟩ |
+    ⟨track, inside, hforget⟩
+  · have key :
+        ∀ {source target : BC.Value},
+          BC.Subtype Δ source target →
+          target.AllEndable Γ Alpha →
+          target.AllLive Γ →
+          source = .mutBorrow α τ_p τ_c →
+          BC.Subtype Δ τ_c τ_p := by
+      intro source target hsub
+      apply BC.Subtype.rec (t := hsub)
+        (motive_1 := fun ctx source target _ =>
+          ctx = Δ →
+          target.AllEndable Γ Alpha →
+          target.AllLive Γ →
+          source = .mutBorrow α τ_p τ_c →
+          BC.Subtype Δ τ_c τ_p)
+        (motive_2 := fun _ _ _ _ _ => True)
+      case refl =>
+          intro Γ₀ source target heq hctx hend hlive hsource
+          subst Γ₀
+          subst source
+          subst target
+          simpa [BC.Value.AllEndable, hpending] using hend
+      case mutBorrow =>
+          intro Γ₀ source target β γ σ_p σ'_p σ_c σ'_c
+            hsource htarget hle hpromise hcurrent
+            ihPromise ihCurrent hctx hend hlive heq
+          subst Γ₀
+          subst source
+          injection heq
+          subst_vars
+          have hγPending :
+              γ = none ∨ BC.LftMem γ Alpha := by
+            cases γ with
+            | none =>
+                exact Or.inl rfl
+            | some δ =>
+                right
+                simp only [BC.LftMem]
+                have hγDead : BC.LftDead Δ (some δ) :=
+                  BC.LftDead.leDead hdead hle
+                exact BC.IsEndableLftGroup.mem_of_dead_killSet
+                  hgroup hΓ hlive.1 hγDead
+          have htargetCurrent :
+              BC.Subtype Δ σ'_c σ'_p := by
+            simpa [BC.Value.AllEndable, hγPending] using hend
+          exact BC.Subtype.trans hcurrent
+            (BC.Subtype.trans htargetCurrent hpromise)
+      case shrBorrow =>
+          intros
+          subst_vars
+          simp_all
+      case mutLoan =>
+          intros
+          subst_vars
+          simp_all
+      case shrLoan =>
+          intros
+          subst_vars
+          simp_all
+      case box =>
+          intros
+          subst_vars
+          simp_all
+      case pair =>
+          intros
+          subst_vars
+          simp_all
+      case bot =>
+          intro Γ₀ source target σ σ_b hsource htarget
+            hforget hcompat ihForget hctx hend hlive heq
+          subst Γ₀
+          have hσ :
+              σ = .mutBorrow α τ_p τ_c :=
+            hsource.symm.trans heq
+          rw [hσ] at hforget
+          exact fromForgettable hforget
+      case mutBorrowDeadRight =>
+          intro Γ₀ source target β σ_p σ_c htarget hdead'
+            hforget hcompatPromise hcompat ihForget
+            hctx hend hlive heq
+          subst Γ₀
+          rw [heq] at hforget
+          exact fromForgettable hforget
+      case shrBorrowDeadRight =>
+          intro Γ₀ source target β σ htarget hdead'
+            hforget hcompat ihForget hctx hend hlive heq
+          subst Γ₀
+          rw [heq] at hforget
+          exact fromForgettable hforget
+      case mutLoanDeadLeft =>
+          intros
+          subst_vars
+          simp_all
+      case shrLoanDeadLeft =>
+          intros
+          subst_vars
+          simp_all
+      case mutLoanRight =>
+          intro Γ₀ source target β σ σ' hsource htarget
+            hinner hforget ihInner ihForget hctx hend hlive heq
+          subst Γ₀
+          have hσ :
+              σ = .mutBorrow α τ_p τ_c :=
+            hsource.symm.trans heq
+          rw [hσ] at hforget
+          exact fromForgettable hforget
+      case mutLoanSame =>
+          intro Γ₀ source target β σ σ' hsource htarget
+            hinner ih hctx hend hlive heq
+          subst Γ₀
+          have hσ :
+              σ = .mutBorrow α τ_p τ_c :=
+            hsource.symm.trans heq
+          have hend' : σ'.AllEndable Γ Alpha := by
+            rw [htarget] at hend
+            exact hend
+          have hlive' : σ'.AllLive Γ := by
+            rw [htarget] at hlive
+            exact hlive.2
+          exact ih rfl hend' hlive' hσ
+      case shrLoanRight =>
+          intro Γ₀ source target β σ σ' hsource htarget
+            hinner ih hctx hend hlive heq
+          subst Γ₀
+          have hσ :
+              σ = .mutBorrow α τ_p τ_c :=
+            hsource.symm.trans heq
+          have hend' : σ'.AllEndable Γ Alpha := by
+            rw [htarget] at hend
+            exact hend
+          have hlive' : σ'.AllLive Γ := by
+            rw [htarget] at hlive
+            exact hlive.2
+          exact ih rfl hend' hlive' hσ
+      case box => intros; trivial
+      case pair => intros; trivial
+      case lit => intros; trivial
+      case mutBorrow => intros; trivial
+      case mutBorrowEndable => intros; trivial
+      case shrBorrow => intros; trivial
+      case mutLoan => intros; trivial
+      case shrLoan => intros; trivial
+      case bot => intros; trivial
+      case a => rfl
+    exact key hsub hend hlive rfl
+  · exact fromForgettable hforget
+
+private theorem Env.ReorgInvariant.mutBorrow_current_pending
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
+    (hread : EnvRead Ω π
+      (.mutBorrow ℓ α₀ α τ_p v))
+    (hα₀ : α₀ ∈ Alpha) :
+    α = none ∨ BC.LftMem α Alpha := by
+  cases α with
+  | none =>
+      exact Or.inl rfl
+  | some β =>
+      right
+      simp only [BC.LftMem]
+      have htargetWf :=
+        hinv.2.2.2.2.2.1.readValue hread
+      have htargetValid :=
+        hinv.2.2.2.1.read hread
+      by_contra hβ
+      have hβLive : BC.LftLive (Γ.killSet Alpha) β :=
+        ⟨htargetValid.2.1, hβ⟩
+      have hα₀Live :=
+        (BC.IsEndableLftGroup.killSet_wellFormed
+          hinv.2.1 hinv.1).2 β α₀
+          hβLive htargetWf.1
+      exact hα₀Live.2 hα₀
+
+private inductive Value.EndableEvidence
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (v : Value) : Prop where
+  | allEndable : ∀ {source : Value},
+      v = source →
+      source.AllEndable Γ Alpha false →
+      EndableEvidence Γ Alpha v
+  | forgettable : ∀ {source : Value}
+      {track : Option Lifetime} {inside : Bool},
+      v = source →
+      Forgettable (Γ.killSet Alpha) track inside source →
+      EndableEvidence Γ Alpha v
+  | source : ∀ {source : Value},
+      v = source →
+      BCValueEndableSource Γ Alpha source.toBC →
+      EndableEvidence Γ Alpha v
+
+private theorem Value.EndableEvidence.of_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {v : Value} {τ_p τ_f : BC.Value}
+    (htype : HasType (Γ.killSet Alpha) v τ_p)
+    (hfuture : BC.Subtype (Γ.killSet Alpha) τ_p τ_f)
+    (hsource : BCValueEndableSource Γ Alpha τ_f) :
+    v.EndableEvidence Γ Alpha := by
+  obtain ⟨τ_v, hto, hsub⟩ := htype
+  have hsub' :
+      BC.Subtype (Γ.killSet Alpha) v.toBC τ_f := by
+    rw [hto.toBC_eq]
+    exact BC.Subtype.trans hsub hfuture
+  exact .source rfl
+    (BCValueEndableSource_mono hsub' hsource)
+
+private def EndableTargetShape
+    (ℓ : LoanId) (target : Value) : Prop :=
+  (∃ α₀ α τ_p current,
+    target = .mutBorrow ℓ α₀ α τ_p current) ∨
+  ∃ α₀ α τ_f τs,
+    target = .mutLoan ℓ α₀ α τ_f τs
+
+private def EndableTargetFact
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (ℓ : LoanId) (target : Value) : Prop :=
+  (∃ α₀ α τ_p current,
+    target = .mutBorrow ℓ α₀ α τ_p current ∧
+    ((α = none ∨ BC.LftMem α Alpha) →
+      HasType (Γ.killSet Alpha) current τ_p)) ∨
+  ∃ α₀ α τ_f τs,
+    target = .mutLoan ℓ α₀ α τ_f τs ∧
+    BCValueEndableSource Γ Alpha τ_f
+
+private theorem Env.ReorgInvariant.read_endableTarget
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    {source target : Value} {π : BC.Path}
+    (henv : EnvRead Ω π source)
+    (hwf : source.WellFormed (Γ.killSet Alpha))
+    (hvalid : source.AllValidLifetimes Γ)
+    (hevidence : source.EndableEvidence Γ Alpha)
+    {P : BC.PathElems} (hread : Read source P target)
+    {ℓ : LoanId} (hshape : EndableTargetShape ℓ target)
+    (hpred : ∀ {k : LoanId}, BorrowDep Ω k ℓ →
+      ∀ {π_l : BC.Path} {α₀ α : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value},
+        EnvRead Ω π_l (.mutLoan k α₀ α τ_f τs) →
+        BCValueEndableSource Γ Alpha τ_f) :
+    EndableTargetFact Γ Alpha ℓ target := by
+  induction hread generalizing π with
+  | base hP htarget =>
+      subst_vars
+      rcases hshape with
+        ⟨α₀, α, τ_p, current, heq⟩ |
+        ⟨α₀, α, τ_f, τs, heq⟩
+      · subst_vars
+        left
+        refine ⟨α₀, α, τ_p, current, rfl, ?_⟩
+        intro hpending
+        cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            simpa [Value.AllEndable, hpending] using hend
+        | forgettable heq hforget =>
+            subst_vars
+            have hsource :
+                BCValueEndableSource Γ Alpha
+                  (.mutBorrow α τ_p current.toBC) := by
+              exact BCValueEndableSource_of_forgettable
+                (by simpa [Value.toBC] using hforget.toBC)
+            have hsub :=
+              BCValueEndableSource_pending_mutBorrow
+                hinv.1 hinv.2.1 hpending hsource
+            exact ⟨current.toBC, ToBC.total current, hsub⟩
+        | source heq hsource =>
+            subst_vars
+            have hsource' :
+                BCValueEndableSource Γ Alpha
+                  (.mutBorrow α τ_p current.toBC) := by
+              simpa [Value.toBC] using hsource
+            have hsub :=
+              BCValueEndableSource_pending_mutBorrow
+                hinv.1 hinv.2.1 hpending hsource'
+            exact ⟨current.toBC, ToBC.total current, hsub⟩
+      · subst_vars
+        right
+        refine ⟨α₀, α, τ_f, τs, rfl, ?_⟩
+        have hlatest :
+            BCValueEndableSource Γ Alpha
+              (latestFuture τ_f τs) := by
+          cases hevidence with
+          | allEndable heq hend =>
+              subst_vars
+              exact Or.inl
+                ⟨latestFuture τ_f τs, .refl rfl,
+                  hend rfl,
+                  BC.Value.AllLive.latestFuture
+                    hvalid.2.2.1 hvalid.2.2.2⟩
+          | forgettable heq hforget =>
+              subst_vars
+              have hwhole :
+                  BCValueEndableSource Γ Alpha
+                    (.mutLoan (some α)
+                      (latestFuture τ_f τs)) :=
+                BCValueEndableSource_of_forgettable
+                  (by simpa [Value.toBC] using hforget.toBC)
+              simpa [BCValueChildSources] using
+                BCValueEndableSource_childSources hwhole
+          | source heq hsource =>
+              subst_vars
+              have hwhole :
+                  BCValueEndableSource Γ Alpha
+                    (.mutLoan (some α)
+                      (latestFuture τ_f τs)) := by
+                simpa [Value.toBC] using hsource
+              simpa [BCValueChildSources] using
+                BCValueEndableSource_childSources hwhole
+        exact BCValueEndableSource_mono
+          hwf.2.baseToLatest hlatest
+  | derefBox hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.derefBox rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwf hvalid ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            exact .allEndable rfl hend
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | box htarget hforgetInner =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hforgetInner
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact .source rfl (by
+              simpa [Value.toBC, BCValueChildSources] using
+                BCValueEndableSource_childSources hsource)
+  | @derefMutBorrow v target k α₀ α τ_p current
+      projs Pi hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
+      have hdep : BorrowDep Ω k ℓ := by
+        rcases hshape with
+          ⟨β₀, β, σ_p, current, heq⟩ |
+          ⟨β₀, β, σ_f, σs, heq⟩
+        · exact BorrowDep.mutBorrow henv (heq ▸ hinner)
+        · exact BorrowDep.mutLoan henv (heq ▸ hinner)
+      obtain ⟨π_l, β₀, β, τ_f, τs, hloan,
+          hdisjoint, hrelated⟩ :=
+        hinv.2.2.2.2.2.1.mbToMl henv
+      have hfuture : BCValueEndableSource Γ Alpha τ_f :=
+        hpred hdep hloan
+      refine ih henv' hwf.2.2 hvalid.2.2.2 ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            by_cases hpending :
+                α = none ∨ BC.LftMem α Alpha
+            · have htype :
+                  HasType (Γ.killSet Alpha) current τ_p := by
+                simpa [Value.AllEndable, hpending] using hend
+              exact Value.EndableEvidence.of_hasType
+                htype hrelated.2 hfuture
+            · exact .allEndable rfl (by
+                simpa [Value.AllEndable, hpending] using hend)
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | mutBorrow htarget hto hsub hforgetInner =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hforgetInner
+            | mutBorrowEndable htarget hto hsub =>
+                injection htarget
+                subst_vars
+                exact Value.EndableEvidence.of_hasType
+                  ⟨_, hto, hsub⟩ hrelated.2 hfuture
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            have hwhole :
+                BCValueEndableSource Γ Alpha
+                  (.mutBorrow α τ_p current.toBC) := by
+              simpa [Value.toBC] using hsource
+            rcases BCValueEndableSource_mutBorrow_current hwhole with
+              hcurrentSource | hcurrentSubtype
+            · exact .source rfl hcurrentSource
+            · exact Value.EndableEvidence.of_hasType
+                ⟨current.toBC, ToBC.total current,
+                  hcurrentSubtype⟩
+                hrelated.2 hfuture
+  | deadMutBorrow hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.2.2.2.2 hvalid.2.2.2
+        (.forgettable rfl hwf.2.2.2.1)
+        hshape
+  | deadShrBorrow hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.2.2.2 hvalid.2.2
+        (.forgettable rfl hwf.2.2.1)
+        hshape
+  | virtualMutLoan hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.1 hvalid.2.2.1
+        (.forgettable rfl hwf.2.2.2.2)
+        hshape
+  | fakeMutLoan hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwf hvalid.2 ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            exact .allEndable rfl hend
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | fakeMutLoan htarget hallow hforgetInner =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hforgetInner
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact .source rfl (by
+              simpa [Value.toBC, BCValueChildSources] using
+                BCValueEndableSource_childSources hsource)
+  | bot hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.bot rfl rfl (Read.base rfl rfl))
+      exact ih henv' hwf.2.2 hvalid
+        (.forgettable rfl hwf.1)
+        hshape
+  | shrLoan hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.shrLoan rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwf hvalid.2 ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            exact .allEndable rfl hend
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | shrLoan htarget hallow hforgetInner =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hforgetInner
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact .source rfl (by
+              simpa [Value.toBC, BCValueChildSources] using
+                BCValueEndableSource_childSources hsource)
+  | fieldFst hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.fieldFst rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwf.1 hvalid.1 ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            exact .allEndable rfl hend.1
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | pair htarget hleft hright =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hleft
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact .source rfl
+              (BCValueEndableSource_childSources hsource).1
+  | fieldSnd hvalue hP hinner ih =>
+      subst_vars
+      have henv' := henv.append
+        (Read.fieldSnd rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwf.2 hvalid.2 ?_ hshape
+      · cases hevidence with
+        | allEndable heq hend =>
+            subst_vars
+            exact .allEndable rfl hend.2
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | pair htarget hleft hright =>
+                injection htarget
+                subst_vars
+                exact .forgettable rfl hright
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact .source rfl
+              (BCValueEndableSource_childSources hsource).2
+
+private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
@@ -419,11 +1246,135 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasType
     (hread : EnvRead Ω π
       (.mutBorrow ℓ α₀ α τ_p v))
     (hα₀ : α₀ ∈ Alpha)
-    (hhard : v.NoHardPending Alpha)
-    (hleaf : ∀ k ∈ Ω.hardMutBorrowSetFor Alpha,
-      ¬ BorrowDep Ω ℓ k) :
-    HasType (Γ.killSet Alpha) v τ_p := by
-  sorry
+    {π_l : BC.Path} {α_l : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hloan : EnvRead Ω π_l
+      (.mutLoan ℓ α₀ α_l τ_f τs)) :
+    HasType (Γ.killSet Alpha) v τ_f := by
+  let T := {k : LoanId // k ∈ Ω.loanSet}
+  let r : T → T → Prop :=
+    fun source target => BorrowDep Ω source target
+  letI : IsTrans T r := {
+    trans := fun _ _ _ h₀ h₁ => h₀.trans h₁
+  }
+  letI : Std.Irrefl r := {
+    irrefl := fun k hcycle =>
+      hinv.2.2.2.2.2.2.2 k k.property hcycle
+  }
+  have hwellFounded : WellFounded r :=
+    Finite.wellFounded_of_trans_of_irrefl r
+  let Fact : T → Prop := fun id =>
+    (∀ {π_b : BC.Path} {α₀ : Lifetime}
+        {α : Option Lifetime} {τ_p : BC.Value}
+        {current : Value},
+        EnvRead Ω π_b
+          (.mutBorrow id α₀ α τ_p current) →
+        α₀ ∈ Alpha →
+        ∀ {π_l : BC.Path} {β₀ β : Lifetime}
+          {τ_f : BC.Value} {τs : List BC.Value},
+          EnvRead Ω π_l
+            (.mutLoan id β₀ β τ_f τs) →
+          HasType (Γ.killSet Alpha) current τ_f) ∧
+    (∀ {π_l : BC.Path} {α₀ α : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value},
+        EnvRead Ω π_l
+          (.mutLoan id α₀ α τ_f τs) →
+        BCValueEndableSource Γ Alpha τ_f)
+  have hfact : ∀ id, Fact id := by
+    intro id
+    apply hwellFounded.induction id
+    intro current ih
+    have readFact :
+        ∀ {π : BC.Path} {target : Value},
+          EnvRead Ω π target →
+          EndableTargetShape current target →
+          EndableTargetFact Γ Alpha current target := by
+      intro π target htarget hshape
+      cases htarget with
+      | @base root hlook hinner =>
+          obtain ⟨binding, hget, hroot⟩ :=
+            Option.map_eq_some_iff.mp hlook
+          have hmem : binding ∈ Ω.bindings :=
+            List.mem_of_getElem? hget
+          have hrootRead :
+              EnvRead Ω ⟨π.pos, []⟩ root :=
+            EnvRead.base hlook (Read.base rfl rfl)
+          have hrootWf :=
+            hinv.2.2.2.2.2.1.readValue hrootRead
+          have hrootValid :=
+            hinv.2.2.2.1.read hrootRead
+          have hall : AllEndable Γ Alpha Ω :=
+            hinv.2.2.1
+          have hanon :
+              Env.AnonDroppable (Γ.killSet Alpha) Ω :=
+            hinv.2.2.2.2.2.2.1
+          have hevidence :
+              root.EndableEvidence Γ Alpha := by
+            obtain ⟨binder, root'⟩ := binding
+            change root' = root at hroot
+            subst root'
+            cases binder with
+            | mk binder ty =>
+                cases binder with
+                | named x =>
+                    have hend :=
+                      hall (⟨.named x, ty⟩, root) hmem
+                    exact .allEndable rfl
+                      (by simpa [AllEndable] using hend)
+                | anon =>
+                    have hforget :=
+                      hanon (b := ⟨.anon, ty⟩)
+                        (v := root) hmem rfl
+                    exact .forgettable rfl hforget
+          apply hinv.read_endableTarget hrootRead
+            hrootWf hrootValid hevidence hinner hshape
+          intro k hdep π_l α₀ α τ_f τs hloan
+          have hk : k ∈ Ω.loanSet :=
+            hdep.source_mem_acyclic
+          exact (ih ⟨k, hk⟩ hdep).2 hloan
+    constructor
+    · intro π_b α₀ α τ_p currentValue
+        hborrow hα₀ π_l β₀ β τ_f τs hloan
+      have htarget :=
+        readFact hborrow
+          (Or.inl ⟨α₀, α, τ_p, currentValue, rfl⟩)
+      have hpromise :
+          HasType (Γ.killSet Alpha) currentValue τ_p := by
+        rcases htarget with
+          ⟨α'₀, α', τ'_p, current', heq, htype⟩ |
+          ⟨α'₀, α', τ'_f, τs', heq, hsource⟩
+        · injection heq
+          subst_vars
+          exact htype
+            (hinv.mutBorrow_current_pending hborrow hα₀)
+        · simp at heq
+      obtain ⟨π'_b, α'_₀, α', τ'_p, current',
+          hborrow', hdisjoint, hrelated⟩ :=
+        hinv.2.2.2.2.2.1.mlToMb hloan
+      have hpath :=
+        hinv.2.2.2.2.2.1.mbUnique hborrow hborrow'
+      subst π'_b
+      have hvalue := EnvRead.det hborrow hborrow'
+      injection hvalue
+      subst_vars
+      obtain ⟨τ_v, hto, hsub⟩ := hpromise
+      exact ⟨τ_v, hto,
+        BC.Subtype.trans hsub hrelated.2⟩
+    · intro π_l α₀ α τ_f τs hloan
+      have htarget :=
+        readFact hloan
+          (Or.inr ⟨α₀, α, τ_f, τs, rfl⟩)
+      rcases htarget with
+        ⟨α'₀, α', τ'_p, current', heq, htype⟩ |
+        ⟨α'₀, α', τ'_f, τs', heq, hsource⟩
+      · simp at heq
+      · injection heq
+        subst_vars
+        exact hsource
+  have hℓ : ℓ ∈ Ω.loanSet :=
+    hread.loanSet_subset (by
+      simp [Value.loanSet, Value.loans])
+  exact (hfact ⟨ℓ, hℓ⟩).1 hread hα₀ hloan
 
 inductive Env.HardReady
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
@@ -444,7 +1395,10 @@ inductive Env.HardReady
       {τ_p : BC.Value} {v : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
       α₀ ∈ Alpha →
-      HasType (Γ.killSet Alpha) v τ_p →
+      (∀ {π_l : BC.Path} {α_l : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value},
+        EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+        HasType (Γ.killSet Alpha) v τ_f) →
       v.NoHardPending Alpha →
       HardReady Γ Alpha Ω
 
@@ -516,10 +1470,14 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet
       Nat.eq_zero_of_not_pos hv
     have hhard :=
       Value.hardCount_eq_zero.mp hzero
-    have htyped :=
-      hinv.pending_mutBorrow_hasType
-        hborrow hα₀ hhard hleaf
-    exact .mutBorrow hborrow hα₀ htyped hhard
+    have hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
+        {τ_f : BC.Value} {τs : List BC.Value},
+        EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+        HasType (Γ.killSet Alpha) v τ_f := by
+      intro π_l α_l τ_f τs hloan
+      exact hinv.pending_mutBorrow_hasFutureType
+        hborrow hα₀ hloan
+    exact .mutBorrow hborrow hα₀ hfuture hhard
 
 theorem Env.ReorgInvariant.exists_hardReady
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -589,11 +1547,11 @@ theorem Env.HardReady.perform
           hvalid, hnone, hlt, htarget, hinv', hnosb'⟩ :=
         hinv.end_virtualMutLoan hread hα₀ hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
-  | mutBorrow hread hα₀ htyped hhard =>
+  | mutBorrow hread hα₀ hfuture hhard =>
       obtain ⟨π_l, Ω', v, α, τ_p, τ_c,
           hsteps, hborrow, hloan, hvalid, hnone, hlt,
           htarget, hinv', hnosb'⟩ :=
-        hinv.end_mutBorrow hread hα₀ htyped hhard hnosb
+        hinv.end_mutBorrow hread hα₀ hfuture hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
 
 theorem Env.ReorgInvariant.runHard
