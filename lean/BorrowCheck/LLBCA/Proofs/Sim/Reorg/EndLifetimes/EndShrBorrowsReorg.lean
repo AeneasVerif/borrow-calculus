@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
 
 namespace BorrowCheck.LLBCA
 

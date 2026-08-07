@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackAcyclic
 
 namespace BorrowCheck.LLBCA
 

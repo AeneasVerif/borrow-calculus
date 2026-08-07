@@ -31,10 +31,6 @@ structure Path where
 instance : HAppend Path PathElems Path where
   hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
 
-@[simp] theorem Path.append_pos (π : Path) (pe : PathElems) : (π ++ pe).pos = π.pos := rfl
-@[simp] theorem Path.append_projs (π : Path) (pe : PathElems) :
-    (π ++ pe).projs = π.projs ++ pe := rfl
-
 @[rules "Path read rules", "Read"]
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {τ τ' : Value} {projs : PathElems},

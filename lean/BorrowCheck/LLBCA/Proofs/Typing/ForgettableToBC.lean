@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 
 namespace BorrowCheck.LLBCA
 
@@ -89,5 +90,128 @@ theorem Forgettable.toBC
       intros
       subst_vars
       exact .bot rfl
+
+theorem Forgettable.of_toBC
+    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {v : Value} {τ : BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hal : Value.AllLive Γ v)
+    (hwf : v.WellFormed Γ)
+    (hto : ToBC v τ)
+    (hforget : BC.Forgettable Γ track inside τ) :
+    Forgettable Γ track inside v := by
+  have key : ∀ n, ∀ {track : Option Lifetime}
+      {inside : Bool} {v : Value} {τ : BC.Value},
+      Value.AllLive Γ v → v.WellFormed Γ → ToBC v τ →
+      BC.Forgettable Γ track inside τ → sizeOf τ < n →
+      Forgettable Γ track inside v := by
+    intro n
+    induction n with
+    | zero =>
+        intro track inside v τ hal hwf hto hforget hsize
+        omega
+    | succ n ih =>
+        intro track inside v τ hal hwf hto hforget hsize
+        cases hforget with
+        | box hτ hinner =>
+            subst hτ
+            obtain ⟨v_inner, rfl, hto_inner⟩ :=
+              toBC_box_inv hto
+            exact .box rfl
+              (ih hal hwf hto_inner hinner
+                (by simp_all; omega))
+        | pair hτ h₀ h₁ =>
+            subst hτ
+            obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ :=
+              toBC_pair_inv hto
+            exact .pair rfl
+              (ih hal.1 hwf.1 hto₀ h₀
+                (by simp_all; omega))
+              (ih hal.2 hwf.2 hto₁ h₁
+                (by simp_all; omega))
+        | lit hτ =>
+            subst hτ
+            cases hto with
+            | lit hv _ =>
+                exact .lit hv
+            | _ => simp_all
+        | mutBorrow hτ hsub hinner =>
+            subst hτ
+            rcases toBC_mutBorrow_inv hto with
+              ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ |
+              ⟨v_inner, rfl⟩
+            · exact .mutBorrow rfl hto_cur hsub
+                (ih hal.2.2.2 hwf.2.2 hto_cur hinner
+                  (by simp_all; omega))
+            · exact .deadMutBorrow rfl
+                (.mutBorrow rfl hsub hinner)
+        | shrBorrow hτ =>
+            subst hτ
+            rcases toBC_shrBorrow_inv hto with
+              ⟨ℓ, P, α₀, τ₀, rfl⟩ |
+              ⟨v_inner, rfl⟩
+            · exact .shrBorrow rfl
+            · exact .deadShrBorrow rfl
+        | mutLoan hτ hinner hallow =>
+            subst hτ
+            rcases toBC_mutLoan_inv hto with
+              ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+              ⟨α₀, α, v_inner, τ_f, τs,
+                rfl, rfl, hlatest⟩ |
+              ⟨v_inner, rfl, hto_inner⟩
+            · subst hlatest
+              exact .mutLoan rfl
+                (.mutLoan rfl hinner hallow)
+            · subst hlatest
+              cases inside with
+              | false =>
+                  rcases hallow with hfalse | hdead
+                  · simp at hfalse
+                  · exact
+                      (hΓ.not_live_of_dead hdead hal.2.1).elim
+              | true =>
+                  exact .virtualMutLoan rfl
+                    (.mutLoan rfl hinner hallow)
+                    hwf.2.2.2.2.retrack
+            · exact .fakeMutLoan rfl hallow
+                (ih hal.2 hwf hto_inner hinner
+                  (by simp_all; omega))
+        | shrLoan hτ hinner hallow =>
+            subst hτ
+            obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
+              toBC_shrLoan_inv hto
+            exact .shrLoan rfl hallow
+              (ih hal.2 hwf hto_inner hinner
+                (by simp_all; omega))
+        | bot hτ =>
+            subst hτ
+            cases hto with
+            | bot hv _ =>
+                exact .bot hv
+            | lit _ hty =>
+                simp [BC.Literal.Val.toType] at hty
+            | pair _ hty _ _ =>
+                simp at hty
+            | mutLoan _ hty =>
+                simp at hty
+            | mutBorrow _ _ hty =>
+                simp at hty
+            | deadMutBorrow _ hty =>
+                simp at hty
+            | virtualMutLoan _ hty =>
+                simp at hty
+            | fakeMutLoan _ _ hty =>
+                simp at hty
+            | shrLoan _ _ hty =>
+                simp at hty
+            | shrBorrow _ hty =>
+                simp at hty
+            | deadShrBorrow _ hty =>
+                simp at hty
+            | box _ _ hty =>
+                simp at hty
+  exact key (sizeOf τ + 1) hal hwf hto hforget
+    (Nat.lt_succ_self _)
+
 
 end BorrowCheck.LLBCA

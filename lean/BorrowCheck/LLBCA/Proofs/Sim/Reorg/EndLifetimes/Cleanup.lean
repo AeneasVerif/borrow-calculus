@@ -1,4 +1,6 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
@@ -52,19 +54,6 @@ private theorem Env.AllNoHard.read
     (h : Ω.AllNoHard Alpha)
     {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
     v.NoHardPending Alpha := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := h p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
-      exact hroot.read hinner
-
-theorem Env.AllValidLifetimes.read
-    {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.AllValidLifetimes Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.AllValidLifetimes Γ := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hv⟩ :=

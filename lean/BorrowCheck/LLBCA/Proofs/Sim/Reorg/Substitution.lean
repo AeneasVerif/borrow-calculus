@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 import BorrowCheck.LLBCA.Proofs.Path
 import BorrowCheck.BC.Proofs.Path
 
@@ -1638,13 +1639,6 @@ theorem Value.AllValidLifetimes.monoLive {Γ Δ : BC.LftCtx}
                   omega) h
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
-theorem relatedMutb.mono {Γ Δ : BC.LftCtx}
-    (hΓΔ : BC.Ctx.Le Γ Δ) {α_l₀ α_b₀ : Lifetime}
-    {τ_f τ_p : BC.Value}
-    (h : relatedMutb Γ α_l₀ α_b₀ τ_f τ_p) :
-    relatedMutb Δ α_l₀ α_b₀ τ_f τ_p :=
-  ⟨h.1, h.2.mono hΓΔ⟩
-
 theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Δ α)
@@ -1681,13 +1675,6 @@ theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
-
-theorem Env.AnonDroppable.mono {Γ Δ : BC.LftCtx} {Ω : Env}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : Env.AnonDroppable Γ Ω) :
-    Env.AnonDroppable Δ Ω := by
-  intro b v hmem hb
-  exact (h hmem hb).mono hΓΔ
 
 theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)

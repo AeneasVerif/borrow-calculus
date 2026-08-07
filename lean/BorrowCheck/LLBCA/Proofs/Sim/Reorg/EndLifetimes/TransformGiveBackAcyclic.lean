@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveEnv
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinksBorrowEdge
 
 namespace BorrowCheck.LLBCA
 

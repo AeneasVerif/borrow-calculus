@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
 
 namespace BorrowCheck.LLBCA
 

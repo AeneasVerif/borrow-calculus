@@ -1,9 +1,37 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Lift
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndableSource
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
 
 namespace BorrowCheck.LLBCA
+
+private theorem subtypedValSequence.links
+    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {source target : Value} {τs : List BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hseq : subtypedValSequence Γ Λ source τs target) :
+    SequenceLinks Γ Λ source target := by
+  obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
+    subtypedValSequence.exists_chain hseq
+  exact {
+    mutLoanTargets := Value.MutLoanTargets.chain
+      hfirst hlast (fun i hi => (hsubs i hi).mutLoanTargets)
+    mutLoanOrigins := Value.MutLoanOrigins.chain
+      hfirst hlast (fun i hi => (hsubs i hi).mutLoanOrigins)
+    mutBorrowTargets := Value.MutBorrowTargets.chain
+      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowTargets)
+    mutBorrowOrigins := Value.MutBorrowOrigins.chain
+      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowOrigins)
+    sharedLoanTargets := Value.SharedLoanTargets.chain
+      hfirst hlast
+        (fun i hi => (hsubs i hi).sharedLoanTargets hΓ)
+    sharedLoanOriginsOrFresh :=
+      Value.SharedLoanOriginsOrFresh.chain
+        hfirst hlast
+          (fun i hi => (hsubs i hi).sharedLoanOriginsOrFresh)
+    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
+      hfirst hlast (fun i hi => (hsubs i hi).sharedBorrowOrigins)
+  }
 
 private theorem Forgettable.mutLoan_future
     {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
@@ -54,33 +82,6 @@ private theorem Forgettable.virtualMutLoan_future
   | deadShrBorrow heq => simp at heq
   | box heq _ => simp at heq
   | bot heq => simp at heq
-
-theorem Env.WellFormed.wellFormed_read
-    {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.WellFormed Γ := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p
-        (List.mem_of_getElem? hp)
-      rw [hv] at hroot
-      exact hroot.read hinner
-
-private theorem Env.AllValidLifetimes.read
-    {Γ : BC.LftCtx} {Ω : Env}
-    (hall : Env.AllValidLifetimes Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.AllValidLifetimes Γ := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hall p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
-      exact hroot.read hinner
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
@@ -272,46 +273,6 @@ theorem Forgettable.mutBorrow_info
   | deadShrBorrow hv => simp_all
   | box hv _ => simp_all
   | bot hv => simp_all
-
-structure SequenceLinks
-    (Γ : BC.LftCtx) (Λ : Finset LoanId)
-    (source target : Value) : Prop where
-  mutLoanTargets : source.MutLoanTargets Γ target
-  mutLoanOrigins : source.MutLoanOrigins Γ target
-  mutBorrowTargets : source.MutBorrowTargets Γ target
-  mutBorrowOrigins : source.MutBorrowOrigins target
-  sharedLoanTargets : source.SharedLoanTargets Γ target
-  sharedLoanOriginsOrFresh :
-    source.SharedLoanOriginsOrFresh Λ target
-  sharedBorrowOrigins : source.SharedBorrowOrigins Γ target
-
-private theorem subtypedValSequence.links
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
-    {source target : Value} {τs : List BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
-    (hseq : subtypedValSequence Γ Λ source τs target) :
-    SequenceLinks Γ Λ source target := by
-  obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
-    subtypedValSequence.exists_chain hseq
-  exact {
-    mutLoanTargets := Value.MutLoanTargets.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutLoanTargets)
-    mutLoanOrigins := Value.MutLoanOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutLoanOrigins)
-    mutBorrowTargets := Value.MutBorrowTargets.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowTargets)
-    mutBorrowOrigins := Value.MutBorrowOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowOrigins)
-    sharedLoanTargets := Value.SharedLoanTargets.chain
-      hfirst hlast
-        (fun i hi => (hsubs i hi).sharedLoanTargets hΓ)
-    sharedLoanOriginsOrFresh :=
-      Value.SharedLoanOriginsOrFresh.chain
-        hfirst hlast
-          (fun i hi => (hsubs i hi).sharedLoanOriginsOrFresh)
-    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).sharedBorrowOrigins)
-  }
 
 def RestoredSequence
     (Γ Δ : BC.LftCtx) (Alpha : Finset Lifetime)

@@ -1516,4 +1516,20 @@ theorem Env.regularEndingBelowStrongEnding
                 hhead.2 hstrongHead.2 .positive⟩
             (ih _ hstrongTail hendable.2)
 
+namespace Reorg
+
+theorem refl {Γ : LftCtx} {Ω : Env} : Reorg Γ Ω Γ Ω :=
+  Relation.ReflTransGen.refl
+
+theorem trans {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
+    (h₀ : Reorg Γ Ω Γ₁ Ω₁) (h₁ : Reorg Γ₁ Ω₁ Γ' Ω') :
+    Reorg Γ Ω Γ' Ω' :=
+  Relation.ReflTransGen.trans h₀ h₁
+
+theorem single {Γ Γ' : LftCtx} {Ω Ω' : Env}
+    (h : DirectReorg Γ Ω Γ' Ω') : Reorg Γ Ω Γ' Ω' :=
+  Relation.ReflTransGen.single h
+
+end Reorg
+
 end BorrowCheck.BC

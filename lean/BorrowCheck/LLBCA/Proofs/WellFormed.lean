@@ -1,10 +1,12 @@
-import BorrowCheck.LLBCA.Subtyping
+import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.LLBCA.Path
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
+
+abbrev Value.AllLive := Value.AllValidLifetimes
 
 open BorrowCheck.BC (LftCtx)
 
@@ -121,6 +123,44 @@ theorem Value.WellFormed.read {Γ : LftCtx} {v r : Value}
   | fieldSnd hv _ _ ih =>
       subst hv
       exact ih hwf.2
+
+theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
+    {P : BC.PathElems} (hal : Value.AllValidLifetimes Γ w)
+    (hr : Read w P r) : Value.AllValidLifetimes Γ r := by
+  induction hr with
+  | base _ hv =>
+      subst hv
+      exact hal
+  | derefBox he0 _ _ ih =>
+      subst he0
+      exact ih hal
+  | derefMutBorrow he0 _ _ ih =>
+      subst he0
+      exact ih hal.2.2.2
+  | deadMutBorrow he0 _ _ ih =>
+      subst he0
+      exact ih hal.2.2.2
+  | deadShrBorrow he0 _ _ ih =>
+      subst he0
+      exact ih hal.2.2
+  | virtualMutLoan he0 _ _ ih =>
+      subst he0
+      exact ih hal.2.2.1
+  | fakeMutLoan he0 _ _ ih =>
+      subst he0
+      exact ih hal.2
+  | bot he0 _ _ ih =>
+      subst he0
+      exact ih hal
+  | shrLoan he0 _ _ ih =>
+      subst he0
+      exact ih hal.2
+  | fieldFst he0 _ _ ih =>
+      subst he0
+      exact ih hal.1
+  | fieldSnd he0 _ _ ih =>
+      subst he0
+      exact ih hal.2
 
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Γ Δ : LftCtx} {τ_f : BC.Value}

@@ -1,4 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformWrite
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endpoint
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RecAllEndable
 
 namespace BorrowCheck.LLBCA
 

@@ -329,17 +329,6 @@ theorem access_toBC_noShrDeref
         Place.base hfind_l hlook_l (by simpa using hpe),
         htoV, Value.AllLive.read halRoot hread.toRead⟩
 
-theorem EnvWrite.read_written
-    {Ω Ω' : Env} {π : Path} {v : Value}
-    (hwrite : EnvWrite Ω π v Ω') :
-    EnvRead Ω' π v := by
-  cases hwrite with
-  | base hlook hwriteValue hΩ =>
-      subst hΩ
-      exact EnvRead.base
-        (Env.lookup_update_self hlook)
-        (Write.readback hwriteValue)
-
 theorem envWrite_toBC_noShrDeref
     {Γ : LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}

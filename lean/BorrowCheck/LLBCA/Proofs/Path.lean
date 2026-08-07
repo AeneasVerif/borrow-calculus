@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Path
+import BorrowCheck.BC.Proofs.Subtyping
 
 /-!
 # Properties of LLBC^α path access
@@ -773,6 +774,20 @@ theorem Env.lookup_update_self {env : Env} {pos : Nat} {told t' : Value}
       obtain ⟨b, tv⟩ := bt
       have hlt : pos < env.bindings.length := (List.getElem?_eq_some_iff.mp hb).1
       simp [hlt]
+
+theorem Env.update_override {Ω : Env} {i : Nat}
+    {old a b : Value}
+    (hlook : Ω.lookup i = some old) :
+    (Ω.update i a).update i b = Ω.update i b := by
+  unfold Env.lookup at hlook
+  rcases h : Ω.bindings[i]? with _ | ⟨binder, value⟩
+  · rw [h] at hlook
+    simp at hlook
+  · have hlt : i < Ω.bindings.length :=
+      (List.getElem?_eq_some_iff.mp h).1
+    unfold Env.update
+    rw [h]
+    simp [hlt]
 
 /-- Updating one position does not change the lookup at a different position. -/
 theorem Env.lookup_update_ne {env : Env} {pos pos' : Nat} {t' : Value} (hne : pos ≠ pos') :
@@ -1552,5 +1567,125 @@ theorem EnvWrite.read_disjoint {p p' : Path} (hw : EnvWrite env p nt env')
           cases hr with
           | base hl' hread =>
               exact EnvRead.base (by rw [Env.lookup_update_ne hpos]; exact hl') hread
+
+
+theorem PlaceEval.mono {Γ Δ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {k : Capa}
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Δ Ω π v P k v' π' := by
+  induction h with
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP _ ih => exact .derefBox hv hP ih
+  | derefMutBorrow hv hP hallow _ ih =>
+      refine .derefMutBorrow hv hP ?_ ih
+      rcases hallow with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      exact .derefMutBorrowDerefCapa hv hP hk (hΓΔ.lftLe hle) ih
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      refine .derefShrBorrow hv hread hPk ?_ ih
+      rcases hallow with h | ⟨β, h, hle⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨β, h, hΓΔ.lftLe hle⟩
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv hallow ih
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv hallow ih
+  | enterSharedLoan hv hk _ ih => exact .enterSharedLoan hv hk ih
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv hallow ih
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv ih
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv ih
+  | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
+  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
+
+private theorem PlaceEval.deref_mono_aux
+    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {k : Capa} {α β : Lifetime}
+    (hle : BC.LftLe Γ α β)
+    (hk : k = .deref β)
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ Ω π v P (.deref α) v' π' := by
+  induction h generalizing α β with
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP _ ih => exact .derefBox hv hP (ih hle hk)
+  | derefMutBorrow hv hP hallow _ ih =>
+      rcases hallow with h | h | h
+      · rw [hk] at h; cases h
+      · rw [hk] at h; cases h
+      · rw [hk] at h; cases h
+  | derefMutBorrowDerefCapa hv hP hk' hδ _ ih =>
+      have he := hk.symm.trans hk'
+      injection he with e
+      subst e
+      exact .derefMutBorrowDerefCapa hv hP rfl
+        (BC.LftLe.trans hle hδ) (ih hle hk)
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      have ih' := ih hle hk
+      rcases hallow with h | ⟨δ, hk', hδ⟩
+      · rw [hk] at h; cases h
+      · have he : Capa.deref β = Capa.deref δ := hk.symm.trans hk'
+        injection he with e
+        subst e
+        exact .derefShrBorrow hv hread hPk
+          (Or.inr ⟨α, rfl, BC.LftLe.trans hle hδ⟩) ih'
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterSharedLoan hv hne _ ih =>
+      exact .enterSharedLoan hv (by intro h; cases h) (ih hle hk)
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hle hk)
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hle hk)
+  | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hle hk)
+  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hle hk)
+
+theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {α β : Lifetime}
+    (hle : BC.LftLe Γ α β)
+    (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
+    PlaceEval Γ Ω π v P (.deref α) v' π' :=
+  PlaceEval.deref_mono_aux hle rfl h
+
+private theorem PlaceEval.deref_to_immut_aux
+    {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {k : Capa} {β : Lifetime}
+    (hk : k = .deref β)
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ Ω π v P .immut v' π' := by
+  induction h with
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP _ ih => exact .derefBox hv hP (ih hk)
+  | derefMutBorrow hv hP hallow _ ih =>
+      exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
+  | derefMutBorrowDerefCapa hv hP hk' hle _ ih =>
+      exact .derefMutBorrow hv hP (Or.inr (Or.inl rfl)) (ih hk)
+  | derefShrBorrow hv hread hPk hallow _ ih =>
+      exact .derefShrBorrow hv hread hPk (Or.inl rfl) (ih hk)
+  | enterDeadMutBorrow hv hallow _ ih =>
+      exact .enterDeadMutBorrow hv (Or.inl rfl) (ih hk)
+  | enterDeadShrBorrow hv hallow _ ih =>
+      exact .enterDeadShrBorrow hv (Or.inl rfl) (ih hk)
+  | enterSharedLoan hv hne _ ih =>
+      exact .enterSharedLoan hv (by decide) (ih hk)
+  | enterVirtualMutLoan hv hallow _ ih =>
+      exact .enterVirtualMutLoan hv (Or.inl rfl) (ih hk)
+  | enterFakeMutLoan hv _ ih =>
+      exact .enterFakeMutLoan hv (ih hk)
+  | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hk)
+  | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hk)
+  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hk)
+
+theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : Projs} {β : Lifetime}
+    (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
+    PlaceEval Γ Ω π v P .immut v' π' :=
+  PlaceEval.deref_to_immut_aux rfl h
 
 end BorrowCheck.LLBCA

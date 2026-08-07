@@ -1,6 +1,8 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveHard
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualToFake
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
 
 namespace BorrowCheck.LLBCA
 

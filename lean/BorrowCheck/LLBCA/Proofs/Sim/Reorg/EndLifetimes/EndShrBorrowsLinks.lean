@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsInvariant
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrows
 
 namespace BorrowCheck.LLBCA
 

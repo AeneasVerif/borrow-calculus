@@ -1,8 +1,5 @@
 import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Assign.Acyclic
-import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
+import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck
 

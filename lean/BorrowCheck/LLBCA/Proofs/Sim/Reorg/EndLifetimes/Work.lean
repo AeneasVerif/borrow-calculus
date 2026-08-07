@@ -1,4 +1,3 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 
 namespace BorrowCheck.LLBCA

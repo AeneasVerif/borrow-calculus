@@ -7,33 +7,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
-    {τ_b : BC.Value} (h : ToBC v (.shrBorrow α τ_b)) :
-    (∃ ℓ P α₀ τ₀,
-      v = .shrBorrow ℓ P α₀ τ₀ α τ_b) ∨
-    (∃ v_inner, v = .deadShrBorrow α τ_b v_inner) := by
-  cases h with
-  | shrBorrow hv hτ =>
-      injection hτ with hα hτ
-      subst hα
-      subst hτ
-      exact Or.inl ⟨_, _, _, _, hv⟩
-  | deadShrBorrow hv hτ =>
-      injection hτ with hα hτ
-      subst hα
-      subst hτ
-      exact Or.inr ⟨_, hv⟩
-  | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
-  | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
-  | mutBorrow _ _ hτ => simp at hτ
-  | deadMutBorrow _ hτ => simp at hτ
-  | virtualMutLoan _ hτ => simp at hτ
-  | fakeMutLoan _ _ hτ => simp at hτ
-  | shrLoan _ _ hτ => simp at hτ
-  | bot _ hτ => simp at hτ
-
 theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
     (h : BC.Subtype Γ σ (.shrBorrow β τ')) :
@@ -102,4 +75,3 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value}
   | mutLoanSame _ hb _ => simp at hb
 
 end BorrowCheck.LLBCA
-

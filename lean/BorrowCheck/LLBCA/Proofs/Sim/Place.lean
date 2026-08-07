@@ -52,6 +52,17 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .fieldSnd hv hp rfl hw⟩
 
+theorem EnvWrite.read_written
+    {Ω Ω' : Env} {π : Path} {v : Value}
+    (hwrite : EnvWrite Ω π v Ω') :
+    EnvRead Ω' π v := by
+  cases hwrite with
+  | base hlook hwriteValue hΩ =>
+      subst hΩ
+      exact EnvRead.base
+        (Env.lookup_update_self hlook)
+        (Write.readback hwriteValue)
+
 theorem Value.AllLive.read {Γ : LftCtx} {w r : Value}
     {P : PathElems} (hal : Value.AllLive Γ w)
     (hr : Read w P r) : Value.AllLive Γ r :=

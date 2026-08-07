@@ -9,7 +9,7 @@
   retains cross-value and environment-level obligations.
 -/
 import BorrowCheck.LLBCA.EvalRvalue
-import BorrowCheck.LLBCA.Reorganization
+import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Proofs.WellFormed
@@ -316,6 +316,47 @@ def Env.ReorgInvariant (Γ : LftCtx) (Alpha : Finset Lifetime)
   Env.WellFormed (Γ.killSet Alpha) Ω ∧
   Env.AnonDroppable (Γ.killSet Alpha) Ω ∧
   Env.BorrowAcyclic Ω
+
+theorem Env.WellFormedAndLive.wellFormed_of_envRead
+    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
+    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hread : EnvRead Ω ρ v) :
+    v.WellFormed Γ := by
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨binding, hget, hvalue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      have hroot := hwf.bindingsWf binding
+        (List.mem_of_getElem? hget)
+      rw [hvalue] at hroot
+      exact hroot.read hinner
+
+theorem Env.WellFormed.wellFormed_read
+    {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormed Γ Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.WellFormed Γ := by
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hv⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      have hroot := hwf.bindingsWf p
+        (List.mem_of_getElem? hp)
+      rw [hv] at hroot
+      exact hroot.read hinner
+
+theorem Env.AllValidLifetimes.read
+    {Γ : LftCtx} {Ω : Env}
+    (h : Env.AllValidLifetimes Γ Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.AllValidLifetimes Γ := by
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hv⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      have hroot := h p (List.mem_of_getElem? hp)
+      rw [hv] at hroot
+      exact hroot.read hinner
 
 /-! ### Well-formedness of a value paired with an environment
 

@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.Place
+import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 
@@ -708,17 +709,6 @@ theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
             | some v =>
                 exact ih v (by simp_all; omega) h
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
-
-theorem BC.Value.AllLive.latestFuture
-    {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
-    (hf : BC.Value.AllLive Γ τ_f)
-    (hs : ∀ τ ∈ τs, BC.Value.AllLive Γ τ) :
-    BC.Value.AllLive Γ (latestFuture τ_f τs) := by
-  induction τs generalizing τ_f with
-  | nil => exact hf
-  | cons τ τs ih =>
-      exact ih (hs τ (by simp))
-        (fun τ' hτ' => hs τ' (by simp [hτ']))
 
 def Capa.NoLifetime (α : Lifetime) : Capa → Prop
   | .deref β => β ≠ α

@@ -1,4 +1,8 @@
+import BorrowCheck.LLBCA.Proofs.Env
 import BorrowCheck.LLBCA.Proofs.Path
+import BorrowCheck.LLBCA.Proofs.Reorganization
+import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.LLBCA.Proofs.ToBC
 import BorrowCheck.LLBCA.Proofs.Typing
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.RetargetComplete

@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.LLBCA.Subtyping
+import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.DocGen.Attr
 
 /-!

@@ -29,6 +29,58 @@ check. A global build is only for refreshing stale imports/oleans when MCP
 explicitly reports that imports are out of date, or for the final end-to-end
 check.
 
+## Separate definitions from proofs
+
+Except for the import-only `Proofs.lean` aggregator, files directly under
+`lean/BorrowCheck/BC/`, `lean/BorrowCheck/LLBC/`, and
+`lean/BorrowCheck/LLBCA/` form the definition layer. They may contain imports,
+data and judgement declarations, functions and predicates, notation,
+formatting definitions, and executable non-proof instances.
+
+Definition-layer files must not contain `theorem`, `lemma`, `example`,
+`axiom`, `constant`, or proof-valued `def`, `abbrev`, `opaque`, or `instance`
+declarations. Put axioms and constants only under the corresponding
+`Proofs/Axioms/` subtree. Classify declarations using their fully elaborated
+complete type: a declaration is proof-valued when that complete type has sort
+`Prop`, such as `def h (x) : P x`; it must live under the corresponding
+`Proofs/` subtree. A predicate or judgement such as `def P : α → Prop` is
+definition-valued because its complete type has a higher sort even though its
+final codomain is `Prop`, and may remain. Non-proof-valued helpers used
+exclusively to state or prove theorems also belong under `Proofs/`.
+
+Put every theorem and proof helper under the corresponding `Proofs/`
+subdirectory. For example, `BC/Subtyping.lean` defines BC subtyping, while
+theorems about it belong under `BC/Proofs/`; LLBCα shared-subtyping theorems
+belong under `LLBCA/Proofs/`, not in a top-level language file. For a
+non-private moved declaration, preserve the original namespace and fully
+qualified declaration name unless the user explicitly approves a rename;
+private declarations follow the private-move rule below.
+
+The dependency direction is strict: definition-layer files must have no direct
+or transitive dependency on
+`BorrowCheck.BC.Proofs`, `BorrowCheck.BC.Proofs.*`,
+`BorrowCheck.LLBC.Proofs`, `BorrowCheck.LLBC.Proofs.*`,
+`BorrowCheck.LLBCA.Proofs`, or `BorrowCheck.LLBCA.Proofs.*`, regardless of
+the definition file's language. Do not import a root or convenience aggregator
+that re-exports any of these proof modules. Audit the transitive import closure,
+not only explicit import lines. Proof files may import definition files and
+other proof files. The only direct-file exception is the import-only
+`Proofs.lean` aggregator itself.
+
+When auditing this rule, inspect every direct `.lean` child of the three
+language directories. Files whose names end in `Format.lean` are the explicit
+exception: they may keep notation-oriented constructor theorem helpers next to
+the formatting definitions they support. This exception applies only to
+helpers whose purpose is constructing or displaying formatted syntax; general
+semantic theorems still belong under `Proofs/`.
+
+For every moved non-private named declaration, preserve its exact namespace
+and identifier unless the user explicitly approves a rename. A moved private
+declaration must remain private, retain its source identifier, and have every
+caller either co-moved into the destination module or explicitly rewritten.
+Move every anonymous `example` declaration under the corresponding
+`Proofs/Tests/` subtree by default.
+
 ## Address Lean linter warnings
 
 Treat Lean linter warnings as proof obligations, not optional cleanup. In

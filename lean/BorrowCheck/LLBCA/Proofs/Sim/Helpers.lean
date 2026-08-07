@@ -1,12 +1,11 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Contracts
 import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
 import BorrowCheck.LLBCA.Proofs.Path
+import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftDead)
-
-abbrev Value.AllLive := Value.AllValidLifetimes
 
 theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
     (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
@@ -107,44 +106,6 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at hmem
   simp at hmem
-
-theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
-    {P : PathElems} (hal : Value.AllValidLifetimes Γ w)
-    (hr : Read w P r) : Value.AllValidLifetimes Γ r := by
-  induction hr with
-  | base _ hv =>
-      subst hv
-      exact hal
-  | derefBox he0 _ _ ih =>
-      subst he0
-      exact ih hal
-  | derefMutBorrow he0 _ _ ih =>
-      subst he0
-      exact ih hal.2.2.2
-  | deadMutBorrow he0 _ _ ih =>
-      subst he0
-      exact ih hal.2.2.2
-  | deadShrBorrow he0 _ _ ih =>
-      subst he0
-      exact ih hal.2.2
-  | virtualMutLoan he0 _ _ ih =>
-      subst he0
-      exact ih hal.2.2.1
-  | fakeMutLoan he0 _ _ ih =>
-      subst he0
-      exact ih hal.2
-  | bot he0 _ _ ih =>
-      subst he0
-      exact ih hal
-  | shrLoan he0 _ _ ih =>
-      subst he0
-      exact ih hal.2
-  | fieldFst he0 _ _ ih =>
-      subst he0
-      exact ih hal.1
-  | fieldSnd he0 _ _ ih =>
-      subst he0
-      exact ih hal.2
 
 theorem Env.WellFormedAndLive.allLive_read {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value}

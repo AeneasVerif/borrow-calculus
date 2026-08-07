@@ -120,20 +120,6 @@ theorem PlaceEval.then {Ω : Env}
   | fieldSnd hv hP _ ih =>
       exact .fieldSnd hv (by rw [hP]; rfl) (ih hnext)
 
-theorem Env.WellFormedAndLive.wellFormed_of_envRead
-    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (hread : EnvRead Ω ρ v) :
-    v.WellFormed Γ := by
-  cases hread with
-  | base hlook hinner =>
-      obtain ⟨binding, hget, hvalue⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf binding
-        (List.mem_of_getElem? hget)
-      rw [hvalue] at hroot
-      exact hroot.read hinner
-
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}

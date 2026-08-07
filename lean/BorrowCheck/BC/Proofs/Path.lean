@@ -10,6 +10,12 @@ judgements.
 
 namespace BorrowCheck.BC
 
+@[simp] theorem Path.append_pos (π : Path) (pe : PathElems) :
+    (π ++ pe).pos = π.pos := rfl
+
+@[simp] theorem Path.append_projs (π : Path) (pe : PathElems) :
+    (π ++ pe).projs = π.projs ++ pe := rfl
+
 variable {v v₀ v₁ v₂ v₁' nt r r' out o o' : Value}
 variable {π π₀ π₁ π' : PathElems} {pos : Nat} {env env' env'' : Env}
 

@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
+import BorrowCheck.LLBCA.Proofs.ToBC
 
 namespace BorrowCheck.LLBCA
 

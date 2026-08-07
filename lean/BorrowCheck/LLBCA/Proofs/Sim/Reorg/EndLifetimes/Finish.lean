@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
+import BorrowCheck.LLBCA.Proofs.Typing.Shape
 
 namespace BorrowCheck.LLBCA
 
