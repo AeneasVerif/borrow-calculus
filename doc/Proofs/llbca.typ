@@ -1728,11 +1728,16 @@ $R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
     [
       $((alpha^? = emptyset or alpha^? in Alpha)
         arrow.r.double$
-      #jforgetv(
-        $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
-      )
-      $) and R_h (v_c)$
+      #box[
+        $quad$
+        #jforgetv(
+          $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+        )
+      ]
+      $)$
+      #linebreak()
+      $and R_h (v_c)$
     ],
   [$R_h (#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$], [$forall tau in (tau_f :: tau_s), B(tau)$],
