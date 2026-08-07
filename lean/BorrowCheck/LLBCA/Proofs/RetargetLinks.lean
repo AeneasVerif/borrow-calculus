@@ -28,14 +28,14 @@ structure Value.MutLoanTargets
       BC.Subtype Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
-private theorem Value.MutLoanTargets.refl
+theorem Value.MutLoanTargets.refl
     {Γ : LftCtx} {v : Value} :
     v.MutLoanTargets Γ v := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-private theorem Value.MutLoanTargets.trans
+theorem Value.MutLoanTargets.trans
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanTargets Γ v₁)
     (h₁₂ : v₁.MutLoanTargets Γ v₂) :
@@ -50,7 +50,7 @@ private theorem Value.MutLoanTargets.trans
     hbranches₁₂.trans hbranches₀₁,
     .trans hαβ hβγ, BC.Subtype.trans hτ₀₁ hτ₁₂⟩
 
-private theorem Value.MutLoanTargets.chain
+theorem Value.MutLoanTargets.chain
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -637,14 +637,14 @@ structure Value.MutLoanOrigins
       BC.Subtype Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
-private theorem Value.MutLoanOrigins.refl
+theorem Value.MutLoanOrigins.refl
     {Γ : LftCtx} {v : Value} :
     v.MutLoanOrigins Γ v := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-private theorem Value.MutLoanOrigins.trans
+theorem Value.MutLoanOrigins.trans
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanOrigins Γ v₁)
     (h₁₂ : v₁.MutLoanOrigins Γ v₂) :
@@ -658,7 +658,7 @@ private theorem Value.MutLoanOrigins.trans
   exact ⟨Q₀, α, τs₀, hread₀, hbranches₀₁.trans hbranches₁₂,
     .trans hαβ hβγ, BC.Subtype.trans hτ₀₁ hτ₁₂⟩
 
-private theorem Value.MutLoanOrigins.chain
+theorem Value.MutLoanOrigins.chain
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -1256,7 +1256,7 @@ structure Value.MutBorrowTargets
       BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
       SubtypeSteps Γ v_c v'_c
 
-private theorem Value.MutBorrowTargets.refl
+theorem Value.MutBorrowTargets.refl
     {Γ : LftCtx} {v : Value} :
     v.MutBorrowTargets Γ v := by
   constructor
@@ -1264,7 +1264,7 @@ private theorem Value.MutBorrowTargets.refl
   exact ⟨Q, α, τ_p, v_c, hread, rfl,
     .refl rfl, .refl rfl, .refl⟩
 
-private theorem Value.MutBorrowTargets.trans
+theorem Value.MutBorrowTargets.trans
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutBorrowTargets Γ v₁)
     (h₁₂ : v₁.MutBorrowTargets Γ v₂) :
@@ -1282,7 +1282,7 @@ private theorem Value.MutBorrowTargets.trans
     .trans hβγ hαβ, BC.Subtype.trans hτ₂ hτ₁,
     .trans hsteps₀₁ hsteps₁₂⟩
 
-private theorem Value.MutBorrowTargets.chain
+theorem Value.MutBorrowTargets.chain
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -1828,13 +1828,13 @@ structure Value.MutBorrowOrigins
       Read source Q₀ (.mutBorrow ℓ β₀ β σ_p w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
 
-private theorem Value.MutBorrowOrigins.refl {v : Value} :
+theorem Value.MutBorrowOrigins.refl {v : Value} :
     v.MutBorrowOrigins v := by
   constructor
   intro Q ℓ α₀ α τ_p v_c hread
   exact ⟨Q, α₀, α, τ_p, v_c, hread, rfl⟩
 
-private theorem Value.MutBorrowOrigins.trans
+theorem Value.MutBorrowOrigins.trans
     {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutBorrowOrigins v₁)
     (h₁₂ : v₁.MutBorrowOrigins v₂) :
@@ -1848,7 +1848,7 @@ private theorem Value.MutBorrowOrigins.trans
   exact ⟨Q₀, γ₀, γ, ρ_p, u_c, hread₀,
     hbranches₀₁.trans hbranches₁₂⟩
 
-private theorem Value.MutBorrowOrigins.chain
+theorem Value.MutBorrowOrigins.chain
     {vl : List Value} {n : Nat} {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
@@ -2425,14 +2425,14 @@ def Value.SharedLoanUnique (v : Value) : Prop :=
     Read v Q' (.shrLoan ℓ α' v'_inner) →
     Q' = Q
 
-private theorem Value.SharedLoanOriginsOrFresh.refl
+theorem Value.SharedLoanOriginsOrFresh.refl
     {Λ : Finset LoanId} {v : Value} :
     v.SharedLoanOriginsOrFresh Λ v := by
   constructor
   intro Q ℓ α v_inner hread
   exact Or.inl ⟨Q, α, v_inner, hread, rfl⟩
 
-private theorem Value.SharedLoanOriginsOrFresh.trans
+theorem Value.SharedLoanOriginsOrFresh.trans
     {Λ Λ' : Finset LoanId} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedLoanOriginsOrFresh Λ v₁)
     (h₁₂ : v₁.SharedLoanOriginsOrFresh Λ' v₂)
@@ -2449,7 +2449,7 @@ private theorem Value.SharedLoanOriginsOrFresh.trans
     · exact Or.inr hfresh
   · exact Or.inr (fun hmem => hfresh (hΛ hmem))
 
-private theorem Value.SharedLoanOriginsOrFresh.chain
+theorem Value.SharedLoanOriginsOrFresh.chain
     {Λ : Finset LoanId} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)

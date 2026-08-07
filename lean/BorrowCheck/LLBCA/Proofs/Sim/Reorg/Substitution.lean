@@ -1321,7 +1321,11 @@ def Capa.substLifetimes (σ : Lifetime → Lifetime) : Capa → Capa
 theorem Capa.substLifetimes_ne_mut
     (σ : Lifetime → Lifetime) {k : Capa} (h : k ≠ .mut) :
     k.substLifetimes σ ≠ .mut := by
-  cases k <;> simp_all [Capa.substLifetimes]
+  cases k with
+  | «mut» => exact (h rfl).elim
+  | immut => simp [Capa.substLifetimes]
+  | noShrDeref => simp [Capa.substLifetimes]
+  | deref α => simp [Capa.substLifetimes]
 
 theorem PlaceEval.substLifetimes
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)

@@ -1,0 +1,323 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+
+namespace BorrowCheck.LLBCA
+
+private theorem Read.mutBorrow_root_or_inner
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p : BC.Value} {current r : Value} {Q : BC.PathElems}
+    (hread : Read (.mutBorrow ℓ α₀ α τ_p current) Q r) :
+    (Q = [] ∧ r = .mutBorrow ℓ α₀ α τ_p current) ∨
+    ∃ R, Q = .deref :: R ∧ Read current R r := by
+  cases Q with
+  | nil =>
+      exact Or.inl ⟨rfl,
+        Read.det hread (.base rfl rfl)⟩
+  | cons e R =>
+      obtain ⟨child, hchild, hinner⟩ :=
+        Read.cons_iff.mp hread
+      cases e with
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hchild
+          subst child
+          exact Or.inr ⟨R, rfl, hinner⟩
+      | loan => simp [Value.childAt] at hchild
+      | bot => simp [Value.childAt] at hchild
+      | fst => simp [Value.childAt] at hchild
+      | snd => simp [Value.childAt] at hchild
+
+private theorem Value.EndTransform.mutBorrow_sharedView
+    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {source target : Value}
+    (h : Value.EndTransform Γ Λ source target)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p : BC.Value) :
+    ∀ {Δ : BC.LftCtx} {τ : BC.Value},
+      BC.Ctx.Le Γ Δ →
+      SharedSubtypeVT Δ
+        (.mutBorrow ℓ α₀ α τ_p source) τ →
+      SharedSubtypeVT Δ
+        (.mutBorrow ℓ α₀ α τ_p target) τ := by
+  intro Δ τ hΓΔ hview
+  have hcompatTarget : ∀ {σ : BC.Value},
+      CompatType
+        (Value.mutBorrow ℓ α₀ α τ_p source) σ →
+      CompatType
+        (Value.mutBorrow ℓ α₀ α τ_p target) σ := by
+    intro σ hsourceCompat
+    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
+    have hc' :
+        BC.Compat
+          (Value.mutBorrow ℓ α₀ α τ_p source).toBC σ := by
+      rw [hto.toBC_eq]
+      exact hc
+    have hsub :
+        BC.Subtype Δ
+          (Value.mutBorrow ℓ α₀ α τ_p target).toBC
+          (Value.mutBorrow ℓ α₀ α τ_p source).toBC :=
+      .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (h.subtypeBack.mono hΓΔ)
+    exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
+  cases hview with
+  | mutBorrow hv hτ hle hpromise hinner =>
+      injection hv
+      subst_vars
+      exact .mutBorrow rfl rfl hle hpromise
+        (h.sharedView hΓΔ hinner)
+  | bot hτ hcompat =>
+      exact .bot hτ (hcompatTarget hcompat)
+  | mutLoanRight hτ hinner =>
+      exact .mutLoanRight hτ
+        (h.mutBorrow_sharedView ℓ α₀ α τ_p
+          (hΓΔ.trans (BC.Ctx.Le.kill_self Δ _)) hinner)
+  | shrLoanDeadRight hτ hdead hinner =>
+      exact .shrLoanDeadRight hτ hdead
+        (h.mutBorrow_sharedView ℓ α₀ α τ_p hΓΔ hinner)
+  | mutBorrowDeadRight hτ hdead hcompat =>
+      exact .mutBorrowDeadRight hτ hdead
+        (hcompatTarget hcompat)
+  | shrBorrowDeadRight hτ hdead hcompat =>
+      exact .shrBorrowDeadRight hτ hdead
+        (hcompatTarget hcompat)
+  | lit hv hτ => cases hv
+  | pair hv hτ hleft hright => cases hv
+  | deadMutBorrow hv hτ hle hp hc => cases hv
+  | deadMutBorrowSkip hv hinner => cases hv
+  | shrBorrow hv hτ hle hshared => cases hv
+  | deadShrBorrow hv hτ hle hshared => cases hv
+  | deadShrBorrowSkip hv hinner => cases hv
+  | mutLoan hv hle hmem hshared => cases hv
+  | virtualMutLoan hv hle hmem hshared => cases hv
+  | fakeMutLoan hv hτ hle hinner => cases hv
+  | virtualMutLoanSkip hv hinner => cases hv
+  | fakeMutLoanSkip hv hinner => cases hv
+  | shrLoan hv hτ hle hinner => cases hv
+  | box hv hτ hinner => cases hv
+  | botBot hv hτ hc => cases hv
+  | botEnter hv hinner => cases hv
+  | shrLoanLeft hv hinner => cases hv
+termination_by Δ τ _ _ => sizeOf τ
+
+theorem Value.EndTransform.mutBorrow
+    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {source target : Value}
+    (h : Value.EndTransform Γ Λ source target)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p : BC.Value)
+    (hsourceWf :
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed Γ)
+    (htargetWf :
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed Γ) :
+    Value.EndTransform Γ Λ
+      (.mutBorrow ℓ α₀ α τ_p source)
+      (.mutBorrow ℓ α₀ α τ_p target) := by
+  refine {
+    sourceWf := hsourceWf
+    targetWf := htargetWf
+    subtypeBack :=
+      .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        h.subtypeBack
+    sharedView := h.mutBorrow_sharedView ℓ α₀ α τ_p
+    placeEval := ?_
+    mutLoanTargets := ?_
+    mutLoanOrigins := ?_
+    mutBorrowTargets := ?_
+    mutBorrowOrigins := ?_
+    sharedLoanTargets := ?_
+    sharedLoanOriginsOrFresh := ?_
+    sharedBorrowOrigins := ?_
+    sharedLoanUnique := ?_
+    borrowEdgeOrigin := ?_
+  }
+  · intro Ω π π_out P capa out hpe hcap
+    cases hpe with
+    | base hP hout =>
+        subst out
+        exact ⟨.mutBorrow ℓ α₀ α τ_p target, π,
+          .base hP rfl, fun hwf => ⟨htargetWf,
+            fun hview => h.mutBorrow_sharedView ℓ α₀ α τ_p
+              (BC.Ctx.Le.refl Γ) hview⟩⟩
+    | derefMutBorrow hv hP hallow hinner =>
+        injection hv
+        subst_vars
+        obtain ⟨out', π', hinner', hpres⟩ :=
+          h.placeEval hinner hcap
+        exact ⟨out', π',
+          .derefMutBorrow rfl rfl hallow hinner', hpres⟩
+    | derefMutBorrowDerefCapa hv hP hk hle hinner =>
+        injection hv
+        subst_vars
+        obtain ⟨out', π', hinner', hpres⟩ :=
+          h.placeEval hinner hcap
+        exact ⟨out', π',
+          .derefMutBorrowDerefCapa rfl rfl rfl hle hinner',
+          hpres⟩
+    | derefBox hv hP hinner => cases hv
+    | derefShrBorrow hv hloan hPk hallow hinner => cases hv
+    | enterDeadMutBorrow hv hallow hinner => cases hv
+    | enterDeadShrBorrow hv hallow hinner => cases hv
+    | enterSharedLoan hv hk hinner => cases hv
+    | enterVirtualMutLoan hv hallow hinner => cases hv
+    | enterFakeMutLoan hv hinner => cases hv
+    | enterVirtualBottom hv hinner => cases hv
+    | fieldFst hv hP hinner => cases hv
+    | fieldSnd hv hP hinner => cases hv
+  · constructor
+    intro Q k β₀ β τ_f τs hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · obtain ⟨R', γ, τs', htarget, hbranches, hle, hsub⟩ :=
+        h.mutLoanTargets.read hinner
+      exact ⟨.deref :: R', γ, τs',
+        .derefMutBorrow rfl rfl htarget,
+        by simpa using hbranches, hle, hsub⟩
+  · constructor
+    intro Q k β₀ β τ_f τs hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · obtain ⟨R₀, γ, τs₀, hsource, hbranches, hle, hsub⟩ :=
+        h.mutLoanOrigins.read hinner
+      exact ⟨.deref :: R₀, γ, τs₀,
+        .derefMutBorrow rfl rfl hsource,
+        by simpa using hbranches, hle, hsub⟩
+  · constructor
+    intro Q k β₀ β σ_p current hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨rfl, hroot⟩ | ⟨R, rfl, hinner⟩
+    · injection hroot
+      subst_vars
+      exact ⟨[], _, _, target, .base rfl rfl,
+        rfl, .refl rfl, .refl rfl⟩
+    · obtain ⟨R', γ, σ'_p, current', htarget,
+          htrace, hle, hpromise⟩ :=
+        h.mutBorrowTargets.read hinner
+      exact ⟨.deref :: R', γ, σ'_p, current',
+        .derefMutBorrow rfl rfl htarget,
+        by simpa using htrace, hle, hpromise⟩
+  · constructor
+    intro Q k β₀ β σ_p current hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨rfl, hroot⟩ | ⟨R, rfl, hinner⟩
+    · injection hroot
+      subst_vars
+      exact ⟨[], _, _, _, source, .base rfl rfl, rfl⟩
+    · obtain ⟨R₀, γ₀, γ, σ'_p, current',
+          hsource, htrace⟩ :=
+        h.mutBorrowOrigins.read hinner
+      exact ⟨.deref :: R₀, γ₀, γ, σ'_p, current',
+        .derefMutBorrow rfl rfl hsource,
+        by simpa using htrace⟩
+  · constructor
+    intro Q k β inner hread husable
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · obtain ⟨R', γ, inner', htarget, hbranches,
+          hle, hview, hplace⟩ :=
+        h.sharedLoanTargets.read hinner husable
+      exact ⟨.deref :: R', γ, inner',
+        .derefMutBorrow rfl rfl htarget,
+        by simpa using hbranches, hle, hview, hplace⟩
+  · constructor
+    intro Q k β inner hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · rcases h.sharedLoanOriginsOrFresh.read hinner with
+        ⟨R₀, γ, sourceInner, hsource, hbranches⟩ | hfresh
+      · exact Or.inl ⟨.deref :: R₀, γ, sourceInner,
+          .derefMutBorrow rfl rfl hsource,
+          by simpa using hbranches⟩
+      · exact Or.inr hfresh
+  · constructor
+    intro Q k P β₀ τ₀ β τ hread
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · obtain ⟨R₀, γ, σ, hsource, hbranches, hle, hsub⟩ :=
+        h.sharedBorrowOrigins.read hinner
+      exact ⟨.deref :: R₀, γ, σ,
+        .derefMutBorrow rfl rfl hsource,
+        by simpa using hbranches, hle, hsub⟩
+  · intro huniq Q Q' k β β' inner inner' hread hread'
+    rcases hread.mutBorrow_root_or_inner with
+      ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
+    · subst Q
+      simp at hroot
+    · rcases hread'.mutBorrow_root_or_inner with
+        ⟨hQ', hroot'⟩ | ⟨R', rfl, hinner'⟩
+      · subst Q'
+        simp at hroot'
+      · have hsourceUnique : source.SharedLoanUnique := by
+          intro S S' j γ γ' v v' hs hs'
+          have hpath := huniq
+            (.derefMutBorrow rfl rfl hs)
+            (.derefMutBorrow rfl rfl hs')
+          injection hpath
+        have htargetUnique : target.SharedLoanUnique :=
+          h.sharedLoanUnique hsourceUnique
+        exact congrArg (fun S => .deref :: S)
+          (htargetUnique hinner hinner')
+  · intro huniq sourceId targetId hedge
+    have hsourceUnique : source.MutBorrowUnique := by
+      intro Q Q' k β₀ β'₀ β β' σ_p σ'_p
+          current current' hread hread'
+      have hpath := huniq
+        (.derefMutBorrow rfl rfl hread)
+        (.derefMutBorrow rfl rfl hread')
+      injection hpath
+    cases hedge with
+    | @mutLoan Q R β₀ β σ_p current
+        γ₀ γ σ_f σs houter hinner =>
+        rcases houter.mutBorrow_root_or_inner with
+          ⟨rfl, hroot⟩ | ⟨S, rfl, houterInner⟩
+        · injection hroot
+          subst_vars
+          obtain ⟨R₀, δ, θs, hsourceInner,
+              hbranches, hle, hsub⟩ :=
+            h.mutLoanOrigins.read hinner
+          exact .mutLoan (.base rfl rfl) hsourceInner
+        · have hedgeInner : target.BorrowEdge sourceId targetId :=
+            .mutLoan houterInner hinner
+          cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
+          | @mutLoan S T δ₀ δ θ_p sourceCurrent
+              ε₀ ε θ_f θs hsourceOuter hsourceInner =>
+              exact .mutLoan
+                (.derefMutBorrow rfl rfl hsourceOuter)
+                hsourceInner
+          | @mutBorrow S T δ₀ ε₀ δ ε θ_p ρ_p
+              sourceCurrent sourceInner hsourceOuter hsourceInner =>
+              exact .mutBorrow
+                (.derefMutBorrow rfl rfl hsourceOuter)
+                hsourceInner
+    | @mutBorrow Q R β₀ γ₀ β γ σ_p σ'_p
+        current inner houter hinner =>
+        rcases houter.mutBorrow_root_or_inner with
+          ⟨rfl, hroot⟩ | ⟨S, rfl, houterInner⟩
+        · injection hroot
+          subst_vars
+          obtain ⟨R₀, δ₀, δ, θ_p, sourceInner,
+              hsourceInner, htrace⟩ :=
+            h.mutBorrowOrigins.read hinner
+          exact .mutBorrow (.base rfl rfl) hsourceInner
+        · have hedgeInner : target.BorrowEdge sourceId targetId :=
+            .mutBorrow houterInner hinner
+          cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
+          | @mutLoan S T δ₀ δ θ_p sourceCurrent
+              ε₀ ε θ_f θs hsourceOuter hsourceInner =>
+              exact .mutLoan
+                (.derefMutBorrow rfl rfl hsourceOuter)
+                hsourceInner
+          | @mutBorrow S T δ₀ ε₀ δ ε θ_p ρ_p
+              sourceCurrent sourceInner hsourceOuter hsourceInner =>
+              exact .mutBorrow
+                (.derefMutBorrow rfl rfl hsourceOuter)
+                hsourceInner
+
+end BorrowCheck.LLBCA

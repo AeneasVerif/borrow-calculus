@@ -6,7 +6,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private structure SharedEndCtx (Γ Δ : LftCtx)
+structure SharedEndCtx (Γ Δ : LftCtx)
     (Alpha : Finset Lifetime) : Prop where
   endCtx : BC.EndCtx Γ Δ Alpha
   endedDead : ∀ α ∈ Alpha, BC.LftDead Δ (some α)
@@ -166,7 +166,7 @@ private theorem Value.EndLifetimes.toBCShape
       obtain ⟨v'_inner, rfl, hinner⟩ := h
       rfl
 
-private theorem CompatType.endLifetimes
+theorem CompatType.endLifetimes
     {Alpha : Finset Lifetime} {v v' : Value} {τ τ' : BC.Value}
     (hcompat : CompatType v τ)
     (hendv : v.EndLifetimes Alpha v')
@@ -190,7 +190,7 @@ private theorem CompatType.endValue
 
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
     in the observed BC type. -/
-private theorem SharedSubtypeVT.endLifetimesCtx
+theorem SharedSubtypeVT.endLifetimesCtx
     {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : SharedEndCtx Γ Δ Alpha)
     {v v' : Value} {τ τ' : BC.Value}

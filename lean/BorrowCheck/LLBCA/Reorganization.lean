@@ -1,6 +1,35 @@
 import BorrowCheck.BC.Reorganization
 import BorrowCheck.LLBCA.EvalStatement
 
+namespace BorrowCheck.BC
+
+/-- Proof-local recursive endability for BC values. It follows `Read`:
+    mutable-borrow current types and loan payloads are recursive, while
+    shared borrows and bottom annotations are opaque. -/
+def Value.recAllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ =>
+      τ₀.recAllEndable Γ Alpha ∧
+      τ₁.recAllEndable Γ Alpha
+  | .mutBorrow α τ_p τ_c =>
+      ((α = none ∨ LftMem α Alpha) →
+        Forgettable (Γ.killSet Alpha) none false
+          (.mutBorrow α τ_p τ_c)) ∧
+      τ_c.recAllEndable Γ Alpha
+  | .shrBorrow _ _ => True
+  | .mutLoan _ τ => τ.recAllEndable Γ Alpha
+  | .shrLoan _ τ => τ.recAllEndable Γ Alpha
+  | .box τ => τ.recAllEndable Γ Alpha
+  | .bot _ => True
+
+/-- Pointwise proof-local recursive endability of a BC environment. -/
+def Env.recAllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.recAllEndable Γ Alpha
+
+end BorrowCheck.BC
+
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
@@ -160,13 +189,51 @@ def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
     BC.Value.EndLifetimes Alpha τ τ' ∧
     BC.Subtype Γ τ'_v τ'
 
-def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
-    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
-    EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v_c) →
-    (α = none ∨ BC.LftMem α Alpha) →
-    Forgettable (Γ.killSet Alpha) none false
-      (.mutBorrow ℓ α₀ α τ_p v_c)
+/-- Recursive endability for LLBCα values. `hidden` is true inside values
+    omitted from the current BC environment. -/
+def Value.AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (hidden : Bool) : Value → Prop
+  | .lit _ => True
+  | .pair v₀ v₁ =>
+      v₀.AllEndable Γ Alpha hidden ∧
+      v₁.AllEndable Γ Alpha hidden
+  | .mutLoan _ _ _ τ_f τs =>
+      τ_f.recAllEndable Γ Alpha ∧
+      ∀ τ ∈ τs, τ.recAllEndable Γ Alpha
+  | .mutBorrow ℓ α₀ α τ_p v_c =>
+      ((α = none ∨ BC.LftMem α Alpha) →
+        Forgettable (Γ.killSet Alpha) none false
+          (.mutBorrow ℓ α₀ α τ_p v_c)) ∧
+      v_c.AllEndable Γ Alpha hidden
+  | .deadMutBorrow _ _ _ none => True
+  | .deadMutBorrow _ _ _ (some v) =>
+      v.AllEndable Γ Alpha true
+  | .virtualMutLoan _ _ v τ_f τs =>
+      v.AllEndable Γ Alpha true ∧
+      τ_f.recAllEndable Γ Alpha ∧
+      ∀ τ ∈ τs, τ.recAllEndable Γ Alpha
+  | .fakeMutLoan _ v =>
+      v.AllEndable Γ Alpha hidden
+  | .shrLoan _ _ v =>
+      v.AllEndable Γ Alpha hidden
+  | .shrBorrow .. => True
+  | .deadShrBorrow _ _ none => True
+  | .deadShrBorrow _ _ (some v) =>
+      v.AllEndable Γ Alpha true
+  | .box v => v.AllEndable Γ Alpha hidden
+  | .bot none _ => True
+  | .bot (some v) _ => v.AllEndable Γ Alpha true
+
+/-- Recursive endability of an LLBCα environment. Named bindings are visible
+    to BC; anonymous bindings are hidden. -/
+def AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings,
+    p.2.AllEndable Γ Alpha
+      (match p.1.binder with
+       | .anon => true
+       | .named _ => false)
 
 inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where

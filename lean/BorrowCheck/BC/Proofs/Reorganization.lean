@@ -3,6 +3,97 @@ import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.BC
 
+theorem Value.EndLifetimes.refl_of_noLifetime
+    {Alpha : Finset Lifetime} :
+    ∀ {τ : Value}, τ.noLifetimeFor Alpha →
+      τ.EndLifetimes Alpha τ := by
+  intro τ hnone
+  induction τ with
+  | lit l =>
+      rfl
+  | pair τ₀ τ₁ ih₀ ih₁ =>
+      exact ⟨τ₀, τ₁, rfl, ih₀ hnone.1, ih₁ hnone.2⟩
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.EndLifetimes, hnone.1, ↓reduceIte]
+      exact ⟨τ_p, τ_c, rfl, ihp hnone.2.1, ihc hnone.2.2⟩
+  | shrBorrow α τ ih =>
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.EndLifetimes, hnone.1, ↓reduceIte]
+      exact ⟨τ, rfl, ih hnone.2⟩
+  | mutLoan α τ ih =>
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.EndLifetimes, hnone.1, ↓reduceIte]
+      exact ⟨τ, rfl, ih hnone.2⟩
+  | shrLoan α τ ih =>
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.EndLifetimes, hnone.1, ↓reduceIte]
+      exact ⟨τ, rfl, ih hnone.2⟩
+  | box τ ih =>
+      exact ⟨τ, rfl, ih hnone⟩
+  | bot τ =>
+      rfl
+
+theorem Value.EndLifetimes.noLifetimeFor_right
+    {Alpha : Finset Lifetime} :
+    ∀ {τ τ' : Value}, τ.EndLifetimes Alpha τ' →
+      τ'.noLifetimeFor Alpha := by
+  intro τ τ' hend
+  induction τ generalizing τ' with
+  | lit l =>
+      simp only [Value.EndLifetimes] at hend
+      subst τ'
+      trivial
+  | pair τ₀ τ₁ ih₀ ih₁ =>
+      simp only [Value.EndLifetimes] at hend
+      obtain ⟨τ'₀, τ'₁, rfl, h₀, h₁⟩ := hend
+      exact ⟨ih₀ h₀, ih₁ h₁⟩
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [Value.EndLifetimes] at hend
+      by_cases hα : LftMem α Alpha
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        exact ⟨by simp [LftMem], ihp hp, ihc hc⟩
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := hend
+        exact ⟨hα, ihp hp, ihc hc⟩
+  | shrBorrow α τ ih =>
+      simp only [Value.EndLifetimes] at hend
+      by_cases hα : LftMem α Alpha
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨by simp [LftMem], ih hτ⟩
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨hα, ih hτ⟩
+  | mutLoan α τ ih =>
+      simp only [Value.EndLifetimes] at hend
+      by_cases hα : LftMem α Alpha
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨by simp [LftMem], ih hτ⟩
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨hα, ih hτ⟩
+  | shrLoan α τ ih =>
+      simp only [Value.EndLifetimes] at hend
+      by_cases hα : LftMem α Alpha
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨by simp [LftMem], ih hτ⟩
+      · simp only [hα, ↓reduceIte] at hend
+        obtain ⟨τ', rfl, hτ⟩ := hend
+        exact ⟨hα, ih hτ⟩
+  | box τ ih =>
+      simp only [Value.EndLifetimes] at hend
+      obtain ⟨τ', rfl, hτ⟩ := hend
+      change τ'.noLifetimeFor Alpha
+      exact ih hτ
+  | bot τ =>
+      simp only [Value.EndLifetimes] at hend
+      subst τ'
+      trivial
+
 def endLifetime (Alpha : Finset Lifetime) (α : Option Lifetime) :
     Option Lifetime :=
   if LftMem α Alpha then none else α
@@ -833,14 +924,33 @@ private theorem endSubtypeForget : ∀ n,
             subst τ'
             exact .bot rfl
 
+theorem Subtype.endLifetimesCtx
+    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : EndCtx Γ Δ Alpha)
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Γ τ₀ τ₁)
+    (h₀ : τ₀.EndLifetimes Alpha τ'₀)
+    (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
+    Subtype Δ τ'₀ τ'₁ :=
+  (endSubtypeForget (sizeOf τ₀ + sizeOf τ₁ + 1)).1
+    hctx h h₀ h₁ (by omega)
+
+theorem Forgettable.endLifetimesCtx
+    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : EndCtx Γ Δ Alpha)
+    {track : Option Lifetime} {inside : Bool} {τ τ' : Value}
+    (h : Forgettable Γ track inside τ)
+    (hend : τ.EndLifetimes Alpha τ') :
+    Forgettable Δ (endLifetime Alpha track) inside τ' :=
+  (endSubtypeForget (sizeOf τ + 1)).2
+    hctx h hend (by omega)
+
 theorem Subtype.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Γ τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
     Subtype (Γ.killSet Alpha) τ'₀ τ'₁ :=
-  (endSubtypeForget (sizeOf τ₀ + sizeOf τ₁ + 1)).1
-    (EndCtx.of_group hgroup) h h₀ h₁ (by omega)
+  h.endLifetimesCtx (EndCtx.of_group hgroup) h₀ h₁
 
 theorem SharedSubtype.endLifetimes_killSet
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -859,8 +969,7 @@ theorem Forgettable.endLifetimes {Γ : LftCtx}
     (hend : τ.EndLifetimes Alpha τ') :
     Forgettable (Γ.killSet Alpha)
       (endLifetime Alpha track) inside τ' :=
-  (endSubtypeForget (sizeOf τ + 1)).2
-    (EndCtx.of_group hgroup) h hend (by omega)
+  h.endLifetimesCtx (EndCtx.of_group hgroup) hend
 
 theorem Forgettable.endLifetimes_top {Γ : LftCtx}
     {Alpha : Finset Lifetime}

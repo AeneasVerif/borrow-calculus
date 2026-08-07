@@ -35,7 +35,7 @@ private theorem BC.LftLe.fromEnded
           (BC.LftLe.refl rfl :
             BC.LftLe (Γ.killSet Alpha) (some α) (some α))
 
-private theorem latestFuture.endLifetimes
+theorem latestFuture.endLifetimes
     {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (hf : τ_f.EndLifetimes Alpha τ'_f)
@@ -63,7 +63,7 @@ private def Value.endRank : Value → Nat
   | .bot none _ => 1
   | .bot (some v) _ => 1 + v.endRank
 
-private theorem Value.EndLifetimes.toBCSubtype
+theorem Value.EndLifetimes.toBCSubtype
     {Γ : LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes Alpha v' →
@@ -230,7 +230,7 @@ private theorem Value.EndLifetimes.toBCSubtype
           subst τ'
           exact .refl rfl
 
-private theorem BC.Value.existsEndLifetimes
+theorem BC.Value.existsEndLifetimes
     (Alpha : Finset Lifetime) :
     ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes Alpha τ'
   | .lit l => ⟨.lit l, rfl⟩

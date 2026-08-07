@@ -1,0 +1,191 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsInvariant
+
+namespace BorrowCheck.LLBCA
+
+@[simp] theorem Value.childAt_endHardShrBorrows
+    (Alpha : Finset Lifetime) (v : Value) (e : BC.PathElem) :
+    (v.endHardShrBorrows Alpha).childAt e =
+      Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
+  cases v with
+  | lit => rfl
+  | pair =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | mutLoan => rfl
+  | mutBorrow =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | deadMutBorrow α τ_p τ_c inner =>
+      cases inner with
+      | none => rfl
+      | some inner =>
+          cases e with
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | fst => rfl
+          | snd => rfl
+  | virtualMutLoan =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | fakeMutLoan =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | shrLoan =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      by_cases hmem : α₀ ∈ Alpha
+      · simp [Value.endHardShrBorrows, Value.childAt, hmem]
+      · simp [Value.endHardShrBorrows, Value.childAt, hmem]
+  | deadShrBorrow α τ inner =>
+      cases inner with
+      | none => rfl
+      | some inner =>
+          cases e with
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | fst => rfl
+          | snd => rfl
+  | box =>
+      cases e with
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | fst => rfl
+      | snd => rfl
+  | bot inner τ =>
+      cases inner with
+      | none => rfl
+      | some inner =>
+          cases e with
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | fst => rfl
+          | snd => rfl
+
+theorem Read.endHardShrBorrows
+    {Alpha : Finset Lifetime} {v r : Value}
+    {Q : BC.PathElems}
+    (hread : Read v Q r) :
+    Read (v.endHardShrBorrows Alpha) Q
+      (r.endHardShrBorrows Alpha) := by
+  induction hread with
+  | base hQ hr =>
+      subst hr
+      exact .base hQ rfl
+  | derefBox hsource hQ hinner ih =>
+      subst hsource
+      exact .derefBox rfl hQ ih
+  | derefMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .derefMutBorrow rfl hQ ih
+  | deadMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .deadMutBorrow rfl hQ ih
+  | deadShrBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .deadShrBorrow rfl hQ ih
+  | virtualMutLoan hsource hQ hinner ih =>
+      subst hsource
+      exact .virtualMutLoan rfl hQ ih
+  | fakeMutLoan hsource hQ hinner ih =>
+      subst hsource
+      exact .fakeMutLoan rfl hQ ih
+  | bot hsource hQ hinner ih =>
+      subst hsource
+      exact .bot rfl hQ ih
+  | shrLoan hsource hQ hinner ih =>
+      subst hsource
+      exact .shrLoan rfl hQ ih
+  | fieldFst hsource hQ hinner ih =>
+      subst hsource
+      exact .fieldFst rfl hQ ih
+  | fieldSnd hsource hQ hinner ih =>
+      subst hsource
+      exact .fieldSnd rfl hQ ih
+
+theorem Read.endHardShrBorrows_inv
+    (Alpha : Finset Lifetime) :
+    ∀ {v r' : Value} {Q : BC.PathElems},
+      Read (v.endHardShrBorrows Alpha) Q r' →
+      ∃ r, Read v Q r ∧ r' = r.endHardShrBorrows Alpha := by
+  intro v r' Q hread
+  induction Q generalizing v r' with
+  | nil =>
+      have hr := Read.det hread (.base rfl rfl)
+      exact ⟨v, .base rfl rfl, hr⟩
+  | cons e Q ih =>
+      rw [Read.cons_iff] at hread
+      obtain ⟨child', hchild', hinner'⟩ := hread
+      rw [Value.childAt_endHardShrBorrows] at hchild'
+      obtain ⟨child, hchild, htarget⟩ :=
+        Option.map_eq_some_iff.mp hchild'
+      subst child'
+      obtain ⟨r, hinner, hr⟩ := ih hinner'
+      exact ⟨r, Read.cons_iff.mpr ⟨child, hchild, hinner⟩, hr⟩
+
+theorem EnvRead.endHardShrBorrows
+    {Alpha : Finset Lifetime} {Ω : Env}
+    {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    EnvRead (Ω.endHardShrBorrows Alpha) π
+      (v.endHardShrBorrows Alpha) := by
+  cases hread with
+  | @base root hlook hinner =>
+      unfold Env.lookup at hlook
+      obtain ⟨p, hp, hvalue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      change p.2 = root at hvalue
+      subst root
+      refine .base ?_ hinner.endHardShrBorrows
+      unfold Env.endHardShrBorrows Env.lookup
+      rw [List.getElem?_map]
+      rw [hp]
+      rfl
+
+theorem EnvRead.endHardShrBorrows_inv
+    {Alpha : Finset Lifetime} {Ω : Env}
+    {π : BC.Path} {v' : Value}
+    (hread : EnvRead (Ω.endHardShrBorrows Alpha) π v') :
+    ∃ v, EnvRead Ω π v ∧
+      v' = v.endHardShrBorrows Alpha := by
+  cases hread with
+  | base hlook hinner =>
+      unfold Env.endHardShrBorrows Env.lookup at hlook
+      rw [List.getElem?_map] at hlook
+      simp only [Option.map_map] at hlook
+      obtain ⟨p, hp, hvalue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      simp only [Function.comp_apply] at hvalue
+      rw [← hvalue] at hinner
+      obtain ⟨r, hsource, hr⟩ :=
+        Read.endHardShrBorrows_inv Alpha hinner
+      exact ⟨r, EnvRead.base (by
+        unfold Env.lookup
+        rw [hp]
+        rfl) hsource, hr⟩
+
+end BorrowCheck.LLBCA

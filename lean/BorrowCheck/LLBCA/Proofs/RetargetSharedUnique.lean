@@ -207,14 +207,14 @@ structure Value.SharedBorrowOrigins
       BC.LftLe Γ β α ∧
       BC.SharedSubtype Γ τ τ'
 
-private theorem Value.SharedBorrowOrigins.refl
+theorem Value.SharedBorrowOrigins.refl
     {Γ : LftCtx} {v : Value} :
     v.SharedBorrowOrigins Γ v := by
   constructor
   intro Q ℓ P α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
 
-private theorem Value.SharedBorrowOrigins.trans
+theorem Value.SharedBorrowOrigins.trans
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedBorrowOrigins Γ v₁)
     (h₁₂ : v₁.SharedBorrowOrigins Γ v₂) :
@@ -231,7 +231,7 @@ private theorem Value.SharedBorrowOrigins.trans
     hbranches₀₁.trans hbranches₁₂,
     .trans hγβ hβα, hsub₀₁.trans hsub₁₂⟩
 
-private theorem Value.SharedBorrowOrigins.chain
+theorem Value.SharedBorrowOrigins.chain
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -262,7 +262,7 @@ private theorem Value.SharedBorrowOrigins.chain
   rw [hend] at hresult
   exact hresult
 
-private theorem Value.SharedLoanTargets.refl
+theorem Value.SharedLoanTargets.refl
     {Γ : LftCtx} {v : Value} :
     v.SharedLoanTargets Γ v := by
   constructor
@@ -270,7 +270,7 @@ private theorem Value.SharedLoanTargets.refl
   exact ⟨Q, α, v_inner, hread, rfl,
     .refl rfl, .refl⟩
 
-private theorem Value.SharedLoanTargets.trans
+theorem Value.SharedLoanTargets.trans
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedLoanTargets Γ v₁)
     (h₁₂ : v₁.SharedLoanTargets Γ v₂) :
@@ -287,7 +287,7 @@ private theorem Value.SharedLoanTargets.trans
     hbranches₁₂.trans hbranches₀₁,
     .trans hαβ hβγ, .trans hsteps₀₁ hsteps₁₂⟩
 
-private theorem Value.SharedLoanTargets.chain
+theorem Value.SharedLoanTargets.chain
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)

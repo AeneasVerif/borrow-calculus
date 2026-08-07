@@ -338,6 +338,18 @@ theorem Ctx.Le.lftDead {Γ Δ : LftCtx} (h : Ctx.Le Γ Δ)
     (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
     hd
 
+theorem Ctx.Le.trans {Γ Δ Θ : LftCtx}
+    (hΓΔ : Ctx.Le Γ Δ) (hΔΘ : Ctx.Le Δ Θ) :
+    Ctx.Le Γ Θ := by
+  refine ⟨Set.Subset.trans hΓΔ.1 hΔΘ.1, ?_⟩
+  intro α hdead
+  exact hΔΘ.lftDead (hΓΔ.2 α hdead)
+
+theorem Ctx.Le.refl (Γ : LftCtx) : Ctx.Le Γ Γ := by
+  refine ⟨Set.Subset.rfl, ?_⟩
+  intro α hdead
+  exact .mem hdead
+
 /-- Killing a lifetime is a weakening. -/
 theorem Ctx.Le.kill_self (Γ : LftCtx) (γ : Option Lifetime) :
     Ctx.Le Γ (Γ.kill γ) := by

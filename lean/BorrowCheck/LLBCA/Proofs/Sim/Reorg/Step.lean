@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 
 namespace BorrowCheck.LLBCA
 
@@ -56,19 +57,6 @@ private theorem reorganization_addConstraint_sim
     (DirectReorg.addConstraint hα hβ rfl rfl),
     hinv.mono hctx hlive hlftWf, rfl⟩
 
-private theorem reorganization_endLifetimes_sim
-    {Γ Γ' : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hbc : BC.DirectReorg Γ Ω.toBC Γ' Ω_r') :
-    ∃ Ω',
-      Reorg Γ Ω Γ' Ω' ∧
-      Env.SimInvariant Γ' [] Ω' ∧
-      Ω'.toBC = Ω_r' := by
-  /- Reorg-EndLifetimes is intentionally admitted for this repair. The old
-     ending-phase development was removed because it targeted deleted
-     invariant fields; only a buildable public boundary is retained. -/
-  sorry
-
 theorem reorganization_step_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
@@ -94,8 +82,9 @@ theorem reorganization_step_sim {Γ Γ' : BC.LftCtx} {Ω : Env}
       subst hΩ
       exact reorganization_substLifetimes_sim _ hinjective hfixes hinv
   | endLifetimes hgroup hall hend hΓ =>
-      exact reorganization_endLifetimes_sim hinv
-        (.endLifetimes hgroup hall hend hΓ)
+      subst hΓ
+      exact reorganization_endLifetimes_sim
+        hinv hgroup hall hend
 
 theorem reorganization_steps_sim {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}

@@ -47,7 +47,7 @@ private theorem EnvRead.projs_comparable_of_branches
           exact hinner.comparable_of_branches_comparable
             hinner' hbranches
 
-private theorem BC.Path.disjoint_of_transport
+theorem BC.Path.disjoint_of_transport
     {Ω : Env} {π π' ρ ρ' : BC.Path} {v v' : Value}
     (hdisjoint : BC.Path.Disjoint π π')
     (hread : EnvRead Ω π v) (hread' : EnvRead Ω π' v')
@@ -134,7 +134,7 @@ private theorem Read.mutLoan_paths_eq_of_comparable
     subst suffix
     simp
 
-private theorem EnvRead.mutLoan_paths_eq_of_branches
+theorem EnvRead.mutLoan_paths_eq_of_branches
     {Ω : Env} {π π' : BC.Path} {ℓ : LoanId}
     {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
@@ -167,7 +167,7 @@ private theorem EnvRead.mutLoan_paths_eq_of_branches
               hinner hinner' hcomparable
           exact congrArg₂ BC.Path.mk hpos.symm hprojs
 
-private theorem EnvRead.mutBorrow_paths_eq_of_trace
+theorem EnvRead.mutBorrow_paths_eq_of_trace
     {Ω : Env} {π π' : BC.Path} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
     {τ_p τ'_p : BC.Value} {v_c v'_c : Value}

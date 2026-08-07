@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 import BorrowCheck.LLBCA.Typing
+import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
 
 namespace BorrowCheck.LLBCA
@@ -47,14 +48,14 @@ private theorem exists_freshLoanOutside (Λ : Finset LoanId) :
         · exact Nat.le_trans (ih k hk) (Nat.le_max_right _ _)
   exact (Nat.not_succ_le_self _) (hle _ n hid)
 
-private noncomputable def bcValueWork (τ : BC.Value) : Nat :=
+noncomputable def bcValueWork (τ : BC.Value) : Nat :=
   4 * (sizeOf τ + 1)
 
-private noncomputable def bcListWork : List BC.Value → Nat
+noncomputable def bcListWork : List BC.Value → Nat
   | [] => 0
   | τ :: τs => bcValueWork τ + bcListWork τs
 
-@[simp] private theorem bcListWork_append_one
+@[simp] theorem bcListWork_append_one
     (τs : List BC.Value) (τ : BC.Value) :
     bcListWork (τs ++ [τ]) = bcListWork τs + bcValueWork τ := by
   induction τs with
@@ -62,7 +63,7 @@ private noncomputable def bcListWork : List BC.Value → Nat
   | cons τ' τs ih =>
       simp only [List.cons_append, bcListWork, ih, Nat.add_assoc]
 
-private noncomputable def Value.transportWork : Value → Nat
+noncomputable def Value.transportWork : Value → Nat
   | .lit lv => 1 + sizeOf lv
   | .pair v₁ v₂ => 1 + v₁.transportWork + v₂.transportWork
   | .mutLoan _ α₀ α τ_f τs =>
@@ -87,6 +88,28 @@ private noncomputable def Value.transportWork : Value → Nat
   | .box v => 1 + v.transportWork
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
+
+def Value.NoHardPending
+    (Alpha : Finset Lifetime) : Value → Prop
+  | .lit _ => True
+  | .pair v₀ v₁ =>
+      v₀.NoHardPending Alpha ∧ v₁.NoHardPending Alpha
+  | .mutLoan _ α₀ α _ _ =>
+      α₀ ∉ Alpha ∧ α ∉ Alpha
+  | .mutBorrow _ α₀ _ _ v =>
+      α₀ ∉ Alpha ∧ v.NoHardPending Alpha
+  | .deadMutBorrow _ _ _ none => True
+  | .deadMutBorrow _ _ _ (some v) => v.NoHardPending Alpha
+  | .virtualMutLoan α₀ α v _ _ =>
+      α₀ ∉ Alpha ∧ α ∉ Alpha ∧ v.NoHardPending Alpha
+  | .fakeMutLoan _ v => v.NoHardPending Alpha
+  | .shrLoan _ _ v => v.NoHardPending Alpha
+  | .shrBorrow _ _ α₀ _ _ _ => α₀ ∉ Alpha
+  | .deadShrBorrow _ _ none => True
+  | .deadShrBorrow _ _ (some v) => v.NoHardPending Alpha
+  | .box v => v.NoHardPending Alpha
+  | .bot none _ => True
+  | .bot (some v) _ => v.NoHardPending Alpha
 
 /-- LLBCα subtyping is antitone in the set of loan identifiers reserved by
     the surrounding value. -/
@@ -118,7 +141,7 @@ theorem Subtype.antiLoanSet {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     the proof of simulation about reorganization must end the inner mutable loans before
     ending the outer mutable borrows.
 -/
-theorem transportSubtypeBackward
+private theorem transportSubtypeBackwardCore
     {Γ : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
@@ -126,7 +149,30 @@ theorem transportSubtypeBackward
     (hwf : v.WellFormed Γ)
     (hto : ToBC v τ)
     (hsub : BC.Subtype Γ τ τ') :
-    ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' := by
+    (∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' ∧
+      v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+      v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
+      (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
+        BC.Value.AllLive Δ τ' →
+        v'.AllValidLifetimes Δ) ∧
+      (∀ (Alpha : Finset Lifetime),
+        v.NoHardPending Alpha →
+        (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+        v'.NoHardPending Alpha)) ∧
+    (∀ {Λ₀ : Finset LoanId} {τs : List BC.Value},
+      Λ₀ ⊆ Λ →
+      subtypeSequence Γ τ τs →
+      ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
+        ToBC v' (latestFuture τ τs) ∧
+        v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+        v'.transportWork ≤ v.transportWork + bcListWork τs ∧
+        (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
+          (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →
+          v'.AllValidLifetimes Δ) ∧
+        (∀ (Alpha : Finset Lifetime),
+          v.NoHardPending Alpha →
+          (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+          v'.NoHardPending Alpha)) := by
   have key : ∀ n,
       (∀ {Γ : LftCtx} {Λ : Finset LoanId} {v : Value}
         {τ τ' : BC.Value},
@@ -138,7 +184,14 @@ theorem transportSubtypeBackward
         v.transportWork + bcValueWork τ' < n →
         ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' ∧
           v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
-          v'.transportWork ≤ v.transportWork + bcValueWork τ') ∧
+          v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
+          (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
+            BC.Value.AllLive Δ τ' →
+            v'.AllValidLifetimes Δ) ∧
+          (∀ (Alpha : Finset Lifetime),
+            v.NoHardPending Alpha →
+            (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+            v'.NoHardPending Alpha)) ∧
       (∀ {Γ : LftCtx} {Λ₀ Λ : Finset LoanId}
         {v : Value} {τ : BC.Value} {τs : List BC.Value},
         LftCtxWellFormed Γ →
@@ -151,7 +204,14 @@ theorem transportSubtypeBackward
         ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
           ToBC v' (latestFuture τ τs) ∧
           v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
-          v'.transportWork ≤ v.transportWork + bcListWork τs) := by
+          v'.transportWork ≤ v.transportWork + bcListWork τs ∧
+          (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
+            (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →
+            v'.AllValidLifetimes Δ) ∧
+          (∀ (Alpha : Finset Lifetime),
+            v.NoHardPending Alpha →
+            (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+            v'.NoHardPending Alpha)) := by
     intro n
     induction n with
     | zero =>
@@ -166,7 +226,10 @@ theorem transportSubtypeBackward
           cases hsub with
           | refl heq =>
               subst heq
-              exact ⟨v, .refl rfl, hto, hwf, hml, by omega⟩
+              exact ⟨v, .refl rfl, hto, hwf, hml,
+                ⟨by omega, fun hal _ => hal,
+                  fun _ hnone _ =>
+                    hnone⟩⟩
           | bot hsource htarget hforget hcompat =>
               subst hsource
               subst htarget
@@ -176,10 +239,13 @@ theorem transportSubtypeBackward
                 hforgetV ⟨τ, hto, BC.Compat.symm hcompat⟩,
                 .bot rfl rfl, ⟨hforgetV,
                   ⟨τ, hto, BC.Compat.symm hcompat⟩, hwf⟩, hml,
-                by
+                ⟨by
                   simp only [Value.transportWork, bcValueWork,
                     BC.Value.bot.sizeOf_spec]
-                  omega⟩
+                  omega,
+                fun hal _ => hal,
+                fun _ hnone _ =>
+                  hnone⟩⟩
           | mutBorrowDeadRight htarget hdead hforget hpc hcompat =>
               subst htarget
               have hforgetV : Forgettable Γ none false v :=
@@ -190,10 +256,15 @@ theorem transportSubtypeBackward
                 .deadMutBorrow rfl rfl,
                 ⟨hpc, hdead, ⟨τ, hto, hcompat⟩,
                   hforgetV, hwf⟩, hml,
-                by
+                ⟨by
                   simp only [Value.transportWork, bcValueWork,
                     BC.Value.mutBorrow.sizeOf_spec]
-                  omega⟩
+                  omega,
+                fun hal htarget =>
+                  ⟨htarget.1, htarget.2.1,
+                    htarget.2.2, hal⟩,
+                fun _ hnone _ =>
+                  hnone⟩⟩
           | shrBorrowDeadRight htarget hdead hforget hcompat =>
               subst htarget
               have hforgetV : Forgettable Γ none false v :=
@@ -203,17 +274,22 @@ theorem transportSubtypeBackward
                   ⟨τ, hto, hcompat⟩,
                 .deadShrBorrow rfl rfl,
                 ⟨hdead, ⟨τ, hto, hcompat⟩, hforgetV, hwf⟩, hml,
-                by
+                ⟨by
                   simp only [Value.transportWork, bcValueWork,
                     BC.Value.shrBorrow.sizeOf_spec]
-                  omega⟩
+                  omega,
+                fun hal htarget =>
+                  ⟨htarget.1, htarget.2, hal⟩,
+                fun _ hnone _ =>
+                  hnone⟩⟩
           | mutLoanRight hsource htarget hinner hforget =>
               subst hsource
               subst htarget
               rename_i α τ_inner
               cases α with
               | none =>
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 hΓ hΛ hto hwf hml hinner (by
                       simp only [bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec] at hsize ⊢
@@ -221,10 +297,14 @@ theorem transportSubtypeBackward
                   exact ⟨.fakeMutLoan none v',
                     .fakeMutLoanRight rfl rfl hsubV,
                     .fakeMutLoan rfl hto' rfl, hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨trivial, hvalid' hal htarget.2⟩,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | some α =>
                   by_cases hlive : BC.LftLive Γ α
                   · have hforgetV : Forgettable Γ (some α) true v :=
@@ -236,16 +316,24 @@ theorem transportSubtypeBackward
                       .virtualMutLoan rfl rfl,
                       ⟨hwf, BC.LftLe.refl rfl,
                         ⟨τ, hto, hinner⟩, trivial, hforgetV⟩, hml,
-                      by
+                      ⟨by
                         simp only [Value.transportWork, bcValueWork,
                           bcListWork, List.length_nil,
                           BC.Value.mutLoan.sizeOf_spec,
                           Option.some.sizeOf_spec]
-                        omega⟩
+                        omega,
+                      fun hal htarget =>
+                        ⟨htarget.1, htarget.1, hal,
+                          htarget.2, by simp⟩,
+                      fun Alpha hnone hdead =>
+                        have hαnot : α ∉ Alpha := fun hα =>
+                          hΓ.not_live_of_dead (hdead α hα) hlive
+                        ⟨hαnot, hαnot, hnone⟩⟩⟩
                   · have hdead : BC.LftDead Γ (some α) := .mem hlive
                     have hinner' :=
                       hinner.mono (BC.Ctx.Le.kill_dead_reverse hdead)
-                    obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                    obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                        hvalid', hclean'⟩ :=
                       ih.1 hΓ hΛ hto hwf hml hinner' (by
                         simp only [bcValueWork,
                           BC.Value.mutLoan.sizeOf_spec] at hsize ⊢
@@ -253,14 +341,19 @@ theorem transportSubtypeBackward
                     exact ⟨.fakeMutLoan (some α) v',
                       .fakeMutLoanRight rfl rfl hsubV,
                       .fakeMutLoan rfl hto' rfl, hwf', hml',
-                      by
+                      ⟨by
                         simp only [Value.transportWork, bcValueWork,
                           BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
-                        omega⟩
+                        omega,
+                      fun hal htarget =>
+                        ⟨htarget.1, hvalid' hal htarget.2⟩,
+                      fun Alpha hnone hdead =>
+                        hclean' Alpha hnone hdead⟩⟩
           | mutLoanSame hsource htarget hinner =>
               subst hsource
               subst htarget
-              obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+              obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                  hvalid', hclean'⟩ :=
                 ih.1 hΓ hΛ hto hwf hml hinner (by
                   simp only [bcValueWork,
                     BC.Value.mutLoan.sizeOf_spec] at hsize ⊢
@@ -268,15 +361,20 @@ theorem transportSubtypeBackward
               exact ⟨.fakeMutLoan _ v',
                 .fakeMutLoanRight rfl rfl hsubV,
                 .fakeMutLoan rfl hto' rfl, hwf', hml',
-                by
+                ⟨by
                   simp only [Value.transportWork, bcValueWork,
                     BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
-                  omega⟩
+                  omega,
+                fun hal htarget =>
+                  ⟨htarget.1, hvalid' hal htarget.2⟩,
+                fun Alpha hnone hdead =>
+                  hclean' Alpha hnone hdead⟩⟩
           | shrLoanRight hsource htarget hinner =>
               subst hsource
               subst htarget
               obtain ⟨ℓ, hfresh⟩ := exists_freshLoanOutside Λ
-              obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+              obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                  hvalid', hclean'⟩ :=
                 ih.1 hΓ (Finset.Subset.trans hΛ
                     (Finset.subset_insert ℓ Λ)) hto hwf hml hinner (by
                     simp only [bcValueWork,
@@ -286,10 +384,14 @@ theorem transportSubtypeBackward
                 .shrLoanRight rfl rfl hfresh
                   (fun hmem => hfresh (hΛ hmem)) hsubV,
                 .shrLoan rfl hto' rfl, hwf', hml',
-                by
+                ⟨by
                   simp only [Value.transportWork, bcValueWork,
                     BC.Value.shrLoan.sizeOf_spec] at hwork' ⊢
-                  omega⟩
+                  omega,
+                fun hal htarget =>
+                  ⟨htarget.1, hvalid' hal htarget.2⟩,
+                fun Alpha hnone hdead =>
+                  hclean' Alpha hnone hdead⟩⟩
           | mutBorrow hsource htarget hα hpromise hcurrent =>
               subst hsource
               subst htarget
@@ -304,7 +406,8 @@ theorem transportSubtypeBackward
                     exact hΛ (by
                       rw [Value.loanSet_mutBorrow]
                       exact Finset.mem_insert_of_mem hk)
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 (Λ := insert ℓ Λ) hΓ
                       (Finset.Subset.trans hΛInner
                         (Finset.subset_insert ℓ Λ))
@@ -325,10 +428,19 @@ theorem transportSubtypeBackward
                     .mutBorrow rfl hto' rfl,
                     ⟨BC.LftLe.trans hα hwf.1,
                       ⟨τ'_c, hto', hcompat'⟩, hwf'⟩, hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.mutBorrow.sizeOf_spec] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨hal.1, htarget.1, htarget.2.1,
+                        hvalid' hal.2.2.2 htarget.2.2⟩,
+                    fun Alpha hnone hdead =>
+                      by
+                        change α₀ ∉ Alpha ∧
+                          v_c.NoHardPending Alpha at hnone
+                        exact ⟨hnone.1,
+                          hclean' Alpha hnone.2 hdead⟩⟩⟩
               | deadMutBorrow hv htype =>
                   injection htype
                   subst_vars
@@ -341,10 +453,14 @@ theorem transportSubtypeBackward
                         ⟨BC.Compat.trans hpromise.toCompat
                             (BC.Compat.trans hwf.1 hcurrent.toCompat),
                           BC.LftDead.leDead hwf.2 hα⟩, trivial,
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             BC.Value.mutBorrow.sizeOf_spec]
-                          omega⟩
+                          omega,
+                        fun hal htarget =>
+                          ⟨htarget.1, htarget.2.1,
+                            htarget.2.2⟩,
+                        fun _ _ _ => trivial⟩⟩
                   | some v_inner =>
                       have hbc : BC.Subtype Γ
                           (.mutBorrow α τ_p τ_c)
@@ -364,10 +480,14 @@ theorem transportSubtypeBackward
                           BC.LftDead.leDead hwf.2.1 hα,
                           hcompatTarget,
                           hwf.2.2.2.1, hwf.2.2.2.2⟩, hml,
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             BC.Value.mutBorrow.sizeOf_spec]
-                          omega⟩
+                          omega,
+                        fun hal htarget =>
+                          ⟨htarget.1, htarget.2.1,
+                            htarget.2.2, hal.2.2.2⟩,
+                        fun _ hnone _ => hnone⟩⟩
               | lit hv htype => simp [BC.Literal.Val.toType] at htype
               | pair hv htype _ _ => simp at htype
               | mutLoan hv htype => simp at htype
@@ -392,10 +512,14 @@ theorem transportSubtypeBackward
                     .shrBorrow rfl rfl,
                     ⟨BC.LftLe.trans hα hwf.1,
                       BC.SharedSubtype.trans hwf.2 hshared⟩, trivial,
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.shrBorrow.sizeOf_spec]
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨hal.1, hal.2.1,
+                        htarget.1, htarget.2⟩,
+                    fun _ hnone _ => hnone⟩⟩
               | deadShrBorrow hv htype =>
                   injection htype
                   subst_vars
@@ -406,10 +530,13 @@ theorem transportSubtypeBackward
                         .deadShrBorrow rfl rfl hα hshared,
                         .deadShrBorrow rfl rfl,
                         BC.LftDead.leDead hwf hα, trivial,
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             BC.Value.shrBorrow.sizeOf_spec]
-                          omega⟩
+                          omega,
+                        fun hal htarget =>
+                          ⟨htarget.1, htarget.2⟩,
+                        fun _ _ _ => trivial⟩⟩
                   | some v_inner =>
                       obtain ⟨τ_compat, htoCompat, hcompat⟩ :=
                         hwf.2.1
@@ -424,10 +551,14 @@ theorem transportSubtypeBackward
                         ⟨BC.LftDead.leDead hwf.1 hα,
                           hcompatTarget,
                           hwf.2.2.1, hwf.2.2.2⟩, hml,
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             BC.Value.shrBorrow.sizeOf_spec]
-                          omega⟩
+                          omega,
+                        fun hal htarget =>
+                          ⟨htarget.1, htarget.2,
+                            hal.2.2⟩,
+                        fun _ hnone _ => hnone⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | mutLoan hsource htarget hα hinner =>
               subst hsource
@@ -451,13 +582,25 @@ theorem transportSubtypeBackward
                           simp only [latestFuture_append_one]),
                         ⟨BC.LftLe.trans hwf.1 hα, hseq⟩,
                         hΓ.2 current β hml hα,
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             bcListWork_append_one, List.length_append,
                             List.length_singleton,
                             BC.Value.mutLoan.sizeOf_spec,
                             Option.some.sizeOf_spec]
-                          omega⟩
+                          omega,
+                        fun hal htarget =>
+                          ⟨hal.1, htarget.1, hal.2.2.1, by
+                            intro t ht
+                            rcases List.mem_append.mp ht with ht | ht
+                            · exact hal.2.2.2 t ht
+                            · simp only [List.mem_singleton] at ht
+                              subst t
+                              exact htarget.2⟩,
+                        fun Alpha hnone hdead =>
+                          ⟨hnone.1, fun hβ => hΓ.not_live_of_dead
+                            (hdead β hβ)
+                            (hΓ.2 current β hml hα)⟩⟩⟩
               | virtualMutLoan hv htype =>
                   injection htype
                   subst_vars
@@ -480,7 +623,7 @@ theorem transportSubtypeBackward
                           subtypeSequence Γ τ_v (τ_f :: τs) :=
                         ⟨hbaseΓ, hwf.2.2.2.1⟩
                       obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
-                          hwork_f⟩ :=
+                          hwork_f, hvalid_f, hclean_f⟩ :=
                         ih.2 hΓ Finset.Subset.rfl hΛ htoInner hwf.1
                           hml hfullSeq (by
                             simp only [Value.transportWork, bcListWork,
@@ -496,7 +639,7 @@ theorem transportSubtypeBackward
                           v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                         Finset.subset_union_right
                       obtain ⟨v', hsubFinal, hto', hwf', hml',
-                          hwork'⟩ :=
+                          hwork', hvalid', hclean'⟩ :=
                         ih.1 hΓ hΛFinal hto_f hwf_f hml_f hinner (by
                           simp only [Value.transportWork, bcValueWork,
                             bcListWork,
@@ -516,31 +659,130 @@ theorem transportSubtypeBackward
                               Finset.subset_union_left))
                       exact ⟨.fakeMutLoan none v', hsubResult,
                         .fakeMutLoan rfl hto' rfl, hwf', hml',
-                        by
+                        ⟨by
                           simp only [Value.transportWork, bcValueWork,
                             bcListWork,
                             BC.Value.mutLoan.sizeOf_spec] at hwork_f hwork' ⊢
-                          omega⟩
+                          omega,
+                        fun hal htarget => by
+                          have hvf := hvalid_f hal.2.2.1 (by
+                            intro t ht
+                            rcases List.mem_cons.mp ht with rfl | ht
+                            · exact hal.2.2.2.1
+                            · exact hal.2.2.2.2 t ht)
+                          exact ⟨trivial, hvalid' hvf htarget.2⟩,
+                        fun Alpha hnone hdead =>
+                          hclean' Alpha
+                            (hclean_f Alpha hnone.2.2 hdead) hdead⟩⟩
                   | some β =>
-                      obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
-                      have hseq :=
-                        subtypeSequence.append_one hwf.2.2.2.1 hinner
-                      exact ⟨.virtualMutLoan α₀ β v_inner
-                          τ_f (τs ++ [τ'_inner]),
-                        .virtualMutLoan rfl rfl hα ⟨[τ'_inner], rfl⟩
-                          (.refl rfl) hseq htoInner hbase
-                          hwf.2.2.2.2,
-                        .virtualMutLoan rfl (by
-                          simp only [latestFuture_append_one]),
-                        ⟨hwf.1, BC.LftLe.trans hwf.2.1 hα,
-                          hwf.2.2.1, hseq, hwf.2.2.2.2⟩, hml,
-                        by
-                          simp only [Value.transportWork, bcValueWork,
-                            bcListWork_append_one, List.length_append,
-                            List.length_singleton,
-                            BC.Value.mutLoan.sizeOf_spec,
-                            Option.some.sizeOf_spec]
-                          omega⟩
+                      by_cases hβlive : BC.LftLive Γ β
+                      · obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
+                        have hseq :=
+                          subtypeSequence.append_one hwf.2.2.2.1 hinner
+                        exact ⟨.virtualMutLoan α₀ β v_inner
+                            τ_f (τs ++ [τ'_inner]),
+                          .virtualMutLoan rfl rfl hα
+                            ⟨[τ'_inner], rfl⟩
+                            (.refl rfl) hseq htoInner hbase
+                            hwf.2.2.2.2,
+                          .virtualMutLoan rfl (by
+                            simp only [latestFuture_append_one]),
+                          ⟨hwf.1, BC.LftLe.trans hwf.2.1 hα,
+                            hwf.2.2.1, hseq, hwf.2.2.2.2⟩, hml,
+                          ⟨by
+                            simp only [Value.transportWork, bcValueWork,
+                              bcListWork_append_one, List.length_append,
+                              List.length_singleton,
+                              BC.Value.mutLoan.sizeOf_spec,
+                              Option.some.sizeOf_spec]
+                            omega,
+                          fun hal htarget =>
+                            ⟨hal.1, htarget.1, hal.2.2.1,
+                              hal.2.2.2.1, by
+                                intro t ht
+                                rcases List.mem_append.mp ht with ht | ht
+                                · exact hal.2.2.2.2 t ht
+                                · simp only [List.mem_singleton] at ht
+                                  subst t
+                                  exact htarget.2⟩,
+                          fun Alpha hnone hdead =>
+                            ⟨hnone.1,
+                              fun hβ => hΓ.not_live_of_dead
+                                (hdead β hβ) hβlive,
+                              hnone.2.2⟩⟩⟩
+                      · have hβdead : BC.LftDead Γ (some β) :=
+                          .mem hβlive
+                        have hcurrentDead :
+                            BC.LftDead Γ (some current) :=
+                          .leDead hβdead hα
+                        have hfixedDead :
+                            BC.LftDead Γ (some α₀) :=
+                          .leDead hcurrentDead hwf.2.1
+                        change v_inner.loanSet ⊆ Λ at hΛ
+                        change v_inner.MutLoansLive Γ at hml
+                        obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
+                        have hbaseΓ : BC.Subtype Γ τ_v τ_f :=
+                          hbase.mono
+                            (BC.Ctx.Le.kill_dead_reverse hfixedDead)
+                        have hfullSeq :
+                            subtypeSequence Γ τ_v (τ_f :: τs) :=
+                          ⟨hbaseΓ, hwf.2.2.2.1⟩
+                        obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
+                            hwork_f, hvalid_f, hclean_f⟩ :=
+                          ih.2 hΓ Finset.Subset.rfl hΛ htoInner hwf.1
+                            hml hfullSeq (by
+                              simp only [Value.transportWork, bcListWork,
+                                List.length_cons, bcValueWork] at hsize ⊢
+                              omega)
+                        have hsubExpose :
+                            Subtype Γ Λ
+                              (.virtualMutLoan α₀ current
+                                v_inner τ_f τs) v_f :=
+                          Subtype.virtualMutLoanDeadLeftRule
+                            rfl hcurrentDead hseqV
+                        have hΛFinal :
+                            v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
+                          Finset.subset_union_right
+                        obtain ⟨v', hsubFinal, hto', hwf', hml',
+                            hwork', hvalid', hclean'⟩ :=
+                          ih.1 hΓ hΛFinal hto_f hwf_f hml_f
+                            hinner (by
+                              simp only [Value.transportWork, bcValueWork,
+                                bcListWork,
+                                BC.Value.mutLoan.sizeOf_spec] at hsize hwork_f ⊢
+                              omega)
+                        have hwrap :
+                            Subtype Γ (Λ ∪ v_f.loanSet) v_f
+                              (.fakeMutLoan (some β) v') :=
+                          .fakeMutLoanRight rfl rfl hsubFinal
+                        have hsubResult :
+                            Subtype Γ Λ
+                              (.virtualMutLoan α₀ current
+                                v_inner τ_f τs)
+                              (.fakeMutLoan (some β) v') :=
+                          Subtype.trans hsubExpose hwrap
+                            (Finset.union_subset
+                              Finset.subset_union_left
+                              (Finset.Subset.trans hΛ
+                                Finset.subset_union_left))
+                        exact ⟨.fakeMutLoan (some β) v', hsubResult,
+                          .fakeMutLoan rfl hto' rfl, hwf', hml',
+                          ⟨by
+                            simp only [Value.transportWork, bcValueWork,
+                              bcListWork,
+                              BC.Value.mutLoan.sizeOf_spec] at hwork_f hwork' ⊢
+                            omega,
+                          fun hal htarget => by
+                            have hvf := hvalid_f hal.2.2.1 (by
+                              intro t ht
+                              rcases List.mem_cons.mp ht with rfl | ht
+                              · exact hal.2.2.2.1
+                              · exact hal.2.2.2.2 t ht)
+                            exact ⟨htarget.1,
+                              hvalid' hvf htarget.2⟩,
+                          fun Alpha hnone hdead =>
+                            hclean' Alpha
+                              (hclean_f Alpha hnone.2.2 hdead) hdead⟩⟩
               | fakeMutLoan hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -548,7 +790,8 @@ theorem transportSubtypeBackward
                   change v_inner.loanSet ⊆ Λ at hΛ
                   change v_inner.WellFormed Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 hΓ hΛ htoInner hwf hml hinner (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec] at hsize ⊢
@@ -556,10 +799,14 @@ theorem transportSubtypeBackward
                   exact ⟨.fakeMutLoan β v',
                     .fakeMutLoan rfl rfl hα hsubV,
                     .fakeMutLoan rfl hto' rfl, hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.mutLoan.sizeOf_spec] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨htarget.1, hvalid' hal.2 htarget.2⟩,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | shrLoan hsource htarget hα hinner =>
               subst hsource
@@ -577,7 +824,8 @@ theorem transportSubtypeBackward
                     exact hΛ (by
                       rw [Value.loanSet_shrLoan]
                       exact Finset.mem_insert_of_mem hk)
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 (Λ := insert ℓ Λ) hΓ
                       (Finset.Subset.trans hΛInner
                         (Finset.subset_insert ℓ Λ))
@@ -588,10 +836,14 @@ theorem transportSubtypeBackward
                   exact ⟨.shrLoan ℓ β v',
                     .shrLoan rfl rfl hα hsubV,
                     .shrLoan rfl hto' rfl, hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.shrLoan.sizeOf_spec] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨htarget.1, hvalid' hal.2 htarget.2⟩,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | box hsource htarget hinner =>
               subst hsource
@@ -604,17 +856,22 @@ theorem transportSubtypeBackward
                   change v_inner.loanSet ⊆ Λ at hΛ
                   change v_inner.WellFormed Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 hΓ hΛ htoInner hwf hml hinner (by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.box.sizeOf_spec] at hsize ⊢
                       omega)
                   exact ⟨.box v', .box rfl rfl hsubV,
                     .box rfl hto' rfl, hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.box.sizeOf_spec] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      hvalid' hal htarget,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | pair hsource htarget hleft hright =>
               subst hsource
@@ -630,7 +887,7 @@ theorem transportSubtypeBackward
                       rw [Value.loanSet_pair]
                       exact Finset.mem_union_left _ hk))
                   obtain ⟨v'₁, hsubLeft, hto'Left, hwfLeft, hmlLeft,
-                      hworkLeft⟩ :=
+                      hworkLeft, hvalidLeft, hcleanLeft⟩ :=
                     ih.1 (Λ := Λ ∪ v₂.loanSet) hΓ hΛLeft htoLeft
                       hwf.1 hml.1 hleft (by
                       simp only [Value.transportWork, bcValueWork,
@@ -645,7 +902,7 @@ theorem transportSubtypeBackward
                         rw [Value.loanSet_pair]
                         exact Finset.mem_union_right _ hk)))
                   obtain ⟨v'₂, hsubRight, hto'Right, hwfRight, hmlRight,
-                      hworkRight⟩ :=
+                      hworkRight, hvalidRight, hcleanRight⟩ :=
                     ih.1 (Λ := (Λ ∪ v₁.loanSet) ∪ v'₁.loanSet)
                       hΓ hΛRight htoRight
                       hwf.2 hml.2 hright (by
@@ -656,10 +913,16 @@ theorem transportSubtypeBackward
                     .pair rfl rfl hsubLeft hsubRight,
                     .pair rfl rfl hto'Left hto'Right,
                     ⟨hwfLeft, hwfRight⟩, ⟨hmlLeft, hmlRight⟩,
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.pair.sizeOf_spec] at hworkLeft hworkRight ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      ⟨hvalidLeft hal.1 htarget.1,
+                        hvalidRight hal.2 htarget.2⟩,
+                    fun Alpha hnone hdead =>
+                      ⟨hcleanLeft Alpha hnone.1 hdead,
+                        hcleanRight Alpha hnone.2 hdead⟩⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | mutLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
@@ -687,7 +950,7 @@ theorem transportSubtypeBackward
                       subtypeSequence Γ τ_v (τ_f :: τs) :=
                     ⟨hbaseΓ, hwf.2.2.2.1⟩
                   obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
-                      hwork_f⟩ :=
+                      hwork_f, hvalid_f, hclean_f⟩ :=
                     ih.2 hΓ Finset.Subset.rfl hΛ htoInner hwf.1
                       hml hfullSeq (by
                         simp only [Value.transportWork, bcListWork,
@@ -703,7 +966,7 @@ theorem transportSubtypeBackward
                       v_f.loanSet ⊆ Λ ∪ v_f.loanSet :=
                     Finset.subset_union_right
                   obtain ⟨v', hsubFinal, hto', hwf', hml',
-                      hwork'⟩ :=
+                      hwork', hvalid', hclean'⟩ :=
                     ih.1 hΓ hΛFinal hto_f hwf_f hml_f hinner (by
                       simp only [Value.transportWork, bcValueWork,
                         bcListWork] at hsize hwork_f ⊢
@@ -717,10 +980,20 @@ theorem transportSubtypeBackward
                         (Finset.Subset.trans hΛ
                           Finset.subset_union_left))
                   exact ⟨v', hsubResult, hto', hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         bcListWork] at hwork_f hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget => by
+                      have hvf := hvalid_f hal.2.2.1 (by
+                        intro t ht
+                        rcases List.mem_cons.mp ht with rfl | ht
+                        · exact hal.2.2.2.1
+                        · exact hal.2.2.2.2 t ht)
+                      exact hvalid' hvf htarget,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha
+                        (hclean_f Alpha hnone.2.2 hdead) hdead⟩⟩
               | fakeMutLoan hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -728,15 +1001,20 @@ theorem transportSubtypeBackward
                   change v_inner.loanSet ⊆ Λ at hΛ
                   change v_inner.WellFormed Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 hΓ hΛ htoInner hwf hml hinner (by
                       simp only [Value.transportWork, bcValueWork] at hsize ⊢
                       omega)
                   exact ⟨v', .fakeMutLoanDeadLeft rfl hdead hsubV,
                     hto', hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      hvalid' hal.2 htarget,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | shrLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
@@ -754,7 +1032,8 @@ theorem transportSubtypeBackward
                     exact hΛ (by
                       rw [Value.loanSet_shrLoan]
                       exact Finset.mem_insert_of_mem hk)
-                  obtain ⟨v', hsubV, hto', hwf', hml', hwork'⟩ :=
+                  obtain ⟨v', hsubV, hto', hwf', hml', hwork',
+                      hvalid', hclean'⟩ :=
                     ih.1 (Λ := insert ℓ Λ) hΓ
                       (Finset.Subset.trans hΛInner
                         (Finset.subset_insert ℓ Λ))
@@ -763,17 +1042,24 @@ theorem transportSubtypeBackward
                       omega)
                   exact ⟨v', .shrLoanDeadLeft rfl hdead hsubV,
                     hto', hwf', hml',
-                    by
+                    ⟨by
                       simp only [Value.transportWork, bcValueWork] at hwork' ⊢
-                      omega⟩
+                      omega,
+                    fun hal htarget =>
+                      hvalid' hal.2 htarget,
+                    fun Alpha hnone hdead =>
+                      hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
         · intro Γ Λ₀ Λ v τ τs hΓ hΛ₀ hΛ hto hwf hml hseq hsize
           cases τs with
           | nil =>
-              exact ⟨v, rfl, hto, hwf, hml, by
-                simp [bcListWork]⟩
+              exact ⟨v, rfl, hto, hwf, hml,
+                ⟨by simp [bcListWork],
+                  fun hal _ => hal,
+                  fun _ hnone _ => hnone⟩⟩
           | cons τ' τs =>
-              obtain ⟨v₁, hsub₁, hto₁, hwf₁, hml₁, hwork₁⟩ :=
+              obtain ⟨v₁, hsub₁, hto₁, hwf₁, hml₁, hwork₁,
+                  hvalid₁, hclean₁⟩ :=
                 ih.1 hΓ hΛ hto hwf hml hseq.1 (by
                   simp only [bcListWork, List.length_cons] at hsize
                   omega)
@@ -786,17 +1072,74 @@ theorem transportSubtypeBackward
                   (Finset.Subset.trans hΛ Finset.subset_union_left)
               have hΛNext : v₁.loanSet ⊆ Λ ∪ v₁.loanSet :=
                 Finset.subset_union_right
-              obtain ⟨v_f, hrest, hto_f, hwf_f, hml_f, hwork_f⟩ :=
+              obtain ⟨v_f, hrest, hto_f, hwf_f, hml_f, hwork_f,
+                  hvalid_f, hclean_f⟩ :=
                 ih.2 hΓ hΛ₀Next hΛNext hto₁ hwf₁ hml₁ hseq.2 (by
                   simp only [bcListWork, List.length_cons] at hsize
                   omega)
               exact ⟨v_f, ⟨v₁, hsub₁Base, hto₁, hrest⟩,
-                hto_f, hwf_f, hml_f, by
+                hto_f, hwf_f, hml_f, ⟨by
                   simp only [bcListWork] at hwork_f ⊢
-                  omega⟩
-  obtain ⟨v', hsub', hto', _, _, _⟩ :=
+                  omega,
+                fun hal hall => by
+                  have hv₁ := hvalid₁ hal (hall τ' (by simp))
+                  exact hvalid_f hv₁ (by
+                    intro t ht
+                    exact hall t (by simp [ht])),
+                fun Alpha hnone hdead =>
+                  hclean_f Alpha
+                    (hclean₁ Alpha hnone hdead) hdead⟩⟩
+  constructor
+  · obtain ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
+      hclean'⟩ :=
     (key (v.transportWork + bcValueWork τ' + 1)).1
       (Λ := Λ) hΓ hΛ hto hwf hml hsub (by omega)
+    exact ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
+      hclean'⟩
+  · intro Λ₀ τs hΛ₀ hseq
+    obtain ⟨v', hseq', hto', hwf', hml', hwork', hvalid',
+        hclean'⟩ :=
+      (key (v.transportWork + bcListWork τs + τs.length + 1)).2
+        hΓ hΛ₀ hΛ hto hwf hml hseq (by omega)
+    exact ⟨v', hseq', hto', hwf', hml', hwork', hvalid',
+      hclean'⟩
+
+theorem transportSubtypeBackward
+    {Γ : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hΛ : v.loanSet ⊆ Λ)
+    (hml : v.MutLoansLive Γ)
+    (hwf : v.WellFormed Γ)
+    (hto : ToBC v τ)
+    (hsub : BC.Subtype Γ τ τ') :
+    ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' := by
+  obtain ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
+      hclean'⟩ :=
+    (transportSubtypeBackwardCore hΓ hΛ hml hwf hto hsub).1
   exact ⟨v', hsub', hto'⟩
+
+theorem transportSubtypeSequenceBackward
+    {Γ : LftCtx} {Λ₀ Λ : Finset LoanId}
+    {v : Value} {τ : BC.Value} {τs : List BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hΛ₀ : Λ₀ ⊆ Λ)
+    (hΛ : v.loanSet ⊆ Λ)
+    (hml : v.MutLoansLive Γ)
+    (hwf : v.WellFormed Γ)
+    (hto : ToBC v τ)
+    (hseq : subtypeSequence Γ τ τs) :
+    ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
+      ToBC v' (latestFuture τ τs) ∧
+      v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+      v'.transportWork ≤ v.transportWork + bcListWork τs ∧
+      (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
+        (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →
+        v'.AllValidLifetimes Δ) ∧
+      (∀ (Alpha : Finset Lifetime),
+        v.NoHardPending Alpha →
+        (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+        v'.NoHardPending Alpha) :=
+  (transportSubtypeBackwardCore hΓ hΛ hml hwf hto
+    (BC.Subtype.refl' τ)).2 hΛ₀ hseq
 
 end BorrowCheck.LLBCA

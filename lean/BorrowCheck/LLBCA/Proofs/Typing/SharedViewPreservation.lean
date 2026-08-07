@@ -14,7 +14,7 @@ private theorem ctxLe_trans {Γ Δ Θ : LftCtx}
   ⟨Set.Subset.trans hΓΔ.1 hΔΘ.1,
     fun x hdead => hΔΘ.lftDead (hΓΔ.2 x hdead)⟩
 
-private theorem Value.WellFormed.subtype_of_le
+theorem Value.WellFormed.subtype_of_le
     {Γ Δ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} (hΓΔ : BC.Ctx.Le Γ Δ)
     (hwf : v.WellFormed Δ)
@@ -232,7 +232,7 @@ private theorem sizeOf_lt_rightWrapper {v out : Value}
   · simp_wf
     omega
 
-private theorem SharedSubtypeVT.chain_from_stored_view
+theorem SharedSubtypeVT.chain_from_stored_view
     {Γ Δ : LftCtx}
     {Λ : Finset LoanId} {views : List BC.Value}
     {vl : List Value} {v₀ v_f : Value}
@@ -1349,5 +1349,14 @@ theorem SharedSubtypeVT.subtype {Γ : LftCtx} {Λ : Finset LoanId}
     (hsub : Subtype Γ Λ v v') :
     SharedSubtypeVT Γ v' τ :=
   SharedSubtypeVT.subtype_structural (ctxLe_refl Γ) hwf hshared hsub
+
+theorem SharedSubtypeVT.subtype_of_le {Γ Δ : LftCtx}
+    {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value}
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (hwf : v.WellFormed Δ)
+    (hshared : SharedSubtypeVT Δ v τ)
+    (hsub : Subtype Γ Λ v v') :
+    SharedSubtypeVT Δ v' τ :=
+  SharedSubtypeVT.subtype_structural hΓΔ hwf hshared hsub
 
 end BorrowCheck.LLBCA

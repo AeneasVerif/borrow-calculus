@@ -1,0 +1,453 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
+import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
+
+namespace BorrowCheck.LLBCA
+
+inductive DirectShrEnvEnd
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω Ω' : Env) : Prop where
+  | kill : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
+      {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α : Option Lifetime} {τ : BC.Value},
+      EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      BC.LftDead Γ (some α₀) →
+      EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
+      DirectShrEnvEnd Γ Alpha Ω Ω'
+
+def ShrEnvEnd (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+  Relation.ReflTransGen (DirectShrEnvEnd Γ Alpha) Ω Ω'
+
+theorem DirectShrEnvEnd.toDirect
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Alpha Ω Ω') :
+    DirectReorgEnd Γ Alpha Ω Ω' := by
+  cases h with
+  | kill hread hdead hwrite =>
+      exact .shrBorrowKill hread hdead hwrite
+
+theorem ShrEnvEnd.toReorgEnd
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} (h : ShrEnvEnd Γ Alpha Ω Ω') :
+    ReorgEnd Γ Alpha Ω Ω' := by
+  induction h with
+  | refl => exact .refl
+  | tail hprefix hlast ih =>
+      exact .tail ih hlast.toDirect
+
+inductive DirectShrValueEnd
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (source target : Value) : Prop where
+  | step : ∀ {Q : BC.PathElems} {old new : Value},
+      Read source Q old →
+      Write source Q new target →
+      (∀ {Ω Ω' : Env} {π : BC.Path},
+        EnvRead Ω π old →
+        EnvWrite Ω π new Ω' →
+        DirectShrEnvEnd Γ Alpha Ω Ω') →
+      DirectShrValueEnd Γ Alpha source target
+
+def ShrValueEnd (Γ : BC.LftCtx)
+    (Alpha : Finset Lifetime) (source target : Value) : Prop :=
+  Relation.ReflTransGen (DirectShrValueEnd Γ Alpha) source target
+
+theorem ShrValueEnd.wrap
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value}
+    (hsteps : ShrValueEnd Γ Alpha source target)
+    (wrap : Value → Value)
+    (readWrap : ∀ {v r Q},
+      Read v Q r → Read (wrap v) (e :: Q) r)
+    (writeWrap : ∀ {v out new Q},
+      Write v Q new out →
+      Write (wrap v) (e :: Q) new (wrap out)) :
+    ShrValueEnd Γ Alpha (wrap source) (wrap target) := by
+  induction hsteps with
+  | refl =>
+      exact .refl
+  | tail hprefix hlast ih =>
+      cases hlast with
+      | step hread hwrite hdirect =>
+          exact .tail ih (.step
+            (readWrap hread) (writeWrap hwrite) hdirect)
+
+theorem ShrValueEnd.box
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value}
+    (h : ShrValueEnd Γ Alpha source target) :
+    ShrValueEnd Γ Alpha (.box source) (.box target) :=
+  h.wrap Value.box
+    (fun hread => .derefBox rfl rfl hread)
+    (fun hwrite => .derefBox rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.mutBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p : BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.mutBorrow ℓ α₀ α τ_p source)
+      (.mutBorrow ℓ α₀ α τ_p target) :=
+  h.wrap (fun v => .mutBorrow ℓ α₀ α τ_p v)
+    (fun hread => .derefMutBorrow rfl rfl hread)
+    (fun hwrite => .derefMutBorrow rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.deadMutBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (α : Option Lifetime) (τ_p τ_c : BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.deadMutBorrow α τ_p τ_c (some source))
+      (.deadMutBorrow α τ_p τ_c (some target)) :=
+  h.wrap (fun v => .deadMutBorrow α τ_p τ_c (some v))
+    (fun hread => .deadMutBorrow rfl rfl hread)
+    (fun hwrite => .deadMutBorrow rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.deadShrBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (α : Option Lifetime) (τ : BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.deadShrBorrow α τ (some source))
+      (.deadShrBorrow α τ (some target)) :=
+  h.wrap (fun v => .deadShrBorrow α τ (some v))
+    (fun hread => .deadShrBorrow rfl rfl hread)
+    (fun hwrite => .deadShrBorrow rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.virtualMutLoan
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.virtualMutLoan α₀ α source τ_f τs)
+      (.virtualMutLoan α₀ α target τ_f τs) :=
+  h.wrap (fun v => .virtualMutLoan α₀ α v τ_f τs)
+    (fun hread => .virtualMutLoan rfl rfl hread)
+    (fun hwrite => .virtualMutLoan rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.fakeMutLoan
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (α : Option Lifetime) :
+    ShrValueEnd Γ Alpha
+      (.fakeMutLoan α source) (.fakeMutLoan α target) :=
+  h.wrap (Value.fakeMutLoan α)
+    (fun hread => .fakeMutLoan rfl rfl hread)
+    (fun hwrite => .fakeMutLoan rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.shrLoan
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (ℓ : LoanId) (α : Option Lifetime) :
+    ShrValueEnd Γ Alpha
+      (.shrLoan ℓ α source) (.shrLoan ℓ α target) :=
+  h.wrap (Value.shrLoan ℓ α)
+    (fun hread => .shrLoan rfl rfl hread)
+    (fun hwrite => .shrLoan rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.bot
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (τ : BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.bot (some source) τ) (.bot (some target) τ) :=
+  h.wrap (fun v => .bot (some v) τ)
+    (fun hread => .bot rfl rfl hread)
+    (fun hwrite => .bot rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.pairLeft
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target right : Value}
+    (h : ShrValueEnd Γ Alpha source target) :
+    ShrValueEnd Γ Alpha
+      (.pair source right) (.pair target right) :=
+  h.wrap (fun v => .pair v right)
+    (fun hread => .fieldFst rfl rfl hread)
+    (fun hwrite => .fieldFst rfl rfl rfl hwrite)
+
+theorem ShrValueEnd.pairRight
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {left source target : Value}
+    (h : ShrValueEnd Γ Alpha source target) :
+    ShrValueEnd Γ Alpha
+      (.pair left source) (.pair left target) :=
+  h.wrap (Value.pair left)
+    (fun hread => .fieldSnd rfl rfl hread)
+    (fun hwrite => .fieldSnd rfl rfl rfl hwrite)
+
+theorem Value.endHardShrBorrows_steps
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α)) :
+    ∀ v : Value,
+      ShrValueEnd Γ Alpha v (v.endHardShrBorrows Alpha) := by
+  intro v
+  induction hsize : sizeOf v using Nat.strong_induction_on
+      generalizing v with
+  | h n ih =>
+    cases v with
+    | lit | mutLoan =>
+        exact .refl
+    | pair left right =>
+        exact (ih (sizeOf left) (by
+            simp at hsize ⊢
+            omega) left rfl |>.pairLeft).trans
+          (ih (sizeOf right) (by
+            simp at hsize ⊢
+            omega) right rfl |>.pairRight)
+    | mutBorrow ℓ α₀ α τ_p current =>
+        exact (ih (sizeOf current) (by
+          simp at hsize ⊢
+          omega) current rfl).mutBorrow ℓ α₀ α τ_p
+    | deadMutBorrow α τ_p τ_c inner =>
+        cases inner with
+        | none => exact .refl
+        | some inner =>
+            exact (ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) inner rfl).deadMutBorrow α τ_p τ_c
+    | virtualMutLoan α₀ α inner τ_f τs =>
+        exact (ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) inner rfl).virtualMutLoan α₀ α τ_f τs
+    | fakeMutLoan α inner =>
+        exact (ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) inner rfl).fakeMutLoan α
+    | shrLoan ℓ α inner =>
+        exact (ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) inner rfl).shrLoan ℓ α
+    | shrBorrow ℓ P α₀ τ₀ α τ =>
+        by_cases hmem : α₀ ∈ Alpha
+        · have hstep : DirectShrValueEnd Γ Alpha
+              (.shrBorrow ℓ P α₀ τ₀ α τ)
+              (.deadShrBorrow none τ none) :=
+            .step (.base rfl rfl) (.base rfl rfl)
+              (fun hread hwrite =>
+                .kill hread (hdead α₀ hmem) hwrite)
+          simp only [Value.endHardShrBorrows, hmem, ↓reduceIte]
+          exact Relation.ReflTransGen.single hstep
+        · simp only [Value.endHardShrBorrows, hmem, ↓reduceIte]
+          exact .refl
+    | deadShrBorrow α τ inner =>
+        cases inner with
+        | none => exact .refl
+        | some inner =>
+            exact (ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) inner rfl).deadShrBorrow α τ
+    | box inner =>
+        exact (ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) inner rfl).box
+    | bot inner τ =>
+        cases inner with
+        | none => exact .refl
+        | some inner =>
+            exact (ih (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) inner rfl).bot τ
+
+theorem DirectShrValueEnd.lift
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {π : BC.Path} {source target : Value}
+    (hroot : EnvRead Ω π source)
+    (hstep : DirectShrValueEnd Γ Alpha source target) :
+    ∃ Ω',
+      DirectShrEnvEnd Γ Alpha Ω Ω' ∧
+      EnvRead Ω' π target := by
+  cases hstep with
+  | @step Q old new hread hwrite hdirect =>
+      obtain ⟨Ω', hrootWrite⟩ :=
+        hroot.write_exists (new := target)
+      have hwrite' : EnvWrite Ω (π ++ Q) new Ω' := by
+        exact EnvWrite.append hroot hwrite hrootWrite
+      exact ⟨Ω', hdirect (hroot.append hread) hwrite',
+        hrootWrite.read_written⟩
+
+theorem ShrValueEnd.lift
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {π : BC.Path} {source target : Value}
+    (hroot : EnvRead Ω π source)
+    (hsteps : ShrValueEnd Γ Alpha source target) :
+    ∃ Ω',
+      ShrEnvEnd Γ Alpha Ω Ω' ∧
+      EnvRead Ω' π target := by
+  induction hsteps generalizing Ω with
+  | refl =>
+      exact ⟨Ω, .refl, hroot⟩
+  | tail hprefix hlast ih =>
+      obtain ⟨Ω₁, hsteps₁, hroot₁⟩ := ih hroot
+      obtain ⟨Ω', hlast', hroot'⟩ := hlast.lift hroot₁
+      exact ⟨Ω', .tail hsteps₁ hlast', hroot'⟩
+
+theorem List.set_eq_self_of_getElem?
+    {α : Type} {xs : List α} {i : Nat} {a : α}
+    (hget : xs[i]? = some a) :
+    xs.set i a = xs := by
+  induction xs generalizing i with
+  | nil =>
+      simp at hget
+  | cons x xs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst x
+          rfl
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ]
+          rw [ih hget]
+
+theorem Env.update_self
+    {Ω : Env} {i : Nat} {v : Value}
+    (hlook : Ω.lookup i = some v) :
+    Ω.update i v = Ω := by
+  unfold Env.lookup at hlook
+  rcases h : Ω.bindings[i]? with _ | ⟨binder, value⟩
+  · rw [h] at hlook
+    simp at hlook
+  · rw [h] at hlook
+    simp only [Option.map_some, Option.some.injEq] at hlook
+    subst value
+    unfold Env.update
+    rw [h]
+    cases Ω
+    exact congrArg Env.mk
+      (List.set_eq_self_of_getElem? h)
+
+theorem DirectShrValueEnd.liftHead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {i : Nat} {source target : Value}
+    (hlook : Ω.lookup i = some source)
+    (hstep : DirectShrValueEnd Γ Alpha source target) :
+    DirectShrEnvEnd Γ Alpha Ω (Ω.update i target) := by
+  cases hstep with
+  | @step Q old new hread hwrite hdirect =>
+      have hreadEnv : EnvRead Ω ⟨i, Q⟩ old :=
+        .base hlook hread
+      have hwriteEnv :
+          EnvWrite Ω ⟨i, Q⟩ new (Ω.update i target) :=
+        .base hlook hwrite rfl
+      exact hdirect hreadEnv hwriteEnv
+
+theorem ShrValueEnd.liftHead
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {i : Nat} {source target : Value}
+    (hlook : Ω.lookup i = some source)
+    (hsteps : ShrValueEnd Γ Alpha source target) :
+    ShrEnvEnd Γ Alpha Ω (Ω.update i target) := by
+  induction hsteps generalizing Ω with
+  | refl =>
+      rw [Env.update_self hlook]
+      exact .refl
+  | @tail b c hprefix hlast ih =>
+      have hprefixSteps := ih hlook
+      have hlookMid :
+          (Ω.update i b).lookup i = some b :=
+        Env.lookup_update_self (t' := b) hlook
+      have hlastStep := hlast.liftHead hlookMid
+      rw [Env.update_override hlook] at hlastStep
+      exact .tail hprefixSteps hlastStep
+
+private def Env.consBinding
+    (p : TypedBinder × Value) (Ω : Env) : Env :=
+  ⟨p :: Ω.bindings⟩
+
+theorem EnvRead.consBinding
+    {p : TypedBinder × Value} {Ω : Env}
+    {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    EnvRead (Env.consBinding p Ω)
+      ⟨π.pos + 1, π.projs⟩ v := by
+  cases hread with
+  | base hlook hinner =>
+      exact .base (by
+        simpa [Env.consBinding, Env.lookup] using hlook) hinner
+
+theorem EnvWrite.consBinding
+    {p : TypedBinder × Value} {Ω Ω' : Env}
+    {π : BC.Path} {new : Value}
+    (hwrite : EnvWrite Ω π new Ω') :
+    EnvWrite (Env.consBinding p Ω)
+      ⟨π.pos + 1, π.projs⟩ new
+      (Env.consBinding p Ω') := by
+  cases hwrite with
+  | @base source target hlook hwrite hΩ =>
+      subst Ω'
+      exact .base (by
+        simpa [Env.consBinding, Env.lookup] using hlook)
+        hwrite (by
+          unfold Env.consBinding Env.update
+          unfold Env.lookup at hlook
+          rcases hget : Ω.bindings[π.pos]? with
+            _ | ⟨binder, value⟩
+          · rw [hget] at hlook
+            simp at hlook
+          · simp [hget])
+
+theorem DirectShrEnvEnd.consBinding
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {p : TypedBinder × Value} {Ω Ω' : Env}
+    (hstep : DirectShrEnvEnd Γ Alpha Ω Ω') :
+    DirectShrEnvEnd Γ Alpha
+      (Env.consBinding p Ω) (Env.consBinding p Ω') := by
+  cases hstep with
+  | kill hread hdead hwrite =>
+      exact .kill hread.consBinding hdead hwrite.consBinding
+
+theorem ShrEnvEnd.consBinding
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {p : TypedBinder × Value} {Ω Ω' : Env}
+    (hsteps : ShrEnvEnd Γ Alpha Ω Ω') :
+    ShrEnvEnd Γ Alpha
+      (Env.consBinding p Ω) (Env.consBinding p Ω') := by
+  induction hsteps with
+  | refl => exact .refl
+  | tail hprefix hlast ih =>
+      exact .tail ih hlast.consBinding
+
+private theorem Env.endHardShrBorrows_shr
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α)) :
+    ∀ Ω : Env,
+      ShrEnvEnd Γ Alpha Ω (Ω.endHardShrBorrows Alpha) := by
+  intro Ω
+  cases Ω with
+  | mk bindings =>
+    induction bindings with
+    | nil =>
+        exact .refl
+    | cons p tail ih =>
+        obtain ⟨binder, value⟩ := p
+        let tailEnv : Env := ⟨tail⟩
+        have hhead :=
+          Value.endHardShrBorrows_steps hdead value
+        have hlook :
+            (Env.consBinding (binder, value) tailEnv).lookup 0 =
+              some value := by
+          simp [Env.consBinding, Env.lookup, tailEnv]
+        have hheadSteps :=
+          hhead.liftHead hlook
+        have htailSteps :=
+          (ih : ShrEnvEnd Γ Alpha tailEnv
+            (tailEnv.endHardShrBorrows Alpha)).consBinding
+            (p := (binder, value.endHardShrBorrows Alpha))
+        have hbatch : ShrEnvEnd Γ Alpha
+            (Env.consBinding (binder, value) tailEnv)
+            (Env.consBinding
+              (binder, value.endHardShrBorrows Alpha)
+              (tailEnv.endHardShrBorrows Alpha)) :=
+          hheadSteps.trans htailSteps
+        simpa [Env.consBinding, Env.endHardShrBorrows, tailEnv]
+          using hbatch
+
+theorem Env.endHardShrBorrows_reorg
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))
+    (Ω : Env) :
+    ReorgEnd Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
+  (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
+
+end BorrowCheck.LLBCA
