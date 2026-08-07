@@ -216,36 +216,16 @@ def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-def Value.StrongForgettable (Γ : LftCtx) (track : Option Lifetime)
-    (inside : Bool) : Value → Prop
-  | .lit _ => True
-  | .pair τ₀ τ₁ =>
-      τ₀.StrongForgettable Γ track inside ∧
-      τ₁.StrongForgettable Γ track inside
-  | .mutBorrow β τ_p τ_c =>
-      Subtype (Γ.kill β) τ_c τ_p ∧
-      τ_p.StrongForgettable Γ β true ∧
-      τ_c.StrongForgettable Γ β true
-  | .shrBorrow _ _ => True
-  | .mutLoan β τ =>
-      τ.StrongForgettable Γ track inside ∧
-      (inside = true ∨ LftDead Γ β)
-  | .shrLoan β τ =>
-      τ.StrongForgettable Γ track inside ∧
-      (inside = true ∨ LftDead Γ β)
-  | .box τ => τ.StrongForgettable Γ track inside
-  | .bot _ => True
-
 def Value.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
   | .pair τ₀ τ₁ =>
       τ₀.StrongEndable Γ Alpha ∧ τ₁.StrongEndable Γ Alpha
   | .mutBorrow α τ_p τ_c =>
-      τ_p.StrongEndable Γ Alpha ∧
-      τ_c.StrongEndable Γ Alpha ∧
-      ((α = none ∨ LftMem α Alpha) →
-        StrongForgettable (Γ.killSet Alpha) none false
-          (.mutBorrow α τ_p τ_c))
+      if α = none ∨ LftMem α Alpha then
+        Subtype (Γ.kill α) τ_c τ_p
+      else
+        τ_p.StrongEndable Γ Alpha ∧
+        τ_c.StrongEndable Γ Alpha
   | .shrBorrow _ _ => True
   | .mutLoan _ τ => τ.StrongEndable Γ Alpha
   | .shrLoan _ τ => τ.StrongEndable Γ Alpha

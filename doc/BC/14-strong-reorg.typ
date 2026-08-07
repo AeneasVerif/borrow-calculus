@@ -13,47 +13,11 @@ $
   (Gamma tack.r alpha) and (Gamma tack.r beta).
 $
 
-*Definition ($#box[#raw("strong_forgettable")]$):*
-The
-$#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$
-predicate is like regular forgettability but we recurse into _promised types_.
-$
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau_"lit"$) &::=
-  #kw("true") \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $(#ov($tau_i$)$)) &::= \
-  & forall i, #pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$)\
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tcons($#ov($tau$)$)$) &::= \
-  & forall i. thin
-    #pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$) \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tbox($tau$)$) &::= \
-  & #pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau$) \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tmutb($beta^?$, $tau_p$, $tau_c$)$) &::= \
-  & (#lkill($Gamma$, $beta^?$) tack.r tau_c <= tau_p) and \
-  & #pstrongforgettable($Gamma$, $beta^?$, $#kw("true")$, $tau_p$) and \
-  & #pstrongforgettable($Gamma$, $beta^?$, $#kw("true")$, $tau_c$) \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tshrb($beta^?$, $tau$)$) &::= #kw("true") \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tmutl($beta^?$, $tau$)$) &::= \
-  & #pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau$) and \
-  & (#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)) \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tshrl($beta^?$, $tau$)$) &::= \
-  & #pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$, $tau$) and \
-  & (#kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)) \
-#pstrongforgettable($Gamma$, $alpha^?$, $#kw("inside")$,
-  $#tbot($tau$)$) &::= #kw("true")
-$
-
 *Definition ($#box[#raw("strong_endable")]$):*
 Unlike $#pallendable($Gamma$, $Alpha$, $tau$)$,
-$#pstrongendable($Gamma$, $Alpha$, $tau$)$ recursively checks both the
-promised and current types of every mutable borrow. For a borrow being ended,
-it additionally requires strong forgettability.
+$#pstrongendable($Gamma$, $Alpha$, $tau$)$ directly checks that a mutable
+borrow being ended is endable. For a mutable borrow that remains live, it
+recursively checks both the promised and current types.
 $
 #pstrongendable($Gamma$, $Alpha$, $tau_"lit"$) &::= #kw("true") \
 #pstrongendable($Gamma$, $Alpha$, $(#ov($tau_i$)$) &::=
@@ -64,13 +28,14 @@ $
   #pstrongendable($Gamma$, $Alpha$, $tau$) \
 #pstrongendable($Gamma$, $Alpha$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & #pstrongendable($Gamma$, $Alpha$, $tau_p$) and
-    #pstrongendable($Gamma$, $Alpha$, $tau_c$) and \
-  & ((alpha^? = emptyset or alpha^? in Alpha)
-      arrow.r.double \
-  & quad #pstrongforgettable(
-      $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-      $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
+  & #kw("if") thin
+      (alpha^? = emptyset or alpha^? in Alpha)
+    #kw("then") \
+  & quad #jsubtype(
+      $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$) \
+  & #kw("else") \
+  & quad #pstrongendable($Gamma$, $Alpha$, $tau_p$) and
+      #pstrongendable($Gamma$, $Alpha$, $tau_c$) \
 #pstrongendable($Gamma$, $Alpha$, $#tshrb($alpha^?$, $tau$)$) &::=
   #kw("true") \
 #pstrongendable($Gamma$, $Alpha$, $#tmutl($alpha^?$, $tau$)$) &::=

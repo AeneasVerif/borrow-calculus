@@ -352,10 +352,7 @@
 /// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
 #let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
 
-/// strong_forgettable(Γ, α?, inside, τ): recursively check mutable-borrow promises
-#let pstrongforgettable(gamma, lft, inside, ty) = $#box[#raw("strong_forgettable")$(#gamma, #lft, #inside, #ty)$]$
-
-/// strong_endable(Γ, A, τ): all relevant mutable borrows in τ are strongly forgettable
+/// strong_endable(Γ, A, τ): pending borrows are endable and live borrows recurse
 #let pstrongendable(gamma, a, ty) = $#box[#raw("strong_endable")$(#gamma, #a, #ty)$]$
 
 /// dead(A): the set {α† | α ∈ A}
