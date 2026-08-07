@@ -872,6 +872,167 @@ theorem Value.AllEndable.read
       subst hv
       exact ih hrec.2
 
+theorem Value.AllEndable.read_with_forgettable
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {hidden : Bool} {v r : Value} {P : BC.PathElems}
+    (hwf : v.WellFormed (Γ.killSet Alpha))
+    (hrec : v.AllEndable Γ Alpha hidden)
+    (hhidden : hidden = true →
+      ∃ track inside,
+        Forgettable (Γ.killSet Alpha) track inside v)
+    (hread : Read v P r) :
+    ∃ hidden',
+      r.AllEndable Γ Alpha hidden' ∧
+      (hidden' = true →
+        ∃ track inside,
+          Forgettable (Γ.killSet Alpha) track inside r) := by
+  induction hread generalizing hidden with
+  | base hP hr =>
+      subst_vars
+      exact ⟨hidden, hrec, hhidden⟩
+  | derefBox hv hP hinner ih =>
+      subst hv
+      apply ih hwf hrec
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | box heq hforget =>
+          injection heq
+          subst_vars
+          exact ⟨track, inside, hforget⟩
+      | lit heq => simp at heq
+      | pair heq _ _ => simp at heq
+      | mutBorrow heq _ _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | fakeMutLoan heq _ _ => simp at heq
+      | shrLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | bot heq => simp at heq
+  | derefMutBorrow hv hP hinner ih =>
+      subst hv
+      apply ih hwf.2.2 hrec.2
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | mutBorrow heq hto hsub hforget =>
+          injection heq
+          subst_vars
+          exact ⟨_, _, hforget⟩
+      | lit heq => simp at heq
+      | pair heq _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | fakeMutLoan heq _ _ => simp at heq
+      | shrLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | box heq _ => simp at heq
+      | bot heq => simp at heq
+  | deadMutBorrow hv hP hinner ih =>
+      subst hv
+      exact ih hwf.2.2.2.2 hrec (fun _ =>
+        ⟨none, false, hwf.2.2.2.1⟩)
+  | deadShrBorrow hv hP hinner ih =>
+      subst hv
+      exact ih hwf.2.2.2 hrec (fun _ =>
+        ⟨none, false, hwf.2.2.1⟩)
+  | virtualMutLoan hv hP hinner ih =>
+      subst hv
+      exact ih hwf.1 hrec.1 (fun _ =>
+        ⟨_, true, hwf.2.2.2.2⟩)
+  | fakeMutLoan hv hP hinner ih =>
+      subst hv
+      apply ih hwf hrec
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | fakeMutLoan heq hallow hforget =>
+          injection heq
+          subst_vars
+          exact ⟨track, inside, hforget⟩
+      | lit heq => simp at heq
+      | pair heq _ _ => simp at heq
+      | mutBorrow heq _ _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | shrLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | box heq _ => simp at heq
+      | bot heq => simp at heq
+  | bot hv hP hinner ih =>
+      subst hv
+      exact ih hwf.2.2 hrec (fun _ =>
+        ⟨none, false, hwf.1⟩)
+  | shrLoan hv hP hinner ih =>
+      subst hv
+      apply ih hwf hrec
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | shrLoan heq hallow hforget =>
+          injection heq
+          subst_vars
+          exact ⟨track, inside, hforget⟩
+      | lit heq => simp at heq
+      | pair heq _ _ => simp at heq
+      | mutBorrow heq _ _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | fakeMutLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | box heq _ => simp at heq
+      | bot heq => simp at heq
+  | fieldFst hv hP hinner ih =>
+      subst hv
+      apply ih hwf.1 hrec.1
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | pair heq hleft hright =>
+          injection heq
+          subst_vars
+          exact ⟨track, inside, hleft⟩
+      | lit heq => simp at heq
+      | mutBorrow heq _ _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | fakeMutLoan heq _ _ => simp at heq
+      | shrLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | box heq _ => simp at heq
+      | bot heq => simp at heq
+  | fieldSnd hv hP hinner ih =>
+      subst hv
+      apply ih hwf.2 hrec.2
+      intro htrue
+      obtain ⟨track, inside, hforget⟩ := hhidden htrue
+      cases hforget with
+      | pair heq hleft hright =>
+          injection heq
+          subst_vars
+          exact ⟨track, inside, hright⟩
+      | lit heq => simp at heq
+      | mutBorrow heq _ _ _ => simp at heq
+      | deadMutBorrow heq _ => simp at heq
+      | mutLoan heq _ => simp at heq
+      | virtualMutLoan heq _ _ => simp at heq
+      | fakeMutLoan heq _ _ => simp at heq
+      | shrLoan heq _ _ => simp at heq
+      | shrBorrow heq => simp at heq
+      | deadShrBorrow heq => simp at heq
+      | box heq _ => simp at heq
+      | bot heq => simp at heq
+
 theorem AllEndable.read_mutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
@@ -908,6 +1069,40 @@ theorem AllEndable.read
       rw [hvalue] at hroot
       exact hroot.read hinner
 
+theorem Env.ReorgInvariant.read_allEndable
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    ∃ hidden,
+      v.AllEndable Γ Alpha hidden ∧
+      (hidden = true →
+        ∃ track inside,
+          Forgettable (Γ.killSet Alpha) track inside v) := by
+  cases hread with
+  | @base root hlook hinner =>
+      obtain ⟨⟨binder, source⟩, hp, hvalue⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      change source = root at hvalue
+      subst source
+      have hmem := List.mem_of_getElem? hp
+      have hrootEndable := hinv.2.2.1 (binder, root) hmem
+      have hrootWf :=
+        hinv.2.2.2.2.2.1.bindingsWf (binder, root) hmem
+      apply hrootEndable.read_with_forgettable hrootWf
+      · cases binder with
+        | mk binder ty =>
+            cases binder with
+            | anon =>
+                intro _
+                exact ⟨none, false,
+                  hinv.2.2.2.2.2.2.1 hmem rfl⟩
+            | named x =>
+                intro hfalse
+                simp at hfalse
+      · exact hinner
+
 theorem subtypeSequence.recAllEndable_all
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
@@ -942,15 +1137,14 @@ theorem subtypeSequence.recAllEndable_all
         · exact htail.1
         · exact htail.2 value hvalue⟩
 
-theorem Value.AllEndable.hidden_irrel
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {hidden hidden' : Bool} :
+theorem Value.AllEndable.hide
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v : Value},
-      v.AllEndable Γ Alpha hidden →
-      v.AllEndable Γ Alpha hidden' := by
+      v.AllEndable Γ Alpha false →
+      v.AllEndable Γ Alpha true := by
   intro v h
   induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v hidden hidden' with
+      generalizing v with
   | h n ih =>
     cases v with
     | lit =>
@@ -963,7 +1157,7 @@ theorem Value.AllEndable.hidden_irrel
             simp at hsize ⊢
             omega) h.2 rfl⟩
     | mutLoan =>
-        exact h
+        simp [Value.AllEndable]
     | mutBorrow ℓ α₀ α τ_p current =>
         exact ⟨h.1, ih (sizeOf current) (by
           simp at hsize ⊢
@@ -973,16 +1167,16 @@ theorem Value.AllEndable.hidden_irrel
         | none => trivial
         | some v => exact h
     | virtualMutLoan =>
-        exact h
+        exact ⟨h.1, by simp⟩
     | fakeMutLoan α inner =>
         have hinner :
-            inner.AllEndable Γ Alpha hidden := h
+            inner.AllEndable Γ Alpha false := h
         exact ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hinner rfl
     | shrLoan ℓ α inner =>
         have hinner :
-            inner.AllEndable Γ Alpha hidden := h
+            inner.AllEndable Γ Alpha false := h
         exact ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hinner rfl
@@ -994,7 +1188,7 @@ theorem Value.AllEndable.hidden_irrel
         | some v => exact h
     | box inner =>
         have hinner :
-            inner.AllEndable Γ Alpha hidden := h
+            inner.AllEndable Γ Alpha false := h
         exact ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hinner rfl

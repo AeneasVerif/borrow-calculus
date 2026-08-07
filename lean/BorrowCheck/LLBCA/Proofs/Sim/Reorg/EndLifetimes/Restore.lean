@@ -5,6 +5,56 @@ import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
+private theorem Forgettable.mutLoan_future
+    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {ℓ : LoanId} {α₀ α : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (h : Forgettable Γ track inside
+      (.mutLoan ℓ α₀ α τ_f τs)) :
+    BC.Forgettable Γ track inside
+      (.mutLoan (some α) (latestFuture τ_f τs)) := by
+  cases h with
+  | mutLoan heq hfuture =>
+      injection heq
+      subst_vars
+      exact hfuture
+  | lit heq => simp at heq
+  | pair heq _ _ => simp at heq
+  | mutBorrow heq _ _ _ => simp at heq
+  | deadMutBorrow heq _ => simp at heq
+  | virtualMutLoan heq _ _ => simp at heq
+  | fakeMutLoan heq _ _ => simp at heq
+  | shrLoan heq _ _ => simp at heq
+  | shrBorrow heq => simp at heq
+  | deadShrBorrow heq => simp at heq
+  | box heq _ => simp at heq
+  | bot heq => simp at heq
+
+private theorem Forgettable.virtualMutLoan_future
+    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {α₀ α : Lifetime} {v : Value}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (h : Forgettable Γ track inside
+      (.virtualMutLoan α₀ α v τ_f τs)) :
+    BC.Forgettable Γ track inside
+      (.mutLoan (some α) (latestFuture τ_f τs)) := by
+  cases h with
+  | virtualMutLoan heq hfuture hinner =>
+      injection heq
+      subst_vars
+      exact hfuture
+  | lit heq => simp at heq
+  | pair heq _ _ => simp at heq
+  | mutBorrow heq _ _ _ => simp at heq
+  | deadMutBorrow heq _ => simp at heq
+  | mutLoan heq _ => simp at heq
+  | fakeMutLoan heq _ _ => simp at heq
+  | shrLoan heq _ _ => simp at heq
+  | shrBorrow heq => simp at heq
+  | deadShrBorrow heq => simp at heq
+  | box heq _ => simp at heq
+  | bot heq => simp at heq
+
 theorem Env.WellFormed.wellFormed_read
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormed Γ Ω)
@@ -363,12 +413,23 @@ theorem Env.ReorgInvariant.restore_mutBorrow
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
-  obtain ⟨hiddenLoan, hloanEndable⟩ :=
-    hinv.2.2.1.read hloan
+  obtain ⟨hiddenLoan, hloanEndable, hloanForgettable⟩ :=
+    Env.ReorgInvariant.read_allEndable hinv hloan
   have hlatestEndable :
-      (latestFuture τ_f τs).recAllEndable Γ Alpha :=
-    latestFuture.recAllEndable
-      hloanEndable.1 hloanEndable.2
+      (latestFuture τ_f τs).recAllEndable Γ Alpha := by
+    cases hiddenLoan with
+    | false =>
+        have hall := hloanEndable rfl
+        exact latestFuture.recAllEndable
+          (hall τ_f (by simp))
+          (fun τ hτ => hall τ (by simp [hτ]))
+    | true =>
+        obtain ⟨track, inside, hforget⟩ :=
+          hloanForgettable rfl
+        exact BC.Value.recAllEndable_of_forgettable
+          (BC.Value.AllLive.latestFuture
+            hloanValid.2.2.1 hloanValid.2.2.2)
+          (BC.Forgettable.mutLoan_inner hforget.mutLoan_future)
   have hendableOut :
       ∀ hidden, v_f.AllEndable Γ Alpha hidden := by
     intro hidden
@@ -433,12 +494,24 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
-  obtain ⟨hiddenVml, hvmlEndable⟩ :=
-    hinv.2.2.1.read hread
+  obtain ⟨hiddenVml, hvmlEndable, hvmlForgettable⟩ :=
+    Env.ReorgInvariant.read_allEndable hinv hread
   have hlatestEndable :
-      (latestFuture τ_f τs).recAllEndable Γ Alpha :=
-    latestFuture.recAllEndable
-      hvmlEndable.2.1 hvmlEndable.2.2
+      (latestFuture τ_f τs).recAllEndable Γ Alpha := by
+    cases hiddenVml with
+    | false =>
+        have hall := hvmlEndable.2 rfl
+        exact latestFuture.recAllEndable
+          (hall τ_f (by simp))
+          (fun τ hτ => hall τ (by simp [hτ]))
+    | true =>
+        obtain ⟨track, inside, hforget⟩ :=
+          hvmlForgettable rfl
+        exact BC.Value.recAllEndable_of_forgettable
+          (BC.Value.AllLive.latestFuture
+            hvalid.2.2.2.1 hvalid.2.2.2.2)
+          (BC.Forgettable.mutLoan_inner
+            hforget.virtualMutLoan_future)
   have hendableOut :
       ∀ hidden, v_f.AllEndable Γ Alpha hidden := by
     intro hidden

@@ -1711,7 +1711,7 @@ $B(tau) = #pbcrecallendable($Gamma$, $Alpha$, $tau$)$.
 )
 
 *Definition (#llbca $#box[#raw("all_endable")]$):*
-The Boolean $h$ records whether the current value is hidden. The recursive
+The boolean $h$ records whether the current value is hidden. The recursive
 component of a mutable borrow is its current value, not its promise. Write
 $R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
 
@@ -1740,11 +1740,14 @@ $R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
       $and R_h (v_c)$
     ],
   [$R_h (#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
-    [$::=$], [$forall tau in (tau_f :: tau_s), B(tau)$],
+    [$::=$],
+    [$not h arrow.r.double
+      (forall tau in (tau_f :: tau_s), B(tau))$],
   [$R_h (#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
     [$::=$],
     [$R_(#kw("true")) (v)
-      and (forall tau in (tau_f :: tau_s), B(tau))$],
+      and (not h arrow.r.double
+        (forall tau in (tau_f :: tau_s), B(tau)))$],
   [$R_h (#avfml($alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
   [$R_h (#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
   [$R_h (#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],

@@ -14,6 +14,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write
       (Γ.killSet Alpha) Alpha Ω Ω')
     (hnewWf : new.WellFormed (Γ.killSet Alpha))
     (hnewEndable : ∀ hidden,
+      old.AllEndable Γ Alpha hidden →
       new.AllEndable Γ Alpha hidden)
     (hsub : Subtype (Γ.killSet Alpha) Ω.loanSet old new)
     (hback :
@@ -93,8 +94,6 @@ theorem Env.ReorgInvariant.preserve_simple
       rename_i π α τ_p τ_c inner
       have holdWf :=
         hinv.2.2.2.2.2.1.wellFormed_read hread
-      obtain ⟨hidden, holdEnd⟩ :=
-        hinv.2.2.1.read hread
       have hnewWf :
           (Value.deadMutBorrow none τ_p τ_c inner).WellFormed
             (Γ.killSet Alpha) := by
@@ -107,9 +106,11 @@ theorem Env.ReorgInvariant.preserve_simple
             exact ⟨holdWf.1, .empty, hcompat,
               holdWf.2.2.2.1, holdWf.2.2.2.2⟩
       have hnewEnd : ∀ hidden',
+          (Value.deadMutBorrow α τ_p τ_c inner).AllEndable
+            Γ Alpha hidden' →
           (Value.deadMutBorrow none τ_p τ_c inner).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
+        intro hidden' holdEnd
         cases inner with
         | none => trivial
         | some v =>
@@ -138,8 +139,6 @@ theorem Env.ReorgInvariant.preserve_simple
       rename_i π α τ inner
       have holdWf :=
         hinv.2.2.2.2.2.1.wellFormed_read hread
-      obtain ⟨hidden, holdEnd⟩ :=
-        hinv.2.2.1.read hread
       have hnewWf :
           (Value.deadShrBorrow none τ inner).WellFormed
             (Γ.killSet Alpha) := by
@@ -152,9 +151,11 @@ theorem Env.ReorgInvariant.preserve_simple
             exact ⟨.empty, hcompat,
               holdWf.2.2.1, holdWf.2.2.2⟩
       have hnewEnd : ∀ hidden',
+          (Value.deadShrBorrow α τ inner).AllEndable
+            Γ Alpha hidden' →
           (Value.deadShrBorrow none τ inner).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
+        intro hidden' holdEnd
         cases inner with
         | none => trivial
         | some v =>
@@ -187,9 +188,11 @@ theorem Env.ReorgInvariant.preserve_simple
             (Γ.killSet Alpha) :=
         ⟨.deadLe .empty, holdWf.2⟩
       have hnewEnd : ∀ hidden',
+          (Value.shrBorrow ℓ P α₀ τ₀ α τ).AllEndable
+            Γ Alpha hidden' →
           (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
+        intro hidden' _
         trivial
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
@@ -208,16 +211,16 @@ theorem Env.ReorgInvariant.preserve_simple
       rename_i π ℓ α inner
       have holdWf :=
         hinv.2.2.2.2.2.1.wellFormed_read hread
-      obtain ⟨hidden, holdEnd⟩ :=
-        hinv.2.2.1.read hread
       have hnewWf :
           (Value.shrLoan ℓ none inner).WellFormed
             (Γ.killSet Alpha) := holdWf
       have hnewEnd : ∀ hidden',
+          (Value.shrLoan ℓ α inner).AllEndable
+            Γ Alpha hidden' →
           (Value.shrLoan ℓ none inner).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
-        exact holdEnd.hidden_irrel
+        intro hidden' holdEnd
+        exact holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.shrLoan ℓ α inner) (.shrLoan ℓ none inner) :=
@@ -234,16 +237,16 @@ theorem Env.ReorgInvariant.preserve_simple
       rename_i π ℓ α₀ α τ_p current
       have holdWf :=
         hinv.2.2.2.2.2.1.wellFormed_read hread
-      obtain ⟨hidden, holdEnd⟩ :=
-        hinv.2.2.1.read hread
       have hnewWf :
           (Value.mutBorrow ℓ α₀ none τ_p current).WellFormed
             (Γ.killSet Alpha) :=
         ⟨.deadLe .empty, holdWf.2⟩
       have hnewEnd : ∀ hidden',
+          (Value.mutBorrow ℓ α₀ α τ_p current).AllEndable
+            Γ Alpha hidden' →
           (Value.mutBorrow ℓ α₀ none τ_p current).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
+        intro hidden' holdEnd
         have hsourceForget :=
           holdEnd.1 (Or.inr hmem)
         have hbackLocal :
@@ -256,7 +259,7 @@ theorem Env.ReorgInvariant.preserve_simple
             transportForgettableBackward hnewWf
               (ToBC.total _)
               (hbackLocal.forgettable_left hsourceForget.toBC),
-          holdEnd.2.hidden_irrel⟩
+          holdEnd.2⟩
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.mutBorrow ℓ α₀ α τ_p current)
@@ -276,16 +279,16 @@ theorem Env.ReorgInvariant.preserve_simple
       rename_i π α inner
       have holdWf :=
         hinv.2.2.2.2.2.1.wellFormed_read hread
-      obtain ⟨hidden, holdEnd⟩ :=
-        hinv.2.2.1.read hread
       have hnewWf :
           (Value.fakeMutLoan none inner).WellFormed
             (Γ.killSet Alpha) := holdWf
       have hnewEnd : ∀ hidden',
+          (Value.fakeMutLoan α inner).AllEndable
+            Γ Alpha hidden' →
           (Value.fakeMutLoan none inner).AllEndable
             Γ Alpha hidden' := by
-        intro hidden'
-        exact holdEnd.hidden_irrel
+        intro hidden' holdEnd
+        exact holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.fakeMutLoan α inner) (.fakeMutLoan none inner) :=

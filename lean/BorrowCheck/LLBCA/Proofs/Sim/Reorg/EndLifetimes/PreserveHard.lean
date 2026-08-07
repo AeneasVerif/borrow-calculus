@@ -24,7 +24,8 @@ theorem Env.ReorgInvariant.preserve_end_write
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
-      hread htransform.targetWf hnewEndable
+      hread htransform.targetWf
+      (fun hidden _ => hnewEndable hidden)
       htransform.subtypeBack
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -48,7 +49,8 @@ theorem Env.ReorgInvariant.preserve_end_write
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue htransform.targetWf hnewEndable
+      hwriteValue htransform.targetWf
+      (fun hidden _ => hnewEndable hidden)
       htransform.subtypeBack).wellFormed
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform

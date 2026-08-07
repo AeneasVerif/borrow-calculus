@@ -24,6 +24,7 @@ theorem Value.endWrite_preserves
     (hwrite : Write source P new target)
     (hnewWf : new.WellFormed (Γ.killSet Alpha))
     (hnewEndable : ∀ hidden,
+      old.AllEndable Γ Alpha hidden →
       new.AllEndable Γ Alpha hidden)
     (hnewSubtype :
       BC.Subtype (Γ.killSet Alpha) new.toBC old.toBC) :
@@ -38,7 +39,9 @@ theorem Value.endWrite_preserves
       have hold : old = value :=
         Read.det hread (.base rfl rfl)
       subst old
-      exact ⟨hnewWf, hnewEndable hidden, hnewSubtype⟩
+      exact ⟨hnewWf,
+        hnewEndable hidden hsourceEndable,
+        hnewSubtype⟩
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -317,6 +320,7 @@ theorem EnvWrite.endWrite_preserves
     (hwrite : EnvWrite Ω π new Ω')
     (hnewWf : new.WellFormed (Γ.killSet Alpha))
     (hnewEndable : ∀ hidden,
+      old.AllEndable Γ Alpha hidden →
       new.AllEndable Γ Alpha hidden)
     (hnewSubtype :
       BC.Subtype (Γ.killSet Alpha) new.toBC old.toBC) :

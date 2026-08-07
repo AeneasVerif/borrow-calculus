@@ -82,7 +82,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
-      hborrow hdeadWf hdeadEnd hborrowBack
+      hborrow hdeadWf
+      (fun hidden _ => hdeadEnd hidden)
+      hborrowBack
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan ℓ α₀ α_l τ_f τs) := by
     obtain ⟨π_l₀, α_l₀, α_l', τ_f₀, τs₀,
@@ -111,7 +113,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
     hwrite_l.endWrite_preserves
       hlocal₁.bindingsWf hlocal₁.allEndable
       hlocal₁.anonDroppable hloan₁
-      hfakeWf hfakeEnd hloanBack
+      hfakeWf (fun hidden _ => hfakeEnd hidden)
+      hloanBack
   exact ⟨hlocal₁.bindingsWf,
     hlocal₂.bindingsWf, hlocal₂.allEndable,
     hlocal₂.anonDroppable⟩

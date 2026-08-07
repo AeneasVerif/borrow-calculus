@@ -678,7 +678,7 @@ private def Value.EndableSource
   ∃ track inside,
     Forgettable (Γ.killSet Alpha) track inside v
 
-private theorem BC.Forgettable.mutLoan_inner
+theorem BC.Forgettable.mutLoan_inner
     {Γ : BC.LftCtx} {track : Option Lifetime}
     {inside : Bool} {α : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable Γ track inside (.mutLoan α τ)) :
@@ -811,9 +811,14 @@ theorem Value.AllEndable.of_source
             | deadShrBorrow hv => simp at hv
             | box hv hinner => simp at hv
             | bot hv => simp at hv
-        exact (subtypeSequence.recAllEndable_all
-          hΓ hgroup hwf.2 hvalid.2.2.1
-          hvalid.2.2.2 hlatest)
+        have hfutures :=
+          subtypeSequence.recAllEndable_all
+            hΓ hgroup hwf.2 hvalid.2.2.1
+            hvalid.2.2.2 hlatest
+        intro _ τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hfutures.1
+        · exact hfutures.2 τ hτ
     | mutBorrow ℓ α₀ α τ_p v_c =>
         have hdata :
             ((α = none ∨ BC.LftMem α Alpha) →
@@ -930,7 +935,11 @@ theorem Value.AllEndable.of_source
             hwf.1 hvalid.2.2.1
             (Or.inr ⟨some α₀, true, hwf.2.2.2.2⟩)
             true rfl,
-          hfutures.1, hfutures.2⟩
+          by
+            intro _ τ hτ
+            rcases List.mem_cons.mp hτ with rfl | hτ
+            · exact hfutures.1
+            · exact hfutures.2 τ hτ⟩
     | fakeMutLoan α v =>
         have hinnerSource : v.EndableSource Γ Alpha := by
           rcases hsource with

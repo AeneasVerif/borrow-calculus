@@ -199,8 +199,8 @@ def Value.AllEndable
       v₀.AllEndable Γ Alpha hidden ∧
       v₁.AllEndable Γ Alpha hidden
   | .mutLoan _ _ _ τ_f τs =>
-      τ_f.recAllEndable Γ Alpha ∧
-      ∀ τ ∈ τs, τ.recAllEndable Γ Alpha
+      hidden = false →
+      ∀ τ ∈ τ_f :: τs, τ.recAllEndable Γ Alpha
   | .mutBorrow ℓ α₀ α τ_p v_c =>
       ((α = none ∨ BC.LftMem α Alpha) →
         Forgettable (Γ.killSet Alpha) none false
@@ -211,8 +211,8 @@ def Value.AllEndable
       v.AllEndable Γ Alpha true
   | .virtualMutLoan _ _ v τ_f τs =>
       v.AllEndable Γ Alpha true ∧
-      τ_f.recAllEndable Γ Alpha ∧
-      ∀ τ ∈ τs, τ.recAllEndable Γ Alpha
+      (hidden = false →
+        ∀ τ ∈ τ_f :: τs, τ.recAllEndable Γ Alpha)
   | .fakeMutLoan _ v =>
       v.AllEndable Γ Alpha hidden
   | .shrLoan _ _ v =>
