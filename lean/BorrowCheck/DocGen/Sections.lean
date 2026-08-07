@@ -1,5 +1,7 @@
-import BorrowCheck.DocGen.Figures
-import BorrowCheck.DocGen.FiguresLLBCA
+import BorrowCheck.BC.Defs
+import BorrowCheck.BC.Proofs.Lifetime
+import BorrowCheck.LLBCA.Defs
+import BorrowCheck.LLBCA.Proofs.Subtyping
 
 /-!
 # Document structure: ordered sections
@@ -7,7 +9,7 @@ import BorrowCheck.DocGen.FiguresLLBCA
 `documentSections` fixes the typst output structure: an ordered list of sections, each a
 title paired with the ordered list of `@[rules ...]`-annotated judgements to emit under it.
 
-The order within each section follows the hand-written typst reference:
+The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
 * the LLBC^α section follows `doc/Proofs/llbca.typ`.
 -/

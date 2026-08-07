@@ -5,7 +5,7 @@ namespace BorrowCheck.BC
 
 /-- Compatibility: checks that two types have the same memory layout, ignoring lifetimes.
     This is a symmetric relation. -/
-@[rules "Compatibility rules", "Compat"]
+@[rules "Compatibility rules", "Compat", typst "jcompat" [true, true]]
 inductive Compat : Value → Value → Prop where
   /-- Compat-Refl -/
   | refl : ∀ {τ : Value}, Compat τ τ
@@ -54,5 +54,16 @@ inductive Compat : Value → Value → Prop where
       v₀ = .bot τ →
       Compat τ τ' →
       Compat v₀ τ'
+
+/-! ### DocGen annotations -/
+attribute [docRule "Refl"] Compat.refl
+attribute [docRule "Symm"] Compat.symm
+attribute [docRule "Tuple"] Compat.pair
+attribute [docRule "MutableBorrow"] Compat.mutBorrow
+attribute [docRule "SharedBorrow"] Compat.shrBorrow
+attribute [docRule "Box"] Compat.box
+attribute [docRule "MutableLoan"] Compat.mutLoan
+attribute [docRule "SharedLoan"] Compat.shrLoan
+attribute [docRule "Bot"] Compat.bot
 
 end BorrowCheck.BC

@@ -5,16 +5,21 @@
 -/
 import BorrowCheck.LLBCA.ToBC
 import BorrowCheck.BC.Compatibility
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
 /-- Compatibility between two LLBC^α values:
     two values are compatible if their BC conversions are compatible. -/
+@[typst "jcompat" [true, true]]
 def Compat (v v' : Value) : Prop :=
   ∃ τ τ' : BC.Value, ToBC v τ ∧ ToBC v' τ' ∧ BC.Compat τ τ'
 
 /-- Compatibility between an LLBC^α value and a BC type, `v ~ τ`. -/
+@[typst "jcompat" [true, true]]
 def CompatType (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ' : BC.Value, ToBC v τ' ∧ BC.Compat τ' τ
+
+/-! ### DocGen annotations -/
 
 end BorrowCheck.LLBCA

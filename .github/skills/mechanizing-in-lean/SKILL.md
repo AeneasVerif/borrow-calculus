@@ -146,15 +146,11 @@ other formal definition:
    - is a judgement marked `@[rules]` or `@[rules_ext]`;
    - is a constructor of such a judgement;
    - participates in a generated figure, section, or mapping; or
-   - is referenced by `lean/BorrowCheck/DocGen/Sections.lean`,
-     `Figures.lean`, `FiguresLLBCA.lean`, `Mappings.lean`, or
-     `MappingsLLBCA.lean`.
-   Search for the declaration and its enclosing judgement in the DocGen files
-   and search for both declaration attributes (`@[rules]`, `@[rules_ext]`)
-   and external registrations (`attribute [rules ...]`,
-   `attribute [rules_ext ...]`), plus inline/external Typst mappings
-   (`@[typst ...]`, `attribute [typst ...]`), before deciding regeneration is
-   unnecessary.
+   - is referenced by `lean/BorrowCheck/DocGen/Sections.lean`.
+   Search the declaration's defining module for `@[rules]`, `@[rules_ext]`,
+   `@[docRule]`, and `@[typst]` annotations (including same-file external
+   `attribute [...]` registrations, which Lean requires for constructors)
+   before deciding regeneration is unnecessary.
    Whenever either an inductive or any affecting `rules`, `rules_ext`, or
    `docRule` registration changes, compare the inductive's complete constructor
    set against the applicable declaration or external

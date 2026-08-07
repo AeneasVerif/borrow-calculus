@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Env
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -20,6 +21,7 @@ inductive Capa where
 the environment. There is no shared-*borrow* rule (dereferencing a shared borrow requires an
 environment jump, handled by `PlaceEval`); there is no reserved-loan rule (out of scope). -/
 
+@[rules "Path read rules", "Read", typst "jreadty" [false, true, true]]
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {v v' : Value} {projs : PathElems},
       projs = [] →
@@ -83,12 +85,14 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v₂ Pi v' →
       Read v projs v'
 
+@[rules_ext Read "Read", typst "jenvread" [true, true, true]]
 inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
   | base : ∀ {v₀ : Value},
       Ω.lookup π.pos = some v₀ →
       Read v₀ π.projs v →
       EnvRead Ω π v
 
+@[rules "Path write rules", "Write", typst "jwritety" [false, true, true, true]]
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v v_n out : Value} {projs : PathElems},
       projs = [] →
@@ -163,6 +167,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v₂ Pi v_n v₂' →
       Write v projs v_n out
 
+@[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
 inductive EnvWrite (Ω : Env) (π : Path) (v_n : Value) (Ω' : Env) : Prop where
   | base : ∀ {v v' : Value},
       Ω.lookup π.pos = some v →
@@ -181,6 +186,7 @@ borrow, evaluation jumps to a shared loan located elsewhere in the environment (
 and continues from there.
 
 `Field-Cons` is **out of scope** (no `Cons` value form; see `Env.lean`). -/
+@[rules "Place evaluation rules", "PlaceProj", typst "jplaceval" [true, true, true, false, true, true, true, true]]
 inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
     Path → Value → Projs → Capa → Value → Path → Prop where
   /-- PlaceProj-Base -/
@@ -281,6 +287,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path. -/
+@[rules_ext PlaceEval "Place", typst "jplaceg" [true, true, true, true, true, true]]
 inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
     (v' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {v : Value},
@@ -293,5 +300,49 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
 
 The path/projection types are BC's, so LLBC^α proofs reuse BC's `PathElems.Disjoint`,
 `Path.IsPrefix` and `Path.Disjoint`. -/
+
+/-! ### DocGen annotations -/
+attribute [typst "kmut"] Capa.mut
+attribute [typst "kimmut"] Capa.immut
+attribute [typst "knoshrderef"] Capa.noShrDeref
+attribute [typst "kderef"] Capa.deref
+attribute [docRule "Base"] EnvRead.base
+attribute [docRule "Empty"] Read.base
+attribute [docRule "DerefBox"] Read.derefBox
+attribute [docRule "MutableBorrow"] Read.derefMutBorrow
+attribute [docRule "DeadMutableBorrow"] Read.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Read.deadShrBorrow
+attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
+attribute [docRule "VirtualBottom"] Read.bot
+attribute [docRule "SharedLoan"] Read.shrLoan
+attribute [docRule "FieldFst"] Read.fieldFst
+attribute [docRule "FieldSnd"] Read.fieldSnd
+attribute [docRule "Base"] EnvWrite.base
+attribute [docRule "Empty"] Write.base
+attribute [docRule "DerefBox"] Write.derefBox
+attribute [docRule "MutableBorrow"] Write.derefMutBorrow
+attribute [docRule "DeadMutableBorrow"] Write.deadMutBorrow
+attribute [docRule "DeadSharedBorrow"] Write.deadShrBorrow
+attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
+attribute [docRule "VirtualBottom"] Write.bot
+attribute [docRule "SharedLoan"] Write.shrLoan
+attribute [docRule "FieldFst"] Write.fieldFst
+attribute [docRule "FieldSnd"] Write.fieldSnd
+attribute [docRule "Base"] Place.base
+attribute [docRule "Base"] PlaceEval.base
+attribute [docRule "Deref-Box"] PlaceEval.derefBox
+attribute [docRule "Deref-MutableBorrow"] PlaceEval.derefMutBorrow
+attribute [docRule "Deref-MutableBorrow-DerefCapa"] PlaceEval.derefMutBorrowDerefCapa
+attribute [docRule "Deref-SharedBorrow"] PlaceEval.derefShrBorrow
+attribute [docRule "Enter-DeadMutableBorrow"] PlaceEval.enterDeadMutBorrow
+attribute [docRule "Enter-DeadSharedBorrow"] PlaceEval.enterDeadShrBorrow
+attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
+attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
+attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
+attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
+attribute [docRule "Field-Fst"] PlaceEval.fieldFst
+attribute [docRule "Field-Snd"] PlaceEval.fieldSnd
 
 end BorrowCheck.LLBCA

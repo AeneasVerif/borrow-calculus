@@ -3861,7 +3861,6 @@ end BorrowCheck.LLBCA
 /-
 ARCHIVED OBSOLETE PROOF MODULE
 
-import BorrowCheck.LLBCA.Proofs.RetargetComplete
 
 namespace BorrowCheck.LLBCA
 

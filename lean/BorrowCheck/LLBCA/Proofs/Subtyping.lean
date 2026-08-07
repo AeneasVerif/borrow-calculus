@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.LLBCA.Proofs.Env
 import BorrowCheck.LLBCA.Proofs.ToBC
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -218,5 +219,8 @@ theorem Subtype.virtualMutLoanDeadLeftRule {Γ : LftCtx}
     subtypedValSequence.exists_chain hseq
   exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst
     hlast hsub hto
+
+/-! ### DocGen annotations -/
+attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeftRule
 
 end BorrowCheck.LLBCA

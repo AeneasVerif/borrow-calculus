@@ -10,7 +10,7 @@ projections `P` under capability `k` yields type `τ'` and path projections `Π`
 Note: `enterSharedLoan` does not consume a place projection (the loan is transparent); it only
 records a `loan` path element. The
 `07-place.typ` rule figures do not carry a `P ≠ []` premise, so we omit it here as well. -/
-@[rules "Place evaluation rules", "PlaceProj"]
+@[rules "Place evaluation rules", "PlaceProj", typst "jplacetyg" [true, false, true, true, true, true]]
 inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → PathElems → Prop where
   /-- PlaceProj-Base -/
   | base : ∀ {τ τ' : Value} {ps : List Proj} {ps' : PathElems} {k : Capa},
@@ -82,7 +82,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       Access Γ v ps k τ' ps'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (τ, π)`. -/
-@[rules_ext Access "Place"]
+@[rules_ext Access "Place", typst "jplaceg" [true, true, true, true, true, true]]
 inductive EnvAccess (Γ : LftCtx) (Ω : Env) (p : Place) (k : Capa)
     (τ' : Value) (π : Path) : Prop where
   | base : ∀ {i : Nat} {τ : Value} {Pi : PathElems},
@@ -115,7 +115,7 @@ def Value.isBot : Value → Bool
   | _ => false
 
 /-- Is this value copyable? -/
-@[simp]
+@[simp, typst "vcopyable"]
 def Value.isCopyable : Value → Bool
   | .lit _ => true
   | .shrBorrow (some _) _ => true
@@ -125,7 +125,7 @@ def Value.isCopyable : Value → Bool
   | _ => false
 
 /-- Is this value moveable? -/
-@[simp]
+@[simp, typst "vmoveable"]
 def Value.isMoveable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isMoveable && v₂.isMoveable
@@ -137,7 +137,7 @@ def Value.isMoveable : Value → Bool
   | .bot _ => true
 
 /-- Is this value assignable? -/
-@[simp]
+@[simp, typst "vassignable"]
 def Value.isAssignable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isAssignable && v₂.isAssignable
@@ -148,7 +148,7 @@ def Value.isAssignable : Value → Bool
   | .shrLoan .. => false
   | .bot _ => true
 
-@[rules "Copyable types", "Copyable"]
+@[rules "Copyable types", "Copyable", typst "jcopyable" [true]]
 inductive Copyable : Value → Prop where
   | lit : ∀ {v : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → Copyable v
   | shrBorrow : ∀ {v : Value} {α : Lifetime} {τ : Value},
@@ -157,7 +157,7 @@ inductive Copyable : Value → Prop where
   | shrLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable τ → Copyable v
 
-@[rules "Copy rules", "Copy"]
+@[rules "Copy rules", "Copy", typst "jcopy" [true, true]]
 inductive Copy : Value → Value → Prop where
   | lit : ∀ {v v' : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → v' = .lit τ_lit → Copy v v'
   | shrBorrow : ∀ {v v' : Value} {α : Lifetime} {τ : Value},
@@ -169,7 +169,7 @@ inductive Copy : Value → Value → Prop where
   | shrLoan : ∀ {v v' : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy τ v' → Copy v v'
 
-@[rules "Operand evaluation rules", "Op"]
+@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true]]
 inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
   | move : ∀ {Γ Ω op τ Ω' p π},
@@ -199,7 +199,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       EvalOp Γ Ω₁ op₂ τ₂ Ω' →
       EvalOp Γ Ω op τ Ω'
 
-@[rules "Rvalue evaluation rules", "Rv"]
+@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true]]
 inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- an operand is an rvalue -/
   | op : ∀ {Γ Ω rv τ Ω' op},
@@ -280,5 +280,36 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EvalOp Γ Ω op τ_inner Ω' →
       τ = .box τ_inner →
       EvalRv Γ Ω rv τ Ω'
+
+/-! ### DocGen annotations -/
+attribute [docRule "Base"] Access.base
+attribute [docRule "Deref-Box"] Access.derefBox
+attribute [docRule "Deref-MutableBorrow"] Access.derefMutBorrow
+attribute [docRule "Deref-SharedBorrow"] Access.derefSharedBorrow
+attribute [docRule "Enter-SharedLoan"] Access.enterSharedLoan
+attribute [docRule "Enter-MutableLoan"] Access.enterMutableLoan
+attribute [docRule "Field-Fst"] Access.fieldFst
+attribute [docRule "Field-Snd"] Access.fieldSnd
+attribute [docRule "Base"] EnvAccess.base
+attribute [docRule "Literal"] Copyable.lit
+attribute [docRule "SharedBorrow"] Copyable.shrBorrow
+attribute [docRule "Tuple"] Copyable.pair
+attribute [docRule "Loan"] Copyable.shrLoan
+attribute [docRule "Literal"] Copy.lit
+attribute [docRule "SharedBorrow"] Copy.shrBorrow
+attribute [docRule "Tuple"] Copy.pair
+attribute [docRule "SharedLoan"] Copy.shrLoan
+attribute [docRule "Move"] EvalOp.move
+attribute [docRule "Copy"] EvalOp.copy
+attribute [docRule "Literal"] EvalOp.lit
+attribute [docRule "Tuple"] EvalOp.pair
+attribute [docRule "Op"] EvalRv.op
+attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
+attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
+attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
+attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
+attribute [docRule "BoolNeg"] EvalRv.boolNeg
+attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "New"] EvalRv.new
 
 end BorrowCheck.BC

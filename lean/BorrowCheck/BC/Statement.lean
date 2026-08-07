@@ -2,6 +2,7 @@
   BorrowCheck.BC.Statement — Statement definitions (simplified)
 -/
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
@@ -9,5 +10,8 @@ namespace BorrowCheck.BC
 inductive Statement where
   | assign : Place → Rvalue → Statement   -- p := rv
   deriving Inhabited
+
+/-! ### DocGen annotations -/
+attribute [typst "sassign" [false, true] false] Statement.assign
 
 end BorrowCheck.BC

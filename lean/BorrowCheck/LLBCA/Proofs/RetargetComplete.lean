@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 
@@ -917,7 +916,6 @@ end BorrowCheck.LLBCA
 /-
 ARCHIVED OBSOLETE PROOF MODULE
 
-import BorrowCheck.LLBCA.Proofs.Retarget
 
 namespace BorrowCheck.LLBCA
 
@@ -964,8 +962,6 @@ end BorrowCheck.LLBCA
 /-
 ARCHIVED PRE-REPAIR PROOF BODY
 
-import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 
 namespace BorrowCheck.LLBCA
 

@@ -1,11 +1,13 @@
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.BC.EvalRvalue
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
 /-- Membership of an optional lifetime in a set means that it is non-empty and
     its contained lifetime belongs to the set. -/
+@[typst "jlftmem"]
 def LftMem (α : Option Lifetime) (Alpha : Finset Lifetime) : Prop :=
   match α with
   | none => False
@@ -29,12 +31,14 @@ def LftConstraint.substLifetimes
     (σ : Lifetime → Lifetime) (c : LftConstraint) : LftConstraint :=
   ⟨σ c.shorter, σ c.longer⟩
 
+@[typst "lsubst" [true, true] false]
 def LftCtx.substLifetimes
     (σ : Lifetime → Lifetime) (Γ : LftCtx) : LftCtx :=
   { live := σ '' Γ.live
     frozen := σ '' Γ.frozen
     constraints := LftConstraint.substLifetimes σ '' Γ.constraints }
 
+@[typst "lsubst" [true, true] false]
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .lit l => .lit l
   | .pair τ₀ τ₁ =>
@@ -51,11 +55,13 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .box τ => .box (τ.substLifetimes σ)
   | .bot τ => .bot (τ.substLifetimes σ)
 
+@[typst "lsubst" [true, true] false]
 def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { bindings := Ω.bindings.map
       (fun (x, τ) => (x, τ.substLifetimes σ)) }
 
 /-- Kill `Alpha` and discard constraints mentioning an ended lifetime. -/
+@[typst "lend" [true, true] false]
 def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
   { Γ.killSet Alpha with
     constraints := Γ.constraints \ { c | c.mentions Alpha } }
@@ -72,6 +78,7 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .box τ => τ.noLifetimeFor Alpha
   | .bot _ => True
 
+@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true]]
 def Value.EndLifetimes (Alpha : Finset Lifetime) :
     (τ : Value) → (τ' : Value) → Prop
   | .lit l, τ' => τ' = .lit l
@@ -112,7 +119,7 @@ def Value.EndLifetimes (Alpha : Finset Lifetime) :
 
 /-- Strong lifetime ending removes dead loans and replaces dead borrows with
     compatible bottom values. -/
-@[rules "BC strong lifetime-ending rules", "StrongEnd"]
+@[rules "BC strong lifetime-ending rules", "StrongEnd", typst "jstrongend" [true, true, true]]
 inductive Value.StrongEndLifetimes (Alpha : Finset Lifetime) :
     Value → Value → Prop where
   | lit : ∀ {τ τ' : Value} {l : Literal.Ty},
@@ -196,11 +203,13 @@ inductive Value.StrongEndLifetimes (Alpha : Finset Lifetime) :
       τ' = .bot τ_b →
       StrongEndLifetimes Alpha τ τ'
 
+@[typst "jend" [true, true, true]]
 def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+@[typst "jstrongend" [true, true, true]]
 def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' =>
@@ -252,6 +261,7 @@ def Value.isBorrowFor (Alpha : Finset Lifetime) : Value → Prop
   | .shrBorrow α _ => LftMem α Alpha
   | _ => False
 
+@[typst "pisendlftgroup"]
 def IsEndableLftGroup (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   (∀ α ∈ Alpha, LftLive Γ α) ∧
   (∀ α ∈ Alpha, α ∉ Γ.frozen) ∧
@@ -262,6 +272,7 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
+@[typst "pallendable" [true, true, true] false]
 def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ {π : Path} {α : Option Lifetime} {τ_p τ_c : Value},
     EnvRead Ω π (.mutBorrow α τ_p τ_c) →
@@ -272,30 +283,36 @@ def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
     Forgettable (Γ.killSet Alpha) none false
       (.mutBorrow α τ_p τ_c)
 
+@[typst "jsubenv" [true, true, true]]
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' => p.1 = p'.1 ∧ Subtype Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+@[typst "jalllive" [true, true]]
 def Env.AllLive (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllLive Γ p.2
 
+@[typst "pfresh"]
 def LftCtx.fresh (Γ : LftCtx) (α : Lifetime) : Prop :=
   α ∉ Γ.live ∧ α ∉ Γ.frozen ∧
   ∀ c ∈ Γ.constraints,
     c.shorter ≠ α ∧ c.longer ≠ α
 
+@[typst "laddlive" [true, true] false]
 def LftCtx.addLive (Γ : LftCtx) (α : Lifetime) : LftCtx :=
   { Γ with live := insert α Γ.live }
 
+@[typst "laddconstraint" [true, true] false]
 def LftCtx.addConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
   { Γ with constraints := insert c Γ.constraints }
 
+@[typst "lremoveconstraint" [true, true] false]
 def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
   { Γ with constraints := Γ.constraints \ {c} }
 
 /-- The reorganization judgement without reflexivity and transivity - see `Reorg` below for the full judgement -/
-@[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg"]
+@[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg", typst "jreorg" [true, true, true, true]]
 inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | subtype :
       Γ' = Γ →
@@ -330,5 +347,37 @@ def Reorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   Relation.ReflTransGen
     (fun s t : LftCtx × Env => DirectReorg s.1 s.2 t.1 t.2)
     (Γ, Ω) (Γ', Ω')
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal" 0] Value.EndLifetimes
+attribute [docRule "Pair" 1] Value.EndLifetimes
+attribute [docRule "Box" 10] Value.EndLifetimes
+attribute [docRule "MutBorrow-Dead" 2] Value.EndLifetimes
+attribute [docRule "MutBorrow-Live" 3] Value.EndLifetimes
+attribute [docRule "SharedBorrow-Dead" 4] Value.EndLifetimes
+attribute [docRule "SharedBorrow-Live" 5] Value.EndLifetimes
+attribute [docRule "MutLoan-Dead" 6] Value.EndLifetimes
+attribute [docRule "MutLoan-Live" 7] Value.EndLifetimes
+attribute [docRule "SharedLoan-Dead" 8] Value.EndLifetimes
+attribute [docRule "SharedLoan-Live" 9] Value.EndLifetimes
+attribute [docRule "Bottom" 11] Value.EndLifetimes
+attribute [docRule "Literal"] Value.StrongEndLifetimes.lit
+attribute [docRule "Pair"] Value.StrongEndLifetimes.pair
+attribute [docRule "Box"] Value.StrongEndLifetimes.box
+attribute [docRule "MutBorrow-Dead"] Value.StrongEndLifetimes.mutBorrowDead
+attribute [docRule "MutBorrow-Live"] Value.StrongEndLifetimes.mutBorrowLive
+attribute [docRule "SharedBorrow-Dead"] Value.StrongEndLifetimes.shrBorrowDead
+attribute [docRule "SharedBorrow-Live"] Value.StrongEndLifetimes.shrBorrowLive
+attribute [docRule "MutLoan-Dead"] Value.StrongEndLifetimes.mutLoanDead
+attribute [docRule "MutLoan-Live"] Value.StrongEndLifetimes.mutLoanLive
+attribute [docRule "SharedLoan-Dead"] Value.StrongEndLifetimes.shrLoanDead
+attribute [docRule "SharedLoan-Live"] Value.StrongEndLifetimes.shrLoanLive
+attribute [docRule "Bottom"] Value.StrongEndLifetimes.bot
+attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
+attribute [docKeepEqualities] DirectReorg.endLifetimes
+attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
+attribute [docRule "AddConstraint"] DirectReorg.addConstraint
+attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 
 end BorrowCheck.BC

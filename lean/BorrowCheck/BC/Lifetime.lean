@@ -41,9 +41,11 @@ structure LftCtx where
 def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
 
 /-- `Γ ⊢ α` — live lifetime. -/
+@[typst "jlftlive"]
 def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
 
 /-- An optional lifetime is live when it is empty or contains a live lifetime. -/
+@[typst "jlftlive"]
 def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop
   | none => True
   | some α => LftLive Γ α
@@ -55,7 +57,7 @@ def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop
 mutual
 
   /-- `Γ ⊢ α? ≤ β?` — optional-lifetime constraint judgement. -/
-  @[rules "Lifetime constraint rules", "Lft"]
+  @[rules "Lifetime constraint rules", "Lft", typst "jlftle"]
   inductive LftLe : LftCtx → Option Lifetime → Option Lifetime → Prop where
     /-- Lft-Refl -/
     | refl : ∀ {Γ : LftCtx} {α β : Option Lifetime},
@@ -76,7 +78,7 @@ mutual
         LftLe Γ α β
 
   /-- `Γ ⊢ dead(α?)` — the optional lifetime α? is dead. -/
-  @[rules "Dead lifetime rules", "Lft"]
+  @[rules "Dead lifetime rules", "Lft", typst "jlftdead"]
   inductive LftDead : LftCtx → Option Lifetime → Prop where
     /-- Lft-Dead -/
     | mem : ∀ {Γ : LftCtx} {α : Lifetime},
@@ -94,12 +96,23 @@ mutual
 end
 
 /-- `Γ ⊢ α? = β?` — lifetime equality. -/
+@[typst "jlftEq" [true, true, true]]
 def LftEq (Γ : LftCtx) (α β : Option Lifetime) : Prop :=
   LftLe Γ α β ∧ LftLe Γ β α
 
 /-- `Γ ⊢ α? ≥ β?` is syntactic sugar for `Γ ⊢ β? ≤ α?`. -/
+@[typst "jlftge"]
 abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
+
+/-! ### DocGen annotations -/
+attribute [typst "lconstr"] LftConstraint.mk
+attribute [docRule "Refl"] LftLe.refl
+attribute [docRule "Assum"] LftLe.assum
+attribute [docRule "Trans"] LftLe.trans
+attribute [docRule "Dead"] LftDead.mem
+attribute [docRule "Empty-Dead"] LftDead.empty
+attribute [docRule "Le-Dead"] LftDead.leDead
 
 end BorrowCheck.BC

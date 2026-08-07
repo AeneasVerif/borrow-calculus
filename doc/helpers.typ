@@ -272,7 +272,7 @@
 #let ploan = $arrow.b$
 
 /// "dive into a virtual bottom" projection
-#let pbot = $arrow.b_"bot"$
+#let pbot = $arrow.b_(bot)$
 
 /// Empty projection sequence: []
 #let pempty = $bracket.l bracket.r$
@@ -370,3 +370,185 @@
 
 /// Subtyping on environments: Γ ⊢ Ω ≤ Ω'
 #let jsubenv(gamma, omega, omega2) = $#gamma tack.r #omega <= #omega2$
+
+// ── Lean-generated document compatibility ──────────────────────────────────
+#let nil = $bracket.l bracket.r$
+
+#let tlit(l) = $#l$
+
+#let vtype(v) = $#kw("type")\(#v\)$
+
+#let tpair(a, b) = $\(#a, #b\)$
+
+#let avlit(lv) = $#lv$
+
+#let lvbool(b) = $#b$
+
+#let lvu32(n) = $#n$
+
+#let lvi32(n) = $#n$
+
+#let avml(l, a0, a, t_f, ts) = $#kw("ML") thin #l thin #a0 thin #a thin #t_f thin #ts$
+
+#let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
+
+#let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
+
+#let psubtyped_val_sequence(gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#gamma, #lambda, #v, #taus, #vf)$
+
+#let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
+
+#let pprefix(taus, taus2) = $#taus #kw("prefixOf") #taus2$
+
+#let avfml(a, v) = $#kw("FML") thin #a thin #v$
+
+#let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
+
+#let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
+
+#let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
+
+#let avsb(l, p, a0, t0, a, tc) = $#kw("SB") thin #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+
+#let avdsb(a, t, v) = $#kw("DSB") thin #a thin #t thin #v$
+
+#let avbot(v, t) = $bot\(#v, #t\)$
+
+#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
+
+#let javsubtype(g, loans, ..args) = {
+  let values = args.pos()
+  if values.len() == 0 {
+    $#kw("Subtype") (#g, #loans)$
+  } else {
+    let v = values.at(0)
+    let v2 = values.at(1)
+    $#g, #loans tack.r #v <= #v2$
+  }
+}
+
+#let loansOf(v) = $#kw("loans_of") \(#v\)$
+
+#let fsetunion(a, b) = $#a union #b$
+
+#let fsetinsert(x, s) = $#s union {#x}$
+
+#let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
+
+#let efresh(o, l) = $#l in.not #o$
+
+#let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
+
+#let econsanon(v, o) = $#kw("_") ↦ #v, #o$
+
+#let pfresh(g, a) = $#a in.not #g$
+
+#let laddlive(g, a) = $#g union {#a}$
+
+#let laddconstraint(g, c) = $#g union {#c}$
+
+#let lremoveconstraint(g, c) = $#g without {#c}$
+
+#let lkillset(g, a) = $#g without #a$
+#let lend(g, a) = $#lkill(g, a) without {alpha <= beta | alpha in #a or beta in #a}$
+
+#let pnosurvivingouter(a, o) = $#kw("no_surviving_outer")\(#a, #o\)$
+
+#let pretgtfixed(g, a_s, a, gamma) = $#kw("retarget_fixed_lft")\(#g, #a_s, #a, #gamma\)$
+#let pnone = $#kw("none")$
+#let psome(v) = $#kw("some") (#v)$
+
+#let kshared = $\&$
+
+#let pderef = $*$
+
+#let pfst = $.1$
+
+#let psnd = $.2$
+
+#let omove(p) = $#kw("move") thin #p$
+
+#let ocopy(p) = $#kw("copy") thin #p$
+
+#let olit(v) = $#v$
+
+#let opair(a, b) = $\(#a, #b\)$
+
+#let rop(o) = $#o$
+
+#let rmutbrw(p) = $\& #kw("mut") thin #p$
+
+#let rshrbrw(p) = $\& #p$
+
+#let rbinop(o, a, b) = $#a thin #o thin #b$
+
+#let runop(o, a) = $#o thin #a$
+
+#let rnew(o) = $#kw("new") thin #o$
+
+#let badd = $+$
+
+#let bsub = $-$
+
+#let uneg = $not$
+
+#let sassign(p, rv) = $#p := #rv$
+
+#let lkillopt(g, a) = $#g without #a$
+
+#let elookup(o, i) = $#o\[#i\]$
+
+#let eupdate(o, i, t) = $#o [#i arrow.l #t]$
+
+#let efindpos(o, x) = $#kw("pos")\(#o, #x\)$
+
+#let tpath(pos, projs) = $\(#pos, #projs\)$
+
+#let lconstr(a, b) = $#a <= #b$
+
+#let vmoveable(t) = $#kw("moveable")\(#t\)$
+
+#let vassignable(t) = $#kw("assignable")\(#t\)$
+
+#let vcopyable(t) = $#kw("copyable")\(#t\)$
+
+#let jenvread(o, path, v) = $tack.r #o\[#path\] = #v$
+
+#let jenvwrite(o, path, ty, o2) = $tack.r #o\[#path\] arrow.l #ty = #o2$
+
+#let jsubtype(g, a, b) = $#g tack.r #a <= #b$
+
+#let jlftmem(a, alpha) = $#a in #alpha$
+
+#let lltrue = kw("true")
+
+#let llfalse = kw("false")
+
+#let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
+
+#let jacopy(gamma, v, v2) = $#gamma tack.r #kw("copy")\(#v\) = #v2$
+
+#let jshared_type(gamma, v, tau) = $#gamma tack.r #v ssubtype #tau$
+
+#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+
+#let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
+
+#let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
+
+#let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
+
+#let jevalstmt(g, o, s, o2) = $#g, #o tack.r #s arrow.b.double #o2$
+
+#let jreorgend(g, a, o, o2) = $#g tack.r #o arrow.r.triple^(#a^dagger) #o2$
+
+#let jlftle(g, a, b) = $#g tack.r #a <= #b$
+#let jlftEq(g, a, b) = $#g tack.r #a = #b$
+
+#let jlftge(g, a, b) = $#g tack.r #a >= #b$
+
+#let jlftdead(g, a) = $#g tack.r #a^dagger$
+
+#let jlftlive(g, a) = $#g tack.r #a$
+
+#let jalllive(g, t) = $#g tack.r #t$

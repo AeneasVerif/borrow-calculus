@@ -3,6 +3,7 @@ import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
+@[typst "lkill" [true, true] false]
 def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
   | none => Γ
   | some α =>
@@ -10,6 +11,7 @@ def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
         frozen := Γ.frozen \ {α}
         constraints := Γ.constraints }
 
+@[typst "lkillset" [true, true] false]
 def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
   { live := Γ.live \ (Alpha : Set Lifetime)
     frozen := Γ.frozen \ (Alpha : Set Lifetime)
@@ -19,7 +21,7 @@ def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
 seen through a shared borrow). It is self-recursive and only depends on `Compat`, not on
 `Subtype`. Note that, compared to `Subtype`, the lifetime constraints on shared loans are
 reversed. -/
-@[rules "Shared subtyping rules", "SharedSubtype"]
+@[rules "Shared subtyping rules", "SharedSubtype", typst "jssubtype" [true, true, true]]
 inductive SharedSubtype : LftCtx → Value → Value → Prop where
   /-- SharedSubtype-Refl -/
   | refl : ∀ {Γ : LftCtx} {v₀ τ : Value},
@@ -126,7 +128,7 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
 `Γ, α? ⊢_inside τ ≤ ⊥`. -/
 mutual
 
-@[rules "Subtyping rules", "Subtype"]
+@[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true]]
 inductive Subtype : LftCtx → Value → Value → Prop where
   /-- Subtype-Refl -/
   | refl : ∀ {Γ : LftCtx} {v₀ τ : Value},
@@ -241,7 +243,7 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
 
-@[rules "Forgettable rules", "Forgettable"]
+@[rules "Forgettable rules", "Forgettable", typst "jforgetbc" [true, true, true, true]]
 inductive Forgettable :
     LftCtx → Option Lifetime → Bool → Value → Prop where
   /-- Forgettable-Box -/
@@ -304,6 +306,7 @@ def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
 
 /-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
     well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
+@[typst "jalllive" [true, true]]
 def Value.AllLive (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .pair a b => Value.AllLive Γ a ∧ Value.AllLive Γ b
@@ -314,5 +317,44 @@ def Value.AllLive (Γ : LftCtx) : Value → Prop
   | .shrLoan α τ => LftLiveOpt Γ α ∧ Value.AllLive Γ τ
   | .box τ => Value.AllLive Γ τ
   | .bot _ => True
+
+/-! ### DocGen annotations -/
+attribute [docRule "Refl"] SharedSubtype.refl
+attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
+attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow
+attribute [docRule "MutableLoan"] SharedSubtype.mutLoan
+attribute [docRule "SharedLoan"] SharedSubtype.shrLoan
+attribute [docRule "Box"] SharedSubtype.box
+attribute [docRule "Tuple"] SharedSubtype.pair
+attribute [docRule "Bot"] SharedSubtype.bot
+attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtype.shrBorrowDeadRight
+attribute [docRule "MutableLoan-Dead-Left"] SharedSubtype.mutLoanDeadLeft
+attribute [docRule "SharedLoan-Left"] SharedSubtype.shrLoanLeft
+attribute [docRule "MutableLoan-Right"] SharedSubtype.mutLoanRight
+attribute [docRule "SharedLoan-Dead-Right"] SharedSubtype.shrLoanDeadRight
+attribute [docRule "Refl"] Subtype.refl
+attribute [docRule "MutableBorrow"] Subtype.mutBorrow
+attribute [docRule "SharedBorrow"] Subtype.shrBorrow
+attribute [docRule "MutableLoan"] Subtype.mutLoan
+attribute [docRule "SharedLoan"] Subtype.shrLoan
+attribute [docRule "Box"] Subtype.box
+attribute [docRule "Tuple"] Subtype.pair
+attribute [docRule "Bot"] Subtype.bot
+attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
+attribute [docRule "MutableLoan-Dead-Left"] Subtype.mutLoanDeadLeft
+attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
+attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
+attribute [docRule "MutableLoan-Same"] Subtype.mutLoanSame
+attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
+attribute [docRule "Box"] Forgettable.box
+attribute [docRule "Tuple"] Forgettable.pair
+attribute [docRule "Literal"] Forgettable.lit
+attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
+attribute [docRule "SharedBorrow"] Forgettable.shrBorrow
+attribute [docRule "MutableLoan"] Forgettable.mutLoan
+attribute [docRule "SharedLoan"] Forgettable.shrLoan
+attribute [docRule "Bot"] Forgettable.bot
 
 end BorrowCheck.BC

@@ -130,15 +130,41 @@ partial def litListElems? (e : Expr) : Option (Array Expr) :=
 
 mutual
 
-/-- Does `e` need parentheses when used as an argument?
-    True for mapped-constant applications with at least one explicit argument. -/
+/-- Does `e` need parentheses when used as an ungrouped argument? -/
 partial def needsParens (e : Expr) : MetaM Bool := do
   let (fn, args) := e.getAppFnArgs
-  if fn == ``List.cons || fn == ``List.nil || fn.isAnonymous then
+  if fn == ``List.nil || fn.isAnonymous then
     return false
-  match typstName? (← getEnv) fn with
-  | some _ => return (← explicitArgs fn args).size > 0
+  if fn == ``List.cons then
+    return (litListElems? e).isNone
+  if fn == ``HAppend.hAppend || fn == ``HAdd.hAdd then
+    return true
+  match typstEntry? (← getEnv) fn with
+  | some entry =>
+      return entry.parenthesize && !(← explicitArgs fn args).isEmpty
   | none   => return false
+
+/-- Render the explicit arguments of a mapped declaration according to its
+    per-argument grouping metadata. -/
+partial def mappedArgs
+    (entry : TypstEntry) (fn : Name) (args : Array Expr) :
+    TypstM (Array String) := do
+  let expl ← explicitArgs fn args
+  expl.mapIdxM fun i arg => do
+    let (argFn, argArgs) := arg.getAppFnArgs
+    let explicitOptionalValue :=
+      (entry.name == "avdmb" && i == 3) ||
+      (entry.name == "avdsb" && i == 2) ||
+      (entry.name == "avbot" && i == 0)
+    let rendered ← if explicitOptionalValue && argFn == ``Option.some then
+      pure s!"#psome(${← ppArg argArgs[1]!}$)"
+    else if explicitOptionalValue && argFn == ``Option.none then
+      pure "#pnone"
+    else if entry.argGrouped[i]?.getD false then
+      ppTypst arg
+    else
+      ppArg arg
+    return s!"${rendered}$"
 
 /-- Render `e` as typst math content (without surrounding `$`). -/
 partial def ppTypst (e : Expr) : TypstM String := do
@@ -154,6 +180,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
   | _ =>
+    if e.isConstOf ``Bool.true then
+      return "#lltrue"
+    if e.isConstOf ``Bool.false then
+      return "#llfalse"
     if e.isForall then
       return ← forallTelescopeReducing e fun xs body => do
         if xs.size == 2 then
@@ -210,25 +240,27 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let b ← ppTypst args[3]!
       let inner := if b.startsWith "(" && b.endsWith ")" then b.drop 1 |>.dropEnd 1 else b
       return s!"({a}, {inner})"
-    -- Option: `some a` renders as `a`; `none` renders as `∅`.
+    -- Options are normally implicit in judgements: `some a` renders as `a`
+    -- and `none` as `∅`. LLBCα constructors with explicit optional values are
+    -- handled by `mappedArgs`.
     if fn == ``Option.some then
       return (← ppTypst args[1]!)
     if fn == ``Option.none then
       return "emptyset"
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
-      return s!"{← ppTypst args[args.size - 1]!} in {← ppTypst args[args.size - 2]!}"
+      return s!"{← ppArg args[args.size - 1]!} in {← ppArg args[args.size - 2]!}"
+    if fn == ``List.IsPrefix then
+      let expl ← explicitArgs fn args
+      return s!"#pprefix(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
     -- Typeclass operations such as Finset union/insert are structure projections, but their
     -- mapped macros must receive the operation operands rather than render as `instance.field`.
-    if fn == ``Union.union || fn == ``Insert.insert then
-      match typstName? (← getEnv) fn with
-      | some fnMacro =>
-        let expl ← explicitArgs fn args
-        let parts ← expl.mapM (fun a => do return s!"${← ppArg a}$")
-        return s!"#{fnMacro}({String.intercalate ", " parts.toList})"
-      | none =>
-        warnUnmapped fn
-        return s!"?{fn}?"
+    if fn == ``Union.union then
+      let expl ← explicitArgs fn args
+      return s!"#fsetunion(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
+    if fn == ``Insert.insert then
+      let expl ← explicitArgs fn args
+      return s!"#fsetinsert(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
     -- Structure projections: `s.field`.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
       if pinfo.numParams < args.size then
@@ -266,13 +298,13 @@ partial def ppTypst (e : Expr) : TypstM String := do
           return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
     -- Mapped constant application
     if !fn.isAnonymous then
-      match typstName? (← getEnv) fn with
-      | some fnMacro =>
+      match typstEntry? (← getEnv) fn with
+      | some entry =>
         let expl ← explicitArgs fn args
         if expl.isEmpty then
-          return s!"#{fnMacro}"
-        let parts ← expl.mapM (fun a => do return s!"${← ppArg a}$")
-        return s!"#{fnMacro}({String.intercalate ", " parts.toList})"
+          return s!"#{entry.name}"
+        let parts ← mappedArgs entry fn args
+        return s!"#{entry.name}({String.intercalate ", " parts.toList})"
       | none =>
         warnUnmapped fn
         return s!"?{fn}?"
@@ -371,6 +403,10 @@ def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run 
     let w := estWidth p
     if cur.isEmpty then
       cur := p; curW := w
+    else if p.contains "#lend" then
+      lines := lines.push cur
+      cur := p
+      curW := w
     else if curW + w + 2 > budget then
       lines := lines.push cur; cur := p; curW := w
     else
@@ -389,10 +425,12 @@ def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := d
   let conclContent ← ppTypst concl
   let halfBudget := 32
   let fullBudget := 66
-  let wide := estWidth conclContent > halfBudget
-    || premiseContents.any (fun p => estWidth p > halfBudget)
-  let compact := estWidth conclContent > fullBudget
-    || premiseContents.any (fun p => estWidth p > fullBudget)
+  let adjustedWidth (content : String) :=
+    estWidth content + if content.contains "#lend" then 40 else 0
+  let wide := adjustedWidth conclContent > halfBudget
+    || premiseContents.any (fun p => adjustedWidth p > halfBudget)
+  let compact := adjustedWidth conclContent > fullBudget
+    || premiseContents.any (fun p => adjustedWidth p > fullBudget)
   let budget := if wide then fullBudget else halfBudget
   let lines := wrapPremises premiseContents budget
   let premiseSlot :=
@@ -415,7 +453,11 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
   let info ← getConstInfo ctor
   forallTelescopeReducing info.type fun xs concl => do
     let (vars, premises) ← classifyBinders xs
-    let (premises, concl) := substitutePass vars premises concl
+    let (premises, concl) :=
+      if keepEqualities (← getEnv) ctor then
+        (premises, concl)
+      else
+        substitutePass vars premises concl
     return renderRuleTree ruleName (← renderRuleBody premises concl)
 
 mutual
@@ -514,11 +556,39 @@ def specsFor (ind : Name) («prefix» : String) : MetaM (Array (Name × String))
   let info ← getConstInfo ind
   let .inductInfo iv := info
     | throwError s!"{ind} is not an inductive"
-  let overrides := (docRuleExt.getState (← getEnv)).filter (·.ctor.getPrefix == ind)
+  let env ← getEnv
+  let mergedDecls := (rulesExtExt.getState env).map (·.ext)
+  let overrides := (docRuleExt.getState env).filter
+    (fun entry => entry.ctor.getPrefix == ind &&
+      !mergedDecls.contains entry.ctor)
   if overrides.isEmpty then
     return iv.ctors.toArray.map (fun c => (c, s!"{«prefix»}-{capitalize c.getString!}"))
   else
-    return overrides.map (fun e => (e.ctor, s!"{«prefix»}-{e.name}"))
+    let ctorIndex (ctor : Name) : Nat :=
+      iv.ctors.idxOf ctor
+    let regular := overrides.filter (fun e => iv.ctors.contains e.ctor)
+    let extras := overrides.filter (fun e => !iv.ctors.contains e.ctor)
+    let mut ordered := regular.toList
+    for extra in extras do
+      let targets := iv.ctors.filter (fun ctor =>
+        extra.ctor.getString!.startsWith ctor.getString!)
+      let target? : Option Name := targets.foldl (fun best ctor =>
+        match best with
+        | none => some ctor
+        | some previous =>
+          if previous.getString!.length < ctor.getString!.length then
+            some ctor
+          else
+            some previous) none
+      let some target := target?
+        | throwError s!"docRule override '{extra.ctor}' is neither a constructor \
+            of '{ind}' nor a presentation theorem named after one"
+      let targetIndex := ctorIndex target
+      let (before, after) := ordered.span
+        (fun entry => ctorIndex entry.ctor ≤ targetIndex)
+      ordered := before ++ [extra] ++ after
+    return ordered.toArray.map
+      (fun e => (e.ctor, s!"{«prefix»}-{e.name}"))
 
 def renderDefinition (entry : RulesEntry) : TypstM (Array (Bool × String)) := do
   let some eqns ← getEqnsFor? entry.ind
@@ -530,12 +600,29 @@ def renderDefinition (entry : RulesEntry) : TypstM (Array (Bool × String)) := d
   if !overrides.isEmpty && overrides.size != bodies.size then
     throwError s!"'{entry.ind}' has {bodies.size} rendered equation branches but \
       {overrides.size} @[docRule] names"
+  let selectedBodies ←
+    if overrides.any (·.sourceIndex.isSome) then
+      if overrides.any (·.sourceIndex.isNone) then
+        throwError s!"'{entry.ind}' mixes indexed and unindexed @[docRule] entries"
+      let indices := overrides.map (·.sourceIndex.get!)
+      for index in [:bodies.size] do
+        if (indices.filter (· == index)).size != 1 then
+          throwError s!"indexed @[docRule] entries for '{entry.ind}' must form \
+            a permutation of branches 0 through {bodies.size - 1}; branch \
+            {index} occurs {(indices.filter (· == index)).size} times"
+      overrides.mapM fun override => do
+        let index := override.sourceIndex.get!
+        let some body := bodies[index]?
+          | throwError s!"'{entry.ind}' has no rendered equation branch {index}"
+        pure body
+    else
+      pure bodies
   let names :=
     if overrides.isEmpty then
       Array.range bodies.size |>.map fun i => s!"{entry.«prefix»}-{i + 1}"
     else
       overrides.map fun e => s!"{entry.«prefix»}-{e.name}"
-  return bodies.mapIdx fun i body => renderRuleTree names[i]! body
+  return selectedBodies.mapIdx fun i body => renderRuleTree names[i]! body
 
 /-- Render a whole `@[rules ...]` judgement into a `#figure`. Rules from inductives merged
     via `@[rules_ext ...]` are prepended. Recursive definitions use equation branches.
@@ -547,11 +634,29 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
   let info ← getConstInfo entry.ind
   let rendered ← match info with
     | .inductInfo _ =>
-      let mut allSpecs : Array (Name × String) := #[]
-      for m in merges do
-        allSpecs := allSpecs ++ (← specsFor m.ext m.«prefix»)
-      allSpecs := allSpecs ++ (← specsFor entry.ind entry.«prefix»)
-      allSpecs.mapM (fun (c, n) => renderCtor n c)
+      let baseSpecs ← specsFor entry.ind entry.«prefix»
+      let mut result ← baseSpecs.mapM (fun (c, n) => renderCtor n c)
+      for merge in merges do
+        let mergeInfo ← getConstInfo merge.ext
+        let added ← match mergeInfo with
+          | .inductInfo _ =>
+            let specs ← specsFor merge.ext merge.«prefix»
+            specs.mapM (fun (c, n) => renderCtor n c)
+          | _ =>
+            let overrides := (docRuleExt.getState (← getEnv)).filter
+              (·.ctor == merge.ext)
+            if let some override := overrides[0]? then
+              pure #[← renderCtor s!"{merge.«prefix»}-{override.name}" merge.ext]
+            else
+              renderDefinition {
+                ind := merge.ext
+                title := ""
+                «prefix» := merge.«prefix»
+              }
+        let position := min merge.position result.size
+        result := (result.toList.take position ++ added.toList ++
+          result.toList.drop position).toArray
+      pure result
     | _ =>
       if !merges.isEmpty then
         throwError s!"rules_ext is not supported for equation definition '{entry.ind}'"
@@ -594,7 +699,7 @@ def renderBody (sections : List (String × List Name)) : TypstM String := do
 def renderDocument (sections : List (String × List Name)) : MetaM (String × Array Name) := do
   let (body, warnings) ← (renderBody sections).run #[]
   let header :=
-    "#import \"helpers.typ\": *\n\
+    "#import \"../../doc/helpers.typ\": *\n\
      #set page(paper: \"a4\", margin: 1.2cm)\n\
      #set figure(gap: 1.5em)\n\
      #set heading(numbering: \"1.\")\n\

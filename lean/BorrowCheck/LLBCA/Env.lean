@@ -3,6 +3,7 @@
 -/
 import BorrowCheck.LLBC.Env
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -68,6 +69,7 @@ def Value.loans : Value → List LoanId
   | .bot none _ => []
   | .bot (some v) _ => v.loans
 
+@[typst "loansOf" [true] false]
 def Value.loanSet (v : Value) : Finset LoanId :=
   v.loans.toFinset
 
@@ -107,6 +109,7 @@ def Value.lifetimes : Value → Finset Lifetime
 abbrev TypedBinder := LLBC.TypedBinder
 
 /-- The latest future-type view stored by a mutable or virtual mutable loan. -/
+@[typst "platest" [true, true] false]
 def latestFuture : BC.Value → List BC.Value → BC.Value
   | τ_f, [] => τ_f
   | _, τ :: τs => latestFuture τ τs
@@ -121,12 +124,14 @@ structure Env where
 def Env.loans (Ω : Env) : List LoanId :=
   Ω.bindings.flatMap (fun (_, v) => v.loans)
 
+@[typst "loansOf" [true] false]
 def Env.loanSet (Ω : Env) : Finset LoanId :=
   Ω.loans.toFinset
 
 def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl (fun acc (_, v) => acc ∪ v.lifetimes) ∅
 
+@[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
   (env.bindings[i]?).map Prod.snd
 
@@ -136,9 +141,11 @@ def Env.lookupVar (env : Env) (x : String) : Option Value :=
     | .named y => x = y
     | .anon => false)).map Prod.snd
 
+@[typst "efindpos" [true, true] false]
 def Env.findVarPos (env : Env) (x : String) : Option Nat :=
   env.bindings.findIdx? (fun (b, _) => b.binder == .named x)
 
+@[typst "eupdate" [true, true, true] false]
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
   match env.bindings[i]? with
   | some (b, _) => { bindings := env.bindings.set i (b, τ) }
@@ -146,12 +153,14 @@ def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
 
 /-- Prepend an anonymous binding `_ : τ ↦ v` to the front of the environment. Used by the
     assignment rule, which moves the value being overwritten to a fresh anonymous binding. -/
+@[typst "epushanon" [true, true, true] false]
 def Env.pushAnon (env : Env) (τ : BC.Value) (v : Value) : Env :=
   ⟨(⟨.anon, τ⟩, v) :: env.bindings⟩
 
 /-- Prepend an anonymous binding `_ ↦ v` (with a placeholder type annotation) to the front of the
     environment. Used to *hold* intermediate operand results (e.g. tuple components) and by
     `WellFormedVal`. -/
+@[typst "econsanon" [true, true] false]
 def Env.consAnon (v : Value) (env : Env) : Env :=
   ⟨(⟨.anon, .bot (.lit .bool)⟩, v) :: env.bindings⟩
 
@@ -161,5 +170,22 @@ def Env.consAnon (v : Value) (env : Env) : Env :=
 def Env.consAnonList : List Value → Env → Env
   | [], env => env
   | v :: vs, env => Env.consAnon v (Env.consAnonList vs env)
+
+/-! ### DocGen annotations -/
+attribute [typst "avlit" [true] false] Value.lit
+attribute [typst "tpair" [true, true] false] Value.pair
+attribute [typst "avml" [true, true, true, true, true]] Value.mutLoan
+attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow
+attribute [typst "avdmb" [true, true, true, true]] Value.deadMutBorrow
+attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
+attribute [typst "avfml" [true, true]] Value.fakeMutLoan
+attribute [typst "avsl" [true, true, true]] Value.shrLoan
+attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
+attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
+attribute [typst "tbox" [true]] Value.box
+attribute [typst "avbot" [true, true] false] Value.bot
+attribute [typst "lvbool" [true] false] BorrowCheck.BC.Literal.Val.bool
+attribute [typst "lvu32" [true] false] BorrowCheck.BC.Literal.Val.u32
+attribute [typst "lvi32" [true] false] BorrowCheck.BC.Literal.Val.i32
 
 end BorrowCheck.LLBCA

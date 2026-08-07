@@ -16,6 +16,7 @@ import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.BC.EvalRvalue
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -26,6 +27,7 @@ open BorrowCheck.BC (LftCtx LftLive LftGe PathElem Operand Rvalue BinOp UnOp)
 A loan identifier is *fresh* for an environment when it does not occur anywhere in it. -/
 
 /-- `ℓ` is fresh for `Ω`: it occurs in no binding of `Ω`. -/
+@[typst "efresh" [true, true] false]
 def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
   ℓ ∉ Ω.loans
 
@@ -36,7 +38,7 @@ all of its loans sit behind the appropriate indirection). They mirror BC's `Valu
 / `Value.isAssignable`, but on LLBC^α values. -/
 
 /-- Is this value moveable? (All loans behind a borrow *or* a box.) -/
-@[simp]
+@[simp, typst "vmoveable"]
 def Value.isMoveable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isMoveable && v₂.isMoveable
@@ -52,7 +54,7 @@ def Value.isMoveable : Value → Bool
   | .bot .. => true
 
 /-- Is this value assignable? (All loans behind a borrow; a box is not enough.) -/
-@[simp]
+@[simp, typst "vassignable"]
 def Value.isAssignable : Value → Bool
   | .lit _ => true
   | .pair v₁ v₂ => v₁.isAssignable && v₂.isAssignable
@@ -69,6 +71,7 @@ def Value.isAssignable : Value → Bool
 
 /-! ### Copy -/
 
+@[rules "Copy rules", "Copy", typst "jacopy" [true, true, true]]
 inductive Copy : LftCtx → Value → Value → Prop where
   /-- Copy-Literal -/
   | lit : ∀ {Γ : LftCtx} {v v' : Value} {lv : Literal},
@@ -114,6 +117,7 @@ inductive Copy : LftCtx → Value → Value → Prop where
 
 `Γ, Ω ⊢ op ⇓ (v, Ω')`. -/
 
+@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true]]
 inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
   | move : ∀ {Γ Ω op v Ω' p π τ_v τ_bot},
@@ -153,6 +157,7 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
 
 `Γ, Ω ⊢ rv ⇓ (v, Ω')`. -/
 
+@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true]]
 inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- an operand is an rvalue -/
   | op : ∀ {Γ Ω rv v Ω' o},
@@ -230,5 +235,28 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       EvalOp Γ Ω o v_inner Ω' →
       v = .box v_inner →
       EvalRv Γ Ω rv v Ω'
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal"] Copy.lit
+attribute [docRule "SharedBorrow"] Copy.shrBorrow
+attribute [docRule "Tuple"] Copy.pair
+attribute [docRule "SharedLoan"] Copy.shrLoan
+attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
+attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
+attribute [docRule "DeadMutableBorrow-Skip"] Copy.deadMutBorrowSkip
+attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
+attribute [docRule "Bottom-Skip"] Copy.botSkip
+attribute [docRule "Move"] EvalOp.move
+attribute [docRule "Copy"] EvalOp.copy
+attribute [docRule "Literal"] EvalOp.lit
+attribute [docRule "Tuple"] EvalOp.pair
+attribute [docRule "Op"] EvalRv.op
+attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
+attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
+attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
+attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan
+attribute [docRule "BoolNeg"] EvalRv.boolNeg
+attribute [docRule "U32Add"] EvalRv.u32Add
+attribute [docRule "New"] EvalRv.new
 
 end BorrowCheck.LLBCA

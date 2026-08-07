@@ -9,7 +9,7 @@ import BorrowCheck.DocGen.Attr
 namespace BorrowCheck.BC
 
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'` -/
-@[rules "Assignment rule", "Eval"]
+@[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true]]
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
   /-- Eval-Assign -/
   | assign :
@@ -23,5 +23,8 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop w
       EnvWrite Ω₁ π_dest τ_rv Ω₂ →
       Ω' = Ω₂ →
       EvalStmt Γ Ω s Ω'
+
+/-! ### DocGen annotations -/
+attribute [docRule "Assign"] EvalStmt.assign
 
 end BorrowCheck.BC

@@ -1,5 +1,6 @@
 import Mathlib.Data.Finset.Basic
 import BorrowCheck.BC.Lifetime
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
@@ -36,6 +37,7 @@ inductive Value where
   deriving DecidableEq, Inhabited
 
 /-- The BC type corresponding to a literal value. -/
+@[typst "vtype" [true] false]
 def Literal.Val.toType (lv : Literal.Val) : Value :=
   .lit lv.ty
 
@@ -66,18 +68,34 @@ structure Env where
   bindings : List (String × Value)
   deriving DecidableEq, Inhabited
 
+@[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
   (env.bindings[i]?).map Prod.snd
 
 def Env.lookupVar (env : Env) (x : String) : Option Value :=
   (env.bindings.find? (fun (y, _) => x = y)).map Prod.snd
 
+@[typst "efindpos" [true, true] false]
 def Env.findVarPos (env : Env) (x : String) : Option Nat :=
   env.bindings.findIdx? (fun (y, _) => y == x)
 
+@[typst "eupdate" [true, true, true] false]
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
   match env.bindings[i]? with
   | some (b, _) => { bindings := env.bindings.set i (b, τ) }
   | none => env
+
+/-! ### DocGen annotations -/
+attribute [typst "tlit" [true] false] Value.lit
+attribute [typst "tpair" [true, true] false] Value.pair
+attribute [typst "tmutb" [true, true, true]] Value.mutBorrow
+attribute [typst "tshrb" [true, true]] Value.shrBorrow
+attribute [typst "tmutl" [true, true]] Value.mutLoan
+attribute [typst "tshrl" [true, true] false] Value.shrLoan
+attribute [typst "tbox" [true]] Value.box
+attribute [typst "tbot" [true] false] Value.bot
+attribute [typst "tbool"] Literal.Ty.bool
+attribute [typst "tu32"] Literal.Ty.u32
+attribute [typst "ti32"] Literal.Ty.i32
 
 end BorrowCheck.BC

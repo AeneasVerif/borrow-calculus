@@ -14,12 +14,14 @@
 import BorrowCheck.BC.Statement
 import BorrowCheck.LLBCA.EvalRvalue
 import BorrowCheck.LLBCA.Compatibility
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Statement)
 
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'`. -/
+@[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true]]
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
   /-- Eval-Assign: evaluate the rvalue, access the (assignable, droppable) destination, write the
       rvalue there, and move the overwritten value `v_dest` to a fresh anonymous binding at the
@@ -37,5 +39,8 @@ inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop w
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon τ_dest v_dest →
       EvalStmt Γ Ω s Ω'
+
+/-! ### DocGen annotations -/
+attribute [docRule "Assign"] EvalStmt.assign
 
 end BorrowCheck.LLBCA

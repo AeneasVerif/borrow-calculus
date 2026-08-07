@@ -31,7 +31,7 @@ structure Path where
 instance : HAppend Path PathElems Path where
   hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
 
-@[rules "Path read rules", "Read"]
+@[rules "Path read rules", "Read", typst "jreadty" [false, true, true]]
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {τ τ' : Value} {projs : PathElems},
       projs = [] →
@@ -77,14 +77,14 @@ inductive Read : Value → PathElems → Value → Prop where
       Read τ₂ Pi τ' →
       Read v projs τ'
 
-@[rules_ext Read "Read"]
+@[rules_ext Read "Read", typst "jenvread" [true, true, true]]
 inductive EnvRead (Ω : Env) (π : Path) (τ' : Value) : Prop where
   | base : ∀ {τ : Value},
       Ω.lookup π.pos = some τ →
       Read τ π.projs τ' →
       EnvRead Ω π τ'
 
-@[rules "Path write rules", "Write"]
+@[rules "Path write rules", "Write", typst "jwritety" [false, true, true, true]]
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {τ τ_n out : Value} {projs : PathElems},
       projs = [] →
@@ -137,7 +137,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write τ₂ Pi τ_n τ'₂ →
       Write v projs τ_n out
 
-@[rules_ext Write "Write"]
+@[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
 inductive EnvWrite (Ω : Env) (π : Path) (τ_n : Value) (Ω' : Env) : Prop where
   | base : ∀ {τ τ' : Value},
       Ω.lookup π.pos = some τ →
@@ -161,5 +161,35 @@ def Path.IsPrefix (p p' : Path) : Prop :=
 /-- Two environment paths are disjoint iff neither is a prefix of the other. -/
 def Path.Disjoint (p p' : Path) : Prop :=
   ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
+
+/-! ### DocGen annotations -/
+attribute [typst "kmut"] Capa.mut
+attribute [typst "kimmut"] Capa.immut
+attribute [typst "knoshrderef"] Capa.noShrDeref
+attribute [typst "kderef"] Capa.deref
+attribute [typst "pderef"] PathElem.deref
+attribute [typst "ploan"] PathElem.loan
+attribute [typst "pbot"] PathElem.bot
+attribute [typst "pfst"] PathElem.fst
+attribute [typst "psnd"] PathElem.snd
+attribute [typst "tpath"] Path.mk
+attribute [docRule "Empty"] Read.base
+attribute [docRule "DerefBox"] Read.derefBox
+attribute [docRule "MutableBorrow"] Read.derefMutBorrow
+attribute [docRule "MutableLoan"] Read.mutLoan
+attribute [docRule "SharedBorrow"] Read.derefShrBorrow
+attribute [docRule "SharedLoan"] Read.shrLoan
+attribute [docRule "FieldFst"] Read.fieldFst
+attribute [docRule "FieldSnd"] Read.fieldSnd
+attribute [docRule "Base"] EnvRead.base
+attribute [docRule "Empty"] Write.base
+attribute [docRule "DerefBox"] Write.derefBox
+attribute [docRule "MutableBorrow"] Write.derefMutBorrow
+attribute [docRule "MutableLoan"] Write.mutLoan
+attribute [docRule "SharedBorrow"] Write.derefShrBorrow
+attribute [docRule "SharedLoan"] Write.shrLoan
+attribute [docRule "FieldFst"] Write.fieldFst
+attribute [docRule "FieldSnd"] Write.fieldSnd
+attribute [docRule "Base"] EnvWrite.base
 
 end BorrowCheck.BC

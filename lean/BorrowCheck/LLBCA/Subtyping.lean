@@ -9,6 +9,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
 
 /-- The stored future views form a chain of ordinary BC subtypes. -/
+@[typst "psubtype_sequence" [true, true, true] false]
 def subtypeSequence (Γ : LftCtx) : BC.Value → List BC.Value → Prop
   | _, [] => True
   | τ, τ' :: τ_seq => BC.Subtype Γ τ τ' ∧ subtypeSequence Γ τ' τ_seq
@@ -16,6 +17,7 @@ def subtypeSequence (Γ : LftCtx) : BC.Value → List BC.Value → Prop
 /-- Shared subtyping from an LLBC^α value to a BC type, `Γ ⊢ v ≤ˢ τ`. This judgement is
     fully environment-free: mutable borrows, shared borrows, and their dead counterparts use
     only their own stored initial lifetime/type views, so no rule looks up a matching loan. -/
+@[rules "Shared subtyping from LLBCα values to BC types", "SharedSubtype", typst "jshared_type" [true, true, true]]
 inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
   /-- SharedSubtype-Literal -/
   | lit : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value} {lv : Literal},
@@ -194,7 +196,7 @@ mutual
     environment-free apart from the lifetime context `Γ` and the set `Λ` of loan identifiers
     already in use; rules which introduce a shared loan require freshness with respect to
     both `Λ` and the source value. -/
-@[rules "LLBCα subtyping rules", "Subtype"]
+@[rules "LLBCα subtyping rules", "Subtype", typst "javsubtype" [true, true, true, true]]
 inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
   /-- Subtype-Refl -/
   | refl : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value},
@@ -406,6 +408,7 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
     mirrors BC forgettability: `α?` is the most recent mutable-borrow lifetime being tracked
     and `inside` records whether the current position is inside a mutable borrow. It has no
     environment parameter and performs no loan lookup. -/
+@[rules "LLBCα forgettability rules", "Forgettable", typst "jforgetv" [true, true, true, true]]
 inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop where
   /-- Forgettable-Literal -/
   | lit : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
@@ -492,6 +495,7 @@ end
 
 /-- Successive subtyping steps whose targets realize the stored BC future
     views, ending at `v_f`. -/
+@[typst "psubtyped_val_sequence" [true, true, true, true, true] false]
 def subtypedValSequence (Γ : LftCtx) (Λ : Finset LoanId)
     (v : Value) : List BC.Value → Value → Prop
   | [], v_f => v = v_f
@@ -501,8 +505,67 @@ def subtypedValSequence (Γ : LftCtx) (Λ : Finset LoanId)
 
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
     ordinary BC subtyping. -/
+@[typst "phas_type" [true, true, true]]
 def HasType (Γ : LftCtx) (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ', ToBC v τ' ∧ BC.Subtype Γ τ' τ
 
+/-! ### DocGen annotations -/
+attribute [docRule "Refl"] Subtype.refl
+attribute [docRule "Trans"] Subtype.transRule
+attribute [docRule "MutableBorrow"] Subtype.mutBorrow
+attribute [docRule "DeadMutableBorrow"] Subtype.deadMutBorrow
+attribute [docRule "SharedBorrow"] Subtype.shrBorrow
+attribute [docRule "DeadSharedBorrow"] Subtype.deadShrBorrow
+attribute [docRule "MutableLoan"] Subtype.mutLoan
+attribute [docRule "VirtualMutableLoan"] Subtype.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] Subtype.fakeMutLoan
+attribute [docRule "FakeMutableLoan-Dead-Left"] Subtype.fakeMutLoanDeadLeft
+attribute [docRule "SharedLoan"] Subtype.shrLoan
+attribute [docRule "Box"] Subtype.box
+attribute [docRule "Tuple"] Subtype.pair
+attribute [docRule "Bot"] Subtype.bot
+attribute [docRule "Bot-Bot-Empty"] Subtype.botBotEmpty
+attribute [docRule "Bot-Bot-Value"] Subtype.botBotValue
+attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
+attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
+attribute [docRule "VirtualMutableLoan-Right"] Subtype.virtualMutLoanRight
+attribute [docRule "FakeMutableLoan-Right"] Subtype.fakeMutLoanRight
+attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
+attribute [docRule "Literal"] Forgettable.lit
+attribute [docRule "Tuple"] Forgettable.pair
+attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
+attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
+attribute [docRule "MutableLoan"] Forgettable.mutLoan
+attribute [docRule "VirtualMutableLoan"] Forgettable.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] Forgettable.fakeMutLoan
+attribute [docRule "SharedLoan"] Forgettable.shrLoan
+attribute [docRule "SharedBorrow"] Forgettable.shrBorrow
+attribute [docRule "DeadSharedBorrow"] Forgettable.deadShrBorrow
+attribute [docRule "Box"] Forgettable.box
+attribute [docRule "Bottom"] Forgettable.bot
+attribute [docRule "Literal"] SharedSubtypeVT.lit
+attribute [docRule "MutableBorrow"] SharedSubtypeVT.mutBorrow
+attribute [docRule "DeadMutableBorrow"] SharedSubtypeVT.deadMutBorrow
+attribute [docRule "DeadMutableBorrow-Skip"] SharedSubtypeVT.deadMutBorrowSkip
+attribute [docRule "SharedBorrow"] SharedSubtypeVT.shrBorrow
+attribute [docRule "DeadSharedBorrow"] SharedSubtypeVT.deadShrBorrow
+attribute [docRule "DeadSharedBorrow-Skip"] SharedSubtypeVT.deadShrBorrowSkip
+attribute [docRule "MutableLoan"] SharedSubtypeVT.mutLoan
+attribute [docRule "VirtualMutableLoan"] SharedSubtypeVT.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] SharedSubtypeVT.fakeMutLoan
+attribute [docRule "VirtualMutableLoan-Skip"] SharedSubtypeVT.virtualMutLoanSkip
+attribute [docRule "FakeMutableLoan-Skip"] SharedSubtypeVT.fakeMutLoanSkip
+attribute [docRule "SharedLoan"] SharedSubtypeVT.shrLoan
+attribute [docRule "Box"] SharedSubtypeVT.box
+attribute [docRule "Tuple"] SharedSubtypeVT.pair
+attribute [docRule "Bot-Bot"] SharedSubtypeVT.botBot
+attribute [docRule "Bot-Enter"] SharedSubtypeVT.botEnter
+attribute [docRule "Bot"] SharedSubtypeVT.bot
+attribute [docRule "SharedLoan-Left"] SharedSubtypeVT.shrLoanLeft
+attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
+attribute [docRule "SharedLoan-Dead-Right"] SharedSubtypeVT.shrLoanDeadRight
+attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtypeVT.mutBorrowDeadRight
+attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtypeVT.shrBorrowDeadRight
 
 end BorrowCheck.LLBCA

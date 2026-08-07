@@ -4,6 +4,7 @@
   Definition: Γ ⊢ v ≤ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
 -/
 import BorrowCheck.LLBCA.Subtyping
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -12,6 +13,7 @@ abbrev BCValueAllLive (Γ : BC.LftCtx) : BC.Value → Prop :=
   BC.Value.AllLive Γ
 
 /-- Every optional lifetime stored in a value is empty or live in `Γ`. -/
+@[typst "jalllive" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .pair v₁ v₂ =>
@@ -66,7 +68,10 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .bot (some v) _ => v.MutLoansLive Γ
 
 /-- Every binding value in the environment has only valid optional lifetimes. -/
+@[typst "jalllive" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
+
+/-! ### DocGen annotations -/
 
 end BorrowCheck.LLBCA

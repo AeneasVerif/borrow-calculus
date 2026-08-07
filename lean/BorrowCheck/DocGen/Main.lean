@@ -1,7 +1,3 @@
-import BorrowCheck.DocGen.Mappings
-import BorrowCheck.DocGen.MappingsLLBCA
-import BorrowCheck.DocGen.Figures
-import BorrowCheck.DocGen.FiguresLLBCA
 import BorrowCheck.DocGen.Sections
 import BorrowCheck.DocGen.ToTypst
 
@@ -10,8 +6,10 @@ import BorrowCheck.DocGen.ToTypst
 
 Loads all judgements marked with `@[rules ...]`, renders the ones listed in
 `documentSections` (in that order, grouped into typst sections) to a typst document, and
-writes it to `documents/bc.typ` (relative to the current working directory, which the
-Makefile sets to `lean/`). Only depends on the BC and LLBC^α definitions, not the proofs.
+writes it to `documents/bc.typ` (relative to the current working directory,
+which the Makefile sets to `lean/`). Registrations live beside their
+declarations; proof modules are loaded only for canonical presentation
+theorems whose primitive Lean constructors do not match the reference layout.
 -/
 
 open Lean BorrowCheck.DocGen
@@ -23,9 +21,12 @@ unsafe def main : IO Unit := do
   Lean.initSearchPath (← Lean.findSysroot)
   Lean.enableInitializersExecution
   let env ← importModules
-    #[{ module := `BorrowCheck.DocGen.Mappings }, { module := `BorrowCheck.DocGen.MappingsLLBCA },
-      { module := `BorrowCheck.DocGen.Figures }, { module := `BorrowCheck.DocGen.FiguresLLBCA },
-      { module := `BorrowCheck.DocGen.Sections }, { module := `BorrowCheck.DocGen.ToTypst }]
+    #[{ module := `BorrowCheck.BC.Defs },
+      { module := `BorrowCheck.BC.Proofs.Lifetime },
+      { module := `BorrowCheck.LLBCA.Defs },
+      { module := `BorrowCheck.LLBCA.Proofs.Subtyping },
+      { module := `BorrowCheck.DocGen.Sections },
+      { module := `BorrowCheck.DocGen.ToTypst }]
     {} (trustLevel := 1024) (loadExts := true)
   let coreCtx : Core.Context := { fileName := "bcdoc", fileMap := default }
   let coreState : Core.State := { env }

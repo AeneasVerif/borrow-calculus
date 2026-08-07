@@ -3,16 +3,21 @@ import Lean
 /-!
 # Attributes driving typst document generation
 
-This module defines two attributes used to auto-generate typst figures from the
+This module defines the attributes used to auto-generate Typst figures from the
 Lean mechanization:
 
 * `@[rules "Figure title", "Prefix"]` marks an inductive proposition or recursive
   proposition-valued definition that should be turned into a typst `#figure`.
   Inductive constructors and recursive equation branches become rules.
 
-* `@[typst "name"]` maps a Lean declaration (an inductive judgement, a data
-  constructor, or a helper definition) to the name of the typst function/macro that
-  renders it.
+* `@[typst "name" [argGrouped…] parenthesize]` maps a Lean declaration (an
+  inductive judgement, a data constructor, or a helper definition) to the
+  Typst function/macro that renders it and records grouping metadata.
+
+* `@[rules_ext Target "Prefix"]` merges an auxiliary judgement into another
+  generated figure.
+
+* `@[docRule "Name"]` controls constructor display names and ordering.
 
 Env extensions and `registerBuiltinAttribute` cannot be defined and used in the same
 module, so this infrastructure lives here and is imported by the definition files.
@@ -39,8 +44,20 @@ initialize rulesExt : SimplePersistentEnvExtension RulesEntry (Array RulesEntry)
     addImportedFn := fun as => as.foldl Array.append #[]
   }
 
-/-- Extension mapping Lean declarations to their typst macro name. -/
-initialize typstExt : SimplePersistentEnvExtension (Name × String) (Array (Name × String)) ←
+/-- Typst rendering metadata for a mapped Lean declaration. -/
+structure TypstEntry where
+  /-- The mapped Lean declaration. -/
+  decl : Name
+  /-- The Typst macro name. -/
+  name : String
+  /-- For each explicit argument, whether the receiving macro already groups it. -/
+  argGrouped : Array Bool := #[]
+  /-- Whether this application needs grouping when nested in an ungrouped argument. -/
+  parenthesize : Bool := true
+  deriving Inhabited, Repr
+
+/-- Extension mapping Lean declarations to their Typst rendering metadata. -/
+initialize typstExt : SimplePersistentEnvExtension TypstEntry (Array TypstEntry) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := Array.push
     addImportedFn := fun as => as.foldl Array.append #[]
@@ -56,6 +73,8 @@ structure RulesExtEntry where
   targetLast : Name
   /-- The rule-name prefix to use for the merged rules. -/
   «prefix» : String
+  /-- The insertion position in the target figure. -/
+  position : Nat := 0
   deriving Inhabited, Repr
 
 /-- Extension collecting figure-merge directives, in registration order. -/
@@ -71,6 +90,8 @@ structure DocRuleEntry where
   ctor : Name
   /-- The rule-name suffix (the figure prefix is prepended with a `-`). -/
   name : String
+  /-- Optional source branch index for equation-defined judgements. -/
+  sourceIndex : Option Nat := none
   deriving Inhabited, Repr
 
 /-- Extension collecting per-constructor rule-name overrides, in registration order.
@@ -94,20 +115,69 @@ initialize registerBuiltinAttribute {
     modifyEnv (rulesExt.addEntry · { ind := decl, title, «prefix» })
 }
 
-/-- `@[typst "name"]` maps a declaration to a typst macro name. -/
-syntax (name := typstAttr) "typst" str : attr
+/-- Parse a boolean identifier used in Typst rendering metadata. -/
+private def parseBool (stx : Syntax) : AttrM Bool := do
+  if stx.isIdent then
+    let id := stx.getId
+    if id == `true then return true
+    if id == `false then return false
+  throwErrorAt stx "expected `true` or `false`"
+
+/-- Collect boolean identifiers below an optional syntax node. -/
+private partial def collectBools (stx : Syntax) : AttrM (Array Bool) := do
+  if stx.isIdent then
+    return #[← parseBool stx]
+  let mut result := #[]
+  for arg in stx.getArgs do
+    result := result ++ (← collectBools arg)
+  return result
+
+/-- Collect numeric literals below an optional syntax node. -/
+private partial def collectNats (stx : Syntax) : Array Nat :=
+  if let some value := stx.isNatLit? then
+    #[value]
+  else
+    stx.getArgs.foldl (fun result arg =>
+      result ++ collectNats arg) #[]
+
+/-- Count explicit binders in a declaration type. -/
+private partial def explicitArity : Expr → Nat
+  | .forallE _ _ body binderInfo =>
+      (if binderInfo.isExplicit then 1 else 0) + explicitArity body
+  | .letE _ _ _ body _ => explicitArity body
+  | _ => 0
+
+/-- `@[typst "name" [argGrouped…] parenthesize]` maps a declaration to a
+    Typst macro and controls grouping. Both metadata arguments are optional:
+    argument flags default to `false`, and `parenthesize` defaults to `true`. -/
+syntax (name := typstAttr)
+  "typst" str ("[" ident,* "]")? (ident)? : attr
 
 initialize registerBuiltinAttribute {
   name := `typstAttr
-  descr := "map a Lean declaration to a typst macro name"
+  descr := "map a Lean declaration to a Typst macro with grouping metadata"
   add := fun decl stx _ => do
     let name := stx[1].isStrLit?.getD ""
-    modifyEnv (typstExt.addEntry · (decl, name))
+    let argGrouped ← collectBools stx[2]
+    let parenthesizeFlags ← collectBools stx[3]
+    if parenthesizeFlags.size > 1 then
+      throwErrorAt stx[3] "expected at most one outer parenthesization flag"
+    let some info := (← getEnv).constants.find? decl
+      | throwErrorAt stx "unknown declaration '{decl}'"
+    let arity := explicitArity info.type
+    if argGrouped.size > arity then
+      throwErrorAt stx[2]
+        "received {argGrouped.size} argument grouping flags, but '{decl}' has \
+          only {arity} explicit arguments"
+    let parenthesize := parenthesizeFlags[0]?.getD true
+    modifyEnv (typstExt.addEntry · {
+      decl, name, argGrouped, parenthesize
+    })
 }
 
-/-- `@[rules_ext Target "Prefix"]` merges this inductive's rules (named with `Prefix`)
-    into the figure generated for the inductive `Target`, as a prefix. -/
-syntax (name := rulesExtAttr) "rules_ext" ident str : attr
+/-- `@[rules_ext Target "Prefix" position]` merges this judgement's rules
+    into the target figure. The position defaults to zero. -/
+syntax (name := rulesExtAttr) "rules_ext" ident str (num)? : attr
 
 initialize registerBuiltinAttribute {
   name := `rulesExtAttr
@@ -115,23 +185,54 @@ initialize registerBuiltinAttribute {
   add := fun decl stx _ => do
     let targetLast := stx[1].getId
     let «prefix» := stx[2].isStrLit?.getD ""
-    modifyEnv (rulesExtExt.addEntry · { ext := decl, targetLast, «prefix» })
+    let position := (collectNats stx)[0]?.getD 0
+    modifyEnv (rulesExtExt.addEntry · {
+      ext := decl, targetLast, «prefix», position
+    })
 }
 
-/-- `@[docRule "Rule-Name-Suffix"]` overrides a constructor's generated rule name and,
-    collectively, the order in which the enclosing figure's rules are emitted. -/
-syntax (name := docRuleAttr) "docRule" str : attr
+/-- Declarations whose equality premises should remain visible in generated rules. -/
+initialize keepEqualitiesExt :
+    SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl Array.append #[]
+  }
+
+/-- `@[docRule "Rule-Name-Suffix" sourceIndex]` overrides a generated rule
+    name. Equation definitions may provide the source branch index explicitly. -/
+syntax (name := docRuleAttr) "docRule" str (num)? : attr
 
 initialize registerBuiltinAttribute {
   name := `docRuleAttr
   descr := "override the generated rule name for an inductive constructor"
   add := fun decl stx _ => do
     let name := stx[1].isStrLit?.getD ""
-    modifyEnv (docRuleExt.addEntry · { ctor := decl, name })
+    let sourceIndex := (collectNats stx)[0]?
+    modifyEnv (docRuleExt.addEntry · { ctor := decl, name, sourceIndex })
 }
 
-/-- Look up the typst macro name mapped to `decl`, if any. -/
+/-- `@[docKeepEqualities]` keeps equality premises visible instead of using
+    them as generator substitutions. -/
+syntax (name := docKeepEqualitiesAttr) "docKeepEqualities" : attr
+
+initialize registerBuiltinAttribute {
+  name := `docKeepEqualitiesAttr
+  descr := "preserve equality premises in generated Typst rules"
+  add := fun decl _ _ =>
+    modifyEnv (keepEqualitiesExt.addEntry · decl)
+}
+
+/-- Look up the Typst rendering metadata mapped to `decl`, if any. -/
+def typstEntry? (env : Environment) (decl : Name) : Option TypstEntry :=
+  (typstExt.getState env).find? (·.decl == decl)
+
+/-- Look up the Typst macro name mapped to `decl`, if any. -/
 def typstName? (env : Environment) (decl : Name) : Option String :=
-  (typstExt.getState env).findSome? (fun (n, s) => if n == decl then some s else none)
+  (typstEntry? env decl).map (·.name)
+
+/-- Whether equality premises should remain visible for this declaration. -/
+def keepEqualities (env : Environment) (decl : Name) : Bool :=
+  (keepEqualitiesExt.getState env).contains decl
 
 end BorrowCheck.DocGen

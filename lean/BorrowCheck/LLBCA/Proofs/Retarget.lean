@@ -132,8 +132,6 @@ end BorrowCheck.LLBCA
 /-
 ARCHIVED PRE-REPAIR PROOF BODY
 
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA

@@ -1,5 +1,6 @@
 import BorrowCheck.BC.Env
 import BorrowCheck.BC.Path
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
@@ -46,5 +47,23 @@ inductive Rvalue where
   | unOp : UnOp → Operand → Rvalue
   | new : Operand → Rvalue
   deriving Inhabited
+
+/-! ### DocGen annotations -/
+attribute [typst "pderef"] Proj.deref
+attribute [typst "pfst"] Proj.fst
+attribute [typst "psnd"] Proj.snd
+attribute [typst "omove" [false] false] Operand.move
+attribute [typst "ocopy" [false] false] Operand.copy
+attribute [typst "olit" [true] false] Operand.lit
+attribute [typst "opair" [true] false] Operand.pair
+attribute [typst "rop" [true] false] Rvalue.op
+attribute [typst "rmutbrw" [false] false] Rvalue.mutBorrow
+attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow
+attribute [typst "rbinop" [true, true, true] false] Rvalue.binOp
+attribute [typst "runop" [true, true] false] Rvalue.unOp
+attribute [typst "rnew" [true] false] Rvalue.new
+attribute [typst "badd"] BinOp.add
+attribute [typst "bsub"] BinOp.sub
+attribute [typst "uneg"] UnOp.neg
 
 end BorrowCheck.BC

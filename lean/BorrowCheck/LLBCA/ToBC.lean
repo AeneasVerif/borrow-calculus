@@ -2,6 +2,7 @@
   BorrowCheck.LLBCA.ToBC — Conversion from LLBC^α values to BC types
 -/
 import BorrowCheck.LLBCA.Env
+import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
@@ -33,6 +34,7 @@ def Env.toBC (Ω : Env) : BC.Env :=
 
 /-- Conversion judgement: `⊢ v ⇝ τ`
     Converts an LLBC^α value to its corresponding BC type. -/
+@[rules "Conversion to BC", "ToBc", typst "jtobc" [true, true]]
 inductive ToBC : Value → BC.Value → Prop where
   | lit : ∀ {v : Value} {τ : BC.Value} {lv : BC.Literal.Val},
       v = .lit lv →
@@ -101,5 +103,19 @@ inductive ToBC : Value → BC.Value → Prop where
       v = .bot v_inner τ_inner →
       τ = .bot τ_inner →
       ToBC v τ
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal"] ToBC.lit
+attribute [docRule "Tuple"] ToBC.pair
+attribute [docRule "MutLoan"] ToBC.mutLoan
+attribute [docRule "MutBorrow"] ToBC.mutBorrow
+attribute [docRule "DeadMutBorrow"] ToBC.deadMutBorrow
+attribute [docRule "VirtualMutLoan"] ToBC.virtualMutLoan
+attribute [docRule "FakeMutableLoan"] ToBC.fakeMutLoan
+attribute [docRule "SharedLoan"] ToBC.shrLoan
+attribute [docRule "SharedBorrow"] ToBC.shrBorrow
+attribute [docRule "DeadSharedBorrow"] ToBC.deadShrBorrow
+attribute [docRule "Box"] ToBC.box
+attribute [docRule "Bottom"] ToBC.bot
 
 end BorrowCheck.LLBCA
