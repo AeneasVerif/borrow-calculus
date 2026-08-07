@@ -36,8 +36,9 @@
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
-#let pbcrecallendable(gamma, a, tau) = $#box[#raw("rec_all_endable")$(#gamma, #a, #tau)$]$
-#let pallendablev(gamma, a, hidden, v) = $#box[#raw("all_endable")$(#gamma, #a, #hidden, #v)$]$
+#let pbcrecallendable(gamma, a, tau) = $#box[#raw("rec_all_endable")] thin (#gamma, #a, #tau)$
+#let pallendablev(gamma, a, hidden, v) = $#box[#raw("all_endable")] thin (#gamma, #a, #hidden, #v)$
+#let pallendableenv(gamma, a, omega) = $#box[#raw("all_endable")] thin (#gamma, #a, #omega)$
 #let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 #let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
 #let pending_has_type(gamma, a, v, tau) = $#kw("EndingHasType") (#gamma, #a, #v, #tau)$
@@ -1676,25 +1677,26 @@ constructor. We lift it pointwise to environments using the same notation.
 
 *Definition (BC $#box[#raw("rec_all_endable")]$):*
 This proof-local recursive predicate follows BC `Read`. Write
-$B(tau) = #pbcrecallendable($Gamma$, $Alpha$, $tau$)$ and
-$
-E(alpha^?, tau_p, tau_c) =
-  #jforgetbc(
-    $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-    $#tmutb($alpha^?$, $tau_p$, $tau_c$)$).
-$
+$B(tau) = #pbcrecallendable($Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  row-gutter: 0.25em,
+  row-gutter: 0.5em,
   [$B(tau_"lit")$], [$::=$], [$#kw("true")$],
   [$B(a)$], [$::=$], [$#kw("true")$],
   [$B((#ov($tau$)))$], [$::=$],
     [$forall tau_i in (#ov($tau$)), B(tau_i)$],
   [$B(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
-    [$((alpha^? = emptyset or alpha^? in Alpha)
-      arrow.r.double E(alpha^?, tau_p, tau_c)) and B(tau_c)$],
+    [
+      $((alpha^? = emptyset or alpha^? in Alpha)
+        arrow.r.double$
+      #jforgetbc(
+        $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+      )
+      $) and B(tau_c)$
+    ],
   [$B(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
   [$B(#tmutl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
   [$B(#tshrl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
@@ -1711,53 +1713,53 @@ $
 *Definition (#llbca $#box[#raw("all_endable")]$):*
 The Boolean $h$ records whether the current value is hidden. The recursive
 component of a mutable borrow is its current value, not its promise. Write
-$R_h(v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$ and
-$
-F(ell, alpha_0, alpha^?, tau_p, v_c) =
-  #jforgetv(
-    $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-    $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$).
-$
+$R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  row-gutter: 0.25em,
-  [$R_h(v_"lit")$], [$::=$], [$#kw("true")$],
-  [$R_h(x)$], [$::=$], [$#kw("true")$],
-  [$R_h((#ov($v$)))$], [$::=$],
-    [$forall v_i in (#ov($v$)), R_h(v_i)$],
-  [$R_h(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
+  row-gutter: 0.5em,
+  [$R_h (v_"lit")$], [$::=$], [$#kw("true")$],
+  [$R_h (x)$], [$::=$], [$#kw("true")$],
+  [$R_h (#ov($v$))$], [$::=$],
+    [$forall v_i in (#ov($v$)), R_h (v_i)$],
+  [$R_h (#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
     [$::=$],
-    [$((alpha^? = emptyset or alpha^? in Alpha)
-      arrow.r.double F(ell, alpha_0, alpha^?, tau_p, v_c))
-      and R_h(v_c)$],
-  [$R_h(#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
+    [
+      $((alpha^? = emptyset or alpha^? in Alpha)
+        arrow.r.double$
+      #jforgetv(
+        $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+      )
+      $) and R_h (v_c)$
+    ],
+  [$R_h (#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$], [$forall tau in (tau_f :: tau_s), B(tau)$],
-  [$R_h(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
+  [$R_h (#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
     [$::=$],
-    [$R_(#kw("true"))(v)
+    [$R_(#kw("true")) (v)
       and (forall tau in (tau_f :: tau_s), B(tau))$],
-  [$R_h(#avfml($alpha^?$, $v$))$], [$::=$], [$R_h(v)$],
-  [$R_h(#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$R_h(v)$],
-  [$R_h(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
+  [$R_h (#avfml($alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
+  [$R_h (#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
+  [$R_h (#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
     [$::=$], [$#kw("true")$],
-  [$R_h(#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))$],
+  [$R_h (#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))$],
     [$::=$], [$#kw("true")$],
-  [$R_h(#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$],
-    [$::=$], [$R_(#kw("true"))(v)$],
-  [$R_h(#avdsb($alpha^?$, $tau$, $#pnone$))$],
+  [$R_h (#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$],
+    [$::=$], [$R_(#kw("true")) (v)$],
+  [$R_h (#avdsb($alpha^?$, $tau$, $#pnone$))$],
     [$::=$], [$#kw("true")$],
-  [$R_h(#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],
-    [$::=$], [$R_(#kw("true"))(v)$],
-  [$R_h(#avbox($v$))$], [$::=$], [$R_h(v)$],
-  [$R_h(#avbot($#pnone$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$R_h(#avbot($#psome($v$)$, $tau$))$],
-    [$::=$], [$R_(#kw("true"))(v)$],
-  [$R_h(#avrl($ell$, $v$))$], [$::=$], [$R_h(v)$],
-  [$R_h(#avrb($ell$))$], [$::=$], [$#kw("true")$],
-  [$R_h(#avcons($#ov($v$)$))$], [$::=$],
-    [$forall v_i in (#ov($v$)), R_h(v_i)$],
+  [$R_h (#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],
+    [$::=$], [$R_(#kw("true")) (v)$],
+  [$R_h (#avbox($v$))$], [$::=$], [$R_h (v)$],
+  [$R_h (#avbot($#pnone$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$R_h (#avbot($#psome($v$)$, $tau$))$],
+    [$::=$], [$R_(#kw("true")) (v)$],
+  [$R_h (#avrl($ell$, $v$))$], [$::=$], [$R_h (v)$],
+  [$R_h (#avrb($ell$))$], [$::=$], [$#kw("true")$],
+  [$R_h (#avcons($#ov($v$)$))$], [$::=$],
+    [$forall v_i in (#ov($v$)), R_h (v_i)$],
 )
 
 For an #llbca environment, named bindings start visible and anonymous
@@ -1766,9 +1768,9 @@ bindings start hidden:
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  [$#pallendable($Gamma$, $Alpha$, $Omega$)$], [$::=$],
+  [#pallendableenv($Gamma$, $Alpha$, $Omega$)], [$::=$],
   [$forall (b, v) in Omega.#kw("bindings"),
-    R_(b #kw("is anonymous"))(v)$],
+    R_(b #kw("is anonymous")) (v)$],
 )
 
 The main reorganization rules are:
