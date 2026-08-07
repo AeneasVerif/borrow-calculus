@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AllEndable
 import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
@@ -71,7 +72,7 @@ theorem Value.endWrite_preserves
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       have hpres := ih hsourceWf.2.2
-        hsourceEndable.2
+        Value.AllEndable.hidden
         hreadInner hnewWf hnewEndable hnewSubtype
       have hsub :
           BC.Subtype (Γ.killSet Alpha)
@@ -87,20 +88,41 @@ theorem Value.endWrite_preserves
             hcompat.toShape)
       have houtCompat : CompatType out τ_p :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
-      have houtForget :
-          (α = none ∨ BC.LftMem α Alpha) →
-          Forgettable (Γ.killSet Alpha) none false
-            (.mutBorrow ℓ α₀ α τ_p out) := by
-        intro hpending
-        have hsourceForget :=
-          hsourceEndable.1 hpending
-        exact transportForgettableBackward
-          ⟨hsourceWf.1, houtCompat, hpres.wellFormed⟩
-          (ToBC.total _)
-          (hsub.forgettable_left hsourceForget.toBC)
+      have houtEndable :
+          (Value.mutBorrow ℓ α₀ α τ_p out).AllEndable
+            Γ Alpha hidden := by
+        cases hidden with
+        | true =>
+            exact Value.AllEndable.hidden
+        | false =>
+            by_cases hpending :
+                α = none ∨ BC.LftMem α Alpha
+            · have hsourceTyped :
+                  HasType (Γ.killSet Alpha) current τ_p := by
+                simpa [Value.AllEndable, hpending] using
+                  hsourceEndable
+              obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
+              have hback :
+                  BC.Subtype (Γ.killSet Alpha)
+                    out.toBC τ_c := by
+                simpa [hto_c.toBC_eq] using hpres.subtype
+              have houtTyped :
+                  HasType (Γ.killSet Alpha) out τ_p :=
+                ⟨out.toBC, ToBC.total out,
+                  BC.Subtype.trans hback hcurrent⟩
+              simpa [Value.AllEndable, hpending] using houtTyped
+            · have hcurrentEndable :
+                  current.AllEndable Γ Alpha false := by
+                simpa [Value.AllEndable, hpending] using
+                  hsourceEndable
+              have hpresEndable := ih hsourceWf.2.2
+                hcurrentEndable hreadInner hnewWf
+                hnewEndable hnewSubtype
+              simpa [Value.AllEndable, hpending] using
+                hpresEndable.allEndable
       exact
         ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed⟩,
-          ⟨houtForget, hpres.allEndable⟩, hsub⟩
+          houtEndable, hsub⟩
   | @deadMutBorrow source new target inner out α τ_p τ_c
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf

@@ -36,7 +36,6 @@
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
-#let pbcrecallendable(gamma, a, tau) = $#box[#raw("rec_all_endable")] thin (#gamma, #a, #tau)$
 #let pallendablev(gamma, a, hidden, v) = $#box[#raw("all_endable")] thin (#gamma, #a, #hidden, #v)$
 #let pallendableenv(gamma, a, omega) = $#box[#raw("all_endable")] thin (#gamma, #a, #omega)$
 #let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
@@ -1058,6 +1057,14 @@ introduces dead values and clears retained dead-borrow lifetimes.
       $#jforgetv($Gamma$, $alpha^?$, $#kw("inside")$,
         $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $#jtobc($v_c$, $tau_c$)
+        quad Gamma tack.r tau_c <= tau_p$,
+      $#jforgetv($Gamma$, $alpha^?$, $#kw("inside")$,
+        $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-DeadMutableBorrow],
       $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
@@ -1121,8 +1128,8 @@ introduces dead values and clears retained dead-borrow lifetimes.
   caption: [#llbca forgettability rules],
 )
 
-`Forgettable-MutableBorrow` is the structural counterpart of the canonical BC
-rule.
+`Forgettable-MutableBorrow` and `Forgettable-MutableBorrow-Endable` are the
+structural counterparts of the canonical BC rules.
 
 #info[
 The relation satisfies the following generalized transitivity property:
@@ -1675,44 +1682,10 @@ $#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
 the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
 
-*Definition (BC $#box[#raw("rec_all_endable")]$):*
-This proof-local recursive predicate follows BC `Read`. Write
-$B(tau) = #pbcrecallendable($Gamma$, $Alpha$, $tau$)$.
-
-#grid(
-  columns: (auto, auto, 1fr),
-  column-gutter: 0.5em,
-  row-gutter: 0.5em,
-  [$B(tau_"lit")$], [$::=$], [$#kw("true")$],
-  [$B(a)$], [$::=$], [$#kw("true")$],
-  [$B((#ov($tau$)))$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
-  [$B(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
-    [
-      $((alpha^? = emptyset or alpha^? in Alpha)
-        arrow.r.double$
-      #jforgetbc(
-        $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
-      )
-      $) and B(tau_c)$
-    ],
-  [$B(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tmutl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tshrl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tresb_old($ell$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tshrresl($alpha$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tbox($tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tbot($tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$])$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
-  [$B(#tcons($#ov($tau$)$))$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
-)
-
 *Definition (#llbca $#box[#raw("all_endable")]$):*
 The boolean $h$ records whether the current value is hidden. The recursive
 component of a mutable borrow is its current value, not its promise. Write
+$B(tau) = #pallendable($Gamma$, $Alpha$, $tau$)$ and
 $R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
 
 #grid(
@@ -1726,28 +1699,30 @@ $R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
   [$R_h (#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
     [$::=$],
     [
-      $((alpha^? = emptyset or alpha^? in Alpha)
-        arrow.r.double$
+      $#kw("if") thin h thin #kw("then true")$
+      #linebreak()
+      $#kw("else if") thin
+        (alpha^? = emptyset or alpha^? in Alpha)
+        thin #kw("then")$
+      #linebreak()
       #box[
         $quad$
-        #jforgetv(
-          $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
-          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+        #jtypev(
+          $#lkill($Gamma$, $Alpha$)$, $v_c$, $tau_p$,
         )
       ]
-      $)$
       #linebreak()
-      $and R_h (v_c)$
+      $#kw("else") thin R_h (v_c)$
     ],
   [$R_h (#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$],
     [$not h arrow.r.double
-      (forall tau in (tau_f :: tau_s), B(tau))$],
+      B(#platest($tau_f$, $tau_s$))$],
   [$R_h (#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
     [$::=$],
     [$R_(#kw("true")) (v)
       and (not h arrow.r.double
-        (forall tau in (tau_f :: tau_s), B(tau)))$],
+        B(#platest($tau_f$, $tau_s$)))$],
   [$R_h (#avfml($alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
   [$R_h (#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$R_h (v)$],
   [$R_h (#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],

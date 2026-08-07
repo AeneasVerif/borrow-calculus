@@ -1,6 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformWrite
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endpoint
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RecAllEndable
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AllEndable
 
 namespace BorrowCheck.LLBCA
 
@@ -249,19 +249,11 @@ theorem Env.ReorgInvariant.preserve_simple
           (Value.mutBorrow ℓ α₀ none τ_p current).AllEndable
             Γ Alpha hidden' := by
         intro hidden' holdEnd
-        have hsourceForget :=
-          holdEnd.1 (Or.inr hmem)
-        have hbackLocal :
-            BC.Subtype (Γ.killSet Alpha)
-              (Value.mutBorrow ℓ α₀ none τ_p current).toBC
-              (Value.mutBorrow ℓ α₀ α τ_p current).toBC :=
-          .mutBorrow rfl rfl (.deadLe hdead)
-            (.refl rfl) (.refl rfl)
-        exact ⟨fun _ =>
-            transportForgettableBackward hnewWf
-              (ToBC.total _)
-              (hbackLocal.forgettable_left hsourceForget.toBC),
-          holdEnd.2⟩
+        cases hidden' with
+        | true =>
+            exact Value.AllEndable.hidden
+        | false =>
+            simpa [Value.AllEndable, hmem] using holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.mutBorrow ℓ α₀ α τ_p current)

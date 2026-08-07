@@ -363,10 +363,17 @@ promised types, etc.).
 The forgettable judgement
 $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$ records both the optional
 lifetime of the most recent mutable borrow entered and whether the current
-position is inside a mutable borrow. At every mutable borrow, recursively, its
-current type must be a subtype of its promised type at the moment the borrow's
-lifetime ends. A loan is forgettable when it is inside a mutable borrow or its
-lifetime is dead. Subtyping and forgettability are mutually recursive.
+position is inside a mutable borrow.
+
+A mutable borrow is forgettable in two situations:
+- when its current type is already a subtype of its promised type, in which case
+  we can technically already end it
+- or if the current type is a subtype of its promised type _later_, under the
+  assumption that the borrow's own lifetime is dead, and also if the current
+  value is forgettable.
+A loan is forgettable when it is
+inside a mutable borrow or its lifetime is dead. Subtyping and forgettability
+are mutually recursive.
 
 #figure(
   grid(
@@ -400,6 +407,13 @@ lifetime is dead. Subtyping and forgettability are mutually recursive.
       $#lkill($Gamma$, $beta^?$) tack.r tau_c <= tau_p
         quad #jforgetbc($Gamma$, $beta^?$, $#kw("true")$,
           $tau_c$)$,
+      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-MutableBorrow-Endable],
+      $Gamma tack.r tau_c <= tau_p$,
       $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
     ) $),

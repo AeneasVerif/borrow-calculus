@@ -136,17 +136,52 @@ names and the judgement relates each input type to the corresponding output
 type.
 
 *Definition ($#box[#raw("all_endable")]$):*
-$#pallendable($Gamma$, $Alpha$, $Omega$)$ requires that every mutable borrow
-whose lifetime is already empty or belongs to $Alpha$ can be soundly ended.
-We ignore mutable borrows viewed through shared borrows: shared subtyping does
-not inspect their current type. Every other such borrow must be forgettable
-after killing $Alpha$.
+The recursive predicate follows the current type of mutable borrows that are
+not being ended. When a mutable borrow is being ended, it only checks that its
+current type is a subtype of its promised type; it does not recurse into the
+current type. Write
+$B(tau) = #pallendable($Gamma$, $Alpha$, $tau$)$.
+
+#grid(
+  columns: (auto, auto, 1fr),
+  column-gutter: 0.5em,
+  row-gutter: 0.5em,
+  [$B(tau_"lit")$], [$::=$], [$#kw("true")$],
+  [$B(a)$], [$::=$], [$#kw("true")$],
+  [$B((#ov($tau$)))$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
+  [$B(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
+    [
+      $#kw("if") thin
+        (alpha^? = emptyset or alpha^? in Alpha)
+      #kw("then")$
+      #linebreak()
+      #box[
+        $quad$
+        #jsubtype(
+          $#lkill($Gamma$, $Alpha$)$, $tau_c$, $tau_p$,
+        )
+      ]
+      #linebreak()
+      $#kw("else") thin B(tau_c)$
+    ],
+  [$B(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$B(#tmutl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
+  [$B(#tshrl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
+  [$B(#tresb_old($ell$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$B(#tshrresl($alpha$, $tau$))$], [$::=$], [$B(tau)$],
+  [$B(#tbox($tau$))$], [$::=$], [$B(tau)$],
+  [$B(#tbot($tau$))$], [$::=$], [$#kw("true")$],
+  [$B(#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$])$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
+  [$B(#tcons($#ov($tau$)$))$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
+)
+
+We lift endability pointwise to environments:
 $
-#pallendable($Gamma$, $Alpha$, $Omega$) &::= \
-&forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
-&(alpha^? = emptyset or alpha^? in Alpha) arrow.r.double \
-&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
-&or (#jforgetbc($#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$))
+#pallendable($Gamma$, $Alpha$, $Omega$) ::=
+forall (x, tau) in Omega, thin B(tau).
 $
 
 #info[
@@ -223,35 +258,6 @@ to every type in the environment while preserving binding names.
   ),
   caption: [Reorganization rules],
 )
-
-#todo[
-I think it would be possible to relax the rule $#pallendable($Gamma$, $Alpha$, $Omega$)$ to the following (only require that the current types are subtypes of the promised types for the borrows we want to end, rather than require that the mutable borrow is forgettable):
-
-$
-#pallendable($Gamma$, $Alpha$, $Omega$) &::= \
-&forall pi thin alpha^? thin tau_p thin tau_c, #jread($Omega$, $pi$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) arrow.r.double \
-&alpha^? in Alpha arrow.r.double \
-&(exists #pstrict_prefix($pi'$, $pi$), thin exists beta^? thin tau_s, thin #jread($Omega$, $pi'$, $#tshrb($beta^?$, $tau_s$)$)) \
-&or (#lkill($Gamma$, $Alpha$) tack.r tau_c <= tau_p)
-$
-
-and add the following forgettability rule (to make sure forgettability is consistent with ending
-mutable borrows):
-
-#figure(
-  grid(
-    columns: 1,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Forgettable-MutableBorrow-Endable],
-      $Gamma tack.r tau_c <= tau_p$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
-    ) $),
-  caption: [Additional forgettability rules (experimental)],
-)
-]
 
 #todo[
   Something to consider: if $Gamma$ is (semantically) equivalent to $Gamma'$: reorg rule that swaps Gamma for Gamma'?

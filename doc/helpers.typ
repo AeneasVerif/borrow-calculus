@@ -260,9 +260,6 @@
 /// is_box predicate
 #let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
 
-/// strict_prefix predicate
-#let pstrict_prefix(a, b) = $#a prec #b$
-
 // ── Auxiliary functions ─────────────────────────────────────────────────────
 /// Strip shared loans from a type
 #let strip_shared_loans(t) = $#box[#raw("strip_shared_loans")$(#t)$]$

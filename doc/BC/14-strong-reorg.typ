@@ -50,9 +50,10 @@ $
 $
 
 *Definition ($#box[#raw("strong_endable")]$):*
-The $#pstrongendable($Gamma$, $Alpha$, $tau$)$ is like $#pallendable($Gamma$, $Alpha$, $tau$)$ but uses
-strong forgettability. We define it as a recursive predicate rather than a
-proposition over paths (both work).
+Unlike $#pallendable($Gamma$, $Alpha$, $tau$)$,
+$#pstrongendable($Gamma$, $Alpha$, $tau$)$ recursively checks both the
+promised and current types of every mutable borrow. For a borrow being ended,
+it additionally requires strong forgettability.
 $
 #pstrongendable($Gamma$, $Alpha$, $tau_"lit"$) &::= #kw("true") \
 #pstrongendable($Gamma$, $Alpha$, $(#ov($tau_i$)$) &::=

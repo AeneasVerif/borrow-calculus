@@ -71,6 +71,13 @@ private theorem Forgettable.of_toBC
                 (by simp_all; omega))
           · exact .deadMutBorrow rfl
               (.mutBorrow rfl hsub hinner)
+      | mutBorrowEndable hτ hsub =>
+          subst hτ
+          rcases toBC_mutBorrow_inv hto with
+            ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
+          · exact .mutBorrowEndable rfl hto_cur hsub
+          · exact .deadMutBorrow rfl
+              (.mutBorrowEndable rfl hsub)
       | shrBorrow hτ =>
           subst hτ
           rcases toBC_shrBorrow_inv hto with

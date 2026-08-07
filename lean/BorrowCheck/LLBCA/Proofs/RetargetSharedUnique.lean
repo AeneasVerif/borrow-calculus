@@ -850,6 +850,7 @@ theorem Subtype.sharedBorrowOrigins
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -1376,6 +1377,7 @@ theorem Subtype.sharedLoanTargets
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -2001,6 +2003,7 @@ theorem Subtype.placeEvalTargets_sameEnv
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -2943,6 +2946,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

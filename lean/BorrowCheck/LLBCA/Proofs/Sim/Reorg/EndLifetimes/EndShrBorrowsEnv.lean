@@ -255,18 +255,39 @@ theorem Value.AllEndable.endHardShrBorrows
             simp at hsize ⊢
             omega) hwf.2 hend.2 rfl⟩
     | mutBorrow ℓ α₀ α τ_p current =>
-        exact ⟨fun hpending => by
-            have hsourceForget := hend.1 hpending
-            have hresult :=
-              Value.endHardShrBorrows_result
-                hΓ hdead hwf
-            exact transportForgettableBackward
-              hresult.wellFormed (ToBC.total _)
-              (hresult.subtypeBack.forgettable_left
-                hsourceForget.toBC),
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) hwf.2.2 hend.2 rfl⟩
+        change (Value.mutBorrow ℓ α₀ α τ_p
+          (current.endHardShrBorrows Alpha)).AllEndable
+            Γ Alpha hidden
+        cases hidden with
+        | true =>
+            exact Value.AllEndable.hidden
+        | false =>
+            by_cases hpending :
+                α = none ∨ BC.LftMem α Alpha
+            · have hsourceTyped :
+                  HasType (Γ.killSet Alpha) current τ_p := by
+                simpa [Value.AllEndable, hpending] using hend
+              obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
+              have hresult :=
+                Value.endHardShrBorrows_result
+                  hΓ hdead hwf.2.2
+              have hback :
+                  BC.Subtype (Γ.killSet Alpha)
+                    (current.endHardShrBorrows Alpha).toBC τ_c := by
+                simpa [hto_c.toBC_eq] using hresult.subtypeBack
+              have htyped :
+                  HasType (Γ.killSet Alpha)
+                    (current.endHardShrBorrows Alpha) τ_p :=
+                ⟨_, ToBC.total _,
+                  BC.Subtype.trans hback hcurrent⟩
+              simpa [Value.AllEndable, hpending] using htyped
+            · have hcurrentEndable :
+                  current.AllEndable Γ Alpha false := by
+                simpa [Value.AllEndable, hpending] using hend
+              have hinner := ih (sizeOf current) (by
+                  simp at hsize ⊢
+                  omega) hwf.2.2 hcurrentEndable rfl
+              simpa [Value.AllEndable, hpending] using hinner
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none => trivial

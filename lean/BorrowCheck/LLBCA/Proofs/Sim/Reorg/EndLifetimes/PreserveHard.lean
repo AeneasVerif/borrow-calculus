@@ -14,6 +14,7 @@ theorem Env.ReorgInvariant.preserve_end_write
       Value.EndTransform (Γ.killSet Alpha)
         Ω.loanSet old new)
     (hnewEndable : ∀ hidden,
+      old.AllEndable Γ Alpha hidden →
       new.AllEndable Γ Alpha hidden)
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hend' : BC.Env.EndLifetimes Alpha Ω'.toBC Ω'_r) :
@@ -25,7 +26,7 @@ theorem Env.ReorgInvariant.preserve_end_write
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
       hread htransform.targetWf
-      (fun hidden _ => hnewEndable hidden)
+      hnewEndable
       htransform.subtypeBack
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -50,7 +51,7 @@ theorem Env.ReorgInvariant.preserve_end_write
             subst root
             exact hreadValue)
       hwriteValue htransform.targetWf
-      (fun hidden _ => hnewEndable hidden)
+      hnewEndable
       htransform.subtypeBack).wellFormed
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform

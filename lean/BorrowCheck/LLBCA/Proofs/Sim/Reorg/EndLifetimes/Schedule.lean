@@ -410,34 +410,50 @@ noncomputable def Env.hardMutBorrowSetFor
         simp [Value.loanSet, Value.loans]),
       ⟨π, α₀, α, τ_p, v, hread, hα₀⟩⟩
 
+private theorem Env.ReorgInvariant.pending_mutBorrow_hasType
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
+    (hread : EnvRead Ω π
+      (.mutBorrow ℓ α₀ α τ_p v))
+    (hα₀ : α₀ ∈ Alpha)
+    (hhard : v.NoHardPending Alpha)
+    (hleaf : ∀ k ∈ Ω.hardMutBorrowSetFor Alpha,
+      ¬ BorrowDep Ω ℓ k) :
+    HasType (Γ.killSet Alpha) v τ_p := by
+  sorry
+
 inductive Env.HardReady
-    (Alpha : Finset Lifetime) (Ω : Env) : Prop where
+    (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
   | shrBorrow : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
       α₀ ∈ Alpha →
-      HardReady Alpha Ω
+      HardReady Γ Alpha Ω
   | virtualMutLoan : ∀ {π : BC.Path} {α₀ α : Lifetime}
       {v : Value} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
       α₀ ∈ Alpha →
       v.NoHardPending Alpha →
-      HardReady Alpha Ω
+      HardReady Γ Alpha Ω
   | mutBorrow : ∀ {π : BC.Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
       α₀ ∈ Alpha →
+      HasType (Γ.killSet Alpha) v τ_p →
       v.NoHardPending Alpha →
-      HardReady Alpha Ω
+      HardReady Γ Alpha Ω
 
 theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
     (hne : (Ω.hardMutBorrowSetFor Alpha).Nonempty) :
-    Env.HardReady Alpha Ω := by
+    Env.HardReady Γ Alpha Ω := by
   obtain ⟨ℓ, hℓ, hleaf⟩ :=
     hinv.2.2.2.2.2.2.2.exists_leaf hne
   obtain ⟨π, α₀, α, τ_p, v, hborrow, hα₀⟩ :=
@@ -498,15 +514,19 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet
         exact .shrBorrow henv hfixed
   · have hzero : v.hardCount Alpha = 0 :=
       Nat.eq_zero_of_not_pos hv
-    exact .mutBorrow hborrow hα₀
-      (Value.hardCount_eq_zero.mp hzero)
+    have hhard :=
+      Value.hardCount_eq_zero.mp hzero
+    have htyped :=
+      hinv.pending_mutBorrow_hasType
+        hborrow hα₀ hhard hleaf
+    exact .mutBorrow hborrow hα₀ htyped hhard
 
 theorem Env.ReorgInvariant.exists_hardReady
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
     (hpos : 0 < Ω.hardCount Alpha) :
-    Env.HardReady Alpha Ω := by
+    Env.HardReady Γ Alpha Ω := by
   by_cases hne : (Ω.hardMutBorrowSetFor Alpha).Nonempty
   · exact hinv.ready_of_hardMutBorrowSet hne
   · obtain ⟨π, r, hread, hhead, hinner⟩ :=
@@ -552,7 +572,7 @@ theorem Env.ReorgInvariant.exists_hardReady
 theorem Env.HardReady.perform
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hready : Env.HardReady Alpha Ω)
+    (hready : Env.HardReady Γ Alpha Ω)
     (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∃ Ω',
@@ -569,11 +589,11 @@ theorem Env.HardReady.perform
           hvalid, hnone, hlt, htarget, hinv', hnosb'⟩ :=
         hinv.end_virtualMutLoan hread hα₀ hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
-  | mutBorrow hread hα₀ hhard =>
+  | mutBorrow hread hα₀ htyped hhard =>
       obtain ⟨π_l, Ω', v, α, τ_p, τ_c,
           hsteps, hborrow, hloan, hvalid, hnone, hlt,
           htarget, hinv', hnosb'⟩ :=
-        hinv.end_mutBorrow hread hα₀ hhard hnosb
+        hinv.end_mutBorrow hread hα₀ htyped hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
 
 theorem Env.ReorgInvariant.runHard

@@ -1,35 +1,6 @@
 import BorrowCheck.BC.Reorganization
 import BorrowCheck.LLBCA.EvalStatement
 
-namespace BorrowCheck.BC
-
-/-- Proof-local recursive endability for BC values. It follows `Read`:
-    mutable-borrow current types and loan payloads are recursive, while
-    shared borrows and bottom annotations are opaque. -/
-def Value.recAllEndable
-    (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
-  | .lit _ => True
-  | .pair τ₀ τ₁ =>
-      τ₀.recAllEndable Γ Alpha ∧
-      τ₁.recAllEndable Γ Alpha
-  | .mutBorrow α τ_p τ_c =>
-      ((α = none ∨ LftMem α Alpha) →
-        Forgettable (Γ.killSet Alpha) none false
-          (.mutBorrow α τ_p τ_c)) ∧
-      τ_c.recAllEndable Γ Alpha
-  | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.recAllEndable Γ Alpha
-  | .shrLoan _ τ => τ.recAllEndable Γ Alpha
-  | .box τ => τ.recAllEndable Γ Alpha
-  | .bot _ => True
-
-/-- Pointwise proof-local recursive endability of a BC environment. -/
-def Env.recAllEndable
-    (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.recAllEndable Γ Alpha
-
-end BorrowCheck.BC
-
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
@@ -200,19 +171,21 @@ def Value.AllEndable
       v₁.AllEndable Γ Alpha hidden
   | .mutLoan _ _ _ τ_f τs =>
       hidden = false →
-      ∀ τ ∈ τ_f :: τs, τ.recAllEndable Γ Alpha
-  | .mutBorrow ℓ α₀ α τ_p v_c =>
-      ((α = none ∨ BC.LftMem α Alpha) →
-        Forgettable (Γ.killSet Alpha) none false
-          (.mutBorrow ℓ α₀ α τ_p v_c)) ∧
-      v_c.AllEndable Γ Alpha hidden
+      (latestFuture τ_f τs).AllEndable Γ Alpha
+  | .mutBorrow _ _ α τ_p v_c =>
+      if hidden then
+        True
+      else if α = none ∨ BC.LftMem α Alpha then
+        HasType (Γ.killSet Alpha) v_c τ_p
+      else
+        v_c.AllEndable Γ Alpha hidden
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) =>
       v.AllEndable Γ Alpha true
   | .virtualMutLoan _ _ v τ_f τs =>
       v.AllEndable Γ Alpha true ∧
       (hidden = false →
-        ∀ τ ∈ τ_f :: τs, τ.recAllEndable Γ Alpha)
+        (latestFuture τ_f τs).AllEndable Γ Alpha)
   | .fakeMutLoan _ v =>
       v.AllEndable Γ Alpha hidden
   | .shrLoan _ _ v =>

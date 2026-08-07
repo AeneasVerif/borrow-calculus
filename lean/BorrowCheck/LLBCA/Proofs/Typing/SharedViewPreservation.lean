@@ -198,6 +198,7 @@ theorem Value.WellFormed.subtype_of_le
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -1322,6 +1323,7 @@ private theorem SharedSubtypeVT.subtype_structural {Γ Δ : LftCtx}
       case lit => intros; trivial
       case pair => intros; trivial
       case mutBorrow => intros; trivial
+      case mutBorrowEndable => intros; trivial
       case deadMutBorrow => intros; trivial
       case mutLoan => intros; trivial
       case virtualMutLoan => intros; trivial

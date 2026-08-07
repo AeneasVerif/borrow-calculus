@@ -154,6 +154,7 @@ theorem Subtype.narrowLoans
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

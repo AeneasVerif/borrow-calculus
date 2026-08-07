@@ -598,6 +598,7 @@ theorem Subtype.mutLoanTargets
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -1218,6 +1219,7 @@ theorem Subtype.mutLoanOrigins
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -1792,6 +1794,7 @@ theorem Subtype.mutBorrowTargets
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -2385,6 +2388,7 @@ theorem Subtype.mutBorrowOrigins
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -3010,6 +3014,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

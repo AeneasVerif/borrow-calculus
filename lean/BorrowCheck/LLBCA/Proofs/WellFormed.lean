@@ -221,6 +221,10 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
     exact .mutBorrow (by assumption) (by assumption)
       ((by assumption : BC.Subtype _ _ _).mono (hΓΔ.kill _))
       (by assumption)
+  case mutBorrowEndable =>
+    intros
+    exact .mutBorrowEndable (by assumption) (by assumption)
+      ((by assumption : BC.Subtype _ _ _).mono hΓΔ)
   case deadMutBorrow =>
     intros
     exact .deadMutBorrow (by assumption)
@@ -281,6 +285,8 @@ theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
               (ih hright (by simp_all; omega))
         | mutBorrow hv hto hsub hinner =>
             exact .mutBorrow hv hto hsub hinner
+        | mutBorrowEndable hv hto hsub =>
+            exact .mutBorrowEndable hv hto hsub
         | deadMutBorrow hv hforget =>
             exact .deadMutBorrow hv hforget.retrack
         | mutLoan hv hforget =>
@@ -574,6 +580,7 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
   case lit => intros; trivial
   case pair => intros; trivial
   case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

@@ -272,16 +272,30 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
+/-- Recursive endability of a BC value. Pending mutable borrows are checked
+    directly; other mutable borrows recurse into their current type. -/
+@[typst "pallendable" [true, true, true] false]
+def Value.AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ =>
+      τ₀.AllEndable Γ Alpha ∧
+      τ₁.AllEndable Γ Alpha
+  | .mutBorrow α τ_p τ_c =>
+      if α = none ∨ LftMem α Alpha then
+        Subtype (Γ.killSet Alpha) τ_c τ_p
+      else
+        τ_c.AllEndable Γ Alpha
+  | .shrBorrow _ _ => True
+  | .mutLoan _ τ => τ.AllEndable Γ Alpha
+  | .shrLoan _ τ => τ.AllEndable Γ Alpha
+  | .box τ => τ.AllEndable Γ Alpha
+  | .bot _ => True
+
+/-- Pointwise recursive endability of a BC environment. -/
 @[typst "pallendable" [true, true, true] false]
 def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ {π : Path} {α : Option Lifetime} {τ_p τ_c : Value},
-    EnvRead Ω π (.mutBorrow α τ_p τ_c) →
-    (α = none ∨ LftMem α Alpha) →
-    (∃ (π' : Path) (β : Option Lifetime) (τ : Value),
-      π'.IsPrefix π ∧ π' ≠ π ∧
-      EnvRead Ω π' (.shrBorrow β τ)) ∨
-    Forgettable (Γ.killSet Alpha) none false
-      (.mutBorrow α τ_p τ_c)
+  ∀ p ∈ Ω.bindings, p.2.AllEndable Γ Alpha
 
 @[typst "jsubenv" [true, true, true]]
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=

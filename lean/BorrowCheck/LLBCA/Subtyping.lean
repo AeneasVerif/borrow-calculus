@@ -431,6 +431,15 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
       BC.Subtype (Γ.kill β) τ_c τ_p →
       Forgettable Γ β true v_c →
       Forgettable Γ α inside v
+  /-- Forgettable-MutableBorrow-Endable -/
+  | mutBorrowEndable : ∀
+      {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+      {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value},
+      v = .mutBorrow ℓ β₀ β τ_p v_c →
+      ToBC v_c τ_c →
+      BC.Subtype Γ τ_c τ_p →
+      Forgettable Γ α inside v
   /-- Forgettable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -535,6 +544,7 @@ attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "Tuple"] Forgettable.pair
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
+attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
 attribute [docRule "MutableLoan"] Forgettable.mutLoan
 attribute [docRule "VirtualMutableLoan"] Forgettable.virtualMutLoan

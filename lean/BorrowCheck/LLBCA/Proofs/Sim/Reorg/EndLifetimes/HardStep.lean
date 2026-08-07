@@ -111,9 +111,26 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     VmlEndResult Γ Alpha Ω Ω'_r π := by
+  have hmlive :
+      v.MutLoansLive (Γ.killSet Alpha) :=
+    (hinv.2.2.2.1.read hread).2.2.1
+      |>.mutLoansLive_killSet_of_noHard hhard
   obtain ⟨v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hendable_r, hlinks_r, hwork_r⟩ :=
-    hinv.restore_virtualMutLoan hread hα₀ hhard
+      hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
+    hinv.restore_virtualMutLoan hread hα₀ hhard hmlive
+  have hendable_r : ∀ hidden,
+      (Value.virtualMutLoan α₀ α v τ_f τs).AllEndable
+        Γ Alpha hidden →
+      (Value.fakeMutLoan none v_r).AllEndable
+        Γ Alpha hidden := by
+    intro hidden hold
+    cases hidden with
+    | true =>
+        exact Value.AllEndable.hidden
+    | false =>
+        have hv : v_r.AllEndable Γ Alpha false :=
+          Value.AllEndable.of_toBC hto_r (hold.2 rfl)
+        exact hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   obtain ⟨Ω_r, hto, hend⟩ :=
@@ -278,14 +295,29 @@ theorem Env.ReorgInvariant.end_mutBorrow
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p v))
     (hα₀ : α₀ ∈ Alpha)
+    (htyped : HasType (Γ.killSet Alpha) v τ_p)
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∃ π_l,
       MutBorrowEndResult Γ Alpha Ω Ω'_r π_b π_l := by
+  have hmlive :
+      v.MutLoansLive (Γ.killSet Alpha) :=
+    (hinv.2.2.2.1.read hborrow).2.2.2
+      |>.mutLoansLive_killSet_of_noHard hhard
   obtain ⟨π_l, α_l, τ_f, τs, hloan, hdisj,
       v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hendable_r, hlinks_r, hwork_r⟩ :=
-    hinv.restore_mutBorrow hborrow hα₀ hhard
+      hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
+    hinv.restore_mutBorrow hborrow htyped hhard hmlive
+  have hendable_r : ∀ hidden,
+      (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
+        Γ Alpha hidden →
+      v_r.AllEndable Γ Alpha hidden := by
+    intro hidden hold
+    cases hidden with
+    | true =>
+        exact Value.AllEndable.hidden
+    | false =>
+        exact Value.AllEndable.of_toBC hto_r (hold rfl)
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   let τ_c := v.toBC

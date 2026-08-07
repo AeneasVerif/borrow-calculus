@@ -117,6 +117,28 @@ theorem transportForgettableBackward
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+      | mutBorrowEndable hτ hsubInner =>
+          subst hτ
+          cases hto with
+          | mutBorrow hv htoInner htarget =>
+              injection htarget
+              subst_vars
+              exact .mutBorrowEndable rfl htoInner hsubInner
+          | deadMutBorrow hv htarget =>
+              injection htarget
+              subst_vars
+              exact .deadMutBorrow rfl
+                (.mutBorrowEndable rfl hsubInner)
+          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
+          | pair hv htarget _ _ => simp at htarget
+          | mutLoan hv htarget => simp at htarget
+          | virtualMutLoan hv htarget => simp at htarget
+          | fakeMutLoan hv _ htarget => simp at htarget
+          | shrLoan hv _ htarget => simp at htarget
+          | shrBorrow hv htarget => simp at htarget
+          | deadShrBorrow hv htarget => simp at htarget
+          | box hv _ htarget => simp at htarget
+          | bot hv htarget => simp at htarget
       | shrBorrow hτ =>
           subst hτ
           cases hto with
