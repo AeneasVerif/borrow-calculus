@@ -349,11 +349,17 @@
 /// well_formed_lft_ctx(Γ): every stored constraint relates live lifetimes
 #let pwellformedlftctx(gamma) = $#box[#raw("well_formed_lft_ctx")$(#gamma)$]$
 
+/// well_formed(x): mutable-borrow promises and currents are recursively compatible
+#let pwellformed(x) = $#box[#raw("well_formed")$(#x)$]$
+
 /// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
 #let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
 
-/// strong_endable(Γ, A, τ): pending borrows are endable and live borrows recurse
-#let pstrongendable(gamma, a, ty) = $#box[#raw("strong_endable")$(#gamma, #a, #ty)$]$
+/// strong_endable(Γ, A, p, τ): polarity-sensitive strong endability
+#let pstrongendable(gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#gamma, #a, #polar, #ty)$]$
+
+/// strong_endable(Γ, A, Ω): pointwise positive strong endability
+#let pstrongendableenv(gamma, a, omega) = $#box[#raw("strong_endable")$(#gamma, #a, #omega)$]$
 
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$

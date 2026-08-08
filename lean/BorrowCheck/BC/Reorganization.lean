@@ -216,25 +216,41 @@ def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-def Value.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
+def Value.WellFormed : Value → Prop
+  | .lit _ => True
+  | .pair τ₀ τ₁ => τ₀.WellFormed ∧ τ₁.WellFormed
+  | .mutBorrow _ τ_p τ_c =>
+      Compat τ_p τ_c ∧ τ_p.WellFormed ∧ τ_c.WellFormed
+  | .shrBorrow _ τ => τ.WellFormed
+  | .mutLoan _ τ => τ.WellFormed
+  | .shrLoan _ τ => τ.WellFormed
+  | .box τ => τ.WellFormed
+  | .bot _ => True
+
+def Env.WellFormed (Ω : Env) : Prop :=
+  Ω.bindings.Forall (fun p => p.2.WellFormed)
+
+def Value.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (positive : Bool) : Value → Prop
   | .lit _ => True
   | .pair τ₀ τ₁ =>
-      τ₀.StrongEndable Γ Alpha ∧ τ₁.StrongEndable Γ Alpha
+      τ₀.StrongEndable Γ Alpha positive ∧
+      τ₁.StrongEndable Γ Alpha positive
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
-        Subtype (Γ.kill α) τ_c τ_p
+        if positive then Subtype (Γ.kill α) τ_c τ_p else True
       else
-        τ_p.StrongEndable Γ Alpha ∧
-        τ_c.StrongEndable Γ Alpha
+        τ_p.StrongEndable Γ Alpha (!positive) ∧
+        τ_c.StrongEndable Γ Alpha positive
   | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.StrongEndable Γ Alpha
-  | .shrLoan _ τ => τ.StrongEndable Γ Alpha
-  | .box τ => τ.StrongEndable Γ Alpha
+  | .mutLoan _ τ => τ.StrongEndable Γ Alpha positive
+  | .shrLoan _ τ => τ.StrongEndable Γ Alpha positive
+  | .box τ => τ.StrongEndable Γ Alpha positive
   | .bot _ => True
 
 def Env.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.StrongEndable Γ Alpha)
+  Ω.bindings.Forall (fun p => p.2.StrongEndable Γ Alpha true)
 
 def Value.isBorrowFor (Alpha : Finset Lifetime) : Value → Prop
   | .mutBorrow α _ _ => LftMem α Alpha

@@ -1,9 +1,16 @@
 #import "../helpers.typ": *
 = Strong Reorganization
 
-This section explores a simpler type system that would be directly derived from BC. In this system, lifetimes are not optional and the end lifetime operation replaces borrows with $bot$ while immediately eliminating loans.
+This section explores a simpler type system that would be directly derived
+from BC. In this system, the end lifetime operation replaces borrows with
+$bot$ while immediately eliminating loans.
 The challenge is of course to design a stronger forgettable operation that is compatible with lifetime ending.
 The type system we define is consistent with Rust - it should be trivially applicable to Rust.
+
+This section states the rules for literals, tuples, constructor applications,
+mutable and shared borrows, mutable and shared loans, boxes, and bottom.
+Constructor applications are retained in the reference even though the
+current Lean `BC.Value` datatype does not yet support them.
 
 *Definition ($#box[#raw("well_formed_lft_ctx")]$):*
 A lifetime context is well formed when its set of constraints only constraints live lifetimes:
@@ -13,39 +20,76 @@ $
   (Gamma tack.r alpha) and (Gamma tack.r beta).
 $
 
+*Definition ($#box[#raw("well_formed")]$):*
+A type is well formed when the promised and current types of every mutable
+borrow are compatible. The predicate recursively checks both sides of mutable
+borrows and all other type payloads. Bottom annotations are ignored.
+$
+#pwellformed($tau_"lit"$) &::= #kw("true") \
+#pwellformed($(#ov($tau_i$)$)) &::=
+  forall i, #pwellformed($tau_i$) \
+#pwellformed($#tcons($#ov($tau$)$)$) &::=
+  forall i. thin #pwellformed($tau_i$) \
+#pwellformed($#tbox($tau$)$) &::= #pwellformed($tau$) \
+#pwellformed($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
+  #jcompat($tau_p$, $tau_c$) and
+  #pwellformed($tau_p$) and #pwellformed($tau_c$) \
+#pwellformed($#tshrb($alpha^?$, $tau$)$) &::= #pwellformed($tau$) \
+#pwellformed($#tmutl($alpha^?$, $tau$)$) &::= #pwellformed($tau$) \
+#pwellformed($#tshrl($alpha^?$, $tau$)$) &::= #pwellformed($tau$) \
+#pwellformed($#tbot($tau$)$) &::= #kw("true")
+$
+
+We lift well-formedness pointwise to environments:
+$
+#pwellformed($Omega$) ::= forall (x, tau) in Omega,
+  #pwellformed($tau$).
+$
+
 *Definition ($#box[#raw("strong_endable")]$):*
 Unlike $#pallendable($Gamma$, $Alpha$, $tau$)$,
-$#pstrongendable($Gamma$, $Alpha$, $tau$)$ directly checks that a mutable
-borrow being ended is endable. For a mutable borrow that remains live, it
-recursively checks both the promised and current types.
+$#pstrongendable($Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
+current position. The initial polarity is positive. Entering the promised
+type of a mutable borrow reverses the polarity; all other recursive positions
+preserve it. A mutable borrow being ended is checked only at positive
+polarity.
+The polarity $p$ belongs to ${+, -}$, with
+$overline(+)= -$ and $overline(-)= +$.
 $
-#pstrongendable($Gamma$, $Alpha$, $tau_"lit"$) &::= #kw("true") \
-#pstrongendable($Gamma$, $Alpha$, $(#ov($tau_i$)$) &::=
-  forall i, #pstrongendable($Gamma$, $Alpha$, $tau_i$) \
-#pstrongendable($Gamma$, $Alpha$, $#tcons($#ov($tau$)$)$) &::=
-  forall i. thin #pstrongendable($Gamma$, $Alpha$, $tau_i$) \
-#pstrongendable($Gamma$, $Alpha$, $#tbox($tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$,
+#pstrongendable($Gamma$, $Alpha$, $p$, $tau_"lit"$) &::= #kw("true") \
+#pstrongendable($Gamma$, $Alpha$, $p$, $(#ov($tau_i$))$) &::=
+  forall i, #pstrongendable($Gamma$, $Alpha$, $p$, $tau_i$) \
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tcons($#ov($tau$)$)$) &::=
+  forall i. thin #pstrongendable($Gamma$, $Alpha$, $p$, $tau_i$) \
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::=
+  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Gamma$, $Alpha$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
   & #kw("if") thin
       (alpha^? = emptyset or alpha^? in Alpha)
     #kw("then") \
-  & quad #jsubtype(
-      $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$) \
+  & quad #kw("if") thin p = + #kw("then")
+      #jsubtype(
+        $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$)
+    #kw("else") thin #kw("true") \
   & #kw("else") \
-  & quad #pstrongendable($Gamma$, $Alpha$, $tau_p$) and
-      #pstrongendable($Gamma$, $Alpha$, $tau_c$) \
-#pstrongendable($Gamma$, $Alpha$, $#tshrb($alpha^?$, $tau$)$) &::=
+  & quad #pstrongendable($Gamma$, $Alpha$, $overline(p)$, $tau_p$) and
+      #pstrongendable($Gamma$, $Alpha$, $p$, $tau_c$) \
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
   #kw("true") \
-#pstrongendable($Gamma$, $Alpha$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$, $#tbot($tau$)$) &::= #kw("true")
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #kw("true")
 $
 
-We lift strong endability pointwise to environments.
+We lift positive strong endability pointwise to environments:
+$
+#pstrongendableenv($Gamma$, $Alpha$, $Omega$) ::=
+forall (x, tau) in Omega,
+  #pstrongendable($Gamma$, $Alpha$, $+$, $tau$).
+$
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
 The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly removes loans and replaces borrows with $bot$.
@@ -143,18 +187,28 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
   caption: [BC types: strong lifetime-ending rules],
 )
 
-We lift strong ending pointwise to environments.
+We lift strong ending pointwise to environments, preserving binding names and
+the environment domain. Concretely, if
+$Omega = [(x_i, tau_i)]_i$, then
+$
+#jstrongend($Alpha$, $Omega$, $Omega'$) ::=
+exists (#ov($tau'$)). thin
+  Omega' = [(x_i, tau'_i)]_i and
+  forall i. thin #jstrongend($Alpha$, $tau_i$, $tau'_i$).
+$
 
 == Compatibility of regular and strong ending
 
 The theorem below essentially tells us that we can derive a type-system from BC where strong lifetime ending replaces regular lifetime ending, at the condition we use strong-endability as the precondition for lifetime ending.
 
+#pagebreak(weak: true)
 *Theorem (Regular ending below strong ending):*
 If
 $
 #pwellformedlftctx($Gamma$) quad
 #pisendlftgroup($Gamma$, $Alpha$) quad
-#pstrongendable($Gamma$, $Alpha$, $Omega$) \
+#pwellformed($Omega$) quad
+#pstrongendableenv($Gamma$, $Alpha$, $Omega$) \
 #jend($Alpha$, $Omega$, $Omega'$) quad
 #jstrongend($Alpha$, $Omega$, $Omega''$),
 $

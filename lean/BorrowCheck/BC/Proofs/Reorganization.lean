@@ -994,6 +994,10 @@ private def EndingPolarity.flip : EndingPolarity → EndingPolarity
   | .positive => .negative
   | .negative => .positive
 
+private def EndingPolarity.toBool : EndingPolarity → Bool
+  | .positive => true
+  | .negative => false
+
 private def EndingSubtype (polarity : EndingPolarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
   match polarity with
@@ -1267,10 +1271,11 @@ private theorem Value.endLifetimes_strongEnd
     (hwf : Γ.WellFormed)
     (hgroup : IsEndableLftGroup Γ Alpha)
     {τ τ_e τ_s : Value}
-    (hendable : τ.StrongEndable Γ Alpha)
     (hend : τ.EndLifetimes Alpha τ_e)
     (hstrong : τ.StrongEndLifetimes Alpha τ_s)
-    (polarity : EndingPolarity) :
+    (polarity : EndingPolarity)
+    (hvalueWf : τ.WellFormed)
+    (hendable : τ.StrongEndable Γ Alpha polarity.toBool) :
     EndingSubtype polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
@@ -1284,27 +1289,32 @@ private theorem Value.endLifetimes_strongEnd
   | pair hτ hτs hstrong₀ hstrong₁ ih₀ ih₁ =>
       subst hτ
       subst hτs
-      simp only [Value.EndLifetimes, Value.StrongEndable] at hend hendable
+      simp only [Value.EndLifetimes, Value.WellFormed,
+        Value.StrongEndable] at hend hvalueWf hendable
       obtain ⟨τ_e₀, τ_e₁, rfl, hend₀, hend₁⟩ := hend
       cases polarity
       · exact .pair rfl rfl
-          (ih₀ hendable.1 hend₀ .positive)
-          (ih₁ hendable.2 hend₁ .positive)
+          (ih₀ hend₀ .positive hvalueWf.1 hendable.1)
+          (ih₁ hend₁ .positive hvalueWf.2 hendable.2)
       · exact .pair rfl rfl
-          (ih₀ hendable.1 hend₀ .negative)
-          (ih₁ hendable.2 hend₁ .negative)
+          (ih₀ hend₀ .negative hvalueWf.1 hendable.1)
+          (ih₁ hend₁ .negative hvalueWf.2 hendable.2)
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
-      simp only [Value.EndLifetimes, Value.StrongEndable] at hend hendable
+      simp only [Value.EndLifetimes, Value.WellFormed,
+        Value.StrongEndable] at hend hvalueWf hendable
       obtain ⟨τ_e, rfl, hend⟩ := hend
       cases polarity
-      · exact .box rfl rfl (ih hendable hend .positive)
-      · exact .box rfl rfl (ih hendable hend .negative)
+      · exact .box rfl rfl
+          (ih hend .positive hvalueWf hendable)
+      · exact .box rfl rfl
+          (ih hend .negative hvalueWf hendable)
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1322,38 +1332,40 @@ private theorem Value.endLifetimes_strongEnd
           Compat τ_b (Value.mutBorrow none τ_ep τ_ec) :=
         Compat.ofShape
           (hcompat.toShape.trans hend'.shape.symm)
-      have hsubKilled :
-          Subtype (Γ.killSet Alpha) τ_c τ_p := by
-        have hsub := hendable
-        simp only [Value.StrongEndable, hdead, ↓reduceIte] at hsub
-        have hsub' := hsub.killSet_mono Alpha
-        rw [LftCtx.kill_killSet_eq hdead] at hsub'
-        exact hsub'
-      have hsubEnded :
-          Subtype (Γ.endLifetimes Alpha) τ_ec τ_ep :=
-        hsubKilled.endLifetimesCtx
-          (EndCtx.of_group_endLifetimes hwf hgroup) hc hp
-      have hforget' :
-          Forgettable (Γ.endLifetimes Alpha) none false
-            (.mutBorrow none τ_ep τ_ec) :=
-        .mutBorrowEndable rfl hsubEnded
       cases polarity
-      · apply Subtype.bot rfl rfl
+      · have hsub := hendable
+        simp only [EndingPolarity.toBool, Value.StrongEndable,
+          hdead, ↓reduceIte] at hsub
+        have hsubKilled :
+            Subtype (Γ.killSet Alpha) τ_c τ_p := by
+          have hsub' := hsub.killSet_mono Alpha
+          rw [LftCtx.kill_killSet_eq hdead] at hsub'
+          exact hsub'
+        have hsubEnded :
+            Subtype (Γ.endLifetimes Alpha) τ_ec τ_ep :=
+          hsubKilled.endLifetimesCtx
+            (EndCtx.of_group_endLifetimes hwf hgroup) hc hp
+        have hforget' :
+            Forgettable (Γ.endLifetimes Alpha) none false
+              (.mutBorrow none τ_ep τ_ec) :=
+          .mutBorrowEndable rfl hsubEnded
+        apply Subtype.bot rfl rfl
         · exact hforget'
         · exact hcompat'
       · have hpc : Compat τ_ep τ_ec :=
-          Compat.symm hsubEnded.toCompat
+          hvalueWf.1.endLifetimes hp hc
         exact .mutBorrowDeadRight rfl LftDead.empty
           (.bot rfl) hpc (Compat.bot rfl hcompat')
   | mutBorrowLive hτ hτs hnone hmem hstrongp hstrongc ihp ihc =>
       rename_i τ_p τ_c τ'_p τ'_c α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       have hnotPending :
           ¬ (α = none ∨ LftMem α Alpha) :=
         fun h => h.elim hnone hmem
-      simp only [Value.StrongEndable, hnotPending,
-        ↓reduceIte] at hendable
+      simp only [Value.StrongEndable, hnotPending, ↓reduceIte,
+        EndingPolarity.toBool] at hendable
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1362,11 +1374,11 @@ private theorem Value.endLifetimes_strongEnd
       rw [hα]
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          (ihp hendable.1 hp .negative)
-          (ihc hendable.2 hc .positive)
+          (ihp hp .negative hvalueWf.2.1 hendable.1)
+          (ihc hc .positive hvalueWf.2.2 hendable.2)
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          (ihp hendable.1 hp .positive)
-          (ihc hendable.2 hc .negative)
+          (ihp hp .positive hvalueWf.2.1 hendable.1)
+          (ihc hc .negative hvalueWf.2.2 hendable.2)
   | shrBorrowDead hτ hτs hdead hcompat =>
       rename_i τ τ_b α
       subst hτ
@@ -1406,7 +1418,7 @@ private theorem Value.endLifetimes_strongEnd
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.StrongEndable] at hendable
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1418,14 +1430,14 @@ private theorem Value.endLifetimes_strongEnd
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
-          (ih hendable hi .positive)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoanSame rfl rfl
-          (ih hendable hi .negative)
+          (ih hi .negative hvalueWf hendable)
   | mutLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.StrongEndable] at hendable
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1434,14 +1446,14 @@ private theorem Value.endLifetimes_strongEnd
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hendable hi .positive)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hendable hi .negative)
+          (ih hi .negative hvalueWf hendable)
   | shrLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.StrongEndable] at hendable
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1453,14 +1465,14 @@ private theorem Value.endLifetimes_strongEnd
       rw [hα]
       cases polarity
       · exact .shrLoanDeadLeft rfl rfl LftDead.empty
-          (ih hendable hi .positive)
+          (ih hi .positive hvalueWf hendable)
       · exact .shrLoanRight rfl rfl
-          (ih hendable hi .negative)
+          (ih hi .negative hvalueWf hendable)
   | shrLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.StrongEndable] at hendable
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1469,9 +1481,9 @@ private theorem Value.endLifetimes_strongEnd
       rw [hα]
       cases polarity
       · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hendable hi .positive)
+          (ih hi .positive hvalueWf hendable)
       · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hendable hi .negative)
+          (ih hi .negative hvalueWf hendable)
   | bot hτ hτs =>
       subst hτ
       subst hτs
@@ -1485,6 +1497,7 @@ theorem Env.regularEndingBelowStrongEnding
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
     (hwf : Γ.WellFormed)
     (hgroup : IsEndableLftGroup Γ Alpha)
+    (hΩwf : Ω.WellFormed)
     (hendable : Ω.StrongEndable Γ Alpha)
     (hend : Ω.EndLifetimes Alpha Ω')
     (hstrong : Ω.StrongEndLifetimes Alpha Ω'') :
@@ -1501,7 +1514,9 @@ theorem Env.regularEndingBelowStrongEnding
       Value.StrongEndLifetimes Alpha p.2 p'.2)
     bindings bindings'' at hstrong
   change bindings.Forall
-    (fun p => p.2.StrongEndable Γ Alpha) at hendable
+    (fun p => p.2.StrongEndable Γ Alpha true) at hendable
+  change bindings.Forall
+    (fun p => p.2.WellFormed) at hΩwf
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
       Subtype (Γ.endLifetimes Alpha) p.2 p'.2)
@@ -1513,13 +1528,13 @@ theorem Env.regularEndingBelowStrongEnding
   | cons hhead htail ih =>
       cases hstrong with
       | cons hstrongHead hstrongTail =>
-          simp only [List.forall_cons] at hendable
+          simp only [List.forall_cons] at hΩwf hendable
           exact .cons
             ⟨hhead.1.symm.trans hstrongHead.1,
               Value.endLifetimes_strongEnd hwf hgroup
-                hendable.1
-                hhead.2 hstrongHead.2 .positive⟩
-            (ih _ hstrongTail hendable.2)
+                hhead.2 hstrongHead.2 .positive
+                hΩwf.1 hendable.1⟩
+            (ih _ hstrongTail hendable.2 hΩwf.2)
 
 namespace Reorg
 
