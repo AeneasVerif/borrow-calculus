@@ -187,12 +187,15 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if e.isForall then
       return ← forallTelescopeReducing e fun xs body => do
         if xs.size == 2 then
-          let membershipTy ← inferType xs[1]!
-          let (membershipFn, membershipArgs) := membershipTy.getAppFnArgs
-          if membershipFn == ``Membership.mem then
-            let αName := translateName (← xs[0]!.fvarId!.getDecl).userName
-            let collection := membershipArgs[membershipArgs.size - 2]!
-            return s!"forall {αName} in {← ppTypst collection}, {← ppTypst body}"
+          let constraintTy ← inferType xs[1]!
+          let (constraintFn, constraintArgs) := constraintTy.getAppFnArgs
+          let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+          if constraintFn == ``LT.lt then
+            let upper := constraintArgs[constraintArgs.size - 1]!
+            return s!"forall {name} < {← ppTypst upper}, {← ppTypst body}"
+          if constraintFn == ``Membership.mem then
+            let collection := constraintArgs[constraintArgs.size - 2]!
+            return s!"forall {name} in {← ppTypst collection}, {← ppTypst body}"
         let names ← xs.mapM fun x => do
           return translateName (← x.fvarId!.getDecl).userName
         return s!"forall {String.intercalate " " names.toList}, {← ppTypst body}"
@@ -250,6 +253,29 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
       return s!"{← ppArg args[args.size - 1]!} in {← ppArg args[args.size - 2]!}"
+    -- List operations exposed by tuple rules.
+    if fn == ``List.length then
+      return s!"#kw(\"len\")\\({← ppArg args[args.size - 1]!}\\)"
+    if fn == ``GetElem.getElem then
+      return s!"{← ppArg args[args.size - 3]!}_({← ppArg args[args.size - 2]!})"
+    if fn == ``GetElem?.getElem? then
+      return s!"{← ppArg args[args.size - 2]!}_({← ppArg args[args.size - 1]!})"
+    if fn == ``List.set then
+      return s!"#kw(\"set\")\\({← ppArg args[args.size - 3]!}, \
+        {← ppArg args[args.size - 2]!}, {← ppArg args[args.size - 1]!}\\)"
+    if fn == ``List.take then
+      return s!"#kw(\"take\")\\({← ppArg args[args.size - 1]!}, \
+        {← ppArg args[args.size - 2]!}\\)"
+    if fn == ``List.drop then
+      return s!"#kw(\"drop\")\\({← ppArg args[args.size - 1]!}, \
+        {← ppArg args[args.size - 2]!}\\)"
+    if fn == ``List.reverse then
+      return s!"#kw(\"reverse\")\\({← ppArg args[args.size - 1]!}\\)"
+    if fn == ``OfNat.ofNat then
+      return ← ppTypst args[1]!
+    if fn.toString == "BorrowCheck.LLBCA.Env.consAnonList" then
+      return s!"#kw(\"consAnonList\")\\({← ppArg args[args.size - 2]!}, \
+        {← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.IsPrefix then
       let expl ← explicitArgs fn args
       return s!"#pprefix(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
