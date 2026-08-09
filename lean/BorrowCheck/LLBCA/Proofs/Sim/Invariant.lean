@@ -308,7 +308,7 @@ def Env.ReorgInvariant (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω'_r : BC.Env) (Ω : Env) : Prop :=
   LftCtxWellFormed Γ ∧
   BC.IsEndableLftGroup Γ Alpha ∧
-  AllEndable Γ Alpha Ω ∧
+  Endable Γ Alpha Ω ∧
   Env.AllValidLifetimes Γ Ω ∧
   (∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes Alpha Ω' Ω'_r) ∧

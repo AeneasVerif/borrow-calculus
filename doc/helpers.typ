@@ -352,8 +352,8 @@
 /// well_formed(x): mutable-borrow promises and currents are recursively compatible
 #let pwellformed(x) = $#box[#raw("well_formed")$(#x)$]$
 
-/// all_endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
-#let pallendable(gamma, a, omega) = $#box[#raw("all_endable")$(#gamma, #a, #omega)$]$
+/// endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
+#let pendable(gamma, a, omega) = $#box[#raw("endable")$(#gamma, #a, #omega)$]$
 
 /// strong_endable(Γ, A, p, τ): polarity-sensitive strong endability
 #let pstrongendable(gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#gamma, #a, #polar, #ty)$]$

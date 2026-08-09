@@ -483,27 +483,27 @@ private def BCValueEndableSource
     (τ : BC.Value) : Prop :=
   (∃ τ',
     BC.Subtype (Γ.killSet Alpha) τ τ' ∧
-    τ'.AllEndable Γ Alpha ∧
+    τ'.Endable Γ Alpha ∧
     τ'.AllLive Γ) ∨
   ∃ track inside,
     BC.Forgettable (Γ.killSet Alpha) track inside τ
 
-private theorem BC.Values.AllEndable.get
+private theorem BC.Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {τs : List BC.Value}
-    (h : BC.Values.AllEndable Γ Alpha τs)
+    (h : BC.Values.Endable Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
-    τs[i].AllEndable Γ Alpha := by
-  simp only [BC.Values.AllEndable] at h
+    τs[i].Endable Γ Alpha := by
+  simp only [BC.Values.Endable] at h
   exact h τs[i] (List.getElem_mem hi)
 
-private theorem Values.AllEndable.get
+private theorem Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
-    (h : Values.AllEndable Γ Alpha hidden vs)
+    (h : Values.Endable Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].AllEndable Γ Alpha hidden := by
-  simp only [Values.AllEndable] at h
+    vs[i].Endable Γ Alpha hidden := by
+  simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Forgettable.tuple_get
@@ -619,14 +619,14 @@ private theorem BCValueEndableSource_childSources
   · have key :
         ∀ {source target : BC.Value},
           BC.Subtype Δ source target →
-          target.AllEndable Γ Alpha →
+          target.Endable Γ Alpha →
           target.AllLive Γ →
           BCValueChildSources Γ Alpha source := by
       intro source target hsub
       apply BC.Subtype.rec (t := hsub)
         (motive_1 := fun ctx source target _ =>
           ctx = Δ →
-          target.AllEndable Γ Alpha →
+          target.Endable Γ Alpha →
           target.AllLive Γ →
           BCValueChildSources Γ Alpha source)
         (motive_2 := fun _ _ _ _ _ => True)
@@ -638,13 +638,13 @@ private theorem BCValueEndableSource_childSources
           | lit =>
               trivial
           | tuple τs =>
-              simp only [BC.Value.AllEndable] at hend
+              simp only [BC.Value.Endable] at hend
               intro i hi
               exact Or.inl ⟨τs[i], .refl rfl,
-                BC.Values.AllEndable.get hend i hi,
+                BC.Values.Endable.get hend i hi,
                 BC.Values.AllLive.get hlive i hi⟩
           | mutBorrow α τ_p τ_c =>
-              simp only [BC.Value.AllEndable] at hend
+              simp only [BC.Value.Endable] at hend
               by_cases hpending :
                   α = none ∨ BC.LftMem α Alpha
               · exact Or.inr (by
@@ -656,13 +656,13 @@ private theorem BCValueEndableSource_childSources
           | shrBorrow =>
               trivial
           | mutLoan α τ =>
-              simp only [BC.Value.AllEndable] at hend
+              simp only [BC.Value.Endable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
           | shrLoan α τ =>
-              simp only [BC.Value.AllEndable] at hend
+              simp only [BC.Value.Endable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
           | box τ =>
-              simp only [BC.Value.AllEndable] at hend
+              simp only [BC.Value.Endable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive⟩
           | bot =>
               trivial
@@ -673,7 +673,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           by_cases hpending :
               β = none ∨ BC.LftMem β Alpha
           · have htargetCurrent :
@@ -696,7 +696,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
       case shrLoan =>
           intro Γ₀ source target α β τ τ'
@@ -704,7 +704,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
       case box =>
           intro Γ₀ source target τ τ'
@@ -712,7 +712,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive⟩
       case tuple =>
           intro Γ₀ source target τs τs'
@@ -721,11 +721,11 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           intro i hi
           have hiTarget : i < τs'.length := by omega
           exact Or.inl ⟨τs'[i], hcomponents i hi,
-            BC.Values.AllEndable.get hend i hiTarget,
+            BC.Values.Endable.get hend i hiTarget,
             BC.Values.AllLive.get hlive i hiTarget⟩
       case bot =>
           intro Γ₀ source target τ τ_b hsource htarget
@@ -771,7 +771,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           exact ih rfl hend hlive.2
       case shrLoanRight =>
           intro Γ₀ source target α τ τ'
@@ -779,7 +779,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
-          simp only [BC.Value.AllEndable] at hend
+          simp only [BC.Value.Endable] at hend
           exact ih rfl hend hlive.2
       case box => intros; trivial
       case tuple => intros; trivial
@@ -858,7 +858,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
   · have key :
         ∀ {source target : BC.Value},
           BC.Subtype Δ source target →
-          target.AllEndable Γ Alpha →
+          target.Endable Γ Alpha →
           target.AllLive Γ →
           source = .mutBorrow α τ_p τ_c →
           BC.Subtype Δ τ_c τ_p := by
@@ -866,7 +866,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
       apply BC.Subtype.rec (t := hsub)
         (motive_1 := fun ctx source target _ =>
           ctx = Δ →
-          target.AllEndable Γ Alpha →
+          target.Endable Γ Alpha →
           target.AllLive Γ →
           source = .mutBorrow α τ_p τ_c →
           BC.Subtype Δ τ_c τ_p)
@@ -876,7 +876,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
           subst Γ₀
           subst source
           subst target
-          simpa [BC.Value.AllEndable, hpending] using hend
+          simpa [BC.Value.Endable, hpending] using hend
       case mutBorrow =>
           intro Γ₀ source target β γ σ_p σ'_p σ_c σ'_c
             hsource htarget hle hpromise hcurrent
@@ -899,7 +899,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
                   hgroup hΓ hlive.1 hγDead
           have htargetCurrent :
               BC.Subtype Δ σ'_c σ'_p := by
-            simpa [BC.Value.AllEndable, hγPending] using hend
+            simpa [BC.Value.Endable, hγPending] using hend
           exact BC.Subtype.trans hcurrent
             (BC.Subtype.trans htargetCurrent hpromise)
       case shrBorrow =>
@@ -968,9 +968,9 @@ private theorem BCValueEndableSource_pending_mutBorrow
           have hσ :
               σ = .mutBorrow α τ_p τ_c :=
             hsource.symm.trans heq
-          have hend' : σ'.AllEndable Γ Alpha := by
+          have hend' : σ'.Endable Γ Alpha := by
             rw [htarget] at hend
-            simpa only [BC.Value.AllEndable] using hend
+            simpa only [BC.Value.Endable] using hend
           have hlive' : σ'.AllLive Γ := by
             rw [htarget] at hlive
             exact hlive.2
@@ -982,9 +982,9 @@ private theorem BCValueEndableSource_pending_mutBorrow
           have hσ :
               σ = .mutBorrow α τ_p τ_c :=
             hsource.symm.trans heq
-          have hend' : σ'.AllEndable Γ Alpha := by
+          have hend' : σ'.Endable Γ Alpha := by
             rw [htarget] at hend
-            simpa only [BC.Value.AllEndable] using hend
+            simpa only [BC.Value.Endable] using hend
           have hlive' : σ'.AllLive Γ := by
             rw [htarget] at hlive
             exact hlive.2
@@ -1034,9 +1034,9 @@ private theorem Env.ReorgInvariant.mutBorrow_current_pending
 private inductive Value.EndableEvidence
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (v : Value) : Prop where
-  | allEndable : ∀ {source : Value},
+  | endable : ∀ {source : Value},
       v = source →
-      source.AllEndable Γ Alpha false →
+      source.Endable Γ Alpha false →
       EndableEvidence Γ Alpha v
   | forgettable : ∀ {source : Value}
       {track : Option Lifetime} {inside : Bool},
@@ -1109,9 +1109,9 @@ private theorem Env.ReorgInvariant.read_endableTarget
         refine ⟨α₀, α, τ_p, current, rfl, ?_⟩
         intro hpending
         cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             subst_vars
-            simpa [Value.AllEndable, hpending] using hend
+            simpa [Value.Endable, hpending] using hend
         | forgettable heq hforget =>
             subst_vars
             have hsource :
@@ -1140,9 +1140,9 @@ private theorem Env.ReorgInvariant.read_endableTarget
             BCValueEndableSource Γ Alpha
               (latestFuture τ_f τs) := by
           cases hevidence with
-          | allEndable heq hend =>
+          | endable heq hend =>
               subst_vars
-              simp only [Value.AllEndable] at hend
+              simp only [Value.Endable] at hend
               exact Or.inl
                 ⟨latestFuture τ_f τs, .refl rfl,
                   hend trivial,
@@ -1175,10 +1175,10 @@ private theorem Env.ReorgInvariant.read_endableTarget
         (Read.derefBox rfl rfl (Read.base rfl rfl))
       refine ih henv' hwf hvalid ?_ hshape
       · cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             subst_vars
-            exact .allEndable rfl (by
-              simpa only [Value.AllEndable] using hend)
+            exact .endable rfl (by
+              simpa only [Value.Endable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1210,17 +1210,17 @@ private theorem Env.ReorgInvariant.read_endableTarget
         hpred hdep hloan
       refine ih henv' hwf.2.2 hvalid.2.2.2 ?_ hshape
       · cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             subst_vars
             by_cases hpending :
                 α = none ∨ BC.LftMem α Alpha
             · have htype :
                   HasType (Γ.killSet Alpha) current τ_p := by
-                simpa [Value.AllEndable, hpending] using hend
+                simpa [Value.Endable, hpending] using hend
               exact Value.EndableEvidence.of_hasType
                 htype hrelated.2 hfuture
-            · exact .allEndable rfl (by
-                simpa [Value.AllEndable, hpending] using hend)
+            · exact .endable rfl (by
+                simpa [Value.Endable, hpending] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1274,10 +1274,10 @@ private theorem Env.ReorgInvariant.read_endableTarget
         (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
       refine ih henv' hwf hvalid.2 ?_ hshape
       · cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             subst_vars
-            exact .allEndable rfl (by
-              simpa only [Value.AllEndable] using hend)
+            exact .endable rfl (by
+              simpa only [Value.Endable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1304,10 +1304,10 @@ private theorem Env.ReorgInvariant.read_endableTarget
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
       refine ih henv' hwf hvalid.2 ?_ hshape
       · cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             subst_vars
-            exact .allEndable rfl (by
-              simpa only [Value.AllEndable] using hend)
+            exact .endable rfl (by
+              simpa only [Value.Endable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1334,16 +1334,16 @@ private theorem Env.ReorgInvariant.read_endableTarget
       rw [hget] at hwfComponent hvalidComponent
       refine ih henv' hwfComponent hvalidComponent ?_ hshape
       · cases hevidence with
-        | allEndable heq hend =>
+        | endable heq hend =>
             have hendTuple :
-                (Value.tuple values).AllEndable
+                (Value.tuple values).Endable
                   Γ Alpha false :=
               heq.symm ▸ hend
-            simp only [Value.AllEndable] at hendTuple
-            exact .allEndable rfl
+            simp only [Value.Endable] at hendTuple
+            exact .endable rfl
               (by
                 have hcomponent :=
-                  Values.AllEndable.get hendTuple index hi
+                  Values.Endable.get hendTuple index hi
                 rwa [hget] at hcomponent)
         | forgettable heq hforget =>
             have hforgetTuple := heq.symm ▸ hforget
@@ -1432,7 +1432,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType
             hinv.2.2.2.2.2.1.readValue hrootRead
           have hrootValid :=
             hinv.2.2.2.1.read hrootRead
-          have hall : AllEndable Γ Alpha Ω :=
+          have hall : Endable Γ Alpha Ω :=
             hinv.2.2.1
           have hanon :
               Env.AnonDroppable (Γ.killSet Alpha) Ω :=
@@ -1448,8 +1448,8 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType
                 | named x =>
                     have hend :=
                       hall (⟨.named x, ty⟩, root) hmem
-                    exact .allEndable rfl
-                      (by simpa [AllEndable] using hend)
+                    exact .endable rfl
+                      (by simpa [Endable] using hend)
                 | anon =>
                     have hforget :=
                       hanon (b := ⟨.anon, ty⟩)

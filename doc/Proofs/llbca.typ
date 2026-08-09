@@ -36,8 +36,8 @@
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
-#let pallendablev(gamma, a, hidden, v) = $#box[#raw("all_endable")] thin (#gamma, #a, #hidden, #v)$
-#let pallendableenv(gamma, a, omega) = $#box[#raw("all_endable")] thin (#gamma, #a, #omega)$
+#let pendablev(gamma, a, hidden, v) = $#box[#raw("endable")] thin (#gamma, #a, #hidden, #v)$
+#let pendableenv(gamma, a, omega) = $#box[#raw("endable")] thin (#gamma, #a, #omega)$
 #let jreorgend(gamma, a, omega, omega2) = $#gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 #let pretgtfixed(gamma, a_s, a, g) = $#kw("retarget_fixed_lft") (#gamma, #a_s, #a, #g)$
 #let pending_has_type(gamma, a, v, tau) = $#kw("EndingHasType") (#gamma, #a, #v, #tau)$
@@ -1688,11 +1688,11 @@ $#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
 the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
 
-*Definition (#llbca $#box[#raw("all_endable")]$):*
+*Definition (#llbca $#box[#raw("endable")]$):*
 The boolean $h$ records whether the current value is hidden. The recursive
 component of a mutable borrow is its current value, not its promise. Write
-$B(tau) = #pallendable($Gamma$, $Alpha$, $tau$)$ and
-$R_h (v) = #pallendablev($Gamma$, $Alpha$, $h$, $v$)$.
+$B(tau) = #pendable($Gamma$, $Alpha$, $tau$)$ and
+$R_h (v) = #pendablev($Gamma$, $Alpha$, $h$, $v$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -1757,7 +1757,7 @@ bindings start hidden:
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  [#pallendableenv($Gamma$, $Alpha$, $Omega$)], [$::=$],
+  [#pendableenv($Gamma$, $Alpha$, $Omega$)], [$::=$],
   [$forall (b, v) in Omega.#kw("bindings"),
     R_(b #kw("is anonymous")) (v)$],
 )
@@ -1820,7 +1820,7 @@ typed binder, while preserving binders and loan identifiers.
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
-      $#pallendable($Gamma$, $Alpha$, $Omega$)$,
+      $#pendable($Gamma$, $Alpha$, $Omega$)$,
       $#jreorgend(
         $#lkill($Gamma$, $Alpha$)$,
         $Alpha$, $Omega$, $Omega_e$)$,

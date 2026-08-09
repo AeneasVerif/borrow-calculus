@@ -9,7 +9,7 @@ structure Env.GiveBackLocalPreserves
     (Ω : Env) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed (Γ.killSet Alpha)
-  allEndable : AllEndable Γ Alpha Ω
+  endable : Endable Γ Alpha Ω
   anonDroppable :
     Env.AnonDroppable (Γ.killSet Alpha) Ω
 
@@ -34,9 +34,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
     (hrestoredWf :
       restored.WellFormed (Γ.killSet Alpha))
     (hrestoredEndable : ∀ hidden,
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
+      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
         Γ Alpha hidden →
-      restored.AllEndable Γ Alpha hidden)
+      restored.Endable Γ Alpha hidden)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan α'_l restored) Ω₂) :
@@ -67,10 +67,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
         (Γ.killSet Alpha) :=
     ⟨hpromiseCompat, .empty⟩
   have hdeadEnd : ∀ hidden,
-      (Value.deadMutBorrow none τ_p τ_c none).AllEndable
+      (Value.deadMutBorrow none τ_p τ_c none).Endable
         Γ Alpha hidden := by
     intro hidden
-    simp [Value.AllEndable]
+    simp [Value.Endable]
   have hborrowBack :
       BC.Subtype (Γ.killSet Alpha)
         (Value.deadMutBorrow none τ_p τ_c none).toBC
@@ -101,12 +101,12 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
         (Γ.killSet Alpha) :=
     hrestoredWf
   have hfakeEnd : ∀ hidden,
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
+      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
         Γ Alpha hidden →
-      (Value.fakeMutLoan α'_l restored).AllEndable
+      (Value.fakeMutLoan α'_l restored).Endable
         Γ Alpha hidden := by
     intro hidden hold
-    simpa only [Value.AllEndable] using
+    simpa only [Value.Endable] using
       hrestoredEndable hidden hold
   have hloanBack :
       BC.Subtype (Γ.killSet Alpha)
@@ -117,12 +117,12 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
     exact .mutLoan rfl rfl hα_l (.refl rfl)
   have hlocal₂ :=
     hwrite_l.endWrite_preserves
-      hlocal₁.bindingsWf hlocal₁.allEndable
+      hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
       hfakeWf hfakeEnd
       hloanBack
   exact ⟨hlocal₁.bindingsWf,
-    hlocal₂.bindingsWf, hlocal₂.allEndable,
+    hlocal₂.bindingsWf, hlocal₂.endable,
     hlocal₂.anonDroppable⟩
 
 theorem Env.ReorgInvariant.preserve_giveBack
@@ -152,9 +152,9 @@ theorem Env.ReorgInvariant.preserve_giveBack
     (hrestoredWf :
       restored.WellFormed (Γ.killSet Alpha))
     (hrestoredEndable : ∀ hidden,
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
+      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
         Γ Alpha hidden →
-      restored.AllEndable Γ Alpha hidden)
+      restored.Endable Γ Alpha hidden)
     (hlinks : SequenceLinks
       (Γ.killSet Alpha) Ω.loanSet current restored)
     (hα_l :
@@ -286,7 +286,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
   have hnosb₂ : Ω₂.NoHardShrBorrow Alpha :=
     Env.giveBack_noHardShrBorrow (Alpha := Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
-  exact ⟨⟨hinv.1, hinv.2.1, hlocal₂.allEndable,
+  exact ⟨⟨hinv.1, hinv.2.1, hlocal₂.endable,
     hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hlocal₂.anonDroppable, hacyc₂⟩,
     hnosb₂⟩

@@ -47,7 +47,7 @@ $
 $
 
 *Definition ($#box[#raw("strong_endable")]$):*
-Unlike $#pallendable($Gamma$, $Alpha$, $tau$)$,
+Unlike $#pendable($Gamma$, $Alpha$, $tau$)$,
 $#pstrongendable($Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
 current position. The initial polarity is positive. Entering the promised
 type of a mutable borrow reverses the polarity; all other recursive positions

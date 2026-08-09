@@ -210,20 +210,20 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
       hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
     hinv.restore_virtualMutLoan hread hα₀ hhard hmlive
   have hendable_r : ∀ hidden,
-      (Value.virtualMutLoan α₀ α v τ_f τs).AllEndable
+      (Value.virtualMutLoan α₀ α v τ_f τs).Endable
         Γ Alpha hidden →
-      (Value.fakeMutLoan none v_r).AllEndable
+      (Value.fakeMutLoan none v_r).Endable
         Γ Alpha hidden := by
     intro hidden hold
     cases hidden with
     | true =>
-        exact Value.AllEndable.hidden
+        exact Value.Endable.hidden
     | false =>
-        have hv : v_r.AllEndable Γ Alpha false :=
-          Value.AllEndable.of_toBC hto_r (by
-            simp only [Value.AllEndable] at hold
+        have hv : v_r.Endable Γ Alpha false :=
+          Value.Endable.of_toBC hto_r (by
+            simp only [Value.Endable] at hold
             exact hold.2 trivial)
-        simpa only [Value.AllEndable] using hv
+        simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   obtain ⟨Ω_r, hto, hend⟩ :=
@@ -366,7 +366,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite
         hlocalTransform (fun hidden hold => by
-          simpa only [Value.AllEndable] using
+          simpa only [Value.Endable] using
             hendable_r hidden hold) hvalid₁ htarget₁
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
@@ -421,16 +421,16 @@ theorem Env.ReorgInvariant.end_mutBorrow
       hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
     hinv.restore_mutBorrow hborrow hfuture hhard hmlive
   have hendable_r : ∀ hidden,
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).AllEndable
+      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
         Γ Alpha hidden →
-      v_r.AllEndable Γ Alpha hidden := by
+      v_r.Endable Γ Alpha hidden := by
     intro hidden hold
     cases hidden with
     | true =>
-        exact Value.AllEndable.hidden
+        exact Value.Endable.hidden
     | false =>
-        simp only [Value.AllEndable] at hold
-        exact Value.AllEndable.of_toBC hto_r (hold trivial)
+        simp only [Value.Endable] at hold
+        exact Value.Endable.of_toBC hto_r (hold trivial)
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   let τ_c := v.toBC

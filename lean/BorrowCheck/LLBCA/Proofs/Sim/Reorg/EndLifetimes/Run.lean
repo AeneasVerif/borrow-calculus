@@ -9,7 +9,7 @@ theorem reorganization_endLifetimes_sim
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    (hall : BC.Endable Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg Γ Ω (Γ.endLifetimes Alpha) Ω' ∧

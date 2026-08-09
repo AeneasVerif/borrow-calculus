@@ -9,7 +9,7 @@ namespace BC
 def reorgEndLifetimes (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   IsEndableLftGroup Γ Alpha ∧
-  AllEndable Γ Alpha Ω ∧
+  Endable Γ Alpha Ω ∧
   Env.EndLifetimes Alpha Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
@@ -21,7 +21,7 @@ namespace LLBCA
 def reorgEndLifetimes (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.IsEndableLftGroup Γ Alpha ∧
-  AllEndable Γ Alpha Ω ∧
+  Endable Γ Alpha Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
     ReorgEnd (Γ.killSet Alpha) Alpha Ω Ωe ∧

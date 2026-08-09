@@ -317,31 +317,31 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
 
 /-- Recursive endability of a BC value. Pending mutable borrows are checked
     directly; other mutable borrows recurse into their current type. -/
-@[typst "pallendable" [true, true, true] false]
-def Value.AllEndable
+@[typst "pendable" [true, true, true] false]
+def Value.Endable
     (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.AllEndable Γ Alpha
+  | .tuple τs => ∀ τ ∈ τs, τ.Endable Γ Alpha
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         Subtype (Γ.killSet Alpha) τ_c τ_p
       else
-        τ_c.AllEndable Γ Alpha
+        τ_c.Endable Γ Alpha
   | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.AllEndable Γ Alpha
-  | .shrLoan _ τ => τ.AllEndable Γ Alpha
-  | .box τ => τ.AllEndable Γ Alpha
+  | .mutLoan _ τ => τ.Endable Γ Alpha
+  | .shrLoan _ τ => τ.Endable Γ Alpha
+  | .box τ => τ.Endable Γ Alpha
   | .bot _ => True
 
-abbrev Values.AllEndable
+abbrev Values.Endable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
     (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.AllEndable Γ Alpha
+  ∀ τ ∈ τs, τ.Endable Γ Alpha
 
 /-- Pointwise recursive endability of a BC environment. -/
-@[typst "pallendable" [true, true, true] false]
-def AllEndable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.AllEndable Γ Alpha
+@[typst "pendable" [true, true, true] false]
+def Endable (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.Endable Γ Alpha
 
 @[typst "jsubenv" [true, true, true]]
 def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
@@ -398,7 +398,7 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       DirectReorg Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       IsEndableLftGroup Γ Alpha →
-      AllEndable Γ Alpha Ω →
+      Endable Γ Alpha Ω →
       Env.EndLifetimes Alpha Ω Ω' →
       Γ' = Γ.endLifetimes Alpha →
       DirectReorg Γ Ω Γ' Ω'

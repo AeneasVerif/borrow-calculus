@@ -215,51 +215,51 @@ def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
 
 /-- Recursive endability for LLBCα values. `hidden` is true inside values
     omitted from the current BC environment. -/
-def Value.AllEndable
+def Value.Endable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) : Value → Prop
   | .lit _ => True
-  | .tuple vs => ∀ v ∈ vs, v.AllEndable Γ Alpha hidden
+  | .tuple vs => ∀ v ∈ vs, v.Endable Γ Alpha hidden
   | .mutLoan _ _ _ τ_f τs =>
       hidden = false →
-      (latestFuture τ_f τs).AllEndable Γ Alpha
+      (latestFuture τ_f τs).Endable Γ Alpha
   | .mutBorrow _ _ α τ_p v_c =>
       if hidden then
         True
       else if α = none ∨ BC.LftMem α Alpha then
         HasType (Γ.killSet Alpha) v_c τ_p
       else
-        v_c.AllEndable Γ Alpha hidden
+        v_c.Endable Γ Alpha hidden
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) =>
-      v.AllEndable Γ Alpha true
+      v.Endable Γ Alpha true
   | .virtualMutLoan _ _ v τ_f τs =>
-      v.AllEndable Γ Alpha true ∧
+      v.Endable Γ Alpha true ∧
       (hidden = false →
-        (latestFuture τ_f τs).AllEndable Γ Alpha)
+        (latestFuture τ_f τs).Endable Γ Alpha)
   | .fakeMutLoan _ v =>
-      v.AllEndable Γ Alpha hidden
+      v.Endable Γ Alpha hidden
   | .shrLoan _ _ v =>
-      v.AllEndable Γ Alpha hidden
+      v.Endable Γ Alpha hidden
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) =>
-      v.AllEndable Γ Alpha true
-  | .box v => v.AllEndable Γ Alpha hidden
+      v.Endable Γ Alpha true
+  | .box v => v.Endable Γ Alpha hidden
   | .bot none _ => True
-  | .bot (some v) _ => v.AllEndable Γ Alpha true
+  | .bot (some v) _ => v.Endable Γ Alpha true
 
-abbrev Values.AllEndable
+abbrev Values.Endable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.AllEndable Γ Alpha hidden
+  ∀ v ∈ vs, v.Endable Γ Alpha hidden
 
 /-- Recursive endability of an LLBCα environment. Named bindings are visible
     to BC; anonymous bindings are hidden. -/
-def AllEndable
+def Endable
     (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings,
-    p.2.AllEndable Γ Alpha
+    p.2.Endable Γ Alpha
       (match p.1.binder with
        | .anon => true
        | .named _ => false)
@@ -364,7 +364,7 @@ inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop
       DirectReorg Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.IsEndableLftGroup Γ Alpha →
-      AllEndable Γ Alpha Ω →
+      Endable Γ Alpha Ω →
       Γ' = Γ.endLifetimes Alpha →
       ReorgEnd (Γ.killSet Alpha) Alpha Ω Ωe →
       Ωe.noLifetimeFor Alpha →

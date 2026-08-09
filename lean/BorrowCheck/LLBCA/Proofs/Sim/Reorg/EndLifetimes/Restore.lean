@@ -1,6 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Lift
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AllEndable
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
 
 namespace BorrowCheck.LLBCA

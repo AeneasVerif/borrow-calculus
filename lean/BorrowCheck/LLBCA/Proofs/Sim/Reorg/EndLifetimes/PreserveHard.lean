@@ -14,8 +14,8 @@ theorem Env.ReorgInvariant.preserve_end_write
       Value.EndTransform (Γ.killSet Alpha)
         Ω.loanSet old new)
     (hnewEndable : ∀ hidden,
-      old.AllEndable Γ Alpha hidden →
-      new.AllEndable Γ Alpha hidden)
+      old.Endable Γ Alpha hidden →
+      new.Endable Γ Alpha hidden)
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hend' : BC.Env.EndLifetimes Alpha Ω'.toBC Ω'_r) :
     Env.ReorgInvariant Γ Alpha Ω'_r Ω' ∧
@@ -66,7 +66,7 @@ theorem Env.ReorgInvariant.preserve_end_write
   have hnosb' : Ω'.NoHardShrBorrow Alpha :=
     Env.RootEndTransform.noHardShrBorrow
       (Alpha := Alpha) hroot hnosb
-  exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.allEndable,
+  exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.endable,
     hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable, hacyc'⟩,
     hnosb'⟩

@@ -134,12 +134,12 @@ $#jend($Alpha$, $Omega$, $Omega'$)$ holds when the bindings have the same
 names and the judgement relates each input type to the corresponding output
 type.
 
-*Definition ($#box[#raw("all_endable")]$):*
+*Definition ($#box[#raw("endable")]$):*
 The recursive predicate follows the current type of mutable borrows that are
 not being ended. When a mutable borrow is being ended, it only checks that its
 current type is a subtype of its promised type; it does not recurse into the
 current type. Write
-$B(tau) = #pallendable($Gamma$, $Alpha$, $tau$)$.
+$B(tau) = #pendable($Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -179,7 +179,7 @@ $B(tau) = #pallendable($Gamma$, $Alpha$, $tau$)$.
 
 We lift endability pointwise to environments:
 $
-#pallendable($Gamma$, $Alpha$, $Omega$) ::=
+#pendable($Gamma$, $Alpha$, $Omega$) ::=
 forall (x, tau) in Omega, thin B(tau).
 $
 
@@ -220,7 +220,7 @@ to every type in the environment while preserving binding names.
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
-      $#pallendable($Gamma$, $Alpha$, $Omega$)$,
+      $#pendable($Gamma$, $Alpha$, $Omega$)$,
       $#jend($Alpha$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,

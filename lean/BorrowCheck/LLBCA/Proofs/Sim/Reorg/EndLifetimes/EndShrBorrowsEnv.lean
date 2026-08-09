@@ -29,24 +29,24 @@ private theorem Values.AllValidLifetimes.of_get
           rw [List.getElem_cons_succ] at hsucc
           exact hsucc)
 
-private theorem Values.AllEndable.of_get
+private theorem Values.Endable.of_get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].AllEndable Γ Alpha hidden) :
-    Values.AllEndable Γ Alpha hidden vs := by
-  simp only [Values.AllEndable]
+      vs[i].Endable Γ Alpha hidden) :
+    Values.Endable Γ Alpha hidden vs := by
+  simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
   exact h i hi
 
-private theorem Values.AllEndable.get
+private theorem Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
-    (h : Values.AllEndable Γ Alpha hidden vs)
+    (h : Values.Endable Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].AllEndable Γ Alpha hidden := by
-  simp only [Values.AllEndable] at h
+    vs[i].Endable Γ Alpha hidden := by
+  simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 theorem Value.endHardShrBorrows_mutLoan_inv
@@ -271,15 +271,15 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
               simp at hsize ⊢
               omega) hvalid rfl
 
-theorem Value.AllEndable.endHardShrBorrows
+theorem Value.Endable.endHardShrBorrows
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v : Value}
     (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hwf : v.WellFormed (Γ.killSet Alpha))
-    (hend : v.AllEndable Γ Alpha hidden) :
-    (v.endHardShrBorrows Alpha).AllEndable Γ Alpha hidden := by
+    (hend : v.Endable Γ Alpha hidden) :
+    (v.endHardShrBorrows Alpha).Endable Γ Alpha hidden := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v hidden with
   | h n ih =>
@@ -291,14 +291,14 @@ theorem Value.AllEndable.endHardShrBorrows
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         by_cases hmem : α₀ ∈ Alpha
         · simp [Value.endHardShrBorrows,
-            Value.AllEndable, hmem]
+            Value.Endable, hmem]
         · simp [Value.endHardShrBorrows,
-            Value.AllEndable, hmem]
+            Value.Endable, hmem]
     | tuple vs =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
-        simp only [Value.AllEndable] at hend ⊢
-        exact Values.AllEndable.of_get (fun i hi => by
+        simp only [Value.Endable] at hend ⊢
+        exact Values.Endable.of_get (fun i hi => by
           have hiSource : i < vs.length := by simpa using hi
           simpa only [List.getElem_map] using
             ih (sizeOf vs[i]) (by
@@ -306,21 +306,21 @@ theorem Value.AllEndable.endHardShrBorrows
               omega)
               (Values.WellFormed.get hwf i hiSource)
               (by
-                exact Values.AllEndable.get hend i hiSource)
+                exact Values.Endable.get hend i hiSource)
               rfl)
     | mutBorrow ℓ α₀ α τ_p current =>
         change (Value.mutBorrow ℓ α₀ α τ_p
-          (current.endHardShrBorrows Alpha)).AllEndable
+          (current.endHardShrBorrows Alpha)).Endable
             Γ Alpha hidden
         cases hidden with
         | true =>
-            exact Value.AllEndable.hidden
+            exact Value.Endable.hidden
         | false =>
             by_cases hpending :
                 α = none ∨ BC.LftMem α Alpha
             · have hsourceTyped :
                   HasType (Γ.killSet Alpha) current τ_p := by
-                simpa [Value.AllEndable, hpending] using hend
+                simpa [Value.Endable, hpending] using hend
               obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
               have hresult :=
                 Value.endHardShrBorrows_result
@@ -334,71 +334,71 @@ theorem Value.AllEndable.endHardShrBorrows
                     (current.endHardShrBorrows Alpha) τ_p :=
                 ⟨_, ToBC.total _,
                   BC.Subtype.trans hback hcurrent⟩
-              simpa [Value.AllEndable, hpending] using htyped
+              simpa [Value.Endable, hpending] using htyped
             · have hcurrentEndable :
-                  current.AllEndable Γ Alpha false := by
-                simpa [Value.AllEndable, hpending] using hend
+                  current.Endable Γ Alpha false := by
+                simpa [Value.Endable, hpending] using hend
               have hinner := ih (sizeOf current) (by
                   simp at hsize ⊢
                   omega) hwf.2.2 hcurrentEndable rfl
-              simpa [Value.AllEndable, hpending] using hinner
+              simpa [Value.Endable, hpending] using hinner
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none =>
-            simp [Value.endHardShrBorrows, Value.AllEndable]
+            simp [Value.endHardShrBorrows, Value.Endable]
         | some inner =>
-            simp only [Value.AllEndable] at hend
+            simp only [Value.Endable] at hend
             have hinnerWf : inner.WellFormed (Γ.killSet Alpha) :=
               hwf.2.2.2.2
             have hinnerEnd :
-                inner.AllEndable Γ Alpha true := hend
+                inner.Endable Γ Alpha true := hend
             simpa only [Value.endHardShrBorrows,
-              Value.AllEndable] using
+              Value.Endable] using
               ih (v := inner) (hidden := true)
                 (sizeOf inner) (by
               simp at hsize ⊢
               omega) hinnerWf hinnerEnd rfl
     | virtualMutLoan α₀ α inner τ_f τs =>
-        simp only [Value.AllEndable] at hend
+        simp only [Value.Endable] at hend
         have hinnerEnd :
-            inner.AllEndable Γ Alpha true := hend.1
-        simp only [Value.endHardShrBorrows, Value.AllEndable]
+            inner.Endable Γ Alpha true := hend.1
+        simp only [Value.endHardShrBorrows, Value.Endable]
         exact ⟨ih (v := inner) (hidden := true)
               (sizeOf inner) (by
               simp at hsize ⊢
               omega) hwf.1 hinnerEnd rfl,
             hend.2⟩
     | fakeMutLoan α inner =>
-        simp only [Value.AllEndable] at hend
+        simp only [Value.Endable] at hend
         simpa only [Value.endHardShrBorrows,
-          Value.AllEndable] using
+          Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
             omega) hwf hend rfl
     | shrLoan ℓ α inner =>
-        simp only [Value.AllEndable] at hend
+        simp only [Value.Endable] at hend
         simpa only [Value.endHardShrBorrows,
-          Value.AllEndable] using
+          Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
             omega) hwf hend rfl
     | box inner =>
-        simp only [Value.AllEndable] at hend
+        simp only [Value.Endable] at hend
         simpa only [Value.endHardShrBorrows,
-          Value.AllEndable] using
+          Value.Endable] using
           ih (v := inner) (sizeOf inner) (by
             simp at hsize ⊢
             omega) hwf hend rfl
     | deadShrBorrow α τ inner =>
         cases inner with
         | none =>
-            simp [Value.endHardShrBorrows, Value.AllEndable]
+            simp [Value.endHardShrBorrows, Value.Endable]
         | some inner =>
-            simp only [Value.AllEndable] at hend
+            simp only [Value.Endable] at hend
             have hinnerEnd :
-                inner.AllEndable Γ Alpha true := hend
+                inner.Endable Γ Alpha true := hend
             simpa only [Value.endHardShrBorrows,
-              Value.AllEndable] using
+              Value.Endable] using
               ih (v := inner) (hidden := true)
                 (sizeOf inner) (by
               simp at hsize ⊢
@@ -406,13 +406,13 @@ theorem Value.AllEndable.endHardShrBorrows
     | bot inner τ =>
         cases inner with
         | none =>
-            simp [Value.endHardShrBorrows, Value.AllEndable]
+            simp [Value.endHardShrBorrows, Value.Endable]
         | some inner =>
-            simp only [Value.AllEndable] at hend
+            simp only [Value.Endable] at hend
             have hinnerEnd :
-                inner.AllEndable Γ Alpha true := hend
+                inner.Endable Γ Alpha true := hend
             simpa only [Value.endHardShrBorrows,
-              Value.AllEndable] using
+              Value.Endable] using
               ih (v := inner) (hidden := true)
                 (sizeOf inner) (by
               simp at hsize ⊢
@@ -488,7 +488,7 @@ theorem Env.ReorgInvariant.endHardShrTarget
     rw [hv]
     exact (hinv.2.2.2.1 source hsource).endHardShrBorrows
   have hendable :
-      AllEndable Γ Alpha
+      Endable Γ Alpha
         (Ω.endHardShrBorrows Alpha) := by
     intro p hp
     obtain ⟨source, hsource, hb, hv⟩ :=

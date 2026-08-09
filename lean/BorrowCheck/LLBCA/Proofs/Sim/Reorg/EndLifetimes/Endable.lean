@@ -2,133 +2,133 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 
 namespace BorrowCheck.LLBCA
 
-private theorem Values.AllEndable.get
+private theorem Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
-    {vs : List Value} (h : Values.AllEndable Γ Alpha hidden vs)
+    {vs : List Value} (h : Values.Endable Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].AllEndable Γ Alpha hidden := by
-  simp only [Values.AllEndable] at h
+    vs[i].Endable Γ Alpha hidden := by
+  simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
-private theorem Values.AllEndable.of_get
+private theorem Values.Endable.of_get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].AllEndable Γ Alpha hidden) :
-    Values.AllEndable Γ Alpha hidden vs := by
-  simp only [Values.AllEndable]
+      vs[i].Endable Γ Alpha hidden) :
+    Values.Endable Γ Alpha hidden vs := by
+  simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
   exact h i hi
 
-private theorem BC.Values.AllEndable.get
+private theorem BC.Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {τs : List BC.Value} (h : BC.Values.AllEndable Γ Alpha τs)
+    {τs : List BC.Value} (h : BC.Values.Endable Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
-    τs[i].AllEndable Γ Alpha := by
-  simp only [BC.Values.AllEndable] at h
+    τs[i].Endable Γ Alpha := by
+  simp only [BC.Values.Endable] at h
   exact h τs[i] (List.getElem_mem hi)
 
-theorem Value.AllEndable.hidden
+theorem Value.Endable.hidden
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    ∀ {v : Value}, v.AllEndable Γ Alpha true := by
+    ∀ {v : Value}, v.Endable Γ Alpha true := by
   intro v
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
   | h n ih =>
       cases v with
       | lit =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | tuple vs =>
-          simp only [Value.AllEndable]
-          exact Values.AllEndable.of_get (fun i hi =>
+          simp only [Value.Endable]
+          exact Values.Endable.of_get (fun i hi =>
             ih (sizeOf vs[i]) (by
               have hlt := Value.getElem_size_lt vs i hi
               omega) rfl)
       | mutLoan =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | mutBorrow =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | deadMutBorrow α τ_p τ_c inner =>
           cases inner with
           | none =>
-              simp [Value.AllEndable]
+              simp [Value.Endable]
           | some value =>
-              simp only [Value.AllEndable]
+              simp only [Value.Endable]
               exact ih (sizeOf value) (by
                 simp at hsize ⊢
                 omega) (v := value) rfl
       | virtualMutLoan α₀ α value τ_f τs =>
-          simp only [Value.AllEndable]
+          simp only [Value.Endable]
           exact ⟨ih (sizeOf value) (by
                 simp at hsize ⊢
                 omega) rfl,
             by simp⟩
       | fakeMutLoan α value =>
-          simp only [Value.AllEndable]
+          simp only [Value.Endable]
           exact ih (sizeOf value) (by
             simp at hsize ⊢
             omega) (v := value) rfl
       | shrLoan ℓ α value =>
-          simp only [Value.AllEndable]
+          simp only [Value.Endable]
           exact ih (sizeOf value) (by
             simp at hsize ⊢
             omega) (v := value) rfl
       | shrBorrow =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | deadShrBorrow α τ inner =>
           cases inner with
           | none =>
-              simp [Value.AllEndable]
+              simp [Value.Endable]
           | some value =>
-              simp only [Value.AllEndable]
+              simp only [Value.Endable]
               exact ih (sizeOf value) (by
                 simp at hsize ⊢
                 omega) (v := value) rfl
       | box value =>
-          simp only [Value.AllEndable]
+          simp only [Value.Endable]
           exact ih (sizeOf value) (by
             simp at hsize ⊢
             omega) (v := value) rfl
       | bot inner τ =>
           cases inner with
           | none =>
-              simp [Value.AllEndable]
+              simp [Value.Endable]
           | some value =>
-              simp only [Value.AllEndable]
+              simp only [Value.Endable]
               exact ih (sizeOf value) (by
                 simp at hsize ⊢
                 omega) (v := value) rfl
 
-theorem Value.AllEndable.of_toBC
+theorem Value.Endable.of_toBC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ)
-    (hend : τ.AllEndable Γ Alpha) :
-    v.AllEndable Γ Alpha false := by
+    (hend : τ.Endable Γ Alpha) :
+    v.Endable Γ Alpha false := by
   induction hto with
   | lit hv hτ =>
       subst_vars
-      simp [Value.AllEndable]
+      simp [Value.Endable]
   | tuple hv hτ hlen htos ih =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
-      exact Values.AllEndable.of_get (fun i hi =>
-        ih i hi (BC.Values.AllEndable.get hend i (by grind)))
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
+      exact Values.Endable.of_get (fun i hi =>
+        ih i hi (BC.Values.Endable.get hend i (by grind)))
   | mutLoan hv hτ =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
       exact fun _ => hend
   | mutBorrow hv htoInner hτ ih =>
       subst_vars
       rename_i α τ_p v_c τ_c
       by_cases hpending : α = none ∨ BC.LftMem α Alpha
-      · simp [BC.Value.AllEndable, Value.AllEndable,
+      · simp [BC.Value.Endable, Value.Endable,
           hpending] at hend ⊢
         exact ⟨τ_c, htoInner, hend⟩
-      · simp [BC.Value.AllEndable, Value.AllEndable,
+      · simp [BC.Value.Endable, Value.Endable,
           hpending] at hend ⊢
         exact ih hend
   | deadMutBorrow hv hτ =>
@@ -136,65 +136,65 @@ theorem Value.AllEndable.of_toBC
       rename_i inner
       cases inner with
       | none =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | some v =>
-          simp only [Value.AllEndable]
-          exact Value.AllEndable.hidden
+          simp only [Value.Endable]
+          exact Value.Endable.hidden
   | virtualMutLoan hv hτ =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
-      exact ⟨Value.AllEndable.hidden, fun _ => hend⟩
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
+      exact ⟨Value.Endable.hidden, fun _ => hend⟩
   | fakeMutLoan hv htoInner hτ ih =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
       exact ih hend
   | shrLoan hv htoInner hτ ih =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
       exact ih hend
   | shrBorrow hv hτ =>
       subst_vars
-      simp [Value.AllEndable]
+      simp [Value.Endable]
   | deadShrBorrow hv hτ =>
       subst_vars
       rename_i inner
       cases inner with
       | none =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | some v =>
-          simp only [Value.AllEndable]
-          exact Value.AllEndable.hidden
+          simp only [Value.Endable]
+          exact Value.Endable.hidden
   | box hv htoInner hτ ih =>
       subst_vars
-      simp only [Value.AllEndable]
-      simp only [BC.Value.AllEndable] at hend
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
       exact ih hend
   | bot hv hτ =>
       subst_vars
       rename_i inner τ_inner
       cases inner with
       | none =>
-          simp [Value.AllEndable]
+          simp [Value.Endable]
       | some v =>
-          simp only [Value.AllEndable]
-          exact Value.AllEndable.hidden
+          simp only [Value.Endable]
+          exact Value.Endable.hidden
 
-theorem Value.AllEndable.read
+theorem Value.Endable.read
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v r : Value} {P : BC.PathElems}
-    (hend : v.AllEndable Γ Alpha hidden)
+    (hend : v.Endable Γ Alpha hidden)
     (hread : Read v P r) :
-    ∃ hidden', r.AllEndable Γ Alpha hidden' := by
+    ∃ hidden', r.Endable Γ Alpha hidden' := by
   induction hread generalizing hidden with
   | base hP hr =>
       subst_vars
       exact ⟨hidden, hend⟩
   | derefBox hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | @derefMutBorrow source target ℓ α₀ α τ_p current
       projs Pi hv hP hinner ih =>
@@ -202,51 +202,51 @@ theorem Value.AllEndable.read
       subst projs
       cases hidden with
       | true =>
-          exact ⟨true, Value.AllEndable.hidden⟩
+          exact ⟨true, Value.Endable.hidden⟩
       | false =>
           by_cases hpending : α = none ∨ BC.LftMem α Alpha
-          · exact ⟨true, Value.AllEndable.hidden⟩
-          · simp [Value.AllEndable, hpending] at hend
+          · exact ⟨true, Value.Endable.hidden⟩
+          · simp [Value.Endable, hpending] at hend
             exact ih hend
   | deadMutBorrow hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | deadShrBorrow hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | virtualMutLoan hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend.1
   | fakeMutLoan hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | bot hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | shrLoan hv hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       exact ih hend
   | fieldTuple hv hlookup hP hinner ih =>
       subst_vars
-      simp only [Value.AllEndable] at hend
+      simp only [Value.Endable] at hend
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       apply ih
       rw [← hget]
-      exact Values.AllEndable.get hend _ hi
+      exact Values.Endable.get hend _ hi
 
-theorem AllEndable.read
+theorem Endable.read
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
-    (hend : AllEndable Γ Alpha Ω)
+    (hend : Endable Γ Alpha Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.AllEndable Γ Alpha hidden := by
+    ∃ hidden, v.Endable Γ Alpha hidden := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hroot⟩ :=
@@ -256,20 +256,20 @@ theorem AllEndable.read
         hend p (List.mem_of_getElem? hp)
       exact hrootEndable.read hinner
 
-theorem Env.ReorgInvariant.read_allEndable
+theorem Env.ReorgInvariant.read_endable
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.AllEndable Γ Alpha hidden :=
+    ∃ hidden, v.Endable Γ Alpha hidden :=
   hinv.2.2.1.read hread
 
-theorem Value.AllEndable.hide
+theorem Value.Endable.hide
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
-    (_ : v.AllEndable Γ Alpha false) :
-    v.AllEndable Γ Alpha true :=
-  Value.AllEndable.hidden
+    (_ : v.Endable Γ Alpha false) :
+    v.Endable Γ Alpha true :=
+  Value.Endable.hidden
 
 end BorrowCheck.LLBCA

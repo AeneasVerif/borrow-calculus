@@ -1,4 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AllEndable
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
 import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 
 namespace BorrowCheck.LLBCA
@@ -27,10 +27,10 @@ private theorem bindingsToBC_mem_named
                 simp only [List.mem_cons]
                 exact Or.inr (ih hmem)
 
-theorem Env.SimInvariant.allEndable_of_toBC
+theorem Env.SimInvariant.endable_of_toBC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hall : BC.AllEndable Γ Alpha Ω.toBC) :
-    AllEndable Γ Alpha Ω := by
+    (hall : BC.Endable Γ Alpha Ω.toBC) :
+    Endable Γ Alpha Ω := by
   intro p hp
   cases p with
   | mk b v =>
@@ -39,13 +39,13 @@ theorem Env.SimInvariant.allEndable_of_toBC
           cases binder with
           | named x =>
               have hvalueEnd :
-                  v.toBC.AllEndable Γ Alpha :=
+                  v.toBC.Endable Γ Alpha :=
                 hall (x, v.toBC)
                   (bindingsToBC_mem_named hp)
-              exact Value.AllEndable.of_toBC
+              exact Value.Endable.of_toBC
                 (ToBC.total v) hvalueEnd
           | anon =>
-              exact Value.AllEndable.hidden
+              exact Value.Endable.hidden
 
 private theorem Env.WellFormed.mono
     {Γ Δ : BC.LftCtx} {Ω : Env}
@@ -83,13 +83,13 @@ theorem Env.SimInvariant.toReorgInvariant
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.AllEndable Γ Alpha Ω.toBC)
+    (hall : BC.Endable Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
     Env.ReorgInvariant Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive Γ Ω := by
     simpa [Env.consAnonList] using hinv.1.1
   exact ⟨hwf.lftWf, hgroup,
-    Env.SimInvariant.allEndable_of_toBC hall,
+    Env.SimInvariant.endable_of_toBC hall,
     hwf.allLive,
     ⟨Ω.toBC, rfl, hend⟩,
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
