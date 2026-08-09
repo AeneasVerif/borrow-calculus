@@ -378,7 +378,7 @@
 
 #let vtype(v) = $#kw("type")\(#v\)$
 
-#let tpair(a, b) = $\(#a, #b\)$
+#let ttuple(ts) = $\(#ts\)$
 
 #let avlit(lv) = $#lv$
 
@@ -462,9 +462,7 @@
 
 #let pderef = $*$
 
-#let pfst = $.1$
-
-#let psnd = $.2$
+#let pfield(i) = $.#i$
 
 #let omove(p) = $#kw("move") thin #p$
 
@@ -472,7 +470,7 @@
 
 #let olit(v) = $#v$
 
-#let opair(a, b) = $\(#a, #b\)$
+#let otuple(ops) = $\(#ops\)$
 
 #let rop(o) = $#o$
 

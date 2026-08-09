@@ -5,6 +5,50 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
 
 namespace BorrowCheck.LLBCA
 
+private theorem listChain_getD {α : Type} [Inhabited α]
+    {R : α → α → Prop} {xs : List α} {n : Nat}
+    {source target : α}
+    (hlen : xs.length = n + 1)
+    (hfirst : xs[0] = source)
+    (hlast : xs[n] = target)
+    (hsteps : ∀ i (hi : i < n), R xs[i] xs[i + 1]) :
+    xs[0]? = some source ∧ xs[n]? = some target ∧
+      ∀ i, i < n →
+        R (xs[i]?.getD default) (xs[i + 1]?.getD default) := by
+  have hzero : 0 < xs.length := by omega
+  have hn : n < xs.length := by omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [List.getElem?_eq_getElem hzero, hfirst]
+  · rw [List.getElem?_eq_getElem hn, hlast]
+  · intro i hi
+    rw [List.getElem?_eq_getElem (by omega),
+      List.getElem?_eq_getElem (by omega)]
+    exact hsteps i hi
+
+private theorem Values.MutLoansLive.of_get {Γ : BC.LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].MutLoansLive Γ) :
+    Values.MutLoansLive Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem Values.noLifetimeFor_get
+    {Alpha : Finset Lifetime} {vs : List Value}
+    (h : Values.noLifetimeFor Alpha vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].noLifetimeFor Alpha := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
 private theorem subtypedValSequence.links
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
@@ -13,24 +57,26 @@ private theorem subtypedValSequence.links
     SequenceLinks Γ Λ source target := by
   obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
     subtypedValSequence.exists_chain hseq
+  obtain ⟨hfirst', hlast', hsubs'⟩ :=
+    listChain_getD hlen hfirst hlast hsubs
   exact {
     mutLoanTargets := Value.MutLoanTargets.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutLoanTargets)
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanTargets)
     mutLoanOrigins := Value.MutLoanOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutLoanOrigins)
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanOrigins)
     mutBorrowTargets := Value.MutBorrowTargets.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowTargets)
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowTargets)
     mutBorrowOrigins := Value.MutBorrowOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).mutBorrowOrigins)
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowOrigins)
     sharedLoanTargets := Value.SharedLoanTargets.chain
-      hfirst hlast
-        (fun i hi => (hsubs i hi).sharedLoanTargets hΓ)
+      hfirst' hlast'
+        (fun i hi => (hsubs' i hi).sharedLoanTargets hΓ)
     sharedLoanOriginsOrFresh :=
       Value.SharedLoanOriginsOrFresh.chain
-        hfirst hlast
-          (fun i hi => (hsubs i hi).sharedLoanOriginsOrFresh)
+        hfirst' hlast'
+          (fun i hi => (hsubs' i hi).sharedLoanOriginsOrFresh)
     sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
-      hfirst hlast (fun i hi => (hsubs i hi).sharedBorrowOrigins)
+      hfirst' hlast' (fun i hi => (hsubs' i hi).sharedBorrowOrigins)
   }
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -45,13 +91,15 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
     cases v with
     | lit =>
         trivial
-    | pair v₀ v₁ =>
-        exact ⟨ih v₀.depth (by
+    | tuple vs =>
+        exact Values.MutLoansLive.of_get (fun i hi =>
+          ih vs[i].depth (by
+            have hlt := Value.getElem_size_lt vs i hi
+            simp at hlt
             simp [Value.depth] at hdepth ⊢
-            omega) hall.1 hnone.1 rfl,
-          ih v₁.depth (by
-            simp [Value.depth] at hdepth ⊢
-            omega) hall.2 hnone.2 rfl⟩
+            omega)
+            (Values.AllValidLifetimes.get hall i hi)
+            (Values.noLifetimeFor_get hnone i hi) rfl)
     | mutLoan ℓ α₀ α τ_f τs =>
         exact ⟨hall.2.1, hnone.2⟩
     | mutBorrow ℓ α₀ α τ_p w =>
@@ -118,13 +166,15 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
     cases v with
     | lit =>
         trivial
-    | pair v₀ v₁ =>
-        exact ⟨ih v₀.depth (by
+    | tuple vs =>
+        exact Values.MutLoansLive.of_get (fun i hi =>
+          ih vs[i].depth (by
+            have hlt := Value.getElem_size_lt vs i hi
+            simp at hlt
             simp [Value.depth] at hdepth ⊢
-            omega) hall.1 hhard.1 rfl,
-          ih v₁.depth (by
-            simp [Value.depth] at hdepth ⊢
-            omega) hall.2 hhard.2 rfl⟩
+            omega)
+            (Values.AllValidLifetimes.get hall i hi)
+            (Values.NoHardPending.get hhard i hi) rfl)
     | mutLoan ℓ α₀ α τ_f τs =>
         exact ⟨hall.2.1, hhard.2⟩
     | mutBorrow ℓ α₀ α τ_p w =>

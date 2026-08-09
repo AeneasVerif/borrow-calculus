@@ -66,19 +66,14 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       ps' = PathElem.loan :: Pi →
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
-  /-- PlaceProj-Field-Tuple (first component) -/
-  | fieldFst : ∀ {v τ' τ₁ τ₂ : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .pair τ₁ τ₂ →
-      ps = Proj.fst :: P →
-      ps' = PathElem.fst :: Pi →
-      Access Γ τ₁ P k τ' Pi →
-      Access Γ v ps k τ' ps'
-  /-- PlaceProj-Field-Tuple (second component) -/
-  | fieldSnd : ∀ {v τ' τ₁ τ₂ : Value} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
-      v = .pair τ₁ τ₂ →
-      ps = Proj.snd :: P →
-      ps' = PathElem.snd :: Pi →
-      Access Γ τ₂ P k τ' Pi →
+  /-- PlaceProj-Field-Tuple -/
+  | fieldTuple : ∀ {v τ τ' : Value} {τs : List Value} {i : Nat}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .tuple τs →
+      τs[i]? = some τ →
+      ps = Proj.field i :: P →
+      ps' = PathElem.field i :: Pi →
+      Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (τ, π)`. -/
@@ -114,46 +109,67 @@ def Value.isBot : Value → Bool
   | .bot _ => true
   | _ => false
 
-/-- Is this value copyable? -/
-@[simp, typst "vcopyable"]
-def Value.isCopyable : Value → Bool
-  | .lit _ => true
-  | .shrBorrow (some _) _ => true
-  | .shrBorrow none _ => false
-  | .shrLoan _ v => v.isCopyable
-  | .pair v₁ v₂ => v₁.isCopyable && v₂.isCopyable
-  | _ => false
+mutual
+  /-- Is this value copyable? -/
+  @[simp, typst "vcopyable"]
+  def Value.isCopyable : Value → Bool
+    | .lit _ => true
+    | .shrBorrow (some _) _ => true
+    | .shrBorrow none _ => false
+    | .shrLoan _ v => v.isCopyable
+    | .tuple vs => valuesCopyable vs
+    | _ => false
 
-/-- Is this value moveable? -/
-@[simp, typst "vmoveable"]
-def Value.isMoveable : Value → Bool
-  | .lit _ => true
-  | .pair v₁ v₂ => v₁.isMoveable && v₂.isMoveable
-  | .mutBorrow .. => true
-  | .shrBorrow .. => true
-  | .box _ => true
-  | .mutLoan .. => false
-  | .shrLoan .. => false
-  | .bot _ => true
+  def valuesCopyable : List Value → Bool
+    | [] => true
+    | v :: vs => v.isCopyable && valuesCopyable vs
+end
 
-/-- Is this value assignable? -/
-@[simp, typst "vassignable"]
-def Value.isAssignable : Value → Bool
-  | .lit _ => true
-  | .pair v₁ v₂ => v₁.isAssignable && v₂.isAssignable
-  | .mutBorrow _ _ _ => true
-  | .shrBorrow _ _ => true
-  | .box v => v.isAssignable
-  | .mutLoan .. => false
-  | .shrLoan .. => false
-  | .bot _ => true
+mutual
+  /-- Is this value moveable? -/
+  @[simp, typst "vmoveable"]
+  def Value.isMoveable : Value → Bool
+    | .lit _ => true
+    | .tuple vs => valuesMoveable vs
+    | .mutBorrow .. => true
+    | .shrBorrow .. => true
+    | .box _ => true
+    | .mutLoan .. => false
+    | .shrLoan .. => false
+    | .bot _ => true
+
+  def valuesMoveable : List Value → Bool
+    | [] => true
+    | v :: vs => v.isMoveable && valuesMoveable vs
+end
+
+mutual
+  /-- Is this value assignable? -/
+  @[simp, typst "vassignable"]
+  def Value.isAssignable : Value → Bool
+    | .lit _ => true
+    | .tuple vs => valuesAssignable vs
+    | .mutBorrow _ _ _ => true
+    | .shrBorrow _ _ => true
+    | .box v => v.isAssignable
+    | .mutLoan .. => false
+    | .shrLoan .. => false
+    | .bot _ => true
+
+  def valuesAssignable : List Value → Bool
+    | [] => true
+    | v :: vs => v.isAssignable && valuesAssignable vs
+end
 
 @[rules "Copyable types", "Copyable", typst "jcopyable" [true]]
 inductive Copyable : Value → Prop where
   | lit : ∀ {v : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → Copyable v
   | shrBorrow : ∀ {v : Value} {α : Lifetime} {τ : Value},
       v = .shrBorrow (some α) τ → Copyable v
-  | pair : ∀ {v τ₁ τ₂ : Value}, v = .pair τ₁ τ₂ → Copyable τ₁ → Copyable τ₂ → Copyable v
+  | tuple : ∀ {v : Value} {τs : List Value},
+      v = .tuple τs →
+      (∀ i (hi : i < τs.length), Copyable τs[i]) →
+      Copyable v
   | shrLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable τ → Copyable v
 
@@ -164,8 +180,13 @@ inductive Copy : Value → Value → Prop where
       v = .shrBorrow (some α) τ →
       v' = .shrBorrow (some α) τ →
       Copy v v'
-  | pair : ∀ {v v' τ₁ τ₂ τ'₁ τ'₂ : Value},
-      v = .pair τ₁ τ₂ → v' = .pair τ'₁ τ'₂ → Copy τ₁ τ'₁ → Copy τ₂ τ'₂ → Copy v v'
+  | tuple : ∀ {v v' : Value} {τs τs' : List Value},
+      v = .tuple τs →
+      v' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        Copy τs[i] τs'[i]) →
+      Copy v v'
   | shrLoan : ∀ {v v' : Value} {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy τ v' → Copy v v'
 
@@ -192,11 +213,20 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       Ω' = Ω →
       EvalOp Γ Ω op τ_lit Ω'
   /-- Op-Tuple -/
-  | pair : ∀ {Γ Ω op τ Ω' op₁ op₂ τ₁ τ₂ Ω₁},
-      op = .pair op₁ op₂ →
-      τ = .pair τ₁ τ₂ →
-      EvalOp Γ Ω op₁ τ₁ Ω₁ →
-      EvalOp Γ Ω₁ op₂ τ₂ Ω' →
+  | tuple : ∀ {Γ Ω op τ Ω'} {ops : List Operand}
+      {τs : List Value} {Ωs : List Env},
+      op = .tuple ops →
+      τ = .tuple τs →
+      (henvs : Ωs.length = ops.length + 1) →
+      Ωs[0] = Ω →
+      Ωs[ops.length] = Ω' →
+      (htypes : τs.length = ops.length) →
+      (∀ i (hi : i < ops.length),
+        EvalOp Γ
+          Ωs[i]
+          ops[i]
+          τs[i]
+          Ωs[i + 1]) →
       EvalOp Γ Ω op τ Ω'
 
 @[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true]]
@@ -288,21 +318,20 @@ attribute [docRule "Deref-MutableBorrow"] Access.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"] Access.derefSharedBorrow
 attribute [docRule "Enter-SharedLoan"] Access.enterSharedLoan
 attribute [docRule "Enter-MutableLoan"] Access.enterMutableLoan
-attribute [docRule "Field-Fst"] Access.fieldFst
-attribute [docRule "Field-Snd"] Access.fieldSnd
+attribute [docRule "Field-Tuple"] Access.fieldTuple
 attribute [docRule "Base"] EnvAccess.base
 attribute [docRule "Literal"] Copyable.lit
 attribute [docRule "SharedBorrow"] Copyable.shrBorrow
-attribute [docRule "Tuple"] Copyable.pair
+attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
-attribute [docRule "Tuple"] Copy.pair
+attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
-attribute [docRule "Tuple"] EvalOp.pair
+attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh

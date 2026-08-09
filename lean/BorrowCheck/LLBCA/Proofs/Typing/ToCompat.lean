@@ -92,17 +92,18 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     change (latestFuture τ_f τ_seq).shape = v'.toBC.shape
     calc
       (latestFuture τ_f τ_seq).shape =
-          (vl[τ_seq.length + 1]?.getD default).toBC.shape := by
+          (vl[τ_seq.length + 1]'(by
+            simp only [List.length_cons] at hlen
+            omega)).toBC.shape := by
         rw [hto.toBC_eq]
         rw [latestFuture_eq_getElem?]
-        rw [List.getElem?_eq_getElem hj]
-        rfl
       _ = v'.toBC.shape := by
-        have hindex : τ_seq.length + 1 = stored.length := by
-          simp [stored]
-        rw [hindex]
-        rw [hlast]
-        rfl
+        have hlast' :
+            vl[τ_seq.length + 1]'(by
+              simp only [List.length_cons] at hlen
+              omega) = v' := by
+          simpa using hlast
+        exact congrArg (fun w => w.toBC.shape) hlast'
   case fakeMutLoanDeadLeft =>
     intros
     subst_vars
@@ -119,10 +120,15 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     intros
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
-  case pair =>
-    intros
-    subst_vars
-    simp_all [Value.toBC, BC.Value.shape]
+  case tuple =>
+    intro Λ v v' vs vs' hv hv' hlen hsubs ih
+    subst v
+    subst v'
+    simp only [Value.toBC, BC.Value.shape, BC.Shape.tuple.injEq]
+    apply List.ext_getElem
+    · simpa using hlen
+    · intro i hi hi'
+      simpa only [List.getElem_map] using ih i (by simpa using hi)
   case bot =>
     intros
     subst_vars
@@ -159,7 +165,7 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -213,12 +219,16 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
   | lit hv hτ =>
       intro hwf
       subst_vars
-      rfl
-  | pair hv hτ hleft hright ihleft ihright =>
+      simp only [Value.toBC]
+  | tuple hv hτ hlen hsubs ih =>
       intro hwf
       subst_vars
-      simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.pair (ihleft hwf.1) (ihright hwf.2)
+      simp only [Value.toBC, BC.Value.shape, BC.Shape.tuple.injEq]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro i hi hi'
+        simpa only [List.getElem_map] using
+          ih i (by simpa using hi) (Values.WellFormed.get hwf _ (by simpa using hi))
   | mutBorrow hv hτ hα hpromise hcurrent ih =>
       intro hwf
       subst_vars
@@ -240,7 +250,8 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
           v_inner.toBC.shape =
             (BC.Value.mutBorrow α τ_p τ_c).shape :=
         (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
-      exact hinnerShape.symm.trans (ih hwf.2.2.2.2)
+      simpa only [Value.toBC] using
+        hinnerShape.symm.trans (ih hwf.2.2.2.2)
   | shrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
@@ -258,7 +269,8 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
       have hinnerShape :
           v_inner.toBC.shape = (BC.Value.shrBorrow α τ_b).shape :=
         (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
-      exact hinnerShape.symm.trans (ih hwf.2.2.2)
+      simpa only [Value.toBC] using
+        hinnerShape.symm.trans (ih hwf.2.2.2)
   | mutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
       intro hwf
@@ -268,8 +280,10 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
         (subtypeSequence.mem_shape hwf.2
           (latestFuture_mem τ_f τ_seq)).symm.trans
           (subtypeSequence.mem_shape hwf.2 hmem)
+      have htarget : τ_view.shape = τ₀.shape := by
+        simpa only [BC.Value.shape] using hshared.toCompat.toShape
       simpa [Value.toBC, BC.Value.shape] using
-        hlatest.trans hshared.toCompat.toShape
+        hlatest.trans htarget
   | virtualMutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ α₀ α β v_inner τ_f τ_view τ_seq
       intro hwf
@@ -279,8 +293,10 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
         (subtypeSequence.mem_shape hwf.2.2.2.1
           (latestFuture_mem τ_f τ_seq)).symm.trans
           (subtypeSequence.mem_shape hwf.2.2.2.1 hmem)
+      have htarget : τ_view.shape = τ₀.shape := by
+        simpa only [BC.Value.shape] using hshared.toCompat.toShape
       simpa [Value.toBC, BC.Value.shape] using
-        hlatest.trans hshared.toCompat.toShape
+        hlatest.trans htarget
   | fakeMutLoan hv hτ hα hinner ih =>
       intro hwf
       subst_vars

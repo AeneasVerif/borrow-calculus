@@ -7,8 +7,7 @@ namespace BorrowCheck.BC
 /-- A place projection element (user-facing, no loan projection). -/
 inductive Proj where
   | deref : Proj
-  | fst : Proj
-  | snd : Proj
+  | field : Nat → Proj
   deriving DecidableEq, Inhabited
 
 abbrev Projs := List Proj
@@ -27,7 +26,7 @@ inductive Operand where
   | move : Place → Operand
   | copy : Place → Operand
   | lit : Literal.Val → Operand
-  | pair : Operand → Operand → Operand
+  | tuple : List Operand → Operand
   deriving Inhabited
 
 inductive BinOp where
@@ -50,12 +49,11 @@ inductive Rvalue where
 
 /-! ### DocGen annotations -/
 attribute [typst "pderef"] Proj.deref
-attribute [typst "pfst"] Proj.fst
-attribute [typst "psnd"] Proj.snd
+attribute [typst "pfield" [true] false] Proj.field
 attribute [typst "omove" [false] false] Operand.move
 attribute [typst "ocopy" [false] false] Operand.copy
 attribute [typst "olit" [true] false] Operand.lit
-attribute [typst "opair" [true] false] Operand.pair
+attribute [typst "otuple" [true] false] Operand.tuple
 attribute [typst "rop" [true] false] Rvalue.op
 attribute [typst "rmutbrw" [false] false] Rvalue.mutBorrow
 attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow

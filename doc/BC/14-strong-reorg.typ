@@ -105,10 +105,9 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       $#jstrongend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
-      name: [StrongEnd-Pair],
-      $#jstrongend($Alpha$, $tau_0$, $tau'_0$)
-        quad #jstrongend($Alpha$, $tau_1$, $tau'_1$)$,
-      $#jstrongend($Alpha$, $(tau_0, tau_1)$, $(tau'_0, tau'_1)$)$,
+      name: [StrongEnd-Tuple],
+      $forall i. quad #jstrongend($Alpha$, $tau_i$, $tau'_i$)$,
+      $#jstrongend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Cons],

@@ -146,20 +146,16 @@ theorem PlaceEval.retargetEndEnv
         ih hroot' hcap (pre' ++ [BC.PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hview⟩
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
+      rename_i innerPre innerOut root component output vs index
+        projs rest capa'
       subst hv
       have hroot' := hroot.append
-        (Read.fieldFst rfl rfl (Read.base rfl rfl))
+        (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.fst])
-      exact ⟨out', π', .fieldFst rfl hP hpe', hview⟩
-  | fieldSnd hv hP hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.fieldSnd rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.snd])
-      exact ⟨out', π', .fieldSnd rfl hP hpe', hview⟩
+        ih hroot' hcap (pre' ++ [BC.PathElem.field index])
+      exact ⟨out', π',
+        .fieldTuple rfl hlookup hP hpe', hview⟩
 
 theorem Env.RootEndTransform.sbToSl
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

@@ -37,37 +37,49 @@ def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
 all of its loans sit behind the appropriate indirection). They mirror BC's `Value.isMoveable`
 / `Value.isAssignable`, but on LLBC^α values. -/
 
-/-- Is this value moveable? (All loans behind a borrow *or* a box.) -/
-@[simp, typst "vmoveable"]
-def Value.isMoveable : Value → Bool
-  | .lit _ => true
-  | .pair v₁ v₂ => v₁.isMoveable && v₂.isMoveable
-  | .mutBorrow .. => true
-  | .deadMutBorrow .. => true
-  | .shrBorrow .. => true
-  | .deadShrBorrow .. => true
-  | .box _ => true
-  | .mutLoan .. => false
-  | .virtualMutLoan .. => false
-  | .fakeMutLoan .. => false
-  | .shrLoan .. => false
-  | .bot .. => true
+mutual
+  /-- Is this value moveable? (All loans behind a borrow *or* a box.) -/
+  @[simp, typst "vmoveable"]
+  def Value.isMoveable : Value → Bool
+    | .lit _ => true
+    | .tuple vs => valuesMoveable vs
+    | .mutBorrow .. => true
+    | .deadMutBorrow .. => true
+    | .shrBorrow .. => true
+    | .deadShrBorrow .. => true
+    | .box _ => true
+    | .mutLoan .. => false
+    | .virtualMutLoan .. => false
+    | .fakeMutLoan .. => false
+    | .shrLoan .. => false
+    | .bot .. => true
 
-/-- Is this value assignable? (All loans behind a borrow; a box is not enough.) -/
-@[simp, typst "vassignable"]
-def Value.isAssignable : Value → Bool
-  | .lit _ => true
-  | .pair v₁ v₂ => v₁.isAssignable && v₂.isAssignable
-  | .mutBorrow .. => true
-  | .deadMutBorrow .. => true
-  | .shrBorrow .. => true
-  | .deadShrBorrow .. => true
-  | .box v => v.isAssignable
-  | .mutLoan .. => false
-  | .virtualMutLoan .. => false
-  | .fakeMutLoan .. => false
-  | .shrLoan .. => false
-  | .bot .. => true
+  def valuesMoveable : List Value → Bool
+    | [] => true
+    | v :: vs => v.isMoveable && valuesMoveable vs
+end
+
+mutual
+  /-- Is this value assignable? (All loans behind a borrow; a box is not enough.) -/
+  @[simp, typst "vassignable"]
+  def Value.isAssignable : Value → Bool
+    | .lit _ => true
+    | .tuple vs => valuesAssignable vs
+    | .mutBorrow .. => true
+    | .deadMutBorrow .. => true
+    | .shrBorrow .. => true
+    | .deadShrBorrow .. => true
+    | .box v => v.isAssignable
+    | .mutLoan .. => false
+    | .virtualMutLoan .. => false
+    | .fakeMutLoan .. => false
+    | .shrLoan .. => false
+    | .bot .. => true
+
+  def valuesAssignable : List Value → Bool
+    | [] => true
+    | v :: vs => v.isAssignable && valuesAssignable vs
+end
 
 /-! ### Copy -/
 
@@ -86,9 +98,13 @@ inductive Copy : LftCtx → Value → Value → Prop where
       LftGe Γ α₀ β →
       Copy Γ v v'
   /-- Copy-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v v' v₁ v₂ v₁' v₂' : Value},
-      v = .pair v₁ v₂ → v' = .pair v₁' v₂' →
-      Copy Γ v₁ v₁' → Copy Γ v₂ v₂' → Copy Γ v v'
+  | tuple : ∀ {Γ : LftCtx} {v v' : Value} {vs vs' : List Value},
+      v = .tuple vs →
+      v' = .tuple vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ i (hi : i < vs.length),
+        Copy Γ vs[i] vs'[i]) →
+      Copy Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {Γ : LftCtx} {v v' v_inner : Value}
       {ℓ : LoanId} {α : Option Lifetime},
@@ -142,15 +158,24 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       v = .lit lv →
       Ω' = Ω →
       EvalOp Γ Ω op v Ω'
-  /-- Op-Tuple. The intermediate result `v₁` of the first operand is *held* as an anonymous
-      binding while the second operand is evaluated (and carried through unchanged), so that the
-      environment in which `op₂` runs is well-formed even when `v₁` is a borrow. The held binding
-      is popped in the final result. -/
-  | pair : ∀ {Γ Ω op v Ω' op₁ op₂ v₁ v₂ Ω₁},
-      op = .pair op₁ op₂ →
-      v = .pair v₁ v₂ →
-      EvalOp Γ Ω op₁ v₁ Ω₁ →
-      EvalOp Γ (Env.consAnon v₁ Ω₁) op₂ v₂ (Env.consAnon v₁ Ω') →
+  /-- Op-Tuple. Previously evaluated components are held in anonymous
+      bindings while later components are evaluated. -/
+  | tuple : ∀ {Γ Ω op v Ω'} {ops : List Operand}
+      {vs : List Value} {Ωs : List Env},
+      op = .tuple ops →
+      v = .tuple vs →
+      (henvs : Ωs.length = ops.length + 1) →
+      Ωs[0] = Ω →
+      Ωs[ops.length] = Ω' →
+      (hvalues : vs.length = ops.length) →
+      (∀ i (hi : i < ops.length),
+        EvalOp Γ
+          (Env.consAnonList (vs.take i).reverse
+            Ωs[i])
+          ops[i]
+          vs[i]
+          (Env.consAnonList (vs.take i).reverse
+            Ωs[i + 1])) →
       EvalOp Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation
@@ -239,7 +264,7 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
-attribute [docRule "Tuple"] Copy.pair
+attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
@@ -249,7 +274,7 @@ attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
-attribute [docRule "Tuple"] EvalOp.pair
+attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh

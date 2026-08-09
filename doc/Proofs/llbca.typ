@@ -1255,7 +1255,7 @@ $
 &#pmoveable($#avdsb($alpha^?$, $tau$, $v^?$)$) = #kw("true") \
 &#pmoveable($#tbox($tau$)$) = #kw("true") \
 &#pmoveable($#avbot($v^?$, $tau$)$) = #kw("true") \
-&#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
+&#pmoveable($(#ov($v_i$))$) = forall i. #pmoveable($v_i$) \
 &#pmoveable($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($#avfml($alpha^?$, $v$)$) = #kw("false") \
@@ -1271,7 +1271,7 @@ $
   $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) = #kw("true") \
 &#passignable($#avdsb($alpha^?$, $tau$, $v^?$)$) = #kw("true") \
 &#passignable($#avbot($v^?$, $tau$)$) = #kw("true") \
-&#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
+&#passignable($(#ov($v_i$))$) = forall i. #passignable($v_i$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
 &#passignable($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#passignable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
@@ -1314,8 +1314,11 @@ $
     $ #nrule(
       name: [Op-Cons],
       $Omega = Omega_0$,
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i$, $Omega'_i$) and Omega_i = \_ -> v_i, Omega'_i$,
-      $Omega_n = \_ -> v_n, ..., \_ -> v_1, Omega'$,
+      $forall i. quad #jeval($Gamma$,
+        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_(i-1))$,
+        $o p_i$, $v_i$,
+        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_i)$)$,
+      $Omega_n = Omega'$,
       $#jeval($Gamma$, $Omega$, $C(o p_1, ..., o p_n)$,
         $#avcons($v_1, ..., v_n$)$, $Omega'$)$,
     ) $),
@@ -1323,8 +1326,11 @@ $
     $ #nrule(
       name: [Op-Tuple],
       $Omega = Omega_0$,
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $v_i$, $Omega'_i$) and Omega_i = \_ -> v_i, Omega'_i$,
-      $Omega_n = \_ -> v_n, ..., \_ -> v_1, Omega'$,
+      $forall i. quad #jeval($Gamma$,
+        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_(i-1))$,
+        $o p_i$, $v_i$,
+        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_i)$)$,
+      $Omega_n = Omega'$,
       $#jeval($Gamma$, $Omega$, $(o p_1, ..., o p_n)$, $(v_1, ..., v_n)$, $Omega'$)$,
     ) $),
   ),
@@ -1458,8 +1464,8 @@ borrow in $tau$ carries a lifetime from $Alpha$:
 
 $
   #pnolft($Alpha$, $tau_"lit"$) &::= top \
-  #pnolft($Alpha$, $(tau_0, tau_1)$)
-    &::= #pnolft($Alpha$, $tau_0$) and #pnolft($Alpha$, $tau_1$) \
+  #pnolft($Alpha$, $(#ov($tau_i$))$)
+    &::= forall i. #pnolft($Alpha$, $tau_i$) \
   #pnolft($Alpha$, $#tbox($tau$)$) &::= #pnolft($Alpha$, $tau$) \
   #pnolft($Alpha$, $#tmutb($alpha$, $tau_p$, $tau_c$)$)
     &::= alpha in.not Alpha

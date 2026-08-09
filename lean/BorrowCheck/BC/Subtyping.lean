@@ -67,11 +67,12 @@ inductive SharedSubtype : LftCtx → Value → Value → Prop where
       SharedSubtype Γ τ τ' →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ'₁ τ'₂ →
-      SharedSubtype Γ τ₁ τ'₁ →
-      SharedSubtype Γ τ₂ τ'₂ →
+  | tuple : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs →
+      v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        SharedSubtype Γ τs[i] τs'[i]) →
       SharedSubtype Γ v₀ v₁
   /-- SharedSubtype-Bot -/
   | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_p : Value},
@@ -174,11 +175,12 @@ inductive Subtype : LftCtx → Value → Value → Prop where
       Subtype Γ τ τ' →
       Subtype Γ v₀ v₁
   /-- Subtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ'₁ τ'₂ →
-      Subtype Γ τ₁ τ'₁ →
-      Subtype Γ τ₂ τ'₂ →
+  | tuple : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs →
+      v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        Subtype Γ τs[i] τs'[i]) →
       Subtype Γ v₀ v₁
   /-- Subtype-Bot -/
   | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
@@ -253,11 +255,11 @@ inductive Forgettable :
       Forgettable Γ α inside τ →
       Forgettable Γ α inside v
   /-- Forgettable-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-      {v τ₁ τ₂ : Value},
-      v = .pair τ₁ τ₂ →
-      Forgettable Γ α inside τ₁ →
-      Forgettable Γ α inside τ₂ →
+  | tuple : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+      {v : Value} {τs : List Value},
+      v = .tuple τs →
+      (∀ i (hi : i < τs.length),
+        Forgettable Γ α inside τs[i]) →
       Forgettable Γ α inside v
   /-- Forgettable-Literal -/
   | lit : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
@@ -311,12 +313,13 @@ end
 def EquivType (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype Γ τ₁ τ₂ ∧ Subtype Γ τ₂ τ₁
 
+mutual
 /-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
     well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
 @[typst "jalllive" [true, true]]
 def Value.AllLive (Γ : LftCtx) : Value → Prop
   | .lit _ => True
-  | .pair a b => Value.AllLive Γ a ∧ Value.AllLive Γ b
+  | .tuple τs => Values.AllLive Γ τs
   | .mutBorrow α τ_p τ_c =>
       LftLiveOpt Γ α ∧ Value.AllLive Γ τ_p ∧ Value.AllLive Γ τ_c
   | .shrBorrow α τ => LftLiveOpt Γ α ∧ Value.AllLive Γ τ
@@ -325,6 +328,11 @@ def Value.AllLive (Γ : LftCtx) : Value → Prop
   | .box τ => Value.AllLive Γ τ
   | .bot _ => True
 
+def Values.AllLive (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => Value.AllLive Γ τ ∧ Values.AllLive Γ τs
+end
+
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] SharedSubtype.refl
 attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
@@ -332,7 +340,7 @@ attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow
 attribute [docRule "MutableLoan"] SharedSubtype.mutLoan
 attribute [docRule "SharedLoan"] SharedSubtype.shrLoan
 attribute [docRule "Box"] SharedSubtype.box
-attribute [docRule "Tuple"] SharedSubtype.pair
+attribute [docRule "Tuple"] SharedSubtype.tuple
 attribute [docRule "Bot"] SharedSubtype.bot
 attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtype.mutBorrowDeadRight
 attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtype.shrBorrowDeadRight
@@ -346,7 +354,7 @@ attribute [docRule "SharedBorrow"] Subtype.shrBorrow
 attribute [docRule "MutableLoan"] Subtype.mutLoan
 attribute [docRule "SharedLoan"] Subtype.shrLoan
 attribute [docRule "Box"] Subtype.box
-attribute [docRule "Tuple"] Subtype.pair
+attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Bot"] Subtype.bot
 attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
 attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
@@ -356,7 +364,7 @@ attribute [docRule "MutableLoan-Right"] Subtype.mutLoanRight
 attribute [docRule "MutableLoan-Same"] Subtype.mutLoanSame
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Box"] Forgettable.box
-attribute [docRule "Tuple"] Forgettable.pair
+attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable

@@ -28,18 +28,17 @@ theorem Copy.noMutBorrow {Γ : LftCtx} {v out : Value}
       intro Q k α₀ α' τ_p current hread
       cases hread with
       | _ => simp_all
-  | pair hv hout hleft hright ihLeft ihRight =>
+  | tuple hv hout hlen hcomponents ih =>
       subst_vars
       intro Q k α₀ α τ_p current hread
       cases hread with
-      | fieldFst hv hP hinner =>
+      | fieldTuple hv hlookup hP hinner =>
           injection hv
           subst_vars
-          exact ihLeft hinner
-      | fieldSnd hv hP hinner =>
-          injection hv
-          subst_vars
-          exact ihRight hinner
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          rw [← hget] at hinner
+          exact ih _ (by omega) hinner
       | _ => simp_all
   | shrLoan hv hinner ih =>
       subst hv
@@ -104,23 +103,23 @@ theorem Env.BorrowAcyclic.consAnon_noMutBorrow
           rw [consAnon_envRead_succ] at houter
           exact BorrowDep.mutBorrow houter hinner
 
-theorem Env.BorrowAcyclic.pair_of_stack
-    {Ω : Env} {v₀ v₁ : Value}
+theorem Env.BorrowAcyclic.tuple_of_stack
+    {Ω : Env} {vs : List Value}
     (hacyc : Env.BorrowAcyclic
-      (Env.consAnon v₁ (Env.consAnon v₀ Ω))) :
-    (Env.consAnon (.pair v₀ v₁) Ω).BorrowAcyclic := by
+      (Env.consAnonList vs.reverse Ω)) :
+    (Env.consAnon (.tuple vs) Ω).BorrowAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' hdep
   cases hdep with
   | mutLoan hsource htarget houter hinner =>
       subst_vars
       obtain ⟨π, hcorr, houter'⟩ :=
-        envRead_pair_to_stack' houter (by simp)
+        envRead_tuple_to_stack' houter (by simp)
       exact BorrowDep.mutLoan houter' hinner
   | mutBorrow hsource htarget houter hinner =>
       subst_vars
       obtain ⟨π, hcorr, houter'⟩ :=
-        envRead_pair_to_stack' houter (by simp)
+        envRead_tuple_to_stack' houter (by simp)
       exact BorrowDep.mutBorrow houter' hinner
 
 theorem Relocated.source_append
@@ -285,7 +284,7 @@ theorem opMove_sim_held_acyclic
         simp at hop
     | lit hop hvalue hΩ =>
         simp at hop
-    | pair hop hτ hleft hright =>
+    | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
   exact ⟨Ω', v, heval, ⟨hcore, hacyc⟩, htoEnv, hto⟩
 
@@ -315,7 +314,7 @@ theorem opCopy_sim_held_acyclic
           (hsub.noMutBorrow hcopyValue.noMutBorrow)
     | lit hop hvalue hΩ =>
         simp at hop
-    | pair hop hτ hleft hright =>
+    | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
   exact ⟨Ω', out, heval, ⟨hcore, hacyc⟩,
     htoEnv, hto⟩
@@ -346,7 +345,7 @@ theorem opLit_sim_held_acyclic
             intro Q ℓ α₀ α τ_p current hread
             cases hread with
             | _ => simp_all)
-    | pair hop hτ hleft hright =>
+    | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
   exact ⟨Ω', out, heval, ⟨hcore, hacyc⟩,
     htoEnv, hto⟩
@@ -377,27 +376,179 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
       subst hτ
       subst hΩ'
       simpa [hΩ] using opLit_sim_held_acyclic hinv
-  | pair hop hτ heval₀ heval₁ ih₀ ih₁ =>
+  | tuple hop hτ henvs hfirst hlast htypes hsteps ih =>
       intro held Ω hinv hΩ
       subst hop
-      obtain ⟨Ω₀, v₀, heval₀', hinv₀, hΩ₀, hto₀⟩ :=
-        ih₀ hinv hΩ
-      obtain ⟨Ω₁, v₁, heval₁', hinv₁, hΩ₁, hto₁⟩ :=
-        ih₁ hinv₀ hΩ₀
-      obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
-      refine ⟨Ω₁, .pair v₀ v₁, ?_, ?_, hΩ₁, ?_⟩
-      · exact EvalOp.pair rfl rfl heval₀'
-          (by simpa [Env.consAnonList] using heval₁')
+      rename_i ops τs Ωs
+      classical
+      have build : ∀ i, (hi : i ≤ ops.length) →
+          ∃ (vals : List Value) (envs : List Env) (cur : Env),
+            ∃ hlenVals : vals.length = i,
+            ∃ hlenEnvs : envs.length = i + 1,
+            envs[0] = Env.consAnonList held Ω ∧
+            envs[i] = Env.consAnonList held cur ∧
+            (∀ j (hj : j < i),
+              EvalOp Γ
+                (Env.consAnonList (vals.take j).reverse envs[j])
+                ops[j] vals[j]
+                (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
+            Env.SimInvariant Γ (vals.reverse ++ held) cur ∧
+            cur.toBC = Ωs[i] ∧
+            (∀ j (hj : j < i), ToBC vals[j] τs[j]) := by
+        intro i hi
+        induction i with
+        | zero =>
+            refine ⟨[], [Env.consAnonList held Ω], Ω,
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_,
+              (fun _ hj => by omega)⟩
+            · simp
+            · intro j hj
+              omega
+            · simpa [hfirst] using hΩ
+        | succ i ihi =>
+            have hiOps : i < ops.length := by omega
+            obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
+                henvFirst, henvLast, hevals, hinvCur,
+                hcurBC, htos⟩ := ihi (by omega)
+            obtain ⟨next, value, heval, hinvNext,
+                hnextBC, htoValue⟩ :=
+              ih i hiOps hinvCur hcurBC
+            refine ⟨vals ++ [value],
+              envs ++ [Env.consAnonList held next], next,
+              by simp [hlenVals], by simp [hlenEnvs],
+              ?_, ?_, ?_, ?_, hnextBC, ?_⟩
+            · convert henvFirst using 1
+              exact List.getElem_append_left (by omega)
+            · simp [hlenEnvs]
+            · intro j hj
+              by_cases hji : j < i
+              · have htake :
+                    (vals ++ [value]).take j = vals.take j :=
+                  List.take_append_of_le_length (by omega)
+                have hjEnv : j < envs.length := by omega
+                have hjEnvNew :
+                    j < (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have hjVal : j < vals.length := by omega
+                have hjValNew : j < (vals ++ [value]).length := by
+                  simp [hlenVals]
+                  omega
+                have hjSuccEnv : j + 1 < envs.length := by omega
+                have hjSuccEnvNew :
+                    j + 1 <
+                      (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have henvJ :
+                    (envs ++ [Env.consAnonList held next]).get
+                        ⟨j, hjEnvNew⟩ =
+                      envs.get ⟨j, hjEnv⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjEnv
+                have hvalJ :
+                    (vals ++ [value]).get ⟨j, hjValNew⟩ =
+                      vals.get ⟨j, hjVal⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjVal
+                have henvSucc :
+                    (envs ++ [Env.consAnonList held next]).get
+                        ⟨j + 1, hjSuccEnvNew⟩ =
+                      envs.get ⟨j + 1, hjSuccEnv⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjSuccEnv
+                convert hevals j hji using 1
+                · rw [htake]
+                  exact congrArg
+                    (fun env =>
+                      Env.consAnonList (vals.take j).reverse env)
+                    (by simpa only [List.get_eq_getElem] using henvJ)
+                · simpa only [List.get_eq_getElem] using hvalJ
+                · rw [htake]
+                  exact congrArg
+                    (fun env =>
+                      Env.consAnonList (vals.take j).reverse env)
+                    (by simpa only [List.get_eq_getElem] using henvSucc)
+              · have hjiEq : j = i := by omega
+                subst j
+                have htakeVals : vals.take i = vals :=
+                  (List.take_eq_self_iff vals).mpr (by omega)
+                have hiEnvNew :
+                    i < (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have hiValNew : i < (vals ++ [value]).length := by
+                  simp [hlenVals]
+                have hiNextEnvNew :
+                    i + 1 <
+                      (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                have henvCurrent :
+                    (envs ++ [Env.consAnonList held next])[i] =
+                      Env.consAnonList held cur := by
+                  rw [List.getElem_append_left (by omega)]
+                  exact henvLast
+                have hvalueCurrent :
+                    (vals ++ [value])[i] = value := by
+                  simp [hlenVals]
+                have henvNext :
+                    (envs ++ [Env.consAnonList held next])[i + 1] =
+                      Env.consAnonList held next := by
+                  simp [hlenEnvs]
+                have htakeAppend :
+                    (vals ++ [value]).take i = vals := by
+                  rw [List.take_append_of_le_length (by omega)]
+                  exact htakeVals
+                have hinput :
+                    Env.consAnonList
+                        ((vals ++ [value]).take i).reverse
+                        (envs ++ [Env.consAnonList held next])[i] =
+                      Env.consAnonList (vals.reverse ++ held) cur := by
+                  rw [htakeAppend, henvCurrent, consAnonList_append]
+                have houtput :
+                    Env.consAnonList
+                        ((vals ++ [value]).take i).reverse
+                        (envs ++ [Env.consAnonList held next])[i + 1] =
+                      Env.consAnonList (vals.reverse ++ held) next := by
+                  rw [htakeAppend, henvNext, consAnonList_append]
+                simpa only [hinput, hvalueCurrent, houtput] using heval
+            · simpa [List.reverse_append, List.append_assoc] using
+                hinvNext
+            · intro j hj
+              by_cases hji : j < i
+              · convert htos j hji using 1
+                exact List.getElem_append_left (by omega)
+              · have hjiEq : j = i := by omega
+                subst j
+                simpa [hlenVals] using htoValue
+      obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
+          henvFirst, henvLast, hevals, hinvFinal,
+          hcurBC, htos⟩ := build ops.length (by omega)
+      obtain ⟨⟨hwfStack, hanon⟩, hacycStack⟩ := hinvFinal
+      have hwfPrefix : Env.WellFormedAndLive Γ
+          (Env.consAnonList vals.reverse
+            (Env.consAnonList held cur)) := by
+        simpa only [consAnonList_append] using hwfStack
+      have hacycPrefix : Env.BorrowAcyclic
+          (Env.consAnonList vals.reverse
+            (Env.consAnonList held cur)) := by
+        simpa only [consAnonList_append] using hacycStack
+      have hwfTuple := wf_tuple_of_stack hwfPrefix
+      have hacycTuple :=
+        Env.BorrowAcyclic.tuple_of_stack hacycPrefix
+      refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_⟩
+      · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
+          (by simp [henvLast]) hlenVals hevals
       · refine ⟨?_, ?_⟩
-        · obtain ⟨hwf₁, hanon₁⟩ := hcore₁
-          exact ⟨by
-            simpa [Env.consAnonList] using
-              wf_pair_of_stack hwf₁,
-            hanon₁⟩
-        · simpa [Env.consAnonList] using
-            Env.BorrowAcyclic.pair_of_stack hacyc₁
+        · exact ⟨by
+            simpa [Env.consAnonList] using hwfTuple,
+            hanon⟩
+        · simpa [Env.consAnonList] using hacycTuple
+      · simp [hlast] at hcurBC
+        exact hcurBC
       · subst hτ
-        exact ToBC.pair rfl rfl hto₀ hto₁
+        exact ToBC.tuple rfl rfl (by omega)
+          (fun i hi => htos i (by omega))
 
 theorem Env.BorrowAcyclic.of_inserted_node_acyclic
     {Ω Ω' : Env} {fresh : LoanId}
@@ -1387,7 +1538,7 @@ theorem DirectBorrowDep.rank_le
         subtypeSequence.latestFuture_shape hwfLoan.2
       rw [htargetShape, hpromiseFutureShape,
         ← hlatestShape]
-      exact hle
+      simpa [Value.toBC, BC.Value.shape] using hle
 
 theorem DirectBorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}

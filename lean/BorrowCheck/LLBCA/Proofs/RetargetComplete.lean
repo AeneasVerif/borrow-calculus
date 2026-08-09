@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
+import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 
 namespace BorrowCheck.LLBCA
@@ -25,107 +26,6 @@ private theorem Value.RetargetResult.toRetargets
     h.wellFormed.mutLoanLinked, h.mutBorrowLinked,
     h.sharedBorrowLinked⟩
 
-private theorem Forgettable.of_toBC
-    {Γ : LftCtx} {track : Option Lifetime} {inside : Bool}
-    {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
-    (hal : Value.AllValidLifetimes Γ v)
-    (hwt : v.WellFormed Γ) (hto : ToBC v τ)
-    (h : BC.Forgettable Γ track inside τ) :
-    Forgettable Γ track inside v := by
-  have key : ∀ n, ∀ {track : Option Lifetime} {inside : Bool}
-      {v : Value} {τ : BC.Value},
-      Value.AllValidLifetimes Γ v → v.WellFormed Γ → ToBC v τ →
-      BC.Forgettable Γ track inside τ → sizeOf τ < n →
-      Forgettable Γ track inside v := by
-    intro n
-    induction n with
-    | zero =>
-        intro track inside v τ hal hwt hto h hsize
-        omega
-    | succ n ih =>
-      intro track inside v τ hal hwt hto h hsize
-      cases h with
-      | box hτ hinner =>
-          subst hτ
-          obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
-          exact .box rfl
-            (ih hal hwt hto_inner hinner (by simp_all; omega))
-      | pair hτ h₀ h₁ =>
-          subst hτ
-          obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
-          exact .pair rfl
-            (ih hal.1 hwt.1 hto₀ h₀ (by simp_all; omega))
-            (ih hal.2 hwt.2 hto₁ h₁ (by simp_all; omega))
-      | lit hτ =>
-          subst hτ
-          cases hto with
-          | lit hv hty => exact .lit hv
-          | _ => simp_all
-      | mutBorrow hτ hsub hinner =>
-          subst hτ
-          rcases toBC_mutBorrow_inv hto with
-            ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
-          · exact .mutBorrow rfl hto_cur hsub
-              (ih hal.2.2.2 hwt.2.2 hto_cur hinner
-                (by simp_all; omega))
-          · exact .deadMutBorrow rfl
-              (.mutBorrow rfl hsub hinner)
-      | mutBorrowEndable hτ hsub =>
-          subst hτ
-          rcases toBC_mutBorrow_inv hto with
-            ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
-          · exact .mutBorrowEndable rfl hto_cur hsub
-          · exact .deadMutBorrow rfl
-              (.mutBorrowEndable rfl hsub)
-      | shrBorrow hτ =>
-          subst hτ
-          rcases toBC_shrBorrow_inv hto with
-            ⟨ℓ, P, α₀, τ₀, rfl⟩ | ⟨v_inner, rfl⟩
-          · exact .shrBorrow rfl
-          · exact .deadShrBorrow rfl
-      | mutLoan hτ hinner hallow =>
-          subst hτ
-          rcases toBC_mutLoan_inv hto with
-            ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
-            ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-            ⟨v_inner, rfl, hto_inner⟩
-          · subst hlatest
-            exact .mutLoan rfl (.mutLoan rfl hinner hallow)
-          · subst hlatest
-            cases inside with
-            | false =>
-                rcases hallow with hfalse | hdead
-                · simp at hfalse
-                · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
-            | true =>
-                exact .virtualMutLoan rfl
-                  (.mutLoan rfl hinner hallow)
-                  hwt.2.2.2.2.retrack
-          · exact .fakeMutLoan rfl hallow
-              (ih hal.2 hwt hto_inner hinner (by simp_all; omega))
-      | shrLoan hτ hinner hallow =>
-          subst hτ
-          obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := toBC_shrLoan_inv hto
-          exact .shrLoan rfl hallow
-            (ih hal.2 hwt hto_inner hinner (by simp_all; omega))
-      | bot hτ =>
-          subst hτ
-          cases hto with
-          | bot hv hty => exact .bot hv
-          | lit _ hty => simp [BC.Literal.Val.toType] at hty
-          | pair _ hty _ _ => simp at hty
-          | mutLoan _ hty => simp at hty
-          | mutBorrow _ _ hty => simp at hty
-          | deadMutBorrow _ hty => simp at hty
-          | virtualMutLoan _ hty => simp at hty
-          | fakeMutLoan _ _ hty => simp at hty
-          | shrLoan _ _ hty => simp at hty
-          | shrBorrow _ hty => simp at hty
-          | deadShrBorrow _ hty => simp at hty
-          | box _ _ hty => simp at hty
-  exact key (sizeOf τ + 1) hal hwt hto h (Nat.lt_succ_self _)
-
 private theorem subtypeSequence.append_one
     {Γ : LftCtx} {τ_f τ' : BC.Value} {τs : List BC.Value}
     (hseq : subtypeSequence Γ τ_f τs)
@@ -141,6 +41,51 @@ private theorem BC.Value.sizeOf_lt_shrLoan
     sizeOf τ < sizeOf (BC.Value.shrLoan α τ) := by
   simp_wf
   omega
+
+private theorem loanSet_get_subset_tuple (vs : List Value)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].loanSet ⊆ (Value.tuple vs).loanSet := by
+  intro ℓ hℓ
+  simp only [Value.loanSet, List.mem_toFinset] at hℓ ⊢
+  exact Values.loans_of_getElem?_eq_some
+    (List.getElem?_eq_getElem hi) hℓ
+
+private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      Value.AllValidLifetimes Γ vs[i]) :
+    Values.AllValidLifetimes Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem Values.WellFormed.of_get {Γ : LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      Value.WellFormed Γ vs[i]) :
+    Values.WellFormed Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem BC.Values.AllLive.get {Γ : LftCtx}
+    {τs : List BC.Value} (h : BC.Values.AllLive Γ τs)
+    (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllLive Γ τs[i] := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
 
 @[simp] private theorem Nat.sub_one_lt_of_lt
     {m n : Nat} (h : m < n) : n - 1 < n :=
@@ -211,88 +156,170 @@ private theorem BC.Subtype.retargetValueAux
                 subst hv
                 exact hshared_t hr
             | _ => simp_all)⟩
-  | pair hv ht hleft hright =>
+  | tuple hv ht hlen hcomponents =>
       subst hv
       subst ht
-      obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ := toBC_pair_inv hto
-      have hvalid₀ : v₀.loanSet ⊆ Λ ∪ v₁.loanSet := by
-        intro ℓ hℓ
-        exact Finset.mem_union.mpr (Or.inl
-          (hvalid (by simp [Value.loanSet_pair, hℓ])))
-      obtain ⟨target₀, hsub₀, hto_t₀, hal_t₀, hwt_t₀,
-        hmutl_t₀, hmutb_t₀, hshared_t₀⟩ :=
-        BC.Subtype.retargetValueAux (rank - 1) sourceRank
-        (by simp_all; omega) (by simp_all; omega) hΓ hleft
-        (Λ := Λ ∪ v₁.loanSet)
-        hwf (hread.append
-          (Read.fieldFst rfl rfl (Read.base rfl rfl)))
-        hto₀ hal.1 hwt.1
-        (by
-          intro Q ℓ α₀ α τ_p v_c hr
-          exact hmutb (Read.fieldFst rfl rfl hr))
-        (by
-          intro Q ℓ P α₀ τ₀ α τ hr
-          exact hshared (Read.fieldFst rfl rfl hr))
-        hvalid₀ hal'.1
-      have hvalid₁ : v₁.loanSet ⊆
-          (Λ ∪ v₀.loanSet) ∪ target₀.loanSet := by
-        intro ℓ hℓ
-        exact Finset.mem_union.mpr (Or.inl
-          (Finset.mem_union.mpr (Or.inl
-            (hvalid (by simp [Value.loanSet_pair, hℓ])))))
-      obtain ⟨target₁, hsub₁, hto_t₁, hal_t₁, hwt_t₁,
-        hmutl_t₁, hmutb_t₁, hshared_t₁⟩ :=
-        BC.Subtype.retargetValueAux (rank - 1) sourceRank
-        (by simp_all; omega) (by simp_all; omega) hΓ hright
-        (Λ := (Λ ∪ v₀.loanSet) ∪ target₀.loanSet)
-        hwf (hread.append
-          (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
-        hto₁ hal.2 hwt.2
-        (by
-          intro Q ℓ α₀ α τ_p v_c hr
-          exact hmutb (Read.fieldSnd rfl rfl hr))
-        (by
-          intro Q ℓ P α₀ τ₀ α τ hr
-          exact hshared (Read.fieldSnd rfl rfl hr))
-        hvalid₁ hal'.2
-      exact ⟨.pair target₀ target₁,
-        .pair rfl rfl hsub₀ hsub₁,
-        .pair rfl rfl hto_t₀ hto_t₁,
-        ⟨hal_t₀, hal_t₁⟩, ⟨hwt_t₀, hwt_t₁⟩,
+      rename_i sourceTypes targetTypes
+      obtain ⟨vs, rfl, hlenTo, htos⟩ :=
+        toBC_tuple_inv hto
+      classical
+      let Good := fun (outs : List Value) (i : Nat)
+          (hi : i < vs.length) (hiTarget : i < targetTypes.length)
+          (hiOut : i < outs.length) =>
+        Subtype Γ
+            ((Λ ∪
+                (Value.tuple
+                  (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+              (Value.tuple (outs.take i)).loanSet)
+            vs[i] outs[i] ∧
+          ToBC outs[i] targetTypes[i] ∧
+          Value.AllValidLifetimes Γ outs[i] ∧
+          Value.WellFormed Γ outs[i] ∧
+          outs[i].MutLoanLinked Γ ∧
+          outs[i].MutBorrowLinked Γ Ω ∧
+          outs[i].SharedBorrowLinked Γ Ω
+      have build : ∀ i (hi : i ≤ vs.length),
+          ∃ outs : List Value,
+            outs.length = i ∧
+            ∀ j (hj : j < i)
+              (hjSource : j < vs.length)
+              (hjTarget : j < targetTypes.length)
+              (hjOut : j < outs.length),
+              Good outs j hjSource hjTarget hjOut := by
+        intro i hi
+        induction i with
+        | zero =>
+            exact ⟨[], rfl, fun _ hj => by omega⟩
+        | succ i ihBuild =>
+            have hiSource : i < vs.length := by omega
+            have hiTarget : i < targetTypes.length := by omega
+            obtain ⟨outs, hlenOut, hgood⟩ :=
+              ihBuild (by omega)
+            have hvalid_i : vs[i].loanSet ⊆
+                (Λ ∪
+                    (Value.tuple
+                      (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+                  (Value.tuple (outs.take i)).loanSet := by
+              intro ℓ hℓ
+              exact Finset.mem_union.mpr (Or.inl
+                (Finset.mem_union.mpr (Or.inl
+                  (hvalid
+                    (loanSet_get_subset_tuple vs i hiSource hℓ)))))
+            obtain ⟨target, hsubTarget, htoTarget, halTarget,
+                hwtTarget, hmutlTarget, hmutbTarget,
+                hsharedTarget⟩ :=
+              BC.Subtype.retargetValueAux (rank - 1) sourceRank
+                (by
+                  have hlt :=
+                    BC.Value.getElem_size_lt targetTypes i hiTarget
+                  simp_all
+                  omega)
+                (by
+                  have hlt := Value.getElem_size_lt vs i hiSource
+                  omega)
+                hΓ (hcomponents i (by omega))
+                hwf
+                (hread.append
+                  (Read.fieldTuple rfl
+                    (List.getElem?_eq_getElem hiSource) rfl
+                    (Read.base rfl rfl)))
+                (htos i hiSource (by omega))
+                (Values.AllValidLifetimes.get hal i hiSource)
+                (Values.WellFormed.get hwt i hiSource)
+                (by
+                  intro Q ℓ α₀ α τ_p v_c hr
+                  exact hmutb
+                    (Read.fieldTuple rfl
+                      (List.getElem?_eq_getElem hiSource) rfl hr))
+                (by
+                  intro Q ℓ P α₀ τ₀ α τ hr
+                  exact hshared
+                    (Read.fieldTuple rfl
+                      (List.getElem?_eq_getElem hiSource) rfl hr))
+                hvalid_i
+                (BC.Values.AllLive.get hal' i hiTarget)
+            refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
+            intro j hj hjSource hjTarget hjOut
+            by_cases hji : j < i
+            · have hold :=
+                hgood j hji hjSource hjTarget (by omega)
+              simpa [Good,
+                List.take_append_of_le_length (show j ≤ outs.length by
+                  omega),
+                List.getElem_append_left (show j < outs.length by
+                  omega)] using hold
+            · have hjiEq : j = i := by omega
+              subst j
+              have htakeOut : outs.take i = outs :=
+                (List.take_eq_self_iff outs).mpr (by omega)
+              simp only [Good]
+              simpa [hlenOut, htakeOut,
+                List.take_append_of_le_length
+                  (show i ≤ outs.length by omega)] using
+                And.intro hsubTarget
+                  (And.intro htoTarget
+                    (And.intro halTarget
+                      (And.intro hwtTarget
+                        (And.intro
+                          (show target.MutLoanLinked Γ from
+                            hmutlTarget)
+                          (And.intro
+                            (show target.MutBorrowLinked Γ Ω from
+                              hmutbTarget)
+                            (show target.SharedBorrowLinked Γ Ω from
+                              hsharedTarget))))))
+      obtain ⟨outs, hlenOut, hgood⟩ :=
+        build vs.length (by omega)
+      have hlenTarget : outs.length = targetTypes.length := by
+        omega
+      exact ⟨.tuple outs,
+        .tuple rfl rfl hlenOut.symm (fun i hi =>
+          (hgood i hi hi (by omega) (by omega)).1),
+        .tuple rfl rfl hlenTarget (fun i hi =>
+          (hgood i (by omega) (by omega) (by omega) hi).2.1),
+        Values.AllValidLifetimes.of_get (fun i hi =>
+          (hgood i (by omega) (by omega) (by omega) hi).2.2.1),
+        Values.WellFormed.of_get (fun i hi =>
+          (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1),
         (by
           intro Q ℓ α₀ α τ_f τs hr
           cases hr with
-          | fieldFst hv _ hr =>
-              injection hv with hv₀ hv₁
-              subst hv₀
-              exact hmutl_t₀ hr
-          | fieldSnd hv _ hr =>
-              injection hv with hv₀ hv₁
-              subst hv₁
-              exact hmutl_t₁ hr
-          | _ => simp_all), (by
-            intro Q ℓ α₀ α τ_p v_c hr
-            cases hr with
-            | fieldFst hv _ hr =>
-                injection hv with hv₀ hv₁
-                subst hv₀
-                exact hmutb_t₀ hr
-            | fieldSnd hv _ hr =>
-                injection hv with hv₀ hv₁
-                subst hv₁
-                exact hmutb_t₁ hr
-            | _ => simp_all), (by
-            intro Q ℓ P α₀ τ₀ α τ hr
-            cases hr with
-            | fieldFst hv _ hr =>
-                injection hv with hv₀ hv₁
-                subst hv₀
-                exact hshared_t₀ hr
-            | fieldSnd hv _ hr =>
-                injection hv with hv₀ hv₁
-                subst hv₁
-                exact hshared_t₁ hr
-            | _ => simp_all)⟩
+          | fieldTuple hv hlookup _ hr =>
+              injection hv
+              subst_vars
+              obtain ⟨hi, hget⟩ :=
+                List.getElem?_eq_some_iff.mp hlookup
+              have hgood_i :=
+                hgood _ (by omega) (by omega) (by omega) hi
+              rw [← hget] at hr
+              exact hgood_i.2.2.2.2.1 hr
+          | _ => simp_all),
+        (by
+          intro Q ℓ α₀ α τ_p v_c hr
+          cases hr with
+          | fieldTuple hv hlookup _ hr =>
+              injection hv
+              subst_vars
+              obtain ⟨hi, hget⟩ :=
+                List.getElem?_eq_some_iff.mp hlookup
+              have hgood_i :=
+                hgood _ (by omega) (by omega) (by omega) hi
+              rw [← hget] at hr
+              exact hgood_i.2.2.2.2.2.1 hr
+          | _ => simp_all),
+        (by
+          intro Q ℓ P α₀ τ₀ α τ hr
+          cases hr with
+          | fieldTuple hv hlookup _ hr =>
+              injection hv
+              subst_vars
+              obtain ⟨hi, hget⟩ :=
+                List.getElem?_eq_some_iff.mp hlookup
+              have hgood_i :=
+                hgood _ (by omega) (by omega) (by omega) hi
+              rw [← hget] at hr
+              exact hgood_i.2.2.2.2.2.2 hr
+          | _ => simp_all)⟩
   | shrLoan hv ht hle hinner =>
       subst hv
       subst ht
@@ -886,7 +913,6 @@ private theorem BC.Subtype.retargetValueAux
 termination_by (rank, sourceRank)
 decreasing_by
   try decreasing_tactic
-  exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
   exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
   exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)
   exact Prod.Lex.left _ _ (Nat.sub_one_lt_of_lt hrank)

@@ -23,8 +23,7 @@ private theorem Read.fakeMutLoan_inner_vtf
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -61,7 +60,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
             (Value.virtualMutLoan α₀ α source τ_f τs).toBC.shape := by
               simp only [Value.toBC]
               rw [hto.toBC_eq]
-              rfl
+              simp [BC.Value.shape]
         _ = σ_v.shape :=
           congrArg BC.Value.shape htoSource.toBC_eq
         _ = σ.shape := hc.toShape
@@ -75,7 +74,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
         subtypedValSequence.exists_chain hseq
       have hsharedInner :=
         SharedSubtypeVT.chain_from_stored_view
-          hfirst hlast hsubs htos
+          hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
             hshared.subtype_of_le hΓΔ hwf (hsubs i hi))
           hΓΔ (hsourceWf.1.mono hΓΔ) hmem
@@ -111,7 +110,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -199,8 +198,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general
     | enterSharedLoan hv hk hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ γ₀ γ σ_p current hread
     obtain ⟨Q', δ, σ'_p, current', htarget,

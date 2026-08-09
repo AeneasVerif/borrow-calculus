@@ -31,7 +31,7 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
-  | pair _ hb _ _ => simp at hb
+  | tuple _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
   | mutBorrowDeadRight he _ _ _ _ => cases he
   | mutLoanRight _ hb _ _ => simp at hb
@@ -67,7 +67,7 @@ theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value}
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
-  | pair _ hb _ _ => simp at hb
+  | tuple _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
   | mutBorrowDeadRight he _ _ _ _ => cases he
   | shrBorrowDeadRight he _ _ _ => cases he

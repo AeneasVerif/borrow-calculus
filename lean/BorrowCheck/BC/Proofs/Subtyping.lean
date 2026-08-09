@@ -12,11 +12,60 @@ This file proves the "warming up" properties of the BC subtyping judgement:
 
 namespace BorrowCheck.BC
 
+/-- Structural induction over BC values with one induction hypothesis for
+    every component of a tuple. -/
+theorem Value.induct {motive : Value → Prop}
+    (lit : ∀ l, motive (.lit l))
+    (tuple : ∀ τs, (∀ τ ∈ τs, motive τ) → motive (.tuple τs))
+    (mutBorrow : ∀ α τ_p τ_c,
+      motive τ_p → motive τ_c → motive (.mutBorrow α τ_p τ_c))
+    (shrBorrow : ∀ α τ, motive τ → motive (.shrBorrow α τ))
+    (mutLoan : ∀ α τ, motive τ → motive (.mutLoan α τ))
+    (shrLoan : ∀ α τ, motive τ → motive (.shrLoan α τ))
+    (box : ∀ τ, motive τ → motive (.box τ))
+    (bot : ∀ τ, motive τ → motive (.bot τ)) :
+    ∀ τ, motive τ :=
+  Value.rec
+    (motive_2 := fun τs => ∀ τ ∈ τs, motive τ)
+    lit tuple mutBorrow shrBorrow mutLoan shrLoan box bot
+    (by intro τ hmem; simp at hmem)
+    (by
+      intro head tail ihHead ihTail τ hmem
+      simp only [List.mem_cons] at hmem
+      cases hmem with
+      | inl heq =>
+          subst heq
+          exact ihHead
+      | inr htail =>
+          exact ihTail τ htail)
+
+/-- Every tuple component is structurally smaller than the tuple. -/
+theorem Value.getElem_size_lt (τs : List Value) (i : Nat)
+    (hi : i < τs.length) :
+    sizeOf τs[i] < sizeOf (Value.tuple τs) := by
+  have get_size : ∀ (τs : List Value) (i : Nat)
+      (hi : i < τs.length), sizeOf τs[i] < 1 + sizeOf τs := by
+    intro τs i hi
+    induction τs generalizing i with
+    | nil => simp at hi
+    | cons τ τs ih =>
+        cases i with
+        | zero =>
+            simp
+            omega
+        | succ i =>
+            simp only [List.getElem_cons_succ]
+            have hi' : i < τs.length := by simpa using hi
+            have hlt := ih i hi'
+            simp only [List.cons.sizeOf_spec]
+            omega
+  simpa only [Value.tuple.sizeOf_spec] using get_size τs i hi
+
 /-- The memory-layout *shape* of a BC value: lifetimes are erased and loans and bottoms are
 stripped away. Mutable borrows retain both promise and current shapes. -/
 inductive Shape where
   | lit : Literal.Ty → Shape
-  | pair : Shape → Shape → Shape
+  | tuple : List Shape → Shape
   | mutBorrow : Shape → Shape → Shape
   | shrBorrow : Shape → Shape
   | box : Shape → Shape
@@ -24,7 +73,7 @@ inductive Shape where
 /-- The shape of a value (see `Shape`). -/
 def Value.shape : Value → Shape
   | .lit l => .lit l
-  | .pair a b => .pair a.shape b.shape
+  | .tuple τs => .tuple (τs.map Value.shape)
   | .mutBorrow _ p c => .mutBorrow p.shape c.shape
   | .shrBorrow _ τ => .shrBorrow τ.shape
   | .box τ => .box τ.shape
@@ -37,7 +86,15 @@ theorem Compat.toShape {v₀ v₁ : Value} (h : Compat v₀ v₁) : v₀.shape =
   induction h with
   | refl => rfl
   | symm _ ih => exact ih.symm
-  | pair he0 he1 _ _ ih1 ih2 => subst he0; subst he1; simp only [Value.shape, ih1, ih2]
+  | tuple he0 he1 hlen _ ih =>
+      subst he0
+      subst he1
+      simp only [Value.shape, Shape.tuple.injEq]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro i hi hi'
+        simpa only [List.getElem_map] using
+          ih i (by simpa using hi)
   | mutBorrow he0 he1 _ _ ihp ihc =>
       subst he0; subst he1; simp only [Value.shape, ihp, ihc]
   | shrBorrow he0 he1 _ ih => subst he0; subst he1; simp only [Value.shape, ih]
@@ -61,23 +118,28 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
   | .lit _, .bot _, h =>
       Compat.symm (Compat.bot rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .lit _, .lit _, h => by simp only [Value.shape, Shape.lit.injEq] at h; subst h; exact Compat.refl
-  | .lit _, .pair _ _, h => by simp [Value.shape] at h
+  | .lit _, .tuple _, h => by simp [Value.shape] at h
   | .lit _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
   | .lit _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .lit _, .box _, h => by simp [Value.shape] at h
-  | .pair _ _, .mutLoan _ _, h =>
+  | .tuple _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .pair _ _, .shrLoan _ _, h =>
+  | .tuple _, .shrLoan _ _, h =>
       Compat.symm (Compat.shrLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .pair _ _, .bot _, h =>
+  | .tuple _, .bot _, h =>
       Compat.symm (Compat.bot rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
-  | .pair _ _, .pair _ _, h => by
-      simp only [Value.shape, Shape.pair.injEq] at h
-      exact Compat.pair rfl rfl (Compat.ofShape h.1) (Compat.ofShape h.2)
-  | .pair _ _, .lit _, h => by simp [Value.shape] at h
-  | .pair _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
-  | .pair _ _, .shrBorrow _ _, h => by simp [Value.shape] at h
-  | .pair _ _, .box _, h => by simp [Value.shape] at h
+  | .tuple τs, .tuple τs', h => by
+      simp only [Value.shape, Shape.tuple.injEq] at h
+      have hlen : τs.length = τs'.length := by
+        simpa using congrArg List.length h
+      exact Compat.tuple rfl rfl hlen (fun i hi => by
+        have hget := List.getElem_of_eq h (by simpa using hi)
+        apply Compat.ofShape
+        simpa only [List.getElem_map] using hget)
+  | .tuple _, .lit _, h => by simp [Value.shape] at h
+  | .tuple _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
+  | .tuple _, .shrBorrow _ _, h => by simp [Value.shape] at h
+  | .tuple _, .box _, h => by simp [Value.shape] at h
   | .mutBorrow _ _ _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .mutBorrow _ _ _, .shrLoan _ _, h =>
@@ -89,7 +151,7 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
       exact Compat.mutBorrow rfl rfl
         (Compat.ofShape h.1) (Compat.ofShape h.2)
   | .mutBorrow _ _ _, .lit _, h => by simp [Value.shape] at h
-  | .mutBorrow _ _ _, .pair _ _, h => by simp [Value.shape] at h
+  | .mutBorrow _ _ _, .tuple _, h => by simp [Value.shape] at h
   | .mutBorrow _ _ _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .mutBorrow _ _ _, .box _, h => by simp [Value.shape] at h
   | .shrBorrow _ _, .mutLoan _ _, h =>
@@ -102,7 +164,7 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
       simp only [Value.shape, Shape.shrBorrow.injEq] at h
       exact Compat.shrBorrow rfl rfl (Compat.ofShape h)
   | .shrBorrow _ _, .lit _, h => by simp [Value.shape] at h
-  | .shrBorrow _ _, .pair _ _, h => by simp [Value.shape] at h
+  | .shrBorrow _ _, .tuple _, h => by simp [Value.shape] at h
   | .shrBorrow _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
   | .shrBorrow _ _, .box _, h => by simp [Value.shape] at h
   | .box _, .mutLoan _ _, h =>
@@ -115,13 +177,18 @@ theorem Compat.ofShape : ∀ {v₀ v₁ : Value}, v₀.shape = v₁.shape → Co
       simp only [Value.shape, Shape.box.injEq] at h
       exact Compat.box rfl rfl (Compat.ofShape h)
   | .box _, .lit _, h => by simp [Value.shape] at h
-  | .box _, .pair _ _, h => by simp [Value.shape] at h
+  | .box _, .tuple _, h => by simp [Value.shape] at h
   | .box _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
   | .box _, .shrBorrow _ _, h => by simp [Value.shape] at h
   termination_by v₀ v₁ => sizeOf v₀ + sizeOf v₁
   decreasing_by
+    all_goals try
+      have hleft := Value.getElem_size_lt τs i hi
+      have hright := Value.getElem_size_lt τs' i (by grind)
+      omega
     repeat' (simp only [Value.bot.sizeOf_spec, Value.mutLoan.sizeOf_spec,
-      Value.shrLoan.sizeOf_spec, Value.pair.sizeOf_spec, Value.box.sizeOf_spec,
+      Value.shrLoan.sizeOf_spec, Value.tuple.sizeOf_spec,
+      Value.box.sizeOf_spec,
       Value.mutBorrow.sizeOf_spec, Value.shrBorrow.sizeOf_spec]; omega)
 
 /-- Compatibility is equivalent to having the same shape. -/
@@ -158,7 +225,8 @@ theorem SharedSubtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
       subst he0; subst he1
       exact Compat.shrLoan rfl (Compat.symm (Compat.shrLoan rfl (Compat.symm ih)))
   | box he0 he1 _ ih => exact Compat.box he0 he1 ih
-  | pair he0 he1 _ _ ih1 ih2 => exact Compat.pair he0 he1 ih1 ih2
+  | tuple he0 he1 hlen _ ih =>
+      exact Compat.tuple he0 he1 hlen ih
   | bot he0 he1 hc =>
       subst he0; subst he1
       exact Compat.symm (Compat.bot rfl (Compat.symm hc))
@@ -201,9 +269,16 @@ theorem Subtype.toCompat {Γ : LftCtx} {v₀ v₁ : Value}
           exact Compat.shrLoan rfl (Compat.symm (Compat.shrLoan rfl (Compat.symm hc)))
       | box he0 he1 hinner =>
           exact Compat.box he0 he1 (ih hinner (by simp_all; omega))
-      | pair he0 he1 h₁ h₂ =>
-          exact Compat.pair he0 he1
-            (ih h₁ (by simp_all; omega)) (ih h₂ (by simp_all; omega))
+      | tuple he0 he1 hlen hsubs =>
+          rename_i τs τs'
+          subst he0
+          subst he1
+          exact Compat.tuple rfl rfl hlen (fun i hi =>
+            ih (hsubs i hi) (by
+              have hleft := Value.getElem_size_lt τs i hi
+              have hright :=
+                Value.getElem_size_lt τs' i (by grind)
+              omega))
       | bot he0 he1 _ hc =>
           subst he0; subst he1
           exact Compat.symm (Compat.bot rfl hc)
@@ -397,7 +472,9 @@ theorem SharedSubtype.mono {Γ Δ : LftCtx} {v₀ v₁ : Value}
   | shrLoan he0 he1 hlt _ ih =>
       exact SharedSubtype.shrLoan he0 he1 (hΓΔ.lftLe hlt) (ih hΓΔ)
   | box he0 he1 _ ih => exact SharedSubtype.box he0 he1 (ih hΓΔ)
-  | pair he0 he1 _ _ ih1 ih2 => exact SharedSubtype.pair he0 he1 (ih1 hΓΔ) (ih2 hΓΔ)
+  | tuple he0 he1 hlen _ ih =>
+      exact SharedSubtype.tuple he0 he1 hlen
+        (fun i hi => ih i hi hΓΔ)
   | bot he0 he1 hcompat => exact SharedSubtype.bot he0 he1 hcompat
   | mutBorrowDeadRight he1 hdead hc =>
       exact .mutBorrowDeadRight he1 (hΓΔ.lftDead hdead) hc
@@ -458,11 +535,15 @@ private theorem monoBoth : ∀ n,
         | box he0 he1 hinner =>
             subst he0; subst he1
             exact .box rfl rfl (ih.1 hΓΔ hinner (by simp_all; omega))
-        | pair he0 he1 h₁ h₂ =>
+        | tuple he0 he1 hlen hsubs =>
+            rename_i τs τs'
             subst he0; subst he1
-            exact .pair rfl rfl
-              (ih.1 hΓΔ h₁ (by simp_all; omega))
-              (ih.1 hΓΔ h₂ (by simp_all; omega))
+            exact .tuple rfl rfl hlen (fun i hi =>
+              ih.1 hΓΔ (hsubs i hi) (by
+                have hleft := Value.getElem_size_lt τs i hi
+                have hright :=
+                  Value.getElem_size_lt τs' i (by grind)
+                omega))
         | bot he0 he1 hforget hcompat =>
             subst he0; subst he1
             exact .bot rfl rfl (ih.2 hΓΔ hforget (by simp_all; omega)) hcompat
@@ -498,11 +579,14 @@ private theorem monoBoth : ∀ n,
         | box hv hinner =>
             subst hv
             exact .box rfl (ih.2 hΓΔ hinner (by simp_all; omega))
-        | pair hv h₁ h₂ =>
+        | tuple hv hsubs =>
+            rename_i τs
             subst hv
-            exact .pair rfl
-              (ih.2 hΓΔ h₁ (by simp_all; omega))
-              (ih.2 hΓΔ h₂ (by simp_all; omega))
+            exact .tuple rfl (fun i hi =>
+              ih.2 hΓΔ (hsubs i hi) (by
+                have hcomponent :=
+                  Value.getElem_size_lt τs i hi
+                omega))
         | lit hv => exact .lit hv
         | mutBorrow hv hsub hcurrent =>
             subst hv
@@ -572,11 +656,14 @@ theorem Forgettable.retrack {Γ : LftCtx}
       | box hv hinner =>
           subst hv
           exact .box rfl (ih hinner (by simp_all; omega))
-      | pair hv h₁ h₂ =>
+      | tuple hv hsubs =>
+          rename_i τs
           subst hv
-          exact .pair rfl
-            (ih h₁ (by simp_all; omega))
-            (ih h₂ (by simp_all; omega))
+          exact .tuple rfl (fun i hi =>
+            ih (hsubs i hi) (by
+              have hcomponent :=
+                Value.getElem_size_lt τs i hi
+              omega))
       | lit hv => exact .lit hv
       | mutBorrow hv hsub hinner =>
           exact .mutBorrow hv hsub hinner
@@ -624,11 +711,14 @@ theorem Forgettable.inside_true {Γ : LftCtx}
         | box hv hinner =>
             subst hv
             exact .box rfl (ih hinner (by simp_all; omega))
-        | pair hv h₀ h₁ =>
+        | tuple hv hsubs =>
+            rename_i τs
             subst hv
-            exact .pair rfl
-              (ih h₀ (by simp_all; omega))
-              (ih h₁ (by simp_all; omega))
+            exact .tuple rfl (fun i hi =>
+              ih (hsubs i hi) (by
+                have hcomponent :=
+                  Value.getElem_size_lt τs i hi
+                omega))
         | lit hv => exact .lit hv
         | mutBorrow hv hsub hinner =>
             exact .mutBorrow hv hsub hinner
@@ -1208,17 +1298,26 @@ theorem SharedSubtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
               exact .shrLoanDeadRight rfl rfl hd
                 (ih hbase hr (by simp_all; omega))
           | _ => simp_all
-      | pair he0 he1 hs₁ hs₂ =>
-          have hbase := SharedSubtype.pair he0 he1 hs₁ hs₂
+      | tuple he0 he1 hs₀ hss =>
+          rename_i as bs
+          have hbase := SharedSubtype.tuple he0 he1 hs₀ hss
           subst he0; subst he1
           cases h₁ with
           | refl he => subst he; exact hbase
-          | pair he0 he1 hs₁' hs₂' =>
-              injection he0 with _ _
-              subst_vars
-              exact .pair rfl rfl
-                (ih hs₁ hs₁' (by simp_all; omega))
-                (ih hs₂ hs₂' (by simp_all; omega))
+          | tuple he0 he1 hs₀' hss' =>
+              rename_i cs ds
+              injection he0 with hlist
+              subst hlist
+              subst he1
+              exact .tuple rfl rfl (hs₀.trans hs₀')
+                (fun i hi =>
+                  ih (hss i hi) (hss' i (by grind)) (by
+                    have ha := Value.getElem_size_lt as i hi
+                    have hb :=
+                      Value.getElem_size_lt bs i (by grind)
+                    have hc :=
+                      Value.getElem_size_lt ds i (by grind)
+                    omega))
           | bot he0 he1 hc' =>
               have hbot := SharedSubtype.bot (Γ := Γ) he0 he1 hc'
               subst he0; subst he1
@@ -1828,7 +1927,7 @@ theorem Subtype.retarget {Γ : LftCtx} {a b c : Value}
       | mutLoan _ he1 _ _ => simp at he1
       | shrLoan _ he1 _ _ => simp at he1
       | box _ he1 _ => simp at he1
-      | pair _ he1 _ _ => simp at he1
+      | tuple _ he1 _ _ => simp at he1
       | mutBorrowDeadRight he1 _ _ _ => simp at he1
       | shrBorrowDeadRight he1 _ _ _ => simp at he1
       | mutLoanRight _ he1 _ => simp at he1
@@ -1882,7 +1981,7 @@ theorem Subtype.canonicalBot_forgettable {Γ : LftCtx} {a : Value}
       | mutLoan _ ht _ _ => simp at ht
       | shrLoan _ ht _ _ => simp at ht
       | box _ ht _ => simp at ht
-      | pair _ ht _ _ => simp at ht
+      | tuple _ ht _ _ => simp at ht
       | mutBorrowDeadRight ht _ _ _ => simp at ht
       | shrBorrowDeadRight ht _ _ _ => simp at ht
       | mutLoanRight _ ht _ => simp at ht
@@ -2261,20 +2360,29 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 exact .shrLoanRight rfl rfl
                   (ih.1 hbase hinner' (by simp_all; omega))
             | _ => simp_all
-        | pair ha hb hleft hright =>
+        | tuple ha hb hhead htail =>
+            rename_i as bs
             subst ha
             subst hb
-            have hbase := Subtype.pair rfl rfl hleft hright
+            have hbase := Subtype.tuple rfl rfl hhead htail
             cases hbc with
             | refl he =>
                 subst he
                 exact hbase
-            | pair hb hc hleft' hright' =>
-                injection hb
-                subst_vars
-                exact .pair rfl rfl
-                  (ih.1 hleft hleft' (by simp_all; omega))
-                  (ih.1 hright hright' (by simp_all; omega))
+            | tuple hb hc hhead' htail' =>
+                rename_i cs ds
+                injection hb with hlist
+                subst hlist
+                subst hc
+                exact .tuple rfl rfl (hhead.trans hhead')
+                  (fun i hi =>
+                    ih.1 (htail i hi) (htail' i (by grind)) (by
+                      have ha := Value.getElem_size_lt as i hi
+                      have hb :=
+                        Value.getElem_size_lt bs i (by grind)
+                      have hc :=
+                        Value.getElem_size_lt ds i (by grind)
+                      omega))
             | bot hb hc hforget hcompat =>
                 subst hb
                 subst hc
@@ -2535,16 +2643,21 @@ theorem Subtype.trans {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 subst_vars
                 exact .box rfl (ih.2 hinner hforget (by simp_all; omega))
             | _ => simp_all
-        | pair ha hb hleft hright =>
+        | tuple ha hb hhead htail =>
+            rename_i as bs
             subst ha
             subst hb
             cases hforget with
-            | pair hb hleft' hright' =>
-                injection hb
-                subst_vars
-                exact .pair rfl
-                  (ih.2 hleft hleft' (by simp_all; omega))
-                  (ih.2 hright hright' (by simp_all; omega))
+            | tuple hb hforget =>
+                rename_i cs
+                injection hb with hlist
+                subst hlist
+                exact .tuple rfl (fun i hi =>
+                  ih.2 (htail i hi) (hforget i (by grind)) (by
+                    have ha := Value.getElem_size_lt as i hi
+                    have hb :=
+                      Value.getElem_size_lt bs i (by grind)
+                    omega))
             | _ => simp_all
         | bot ha hb hforget' _ =>
             subst ha
@@ -2681,16 +2794,21 @@ theorem Subtype.forgettable_left {Γ : LftCtx}
               subst_vars
               exact .box rfl (ih hinner hforget (by simp_all; omega))
           | _ => simp_all
-      | pair ha hb' hleft hright =>
+      | tuple ha hb' hhead htail =>
+          rename_i as bs
           subst ha
           subst hb'
           cases hb with
-          | pair hb' hleft' hright' =>
-              injection hb'
-              subst_vars
-              exact .pair rfl
-                (ih hleft hleft' (by simp_all; omega))
-                (ih hright hright' (by simp_all; omega))
+          | tuple hb' hforget =>
+              rename_i cs
+              injection hb' with hlist
+              subst hlist
+              exact .tuple rfl (fun i hi =>
+                ih (htail i hi) (hforget i (by grind)) (by
+                  have hleft := Value.getElem_size_lt as i hi
+                  have hright :=
+                    Value.getElem_size_lt bs i (by grind)
+                  omega))
           | _ => simp_all
       | bot ha hb' hforget' _ =>
           subst ha

@@ -5,9 +5,10 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
+mutual
 def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .pair v₀ v₁ => v₀.noLifetimeFor Alpha ∧ v₁.noLifetimeFor Alpha
+  | .tuple vs => Values.noLifetimeFor Alpha vs
   | .mutLoan _ α_s α _ _ => α_s ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ α _ v =>
       α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
@@ -29,60 +30,117 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Alpha
 
-def Value.EndLifetimes (Alpha : Finset Lifetime) : Value → Value → Prop
-  | .lit l, v' => v' = .lit l
-  | .pair v₀ v₁, v' =>
-      ∃ v'₀ v'₁, v' = .pair v'₀ v'₁ ∧
-        v₀.EndLifetimes Alpha v'₀ ∧ v₁.EndLifetimes Alpha v'₁
-  | .mutLoan ℓ α₀ α τ_f τs, v' =>
-      ∃ τ'_f τs',
-        v' = .mutLoan ℓ α₀ α τ'_f τs' ∧
-        τ_f.EndLifetimes Alpha τ'_f ∧
-        List.Forall₂ (BC.Value.EndLifetimes Alpha) τs τs'
-  | .mutBorrow ℓ α₀ α τ_p v, v' =>
-      ∃ τ'_p v'₀,
-        v' = .mutBorrow ℓ α₀ α τ'_p v'₀ ∧
-        τ_p.EndLifetimes Alpha τ'_p ∧
-        v.EndLifetimes Alpha v'₀
-  | .deadMutBorrow α τ_p τ_c none, v' =>
-      ∃ τ'_p τ'_c,
-        v' = .deadMutBorrow α τ'_p τ'_c none ∧
-        τ_p.EndLifetimes Alpha τ'_p ∧
-        τ_c.EndLifetimes Alpha τ'_c
-  | .deadMutBorrow α τ_p τ_c (some v), v' =>
-      ∃ τ'_p τ'_c v'₀,
-        v' = .deadMutBorrow α τ'_p τ'_c (some v'₀) ∧
-        τ_p.EndLifetimes Alpha τ'_p ∧
-        τ_c.EndLifetimes Alpha τ'_c ∧
-        v.EndLifetimes Alpha v'₀
-  | .virtualMutLoan α₀ α v τ_f τs, v' =>
-      ∃ v'₀ τ'_f τs',
-        v' = .virtualMutLoan α₀ α v'₀ τ'_f τs' ∧
-        v.EndLifetimes Alpha v'₀ ∧
-        τ_f.EndLifetimes Alpha τ'_f ∧
-        List.Forall₂ (BC.Value.EndLifetimes Alpha) τs τs'
-  | .fakeMutLoan α v, v' =>
-      ∃ v'₀, v' = .fakeMutLoan α v'₀ ∧
-        v.EndLifetimes Alpha v'₀
-  | .shrLoan ℓ α v, v' =>
-      ∃ v'₀, v' = .shrLoan ℓ α v'₀ ∧ v.EndLifetimes Alpha v'₀
-  | .shrBorrow ℓ P α₀ τ₀ α τ, v' =>
-      ∃ τ'₀ τ', v' = .shrBorrow ℓ P α₀ τ'₀ α τ' ∧
-        τ₀.EndLifetimes Alpha τ'₀ ∧
-        τ.EndLifetimes Alpha τ'
-  | .deadShrBorrow α τ none, v' =>
-      ∃ τ', v' = .deadShrBorrow α τ' none ∧
-        τ.EndLifetimes Alpha τ'
-  | .deadShrBorrow α τ (some v), v' =>
-      ∃ τ' v'₀, v' = .deadShrBorrow α τ' (some v'₀) ∧
-        τ.EndLifetimes Alpha τ' ∧
-        v.EndLifetimes Alpha v'₀
-  | .box v, v' =>
-      ∃ v'₀, v' = .box v'₀ ∧ v.EndLifetimes Alpha v'₀
-  | .bot none τ, v' => v' = .bot none τ
-  | .bot (some v) τ, v' =>
-      ∃ v'₀, v' = .bot (some v'₀) τ ∧ v.EndLifetimes Alpha v'₀
-termination_by v => sizeOf v
+def Values.noLifetimeFor
+    (Alpha : Finset Lifetime) : List Value → Prop
+  | [] => True
+  | v :: vs =>
+      v.noLifetimeFor Alpha ∧ Values.noLifetimeFor Alpha vs
+end
+
+inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
+    Value → Value → Prop where
+  | lit : ∀ {v v' : Value} {l : Literal},
+      v = .lit l →
+      v' = .lit l →
+      EndLifetimes Alpha v v'
+  | tuple : ∀ {v v' : Value} {vs vs' : List Value},
+      v = .tuple vs →
+      v' = .tuple vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ i (hi : i < vs.length),
+        EndLifetimes Alpha vs[i] vs'[i]) →
+      EndLifetimes Alpha v v'
+  | mutLoan : ∀ {v v' : Value} {ℓ : LoanId}
+      {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
+      {τs τs' : List BC.Value},
+      v = .mutLoan ℓ α₀ α τ_f τs →
+      v' = .mutLoan ℓ α₀ α τ'_f τs' →
+      τ_f.EndLifetimes Alpha τ'_f →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        BC.Value.EndLifetimes Alpha τs[i] τs'[i]) →
+      EndLifetimes Alpha v v'
+  | mutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {α : Option Lifetime}
+      {τ_p τ'_p : BC.Value},
+      v = .mutBorrow ℓ α₀ α τ_p v_c →
+      v' = .mutBorrow ℓ α₀ α τ'_p v'_c →
+      τ_p.EndLifetimes Alpha τ'_p →
+      EndLifetimes Alpha v_c v'_c →
+      EndLifetimes Alpha v v'
+  | deadMutBorrowNone : ∀ {v v' : Value} {α : Option Lifetime}
+      {τ_p τ'_p τ_c τ'_c : BC.Value},
+      v = .deadMutBorrow α τ_p τ_c none →
+      v' = .deadMutBorrow α τ'_p τ'_c none →
+      τ_p.EndLifetimes Alpha τ'_p →
+      τ_c.EndLifetimes Alpha τ'_c →
+      EndLifetimes Alpha v v'
+  | deadMutBorrowSome : ∀ {v v' v₀ v'₀ : Value}
+      {α : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
+      v = .deadMutBorrow α τ_p τ_c (some v₀) →
+      v' = .deadMutBorrow α τ'_p τ'_c (some v'₀) →
+      τ_p.EndLifetimes Alpha τ'_p →
+      τ_c.EndLifetimes Alpha τ'_c →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
+  | virtualMutLoan : ∀ {v v' v₀ v'₀ : Value}
+      {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
+      {τs τs' : List BC.Value},
+      v = .virtualMutLoan α₀ α v₀ τ_f τs →
+      v' = .virtualMutLoan α₀ α v'₀ τ'_f τs' →
+      EndLifetimes Alpha v₀ v'₀ →
+      τ_f.EndLifetimes Alpha τ'_f →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        BC.Value.EndLifetimes Alpha τs[i] τs'[i]) →
+      EndLifetimes Alpha v v'
+  | fakeMutLoan : ∀ {v v' v₀ v'₀ : Value}
+      {α : Option Lifetime},
+      v = .fakeMutLoan α v₀ →
+      v' = .fakeMutLoan α v'₀ →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
+  | shrLoan : ∀ {v v' v₀ v'₀ : Value} {ℓ : LoanId}
+      {α : Option Lifetime},
+      v = .shrLoan ℓ α v₀ →
+      v' = .shrLoan ℓ α v'₀ →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
+  | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {P : Projs}
+      {α₀ : Lifetime} {α : Option Lifetime}
+      {τ₀ τ'₀ τ τ' : BC.Value},
+      v = .shrBorrow ℓ P α₀ τ₀ α τ →
+      v' = .shrBorrow ℓ P α₀ τ'₀ α τ' →
+      τ₀.EndLifetimes Alpha τ'₀ →
+      τ.EndLifetimes Alpha τ' →
+      EndLifetimes Alpha v v'
+  | deadShrBorrowNone : ∀ {v v' : Value} {α : Option Lifetime}
+      {τ τ' : BC.Value},
+      v = .deadShrBorrow α τ none →
+      v' = .deadShrBorrow α τ' none →
+      τ.EndLifetimes Alpha τ' →
+      EndLifetimes Alpha v v'
+  | deadShrBorrowSome : ∀ {v v' v₀ v'₀ : Value}
+      {α : Option Lifetime} {τ τ' : BC.Value},
+      v = .deadShrBorrow α τ (some v₀) →
+      v' = .deadShrBorrow α τ' (some v'₀) →
+      τ.EndLifetimes Alpha τ' →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
+  | box : ∀ {v v' v₀ v'₀ : Value},
+      v = .box v₀ →
+      v' = .box v'₀ →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
+  | botNone : ∀ {v v' : Value} {τ : BC.Value},
+      v = .bot none τ →
+      v' = .bot none τ →
+      EndLifetimes Alpha v v'
+  | botSome : ∀ {v v' v₀ v'₀ : Value} {τ : BC.Value},
+      v = .bot (some v₀) τ →
+      v' = .bot (some v'₀) τ →
+      EndLifetimes Alpha v₀ v'₀ →
+      EndLifetimes Alpha v v'
 
 def Env.noLifetimeFor (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Alpha
@@ -97,8 +155,7 @@ def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
 
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .lit l => .lit l
-  | .pair v₀ v₁ =>
-      .pair (v₀.substLifetimes σ) (v₁.substLifetimes σ)
+  | .tuple vs => .tuple (vs.map (Value.substLifetimes σ))
   | .mutLoan ℓ α₀ α τ_f τs =>
       .mutLoan ℓ (σ α₀) (σ α)
         (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
@@ -160,15 +217,14 @@ def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
     BC.Value.EndLifetimes Alpha τ τ' ∧
     BC.Subtype Γ τ'_v τ'
 
+mutual
 /-- Recursive endability for LLBCα values. `hidden` is true inside values
     omitted from the current BC environment. -/
 def Value.AllEndable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) : Value → Prop
   | .lit _ => True
-  | .pair v₀ v₁ =>
-      v₀.AllEndable Γ Alpha hidden ∧
-      v₁.AllEndable Γ Alpha hidden
+  | .tuple vs => Values.AllEndable Γ Alpha hidden vs
   | .mutLoan _ _ _ τ_f τs =>
       hidden = false →
       (latestFuture τ_f τs).AllEndable Γ Alpha
@@ -197,6 +253,15 @@ def Value.AllEndable
   | .box v => v.AllEndable Γ Alpha hidden
   | .bot none _ => True
   | .bot (some v) _ => v.AllEndable Γ Alpha true
+
+def Values.AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (hidden : Bool) : List Value → Prop
+  | [] => True
+  | v :: vs =>
+      v.AllEndable Γ Alpha hidden ∧
+      Values.AllEndable Γ Alpha hidden vs
+end
 
 /-- Recursive endability of an LLBCα environment. Named bindings are visible
     to BC; anonymous bindings are hidden. -/

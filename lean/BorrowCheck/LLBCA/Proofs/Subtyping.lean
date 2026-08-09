@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
 
 attribute [aesop safe]
-  SharedSubtypeVT.lit SharedSubtypeVT.pair
+  SharedSubtypeVT.lit SharedSubtypeVT.tuple
   SharedSubtypeVT.mutBorrow SharedSubtypeVT.deadMutBorrow
   SharedSubtypeVT.deadMutBorrowSkip
   SharedSubtypeVT.shrBorrow SharedSubtypeVT.deadShrBorrow
@@ -99,15 +99,14 @@ theorem Subtype.narrowLoans
     intros
     subst_vars
     exact .box rfl rfl (by aesop)
-  case pair =>
-    intro Λ' v v' v₁ v₂ v'₁ v'₂ hv hv' hleft hright
-      ihleft ihright Λ hΛ
+  case tuple =>
+    intro Λ' v v' vs vs' hv hv' hlen hsubs ih Λ hΛ
     subst v
     subst v'
-    exact .pair rfl rfl
-      (ihleft (Λ ∪ v₂.loanSet)
-        (Finset.union_subset_union hΛ subset_rfl))
-      (ihright ((Λ ∪ v₁.loanSet) ∪ v'₁.loanSet)
+    exact .tuple rfl rfl hlen (fun i hi =>
+      ih i hi
+        ((Λ ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+          (Value.tuple (vs'.take i)).loanSet)
         (Finset.union_subset_union
           (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
   case bot =>
@@ -152,7 +151,7 @@ theorem Subtype.narrowLoans
       hfreshValue
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -170,20 +169,18 @@ theorem subtypedValSequence.exists_chain
     {τ_seq : List BC.Value}
     (h : subtypedValSequence Γ Λ v τ_seq v_f) :
     ∃ vl : List Value,
-      vl.length = τ_seq.length + 1 ∧
-      vl[0]? = some v ∧
-      vl[τ_seq.length]? = some v_f ∧
-      (∀ i, i < τ_seq.length →
-        Subtype Γ Λ
-          (vl[i]?.getD default)
-          (vl[i + 1]?.getD default)) ∧
-      (∀ i, i < τ_seq.length →
-        ToBC (vl[i + 1]?.getD default) (τ_seq[i]?.getD default)) := by
+      ∃ hlen : vl.length = τ_seq.length + 1,
+        vl[0] = v ∧
+        vl[τ_seq.length] = v_f ∧
+        (∀ i (hi : i < τ_seq.length),
+          Subtype Γ Λ vl[i] vl[i + 1]) ∧
+        (∀ i (hi : i < τ_seq.length),
+          ToBC vl[i + 1] τ_seq[i]) := by
   induction τ_seq generalizing Λ v with
   | nil =>
       simp [subtypedValSequence] at h
       subst v_f
-      exact ⟨[v], by simp⟩
+      exact ⟨[v], by simp, by simp⟩
   | cons τ τ_seq ih =>
       simp only [subtypedValSequence] at h
       obtain ⟨v', hle, hto, hrest⟩ := h
@@ -194,17 +191,19 @@ theorem subtypedValSequence.exists_chain
       · simpa [hlen] using hlast
       · intro i hi
         cases i with
-        | zero => simpa [hfirst] using hle
+        | zero =>
+            simpa [hfirst] using hle
         | succ i =>
             have hi' : i < τ_seq.length := Nat.succ_lt_succ_iff.mp hi
-            simpa using (hles i hi').narrowLoans
+            simpa only [List.getElem_cons_succ] using
+              (hles i hi').narrowLoans
               Finset.subset_union_left
       · intro i hi
         cases i with
         | zero => simpa [hfirst] using hto
         | succ i =>
             have hi' : i < τ_seq.length := Nat.succ_lt_succ_iff.mp hi
-            simpa using htos i hi'
+            simpa only [List.getElem_cons_succ] using htos i hi'
 
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
 theorem Subtype.virtualMutLoanDeadLeftRule {Γ : LftCtx}

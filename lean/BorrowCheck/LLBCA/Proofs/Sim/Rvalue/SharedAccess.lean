@@ -9,6 +9,17 @@ import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
+
+private theorem BC.Values.AllLive.get {Γ : LftCtx}
+    {τs : List BC.Value} (h : BC.Values.AllLive Γ τs)
+    (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllLive Γ τs[i] := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
 open BorrowCheck.Tactics
 
 inductive Capa.Sim (k : BC.Capa) (k' : Capa) : Prop where
@@ -69,16 +80,12 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hv
       exact ih (hread.append
         (Read.bot rfl rfl (Read.base rfl rfl)))
-  | fieldFst hv hP _ ih =>
+  | @fieldTuple π₀ π₁ source component out vs index
+      P₀ Q capa hv hlookup hP hinner ih =>
       subst hv
       subst hP
       exact ih (hread.append
-        (Read.fieldFst rfl rfl (Read.base rfl rfl)))
-  | fieldSnd hv hP _ ih =>
-      subst hv
-      subst hP
-      exact ih (hread.append
-        (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
+        (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl)))
 
 theorem PlaceEval.then {Ω : Env}
     {π π' π'' : BC.Path} {v v' out : Value}
@@ -115,10 +122,8 @@ theorem PlaceEval.then {Ω : Env}
       exact .enterFakeMutLoan hv (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact .enterVirtualBottom hv (ih hnext)
-  | fieldFst hv hP _ ih =>
-      exact .fieldFst hv (by rw [hP]; rfl) (ih hnext)
-  | fieldSnd hv hP _ ih =>
-      exact .fieldSnd hv (by rw [hP]; rfl) (ih hnext)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -151,7 +156,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoan hsource htarget hge hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
@@ -174,7 +179,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoan hsource htarget hge hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
@@ -196,7 +201,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoan hsource htarget hge hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
@@ -220,7 +225,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoan hsource htarget hge hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
@@ -250,14 +255,13 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutBorrow hsource htarget hge hcompat hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead' hcompat => simp_all
       | shrBorrowDeadRight htarget hdead' hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | shrLoanDeadRight hsource htarget hdead' hsub => simp_all
-  | fieldFst hv hP hPi hinner
-  | fieldSnd hv hP hPi hinner =>
+  | fieldTuple hv hlookup hP hPi hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
           injection hsource with hβ hτ
@@ -269,7 +273,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoan hsource htarget hge hsub => simp_all
       | shrLoan hsource htarget hge hsub => simp_all
       | box hsource htarget hsub => simp_all
-      | pair hsource htarget hleft hright => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
@@ -364,7 +368,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | shrBorrow hsource htarget' hle hsub => simp_all
       | mutLoan hsource htarget' hle hsub => simp_all
       | shrLoan hsource htarget' hle hsub => simp_all
-      | pair hsource htarget' hleft hright => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
       | bot hsource htarget' hcompat => simp_all
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
@@ -434,7 +438,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | mutLoan hsource htarget' hle hsub => simp_all
       | shrLoan hsource htarget' hle hsub => simp_all
       | box hsource htarget' hsub => simp_all
-      | pair hsource htarget' hleft hright => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
       | bot hsource htarget' hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
@@ -497,7 +501,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | mutLoan hsource htarget' hle hsub => simp_all
       | shrLoan hsource htarget' hle hsub => simp_all
       | box hsource htarget' hsub => simp_all
-      | pair hsource htarget' hleft hright => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
       | bot hsource htarget' hcompat => simp_all
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
@@ -551,7 +555,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | shrBorrow hsource htarget' hle hsub => simp_all
       | shrLoan hsource htarget' hle hsub => simp_all
       | box hsource htarget' hsub => simp_all
-      | pair hsource htarget' hleft hright => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
       | bot hsource htarget' hcompat => simp_all
       | mutBorrowDeadRight htarget' hdead' hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead' hcompat => simp_all
@@ -600,74 +604,44 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
       | shrBorrow hsource htarget' hle hsub => simp_all
       | mutLoan hsource htarget' hle hsub => simp_all
       | box hsource htarget' hsub => simp_all
-      | pair hsource htarget' hleft hright => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
       | bot hsource htarget' hcompat => simp_all
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
-  | fieldFst htarget hP hPi hinner =>
+  | fieldTuple htarget hlookup hP hPi hinner =>
+      rename_i targetComponent index innerP innerPi
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
-        .fieldFst htarget hP hPi hinner
+        .fieldTuple htarget hlookup hP hPi hinner
       cases hsub with
       | refl heq =>
           subst_vars
-          exact ⟨out, _, .fieldFst rfl rfl rfl hinner,
+          exact ⟨out, _, .fieldTuple rfl hlookup rfl rfl hinner,
             .refl rfl⟩
-      | pair hsource htarget' hleft hright =>
-          injection (htarget'.symm.trans htarget) with
-            hleftEq hrightEq
+      | tuple hsource htarget' hlen hcomponents =>
+          rename_i sourceTypes targetTypes
+          injection (htarget'.symm.trans htarget)
           subst_vars
+          obtain ⟨hiTarget, hgetTarget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hiSource : index < sourceTypes.length := by omega
+          have hsourceSize :=
+            BC.Value.getElem_size_lt sourceTypes index hiSource
+          have htargetSize :=
+            BC.Value.getElem_size_lt targetTypes index hiTarget
           obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
-            hleft.access_deref_backward hΓ
-              halSource.1 halTarget.1 hinner
-          exact ⟨sourceOut, .fst :: sourcePi,
-            .fieldFst rfl rfl rfl hacc', hrel⟩
-      | mutLoanDeadLeft hsource htarget' hdead hsub =>
-          subst_vars
-          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
-            hsub.access_deref_backward hΓ
-              halSource.2 halTarget haccWhole
-          exact ⟨sourceOut, .loan :: sourcePi,
-            .enterMutableLoan rfl hdead
-              rfl rfl hacc',
+            (hcomponents index hiSource).access_deref_backward hΓ
+              (BC.Values.AllLive.get halSource _ hiSource)
+              (by
+                exact BC.Values.AllLive.get halTarget _ hiTarget)
+              (by
+                rw [← hgetTarget] at hinner
+                exact hinner)
+          exact ⟨sourceOut, .field index :: sourcePi,
+            .fieldTuple rfl
+              (List.getElem?_eq_getElem hiSource) rfl rfl hacc',
             hrel⟩
-      | shrLoanLeft hsource htarget' hsub =>
-          subst_vars
-          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
-            hsub.access_deref_backward hΓ
-              halSource.2 halTarget haccWhole
-          exact ⟨sourceOut, .loan :: sourcePi,
-            .enterSharedLoan rfl (by simp) rfl rfl hacc',
-            hrel⟩
-      | mutBorrow hsource htarget' hle hcompat hsub => simp_all
-      | shrBorrow hsource htarget' hle hsub => simp_all
-      | mutLoan hsource htarget' hle hsub => simp_all
-      | shrLoan hsource htarget' hle hsub => simp_all
-      | box hsource htarget' hsub => simp_all
-      | bot hsource htarget' hcompat => simp_all
-      | mutBorrowDeadRight htarget' hdead hcompat => simp_all
-      | shrBorrowDeadRight htarget' hdead hcompat => simp_all
-      | mutLoanRight hsource htarget' hsub => simp_all
-      | shrLoanDeadRight hsource htarget' hdead hsub => simp_all
-  | fieldSnd htarget hP hPi hinner =>
-      have haccWhole :
-          BC.Access Γ target P (.deref δ) out Pi :=
-        .fieldSnd htarget hP hPi hinner
-      cases hsub with
-      | refl heq =>
-          subst_vars
-          exact ⟨out, _, .fieldSnd rfl rfl rfl hinner,
-            .refl rfl⟩
-      | pair hsource htarget' hleft hright =>
-          injection (htarget'.symm.trans htarget) with
-            hleftEq hrightEq
-          subst_vars
-          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
-            hright.access_deref_backward hΓ
-              halSource.2 halTarget.2 hinner
-          exact ⟨sourceOut, .snd :: sourcePi,
-            .fieldSnd rfl rfl rfl hacc', hrel⟩
       | mutLoanDeadLeft hsource htarget' hdead hsub =>
           subst_vars
           obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
@@ -719,7 +693,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow
       injection htarget
       subst_vars
       exact (hΓ.not_live_of_dead hdead hβlive).elim
-  | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | pair | bot |
+  | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot |
       mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
       shrLoanDeadRight =>
       simp_all
@@ -741,7 +715,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrLoan
       injection htarget
       subst_vars
       exact (hΓ.not_live_of_dead hdead hβlive).elim
-  | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | pair | bot |
+  | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot |
       mutBorrowDeadRight | shrBorrowDeadRight | shrLoanLeft |
       mutLoanRight =>
       simp_all
@@ -794,7 +768,7 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
       | _ =>
           clear decr
           simp_all [BC.Literal.Val.toType]
-  | @pair _ _ _ v₁ v₂ τ₁ τ₂ hv hσ h₁ h₂ _ _ =>
+  | @tuple _ _ _ vs τs hv hσ hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
@@ -802,29 +776,32 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl,
-            .pair rfl rfl h₁ h₂, hal⟩
-      | fieldFst hv hP hPi hinner =>
-          injection hv with e₁ e₂
-          subst e₁; subst e₂; subst hP; subst hPi
+            .tuple rfl rfl hlen hcomponents, hal⟩
+      | @fieldTuple _ targetTy _ targetTypes tupleIndex
+          _ innerP _ innerPi _ hv hlookup hP hPi hinner =>
+          injection hv
+          subst_vars
+          obtain ⟨hiTarget, hgetTarget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hiValue : tupleIndex < vs.length := by omega
+          rw [← hgetTarget] at hinner
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-            decr (sizeOf τ₁) (by simp; omega)
-              hwf hinner hcap v₁ h₁ _ rfl τ₁ rfl rfl
-              (pre ++ [BC.PathElem.fst]) _
-              hal.1 halσ.1
+            decr (sizeOf targetTypes[tupleIndex])
+              (BC.Value.getElem_size_lt targetTypes tupleIndex hiTarget)
+              hwf hinner hcap vs[tupleIndex]
+              (hcomponents tupleIndex hiValue)
+              _ rfl targetTypes[tupleIndex] rfl rfl
+              (pre ++ [BC.PathElem.field tupleIndex]) _
+              (Values.AllValidLifetimes.get hal tupleIndex hiValue)
+              (BC.Values.AllLive.get halσ tupleIndex hiTarget)
               (hread.append
-                (Read.fieldFst rfl rfl (Read.base rfl rfl)))
-          exact ⟨v_a, π', PlaceEval.fieldFst rfl rfl hpe, hrel, hal_a⟩
-      | fieldSnd hv hP hPi hinner =>
-          injection hv with e₁ e₂
-          subst e₁; subst e₂; subst hP; subst hPi
-          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
-            decr (sizeOf τ₂) (by simp; omega)
-              hwf hinner hcap v₂ h₂ _ rfl τ₂ rfl rfl
-              (pre ++ [BC.PathElem.snd]) _
-              hal.2 halσ.2
-              (hread.append
-                (Read.fieldSnd rfl rfl (Read.base rfl rfl)))
-          exact ⟨v_a, π', PlaceEval.fieldSnd rfl rfl hpe, hrel, hal_a⟩
+                (Read.fieldTuple rfl
+                  (List.getElem?_eq_getElem hiValue) rfl
+                  (Read.base rfl rfl)))
+          exact ⟨v_a, π',
+            PlaceEval.fieldTuple rfl
+              (List.getElem?_eq_getElem hiValue) rfl hpe,
+            hrel, hal_a⟩
       | _ =>
           clear decr
           simp_all
@@ -1327,10 +1304,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
       exact PlaceEval.enterFakeMutLoan hv (ih hnext)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
-  | fieldFst hv hP _ ih =>
-      exact PlaceEval.fieldFst hv hP (ih hnext)
-  | fieldSnd hv hP _ ih =>
-      exact PlaceEval.fieldSnd hv hP (ih hnext)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact PlaceEval.fieldTuple hv hlookup hP (ih hnext)
 
 theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : BC.Path}
     {v v_l : Value} {P : Projs} {ℓ : LoanId} {α : Option Lifetime}

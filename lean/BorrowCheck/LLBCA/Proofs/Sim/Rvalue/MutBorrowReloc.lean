@@ -178,7 +178,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
       (∀ k α₀ α' τ current,
         witness ≠ .mutBorrow k α₀ α' τ current) ∧
       (∀ value τ, witness ≠ .bot value τ) ∧
-      (∀ left right, witness ≠ .pair left right) ∧
+      (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value))
     (hread : EnvRead Ω source witness) :
     ∃ target,
@@ -210,13 +210,13 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
               ⟨x, hx⟩ |
               ⟨k, α₀, α', τ, current, hx⟩ |
               ⟨x, τ, hx⟩ |
-              ⟨left, right, hx⟩ |
+              ⟨vs, hx⟩ |
               ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact
                 (hnd.2.1 k α₀ α' τ current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
-            · exact (hnd.2.2.2.1 left right hx).elim
+            · exact (hnd.2.2.2.1 vs hx).elim
             · exact (hnd.2.2.2.2 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
@@ -311,16 +311,12 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append .bot)
       exact ⟨ρ', hrel',
         PlaceEval.enterVirtualBottom hv hpe'⟩
-  | fieldFst hv hP hinner ih =>
+  | @fieldTuple π₀ π₁ source component out vs index
+      P₀ Q capa hv hlookup hP hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
-        ih (hrel.append .fst)
+        ih (hrel.append (.field index))
       exact ⟨ρ', hrel',
-        PlaceEval.fieldFst hv hP hpe'⟩
-  | fieldSnd hv hP hinner ih =>
-      obtain ⟨ρ', hrel', hpe'⟩ :=
-        ih (hrel.append .snd)
-      exact ⟨ρ', hrel',
-        PlaceEval.fieldSnd hv hP hpe'⟩
+        PlaceEval.fieldTuple hv hlookup hP hpe'⟩
 
 theorem mutBorrowReloc_out_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
@@ -487,7 +483,7 @@ theorem mutBorrowReloc_in_mutLoan
                     ⟨x, hx⟩ |
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
-                    ⟨left, right, hx⟩ |
+                    ⟨vs, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · simp_all
                   · simp_all
@@ -583,7 +579,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     ⟨x, hx⟩ |
                     ⟨k₀, δ₀, δ, τ₀, current₀, hx⟩ |
                     ⟨x, τ₀, hx⟩ |
-                    ⟨left, right, hx⟩ |
+                    ⟨vs, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · subst hx
                     cases hwriteMid with
@@ -636,7 +632,7 @@ theorem mutBorrowReloc_in_simple
       (∀ k α₀ α' τ current,
         witness ≠ .mutBorrow k α₀ α' τ current) ∧
       (∀ value τ, witness ≠ .bot value τ) ∧
-      (∀ left right, witness ≠ .pair left right) ∧
+      (∀ vs, witness ≠ .tuple vs) ∧
       (∀ k α₀ α' τ_f τs,
         witness ≠ .mutLoan k α₀ α' τ_f τs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value))
@@ -707,7 +703,7 @@ theorem mutBorrowReloc_in_simple
                     ⟨x, hx⟩ |
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
-                    ⟨left, right, hx⟩ |
+                    ⟨vs, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · exact (hnd.1 x hx).elim
                   · exact
@@ -715,7 +711,7 @@ theorem mutBorrowReloc_in_simple
                   · exact
                       (hnd.2.2.1 (some x) τ hx).elim
                   · exact
-                      (hnd.2.2.2.1 left right hx).elim
+                      (hnd.2.2.2.1 vs hx).elim
                   · exact
                       (hnd.2.2.2.2.2 α_f value_f hx).elim
           · refine ⟨⟨j, projs⟩, Or.inl rfl, ?_⟩

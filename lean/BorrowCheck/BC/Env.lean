@@ -2,6 +2,8 @@ import Mathlib.Data.Finset.Basic
 import BorrowCheck.BC.Lifetime
 import BorrowCheck.DocGen.Attr
 
+macro "get_elem_tactic" : tactic => `(tactic| grind)
+
 namespace BorrowCheck.BC
 
 /-- Literal.Ty types -/
@@ -27,14 +29,14 @@ def Literal.Val.ty : Literal.Val → Literal.Ty
 /-- BC values/types -/
 inductive Value where
   | lit : Literal.Ty → Value
-  | pair : Value → Value → Value
+  | tuple : List Value → Value
   | mutBorrow : Option Lifetime → Value → Value → Value
   | shrBorrow : Option Lifetime → Value → Value
   | mutLoan : Option Lifetime → Value → Value
   | shrLoan : Option Lifetime → Value → Value
   | box : Value → Value
   | bot : Value → Value
-  deriving DecidableEq, Inhabited
+  deriving Inhabited
 
 /-- The BC type corresponding to a literal value. -/
 @[typst "vtype" [true] false]
@@ -44,7 +46,7 @@ def Literal.Val.toType (lv : Literal.Val) : Value :=
 /-- Lifetimes occurring in a BC type. Bottom annotations are intentionally ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
-  | .pair τ₁ τ₂ => τ₁.lifetimes ∪ τ₂.lifetimes
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .mutBorrow α τ_p τ_c =>
       α.toList.toFinset ∪ τ_p.lifetimes ∪ τ_c.lifetimes
   | .shrBorrow α τ => α.toList.toFinset ∪ τ.lifetimes
@@ -66,7 +68,7 @@ inductive Binder where
     there are no anonymous bindings in the Borrow Calculus. -/
 structure Env where
   bindings : List (String × Value)
-  deriving DecidableEq, Inhabited
+  deriving Inhabited
 
 @[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
@@ -87,7 +89,7 @@ def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
 
 /-! ### DocGen annotations -/
 attribute [typst "tlit" [true] false] Value.lit
-attribute [typst "tpair" [true, true] false] Value.pair
+attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "tmutb" [true, true, true]] Value.mutBorrow
 attribute [typst "tshrb" [true, true]] Value.shrBorrow
 attribute [typst "tmutl" [true, true]] Value.mutLoan

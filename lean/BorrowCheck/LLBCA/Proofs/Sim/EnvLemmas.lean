@@ -93,11 +93,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Pat
   | enterVirtualBottom hv _ ih =>
       apply PlaceEval.enterVirtualBottom hv
       simpa [happend] using ih
-  | fieldFst hv hP _ ih =>
-      apply PlaceEval.fieldFst hv hP
-      simpa [happend] using ih
-  | fieldSnd hv hP _ ih =>
-      apply PlaceEval.fieldSnd hv hP
+  | fieldTuple hv hlookup hP _ ih =>
+      apply PlaceEval.fieldTuple hv hlookup hP
       simpa [happend] using ih
 
 def shiftPath : BC.Path → BC.Path

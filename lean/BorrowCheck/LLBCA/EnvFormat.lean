@@ -38,12 +38,6 @@ private def isValueAtomExpr (e : Expr) : Bool :=
 def delabValueLit : Delab := do
   delabArg 0
 
-@[app_delab BorrowCheck.LLBCA.Value.pair]
-def delabValuePair : Delab := do
-  let v₁ ← delabArg 0
-  let v₂ ← delabArg 1
-  `(($v₁, $v₂))
-
 @[app_delab BorrowCheck.LLBCA.Value.mutLoan]
 def delabValueMutLoan : Delab := do
   let l ← delabArg 0
@@ -150,8 +144,7 @@ def delabEnv : Delab := do
 /-- Format a place projection. -/
 def projFmt : BC.Proj → String
   | .deref => "*"
-  | .fst => ".0"
-  | .snd => ".1"
+  | .field i => s!".{i}"
 
 /-- Format a list of place projections. -/
 def projsFmt (P : Projs) : String :=
@@ -167,7 +160,7 @@ def Value.isAtom : Value → Bool
 /-- Pretty-print an LLBC^α value in document style. -/
 def Value.fmt : Value → String
   | .lit lv => lv.fmt
-  | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
+  | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
   | .mutLoan l α₀ α τ_f τs => s!"ML {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp vc =>
     s!"MB {l} {α₀} {α} ({τp} | {vc.fmt})"
@@ -240,7 +233,7 @@ info: 42u32
 /--
 info: (true, 0u32)
 -/
-#guard_msgs in #eval Value.pair (.lit (.bool true)) (.lit (.u32 0))
+#guard_msgs in #eval Value.tuple [.lit (.bool true), .lit (.u32 0)]
 
 /--
 info: ML ℓ₀ 'α 'α u32 []

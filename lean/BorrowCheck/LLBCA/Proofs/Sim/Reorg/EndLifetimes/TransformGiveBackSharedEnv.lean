@@ -179,8 +179,8 @@ theorem EnvWrite.sharedLoanTarget_outside
                 | fakeMutLoan hsource hP htarget hinner =>
                     cases hsource
                 | bot hsource hP htarget hinner => cases hsource
-                | fieldFst hsource hP htarget hinner => cases hsource
-                | fieldSnd hsource hP htarget hinner => cases hsource
+                | fieldTuple hsource hlookup hP htarget hinner =>
+                    cases hsource
   · have hdisj : BC.Path.Disjoint p q :=
       ⟨hnotInside, hancestor⟩
     exact ⟨inner,
@@ -418,20 +418,15 @@ theorem PlaceEval.retargetSharedEnv
         ih hroot' (pre' ++ [BC.PathElem.bot]) hcapa
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hpres⟩
-  | fieldFst hsource hP hinner ih =>
+  | @fieldTuple _ _ _ component _ values index _ Q _
+      hsource hlookup hP hinner ih =>
       subst hsource
       have hroot' := hroot.append
-        (.fieldFst rfl rfl (.base rfl rfl))
+        (.fieldTuple rfl hlookup rfl (.base rfl rfl))
       obtain ⟨out', π', hpe', hpres⟩ :=
-        ih hroot' (pre' ++ [BC.PathElem.fst]) hcapa
-      exact ⟨out', π', .fieldFst rfl hP hpe', hpres⟩
-  | fieldSnd hsource hP hinner ih =>
-      subst hsource
-      have hroot' := hroot.append
-        (.fieldSnd rfl rfl (.base rfl rfl))
-      obtain ⟨out', π', hpe', hpres⟩ :=
-        ih hroot' (pre' ++ [BC.PathElem.snd]) hcapa
-      exact ⟨out', π', .fieldSnd rfl hP hpe', hpres⟩
+        ih hroot' (pre' ++ [BC.PathElem.field index]) hcapa
+      exact ⟨out', π',
+        .fieldTuple rfl hlookup hP hpe', hpres⟩
 
 theorem Env.SharedTransform.sbToSl
     {Γ : BC.LftCtx} {Ω Ω' : Env}

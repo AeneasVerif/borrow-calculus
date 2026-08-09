@@ -27,8 +27,8 @@ scoped notation:50 "⊢ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
 open scoped BorrowCheck.LLBC.AccessFormat
 
 variable {Ω Ω' : Env} {i : Nat} {π : Path}
-variable {v v' v₀ v_a v'_a v₁ v₁' v₂ v₂' result out' v_new : Value}
-variable {P P' Q Q' : PathElems} {k : Capa} {l : LoanId}
+variable {v v' v₀ v_a v'_a v_i v_i' result out' v_new : Value}
+variable {vs : List Value} {P P' Q Q' : PathElems} {k : Capa} {l : LoanId}
 
 namespace Access
 
@@ -46,15 +46,11 @@ theorem derefMutBorrowThm
     ⊢ (.mutBorrow l v_a)⟦.deref :: Q⟧ ⇒[k] (v', .deref :: Q') :=
   _root_.BorrowCheck.LLBC.Access.derefMutBorrow rfl rfl rfl h
 
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q⟧ ⇒[k] (v', .fst :: Q') :=
-  _root_.BorrowCheck.LLBC.Access.fieldFst rfl rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q⟧ ⇒[k] (v', Q')) :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q⟧ ⇒[k] (v', .snd :: Q') :=
-  _root_.BorrowCheck.LLBC.Access.fieldSnd rfl rfl rfl h
+theorem fieldTupleThm
+    (hLookup : vs[i]? = some v_i)
+    (h : ⊢ v_i⟦Q⟧ ⇒[k] (v', Q')) :
+    ⊢ (.tuple vs)⟦.field i :: Q⟧ ⇒[k] (v', .field i :: Q') :=
+  _root_.BorrowCheck.LLBC.Access.fieldTuple rfl hLookup rfl rfl h
 
 end Access
 
@@ -84,15 +80,11 @@ theorem derefMutBorrowThm
     ⊢ (.mutBorrow l v_a)⟦.deref :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBC.Read.derefMutBorrow rfl rfl h
 
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q⟧ = v') :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q⟧ = v' :=
-  _root_.BorrowCheck.LLBC.Read.fieldFst rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q⟧ = v') :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q⟧ = v' :=
-  _root_.BorrowCheck.LLBC.Read.fieldSnd rfl rfl h
+theorem fieldTupleThm
+    (hLookup : vs[i]? = some v_i)
+    (h : ⊢ v_i⟦Q⟧ = v') :
+    ⊢ (.tuple vs)⟦.field i :: Q⟧ = v' :=
+  _root_.BorrowCheck.LLBC.Read.fieldTuple rfl hLookup rfl h
 
 end Read
 
@@ -122,15 +114,12 @@ theorem derefMutBorrowThm
     ⊢ (.mutBorrow l v_a)⟦.deref :: Q ← v_new⟧ = .mutBorrow l v'_a :=
   _root_.BorrowCheck.LLBC.Write.derefMutBorrow rfl rfl rfl h
 
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q ← v_new⟧ = v₁') :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q ← v_new⟧ = .pair v₁' v₂ :=
-  _root_.BorrowCheck.LLBC.Write.fieldFst rfl rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q ← v_new⟧ = v₂') :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q ← v_new⟧ = .pair v₁ v₂' :=
-  _root_.BorrowCheck.LLBC.Write.fieldSnd rfl rfl rfl h
+theorem fieldTupleThm
+    (hLookup : vs[i]? = some v_i)
+    (h : ⊢ v_i⟦Q ← v_new⟧ = v_i') :
+    ⊢ (.tuple vs)⟦.field i :: Q ← v_new⟧ =
+        .tuple (vs.set i v_i') :=
+  _root_.BorrowCheck.LLBC.Write.fieldTuple rfl hLookup rfl rfl h
 
 end Write
 

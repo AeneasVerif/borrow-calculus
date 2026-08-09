@@ -6,68 +6,97 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-def PairStackCorr (σp σs : Path) : Prop :=
-  (∃ Q, σp = ⟨0, PathElem.fst :: Q⟩ ∧ σs = ⟨1, Q⟩) ∨
-  (∃ Q, σp = ⟨0, PathElem.snd :: Q⟩ ∧ σs = ⟨0, Q⟩) ∨
-  (∃ k Q, σp = ⟨k + 1, Q⟩ ∧ σs = ⟨k + 2, Q⟩)
+def TupleStackCorr (n : Nat) (σt σs : Path) : Prop :=
+  (∃ i Q, i < n ∧
+    σt = ⟨0, PathElem.field i :: Q⟩ ∧
+    σs = ⟨n - 1 - i, Q⟩) ∨
+  (∃ k Q, σt = ⟨k + 1, Q⟩ ∧ σs = ⟨k + n, Q⟩)
 
-theorem pairStackCorr_isPrefix {σp σs σp' σs' : Path}
-    (h : PairStackCorr σp σs) (h' : PairStackCorr σp' σs')
-    (hpre : Path.IsPrefix σp σp') : Path.IsPrefix σs σs' := by
+theorem tupleStackCorr_isPrefix {n : Nat} {σt σs σt' σs' : Path}
+    (h : TupleStackCorr n σt σs)
+    (h' : TupleStackCorr n σt' σs')
+    (hpre : Path.IsPrefix σt σt') :
+    Path.IsPrefix σs σs' := by
   simp only [Path.IsPrefix] at hpre ⊢
   obtain ⟨hpos, hproj⟩ := hpre
-  rcases h with ⟨Q, rfl, rfl⟩ | ⟨Q, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
-  · rcases h' with ⟨Q', rfl, rfl⟩ | ⟨Q', rfl, rfl⟩ | ⟨k', Q', rfl, rfl⟩
+  rcases h with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+  · rcases h' with ⟨i', Q', hi', rfl, rfl⟩ | ⟨k', Q', rfl, rfl⟩
     · simp_all
     · simp_all
-    · simp_all
-  · rcases h' with ⟨Q', rfl, rfl⟩ | ⟨Q', rfl, rfl⟩ | ⟨k', Q', rfl, rfl⟩
-    · simp_all
-    · simp_all
-    · simp_all
-  · rcases h' with ⟨Q', rfl, rfl⟩ | ⟨Q', rfl, rfl⟩ | ⟨k', Q', rfl, rfl⟩
-    · simp_all
+  · rcases h' with ⟨i', Q', hi', rfl, rfl⟩ | ⟨k', Q', rfl, rfl⟩
     · simp_all
     · simp_all
 
-theorem pairStackCorr_disj {σp σs σp' σs' : Path}
-    (h : PairStackCorr σp σs) (h' : PairStackCorr σp' σs')
-    (hd : Path.Disjoint σs σs') : Path.Disjoint σp σp' := by
+theorem tupleStackCorr_disj {n : Nat} {σt σs σt' σs' : Path}
+    (h : TupleStackCorr n σt σs)
+    (h' : TupleStackCorr n σt' σs')
+    (hd : Path.Disjoint σs σs') :
+    Path.Disjoint σt σt' := by
   simp only [Path.Disjoint] at hd ⊢
-  exact ⟨fun hp => hd.1 (pairStackCorr_isPrefix h h' hp),
-    fun hp => hd.2 (pairStackCorr_isPrefix h' h hp)⟩
+  exact ⟨fun hp => hd.1 (tupleStackCorr_isPrefix h h' hp),
+    fun hp => hd.2 (tupleStackCorr_isPrefix h' h hp)⟩
 
-theorem pairStackCorr_inj {σp σp' σs : Path}
-    (h : PairStackCorr σp σs) (h' : PairStackCorr σp' σs) :
-    σp = σp' := by
-  rcases h with ⟨Q, rfl, rfl⟩ | ⟨Q, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
-  · rcases h' with ⟨Q', he, hs⟩ | ⟨Q', he, hs⟩ | ⟨k', Q', he, hs⟩
+theorem tupleStackCorr_inj {n : Nat} {σt σt' σs : Path}
+    (h : TupleStackCorr n σt σs)
+    (h' : TupleStackCorr n σt' σs) :
+    σt = σt' := by
+  rcases h with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+  · rcases h' with ⟨i', Q', hi', he, hs⟩ | ⟨k', Q', he, hs⟩
     · simp_all
+      omega
     · simp_all
+      omega
+  · rcases h' with ⟨i', Q', hi', he, hs⟩ | ⟨k', Q', he, hs⟩
     · simp_all
-  · rcases h' with ⟨Q', he, hs⟩ | ⟨Q', he, hs⟩ | ⟨k', Q', he, hs⟩
-    · simp_all
-    · simp_all
-    · simp_all
-  · rcases h' with ⟨Q', he, hs⟩ | ⟨Q', he, hs⟩ | ⟨k', Q', he, hs⟩
-    · simp_all
-    · simp_all
+      omega
     · simp_all
 
-theorem PairStackCorr.append {σp σs : Path}
-    (h : PairStackCorr σp σs) (e : PathElem) :
-    PairStackCorr (σp ++ [e]) (σs ++ [e]) := by
-  rcases h with ⟨Q, rfl, rfl⟩ | ⟨Q, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
-  · exact Or.inl ⟨Q ++ [e], rfl, rfl⟩
-  · exact Or.inr (Or.inl ⟨Q ++ [e], rfl, rfl⟩)
-  · exact Or.inr (Or.inr ⟨k, Q ++ [e], rfl, rfl⟩)
+theorem TupleStackCorr.append {n : Nat} {σt σs : Path}
+    (h : TupleStackCorr n σt σs) (e : PathElem) :
+    TupleStackCorr n (σt ++ [e]) (σs ++ [e]) := by
+  rcases h with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
+  · exact Or.inl ⟨i, Q ++ [e], hi, rfl, rfl⟩
+  · exact Or.inr ⟨k, Q ++ [e], rfl, rfl⟩
 
-theorem envRead_pair_to_stack {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
-    (h : EnvRead (Env.consAnon (.pair v₁ v₂) Ω) σp r) :
-    (σp = ⟨0, []⟩ ∧ r = .pair v₁ v₂) ∨
-    ∃ σs, PairStackCorr σp σs ∧
-      EnvRead (Env.consAnon v₂ (Env.consAnon v₁ Ω)) σs r := by
-  obtain ⟨pos, projs⟩ := σp
+private theorem consAnonList_envRead_get
+    {held : List Value} {Ω : Env} {i : Nat} {P : PathElems} {r : Value}
+    (hi : i < held.length) :
+    EnvRead (Env.consAnonList held Ω) ⟨i, P⟩ r ↔
+      Read held[i] P r := by
+  induction held generalizing i with
+  | nil => simp at hi
+  | cons v held ih =>
+      cases i with
+      | zero =>
+          simpa [Env.consAnonList] using
+            (consAnon_envRead_zero (v := v) (Ω := Env.consAnonList held Ω)
+              (projs := P) (r := r))
+      | succ i =>
+          have hi' : i < held.length := by simpa using hi
+          rw [Env.consAnonList, consAnon_envRead_succ]
+          simpa only [List.getElem_cons_succ] using ih hi'
+
+theorem consAnonList_envRead_shift
+    {held : List Value} {Ω : Env} {k : Nat} {P : PathElems} {r : Value} :
+    EnvRead (Env.consAnonList held Ω) ⟨held.length + k, P⟩ r ↔
+      EnvRead Ω ⟨k, P⟩ r := by
+  induction held with
+  | nil => simp [Env.consAnonList]
+  | cons v held ih =>
+      rw [Env.consAnonList]
+      have hpos : (v :: held).length + k = (held.length + k) + 1 := by
+        simp
+        omega
+      rw [hpos, consAnon_envRead_succ]
+      exact ih
+
+theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
+    {Ω : Env} {σt : Path}
+    (h : EnvRead (Env.consAnon (.tuple vs) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = .tuple vs) ∨
+    ∃ σs, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
+  obtain ⟨pos, projs⟩ := σt
   cases pos with
   | zero =>
       rw [consAnon_envRead_zero] at h
@@ -76,135 +105,207 @@ theorem envRead_pair_to_stack {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
           subst hp
           subst he
           exact Or.inl ⟨rfl, rfl⟩
-      | fieldFst hv0 hpr hrd =>
-          injection hv0 with e1 e2
-          subst e1
-          subst e2
-          subst hpr
-          refine Or.inr ⟨⟨1, _⟩, Or.inl ⟨_, rfl, rfl⟩, ?_⟩
-          rw [consAnon_envRead_succ, consAnon_envRead_zero]
-          exact hrd
-      | fieldSnd hv0 hpr hrd =>
-          injection hv0 with e1 e2
-          subst e1
-          subst e2
-          subst hpr
-          refine Or.inr ⟨⟨0, _⟩, Or.inr (Or.inl ⟨_, rfl, rfl⟩), ?_⟩
-          rw [consAnon_envRead_zero]
-          exact hrd
-      | derefBox hv0 _ _ => simp at hv0
-      | derefMutBorrow hv0 _ _ => simp at hv0
-      | deadMutBorrow hv0 _ _ => simp at hv0
-      | deadShrBorrow hv0 _ _ => simp at hv0
-      | virtualMutLoan hv0 _ _ => simp at hv0
-      | fakeMutLoan hv0 _ _ => simp at hv0
-      | bot hv0 _ _ => simp at hv0
-      | shrLoan hv0 _ _ => simp at hv0
+      | @fieldTuple _ _ vi vs' i _ Pi hv hlookup hpr hrd =>
+          injection hv
+          subst_vars
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          let j := vs'.length - 1 - i
+          have hj : j < vs'.reverse.length := by
+            simp [j]
+            omega
+          have hrev : vs'.reverse[j] = vi := by
+            rw [List.getElem_reverse]
+            change vs'[vs'.length - 1 - (vs'.length - 1 - i)] = vi
+            have hidx :
+                vs'.length - 1 - (vs'.length - 1 - i) = i := by
+              omega
+            simpa only [hidx] using hget
+          refine Or.inr ⟨⟨j, _⟩,
+            Or.inl ⟨i, _, hi, rfl, rfl⟩, ?_⟩
+          exact (consAnonList_envRead_get hj).2 (hrev ▸ hrd)
+      | derefBox hv _ _ => simp at hv
+      | derefMutBorrow hv _ _ => simp at hv
+      | deadMutBorrow hv _ _ => simp at hv
+      | deadShrBorrow hv _ _ => simp at hv
+      | virtualMutLoan hv _ _ => simp at hv
+      | fakeMutLoan hv _ _ => simp at hv
+      | bot hv _ _ => simp at hv
+      | shrLoan hv _ _ => simp at hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
-      refine Or.inr
-        ⟨⟨k + 2, projs⟩, Or.inr (Or.inr ⟨k, projs, rfl, rfl⟩), ?_⟩
-      rw [consAnon_envRead_succ, consAnon_envRead_succ]
-      exact h
+      refine Or.inr ⟨⟨k + vs.length, projs⟩,
+        Or.inr ⟨k, projs, rfl, rfl⟩, ?_⟩
+      simpa [Nat.add_comm] using
+        (consAnonList_envRead_shift
+          (held := vs.reverse) (Ω := Ω) (k := k)
+          (P := projs) (r := r)).2 h
 
-theorem envRead_stack_to_pair {v₁ v₂ r : Value} {Ω : Env} {σs : Path}
-    (h : EnvRead (Env.consAnon v₂ (Env.consAnon v₁ Ω)) σs r) :
-    ∃ σp, PairStackCorr σp σs ∧
-      EnvRead (Env.consAnon (.pair v₁ v₂) Ω) σp r := by
+theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
+    {Ω : Env} {σs : Path}
+    (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
+    ∃ σt, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnon (.tuple vs) Ω) σt r := by
   obtain ⟨pos, projs⟩ := σs
-  cases pos with
-  | zero =>
-      rw [consAnon_envRead_zero] at h
-      refine ⟨⟨0, PathElem.snd :: projs⟩,
-        Or.inr (Or.inl ⟨_, rfl, rfl⟩), ?_⟩
-      rw [consAnon_envRead_zero]
-      exact Read.fieldSnd rfl rfl h
-  | succ k =>
-      cases k with
-      | zero =>
-          rw [consAnon_envRead_succ, consAnon_envRead_zero] at h
-          refine ⟨⟨0, PathElem.fst :: projs⟩,
-            Or.inl ⟨_, rfl, rfl⟩, ?_⟩
-          rw [consAnon_envRead_zero]
-          exact Read.fieldFst rfl rfl h
-      | succ j =>
-          rw [consAnon_envRead_succ, consAnon_envRead_succ] at h
-          refine ⟨⟨j + 1, projs⟩,
-            Or.inr (Or.inr ⟨j, projs, rfl, rfl⟩), ?_⟩
-          rw [consAnon_envRead_succ]
-          exact h
+  by_cases hpos : pos < vs.length
+  · have hreadRev :
+        Read (vs.reverse.get ⟨pos, by simpa using hpos⟩) projs r :=
+      (consAnonList_envRead_get (by simpa using hpos)).1 h
+    let i := vs.length - 1 - pos
+    have hi : i < vs.length := by
+      simp [i]
+      omega
+    have hrev :
+        vs.reverse.get ⟨pos, by simpa using hpos⟩ = vs[i] := by
+      rw [List.get_eq_getElem]
+      rw [List.getElem_reverse]
+    refine ⟨⟨0, .field i :: projs⟩,
+      Or.inl ⟨i, projs, hi, rfl, ?_⟩, ?_⟩
+    · congr
+      simp [i]
+      omega
+    · rw [consAnon_envRead_zero]
+      exact Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl
+        (hrev ▸ hreadRev)
+  · let k := pos - vs.length
+    have hposEq : pos = vs.length + k := by
+      simp [k]
+      omega
+    have hreadΩ : EnvRead Ω ⟨k, projs⟩ r := by
+      apply (consAnonList_envRead_shift
+        (held := vs.reverse) (Ω := Ω) (k := k)
+        (P := projs) (r := r)).1
+      simpa only [List.length_reverse, ← hposEq] using h
+    refine ⟨⟨k + 1, projs⟩,
+      Or.inr ⟨k, projs, rfl, ?_⟩, ?_⟩
+    · congr
+      omega
+    · rw [consAnon_envRead_succ]
+      exact hreadΩ
 
-theorem PlaceEval.stack_to_pair {Γ : LftCtx} {v₁ v₂ w w' : Value}
-    {Ω : Env} {σp σs σs' : Path} {P : Projs} {k : Capa}
-    (hcorr : PairStackCorr σp σs)
-    (h : PlaceEval Γ (Env.consAnon v₂ (Env.consAnon v₁ Ω))
+theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
+    {w w' : Value} {Ω : Env} {σt σs σs' : Path}
+    {P : Projs} {k : Capa}
+    (hcorr : TupleStackCorr vs.length σt σs)
+    (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
       σs w P k w' σs') :
-    ∃ σp', PairStackCorr σp' σs' ∧
-      PlaceEval Γ (Env.consAnon (.pair v₁ v₂) Ω)
-        σp w P k w' σp' := by
-  induction h generalizing σp with
+    ∃ σt', TupleStackCorr vs.length σt' σs' ∧
+      PlaceEval Γ (Env.consAnon (.tuple vs) Ω)
+        σt w P k w' σt' := by
+  induction h generalizing σt with
   | base hP hv =>
-      exact ⟨σp, hcorr, .base hP hv⟩
+      exact ⟨σt, hcorr, .base hP hv⟩
   | derefBox hv hP _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨σp', hcorr', .derefBox hv hP hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefBox hv hP hpe⟩
   | derefMutBorrow hv hP hk _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨σp', hcorr', .derefMutBorrow hv hP hk hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefMutBorrow hv hP hk hpe⟩
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .deref)
-      exact ⟨σp', hcorr', .derefMutBorrowDerefCapa hv hP hk hle hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefMutBorrowDerefCapa hv hP hk hle hpe⟩
   | derefShrBorrow hv hread hPk hk _ ih =>
-      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_pair hread
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
-      exact ⟨σp', hcorr',
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_tuple hread
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
+      exact ⟨σt', hcorr',
         .derefShrBorrow hv hread_l hPk hk hpe⟩
   | enterDeadMutBorrow hv hk _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
-      exact ⟨σp', hcorr', .enterDeadMutBorrow hv hk hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadMutBorrow hv hk hpe⟩
   | enterDeadShrBorrow hv hk _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
-      exact ⟨σp', hcorr', .enterDeadShrBorrow hv hk hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadShrBorrow hv hk hpe⟩
   | enterSharedLoan hv hk _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σp', hcorr', .enterSharedLoan hv hk hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterSharedLoan hv hk hpe⟩
   | enterVirtualMutLoan hv hk _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σp', hcorr', .enterVirtualMutLoan hv hk hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterVirtualMutLoan hv hk hpe⟩
   | enterFakeMutLoan hv _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σp', hcorr', .enterFakeMutLoan hv hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
   | enterVirtualBottom hv _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .bot)
-      exact ⟨σp', hcorr', .enterVirtualBottom hv hpe⟩
-  | fieldFst hv hP _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .fst)
-      exact ⟨σp', hcorr', .fieldFst hv hP hpe⟩
-  | fieldSnd hv hP _ ih =>
-      obtain ⟨σp', hcorr', hpe⟩ := ih (hcorr.append .snd)
-      exact ⟨σp', hcorr', .fieldSnd hv hP hpe⟩
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
+  | fieldTuple hv hlookup hP _ ih =>
+      rename_i π π' v vi v' vs₀ i P₀ Q k₀
+      obtain ⟨σt', hcorr', hpe⟩ :=
+        ih (hcorr.append (.field vs₀))
+      exact ⟨σt', hcorr', .fieldTuple hv hlookup hP hpe⟩
 
-theorem envRead_pair_to_stack' {v₁ v₂ r : Value} {Ω : Env} {σp : Path}
-    (h : EnvRead (Env.consAnon (.pair v₁ v₂) Ω) σp r)
-    (hr : r ≠ .pair v₁ v₂) :
-    ∃ σs, PairStackCorr σp σs ∧
-      EnvRead (Env.consAnon v₂ (Env.consAnon v₁ Ω)) σs r := by
-  rcases envRead_pair_to_stack h with hwhole | hstack
+theorem envRead_tuple_to_stack' {vs : List Value} {r : Value}
+    {Ω : Env} {σt : Path}
+    (h : EnvRead (Env.consAnon (.tuple vs) Ω) σt r)
+    (hr : r ≠ .tuple vs) :
+    ∃ σs, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
+  rcases envRead_tuple_to_stack h with hwhole | hstack
   · exact absurd hwhole.2 hr
   · exact hstack
 
-theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
+private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
+    (Env.consAnonList held Ω).bindings =
+      held.map (fun v =>
+        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), v)) ++
+        Ω.bindings := by
+  induction held with
+  | nil => rfl
+  | cons v held ih =>
+      simp [Env.consAnonList, Env.consAnon, ih]
+
+private theorem Values.WellFormed.of_get {Γ : LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Γ) :
+    Values.WellFormed Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨by
+          convert h 0 (by simp) using 1
+          simp only [List.getElem_cons_zero],
+        ih (fun i hi => by
+          convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+          simp only [List.getElem_cons_succ])⟩
+
+private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].AllValidLifetimes Γ) :
+    Values.AllValidLifetimes Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨by
+          convert h 0 (by simp) using 1
+          simp only [List.getElem_cons_zero],
+        ih (fun i hi => by
+          convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+          simp only [List.getElem_cons_succ])⟩
+
+theorem wf_tuple_of_stack {Γ : LftCtx} {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive Γ
-      (Env.consAnon v₂ (Env.consAnon v₁ Ω))) :
-    Env.WellFormedAndLive Γ (Env.consAnon (.pair v₁ v₂) Ω) := by
-  have hwt₂ : Value.WellFormed Γ v₂ :=
-    hwf.bindingsWf _ List.mem_cons_self
-  have hwt₁ : Value.WellFormed Γ v₁ :=
-    hwf.bindingsWf _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hal₂ : Value.AllValidLifetimes Γ v₂ :=
-    hwf.allLive _ List.mem_cons_self
-  have hal₁ : Value.AllValidLifetimes Γ v₁ :=
-    hwf.allLive _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      (Env.consAnonList vs.reverse Ω)) :
+    Env.WellFormedAndLive Γ (Env.consAnon (.tuple vs) Ω) := by
+  have hwt : Values.WellFormed Γ vs :=
+    Values.WellFormed.of_get (fun i hi => by
+      apply hwf.bindingsWf
+        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+      rw [consAnonList_bindings]
+      apply List.mem_append_left
+      simp only [List.mem_map]
+      refine ⟨vs[i], ?_, rfl⟩
+      rw [List.mem_reverse]
+      exact List.getElem_mem hi)
+  have hal : Values.AllValidLifetimes Γ vs :=
+    Values.AllValidLifetimes.of_get (fun i hi => by
+      apply hwf.allLive
+        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+      rw [consAnonList_bindings]
+      apply List.mem_append_left
+      simp only [List.mem_map]
+      refine ⟨vs[i], ?_, rfl⟩
+      rw [List.mem_reverse]
+      exact List.getElem_mem hi)
   refine
     { lftWf := hwf.lftWf
       bindingsWf := ?_
@@ -219,61 +320,61 @@ theorem wf_pair_of_stack {Γ : LftCtx} {v₁ v₂ : Value} {Ω : Env}
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
-      exact ⟨hwt₁, hwt₂⟩
-    · exact hwf.bindingsWf q (by
-        simp only [Env.consAnon, List.mem_cons]
-        exact Or.inr (Or.inr hq))
+      exact hwt
+    · apply hwf.bindingsWf q
+      rw [consAnonList_bindings]
+      exact List.mem_append_right _ hq
   · intro π_l ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
-      envRead_pair_to_stack' hread (by simp)
+      envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
       hwf.mlToMb hread_s
-    obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_pair hEb
+    obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
     exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb',
-      pairStackCorr_disj hcorr hcorr_b hdisj, hrel⟩
+      tupleStackCorr_disj hcorr hcorr_b hdisj, hrel⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
-      envRead_pair_to_stack' hread (by simp)
+      envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl hread_s
-    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
+    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
     exact ⟨π_l', α_l₀, α_l, τ_f, τs, hEl',
-      pairStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
+      tupleStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
   · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_pair_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_pair_to_stack' hr' (by simp)
+    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
     have heq := hwf.mlUnique hr_s hr_s'
     subst heq
-    exact pairStackCorr_inj hc' hc
+    exact tupleStackCorr_inj hc' hc
   · intro π π' ℓ α₀ α'₀ α α' τ_p τ'_p u u' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_pair_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_pair_to_stack' hr' (by simp)
+    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
     have heq := hwf.mbUnique hr_s hr_s'
     subst heq
-    exact pairStackCorr_inj hc' hc
+    exact tupleStackCorr_inj hc' hc
   · intro π π' ℓ α α' u u' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_pair_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_pair_to_stack' hr' (by simp)
+    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
     have heq := hwf.slUnique hr_s hr_s'
     subst heq
-    exact pairStackCorr_inj hc' hc
+    exact tupleStackCorr_inj hc' hc
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
-      envRead_pair_to_stack' hread (by simp)
+      envRead_tuple_to_stack' hread (by simp)
     obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread_s
-    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_pair hEl
+    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
     obtain ⟨π'', hcorr', hpe'⟩ :=
-      hpe.stack_to_pair (hcorr_l.append .loan)
+      hpe.stack_to_tuple (hcorr_l.append .loan)
     exact ⟨π_l', π'', β, v_l, v', hEl',
       hle, hpe', hsub⟩
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
-      exact ⟨hal₁, hal₂⟩
-    · exact hwf.allLive q (by
-        simp only [Env.consAnon, List.mem_cons]
-        exact Or.inr (Or.inr hq))
+      exact hal
+    · apply hwf.allLive q
+      rw [consAnonList_bindings]
+      exact List.mem_append_right _ hq
 
 end BorrowCheck.LLBCA

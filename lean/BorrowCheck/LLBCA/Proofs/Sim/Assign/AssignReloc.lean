@@ -6,6 +6,66 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+private theorem BC.Shape.getElem_size_lt (ss : List BC.Shape)
+    (i : Nat) (hi : i < ss.length) :
+    sizeOf ss[i] < sizeOf (BC.Shape.tuple ss) := by
+  have get_size : sizeOf ss[i] < 1 + sizeOf ss := by
+    induction ss generalizing i with
+    | nil => simp at hi
+    | cons s ss ih =>
+        cases i with
+        | zero =>
+            simp
+            omega
+        | succ i =>
+            simp only [List.getElem_cons_succ]
+            have hi' : i < ss.length := by simpa using hi
+            have hlt := ih i hi'
+            simp only [List.cons.sizeOf_spec]
+            omega
+  simpa only [BC.Shape.tuple.sizeOf_spec] using get_size
+
+private theorem valuesAssignable_eq_of_get
+    {vs : List Value} {τs : List BC.Value}
+    (hlen : vs.length = τs.length)
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].isAssignable = τs[i].isAssignable) :
+    valuesAssignable vs = BC.valuesAssignable τs := by
+  induction vs generalizing τs with
+  | nil =>
+      cases τs with
+      | nil => rfl
+      | cons τ τs => simp at hlen
+  | cons v vs ih =>
+      cases τs with
+      | nil => simp at hlen
+      | cons τ τs =>
+          simp only [valuesAssignable, BC.valuesAssignable]
+          apply congrArg₂ (· && ·)
+          · convert h 0 (by simp) using 1
+            · simp only [List.getElem_cons_zero]
+            · simp only [List.getElem_cons_zero]
+          · apply ih (by simpa using hlen)
+            intro i hi
+            convert h (i + 1)
+                (by simpa using Nat.succ_lt_succ hi) using 1
+            · simp only [List.getElem_cons_succ]
+            · simp only [List.getElem_cons_succ]
+
+private theorem BC.valuesMoveable_eq_true_of_get
+    {τs : List BC.Value}
+    (h : ∀ i (hi : i < τs.length),
+      τs[i].isMoveable = true) :
+    BC.valuesMoveable τs = true := by
+  induction τs with
+  | nil => rfl
+  | cons τ τs ih =>
+      simp only [BC.valuesMoveable, Bool.and_eq_true]
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
 def HeadSwapCorr (source target : Path) : Prop :=
   (∃ Q, source = ⟨0, Q⟩ ∧ target = ⟨1, Q⟩) ∨
   (∃ Q, source = ⟨1, Q⟩ ∧ target = ⟨0, Q⟩) ∨
@@ -159,16 +219,13 @@ theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorr.append .bot)
       exact ⟨targetOut, hcorrOut,
         .enterVirtualBottom hv hpe⟩
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
+      rename_i innerSource innerOut root component output vs index
+        projs rest capa'
       obtain ⟨targetOut, hcorrOut, hpe⟩ :=
-        ih (hcorr.append .fst)
+        ih (hcorr.append (.field index))
       exact ⟨targetOut, hcorrOut,
-        .fieldFst hv hP hpe⟩
-  | fieldSnd hv hP hinner ih =>
-      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
-        ih (hcorr.append .snd)
-      exact ⟨targetOut, hcorrOut,
-        .fieldSnd hv hP hpe⟩
+        .fieldTuple hv hlookup hP hpe⟩
 
 theorem Env.WellFormedAndLive.swap_heads
     {Γ : LftCtx} {a b : Value} {Ω : Env}
@@ -325,8 +382,8 @@ theorem PlaceEval.consAnon_to_pushAnon
       exact .enterFakeMutLoan hv ih
   | enterVirtualBottom hv hinner ih =>
       exact .enterVirtualBottom hv ih
-  | fieldFst hv hP hinner ih => exact .fieldFst hv hP ih
-  | fieldSnd hv hP hinner ih => exact .fieldSnd hv hP ih
+  | fieldTuple hv hlookup hP hinner ih =>
+      exact .fieldTuple hv hlookup hP ih
 
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
@@ -413,8 +470,9 @@ theorem Env.AnonDroppable.pushAnon
 
 inductive Value.AssignmentSafe : Value → Prop where
   | lit : AssignmentSafe (.lit lv)
-  | pair : AssignmentSafe v₁ → AssignmentSafe v₂ →
-      AssignmentSafe (.pair v₁ v₂)
+  | tuple :
+      (∀ i (hi : i < vs.length), AssignmentSafe vs[i]) →
+      AssignmentSafe (.tuple vs)
   | mutBorrow : AssignmentSafe (.mutBorrow ℓ α₀ α τ_p v)
   | deadMutBorrowNone :
       AssignmentSafe (.deadMutBorrow α τ_p τ_c none)
@@ -430,6 +488,17 @@ inductive Value.AssignmentSafe : Value → Prop where
   | botNone : AssignmentSafe (.bot none τ)
   | botSome : AssignmentSafe v → AssignmentSafe (.bot (some v) τ)
 
+private theorem valuesMoveable_get {vs : List Value}
+    (h : valuesMoveable vs = true) (i : Nat) (hi : i < vs.length) :
+    vs[i].isMoveable = true := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      simp only [valuesMoveable, Bool.and_eq_true] at h
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
 theorem Value.assignmentSafe_of_forgettable
     {Γ : LftCtx} {α : Option Lifetime} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
@@ -441,13 +510,13 @@ theorem Value.assignmentSafe_of_forgettable
   | lit hv =>
       subst hv
       exact .lit
-  | pair hv hforget₁ hforget₂ =>
+  | tuple hv hcomponents =>
       subst hv
-      exact .pair
-        (Value.assignmentSafe_of_forgettable
-          hΓ hwf.1 hforget₁ hal.1)
-        (Value.assignmentSafe_of_forgettable
-          hΓ hwf.2 hforget₂ hal.2)
+      exact .tuple (fun i hi =>
+        Value.assignmentSafe_of_forgettable hΓ
+          (Values.WellFormed.get hwf i hi)
+          (hcomponents i hi)
+          (Values.AllValidLifetimes.get hal i hi))
   | mutBorrow hv _ _ _ =>
       subst hv
       exact .mutBorrow
@@ -521,6 +590,11 @@ theorem Value.assignmentSafe_of_forgettable
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
 termination_by sizeOf v
+decreasing_by
+  all_goals subst_vars
+  all_goals first
+    | exact Value.getElem_size_lt _ _ (by assumption)
+    | decreasing_tactic
 
 theorem Value.assignmentSafe_of_wellFormed {Γ : LftCtx} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
@@ -531,12 +605,13 @@ theorem Value.assignmentSafe_of_wellFormed {Γ : LftCtx} {v : Value}
   cases v with
   | lit =>
       exact .lit
-  | pair v₁ v₂ =>
-      simp only [Value.WellFormed, Value.AllLive, Value.isMoveable,
-        Bool.and_eq_true] at hwf hal hmove
-      exact .pair
-        (Value.assignmentSafe_of_wellFormed hΓ hwf.1 hal.1 hmove.1)
-        (Value.assignmentSafe_of_wellFormed hΓ hwf.2 hal.2 hmove.2)
+  | tuple vs =>
+      simp only [Value.WellFormed, Value.AllLive, Value.isMoveable] at hwf hal hmove
+      exact .tuple (fun i hi =>
+        Value.assignmentSafe_of_wellFormed hΓ
+          (Values.WellFormed.get hwf i hi)
+          (Values.AllValidLifetimes.get hal i hi)
+          (valuesMoveable_get hmove i hi))
   | mutLoan =>
       simp at hmove
   | mutBorrow =>
@@ -578,6 +653,9 @@ theorem Value.assignmentSafe_of_wellFormed {Γ : LftCtx} {v : Value}
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
 termination_by sizeOf v
+decreasing_by
+  subst_vars
+  exact Value.getElem_size_lt _ _ (by assumption)
 
 theorem Read.toBC_shape_size_le {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
@@ -631,14 +709,19 @@ theorem Read.toBC_shape_size_le {Γ : LftCtx}
       subst hv
       have hle := ih hwf
       simpa [Value.toBC, BC.Value.shape] using hle
-  | fieldFst hv _ _ ih =>
+  | fieldTuple hv hlookup _ _ ih =>
+      rename_i component vs index projs rest hP hread
       subst hv
-      have hle := ih hwf.1
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
-      omega
-  | fieldSnd hv _ _ ih =>
-      subst hv
-      have hle := ih hwf.2
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hwf_i := Values.WellFormed.get hwf _ hi
+      rw [hget] at hwf_i
+      have hle := ih hwf_i
+      have hcomponentLt :=
+        BC.Shape.getElem_size_lt
+          (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
+      simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
+      rw [hget] at hcomponentLt
+      simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
       simp [Value.toBC, BC.Value.shape] at hle ⊢
       omega
 
@@ -655,18 +738,24 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx}
       cases hread with
       | base _ hv => simp_all
       | _ => simp_all
-  | pair _ _ =>
+  | tuple hsafe ih =>
+      rename_i vs
       cases hread with
-      | fieldFst hv _ hinner =>
-          injection hv
-          subst_vars
-          have hle := hinner.toBC_shape_size_le hwf.1
-          simp [Value.toBC, BC.Value.shape] at hle ⊢
-          omega
-      | fieldSnd hv _ hinner =>
-          injection hv
-          subst_vars
-          have hle := hinner.toBC_shape_size_le hwf.2
+      | fieldTuple hv hlookup _ hinner =>
+          rename_i readComponent readValues index rest hpath
+          injection hv with hvalues
+          subst readValues
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hwf_i := Values.WellFormed.get hwf _ hi
+          rw [hget] at hwf_i
+          have hle := hinner.toBC_shape_size_le hwf_i
+          have hcomponentLt :=
+            BC.Shape.getElem_size_lt
+              (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
+          simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
+          rw [hget] at hcomponentLt
+          simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
           simp [Value.toBC, BC.Value.shape] at hle ⊢
           omega
       | _ => simp_all
@@ -770,14 +859,17 @@ theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
       omega
   | virtualBottom _ hP _ _ =>
       exact (hnoBot (by rw [hP]; simp)).elim
-  | fieldFst hv hP _ ih =>
+  | fieldTuple hv hlookup hP _ ih =>
+      rename_i component output vs index projs rest hinner
       subst hv
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hle := ih (by simpa [hP] using hnoBot)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
-      omega
-  | fieldSnd hv hP _ ih =>
-      subst hv
-      have hle := ih (by simpa [hP] using hnoBot)
+      have hcomponentLt :=
+        BC.Shape.getElem_size_lt
+          (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
+      simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
+      rw [hget] at hcomponentLt
+      simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
       simp [Value.toBC, BC.Value.shape] at hle ⊢
       omega
 
@@ -870,7 +962,7 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
               ⟨x, hx⟩ |
               ⟨a, b, c, d, e, hx⟩ |
               ⟨x, σ, hx⟩ |
-              ⟨a, b, hx⟩ |
+              ⟨vs, hx⟩ |
               ⟨α, x, hx⟩
             · simp at hx
             · simp at hx
@@ -976,7 +1068,7 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hnd : (∀ x, r ≠ .box x) ∧
       (∀ a b c d e, r ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r ≠ .bot (some x) τ) ∧
-      (∀ a b, r ≠ .pair a b) ∧
+      (∀ vs, r ≠ .tuple vs) ∧
       (∀ α x, r ≠ .fakeMutLoan α x))
     (hnotBot : ∀ x τ, r ≠ .bot x τ)
     (hread : EnvRead Ω σ r)
@@ -1010,12 +1102,12 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨x, hx⟩ |
           ⟨a, b, c, d, e, hx⟩ |
           ⟨x, τ, hx⟩ |
-          ⟨a, b, hx⟩ |
+          ⟨vs, hx⟩ |
           ⟨α, x, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
-        · exact absurd hx (hnd.2.2.2.1 a b)
+        · exact absurd hx (hnd.2.2.2.1 vs)
         · exact absurd hx (hnd.2.2.2.2 α x)
   simp only [BC.Path.Disjoint, BC.Path.IsPrefix]
   constructor
@@ -1039,12 +1131,12 @@ theorem reloc_disj_reflect_simple {Ω : Env}
     (hnd₁ : (∀ x, r₁ ≠ .box x) ∧
       (∀ a b c d e, r₁ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₁ ≠ .bot (some x) τ) ∧
-      (∀ a b, r₁ ≠ .pair a b) ∧
+      (∀ vs, r₁ ≠ .tuple vs) ∧
       (∀ α x, r₁ ≠ .fakeMutLoan α x))
     (hnd₂ : (∀ x, r₂ ≠ .box x) ∧
       (∀ a b c d e, r₂ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₂ ≠ .bot (some x) τ) ∧
-      (∀ a b, r₂ ≠ .pair a b) ∧
+      (∀ vs, r₂ ≠ .tuple vs) ∧
       (∀ α x, r₂ ≠ .fakeMutLoan α x))
     (hnotBot₁ : ∀ x τ, r₁ ≠ .bot x τ)
     (hnotBot₂ : ∀ x τ, r₂ ≠ .bot x τ)
@@ -1171,25 +1263,23 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           subst eP
           exact Write.shrLoan rfl hP hout₂ (ih hw₂)
       | _ => simp_all
-  | fieldFst he hP hout _ ih =>
+  | fieldTuple he hlookup hP hout _ ih =>
       subst he
       subst hout
       cases h₂ with
-      | fieldFst he₂ hP₂ hout₂ hw₂ =>
+      | fieldTuple he₂ hlookup₂ hP₂ hout₂ hw₂ =>
           cases he₂
-          injection hP₂.symm.trans hP with _ eP
+          injection hP₂.symm.trans hP with hiEq eP
+          injection hiEq with hiEq'
+          subst hiEq'
           subst eP
-          exact Write.fieldFst rfl hP hout₂ (ih hw₂)
-      | _ => simp_all
-  | fieldSnd he hP hout _ ih =>
-      subst he
-      subst hout
-      cases h₂ with
-      | fieldSnd he₂ hP₂ hout₂ hw₂ =>
-          cases he₂
-          injection hP₂.symm.trans hP with _ eP
-          subst eP
-          exact Write.fieldSnd rfl hP hout₂ (ih hw₂)
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup₂)
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact Write.fieldTuple rfl (by
+            simp [hi]) hP (by simp) (ih hw₂)
       | _ => simp_all
 
 theorem MutRead.write_new {w old new out : Value}
@@ -1241,23 +1331,22 @@ theorem MutRead.write_new {w old new out : Value}
           subst eP
           exact MutRead.virtualBottom hout hP (ih hw₂)
       | _ => simp_all
-  | fieldFst he hP _ ih =>
+  | fieldTuple he hlookup hP _ ih =>
       subst he
       cases hwrite with
-      | fieldFst he₂ hP₂ hout hw₂ =>
+      | fieldTuple he₂ hlookup₂ hP₂ hout hw₂ =>
           cases he₂
-          injection hP₂.symm.trans hP with _ eP
+          injection hP₂.symm.trans hP with hiEq eP
+          injection hiEq with hiEq'
+          subst hiEq'
           subst eP
-          exact MutRead.fieldFst hout hP (ih hw₂)
-      | _ => simp_all
-  | fieldSnd he hP _ ih =>
-      subst he
-      cases hwrite with
-      | fieldSnd he₂ hP₂ hout hw₂ =>
-          cases he₂
-          injection hP₂.symm.trans hP with _ eP
-          subst eP
-          exact MutRead.fieldSnd hout hP (ih hw₂)
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup₂)
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact MutRead.fieldTuple rfl (by
+            simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
 theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
@@ -1280,12 +1369,14 @@ theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
   | virtualBottom he hP _ ih =>
       subst he
       exact Write.bot rfl hP rfl ih
-  | fieldFst he hP _ ih =>
+  | fieldTuple he hlookup hP _ ih =>
       subst he
-      exact Write.fieldFst rfl hP rfl ih
-  | fieldSnd he hP _ ih =>
-      subst he
-      exact Write.fieldSnd rfl hP rfl ih
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      exact Write.fieldTuple rfl hlookup hP
+        (by
+          rw [← hget]
+          exact congrArg Value.tuple
+            (List.set_getElem_self _ _ hi).symm) ih
 
 theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : TypedBinder} {w w' : Value}
@@ -1402,16 +1493,12 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel.append .bot)
       exact ⟨σ', hrel',
         .enterVirtualBottom hu hpe⟩
-  | fieldFst hu hP _ ih =>
+  | fieldTuple hu hlookup hP _ ih =>
+      rename_i index projs rest capa hinner
       obtain ⟨σ', hrel', hpe⟩ :=
-        ih (hrel.append .fst)
+        ih (hrel.append (.field index))
       exact ⟨σ', hrel',
-        .fieldFst hu hP hpe⟩
-  | fieldSnd hu hP _ ih =>
-      obtain ⟨σ', hrel', hpe⟩ :=
-        ih (hrel.append .snd)
-      exact ⟨σ', hrel',
-        .fieldSnd hu hP hpe⟩
+        .fieldTuple hu hlookup hP hpe⟩
 
 theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : BC.PathElems}
@@ -1629,11 +1716,11 @@ theorem toBC_isAssignable {v : Value} {τ : BC.Value}
       subst hv
       subst hτ
       rfl
-  | pair hv hτ _ _ ih₁ ih₂ =>
+  | tuple hv hτ hlen hcomponents ih =>
       subst hv
       subst hτ
-      simp only [Value.isAssignable, BC.Value.isAssignable,
-        ih₁, ih₂]
+      simp only [Value.isAssignable, BC.Value.isAssignable]
+      exact valuesAssignable_eq_of_get hlen (fun i hi => ih i hi)
   | mutLoan hv hτ =>
       subst hv
       subst hτ
@@ -1708,10 +1795,12 @@ theorem _root_.BorrowCheck.BC.Copy.target_moveable
       subst hτ
       subst hτ'
       rfl
-  | pair hτ hτ' _ _ ih₁ ih₂ =>
+  | tuple hτ hτ' hlen hcomponents ih =>
       subst hτ
       subst hτ'
-      simp [BC.Value.isMoveable, ih₁, ih₂]
+      simp only [BC.Value.isMoveable]
+      exact BC.valuesMoveable_eq_true_of_get (fun i hi =>
+        ih i (by omega))
   | shrLoan hτ _ ih =>
       subst hτ
       exact ih
@@ -1735,10 +1824,12 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_moveable
       subst hΩ
       simp [BC.Literal.Val.toType,
         BC.Value.isMoveable]
-  | pair hop hτ _ _ ih₁ ih₂ =>
+  | tuple hop hτ henvs hfirst hlast htypes hcomponents ih =>
       subst hop
       subst hτ
-      simp [BC.Value.isMoveable, ih₁, ih₂]
+      simp only [BC.Value.isMoveable]
+      exact BC.valuesMoveable_eq_true_of_get (fun i hi =>
+        ih i (by omega))
 
 theorem _root_.BorrowCheck.BC.EvalRv.result_moveable
     {Γ : LftCtx} {Ω Ω' : BC.Env}

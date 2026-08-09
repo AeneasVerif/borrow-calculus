@@ -75,96 +75,91 @@ private theorem List.Forall₂.exists_of_mem_left
       · obtain ⟨y, hy, hrel⟩ := ih hx
         exact ⟨y, by simp [hy], hrel⟩
 
+private theorem List.exists_of_mem_left_indexed
+    {R : α → β → Prop} {xs : List α} {ys : List β}
+    (hlen : xs.length = ys.length)
+    (h : ∀ i (hi : i < xs.length), R xs[i] ys[i])
+    {x : α} (hx : x ∈ xs) :
+    ∃ y ∈ ys, R x y := by
+  obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hx
+  subst hget
+  exact ⟨ys[i], List.getElem_mem (by grind), h i hi⟩
+
 private theorem latestFuture_shape_end
     {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (hf : τ_f.EndLifetimes Alpha τ'_f)
-    (hs : List.Forall₂ (BC.Value.EndLifetimes Alpha) τs τs') :
+    (hlen : τs.length = τs'.length)
+    (hs : ∀ i (hi : i < τs.length),
+      BC.Value.EndLifetimes Alpha τs[i] τs'[i]) :
     (latestFuture τ_f τs).shape = (latestFuture τ'_f τs').shape := by
-  induction hs generalizing τ_f τ'_f with
-  | nil => exact hf.shape.symm
-  | cons hhead htail ih =>
-      exact ih hhead
+  induction τs generalizing τs' τ_f τ'_f with
+  | nil =>
+      cases τs' with
+      | nil => exact hf.shape.symm
+      | cons τ τs => simp at hlen
+  | cons τ τs ih =>
+      cases τs' with
+      | nil => simp at hlen
+      | cons τ' τs' =>
+          simp only [List.length_cons, Nat.succ.injEq] at hlen
+          apply ih (hs 0 (by simp)) hlen
+          intro i hi
+          have h := hs (Nat.succ i) (by simp; omega)
+          change BC.Value.EndLifetimes Alpha τs[i] τs'[i] at h
+          exact h
 
 private theorem Value.EndLifetimes.toBCShape
     {Alpha : Finset Lifetime} :
     ∀ {v v' : Value}, v.EndLifetimes Alpha v' →
-      v.toBC.shape = v'.toBC.shape
-  | .lit _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      cases h
+      v.toBC.shape = v'.toBC.shape := by
+  intro v v' h
+  induction h with
+  | lit hsource hout =>
+      subst_vars
       rfl
-  | .pair v₀ v₁, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'₀, v'₁, rfl, h₀, h₁⟩ := h
-      simp [Value.toBC, BC.Value.shape,
-        Value.EndLifetimes.toBCShape h₀,
-        Value.EndLifetimes.toBCShape h₁]
-  | .mutLoan _ _ _ τ_f τs, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_f, τs', rfl, hf, hs⟩ := h
+  | tuple hsource hout hlen hends ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape, BC.Shape.tuple.injEq]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro i hi hi'
+        simpa only [List.getElem_map] using ih i (by simpa using hi)
+  | mutLoan hsource hout hf hlen hs =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
-      exact latestFuture_shape_end hf hs
-  | .mutBorrow _ _ _ _ _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_p, v'_c, rfl, hp, hc⟩ := h
+      exact latestFuture_shape_end hf hlen hs
+  | mutBorrow hsource hout hp hc ih =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm
-        (Value.EndLifetimes.toBCShape hc)
-  | .deadMutBorrow _ _ _ none, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ := h
+      exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm ih
+  | deadMutBorrowNone hsource hout hp hc
+  | deadMutBorrowSome hsource hout hp hc _ _ =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm hc.shape.symm
-  | .deadMutBorrow _ _ _ (some _), _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_p, τ'_c, v'_inner, rfl, hp, hc, hinner⟩ := h
+  | virtualMutLoan hsource hout _ hf hlen hs _ =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.mutBorrow hp.shape.symm hc.shape.symm
-  | .virtualMutLoan _ _ _ τ_f τs, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'_inner, τ'_f, τs', rfl, hinner, hf, hs⟩ := h
-      simp only [Value.toBC, BC.Value.shape]
-      exact latestFuture_shape_end hf hs
-  | .fakeMutLoan _ _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'_inner, rfl, hinner⟩ := h
-      simp only [Value.toBC, BC.Value.shape]
-      exact Value.EndLifetimes.toBCShape hinner
-  | .shrLoan _ _ _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'_inner, rfl, hinner⟩ := h
-      simp only [Value.toBC, BC.Value.shape]
-      exact Value.EndLifetimes.toBCShape hinner
-  | .shrBorrow _ _ _ _ _ _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'₀, τ'_b, rfl, h₀, hb⟩ := h
+      exact latestFuture_shape_end hf hlen hs
+  | fakeMutLoan hsource hout _ ih
+  | shrLoan hsource hout _ ih =>
+      subst_vars
+      simpa only [Value.toBC, BC.Value.shape] using ih
+  | shrBorrow hsource hout _ hb
+  | deadShrBorrowNone hsource hout hb
+  | deadShrBorrowSome hsource hout hb _ _ =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg BC.Shape.shrBorrow hb.shape.symm
-  | .deadShrBorrow _ _ none, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_b, rfl, hb⟩ := h
+  | box hsource hout _ ih =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
-      exact congrArg BC.Shape.shrBorrow hb.shape.symm
-  | .deadShrBorrow _ _ (some _), _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨τ'_b, v'_inner, rfl, hb, hinner⟩ := h
+      exact congrArg BC.Shape.box ih
+  | botNone hsource hout
+  | botSome hsource hout _ _ =>
+      subst_vars
       simp only [Value.toBC, BC.Value.shape]
-      exact congrArg BC.Shape.shrBorrow hb.shape.symm
-  | .box _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'_inner, rfl, hinner⟩ := h
-      simp only [Value.toBC, BC.Value.shape]
-      exact congrArg BC.Shape.box
-        (Value.EndLifetimes.toBCShape hinner)
-  | .bot none _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      cases h
-      rfl
-  | .bot (some _) _, _, h => by
-      simp only [Value.EndLifetimes] at h
-      obtain ⟨v'_inner, rfl, hinner⟩ := h
-      rfl
 
 theorem CompatType.endLifetimes
     {Alpha : Finset Lifetime} {v v' : Value} {τ τ' : BC.Value}
@@ -188,6 +183,182 @@ private theorem CompatType.endValue
   exact hendv.toBCShape.symm.trans
     ((congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape)
 
+private theorem Value.EndLifetimes.deadMutBorrowNone_inv
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ_p τ_c : BC.Value} {out : Value}
+    (h : Value.EndLifetimes Alpha
+      (.deadMutBorrow α τ_p τ_c none) out) :
+    ∃ τ'_p τ'_c,
+      out = .deadMutBorrow α τ'_p τ'_c none ∧
+      τ_p.EndLifetimes Alpha τ'_p ∧
+      τ_c.EndLifetimes Alpha τ'_c := by
+  cases h with
+  | deadMutBorrowNone hsource hout hp hc =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, rfl, hp, hc⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.deadMutBorrowSome_inv
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v out : Value}
+    (h : Value.EndLifetimes Alpha
+      (.deadMutBorrow α τ_p τ_c (some v)) out) :
+    ∃ τ'_p τ'_c v',
+      out = .deadMutBorrow α τ'_p τ'_c (some v') ∧
+      τ_p.EndLifetimes Alpha τ'_p ∧
+      τ_c.EndLifetimes Alpha τ'_c ∧
+      v.EndLifetimes Alpha v' := by
+  cases h with
+  | deadMutBorrowSome hsource hout hp hc hv =>
+      injection hsource with _ _ _ hopt
+      injection hopt with hvalue
+      subst hvalue
+      subst_vars
+      exact ⟨_, _, _, rfl, hp, hc, hv⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.shrBorrow_inv
+    {Alpha : Finset Lifetime} {ℓ : LoanId} {P : Projs}
+    {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
+    {out : Value}
+    (h : Value.EndLifetimes Alpha
+      (.shrBorrow ℓ P α₀ τ₀ α τ) out) :
+    ∃ τ'₀ τ',
+      out = .shrBorrow ℓ P α₀ τ'₀ α τ' ∧
+      τ₀.EndLifetimes Alpha τ'₀ ∧ τ.EndLifetimes Alpha τ' := by
+  cases h with
+  | shrBorrow hsource hout h₀ hb =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, rfl, h₀, hb⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.deadShrBorrowNone_inv
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ : BC.Value} {out : Value}
+    (h : Value.EndLifetimes Alpha (.deadShrBorrow α τ none) out) :
+    ∃ τ', out = .deadShrBorrow α τ' none ∧
+      τ.EndLifetimes Alpha τ' := by
+  cases h with
+  | deadShrBorrowNone hsource hout hb =>
+      injection hsource
+      subst_vars
+      exact ⟨_, rfl, hb⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.deadShrBorrowSome_inv
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ : BC.Value} {v out : Value}
+    (h : Value.EndLifetimes Alpha (.deadShrBorrow α τ (some v)) out) :
+    ∃ τ' v', out = .deadShrBorrow α τ' (some v') ∧
+      τ.EndLifetimes Alpha τ' ∧ v.EndLifetimes Alpha v' := by
+  cases h with
+  | deadShrBorrowSome hsource hout hb hv =>
+      injection hsource with _ _ hopt
+      injection hopt with hvalue
+      subst hvalue
+      subst_vars
+      exact ⟨_, _, rfl, hb, hv⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.fakeMutLoan_inv
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {v out : Value}
+    (h : Value.EndLifetimes Alpha (.fakeMutLoan α v) out) :
+    ∃ v', out = .fakeMutLoan α v' ∧ v.EndLifetimes Alpha v' := by
+  cases h with
+  | fakeMutLoan hsource hout hv =>
+      injection hsource with _ hvalue
+      subst hvalue
+      subst_vars
+      exact ⟨_, rfl, hv⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.mutLoan_inv
+    {Alpha : Finset Lifetime} {ℓ : LoanId} {α₀ α : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
+    (h : Value.EndLifetimes Alpha (.mutLoan ℓ α₀ α τ_f τs) out) :
+    ∃ τ'_f τs', out = .mutLoan ℓ α₀ α τ'_f τs' ∧
+      τ_f.EndLifetimes Alpha τ'_f ∧
+      ∃ hlen : τs.length = τs'.length,
+        ∀ i (hi : i < τs.length),
+          BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+  cases h with
+  | mutLoan hsource hout hf hlen hs =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, rfl, hf, hlen, hs⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.virtualMutLoan_inv
+    {Alpha : Finset Lifetime} {α₀ α : Lifetime}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
+    (h : Value.EndLifetimes Alpha
+      (.virtualMutLoan α₀ α v τ_f τs) out) :
+    ∃ v' τ'_f τs',
+      out = .virtualMutLoan α₀ α v' τ'_f τs' ∧
+      v.EndLifetimes Alpha v' ∧
+      τ_f.EndLifetimes Alpha τ'_f ∧
+      ∃ hlen : τs.length = τs'.length,
+        ∀ i (hi : i < τs.length),
+          BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+  cases h with
+  | virtualMutLoan hsource hout hv hf hlen hs =>
+      injection hsource
+      subst_vars
+      exact ⟨_, _, _, rfl, hv, hf, hlen, hs⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.shrLoan_inv
+    {Alpha : Finset Lifetime} {ℓ : LoanId} {α : Option Lifetime}
+    {v out : Value}
+    (h : Value.EndLifetimes Alpha (.shrLoan ℓ α v) out) :
+    ∃ v', out = .shrLoan ℓ α v' ∧ v.EndLifetimes Alpha v' := by
+  cases h with
+  | shrLoan hsource hout hv =>
+      injection hsource
+      subst_vars
+      refine ⟨_, rfl, ?_⟩
+      simpa using hv
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.box_inv
+    {Alpha : Finset Lifetime} {v out : Value}
+    (h : Value.EndLifetimes Alpha (.box v) out) :
+    ∃ v', out = .box v' ∧ v.EndLifetimes Alpha v' := by
+  cases h with
+  | box hsource hout hv =>
+      injection hsource
+      subst_vars
+      exact ⟨_, rfl, hv⟩
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.botNone_inv
+    {Alpha : Finset Lifetime} {τ : BC.Value} {out : Value}
+    (h : Value.EndLifetimes Alpha (.bot none τ) out) :
+    out = .bot none τ := by
+  cases h with
+  | botNone hsource hout =>
+      injection hsource
+      subst_vars
+      rfl
+  | _ => simp_all
+
+private theorem Value.EndLifetimes.botSome_inv
+    {Alpha : Finset Lifetime} {v : Value} {τ : BC.Value}
+    {out : Value}
+    (h : Value.EndLifetimes Alpha (.bot (some v) τ) out) :
+    ∃ v', out = .bot (some v') τ ∧ v.EndLifetimes Alpha v' := by
+  cases h with
+  | botSome hsource hout hv =>
+      injection hsource with hopt _
+      injection hopt with hvalue
+      subst hvalue
+      subst_vars
+      exact ⟨_, rfl, hv⟩
+  | _ => simp_all
+
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
     in the observed BC type. -/
 theorem SharedSubtypeVT.endLifetimesCtx
@@ -204,32 +375,53 @@ theorem SharedSubtypeVT.endLifetimesCtx
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      subst v'
-      subst τ'
-      exact .lit rfl rfl
-  | pair hv hτ hleft hright ihleft ihright =>
+      cases hendv with
+      | lit hsource hout =>
+        injection hsource
+        subst_vars
+        cases hend with
+        | lit hsource hout =>
+          simp only [BC.Literal.Val.toType] at hsource
+          injection hsource
+          subst_vars
+          exact .lit rfl (by simp only [BC.Literal.Val.toType])
+        | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp_all
+  | tuple hv hτ hlenType htypes ih =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'₁, v'₂, rfl, hendv₁, hendv₂⟩ := hendv
-      obtain ⟨τ'₁, τ'₂, rfl, hendτ₁, hendτ₂⟩ := hend
-      exact .pair rfl rfl
-        (ihleft hctx hendv₁ hendτ₁)
-        (ihright hctx hendv₂ hendτ₂)
+      cases hendv with
+      | tuple hsource hout hlenV hendsV =>
+        injection hsource
+        subst_vars
+        cases hend with
+        | tuple hsource hout hlenT hendsT =>
+          injection hsource
+          subst_vars
+          exact .tuple rfl rfl
+            (hlenV.symm.trans (hlenType.trans hlenT))
+            (fun i hi =>
+              ih i (by grind) hctx
+                (hendsV i (by grind)) (hendsT i (by grind)))
+        | _ => simp_all
+      | _ => simp_all
   | mutBorrow hv hτ hα hpromise hcurrent ih =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨τ''_p, v'_c, rfl, hendp, hendc⟩ := hendv
-      obtain ⟨τ'''_p, τ'_c, rfl, hendp', hendc'⟩ :=
-        hend.mutBorrow_inv
-      exact .mutBorrow rfl rfl
-        (hctx.lftLeLeft hα)
-        (hpromise.endLifetimes hendp hendp')
-        (ih hctx hendc hendc')
+      cases hendv with
+      | mutBorrow hsource hout hendp hendc =>
+        injection hsource
+        subst_vars
+        obtain ⟨τ'''_p, τ'_c, houtT, hendp', hendc'⟩ :=
+          hend.mutBorrow_inv
+        rw [houtT]
+        exact .mutBorrow rfl rfl
+          (hctx.lftLeLeft hα)
+          (hpromise.endLifetimes hendp hendp')
+          (ih hctx hendc hendc')
+      | _ => simp_all
   | @deadMutBorrow Γ₀ v₀ τ₀ α β τ_p τ'_p τ_c τ'_c
       v_inner hv hτ hα hpromise hcurrent =>
       intro v' τ' hendv hend
@@ -239,16 +431,15 @@ theorem SharedSubtypeVT.endLifetimesCtx
         hend.mutBorrow_inv
       cases v_inner with
       | none =>
-          simp only [Value.EndLifetimes] at hendv
-          obtain ⟨τ''_p, τ''_c, rfl, hendp, hendc⟩ := hendv
+          obtain ⟨τ''_p, τ''_c, rfl, hendp, hendc⟩ :=
+            hendv.deadMutBorrowNone_inv
           exact .deadMutBorrow rfl rfl
             (hctx.lftLeLeft hα)
             (hpromise.endLifetimes hendp hendp')
             (hcurrent.endLifetimes hctx.endCtx hendc hendc')
       | some v_inner =>
-          simp only [Value.EndLifetimes] at hendv
           obtain ⟨τ''_p, τ''_c, v'_inner, rfl,
-            hendp, hendc, hendInner⟩ := hendv
+            hendp, hendc, hendInner⟩ := hendv.deadMutBorrowSome_inv
           exact .deadMutBorrow rfl rfl
             (hctx.lftLeLeft hα)
             (hpromise.endLifetimes hendp hendp')
@@ -256,16 +447,15 @@ theorem SharedSubtypeVT.endLifetimesCtx
   | deadMutBorrowSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
       obtain ⟨τ'_p, τ'_c, v'_inner, rfl,
-        hendp, hendc, hendInner⟩ := hendv
+        hendp, hendc, hendInner⟩ := hendv.deadMutBorrowSome_inv
       exact .deadMutBorrowSkip rfl (ih hctx hendInner hend)
   | shrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨τ'₀, τ'_b, rfl, hend₀, hendb⟩ := hendv
+      obtain ⟨τ'₀, τ'_b, rfl, hend₀, hendb⟩ :=
+        hendv.shrBorrow_inv
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrBorrow_inv
       exact .shrBorrow rfl rfl
         (hctx.lftLeLeft hα)
@@ -278,41 +468,50 @@ theorem SharedSubtypeVT.endLifetimesCtx
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrBorrow_inv
       cases v_inner with
       | none =>
-          simp only [Value.EndLifetimes] at hendv
-          obtain ⟨τ'_b, rfl, hendb⟩ := hendv
+          obtain ⟨τ'_b, rfl, hendb⟩ :=
+            hendv.deadShrBorrowNone_inv
           exact .deadShrBorrow rfl rfl
             (hctx.lftLeLeft hα)
             (hshared.endLifetimes hctx.endCtx hendb hend')
       | some v_inner =>
-          simp only [Value.EndLifetimes] at hendv
-          obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ := hendv
+          obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ :=
+            hendv.deadShrBorrowSome_inv
           exact .deadShrBorrow rfl rfl
             (hctx.lftLeLeft hα)
             (hshared.endLifetimes hctx.endCtx hendb hend')
   | deadShrBorrowSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ := hendv
+      obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ :=
+        hendv.deadShrBorrowSome_inv
       exact .deadShrBorrowSkip rfl (ih hctx hendInner hend)
   | @mutLoan Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
       hv hα hmem hshared =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨τ'_f, τ'_seq, rfl, hendf, hendseq⟩ := hendv
-      have hall :
-          List.Forall₂ (BC.Value.EndLifetimes Alpha)
-            (τ_f :: τ_seq) (τ'_f :: τ'_seq) :=
-        .cons hendf hendseq
+      obtain ⟨τ'_f, τ'_seq, rfl, hendf, hlen, hendseq⟩ :=
+        hendv.mutLoan_inv
       obtain ⟨τ'_view, hmem', hendview⟩ :=
-        List.Forall₂.exists_of_mem_left hall hmem
+        List.exists_of_mem_left_indexed
+          (xs := τ_f :: τ_seq) (ys := τ'_f :: τ'_seq)
+          (by simp [hlen])
+          (fun i hi => by
+            cases i with
+            | zero => exact hendf
+            | succ i =>
+                simpa only [List.getElem_cons_succ] using
+                  hendseq i (by simpa using hi))
+          hmem
       have hsource :
           (BC.Value.mutLoan β τ_view).EndLifetimes Alpha
             (.mutLoan (BC.endLifetime Alpha β) τ'_view) := by
         by_cases hβ : BC.LftMem β Alpha
-        · simp [BC.Value.EndLifetimes, BC.endLifetime, hβ, hendview]
-        · simp [BC.Value.EndLifetimes, BC.endLifetime, hβ, hendview]
+        · simpa [BC.endLifetime, hβ] using
+            (BC.Value.EndLifetimes.mutLoanDead
+              (Alpha := Alpha) rfl rfl hβ hendview)
+        · simpa [BC.endLifetime, hβ] using
+            (BC.Value.EndLifetimes.mutLoanLive
+              (Alpha := Alpha) rfl rfl hβ hendview)
       exact .mutLoan rfl
         (hctx.lftLeRight hα) hmem'
         (hshared.endLifetimes hctx.endCtx hsource hend)
@@ -320,21 +519,30 @@ theorem SharedSubtypeVT.endLifetimesCtx
       τ_f τ_view τ_seq hv hα hmem hshared =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
       obtain ⟨v'_inner, τ'_f, τ'_seq, rfl,
-        hendInner, hendf, hendseq⟩ := hendv
-      have hall :
-          List.Forall₂ (BC.Value.EndLifetimes Alpha)
-            (τ_f :: τ_seq) (τ'_f :: τ'_seq) :=
-        .cons hendf hendseq
+        hendInner, hendf, hlen, hendseq⟩ :=
+        hendv.virtualMutLoan_inv
       obtain ⟨τ'_view, hmem', hendview⟩ :=
-        List.Forall₂.exists_of_mem_left hall hmem
+        List.exists_of_mem_left_indexed
+          (xs := τ_f :: τ_seq) (ys := τ'_f :: τ'_seq)
+          (by simp [hlen])
+          (fun i hi => by
+            cases i with
+            | zero => exact hendf
+            | succ i =>
+                simpa only [List.getElem_cons_succ] using
+                  hendseq i (by simpa using hi))
+          hmem
       have hsource :
           (BC.Value.mutLoan β τ_view).EndLifetimes Alpha
             (.mutLoan (BC.endLifetime Alpha β) τ'_view) := by
         by_cases hβ : BC.LftMem β Alpha
-        · simp [BC.Value.EndLifetimes, BC.endLifetime, hβ, hendview]
-        · simp [BC.Value.EndLifetimes, BC.endLifetime, hβ, hendview]
+        · simpa [BC.endLifetime, hβ] using
+            (BC.Value.EndLifetimes.mutLoanDead
+              (Alpha := Alpha) rfl rfl hβ hendview)
+        · simpa [BC.endLifetime, hβ] using
+            (BC.Value.EndLifetimes.mutLoanLive
+              (Alpha := Alpha) rfl rfl hβ hendview)
       exact .virtualMutLoan rfl
         (hctx.lftLeRight hα) hmem'
         (hshared.endLifetimes hctx.endCtx hsource hend)
@@ -342,8 +550,7 @@ theorem SharedSubtypeVT.endLifetimesCtx
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.fakeMutLoan_inv
       obtain ⟨τ'', rfl, hend'⟩ := hend.mutLoan_inv
       exact .fakeMutLoan rfl rfl
         (hctx.lftLeRight hα)
@@ -351,22 +558,20 @@ theorem SharedSubtypeVT.endLifetimesCtx
   | virtualMutLoanSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
       obtain ⟨v'_inner, τ'_f, τ'_seq, rfl,
-        hendInner, hendf, hendseq⟩ := hendv
+        hendInner, hendf, hlen, hendseq⟩ :=
+        hendv.virtualMutLoan_inv
       exact .virtualMutLoanSkip rfl (ih hctx hendInner hend)
   | fakeMutLoanSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.fakeMutLoan_inv
       exact .fakeMutLoanSkip rfl (ih hctx hendInner hend)
   | shrLoan hv hτ hα hinner ih =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrLoan_inv
       exact .shrLoan rfl rfl
         (hctx.lftLeLeft hα)
@@ -375,40 +580,47 @@ theorem SharedSubtypeVT.endLifetimesCtx
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
-      obtain ⟨τ'', rfl, hend'⟩ := hend
-      exact .box rfl rfl (ih hctx hendInner hend')
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.box_inv
+      cases hend with
+      | box hsource hout hend' =>
+        injection hsource
+        subst_vars
+        exact .box rfl rfl (ih hctx hendInner hend')
+      | _ => simp_all
   | @botBot Γ₀ v₀ τ₀ v_inner τ_stored τ_b hv hτ hcompat =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
-      subst τ'
-      cases v_inner with
-      | none =>
-          simp only [Value.EndLifetimes] at hendv
-          subst v'
-          exact .botBot rfl rfl hcompat
-      | some v_inner =>
-          simp only [Value.EndLifetimes] at hendv
-          obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
-          exact .botBot rfl rfl hcompat
+      cases hend with
+      | bot hsource hout =>
+        injection hsource
+        subst_vars
+        cases v_inner with
+        | none =>
+            rw [hendv.botNone_inv]
+            exact .botBot rfl rfl hcompat
+        | some v_inner =>
+            obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.botSome_inv
+            exact .botBot rfl rfl hcompat
+      | _ => simp_all
   | botEnter hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.botSome_inv
       exact .botEnter rfl (ih hctx hendInner hend)
   | bot hτ hcompat =>
       intro v' τ' hendv hend
       subst hτ
-      subst τ'
-      exact .bot rfl (hcompat.endValue hendv)
+      cases hend with
+      | bot hsource hout =>
+        injection hsource
+        subst_vars
+        exact .bot rfl (hcompat.endValue hendv)
+      | _ => simp_all
   | shrLoanLeft hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      simp only [Value.EndLifetimes] at hendv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv
+      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
       exact .shrLoanLeft rfl (ih hctx hendInner hend)
   | @mutLoanRight Γ₀ v₀ τ₀ α τ_inner hτ hinner ih =>
       intro v' τ' hendv hend

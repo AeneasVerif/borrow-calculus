@@ -158,6 +158,67 @@ theorem optionalLifetimeSet_not_mem
       subst β
       exact h (by simp)
 
+private theorem BC.mem_foldl_lifetimes_of_acc
+    {α : Lifetime} {acc : Finset Lifetime}
+    {τs : List BC.Value} (h : α ∈ acc) :
+    α ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
+  induction τs generalizing acc with
+  | nil => exact h
+  | cons τ τs ih =>
+      exact ih (Finset.mem_union.mpr (Or.inl h))
+
+private theorem BC.mem_foldl_lifetimes_of_get
+    {α : Lifetime} {acc : Finset Lifetime}
+    {τs : List BC.Value} (i : Nat) (hi : i < τs.length)
+    (h : α ∈ τs[i].lifetimes) :
+    α ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
+  induction τs generalizing acc i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero =>
+          exact BC.mem_foldl_lifetimes_of_acc
+            (τs := τs) (acc := acc ∪ τ.lifetimes)
+            (Finset.mem_union.mpr (Or.inr h))
+      | succ i => exact ih i (by simpa using hi) h
+
+private theorem BC.Value.not_mem_lifetimes_get
+    {α : Lifetime} {τs : List BC.Value}
+    (h : α ∉ (BC.Value.tuple τs).lifetimes)
+    (i : Nat) (hi : i < τs.length) :
+    α ∉ τs[i].lifetimes := by
+  intro hmem
+  apply h
+  simpa only [BC.Value.lifetimes] using
+    (BC.mem_foldl_lifetimes_of_get (acc := ∅) i hi hmem)
+
+private theorem BC.not_mem_foldl_lifetimes
+    {α : Lifetime} {acc : Finset Lifetime}
+    {τs : List BC.Value}
+    (hacc : α ∉ acc)
+    (hall : ∀ τ ∈ τs, α ∉ τ.lifetimes) :
+    α ∉ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc := by
+  induction τs generalizing acc with
+  | nil => exact hacc
+  | cons τ τs ih =>
+      apply ih
+      · simpa only [Finset.mem_union, not_or] using
+          And.intro hacc (hall τ (by simp))
+      · intro τ' hτ'
+        exact hall τ' (by simp [hτ'])
+
+private theorem BC.Value.not_mem_tuple_lifetimes_of_get
+    {α : Lifetime} {τs : List BC.Value}
+    (h : ∀ i (hi : i < τs.length),
+      α ∉ τs[i].lifetimes) :
+    α ∉ (BC.Value.tuple τs).lifetimes := by
+  simp only [BC.Value.lifetimes]
+  apply BC.not_mem_foldl_lifetimes
+  · simp
+  · intro τ hτ
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+    exact h i hi
+
 theorem BC.SharedSubtype.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
@@ -200,13 +261,15 @@ theorem BC.SharedSubtype.addLive {Γ : BC.LftCtx}
         (ih hfresh h₀.2 h₁.2)
   | box he₀ he₁ _ ih =>
       subst_vars
+      simp only [BC.Value.lifetimes] at h₀ h₁
       exact .box rfl rfl (ih hfresh h₀ h₁)
-  | pair he₀ he₁ _ _ ih₀ ih₁ =>
+  | tuple he₀ he₁ hlen hcomponents ih =>
       subst_vars
-      simp only [BC.Value.lifetimes, Finset.mem_union,
-        not_or] at h₀ h₁
-      exact .pair rfl rfl
-        (ih₀ hfresh h₀.1 h₁.1) (ih₁ hfresh h₀.2 h₁.2)
+      rename_i τs τs'
+      exact .tuple rfl rfl hlen (fun i hi =>
+        ih i hi hfresh
+          (BC.Value.not_mem_lifetimes_get h₀ i hi)
+          (BC.Value.not_mem_lifetimes_get h₁ i (by omega)))
   | bot he₀ he₁ hc =>
       exact .bot he₀ he₁ hc
   | mutBorrowDeadRight he₁ hdead hc =>
@@ -310,15 +373,22 @@ private theorem BC.addLiveBoth : ∀ n,
               (ih.1 hfresh h₀.2 h₁.2 hinner (by simp_all; omega))
         | box he₀ he₁ hinner =>
             subst_vars
+            simp only [BC.Value.lifetimes] at h₀ h₁
             exact .box rfl rfl
               (ih.1 hfresh h₀ h₁ hinner (by simp_all; omega))
-        | pair he₀ he₁ hleft hright =>
+        | tuple he₀ he₁ hlen hcomponents =>
             subst_vars
-            simp only [BC.Value.lifetimes, Finset.mem_union,
-              not_or] at h₀ h₁
-            exact .pair rfl rfl
-              (ih.1 hfresh h₀.1 h₁.1 hleft (by simp_all; omega))
-              (ih.1 hfresh h₀.2 h₁.2 hright (by simp_all; omega))
+            rename_i τs τs'
+            exact .tuple rfl rfl hlen (fun i hi => by
+              have hi' : i < τs'.length := by omega
+              exact ih.1 hfresh
+                (BC.Value.not_mem_lifetimes_get h₀ i hi)
+                (BC.Value.not_mem_lifetimes_get h₁ i hi')
+                (hcomponents i hi) (by
+                  have hleft := BC.Value.getElem_size_lt τs i hi
+                  have hright := BC.Value.getElem_size_lt τs' i hi'
+                  simp_all
+                  omega))
         | bot he₀ he₁ hforget hc =>
             subst_vars
             exact .bot rfl rfl
@@ -382,15 +452,20 @@ private theorem BC.addLiveBoth : ∀ n,
         cases hforget with
         | box heq hinner =>
             subst_vars
+            simp only [BC.Value.lifetimes] at hτ
             exact .box rfl
               (ih.2 hfresh hτ hinner (by simp_all; omega))
-        | pair heq hleft hright =>
+        | tuple heq hcomponents =>
             subst_vars
-            simp only [BC.Value.lifetimes, Finset.mem_union,
-              not_or] at hτ
-            exact .pair rfl
-              (ih.2 hfresh hτ.1 hleft (by simp_all; omega))
-              (ih.2 hfresh hτ.2 hright (by simp_all; omega))
+            rename_i τs
+            exact .tuple rfl (fun i hi =>
+              ih.2 hfresh
+                (BC.Value.not_mem_lifetimes_get hτ i hi)
+                (hcomponents i hi) (by
+                  have hcomponent :=
+                    BC.Value.getElem_size_lt τs i hi
+                  simp_all
+                  omega))
         | lit heq => exact .lit heq
         | mutBorrow heq hsub hinner =>
             subst_vars
@@ -449,94 +524,160 @@ theorem BC.Forgettable.addLive {Γ : BC.LftCtx}
   (BC.addLiveBoth (2 * sizeOf τ + 1)).2
     hfresh hτ h (by omega)
 
+private theorem BC.Values.AllLive.get {Γ : BC.LftCtx}
+    {τs : List BC.Value} (h : BC.Values.AllLive Γ τs)
+    (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllLive Γ τs[i] := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem BC.Values.AllLive.of_get {Γ : BC.LftCtx}
+    {τs : List BC.Value}
+    (h : ∀ i (hi : i < τs.length),
+      BC.Value.AllLive Γ τs[i]) :
+    BC.Values.AllLive Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
 theorem BC.Value.AllLive.not_mem_lifetimes {Γ : BC.LftCtx}
     {α : Lifetime} {τ : BC.Value}
-    (hfresh : Γ.fresh α) (h : BC.Value.AllLive Γ τ) :
+    (hfresh : Γ.fresh α) (hall : BC.Value.AllLive Γ τ) :
     α ∉ τ.lifetimes := by
-  induction τ with
-  | lit => simp [BC.Value.lifetimes]
-  | pair τ₀ τ₁ ih₀ ih₁ =>
-      simpa [BC.Value.lifetimes] using
-        And.intro (ih₀ h.1) (ih₁ h.2)
-  | mutBorrow β τ_p τ_c ihp ihc =>
+  induction hsize : sizeOf τ using Nat.strong_induction_on
+      generalizing τ with
+  | h n ih =>
+    cases τ with
+    | lit => simp [BC.Value.lifetimes]
+    | tuple τs =>
+      exact BC.Value.not_mem_tuple_lifetimes_of_get
+        (fun i hi => ih (sizeOf τs[i]) (by
+          have hlt := BC.Value.getElem_size_lt τs i hi
+          omega) (BC.Values.AllLive.get hall i hi) rfl)
+    | mutBorrow β τ_p τ_c =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
-      refine ⟨⟨?_, ihp h.2.1⟩, ihc h.2.2⟩
-      intro hmem
-      have heq : β = some α := by
+      refine ⟨⟨?_, ?_⟩, ?_⟩
+      · intro hmem
+        have heq : β = some α := by
+          cases β with
+          | none => simp at hmem
+          | some β =>
+              simp at hmem
+              exact congrArg some hmem.symm
         cases β with
-        | none => simp at hmem
+        | none => simp at heq
         | some β =>
-            simp at hmem
-            exact congrArg some hmem.symm
-      cases β with
-      | none => simp at heq
-      | some β =>
-          injection heq with heq
-          exact hfresh.1 (heq ▸ h.1)
-  | shrBorrow β τ ih =>
+            injection heq with heq
+            exact hfresh.1 (heq ▸ hall.1)
+      · exact ih (sizeOf τ_p) (by
+          simp at hsize ⊢
+          omega) hall.2.1 (τ := τ_p) rfl
+      · exact ih (sizeOf τ_c) (by
+          simp at hsize ⊢
+          omega) hall.2.2 (τ := τ_c) rfl
+    | shrBorrow β inner =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
-      refine ⟨?_, ih h.2⟩
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       intro hmem
       cases β with
       | none => simp at hmem
       | some β =>
           simp at hmem
-          exact hfresh.1 (hmem ▸ h.1)
-  | mutLoan β τ ih =>
+          exact hfresh.1 (hmem ▸ hall.1)
+    | mutLoan β inner =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
-      refine ⟨?_, ih h.2⟩
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       intro hmem
       cases β with
       | none => simp at hmem
       | some β =>
           simp at hmem
-          exact hfresh.1 (hmem ▸ h.1)
-  | shrLoan β τ ih =>
+          exact hfresh.1 (hmem ▸ hall.1)
+    | shrLoan β inner =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
-      refine ⟨?_, ih h.2⟩
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       intro hmem
       cases β with
       | none => simp at hmem
       | some β =>
           simp at hmem
-          exact hfresh.1 (hmem ▸ h.1)
-  | box τ ih => exact ih h
-  | bot => simp [BC.Value.lifetimes]
+          exact hfresh.1 (hmem ▸ hall.1)
+    | box inner =>
+      simpa only [BC.Value.lifetimes] using
+        ih (sizeOf inner) (by
+          simp at hsize ⊢
+          omega) hall (τ := inner) rfl
+    | bot => simp [BC.Value.lifetimes]
 
 theorem BC.Value.AllLive.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {τ : BC.Value}
-    (h : BC.Value.AllLive Γ τ) :
+    (hall : BC.Value.AllLive Γ τ) :
     BC.Value.AllLive (Γ.addLive α) τ := by
-  induction τ with
-  | lit => trivial
-  | pair τ₀ τ₁ ih₀ ih₁ =>
-      exact ⟨ih₀ h.1, ih₁ h.2⟩
-  | mutBorrow β τ_p τ_c ihp ihc =>
-      refine ⟨?_, ihp h.2.1, ihc h.2.2⟩
+  induction hsize : sizeOf τ using Nat.strong_induction_on
+      generalizing τ with
+  | h n ih =>
+    cases τ with
+    | lit => trivial
+    | tuple τs =>
+      exact BC.Values.AllLive.of_get (fun i hi =>
+        ih (sizeOf τs[i]) (by
+          have hlt := BC.Value.getElem_size_lt τs i hi
+          omega) (BC.Values.AllLive.get hall i hi) rfl)
+    | mutBorrow β τ_p τ_c =>
+      refine ⟨?_, ?_, ?_⟩
+      · cases β with
+        | none => trivial
+        | some β =>
+            exact Set.mem_insert_of_mem α hall.1
+      · exact ih (sizeOf τ_p) (by
+          simp at hsize ⊢
+          omega) hall.2.1 (τ := τ_p) rfl
+      · exact ih (sizeOf τ_c) (by
+          simp at hsize ⊢
+          omega) hall.2.2 (τ := τ_c) rfl
+    | shrBorrow β inner =>
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       cases β with
       | none => trivial
       | some β =>
-          exact Set.mem_insert_of_mem α h.1
-  | shrBorrow β τ ih =>
-      refine ⟨?_, ih h.2⟩
+          exact Set.mem_insert_of_mem α hall.1
+    | mutLoan β inner =>
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       cases β with
       | none => trivial
       | some β =>
-          exact Set.mem_insert_of_mem α h.1
-  | mutLoan β τ ih =>
-      refine ⟨?_, ih h.2⟩
+          exact Set.mem_insert_of_mem α hall.1
+    | shrLoan β inner =>
+      refine ⟨?_, ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall.2 (τ := inner) rfl⟩
       cases β with
       | none => trivial
       | some β =>
-          exact Set.mem_insert_of_mem α h.1
-  | shrLoan β τ ih =>
-      refine ⟨?_, ih h.2⟩
-      cases β with
-      | none => trivial
-      | some β =>
-          exact Set.mem_insert_of_mem α h.1
-  | box τ ih => exact ih h
-  | bot => trivial
+          exact Set.mem_insert_of_mem α hall.1
+    | box inner =>
+      exact ih (sizeOf inner) (by
+        simp at hsize ⊢
+        omega) hall (τ := inner) rfl
+    | bot => trivial
 
 theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
@@ -624,6 +765,32 @@ theorem BC.LftLiveOpt.ne_fresh {Γ : BC.LftCtx}
       injection heq with heq
       exact hfresh.1 (heq ▸ h)
 
+private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      Value.AllValidLifetimes Γ vs[i]) :
+    Values.AllValidLifetimes Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem Values.WellFormed.of_get {Γ : BC.LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      Value.WellFormed Γ vs[i]) :
+    Values.WellFormed Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i)
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
 theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {v : Value}
     (h : Value.AllValidLifetimes Γ v) :
@@ -640,9 +807,11 @@ theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
         intro v hsize h
         cases v with
         | lit => trivial
-        | pair v₀ v₁ =>
-            exact ⟨ih v₀ (by simp_all; omega) h.1,
-              ih v₁ (by simp_all; omega) h.2⟩
+        | tuple vs =>
+            exact Values.AllValidLifetimes.of_get (fun i hi =>
+              ih vs[i] (by
+                have hlt := Value.getElem_size_lt vs i hi
+                omega) (Values.AllValidLifetimes.get h i hi))
         | mutLoan ℓ α₀ β τ_f τs =>
             exact ⟨BC.LftLive.addLive h.1,
               BC.LftLive.addLive h.2.1,
@@ -756,8 +925,8 @@ theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
       exact .enterFakeMutLoan hv (ih hk)
   | enterVirtualBottom hv _ ih =>
       exact .enterVirtualBottom hv (ih hk)
-  | fieldFst hv hP _ ih => exact .fieldFst hv hP (ih hk)
-  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP (ih hk)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact .fieldTuple hv hlookup hP (ih hk)
 
 theorem PlaceEval.allValidLifetimes
     {Γ : BC.LftCtx} {Ω : Env} {π π' : BC.Path}
@@ -802,12 +971,13 @@ theorem PlaceEval.allValidLifetimes
   | enterVirtualBottom heq _ ih =>
       subst heq
       exact ih hv
-  | fieldFst heq _ _ ih =>
+  | fieldTuple heq hlookup _ _ ih =>
       subst heq
-      exact ih hv.1
-  | fieldSnd heq _ _ ih =>
-      subst heq
-      exact ih hv.2
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hv_i := Values.AllValidLifetimes.get hv _ hi
+      rw [hget] at hv_i
+      exact ih hv_i
 
 theorem subtypeSequence.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
@@ -852,7 +1022,7 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
   case shrLoan => intros; trivial
   case shrLoanDeadLeft => intros; trivial
   case box => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
@@ -864,10 +1034,11 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
   case lit =>
     intro track inside v lv hv _
     exact .lit hv
-  case pair =>
-    intro track inside v v₀ v₁ hv _ _ ih₀ ih₁ hal
+  case tuple =>
+    intro track inside v vs hv hcomponents ih hal
     subst hv
-    exact .pair rfl (ih₀ hal.1) (ih₁ hal.2)
+    exact .tuple rfl (fun i hi =>
+      ih i hi (Values.AllValidLifetimes.get hal i hi))
   case mutBorrow =>
     intro track inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
       hinner ih hal
@@ -983,9 +1154,13 @@ theorem Value.WellFormed.addLive {Γ : BC.LftCtx}
         intro v hsize hal h
         cases v with
         | lit => trivial
-        | pair v₀ v₁ =>
-            exact ⟨ih v₀ (by simp_all; omega) hal.1 h.1,
-              ih v₁ (by simp_all; omega) hal.2 h.2⟩
+        | tuple vs =>
+            exact Values.WellFormed.of_get (fun i hi =>
+              ih vs[i] (by
+                have hlt := Value.getElem_size_lt vs i hi
+                omega)
+                (Values.AllValidLifetimes.get hal i hi)
+                (Values.WellFormed.get h i hi))
         | mutLoan ℓ α₀ β τ_f τs =>
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1,
@@ -1075,12 +1250,13 @@ private theorem SharedSubtypeVT.addLiveAux
     SharedSubtypeVT (Γ.addLive α) v τ := by
   induction h generalizing Δ with
   | lit heq hty => exact .lit heq hty
-  | pair heq hty _ _ ih₀ ih₁ =>
+  | tuple heq hty hlen hcomponents ih =>
       subst heq
       subst hty
-      exact .pair rfl rfl
-        (ih₀ hfreshΓ hfreshΔ hv.1 hτ.1)
-        (ih₁ hfreshΓ hfreshΔ hv.2 hτ.2)
+      exact .tuple rfl rfl hlen (fun i hi =>
+        ih i hi hfreshΓ hfreshΔ
+          (Values.AllValidLifetimes.get hv i hi)
+          (BC.Values.AllLive.get hτ i (by omega)))
   | mutBorrow heq hty hle hc _ ih =>
       subst heq
       subst hty

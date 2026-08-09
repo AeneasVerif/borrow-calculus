@@ -33,12 +33,9 @@ private theorem Write.read_source
   | shrLoan hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .shrLoan hv hP hread⟩
-  | fieldFst hv hP hout hinner ih =>
+  | fieldTuple hv hlookup hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
-      exact ⟨old, .fieldFst hv hP hread⟩
-  | fieldSnd hv hP hout hinner ih =>
-      obtain ⟨old, hread⟩ := ih
-      exact ⟨old, .fieldSnd hv hP hread⟩
+      exact ⟨old, .fieldTuple hv hlookup hP hread⟩
 
 theorem BC.Value.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
@@ -63,91 +60,109 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       have hold : old = old₀ :=
         hread.det (.derefBox rfl rfl hread₀)
       subst old
-      simp only [Value.toBC, BC.Value.EndLifetimes] at hend ⊢
-      obtain ⟨target, rfl, hinnerEnd⟩ := hend
-      exact ⟨target, rfl,
-        ih hinnerEnd hread₀ hsame⟩
+      simp only [Value.toBC] at hend ⊢
+      cases hend with
+      | box hsource htarget hinnerEnd =>
+          injection hsource
+          subst_vars
+          exact .box rfl rfl
+            (ih hinnerEnd hread₀ hsame)
+      | _ => simp_all
   | derefMutBorrow hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
       have hold : old = old₀ :=
         hread.det (.derefMutBorrow rfl rfl hread₀)
       subst old
+      simp only [Value.toBC] at hend ⊢
       obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
         hend.mutBorrow_inv
       have hc' := ih hc hread₀ hsame
       rename_i v_n ℓ α₀ α τ_p current current' Pi
       by_cases hα : BC.LftMem α Alpha
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hp, hc']
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hp, hc']
+      · exact .mutBorrowDead rfl
+          (by simp [BC.endLifetime, hα]) hα hp hc'
+      · exact .mutBorrowLive rfl
+          (by simp [BC.endLifetime, hα]) hα hp hc'
   | deadMutBorrow hv hP hout hinner ih =>
       subst_vars
-      exact hend
+      simpa only [Value.toBC] using hend
   | deadShrBorrow hv hP hout hinner ih =>
       subst_vars
-      exact hend
+      simpa only [Value.toBC] using hend
   | virtualMutLoan hv hP hout hinner ih =>
       subst_vars
-      exact hend
+      simpa only [Value.toBC] using hend
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
       have hold : old = old₀ :=
         hread.det (.fakeMutLoan rfl rfl hread₀)
       subst old
+      simp only [Value.toBC] at hend ⊢
       obtain ⟨target, rfl, hinnerEnd⟩ :=
         hend.mutLoan_inv
       have hinnerEnd' :=
         ih hinnerEnd hread₀ hsame
       rename_i v_n inner out α Pi
       by_cases hα : BC.LftMem α Alpha
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hinnerEnd']
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hinnerEnd']
+      · exact .mutLoanDead rfl
+          (by simp [BC.endLifetime, hα]) hα hinnerEnd'
+      · exact .mutLoanLive rfl
+          (by simp [BC.endLifetime, hα]) hα hinnerEnd'
   | bot hv hP hout hinner ih =>
       subst_vars
-      rfl
+      simpa only [Value.toBC] using hend
   | shrLoan hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
       have hold : old = old₀ :=
         hread.det (.shrLoan rfl rfl hread₀)
       subst old
+      simp only [Value.toBC] at hend ⊢
       obtain ⟨target, rfl, hinnerEnd⟩ :=
         hend.shrLoan_inv
       have hinnerEnd' :=
         ih hinnerEnd hread₀ hsame
       rename_i v_n inner out ℓ α Pi
       by_cases hα : BC.LftMem α Alpha
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hinnerEnd']
-      · simp [Value.toBC, BC.Value.EndLifetimes,
-          BC.endLifetime, hα, hinnerEnd']
-  | fieldFst hv hP hout hinner ih =>
+      · exact .shrLoanDead rfl
+          (by simp [BC.endLifetime, hα]) hα hinnerEnd'
+      · exact .shrLoanLive rfl
+          (by simp [BC.endLifetime, hα]) hα hinnerEnd'
+  | @fieldTuple _ _ _ component target vs index
+      _ Pi hv hlookup hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
       have hold : old = old₀ :=
-        hread.det (.fieldFst rfl rfl hread₀)
+        hread.det (.fieldTuple rfl hlookup rfl hread₀)
       subst old
-      simp only [Value.toBC, BC.Value.EndLifetimes] at hend ⊢
-      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
-        hend
-      exact ⟨target₀, target₁, rfl,
-        ih hend₀ hread₀ hsame, hend₁⟩
-  | fieldSnd hv hP hout hinner ih =>
-      subst_vars
-      obtain ⟨old₀, hread₀⟩ := hinner.read_source
-      have hold : old = old₀ :=
-        hread.det (.fieldSnd rfl rfl hread₀)
-      subst old
-      simp only [Value.toBC, BC.Value.EndLifetimes] at hend ⊢
-      obtain ⟨target₀, target₁, rfl, hend₀, hend₁⟩ :=
-        hend
-      exact ⟨target₀, target₁, rfl, hend₀,
-        ih hend₁ hread₀ hsame⟩
+      simp only [Value.toBC] at hend ⊢
+      cases hend with
+      | tuple hsource htarget hlen hends =>
+          injection hsource
+          subst_vars
+          rename_i targetTypes
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact .tuple rfl rfl
+            (by simpa only [List.length_map, List.length_set] using hlen)
+            (fun j hj => by
+            by_cases hji : j = index
+            · subst j
+              have hendComponent :=
+                hends index (by simpa using hi)
+              rw [List.getElem_map, hget] at hendComponent
+              simpa [List.getElem_map, List.getElem_set, hi] using
+                ih hendComponent hread₀ hsame
+            · have hjSource : j < vs.length := by
+                simpa only [List.length_map, List.length_set] using hj
+              have hendj := hends j (by simpa using hjSource)
+              rw [List.getElem_map] at hendj
+              simpa [List.getElem_map,
+                List.getElem_set_ne (fun h => hji h.symm)] using
+                hendj)
+      | _ => simp_all
 
 private theorem bindingsToBC_endLifetimes_set_left
     {Alpha : Finset Lifetime} :
@@ -255,38 +270,58 @@ theorem DirectSimpleEnd.endTarget
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
+          hold.mutBorrow_inv
+        exact .mutBorrowLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hp hc)
   | deadShrBorrow hread hmem hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
+        exact .shrBorrowLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hτ)
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ', rfl, hτ⟩ := hold.shrBorrow_inv
+        exact .shrBorrowLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hτ)
   | shrLoan hread hmem hdead hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ', rfl, hτ⟩ := hold.shrLoan_inv
+        exact .shrLoanLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hτ)
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
+          hold.mutBorrow_inv
+        exact .mutBorrowLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hp hc)
   | fakeMutLoan hread hmem hdead hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold
-        simpa [Value.toBC, BC.Value.EndLifetimes,
-          hmem] using hold)
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
+        exact .mutLoanLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hτ)
 
 theorem SimpleReorgEnd.endTarget
     {Alpha : Finset Lifetime} {Γ : BC.LftCtx}

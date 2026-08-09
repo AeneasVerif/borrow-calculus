@@ -6,6 +6,93 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
 
 namespace BorrowCheck.LLBCA
 
+private theorem BC.Value.EndLifetimes.shrBorrow_none_left
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ target : BC.Value}
+    (hmem : BC.LftMem α Alpha)
+    (h : BC.Value.EndLifetimes Alpha
+      (.shrBorrow α τ) target) :
+    BC.Value.EndLifetimes Alpha
+      (.shrBorrow none τ) target := by
+  cases h with
+  | shrBorrowDead hsource htarget hmem' hinner =>
+      injection hsource
+      subst_vars
+      exact .shrBorrowLive rfl rfl
+        (by simp [BC.LftMem]) hinner
+  | shrBorrowLive hsource htarget hnot hinner =>
+      injection hsource
+      subst_vars
+      exact (hnot hmem).elim
+  | lit hsource htarget => cases hsource
+  | tuple hsource htarget hlen hcomponents => cases hsource
+  | mutBorrowDead hsource htarget hmem' hp hc => cases hsource
+  | mutBorrowLive hsource htarget hnot hp hc => cases hsource
+  | mutLoanDead hsource htarget hmem' hinner => cases hsource
+  | mutLoanLive hsource htarget hnot hinner => cases hsource
+  | shrLoanDead hsource htarget hmem' hinner => cases hsource
+  | shrLoanLive hsource htarget hnot hinner => cases hsource
+  | box hsource htarget hinner => cases hsource
+  | bot hsource htarget => cases hsource
+
+private theorem BC.Value.EndLifetimes.mutLoan_none_left
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ target : BC.Value}
+    (hmem : BC.LftMem α Alpha)
+    (h : BC.Value.EndLifetimes Alpha
+      (.mutLoan α τ) target) :
+    BC.Value.EndLifetimes Alpha
+      (.mutLoan none τ) target := by
+  cases h with
+  | mutLoanDead hsource htarget hmem' hinner =>
+      injection hsource
+      subst_vars
+      exact .mutLoanLive rfl rfl
+        (by simp [BC.LftMem]) hinner
+  | mutLoanLive hsource htarget hnot hinner =>
+      injection hsource
+      subst_vars
+      exact (hnot hmem).elim
+  | lit hsource htarget => cases hsource
+  | tuple hsource htarget hlen hcomponents => cases hsource
+  | mutBorrowDead hsource htarget hmem' hp hc => cases hsource
+  | mutBorrowLive hsource htarget hnot hp hc => cases hsource
+  | shrBorrowDead hsource htarget hmem' hinner => cases hsource
+  | shrBorrowLive hsource htarget hnot hinner => cases hsource
+  | shrLoanDead hsource htarget hmem' hinner => cases hsource
+  | shrLoanLive hsource htarget hnot hinner => cases hsource
+  | box hsource htarget hinner => cases hsource
+  | bot hsource htarget => cases hsource
+
+private theorem BC.Value.EndLifetimes.mutBorrow_none_left
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ_p τ_c target : BC.Value}
+    (hmem : BC.LftMem α Alpha)
+    (h : BC.Value.EndLifetimes Alpha
+      (.mutBorrow α τ_p τ_c) target) :
+    BC.Value.EndLifetimes Alpha
+      (.mutBorrow none τ_p τ_c) target := by
+  cases h with
+  | mutBorrowDead hsource htarget hmem' hp hc =>
+      injection hsource
+      subst_vars
+      exact .mutBorrowLive rfl rfl
+        (by simp [BC.LftMem]) hp hc
+  | mutBorrowLive hsource htarget hnot hp hc =>
+      injection hsource
+      subst_vars
+      exact (hnot hmem).elim
+  | lit hsource htarget => cases hsource
+  | tuple hsource htarget hlen hcomponents => cases hsource
+  | shrBorrowDead hsource htarget hmem' hinner => cases hsource
+  | shrBorrowLive hsource htarget hnot hinner => cases hsource
+  | mutLoanDead hsource htarget hmem' hinner => cases hsource
+  | mutLoanLive hsource htarget hnot hinner => cases hsource
+  | shrLoanDead hsource htarget hmem' hinner => cases hsource
+  | shrLoanLive hsource htarget hnot hinner => cases hsource
+  | box hsource htarget hinner => cases hsource
+  | bot hsource htarget => cases hsource
+
 def ShrBorrowEndResult
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (Ω'_r : BC.Env) (π : BC.Path) : Prop :=
@@ -75,8 +162,12 @@ theorem Env.ReorgInvariant.end_shrBorrow
         · subst α
           simpa [Value.toBC, BC.Value.EndLifetimes]
             using hold
-        · simpa [Value.toBC, BC.Value.EndLifetimes,
-            hmem] using hold)
+        · have hold' :
+              BC.Value.EndLifetimes Alpha
+                (.shrBorrow α τ) target := by
+            simpa only [Value.toBC] using hold
+          simpa only [Value.toBC] using
+            BC.Value.EndLifetimes.shrBorrow_none_left hmem hold')
   exact ⟨Ω', τ, ReorgEnd.single
       (.shrBorrowKill hread
         (BC.LftCtx.dead_killSet hα₀) hwrite),
@@ -178,8 +269,15 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
           intro target hold
           simp only [Value.toBC]
           rw [hto_r.toBC_eq]
-          simpa [α', Value.toBC, BC.Value.EndLifetimes,
-            BC.LftMem, hα] using hold)
+          have hmem : BC.LftMem (some α) Alpha := by
+            simpa [BC.LftMem] using hα
+          have hold' :
+              BC.Value.EndLifetimes Alpha
+                (.mutLoan (some α) (latestFuture τ_f τs))
+                target := by
+            simpa only [Value.toBC] using hold
+          simpa [α', hα, Value.toBC] using
+            BC.Value.EndLifetimes.mutLoan_none_left hmem hold')
     have htarget₂ :=
       hcleanEnv.endTarget htarget₁
     have hsourceWf :=
@@ -246,8 +344,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
           intro target hold
           simp only [Value.toBC]
           rw [hto_r.toBC_eq]
-          simpa [α', Value.toBC, BC.Value.EndLifetimes,
-            BC.LftMem, hα] using hold)
+          simpa [α', hα, Value.toBC] using hold)
     have htarget₂ :=
       hcleanEnv.endTarget htarget₁
     have hsourceWf :=
@@ -420,8 +517,12 @@ theorem Env.ReorgInvariant.end_mutBorrow
           · subst α
             simpa [τ_c, Value.toBC,
               BC.Value.EndLifetimes] using hold
-          · simpa [τ_c, Value.toBC,
-              BC.Value.EndLifetimes, hmem] using hold)
+          · have hold' :
+                BC.Value.EndLifetimes Alpha
+                  (.mutBorrow α τ_p v.toBC) target := by
+              simpa only [τ_c, Value.toBC] using hold
+            simpa [τ_c, Value.toBC] using
+              BC.Value.EndLifetimes.mutBorrow_none_left hmem hold')
     have htarget₂ :
         BC.Env.EndLifetimes Alpha Ω₂.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -429,8 +530,15 @@ theorem Env.ReorgInvariant.end_mutBorrow
           intro target hold
           simp only [Value.toBC]
           rw [hto_r.toBC_eq]
-          simpa [α'_l, Value.toBC, BC.Value.EndLifetimes,
-            BC.LftMem, hα_l] using hold)
+          have hmem : BC.LftMem (some α_l) Alpha := by
+            simpa [BC.LftMem] using hα_l
+          have hold' :
+              BC.Value.EndLifetimes Alpha
+                (.mutLoan (some α_l) (latestFuture τ_f τs))
+                target := by
+            simpa only [Value.toBC] using hold
+          simpa [α'_l, hα_l, Value.toBC] using
+            BC.Value.EndLifetimes.mutLoan_none_left hmem hold')
     have htarget₃ :=
       hcleanEnv.endTarget htarget₂
     obtain ⟨hinv₂, hnosb₂⟩ :=
@@ -522,8 +630,12 @@ theorem Env.ReorgInvariant.end_mutBorrow
           · subst α
             simpa [τ_c, Value.toBC,
               BC.Value.EndLifetimes] using hold
-          · simpa [τ_c, Value.toBC,
-              BC.Value.EndLifetimes, hmem] using hold)
+          · have hold' :
+                BC.Value.EndLifetimes Alpha
+                  (.mutBorrow α τ_p v.toBC) target := by
+              simpa only [τ_c, Value.toBC] using hold
+            simpa [τ_c, Value.toBC] using
+              BC.Value.EndLifetimes.mutBorrow_none_left hmem hold')
     have htarget₂ :
         BC.Env.EndLifetimes Alpha Ω₂.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -531,8 +643,7 @@ theorem Env.ReorgInvariant.end_mutBorrow
           intro target hold
           simp only [Value.toBC]
           rw [hto_r.toBC_eq]
-          simpa [α'_l, Value.toBC, BC.Value.EndLifetimes,
-            BC.LftMem, hα_l] using hold)
+          simpa [α'_l, hα_l, Value.toBC] using hold)
     have htarget₃ :=
       hcleanEnv.endTarget htarget₂
     obtain ⟨hinv₂, hnosb₂⟩ :=

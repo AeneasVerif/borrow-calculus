@@ -43,14 +43,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .shrLoan hv hp rfl hw⟩
-  | fieldFst hv hp _ ih =>
+  | fieldTuple hv hlookup hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
-      exact ⟨_, .fieldFst hv hp rfl hw⟩
-  | fieldSnd hv hp _ ih =>
-      intro nv
-      obtain ⟨out', hw⟩ := ih nv
-      exact ⟨_, .fieldSnd hv hp rfl hw⟩
+      exact ⟨_, .fieldTuple hv hlookup hp rfl hw⟩
 
 theorem EnvWrite.read_written
     {Ω Ω' : Env} {π : Path} {v : Value}
@@ -92,12 +88,11 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       {Pi Q : PathElems} {τ : BC.Value},
       v = .bot (some inner) τ → Pi = .bot :: Q →
       WriteRead inner Q out → WriteRead v Pi out
-  | fieldFst : ∀ {v left right out : Value} {Pi Q : PathElems},
-      v = .pair left right → Pi = .fst :: Q →
-      WriteRead left Q out → WriteRead v Pi out
-  | fieldSnd : ∀ {v left right out : Value} {Pi Q : PathElems},
-      v = .pair left right → Pi = .snd :: Q →
-      WriteRead right Q out → WriteRead v Pi out
+  | fieldTuple : ∀ {v v_i out : Value} {vs : List Value}
+      {i : Nat} {Pi Q : PathElems},
+      v = .tuple vs → vs[i]? = some v_i →
+      Pi = .field i :: Q →
+      WriteRead v_i Q out → WriteRead v Pi out
 
 theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
     (hread : WriteRead v Pi out) : Read v Pi out := by
@@ -109,8 +104,8 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
   | shrLoan hv hPi hinner ih => exact .shrLoan hv hPi ih
   | fakeMutLoan hv hPi hinner ih => exact .fakeMutLoan hv hPi ih
   | virtualBottom hv hPi hinner ih => exact .bot hv hPi ih
-  | fieldFst hv hPi hinner ih => exact .fieldFst hv hPi ih
-  | fieldSnd hv hPi hinner ih => exact .fieldSnd hv hPi ih
+  | fieldTuple hv hlookup hPi hinner ih =>
+      exact .fieldTuple hv hlookup hPi ih
 
 theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
     (hread : WriteRead v₀ (P₀ ++ P₁) v₂) :
@@ -150,18 +145,12 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .virtualBottom hv rfl hleft, hright⟩
-      | fieldFst hv hP hinner =>
+      | fieldTuple hv hlookup hP hinner =>
           injection hP with he hrest
           subst he
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldFst hv rfl hleft, hright⟩
-      | fieldSnd hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldSnd hv rfl hleft, hright⟩
+          exact ⟨v₁, .fieldTuple hv hlookup rfl hleft, hright⟩
 
 theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
@@ -237,20 +226,14 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc],
         .virtualBottom hv rfl hread⟩
-  | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
+  | @fieldTuple π π' v v_i v' vs i P Q k
+      hv hlookup hP _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.fst :: Pi, by
+      exact ⟨.field i :: Pi, by
         rw [hπ]
         simp [List.append_assoc],
-        .fieldFst hv rfl hread⟩
-  | @fieldSnd π π' v v₁ v₂ v' P Q k hv hP _ ih =>
-      intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.snd :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .fieldSnd hv rfl hread⟩
+        .fieldTuple hv hlookup rfl hread⟩
 
 theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
@@ -322,16 +305,12 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       refine ⟨PathElem.bot :: Pi, ?_, .bot hv rfl hread⟩
       rw [hπ]
       simp [List.append_assoc]
-  | @fieldFst π π' v v₁ v₂ v' P Q k hv hP _ ih =>
+  | @fieldTuple π π' v v_i v' vs i P Q k
+      hv hlookup hP _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.fst :: Pi, ?_, .fieldFst hv rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
-  | @fieldSnd π π' v v₁ v₂ v' P Q k hv hP _ ih =>
-      intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.snd :: Pi, ?_, .fieldSnd hv rfl hread⟩
+      refine ⟨PathElem.field i :: Pi, ?_,
+        .fieldTuple hv hlookup rfl hread⟩
       rw [hπ]
       simp [List.append_assoc]
 
@@ -350,6 +329,35 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨out, hw⟩ := read_write_exists hread nv
       exact ⟨_, .base hlook hw rfl⟩
 
+private theorem valuesMoveable_eq {vs : List Value}
+    {τs : List BC.Value}
+    (hlen : vs.length = τs.length)
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].isMoveable = τs[i].isMoveable) :
+    valuesMoveable vs = BC.valuesMoveable τs := by
+  induction vs generalizing τs with
+  | nil =>
+      cases τs with
+      | nil => rfl
+      | cons τ τs => simp at hlen
+  | cons v vs ih =>
+      cases τs with
+      | nil => simp at hlen
+      | cons τ τs =>
+          have hlenTail : vs.length = τs.length := by
+            simpa using hlen
+          have hhead : v.isMoveable = τ.isMoveable := by
+            convert h 0 (by simp) using 1 <;>
+              simp only [List.getElem_cons_zero]
+          have htail : ∀ i (hi : i < vs.length),
+              vs[i].isMoveable = τs[i].isMoveable := by
+            intro i hi
+            convert h (i + 1)
+              (by simpa using Nat.succ_lt_succ hi) using 1 <;>
+              simp only [List.getElem_cons_succ]
+          simp only [valuesMoveable, BC.valuesMoveable,
+            hhead, ih hlenTail htail]
+
 theorem toBC_isMoveable {v : Value} {τ_v : BC.Value}
     (h : ToBC v τ_v) : v.isMoveable = τ_v.isMoveable := by
   induction h with
@@ -357,10 +365,10 @@ theorem toBC_isMoveable {v : Value} {τ_v : BC.Value}
       subst hv
       subst hτ
       rfl
-  | pair hv hτ _ _ ih₁ ih₂ =>
+  | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
-      simp only [Value.isMoveable, BC.Value.isMoveable, ih₁, ih₂]
+      exact valuesMoveable_eq hlen ih
   | mutLoan hv hτ =>
       subst hv
       subst hτ
@@ -415,6 +423,21 @@ theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
       intro τ' hτ'
       exact hseq τ' (by simp [hτ'])
 
+private theorem BC.Values.AllLive.of_get {Γ : LftCtx}
+    {τs : List BC.Value}
+    (h : ∀ i (hi : i < τs.length), τs[i].AllLive Γ) :
+    BC.Values.AllLive Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨by
+          convert h 0 (by simp) using 1
+          simp only [List.getElem_cons_zero],
+        ih (fun i hi => by
+          convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+          simp only [List.getElem_cons_succ])⟩
+
 theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
     (hal : Value.AllLive Γ v) (h : ToBC v τ_v) :
     BCValueAllLive Γ τ_v := by
@@ -422,10 +445,12 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | lit _ hτ =>
       subst hτ
       trivial
-  | pair hv hτ _ _ ih₁ ih₂ =>
+  | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
-      exact ⟨ih₁ hal.1, ih₂ hal.2⟩
+      exact BC.Values.AllLive.of_get (fun i hi =>
+        ih i (by grind)
+          (Values.AllValidLifetimes.get hal i (by grind)))
   | mutLoan hv hτ =>
       subst hv
       subst hτ

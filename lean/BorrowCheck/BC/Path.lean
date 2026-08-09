@@ -14,8 +14,7 @@ inductive PathElem where
   | deref : PathElem
   | loan : PathElem
   | bot : PathElem
-  | fst : PathElem
-  | snd : PathElem
+  | field : Nat → PathElem
   deriving DecidableEq, Inhabited
 
 abbrev PathElems := List PathElem
@@ -66,15 +65,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
-  | fieldFst : ∀ {v τ' τ₁ τ₂ : Value} {projs Pi : PathElems},
-      v = .pair τ₁ τ₂ →
-      projs = .fst :: Pi →
-      Read τ₁ Pi τ' →
-      Read v projs τ'
-  | fieldSnd : ∀ {v τ' τ₁ τ₂ : Value} {projs Pi : PathElems},
-      v = .pair τ₁ τ₂ →
-      projs = .snd :: Pi →
-      Read τ₂ Pi τ' →
+  | fieldTuple : ∀ {v τ τ' : Value} {τs : List Value}
+      {i : Nat} {projs Pi : PathElems},
+      v = .tuple τs →
+      τs[i]? = some τ →
+      projs = .field i :: Pi →
+      Read τ Pi τ' →
       Read v projs τ'
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
@@ -124,17 +120,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .shrLoan α τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
-  | fieldFst : ∀ {v τ_n out τ₁ τ₂ τ'₁ : Value} {projs Pi : PathElems},
-      v = .pair τ₁ τ₂ →
-      projs = .fst :: Pi →
-      out = .pair τ'₁ τ₂ →
-      Write τ₁ Pi τ_n τ'₁ →
-      Write v projs τ_n out
-  | fieldSnd : ∀ {v τ_n out τ₁ τ₂ τ'₂ : Value} {projs Pi : PathElems},
-      v = .pair τ₁ τ₂ →
-      projs = .snd :: Pi →
-      out = .pair τ₁ τ'₂ →
-      Write τ₂ Pi τ_n τ'₂ →
+  | fieldTuple : ∀ {v τ_n out τ τ' : Value} {τs : List Value}
+      {i : Nat} {projs Pi : PathElems},
+      v = .tuple τs →
+      τs[i]? = some τ →
+      projs = .field i :: Pi →
+      out = .tuple (τs.set i τ') →
+      Write τ Pi τ_n τ' →
       Write v projs τ_n out
 
 @[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
@@ -170,8 +162,7 @@ attribute [typst "kderef"] Capa.deref
 attribute [typst "pderef"] PathElem.deref
 attribute [typst "ploan"] PathElem.loan
 attribute [typst "pbot"] PathElem.bot
-attribute [typst "pfst"] PathElem.fst
-attribute [typst "psnd"] PathElem.snd
+attribute [typst "pfield" [true] false] PathElem.field
 attribute [typst "tpath"] Path.mk
 attribute [docRule "Empty"] Read.base
 attribute [docRule "DerefBox"] Read.derefBox
@@ -179,8 +170,7 @@ attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "MutableLoan"] Read.mutLoan
 attribute [docRule "SharedBorrow"] Read.derefShrBorrow
 attribute [docRule "SharedLoan"] Read.shrLoan
-attribute [docRule "FieldFst"] Read.fieldFst
-attribute [docRule "FieldSnd"] Read.fieldSnd
+attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "Base"] EnvRead.base
 attribute [docRule "Empty"] Write.base
 attribute [docRule "DerefBox"] Write.derefBox
@@ -188,8 +178,7 @@ attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "MutableLoan"] Write.mutLoan
 attribute [docRule "SharedBorrow"] Write.derefShrBorrow
 attribute [docRule "SharedLoan"] Write.shrLoan
-attribute [docRule "FieldFst"] Write.fieldFst
-attribute [docRule "FieldSnd"] Write.fieldSnd
+attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "Base"] EnvWrite.base
 
 end BorrowCheck.BC

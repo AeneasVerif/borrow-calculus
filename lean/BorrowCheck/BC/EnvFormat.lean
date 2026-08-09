@@ -87,12 +87,6 @@ def delabLiteralI32 : Delab := do
 def delabValueLit : Delab := do
   delabArg 0
 
-@[app_delab BorrowCheck.BC.Value.pair]
-def delabValuePair : Delab := do
-  let v₁ ← delabArg 0
-  let v₂ ← delabArg 1
-  `(($v₁, $v₂))
-
 @[app_delab BorrowCheck.BC.Value.mutBorrow]
 def delabValueMutBorrow : Delab := do
   let α ← delabOptionalLifetimeArg 0
@@ -247,7 +241,7 @@ private def optionalLifetimeFmt : Option Lifetime → String
 
 def Value.fmt : Value → String
   | .lit l => l.fmt
-  | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
+  | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
   | .mutBorrow α promise cur =>
     s!"&{optionalLifetimeFmt α} mut ({promise.fmt} | {cur.fmt})"
   | .shrBorrow α τ => s!"&{optionalLifetimeFmt α} {τ.fmt}"
@@ -324,12 +318,12 @@ info: u32 : Value
 /--
 info: (u32, bool)
 -/
-#guard_msgs in #eval Value.pair (.lit .u32) (.lit .bool)
+#guard_msgs in #eval Value.tuple [.lit .u32, .lit .bool]
 
 /--
-info: (u32, bool) : Value
+info: Value.tuple [u32, bool] : Value
 -/
-#guard_msgs in #check (Value.pair (.lit .u32) (.lit .bool) : Value)
+#guard_msgs in #check (Value.tuple [.lit .u32, .lit .bool] : Value)
 
 /--
 info: &'α mut (u32 | u32)

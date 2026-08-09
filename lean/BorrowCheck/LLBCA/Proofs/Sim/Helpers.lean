@@ -19,8 +19,7 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | fakeMutLoan he0 _ _ => simp at he0
   | bot he0 _ _ => simp at he0
   | shrLoan he0 _ _ => simp at he0
-  | fieldFst he0 _ _ => simp at he0
-  | fieldSnd he0 _ _ => simp at he0
+  | fieldTuple he0 _ _ _ => simp at he0
 
 theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
     (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
@@ -62,16 +61,11 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       intro ℓ hℓ
       simp only [Value.loans, List.mem_cons]
       exact Or.inr (ih ℓ hℓ)
-  | fieldFst he0 _ _ ih =>
+  | fieldTuple he0 hlookup _ _ ih =>
       subst he0
       intro ℓ hℓ
-      simp only [Value.loans, List.mem_append]
-      exact Or.inl (ih ℓ hℓ)
-  | fieldSnd he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans, List.mem_append]
-      exact Or.inr (ih ℓ hℓ)
+      simp only [Value.loans]
+      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
 
 theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
@@ -387,8 +381,7 @@ theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
       | fakeMutLoan he0 _ _ => simp at he0
       | bot he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
-      | fieldFst he0 _ _ => simp at he0
-      | fieldSnd he0 _ _ => simp at he0
+      | fieldTuple he0 _ _ _ => simp at he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,

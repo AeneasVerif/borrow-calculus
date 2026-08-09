@@ -16,6 +16,33 @@ structure Value.EndWritePreserves
   allEndable : target.AllEndable Γ Alpha hidden
   subtype : BC.Subtype (Γ.killSet Alpha) target.toBC source.toBC
 
+private theorem Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value} (h : Values.AllEndable Γ Alpha hidden vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].AllEndable Γ Alpha hidden := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Values.AllEndable.set
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value} {i : Nat} {v : Value}
+    (h : Values.AllEndable Γ Alpha hidden vs)
+    (hi : i < vs.length)
+    (hv : v.AllEndable Γ Alpha hidden) :
+    Values.AllEndable Γ Alpha hidden (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, h.2⟩
+      | succ i =>
+          exact ⟨h.1, ih h.2 (by simpa using hi)⟩
+
 theorem Value.endWrite_preserves
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {source target old new : Value}
@@ -58,8 +85,9 @@ theorem Value.endWrite_preserves
       subst child
       have hpres := ih hsourceWf hsourceEndable
         hreadInner hnewWf hnewEndable hnewSubtype
-      exact ⟨hpres.wellFormed, hpres.allEndable,
-        .box rfl rfl hpres.subtype⟩
+      exact ⟨hpres.wellFormed, hpres.allEndable, by
+        simpa only [Value.toBC] using
+          BC.Subtype.box rfl rfl hpres.subtype⟩
   | @derefMutBorrow source new target ℓ α₀ α τ_p
       current out P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -122,7 +150,7 @@ theorem Value.endWrite_preserves
                 hpresEndable.allEndable
       exact
         ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed⟩,
-          houtEndable, hsub⟩
+          houtEndable, by simpa only [Value.toBC] using hsub⟩
   | @deadMutBorrow source new target inner out α τ_p τ_c
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -156,7 +184,7 @@ theorem Value.endWrite_preserves
       exact
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtCompat,
             houtForget, hpres.wellFormed⟩,
-          hpres.allEndable, .refl rfl⟩
+          hpres.allEndable, .refl (by simp [Value.toBC])⟩
   | @deadShrBorrow source new target inner out α τ
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -189,7 +217,7 @@ theorem Value.endWrite_preserves
       exact
         ⟨⟨hsourceWf.1, houtCompat, houtForget,
             hpres.wellFormed⟩,
-          hpres.allEndable, .refl rfl⟩
+          hpres.allEndable, .refl (by simp [Value.toBC])⟩
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -226,7 +254,7 @@ theorem Value.endWrite_preserves
             hsourceWf.2.2.2.1, houtForget⟩,
           ⟨hpres.allEndable,
             hsourceEndable.2⟩,
-          .refl rfl⟩
+          .refl (by simp [Value.toBC])⟩
   | @fakeMutLoan source new target inner out α
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -240,8 +268,9 @@ theorem Value.endWrite_preserves
       subst child
       have hpres := ih hsourceWf hsourceEndable
         hreadInner hnewWf hnewEndable hnewSubtype
-      exact ⟨hpres.wellFormed, hpres.allEndable,
-        .mutLoan rfl rfl (.refl rfl) hpres.subtype⟩
+      exact ⟨hpres.wellFormed, hpres.allEndable, by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutLoan rfl rfl (.refl rfl) hpres.subtype⟩
   | @bot source new target inner out τ
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -270,7 +299,7 @@ theorem Value.endWrite_preserves
           (hpres.subtype.forgettable_left hsourceWf.1.toBC)
       exact
         ⟨⟨houtForget, houtCompat, hpres.wellFormed⟩,
-          hpres.allEndable, .refl rfl⟩
+          hpres.allEndable, .refl (by simp [Value.toBC])⟩
   | @shrLoan source new target inner out ℓ α
       P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
@@ -284,10 +313,11 @@ theorem Value.endWrite_preserves
       subst child
       have hpres := ih hsourceWf hsourceEndable
         hreadInner hnewWf hnewEndable hnewSubtype
-      exact ⟨hpres.wellFormed, hpres.allEndable,
-        .shrLoan rfl rfl (.refl rfl) hpres.subtype⟩
-  | @fieldFst source new target left out right
-      P Q hsource hP htarget hinner ih =>
+      exact ⟨hpres.wellFormed, hpres.allEndable, by
+        simpa only [Value.toBC] using
+          BC.Subtype.shrLoan rfl rfl (.refl rfl) hpres.subtype⟩
+  | @fieldTuple source new target component out vs index
+      P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
         hnewEndable hnewSubtype
       subst source
@@ -295,33 +325,31 @@ theorem Value.endWrite_preserves
       subst target
       obtain ⟨child, hchild, hreadInner⟩ :=
         Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
+      simp only [Value.childAt] at hchild
+      have hcomponent :=
+        Option.some.inj (hlookup.symm.trans hchild)
       subst child
-      have hpres := ih hsourceWf.1
-        hsourceEndable.1
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hwf_i := Values.WellFormed.get hsourceWf index hi
+      have hend_i :=
+        Values.AllEndable.get hsourceEndable index hi
+      rw [hget] at hwf_i hend_i
+      have hpres := ih hwf_i hend_i
         hreadInner hnewWf hnewEndable hnewSubtype
       exact
-        ⟨⟨hpres.wellFormed, hsourceWf.2⟩,
-          ⟨hpres.allEndable, hsourceEndable.2⟩,
-          .pair rfl rfl hpres.subtype (.refl rfl)⟩
-  | @fieldSnd source new target left right out
-      P Q hsource hP htarget hinner ih =>
-      intro hsourceWf hsourceEndable hread hnewWf
-        hnewEndable hnewSubtype
-      subst source
-      subst P
-      subst target
-      obtain ⟨child, hchild, hreadInner⟩ :=
-        Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
-      subst child
-      have hpres := ih hsourceWf.2
-        hsourceEndable.2
-        hreadInner hnewWf hnewEndable hnewSubtype
-      exact
-        ⟨⟨hsourceWf.1, hpres.wellFormed⟩,
-          ⟨hsourceEndable.1, hpres.allEndable⟩,
-          .pair rfl rfl (.refl rfl) hpres.subtype⟩
+        ⟨Values.WellFormed.set hsourceWf hi hpres.wellFormed,
+          Values.AllEndable.set hsourceEndable hi hpres.allEndable,
+          by
+            simp only [Value.toBC]
+            exact .tuple rfl rfl (by simp) (fun j hj => by
+              by_cases hji : j = index
+              · subst j
+                simpa [List.getElem_map, List.getElem_set, hi, hget] using
+                  hpres.subtype
+              · exact .refl (by
+                  simp [List.getElem_map,
+                    List.getElem_set_ne (fun h => hji h.symm)]))⟩
 
 structure Env.EndWritePreserves
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -430,8 +458,7 @@ private theorem Read.virtualMutLoan_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Read.fakeMutLoan_inner
     {α : Option Lifetime} {v : Value}
@@ -455,8 +482,7 @@ private theorem Read.fakeMutLoan_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 theorem SequenceLinks.virtualMutLoan_fakeMutLoan
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -871,8 +897,7 @@ private theorem Read.deadMutBorrow_inner
             Option.some.injEq] at hchild
           subst child
           exact ⟨R, rfl, hinner⟩
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.deadMutBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -935,7 +960,7 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | mutLoan hv hle hmem hshared => cases hv
@@ -969,7 +994,7 @@ theorem Value.EndTransform.deadMutBorrow
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl rfl
+    subtypeBack := .refl (by simp [Value.toBC])
     sharedView := ?_
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1016,8 +1041,7 @@ theorem Value.EndTransform.deadMutBorrow
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ β₀ β σ_f σs hread
     obtain ⟨R, rfl, hinner⟩ :=

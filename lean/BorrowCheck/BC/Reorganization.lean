@@ -41,8 +41,7 @@ def LftCtx.substLifetimes
 @[typst "lsubst" [true, true] false]
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .lit l => .lit l
-  | .pair τ₀ τ₁ =>
-      .pair (τ₀.substLifetimes σ) (τ₁.substLifetimes σ)
+  | .tuple τs => .tuple (τs.map (Value.substLifetimes σ))
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (α.map σ)
         (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
@@ -68,7 +67,7 @@ def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
 
 def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .pair τ₀ τ₁ => τ₀.noLifetimeFor Alpha ∧ τ₁.noLifetimeFor Alpha
+  | .tuple τs => ∀ τ ∈ τs, τ.noLifetimeFor Alpha
   | .mutBorrow α τ_p τ_c =>
       ¬ LftMem α Alpha ∧
         τ_p.noLifetimeFor Alpha ∧ τ_c.noLifetimeFor Alpha
@@ -78,44 +77,87 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .box τ => τ.noLifetimeFor Alpha
   | .bot _ => True
 
-@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true]]
-def Value.EndLifetimes (Alpha : Finset Lifetime) :
-    (τ : Value) → (τ' : Value) → Prop
-  | .lit l, τ' => τ' = .lit l
-  | .pair τ₀ τ₁, τ' =>
-      ∃ τ'₀ τ'₁, τ' = .pair τ'₀ τ'₁ ∧
-        τ₀.EndLifetimes Alpha τ'₀ ∧ τ₁.EndLifetimes Alpha τ'₁
-  | .mutBorrow α τ_p τ_c, τ' =>
-      if LftMem α Alpha then
-        ∃ τ'_p τ'_c, τ' = .mutBorrow none τ'_p τ'_c ∧
-          τ_p.EndLifetimes Alpha τ'_p ∧
-          τ_c.EndLifetimes Alpha τ'_c
-      else
-        ∃ τ'_p τ'_c, τ' = .mutBorrow α τ'_p τ'_c ∧
-          τ_p.EndLifetimes Alpha τ'_p ∧ τ_c.EndLifetimes Alpha τ'_c
-  | .shrBorrow α τ, τ' =>
-      if LftMem α Alpha then
-        ∃ τ'₀, τ' = .shrBorrow none τ'₀ ∧
-          τ.EndLifetimes Alpha τ'₀
-      else
-        ∃ τ'₀, τ' = .shrBorrow α τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
-  | .mutLoan α τ, τ' =>
-      if LftMem α Alpha then
-        ∃ τ'₀, τ' = .mutLoan none τ'₀ ∧
-          τ.EndLifetimes Alpha τ'₀
-      else
-        ∃ τ'₀, τ' = .mutLoan α τ'₀ ∧
-          τ.EndLifetimes Alpha τ'₀
-  | .shrLoan α τ, τ' =>
-      if LftMem α Alpha then
-        ∃ τ'₀, τ' = .shrLoan none τ'₀ ∧
-          τ.EndLifetimes Alpha τ'₀
-      else
-        ∃ τ'₀, τ' = .shrLoan α τ'₀ ∧
-          τ.EndLifetimes Alpha τ'₀
-  | .box τ, τ' =>
-      ∃ τ'₀, τ' = .box τ'₀ ∧ τ.EndLifetimes Alpha τ'₀
-  | .bot τ, τ' => τ' = .bot τ
+@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true]]
+inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
+    Value → Value → Prop where
+  | lit : ∀ {τ τ' : Value} {l : Literal.Ty},
+      τ = .lit l →
+      τ' = .lit l →
+      EndLifetimes Alpha τ τ'
+  | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
+      τ = .tuple τs →
+      τ' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        EndLifetimes Alpha τs[i] τs'[i]) →
+      EndLifetimes Alpha τ τ'
+  | mutBorrowDead : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ_p τ_c τ'_p τ'_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      τ' = .mutBorrow none τ'_p τ'_c →
+      LftMem α Alpha →
+      EndLifetimes Alpha τ_p τ'_p →
+      EndLifetimes Alpha τ_c τ'_c →
+      EndLifetimes Alpha τ τ'
+  | mutBorrowLive : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ_p τ_c τ'_p τ'_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      τ' = .mutBorrow α τ'_p τ'_c →
+      ¬ LftMem α Alpha →
+      EndLifetimes Alpha τ_p τ'_p →
+      EndLifetimes Alpha τ_c τ'_c →
+      EndLifetimes Alpha τ τ'
+  | shrBorrowDead : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .shrBorrow α τ₀ →
+      τ' = .shrBorrow none τ'₀ →
+      LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | shrBorrowLive : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .shrBorrow α τ₀ →
+      τ' = .shrBorrow α τ'₀ →
+      ¬ LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | mutLoanDead : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .mutLoan α τ₀ →
+      τ' = .mutLoan none τ'₀ →
+      LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | mutLoanLive : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .mutLoan α τ₀ →
+      τ' = .mutLoan α τ'₀ →
+      ¬ LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | shrLoanDead : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .shrLoan α τ₀ →
+      τ' = .shrLoan none τ'₀ →
+      LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | shrLoanLive : ∀ {τ τ' : Value} {α : Option Lifetime}
+      {τ₀ τ'₀ : Value},
+      τ = .shrLoan α τ₀ →
+      τ' = .shrLoan α τ'₀ →
+      ¬ LftMem α Alpha →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | box : ∀ {τ τ' τ₀ τ'₀ : Value},
+      τ = .box τ₀ →
+      τ' = .box τ'₀ →
+      EndLifetimes Alpha τ₀ τ'₀ →
+      EndLifetimes Alpha τ τ'
+  | bot : ∀ {τ τ' τ₀ : Value},
+      τ = .bot τ₀ →
+      τ' = .bot τ₀ →
+      EndLifetimes Alpha τ τ'
 
 /-- Strong lifetime ending removes dead loans and replaces dead borrows with
     compatible bottom values. -/
@@ -126,11 +168,14 @@ inductive Value.StrongEndLifetimes (Alpha : Finset Lifetime) :
       τ = .lit l →
       τ' = .lit l →
       StrongEndLifetimes Alpha τ τ'
-  | pair : ∀ {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Value},
-      τ = .pair τ₀ τ₁ →
-      τ' = .pair τ'₀ τ'₁ →
-      StrongEndLifetimes Alpha τ₀ τ'₀ →
-      StrongEndLifetimes Alpha τ₁ τ'₁ →
+  | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
+      τ = .tuple τs →
+      τ' = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        StrongEndLifetimes Alpha
+          τs[i]
+          τs'[i]) →
       StrongEndLifetimes Alpha τ τ'
   | box : ∀ {τ τ' τ₀ τ'₀ : Value},
       τ = .box τ₀ →
@@ -216,9 +261,10 @@ def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+mutual
 def Value.WellFormed : Value → Prop
   | .lit _ => True
-  | .pair τ₀ τ₁ => τ₀.WellFormed ∧ τ₁.WellFormed
+  | .tuple τs => Values.WellFormed τs
   | .mutBorrow _ τ_p τ_c =>
       Compat τ_p τ_c ∧ τ_p.WellFormed ∧ τ_c.WellFormed
   | .shrBorrow _ τ => τ.WellFormed
@@ -227,15 +273,19 @@ def Value.WellFormed : Value → Prop
   | .box τ => τ.WellFormed
   | .bot _ => True
 
+def Values.WellFormed : List Value → Prop
+  | [] => True
+  | τ :: τs => τ.WellFormed ∧ Values.WellFormed τs
+end
+
 def Env.WellFormed (Ω : Env) : Prop :=
   Ω.bindings.Forall (fun p => p.2.WellFormed)
 
 def Value.StrongEndable (Γ : LftCtx) (Alpha : Finset Lifetime)
     (positive : Bool) : Value → Prop
   | .lit _ => True
-  | .pair τ₀ τ₁ =>
-      τ₀.StrongEndable Γ Alpha positive ∧
-      τ₁.StrongEndable Γ Alpha positive
+  | .tuple τs =>
+      ∀ τ ∈ τs, τ.StrongEndable Γ Alpha positive
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         if positive then Subtype (Γ.kill α) τ_c τ_p else True
@@ -268,15 +318,14 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
+mutual
 /-- Recursive endability of a BC value. Pending mutable borrows are checked
     directly; other mutable borrows recurse into their current type. -/
 @[typst "pallendable" [true, true, true] false]
 def Value.AllEndable
     (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .pair τ₀ τ₁ =>
-      τ₀.AllEndable Γ Alpha ∧
-      τ₁.AllEndable Γ Alpha
+  | .tuple τs => Values.AllEndable Γ Alpha τs
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         Subtype (Γ.killSet Alpha) τ_c τ_p
@@ -287,6 +336,13 @@ def Value.AllEndable
   | .shrLoan _ τ => τ.AllEndable Γ Alpha
   | .box τ => τ.AllEndable Γ Alpha
   | .bot _ => True
+
+def Values.AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime) : List Value → Prop
+  | [] => True
+  | τ :: τs =>
+      τ.AllEndable Γ Alpha ∧ Values.AllEndable Γ Alpha τs
+end
 
 /-- Pointwise recursive endability of a BC environment. -/
 @[typst "pallendable" [true, true, true] false]
@@ -359,20 +415,20 @@ def Reorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
     (Γ, Ω) (Γ', Ω')
 
 /-! ### DocGen annotations -/
-attribute [docRule "Literal" 0] Value.EndLifetimes
-attribute [docRule "Pair" 1] Value.EndLifetimes
-attribute [docRule "Box" 10] Value.EndLifetimes
-attribute [docRule "MutBorrow-Dead" 2] Value.EndLifetimes
-attribute [docRule "MutBorrow-Live" 3] Value.EndLifetimes
-attribute [docRule "SharedBorrow-Dead" 4] Value.EndLifetimes
-attribute [docRule "SharedBorrow-Live" 5] Value.EndLifetimes
-attribute [docRule "MutLoan-Dead" 6] Value.EndLifetimes
-attribute [docRule "MutLoan-Live" 7] Value.EndLifetimes
-attribute [docRule "SharedLoan-Dead" 8] Value.EndLifetimes
-attribute [docRule "SharedLoan-Live" 9] Value.EndLifetimes
-attribute [docRule "Bottom" 11] Value.EndLifetimes
+attribute [docRule "Literal"] Value.EndLifetimes.lit
+attribute [docRule "Tuple"] Value.EndLifetimes.tuple
+attribute [docRule "Box"] Value.EndLifetimes.box
+attribute [docRule "MutBorrow-Dead"] Value.EndLifetimes.mutBorrowDead
+attribute [docRule "MutBorrow-Live"] Value.EndLifetimes.mutBorrowLive
+attribute [docRule "SharedBorrow-Dead"] Value.EndLifetimes.shrBorrowDead
+attribute [docRule "SharedBorrow-Live"] Value.EndLifetimes.shrBorrowLive
+attribute [docRule "MutLoan-Dead"] Value.EndLifetimes.mutLoanDead
+attribute [docRule "MutLoan-Live"] Value.EndLifetimes.mutLoanLive
+attribute [docRule "SharedLoan-Dead"] Value.EndLifetimes.shrLoanDead
+attribute [docRule "SharedLoan-Live"] Value.EndLifetimes.shrLoanLive
+attribute [docRule "Bottom"] Value.EndLifetimes.bot
 attribute [docRule "Literal"] Value.StrongEndLifetimes.lit
-attribute [docRule "Pair"] Value.StrongEndLifetimes.pair
+attribute [docRule "Tuple"] Value.StrongEndLifetimes.tuple
 attribute [docRule "Box"] Value.StrongEndLifetimes.box
 attribute [docRule "MutBorrow-Dead"] Value.StrongEndLifetimes.mutBorrowDead
 attribute [docRule "MutBorrow-Live"] Value.StrongEndLifetimes.mutBorrowLive

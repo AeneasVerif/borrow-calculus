@@ -15,6 +15,43 @@ private theorem latestFuture_size_le_work
       have h := ih τ
       omega
 
+private theorem tuple_size_le_transportWork
+    {vs : List Value} {τs : List BC.Value}
+    (hlen : vs.length = τs.length)
+    (hcomponents : ∀ i (hi : i < vs.length),
+      sizeOf τs[i] ≤ vs[i].transportWork) :
+    sizeOf (BC.Value.tuple τs) ≤
+      (Value.tuple vs).transportWork := by
+  induction vs generalizing τs with
+  | nil =>
+      cases τs with
+      | nil => simp [Value.transportWork, Values.transportWork]
+      | cons τ τs => simp at hlen
+  | cons v vs ih =>
+      cases τs with
+      | nil => simp at hlen
+      | cons τ τs =>
+          have hlenTail : vs.length = τs.length := by
+            simpa using hlen
+          have hhead : sizeOf τ ≤ v.transportWork := by
+            convert hcomponents 0 (by simp) using 1 <;>
+              simp only [List.getElem_cons_zero]
+          have htail : ∀ i (hi : i < vs.length)
+              (hiτ : i < τs.length),
+              sizeOf (τs.get ⟨i, hiτ⟩) ≤ vs[i].transportWork := by
+            intro i hi hiτ
+            convert hcomponents (i + 1)
+              (by simpa using Nat.succ_lt_succ hi) using 1 <;>
+              simp only [List.get_eq_getElem, List.getElem_cons_succ]
+          have hrest := ih hlenTail
+            (fun i hi => htail i hi (by omega))
+          simp only [Value.transportWork,
+            BC.Value.tuple.sizeOf_spec] at hrest
+          simp only [Value.transportWork, Values.transportWork,
+            BC.Value.tuple.sizeOf_spec, List.cons.sizeOf_spec,
+            List.length_cons]
+          omega
+
 theorem ToBC.sizeOf_le_transportWork
     {v : Value} {τ : BC.Value} (h : ToBC v τ) :
     sizeOf τ ≤ v.transportWork := by
@@ -35,12 +72,10 @@ theorem ToBC.sizeOf_le_transportWork
           simp [Value.transportWork, BC.Literal.Val.toType,
             BC.Literal.Val.ty]
           omega
-  | pair hv hτ h₀ h₁ ih₀ ih₁ =>
+  | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
-      simp only [Value.transportWork,
-        BC.Value.pair.sizeOf_spec]
-      omega
+      exact tuple_size_le_transportWork hlen ih
   | mutLoan hv hτ =>
       subst hv
       subst hτ
@@ -158,8 +193,10 @@ private noncomputable def Value.transportWorkAt
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
       | .bot (some v) _, .bot => v.transportWorkAt P
       | .shrLoan _ _ v, .loan => v.transportWorkAt P
-      | .pair v₀ _, .fst => v₀.transportWorkAt P
-      | .pair _ v₁, .snd => v₁.transportWorkAt P
+      | .tuple vs, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.transportWorkAt P
       | _, _ => none
 
 private theorem Read.transportWorkAt
@@ -203,14 +240,36 @@ private theorem Read.transportWorkAt
       subst hv
       subst hP
       exact ih
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
       subst hv
       subst hP
+      simp only [Value.transportWorkAt, hlookup]
       exact ih
-  | fieldSnd hv hP hinner ih =>
-      subst hv
-      subst hP
-      exact ih
+
+private theorem Values.transportWork_set_balance :
+    ∀ {vs : List Value} {i : Nat} {old new : Value},
+      vs[i]? = some old →
+      Values.transportWork (vs.set i new) + old.transportWork =
+        Values.transportWork vs + new.transportWork := by
+  intro vs
+  induction vs with
+  | nil =>
+      intro i
+      simp
+  | cons v vs ih =>
+      intro i old new hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst v
+          simp only [List.set_cons_zero, Values.transportWork]
+          ac_rfl
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, Values.transportWork]
+          have hbalance := ih (new := new) hget
+          omega
 
 private theorem Write.transportWork_balance
     {v new out : Value} {P : BC.PathElems}
@@ -270,17 +329,16 @@ private theorem Write.transportWork_balance
       subst hout
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
-  | fieldFst hv hP hout hinner ih =>
+  | @fieldTuple _ _ _ old replacement vs i projs Pi
+      hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
       subst hout
-      simp only [Value.transportWork, Value.transportWorkAt]
-      omega
-  | fieldSnd hv hP hout hinner ih =>
-      subst hv
-      subst hP
-      subst hout
-      simp only [Value.transportWork, Value.transportWorkAt]
+      simp only [Value.transportWork, Value.transportWorkAt, hlookup]
+      have hlist := Values.transportWork_set_balance
+        (new := replacement) hlookup
+      have hlenSet : (vs.set i replacement).length = vs.length :=
+        List.length_set
       omega
 
 theorem Value.transportWork_write_balance

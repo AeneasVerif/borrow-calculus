@@ -20,8 +20,7 @@ private theorem Read.shrLoan_root_or_inner
           subst child
           exact Or.inr ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -46,7 +45,10 @@ private theorem Value.EndTransform.shrLoan_sharedView
         BC.Subtype Δ
           (Value.shrLoan ℓ α target).toBC
           (Value.shrLoan ℓ α source).toBC :=
-      .shrLoan rfl rfl (.refl rfl) (h.subtypeBack.mono hΓΔ)
+      by
+        simpa only [Value.toBC] using
+          BC.Subtype.shrLoan rfl rfl (.refl rfl)
+            (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | shrLoan hv hτ hle hinner =>
@@ -71,7 +73,7 @@ private theorem Value.EndTransform.shrLoan_sharedView
   | shrBorrowDeadRight hτ hdead hcompat =>
       exact .shrBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -101,7 +103,9 @@ theorem Value.EndTransform.shrLoan
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .shrLoan rfl rfl (.refl rfl) h.subtypeBack
+    subtypeBack := by
+      simpa only [Value.toBC] using
+        BC.Subtype.shrLoan rfl rfl (.refl rfl) h.subtypeBack
     sharedView := h.shrLoan_sharedView ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -138,8 +142,7 @@ theorem Value.EndTransform.shrLoan
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q k β₀ β τ_f τs hread
     rcases hread.shrLoan_root_or_inner with

@@ -3,7 +3,6 @@
 
   Simplifications:
   - No shared loans/borrows
-  - Pairs instead of tuples
   - No ADTs / constructors
   - No reserved borrows
   - No symbolic values
@@ -40,7 +39,7 @@ abbrev Binder := BC.Binder
 
   Simplified grammar:
   - `lit lv` — literal value
-  - `pair v₁ v₂` — (v₁, v₂)
+  - `tuple vs` — (v₀, ..., vₙ)
   - `mutLoan ℓ` — ML ℓ
   - `mutBorrow ℓ v` — MB ℓ v
   - `box v` — Box v
@@ -48,7 +47,7 @@ abbrev Binder := BC.Binder
 -/
 inductive Value where
   | lit : BC.Literal.Val → Value
-  | pair : Value → Value → Value
+  | tuple : List Value → Value
   | mutLoan : LoanId → Value
   | mutBorrow : LoanId → Value → Value
   | box : Value → Value

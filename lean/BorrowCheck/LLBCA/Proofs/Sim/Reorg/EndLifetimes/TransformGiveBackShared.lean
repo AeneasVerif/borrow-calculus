@@ -180,7 +180,7 @@ private theorem Value.returnMutBorrow_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hsource hτ => cases hsource
-  | pair hsource hτ hleft hright => cases hsource
+  | tuple hsource hτ hlen hcomponents => cases hsource
   | deadMutBorrow hsource hτ hle hp hc => cases hsource
   | deadMutBorrowSkip hsource hinner => cases hsource
   | shrBorrow hsource hτ hle hshared => cases hsource
@@ -253,8 +253,7 @@ theorem Value.SharedTransform.returnMutBorrow
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
-    | fieldFst hsource hP hinner => cases hsource
-    | fieldSnd hsource hP hinner => cases hsource
+    | fieldTuple hsource hlookup hP hinner => cases hsource
 }
 
 private theorem Value.returnMutLoan_sharedView
@@ -278,7 +277,7 @@ private theorem Value.returnMutLoan_sharedView
         (Value.mutLoan ℓ α₀ α τ_f τs).toBC.shape := by
     simp only [Value.toBC]
     rw [hto.toBC_eq]
-    rfl
+    simp [BC.Value.shape]
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.mutLoan ℓ α₀ α τ_f τs) σ →
       CompatType (Value.fakeMutLoan β target) σ := by
@@ -298,7 +297,7 @@ private theorem Value.returnMutLoan_sharedView
         subtypedValSequence.exists_chain hseq
       have hsharedInner :=
         SharedSubtypeVT.chain_from_stored_view
-          hfirst hlast hsubs htos
+          hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
             hview.subtype_of_le hΓΔ hwf (hsubs i hi))
           hΓΔ (hcurrentWf.mono hΓΔ) hmem
@@ -328,7 +327,7 @@ private theorem Value.returnMutLoan_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hsource hτ => cases hsource
-  | pair hsource hτ hleft hright => cases hsource
+  | tuple hsource hτ hlen hcomponents => cases hsource
   | mutBorrow hsource hτ hle hp hinner => cases hsource
   | deadMutBorrow hsource hτ hle hp hc => cases hsource
   | deadMutBorrowSkip hsource hinner => cases hsource
@@ -367,7 +366,7 @@ theorem Value.SharedTransform.returnMutLoan
   shape := by
     simp only [Value.toBC]
     rw [hto.toBC_eq]
-    rfl
+    simp [BC.Value.shape]
   sharedView :=
     Value.returnMutLoan_sharedView
       hΓ hcurrentWf htargetWf hseq hto
@@ -394,8 +393,7 @@ theorem Value.SharedTransform.returnMutLoan
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
-    | fieldFst hsource hP hinner => cases hsource
-    | fieldSnd hsource hP hinner => cases hsource
+    | fieldTuple hsource hlookup hP hinner => cases hsource
 }
 
 private theorem Value.killShrBorrow_sharedView
@@ -459,7 +457,7 @@ private theorem Value.killShrBorrow_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hsource hτ => cases hsource
-  | pair hsource hτ hleft hright => cases hsource
+  | tuple hsource hτ hlen hcomponents => cases hsource
   | mutBorrow hsource hτ hle hp hinner => cases hsource
   | deadMutBorrow hsource hτ hle hp hc => cases hsource
   | deadMutBorrowSkip hsource hinner => cases hsource
@@ -525,8 +523,7 @@ theorem Value.SharedTransform.killShrBorrow
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
-    | fieldFst hsource hP hinner => cases hsource
-    | fieldSnd hsource hP hinner => cases hsource
+    | fieldTuple hsource hlookup hP hinner => cases hsource
 }
 
 end BorrowCheck.LLBCA

@@ -24,8 +24,7 @@ private theorem Read.box_inner
           exact ⟨R, rfl, hinner⟩
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.box_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -47,8 +46,9 @@ private theorem Value.EndTransform.box_sharedView
     exact ⟨_, ToBC.total _, by
       have hsub :
           BC.Subtype Δ (Value.box target).toBC
-            (Value.box source).toBC :=
-        .box rfl rfl (h.subtypeBack.mono hΓΔ)
+            (Value.box source).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΔ)
       exact BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | box hv hτ hinner =>
@@ -71,7 +71,7 @@ private theorem Value.EndTransform.box_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -99,7 +99,9 @@ theorem Value.EndTransform.box
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .box rfl rfl h.subtypeBack
+    subtypeBack := by
+      simpa only [Value.toBC] using
+        BC.Subtype.box rfl rfl h.subtypeBack
     sharedView := h.box_sharedView
     placeEval := ?_
     mutLoanTargets := ?_
@@ -135,8 +137,7 @@ theorem Value.EndTransform.box
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ α₀ α τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.box_inner (by simp)
@@ -267,8 +268,7 @@ private theorem Read.deadShrBorrow_inner
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
           exact ⟨R, rfl, hinner⟩
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.deadShrBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -325,7 +325,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -357,7 +357,7 @@ theorem Value.EndTransform.deadShrBorrow
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl rfl
+    subtypeBack := .refl (by simp [Value.toBC])
     sharedView := h.deadShrBorrow_sharedView α τ
     placeEval := ?_
     mutLoanTargets := ?_
@@ -398,8 +398,7 @@ theorem Value.EndTransform.deadShrBorrow
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ :=
@@ -542,8 +541,7 @@ private theorem Read.fakeMutLoan_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.fakeMutLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -566,9 +564,10 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView
       exact hc
     have hsub :
         BC.Subtype Δ (Value.fakeMutLoan α target).toBC
-          (Value.fakeMutLoan α source).toBC :=
-      .mutLoan rfl rfl (.refl rfl)
-        (h.subtypeBack.mono hΓΔ)
+          (Value.fakeMutLoan α source).toBC := by
+      simpa only [Value.toBC] using
+        BC.Subtype.mutLoan rfl rfl (.refl rfl)
+          (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | fakeMutLoan hv hτ hle hinner =>
@@ -597,7 +596,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -626,7 +625,9 @@ theorem Value.EndTransform.fakeMutLoan
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .mutLoan rfl rfl (.refl rfl) h.subtypeBack
+    subtypeBack := by
+      simpa only [Value.toBC] using
+        BC.Subtype.mutLoan rfl rfl (.refl rfl) h.subtypeBack
     sharedView := h.fakeMutLoan_sharedView α
     placeEval := ?_
     mutLoanTargets := ?_
@@ -662,8 +663,7 @@ theorem Value.EndTransform.fakeMutLoan
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.fakeMutLoan_inner (by simp)
@@ -795,8 +795,7 @@ private theorem Read.virtualMutLoan_inner
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.virtualMutLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -846,7 +845,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView
   | shrBorrowDeadRight hτ hdead hcompat =>
       exact .shrBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -878,7 +877,7 @@ theorem Value.EndTransform.virtualMutLoan
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl rfl
+    subtypeBack := .refl (by simp [Value.toBC])
     sharedView := h.virtualMutLoan_sharedView α₀ α τ_f τs
     placeEval := ?_
     mutLoanTargets := ?_
@@ -915,8 +914,7 @@ theorem Value.EndTransform.virtualMutLoan
     | enterSharedLoan hv hk hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ β₀ β σ_f σs hread
     obtain ⟨R, rfl, hinner⟩ := hread.virtualMutLoan_inner (by simp)
@@ -1046,8 +1044,7 @@ private theorem Read.bot_inner
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
           exact ⟨R, rfl, hinner⟩
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.bot_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1093,7 +1090,7 @@ private theorem Value.EndTransform.bot_sharedView
   | shrBorrowDeadRight hτ hdead hcompat =>
       exact .shrBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
@@ -1121,7 +1118,7 @@ theorem Value.EndTransform.bot
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack := .refl rfl
+    subtypeBack := .refl (by simp [Value.toBC])
     sharedView := h.bot_sharedView τ
     placeEval := ?_
     mutLoanTargets := ?_
@@ -1159,8 +1156,7 @@ theorem Value.EndTransform.bot
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.bot_inner (by simp)
@@ -1430,48 +1426,46 @@ theorem Value.endTransform_write
         ih hsourceWf htargetWf hinnerLoans hreadInner hlocal
       exact htransform.shrLoan ℓ α hℓ
         hsourceWf htargetWf
-  | @fieldFst source new target left out right
-      P Q hsource hP htarget hinner ih =>
+  | @fieldTuple _ _ _ component componentTarget values index _ _
+      hroot hlookup hP hout hinner ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
-      subst source
-      subst P
-      subst target
-      obtain ⟨child, hchild, hreadInner⟩ :=
-        Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
-      subst child
-      have hleftLoans : left.loanSet ⊆ Λ := by
-        intro k hk
-        apply hsourceLoans
-        have hk' : k ∈ left.loans := by
-          simpa [Value.loanSet] using hk
-        simp [Value.loanSet, Value.loans, hk']
-      have htransform :=
-        ih hsourceWf.1 htargetWf.1 hleftLoans
-          hreadInner hlocal
-      exact htransform.pairLeft hsourceLoans
-        hsourceWf htargetWf
-  | @fieldSnd source new target left right out
-      P Q hsource hP htarget hinner ih =>
-      intro hsourceWf htargetWf hsourceLoans hread hlocal
-      subst source
-      subst P
-      subst target
-      obtain ⟨child, hchild, hreadInner⟩ :=
-        Read.cons_iff.mp hread
-      simp only [Value.childAt, Option.some.injEq] at hchild
-      subst child
-      have hrightLoans : right.loanSet ⊆ Λ := by
-        intro k hk
-        apply hsourceLoans
-        have hk' : k ∈ right.loans := by
-          simpa [Value.loanSet] using hk
-        simp [Value.loanSet, Value.loans, hk']
-      have htransform :=
-        ih hsourceWf.2 htargetWf.2 hrightLoans
-          hreadInner hlocal
-      exact htransform.pairRight hsourceLoans
-        hsourceWf htargetWf
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldTuple _ _ readComponent readValues readIndex
+          _ readP hroot' hlookup' hP' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hP' with hindex hrest
+          injection hindex with hindex'
+          subst hindex'
+          subst hrest
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst readComponent
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hsourceComponentWf :=
+            Values.WellFormed.get hsourceWf index hi
+          rw [hget] at hsourceComponentWf
+          have htargetComponentWf :
+              componentTarget.WellFormed Γ := by
+            have hwf := Values.WellFormed.get htargetWf index (by
+              simpa using hi)
+            simpa [List.getElem_set, hi] using hwf
+          have hcomponentLoans : component.loanSet ⊆ Λ := by
+            intro k hk
+            apply hsourceLoans
+            have hk' : k ∈ component.loans := by
+              simpa [Value.loanSet] using hk
+            simpa [Value.loanSet, Value.loans] using
+              Values.loans_of_getElem?_eq_some hlookup hk'
+          have htransform :=
+            ih hsourceComponentWf htargetComponentWf
+              hcomponentLoans hreadInner hlocal
+          exact htransform.tuple hlookup hsourceLoans
+            hsourceWf htargetWf
+      | _ => simp_all
 
 theorem EnvWrite.rootEndTransform
     {Γ : BC.LftCtx} {Ω Ω' : Env}

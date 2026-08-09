@@ -59,12 +59,6 @@ def delabLoanId : Delab := do
 def delabValueLit : Delab := do
   delabArg 0
 
-@[app_delab BorrowCheck.LLBC.Value.pair]
-def delabValuePair : Delab := do
-  let v₁ ← delabArg 0
-  let v₂ ← delabArg 1
-  `(($v₁, $v₂))
-
 @[app_delab BorrowCheck.LLBC.Value.mutLoan]
 def delabValueMutLoan : Delab := do
   let l ← delabArg 0
@@ -133,7 +127,7 @@ def Value.isAtom : Value → Bool
 /-- Pretty-print an LLBC value in document style. -/
 def Value.fmt : Value → String
   | .lit lv => lv.fmt
-  | .pair v1 v2 => s!"({v1.fmt}, {v2.fmt})"
+  | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
   | .mutLoan l => s!"ML {l}"
   | .mutBorrow l v =>
     let inner := v.fmt
@@ -208,12 +202,12 @@ info: -7i32 : Value
 /--
 info: (true, 0u32)
 -/
-#guard_msgs in #eval Value.pair (.lit (.bool true)) (.lit (.u32 0))
+#guard_msgs in #eval Value.tuple [.lit (.bool true), .lit (.u32 0)]
 
 /--
-info: (true, 0u32) : Value
+info: Value.tuple [true, 0u32] : Value
 -/
-#guard_msgs in #check (Value.pair (.lit (.bool true)) (.lit (.u32 0)) : Value)
+#guard_msgs in #check (Value.tuple [.lit (.bool true), .lit (.u32 0)] : Value)
 
 /--
 info: ML ℓ₀

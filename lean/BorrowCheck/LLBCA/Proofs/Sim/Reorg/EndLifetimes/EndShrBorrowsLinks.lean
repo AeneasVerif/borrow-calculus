@@ -2,27 +2,36 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrows
 
 namespace BorrowCheck.LLBCA
 
+private theorem Values.endHardShrBorrows_eq_map
+    (Alpha : Finset Lifetime) (vs : List Value) :
+    Values.endHardShrBorrows Alpha vs =
+      vs.map (Value.endHardShrBorrows Alpha) := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+      simp [Values.endHardShrBorrows, ih]
+
 @[simp] theorem Value.childAt_endHardShrBorrows
     (Alpha : Finset Lifetime) (v : Value) (e : BC.PathElem) :
     (v.endHardShrBorrows Alpha).childAt e =
       Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
   cases v with
   | lit => rfl
-  | pair =>
+  | tuple vs =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i =>
+          simp [Value.endHardShrBorrows, Value.childAt,
+            Values.endHardShrBorrows_eq_map, List.getElem?_map]
   | mutLoan => rfl
   | mutBorrow =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i => rfl
   | deadMutBorrow α τ_p τ_c inner =>
       cases inner with
       | none => rfl
@@ -31,29 +40,25 @@ namespace BorrowCheck.LLBCA
           | deref => rfl
           | loan => rfl
           | bot => rfl
-          | fst => rfl
-          | snd => rfl
+          | field i => rfl
   | virtualMutLoan =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i => rfl
   | fakeMutLoan =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i => rfl
   | shrLoan =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i => rfl
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases hmem : α₀ ∈ Alpha
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
@@ -66,15 +71,13 @@ namespace BorrowCheck.LLBCA
           | deref => rfl
           | loan => rfl
           | bot => rfl
-          | fst => rfl
-          | snd => rfl
+          | field i => rfl
   | box =>
       cases e with
       | deref => rfl
       | loan => rfl
       | bot => rfl
-      | fst => rfl
-      | snd => rfl
+      | field i => rfl
   | bot inner τ =>
       cases inner with
       | none => rfl
@@ -83,8 +86,7 @@ namespace BorrowCheck.LLBCA
           | deref => rfl
           | loan => rfl
           | bot => rfl
-          | fst => rfl
-          | snd => rfl
+          | field i => rfl
 
 theorem Read.endHardShrBorrows
     {Alpha : Finset Lifetime} {v r : Value}
@@ -120,12 +122,14 @@ theorem Read.endHardShrBorrows
   | shrLoan hsource hQ hinner ih =>
       subst hsource
       exact .shrLoan rfl hQ ih
-  | fieldFst hsource hQ hinner ih =>
+  | fieldTuple hsource hlookup hQ hinner ih =>
       subst hsource
-      exact .fieldFst rfl hQ ih
-  | fieldSnd hsource hQ hinner ih =>
-      subst hsource
-      exact .fieldSnd rfl hQ ih
+      apply Read.fieldTuple rfl
+      · rw [Values.endHardShrBorrows_eq_map,
+          List.getElem?_map, hlookup]
+        rfl
+      · exact hQ
+      · exact ih
 
 theorem Read.endHardShrBorrows_inv
     (Alpha : Finset Lifetime) :

@@ -22,8 +22,7 @@ private theorem Read.mutBorrow_root_or_inner
           exact Or.inr ⟨R, rfl, hinner⟩
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -54,8 +53,10 @@ private theorem Value.EndTransform.mutBorrow_sharedView
         BC.Subtype Δ
           (Value.mutBorrow ℓ α₀ α τ_p target).toBC
           (Value.mutBorrow ℓ α₀ α τ_p source).toBC :=
-      .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (h.subtypeBack.mono hΓΔ)
+      by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | mutBorrow hv hτ hle hpromise hinner =>
@@ -79,7 +80,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView
       exact .shrBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
   | lit hv hτ => cases hv
-  | pair hv hτ hleft hright => cases hv
+  | tuple hv hτ hlen hcomponents => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | deadMutBorrowSkip hv hinner => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
@@ -113,9 +114,10 @@ theorem Value.EndTransform.mutBorrow
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
-    subtypeBack :=
-      .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-        h.subtypeBack
+    subtypeBack := by
+      simpa only [Value.toBC] using
+        BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          h.subtypeBack
     sharedView := h.mutBorrow_sharedView ℓ α₀ α τ_p
     placeEval := ?_
     mutLoanTargets := ?_
@@ -159,8 +161,7 @@ theorem Value.EndTransform.mutBorrow
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
-    | fieldFst hv hP hinner => cases hv
-    | fieldSnd hv hP hinner => cases hv
+    | fieldTuple hv hlookup hP hinner => cases hv
   · constructor
     intro Q k β₀ β τ_f τs hread
     rcases hread.mutBorrow_root_or_inner with

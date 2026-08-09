@@ -12,12 +12,12 @@ namespace BorrowCheck.LLBCA
 abbrev BCValueAllLive (Γ : BC.LftCtx) : BC.Value → Prop :=
   BC.Value.AllLive Γ
 
+mutual
 /-- Every optional lifetime stored in a value is empty or live in `Γ`. -/
 @[typst "jalllive" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
-  | .pair v₁ v₂ =>
-      Value.AllValidLifetimes Γ v₁ ∧ Value.AllValidLifetimes Γ v₂
+  | .tuple vs => Values.AllValidLifetimes Γ vs
   | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧
       BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
@@ -47,12 +47,19 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
 
+def Values.AllValidLifetimes (Γ : BC.LftCtx) : List Value → Prop
+  | [] => True
+  | v :: vs =>
+      Value.AllValidLifetimes Γ v ∧ Values.AllValidLifetimes Γ vs
+end
+
+mutual
 /-- Every concrete mutable loan nested in a value has a live current lifetime.
     Unlike `AllValidLifetimes`, this deliberately imposes no condition on
     borrows, virtual/fake loans, shared loans, or BC-type annotations. -/
 def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
-  | .pair v₁ v₂ => v₁.MutLoansLive Γ ∧ v₂.MutLoansLive Γ
+  | .tuple vs => Values.MutLoansLive Γ vs
   | .mutLoan _ _ α _ _ => BC.LftLive Γ α
   | .mutBorrow _ _ _ _ v => v.MutLoansLive Γ
   | .deadMutBorrow _ _ _ none => True
@@ -66,6 +73,11 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .box v => v.MutLoansLive Γ
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
+
+def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
+  | [] => True
+  | v :: vs => v.MutLoansLive Γ ∧ Values.MutLoansLive Γ vs
+end
 
 /-- Every binding value in the environment has only valid optional lifetimes. -/
 @[typst "jalllive" [true, true]]

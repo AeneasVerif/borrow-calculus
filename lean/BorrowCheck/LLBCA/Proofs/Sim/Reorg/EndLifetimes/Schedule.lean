@@ -3,11 +3,11 @@ import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 
+mutual
 noncomputable def Value.hardCount
     (Alpha : Finset Lifetime) : Value → Nat
   | .lit _ => 0
-  | .pair v₀ v₁ =>
-      v₀.hardCount Alpha + v₁.hardCount Alpha
+  | .tuple vs => Values.hardCount Alpha vs
   | .mutLoan _ α₀ α _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0)
@@ -30,31 +30,105 @@ noncomputable def Value.hardCount
   | .bot none _ => 0
   | .bot (some v) _ => v.hardCount Alpha
 
+noncomputable def Values.hardCount
+    (Alpha : Finset Lifetime) : List Value → Nat
+  | [] => 0
+  | v :: vs => v.hardCount Alpha + Values.hardCount Alpha vs
+end
+
 noncomputable def Env.hardCount
     (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
   (Ω.bindings.map fun p => p.2.hardCount Alpha).sum
+
+private theorem Values.hardCount_pos
+    {Alpha : Finset Lifetime} {vs : List Value}
+    (hpos : 0 < Values.hardCount Alpha vs) :
+    ∃ i, ∃ hi : i < vs.length, 0 < vs[i].hardCount Alpha := by
+  induction vs with
+  | nil => simp [Values.hardCount] at hpos
+  | cons head tail ih =>
+      simp only [Values.hardCount] at hpos
+      by_cases hhead : 0 < head.hardCount Alpha
+      · exact ⟨0, by simp, by simpa using hhead⟩
+      · have htail : 0 < Values.hardCount Alpha tail := by omega
+        obtain ⟨i, hi, hcomponent⟩ := ih htail
+        exact ⟨i + 1, by simpa using hi, by
+          simpa only [List.getElem_cons_succ] using hcomponent⟩
+
+private theorem Values.hardCount_eq_zero_iff
+    {Alpha : Finset Lifetime} {vs : List Value} :
+    Values.hardCount Alpha vs = 0 ↔
+      ∀ i (hi : i < vs.length), vs[i].hardCount Alpha = 0 := by
+  induction vs with
+  | nil =>
+      simp [Values.hardCount]
+  | cons head tail ih =>
+      simp only [Values.hardCount, Nat.add_eq_zero_iff]
+      constructor
+      · rintro ⟨hhead, htail⟩ i hi
+        cases i with
+        | zero => exact hhead
+        | succ i =>
+            rw [List.getElem_cons_succ]
+            exact ih.mp htail i (by simpa using hi)
+      · intro hall
+        constructor
+        · exact hall 0 (by simp)
+        · apply ih.mpr
+          intro i hi
+          have hsucc := hall (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hsucc
+          exact hsucc
+
+private theorem Values.noHardPending_iff
+    {Alpha : Finset Lifetime} {vs : List Value} :
+    Values.NoHardPending Alpha vs ↔
+      ∀ i (hi : i < vs.length), vs[i].NoHardPending Alpha := by
+  induction vs with
+  | nil =>
+      simp [Values.NoHardPending]
+  | cons head tail ih =>
+      constructor
+      · intro h i hi
+        cases i with
+        | zero => exact h.1
+        | succ i =>
+            rw [List.getElem_cons_succ]
+            exact ih.mp h.2 i (by simpa using hi)
+      · intro hall
+        constructor
+        · exact hall 0 (by simp)
+        · apply ih.mpr
+          intro i hi
+          have hsucc := hall (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hsucc
+          exact hsucc
 
 @[simp] theorem Value.hardCount_eq_zero
     {Alpha : Finset Lifetime} :
     ∀ {v : Value},
       v.hardCount Alpha = 0 ↔ v.NoHardPending Alpha := by
   intro v
-  induction hdepth : v.depth using Nat.strong_induction_on
+  induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
   | h n ih =>
     cases v with
     | lit =>
         simp [Value.hardCount, Value.NoHardPending]
-    | pair v₀ v₁ =>
-        rw [Value.hardCount]
-        simp only [Nat.add_eq_zero_iff]
-        rw [ih v₀.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl,
-          ih v₁.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl]
-        rfl
+    | tuple vs =>
+        change Values.hardCount Alpha vs = 0 ↔
+          Values.NoHardPending Alpha vs
+        rw [Values.hardCount_eq_zero_iff,
+          Values.noHardPending_iff]
+        constructor
+        · intro hzero i hi
+          exact (ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) rfl).mp (hzero i hi)
+        · intro hnone i hi
+          exact (ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) rfl).mpr (hnone i hi)
     | mutLoan ℓ α₀ α τ_f τs =>
         by_cases hα₀ : α₀ ∈ Alpha
         · simp [Value.hardCount, Value.NoHardPending, hα₀]
@@ -64,8 +138,8 @@ noncomputable def Env.hardCount
           · simp [Value.hardCount, Value.NoHardPending,
               hα₀, hα]
     | mutBorrow ℓ α₀ α τ_p w =>
-        have hi := ih w.depth (by
-          simp [Value.depth] at hdepth ⊢
+        have hi := ih (sizeOf w) (by
+          simp at hsize ⊢
           omega) rfl
         by_cases hα₀ : α₀ ∈ Alpha
         · simp [Value.hardCount, Value.NoHardPending, hα₀]
@@ -77,12 +151,12 @@ noncomputable def Env.hardCount
             simp [Value.hardCount, Value.NoHardPending]
         | some w =>
             simpa [Value.hardCount, Value.NoHardPending] using
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) rfl
     | virtualMutLoan α₀ α w τ_f τs =>
-        have hi := ih w.depth (by
-          simp [Value.depth] at hdepth ⊢
+        have hi := ih (sizeOf w) (by
+          simp at hsize ⊢
           omega) rfl
         by_cases hα₀ : α₀ ∈ Alpha
         · simp [Value.hardCount, Value.NoHardPending, hα₀]
@@ -95,8 +169,8 @@ noncomputable def Env.hardCount
     | shrLoan _ α w
     | box w =>
         simpa [Value.hardCount, Value.NoHardPending] using
-          ih w.depth (by
-            simp [Value.depth] at hdepth ⊢
+          ih (sizeOf w) (by
+            simp at hsize ⊢
             omega) rfl
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         by_cases hα₀ : α₀ ∈ Alpha
@@ -108,8 +182,8 @@ noncomputable def Env.hardCount
             simp [Value.hardCount, Value.NoHardPending]
         | some w =>
             simpa [Value.hardCount, Value.NoHardPending] using
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) rfl
     | bot inner τ =>
         cases inner with
@@ -117,8 +191,8 @@ noncomputable def Env.hardCount
             simp [Value.hardCount, Value.NoHardPending]
         | some w =>
             simpa [Value.hardCount, Value.NoHardPending] using
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) rfl
 
 @[simp] theorem Env.hardCount_eq_zero
@@ -175,30 +249,23 @@ theorem Value.hardCount_pos_ready_read
       ∃ Q r, Read v Q r ∧ r.HardHead Alpha ∧
         Value.HardHead.InnerNoHard Alpha r := by
   intro v hpos
-  induction hdepth : v.depth using Nat.strong_induction_on
+  induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
   | h n ih =>
     cases v with
     | lit =>
         simp [Value.hardCount] at hpos
-    | pair v₀ v₁ =>
+    | tuple vs =>
         simp only [Value.hardCount] at hpos
-        by_cases h₀ : 0 < v₀.hardCount Alpha
-        · obtain ⟨Q, r, hr, hh, hf⟩ :=
-            ih v₀.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) h₀ rfl
-          exact ⟨.fst :: Q, r,
-            .fieldFst rfl rfl hr, hh, hf⟩
-        · have hz : v₀.hardCount Alpha = 0 :=
-            Nat.eq_zero_of_not_pos h₀
-          have h₁ : 0 < v₁.hardCount Alpha := by omega
-          obtain ⟨Q, r, hr, hh, hf⟩ :=
-            ih v₁.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) h₁ rfl
-          exact ⟨.snd :: Q, r,
-            .fieldSnd rfl rfl hr, hh, hf⟩
+        obtain ⟨i, hi, hcomponent⟩ :=
+          Values.hardCount_pos hpos
+        obtain ⟨Q, r, hr, hh, hf⟩ :=
+          ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) hcomponent rfl
+        exact ⟨.field i :: Q, r,
+          .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr,
+          hh, hf⟩
     | mutLoan ℓ α₀ α τ_f τs =>
         simp only [Value.hardCount] at hpos
         by_cases hα₀ : α₀ ∈ Alpha
@@ -213,8 +280,8 @@ theorem Value.hardCount_pos_ready_read
         simp only [Value.hardCount] at hpos
         by_cases hw : 0 < w.hardCount Alpha
         · obtain ⟨Q, r, hr, hh, hf⟩ :=
-            ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
+            ih (sizeOf w) (by
+              simp at hsize ⊢
               omega) hw rfl
           exact ⟨.deref :: Q, r,
             .derefMutBorrow rfl rfl hr, hh, hf⟩
@@ -232,8 +299,8 @@ theorem Value.hardCount_pos_ready_read
             simp [Value.hardCount] at hpos
         | some w =>
             obtain ⟨Q, r, hr, hh, hf⟩ :=
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) (by simpa [Value.hardCount] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .deadMutBorrow rfl rfl hr, hh, hf⟩
@@ -241,8 +308,8 @@ theorem Value.hardCount_pos_ready_read
         simp only [Value.hardCount] at hpos
         by_cases hw : 0 < w.hardCount Alpha
         · obtain ⟨Q, r, hr, hh, hf⟩ :=
-            ih w.depth (by
-              simp [Value.depth] at hdepth ⊢
+            ih (sizeOf w) (by
+              simp at hsize ⊢
               omega) hw rfl
           exact ⟨.loan :: Q, r,
             .virtualMutLoan rfl rfl hr, hh, hf⟩
@@ -260,15 +327,15 @@ theorem Value.hardCount_pos_ready_read
               Value.hardCount_eq_zero.mp hw0⟩
     | fakeMutLoan α w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
-          ih w.depth (by
-            simp [Value.depth] at hdepth ⊢
+          ih (sizeOf w) (by
+            simp at hsize ⊢
             omega) (by simpa [Value.hardCount] using hpos) rfl
         exact ⟨.loan :: Q, r,
           .fakeMutLoan rfl rfl hr, hh, hf⟩
     | shrLoan ℓ α w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
-          ih w.depth (by
-            simp [Value.depth] at hdepth ⊢
+          ih (sizeOf w) (by
+            simp at hsize ⊢
             omega) (by simpa [Value.hardCount] using hpos) rfl
         exact ⟨.loan :: Q, r,
           .shrLoan rfl rfl hr, hh, hf⟩
@@ -284,15 +351,15 @@ theorem Value.hardCount_pos_ready_read
             simp [Value.hardCount] at hpos
         | some w =>
             obtain ⟨Q, r, hr, hh, hf⟩ :=
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) (by simpa [Value.hardCount] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .deadShrBorrow rfl rfl hr, hh, hf⟩
     | box w =>
         obtain ⟨Q, r, hr, hh, hf⟩ :=
-          ih w.depth (by
-            simp [Value.depth] at hdepth ⊢
+          ih (sizeOf w) (by
+            simp at hsize ⊢
             omega) (by simpa [Value.hardCount] using hpos) rfl
         exact ⟨.deref :: Q, r,
           .derefBox rfl rfl hr, hh, hf⟩
@@ -302,8 +369,8 @@ theorem Value.hardCount_pos_ready_read
             simp [Value.hardCount] at hpos
         | some w =>
             obtain ⟨Q, r, hr, hh, hf⟩ :=
-              ih w.depth (by
-                simp [Value.depth] at hdepth ⊢
+              ih (sizeOf w) (by
+                simp at hsize ⊢
                 omega) (by simpa [Value.hardCount] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .bot rfl rfl hr, hh, hf⟩
@@ -421,6 +488,56 @@ private def BCValueEndableSource
   ∃ track inside,
     BC.Forgettable (Γ.killSet Alpha) track inside τ
 
+private theorem BC.Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {τs : List BC.Value}
+    (h : BC.Values.AllEndable Γ Alpha τs)
+    (i : Nat) (hi : i < τs.length) :
+    τs[i].AllEndable Γ Alpha := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value}
+    (h : Values.AllEndable Γ Alpha hidden vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].AllEndable Γ Alpha hidden := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Forgettable.tuple_get
+    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {values : List Value}
+    (h : Forgettable Γ track inside (.tuple values))
+    (i : Nat) (hi : i < values.length) :
+    Forgettable Γ track inside values[i] := by
+  cases h with
+  | tuple htarget hcomponents =>
+      injection htarget
+      subst_vars
+      exact hcomponents i hi
+  | lit htarget => cases htarget
+  | mutBorrow htarget hto hsub hinner => cases htarget
+  | mutBorrowEndable htarget hto hsub => cases htarget
+  | deadMutBorrow htarget hinner => cases htarget
+  | mutLoan htarget hinner => cases htarget
+  | virtualMutLoan htarget houter hinner => cases htarget
+  | fakeMutLoan htarget hallow hinner => cases htarget
+  | shrLoan htarget hallow hinner => cases htarget
+  | shrBorrow htarget => cases htarget
+  | deadShrBorrow htarget => cases htarget
+  | box htarget hinner => cases htarget
+  | bot htarget => cases htarget
+
 private theorem BCValueEndableSource_of_forgettable
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {track : Option Lifetime} {inside : Bool} {τ : BC.Value}
@@ -446,9 +563,9 @@ private def BCValueChildSources
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime) :
     BC.Value → Prop
   | .lit _ => True
-  | .pair τ₀ τ₁ =>
-      BCValueEndableSource Γ Alpha τ₀ ∧
-      BCValueEndableSource Γ Alpha τ₁
+  | .tuple τs =>
+      ∀ i (hi : i < τs.length),
+        BCValueEndableSource Γ Alpha τs[i]
   | .mutBorrow _ τ_p τ_c =>
       BCValueEndableSource Γ Alpha τ_c ∨
       BC.Subtype (Γ.killSet Alpha) τ_c τ_p
@@ -471,10 +588,11 @@ private theorem BCValueChildSources_of_forgettable
   | box htarget hinner =>
       subst_vars
       exact BCValueEndableSource_of_forgettable hinner
-  | pair htarget hleft hright =>
+  | tuple htarget hcomponents =>
       subst_vars
-      exact ⟨BCValueEndableSource_of_forgettable hleft,
-        BCValueEndableSource_of_forgettable hright⟩
+      intro i hi
+      exact BCValueEndableSource_of_forgettable
+        (hcomponents i hi)
   | lit htarget =>
       subst_vars
       trivial
@@ -527,11 +645,11 @@ private theorem BCValueEndableSource_childSources
           cases source with
           | lit =>
               trivial
-          | pair τ₀ τ₁ =>
-              exact ⟨Or.inl ⟨τ₀, .refl rfl,
-                    hend.1, hlive.1⟩,
-                Or.inl ⟨τ₁, .refl rfl,
-                    hend.2, hlive.2⟩⟩
+          | tuple τs =>
+              intro i hi
+              exact Or.inl ⟨τs[i], .refl rfl,
+                BC.Values.AllEndable.get hend i hi,
+                BC.Values.AllLive.get hlive i hi⟩
           | mutBorrow α τ_p τ_c =>
               simp only [BC.Value.AllEndable] at hend
               by_cases hpending :
@@ -597,15 +715,18 @@ private theorem BCValueEndableSource_childSources
           subst source
           subst target
           exact Or.inl ⟨τ', hinner, hend, hlive⟩
-      case pair =>
-          intro Γ₀ source target τ₀ τ₁ τ'₀ τ'₁
-            hsource htarget hleft hright ihLeft ihRight
+      case tuple =>
+          intro Γ₀ source target τs τs'
+            hsource htarget hlen hcomponents ih
             hctx hend hlive
           subst Γ₀
           subst source
           subst target
-          exact ⟨Or.inl ⟨τ'₀, hleft, hend.1, hlive.1⟩,
-            Or.inl ⟨τ'₁, hright, hend.2, hlive.2⟩⟩
+          intro i hi
+          have hiTarget : i < τs'.length := by omega
+          exact Or.inl ⟨τs'[i], hcomponents i hi,
+            BC.Values.AllEndable.get hend i hiTarget,
+            BC.Values.AllLive.get hlive i hiTarget⟩
       case bot =>
           intro Γ₀ source target τ τ_b hsource htarget
             hforget hcompat ihForget hctx hend hlive
@@ -659,7 +780,7 @@ private theorem BCValueEndableSource_childSources
           subst target
           exact ih rfl hend hlive.2
       case box => intros; trivial
-      case pair => intros; trivial
+      case tuple => intros; trivial
       case lit => intros; trivial
       case mutBorrow => intros; trivial
       case mutBorrowEndable => intros; trivial
@@ -717,7 +838,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
         exact hsub
     | box htarget hinner =>
         simp at htarget
-    | pair htarget hleft hright =>
+    | tuple htarget hcomponents =>
         simp at htarget
     | lit htarget =>
         simp at htarget
@@ -795,7 +916,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
           intros
           subst_vars
           simp_all
-      case pair =>
+      case tuple =>
           intros
           subst_vars
           simp_all
@@ -867,7 +988,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
             exact hlive.2
           exact ih rfl hend' hlive' hσ
       case box => intros; trivial
-      case pair => intros; trivial
+      case tuple => intros; trivial
       case lit => intros; trivial
       case mutBorrow => intros; trivial
       case mutBorrowEndable => intros; trivial
@@ -1194,48 +1315,49 @@ private theorem Env.ReorgInvariant.read_endableTarget
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
                 BCValueEndableSource_childSources hsource)
-  | fieldFst hvalue hP hinner ih =>
-      subst_vars
+  | @fieldTuple _ _ component values index _ Q
+      hvalue hlookup hP hinner ih =>
+      subst hvalue
       have henv' := henv.append
-        (Read.fieldFst rfl rfl (Read.base rfl rfl))
-      refine ih henv' hwf.1 hvalid.1 ?_ hshape
+        (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl))
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hwfComponent := Values.WellFormed.get hwf index hi
+      have hvalidComponent :=
+        Values.AllValidLifetimes.get hvalid index hi
+      rw [hget] at hwfComponent hvalidComponent
+      refine ih henv' hwfComponent hvalidComponent ?_ hshape
       · cases hevidence with
         | allEndable heq hend =>
-            subst_vars
-            exact .allEndable rfl hend.1
+            have hendTuple :
+                (Value.tuple values).AllEndable
+                  Γ Alpha false :=
+              heq.symm ▸ hend
+            exact .allEndable rfl
+              (by
+                have hcomponent :=
+                  Values.AllEndable.get hendTuple index hi
+                rwa [hget] at hcomponent)
         | forgettable heq hforget =>
-            subst_vars
-            cases hforget with
-            | pair htarget hleft hright =>
-                injection htarget
-                subst_vars
-                exact .forgettable rfl hleft
-            | _ => simp_all
+            have hforgetTuple := heq.symm ▸ hforget
+            have hforgetComponent :=
+              hforgetTuple.tuple_get index hi
+            rw [hget] at hforgetComponent
+            exact .forgettable rfl hforgetComponent
         | source heq hsource =>
-            subst_vars
+            have hsourceTuple :
+                BCValueEndableSource Γ Alpha
+                  (Value.tuple values).toBC :=
+              heq.symm ▸ hsource
             exact .source rfl
-              (BCValueEndableSource_childSources hsource).1
-  | fieldSnd hvalue hP hinner ih =>
-      subst_vars
-      have henv' := henv.append
-        (Read.fieldSnd rfl rfl (Read.base rfl rfl))
-      refine ih henv' hwf.2 hvalid.2 ?_ hshape
-      · cases hevidence with
-        | allEndable heq hend =>
-            subst_vars
-            exact .allEndable rfl hend.2
-        | forgettable heq hforget =>
-            subst_vars
-            cases hforget with
-            | pair htarget hleft hright =>
-                injection htarget
-                subst_vars
-                exact .forgettable rfl hright
-            | _ => simp_all
-        | source heq hsource =>
-            subst_vars
-            exact .source rfl
-              (BCValueEndableSource_childSources hsource).2
+              (by
+                have hs :=
+                  BCValueEndableSource_childSources hsourceTuple
+                simp only [Value.toBC, BCValueChildSources] at hs
+                have hcomponentSource :=
+                  hs index (by simpa using hi)
+                simpa only [List.getElem_map, hget] using
+                  hcomponentSource)
 
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

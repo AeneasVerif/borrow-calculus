@@ -9,6 +9,57 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+private theorem List.take_set_eq_take {α : Type}
+    (xs : List α) (i : Nat) (x : α) :
+    (xs.set i x).take i = xs.take i := by
+  induction xs generalizing i with
+  | nil =>
+      cases i <;> rfl
+  | cons head tail ih =>
+      cases i with
+      | zero => rfl
+      | succ i =>
+          simp [ih]
+
+private theorem List.mem_of_mem_take_self {α : Type}
+    {x : α} {xs : List α} {n : Nat}
+    (h : x ∈ xs.take n) : x ∈ xs := by
+  induction xs generalizing n with
+  | nil => simp at h
+  | cons head tail ih =>
+      cases n with
+      | zero => simp at h
+      | succ n =>
+          simp only [List.take_succ_cons, List.mem_cons] at h ⊢
+          exact h.imp_right ih
+
+private theorem List.mem_of_mem_drop_self {α : Type}
+    {x : α} {xs : List α} {n : Nat}
+    (h : x ∈ xs.drop n) : x ∈ xs := by
+  induction xs generalizing n with
+  | nil => simp at h
+  | cons head tail ih =>
+      cases n with
+      | zero => simpa using h
+      | succ n =>
+          exact List.mem_cons_of_mem head (ih h)
+
+private theorem Value.tuple_loanSet_subset_of_mem
+    {xs ys : List Value}
+    (hmem : ∀ x ∈ xs, x ∈ ys) :
+    (Value.tuple xs).loanSet ⊆ (Value.tuple ys).loanSet := by
+  intro ℓ hℓ
+  simp only [Value.loanSet_tuple, List.mem_toFinset] at hℓ ⊢
+  induction xs with
+  | nil => simp [Values.loans] at hℓ
+  | cons x xs ih =>
+      simp only [Values.loans, List.mem_append] at hℓ
+      cases hℓ with
+      | inl hx =>
+          exact Values.loans_of_mem (hmem x (by simp)) hx
+      | inr hxs =>
+          exact ih (fun y hy => hmem y (by simp [hy])) hxs
+
 theorem writeRead_ancestor_descendable
     {root accessed mid : Value} {Pi Q : PathElems}
     (haccess : WriteRead root Pi accessed)
@@ -19,7 +70,7 @@ theorem writeRead_ancestor_descendable
     (∃ k α₀ α τ_p current,
       mid = .mutBorrow k α₀ α τ_p current) ∨
     (∃ inner τ, mid = .bot (some inner) τ) ∨
-    (∃ left right, mid = .pair left right) ∨
+    (∃ vs, mid = .tuple vs) ∨
     (∃ k α inner, mid = .shrLoan k α inner) ∨
     (∃ α inner, mid = .fakeMutLoan α inner) := by
   obtain ⟨suffix, rfl⟩ := hprefix
@@ -43,12 +94,9 @@ theorem writeRead_ancestor_descendable
             (Or.inr (Or.inr ⟨_, _, hv⟩))))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
-      | fieldFst hv hP hinner =>
+      | fieldTuple hv hlookup hP hinner =>
           exact Or.inr (Or.inr
-            (Or.inr (Or.inl ⟨_, _, hv⟩)))
-      | fieldSnd hv hP hinner =>
-          exact Or.inr (Or.inr
-            (Or.inr (Or.inl ⟨_, _, hv⟩)))
+            (Or.inr (Or.inl ⟨_, hv⟩)))
 
 theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
@@ -126,20 +174,14 @@ theorem placeEval_shared_read
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.virtualBottom hv rfl hread⟩
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
       intro hcapa
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
-      exact ⟨.fst :: Pi, by
+      rename_i component target vs index rest pi capa
+      exact ⟨.field index :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
-        WriteRead.fieldFst hv rfl hread⟩
-  | fieldSnd hv hP hinner ih =>
-      intro hcapa
-      obtain ⟨Pi, hpath, hread⟩ := ih hcapa
-      exact ⟨.snd :: Pi, by
-        rw [hpath]
-        simp [List.append_assoc],
-        WriteRead.fieldSnd hv rfl hread⟩
+        WriteRead.fieldTuple hv hlookup rfl hread⟩
 
 theorem writeExists_of_place_shared
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -261,35 +303,29 @@ theorem placeEval_toBC_noShrDeref
             (Ω := Ω) (π := pre) rfl
             (by decide) hpe,
         htoOut⟩
-  | fieldFst hv hP hPi hinner ih =>
+  | fieldTuple hv hlookup hP hPi hinner ih =>
+      rename_i sourceType componentType targetType types fieldIndex
+        projs rest pathElems innerPath capa
       intro hcapa v pre hwf hal hto
       subst hv
       subst hP
       subst hPi
-      obtain ⟨left, right, rfl, htoLeft, htoRight⟩ :=
-        toBC_pair_inv hto
+      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_tuple_inv hto
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hiVs : fieldIndex < vs.length := by omega
+      have htoComponent := htos fieldIndex hiVs hi
+      rw [hget] at htoComponent
       obtain ⟨out, hpe, htoOut⟩ :=
-        ih hcapa left (pre ++ [PathElem.fst])
-          hwf.1 hal.1 htoLeft
+        ih hcapa vs[fieldIndex]
+          (pre ++ [PathElem.field fieldIndex])
+          (Values.WellFormed.get hwf fieldIndex hiVs)
+          (Values.AllValidLifetimes.get hal fieldIndex hiVs)
+          htoComponent
       exact ⟨out, by
         simpa [List.append_assoc] using
-          PlaceEval.fieldFst
-            (Ω := Ω) (π := pre) rfl rfl hpe,
-        htoOut⟩
-  | fieldSnd hv hP hPi hinner ih =>
-      intro hcapa v pre hwf hal hto
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨left, right, rfl, htoLeft, htoRight⟩ :=
-        toBC_pair_inv hto
-      obtain ⟨out, hpe, htoOut⟩ :=
-        ih hcapa right (pre ++ [PathElem.snd])
-          hwf.2 hal.2 htoRight
-      exact ⟨out, by
-        simpa [List.append_assoc] using
-          PlaceEval.fieldSnd
-            (Ω := Ω) (π := pre) rfl rfl hpe,
+          PlaceEval.fieldTuple
+            (Ω := Ω) (π := pre) rfl
+            (List.getElem?_eq_getElem hiVs) rfl hpe,
         htoOut⟩
 
 theorem access_toBC_noShrDeref
@@ -541,60 +577,62 @@ theorem WriteRead.write_freshSharedLoan_subtype
             (by simpa [Finset.insert_eq_of_mem hk] using
               hinnerSub)
       | _ => simp_all
-  | @fieldFst _ _ _ left right left' _ _ hroot hPi
-      hout hwriteInner ih =>
+  | @fieldTuple _ _ _ component target vs index _ _
+      hroot hlookup hPi hout hwriteInner ih =>
       subst hroot
       subst hout
       cases hread with
-      | fieldFst hroot' hPi' hreadInner =>
+      | @fieldTuple _ readComponent _ readValues readIndex
+          _ readPi hroot' hlookup' hPi' hreadInner =>
           injection hroot'
           subst_vars
-          injection hPi' with _ hrest
+          injection hPi' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
           subst hrest
-          rename_i left rightFixed headEq
-          have hvalidLeft : left.loanSet ⊆ Λ := by
-            exact fun j hj => hvalid (by
-              rw [Value.loanSet_pair]
-              exact Finset.mem_union_left _ hj)
-          have hvalidRight : rightFixed.loanSet ⊆ Λ := by
-            exact fun j hj => hvalid (by
-              rw [Value.loanSet_pair]
-              exact Finset.mem_union_right _ hj)
-          have hleftSub :=
-            ih hreadInner hsub hvalidLeft hfresh
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst readComponent
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hvalidComponent : component.loanSet ⊆ Λ := by
+            intro j hj
+            exact hvalid (by
+              simpa [Value.loanSet, Value.loans] using
+                Values.loans_of_getElem?_eq_some hlookup
+                  (by simpa [Value.loanSet] using hj))
+          have hcomponentSub :=
+            ih hreadInner hsub hvalidComponent hfresh
               hfreshValue (by simpa using hnoBot) rfl
-          exact Subtype.pair rfl rfl
-            (by simpa [Finset.union_eq_left.mpr hvalidRight]
-              using hleftSub)
-            (Subtype.refl rfl)
-      | _ => simp_all
-  | @fieldSnd _ _ _ left right right' _ _ hroot hPi
-      hout hwriteInner ih =>
-      subst hroot
-      subst hout
-      cases hread with
-      | fieldSnd hroot' hPi' hreadInner =>
-          injection hroot'
-          subst_vars
-          injection hPi' with _ hrest
-          subst hrest
-          rename_i left right headEq
-          have hvalidLeft : left.loanSet ⊆ Λ := by
-            exact fun j hj => hvalid (by
-              rw [Value.loanSet_pair]
-              exact Finset.mem_union_left _ hj)
-          have hvalidRight : right.loanSet ⊆ Λ := by
-            exact fun j hj => hvalid (by
-              rw [Value.loanSet_pair]
-              exact Finset.mem_union_right _ hj)
-          have hrightSub :=
-            ih hreadInner hsub hvalidRight hfresh
-              hfreshValue (by simpa using hnoBot) rfl
-          exact Subtype.pair rfl rfl
-            (Subtype.refl rfl)
-            (by
-              simpa [Finset.union_eq_left.mpr hvalidLeft]
-                using hrightSub)
+          exact Subtype.tuple rfl rfl (by simp) (fun j hj => by
+            by_cases hji : j = index
+            · subst j
+              have hother :
+                  (Value.tuple
+                    (readValues.take index ++
+                      readValues.drop (index + 1))).loanSet ⊆
+                    Λ := by
+                exact Finset.Subset.trans
+                  (Value.tuple_loanSet_subset_of_mem
+                    (fun x hx => by
+                      rcases List.mem_append.mp hx with hx | hx
+                      · exact List.mem_of_mem_take_self hx
+                      · exact List.mem_of_mem_drop_self hx))
+                  hvalid
+              have hprefix :
+                  (Value.tuple
+                    ((readValues.set index target).take index)).loanSet ⊆
+                    Λ := by
+                rw [List.take_set_eq_take]
+                exact Finset.Subset.trans
+                  (Value.tuple_loanSet_subset_of_mem
+                    (fun x hx => List.mem_of_mem_take_self hx))
+                  hvalid
+              rw [Finset.union_eq_left.mpr hother,
+                Finset.union_eq_left.mpr hprefix]
+              simpa [List.getElem_set, hi, hget] using hcomponentSub
+            · exact .refl (by
+                simp [List.getElem_set_ne (fun h => hji h.symm)]))
       | _ => simp_all
 
 theorem Write.source_mutBorrow_of_target

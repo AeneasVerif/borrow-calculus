@@ -78,8 +78,7 @@ locations. -/
     reference's informal `v[proj]`.) -/
 def projToPathElem : BC.Proj → BC.PathElem
   | .deref => .deref
-  | .fst => .fst
-  | .snd => .snd
+  | .field i => .field i
 
 structure Env.WellFormed (Γ : LftCtx) (Ω : Env) : Prop where
   /-- Every binding value is well-formed. -/

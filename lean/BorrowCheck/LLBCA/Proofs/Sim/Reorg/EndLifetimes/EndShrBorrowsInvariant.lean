@@ -15,6 +15,30 @@ structure Value.EndHardShrResult
     Value.SharedTransform Γ source
       (source.endHardShrBorrows Alpha)
 
+private theorem Values.endHardShrBorrows_eq_map
+    (Alpha : Finset Lifetime) (vs : List Value) :
+    Values.endHardShrBorrows Alpha vs =
+      vs.map (Value.endHardShrBorrows Alpha) := by
+  induction vs with
+  | nil => rfl
+  | cons head tail ih =>
+      simp only [Values.endHardShrBorrows, List.map_cons, ih]
+
+private theorem Values.WellFormed.of_get
+    {Γ : BC.LftCtx} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      Value.WellFormed Γ vs[i]) :
+    Values.WellFormed Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons head tail ih =>
+      constructor
+      · exact h 0 (by simp)
+      · exact ih (fun i hi => by
+          have hsucc := h (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hsucc
+          exact hsucc)
+
 theorem Value.endHardShrBorrows_result
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
@@ -29,20 +53,45 @@ theorem Value.endHardShrBorrows_result
     | lit lv =>
         exact ⟨trivial, .refl rfl,
           Value.SharedTransform.refl trivial⟩
-    | pair left right =>
-        have hleft := ih (sizeOf left) (by
-          simp at hsize ⊢
-          omega) hwf.1 rfl
-        have hright := ih (sizeOf right) (by
-          simp at hsize ⊢
-          omega) hwf.2 rfl
-        exact ⟨⟨hleft.wellFormed, hright.wellFormed⟩,
-          .pair rfl rfl hleft.subtypeBack hright.subtypeBack,
-          (hleft.shared.pairLeft hwf
-            ⟨hleft.wellFormed, hwf.2⟩).trans
-            (hright.shared.pairRight
-              ⟨hleft.wellFormed, hwf.2⟩
-              ⟨hleft.wellFormed, hright.wellFormed⟩)⟩
+    | tuple vs =>
+        have hresults : ∀ i (hi : i < vs.length),
+            Value.EndHardShrResult Γ Alpha vs[i] := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) (Values.WellFormed.get hwf i hi) rfl
+        have htargetWf :
+            Values.WellFormed Γ
+              (vs.map (Value.endHardShrBorrows Alpha)) :=
+          Values.WellFormed.of_get (fun i hi => by
+            have hiSource : i < vs.length := by simpa using hi
+            simpa only [List.getElem_map] using
+              (hresults i hiSource).wellFormed)
+        exact {
+          wellFormed := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map,
+              Value.WellFormed] using htargetWf
+          subtypeBack := by
+            simp only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map, Value.toBC]
+            exact .tuple rfl rfl (by simp) (fun i hi => by
+              have hiSource : i < vs.length := by
+                simpa using hi
+              simpa only [List.getElem_map] using
+                (hresults i hiSource).subtypeBack)
+          shared := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map] using
+              Value.SharedTransform.tuples
+                (vs := vs)
+                (vs' := vs.map (Value.endHardShrBorrows Alpha))
+                (by simp)
+                (fun i hi => by
+                  simpa only [List.getElem_map] using
+                    (hresults i hi).shared)
+                hwf htargetWf
+        }
     | mutLoan ℓ α₀ α τ_f τs =>
         exact ⟨hwf, .refl rfl,
           Value.SharedTransform.refl hwf⟩
@@ -56,9 +105,10 @@ theorem Value.endHardShrBorrows_result
             (Value.mutBorrow ℓ α₀ α τ_p
               (current.endHardShrBorrows Alpha)).WellFormed Γ :=
           ⟨hwf.1, hcompat, hcurrent.wellFormed⟩
-        exact ⟨htargetWf,
-          .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-            hcurrent.subtypeBack,
+        exact ⟨htargetWf, by
+          simpa only [Value.endHardShrBorrows, Value.toBC] using
+            BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+              hcurrent.subtypeBack,
           hcurrent.shared.mutBorrow ℓ α₀ α τ_p
             hwf htargetWf⟩
     | deadMutBorrow α τ_p τ_c inner =>
@@ -84,7 +134,8 @@ theorem Value.endHardShrBorrows_result
                   (some (inner.endHardShrBorrows Alpha))).WellFormed Γ :=
               ⟨hwf.1, hwf.2.1, hcompat,
                 hforget, hinner.wellFormed⟩
-            exact ⟨htargetWf, .refl rfl,
+            exact ⟨htargetWf,
+              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.deadMutBorrow α τ_p τ_c
                 hwf htargetWf⟩
     | virtualMutLoan α₀ α inner τ_f τs =>
@@ -113,22 +164,27 @@ theorem Value.endHardShrBorrows_result
               (inner.endHardShrBorrows Alpha) τ_f τs).WellFormed Γ :=
           ⟨hinner.wellFormed, hwf.2.1, htyped',
             hwf.2.2.2.1, hforget⟩
-        exact ⟨htargetWf, .refl rfl,
+        exact ⟨htargetWf,
+          .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
           hinner.shared.virtualMutLoan α₀ α τ_f τs
             hwf htargetWf⟩
     | fakeMutLoan α inner =>
         have hinner := ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hwf rfl
-        exact ⟨hinner.wellFormed,
-          .mutLoan rfl rfl (.refl rfl) hinner.subtypeBack,
+        exact ⟨hinner.wellFormed, by
+          simpa only [Value.endHardShrBorrows, Value.toBC] using
+            BC.Subtype.mutLoan rfl rfl (.refl rfl)
+              hinner.subtypeBack,
           hinner.shared.fakeMutLoan α hwf hinner.wellFormed⟩
     | shrLoan ℓ α inner =>
         have hinner := ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hwf rfl
-        exact ⟨hinner.wellFormed,
-          .shrLoan rfl rfl (.refl rfl) hinner.subtypeBack,
+        exact ⟨hinner.wellFormed, by
+          simpa only [Value.endHardShrBorrows, Value.toBC] using
+            BC.Subtype.shrLoan rfl rfl (.refl rfl)
+              hinner.subtypeBack,
           hinner.shared.shrLoan ℓ α hwf hinner.wellFormed⟩
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         by_cases hmem : α₀ ∈ Alpha
@@ -177,14 +233,16 @@ theorem Value.endHardShrBorrows_result
                 (Value.deadShrBorrow α τ
                   (some (inner.endHardShrBorrows Alpha))).WellFormed Γ :=
               ⟨hwf.1, hcompat, hforget, hinner.wellFormed⟩
-            exact ⟨htargetWf, .refl rfl,
+            exact ⟨htargetWf,
+              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.deadShrBorrow α τ hwf htargetWf⟩
     | box inner =>
         have hinner := ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) (v := inner) hwf rfl
-        exact ⟨hinner.wellFormed,
-          .box rfl rfl hinner.subtypeBack,
+        exact ⟨hinner.wellFormed, by
+          simpa only [Value.endHardShrBorrows, Value.toBC] using
+            BC.Subtype.box rfl rfl hinner.subtypeBack,
           hinner.shared.box hwf hinner.wellFormed⟩
     | bot inner τ =>
         cases inner with
@@ -207,7 +265,8 @@ theorem Value.endHardShrBorrows_result
                 (Value.bot
                   (some (inner.endHardShrBorrows Alpha)) τ).WellFormed Γ :=
               ⟨hforget, hcompat, hinner.wellFormed⟩
-            exact ⟨htargetWf, .refl rfl,
+            exact ⟨htargetWf,
+              .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf htargetWf⟩
 
 end BorrowCheck.LLBCA

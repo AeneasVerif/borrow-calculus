@@ -2,6 +2,15 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
 
 namespace BorrowCheck.LLBCA
 
+private theorem Values.endHardShrBorrows_eq_map
+    (Alpha : Finset Lifetime) (vs : List Value) :
+    Values.endHardShrBorrows Alpha vs =
+      vs.map (Value.endHardShrBorrows Alpha) := by
+  induction vs with
+  | nil => rfl
+  | cons head tail ih =>
+      simp only [Values.endHardShrBorrows, List.map_cons, ih]
+
 inductive DirectShrEnvEnd
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
@@ -154,25 +163,77 @@ theorem ShrValueEnd.bot
     (fun hread => .bot rfl rfl hread)
     (fun hwrite => .bot rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.pairLeft
+theorem ShrValueEnd.tuple
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {source target right : Value}
-    (h : ShrValueEnd Γ Alpha source target) :
+    {source target : Value} {vs : List Value} {i : Nat}
+    (h : ShrValueEnd Γ Alpha source target)
+    (hlookup : vs[i]? = some source) :
     ShrValueEnd Γ Alpha
-      (.pair source right) (.pair target right) :=
-  h.wrap (fun v => .pair v right)
-    (fun hread => .fieldFst rfl rfl hread)
-    (fun hwrite => .fieldFst rfl rfl rfl hwrite)
+      (.tuple vs) (.tuple (vs.set i target)) := by
+  obtain ⟨hi, hget⟩ :=
+    List.getElem?_eq_some_iff.mp hlookup
+  have hwrapped :=
+    h.wrap (e := .field i) (fun v => .tuple (vs.set i v))
+      (fun {v r Q} hread =>
+        Read.fieldTuple rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl hread)
+      (fun {v out new Q} hwrite =>
+        Write.fieldTuple rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl (by simp) hwrite)
+  have hself : vs.set i source = vs := by
+    rw [← hget]
+    exact List.set_getElem_self vs i hi
+  simpa only [hself] using hwrapped
 
-theorem ShrValueEnd.pairRight
+private theorem ShrValueEnd.tuple_map_aux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {left source target : Value}
-    (h : ShrValueEnd Γ Alpha source target) :
-    ShrValueEnd Γ Alpha
-      (.pair left source) (.pair left target) :=
-  h.wrap (Value.pair left)
-    (fun hread => .fieldSnd rfl rfl hread)
-    (fun hwrite => .fieldSnd rfl rfl rfl hwrite)
+    (f : Value → Value) :
+    ∀ (pre values : List Value),
+      (∀ i (hi : i < values.length),
+        ShrValueEnd Γ Alpha values[i] (f values[i])) →
+      ShrValueEnd Γ Alpha
+        (.tuple (pre ++ values))
+        (.tuple (pre ++ values.map f)) := by
+  intro pre values hcomponents
+  induction values generalizing pre with
+  | nil =>
+      change Relation.ReflTransGen
+        (DirectShrValueEnd Γ Alpha)
+        (.tuple (pre ++ [])) (.tuple (pre ++ []))
+      exact .refl
+  | cons head tail ih =>
+      have hhead :
+          ShrValueEnd Γ Alpha head (f head) := by
+        have hzero := hcomponents 0 (by simp)
+        rw [List.getElem_cons_zero] at hzero
+        exact hzero
+      have hlookup :
+          (pre ++ head :: tail)[pre.length]? =
+            some head := by
+        simp
+      have hfirst := hhead.tuple hlookup
+      have hset :
+          (pre ++ head :: tail).set pre.length (f head) =
+            (pre ++ [f head]) ++ tail := by
+        simp
+      rw [hset] at hfirst
+      have htail :
+          ShrValueEnd Γ Alpha
+            (.tuple ((pre ++ [f head]) ++ tail))
+            (.tuple ((pre ++ [f head]) ++ tail.map f)) :=
+        ih (pre ++ [f head]) (fun i hi => by
+          have hcomponent :=
+            hcomponents (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hcomponent
+          exact hcomponent)
+      apply Relation.ReflTransGen.trans hfirst
+      simpa [ShrValueEnd, List.append_assoc] using htail
 
 theorem Value.endHardShrBorrows_steps
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -186,13 +247,19 @@ theorem Value.endHardShrBorrows_steps
     cases v with
     | lit | mutLoan =>
         exact .refl
-    | pair left right =>
-        exact (ih (sizeOf left) (by
-            simp at hsize ⊢
-            omega) left rfl |>.pairLeft).trans
-          (ih (sizeOf right) (by
-            simp at hsize ⊢
-            omega) right rfl |>.pairRight)
+    | tuple vs =>
+        have hcomponents : ∀ i (hi : i < vs.length),
+            ShrValueEnd Γ Alpha vs[i]
+              (vs[i].endHardShrBorrows Alpha) := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) vs[i] rfl
+        simpa only [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map,
+          List.nil_append] using
+          ShrValueEnd.tuple_map_aux
+            (Value.endHardShrBorrows Alpha) [] vs hcomponents
     | mutBorrow ℓ α₀ α τ_p current =>
         exact (ih (sizeOf current) (by
           simp at hsize ⊢

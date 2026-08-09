@@ -7,6 +7,24 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+private theorem BC.Values.AllLive.of_getElem?
+    {Γ : LftCtx} {τs : List BC.Value} {i : Nat} {τ : BC.Value}
+    (hal : BC.Values.AllLive Γ τs)
+    (hget : τs[i]? = some τ) :
+    τ.AllLive Γ := by
+  induction τs generalizing i with
+  | nil => simp at hget
+  | cons head tail ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst head
+          exact hal.1
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          exact ih hal.2 hget
+
 theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
     {σ τ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {Pi : PathElems}
@@ -42,12 +60,7 @@ theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
       subst hP
       subst hPi
       simpa using ih
-  | fieldFst hv hP hPi _ ih =>
-      subst hv
-      subst hP
-      subst hPi
-      simpa using ih
-  | fieldSnd hv hP hPi _ ih =>
+  | fieldTuple hv hlookup hP hPi _ ih =>
       subst hv
       subst hP
       subst hPi
@@ -135,26 +148,26 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env}
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
-  | fieldFst hv hP hPi _ ih =>
+  | fieldTuple hv hlookup hP hPi _ ih =>
+      rename_i component target types index rest pi capa
       intro hk v pre hwf hal hto
       subst hv
       subst hP
       subst hPi
-      obtain ⟨v₁, v₂, rfl, hto₁, hto₂⟩ := toBC_pair_inv hto
+      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_tuple_inv hto
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hiVs : component < vs.length := by omega
+      have htoComponent := htos component hiVs hi
+      rw [hget] at htoComponent
       obtain ⟨v', hpe, hto'⟩ :=
-        ih hk v₁ (pre ++ [PathElem.fst]) hwf.1 hal.1 hto₁
-      exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.fieldFst (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
-  | fieldSnd hv hP hPi _ ih =>
-      intro hk v pre hwf hal hto
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨v₁, v₂, rfl, hto₁, hto₂⟩ := toBC_pair_inv hto
-      obtain ⟨v', hpe, hto'⟩ :=
-        ih hk v₂ (pre ++ [PathElem.snd]) hwf.2 hal.2 hto₂
-      exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.fieldSnd (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
+        ih hk vs[component] (pre ++ [PathElem.field component])
+          (Values.WellFormed.get hwf component hiVs)
+          (Values.AllValidLifetimes.get hal component hiVs)
+          htoComponent
+      refine ⟨v', ?_, hto'⟩
+      simpa [List.append_assoc] using
+        PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
+          (List.getElem?_eq_getElem hiVs) rfl hpe
 
 theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
@@ -237,12 +250,10 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
   | enterSharedLoan hv hk hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       exact ih hal.2
-  | fieldFst hv hP hPi _ ih =>
+  | fieldTuple hv hlookup hP hPi _ ih =>
+      rename_i component target types index rest pi capa
       subst hv; subst hP; subst hPi
-      exact ih hal.1
-  | fieldSnd hv hP hPi _ ih =>
-      subst hv; subst hP; subst hPi
-      exact ih hal.2
+      exact ih (BC.Values.AllLive.of_getElem? hal hlookup)
 
 theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}

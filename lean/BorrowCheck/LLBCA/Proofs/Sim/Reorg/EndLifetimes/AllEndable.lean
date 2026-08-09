@@ -2,6 +2,47 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 
 namespace BorrowCheck.LLBCA
 
+private theorem Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value} (h : Values.AllEndable Γ Alpha hidden vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].AllEndable Γ Alpha hidden := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Values.AllEndable.of_get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].AllEndable Γ Alpha hidden) :
+    Values.AllEndable Γ Alpha hidden vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨by
+          convert h 0 (by simp) using 1
+          simp only [List.getElem_cons_zero],
+        ih (fun i hi => by
+          convert h (i + 1)
+            (by simpa using Nat.succ_lt_succ hi) using 1
+          simp only [List.getElem_cons_succ])⟩
+
+private theorem BC.Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {τs : List BC.Value} (h : BC.Values.AllEndable Γ Alpha τs)
+    (i : Nat) (hi : i < τs.length) :
+    τs[i].AllEndable Γ Alpha := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
 theorem Value.AllEndable.hidden
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.AllEndable Γ Alpha true := by
@@ -12,13 +53,11 @@ theorem Value.AllEndable.hidden
       cases v with
       | lit =>
           trivial
-      | pair v₀ v₁ =>
-          exact ⟨ih (sizeOf v₀) (by
-                simp at hsize ⊢
-                omega) rfl,
-            ih (sizeOf v₁) (by
-                simp at hsize ⊢
-                omega) rfl⟩
+      | tuple vs =>
+          exact Values.AllEndable.of_get (fun i hi =>
+            ih (sizeOf vs[i]) (by
+              have hlt := Value.getElem_size_lt vs i hi
+              omega) rfl)
       | mutLoan =>
           simp [Value.AllEndable]
       | mutBorrow =>
@@ -77,9 +116,10 @@ theorem Value.AllEndable.of_toBC
   | lit hv hτ =>
       subst_vars
       trivial
-  | pair hv hτ hto₀ hto₁ ih₀ ih₁ =>
+  | tuple hv hτ hlen htos ih =>
       subst_vars
-      exact ⟨ih₀ hend.1, ih₁ hend.2⟩
+      exact Values.AllEndable.of_get (fun i hi =>
+        ih i hi (BC.Values.AllEndable.get hend i (by grind)))
   | mutLoan hv hτ =>
       subst_vars
       exact fun _ => hend
@@ -176,12 +216,12 @@ theorem Value.AllEndable.read
   | shrLoan hv hP hinner ih =>
       subst_vars
       exact ih hend
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
       subst_vars
-      exact ih hend.1
-  | fieldSnd hv hP hinner ih =>
-      subst_vars
-      exact ih hend.2
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      apply ih
+      rw [← hget]
+      exact Values.AllEndable.get hend _ hi
 
 theorem AllEndable.read
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

@@ -29,8 +29,8 @@ scoped notation:50 "⊢ " Ω:arg "⟦" π " ← " v "⟧" " = " Ω' =>
 open scoped BorrowCheck.LLBCA.PathFormat
 
 variable {Ω : Env} {i : Nat} {π : Path}
-variable {v v' v₀ v₁ v₁' v₂ v₂' v_cur v'_cur v_inner out' v_new : Value}
-variable {P P' Q : PathElems} {l : LoanId} {α₀ : Lifetime}
+variable {v v' v₀ v_i v_i' v_cur v'_cur v_inner out' v_new : Value}
+variable {vs : List Value} {P P' Q : PathElems} {l : LoanId} {α₀ : Lifetime}
 variable {α : Option Lifetime} {τ_p : BC.Value}
 
 namespace Read
@@ -54,15 +54,11 @@ theorem shrLoanThm
     ⊢ (.shrLoan l α v_inner)⟦.loan :: Q⟧ = v' :=
   _root_.BorrowCheck.LLBCA.Read.shrLoan rfl rfl h
 
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q⟧ = v') :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q⟧ = v' :=
-  _root_.BorrowCheck.LLBCA.Read.fieldFst rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q⟧ = v') :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q⟧ = v' :=
-  _root_.BorrowCheck.LLBCA.Read.fieldSnd rfl rfl h
+theorem fieldTupleThm
+    (hLookup : vs[i]? = some v_i)
+    (h : ⊢ v_i⟦Q⟧ = v') :
+    ⊢ (.tuple vs)⟦.field i :: Q⟧ = v' :=
+  _root_.BorrowCheck.LLBCA.Read.fieldTuple rfl hLookup rfl h
 
 end Read
 
@@ -98,15 +94,12 @@ theorem shrLoanThm
     ⊢ (.shrLoan l α v_inner)⟦.loan :: Q ← v_new⟧ = .shrLoan l α out' :=
   _root_.BorrowCheck.LLBCA.Write.shrLoan rfl rfl rfl h
 
-theorem fieldFstThm
-    (h : ⊢ v₁⟦Q ← v_new⟧ = v₁') :
-    ⊢ (.pair v₁ v₂)⟦.fst :: Q ← v_new⟧ = .pair v₁' v₂ :=
-  _root_.BorrowCheck.LLBCA.Write.fieldFst rfl rfl rfl h
-
-theorem fieldSndThm
-    (h : ⊢ v₂⟦Q ← v_new⟧ = v₂') :
-    ⊢ (.pair v₁ v₂)⟦.snd :: Q ← v_new⟧ = .pair v₁ v₂' :=
-  _root_.BorrowCheck.LLBCA.Write.fieldSnd rfl rfl rfl h
+theorem fieldTupleThm
+    (hLookup : vs[i]? = some v_i)
+    (h : ⊢ v_i⟦Q ← v_new⟧ = v_i') :
+    ⊢ (.tuple vs)⟦.field i :: Q ← v_new⟧ =
+        .tuple (vs.set i v_i') :=
+  _root_.BorrowCheck.LLBCA.Write.fieldTuple rfl hLookup rfl rfl h
 
 end Write
 

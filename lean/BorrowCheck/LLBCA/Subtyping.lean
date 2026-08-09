@@ -25,12 +25,13 @@ inductive SharedSubtypeVT : LftCtx → Value → BC.Value → Prop where
       τ = lv.toType →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value},
-      v = .pair v₁ v₂ →
-      τ = .pair τ₁ τ₂ →
-      SharedSubtypeVT Γ v₁ τ₁ →
-      SharedSubtypeVT Γ v₂ τ₂ →
+  | tuple : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
+      {vs : List Value} {τs : List BC.Value},
+      v = .tuple vs →
+      τ = .tuple τs →
+      (hlen : vs.length = τs.length) →
+      (∀ i (hi : i < vs.length),
+        SharedSubtypeVT Γ vs[i] τs[i]) →
       SharedSubtypeVT Γ v τ
   /-- SharedSubtype-MutableBorrow -/
   | mutBorrow : ∀ {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -284,17 +285,15 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       {τ_f : BC.Value} {τ_seq : List BC.Value} (vl : List Value),
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       LftDead Γ (some α) →
-      vl.length = (τ_f :: τ_seq).length + 1 →
-      vl[0]? = some v_inner →
-      vl[(τ_f :: τ_seq).length]? = some v' →
-      (∀ i, i < (τ_f :: τ_seq).length →
+      (hlen : vl.length = (τ_f :: τ_seq).length + 1) →
+      vl[0] = v_inner →
+      vl[(τ_f :: τ_seq).length] = v' →
+      (∀ i (hi : i < (τ_f :: τ_seq).length),
         Subtype Γ Λ
-          (vl[i]?.getD default)
-          (vl[i + 1]?.getD default)) →
-      (∀ i, i < (τ_f :: τ_seq).length →
-        ToBC
-          (vl[i + 1]?.getD default)
-          ((τ_f :: τ_seq)[i]?.getD default)) →
+          vl[i]
+          vl[i + 1]) →
+      (∀ i (hi : i < (τ_f :: τ_seq).length),
+        ToBC vl[i + 1] (τ_f :: τ_seq)[i]) →
       Subtype Γ Λ v v'
   /-- Subtype-FakeMutableLoan-Dead-Left -/
   | fakeMutLoanDeadLeft : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
@@ -325,11 +324,17 @@ inductive Subtype : LftCtx → Finset LoanId → Value → Value → Prop where
       Subtype Γ Λ v_inner v'_inner →
       Subtype Γ Λ v v'
   /-- Subtype-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {Λ : Finset LoanId} {v v' v₁ v₂ v'₁ v'₂ : Value},
-      v = .pair v₁ v₂ →
-      v' = .pair v'₁ v'₂ →
-      Subtype Γ (Λ ∪ v₂.loanSet) v₁ v'₁ →
-      Subtype Γ ((Λ ∪ v₁.loanSet) ∪ v'₁.loanSet) v₂ v'₂ →
+  | tuple : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
+      {v v' : Value} {vs vs' : List Value},
+      v = .tuple vs →
+      v' = .tuple vs' →
+      (hlen : vs.length = vs'.length) →
+      (∀ i (hi : i < vs.length),
+        Subtype Γ
+          ((Λ ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+            (Value.tuple (vs'.take i)).loanSet)
+          vs[i]
+          vs'[i]) →
       Subtype Γ Λ v v'
   /-- Subtype-Bot -/
   | bot : ∀ {Γ : LftCtx} {Λ : Finset LoanId}
@@ -416,11 +421,11 @@ inductive Forgettable : LftCtx → Option Lifetime → Bool → Value → Prop w
       v = .lit lv →
       Forgettable Γ α inside v
   /-- Forgettable-Tuple -/
-  | pair : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
-      {v v₀ v₁ : Value},
-      v = .pair v₀ v₁ →
-      Forgettable Γ α inside v₀ →
-      Forgettable Γ α inside v₁ →
+  | tuple : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+      {v : Value} {vs : List Value},
+      v = .tuple vs →
+      (∀ i (hi : i < vs.length),
+        Forgettable Γ α inside vs[i]) →
       Forgettable Γ α inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
   | mutBorrow : ∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
@@ -531,7 +536,7 @@ attribute [docRule "FakeMutableLoan"] Subtype.fakeMutLoan
 attribute [docRule "FakeMutableLoan-Dead-Left"] Subtype.fakeMutLoanDeadLeft
 attribute [docRule "SharedLoan"] Subtype.shrLoan
 attribute [docRule "Box"] Subtype.box
-attribute [docRule "Tuple"] Subtype.pair
+attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Bot"] Subtype.bot
 attribute [docRule "Bot-Bot-Empty"] Subtype.botBotEmpty
 attribute [docRule "Bot-Bot-Value"] Subtype.botBotValue
@@ -542,7 +547,7 @@ attribute [docRule "VirtualMutableLoan-Right"] Subtype.virtualMutLoanRight
 attribute [docRule "FakeMutableLoan-Right"] Subtype.fakeMutLoanRight
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Literal"] Forgettable.lit
-attribute [docRule "Tuple"] Forgettable.pair
+attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
@@ -568,7 +573,7 @@ attribute [docRule "VirtualMutableLoan-Skip"] SharedSubtypeVT.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] SharedSubtypeVT.fakeMutLoanSkip
 attribute [docRule "SharedLoan"] SharedSubtypeVT.shrLoan
 attribute [docRule "Box"] SharedSubtypeVT.box
-attribute [docRule "Tuple"] SharedSubtypeVT.pair
+attribute [docRule "Tuple"] SharedSubtypeVT.tuple
 attribute [docRule "Bot-Bot"] SharedSubtypeVT.botBot
 attribute [docRule "Bot-Enter"] SharedSubtypeVT.botEnter
 attribute [docRule "Bot"] SharedSubtypeVT.bot

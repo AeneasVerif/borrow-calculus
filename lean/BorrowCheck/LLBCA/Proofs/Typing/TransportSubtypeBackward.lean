@@ -63,9 +63,10 @@ noncomputable def bcListWork : List BC.Value → Nat
   | cons τ' τs ih =>
       simp only [List.cons_append, bcListWork, ih, Nat.add_assoc]
 
+mutual
 noncomputable def Value.transportWork : Value → Nat
   | .lit lv => 1 + sizeOf lv
-  | .pair v₁ v₂ => 1 + v₁.transportWork + v₂.transportWork
+  | .tuple vs => 2 + Values.transportWork vs + vs.length
   | .mutLoan _ α₀ α τ_f τs =>
       1 + sizeOf α₀ + sizeOf α +
         bcValueWork τ_f + bcListWork τs + τs.length
@@ -89,11 +90,16 @@ noncomputable def Value.transportWork : Value → Nat
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
 
+noncomputable def Values.transportWork : List Value → Nat
+  | [] => 0
+  | v :: vs => v.transportWork + Values.transportWork vs
+end
+
+mutual
 def Value.NoHardPending
     (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .pair v₀ v₁ =>
-      v₀.NoHardPending Alpha ∧ v₁.NoHardPending Alpha
+  | .tuple vs => Values.NoHardPending Alpha vs
   | .mutLoan _ α₀ α _ _ =>
       α₀ ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ _ _ v =>
@@ -110,6 +116,125 @@ def Value.NoHardPending
   | .box v => v.NoHardPending Alpha
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPending Alpha
+
+def Values.NoHardPending
+    (Alpha : Finset Lifetime) : List Value → Prop
+  | [] => True
+  | v :: vs =>
+      v.NoHardPending Alpha ∧ Values.NoHardPending Alpha vs
+end
+
+@[simp] theorem Values.transportWork_append_one
+    (vs : List Value) (v : Value) :
+    Values.transportWork (vs ++ [v]) =
+      Values.transportWork vs + v.transportWork := by
+  induction vs with
+  | nil => simp [Values.transportWork]
+  | cons head tail ih =>
+      simp only [List.cons_append, Values.transportWork, ih, Nat.add_assoc]
+
+theorem Values.transportWork_get_le (vs : List Value) (i : Nat)
+    (hi : i < vs.length) :
+    vs[i].transportWork ≤ Values.transportWork vs := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem_cons_zero, Values.transportWork]
+          omega
+      | succ i =>
+          simp only [List.getElem_cons_succ, Values.transportWork]
+          have hi' : i < vs.length := by simpa using hi
+          exact Nat.le_trans (ih i hi') (Nat.le_add_left _ _)
+
+theorem bcListWork_le_tuple (τs : List BC.Value) :
+    bcListWork τs ≤ bcValueWork (.tuple τs) := by
+  induction τs with
+  | nil =>
+      simp [bcListWork, bcValueWork]
+  | cons τ τs ih =>
+      simp only [bcListWork, bcValueWork,
+        BC.Value.tuple.sizeOf_spec, List.cons.sizeOf_spec] at ih ⊢
+      omega
+
+theorem Values.NoHardPending.get {Alpha : Finset Lifetime}
+    {vs : List Value} (h : Values.NoHardPending Alpha vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].NoHardPending Alpha := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+theorem Values.WellFormed.append_one {Γ : LftCtx}
+    {vs : List Value} {v : Value}
+    (hvs : Values.WellFormed Γ vs) (hv : v.WellFormed Γ) :
+    Values.WellFormed Γ (vs ++ [v]) := by
+  induction vs with
+  | nil => exact ⟨hv, trivial⟩
+  | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
+
+theorem Values.MutLoansLive.append_one {Γ : LftCtx}
+    {vs : List Value} {v : Value}
+    (hvs : Values.MutLoansLive Γ vs) (hv : v.MutLoansLive Γ) :
+    Values.MutLoansLive Γ (vs ++ [v]) := by
+  induction vs with
+  | nil => exact ⟨hv, trivial⟩
+  | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
+
+theorem Values.AllValidLifetimes.append_one {Γ : LftCtx}
+    {vs : List Value} {v : Value}
+    (hvs : Values.AllValidLifetimes Γ vs)
+    (hv : v.AllValidLifetimes Γ) :
+    Values.AllValidLifetimes Γ (vs ++ [v]) := by
+  induction vs with
+  | nil => exact ⟨hv, trivial⟩
+  | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
+
+theorem Values.NoHardPending.append_one {Alpha : Finset Lifetime}
+    {vs : List Value} {v : Value}
+    (hvs : Values.NoHardPending Alpha vs)
+    (hv : v.NoHardPending Alpha) :
+    Values.NoHardPending Alpha (vs ++ [v]) := by
+  induction vs with
+  | nil => exact ⟨hv, trivial⟩
+  | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
+
+theorem BC.Values.AllLive.get {Γ : LftCtx} {τs : List BC.Value}
+    (h : BC.Values.AllLive Γ τs) (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllLive Γ τs[i] := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem tupleLoanSet_mono {vs ws : List Value}
+    (hmem : ∀ v, v ∈ vs → v ∈ ws) :
+    (Value.tuple vs).loanSet ⊆ (Value.tuple ws).loanSet := by
+  intro ℓ hℓ
+  simp only [Value.loanSet_tuple, List.mem_toFinset] at hℓ ⊢
+  induction vs with
+  | nil => simp [Values.loans] at hℓ
+  | cons v vs ih =>
+      simp only [Values.loans, List.mem_append] at hℓ
+      cases hℓ with
+      | inl hv =>
+          exact Values.loans_of_mem (hmem v (by simp)) hv
+      | inr hvs =>
+          exact ih (fun w hw => hmem w (by simp [hw])) hvs
+
+private theorem loanSet_get_subset_tuple (vs : List Value)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].loanSet ⊆ (Value.tuple vs).loanSet := by
+  intro ℓ hℓ
+  simp only [Value.loanSet, List.mem_toFinset] at hℓ ⊢
+  exact Values.loans_of_getElem?_eq_some
+    (List.getElem?_eq_getElem hi) hℓ
 
 /-- LLBCα subtyping is antitone in the set of loan identifiers reserved by
     the surrounding value. -/
@@ -489,7 +614,7 @@ private theorem transportSubtypeBackwardCore
                             htarget.2.2, hal.2.2.2⟩,
                         fun _ hnone _ => hnone⟩⟩
               | lit hv htype => simp [BC.Literal.Val.toType] at htype
-              | pair hv htype _ _ => simp at htype
+              | tuple hv htype _ _ => simp at htype
               | mutLoan hv htype => simp at htype
               | virtualMutLoan hv htype => simp at htype
               | fakeMutLoan hv _ htype => simp at htype
@@ -873,56 +998,170 @@ private theorem transportSubtypeBackwardCore
                     fun Alpha hnone hdead =>
                       hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
-          | pair hsource htarget hleft hright =>
+          | tuple hsource htarget hlen hcomponents =>
               subst hsource
               subst htarget
               cases hto with
-              | pair hv htype htoLeft htoRight =>
+              | tuple hv htype hlenTo htos =>
                   injection htype
                   subst_vars
-                  rename_i v₁ v₂ τ₁ τ₂
-                  have hΛLeft : v₁.loanSet ⊆ Λ ∪ v₂.loanSet := by
-                    intro k hk
-                    exact Finset.mem_union_left _ (hΛ (by
-                      rw [Value.loanSet_pair]
-                      exact Finset.mem_union_left _ hk))
-                  obtain ⟨v'₁, hsubLeft, hto'Left, hwfLeft, hmlLeft,
-                      hworkLeft, hvalidLeft, hcleanLeft⟩ :=
-                    ih.1 (Λ := Λ ∪ v₂.loanSet) hΓ hΛLeft htoLeft
-                      hwf.1 hml.1 hleft (by
-                      simp only [Value.transportWork, bcValueWork,
-                        BC.Value.pair.sizeOf_spec] at hsize ⊢
-                      omega)
-                  have hΛRight :
-                      v₂.loanSet ⊆
-                        (Λ ∪ v₁.loanSet) ∪ v'₁.loanSet := by
-                    intro k hk
-                    exact Finset.mem_union_left _ (Finset.mem_union_left _
-                      (hΛ (by
-                        rw [Value.loanSet_pair]
-                        exact Finset.mem_union_right _ hk)))
-                  obtain ⟨v'₂, hsubRight, hto'Right, hwfRight, hmlRight,
-                      hworkRight, hvalidRight, hcleanRight⟩ :=
-                    ih.1 (Λ := (Λ ∪ v₁.loanSet) ∪ v'₁.loanSet)
-                      hΓ hΛRight htoRight
-                      hwf.2 hml.2 hright (by
-                      simp only [Value.transportWork, bcValueWork,
-                        BC.Value.pair.sizeOf_spec] at hsize ⊢
-                      omega)
-                  exact ⟨.pair v'₁ v'₂,
-                    .pair rfl rfl hsubLeft hsubRight,
-                    .pair rfl rfl hto'Left hto'Right,
-                    ⟨hwfLeft, hwfRight⟩, ⟨hmlLeft, hmlRight⟩,
+                  rename_i τs' vs τs
+                  classical
+                  change Values.WellFormed Γ vs at hwf
+                  change Values.MutLoansLive Γ vs at hml
+                  have build : ∀ i, (hi : i ≤ vs.length) →
+                      ∃ outs : List Value,
+                        outs.length = i ∧
+                        (∀ j (hj : j < i)
+                            (hjOut : j < outs.length),
+                          Subtype Γ
+                            (Λ ∪ (Value.tuple (outs.take j)).loanSet)
+                            (vs.get ⟨j, by omega⟩)
+                            (outs.get ⟨j, hjOut⟩)) ∧
+                        (∀ j (hj : j < i)
+                            (hjOut : j < outs.length),
+                          ToBC (outs.get ⟨j, hjOut⟩)
+                            (τs'.get ⟨j, by omega⟩)) ∧
+                        Values.WellFormed Γ outs ∧
+                        Values.MutLoansLive Γ outs ∧
+                        Values.transportWork outs ≤
+                          Values.transportWork (vs.take i) +
+                            bcListWork (τs'.take i) ∧
+                        (∀ {Δ : LftCtx},
+                          Values.AllValidLifetimes Δ vs →
+                          BC.Values.AllLive Δ τs' →
+                          Values.AllValidLifetimes Δ outs) ∧
+                        (∀ (Alpha : Finset Lifetime),
+                          Values.NoHardPending Alpha vs →
+                          (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                          Values.NoHardPending Alpha outs) := by
+                    intro i hi
+                    induction i with
+                    | zero =>
+                        exact ⟨[], rfl, (fun _ hj _ => by omega),
+                          (fun _ hj _ => by omega), trivial, trivial,
+                          by simp [Values.transportWork, bcListWork],
+                          (fun _ _ => trivial),
+                          (fun _ _ _ => trivial)⟩
+                    | succ i ihi =>
+                        have hiElem : i < vs.length := by omega
+                        have hiTarget : i < τs'.length := by omega
+                        obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                            hwfOut, hmlOut, hworkOut, hvalidOut,
+                            hcleanOut⟩ := ihi (by omega)
+                        have hΛi :
+                            vs[i].loanSet ⊆
+                              Λ ∪ (Value.tuple outs).loanSet := by
+                          intro ℓ hℓ
+                          exact Finset.mem_union_left _
+                            (hΛ (loanSet_get_subset_tuple vs i hiElem hℓ))
+                        obtain ⟨out, hsubOut, htoOut, hwfOne, hmlOne,
+                            hworkOne, hvalidOne, hcleanOne⟩ :=
+                          ih.1 hΓ hΛi (htos i hiElem)
+                            (Values.WellFormed.get hwf i hiElem)
+                            (Values.MutLoansLive.get hml i hiElem)
+                            (hcomponents i (by omega)) (by
+                              have hvWork :=
+                                Values.transportWork_get_le vs i hiElem
+                              have hτSize :=
+                                BC.Value.getElem_size_lt τs' i hiTarget
+                              simp only [Value.transportWork,
+                                bcValueWork] at hsize ⊢
+                              omega)
+                        refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
+                          Values.WellFormed.append_one hwfOut hwfOne,
+                          Values.MutLoansLive.append_one hmlOut hmlOne,
+                          ?_, ?_, ?_⟩
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert hsubsOut j hji (by omega) using 1
+                            · rw [List.take_append_of_le_length (by omega)]
+                            · simp only [List.get_eq_getElem]
+                              exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            have htakeOut : outs.take i = outs :=
+                              (List.take_eq_self_iff outs).mpr (by omega)
+                            simpa [hlenOut,
+                              htakeOut,
+                              List.take_append_of_le_length
+                                (show i ≤ outs.length by omega)] using
+                              hsubOut
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert htosOut j hji (by omega) using 1
+                            simp only [List.get_eq_getElem]
+                            exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            simpa [hlenOut] using htoOut
+                        · have htakeVs :
+                              vs.take (i + 1) = vs.take i ++ [vs[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiElem]
+                            rfl
+                          have htakeTargets :
+                              τs'.take (i + 1) =
+                                τs'.take i ++ [τs'[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiTarget]
+                            rfl
+                          rw [Values.transportWork_append_one,
+                            htakeVs, htakeTargets,
+                            Values.transportWork_append_one,
+                            bcListWork_append_one]
+                          omega
+                        · intro Δ hal htarget
+                          exact Values.AllValidLifetimes.append_one
+                            (hvalidOut hal htarget)
+                            (hvalidOne
+                              (Values.AllValidLifetimes.get
+                                hal i hiElem)
+                              (BC.Values.AllLive.get
+                                htarget i hiTarget))
+                        · intro Alpha hnone hdead
+                          exact Values.NoHardPending.append_one
+                            (hcleanOut Alpha hnone hdead)
+                            (hcleanOne Alpha
+                              (Values.NoHardPending.get
+                                hnone i hiElem)
+                              hdead)
+                  obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                      hwfOut, hmlOut, hworkOut, hvalidOut,
+                      hcleanOut⟩ := build vs.length (by omega)
+                  have htakeVs : vs.take vs.length = vs :=
+                    (List.take_eq_self_iff vs).mpr (by omega)
+                  have htakeTargets : τs'.take vs.length = τs' :=
+                    (List.take_eq_self_iff τs').mpr (by omega)
+                  rw [htakeVs, htakeTargets] at hworkOut
+                  have hbcWork := bcListWork_le_tuple τs'
+                  exact ⟨.tuple outs,
+                    .tuple rfl rfl hlenOut.symm (fun i hi => by
+                      apply Subtype.antiLoanSet
+                        (hsub := hsubsOut i hi (by omega))
+                      intro ℓ hℓ
+                      simp only [Finset.mem_union] at hℓ ⊢
+                      rcases hℓ with (hbase | hprefix)
+                      · rcases hbase with hbase | hother
+                        · exact Or.inl hbase
+                        · exact Or.inl (hΛ (tupleLoanSet_mono
+                            (fun w hw => by
+                              simp only [List.mem_append] at hw
+                              rcases hw with hw | hw
+                              · exact List.mem_of_mem_take hw
+                              · exact List.mem_of_mem_drop hw)
+                            hother))
+                      · exact Or.inr hprefix),
+                    .tuple rfl rfl (by omega)
+                      (fun i hi => htosOut i (by omega) hi),
+                    hwfOut, hmlOut,
                     ⟨by
-                      simp only [Value.transportWork, bcValueWork,
-                        BC.Value.pair.sizeOf_spec] at hworkLeft hworkRight ⊢
+                      simp only [Value.transportWork]
                       omega,
                     fun hal htarget =>
-                      ⟨hvalidLeft hal.1 htarget.1,
-                        hvalidRight hal.2 htarget.2⟩,
+                      hvalidOut hal htarget,
                     fun Alpha hnone hdead =>
-                      ⟨hcleanLeft Alpha hnone.1 hdead,
-                        hcleanRight Alpha hnone.2 hdead⟩⟩⟩
+                      hcleanOut Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
           | mutLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource

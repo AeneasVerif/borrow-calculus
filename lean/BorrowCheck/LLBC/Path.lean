@@ -24,17 +24,13 @@ inductive Access : Value → PathElems → Capa → Value → PathElems → Prop
       P' = .deref :: Q' →
       Access v_a Q k v' Q' →
       Access v P k v' P'
-  | fieldFst : ∀ {v v' v₁ v₂ : Value} {P P' Q Q' : PathElems} {k : Capa},
-      v = .pair v₁ v₂ →
-      P = .fst :: Q →
-      P' = .fst :: Q' →
-      Access v₁ Q k v' Q' →
-      Access v P k v' P'
-  | fieldSnd : ∀ {v v' v₁ v₂ : Value} {P P' Q Q' : PathElems} {k : Capa},
-      v = .pair v₁ v₂ →
-      P = .snd :: Q →
-      P' = .snd :: Q' →
-      Access v₂ Q k v' Q' →
+  | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value} {i : Nat}
+      {P P' Q Q' : PathElems} {k : Capa},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      P = .field i :: Q →
+      P' = .field i :: Q' →
+      Access v_i Q k v' Q' →
       Access v P k v' P'
 
 inductive EnvAccess (env : Env) (path : Path) (k : Capa) (v : Value) (path' : Path) : Prop where
@@ -60,15 +56,12 @@ inductive Read : Value → PathElems → Value → Prop where
       P = .deref :: Q →
       Read v_a Q v' →
       Read v P v'
-  | fieldFst : ∀ {v v' v₁ v₂ : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ →
-      P = .fst :: Q →
-      Read v₁ Q v' →
-      Read v P v'
-  | fieldSnd : ∀ {v v' v₁ v₂ : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ →
-      P = .snd :: Q →
-      Read v₂ Q v' →
+  | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value} {i : Nat}
+      {P Q : PathElems},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      P = .field i :: Q →
+      Read v_i Q v' →
       Read v P v'
 
 inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
@@ -95,17 +88,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .mutBorrow l v'_a →
       Write v_a Q v_new v'_a →
       Write v P v_new out
-  | fieldFst : ∀ {v v_new out v₁ v₁' v₂ : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ →
-      P = .fst :: Q →
-      out = .pair v₁' v₂ →
-      Write v₁ Q v_new v₁' →
-      Write v P v_new out
-  | fieldSnd : ∀ {v v_new out v₁ v₂ v₂' : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ →
-      P = .snd :: Q →
-      out = .pair v₁ v₂' →
-      Write v₂ Q v_new v₂' →
+  | fieldTuple : ∀ {v v_new out v_i v_i' : Value}
+      {vs : List Value} {i : Nat} {P Q : PathElems},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      P = .field i :: Q →
+      out = .tuple (vs.set i v_i') →
+      Write v_i Q v_new v_i' →
       Write v P v_new out
 
 inductive EnvWrite (env : Env) (path : Path) (v_new : Value) (env' : Env) : Prop where

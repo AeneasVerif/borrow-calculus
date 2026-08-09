@@ -50,10 +50,9 @@ ended.
       $#jend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
-      name: [End-Pair],
-      $#jend($Alpha$, $tau_0$, $tau'_0$)
-        quad #jend($Alpha$, $tau_1$, $tau'_1$)$,
-      $#jend($Alpha$, $(tau_0, tau_1)$, $(tau'_0, tau'_1)$)$,
+      name: [End-Tuple],
+      $forall i. quad #jend($Alpha$, $tau_i$, $tau'_i$)$,
+      $#jend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
     $ #nrule(
       name: [End-Cons],

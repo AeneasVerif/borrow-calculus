@@ -3,38 +3,100 @@ import BorrowCheck.LLBCA.Proofs.Env
 
 namespace BorrowCheck.LLBCA
 
+/-- Every tuple component is structurally smaller than the tuple. -/
+theorem Value.getElem_size_lt (vs : List Value) (i : Nat)
+    (hi : i < vs.length) :
+    sizeOf vs[i] < sizeOf (Value.tuple vs) := by
+  have get_size : ∀ (vs : List Value) (i : Nat)
+      (hi : i < vs.length), sizeOf vs[i] < 1 + sizeOf vs := by
+    intro vs i hi
+    induction vs generalizing i with
+    | nil => simp at hi
+    | cons v vs ih =>
+        cases i with
+        | zero =>
+            simp
+            omega
+        | succ i =>
+            simp only [List.getElem_cons_succ]
+            have hi' : i < vs.length := by simpa using hi
+            have hlt := ih i hi'
+            simp only [List.cons.sizeOf_spec]
+            omega
+  simpa only [Value.tuple.sizeOf_spec] using get_size vs i hi
+
 theorem ToBC.total (v : Value) : ToBC v v.toBC := by
-  cases v with
-  | lit lv => exact ToBC.lit rfl rfl
-  | pair v₁ v₂ => exact ToBC.pair rfl rfl (ToBC.total v₁) (ToBC.total v₂)
-  | mutLoan ℓ α_s α τ_s τ_f => exact ToBC.mutLoan rfl rfl
-  | mutBorrow ℓ α₀ α τ_p v_c => exact ToBC.mutBorrow rfl (ToBC.total v_c) rfl
-  | deadMutBorrow α τ_p τ_c v_inner =>
-      exact ToBC.deadMutBorrow rfl rfl
-  | virtualMutLoan α_s α v τ_s τ_f => exact ToBC.virtualMutLoan rfl rfl
-  | fakeMutLoan α v => exact ToBC.fakeMutLoan rfl (ToBC.total v) rfl
-  | shrLoan ℓ α v => exact ToBC.shrLoan rfl (ToBC.total v) rfl
-  | shrBorrow ℓ P α₀ τ₀ α τ => exact ToBC.shrBorrow rfl rfl
-  | deadShrBorrow α τ v_inner => exact ToBC.deadShrBorrow rfl rfl
-  | box v => exact ToBC.box rfl (ToBC.total v) rfl
-  | bot v τ => exact ToBC.bot rfl rfl
-termination_by sizeOf v
+  have key : ∀ n, ∀ v : Value, sizeOf v < n → ToBC v v.toBC := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hsize
+        omega
+    | succ n ih =>
+        intro v hsize
+        cases v with
+        | lit lv =>
+            exact ToBC.lit rfl (by simp only [Value.toBC])
+        | tuple vs =>
+            exact ToBC.tuple (τs := vs.map Value.toBC)
+              rfl (by simp only [Value.toBC]) (by simp)
+              (fun i hi => by
+                simpa only [List.getElem_map] using
+                  ih vs[i] (by
+                    have hcomponent := Value.getElem_size_lt vs i hi
+                    omega))
+        | mutLoan ℓ α_s α τ_s τ_f =>
+            exact ToBC.mutLoan rfl (by simp only [Value.toBC])
+        | mutBorrow ℓ α₀ α τ_p v_c =>
+            exact ToBC.mutBorrow rfl
+              (ih v_c (by simp_all; omega))
+              (by simp only [Value.toBC])
+        | deadMutBorrow α τ_p τ_c v_inner =>
+            exact ToBC.deadMutBorrow rfl (by simp only [Value.toBC])
+        | virtualMutLoan α_s α v τ_s τ_f =>
+            exact ToBC.virtualMutLoan rfl (by simp only [Value.toBC])
+        | fakeMutLoan α v =>
+            exact ToBC.fakeMutLoan rfl
+              (ih v (by simp_all; omega))
+              (by simp only [Value.toBC])
+        | shrLoan ℓ α v =>
+            exact ToBC.shrLoan rfl
+              (ih v (by simp_all; omega))
+              (by simp only [Value.toBC])
+        | shrBorrow ℓ P α₀ τ₀ α τ =>
+            exact ToBC.shrBorrow rfl (by simp only [Value.toBC])
+        | deadShrBorrow α τ v_inner =>
+            exact ToBC.deadShrBorrow rfl (by simp only [Value.toBC])
+        | box v =>
+            exact ToBC.box rfl
+              (ih v (by simp_all; omega))
+              (by simp only [Value.toBC])
+        | bot v τ =>
+            exact ToBC.bot rfl (by simp only [Value.toBC])
+  exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
 
 /-- The relational conversion agrees with `Value.toBC`. -/
 theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ := by
   induction h with
-  | lit hv hτ => subst hv; exact hτ.symm
-  | pair hv hτ _ _ ih₁ ih₂ => subst hv; subst hτ; simp only [Value.toBC, ih₁, ih₂]
-  | mutLoan hv hτ => subst hv; exact hτ.symm
+  | lit hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | tuple hv hτ hlen _ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.toBC, BC.Value.tuple.injEq]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro i hi hi'
+        simpa only [List.getElem_map] using ih i (by simpa using hi)
+  | mutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
-  | deadMutBorrow hv hτ => subst hv; exact hτ.symm
-  | virtualMutLoan hv hτ => subst hv; exact hτ.symm
+  | deadMutBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | virtualMutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | fakeMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
-  | shrBorrow hv hτ => subst hv; exact hτ.symm
-  | deadShrBorrow hv hτ => subst hv; exact hτ.symm
+  | shrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | deadShrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | box hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
-  | bot hv hτ => subst hv; exact hτ.symm
+  | bot hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
 
 theorem toBC_iff {v : Value} {τ : BC.Value} : ToBC v τ ↔ v.toBC = τ :=
   ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total v⟩
@@ -69,10 +131,38 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
           simp [Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
             BC.Literal.Val.toType, BC.Literal.Val.ty]
           omega
-  | pair hv hτ _ _ ih₁ ih₂ =>
+  | tuple hv hτ hlen _ ih =>
       subst hv
       subst hτ
-      simp only [Value.pair.sizeOf_spec, BC.Value.pair.sizeOf_spec]
+      rename_i source target hconv
+      have listBound : ∀ (vs : List Value) (τs : List BC.Value),
+          (hlen : vs.length = τs.length) →
+          (∀ i (hi : i < vs.length),
+            sizeOf τs[i] ≤ 2 * sizeOf vs[i]) →
+          sizeOf τs ≤ 2 * sizeOf vs := by
+        intro vs
+        induction vs with
+        | nil =>
+            intro τs hlen hpoint
+            cases τs with
+            | nil => simp
+            | cons τ τs => simp at hlen
+        | cons v vs ihTail =>
+            intro τs hlen hpoint
+            cases τs with
+            | nil => simp at hlen
+            | cons τ τs =>
+                simp only [List.length_cons, Nat.succ.injEq] at hlen
+                simp only [List.cons.sizeOf_spec]
+                have hhead := hpoint 0 (by simp)
+                change sizeOf τ ≤ 2 * sizeOf v at hhead
+                have htail := ihTail τs hlen (fun i hi => by
+                  have hp := hpoint (Nat.succ i) (by simp; omega)
+                  change sizeOf τs[i] ≤ 2 * sizeOf vs[i] at hp
+                  exact hp)
+                omega
+      have hlists := listBound source target hlen ih
+      simp only [Value.tuple.sizeOf_spec, BC.Value.tuple.sizeOf_spec]
       omega
   | mutLoan hv hτ =>
       subst hv

@@ -5,6 +5,26 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+private theorem listChain_getD {α : Type} [Inhabited α]
+    {R : α → α → Prop} {xs : List α} {n : Nat}
+    {source target : α}
+    (hlen : xs.length = n + 1)
+    (hfirst : xs[0] = source)
+    (hlast : xs[n] = target)
+    (hsteps : ∀ i (hi : i < n), R xs[i] xs[i + 1]) :
+    xs[0]? = some source ∧ xs[n]? = some target ∧
+      ∀ i, i < n →
+        R (xs[i]?.getD default) (xs[i + 1]?.getD default) := by
+  have hzero : 0 < xs.length := by omega
+  have hn : n < xs.length := by omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [List.getElem?_eq_getElem hzero, hfirst]
+  · rw [List.getElem?_eq_getElem hn, hlast]
+  · intro i hi
+    rw [List.getElem?_eq_getElem (by omega),
+      List.getElem?_eq_getElem (by omega)]
+    exact hsteps i hi
+
 inductive SubtypeSteps (Γ : LftCtx) : Value → Value → Prop where
   | refl {v : Value} : SubtypeSteps Γ v v
   | step {Λ : Finset LoanId} {v v' : Value} :
@@ -138,8 +158,7 @@ theorem Subtype.mutLoanTargets
               hbranches, hγδ, hsub'⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -167,8 +186,7 @@ theorem Subtype.mutLoanTargets
                 exact ⟨.bot :: Q, γ, τs,
                   Read.deadMutBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -187,8 +205,7 @@ theorem Subtype.mutLoanTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -216,8 +233,7 @@ theorem Subtype.mutLoanTargets
                 exact ⟨.bot :: Q, γ, τs,
                   Read.deadShrBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq
@@ -239,8 +255,7 @@ theorem Subtype.mutLoanTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
@@ -269,8 +284,7 @@ theorem Subtype.mutLoanTargets
               Read.virtualMutLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -298,8 +312,7 @@ theorem Subtype.mutLoanTargets
               Read.fakeMutLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
@@ -319,16 +332,17 @@ theorem Subtype.mutLoanTargets
             simp only [Value.childAt,
               Option.some.injEq] at hchild
             subst child
+            obtain ⟨hfirst', hlast', ih'⟩ :=
+              listChain_getD hlen hfirst hlast ih
             have hchain : inner.MutLoanTargets Γ target :=
-              Value.MutLoanTargets.chain hfirst hlast ih
+              Value.MutLoanTargets.chain hfirst' hlast' ih'
             obtain ⟨Q', δ, σs', hread',
                 hbranches, hγδ, hsub'⟩ :=
               hchain.read hread
             exact ⟨Q', δ, σs', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanDeadLeft =>
     intro Λ source target inner α hsource hdead hinner ih
     subst source
@@ -353,8 +367,7 @@ theorem Subtype.mutLoanTargets
             exact ⟨Q', δ, τs', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoan =>
     intro Λ source target inner inner' ℓ α β
       hsource htarget hle hinner ih
@@ -382,8 +395,7 @@ theorem Subtype.mutLoanTargets
               Read.shrLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner ℓ α
       hsource hdead hinner ih
@@ -409,8 +421,7 @@ theorem Subtype.mutLoanTargets
             exact ⟨Q', δ, τs', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case box =>
     intro Λ source target inner inner'
       hsource htarget hinner ih
@@ -438,11 +449,10 @@ theorem Subtype.mutLoanTargets
               hbranches, hαβ, hsub'⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
-  case pair =>
-    intro Λ source target v₁ v₂ v'₁ v'₂
-      hsource htarget hleft hright ihleft ihrigh
+        | field _ => simp [Value.childAt] at hchild
+  case tuple =>
+    intro Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
     subst source
     subst target
     constructor
@@ -458,25 +468,18 @@ theorem Subtype.mutLoanTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst =>
-            simp only [Value.childAt,
-              Option.some.injEq] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
             subst child
+            have hi' : i < vs'.length := by omega
             obtain ⟨Q', β, τs', hread',
                 hbranches, hαβ, hsub'⟩ :=
-              ihleft.read hread
-            exact ⟨.fst :: Q', β, τs',
-              Read.fieldFst rfl rfl hread',
-              by simp [hbranches], hαβ, hsub'⟩
-        | snd =>
-            simp only [Value.childAt,
-              Option.some.injEq] at hchild
-            subst child
-            obtain ⟨Q', β, τs', hread',
-                hbranches, hαβ, hsub'⟩ :=
-              ihrigh.read hread
-            exact ⟨.snd :: Q', β, τs',
-              Read.fieldSnd rfl rfl hread',
+              (ih i hi).read hread
+            exact ⟨.field i :: Q', β, τs',
+              Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case bot =>
     intro Λ source target inner inner' τ
@@ -507,8 +510,7 @@ theorem Subtype.mutLoanTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -536,8 +538,7 @@ theorem Subtype.mutLoanTargets
             exact ⟨.bot :: Q', β, τs',
               Read.bot rfl rfl hread',
               hbranches, hαβ, hsub'⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -596,7 +597,7 @@ theorem Subtype.mutLoanTargets
       Read.shrLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -729,8 +730,7 @@ theorem Subtype.mutLoanOrigins
               hbranches, hδγ, hsub₀⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -758,8 +758,7 @@ theorem Subtype.mutLoanOrigins
                 exact ⟨.bot :: Q, γ, τs,
                   Read.deadMutBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -778,8 +777,7 @@ theorem Subtype.mutLoanOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -807,8 +805,7 @@ theorem Subtype.mutLoanOrigins
                 exact ⟨.bot :: Q, γ, τs,
                   Read.deadShrBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq
@@ -830,8 +827,7 @@ theorem Subtype.mutLoanOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
@@ -859,8 +855,7 @@ theorem Subtype.mutLoanOrigins
               Read.virtualMutLoan rfl rfl hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -887,16 +882,17 @@ theorem Subtype.mutLoanOrigins
               Read.fakeMutLoan rfl rfl hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
     intro Q ℓ γ₀ γ σ_f σs hread
+    obtain ⟨hfirst', hlast', ih'⟩ :=
+      listChain_getD hlen hfirst hlast ih
     have hchain : inner.MutLoanOrigins Γ target :=
-      Value.MutLoanOrigins.chain hfirst hlast ih
+      Value.MutLoanOrigins.chain hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σs₀, hread₀, hbranches, hδγ, hsub₀⟩ :=
       hchain.read hread
     exact ⟨.loan :: Q₀, δ, σs₀,
@@ -938,8 +934,7 @@ theorem Subtype.mutLoanOrigins
               Read.shrLoan rfl rfl hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner ℓ α
       hsource hdead hinner ih
@@ -977,11 +972,10 @@ theorem Subtype.mutLoanOrigins
               hbranches, hαβ, hsub₀⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
-  case pair =>
-    intro Λ source target v₁ v₂ v'₁ v'₂
-      hsource htarget hleft hright ihleft ihrigh
+        | field _ => simp [Value.childAt] at hchild
+  case tuple =>
+    intro Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
     subst source
     subst target
     constructor
@@ -997,23 +991,17 @@ theorem Subtype.mutLoanOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst =>
-            simp only [Value.childAt,
-              Option.some.injEq] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
             subst child
+            have hiSource : i < vs.length := by omega
             obtain ⟨Q₀, β, τs₀, hread₀, hbranches, hαβ, hsub₀⟩ :=
-              ihleft.read hread
-            exact ⟨.fst :: Q₀, β, τs₀,
-              Read.fieldFst rfl rfl hread₀,
-              by simp [hbranches], hαβ, hsub₀⟩
-        | snd =>
-            simp only [Value.childAt,
-              Option.some.injEq] at hchild
-            subst child
-            obtain ⟨Q₀, β, τs₀, hread₀, hbranches, hαβ, hsub₀⟩ :=
-              ihrigh.read hread
-            exact ⟨.snd :: Q₀, β, τs₀,
-              Read.fieldSnd rfl rfl hread₀,
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β, τs₀,
+              Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case bot =>
     intro Λ source target inner inner' τ
@@ -1040,8 +1028,7 @@ theorem Subtype.mutLoanOrigins
               ih.read hread
             exact ⟨Q₀, δ, τs₀, hread₀,
               hbranches, hδγ, hsub₀⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
     intro Λ source target τ τ'
       hsource htarget hcompat
@@ -1060,8 +1047,7 @@ theorem Subtype.mutLoanOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -1087,8 +1073,7 @@ theorem Subtype.mutLoanOrigins
               ih.read hread
             exact ⟨.bot :: Q₀, β, τs₀,
               Read.bot rfl rfl hread₀, hbranches, hαβ, hsub₀⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -1110,8 +1095,7 @@ theorem Subtype.mutLoanOrigins
               Option.some.injEq] at hchild
             subst child
             exact ⟨Q, γ, τs, hread, rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrowDeadRight =>
     intro Λ source target α τ
       htarget hdead hforget htype _
@@ -1133,8 +1117,7 @@ theorem Subtype.mutLoanOrigins
               Option.some.injEq] at hchild
             subst child
             exact ⟨Q, γ, τs, hread, rfl, .refl rfl, .refl rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
     intro Λ source target inner inner' α τ_f τ_v τs
       hsource htarget hlive hinner hforget hto hbase hseq ih _
@@ -1160,8 +1143,7 @@ theorem Subtype.mutLoanOrigins
             exact ⟨Q₀, δ, τs₀, hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
     intro Λ source target inner inner' α
       hsource htarget hinner ih
@@ -1187,8 +1169,7 @@ theorem Subtype.mutLoanOrigins
             exact ⟨Q₀, δ, τs₀, hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
     intro Λ source target inner inner' ℓ α
       hsource htarget hfresh hfreshSource hinner ih
@@ -1214,10 +1195,9 @@ theorem Subtype.mutLoanOrigins
             exact ⟨Q₀, δ, τs₀, hread₀,
               hbranches, hδγ, hsub₀⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -1357,8 +1337,7 @@ theorem Subtype.mutBorrowTargets
               by simp [hbranches], hγδ, hsub'⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -1386,8 +1365,7 @@ theorem Subtype.mutBorrowTargets
                 exact ⟨.bot :: Q, γ, σ_p, w,
                   Read.deadMutBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl, .refl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -1406,8 +1384,7 @@ theorem Subtype.mutBorrowTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -1435,8 +1412,7 @@ theorem Subtype.mutBorrowTargets
                 exact ⟨.bot :: Q, γ, σ_p, w,
                   Read.deadShrBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl, .refl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq
@@ -1455,8 +1431,7 @@ theorem Subtype.mutBorrowTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
@@ -1483,8 +1458,7 @@ theorem Subtype.mutBorrowTargets
               Read.virtualMutLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -1510,8 +1484,7 @@ theorem Subtype.mutBorrowTargets
               Read.fakeMutLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
@@ -1530,16 +1503,17 @@ theorem Subtype.mutBorrowTargets
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
+            obtain ⟨hfirst', hlast', ih'⟩ :=
+              listChain_getD hlen hfirst hlast ih
             have hchain : inner.MutBorrowTargets Γ target :=
-              Value.MutBorrowTargets.chain hfirst hlast ih
+              Value.MutBorrowTargets.chain hfirst' hlast' ih'
             obtain ⟨Q', δ, τ', w', hread',
                 hbranches, hγδ, hsub'⟩ :=
               hchain.read hread
             exact ⟨Q', δ, τ', w', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanDeadLeft =>
     intro Λ source target inner α hsource hdead hinner ih
     subst source
@@ -1563,8 +1537,7 @@ theorem Subtype.mutBorrowTargets
             exact ⟨Q', δ, τ', w', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoan =>
     intro Λ source target inner inner' ℓ α β
       hsource htarget hle hinner ih
@@ -1590,8 +1563,7 @@ theorem Subtype.mutBorrowTargets
               Read.shrLoan rfl rfl hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner ℓ α
       hsource hdead hinner ih
@@ -1616,8 +1588,7 @@ theorem Subtype.mutBorrowTargets
             exact ⟨Q', δ, τ', w', hread',
               hbranches, hγδ, hsub'⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case box =>
     intro Λ source target inner inner'
       hsource htarget hinner ih
@@ -1643,11 +1614,10 @@ theorem Subtype.mutBorrowTargets
               by simp [hbranches], hαβ, hsub'⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
-  case pair =>
-    intro Λ source target v₁ v₂ v'₁ v'₂
-      hsource htarget hleft hright ihleft ihrigh
+        | field _ => simp [Value.childAt] at hchild
+  case tuple =>
+    intro Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
     subst source
     subst target
     constructor
@@ -1663,21 +1633,17 @@ theorem Subtype.mutBorrowTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
             subst child
+            have hi' : i < vs'.length := by omega
             obtain ⟨Q', β, τ', w', hread', hbranches, hαβ, hsub'⟩ :=
-              ihleft.read hread
-            exact ⟨.fst :: Q', β, τ', w',
-              Read.fieldFst rfl rfl hread',
-              by simp [hbranches], hαβ, hsub'⟩
-        | snd =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
-            subst child
-            obtain ⟨Q', β, τ', w', hread', hbranches, hαβ, hsub'⟩ :=
-              ihrigh.read hread
-            exact ⟨.snd :: Q', β, τ', w',
-              Read.fieldSnd rfl rfl hread',
+              (ih i hi).read hread
+            exact ⟨.field i :: Q', β, τ', w',
+              Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case bot =>
     intro Λ source target inner inner' τ
@@ -1708,8 +1674,7 @@ theorem Subtype.mutBorrowTargets
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -1735,8 +1700,7 @@ theorem Subtype.mutBorrowTargets
             exact ⟨.bot :: Q', β, τ', w',
               Read.bot rfl rfl hread',
               hbranches, hαβ, hsub'⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -1792,7 +1756,7 @@ theorem Subtype.mutBorrowTargets
       Read.shrLoan rfl rfl hread',
       hbranches, hγδ, hsub'⟩
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -1923,8 +1887,7 @@ theorem Subtype.mutBorrowOrigins
               by simp [hbranches]⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -1951,8 +1914,7 @@ theorem Subtype.mutBorrowOrigins
                 subst child
                 exact ⟨.bot :: Q, α₀, γ, σ_p, w,
                   Read.deadMutBorrow rfl rfl hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -1971,8 +1933,7 @@ theorem Subtype.mutBorrowOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -1999,8 +1960,7 @@ theorem Subtype.mutBorrowOrigins
                 subst child
                 exact ⟨.bot :: Q, α₀, γ, σ_p, w,
                   Read.deadShrBorrow rfl rfl hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq
@@ -2019,8 +1979,7 @@ theorem Subtype.mutBorrowOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
@@ -2046,8 +2005,7 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
               Read.virtualMutLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -2072,16 +2030,17 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
               Read.fakeMutLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
     intro Q ℓ γ₀ γ σ_p w hread
+    obtain ⟨hfirst', hlast', ih'⟩ :=
+      listChain_getD hlen hfirst hlast ih
     have hchain : inner.MutBorrowOrigins target :=
-      Value.MutBorrowOrigins.chain hfirst hlast ih
+      Value.MutBorrowOrigins.chain hfirst' hlast' ih'
     obtain ⟨Q₀, δ₀, δ, ρ_p, u, hread₀, hbranches⟩ :=
       hchain.read hread
     exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
@@ -2119,8 +2078,7 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨.loan :: Q₀, δ₀, δ, ρ_p, u,
               Read.shrLoan rfl rfl hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner ℓ α
       hsource hdead hinner ih
@@ -2156,11 +2114,10 @@ theorem Subtype.mutBorrowOrigins
               by simp [hbranches]⟩
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
-  case pair =>
-    intro Λ source target v₁ v₂ v'₁ v'₂
-      hsource htarget hleft hright ihleft ihrigh
+        | field _ => simp [Value.childAt] at hchild
+  case tuple =>
+    intro Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
     subst source
     subst target
     constructor
@@ -2176,21 +2133,17 @@ theorem Subtype.mutBorrowOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
             subst child
+            have hiSource : i < vs.length := by omega
             obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
-              ihleft.read hread
-            exact ⟨.fst :: Q₀, β₀, β, σ_p, u,
-              Read.fieldFst rfl rfl hread₀,
-              by simp [hbranches]⟩
-        | snd =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
-            subst child
-            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
-              ihrigh.read hread
-            exact ⟨.snd :: Q₀, β₀, β, σ_p, u,
-              Read.fieldSnd rfl rfl hread₀,
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, β, σ_p, u,
+              Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
   case bot =>
     intro Λ source target inner inner' τ
@@ -2215,8 +2168,7 @@ theorem Subtype.mutBorrowOrigins
             obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
               ih.read hread
             exact ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
     intro Λ source target τ τ'
       hsource htarget hcompat
@@ -2235,8 +2187,7 @@ theorem Subtype.mutBorrowOrigins
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -2261,8 +2212,7 @@ theorem Subtype.mutBorrowOrigins
               ih.read hread
             exact ⟨.bot :: Q₀, β₀, β, σ_p, u,
               Read.bot rfl rfl hread₀, hbranches⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -2283,8 +2233,7 @@ theorem Subtype.mutBorrowOrigins
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
             exact ⟨Q, α₀, γ, σ_p, w, hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrowDeadRight =>
     intro Λ source target α τ
       htarget hdead hforget htype _
@@ -2305,8 +2254,7 @@ theorem Subtype.mutBorrowOrigins
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
             exact ⟨Q, α₀, γ, σ_p, w, hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
     intro Λ source target inner inner' α τ_f τ_v τs
       hsource htarget hlive hinner hforget hto hbase hseq ih _
@@ -2331,8 +2279,7 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨Q₀, δ₀, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
     intro Λ source target inner inner' α
       hsource htarget hinner ih
@@ -2357,8 +2304,7 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨Q₀, δ₀, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
     intro Λ source target inner inner' ℓ α
       hsource htarget hfresh hfreshSource hinner ih
@@ -2383,10 +2329,9 @@ theorem Subtype.mutBorrowOrigins
             exact ⟨Q₀, δ₀, δ, ρ_p, u,
               hread₀, hbranches⟩
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -2526,8 +2471,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
                 hfresh (Finset.mem_insert_of_mem hmem))
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc
@@ -2554,8 +2498,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
                 subst child
                 exact Or.inl ⟨.bot :: Q, γ, w,
                   Read.deadMutBorrow rfl rfl hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
       hsource htarget hle hshared
@@ -2574,8 +2517,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
       hsource htarget hle hshared
@@ -2602,8 +2544,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
                 subst child
                 exact Or.inl ⟨.bot :: Q, γ, w,
                   Read.deadShrBorrow rfl rfl hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq
@@ -2622,8 +2563,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
@@ -2651,8 +2591,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
                 hbranches⟩
             · exact Or.inr hfresh
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
       hsource htarget hle hinner ih
@@ -2679,16 +2618,17 @@ theorem Subtype.sharedLoanOriginsOrFresh
                 hbranches⟩
             · exact Or.inr hfresh
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih
     subst source
     constructor
     intro Q ℓ γ w hread
+    obtain ⟨hfirst', hlast', ih'⟩ :=
+      listChain_getD hlen hfirst hlast ih
     have hchain : inner.SharedLoanOriginsOrFresh Λ target :=
-      Value.SharedLoanOriginsOrFresh.chain hfirst hlast ih
+      Value.SharedLoanOriginsOrFresh.chain hfirst' hlast' ih'
     rcases hchain.read hread with
       ⟨Q₀, δ, u, hread₀, hbranches⟩ | hfresh
     · exact Or.inl ⟨.loan :: Q₀, δ, u,
@@ -2733,8 +2673,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inr (fun hmem =>
                 hfresh (Finset.mem_insert_of_mem hmem))
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner k α
       hsource hdead hinner ih
@@ -2772,11 +2711,10 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inr hfresh
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
-  case pair =>
-    intro Λ source target v₁ v₂ v'₁ v'₂
-      hsource htarget hleft hright ihleft ihrigh
+        | field _ => simp [Value.childAt] at hchild
+  case tuple =>
+    intro Λ source target vs vs' hsource htarget hlen
+      hcomponents ih
     subst source
     subst target
     constructor
@@ -2792,23 +2730,17 @@ theorem Subtype.sharedLoanOriginsOrFresh
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
             subst child
-            rcases ihleft.read hread with
+            have hiSource : i < vs.length := by omega
+            rcases (ih i hiSource).read hread with
               ⟨Q₀, β, u, hread₀, hbranches⟩ | hfresh
-            · exact Or.inl ⟨.fst :: Q₀, β, u,
-                Read.fieldFst rfl rfl hread₀,
-                by simp [hbranches]⟩
-            · exact Or.inr (fun hmem =>
-                hfresh (Finset.mem_union_left _ hmem))
-        | snd =>
-            simp only [Value.childAt, Option.some.injEq] at hchild
-            subst child
-            rcases ihrigh.read hread with
-              ⟨Q₀, β, u, hread₀, hbranches⟩ | hfresh
-            · exact Or.inl ⟨.snd :: Q₀, β, u,
-                Read.fieldSnd rfl rfl hread₀,
+            · exact Or.inl ⟨.field i :: Q₀, β, u,
+                Read.fieldTuple rfl
+                  (List.getElem?_eq_getElem hiSource) rfl hread₀,
                 by simp [hbranches]⟩
             · exact Or.inr (fun hmem =>
                 hfresh (Finset.mem_union_left _
@@ -2837,8 +2769,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
               ⟨Q₀, β, u, hread₀, hbranches⟩ | hfresh
             · exact Or.inl ⟨Q₀, β, u, hread₀, hbranches⟩
             · exact Or.inr hfresh
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
     intro Λ source target τ τ'
       hsource htarget hcompat
@@ -2857,8 +2788,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _
@@ -2884,8 +2814,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inl ⟨.bot :: Q₀, β, u,
                 Read.bot rfl rfl hread₀, hbranches⟩
             · exact Or.inr hfresh
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _
@@ -2906,8 +2835,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
             exact Or.inl ⟨Q, β, w, hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrBorrowDeadRight =>
     intro Λ source target α τ
       htarget hdead hforget htype _
@@ -2928,8 +2856,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
             exact Or.inl ⟨Q, β, w, hread, rfl⟩
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
     intro Λ source target inner inner' α τ_f τ_v τs
       hsource htarget hlive hinner hforget hto hbase hseq ih _
@@ -2954,8 +2881,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inl ⟨Q₀, γ, u, hread₀, hbranches⟩
             · exact Or.inr hfresh
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
     intro Λ source target inner inner' α
       hsource htarget hinner ih
@@ -2980,8 +2906,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inl ⟨Q₀, γ, u, hread₀, hbranches⟩
             · exact Or.inr hfresh
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
     intro Λ source target inner inner' k α
       hsource htarget hfreshRoot hfreshSource hinner ih
@@ -3009,10 +2934,9 @@ theorem Subtype.sharedLoanOriginsOrFresh
             · exact Or.inr (fun hmem =>
                 hfresh (Finset.mem_insert_of_mem hmem))
         | bot => simp [Value.childAt] at hchild
-        | fst => simp [Value.childAt] at hchild
-        | snd => simp [Value.childAt] at hchild
+        | field _ => simp [Value.childAt] at hchild
   case lit => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial

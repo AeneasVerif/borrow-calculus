@@ -4,6 +4,46 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+theorem List.set_getElem_self {α : Type} (xs : List α)
+    (i : Nat) (hi : i < xs.length) :
+    xs.set i xs[i] = xs := by
+  induction xs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => rfl
+      | succ i =>
+          have hiTail : i < tail.length := by simpa using hi
+          exact congrArg (List.cons head) (ih i hiTail)
+
+theorem Values.AllValidLifetimes.set {Γ : LftCtx}
+    {vs : List Value} {i : Nat} {v : Value}
+    (hall : Values.AllValidLifetimes Γ vs)
+    (hi : i < vs.length)
+    (hv : v.AllValidLifetimes Γ) :
+    Values.AllValidLifetimes Γ (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, hall.2⟩
+      | succ i =>
+          exact ⟨hall.1, ih hall.2 (by simpa using hi)⟩
+
+theorem Values.WellFormed.set {Γ : LftCtx}
+    {vs : List Value} {i : Nat} {v : Value}
+    (hwf : Values.WellFormed Γ vs)
+    (hi : i < vs.length)
+    (hv : v.WellFormed Γ) :
+    Values.WellFormed Γ (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, hwf.2⟩
+      | succ i =>
+          exact ⟨hwf.1, ih hwf.2 (by simpa using hi)⟩
+
 theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value}
     {P : PathElems}
     (hal : Value.AllLive Γ w)
@@ -48,14 +88,14 @@ theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value}
       subst hv
       subst hout
       exact ⟨hal.1, ih hal.2 hnt⟩
-  | fieldFst hv hP hout hinner ih =>
+  | fieldTuple hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
-      exact ⟨ih hal.1 hnt, hal.2⟩
-  | fieldSnd hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      exact ⟨hal.1, ih hal.2 hnt⟩
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hal_i := Values.AllValidLifetimes.get hal _ hi
+      rw [hget] at hal_i
+      exact Values.AllValidLifetimes.set hal hi
+        (ih hal_i hnt)
 
 inductive MutRead : Value → PathElems → Value → Prop where
   | base : ∀ {v v' : Value} {P : PathElems},
@@ -78,12 +118,11 @@ inductive MutRead : Value → PathElems → Value → Prop where
       {τ : BC.Value},
       v = .bot (some v₀) τ → P = .bot :: Q →
       MutRead v₀ Q v' → MutRead v P v'
-  | fieldFst : ∀ {v v₁ v₂ v' : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ → P = .fst :: Q →
-      MutRead v₁ Q v' → MutRead v P v'
-  | fieldSnd : ∀ {v v₁ v₂ v' : Value} {P Q : PathElems},
-      v = .pair v₁ v₂ → P = .snd :: Q →
-      MutRead v₂ Q v' → MutRead v P v'
+  | fieldTuple : ∀ {v v_i v' : Value} {vs : List Value}
+      {i : Nat} {P Q : PathElems},
+      v = .tuple vs → vs[i]? = some v_i →
+      P = .field i :: Q →
+      MutRead v_i Q v' → MutRead v P v'
 
 theorem MutRead.toRead {v v' : Value} {P : PathElems}
     (h : MutRead v P v') :
@@ -94,8 +133,8 @@ theorem MutRead.toRead {v v' : Value} {P : PathElems}
   | derefMutBorrow hv hP _ ih => exact .derefMutBorrow hv hP ih
   | fakeMutLoan hv hP _ ih => exact .fakeMutLoan hv hP ih
   | virtualBottom hv hP _ ih => exact .bot hv hP ih
-  | fieldFst hv hP _ ih => exact .fieldFst hv hP ih
-  | fieldSnd hv hP _ ih => exact .fieldSnd hv hP ih
+  | fieldTuple hv hlookup hP _ ih =>
+      exact .fieldTuple hv hlookup hP ih
 
 theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
@@ -174,29 +213,42 @@ theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           have hinnerShape := ih hreadInner hshape
           simp [Value.toBC, BC.Value.shape, hinnerShape]
       | _ => simp_all
-  | fieldFst hv hP hout hinner ih =>
+  | @fieldTuple source new out component target vs index
+      projs Pi hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       cases hread with
-      | fieldFst hv' hP' hreadInner =>
+      | @fieldTuple _ _ readComponent readValues readIndex
+          _ readPi hv' hlookup' hP' hreadInner =>
           injection hv'
           subst_vars
-          injection hP' with _ hrest
+          injection hP' with hi hrest
+          injection hi with hiEq
+          subst hiEq
           subst hrest
-          have hinnerShape := ih hreadInner hshape
-          simp [Value.toBC, BC.Value.shape, hinnerShape]
-      | _ => simp_all
-  | fieldSnd hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      cases hread with
-      | fieldSnd hv' hP' hreadInner =>
-          injection hv'
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
           subst_vars
-          injection hP' with _ hrest
-          subst hrest
           have hinnerShape := ih hreadInner hshape
-          simp [Value.toBC, BC.Value.shape, hinnerShape]
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          simp only [Value.toBC, BC.Value.shape, List.map_map,
+            List.map_set]
+          rw [hinnerShape]
+          have hiMap :
+              index <
+                (List.map (BC.Value.shape ∘ Value.toBC)
+                  readValues).length := by
+            simpa using hi
+          have hshapeAt :
+              (List.map (BC.Value.shape ∘ Value.toBC)
+                readValues)[index]'hiMap =
+                readComponent.toBC.shape := by
+            simp only [List.getElem_map, Function.comp_apply]
+            rw [hget]
+          rw [← hshapeAt]
+          exact congrArg BC.Shape.tuple
+            (List.set_getElem_self _ _ hiMap)
       | _ => simp_all
 
 theorem Value.WellFormed.write_pres {Γ : LftCtx}
@@ -274,31 +326,29 @@ theorem Value.WellFormed.write_pres {Γ : LftCtx}
       cases hread with
       | base _ he => simp_all
       | _ => simp_all
-  | fieldFst hv hP hout hinner ih =>
+  | @fieldTuple source new out component target vs index
+      projs Pi hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       cases hread with
-      | fieldFst hv' hP' hreadInner =>
+      | @fieldTuple _ readComponent _ readValues readIndex
+          _ readPi hv' hlookup' hP' hreadInner =>
           injection hv'
           subst_vars
-          injection hP' with _ hrest
+          injection hP' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
           subst hrest
-          exact ⟨ih hwf.1 hreadInner hnt hshape
-              (by simpa using hnoBot),
-            hwf.2⟩
-      | _ => simp_all
-  | fieldSnd hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      cases hread with
-      | fieldSnd hv' hP' hreadInner =>
-          injection hv'
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
           subst_vars
-          injection hP' with _ hrest
-          subst hrest
-          exact ⟨hwf.1,
-            ih hwf.2 hreadInner hnt hshape
-              (by simpa using hnoBot)⟩
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hwf_i := Values.WellFormed.get hwf _ hi
+          rw [hget] at hwf_i
+          exact Values.WellFormed.set hwf hi
+            (ih hwf_i hreadInner hnt hshape
+              (by simpa using hnoBot))
       | _ => simp_all
 
 theorem Value.WellFormed.write_bot {Γ : LftCtx}
@@ -311,7 +361,7 @@ theorem Value.WellFormed.write_bot {Γ : LftCtx}
     w'.WellFormed Γ :=
   hwf.write_pres hwrite hread (by trivial) (by
     rw [hto.toBC_eq]
-    rfl) hnoBot
+    simp [Value.toBC, BC.Value.shape]) hnoBot
 
 theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
     {b : TypedBinder} {w0 w' : Value}
@@ -508,18 +558,12 @@ theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .virtualBottom hv rfl hleft, hright⟩
-      | fieldFst hv hP hinner =>
+      | fieldTuple hv hlookup hP hinner =>
           injection hP with he hrest
           subst he
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldFst hv rfl hleft, hright⟩
-      | fieldSnd hv hP hinner =>
-          injection hP with he hrest
-          subst he
-          subst hrest
-          obtain ⟨v₁, hleft, hright⟩ := ih hinner
-          exact ⟨v₁, .fieldSnd hv rfl hleft, hright⟩
+          exact ⟨v₁, .fieldTuple hv hlookup rfl hleft, hright⟩
 
 theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
@@ -581,20 +625,14 @@ theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc],
         .virtualBottom hv rfl hread⟩
-  | fieldFst hv hP _ ih =>
+  | @fieldTuple π₀ π₁ source component out vs index
+      P₀ Q capa hv hlookup hP hinner ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.fst :: Pi, by
+      exact ⟨.field index :: Pi, by
         rw [hπ]
         simp [List.append_assoc],
-        .fieldFst hv rfl hread⟩
-  | fieldSnd hv hP _ ih =>
-      intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.snd :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .fieldSnd hv rfl hread⟩
+        .fieldTuple hv hlookup rfl hread⟩
 
 theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
     (hreadV : MutRead w Pi v)
@@ -605,7 +643,7 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
     (∃ ℓ α₀ α τ_p current,
       mid = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, mid = .bot (some x) τ) ∨
-    (∃ left right, mid = .pair left right) ∨
+    (∃ vs, mid = .tuple vs) ∨
     (∃ α x, mid = .fakeMutLoan α x) := by
   obtain ⟨rest, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := hreadV.split
@@ -623,10 +661,8 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
           exact Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hv⟩)))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
-      | fieldFst hv hP hinner =>
-          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))
-      | fieldSnd hv hP hinner =>
-          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))
+      | fieldTuple hv hlookup hP hinner =>
+          exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, hv⟩)))
 
 theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     (hwrite : Write mid S nt r)
@@ -636,17 +672,17 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
       (∃ ℓ α₀ α τ_p current,
         mid = .mutBorrow ℓ α₀ α τ_p current) ∨
       (∃ x τ, mid = .bot (some x) τ) ∨
-      (∃ left right, mid = .pair left right) ∨
+      (∃ vs, mid = .tuple vs) ∨
       (∃ α x, mid = .fakeMutLoan α x)) :
     (∃ x, r = .box x) ∨
     (∃ ℓ α₀ α τ_p current,
       r = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, r = .bot (some x) τ) ∨
-    (∃ left right, r = .pair left right) ∨
+    (∃ vs, r = .tuple vs) ∨
     (∃ α x, r = .fakeMutLoan α x) := by
   rcases hdesc with ⟨x, rfl⟩ |
       ⟨ℓ, α₀, α, τ_p, current, rfl⟩ |
-      ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩ |
+      ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
       ⟨α, x, rfl⟩
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -664,10 +700,8 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     | _ => simp_all
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
-    | fieldFst hv hP hout hinner =>
-        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hout⟩)))
-    | fieldSnd hv hP hout hinner =>
-        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, hout⟩)))
+    | fieldTuple hv hlookup hP hout hinner =>
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, hout⟩)))
     | _ => simp_all
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -684,7 +718,7 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
       (∀ x, r ≠ .box x) ∧
       (∀ ℓ α₀ α τ_p current,
         r ≠ .mutBorrow ℓ α₀ α τ_p current) ∧
-      (∀ left right, r ≠ .pair left right) ∧
+      (∀ vs, r ≠ .tuple vs) ∧
       (∀ value τ, r ≠ .bot value τ) ∧
       (∀ α value, r ≠ .fakeMutLoan α value))
     (hread : EnvRead
@@ -722,12 +756,12 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
                   (ancestor_descendable hreadV hmid hprefix hne) with
                 ⟨x, hx⟩ |
                 ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
-                ⟨x, τ, hx⟩ | ⟨left, right, hx⟩ |
+                ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
                 ⟨α, value, hx⟩
               · exact (hnd.1 x hx).elim
               · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
               · exact (hnd.2.2.2.1 (some x) τ hx).elim
-              · exact (hnd.2.2.1 left right hx).elim
+              · exact (hnd.2.2.1 vs hx).elim
               · exact (hnd.2.2.2.2 α value hx).elim
       · refine ⟨⟨k, projs⟩, Or.inl rfl, ?_⟩
         cases hread with
@@ -797,7 +831,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (∀ ℓ α₀ α τ_p current,
         witness ≠ .mutBorrow ℓ α₀ α τ_p current) ∧
       (∀ value τ, witness ≠ .bot value τ) ∧
-      (∀ left right, witness ≠ .pair left right) ∧
+      (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value))
     (hread : EnvRead Ω source witness) :
     ∃ target,
@@ -823,12 +857,12 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
                 hreadV hinner hprefix' hne with
               ⟨x, hx⟩ |
               ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
-              ⟨x, τ, hx⟩ | ⟨left, right, hx⟩ |
+              ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
               ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
-            · exact (hnd.2.2.2.1 left right hx).elim
+            · exact (hnd.2.2.2.1 vs hx).elim
             · exact (hnd.2.2.2.2 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
@@ -892,12 +926,11 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
   | enterVirtualBottom hu _ ih =>
       obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .bot)
       exact ⟨ρ', hrel', .enterVirtualBottom hu hpe⟩
-  | fieldFst hu hP _ ih =>
-      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .fst)
-      exact ⟨ρ', hrel', .fieldFst hu hP hpe⟩
-  | fieldSnd hu hP _ ih =>
-      obtain ⟨ρ', hrel', hpe⟩ := ih (hrel.append .snd)
-      exact ⟨ρ', hrel', .fieldSnd hu hP hpe⟩
+  | @fieldTuple π₀ π₁ source component out vs index
+      P₀ Q capa hu hlookup hP hinner ih =>
+      obtain ⟨ρ', hrel', hpe⟩ :=
+        ih (hrel.append (.field index))
+      exact ⟨ρ', hrel', .fieldTuple hu hlookup hP hpe⟩
 
 theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
@@ -942,7 +975,7 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                   hreadV hmid hprefix hne with
                 ⟨x, rfl⟩ |
                 ⟨ℓ₀, α₀₀, α₀', τ_p₀, current₀, rfl⟩ |
-                ⟨x, τ, rfl⟩ | ⟨left, right, rfl⟩ |
+                ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
                 ⟨α_f, value_f, rfl⟩
               · cases hwriteMid with
                 | base _ _ => simp_all

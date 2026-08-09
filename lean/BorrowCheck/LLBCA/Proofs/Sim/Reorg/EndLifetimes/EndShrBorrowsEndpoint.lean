@@ -2,6 +2,35 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsReorg
 
 namespace BorrowCheck.LLBCA
 
+private theorem Values.endHardShrBorrows_eq_map
+    (Alpha : Finset Lifetime) (vs : List Value) :
+    Values.endHardShrBorrows Alpha vs =
+      vs.map (Value.endHardShrBorrows Alpha) := by
+  induction vs with
+  | nil => rfl
+  | cons head tail ih =>
+      simp only [Values.endHardShrBorrows, List.map_cons, ih]
+
+private theorem BC.Value.EndLifetimes.shrBorrow_none_left
+    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {τ target : BC.Value}
+    (hmem : BC.LftMem α Alpha)
+    (h : BC.Value.EndLifetimes Alpha
+      (.shrBorrow α τ) target) :
+    BC.Value.EndLifetimes Alpha
+      (.shrBorrow none τ) target := by
+  cases h with
+  | shrBorrowDead hsource htarget hmem' hinner =>
+      injection hsource
+      subst_vars
+      exact .shrBorrowLive rfl rfl
+        (by simp [BC.LftMem]) hinner
+  | shrBorrowLive hsource htarget hnot hinner =>
+      injection hsource
+      subst_vars
+      exact (hnot hmem).elim
+  | _ => simp_all
+
 theorem BC.Value.EndLifetimes.endHardShrBorrows_left
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {target : BC.Value}
@@ -18,77 +47,113 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left
     cases v with
     | lit =>
         exact hend
-    | pair left right =>
-        simp only [Value.toBC, BC.Value.EndLifetimes] at hend ⊢
-        obtain ⟨targetLeft, targetRight, rfl,
-          hendLeft, hendRight⟩ := hend
-        exact ⟨targetLeft, targetRight, rfl,
-          ih (sizeOf left) (by
-            simp at hsize ⊢
-            omega) hvalid.1 hwf.1 hendLeft rfl,
-          ih (sizeOf right) (by
-            simp at hsize ⊢
-            omega) hvalid.2 hwf.2 hendRight rfl⟩
+    | tuple vs =>
+        cases hend with
+        | tuple hsource htarget hlen hcomponents =>
+            rename_i sourceTypes targetTypes
+            simp only [Value.toBC] at hsource
+            injection hsource with hsourceTypes
+            subst sourceTypes
+            subst target
+            rw [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map]
+            simp only [Value.toBC]
+            exact BC.Value.EndLifetimes.tuple rfl rfl
+              (by simpa using hlen) (fun i hi => by
+              have hiSource : i < vs.length := by
+                simpa using hi
+              have hiTarget : i < targetTypes.length := by
+                have hiMapped :
+                    i < (vs.map Value.toBC).length := by
+                  simpa using hiSource
+                omega
+              have hcomponent :
+                  BC.Value.EndLifetimes Alpha
+                    vs[i].toBC
+                    (targetTypes.get ⟨i, hiTarget⟩) := by
+                convert hcomponents i (by simpa using hiSource) using 1
+                · simp only [List.getElem_map]
+                · simp only [List.get_eq_getElem]
+              have hresult :=
+                ih (sizeOf vs[i]) (by
+                  have hlt := Value.getElem_size_lt vs i hiSource
+                  omega)
+                  (Values.AllValidLifetimes.get hvalid i hiSource)
+                  (Values.WellFormed.get hwf i hiSource)
+                  hcomponent rfl
+              convert hresult using 1
+              · simp only [List.getElem_map]
+              · simp only [List.get_eq_getElem])
+        | _ => simp_all [Value.toBC]
     | mutLoan =>
         exact hend
     | mutBorrow ℓ α₀ α τ_p current =>
-        simp only [Value.endHardShrBorrows,
-          Value.toBC, BC.Value.EndLifetimes] at hend ⊢
+        have hend' :
+            BC.Value.EndLifetimes Alpha
+              (.mutBorrow α τ_p current.toBC) target := by
+          simpa only [Value.toBC] using hend
+        obtain ⟨targetPromise, targetCurrent, rfl,
+          hendPromise, hendCurrent⟩ := hend'.mutBorrow_inv
+        have hendCurrent' :=
+          ih (sizeOf current) (by
+            simp at hsize ⊢
+            omega) hvalid.2.2.2 hwf.2.2 hendCurrent rfl
         by_cases hα : BC.LftMem α Alpha
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetPromise, targetCurrent, rfl,
-            hendPromise, hendCurrent⟩ := hend
-          exact ⟨targetPromise, targetCurrent, rfl,
-            hendPromise,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2.2.2 hwf.2.2 hendCurrent rfl⟩
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetPromise, targetCurrent, rfl,
-            hendPromise, hendCurrent⟩ := hend
-          exact ⟨targetPromise, targetCurrent, rfl,
-            hendPromise,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2.2.2 hwf.2.2 hendCurrent rfl⟩
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.mutBorrowDead
+              rfl rfl hα hendPromise hendCurrent'
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.mutBorrowLive
+              rfl rfl hα hendPromise hendCurrent'
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none => exact hend
-        | some current => exact hend
+        | some current =>
+            simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | virtualMutLoan =>
-        exact hend
+        simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | fakeMutLoan α current =>
-        simp only [Value.endHardShrBorrows,
-          Value.toBC, BC.Value.EndLifetimes] at hend ⊢
+        have hend' :
+            BC.Value.EndLifetimes Alpha
+              (.mutLoan α current.toBC) target := by
+          simpa only [Value.toBC] using hend
+        obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
+          hend'.mutLoan_inv
+        have hendCurrent' :=
+          ih (sizeOf current) (by
+            simp at hsize ⊢
+            omega) hvalid.2 hwf hendCurrent rfl
         by_cases hα : BC.LftMem α Alpha
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetCurrent, rfl, hendCurrent⟩ := hend
-          exact ⟨targetCurrent, rfl,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2 hwf hendCurrent rfl⟩
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetCurrent, rfl, hendCurrent⟩ := hend
-          exact ⟨targetCurrent, rfl,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2 hwf hendCurrent rfl⟩
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.mutLoanDead
+              rfl rfl hα hendCurrent'
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.mutLoanLive
+              rfl rfl hα hendCurrent'
     | shrLoan ℓ α current =>
-        simp only [Value.endHardShrBorrows,
-          Value.toBC, BC.Value.EndLifetimes] at hend ⊢
+        have hend' :
+            BC.Value.EndLifetimes Alpha
+              (.shrLoan α current.toBC) target := by
+          simpa only [Value.toBC] using hend
+        obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
+          hend'.shrLoan_inv
+        have hendCurrent' :=
+          ih (sizeOf current) (by
+            simp at hsize ⊢
+            omega) hvalid.2 hwf hendCurrent rfl
         by_cases hα : BC.LftMem α Alpha
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetCurrent, rfl, hendCurrent⟩ := hend
-          exact ⟨targetCurrent, rfl,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2 hwf hendCurrent rfl⟩
-        · simp only [hα, ↓reduceIte] at hend ⊢
-          obtain ⟨targetCurrent, rfl, hendCurrent⟩ := hend
-          exact ⟨targetCurrent, rfl,
-            ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hvalid.2 hwf hendCurrent rfl⟩
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.shrLoanDead
+              rfl rfl hα hendCurrent'
+        · simpa [Value.endHardShrBorrows, Value.toBC,
+            BC.endLifetime, hα] using
+            BC.Value.EndLifetimes.shrLoanLive
+              rfl rfl hα hendCurrent'
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         by_cases hα₀ : α₀ ∈ Alpha
         · have hαPending : α = none ∨ BC.LftMem α Alpha := by
@@ -109,26 +174,42 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left
           rcases hαPending with hnone | hmem
           · subst α
             simpa [Value.endHardShrBorrows, hα₀,
-              Value.toBC, BC.Value.EndLifetimes] using hend
-          · simpa [Value.endHardShrBorrows, hα₀,
-              Value.toBC, BC.Value.EndLifetimes, hmem] using hend
+              Value.toBC] using hend
+          · have hend' :
+                BC.Value.EndLifetimes Alpha
+                  (.shrBorrow α τ) target := by
+              simpa only [Value.toBC] using hend
+            simpa [Value.endHardShrBorrows, hα₀,
+              Value.toBC] using
+                BC.Value.EndLifetimes.shrBorrow_none_left
+                  hmem hend'
         · simpa [Value.endHardShrBorrows, hα₀] using hend
     | deadShrBorrow α τ inner =>
         cases inner with
         | none => exact hend
-        | some current => exact hend
+        | some current =>
+            simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | box current =>
-        simp only [Value.endHardShrBorrows,
-          Value.toBC, BC.Value.EndLifetimes] at hend ⊢
-        obtain ⟨targetCurrent, rfl, hendCurrent⟩ := hend
-        exact ⟨targetCurrent, rfl,
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) hvalid hwf hendCurrent rfl⟩
+        have hlt : sizeOf current < n := by
+          simp at hsize ⊢
+          omega
+        change current.AllValidLifetimes Γ at hvalid
+        change current.WellFormed (Γ.killSet Alpha) at hwf
+        cases hend with
+        | box hsource htarget hendCurrent =>
+            simp only [Value.toBC] at hsource
+            injection hsource
+            subst_vars
+            simpa only [Value.endHardShrBorrows, Value.toBC] using
+              BC.Value.EndLifetimes.box rfl rfl
+                (ih (sizeOf current) hlt
+                  hvalid hwf hendCurrent rfl)
+        | _ => simp_all [Value.toBC]
     | bot inner τ =>
         cases inner with
         | none => exact hend
-        | some current => exact hend
+        | some current =>
+            simpa [Value.endHardShrBorrows, Value.toBC] using hend
 
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

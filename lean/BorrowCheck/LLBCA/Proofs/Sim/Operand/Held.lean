@@ -40,6 +40,14 @@ theorem lookup_consAnonList (held : List Value) (Ω : Env) (i : Nat) :
       have : vs.length + 1 + i = (vs.length + i) + 1 := by omega
       rw [this, consAnon_lookup_succ, ih]
 
+theorem consAnonList_append (xs ys : List Value) (Ω : Env) :
+    Env.consAnonList (xs ++ ys) Ω =
+      Env.consAnonList xs (Env.consAnonList ys Ω) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+      simp only [List.cons_append, Env.consAnonList_cons, ih]
+
 /-- A base binding is a binding of the held-prefixed environment. -/
 theorem mem_consAnonList_of_mem {held : List Value} {Ω : Env} {p : TypedBinder × Value}
     (h : p ∈ Ω.bindings) : p ∈ (Env.consAnonList held Ω).bindings := by
@@ -99,8 +107,8 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
       exact PlaceEval.enterFakeMutLoan hv (ih hk)
   | enterVirtualBottom hv _ ih =>
       exact PlaceEval.enterVirtualBottom hv (ih hk)
-  | fieldFst hv hP _ ih => exact PlaceEval.fieldFst hv hP (ih hk)
-  | fieldSnd hv hP _ ih => exact PlaceEval.fieldSnd hv hP (ih hk)
+  | fieldTuple hv hlookup hP _ ih =>
+      exact PlaceEval.fieldTuple hv hlookup hP (ih hk)
 
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/

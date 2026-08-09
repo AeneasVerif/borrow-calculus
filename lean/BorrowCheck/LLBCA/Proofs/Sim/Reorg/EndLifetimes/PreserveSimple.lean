@@ -104,7 +104,8 @@ theorem Env.ReorgInvariant.preserve_simple
         | some v =>
             have hcompat :
                 CompatType v (.mutBorrow none τ_p τ_c) :=
-              holdWf.2.2.1.compat (BC.Compat.ofShape rfl)
+              holdWf.2.2.1.compat
+                (BC.Compat.ofShape (by simp [BC.Value.shape]))
             exact ⟨holdWf.1, .empty, hcompat,
               holdWf.2.2.2.1, holdWf.2.2.2.2⟩
       have hnewEnd : ∀ hidden',
@@ -131,9 +132,10 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.deadMutBorrow none τ_p τ_c inner).toBC
-            (Value.deadMutBorrow α τ_p τ_c inner).toBC :=
-        .mutBorrow rfl rfl (.deadLe hdead)
-          (.refl rfl) (.refl rfl)
+            (Value.deadMutBorrow α τ_p τ_c inner).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+            (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadMutBorrow hread hmem hwrite)
         hnewWf hnewEnd hsub hback
@@ -149,7 +151,8 @@ theorem Env.ReorgInvariant.preserve_simple
         | some v =>
             have hcompat :
                 CompatType v (.shrBorrow none τ) :=
-              holdWf.2.1.compat (BC.Compat.ofShape rfl)
+              holdWf.2.1.compat
+                (BC.Compat.ofShape (by simp [BC.Value.shape]))
             exact ⟨.empty, hcompat,
               holdWf.2.2.1, holdWf.2.2.2⟩
       have hnewEnd : ∀ hidden',
@@ -176,8 +179,9 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.deadShrBorrow none τ inner).toBC
-            (Value.deadShrBorrow α τ inner).toBC :=
-        .shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
+            (Value.deadShrBorrow α τ inner).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadShrBorrow hread hmem hwrite)
         hnewWf hnewEnd hsub hback
@@ -204,8 +208,9 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.shrBorrow ℓ P α₀ τ₀ none τ).toBC
-            (Value.shrBorrow ℓ P α₀ τ₀ α τ).toBC :=
-        .shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
+            (Value.shrBorrow ℓ P α₀ τ₀ α τ).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewEnd hsub hback
@@ -230,8 +235,9 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.shrLoan ℓ none inner).toBC
-            (Value.shrLoan ℓ α inner).toBC :=
-        .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+            (Value.shrLoan ℓ α inner).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrLoan hread hmem hdead hwrite)
         hnewWf hnewEnd hsub hback
@@ -263,9 +269,10 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.mutBorrow ℓ α₀ none τ_p current).toBC
-            (Value.mutBorrow ℓ α₀ α τ_p current).toBC :=
-        .mutBorrow rfl rfl (.deadLe hdead)
-          (.refl rfl) (.refl rfl)
+            (Value.mutBorrow ℓ α₀ α τ_p current).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+            (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
         hnewWf hnewEnd hsub hback
@@ -290,8 +297,9 @@ theorem Env.ReorgInvariant.preserve_simple
       have hback :
           BC.Subtype (Γ.killSet Alpha)
             (Value.fakeMutLoan none inner).toBC
-            (Value.fakeMutLoan α inner).toBC :=
-        .mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+            (Value.fakeMutLoan α inner).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.fakeMutLoan hread hmem hdead hwrite)
         hnewWf hnewEnd hsub hback

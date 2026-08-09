@@ -12,7 +12,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
     ∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit := by
   cases h with
   | lit hv hτ => exact ⟨_, hv, hτ.symm⟩
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ

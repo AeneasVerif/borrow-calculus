@@ -28,13 +28,12 @@ def PathElem.fmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
   | .bot => "↓₍bot₎"
-  | .fst => ".0"
-  | .snd => ".1"
+  | .field i => s!".{i}"
 
 def Path.fmt (p : Path) : String :=
   match p.projs with
-  | .fst :: rest => toString p.pos ++ " " ++ String.join (".0" :: rest.map PathElem.fmt)
-  | .snd :: rest => toString p.pos ++ " " ++ String.join (".1" :: rest.map PathElem.fmt)
+  | .field i :: rest =>
+      toString p.pos ++ " " ++ String.join (s!".{i}" :: rest.map PathElem.fmt)
   | _ => toString p.pos ++ String.join (p.projs.map PathElem.fmt)
 
 instance : Repr Path where
@@ -48,13 +47,12 @@ instance (n : Nat) : OfNat Path n where
 
 def Proj.fmt : Proj → String
   | .deref => "*"
-  | .fst => ".0"
-  | .snd => ".1"
+  | .field i => s!".{i}"
 
 def Place.fmt (p : Place) : String :=
   match p.elems with
-  | .fst :: rest => p.var ++ " " ++ String.join (".0" :: rest.map Proj.fmt)
-  | .snd :: rest => p.var ++ " " ++ String.join (".1" :: rest.map Proj.fmt)
+  | .field i :: rest =>
+      p.var ++ " " ++ String.join (s!".{i}" :: rest.map Proj.fmt)
   | _ => p.var ++ String.join (p.elems.map Proj.fmt)
 
 instance : Repr Place where
@@ -67,7 +65,7 @@ def Operand.fmt : Operand → String
   | .move p => s!"move {p.fmt}"
   | .copy p => s!"copy {p.fmt}"
   | .lit l => l.fmt
-  | .pair o₁ o₂ => s!"({o₁.fmt}, {o₂.fmt})"
+  | .tuple ops => s!"({String.intercalate ", " (ops.map Operand.fmt)})"
 
 instance : Repr Operand where
   reprPrec o _ := o.fmt
@@ -148,21 +146,20 @@ private def projDelabFmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
   | .bot => "↓₍bot₎"
-  | .fst => ".0"
-  | .snd => ".1"
+  | .field i => s!".{i}"
 
 private def pathDelabFmt (var : Nat) (projs : List PathElem) : String :=
   match projs with
-  | .fst :: rest => toString var ++ " " ++ String.join (".0" :: rest.map projDelabFmt)
-  | .snd :: rest => toString var ++ " " ++ String.join (".1" :: rest.map projDelabFmt)
+  | .field i :: rest =>
+      toString var ++ " " ++ String.join (s!".{i}" :: rest.map projDelabFmt)
   | _ => toString var ++ String.join (projs.map projDelabFmt)
 
 private def projSyntaxToTerm : TSyntax `bcPathProj → MacroM (TSyntax `term)
   | `(bcPathProj| *) => `(.deref)
   | `(bcPathProj| ↓) => `(.loan)
   | `(bcPathProj| ↓₍bot₎) => `(.bot)
-  | `(bcPathProj| .0) => `(.fst)
-  | `(bcPathProj| .1) => `(.snd)
+  | `(bcPathProj| .0) => `(.field 0)
+  | `(bcPathProj| .1) => `(.field 1)
   | _ => Macro.throwUnsupported
 
 scoped macro_rules
@@ -179,30 +176,28 @@ scoped macro_rules
 
 private def placeElemDelabFmt : Proj → String
   | .deref => "*"
-  | .fst => ".0"
-  | .snd => ".1"
+  | .field i => s!".{i}"
 
 private def placeDelabFmt (var : String) (elems : List Proj) : String :=
   match elems with
-  | .fst :: rest => var ++ " " ++ String.join (".0" :: rest.map placeElemDelabFmt)
-  | .snd :: rest => var ++ " " ++ String.join (".1" :: rest.map placeElemDelabFmt)
+  | .field i :: rest =>
+      var ++ " " ++ String.join (s!".{i}" :: rest.map placeElemDelabFmt)
   | _ => var ++ String.join (elems.map placeElemDelabFmt)
 
-private def exprToProj (e : Expr) : DelabM PathElem := do
+private unsafe def exprToProj (e : Expr) : DelabM PathElem := do
   if e.isConstOf ``BorrowCheck.BC.PathElem.deref then
     pure .deref
   else if e.isConstOf ``BorrowCheck.BC.PathElem.loan then
     pure .loan
   else if e.isConstOf ``BorrowCheck.BC.PathElem.bot then
     pure .bot
-  else if e.isConstOf ``BorrowCheck.BC.PathElem.fst then
-    pure .fst
-  else if e.isConstOf ``BorrowCheck.BC.PathElem.snd then
-    pure .snd
+  else if e.isAppOfArity ``BorrowCheck.BC.PathElem.field 1 then
+    let i ← Lean.Meta.evalExpr Nat (.const ``Nat []) e.getAppArgs[0]!
+    pure (.field i)
   else
     failure
 
-private partial def evalProjList (e : Expr) : DelabM (List PathElem) := do
+private unsafe def evalProjList (e : Expr) : DelabM (List PathElem) := do
   if e.isAppOfArity ``List.nil 1 then
     pure []
   else
@@ -212,17 +207,16 @@ private partial def evalProjList (e : Expr) : DelabM (List PathElem) := do
     let tail ← evalProjList args[2]!
     pure (head :: tail)
 
-private def exprToPlaceElem (e : Expr) : DelabM Proj := do
+private unsafe def exprToPlaceElem (e : Expr) : DelabM Proj := do
   if e.isConstOf ``BorrowCheck.BC.Proj.deref then
     pure .deref
-  else if e.isConstOf ``BorrowCheck.BC.Proj.fst then
-    pure .fst
-  else if e.isConstOf ``BorrowCheck.BC.Proj.snd then
-    pure .snd
+  else if e.isAppOfArity ``BorrowCheck.BC.Proj.field 1 then
+    let i ← Lean.Meta.evalExpr Nat (.const ``Nat []) e.getAppArgs[0]!
+    pure (.field i)
   else
     failure
 
-private partial def evalPlaceElemList (e : Expr) : DelabM (List Proj) := do
+private unsafe def evalPlaceElemList (e : Expr) : DelabM (List Proj) := do
   if e.isAppOfArity ``List.nil 1 then
     pure []
   else
@@ -248,16 +242,13 @@ unsafe def delabPath : Delab := do
 def delabPlaceElemDeref : Delab := do
   parseTerm "(.deref : Proj)"
 
-@[app_delab BorrowCheck.BC.Proj.fst]
-def delabPlaceElemFst : Delab := do
-  parseTerm "(.fst : Proj)"
-
-@[app_delab BorrowCheck.BC.Proj.snd]
-def delabPlaceElemSnd : Delab := do
-  parseTerm "(.snd : Proj)"
+@[app_delab BorrowCheck.BC.Proj.field]
+def delabPlaceElemField : Delab := do
+  let i ← delabArg 0
+  `((.field $i : Proj))
 
 @[app_delab BorrowCheck.BC.Place.mk]
-def delabPlace : Delab := do
+unsafe def delabPlace : Delab := do
   let var := ← getStringArg 0
   let elemsExpr ← withNaryArg 1 getExpr
   let elems ← evalPlaceElemList elemsExpr
@@ -280,12 +271,6 @@ def delabOperandCopy : Delab := do
 @[app_delab BorrowCheck.BC.Operand.lit]
 def delabOperandLit : Delab := do
   delabArg 0
-
-@[app_delab BorrowCheck.BC.Operand.pair]
-def delabOperandPair : Delab := do
-  let o₁ ← delabArg 0
-  let o₂ ← delabArg 1
-  `(($o₁, $o₂))
 
 @[app_delab BorrowCheck.BC.Rvalue.op]
 def delabRvalueOp : Delab := do
@@ -340,7 +325,7 @@ info: 0* : Path
 /--
 info: 0*.0 : Path
 -/
-#guard_msgs in #check (Path.mk 0 [.deref, .fst] : Path)
+#guard_msgs in #check (Path.mk 0 [.deref, .field 0] : Path)
 
 /--
 info: 0↓ : Path
@@ -350,12 +335,12 @@ info: 0↓ : Path
 /--
 info: 0 .0 : Path
 -/
-#guard_msgs in #check (Path.mk 0 [.fst] : Path)
+#guard_msgs in #check (Path.mk 0 [.field 0] : Path)
 
 /--
 info: 0 .1 : Path
 -/
-#guard_msgs in #check (Path.mk 0 [.snd] : Path)
+#guard_msgs in #check (Path.mk 0 [.field 1] : Path)
 
 /--
 info: x : Place
@@ -365,17 +350,17 @@ info: x : Place
 /--
 info: x*.0 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.deref, .fst] : Place)
+#guard_msgs in #check (Place.mk "x" [.deref, .field 0] : Place)
 
 /--
 info: x.0 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.fst] : Place)
+#guard_msgs in #check (Place.mk "x" [.field 0] : Place)
 
 /--
 info: x.1 : Place
 -/
-#guard_msgs in #check (Place.mk "x" [.snd] : Place)
+#guard_msgs in #check (Place.mk "x" [.field 1] : Place)
 
 /--
 info: move x
@@ -415,7 +400,7 @@ info: 7i32 : Literal.Val
 /--
 info: (move x, 0u32)
 -/
-#guard_msgs in #eval Operand.pair (.move (Place.mk "x" [])) (.lit (.u32 0))
+#guard_msgs in #eval Operand.tuple [.move (Place.mk "x" []), .lit (.u32 0)]
 
 /--
 info: 42u32 : Operand

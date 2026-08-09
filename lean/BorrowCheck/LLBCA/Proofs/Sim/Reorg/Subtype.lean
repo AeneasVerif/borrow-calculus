@@ -103,8 +103,7 @@ private theorem Read.mutLoan_path_eq_nil
   | fakeMutLoan hvalue _ _ => simp at hvalue
   | bot hvalue _ _ => simp at hvalue
   | shrLoan hvalue _ _ => simp at hvalue
-  | fieldFst hvalue _ _ => simp at hvalue
-  | fieldSnd hvalue _ _ => simp at hvalue
+  | fieldTuple hvalue _ _ _ => simp at hvalue
 
 private theorem Read.mutLoan_paths_eq_of_comparable
     {v : Value} {P Q : BC.PathElems} {ℓ : LoanId}
@@ -1350,20 +1349,15 @@ theorem PlaceEval.retargetEnv
         ih hroot' hcap (pre' ++ [BC.PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hsteps⟩
-  | fieldFst hv hP hinner ih =>
+  | @fieldTuple π₀ π₁ source component out vs index
+      P₀ Q capa hv hlookup hP hinner ih =>
       subst hv
       have hroot' := hroot.append
-        (Read.fieldFst rfl rfl (Read.base rfl rfl))
+        (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hsteps⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.fst])
-      exact ⟨out', π', .fieldFst rfl hP hpe', hsteps⟩
-  | fieldSnd hv hP hinner ih =>
-      subst hv
-      have hroot' := hroot.append
-        (Read.fieldSnd rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hsteps⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.snd])
-      exact ⟨out', π', .fieldSnd rfl hP hpe', hsteps⟩
+        ih hroot' hcap (pre' ++ [BC.PathElem.field index])
+      exact ⟨out', π',
+        .fieldTuple rfl hlookup hP hpe', hsteps⟩
 
 theorem PlaceEval.retarget_shared
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}

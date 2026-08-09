@@ -26,7 +26,7 @@ theorem Forgettable.toBC
   case shrLoan => intros; trivial
   case shrLoanDeadLeft => intros; trivial
   case box => intros; trivial
-  case pair => intros; trivial
+  case tuple => intros; trivial
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
@@ -38,11 +38,15 @@ theorem Forgettable.toBC
   case lit =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .lit rfl
-  case pair =>
+  case tuple =>
       intros
       subst_vars
-      exact .pair rfl (by assumption) (by assumption)
+      rename_i α inside vs hcomponents ih
+      simp only [Value.toBC]
+      exact .tuple rfl (fun i hi => by
+        simpa only [List.getElem_map] using ih i (by simpa using hi))
   case mutBorrow =>
       intros
       subst_vars
@@ -64,38 +68,47 @@ theorem Forgettable.toBC
   case deadMutBorrow =>
       intros
       subst_vars
+      simp only [Value.toBC]
       assumption
   case mutLoan =>
       intros
       subst_vars
+      simp only [Value.toBC]
       assumption
   case virtualMutLoan =>
       intros
       subst_vars
+      simp only [Value.toBC]
       assumption
   case fakeMutLoan =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .mutLoan rfl (by assumption) (by assumption)
   case shrLoan =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .shrLoan rfl (by assumption) (by assumption)
   case shrBorrow =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .shrBorrow rfl
   case deadShrBorrow =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .shrBorrow rfl
   case box =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .box rfl (by assumption)
   case bot =>
       intros
       subst_vars
+      simp only [Value.toBC]
       exact .bot rfl
 
 theorem Forgettable.of_toBC
@@ -127,15 +140,21 @@ theorem Forgettable.of_toBC
             exact .box rfl
               (ih hal hwf hto_inner hinner
                 (by simp_all; omega))
-        | pair hτ h₀ h₁ =>
+        | tuple hτ hcomponents =>
+            rename_i τs
             subst hτ
-            obtain ⟨v₀, v₁, rfl, hto₀, hto₁⟩ :=
-              toBC_pair_inv hto
-            exact .pair rfl
-              (ih hal.1 hwf.1 hto₀ h₀
-                (by simp_all; omega))
-              (ih hal.2 hwf.2 hto₁ h₁
-                (by simp_all; omega))
+            obtain ⟨vs, rfl, hlen, htos⟩ :=
+              toBC_tuple_inv hto
+            exact .tuple rfl (fun i hi => by
+              have hiTarget : i < τs.length := by omega
+              apply ih
+                (Values.AllValidLifetimes.get hal i hi)
+                (Values.WellFormed.get hwf i hi)
+                (htos i hi hiTarget)
+                (hcomponents i hiTarget)
+              have hcomponent :=
+                BC.Value.getElem_size_lt τs i hiTarget
+              omega)
         | lit hτ =>
             subst hτ
             cases hto with
@@ -205,7 +224,7 @@ theorem Forgettable.of_toBC
                 exact .bot hv
             | lit _ hty =>
                 simp [BC.Literal.Val.toType] at hty
-            | pair _ hty _ _ =>
+            | tuple _ hty _ _ =>
                 simp at hty
             | mutLoan _ hty =>
                 simp at hty

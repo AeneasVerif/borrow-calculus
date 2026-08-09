@@ -8,6 +8,20 @@ def Env.AllNoHard
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.NoHardPending Alpha
 
+private theorem Values.NoHardPending.set
+    {Alpha : Finset Lifetime} {vs : List Value}
+    {i : Nat} {v : Value}
+    (h : Values.NoHardPending Alpha vs)
+    (hi : i < vs.length) (hv : v.NoHardPending Alpha) :
+    Values.NoHardPending Alpha (vs.set i v) := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact ⟨hv, h.2⟩
+      | succ i =>
+          exact ⟨h.1, ih h.2 (by simpa using hi)⟩
+
 private theorem Value.NoHardPending.read
     {Alpha : Finset Lifetime} {v r : Value}
     {P : BC.PathElems}
@@ -42,12 +56,13 @@ private theorem Value.NoHardPending.read
   | shrLoan hv hP hinner ih =>
       subst hv
       exact ih h
-  | fieldFst hv hP hinner ih =>
+  | fieldTuple hv hlookup hP hinner ih =>
       subst hv
-      exact ih h.1
-  | fieldSnd hv hP hinner ih =>
-      subst hv
-      exact ih h.2
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPending.get h _ hi
+      rw [hget] at hcomponent
+      exact ih hcomponent
 
 private theorem Env.AllNoHard.read
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -105,14 +120,15 @@ private theorem Value.NoHardPending.write
       subst hv
       subst hout
       exact ih h hnew
-  | fieldFst hv hP hout hinner ih =>
+  | fieldTuple hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
-      exact ⟨ih h.1 hnew, h.2⟩
-  | fieldSnd hv hP hout hinner ih =>
-      subst hv
-      subst hout
-      exact ⟨h.1, ih h.2 hnew⟩
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPending.get h _ hi
+      rw [hget] at hcomponent
+      exact Values.NoHardPending.set h hi
+        (ih hcomponent hnew)
 
 theorem EnvWrite.allValid
     {Γ : BC.LftCtx} {Ω Ω' : Env}

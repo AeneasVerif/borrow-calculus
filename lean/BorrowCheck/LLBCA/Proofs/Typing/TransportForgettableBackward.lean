@@ -29,7 +29,7 @@ theorem transportForgettableBackward
                     omega)
                 hwf htoInner hinner rfl)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
@@ -39,21 +39,20 @@ theorem transportForgettableBackward
           | shrBorrow hv htarget => simp at htarget
           | deadShrBorrow hv htarget => simp at htarget
           | bot hv htarget => simp at htarget
-      | pair hτ hleft hright =>
+      | tuple hτ hsubs =>
           subst hτ
           cases hto with
-          | pair hv htarget htoLeft htoRight =>
+          | tuple hv htarget hlen htos =>
+              rename_i vs τs
               injection htarget
               subst_vars
-              exact .pair rfl
-                (ih (sizeOf _) (by
-                    simp only [Value.pair.sizeOf_spec]
+              exact .tuple rfl (fun i hi =>
+                ih (sizeOf vs[i]) (by
+                    have hcomponent := Value.getElem_size_lt vs i hi
                     omega)
-                hwf.1 htoLeft hleft rfl)
-                (ih (sizeOf _) (by
-                    simp only [Value.pair.sizeOf_spec]
-                    omega)
-                hwf.2 htoRight hright rfl)
+                  (Values.WellFormed.get hwf i hi)
+                  (htos i hi)
+                  (hsubs i (by grind)) rfl)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
@@ -69,7 +68,7 @@ theorem transportForgettableBackward
           subst hτ
           cases hto with
           | lit hv htarget => exact .lit hv
-          | pair hv htarget _ _ =>
+          | tuple hv htarget _ _ =>
               simp at htarget
           | mutLoan hv htarget =>
               simp at htarget
@@ -108,7 +107,7 @@ theorem transportForgettableBackward
               exact .deadMutBorrow rfl
                 (.mutBorrow rfl hsubInner hforgetInner)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
@@ -130,7 +129,7 @@ theorem transportForgettableBackward
               exact .deadMutBorrow rfl
                 (.mutBorrowEndable rfl hsubInner)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
@@ -145,7 +144,7 @@ theorem transportForgettableBackward
           | shrBorrow hv htarget => exact .shrBorrow hv
           | deadShrBorrow hv htarget => exact .deadShrBorrow hv
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
@@ -216,7 +215,7 @@ theorem transportForgettableBackward
                     omega)
                   hwf htoInner hforgetInner rfl)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -236,7 +235,7 @@ theorem transportForgettableBackward
                     omega)
                   hwf htoInner hforgetInner rfl)
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
@@ -254,7 +253,7 @@ theorem transportForgettableBackward
               subst_vars
               exact .bot rfl
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | pair hv htarget _ _ => simp at htarget
+          | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget

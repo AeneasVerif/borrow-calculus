@@ -5,6 +5,59 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 
 namespace BorrowCheck.LLBCA
 
+private theorem Values.endHardShrBorrows_eq_map
+    (Alpha : Finset Lifetime) (vs : List Value) :
+    Values.endHardShrBorrows Alpha vs =
+      vs.map (Value.endHardShrBorrows Alpha) := by
+  induction vs with
+  | nil => rfl
+  | cons head tail ih =>
+      simp only [Values.endHardShrBorrows, List.map_cons, ih]
+
+private theorem Values.AllValidLifetimes.of_get
+    {Γ : BC.LftCtx} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].AllValidLifetimes Γ) :
+    Values.AllValidLifetimes Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons head tail ih =>
+      constructor
+      · exact h 0 (by simp)
+      · exact ih (fun i hi => by
+          have hsucc := h (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hsucc
+          exact hsucc)
+
+private theorem Values.AllEndable.of_get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].AllEndable Γ Alpha hidden) :
+    Values.AllEndable Γ Alpha hidden vs := by
+  induction vs with
+  | nil => trivial
+  | cons head tail ih =>
+      constructor
+      · exact h 0 (by simp)
+      · exact ih (fun i hi => by
+          have hsucc := h (i + 1) (by simpa using hi)
+          rw [List.getElem_cons_succ] at hsucc
+          exact hsucc)
+
+private theorem Values.AllEndable.get
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {vs : List Value}
+    (h : Values.AllEndable Γ Alpha hidden vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].AllEndable Γ Alpha hidden := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons head tail ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
 theorem Value.endHardShrBorrows_mutLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {α₀ α : Lifetime}
@@ -14,7 +67,7 @@ theorem Value.endHardShrBorrows_mutLoan_inv
     v = .mutLoan ℓ α₀ α τ_f τs := by
   cases v with
   | lit => simp [Value.endHardShrBorrows] at h
-  | pair => simp [Value.endHardShrBorrows] at h
+  | tuple => simp [Value.endHardShrBorrows] at h
   | mutLoan =>
       simpa [Value.endHardShrBorrows] using h
   | mutBorrow => simp [Value.endHardShrBorrows] at h
@@ -50,7 +103,7 @@ theorem Value.endHardShrBorrows_mutBorrow_inv
       current = sourceCurrent.endHardShrBorrows Alpha := by
   cases v with
   | lit => simp [Value.endHardShrBorrows] at h
-  | pair => simp [Value.endHardShrBorrows] at h
+  | tuple => simp [Value.endHardShrBorrows] at h
   | mutLoan => simp [Value.endHardShrBorrows] at h
   | mutBorrow ℓ' α'₀ α' τ'_p sourceCurrent =>
       simp only [Value.endHardShrBorrows] at h
@@ -87,7 +140,7 @@ theorem Value.endHardShrBorrows_shrLoan_inv
       inner = sourceInner.endHardShrBorrows Alpha := by
   cases v with
   | lit => simp [Value.endHardShrBorrows] at h
-  | pair => simp [Value.endHardShrBorrows] at h
+  | tuple => simp [Value.endHardShrBorrows] at h
   | mutLoan => simp [Value.endHardShrBorrows] at h
   | mutBorrow => simp [Value.endHardShrBorrows] at h
   | deadMutBorrow α τ_p τ_c inner =>
@@ -124,7 +177,7 @@ theorem Value.endHardShrBorrows_shrBorrow_inv
     v = .shrBorrow ℓ P α₀ τ₀ α τ ∧ α₀ ∉ Alpha := by
   cases v with
   | lit => simp [Value.endHardShrBorrows] at h
-  | pair => simp [Value.endHardShrBorrows] at h
+  | tuple => simp [Value.endHardShrBorrows] at h
   | mutLoan => simp [Value.endHardShrBorrows] at h
   | mutBorrow => simp [Value.endHardShrBorrows] at h
   | deadMutBorrow α τ_p τ_c inner =>
@@ -162,13 +215,16 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
     cases v with
     | lit =>
         trivial
-    | pair left right =>
-        exact ⟨ih (sizeOf left) (by
-            simp at hsize ⊢
-            omega) hvalid.1 rfl,
-          ih (sizeOf right) (by
-            simp at hsize ⊢
-            omega) hvalid.2 rfl⟩
+    | tuple vs =>
+        rw [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map]
+        exact Values.AllValidLifetimes.of_get (fun i hi => by
+          have hiSource : i < vs.length := by simpa using hi
+          simpa only [List.getElem_map] using
+            ih (sizeOf vs[i]) (by
+              have hlt := Value.getElem_size_lt vs i hiSource
+              omega)
+              (Values.AllValidLifetimes.get hvalid i hiSource) rfl)
     | mutLoan =>
         exact hvalid
     | mutBorrow ℓ α₀ α τ_p current =>
@@ -247,13 +303,19 @@ theorem Value.AllEndable.endHardShrBorrows
             Value.AllEndable, hmem]
         · simp [Value.endHardShrBorrows,
             Value.AllEndable, hmem]
-    | pair left right =>
-        exact ⟨ih (sizeOf left) (by
-            simp at hsize ⊢
-            omega) hwf.1 hend.1 rfl,
-          ih (sizeOf right) (by
-            simp at hsize ⊢
-            omega) hwf.2 hend.2 rfl⟩
+    | tuple vs =>
+        rw [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map]
+        exact Values.AllEndable.of_get (fun i hi => by
+          have hiSource : i < vs.length := by simpa using hi
+          simpa only [List.getElem_map] using
+            ih (sizeOf vs[i]) (by
+              have hlt := Value.getElem_size_lt vs i hiSource
+              omega)
+              (Values.WellFormed.get hwf i hiSource)
+              (by
+                exact Values.AllEndable.get hend i hiSource)
+              rfl)
     | mutBorrow ℓ α₀ α τ_p current =>
         change (Value.mutBorrow ℓ α₀ α τ_p
           (current.endHardShrBorrows Alpha)).AllEndable

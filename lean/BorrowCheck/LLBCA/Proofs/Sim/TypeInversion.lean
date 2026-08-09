@@ -26,7 +26,7 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | shrBorrow _ hb _ _ => simp at hb
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
-  | pair _ hb _ _ => simp at hb
+  | tuple _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
   | mutBorrowDeadRight he _ _ _ _ => cases he
   | shrBorrowDeadRight he _ _ _ => cases he
@@ -34,20 +34,22 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
-theorem subtype_pair_right_inv {Γ : LftCtx} {σ τ₁ τ₂ : BC.Value}
-    (h : BC.Subtype Γ σ (.pair τ₁ τ₂)) :
-    (∃ σ₁ σ₂, σ = .pair σ₁ σ₂ ∧
-      BC.Subtype Γ σ₁ τ₁ ∧ BC.Subtype Γ σ₂ τ₂) ∨
+theorem subtype_tuple_right_inv {Γ : LftCtx} {σ : BC.Value}
+    {τs : List BC.Value}
+    (h : BC.Subtype Γ σ (.tuple τs)) :
+    (∃ σs, σ = .tuple σs ∧
+      σs.length = τs.length ∧
+      ∀ i (hi : i < σs.length) (hi' : i < τs.length),
+        BC.Subtype Γ σs[i] τs[i]) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
   | refl he =>
-      exact Or.inl ⟨τ₁, τ₂, he, .refl rfl, .refl rfl⟩
-  | pair hv0 hv1 hs1 hs2 =>
-      injection hv1 with h1 h2
-      subst h1
-      subst h2
-      exact Or.inl ⟨_, _, hv0, hs1, hs2⟩
+      exact Or.inl ⟨τs, he, rfl, fun _ _ _ => .refl rfl⟩
+  | tuple hv0 hv1 hlen hsubs =>
+      injection hv1 with hτs
+      subst hτs
+      exact Or.inl ⟨_, hv0, hlen, fun i hi _ => hsubs i hi⟩
   | mutLoanDeadLeft hv0 _ hdead _ =>
       exact Or.inr (Or.inl ⟨_, _, hv0, hdead⟩)
   | shrLoanDeadLeft hv0 _ hdead _ =>
@@ -94,7 +96,7 @@ theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
   | mutLoan _ hb _ _ => simp at hb
   | shrLoan _ hb _ _ => simp at hb
   | box _ hb _ => simp at hb
-  | pair _ hb _ _ => simp at hb
+  | tuple _ hb _ _ => simp at hb
   | bot _ hb _ _ => simp at hb
   | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ _ => simp at hb
@@ -110,7 +112,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
       subst hτ'
       exact ⟨_, hv, hc⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
@@ -121,15 +123,17 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
 
-theorem toBC_pair_inv {v : Value} {τ₁ τ₂ : BC.Value}
-    (h : ToBC v (.pair τ₁ τ₂)) :
-    ∃ v₁ v₂, v = .pair v₁ v₂ ∧ ToBC v₁ τ₁ ∧ ToBC v₂ τ₂ := by
+theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
+    (h : ToBC v (.tuple τs)) :
+    ∃ vs, v = .tuple vs ∧
+      vs.length = τs.length ∧
+      ∀ i (hi : i < vs.length) (hi' : i < τs.length),
+        ToBC vs[i] τs[i] := by
   cases h with
-  | pair hv hτ hc1 hc2 =>
-      injection hτ with h1 h2
-      subst h1
-      subst h2
-      exact ⟨_, _, hv, hc1, hc2⟩
+  | tuple hv hτ hlen htos =>
+      injection hτ with hτs
+      subst hτs
+      exact ⟨_, hv, hlen, fun i hi _ => htos i hi⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
@@ -161,7 +165,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
       subst hτc
       exact Or.inr ⟨_, hv⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -194,7 +198,7 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
       subst hτ
       exact Or.inr (Or.inr ⟨_, hv, hinner⟩)
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
@@ -213,7 +217,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
       subst hτ
       exact ⟨_, _, hv, hc⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
@@ -241,7 +245,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
       subst hτ
       exact Or.inr ⟨_, hv⟩
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
-  | pair _ hτ _ _ => simp at hτ
+  | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ

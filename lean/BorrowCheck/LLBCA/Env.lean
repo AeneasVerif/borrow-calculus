@@ -26,7 +26,7 @@ abbrev Projs := BC.Projs
     symbolic values. They are intentionally omitted. -/
 inductive Value where
   | lit : Literal → Value
-  | pair : Value → Value → Value
+  | tuple : List Value → Value
   /-- Mutable loan `ML ℓ α₀ α τ_f τs`: a base future type and its successive subtype views. -/
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
   /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
@@ -51,10 +51,11 @@ inductive Value where
   | bot : Option Value → BC.Value → Value
   deriving Inhabited
 
+mutual
 /-- Loan identifiers occurring in a value, including values hidden by virtual wrappers. -/
 def Value.loans : Value → List LoanId
   | .lit _ => []
-  | .pair v₁ v₂ => v₁.loans ++ v₂.loans
+  | .tuple vs => Values.loans vs
   | .mutLoan ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ _ _ none => []
@@ -69,6 +70,11 @@ def Value.loans : Value → List LoanId
   | .bot none _ => []
   | .bot (some v) _ => v.loans
 
+def Values.loans : List Value → List LoanId
+  | [] => []
+  | v :: vs => v.loans ++ Values.loans vs
+end
+
 @[typst "loansOf" [true] false]
 def Value.loanSet (v : Value) : Finset LoanId :=
   v.loans.toFinset
@@ -81,7 +87,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 /-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
-  | .pair v₁ v₂ => v₁.lifetimes ∪ v₂.lifetimes
+  | .tuple vs => vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .mutLoan _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
@@ -173,7 +179,7 @@ def Env.consAnonList : List Value → Env → Env
 
 /-! ### DocGen annotations -/
 attribute [typst "avlit" [true] false] Value.lit
-attribute [typst "tpair" [true, true] false] Value.pair
+attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "avml" [true, true, true, true, true]] Value.mutLoan
 attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true]] Value.deadMutBorrow

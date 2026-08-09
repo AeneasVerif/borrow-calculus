@@ -132,8 +132,7 @@ theorem Write.mutBorrow_ancestor
   | fakeMutLoan hv hP hout hinner => cases hout
   | bot hv hP hout hinner => cases hout
   | shrLoan hv hP hout hinner => cases hout
-  | fieldFst hv hP hout hinner => cases hout
-  | fieldSnd hv hP hout hinner => cases hout
+  | fieldTuple hv hlookup hP hout hinner => cases hout
 
 theorem Write.mutBorrow_target
     {new : Value} {S : BC.PathElems}
@@ -159,8 +158,7 @@ theorem Write.mutBorrow_target
   | fakeMutLoan hv hP hout hinner => cases hv
   | bot hv hP hout hinner => cases hv
   | shrLoan hv hP hout hinner => cases hv
-  | fieldFst hv hP hout hinner => cases hv
-  | fieldSnd hv hP hout hinner => cases hv
+  | fieldTuple hv hlookup hP hout hinner => cases hv
 
 theorem Write.shrLoan_ancestor
     {source new : Value} {S : BC.PathElems}
@@ -182,8 +180,7 @@ theorem Write.shrLoan_ancestor
   | virtualMutLoan hv hP hout hinner => cases hout
   | fakeMutLoan hv hP hout hinner => cases hout
   | bot hv hP hout hinner => cases hout
-  | fieldFst hv hP hout hinner => cases hout
-  | fieldSnd hv hP hout hinner => cases hout
+  | fieldTuple hv hlookup hP hout hinner => cases hout
 
 theorem Write.shrLoan_target
     {new : Value} {S : BC.PathElems}
@@ -207,8 +204,7 @@ theorem Write.shrLoan_target
   | virtualMutLoan hv hP hout hinner => cases hv
   | fakeMutLoan hv hP hout hinner => cases hv
   | bot hv hP hout hinner => cases hv
-  | fieldFst hv hP hout hinner => cases hv
-  | fieldSnd hv hP hout hinner => cases hv
+  | fieldTuple hv hlookup hP hout hinner => cases hv
 
 theorem Read.deadMutBorrow_none_eq
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -226,8 +222,7 @@ theorem Read.deadMutBorrow_none_eq
   | fakeMutLoan hv hQ hinner => cases hv
   | bot hv hQ hinner => cases hv
   | shrLoan hv hQ hinner => cases hv
-  | fieldFst hv hQ hinner => cases hv
-  | fieldSnd hv hQ hinner => cases hv
+  | fieldTuple hv hlookup hQ hinner => cases hv
 
 theorem Read.mutLoan_eq
     {ℓ k : LoanId} {α₀ α β₀ β : Lifetime}
@@ -246,8 +241,7 @@ theorem Read.mutLoan_eq
   | fakeMutLoan hv hQ hinner => cases hv
   | bot hv hQ hinner => cases hv
   | shrLoan hv hQ hinner => cases hv
-  | fieldFst hv hQ hinner => cases hv
-  | fieldSnd hv hQ hinner => cases hv
+  | fieldTuple hv hlookup hQ hinner => cases hv
 
 theorem Write.mutLoan_not_ancestor
     {source new : Value} {S : BC.PathElems}
@@ -267,8 +261,7 @@ theorem Write.mutLoan_not_ancestor
   | fakeMutLoan hv hQ hout hinner => cases hout
   | bot hv hQ hout hinner => cases hout
   | shrLoan hv hQ hout hinner => cases hout
-  | fieldFst hv hQ hout hinner => cases hout
-  | fieldSnd hv hQ hout hinner => cases hout
+  | fieldTuple hv hlookup hQ hout hinner => cases hout
 
 theorem Write.shrBorrow_not_ancestor
     {source new : Value} {S : BC.PathElems}
@@ -288,8 +281,7 @@ theorem Write.shrBorrow_not_ancestor
   | fakeMutLoan hv hQ hout hinner => cases hout
   | bot hv hQ hout hinner => cases hout
   | shrLoan hv hQ hout hinner => cases hout
-  | fieldFst hv hQ hout hinner => cases hout
-  | fieldSnd hv hQ hout hinner => cases hout
+  | fieldTuple hv hlookup hQ hout hinner => cases hout
 
 theorem EnvWrite.returnBorrow_mutLoanOrigin
     {Ω Ω₁ : Env} {π_b π : BC.Path}
@@ -447,8 +439,7 @@ theorem Read.fakeMutLoan_inner_return
           subst child
           exact ⟨R, rfl, hinner⟩
       | bot => simp [Value.childAt] at hchild
-      | fst => simp [Value.childAt] at hchild
-      | snd => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 theorem Env.giveBack_mutLoanOrigin
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : BC.Path}
@@ -684,8 +675,7 @@ private theorem EnvRead.mutLoan_not_prefix
           | fakeMutLoan hv hQ hinner => cases hv
           | bot hv hQ hinner => cases hv
           | shrLoan hv hQ hinner => cases hv
-          | fieldFst hv hQ hinner => cases hv
-          | fieldSnd hv hQ hinner => cases hv
+          | fieldTuple hv hlookup hQ hinner => cases hv
 
 theorem EnvRead.mutLoan_prefix_eq
     {Ω : Env} {π_l π : BC.Path}
@@ -778,8 +768,7 @@ theorem EnvRead.mutBorrow_prefix_inner
                     hinner⟩
               | loan => simp [Value.childAt] at hchild
               | bot => simp [Value.childAt] at hchild
-              | fst => simp [Value.childAt] at hchild
-              | snd => simp [Value.childAt] at hchild
+              | field i => simp [Value.childAt] at hchild
 
 theorem EnvRead.mutBorrow_inner_read
     {Ω : Env} {π_b : BC.Path} {Q : BC.PathElems}
@@ -1196,8 +1185,7 @@ theorem Env.giveBack_mutBorrowTarget
                         htrace)⟩
               | loan => simp [Value.childAt] at hchild
               | bot => simp [Value.childAt] at hchild
-              | fst => simp [Value.childAt] at hchild
-              | snd => simp [Value.childAt] at hchild
+              | field i => simp [Value.childAt] at hchild
   · obtain ⟨sourceCurrent, hborrow₁⟩ :=
       hwrite_b.mutBorrowTarget_outside hread hprefix
     have hnotLoanPrefix : ¬ BC.Path.IsPrefix π_l π := by

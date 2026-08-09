@@ -2,28 +2,13 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Work
 
 namespace BorrowCheck.LLBCA
 
-def Value.depth : Value → Nat
-  | .lit _ => 1
-  | .pair v₀ v₁ => 1 + v₀.depth + v₁.depth
-  | .mutLoan .. => 1
-  | .mutBorrow _ _ _ _ v => 1 + v.depth
-  | .deadMutBorrow _ _ _ none => 1
-  | .deadMutBorrow _ _ _ (some v) => 1 + v.depth
-  | .virtualMutLoan _ _ v _ _ => 1 + v.depth
-  | .fakeMutLoan _ v => 1 + v.depth
-  | .shrLoan _ _ v => 1 + v.depth
-  | .shrBorrow .. => 1
-  | .deadShrBorrow _ _ none => 1
-  | .deadShrBorrow _ _ (some v) => 1 + v.depth
-  | .box v => 1 + v.depth
-  | .bot none _ => 1
-  | .bot (some v) _ => 1 + v.depth
+noncomputable def Value.depth (v : Value) : Nat := sizeOf v
 
+mutual
 noncomputable def Value.pendingCount
     (Alpha : Finset Lifetime) : Value → Nat
   | .lit _ => 0
-  | .pair v₀ v₁ =>
-      v₀.pendingCount Alpha + v₁.pendingCount Alpha
+  | .tuple vs => Values.pendingCount Alpha vs
   | .mutLoan _ α₀ α _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0)
@@ -58,9 +43,56 @@ noncomputable def Value.pendingCount
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Alpha
 
+noncomputable def Values.pendingCount
+    (Alpha : Finset Lifetime) : List Value → Nat
+  | [] => 0
+  | v :: vs =>
+      v.pendingCount Alpha + Values.pendingCount Alpha vs
+end
+
 noncomputable def Env.pendingCount
     (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
   (Ω.bindings.map fun p => p.2.pendingCount Alpha).sum
+
+private theorem Values.pendingCount_eq_zero_iff
+    {Alpha : Finset Lifetime} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].pendingCount Alpha = 0 ↔ vs[i].noLifetimeFor Alpha) :
+    Values.pendingCount Alpha vs = 0 ↔
+      Values.noLifetimeFor Alpha vs := by
+  induction vs with
+  | nil => simp [Values.pendingCount, Values.noLifetimeFor]
+  | cons head tail ih =>
+      simp only [Values.pendingCount, Values.noLifetimeFor,
+        Nat.add_eq_zero_iff]
+      have hhead := h 0 (by simp)
+      have htail : ∀ i (hi : i < tail.length),
+          tail[i].pendingCount Alpha = 0 ↔
+            tail[i].noLifetimeFor Alpha := by
+        intro i hi
+        convert h (i + 1)
+          (by simpa using Nat.succ_lt_succ hi) using 1 <;>
+          simp only [List.getElem_cons_succ]
+      rw [show head.pendingCount Alpha = 0 ↔
+          head.noLifetimeFor Alpha by simpa using hhead]
+      exact and_congr_right (fun _ => ih htail)
+
+private theorem Values.noLifetimeFor_noHardPending_of
+    {Alpha : Finset Lifetime} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length),
+      vs[i].noLifetimeFor Alpha →
+        vs[i].NoHardPending Alpha)
+    (hnone : Values.noLifetimeFor Alpha vs) :
+    Values.NoHardPending Alpha vs := by
+  induction vs with
+  | nil => trivial
+  | cons head tail ih =>
+      refine ⟨?_, ih ?_ hnone.2⟩
+      · exact h 0 (by simp) hnone.1
+      · intro i hi
+        convert h (i + 1)
+          (by simpa using Nat.succ_lt_succ hi) using 1 <;>
+          simp only [List.getElem_cons_succ]
 
 @[simp] theorem Value.pendingCount_eq_zero
     {Alpha : Finset Lifetime} :
@@ -73,16 +105,14 @@ noncomputable def Env.pendingCount
     cases v with
     | lit =>
         simp [Value.pendingCount, Value.noLifetimeFor]
-    | pair v₀ v₁ =>
-        rw [Value.pendingCount]
-        simp only [Nat.add_eq_zero_iff]
-        rw [ih v₀.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl,
-          ih v₁.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) rfl]
-        rfl
+    | tuple vs =>
+        apply Values.pendingCount_eq_zero_iff
+        intro i hi
+        apply ih vs[i].depth
+        · have hlt := Value.getElem_size_lt vs i hi
+          simp only [Value.depth] at hdepth ⊢
+          omega
+        · rfl
     | mutLoan ℓ α₀ α τ_f τs =>
         by_cases hα₀ : α₀ ∈ Alpha
         · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
@@ -212,13 +242,16 @@ theorem Value.noLifetimeFor_noHardPending
   | h n ih =>
     cases v with
     | lit => trivial
-    | pair v₀ v₁ =>
-        exact ⟨ih v₀.depth (by
-            simp [Value.depth] at hdepth ⊢
-            omega) hnone.1 rfl,
-          ih v₁.depth (by
-            simp [Value.depth] at hdepth ⊢
-            omega) hnone.2 rfl⟩
+    | tuple vs =>
+        apply Values.noLifetimeFor_noHardPending_of
+          (hnone := hnone)
+        intro i hi hcomponent
+        apply ih vs[i].depth
+        · have hlt := Value.getElem_size_lt vs i hi
+          simp only [Value.depth] at hdepth ⊢
+          omega
+        · exact hcomponent
+        · rfl
     | mutLoan => exact hnone
     | mutBorrow ℓ α₀ α τ_p w =>
         exact ⟨hnone.1, ih w.depth (by
@@ -328,23 +361,34 @@ theorem Value.pendingCount_pos_ready_read
     cases v with
     | lit =>
         simp [Value.pendingCount] at hpos
-    | pair v₀ v₁ =>
-        simp only [Value.pendingCount] at hpos
-        by_cases h₀ : 0 < v₀.pendingCount Alpha
-        · obtain ⟨Q, r, hr, hp, hf⟩ :=
-            ih v₀.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) h₀ rfl
-          exact ⟨.fst :: Q, r,
-            .fieldFst rfl rfl hr, hp, hf⟩
-        · have hz : v₀.pendingCount Alpha = 0 :=
-            Nat.eq_zero_of_not_pos h₀
-          obtain ⟨Q, r, hr, hp, hf⟩ :=
-            ih v₁.depth (by
-              simp [Value.depth] at hdepth ⊢
-              omega) (by simpa [hz] using hpos) rfl
-          exact ⟨.snd :: Q, r,
-            .fieldSnd rfl rfl hr, hp, hf⟩
+    | tuple vs =>
+        have exists_pos : ∀ xs : List Value,
+            0 < Values.pendingCount Alpha xs →
+            ∃ i, ∃ hi : i < xs.length,
+              0 < xs[i].pendingCount Alpha := by
+          intro xs hxs
+          induction xs with
+          | nil => simp [Values.pendingCount] at hxs
+          | cons head tail ihList =>
+              simp only [Values.pendingCount] at hxs
+              by_cases hhead : 0 < head.pendingCount Alpha
+              · exact ⟨0, by simp, by simpa using hhead⟩
+              · have hheadZero :=
+                  Nat.eq_zero_of_not_pos hhead
+                obtain ⟨i, hi, hpositive⟩ :=
+                  ihList (by simpa [hheadZero] using hxs)
+                exact ⟨i + 1, by simpa using Nat.succ_lt_succ hi,
+                  by simpa only [List.getElem_cons_succ] using hpositive⟩
+        obtain ⟨i, hi, hcomponent⟩ :=
+          exists_pos vs (by simpa only [Value.pendingCount] using hpos)
+        obtain ⟨Q, r, hr, hp, hf⟩ :=
+          ih vs[i].depth (by
+            have hlt := Value.getElem_size_lt vs i hi
+            simp only [Value.depth] at hdepth ⊢
+            omega) hcomponent rfl
+        exact ⟨.field i :: Q, r,
+          .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr,
+          hp, hf⟩
     | mutLoan ℓ α₀ α τ_f τs =>
         by_cases hα₀ : α₀ ∈ Alpha
         · exact ⟨[], _, .base rfl rfl,
@@ -534,8 +578,10 @@ private noncomputable def Value.pendingCountAt
       | .fakeMutLoan _ v, .loan => v.pendingCountAt Alpha P
       | .bot (some v) _, .bot => v.pendingCountAt Alpha P
       | .shrLoan _ _ v, .loan => v.pendingCountAt Alpha P
-      | .pair v₀ _, .fst => v₀.pendingCountAt Alpha P
-      | .pair _ v₁, .snd => v₁.pendingCountAt Alpha P
+      | .tuple vs, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.pendingCountAt Alpha P
       | _, _ => none
 
 private theorem Read.pendingCountAt
@@ -556,12 +602,42 @@ private theorem Read.pendingCountAt
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
   | bot hv hP hinner ih
-  | shrLoan hv hP hinner ih
-  | fieldFst hv hP hinner ih
-  | fieldSnd hv hP hinner ih =>
+  | shrLoan hv hP hinner ih =>
       subst hv
       subst hP
       exact ih
+  | fieldTuple hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.pendingCountAt, hlookup]
+      exact ih
+
+private theorem Values.pendingCount_set_balance
+    {Alpha : Finset Lifetime} :
+    ∀ {vs : List Value} {i : Nat} {old new : Value},
+      vs[i]? = some old →
+      Values.pendingCount Alpha (vs.set i new) +
+          old.pendingCount Alpha =
+        Values.pendingCount Alpha vs + new.pendingCount Alpha := by
+  intro vs
+  induction vs with
+  | nil =>
+      intro i
+      simp
+  | cons v vs ih =>
+      intro i old new hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst v
+          simp only [List.set_cons_zero, Values.pendingCount]
+          ac_rfl
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, Values.pendingCount]
+          have hbalance := ih (new := new) hget
+          omega
 
 private theorem Write.pendingCount_balance
     {Alpha : Finset Lifetime}
@@ -582,13 +658,20 @@ private theorem Write.pendingCount_balance
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih
-  | shrLoan hv hP hout hinner ih
-  | fieldFst hv hP hout hinner ih
-  | fieldSnd hv hP hout hinner ih =>
+  | shrLoan hv hP hout hinner ih =>
       subst hv
       subst hP
       subst hout
       simp only [Value.pendingCount, Value.pendingCountAt]
+      omega
+  | @fieldTuple _ _ _ old replacement vs i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.pendingCount, Value.pendingCountAt, hlookup]
+      have hlist := Values.pendingCount_set_balance
+        (Alpha := Alpha) (new := replacement) hlookup
       omega
 
 theorem Value.pendingCount_write_lt

@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 /-- Deterministic conversion of an LLBC^α value to its BC type. -/
 def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
-  | .pair v₁ v₂ => .pair v₁.toBC v₂.toBC
+  | .tuple vs => .tuple (vs.map Value.toBC)
   | .mutLoan _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
@@ -40,11 +40,13 @@ inductive ToBC : Value → BC.Value → Prop where
       v = .lit lv →
       τ = lv.toType →
       ToBC v τ
-  | pair : ∀ {v : Value} {τ : BC.Value} {v₁ v₂ : Value} {τ₁ τ₂ : BC.Value},
-      v = .pair v₁ v₂ →
-      τ = .pair τ₁ τ₂ →
-      ToBC v₁ τ₁ →
-      ToBC v₂ τ₂ →
+  | tuple : ∀ {v : Value} {τ : BC.Value}
+      {vs : List Value} {τs : List BC.Value},
+      v = .tuple vs →
+      τ = .tuple τs →
+      (hlen : vs.length = τs.length) →
+      (∀ i (hi : i < vs.length),
+        ToBC vs[i] τs[i]) →
       ToBC v τ
   | mutLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
@@ -106,7 +108,7 @@ inductive ToBC : Value → BC.Value → Prop where
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] ToBC.lit
-attribute [docRule "Tuple"] ToBC.pair
+attribute [docRule "Tuple"] ToBC.tuple
 attribute [docRule "MutLoan"] ToBC.mutLoan
 attribute [docRule "MutBorrow"] ToBC.mutBorrow
 attribute [docRule "DeadMutBorrow"] ToBC.deadMutBorrow

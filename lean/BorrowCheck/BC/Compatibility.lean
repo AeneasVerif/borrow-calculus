@@ -11,12 +11,13 @@ inductive Compat : Value → Value → Prop where
   | refl : ∀ {τ : Value}, Compat τ τ
   /-- Compat-Symm -/
   | symm : ∀ {τ τ' : Value}, Compat τ' τ → Compat τ τ'
-  /-- Compat-Pair -/
-  | pair : ∀ {v₀ v₁ τ₁ τ₂ τ'₁ τ'₂ : Value},
-      v₀ = .pair τ₁ τ₂ →
-      v₁ = .pair τ'₁ τ'₂ →
-      Compat τ₁ τ'₁ →
-      Compat τ₂ τ'₂ →
+  /-- Compat-Tuple -/
+  | tuple : ∀ {v₀ v₁ : Value} {τs τs' : List Value},
+      v₀ = .tuple τs →
+      v₁ = .tuple τs' →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        Compat τs[i] τs'[i]) →
       Compat v₀ v₁
   /-- Compat-MutableBorrow -/
   | mutBorrow : ∀ {v₀ v₁ : Value} {α β : Option Lifetime}
@@ -58,7 +59,7 @@ inductive Compat : Value → Value → Prop where
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Compat.refl
 attribute [docRule "Symm"] Compat.symm
-attribute [docRule "Tuple"] Compat.pair
+attribute [docRule "Tuple"] Compat.tuple
 attribute [docRule "MutableBorrow"] Compat.mutBorrow
 attribute [docRule "SharedBorrow"] Compat.shrBorrow
 attribute [docRule "Box"] Compat.box

@@ -103,7 +103,7 @@ $
 &#pmoveable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
 &#pmoveable($#tbox($tau$)$) = #kw("true") \
 &#pmoveable($#tbot($tau$)$) = #kw("true") \
-&#pmoveable($(tau_1, tau_2)$) = #pmoveable($tau_1$) and #pmoveable($tau_2$) \
+&#pmoveable($(#ov($tau_i$))$) = forall i. #pmoveable($tau_i$) \
 &#pmoveable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
 &#pmoveable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
@@ -114,7 +114,7 @@ $
 &#passignable($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
 &#passignable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
 &#passignable($#tbot($tau$)$) = #kw("true") \
-&#passignable($(tau_1, tau_2)$) = #passignable($tau_1$) and #passignable($tau_2$) \
+&#passignable($(#ov($tau_i$))$) = forall i. #passignable($tau_i$) \
 &#passignable($#tbox($tau$)$) = #passignable($tau$) \
 &#passignable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
 &#passignable($#tshrl($alpha^?$, $tau$)$) = #kw("false")

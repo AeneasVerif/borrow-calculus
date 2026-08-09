@@ -16,44 +16,66 @@ theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
 /-- A well-formed value admits its deterministic BC conversion as a shared view. -/
 theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
     (hwf : v.WellFormed Γ) :
-    SharedSubtypeVT Γ v v.toBC :=
-  match v with
-  | .lit lv => .lit rfl rfl
-  | .pair v₁ v₂ =>
-      .pair rfl rfl
-        (Value.WellFormed.shared_toBC hwf.1)
-        (Value.WellFormed.shared_toBC hwf.2)
-  | .mutLoan ℓ α₀ α τ_f τs =>
-      .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
-        (BC.SharedSubtype.refl rfl)
-  | .mutBorrow ℓ α₀ α τ_p v =>
-      .mutBorrow rfl rfl hwf.1 BC.Compat.refl
-        (Value.WellFormed.shared_toBC hwf.2.2)
-  | .deadMutBorrow α τ_p τ_c v_inner =>
-      .deadMutBorrow rfl rfl (BC.LftLe.refl rfl)
-        BC.Compat.refl (BC.SharedSubtype.refl rfl)
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      .virtualMutLoan rfl hwf.2.1 (latestFuture_mem τ_f τs)
-        (BC.SharedSubtype.refl rfl)
-  | .fakeMutLoan α v =>
-      .fakeMutLoan rfl rfl (BC.LftLe.refl rfl)
-        (Value.WellFormed.shared_toBC hwf)
-  | .shrLoan ℓ α v =>
-      .shrLoan rfl rfl (BC.LftLe.refl rfl)
-        (Value.WellFormed.shared_toBC hwf)
-  | .shrBorrow ℓ P α₀ τ₀ α τ =>
-      .shrBorrow rfl rfl hwf.1 hwf.2
-  | .deadShrBorrow α τ v_inner =>
-      .deadShrBorrow rfl rfl (BC.LftLe.refl rfl)
-        (BC.SharedSubtype.refl rfl)
-  | .box v =>
-      .box rfl rfl (Value.WellFormed.shared_toBC hwf)
-  | .bot v τ =>
-      .botBot rfl rfl BC.Compat.refl
-termination_by sizeOf v
-decreasing_by
-  repeat' (simp only [Value.pair.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
-    Value.fakeMutLoan.sizeOf_spec,
-    Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec]; omega)
+    SharedSubtypeVT Γ v v.toBC := by
+  have key : ∀ n, ∀ {v : Value}, v.WellFormed Γ →
+      sizeOf v < n → SharedSubtypeVT Γ v v.toBC := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hwf hsize
+        omega
+    | succ n ih =>
+        intro v hwf hsize
+        cases v with
+        | lit lv => exact .lit rfl (by simp only [Value.toBC])
+        | tuple vs =>
+            exact .tuple (τs := vs.map Value.toBC)
+              rfl (by simp only [Value.toBC])
+              (by simp) (fun i hi => by
+                simpa only [List.getElem_map] using
+                  ih (Values.WellFormed.get hwf i hi)
+                    (by
+                      have hcomponent := Value.getElem_size_lt vs i hi
+                      omega))
+        | mutLoan ℓ α₀ α τ_f τs =>
+            exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
+              (BC.SharedSubtype.refl (by simp only [Value.toBC]))
+        | mutBorrow ℓ α₀ α τ_p v =>
+            exact .mutBorrow rfl (by simp only [Value.toBC])
+              hwf.1 BC.Compat.refl
+              (ih hwf.2.2 (by simp_all; omega))
+        | deadMutBorrow α τ_p τ_c v_inner =>
+            exact .deadMutBorrow rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl)
+              BC.Compat.refl (BC.SharedSubtype.refl rfl)
+        | virtualMutLoan α₀ α v τ_f τs =>
+            exact .virtualMutLoan rfl hwf.2.1
+              (latestFuture_mem τ_f τs)
+              (BC.SharedSubtype.refl (by simp only [Value.toBC]))
+        | fakeMutLoan α v =>
+            exact .fakeMutLoan rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl)
+              (ih hwf (by
+                simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+                omega))
+        | shrLoan ℓ α v =>
+            exact .shrLoan rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl)
+              (ih hwf (by
+                simp only [Value.shrLoan.sizeOf_spec] at hsize
+                omega))
+        | shrBorrow ℓ P α₀ τ₀ α τ =>
+            exact .shrBorrow rfl (by simp only [Value.toBC]) hwf.1 hwf.2
+        | deadShrBorrow α τ v_inner =>
+            exact .deadShrBorrow rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl)
+              (BC.SharedSubtype.refl rfl)
+        | box v =>
+            exact .box rfl (by simp only [Value.toBC]) (ih hwf (by
+              simp only [Value.box.sizeOf_spec] at hsize
+              omega))
+        | bot v τ =>
+            exact .botBot rfl (by simp only [Value.toBC]) BC.Compat.refl
+  exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

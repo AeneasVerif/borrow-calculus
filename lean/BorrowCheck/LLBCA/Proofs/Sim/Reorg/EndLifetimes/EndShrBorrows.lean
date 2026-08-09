@@ -2,12 +2,11 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
 
 namespace BorrowCheck.LLBCA
 
+mutual
 noncomputable def Value.endHardShrBorrows
     (Alpha : Finset Lifetime) : Value → Value
   | .lit lv => .lit lv
-  | .pair left right =>
-      .pair (left.endHardShrBorrows Alpha)
-        (right.endHardShrBorrows Alpha)
+  | .tuple vs => .tuple (Values.endHardShrBorrows Alpha vs)
   | .mutLoan ℓ α₀ α τ_f τs =>
       .mutLoan ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p current =>
@@ -40,16 +39,23 @@ noncomputable def Value.endHardShrBorrows
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Alpha)) τ
 
+noncomputable def Values.endHardShrBorrows
+    (Alpha : Finset Lifetime) : List Value → List Value
+  | [] => []
+  | v :: vs =>
+      v.endHardShrBorrows Alpha :: Values.endHardShrBorrows Alpha vs
+end
+
 noncomputable def Env.endHardShrBorrows
     (Alpha : Finset Lifetime) (Ω : Env) : Env :=
   ⟨Ω.bindings.map fun p =>
     (p.1, p.2.endHardShrBorrows Alpha)⟩
 
+mutual
 def Value.NoHardShrBorrow
     (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .pair left right =>
-      left.NoHardShrBorrow Alpha ∧ right.NoHardShrBorrow Alpha
+  | .tuple vs => Values.NoHardShrBorrow Alpha vs
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ current =>
       current.NoHardShrBorrow Alpha
@@ -71,6 +77,24 @@ def Value.NoHardShrBorrow
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Alpha
 
+def Values.NoHardShrBorrow
+    (Alpha : Finset Lifetime) : List Value → Prop
+  | [] => True
+  | v :: vs =>
+      v.NoHardShrBorrow Alpha ∧ Values.NoHardShrBorrow Alpha vs
+end
+
+theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
+    {vs : List Value} (h : Values.NoHardShrBorrow Alpha vs)
+    (i : Nat) (hi : i < vs.length) :
+    vs[i].NoHardShrBorrow Alpha := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
 @[simp] theorem Value.endHardShrBorrows_noHardShr
     {Alpha : Finset Lifetime} :
     ∀ {v : Value},
@@ -82,13 +106,27 @@ def Value.NoHardShrBorrow
     cases v with
     | lit | mutLoan =>
         trivial
-    | pair left right =>
-        exact ⟨ih (sizeOf left) (by
-            simp at hsize ⊢
-            omega) rfl,
-          ih (sizeOf right) (by
-            simp at hsize ⊢
-            omega) rfl⟩
+    | tuple vs =>
+        have hcomponents : ∀ w ∈ vs,
+            (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha := by
+          intro w hw
+          obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hw
+          subst w
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) rfl
+        have build : ∀ xs : List Value,
+            (∀ w ∈ xs,
+              (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha) →
+            Values.NoHardShrBorrow Alpha
+              (Values.endHardShrBorrows Alpha xs) := by
+          intro xs hall
+          induction xs with
+          | nil => trivial
+          | cons head tail ihList =>
+              exact ⟨hall head (by simp),
+                ihList (fun w hw => hall w (by simp [hw]))⟩
+        exact build vs hcomponents
     | mutBorrow ℓ α₀ α τ_p current =>
         exact ih (sizeOf current) (by
           simp at hsize ⊢
@@ -156,12 +194,12 @@ theorem Value.NoHardShrBorrow.read
   | shrLoan hsource hQ hinner ih =>
       subst hsource
       exact ih h
-  | fieldFst hsource hQ hinner ih =>
+  | fieldTuple hsource hlookup hQ hinner ih =>
       subst hsource
-      exact ih h.1
-  | fieldSnd hsource hQ hinner ih =>
-      subst hsource
-      exact ih h.2
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      apply ih
+      rw [← hget]
+      exact Values.NoHardShrBorrow.get h _ hi
 
 theorem Env.endHardShrBorrows_noHardShr
     {Alpha : Finset Lifetime} {Ω : Env} :

@@ -74,15 +74,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
-  | fieldFst : ∀ {v v' v₁ v₂ : Value} {projs Pi : PathElems},
-      v = .pair v₁ v₂ →
-      projs = .fst :: Pi →
-      Read v₁ Pi v' →
-      Read v projs v'
-  | fieldSnd : ∀ {v v' v₁ v₂ : Value} {projs Pi : PathElems},
-      v = .pair v₁ v₂ →
-      projs = .snd :: Pi →
-      Read v₂ Pi v' →
+  | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value}
+      {i : Nat} {projs Pi : PathElems},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      projs = .field i :: Pi →
+      Read v_i Pi v' →
       Read v projs v'
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
@@ -154,17 +151,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .shrLoan ℓ α out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
-  | fieldFst : ∀ {v v_n out v₁ v₁' v₂ : Value} {projs Pi : PathElems},
-      v = .pair v₁ v₂ →
-      projs = .fst :: Pi →
-      out = .pair v₁' v₂ →
-      Write v₁ Pi v_n v₁' →
-      Write v projs v_n out
-  | fieldSnd : ∀ {v v_n out v₁ v₂ v₂' : Value} {projs Pi : PathElems},
-      v = .pair v₁ v₂ →
-      projs = .snd :: Pi →
-      out = .pair v₁ v₂' →
-      Write v₂ Pi v_n v₂' →
+  | fieldTuple : ∀ {v v_n out v_i v_i' : Value}
+      {vs : List Value} {i : Nat} {projs Pi : PathElems},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      projs = .field i :: Pi →
+      out = .tuple (vs.set i v_i') →
+      Write v_i Pi v_n v_i' →
       Write v projs v_n out
 
 @[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
@@ -272,17 +265,13 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       v = .bot (some v₀) τ →
       PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
-  /-- PlaceProj-Field-Tuple (first component) -/
-  | fieldFst : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
-      v = .pair v₁ v₂ →
-      P = Proj.fst :: Q →
-      PlaceEval Γ Ω (π ++ [PathElem.fst]) v₁ Q k v' π' →
-      PlaceEval Γ Ω π v P k v' π'
-  /-- PlaceProj-Field-Tuple (second component) -/
-  | fieldSnd : ∀ {π π' : Path} {v v₁ v₂ v' : Value} {P Q : Projs} {k : Capa},
-      v = .pair v₁ v₂ →
-      P = Proj.snd :: Q →
-      PlaceEval Γ Ω (π ++ [PathElem.snd]) v₂ Q k v' π' →
+  /-- PlaceProj-Field-Tuple -/
+  | fieldTuple : ∀ {π π' : Path} {v v_i v' : Value}
+      {vs : List Value} {i : Nat} {P Q : Projs} {k : Capa},
+      v = .tuple vs →
+      vs[i]? = some v_i →
+      P = Proj.field i :: Q →
+      PlaceEval Γ Ω (π ++ [PathElem.field i]) v_i Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
@@ -316,8 +305,7 @@ attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
 attribute [docRule "SharedLoan"] Read.shrLoan
-attribute [docRule "FieldFst"] Read.fieldFst
-attribute [docRule "FieldSnd"] Read.fieldSnd
+attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "Base"] EnvWrite.base
 attribute [docRule "Empty"] Write.base
 attribute [docRule "DerefBox"] Write.derefBox
@@ -328,8 +316,7 @@ attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
 attribute [docRule "SharedLoan"] Write.shrLoan
-attribute [docRule "FieldFst"] Write.fieldFst
-attribute [docRule "FieldSnd"] Write.fieldSnd
+attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "Base"] Place.base
 attribute [docRule "Base"] PlaceEval.base
 attribute [docRule "Deref-Box"] PlaceEval.derefBox
@@ -342,7 +329,6 @@ attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
 attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
-attribute [docRule "Field-Fst"] PlaceEval.fieldFst
-attribute [docRule "Field-Snd"] PlaceEval.fieldSnd
+attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 
 end BorrowCheck.LLBCA
