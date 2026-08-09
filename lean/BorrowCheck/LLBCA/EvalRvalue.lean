@@ -33,9 +33,8 @@ def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
 
 /-! ### Structural value predicates
 
-`moveable` and `assignable` inspect the shape of a value (a value is moveable/assignable when
-all of its loans sit behind the appropriate indirection). They mirror BC's `Value.isMoveable`
-/ `Value.isAssignable`, but on LLBC^α values. -/
+`moveable` inspects the shape of a value. It mirrors BC's `Value.isMoveable`, but on LLBC^α
+values. -/
 
 mutual
   /-- Is this value moveable? (All loans behind a borrow *or* a box.) -/
@@ -57,28 +56,6 @@ mutual
   def valuesMoveable : List Value → Bool
     | [] => true
     | v :: vs => v.isMoveable && valuesMoveable vs
-end
-
-mutual
-  /-- Is this value assignable? (All loans behind a borrow; a box is not enough.) -/
-  @[simp, typst "vassignable"]
-  def Value.isAssignable : Value → Bool
-    | .lit _ => true
-    | .tuple vs => valuesAssignable vs
-    | .mutBorrow .. => true
-    | .deadMutBorrow .. => true
-    | .shrBorrow .. => true
-    | .deadShrBorrow .. => true
-    | .box v => v.isAssignable
-    | .mutLoan .. => false
-    | .virtualMutLoan .. => false
-    | .fakeMutLoan .. => false
-    | .shrLoan .. => false
-    | .bot .. => true
-
-  def valuesAssignable : List Value → Bool
-    | [] => true
-    | v :: vs => v.isAssignable && valuesAssignable vs
 end
 
 /-! ### Copy -/

@@ -1214,11 +1214,9 @@ may instead be skipped when that hidden value is copyable.
   caption: [#llbca copy rules],
 )
 
-== Moveable and Assignable
+== Moveable
 
 A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear behind a pointer indirection (a borrow _or_ a box).
-
-A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
 *Definition ($#box[#raw("is_loan")]$):*
 $
@@ -1260,23 +1258,6 @@ $
 &#pmoveable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($#avfml($alpha^?$, $v$)$) = #kw("false") \
 &#pmoveable($#avsl($ell$, $alpha^?$, $v$)$) = #kw("false")
-$
-
-*Definition (assignable):*
-$
-&#passignable($tau_"lit"$) = #kw("true") \
-&#passignable($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) = #kw("true") \
-&#passignable($#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) = #kw("true") \
-&#passignable(
-  $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) = #kw("true") \
-&#passignable($#avdsb($alpha^?$, $tau$, $v^?$)$) = #kw("true") \
-&#passignable($#avbot($v^?$, $tau$)$) = #kw("true") \
-&#passignable($(#ov($v_i$))$) = forall i. #passignable($v_i$) \
-&#passignable($#tbox($tau$)$) = #passignable($tau$) \
-&#passignable($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#passignable($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#passignable($#avfml($alpha^?$, $v$)$) = #kw("false") \
-&#passignable($#avsl($ell$, $alpha^?$, $v$)$) = #kw("false")
 $
 
 == Operand evaluation rules
@@ -1444,8 +1425,7 @@ rvalue and destination values must be compatible.
     $#jeval($Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$)
       quad #jplaceg($Gamma$, $Omega_1$, $p$, $#kmut$,
         $v_"dest"$, $pi_"dest"$)$,
-    $#passignable($v_"dest"$)
-      quad #jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
+    $#jforgetv($Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
       quad #jtobc($v_"dest"$, $tau_"dest"$)
       quad #jforgetbc(
         $Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)

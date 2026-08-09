@@ -143,24 +143,6 @@ mutual
     | v :: vs => v.isMoveable && valuesMoveable vs
 end
 
-mutual
-  /-- Is this value assignable? -/
-  @[simp, typst "vassignable"]
-  def Value.isAssignable : Value → Bool
-    | .lit _ => true
-    | .tuple vs => valuesAssignable vs
-    | .mutBorrow _ _ _ => true
-    | .shrBorrow _ _ => true
-    | .box v => v.isAssignable
-    | .mutLoan .. => false
-    | .shrLoan .. => false
-    | .bot _ => true
-
-  def valuesAssignable : List Value → Bool
-    | [] => true
-    | v :: vs => v.isAssignable && valuesAssignable vs
-end
-
 @[rules "Copyable types", "Copyable", typst "jcopyable" [true]]
 inductive Copyable : Value → Prop where
   | lit : ∀ {v : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → Copyable v

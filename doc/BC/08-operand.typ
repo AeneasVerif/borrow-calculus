@@ -68,11 +68,9 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
   caption: [Copy rules],
 )
 
-=== Moveable and Assignable
+=== Moveable
 
 A type is *moveable* (i.e., we can evaluate $#move tau$) if all loans appear behind a pointer indirection (a borrow _or_ a box).
-
-A type is *assignable* (i.e., can be overwritten) if all loans appear behind a borrow (a box is not enough). This is stronger than moveable because overwriting a box entails dropping it, which would require ending any loan inside.
 
 Shared borrows with the empty lifetime are not copyable.
 
@@ -107,20 +105,6 @@ $
 &#pmoveable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
 &#pmoveable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
-
-*Definition (assignable):*
-$
-&#passignable($tau_"lit"$) = #kw("true") \
-&#passignable($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
-&#passignable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
-&#passignable($#tbot($tau$)$) = #kw("true") \
-&#passignable($(#ov($tau_i$))$) = forall i. #passignable($tau_i$) \
-&#passignable($#tbox($tau$)$) = #passignable($tau$) \
-&#passignable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
-&#passignable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
-$
-
-#todo[I don't think we need the assignable judgement anymore.]
 
 === Operand evaluation rules
 

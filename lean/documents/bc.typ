@@ -694,7 +694,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Assign],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $tau_("rv")$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$)$, $#vassignable($tau_("dest")$) quad #jforgetbc($Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($tau_("rv")$, $tau_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $tau_("rv")$, $Omega_(2)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $tau_("rv")$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$)$, $#jforgetbc($Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($tau_("rv")$, $tau_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $tau_("rv")$, $Omega_(2)$)$),
       $#jevalstmt($Gamma$, $Omega$, $#sassign($p$, $"rv"$)$, $Omega_(2)$)$,
     ) $,
   )
@@ -1731,7 +1731,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Assign],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$)$, $#vassignable($v_("dest")$) quad #jtobc($v_("dest")$, $tau_("dest")$) quad #jforgetv($Gamma$, $emptyset$, $#llfalse$, $v_("dest")$)$, $#jforgetbc($Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($v_("rv")$, $v_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $v_("rv")$, $Omega_(2)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($Gamma$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$) quad #jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$)$, $#jtobc($v_("dest")$, $tau_("dest")$) quad #jforgetv($Gamma$, $emptyset$, $#llfalse$, $v_("dest")$)$, $#jforgetbc($Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($v_("rv")$, $v_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $v_("rv")$, $Omega_(2)$)$),
       $#jevalstmt($Gamma$, $Omega$, $#sassign($p$, $"rv"$)$, $#epushanon($Omega_(2)$, $tau_("dest")$, $v_("dest")$)$)$,
     ) $,
   )

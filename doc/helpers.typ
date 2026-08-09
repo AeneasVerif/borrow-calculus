@@ -248,9 +248,6 @@
 /// Moveable predicate: moveable(τ)
 #let pmoveable(t) = $#box[#raw("moveable")$(#t)$]$
 
-/// Assignable predicate: assignable(τ)
-#let passignable(t) = $#box[#raw("assignable")$(#t)$]$
-
 /// is_loan predicate
 #let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
 
@@ -505,8 +502,6 @@
 #let lconstr(a, b) = $#a <= #b$
 
 #let vmoveable(t) = $#kw("moveable")\(#t\)$
-
-#let vassignable(t) = $#kw("assignable")\(#t\)$
 
 #let vcopyable(t) = $#kw("copyable")\(#t\)$
 

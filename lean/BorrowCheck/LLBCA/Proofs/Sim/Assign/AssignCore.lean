@@ -12,7 +12,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     CoreStmtSim Γ Ω s Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
-      hs hrv hacc hassign hdrop hcompat hwr hΩ =>
+      hs hrv hacc hdrop hcompat hwr hΩ =>
       subst hs
       subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
@@ -44,9 +44,6 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           have hforget_dest : Forgettable Γ none false v_dest :=
             Forgettable.of_toBC hwf₁.lftWf hal_dest
               hwf_dest hto_dest hdrop
-          have hassign_dest : v_dest.isAssignable = true := by
-            rw [toBC_isAssignable hto_dest]
-            exact hassign
           have hcompat_l : Compat v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
           obtain ⟨Ω₂, hwl⟩ :=
@@ -58,7 +55,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           refine ⟨Ω₂.pushAnon τ_dest v_dest,
             EvalStmt.assign rfl hrv_l
               (.base hfind hlook_dest hpe)
-              hassign_dest hto_dest hforget_dest hdrop
+              hto_dest hforget_dest hdrop
               hcompat_l hwl rfl,
             ?_, by simpa using hΩ₂⟩
           refine ⟨?_, ?_⟩
@@ -163,4 +160,3 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
               hforget_dest
 
 end BorrowCheck.LLBCA
-

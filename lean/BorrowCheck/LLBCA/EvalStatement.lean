@@ -6,7 +6,7 @@
   in `doc/Proofs/llbca.typ`:
 
       Γ,Ω ⊢ rv ⇓ (τ_rv, Ω₁)    Ω₁ ⊢ p ⇒[mut] (τ_dest, π_dest)
-      assignable(τ_dest)    Γ ⊢ τ_dest ≤ ⊥(τ_dest)    Ω₁ ⊢ π_dest ← τ_rv ⇒ Ω₂
+      Γ ⊢ τ_dest ≤ ⊥(τ_dest)    Ω₁ ⊢ π_dest ← τ_rv ⇒ Ω₂
       Ω' = (_ ↦ τ_dest), Ω₂
       ─────────────────────────────────────────────────────────────
       Γ,Ω ⊢ p := rv ⇓ Ω'
@@ -23,15 +23,14 @@ open BorrowCheck.BC (LftCtx Statement)
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'`. -/
 @[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true]]
 inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
-  /-- Eval-Assign: evaluate the rvalue, access the (assignable, droppable) destination, write the
-      rvalue there, and move the overwritten value `v_dest` to a fresh anonymous binding at the
-      front of the resulting environment. The new and displaced values must be compatible. -/
+  /-- Eval-Assign: evaluate the rvalue, access the droppable destination, write the rvalue there,
+      and move the overwritten value `v_dest` to a fresh anonymous binding at the front of the
+      resulting environment. The new and displaced values must be compatible. -/
   | assign :
       ∀ {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂},
       s = .assign p rv →
       EvalRv Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
-      v_dest.isAssignable = true →
       ToBC v_dest τ_dest →
       Forgettable Γ none false v_dest →
       BC.Forgettable Γ none false τ_dest →

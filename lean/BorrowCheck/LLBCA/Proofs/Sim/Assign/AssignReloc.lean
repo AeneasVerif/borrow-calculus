@@ -25,33 +25,6 @@ private theorem BC.Shape.getElem_size_lt (ss : List BC.Shape)
             omega
   simpa only [BC.Shape.tuple.sizeOf_spec] using get_size
 
-private theorem valuesAssignable_eq_of_get
-    {vs : List Value} {τs : List BC.Value}
-    (hlen : vs.length = τs.length)
-    (h : ∀ i (hi : i < vs.length),
-      vs[i].isAssignable = τs[i].isAssignable) :
-    valuesAssignable vs = BC.valuesAssignable τs := by
-  induction vs generalizing τs with
-  | nil =>
-      cases τs with
-      | nil => rfl
-      | cons τ τs => simp at hlen
-  | cons v vs ih =>
-      cases τs with
-      | nil => simp at hlen
-      | cons τ τs =>
-          simp only [valuesAssignable, BC.valuesAssignable]
-          apply congrArg₂ (· && ·)
-          · convert h 0 (by simp) using 1
-            · simp only [List.getElem_cons_zero]
-            · simp only [List.getElem_cons_zero]
-          · apply ih (by simpa using hlen)
-            intro i hi
-            convert h (i + 1)
-                (by simpa using Nat.succ_lt_succ hi) using 1
-            · simp only [List.getElem_cons_succ]
-            · simp only [List.getElem_cons_succ]
-
 private theorem BC.valuesMoveable_eq_true_of_get
     {τs : List BC.Value}
     (h : ∀ i (hi : i < τs.length),
@@ -1707,60 +1680,6 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
         (hrel_l.append .loan)
     exact ⟨π_l, π_out, β, v_l, v_out,
       hloan, hle, hpe, hshared⟩
-
-theorem toBC_isAssignable {v : Value} {τ : BC.Value}
-    (h : ToBC v τ) :
-    v.isAssignable = τ.isAssignable := by
-  induction h with
-  | lit hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | tuple hv hτ hlen hcomponents ih =>
-      subst hv
-      subst hτ
-      simp only [Value.isAssignable, BC.Value.isAssignable]
-      exact valuesAssignable_eq_of_get hlen (fun i hi => ih i hi)
-  | mutLoan hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | mutBorrow hv _ hτ _ =>
-      subst hv
-      subst hτ
-      rfl
-  | deadMutBorrow hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | virtualMutLoan hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | fakeMutLoan hv _ hτ _ =>
-      subst hv
-      subst hτ
-      rfl
-  | shrLoan hv _ hτ _ =>
-      subst hv
-      subst hτ
-      rfl
-  | shrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | deadShrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      rfl
-  | box hv _ hτ ih =>
-      subst hv
-      subst hτ
-      simpa [Value.isAssignable, BC.Value.isAssignable] using ih
-  | bot hv hτ =>
-      subst hv
-      subst hτ
-      rfl
 
 @[simp] theorem Env.toBC_pushAnon
     (Ω : Env) (τ : BC.Value) (v : Value) :
