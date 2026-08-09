@@ -494,12 +494,8 @@ private theorem BC.Values.AllEndable.get
     (h : BC.Values.AllEndable Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
     τs[i].AllEndable Γ Alpha := by
-  induction τs generalizing i with
-  | nil => simp at hi
-  | cons head tail ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [BC.Values.AllEndable] at h
+  exact h τs[i] (List.getElem_mem hi)
 
 private theorem Values.AllEndable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
@@ -507,12 +503,8 @@ private theorem Values.AllEndable.get
     (h : Values.AllEndable Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].AllEndable Γ Alpha hidden := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons head tail ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [Values.AllEndable] at h
+  exact h vs[i] (List.getElem_mem hi)
 
 private theorem Forgettable.tuple_get
     {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
@@ -646,6 +638,7 @@ private theorem BCValueEndableSource_childSources
           | lit =>
               trivial
           | tuple τs =>
+              simp only [BC.Value.AllEndable] at hend
               intro i hi
               exact Or.inl ⟨τs[i], .refl rfl,
                 BC.Values.AllEndable.get hend i hi,
@@ -663,10 +656,13 @@ private theorem BCValueEndableSource_childSources
           | shrBorrow =>
               trivial
           | mutLoan α τ =>
+              simp only [BC.Value.AllEndable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
           | shrLoan α τ =>
+              simp only [BC.Value.AllEndable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive.2⟩
           | box τ =>
+              simp only [BC.Value.AllEndable] at hend
               exact Or.inl ⟨τ, .refl rfl, hend, hlive⟩
           | bot =>
               trivial
@@ -700,6 +696,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
       case shrLoan =>
           intro Γ₀ source target α β τ τ'
@@ -707,6 +704,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive.2⟩
       case box =>
           intro Γ₀ source target τ τ'
@@ -714,6 +712,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           exact Or.inl ⟨τ', hinner, hend, hlive⟩
       case tuple =>
           intro Γ₀ source target τs τs'
@@ -722,6 +721,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           intro i hi
           have hiTarget : i < τs'.length := by omega
           exact Or.inl ⟨τs'[i], hcomponents i hi,
@@ -771,6 +771,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           exact ih rfl hend hlive.2
       case shrLoanRight =>
           intro Γ₀ source target α τ τ'
@@ -778,6 +779,7 @@ private theorem BCValueEndableSource_childSources
           subst Γ₀
           subst source
           subst target
+          simp only [BC.Value.AllEndable] at hend
           exact ih rfl hend hlive.2
       case box => intros; trivial
       case tuple => intros; trivial
@@ -968,7 +970,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
             hsource.symm.trans heq
           have hend' : σ'.AllEndable Γ Alpha := by
             rw [htarget] at hend
-            exact hend
+            simpa only [BC.Value.AllEndable] using hend
           have hlive' : σ'.AllLive Γ := by
             rw [htarget] at hlive
             exact hlive.2
@@ -982,7 +984,7 @@ private theorem BCValueEndableSource_pending_mutBorrow
             hsource.symm.trans heq
           have hend' : σ'.AllEndable Γ Alpha := by
             rw [htarget] at hend
-            exact hend
+            simpa only [BC.Value.AllEndable] using hend
           have hlive' : σ'.AllLive Γ := by
             rw [htarget] at hlive
             exact hlive.2
@@ -1140,9 +1142,10 @@ private theorem Env.ReorgInvariant.read_endableTarget
           cases hevidence with
           | allEndable heq hend =>
               subst_vars
+              simp only [Value.AllEndable] at hend
               exact Or.inl
                 ⟨latestFuture τ_f τs, .refl rfl,
-                  hend rfl,
+                  hend trivial,
                   BC.Value.AllLive.latestFuture
                     hvalid.2.2.1 hvalid.2.2.2⟩
           | forgettable heq hforget =>
@@ -1174,7 +1177,8 @@ private theorem Env.ReorgInvariant.read_endableTarget
       · cases hevidence with
         | allEndable heq hend =>
             subst_vars
-            exact .allEndable rfl hend
+            exact .allEndable rfl (by
+              simpa only [Value.AllEndable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1272,7 +1276,8 @@ private theorem Env.ReorgInvariant.read_endableTarget
       · cases hevidence with
         | allEndable heq hend =>
             subst_vars
-            exact .allEndable rfl hend
+            exact .allEndable rfl (by
+              simpa only [Value.AllEndable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1301,7 +1306,8 @@ private theorem Env.ReorgInvariant.read_endableTarget
       · cases hevidence with
         | allEndable heq hend =>
             subst_vars
-            exact .allEndable rfl hend
+            exact .allEndable rfl (by
+              simpa only [Value.AllEndable] using hend)
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1333,6 +1339,7 @@ private theorem Env.ReorgInvariant.read_endableTarget
                 (Value.tuple values).AllEndable
                   Γ Alpha false :=
               heq.symm ▸ hend
+            simp only [Value.AllEndable] at hendTuple
             exact .allEndable rfl
               (by
                 have hcomponent :=

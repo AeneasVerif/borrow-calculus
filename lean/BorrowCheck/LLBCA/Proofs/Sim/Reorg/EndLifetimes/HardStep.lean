@@ -220,8 +220,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
         exact Value.AllEndable.hidden
     | false =>
         have hv : v_r.AllEndable Γ Alpha false :=
-          Value.AllEndable.of_toBC hto_r (hold.2 rfl)
-        exact hv
+          Value.AllEndable.of_toBC hto_r (by
+            simp only [Value.AllEndable] at hold
+            exact hold.2 trivial)
+        simpa only [Value.AllEndable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   obtain ⟨Ω_r, hto, hend⟩ :=
@@ -261,7 +263,9 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
     have hfinalZero :
         (Value.fakeMutLoan α' v_c).pendingCount Alpha = 0 :=
       Value.pendingCount_eq_zero.mpr
-        ⟨by simp [α', BC.LftMem], hnone_c⟩
+        (by
+          simp only [Value.noLifetimeFor]
+          exact ⟨by simp [α', BC.LftMem], hnone_c⟩)
     have htarget₁ :
         BC.Env.EndLifetimes Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -295,7 +299,9 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hroot₂, hvalid₂, ⟨by simp [α', BC.LftMem], hnone_c⟩, by
+      hroot₂, hvalid₂, by
+        simp only [Value.noLifetimeFor]
+        exact ⟨by simp [α', BC.LftMem], hnone_c⟩, by
         rw [hfinalZero] at hbalanceClean
         omega,
       htarget₂, hinv₂, hnosb₂
@@ -336,7 +342,9 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
       simpa [α', BC.LftMem] using hα
     have hfinalZero :
         (Value.fakeMutLoan α' v_c).pendingCount Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr ⟨hα'mem, hnone_c⟩
+      Value.pendingCount_eq_zero.mpr (by
+        simp only [Value.noLifetimeFor]
+        exact ⟨hα'mem, hnone_c⟩)
     have htarget₁ :
         BC.Env.EndLifetimes Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -357,12 +365,16 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
         (BC.LftLe.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite
-        hlocalTransform hendable_r hvalid₁ htarget₁
+        hlocalTransform (fun hidden hold => by
+          simpa only [Value.AllEndable] using
+            hendable_r hidden hold) hvalid₁ htarget₁
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
       (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hroot₂, hvalid₂, ⟨hα'mem, hnone_c⟩, by
+      hroot₂, hvalid₂, by
+        simp only [Value.noLifetimeFor]
+        exact ⟨hα'mem, hnone_c⟩, by
         rw [hfinalZero] at hbalanceClean
         omega,
       htarget₂, hinv₂, hnosb₂
@@ -417,7 +429,8 @@ theorem Env.ReorgInvariant.end_mutBorrow
     | true =>
         exact Value.AllEndable.hidden
     | false =>
-        exact Value.AllEndable.of_toBC hto_r (hold rfl)
+        simp only [Value.AllEndable] at hold
+        exact Value.AllEndable.of_toBC hto_r (hold trivial)
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   let τ_c := v.toBC
@@ -507,7 +520,9 @@ theorem Env.ReorgInvariant.end_mutBorrow
     have hfakeZero :
         (Value.fakeMutLoan α'_l v_c).pendingCount Alpha = 0 :=
       Value.pendingCount_eq_zero.mpr
-        ⟨by simp [α'_l, BC.LftMem], hnone_c⟩
+        (by
+          simp only [Value.noLifetimeFor]
+          exact ⟨by simp [α'_l, BC.LftMem], hnone_c⟩)
     have htarget₁ :
         BC.Env.EndLifetimes Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -552,8 +567,9 @@ theorem Env.ReorgInvariant.end_mutBorrow
       hcleanEnv.preserve hinv₂ hnosb₂
     exact ⟨π_l, Ω₃, v_c, α'_l, τ_p, τ_c,
       (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hborrow₃, hroot₃, hvalid₃,
-      ⟨by simp [α'_l, BC.LftMem], hnone_c⟩, by
+      hborrow₃, hroot₃, hvalid₃, by
+        simp only [Value.noLifetimeFor]
+        exact ⟨by simp [α'_l, BC.LftMem], hnone_c⟩, by
         rw [hfakeZero] at hbalanceClean
         omega,
       htarget₃, hinv₃, hnosb₃⟩
@@ -620,7 +636,9 @@ theorem Env.ReorgInvariant.end_mutBorrow
       simpa [α'_l, BC.LftMem] using hα_l
     have hfakeZero :
         (Value.fakeMutLoan α'_l v_c).pendingCount Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr ⟨hα'mem, hnone_c⟩
+      Value.pendingCount_eq_zero.mpr (by
+        simp only [Value.noLifetimeFor]
+        exact ⟨hα'mem, hnone_c⟩)
     have htarget₁ :
         BC.Env.EndLifetimes Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -657,8 +675,9 @@ theorem Env.ReorgInvariant.end_mutBorrow
       hcleanEnv.preserve hinv₂ hnosb₂
     exact ⟨π_l, Ω₃, v_c, α'_l, τ_p, τ_c,
       (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hborrow₃, hroot₃, hvalid₃,
-      ⟨hα'mem, hnone_c⟩, by
+      hborrow₃, hroot₃, hvalid₃, by
+        simp only [Value.noLifetimeFor]
+        exact ⟨hα'mem, hnone_c⟩, by
         rw [hfakeZero] at hbalanceClean
         omega,
       htarget₃, hinv₃, hnosb₃⟩

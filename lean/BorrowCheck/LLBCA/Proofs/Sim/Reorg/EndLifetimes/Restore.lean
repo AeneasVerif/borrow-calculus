@@ -42,12 +42,8 @@ private theorem Values.noLifetimeFor_get
     (h : Values.noLifetimeFor Alpha vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].noLifetimeFor Alpha := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [Values.noLifetimeFor] at h
+  exact h vs[i] (List.getElem_mem hi)
 
 private theorem subtypedValSequence.links
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -92,6 +88,7 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
     | lit =>
         trivial
     | tuple vs =>
+        simp only [Value.noLifetimeFor] at hnone
         exact Values.MutLoansLive.of_get (fun i hi =>
           ih vs[i].depth (by
             have hlt := Value.getElem_size_lt vs i hi
@@ -101,8 +98,10 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
             (Values.AllValidLifetimes.get hall i hi)
             (Values.noLifetimeFor_get hnone i hi) rfl)
     | mutLoan ℓ α₀ α τ_f τs =>
+        simp only [Value.noLifetimeFor] at hnone
         exact ⟨hall.2.1, hnone.2⟩
     | mutBorrow ℓ α₀ α τ_p w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -111,21 +110,25 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.MutLoansLive (Γ.killSet Alpha)
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall.2.2.2 hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall.2.2.1 hnone.2.2 rfl
     | fakeMutLoan α w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hall.2 hnone.2 rfl
     | shrLoan ℓ α w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -136,11 +139,13 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.MutLoansLive (Γ.killSet Alpha)
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall.2.2 hnone.2 rfl
     | box w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -149,6 +154,7 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.MutLoansLive (Γ.killSet Alpha)
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢

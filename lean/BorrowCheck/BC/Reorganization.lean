@@ -261,10 +261,9 @@ def Env.StrongEndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-mutual
 def Value.WellFormed : Value → Prop
   | .lit _ => True
-  | .tuple τs => Values.WellFormed τs
+  | .tuple τs => ∀ τ ∈ τs, τ.WellFormed
   | .mutBorrow _ τ_p τ_c =>
       Compat τ_p τ_c ∧ τ_p.WellFormed ∧ τ_c.WellFormed
   | .shrBorrow _ τ => τ.WellFormed
@@ -273,10 +272,8 @@ def Value.WellFormed : Value → Prop
   | .box τ => τ.WellFormed
   | .bot _ => True
 
-def Values.WellFormed : List Value → Prop
-  | [] => True
-  | τ :: τs => τ.WellFormed ∧ Values.WellFormed τs
-end
+abbrev Values.WellFormed (τs : List Value) : Prop :=
+  ∀ τ ∈ τs, τ.WellFormed
 
 def Env.WellFormed (Ω : Env) : Prop :=
   Ω.bindings.Forall (fun p => p.2.WellFormed)
@@ -318,14 +315,13 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
-mutual
 /-- Recursive endability of a BC value. Pending mutable borrows are checked
     directly; other mutable borrows recurse into their current type. -/
 @[typst "pallendable" [true, true, true] false]
 def Value.AllEndable
     (Γ : LftCtx) (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .tuple τs => Values.AllEndable Γ Alpha τs
+  | .tuple τs => ∀ τ ∈ τs, τ.AllEndable Γ Alpha
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         Subtype (Γ.killSet Alpha) τ_c τ_p
@@ -337,12 +333,10 @@ def Value.AllEndable
   | .box τ => τ.AllEndable Γ Alpha
   | .bot _ => True
 
-def Values.AllEndable
-    (Γ : LftCtx) (Alpha : Finset Lifetime) : List Value → Prop
-  | [] => True
-  | τ :: τs =>
-      τ.AllEndable Γ Alpha ∧ Values.AllEndable Γ Alpha τs
-end
+abbrev Values.AllEndable
+    (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (τs : List Value) : Prop :=
+  ∀ τ ∈ τs, τ.AllEndable Γ Alpha
 
 /-- Pointwise recursive endability of a BC environment. -/
 @[typst "pallendable" [true, true, true] false]

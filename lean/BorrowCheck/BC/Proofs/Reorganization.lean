@@ -5,13 +5,8 @@ namespace BorrowCheck.BC
 
 private theorem Values.WellFormed.get {τs : List Value}
     (h : Values.WellFormed τs) (i : Nat) (hi : i < τs.length) :
-    τs[i].WellFormed := by
-  induction τs generalizing i with
-  | nil => simp at hi
-  | cons τ τs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+    τs[i].WellFormed :=
+  h τs[i] (List.getElem_mem hi)
 
 theorem Value.EndLifetimes.refl_of_noLifetime
     {Alpha : Finset Lifetime} :

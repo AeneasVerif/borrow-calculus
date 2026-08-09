@@ -614,12 +614,8 @@ private theorem Values.noLifetimeFor_get
     (h : Values.noLifetimeFor Alpha vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].noLifetimeFor Alpha := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons head tail ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [Values.noLifetimeFor] at h
+  exact h vs[i] (List.getElem_mem hi)
 
 private theorem BC.Values.AllLive.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -673,6 +669,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | tuple hsource htarget hlen hcomponents ih =>
       rename_i vs vs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact Values.AllValidLifetimes.of_get (fun i hiTarget => by
         have hiSource : i < vs.length := by omega
         exact ih i hiSource
@@ -681,6 +678,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | mutLoan hsource htarget hf hlen hs =>
       rename_i ℓ α₀ α τ_f τ'_f τs τs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα₀ :
           BC.LftLive (Γ.endLifetimes Alpha) α₀ := by
         change α₀ ∈ (Γ.killSet Alpha).live
@@ -695,6 +693,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | mutBorrow hsource htarget hp hc ih =>
       rename_i current current' ℓ α₀ α τ_p τ'_p
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα₀ :
           BC.LftLive (Γ.endLifetimes Alpha) α₀ := by
         change α₀ ∈ (Γ.killSet Alpha).live
@@ -712,6 +711,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | deadMutBorrowNone hsource htarget hp hc =>
       rename_i α τ_p τ'_p τ_c τ'_c
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -725,6 +725,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | deadMutBorrowSome hsource htarget hp hc hcurrent ih =>
       rename_i current current' α τ_p τ'_p τ_c τ'_c
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -739,6 +740,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα₀ :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α₀ := by
         change α₀ ∈ (Γ.killSet Alpha).live
@@ -755,6 +757,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | fakeMutLoan hsource htarget hcurrent ih =>
       rename_i current current' α
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -766,6 +769,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | shrLoan hsource htarget hcurrent ih =>
       rename_i current current' ℓ α
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -777,6 +781,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | shrBorrow hsource htarget h₀ hτ =>
       rename_i ℓ P α₀ α τ₀ τ'₀ τ τ'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα₀ :
           BC.LftLive (Γ.endLifetimes Alpha) α₀ := by
         change α₀ ∈ (Γ.killSet Alpha).live
@@ -794,6 +799,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | deadShrBorrowNone hsource htarget hτ =>
       rename_i α τ τ'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -806,6 +812,7 @@ theorem Value.AllValidLifetimes.endLifetimes
   | deadShrBorrowSome hsource htarget hτ hcurrent ih =>
       rename_i current current' α τ τ'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hα :
           BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
         cases α with
@@ -818,12 +825,14 @@ theorem Value.AllValidLifetimes.endLifetimes
         ih hall.2.2 hnone.2⟩
   | box hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hall hnone
   | botNone hsource htarget =>
       subst_vars
       trivial
   | botSome hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hall hnone
 
 theorem Value.EndLifetimes.toBC
@@ -840,6 +849,7 @@ theorem Value.EndLifetimes.toBC
   | tuple hsource htarget hlen hcomponents ih =>
       rename_i vs vs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .tuple rfl rfl (by simpa) (fun i hi => by
         have hiSource : i < vs.length := by simpa using hi
@@ -849,6 +859,7 @@ theorem Value.EndLifetimes.toBC
   | mutLoan hsource htarget hf hlen hs =>
       rename_i ℓ α₀ α τ_f τ'_f τs τs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutLoanLive rfl rfl
@@ -856,22 +867,26 @@ theorem Value.EndLifetimes.toBC
   | mutBorrow hsource htarget hp hcurrent ih =>
       rename_i current current' ℓ α₀ α τ_p τ'_p
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutBorrowLive rfl rfl
           hnone.2.1 hp (ih hnone.2.2)
   | deadMutBorrowNone hsource htarget hp hc =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutBorrowLive
           rfl rfl hnone hp hc
   | deadMutBorrowSome hsource htarget hp hc hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutBorrowLive
           rfl rfl hnone.1 hp hc
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutLoanLive rfl rfl
@@ -879,33 +894,39 @@ theorem Value.EndLifetimes.toBC
   | fakeMutLoan hsource htarget hcurrent ih =>
       rename_i current current' α
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.mutLoanLive rfl rfl
           hnone.1 (ih hnone.2)
   | shrLoan hsource htarget hcurrent ih =>
       rename_i current current' ℓ α
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.shrLoanLive rfl rfl
           hnone.1 (ih hnone.2)
   | shrBorrow hsource htarget h₀ hτ =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.shrBorrowLive rfl rfl
           hnone.2 hτ
   | deadShrBorrowNone hsource htarget hτ =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.shrBorrowLive
           rfl rfl hnone hτ
   | deadShrBorrowSome hsource htarget hτ hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.shrBorrowLive
           rfl rfl hnone.1 hτ
   | box hsource htarget hcurrent ih =>
       rename_i current current'
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.box rfl rfl (ih hnone)
   | botNone hsource htarget =>
@@ -914,6 +935,7 @@ theorem Value.EndLifetimes.toBC
         BC.Value.EndLifetimes.bot rfl rfl
   | botSome hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.bot rfl rfl
 
@@ -1099,6 +1121,7 @@ theorem Value.WellFormed.endLifetimes
     | tuple hsource htarget hlen hcomponents ih =>
         rename_i vs vs'
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         exact Values.WellFormed.of_get (fun i hiTarget => by
           have hiSource : i < vs.length := by omega
           exact ih i hiSource
@@ -1108,6 +1131,7 @@ theorem Value.WellFormed.endLifetimes
     | mutLoan hsource htarget hf hlen hs =>
         rename_i ℓ α₀ α τ_f τ'_f τs τs'
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         have hle :=
           hctx.lftLe hwf.1
         have hle' :
@@ -1121,6 +1145,7 @@ theorem Value.WellFormed.endLifetimes
     | mutBorrow hsource htarget hp hcurrent ih =>
         rename_i current current' ℓ α₀ α τ_p τ'_p
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         have hle :=
           hctx.lftLe hwf.1
         have hle' :
@@ -1139,6 +1164,7 @@ theorem Value.WellFormed.endLifetimes
     | deadMutBorrowNone hsource htarget hp hc =>
             rename_i α τ_p τ'_p τ_c τ'_c
             subst_vars
+            simp only [Value.noLifetimeFor] at hnone
             have hdead :=
               hctx.lftDead hwf.2
             have hdead' :
@@ -1148,6 +1174,7 @@ theorem Value.WellFormed.endLifetimes
     | deadMutBorrowSome hsource htarget hp hc hcurrent ih =>
             rename_i current current' α τ_p τ'_p τ_c τ'_c
             subst_vars
+            simp only [Value.noLifetimeFor] at hnone
             have hdead :=
               hctx.lftDead hwf.2.1
             have hdead' :
@@ -1172,6 +1199,7 @@ theorem Value.WellFormed.endLifetimes
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
         rename_i current current' α₀ α τ_f τ'_f τs τs'
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         have hcurrentWf :=
           ih hwf.1 hvalid.2.2.1 hnone.2.2
         have hle :=
@@ -1206,13 +1234,16 @@ theorem Value.WellFormed.endLifetimes
           hforget⟩
     | fakeMutLoan hsource htarget hcurrent ih =>
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         exact ih hwf hvalid.2 hnone.2
     | shrLoan hsource htarget hcurrent ih =>
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         exact ih hwf hvalid.2 hnone.2
     | shrBorrow hsource htarget h₀ hτ =>
         rename_i ℓ P α₀ α τ₀ τ'₀ τ τ'
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         have hle :=
           hctx.lftLe hwf.1
         have hle' :
@@ -1228,6 +1259,7 @@ theorem Value.WellFormed.endLifetimes
     | deadShrBorrowNone hsource htarget hτ =>
             rename_i α τ τ'
             subst_vars
+            simp only [Value.noLifetimeFor] at hnone
             have hdead :=
               hctx.lftDead hwf
             change BC.LftDead
@@ -1236,6 +1268,7 @@ theorem Value.WellFormed.endLifetimes
     | deadShrBorrowSome hsource htarget hτ hcurrent ih =>
             rename_i current current' α τ τ'
             subst_vars
+            simp only [Value.noLifetimeFor] at hnone
             have hdead :=
               hctx.lftDead hwf.1
             have hdead' :
@@ -1258,6 +1291,7 @@ theorem Value.WellFormed.endLifetimes
             exact ⟨hdead', hcompat, hforget, hcurrentWf⟩
     | box hsource htarget hcurrent ih =>
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         exact ih hwf hvalid hnone
     | botNone hsource htarget =>
         subst_vars
@@ -1265,6 +1299,7 @@ theorem Value.WellFormed.endLifetimes
     | botSome hsource htarget hcurrent ih =>
         rename_i current current' τ
         subst_vars
+        simp only [Value.noLifetimeFor] at hnone
         have hcurrentWf :=
           ih hwf.2.2 hvalid hnone
         have hforget :=
@@ -1416,33 +1451,42 @@ theorem Value.noLifetimeFor_read
       exact hnone
   | derefBox hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone
   | derefMutBorrow hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2.2
   | deadMutBorrow hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2
   | deadShrBorrow hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2
   | virtualMutLoan hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2.2
   | fakeMutLoan hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2
   | bot hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone
   | shrLoan hv hP hinner ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       exact ih hnone.2
   | @fieldTuple _ _ component values index _ Q
       hv hlookup hP hinner ih =>
       subst hv
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.noLifetimeFor] at hnone
       have hcomponent :=
         Values.noLifetimeFor_get hnone index hi
       rw [hget] at hcomponent
@@ -1539,6 +1583,7 @@ theorem PlaceEval.endLifetimes
   | derefBox hv hP hinner ih =>
       subst hv
       subst hP
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | box hsource htarget hendInner =>
           cases hsource
@@ -1550,6 +1595,7 @@ theorem PlaceEval.endLifetimes
   | derefMutBorrow hv hP hallow hinner ih =>
       subst hv
       subst hP
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | mutBorrow hsource htarget hp hcurrent =>
           cases hsource
@@ -1565,6 +1611,7 @@ theorem PlaceEval.endLifetimes
         τ_p P₀ Q k₀
       subst hP
       subst hkEq
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | mutBorrow hsource htarget hp hcurrent =>
           cases hsource
@@ -1587,6 +1634,7 @@ theorem PlaceEval.endLifetimes
       rename_i π₀ πloan πout vl out₀ ℓ P_b α₀
         τ₀ α β τ P' P_k k₀
       subst hPk
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | shrBorrow hsource htarget h₀ hτ =>
         cases hsource
@@ -1614,6 +1662,7 @@ theorem PlaceEval.endLifetimes
                 exact Or.inr ⟨γ, hkγ, hle'⟩
             have hloanNone :=
               Env.noLifetimeFor_read hnoneEnv hloan
+            simp only [Value.noLifetimeFor] at hloanNone
             obtain ⟨out', hpe', hendOut⟩ :=
               ih hvl hloanNone.2 hk
             exact ⟨out',
@@ -1623,6 +1672,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterDeadMutBorrow hv hallow hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | deadMutBorrowSome hsource htarget hp hc hendInner =>
           cases hsource
@@ -1634,6 +1684,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterDeadShrBorrow hv hallow hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | deadShrBorrowSome hsource htarget hτ hendInner =>
           cases hsource
@@ -1645,6 +1696,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterSharedLoan hv hnotMut hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | shrLoan hsource htarget hendInner =>
           cases hsource
@@ -1656,6 +1708,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterVirtualMutLoan hv hallow hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | virtualMutLoan hsource htarget hendInner hf hlen hs =>
           cases hsource
@@ -1667,6 +1720,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterFakeMutLoan hv hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | fakeMutLoan hsource htarget hendInner =>
           cases hsource
@@ -1678,6 +1732,7 @@ theorem PlaceEval.endLifetimes
       | _ => simp_all
   | enterVirtualBottom hv hinner ih =>
       subst hv
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | botSome hsource htarget hendInner =>
           cases hsource
@@ -1691,6 +1746,7 @@ theorem PlaceEval.endLifetimes
       hv hlookup hP hinner ih =>
       subst hv
       subst hP
+      simp only [Value.noLifetimeFor] at hnone
       cases hendv with
       | tuple hsource htarget hlen hcomponents =>
           rename_i sourceValues targetValues
@@ -1821,6 +1877,7 @@ theorem Env.WellFormed.endLifetimes
           Env.noLifetimeFor_read hnone hborrow
         have hloanNone :=
           Env.noLifetimeFor_read hnone hloan
+        simp only [Value.noLifetimeFor] at hborrowNone hloanNone
         have hle' := hctx.lftLe hle
         have hα₀ : ¬ BC.LftMem (some α₀) Alpha := by
           simpa [BC.LftMem] using hborrowNone.1

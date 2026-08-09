@@ -35,15 +35,10 @@ private theorem Values.AllEndable.of_get
     (h : ∀ i (hi : i < vs.length),
       vs[i].AllEndable Γ Alpha hidden) :
     Values.AllEndable Γ Alpha hidden vs := by
-  induction vs with
-  | nil => trivial
-  | cons head tail ih =>
-      constructor
-      · exact h 0 (by simp)
-      · exact ih (fun i hi => by
-          have hsucc := h (i + 1) (by simpa using hi)
-          rw [List.getElem_cons_succ] at hsucc
-          exact hsucc)
+  simp only [Values.AllEndable]
+  intro v hv
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+  exact h i hi
 
 private theorem Values.AllEndable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
@@ -51,12 +46,8 @@ private theorem Values.AllEndable.get
     (h : Values.AllEndable Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].AllEndable Γ Alpha hidden := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons head tail ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [Values.AllEndable] at h
+  exact h vs[i] (List.getElem_mem hi)
 
 theorem Value.endHardShrBorrows_mutLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -306,6 +297,7 @@ theorem Value.AllEndable.endHardShrBorrows
     | tuple vs =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
+        simp only [Value.AllEndable] at hend ⊢
         exact Values.AllEndable.of_get (fun i hi => by
           have hiSource : i < vs.length := by simpa using hi
           simpa only [List.getElem_map] using
@@ -352,56 +344,79 @@ theorem Value.AllEndable.endHardShrBorrows
               simpa [Value.AllEndable, hpending] using hinner
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
-        | none => trivial
+        | none =>
+            simp [Value.endHardShrBorrows, Value.AllEndable]
         | some inner =>
+            simp only [Value.AllEndable] at hend
             have hinnerWf : inner.WellFormed (Γ.killSet Alpha) :=
               hwf.2.2.2.2
             have hinnerEnd :
                 inner.AllEndable Γ Alpha true := hend
-            exact ih (v := inner) (hidden := true)
-              (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hinnerWf hinnerEnd rfl
+            simpa only [Value.endHardShrBorrows,
+              Value.AllEndable] using
+              ih (v := inner) (hidden := true)
+                (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) hinnerWf hinnerEnd rfl
     | virtualMutLoan α₀ α inner τ_f τs =>
+        simp only [Value.AllEndable] at hend
         have hinnerEnd :
             inner.AllEndable Γ Alpha true := hend.1
+        simp only [Value.endHardShrBorrows, Value.AllEndable]
         exact ⟨ih (v := inner) (hidden := true)
-            (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hwf.1 hinnerEnd rfl,
-          hend.2⟩
+              (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) hwf.1 hinnerEnd rfl,
+            hend.2⟩
     | fakeMutLoan α inner =>
-        exact ih (v := inner) (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) hwf hend rfl
+        simp only [Value.AllEndable] at hend
+        simpa only [Value.endHardShrBorrows,
+          Value.AllEndable] using
+          ih (v := inner) (sizeOf inner) (by
+            simp at hsize ⊢
+            omega) hwf hend rfl
     | shrLoan ℓ α inner =>
-        exact ih (v := inner) (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) hwf hend rfl
+        simp only [Value.AllEndable] at hend
+        simpa only [Value.endHardShrBorrows,
+          Value.AllEndable] using
+          ih (v := inner) (sizeOf inner) (by
+            simp at hsize ⊢
+            omega) hwf hend rfl
     | box inner =>
-        exact ih (v := inner) (sizeOf inner) (by
-          simp at hsize ⊢
-          omega) hwf hend rfl
+        simp only [Value.AllEndable] at hend
+        simpa only [Value.endHardShrBorrows,
+          Value.AllEndable] using
+          ih (v := inner) (sizeOf inner) (by
+            simp at hsize ⊢
+            omega) hwf hend rfl
     | deadShrBorrow α τ inner =>
         cases inner with
-        | none => trivial
+        | none =>
+            simp [Value.endHardShrBorrows, Value.AllEndable]
         | some inner =>
+            simp only [Value.AllEndable] at hend
             have hinnerEnd :
                 inner.AllEndable Γ Alpha true := hend
-            exact ih (v := inner) (hidden := true)
-              (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hwf.2.2.2 hinnerEnd rfl
+            simpa only [Value.endHardShrBorrows,
+              Value.AllEndable] using
+              ih (v := inner) (hidden := true)
+                (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) hwf.2.2.2 hinnerEnd rfl
     | bot inner τ =>
         cases inner with
-        | none => trivial
+        | none =>
+            simp [Value.endHardShrBorrows, Value.AllEndable]
         | some inner =>
+            simp only [Value.AllEndable] at hend
             have hinnerEnd :
                 inner.AllEndable Γ Alpha true := hend
-            exact ih (v := inner) (hidden := true)
-              (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) hwf.2.2 hinnerEnd rfl
+            simpa only [Value.endHardShrBorrows,
+              Value.AllEndable] using
+              ih (v := inner) (hidden := true)
+                (sizeOf inner) (by
+              simp at hsize ⊢
+              omega) hwf.2.2 hinnerEnd rfl
 
 theorem Env.SharedTransform.endHardShrBorrows
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

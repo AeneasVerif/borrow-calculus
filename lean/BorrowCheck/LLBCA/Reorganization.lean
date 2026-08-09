@@ -5,10 +5,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
-mutual
 def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
-  | .tuple vs => Values.noLifetimeFor Alpha vs
+  | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
   | .mutLoan _ α_s α _ _ => α_s ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ α _ v =>
       α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
@@ -30,12 +29,9 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Alpha
 
-def Values.noLifetimeFor
-    (Alpha : Finset Lifetime) : List Value → Prop
-  | [] => True
-  | v :: vs =>
-      v.noLifetimeFor Alpha ∧ Values.noLifetimeFor Alpha vs
-end
+abbrev Values.noLifetimeFor
+    (Alpha : Finset Lifetime) (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.noLifetimeFor Alpha
 
 inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
     Value → Value → Prop where
@@ -217,14 +213,13 @@ def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
     BC.Value.EndLifetimes Alpha τ τ' ∧
     BC.Subtype Γ τ'_v τ'
 
-mutual
 /-- Recursive endability for LLBCα values. `hidden` is true inside values
     omitted from the current BC environment. -/
 def Value.AllEndable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) : Value → Prop
   | .lit _ => True
-  | .tuple vs => Values.AllEndable Γ Alpha hidden vs
+  | .tuple vs => ∀ v ∈ vs, v.AllEndable Γ Alpha hidden
   | .mutLoan _ _ _ τ_f τs =>
       hidden = false →
       (latestFuture τ_f τs).AllEndable Γ Alpha
@@ -254,14 +249,10 @@ def Value.AllEndable
   | .bot none _ => True
   | .bot (some v) _ => v.AllEndable Γ Alpha true
 
-def Values.AllEndable
+abbrev Values.AllEndable
     (Γ : LftCtx) (Alpha : Finset Lifetime)
-    (hidden : Bool) : List Value → Prop
-  | [] => True
-  | v :: vs =>
-      v.AllEndable Γ Alpha hidden ∧
-      Values.AllEndable Γ Alpha hidden vs
-end
+    (hidden : Bool) (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.AllEndable Γ Alpha hidden
 
 /-- Recursive endability of an LLBCα environment. Named bindings are visible
     to BC; anonymous bindings are hidden. -/

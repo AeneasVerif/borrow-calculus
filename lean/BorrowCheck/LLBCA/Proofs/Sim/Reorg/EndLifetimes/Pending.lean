@@ -61,10 +61,11 @@ private theorem Values.pendingCount_eq_zero_iff
     Values.pendingCount Alpha vs = 0 ↔
       Values.noLifetimeFor Alpha vs := by
   induction vs with
-  | nil => simp [Values.pendingCount, Values.noLifetimeFor]
+  | nil =>
+      simp [Values.pendingCount, Values.noLifetimeFor]
   | cons head tail ih =>
-      simp only [Values.pendingCount, Values.noLifetimeFor,
-        Nat.add_eq_zero_iff]
+      simp only [Values.pendingCount, Nat.add_eq_zero_iff]
+      simp only [Values.noLifetimeFor]
       have hhead := h 0 (by simp)
       have htail : ∀ i (hi : i < tail.length),
           tail[i].pendingCount Alpha = 0 ↔
@@ -73,9 +74,22 @@ private theorem Values.pendingCount_eq_zero_iff
         convert h (i + 1)
           (by simpa using Nat.succ_lt_succ hi) using 1 <;>
           simp only [List.getElem_cons_succ]
-      rw [show head.pendingCount Alpha = 0 ↔
-          head.noLifetimeFor Alpha by simpa using hhead]
-      exact and_congr_right (fun _ => ih htail)
+      constructor
+      · rintro ⟨hheadZero, htailZero⟩ v hv
+        rcases List.mem_cons.mp hv with rfl | hv
+        · simpa only [List.getElem_cons_zero] using
+            hhead.mp hheadZero
+        · have htailNone := (ih htail).mp htailZero
+          simp only [Values.noLifetimeFor] at htailNone
+          exact htailNone v hv
+      · intro hall
+        refine ⟨hhead.mpr (by
+          simpa only [List.getElem_cons_zero] using
+            hall head List.mem_cons_self), ?_⟩
+        apply (ih htail).mpr
+        simp only [Values.noLifetimeFor]
+        intro v hv
+        exact hall v (List.mem_cons_of_mem head hv)
 
 private theorem Values.noLifetimeFor_noHardPending_of
     {Alpha : Finset Lifetime} {vs : List Value}
@@ -87,12 +101,18 @@ private theorem Values.noLifetimeFor_noHardPending_of
   induction vs with
   | nil => trivial
   | cons head tail ih =>
-      refine ⟨?_, ih ?_ hnone.2⟩
-      · exact h 0 (by simp) hnone.1
+      simp only [Values.noLifetimeFor] at hnone
+      refine ⟨?_, ih ?_ ?_⟩
+      · exact h 0 (by simp) (by
+          simpa only [List.getElem_cons_zero] using
+            hnone head List.mem_cons_self)
       · intro i hi
         convert h (i + 1)
           (by simpa using Nat.succ_lt_succ hi) using 1 <;>
           simp only [List.getElem_cons_succ]
+      · simp only [Values.noLifetimeFor]
+        intro v hv
+        exact hnone v (List.mem_cons_of_mem head hv)
 
 @[simp] theorem Value.pendingCount_eq_zero
     {Alpha : Finset Lifetime} :
@@ -106,6 +126,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
     | lit =>
         simp [Value.pendingCount, Value.noLifetimeFor]
     | tuple vs =>
+        simp only [Value.pendingCount, Value.noLifetimeFor]
         apply Values.pendingCount_eq_zero_iff
         intro i hi
         apply ih vs[i].depth
@@ -243,6 +264,7 @@ theorem Value.noLifetimeFor_noHardPending
     cases v with
     | lit => trivial
     | tuple vs =>
+        simp only [Value.noLifetimeFor] at hnone
         apply Values.noLifetimeFor_noHardPending_of
           (hnone := hnone)
         intro i hi hcomponent
@@ -252,8 +274,11 @@ theorem Value.noLifetimeFor_noHardPending
           omega
         · exact hcomponent
         · rfl
-    | mutLoan => exact hnone
+    | mutLoan =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact hnone
     | mutBorrow ℓ α₀ α τ_p w =>
+        simp only [Value.noLifetimeFor] at hnone
         exact ⟨hnone.1, ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2.2 rfl⟩
@@ -261,36 +286,44 @@ theorem Value.noLifetimeFor_noHardPending
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.NoHardPending Alpha
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
+        simp only [Value.noLifetimeFor] at hnone
         have hα₀ : α₀ ∉ Alpha := by
           simpa [BC.LftMem] using hnone.1
         exact ⟨hα₀, hnone.2.1, ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2.2 rfl⟩
     | fakeMutLoan α w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPending Alpha
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2 rfl
     | shrLoan ℓ α w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPending Alpha
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2 rfl
-    | shrBorrow => exact hnone.1
+    | shrBorrow =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact hnone.1
     | deadShrBorrow α τ inner =>
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.NoHardPending Alpha
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hnone.2 rfl
     | box w =>
+        simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPending Alpha
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -299,6 +332,7 @@ theorem Value.noLifetimeFor_noHardPending
         cases inner with
         | none => trivial
         | some w =>
+            simp only [Value.noLifetimeFor] at hnone
             change w.NoHardPending Alpha
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢

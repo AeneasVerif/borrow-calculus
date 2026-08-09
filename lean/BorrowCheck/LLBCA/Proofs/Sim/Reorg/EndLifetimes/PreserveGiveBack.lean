@@ -70,7 +70,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       (Value.deadMutBorrow none τ_p τ_c none).AllEndable
         Γ Alpha hidden := by
     intro hidden
-    trivial
+    simp [Value.AllEndable]
   have hborrowBack :
       BC.Subtype (Γ.killSet Alpha)
         (Value.deadMutBorrow none τ_p τ_c none).toBC
@@ -106,7 +106,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       (Value.fakeMutLoan α'_l restored).AllEndable
         Γ Alpha hidden := by
     intro hidden hold
-    exact hrestoredEndable hidden hold
+    simpa only [Value.AllEndable] using
+      hrestoredEndable hidden hold
   have hloanBack :
       BC.Subtype (Γ.killSet Alpha)
         (Value.fakeMutLoan α'_l restored).toBC

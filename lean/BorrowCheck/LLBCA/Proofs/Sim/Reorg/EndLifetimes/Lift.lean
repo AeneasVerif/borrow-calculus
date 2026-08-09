@@ -172,12 +172,8 @@ private theorem Values.noLifetimeFor_get
     (h : Values.noLifetimeFor Alpha vs) (i : Nat)
     (hi : i < vs.length) :
     vs[i].noLifetimeFor Alpha := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+  simp only [Values.noLifetimeFor] at h
+  exact h vs[i] (List.getElem_mem hi)
 
 private theorem Value.EndLifetimes.toBCAux
     {Alpha : Finset Lifetime} {v v' : Value}
@@ -191,6 +187,7 @@ private theorem Value.EndLifetimes.toBCAux
       exact .lit rfl rfl
   | tuple hsource htarget hlen hends ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .tuple rfl rfl (by simpa) (fun i hi => by
         have hcomponent := ih i
@@ -200,52 +197,61 @@ private theorem Value.EndLifetimes.toBCAux
         simpa only [List.getElem_map] using hcomponent)
   | mutLoan hsource htarget hf hlen hs =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
       simp only [Value.toBC]
       exact .mutLoanLive rfl rfl hnone.2 hlatest
   | mutBorrow hsource htarget hp hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .mutBorrowLive rfl rfl hnone.2.1 hp
         (ih hnone.2.2)
   | deadMutBorrowNone hsource htarget hp hc =>
       subst_vars
-      change ¬ BC.LftMem _ Alpha at hnone
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .mutBorrowLive rfl rfl hnone hp hc
   | deadMutBorrowSome hsource htarget hp hc hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .mutBorrowLive rfl rfl hnone.1 hp hc
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
       simp only [Value.toBC]
       exact .mutLoanLive rfl rfl
         (by simpa [BC.LftMem] using hnone.2.1) hlatest
   | fakeMutLoan hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .mutLoanLive rfl rfl hnone.1 (ih hnone.2)
   | shrLoan hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .shrLoanLive rfl rfl hnone.1 (ih hnone.2)
   | shrBorrow hsource htarget h₀ hτ =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .shrBorrowLive rfl rfl hnone.2 hτ
   | deadShrBorrowNone hsource htarget hτ =>
       subst_vars
-      change ¬ BC.LftMem _ Alpha at hnone
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .shrBorrowLive rfl rfl hnone hτ
   | deadShrBorrowSome hsource htarget hτ hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .shrBorrowLive rfl rfl hnone.1 hτ
   | box hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .box rfl rfl (ih hnone)
   | botNone hsource htarget =>
@@ -254,6 +260,7 @@ private theorem Value.EndLifetimes.toBCAux
       exact .bot rfl rfl
   | botSome hsource htarget hcurrent ih =>
       subst_vars
+      simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .bot rfl rfl
 

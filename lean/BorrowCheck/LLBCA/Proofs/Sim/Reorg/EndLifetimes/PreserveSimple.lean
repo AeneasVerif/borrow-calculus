@@ -115,10 +115,10 @@ theorem Env.ReorgInvariant.preserve_simple
             Γ Alpha hidden' := by
         intro hidden' holdEnd
         cases inner with
-        | none => trivial
+        | none =>
+            simp [Value.AllEndable]
         | some v =>
-            have hv : v.AllEndable Γ Alpha true := holdEnd
-            exact hv
+            simpa only [Value.AllEndable] using holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.deadMutBorrow α τ_p τ_c inner)
@@ -162,10 +162,10 @@ theorem Env.ReorgInvariant.preserve_simple
             Γ Alpha hidden' := by
         intro hidden' holdEnd
         cases inner with
-        | none => trivial
+        | none =>
+            simp [Value.AllEndable]
         | some v =>
-            have hv : v.AllEndable Γ Alpha true := holdEnd
-            exact hv
+            simpa only [Value.AllEndable] using holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.deadShrBorrow α τ inner)
@@ -199,7 +199,7 @@ theorem Env.ReorgInvariant.preserve_simple
           (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllEndable
             Γ Alpha hidden' := by
         intro hidden' _
-        trivial
+        simp [Value.AllEndable]
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.shrBorrow ℓ P α₀ τ₀ α τ)
@@ -227,7 +227,7 @@ theorem Env.ReorgInvariant.preserve_simple
           (Value.shrLoan ℓ none inner).AllEndable
             Γ Alpha hidden' := by
         intro hidden' holdEnd
-        exact holdEnd
+        simpa only [Value.AllEndable] using holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.shrLoan ℓ α inner) (.shrLoan ℓ none inner) :=
@@ -289,7 +289,7 @@ theorem Env.ReorgInvariant.preserve_simple
           (Value.fakeMutLoan none inner).AllEndable
             Γ Alpha hidden' := by
         intro hidden' holdEnd
-        exact holdEnd
+        simpa only [Value.AllEndable] using holdEnd
       have hsub :
           Subtype (Γ.killSet Alpha) Ω.loanSet
             (.fakeMutLoan α inner) (.fakeMutLoan none inner) :=
