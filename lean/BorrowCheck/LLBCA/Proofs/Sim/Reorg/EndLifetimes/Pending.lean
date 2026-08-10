@@ -410,14 +410,12 @@ theorem Value.pendingCount_pos_ready_read
     | lit =>
         simp [Value.pendingCount] at hpos
     | var name w =>
-        /-
-        Semantic blocker: `pendingCount` structurally sees pending values
-        inside `Var`, but `Read` has no constructor that enters `Var`.
-        For example, `Var a (FML (some α) (lit true))` with
-        `Alpha = {α}` has positive pending count, while the only readable
-        value at the empty path is the non-pending `Var` wrapper itself.
-        -/
-        sorry
+        simp only [Value.pendingCount] at hpos
+        obtain ⟨Q, r, hr, hp, hf⟩ :=
+          ih w.depth (by
+            simp [Value.depth] at hdepth ⊢
+            omega) hpos rfl
+        exact ⟨.var :: Q, r, .var rfl rfl hr, hp, hf⟩
     | tuple vs =>
         have exists_pos : ∀ xs : List Value,
             0 < Values.pendingCount Alpha xs →
@@ -623,6 +621,7 @@ private noncomputable def Value.pendingCountAt
   | [] => some (v.pendingCount Alpha)
   | e :: P =>
       match v, e with
+      | .var _ v, .var => v.pendingCountAt Alpha P
       | .box v, .deref => v.pendingCountAt Alpha P
       | .mutBorrow _ _ _ _ v, .deref =>
           v.pendingCountAt Alpha P
@@ -652,6 +651,10 @@ private theorem Read.pendingCountAt
       subst hP
       subst hv
       simp [Value.pendingCountAt]
+  | var hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
   | derefBox hv hP hinner ih
   | derefMutBorrow hv hP hinner ih
   | deadMutBorrow hv hP hinner ih
@@ -708,6 +711,12 @@ private theorem Write.pendingCount_balance
       subst hP
       subst hout
       simp [Value.pendingCountAt, Nat.add_comm]
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.pendingCount, Value.pendingCountAt]
+      omega
   | derefBox hv hP hout hinner ih
   | derefMutBorrow hv hP hout hinner ih
   | deadMutBorrow hv hP hout hinner ih

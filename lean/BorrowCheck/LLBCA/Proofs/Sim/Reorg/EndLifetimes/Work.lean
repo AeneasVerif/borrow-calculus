@@ -186,6 +186,7 @@ private noncomputable def Value.transportWorkAt
   | [] => some v.transportWork
   | e :: P =>
       match v, e with
+      | .var _ v, .var => v.transportWorkAt P
       | .box v, .deref => v.transportWorkAt P
       | .mutBorrow _ _ _ _ v, .deref => v.transportWorkAt P
       | .deadMutBorrow _ _ _ (some v), .bot =>
@@ -212,6 +213,10 @@ private theorem Read.transportWorkAt
       subst hP
       subst hv
       simp [Value.transportWorkAt]
+  | var hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
   | derefBox hv hP hinner ih =>
       subst hv
       subst hP
@@ -285,6 +290,12 @@ private theorem Write.transportWork_balance
       subst hP
       subst hout
       simp [Value.transportWorkAt, Nat.add_comm]
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.transportWork, Value.transportWorkAt]
+      omega
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hP

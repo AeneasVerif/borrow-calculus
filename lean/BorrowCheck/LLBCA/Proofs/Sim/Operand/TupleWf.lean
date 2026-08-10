@@ -107,6 +107,7 @@ theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
           subst hp
           subst he
           exact Or.inl ⟨rfl, rfl⟩
+      | var hv hP hinner => cases hv
       | @fieldTuple _ _ vi vs' i _ Pi hv hlookup hpr hrd =>
           injection hv
           subst_vars

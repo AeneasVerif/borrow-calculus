@@ -151,7 +151,7 @@ theorem assign_core_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                       wf_move_restore hwfSwapped hlookNew
                         hreadNew hto_rv hsafe_rv
                         (BC.Compat.toShape hcompat).symm
-                        hrestore hacc.bot_not_mem
+                        hrestore hacc.bot_not_mem hacc.var_not_mem
                     exact
                       Env.WellFormedAndLive.pushAnon_of_consAnon
                         hwfRestored

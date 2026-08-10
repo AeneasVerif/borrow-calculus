@@ -31,6 +31,8 @@ private theorem bindingsToBC_mem_named
 
 theorem Env.SimInvariant.endable_of_toBC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC) :
     Endable Ξ Γ Alpha Ω := by
   intro p hp
@@ -44,14 +46,17 @@ theorem Env.SimInvariant.endable_of_toBC
                   v.toBC.Endable Ξ.toBC Γ Alpha :=
                 hall (x, v.toBC)
                   (bindingsToBC_mem_named hp)
+              have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v) hp
               exact Value.Endable.of_toBC
-                (ToBC.total v) hvalueEnd
+                (ToBC.total v) Set.Subset.rfl
+                hvalueWf hgroup hvalueEnd
           | anon =>
               exact Value.Endable.hidden
 
 private theorem Env.WellFormed.mono
     {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
+    (hFrozenSubset : Γ.frozen ⊆ Δ.frozen)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Ξ.types name = some τ → τ.AllFrozen Δ)
     (hTyForget : ∀ {name : String},
@@ -75,7 +80,7 @@ private theorem Env.WellFormed.mono
       slUnique := h.slUnique
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΔ
+    exact (h.bindingsWf p hp).mono hΓΔ hFrozenSubset
   · intro π_l ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hread
@@ -144,10 +149,11 @@ theorem Env.SimInvariant.toReorgInvariant
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ hlive.1)
   exact ⟨hwf.lftWf, hgroup,
-    Env.SimInvariant.endable_of_toBC hall,
+    Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
     ⟨Ω.toBC, rfl, hend⟩,
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
+      hfrozenSubset
       (fun hlookup => hallFrozen (hwf.tyVarsFrozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=

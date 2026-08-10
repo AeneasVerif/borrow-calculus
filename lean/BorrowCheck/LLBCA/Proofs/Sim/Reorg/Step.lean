@@ -98,7 +98,7 @@ private theorem reorganization_addConstraint_sim
           BC.LftLive] using hlive))
   exact ⟨Ω, Reorg.single
     (DirectReorg.addConstraint hα hβ rfl rfl),
-    hinv.mono hctx hlive hlftWf
+    hinv.mono hctx (fun _ hγ => hγ) hlive hlftWf
       (fun hlookup => by
         exact BC.Value.AllFrozen.addConstraint
           (hinv.1.1.tyVarsFrozen hlookup))

@@ -17,9 +17,16 @@ private theorem Values.endHardShrBorrows_eq_map
       Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
   cases v with
   | lit => rfl
-  | var => rfl
+  | var =>
+      cases e with
+      | var => rfl
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | field i => rfl
   | tuple vs =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
@@ -29,6 +36,7 @@ private theorem Values.endHardShrBorrows_eq_map
   | mutLoan => rfl
   | mutBorrow =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
@@ -38,24 +46,28 @@ private theorem Values.endHardShrBorrows_eq_map
       | none => rfl
       | some inner =>
           cases e with
+          | var => rfl
           | deref => rfl
           | loan => rfl
           | bot => rfl
           | field i => rfl
   | virtualMutLoan =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
       | field i => rfl
   | fakeMutLoan =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
       | field i => rfl
   | shrLoan =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
@@ -69,12 +81,14 @@ private theorem Values.endHardShrBorrows_eq_map
       | none => rfl
       | some inner =>
           cases e with
+          | var => rfl
           | deref => rfl
           | loan => rfl
           | bot => rfl
           | field i => rfl
   | box =>
       cases e with
+      | var => rfl
       | deref => rfl
       | loan => rfl
       | bot => rfl
@@ -84,6 +98,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | none => rfl
       | some inner =>
           cases e with
+          | var => rfl
           | deref => rfl
           | loan => rfl
           | bot => rfl
@@ -99,6 +114,9 @@ theorem Read.endHardShrBorrows
   | base hQ hr =>
       subst hr
       exact .base hQ rfl
+  | var hsource hQ hinner ih =>
+      subst hsource
+      exact .var rfl hQ ih
   | derefBox hsource hQ hinner ih =>
       subst hsource
       exact .derefBox rfl hQ ih

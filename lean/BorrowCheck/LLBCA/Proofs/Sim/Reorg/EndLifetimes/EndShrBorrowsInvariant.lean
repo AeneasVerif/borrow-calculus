@@ -41,6 +41,96 @@ private theorem Values.WellFormed.of_get
           rw [List.getElem_cons_succ] at hsucc
           exact hsucc)
 
+theorem Value.Frozen.endHardShrBorrows_eq
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))
+    (hfrozen : v.Frozen Γ) :
+    v.endHardShrBorrows Alpha = v := by
+  have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
+      v.Frozen Γ → v.endHardShrBorrows Alpha = v := by
+    intro n
+    induction n with
+    | zero =>
+        intro v hsize
+        omega
+    | succ n ih =>
+        intro v hsize hfrozen
+        cases v with
+        | lit _ => rfl
+        | var name inner =>
+            change inner.Frozen Γ at hfrozen
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            apply ih ?_ hfrozen
+            have hbound :
+                sizeOf inner + 1 ≤ sizeOf (Value.var name inner) := by
+              simp only [Value.var.sizeOf_spec]
+              omega
+            omega
+        | tuple vs =>
+            simp only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map]
+            congr 1
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf (Value.tuple vs) < n + 1 →
+                vs.map (Value.endHardShrBorrows Alpha) = vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro hfrozen hsize
+                  rfl
+              | cons v vs ihTail =>
+                  intro hfrozen hsize
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih (by simp at hsize; omega) hfrozen.1,
+                    ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
+            exact listKey vs hfrozen hsize
+        | mutLoan => rfl
+        | mutBorrow _ _ _ _ inner =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen.2.2.2
+        | deadMutBorrow _ _ _ inner =>
+            cases inner with
+            | none => rfl
+            | some inner =>
+                simp only [Value.endHardShrBorrows]
+                rw [ih (by simp_all; omega) hfrozen.2.2.2]
+        | virtualMutLoan _ _ inner _ _ =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen.2.2.1
+        | fakeMutLoan _ inner
+        | shrLoan _ _ inner =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen.2
+        | shrBorrow _ _ α₀ _ _ _ =>
+            have hnot : α₀ ∉ Alpha := by
+              intro hmem
+              exact hΓ.not_live_of_dead (hdead α₀ hmem)
+                (hΓ.1 hfrozen.1)
+            simp [Value.endHardShrBorrows, hnot]
+        | deadShrBorrow _ _ inner =>
+            cases inner with
+            | none => rfl
+            | some inner =>
+                simp only [Value.endHardShrBorrows]
+                rw [ih (by simp_all; omega) hfrozen.2.2]
+        | box inner =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen
+        | bot inner _ =>
+            cases inner with
+            | none => rfl
+            | some inner =>
+                simp only [Value.endHardShrBorrows]
+                rw [ih (by simp_all; omega) hfrozen.1]
+  exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
+
 theorem Value.endHardShrBorrows_result
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
@@ -56,11 +146,22 @@ theorem Value.endHardShrBorrows_result
         exact ⟨trivial, .refl rfl,
           Value.SharedTransform.refl trivial⟩
     | var name inner =>
-        -- BLOCKER: `Var` well-formedness only types the opaque inner value; it does not make
-        -- the inner value well-formed. Let `α₀` be dead and `β` live, and let the inner value
-        -- be `shrBorrow ℓ [] α₀ τ₀ (some β) τ` with concretization `shrBorrow (some β) τ`.
-        -- Ending `α₀` produces `shrBorrow none τ`, which need not subtype the concretization.
-        sorry
+        have hwrapWf : (Value.var name inner).WellFormed Ξ Γ := hwf
+        obtain ⟨_, _, _, _, hfrozen⟩ := hwf
+        have heq :=
+          Value.Frozen.endHardShrBorrows_eq hΓ hdead hfrozen
+        change inner.endHardShrBorrows Alpha = inner at heq
+        have hwhole :
+            (Value.var name inner).endHardShrBorrows Alpha =
+              .var name inner := by
+          simp only [Value.endHardShrBorrows, heq]
+        refine ⟨?_, ?_, ?_⟩
+        · rw [hwhole]
+          exact hwrapWf
+        · rw [hwhole]
+          exact .refl rfl
+        · rw [hwhole]
+          exact Value.SharedTransform.refl hwrapWf
     | tuple vs =>
         have hresults : ∀ i (hi : i < vs.length),
             Value.EndHardShrResult Ξ Γ Alpha vs[i] := by

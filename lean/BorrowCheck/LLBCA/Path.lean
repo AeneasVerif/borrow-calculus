@@ -27,6 +27,12 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = [] →
       v' = v →
       Read v projs v'
+  | var : ∀ {v v' v_inner : Value} {name : String}
+      {projs Pi : PathElems},
+      v = .var name v_inner →
+      projs = .var :: Pi →
+      Read v_inner Pi v' →
+      Read v projs v'
   | derefBox : ∀ {v v' v₀ : Value} {projs Pi : PathElems},
       v = .box v₀ →
       projs = .deref :: Pi →
@@ -94,6 +100,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v v_n out : Value} {projs : PathElems},
       projs = [] →
       out = v_n →
+      Write v projs v_n out
+  | var : ∀ {v v_n out v_inner out' : Value} {name : String}
+      {projs Pi : PathElems},
+      v = .var name v_inner →
+      projs = .var :: Pi →
+      out = .var name out' →
+      Write v_inner Pi v_n out' →
       Write v projs v_n out
   | derefBox : ∀ {v v_n out v₀ out' : Value} {projs Pi : PathElems},
       v = .box v₀ →
@@ -297,6 +310,7 @@ attribute [typst "knoshrderef"] Capa.noShrDeref
 attribute [typst "kderef"] Capa.deref
 attribute [docRule "Base"] EnvRead.base
 attribute [docRule "Empty"] Read.base
+attribute [docRule "Var"] Read.var
 attribute [docRule "DerefBox"] Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Read.deadMutBorrow
@@ -308,6 +322,7 @@ attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "Base"] EnvWrite.base
 attribute [docRule "Empty"] Write.base
+attribute [docRule "Var"] Write.var
 attribute [docRule "DerefBox"] Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Write.deadMutBorrow

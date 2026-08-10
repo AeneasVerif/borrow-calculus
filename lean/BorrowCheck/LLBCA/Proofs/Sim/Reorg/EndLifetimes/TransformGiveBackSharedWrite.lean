@@ -1299,6 +1299,22 @@ theorem Value.sharedTransform_write
         Read.det hread (.base rfl rfl)
       subst old
       exact hlocal
+  | @var source new target inner out name P Q
+      hsource hP htarget hinner ih =>
+      intro hsourceWf htargetWf hread hlocal
+      subst source
+      subst P
+      subst target
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      have hsourceWrapWf := hsourceWf
+      have htargetWrapWf := htargetWf
+      obtain ⟨_, _, hsourceInnerWf, _, _⟩ := hsourceWf
+      obtain ⟨_, _, htargetInnerWf, _, _⟩ := htargetWf
+      exact (ih hsourceInnerWf htargetInnerWf
+        hreadInner hlocal).var name hsourceWrapWf htargetWrapWf
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf htargetWf hread hlocal

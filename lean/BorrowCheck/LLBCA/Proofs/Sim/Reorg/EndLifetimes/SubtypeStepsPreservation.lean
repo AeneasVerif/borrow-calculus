@@ -51,10 +51,12 @@ theorem SubtypeSteps.wellFormed_of_le
       exact ih₁₂ (ih₀₁ hwf)
 
 theorem SubtypeSteps.sharedSubtype_of_le
-    {Γ Δ : BC.LftCtx} {source target : Value}
+    {Γ Δ Γwf : BC.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps Ξ Γ source target)
     (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hwf : source.WellFormed Ξ Δ)
+    (hΓwf : BC.Ctx.Le Γ Γwf)
+    (hWfΔ : BC.Ctx.Le Γwf Δ)
+    (hwf : source.WellFormed Ξ Γwf)
     {τ : BC.Value}
     (hview : SharedSubtypeVT Ξ Δ source τ) :
     SharedSubtypeVT Ξ Δ target τ := by
@@ -62,10 +64,10 @@ theorem SubtypeSteps.sharedSubtype_of_le
   | refl =>
       exact hview
   | step hsub =>
-      exact hview.subtype_of_le hΓΔ hwf hsub
+      exact hview.subtype_of_le hΓΔ hΓwf hWfΔ hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
-      have hwf₁ := h₀₁.wellFormed_of_le hΓΔ hwf
+      have hwf₁ := h₀₁.wellFormed_of_le hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
 
 end BorrowCheck.LLBCA

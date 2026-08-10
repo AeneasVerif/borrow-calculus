@@ -537,6 +537,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         exact ⟨_, hlookup, hr⟩
   · rintro ⟨c, hc, hr⟩
     cases e with
+    | var => simp [Value.childAt] at hc
     | deref =>
         cases v with
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
@@ -594,6 +595,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -607,6 +609,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -620,6 +623,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -633,6 +637,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -646,6 +651,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -662,6 +668,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : PathElems.Disjo
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
           | bot => simp [Value.childAt]

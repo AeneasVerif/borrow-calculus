@@ -1230,9 +1230,15 @@ theorem Value.WellFormed.addLive {Γ : BC.LftCtx}
         cases v with
         | lit => trivial
         | var name v =>
-            obtain ⟨τ, hlookup, τ_v, hto, hsub⟩ := h
+            obtain ⟨τ, hlookup, hwfInner, htype, hfrozenInner⟩ := h
+            obtain ⟨τ_v, hto, hsub⟩ := htype
             simp only [Value.AllValidLifetimes] at hal
-            refine ⟨τ, hlookup, τ_v, hto, ?_⟩
+            refine ⟨τ, hlookup,
+              ih v (by simp_all; omega) hal hwfInner,
+              ⟨τ_v, hto, ?_⟩,
+              hfrozenInner.mono (by
+                intro β hβ
+                exact hβ)⟩
             exact BC.Subtype.addLive hfresh
               (BC.Value.AllLive.not_mem_lifetimes hfresh
                 (toBC_allLive hal hto))

@@ -34,6 +34,9 @@ private theorem Value.NoHardPending.read
       subst hP
       subst hv
       exact h
+  | var hv hP hinner ih =>
+      subst hv
+      exact ih h
   | derefBox hv hP hinner ih =>
       subst hv
       exact ih h
@@ -90,6 +93,10 @@ private theorem Value.NoHardPending.write
   | base hP hout =>
       subst hout
       exact hnew
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hout

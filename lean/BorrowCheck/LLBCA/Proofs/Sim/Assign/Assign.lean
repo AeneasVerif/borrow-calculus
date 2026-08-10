@@ -155,7 +155,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     wf_move_restore hwfSwapped hlookNew
                       hreadNew hto_rv hsafe_rv
                       (BC.Compat.toShape hcompat).symm
-                      hrestore hacc.bot_not_mem
+                      hrestore hacc.bot_not_mem hacc.var_not_mem
                   have hacycRestored :=
                     hacycSwapped.move_restore
                       hwfSwapped hwfRestored hlookNew

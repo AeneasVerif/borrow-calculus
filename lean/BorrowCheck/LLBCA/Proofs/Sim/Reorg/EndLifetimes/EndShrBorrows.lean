@@ -176,6 +176,9 @@ theorem Value.NoHardShrBorrow.read
   | base hQ hr =>
       subst hr
       exact h
+  | var hsource hQ hinner ih =>
+      subst hsource
+      exact ih h
   | derefBox hsource hQ hinner ih =>
       subst hsource
       exact ih h

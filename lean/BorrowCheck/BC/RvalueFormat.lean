@@ -11,6 +11,7 @@ declare_syntax_cat bcPathProj
 syntax "*" : bcPathProj
 syntax "↓" : bcPathProj
 syntax "↓₍bot₎" : bcPathProj
+syntax "↓₍var₎" : bcPathProj
 syntax ".0" : bcPathProj
 syntax ".1" : bcPathProj
 scoped syntax:max (name := bcPathNum) num bcPathProj+ : term
@@ -28,6 +29,7 @@ def PathElem.fmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
   | .bot => "↓₍bot₎"
+  | .var => "↓₍var₎"
   | .field i => s!".{i}"
 
 def Path.fmt (p : Path) : String :=
@@ -146,6 +148,7 @@ private def projDelabFmt : PathElem → String
   | .deref => "*"
   | .loan => "↓"
   | .bot => "↓₍bot₎"
+  | .var => "↓₍var₎"
   | .field i => s!".{i}"
 
 private def pathDelabFmt (var : Nat) (projs : List PathElem) : String :=
@@ -158,6 +161,7 @@ private def projSyntaxToTerm : TSyntax `bcPathProj → MacroM (TSyntax `term)
   | `(bcPathProj| *) => `(.deref)
   | `(bcPathProj| ↓) => `(.loan)
   | `(bcPathProj| ↓₍bot₎) => `(.bot)
+  | `(bcPathProj| ↓₍var₎) => `(.var)
   | `(bcPathProj| .0) => `(.field 0)
   | `(bcPathProj| .1) => `(.field 1)
   | _ => Macro.throwUnsupported
@@ -191,6 +195,8 @@ private unsafe def exprToProj (e : Expr) : DelabM PathElem := do
     pure .loan
   else if e.isConstOf ``BorrowCheck.BC.PathElem.bot then
     pure .bot
+  else if e.isConstOf ``BorrowCheck.BC.PathElem.var then
+    pure .var
   else if e.isAppOfArity ``BorrowCheck.BC.PathElem.field 1 then
     let i ← Lean.Meta.evalExpr Nat (.const ``Nat []) e.getAppArgs[0]!
     pure (.field i)

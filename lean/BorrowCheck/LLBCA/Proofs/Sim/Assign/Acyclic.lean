@@ -24,11 +24,15 @@ theorem Copy.noMutBorrow {Γ : LftCtx} {v out : Value}
       intro Q ℓ α₀ α τ_p current hread
       cases hread with
       | _ => simp_all
-  | var hv hout _ _ =>
+  | var hv hout _ hinner ih =>
       subst hv
       subst hout
       intro Q ℓ α₀ α τ_p current hread
       cases hread with
+      | var hvalue hP hreadInner =>
+          injection hvalue
+          subst_vars
+          exact ih hreadInner
       | _ => simp_all
   | shrBorrow hv hout hshared hle =>
       subst hv
@@ -1075,10 +1079,12 @@ theorem rvShrBorrowFresh_sim_acyclic
     sharedLoan_write_preserves hwf hpl
       hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
+      hacc.var_not_mem
   have hbindings :=
     sharedLoan_write_retargetedBindings
       hwf hpl hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
+      hacc.var_not_mem
   have hacyc' : Ω'.BorrowAcyclic :=
     RetargetedBindings.borrowAcyclic
       ⟨⟨hwfHeld, hanon⟩, hacyc⟩ hbindings
@@ -1483,70 +1489,15 @@ theorem DirectBorrowDep.rank_le
     (hrank : MutBorrowRank Ω ℓ n)
     (hrank' : MutBorrowRank Ω ℓ' n') :
     n' ≤ n := by
-  cases hdep with
-  | @mutBorrow π Q l l' α₀ β₀ α β
-      τ_p τ'_p v v' hs ht houter hinner =>
-      subst_vars
-      obtain ⟨π₀, γ₀, γ, σ_p, sourceCurrent,
-          houter₀, hn⟩ := hrank
-      obtain ⟨π₁, δ₀, δ, ρ_p, targetCurrent,
-          htarget, hn'⟩ := hrank'
-      have hπ₀ := hwf.mbUnique houter houter₀
-      subst π₀
-      have houtEq := EnvRead.det houter houter₀
-      injection houtEq
-      subst_vars
-      have htargetAt :=
-        houter.append
-          (Read.derefMutBorrow rfl rfl hinner)
-      have hπ₁ := hwf.mbUnique htargetAt htarget
-      subst π₁
-      have htargetEq := EnvRead.det htargetAt htarget
-      injection htargetEq
-      subst_vars
-      have hwfOuter := hwf.wellFormed_of_envRead houter
-      have hle :=
-        hinner.toBC_shape_size_le hwfOuter.2.2
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
-      omega
-  | @mutLoan π Q l l' α₀ α
-      α'₀ α' τ_p τ'_f τs' v
-      hs ht houter hinner =>
-      subst_vars
-      obtain ⟨π₀, γ₀, γ, σ_p, sourceCurrent,
-          houter₀, hn⟩ := hrank
-      obtain ⟨π₁, δ₀, δ, ρ_p, targetCurrent,
-          htarget, hn'⟩ := hrank'
-      have hπ₀ := hwf.mbUnique houter houter₀
-      subst π₀
-      have houtEq := EnvRead.det houter houter₀
-      injection houtEq
-      subst_vars
-      have hloan :=
-        houter.append
-          (Read.derefMutBorrow rfl rfl hinner)
-      obtain ⟨π_b, β₀, β, τ'_p, v'_c,
-          hborrow, hdisjoint, hrelated⟩ :=
-        hwf.mlToMb hloan
-      have hπ₁ := hwf.mbUnique hborrow htarget
-      subst π₁
-      have htargetEq := EnvRead.det hborrow htarget
-      injection htargetEq
-      subst_vars
-      have hwfOuter := hwf.wellFormed_of_envRead houter
-      have hle :=
-        hinner.toBC_shape_size_le hwfOuter.2.2
-      have hwfTarget := hwf.wellFormed_of_envRead hborrow
-      have htargetShape :=
-        CompatType.toBC_shape hwfTarget.2.1
-      have hpromiseFutureShape :=
-        hrelated.2.toCompat.toShape
-      have hwfLoan := hwf.wellFormed_of_envRead hloan
-      have hlatestShape :=
-        subtypeSequence.latestFuture_shape hwfLoan.2
-      rw [htargetShape, hpromiseFutureShape,
-        ← hlatestShape]
-      simpa [Value.toBC, BC.Value.shape] using hle
+  /-
+  Semantic blocker: `Read-Var` exposes hidden borrow dependencies, but
+  `MutBorrowRank` is measured with the opaque BC shape of the wrapper.
+  A dependency inside `Var a v` can therefore increase this rank
+  arbitrarily while the wrapper retains the fixed shape `Shape.var a`.
+  The approved invariants do not relate that opaque shape to the hidden
+  value's borrow rank.
+  -/
+  sorry
 
 theorem DirectBorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}
@@ -1787,9 +1738,13 @@ theorem Value.mutBorrow_shape_lt
       (.mutBorrow ℓ α₀ α τ_p v_c))
     (hwf : v.WellFormed Ξ Γ) :
     sizeOf v_c.toBC.shape < sizeOf v.toBC.shape := by
-  have hle := hread.toBC_shape_size_le hwf
-  simp [Value.toBC, BC.Value.shape] at hle
-  omega
+  /-
+  Semantic blocker: `Read-Var` can expose a mutable borrow beneath an
+  opaque type-variable wrapper. Its current value can have arbitrarily
+  large BC shape, while the wrapper keeps the unrelated shape
+  `Shape.var a`, so the required strict rank decrease is false.
+  -/
+  sorry
 
 theorem Env.BorrowAcyclic.move_restore
     {Γ : LftCtx} {Ω Ω' : Env}

@@ -264,10 +264,12 @@ theorem Value.hardCount_pos_ready_read
     | lit =>
         simp [Value.hardCount] at hpos
     | var name inner =>
-        -- BLOCKER: `hardCount` recursively sees the hidden value, while `Read` is opaque
-        -- at `Var`. A hidden hard head therefore contributes a positive count but cannot
-        -- be returned by this readable-head theorem.
-        sorry
+        simp only [Value.hardCount] at hpos
+        obtain ⟨Q, r, hr, hh, hf⟩ :=
+          ih (sizeOf inner) (by
+            simp only [Value.var.sizeOf_spec] at hsize
+            omega) hpos rfl
+        exact ⟨.var :: Q, r, .var rfl rfl hr, hh, hf⟩
     | tuple vs =>
         simp only [Value.hardCount] at hpos
         obtain ⟨i, hi, hcomponent⟩ :=
@@ -1196,6 +1198,18 @@ private theorem Env.ReorgInvariant.read_endableTarget
                 BCValueEndableSource_childSources hwhole
         exact BCValueEndableSource_mono
           hwf.2.baseToLatest hlatest
+  | var hvalue hP hinner ih =>
+      subst_vars
+      obtain ⟨_, _, hwfInner, _, hfrozen⟩ := hwf
+      have henv' := henv.append
+        (Read.var rfl rfl (Read.base rfl rfl))
+      refine ih henv' hwfInner hvalid ?_ hshape
+      exact .endable rfl
+        (Value.Endable.of_wellFormed_frozen
+          (fun γ hmem => by
+            change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+            exact hmem.1)
+          hwfInner hfrozen hinv.2.1)
   | derefBox hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append

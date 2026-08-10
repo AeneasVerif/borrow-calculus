@@ -9,6 +9,9 @@ private theorem Write.read_source
   induction hwrite with
   | base hP hout =>
       exact ⟨_, .base hP rfl⟩
+  | var hv hP hout hinner ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .var hv hP hread⟩
   | derefBox hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .derefBox hv hP hread⟩
@@ -54,6 +57,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       have hold := hread.det (.base rfl rfl)
       subst old
       exact hsame hend
+  | var hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC] using hend
   | derefBox hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source

@@ -14,6 +14,7 @@ inductive PathElem where
   | deref : PathElem
   | loan : PathElem
   | bot : PathElem
+  | var : PathElem
   | field : Nat → PathElem
   deriving DecidableEq, Inhabited
 
@@ -162,6 +163,7 @@ attribute [typst "kderef"] Capa.deref
 attribute [typst "pderef"] PathElem.deref
 attribute [typst "ploan"] PathElem.loan
 attribute [typst "pbot"] PathElem.bot
+attribute [typst "pvar"] PathElem.var
 attribute [typst "pfield" [true] false] PathElem.field
 attribute [typst "tpath"] Path.mk
 attribute [docRule "Empty"] Read.base

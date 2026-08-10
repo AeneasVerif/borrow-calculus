@@ -168,6 +168,7 @@ theorem EnvWrite.sharedLoanTarget_outside
                       Value.sharedTransform_write
                         hsourceInnerWf htargetInnerWf
                         hinnerRead hinnerWrite hlocal⟩
+                | var hsource hP htarget hinner => cases hsource
                 | base hP htarget => exact (hS hP).elim
                 | derefBox hsource hP htarget hinner => cases hsource
                 | derefMutBorrow hsource hP htarget hinner =>

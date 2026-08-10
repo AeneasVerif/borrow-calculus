@@ -282,6 +282,9 @@
 /// "dive into a virtual bottom" projection
 #let pbot = $arrow.b_(bot)$
 
+/// "dive into a type-variable wrapper" projection
+#let pvar = $arrow.b_"var"$
+
 /// Empty projection sequence: []
 #let pempty = $bracket.l bracket.r$
 
@@ -607,6 +610,9 @@
 #let pendableenv(delta, gamma, a, omega) = $#box[#raw("endable")] thin (#delta, #gamma, #a, #omega)$
 
 #let phasnovar(ty) = $#box[#raw("has_no_variable")] thin (#ty)$
+
+/// The value contains only concrete, non-optional frozen lifetimes.
+#let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
 
 #let pvaluewf(delta, gamma, value) = $#box[#raw("well_formed")] thin (#delta, #gamma, #value)$
 

@@ -97,6 +97,7 @@ private theorem Read.mutLoan_path_eq_nil
     P = [] := by
   cases hread with
   | base hpath _ => exact hpath
+  | var hvalue _ _ => simp at hvalue
   | derefBox hvalue _ _ => simp at hvalue
   | derefMutBorrow hvalue _ _ => simp at hvalue
   | deadMutBorrow hvalue _ _ => simp at hvalue

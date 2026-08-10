@@ -68,6 +68,47 @@ theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
       subst hPi
       simpa using ih
 
+theorem _root_.BorrowCheck.BC.Access.var_not_mem {Γ : LftCtx}
+    {σ τ : BC.Value} {P : BC.Projs}
+    {k : BC.Capa} {Pi : PathElems}
+    (h : BC.Access Γ σ P k τ Pi) : PathElem.var ∉ Pi := by
+  induction h with
+  | base hP hτ hPi =>
+      subst hP
+      subst hτ
+      subst hPi
+      simp
+  | derefBox hv hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+  | derefMutBorrow hv hP hPi _ _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+  | derefSharedBorrow hv hP hPi _ _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+  | enterMutableLoan hv hdead hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+  | enterSharedLoan hv hk hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+  | fieldTuple hv hlookup hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+
 theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Γ : LftCtx}
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
     {τ : BC.Value} {π : Path}
@@ -76,6 +117,16 @@ theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Γ : LftCtx}
   | base hfind hlook hacc hπ =>
       subst hπ
       exact hacc.bot_not_mem
+
+theorem _root_.BorrowCheck.BC.EnvAccess.var_not_mem {Γ : LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
+    {τ : BC.Value} {π : Path}
+    (h : BC.EnvAccess Γ Ω p k τ π) :
+    PathElem.var ∉ π.projs := by
+  cases h with
+  | base hfind hlook hacc hπ =>
+      subst hπ
+      exact hacc.var_not_mem
 
 theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}

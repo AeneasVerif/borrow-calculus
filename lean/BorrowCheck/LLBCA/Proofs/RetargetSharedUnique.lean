@@ -394,6 +394,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -421,6 +422,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -452,6 +454,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -471,6 +474,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -499,6 +503,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -519,6 +524,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -547,6 +553,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -605,6 +612,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -645,6 +653,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -673,6 +682,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -704,6 +714,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -727,6 +738,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -746,6 +758,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -773,6 +786,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -796,6 +810,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -820,6 +835,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -843,6 +859,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -866,6 +883,7 @@ theorem Subtype.sharedBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -942,6 +960,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -969,6 +988,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -997,6 +1017,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1016,6 +1037,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1044,6 +1066,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1064,6 +1087,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1092,6 +1116,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1119,6 +1144,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1147,6 +1173,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1173,6 +1200,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1202,6 +1230,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1225,6 +1254,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -1253,6 +1283,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1297,6 +1328,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1316,6 +1348,7 @@ theorem Subtype.sharedLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2121,10 +2154,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' k γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue hQ hinner =>
         injection hvalue with hℓ hα₀ hα hτ hcurTarget
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue' hQ' hinner' =>
             injection hvalue' with hℓ' hα₀' hα' hτ' hcurTarget'
             subst_vars
@@ -2160,10 +2195,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | deadMutBorrow hvalue hpath hinner =>
         injection hvalue with hα hτp hτc hoption
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue' hpath' hinner' =>
             injection hvalue' with hα' hτp' hτc' hoption'
             injection hoption' with hinnerEq
@@ -2196,6 +2233,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' k γ γ' u u' hread
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | base hpath hvalue => simp at hvalue
     | derefBox hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -2213,10 +2251,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | deadShrBorrow hvalue hpath hinner =>
         injection hvalue with hα hτ hoption
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | deadShrBorrow hvalue' hpath' hinner' =>
             injection hvalue' with hα' hτ' hoption'
             injection hoption' with hinnerEq
@@ -2249,6 +2289,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' k γ γ' u u' hread
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | base hpath hvalue => simp at hvalue
     | derefBox hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -2267,10 +2308,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | virtualMutLoan hvalue hpath hinnerRead =>
         injection hvalue with hα₀ hα htargetInner hτf hτs
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | virtualMutLoan hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα₀' hα' htargetInner' hτf' hτs'
             subst_vars
@@ -2306,10 +2349,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue hpath hinnerRead =>
         injection hvalue with hα htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα' htargetInner'
             subst_vars
@@ -2390,11 +2435,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
         (Read.shrLoan rfl rfl h₀)
         (Read.shrLoan rfl rfl h₁))).2
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | base hpath hvalue =>
         subst hpath
         injection hvalue with hℓ hγ hu
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | base hpath' hvalue' =>
             subst hpath'
             rfl
@@ -2420,6 +2467,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
         injection hwrap with hk hβ htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | base hpath' hvalue' =>
             subst hpath'
             injection hvalue' with hℓ hγ hu
@@ -2470,10 +2518,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | derefBox hvalue hpath hinnerRead =>
         injection hvalue with htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | derefBox hvalue' hpath' hinnerRead' =>
             injection hvalue' with htargetInner'
             subst_vars
@@ -2509,6 +2559,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | @fieldTuple _ _ componentI valuesI indexI
         _ pathI hvalue hlookup hpath hcomponentRead =>
         injection hvalue
@@ -2516,6 +2567,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
         obtain ⟨hi, hget⟩ :=
           List.getElem?_eq_some_iff.mp hlookup
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | @fieldTuple _ _ componentJ valuesJ indexJ
             _ pathJ hvalue' hlookup' hpath' hcomponentRead' =>
             injection hvalue'
@@ -2651,11 +2703,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | bot hvalue hpath hinnerRead =>
         injection hvalue with hoption hτ
         injection hoption with htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | bot hvalue' hpath' hinnerRead' =>
             injection hvalue' with hoption' hτ'
             injection hoption' with htargetInner'
@@ -2687,6 +2741,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | base hpath hvalue => simp at hvalue
     | derefBox hvalue _ _ => simp at hvalue
     | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -2709,11 +2764,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
         (Read.bot rfl rfl h₁))).2
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | bot hvalue hpath hinnerRead =>
         injection hvalue with hoption hτ
         injection hoption with htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | bot hvalue' hpath' hinnerRead' =>
             injection hvalue' with hoption' hτ'
             injection hoption' with htargetInner'
@@ -2744,11 +2801,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | deadMutBorrow hvalue hpath hinnerRead =>
         injection hvalue with hα hτp hτc hoption
         injection hoption with hsource
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα' hτp' hτc' hoption'
             injection hoption' with hsource'
@@ -2779,11 +2838,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | deadShrBorrow hvalue hpath hinnerRead =>
         injection hvalue with hα hτ hoption
         injection hoption with hsource
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | deadShrBorrow hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα' hτ' hoption'
             injection hoption' with hsource'
@@ -2816,10 +2877,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | virtualMutLoan hvalue hpath hinnerRead =>
         injection hvalue with hα₀ hα htargetInner hτf hτs
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | virtualMutLoan hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα₀' hα' htargetInner' hτf' hτs'
             subst_vars
@@ -2850,10 +2913,12 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | fakeMutLoan hvalue hpath hinnerRead =>
         injection hvalue with hα htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | fakeMutLoan hvalue' hpath' hinnerRead' =>
             injection hvalue' with hα' htargetInner'
             subst_vars
@@ -2884,11 +2949,13 @@ theorem Subtype.sharedLoanUnique_of_retarget
     subst target
     intro Q Q' ℓ γ γ' u u' hread hread'
     cases hread with
+    | var hvalue _ _ => simp at hvalue
     | base hpath hvalue =>
         subst hpath
         injection hvalue with hℓ hγ hu
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | base hpath' hvalue' =>
             subst hpath'
             rfl
@@ -2912,6 +2979,7 @@ theorem Subtype.sharedLoanUnique_of_retarget
         injection hwrap with hk hα htargetInner
         subst_vars
         cases hread' with
+        | var hvalue _ _ => simp at hvalue
         | base hpath' hvalue' =>
             subst hpath'
             injection hvalue' with hℓ hγ hu

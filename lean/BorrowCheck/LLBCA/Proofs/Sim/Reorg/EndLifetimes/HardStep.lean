@@ -225,7 +225,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
         exact Value.Endable.hidden
     | false =>
         have hv : v_r.Endable Ξ Γ Alpha false :=
-          Value.Endable.of_toBC hto_r (by
+          Value.Endable.of_toBC hto_r
+            (fun γ hmem => by
+              change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+              exact hmem.1) hwf_r hinv.2.1 (by
             simp only [Value.Endable] at hold
             exact hold.2 trivial)
         simpa only [Value.Endable] using hv
@@ -299,7 +302,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
         (BC.LftLe.deadLe .empty)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite
-        hlocalTransform hendable_r hvalid₁ htarget₁
+        hlocalTransform hendable_r (by
+          intro hfrozen
+          simp only [Value.Frozen] at hfrozen
+          exact (hfrozen.1.2 hα₀).elim) hvalid₁ htarget₁
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -372,7 +378,10 @@ theorem Env.ReorgInvariant.end_virtualMutLoan
       hinv.preserve_end_write hnosb hread hwrite
         hlocalTransform (fun hidden hold => by
           simpa only [Value.Endable] using
-            hendable_r hidden hold) hvalid₁ htarget₁
+            hendable_r hidden hold) (by
+          intro hfrozen
+          simp only [Value.Frozen] at hfrozen
+          exact (hfrozen.1.2 hα₀).elim) hvalid₁ htarget₁
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
@@ -435,7 +444,11 @@ theorem Env.ReorgInvariant.end_mutBorrow
         exact Value.Endable.hidden
     | false =>
         simp only [Value.Endable] at hold
-        exact Value.Endable.of_toBC hto_r (hold trivial)
+        exact Value.Endable.of_toBC hto_r
+          (fun γ hmem => by
+            change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+            exact hmem.1) hwf_r hinv.2.1
+          (hold trivial)
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   let τ_c := v.toBC

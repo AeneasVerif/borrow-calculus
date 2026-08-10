@@ -106,7 +106,7 @@ theorem SubtypeSteps.toSharedTransform
     sharedView := by
       intro Δ τ hΓΔ hview
       exact hsteps.sharedSubtype_of_le hΓΔ
-        (hsourceWf.mono hΓΔ) hview
+        (BC.Ctx.Le.refl Γ) hΓΔ hsourceWf hview
     placeDeref := by
       intro Ω π π_out P δ out hlive hpe
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
@@ -163,7 +163,7 @@ private theorem Value.returnMutBorrow_sharedView
       exact .mutBorrowDeadRight rfl hdead
         (hcompatTarget
           (SharedSubtypeVT.toCompat
-            (hsourceWf.mono hΓΔ)
+            (Γ := Δ) (Γwf := Γ) hsourceWf
             (.mutBorrow rfl rfl hle hpromise hinner)))
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
@@ -199,8 +199,6 @@ private theorem Value.returnMutBorrow_sharedView
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
-termination_by Δ τ _ _ => sizeOf τ
-
 theorem Value.SharedTransform.returnMutBorrow
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -303,14 +301,16 @@ private theorem Value.returnMutLoan_sharedView
         SharedSubtypeVT.chain_from_stored_view
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
-            hview.subtype_of_le hΓΔ hwf (hsubs i hi))
-          hΓΔ (hcurrentWf.mono hΓΔ) hmem
+            hview.subtype_of_le hΓΔ (BC.Ctx.Le.refl Γ)
+              hΓΔ hwf (hsubs i hi))
+          (BC.Ctx.Le.refl Γ) hcurrentWf hmem
           (fun hwf htoView => by
             have hexact := hwf.shared_toBC
             rw [htoView.toBC_eq] at hexact
             exact SharedSubtypeVT.trans hwf
               (.mutLoanRight rfl
-                (hexact.mono (BC.Ctx.Le.kill_self Δ _)))
+                (hexact.mono (BC.Ctx.Le.trans hΓΔ
+                  (BC.Ctx.Le.kill_self Δ _))))
               hshared)
       exact .fakeMutLoanSkip rfl hsharedInner
   | bot hτ hcompat =>
@@ -442,7 +442,7 @@ private theorem Value.killShrBorrow_sharedView
       exact .shrBorrowDeadRight rfl hdead
         (hcompatTarget
           (SharedSubtypeVT.toCompat
-            (hsourceWf.mono hΓΔ)
+            (Γ := Δ) (Γwf := Γ) hsourceWf
             (.shrBorrow rfl rfl hle hshared)))
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
@@ -478,8 +478,6 @@ private theorem Value.killShrBorrow_sharedView
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
-termination_by Δ τ _ _ => sizeOf τ
-
 theorem Value.SharedTransform.killShrBorrow
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}

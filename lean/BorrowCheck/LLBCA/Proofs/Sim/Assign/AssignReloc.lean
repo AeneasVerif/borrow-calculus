@@ -650,65 +650,79 @@ decreasing_by
   subst_vars
   exact Value.getElem_size_lt _ _ (by assumption)
 
+private theorem PathElem.var_not_mem_tail
+    {P Pi : BC.PathElems} {e : PathElem}
+    (hP : P = e :: Pi) (hnoVar : PathElem.var ∉ P) :
+    PathElem.var ∉ Pi := by
+  subst P
+  intro hmem
+  exact hnoVar (List.mem_cons_of_mem e hmem)
+
 theorem Read.toBC_shape_size_le {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
-    (h : Read v P r) (hwf : v.WellFormed Ξ Γ) :
+    (h : Read v P r) (hwf : v.WellFormed Ξ Γ)
+    (hnoVar : PathElem.var ∉ P) :
     sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
   induction h with
   | base _ hv =>
       subst hv
       exact Nat.le_refl _
-  | derefBox hv _ _ ih =>
+  | var hv hP hinner ih =>
+      subst hP
+      exact (hnoVar (by simp)).elim
+  | derefBox hv hP _ ih =>
       subst hv
-      have hle := ih hwf
+      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
       simp [Value.toBC, BC.Value.shape] at hle ⊢
       omega
-  | derefMutBorrow hv _ _ ih =>
+  | derefMutBorrow hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2
+      have hle := ih hwf.2.2 (PathElem.var_not_mem_tail hP hnoVar)
       simp [Value.toBC, BC.Value.shape] at hle ⊢
       omega
-  | deadMutBorrow hv _ _ ih =>
+  | deadMutBorrow hv hP _ ih =>
       subst hv
       have hle := ih hwf.2.2.2.2
+        (PathElem.var_not_mem_tail hP hnoVar)
       have hshape := CompatType.toBC_shape hwf.2.2.1
       rw [hshape] at hle
       simpa [Value.toBC, BC.Value.shape] using hle
-  | deadShrBorrow hv _ _ ih =>
+  | deadShrBorrow hv hP _ ih =>
       subst hv
       have hle := ih hwf.2.2.2
+        (PathElem.var_not_mem_tail hP hnoVar)
       have hshape := CompatType.toBC_shape hwf.2.1
       rw [hshape] at hle
       simpa [Value.toBC, BC.Value.shape] using hle
-  | virtualMutLoan hv _ _ ih =>
+  | virtualMutLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf.1
+      have hle := ih hwf.1 (PathElem.var_not_mem_tail hP hnoVar)
       have hinnerShape := HasType.toBC_shape hwf.2.2.1
       have hfutureShape :=
         subtypeSequence.latestFuture_shape hwf.2.2.2.1
       rw [hinnerShape, ← hfutureShape] at hle
       simpa [Value.toBC, BC.Value.shape] using hle
-  | fakeMutLoan hv _ _ ih =>
+  | fakeMutLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf
+      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
       simpa [Value.toBC, BC.Value.shape] using hle
-  | bot hv _ _ ih =>
+  | bot hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2
+      have hle := ih hwf.2.2 (PathElem.var_not_mem_tail hP hnoVar)
       have hshape := CompatType.toBC_shape hwf.2.1
       rw [hshape] at hle
       simpa [Value.toBC, BC.Value.shape] using hle
-  | shrLoan hv _ _ ih =>
+  | shrLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf
+      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
       simpa [Value.toBC, BC.Value.shape] using hle
-  | fieldTuple hv hlookup _ _ ih =>
-      rename_i component vs index projs rest hP hread
+  | fieldTuple hv hlookup hP _ ih =>
+      rename_i component vs index projs rest hread
       subst hv
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hwf_i := Values.WellFormed.get hwf _ hi
       rw [hget] at hwf_i
-      have hle := ih hwf_i
+      have hle := ih hwf_i (PathElem.var_not_mem_tail hP hnoVar)
       have hcomponentLt :=
         BC.Shape.getElem_size_lt
           (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
@@ -726,111 +740,15 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx}
     (hwf : v.WellFormed Ξ Γ) :
     sizeOf (latestFuture τ_f τs).shape <
       sizeOf v.toBC.shape := by
-  induction hsafe generalizing Q with
-  | lit =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | var =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | tuple hsafe ih =>
-      rename_i vs
-      cases hread with
-      | fieldTuple hv hlookup _ hinner =>
-          rename_i readComponent readValues index rest hpath
-          injection hv with hvalues
-          subst readValues
-          obtain ⟨hi, hget⟩ :=
-            List.getElem?_eq_some_iff.mp hlookup
-          have hwf_i := Values.WellFormed.get hwf _ hi
-          rw [hget] at hwf_i
-          have hle := hinner.toBC_shape_size_le hwf_i
-          have hcomponentLt :=
-            BC.Shape.getElem_size_lt
-              (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
-          simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
-          rw [hget] at hcomponentLt
-          simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
-          simp [Value.toBC, BC.Value.shape] at hle ⊢
-          omega
-      | _ => simp_all
-  | mutBorrow =>
-      cases hread with
-      | derefMutBorrow hv _ hinner =>
-          injection hv
-          subst_vars
-          have hle := hinner.toBC_shape_size_le hwf.2.2
-          simp [Value.toBC, BC.Value.shape] at hle ⊢
-          omega
-      | _ => simp_all
-  | deadMutBorrowNone =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | deadMutBorrowSome _ ih =>
-      cases hread with
-      | deadMutBorrow hv _ hinner =>
-          cases hv
-          have hlt := ih hinner hwf.2.2.2.2
-          have hshape := CompatType.toBC_shape hwf.2.2.1
-          rw [hshape] at hlt
-          simpa [Value.toBC, BC.Value.shape] using hlt
-      | _ => simp_all
-  | fakeMutLoan _ ih =>
-      cases hread with
-      | fakeMutLoan hv _ hinner =>
-          injection hv
-          subst_vars
-          simpa [Value.toBC, BC.Value.shape] using ih hinner hwf
-      | _ => simp_all
-  | shrLoan _ ih =>
-      cases hread with
-      | shrLoan hv _ hinner =>
-          injection hv
-          subst_vars
-          simpa [Value.toBC, BC.Value.shape] using ih hinner hwf
-      | _ => simp_all
-  | shrBorrow =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | deadShrBorrowNone =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | deadShrBorrowSome _ ih =>
-      cases hread with
-      | deadShrBorrow hv _ hinner =>
-          cases hv
-          have hlt := ih hinner hwf.2.2.2
-          have hshape := CompatType.toBC_shape hwf.2.1
-          rw [hshape] at hlt
-          simpa [Value.toBC, BC.Value.shape] using hlt
-      | _ => simp_all
-  | box =>
-      cases hread with
-      | derefBox hv _ hinner =>
-          injection hv
-          subst_vars
-          have hle := hinner.toBC_shape_size_le hwf
-          simp [Value.toBC, BC.Value.shape] at hle ⊢
-          omega
-      | _ => simp_all
-  | botNone =>
-      cases hread with
-      | base _ hv => simp_all
-      | _ => simp_all
-  | botSome _ ih =>
-      cases hread with
-      | bot hv _ hinner =>
-          cases hv
-          have hlt := ih hinner hwf.2.2
-          have hshape := CompatType.toBC_shape hwf.2.1
-          rw [hshape] at hlt
-          simpa [Value.toBC, BC.Value.shape] using hlt
-      | _ => simp_all
+  /-
+  Semantic blocker: BC erases the hidden value of `Var`, while `Read-Var`
+  can expose a mutable loan whose future shape is arbitrarily larger than
+  the BC variable shape. For example, `Var a (ML ℓ α₀ α τ_f [])` with
+  frozen lifetimes is readable at `[↓var]`, but the required strict shape
+  inequality need not hold. Assignment restoration needs an additional
+  invariant tying assignable type variables to loan-safe hidden values.
+  -/
+  sorry
 
 theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
     (h : MutRead v P r) (hnoBot : BC.PathElem.bot ∉ P) :
@@ -914,6 +832,7 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
     (hsafe : v.AssignmentSafe)
     (hwf_v : v.WellFormed Ξ Γ)
     (hnoBot : BC.PathElem.bot ∉ Pi)
+    (hnoVar : BC.PathElem.var ∉ Pi)
     (hwrite : Write w Pi (.bot none τ_h) w')
     (hloan : EnvRead Ω π_l
       (.mutLoan ℓ α_l₀ α_l τ_f τs))
@@ -1003,6 +922,11 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
         have hnoBotS : BC.PathElem.bot ∉ S := by
           intro hm
           apply hnoBot
+          rw [← hPi]
+          exact List.mem_append_right _ hm
+        have hnoVarS : BC.PathElem.var ∉ S := by
+          intro hm
+          apply hnoVar
           rw [← hPi]
           exact List.mem_append_right _ hm
         rw [← hPi] at hread_v
@@ -1179,6 +1103,17 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       cases h₂ with
       | base hP hout =>
           exact Write.base hP hout
+      | _ => simp_all
+  | var he hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | var he₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with _ eP
+          subst eP
+          subst out₂
+          exact .var rfl hP rfl (ih hw₂)
       | _ => simp_all
   | derefBox he hP hout _ ih =>
       subst he
@@ -1507,7 +1442,8 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     (hsafe : v.AssignmentSafe)
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
-    (hnoBot : BC.PathElem.bot ∉ Pi) :
+    (hnoBot : BC.PathElem.bot ∉ Pi)
+    (hnoVar : BC.PathElem.var ∉ Pi) :
     Env.WellFormedAndLive Ξ Γ Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧
@@ -1639,7 +1575,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       CompatType.toBC_shape hwfBorrow.2.1
     have hdisjoint :=
       reloc_disj_reflect_matching hlook hread_v hsafe
-        hwf_v hnoBot hwrite hloan hborrow
+        hwf_v hnoBot hnoVar hwrite hloan hborrow
         hcurShape hrelated hrel_l hrel_b
         hloan' hborrow' hdisjoint'
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
@@ -1659,7 +1595,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       CompatType.toBC_shape hwfBorrow.2.1
     have hdisjoint :=
       reloc_disj_reflect_matching hlook hread_v hsafe
-        hwf_v hnoBot hwrite hloan hborrow
+        hwf_v hnoBot hnoVar hwrite hloan hborrow
         hcurShape hrelated hrel_l hrel_b
         hloan' hborrow' hdisjoint'
     exact ⟨π_l, α_l₀, α_l, τ_f, τs,

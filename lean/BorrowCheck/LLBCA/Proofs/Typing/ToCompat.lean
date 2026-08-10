@@ -213,12 +213,12 @@ private theorem subtypeSequence.mem_shape {Γ : LftCtx}
       · rfl
       · exact hseq.1.toCompat.toShape.trans (ih hseq.2 hτ)
 
-private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
+private theorem SharedSubtypeVT.toBC_shape {Γ Γwf : LftCtx}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Ξ Γ) (h : SharedSubtypeVT Ξ Γ v τ) :
+    (hwf : v.WellFormed Ξ Γwf) (h : SharedSubtypeVT Ξ Γ v τ) :
     v.toBC.shape = τ.shape := by
   revert hwf
-  induction h with
+  induction h generalizing Γwf with
   | lit hv hτ =>
       intro hwf
       subst_vars
@@ -357,11 +357,9 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
       subst_vars
       simpa [Value.toBC, BC.Value.shape] using ih hwf
   | mutLoanRight hτ hinner ih =>
-      rename_i Γ₀ v₀ τ₀ α τ'
       intro hwf
       subst_vars
-      have hwfKill := hwf.mono (BC.Ctx.Le.kill_self Γ₀ α)
-      simpa [BC.Value.shape] using ih hwfKill
+      simpa [BC.Value.shape] using ih hwf
   | shrLoanDeadRight hτ hdead hinner ih =>
       intro hwf
       subst_vars
@@ -378,8 +376,9 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
       simpa [hto.toBC_eq] using hcompat.toShape
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
-theorem SharedSubtypeVT.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Ξ Γ) (h : SharedSubtypeVT Ξ Γ v τ) :
+theorem SharedSubtypeVT.toCompat {Γ Γwf : LftCtx}
+    {v : Value} {τ : BC.Value}
+    (hwf : v.WellFormed Ξ Γwf) (h : SharedSubtypeVT Ξ Γ v τ) :
     CompatType v τ :=
   ⟨v.toBC, ToBC.total v, BC.Compat.ofShape (h.toBC_shape hwf)⟩
 

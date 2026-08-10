@@ -13,6 +13,7 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
     (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
   cases h with
   | base hp he => exact ⟨hp, he⟩
+  | var he0 _ _ => simp at he0
   | derefBox he0 _ _ => simp at he0
   | derefMutBorrow he0 _ _ => simp at he0
   | deadMutBorrow he0 _ _ => simp at he0
@@ -29,6 +30,10 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
   | base _ he =>
       subst he
       exact fun _ hℓ => hℓ
+  | var he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
   | derefBox he0 _ _ ih =>
       subst he0
       intro ℓ hℓ
@@ -381,6 +386,7 @@ theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
       rw [consAnon_envRead_zero] at h
       cases h with
       | base _ he => exact absurd he (hne v)
+      | var he0 _ _ => simp at he0
       | derefBox he0 hp hr =>
           injection he0 with hv0
           subst hv0
@@ -504,6 +510,195 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
       boxShift_read_output hEl,
       hle,
       by simpa only [boxShift_append] using hplace.boxShift,
+      hsub⟩
+  · intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp
+      change Value.AllValidLifetimes Γ v
+      exact hwf.allLive _ hhead
+    · exact hwf.allLive p (by
+        simp only [Env.consAnon, List.mem_cons]
+        exact Or.inr hp)
+
+def varShift : Path → Path
+  | ⟨0, P⟩ => ⟨0, PathElem.var :: P⟩
+  | ⟨i + 1, P⟩ => ⟨i + 1, P⟩
+
+theorem varShift_injective : Function.Injective varShift := by
+  intro π π' h
+  obtain ⟨i, P⟩ := π
+  obtain ⟨i', P'⟩ := π'
+  cases i with
+  | zero =>
+      cases i' with
+      | zero =>
+          simp only [varShift, Path.mk.injEq] at h ⊢
+          exact ⟨trivial, (List.cons.inj h.2).2⟩
+      | succ i' => simp [varShift] at h
+  | succ i =>
+      cases i' with
+      | zero => simp [varShift] at h
+      | succ i' =>
+          simp only [varShift, Path.mk.injEq] at h ⊢
+          exact h
+
+theorem varShift_disjoint {π₁ π₂ : Path} :
+    BC.Path.Disjoint (varShift π₁) (varShift π₂) ↔
+      BC.Path.Disjoint π₁ π₂ := by
+  obtain ⟨p1, pj1⟩ := π₁
+  obtain ⟨p2, pj2⟩ := π₂
+  cases p1 with
+  | zero =>
+      cases p2 with
+      | zero =>
+          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix,
+            List.cons_prefix_cons]
+      | succ j =>
+          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+  | succ i =>
+      cases p2 with
+      | zero =>
+          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+      | succ j =>
+          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+
+theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
+    {π : Path} {r : Value}
+    (h : EnvRead (Env.consAnon (.var name v) Ω) π r)
+    (hne : ∀ name inner, r ≠ .var name inner) :
+    ∃ π', π = varShift π' ∧ EnvRead (Env.consAnon v Ω) π' r := by
+  obtain ⟨p, pj⟩ := π
+  cases p with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      cases h with
+      | base _ he => exact absurd he (hne name v)
+      | var he0 hp hr =>
+          injection he0 with hname hv
+          subst_vars
+          exact ⟨⟨0, _⟩, rfl, (consAnon_envRead_zero).mpr hr⟩
+      | derefBox he0 _ _ => simp at he0
+      | derefMutBorrow he0 _ _ => simp at he0
+      | deadMutBorrow he0 _ _ => simp at he0
+      | deadShrBorrow he0 _ _ => simp at he0
+      | virtualMutLoan he0 _ _ => simp at he0
+      | fakeMutLoan he0 _ _ => simp at he0
+      | bot he0 _ _ => simp at he0
+      | shrLoan he0 _ _ => simp at he0
+      | fieldTuple he0 _ _ _ => simp at he0
+  | succ i =>
+      rw [consAnon_envRead_succ] at h
+      exact ⟨⟨i + 1, pj⟩, rfl,
+        (consAnon_envRead_succ (v := v)).mpr h⟩
+
+theorem varShift_read_output {name : String} {v : Value} {Ω : Env}
+    {π' : Path} {r : Value}
+    (h : EnvRead (Env.consAnon v Ω) π' r) :
+    EnvRead (Env.consAnon (.var name v) Ω) (varShift π') r := by
+  obtain ⟨p, pj⟩ := π'
+  cases p with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      exact EnvRead.base (consAnon_lookup_zero _ _)
+        (Read.var rfl rfl h)
+  | succ i =>
+      rw [consAnon_envRead_succ] at h
+      exact (consAnon_envRead_succ (v := .var name v)).mpr h
+
+@[simp]
+theorem varShift_append (π : Path) (e : PathElem) :
+    varShift (π ++ [e]) = varShift π ++ [e] := by
+  obtain ⟨i, P⟩ := π
+  cases i with
+  | zero => rfl
+  | succ i => rfl
+
+theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
+    {v : Value} {Ω : Env} {π π' : Path} {w w' : Value}
+    {P : Projs} {k : Capa}
+    (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
+    PlaceEval Γ (Env.consAnon (.var name v) Ω) (varShift π)
+      w P k w' (varShift π') :=
+  h.mapEnv _root_.BorrowCheck.LLBCA.varShift varShift_append
+    varShift_read_output
+
+theorem wf_consAnon_var {Γ : LftCtx} {name : String}
+    {v : Value} {Ω : Env}
+    (hwrapWf : (Value.var name v).WellFormed Ξ Γ)
+    (hwf : Env.WellFormedAndLive Ξ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive Ξ Γ (Env.consAnon (.var name v) Ω) := by
+  have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
+      (Env.consAnon v Ω).bindings := by
+    simp [Env.consAnon]
+  refine
+    { lftWf := hwf.lftWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
+      bindingsWf := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      mlUnique := ?_
+      mbUnique := ?_
+      slUnique := ?_
+      sbToSl := ?_
+      allLive := ?_ }
+  · intro p hp
+    simp only [Env.consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp
+      exact hwrapWf
+    · exact hwf.bindingsWf p (by
+        simp only [Env.consAnon, List.mem_cons]
+        exact Or.inr hp)
+  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+    obtain ⟨π_l', hπl, hread'⟩ :=
+      varShift_read_input hread (by intro name inner hw; simp at hw)
+    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
+      hwf.mlToMb hread'
+    exact ⟨varShift π_b, α_b₀, α_b, τ_p, v_cur,
+      varShift_read_output hEb,
+      hπl ▸ varShift_disjoint.mpr hdisj, hrel⟩
+  · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
+    obtain ⟨π_b', hπb, hread'⟩ :=
+      varShift_read_input hread (by intro name inner hw; simp at hw)
+    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+      hwf.mbToMl hread'
+    exact ⟨varShift π_l, α_l₀, α_l, τ_f, τs,
+      varShift_read_output hEl,
+      hπb ▸ varShift_disjoint.mpr hdisj, hrel⟩
+  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+    obtain ⟨π₁, hπ₁, hr₁⟩ :=
+      varShift_read_input hr (by intro name inner hw; simp at hw)
+    obtain ⟨π₂, hπ₂, hr₂⟩ :=
+      varShift_read_input hr' (by intro name inner hw; simp at hw)
+    rw [hπ₁, hπ₂]
+    exact congrArg varShift (hwf.mlUnique hr₁ hr₂)
+  · intro π π' ℓ α₀ α'₀ α α' τ_p τ'_p w w' hr hr'
+    obtain ⟨π₁, hπ₁, hr₁⟩ :=
+      varShift_read_input hr (by intro name inner hw; simp at hw)
+    obtain ⟨π₂, hπ₂, hr₂⟩ :=
+      varShift_read_input hr' (by intro name inner hw; simp at hw)
+    rw [hπ₁, hπ₂]
+    exact congrArg varShift (hwf.mbUnique hr₁ hr₂)
+  · intro π π' ℓ α α' w w' hr hr'
+    obtain ⟨π₁, hπ₁, hr₁⟩ :=
+      varShift_read_input hr (by intro name inner hw; simp at hw)
+    obtain ⟨π₂, hπ₂, hr₂⟩ :=
+      varShift_read_input hr' (by intro name inner hw; simp at hw)
+    rw [hπ₁, hπ₂]
+    exact congrArg varShift (hwf.slUnique hr₁ hr₂)
+  · intro π_b ℓ P α₀ τ₀ α τ hread
+    obtain ⟨π_b', hπb, hread'⟩ :=
+      varShift_read_input hread (by intro name inner hw; simp at hw)
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+      hwf.sbToSl hread'
+    exact ⟨varShift π_l, varShift π', β, v_l, v',
+      varShift_read_output hEl, hle,
+      by simpa only [varShift_append] using hplace.varShift,
       hsub⟩
   · intro p hp
     simp only [Env.consAnon, List.mem_cons] at hp

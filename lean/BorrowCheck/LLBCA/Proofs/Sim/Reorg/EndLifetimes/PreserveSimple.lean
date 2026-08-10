@@ -6,6 +6,16 @@ namespace BorrowCheck.LLBCA
 
 variable {Ξ : TyVarCtx}
 
+private theorem frozenOpt_not_dead
+    {Γ : BC.LftCtx} {α : Option Lifetime}
+    (hΓ : LftCtxWellFormed Γ)
+    (hfrozen : BC.LftFrozenOpt Γ α)
+    (hdead : BC.LftDead Γ α) : False := by
+  cases α with
+  | none => exact hfrozen
+  | some α =>
+      exact hΓ.not_live_of_dead hdead (hΓ.1 hfrozen)
+
 private theorem Env.ReorgInvariant.preserve_simple_write
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
@@ -20,6 +30,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write
     (hnewEndable : ∀ hidden,
       old.Endable Ξ Γ Alpha hidden →
       new.Endable Ξ Γ Alpha hidden)
+    (hnewFrozen :
+      old.Frozen (Γ.killSet Alpha) →
+      new.Frozen (Γ.killSet Alpha))
     (hsub : Subtype Ξ (Γ.killSet Alpha) Ω.loanSet old new)
     (hback :
       BC.Subtype Ξ.toBC (Γ.killSet Alpha) new.toBC old.toBC) :
@@ -37,7 +50,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
-      hread hnewWf hnewEndable hback
+      hread hnewWf hnewEndable hnewFrozen hback
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
@@ -60,7 +73,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue hnewWf hnewEndable hback).wellFormed
+      hwriteValue hnewWf hnewEndable hnewFrozen hback).wellFormed
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform
       hinv.2.2.2.2.2.1 hread
@@ -93,6 +106,9 @@ theorem Env.ReorgInvariant.preserve_simple
       (Γ.killSet Alpha) Alpha Ω Ω') :
     Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
+  have hkillWf :=
+    BC.IsEndableLftGroup.killSet_wellFormed
+      hinv.2.1 hinv.1
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
@@ -131,6 +147,19 @@ theorem Env.ReorgInvariant.preserve_simple
         cases inner with
         | none => exact holdWf.2
         | some v => exact holdWf.2.1
+      have hnewFrozen :
+          (Value.deadMutBorrow α τ_p τ_c inner).Frozen
+              (Γ.killSet Alpha) →
+            (Value.deadMutBorrow none τ_p τ_c inner).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        cases inner with
+        | none =>
+            simp only [Value.Frozen] at hfrozen
+            exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
+        | some v =>
+            simp only [Value.Frozen] at hfrozen
+            exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
       have hback :
           BC.Subtype Ξ.toBC (Γ.killSet Alpha)
             (Value.deadMutBorrow none τ_p τ_c inner).toBC
@@ -140,7 +169,7 @@ theorem Env.ReorgInvariant.preserve_simple
             (.refl rfl) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadMutBorrow hread hmem hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
   | deadShrBorrow hread hmem hwrite =>
       rename_i π α τ inner
       have holdWf :=
@@ -178,6 +207,19 @@ theorem Env.ReorgInvariant.preserve_simple
         cases inner with
         | none => exact holdWf
         | some v => exact holdWf.1
+      have hnewFrozen :
+          (Value.deadShrBorrow α τ inner).Frozen
+              (Γ.killSet Alpha) →
+            (Value.deadShrBorrow none τ inner).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        cases inner with
+        | none =>
+            simp only [Value.Frozen] at hfrozen
+            exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
+        | some v =>
+            simp only [Value.Frozen] at hfrozen
+            exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
       have hback :
           BC.Subtype Ξ.toBC (Γ.killSet Alpha)
             (Value.deadShrBorrow none τ inner).toBC
@@ -186,7 +228,7 @@ theorem Env.ReorgInvariant.preserve_simple
           BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.deadShrBorrow hread hmem hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
   | shrBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ P α₀ τ₀ α τ
       have holdWf :=
@@ -213,9 +255,18 @@ theorem Env.ReorgInvariant.preserve_simple
             (Value.shrBorrow ℓ P α₀ τ₀ α τ).toBC := by
         simpa only [Value.toBC] using
           BC.Subtype.shrBorrow rfl rfl (.deadLe hdead) (.refl rfl)
+      have hnewFrozen :
+          (Value.shrBorrow ℓ P α₀ τ₀ α τ).Frozen
+              (Γ.killSet Alpha) →
+            (Value.shrBorrow ℓ P α₀ τ₀ none τ).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf
+          hfrozen.2.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrBorrowKeep hread hmem hdead hlive hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
   | shrLoan hread hmem hdead hwrite =>
       rename_i π ℓ α inner
       have holdWf :=
@@ -240,9 +291,16 @@ theorem Env.ReorgInvariant.preserve_simple
             (Value.shrLoan ℓ α inner).toBC := by
         simpa only [Value.toBC] using
           BC.Subtype.shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      have hnewFrozen :
+          (Value.shrLoan ℓ α inner).Frozen (Γ.killSet Alpha) →
+            (Value.shrLoan ℓ none inner).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.shrLoan hread hmem hdead hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p current
       have holdWf :=
@@ -275,9 +333,17 @@ theorem Env.ReorgInvariant.preserve_simple
         simpa only [Value.toBC] using
           BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
             (.refl rfl) (.refl rfl)
+      have hnewFrozen :
+          (Value.mutBorrow ℓ α₀ α τ_p current).Frozen
+              (Γ.killSet Alpha) →
+            (Value.mutBorrow ℓ α₀ none τ_p current).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf hfrozen.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner
       have holdWf :=
@@ -302,9 +368,16 @@ theorem Env.ReorgInvariant.preserve_simple
             (Value.fakeMutLoan α inner).toBC := by
         simpa only [Value.toBC] using
           BC.Subtype.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      have hnewFrozen :
+          (Value.fakeMutLoan α inner).Frozen (Γ.killSet Alpha) →
+            (Value.fakeMutLoan none inner).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.fakeMutLoan hread hmem hdead hwrite)
-        hnewWf hnewEnd hsub hback
+        hnewWf hnewEnd hnewFrozen hsub hback
 
 theorem SimpleReorgEnd.preserve
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

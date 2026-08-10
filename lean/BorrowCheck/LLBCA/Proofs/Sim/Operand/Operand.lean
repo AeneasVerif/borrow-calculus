@@ -268,6 +268,7 @@ theorem wf_consAnon_shrBorrow_existing
                 v_l Q (.deref β₀) v' (shiftPath π')
               simpa [shiftPath] using hpe',
             hshared⟩
+      | var hv _ _ => simp at hv
       | derefBox hv _ _ => simp at hv
       | derefMutBorrow hv _ _ => simp at hv
       | deadMutBorrow hv _ _ => simp at hv
@@ -307,14 +308,353 @@ def Value.ExactCopyResult
     ToBC target targetTy ∧
     Env.WellFormedAndLive Ξ Γ (Env.consAnon target Ω)
 
+def Value.ExactCopyFrozenResult
+    (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
+    (targetTy : BC.Value) : Prop :=
+  ∃ target : Value,
+    Copy Ξ Γ source target ∧
+    ToBC target targetTy ∧
+    (source.Frozen Γ → target.Frozen Γ) ∧
+    Env.WellFormedAndLive Ξ Γ (Env.consAnon target Ω)
+
+private theorem Values.Frozen.get
+    {Γ : LftCtx} {vs : List Value}
+    (h : Values.Frozen Γ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].Frozen Γ := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Values.Frozen.of_get
+    {Γ : LftCtx} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), vs[i].Frozen Γ) :
+    Values.Frozen Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        have hs := h (i + 1) (by simpa using Nat.succ_lt_succ hi)
+        rw [List.getElem_cons_succ] at hs
+        exact hs)⟩
+
+private theorem latestFuture_allFrozenDeep
+    {Γ : LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (hbase : BCValueAllFrozenDeep Γ τ_f)
+    (hrest : ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) :
+    BCValueAllFrozenDeep Γ (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact hbase
+  | cons τ τs ih =>
+      exact ih (hrest τ (by simp))
+        (fun τ' hmem => hrest τ' (by simp [hmem]))
+
+private theorem BC.Copyable.copyResult
+    {Γ : LftCtx} {τ : BC.Value}
+    (hcopy : BC.Copyable BC.TyVarCtx.empty τ) :
+    ∃ τ', BC.Copy Ξ.toBC τ τ' ∧
+      BC.Subtype Ξ.toBC Γ τ' τ := by
+  induction hcopy with
+  | lit hτ =>
+      subst_vars
+      exact ⟨_, .lit rfl rfl, .refl rfl⟩
+  | var hτ hconstraint =>
+      subst_vars
+      exact (hconstraint.elim)
+  | shrBorrow hτ =>
+      subst_vars
+      exact ⟨_, .shrBorrow rfl rfl, .refl rfl⟩
+  | tuple hτ hcomponents ih =>
+      subst_vars
+      rename_i τs
+      classical
+      let τs' : List BC.Value :=
+        List.ofFn (fun i : Fin τs.length =>
+          (ih i.val i.isLt).choose)
+      have hlen : τs.length = τs'.length := by
+        simp [τs']
+      exact ⟨.tuple τs',
+        .tuple rfl rfl hlen (fun i hi => by
+          simpa [τs'] using (ih i hi).choose_spec.1),
+        .tuple rfl rfl hlen.symm (fun i hi => by
+          have hiSource : i < τs.length := by omega
+          simpa [τs'] using (ih i hiSource).choose_spec.2)⟩
+  | shrLoan hτ hinner ih =>
+      subst_vars
+      obtain ⟨τ', hcopy, hsub⟩ := ih
+      exact ⟨τ', .shrLoan rfl hcopy,
+        .shrLoanRight rfl rfl hsub⟩
+
+private theorem BC.Copyable.of_subtype
+    {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
+    {source target : BC.Value}
+    (hsourceFrozen : BCValueAllFrozenDeep Γ source)
+    (htargetFrozen : target.AllFrozen Γ)
+    (hsub : BC.Subtype Ξ.toBC Γ source target)
+    (hcopy : BC.Copyable BC.TyVarCtx.empty target) :
+    BC.Copyable BC.TyVarCtx.empty source := by
+  revert hsourceFrozen htargetFrozen hcopy
+  apply BC.Subtype.rec (t := hsub)
+    (motive_1 := fun ctx source target _ =>
+      LftCtxWellFormed ctx →
+      BCValueAllFrozenDeep ctx source →
+      target.AllFrozen ctx →
+      BC.Copyable BC.TyVarCtx.empty target →
+      BC.Copyable BC.TyVarCtx.empty source)
+    (motive_2 := fun _ _ _ _ _ => True)
+  case refl =>
+    intro ctx source target heq hΓ hsourceFrozen htargetFrozen hcopy
+    subst target
+    exact hcopy
+  case mutBorrow =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.mutBorrow _ _ _))
+  case shrBorrow =>
+    intro ctx source target α β τ τ' hsource htarget hle
+      hinner hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    subst target
+    simp only [BCValueAllFrozenDeep] at hsourceFrozen
+    simp only [BC.Value.AllFrozen] at htargetFrozen
+    cases hcopy with
+    | lit htarget => simp at htarget
+    | var htarget hconstraint => simp at htarget
+    | shrBorrow htarget =>
+        cases α with
+        | none => exact hsourceFrozen.1.elim
+        | some α => exact .shrBorrow rfl
+    | tuple htarget hcomponents => simp at htarget
+    | shrLoan htarget hinner => simp at htarget
+  case mutLoan =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.mutLoan _ _))
+  case shrLoan =>
+    intro ctx source target α β τ τ' hsource htarget hle
+      hinner ih hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    subst target
+    simp only [BCValueAllFrozenDeep] at hsourceFrozen
+    simp only [BC.Value.AllFrozen] at htargetFrozen
+    cases hcopy with
+    | lit htarget => simp at htarget
+    | var htarget hconstraint => simp at htarget
+    | shrBorrow htarget => simp at htarget
+    | tuple htarget hcomponents => simp at htarget
+    | shrLoan htarget hcopyInner =>
+        injection htarget
+        subst_vars
+        exact .shrLoan rfl
+          (ih hΓ hsourceFrozen.2 htargetFrozen.2 hcopyInner)
+  case box =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.box _))
+  case tuple =>
+    intro ctx source target τs τs' hsource htarget hlen
+      hcomponents ih hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    subst target
+    simp only [BCValueAllFrozenDeep] at hsourceFrozen
+    simp only [BC.Value.AllFrozen] at htargetFrozen
+    cases hcopy with
+    | lit htarget => simp at htarget
+    | var htarget hconstraint => simp at htarget
+    | shrBorrow htarget => simp at htarget
+    | tuple htarget hcopyComponents =>
+        rename_i copyTs
+        injection htarget with hEq
+        subst copyTs
+        exact .tuple rfl (fun i hi =>
+          ih i hi hΓ
+            (hsourceFrozen τs[i] (List.getElem_mem hi))
+            (htargetFrozen τs'[i]
+              (List.getElem_mem (by
+                rw [← hlen]
+                exact hi)))
+            (hcopyComponents i (by omega)))
+    | shrLoan htarget hinner => simp at htarget
+  case bot =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.bot _))
+  case mutBorrowDeadRight =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.mutBorrow _ _ _))
+  case shrBorrowDeadRight =>
+    intro ctx source target α τ htarget hdead hforget
+      hcompat ihForget hΓ hsourceFrozen htargetFrozen hcopy
+    subst target
+    simp only [BC.Value.AllFrozen] at htargetFrozen
+    cases α with
+    | none => exact htargetFrozen.1.elim
+    | some α =>
+        exact (hΓ.not_live_of_dead hdead
+          (hΓ.1 htargetFrozen.1)).elim
+  case mutLoanDeadLeft =>
+    intro ctx source target α τ τ' hsource htarget hdead
+      hinner ih hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    simp only [BCValueAllFrozenDeep] at hsourceFrozen
+    cases α with
+    | none => exact hsourceFrozen.1.elim
+    | some α =>
+        exact (hΓ.not_live_of_dead hdead
+          (hΓ.1 hsourceFrozen.1)).elim
+  case shrLoanDeadLeft =>
+    intro ctx source target α τ τ' hsource htarget hdead
+      hinner ih hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    simp only [BCValueAllFrozenDeep] at hsourceFrozen
+    cases α with
+    | none => exact hsourceFrozen.1.elim
+    | some α =>
+        exact (hΓ.not_live_of_dead hdead
+          (hΓ.1 hsourceFrozen.1)).elim
+  case mutLoanRight =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.mutLoan _ _))
+  case mutLoanSame =>
+    intros
+    subst_vars
+    exact nomatch (by assumption :
+      BC.Copyable BC.TyVarCtx.empty (.mutLoan _ _))
+  case shrLoanRight =>
+    intro ctx source target α τ τ' hsource htarget hinner ih
+      hΓ hsourceFrozen htargetFrozen hcopy
+    subst source
+    subst target
+    simp only [BC.Value.AllFrozen] at htargetFrozen
+    cases hcopy with
+    | lit htarget => simp at htarget
+    | var htarget hconstraint => simp at htarget
+    | shrBorrow htarget => simp at htarget
+    | tuple htarget hcomponents => simp at htarget
+    | shrLoan htarget hcopyInner =>
+        injection htarget
+        subst_vars
+        exact ih hΓ hsourceFrozen htargetFrozen.2 hcopyInner
+  case var => intros; trivial
+  case box => intros; trivial
+  case tuple => intros; trivial
+  case mutBorrow => intros; trivial
+  case mutBorrowEndable => intros; trivial
+  case lit => intros; trivial
+  case mutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case bot => intros; trivial
+  case a => exact hΓ
+
+private theorem ToBC.frozenDeep
+    {Γ : LftCtx} {v : Value} {τ : BC.Value}
+    (hto : ToBC v τ) (hfrozen : v.Frozen Γ) :
+    BCValueAllFrozenDeep Γ τ := by
+  induction hto with
+  | lit hv hτ =>
+      subst hv
+      subst hτ
+      rename_i lv
+      cases lv with
+      | bool _ =>
+          simp [BCValueAllFrozenDeep, BC.Literal.Val.toType,
+            BC.Literal.Val.ty]
+      | u32 _ =>
+          simp [BCValueAllFrozenDeep, BC.Literal.Val.toType,
+            BC.Literal.Val.ty]
+      | i32 _ =>
+          simp [BCValueAllFrozenDeep, BC.Literal.Val.toType,
+            BC.Literal.Val.ty]
+  | var hv hτ =>
+      subst hv
+      subst hτ
+      simp only [BCValueAllFrozenDeep]
+  | tuple hv hτ hlen hcomponents ih =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      intro τ hmem
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+      exact ih i (by omega) (Values.Frozen.get hfrozen i (by omega))
+  | mutLoan hv hτ =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.2.1,
+        latestFuture_allFrozenDeep hfrozen.2.2.1
+          hfrozen.2.2.2⟩
+  | mutBorrow hv hto hτ ih =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.2.1, hfrozen.2.2.1, ih hfrozen.2.2.2⟩
+  | deadMutBorrow hv hτ =>
+      subst_vars
+      rename_i inner
+      cases inner with
+      | none =>
+          simp only [BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
+      | some inner =>
+          simp only [BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+  | virtualMutLoan hv hτ =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.2.1,
+        latestFuture_allFrozenDeep hfrozen.2.2.2.1
+          hfrozen.2.2.2.2⟩
+  | fakeMutLoan hv hto hτ ih =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.1, ih hfrozen.2⟩
+  | shrLoan hv hto hτ ih =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.1, ih hfrozen.2⟩
+  | shrBorrow hv hτ =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
+  | deadShrBorrow hv hτ =>
+      subst_vars
+      rename_i inner
+      cases inner with
+      | none =>
+          simp only [BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2⟩
+      | some inner =>
+          simp only [BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1⟩
+  | box hv hto hτ ih =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      exact ih hfrozen
+  | bot hv hτ =>
+      subst_vars
+      simp only [BCValueAllFrozenDeep]
+      rename_i v_inner τ_inner
+      cases v_inner with
+      | none => exact hfrozen
+      | some inner => exact hfrozen.2
+
 theorem Value.exactCopy
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ)
-    (hcp : BC.Copy Ξ.toBC τ τ') :
-    Value.ExactCopyResult Ξ Γ Ω v τ' := by
+    (hcp : BC.Copy Ξ.toBC τ τ')
+    (rank : Nat) (hrank : sizeOf v < rank) :
+    Value.ExactCopyFrozenResult Ξ Γ Ω v τ' := by
   induction hcp generalizing Ω ρ v with
   | lit hτ hτ' =>
       subst hτ
@@ -326,6 +666,7 @@ theorem Value.exactCopy
           injection htype with hlit
           subst hlit
           exact ⟨.lit _, .lit rfl rfl, .lit rfl rfl,
+            fun hfrozen => hfrozen,
             wf_consAnon_loanFree hwf rfl
               (by trivial) (by trivial)⟩
       | tuple _ htype _ _ => simp at htype
@@ -340,22 +681,90 @@ theorem Value.exactCopy
       | box _ _ htype => simp at htype
       | bot _ htype => simp at htype
   | var hτ hτ' hconstraint =>
-      /-
-      BLOCKER: BC `Copy-Var` exposes only the concretization constraint,
-      while LLBCα `Copy-Var` additionally copies the wrapped value.
-      For example, the wrapped value can be
-      `deadShrBorrow (some α) τ (some (mutLoan ℓ α₀ β σ []))`.
-      Its BC view is the copyable type `shrBorrow (some α) τ`, but `Copy`
-      must enter the dead-borrow payload and has no rule for the mutable loan.
-      -/
-      sorry
+      rename_i vSource vTarget name
+      subst_vars
+      cases hto with
+      | var hv hresult =>
+          rename_i innerName inner
+          injection hresult with hname
+          subst innerName
+          have hsourceEq := hv
+          rw [hsourceEq] at hread
+          have hwrapWf :=
+            hwf.wellFormed_of_envRead hread
+          obtain ⟨τ_c, hlookup, hwfInner, htype,
+              hfrozen⟩ := hwrapWf
+          obtain ⟨τ_v, htoInner, hsub⟩ := htype
+          obtain ⟨τ_c', hlookup', hcopyable⟩ :=
+            hwf.tyVarsCopy hconstraint
+          have hτc : τ_c' = τ_c :=
+            Option.some.inj (hlookup'.symm.trans hlookup)
+          subst τ_c'
+          have hsourceFrozen :=
+            ToBC.frozenDeep htoInner hfrozen
+          have hcopyableSource :=
+            BC.Copyable.of_subtype hwf.lftWf hsourceFrozen
+              (hwf.tyVarsFrozen hlookup) hsub hcopyable
+          obtain ⟨τ_v', hcopyBC, hback⟩ :=
+            BC.Copyable.copyResult (Γ := Γ) hcopyableSource
+          have hreadInner := hread.append
+            (Read.var rfl rfl (Read.base rfl rfl))
+          have hdecrease :
+              sizeOf inner < sizeOf (Value.var name inner) := by
+            simp only [Value.var.sizeOf_spec]
+            omega
+          have hrankDecrease : sizeOf inner + 1 < rank := by
+            have hsourceSize :
+                sizeOf (Value.var name inner) = sizeOf v :=
+              congrArg sizeOf hsourceEq.symm
+            have hbound :
+                sizeOf inner + 1 ≤
+                  sizeOf (Value.var name inner) := by
+              simp only [Value.var.sizeOf_spec]
+              omega
+            omega
+          obtain ⟨targetInner, hcopyInner, htoTarget,
+              htargetFrozen, htargetInv⟩ :=
+            Value.exactCopy hwf hreadInner htoInner hcopyBC
+              (sizeOf inner + 1) (Nat.lt_succ_self _)
+          have htargetInnerWf :=
+            htargetInv.wellFormed_of_envRead
+              (EnvRead.base (π := ⟨0, []⟩)
+                (consAnon_lookup_zero _ _)
+                (Read.base rfl rfl))
+          have htargetType : HasType Ξ Γ targetInner τ_c :=
+            ⟨τ_v', htoTarget, BC.Subtype.trans hback hsub⟩
+          have htargetWf :
+              (Value.var name targetInner).WellFormed Ξ Γ :=
+            ⟨τ_c, hlookup, htargetInnerWf,
+              htargetType, htargetFrozen hfrozen⟩
+          exact ⟨.var name targetInner,
+            .var hsourceEq rfl hconstraint hcopyInner,
+            .var rfl rfl,
+            fun hsource => by
+              rw [hsourceEq] at hsource
+              simp only [Value.Frozen] at hsource ⊢
+              exact htargetFrozen hsource,
+            wf_consAnon_var htargetWf htargetInv⟩
+      | lit hv hresult => cases hresult
+      | tuple hv hresult hlen hcomponents => cases hresult
+      | mutLoan hv hresult => cases hresult
+      | mutBorrow hv hinner hresult => cases hresult
+      | deadMutBorrow hv hresult => cases hresult
+      | virtualMutLoan hv hresult => cases hresult
+      | fakeMutLoan hv hinner hresult => cases hresult
+      | shrLoan hv hinner hresult => cases hresult
+      | shrBorrow hv hresult => cases hresult
+      | deadShrBorrow hv hresult => cases hresult
+      | box hv hinner hresult => cases hresult
+      | bot hv hresult => cases hresult
   | @shrBorrow source target α τ hsource htarget =>
       subst source
       subst target
       rcases toBC_shrBorrow_inv hto with
         ⟨ℓ, P, α₀, τ₀, hvalue⟩ |
         ⟨v_inner, hvalue⟩
-      · subst v
+      · rw [hvalue] at hread
         have hwt := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
         obtain ⟨π_l, π', β, v_l, v',
@@ -364,8 +773,8 @@ theorem Value.exactCopy
         let copied :=
           Value.shrBorrow ℓ P α τ (some α) τ
         have hcopy : Copy Ξ Γ
-            (.shrBorrow ℓ P α₀ τ₀ (some α) τ) copied :=
-          .shrBorrow rfl rfl hwt.2 hwt.1
+            v copied :=
+          .shrBorrow hvalue rfl hwt.2 hwt.1
         have hwtCopied : copied.WellFormed Ξ Γ :=
           ⟨.refl rfl, .refl rfl⟩
         have halCopied : copied.AllValidLifetimes Γ :=
@@ -380,13 +789,18 @@ theorem Value.exactCopy
         have hsharedCopied : SharedSubtypeVT Ξ Γ v' τ :=
           SharedSubtypeVT.trans hwfOut hshared hwt.2
         exact ⟨copied, hcopy, .shrBorrow rfl rfl,
+            fun hfrozen => by
+              rw [hvalue] at hfrozen
+              simp only [Value.Frozen] at hfrozen ⊢
+              exact ⟨hfrozen.2.2.1, hfrozen.2.2.2,
+                hfrozen.2.2.1, hfrozen.2.2.2⟩,
             wf_consAnon_shrBorrow_existing
               hwf hwtCopied halCopied
               ⟨π_l, π', β, v_l, v', hloan,
                 .trans hwt.1 hle,
                 hpe.deref_mono hwt.1,
                 hsharedCopied⟩⟩
-      · subst v
+      · rw [hvalue] at hread
         have hwt := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
         have hnone :=
@@ -398,7 +812,7 @@ theorem Value.exactCopy
       subst htarget
       obtain ⟨vs, hvalue, hlenTo, htos⟩ :=
         toBC_tuple_inv hto
-      subst v
+      rw [hvalue] at hread
       rename_i τs τs'
       classical
       have build : ∀ i, (hi : i ≤ vs.length) →
@@ -410,17 +824,22 @@ theorem Value.exactCopy
             (∀ j (hj : j < i) (hjOut : j < outs.length),
               ToBC (outs.get ⟨j, hjOut⟩)
                 (τs'.get ⟨j, by omega⟩)) ∧
+            (∀ j (hj : j < i) (hjOut : j < outs.length),
+              vs[j].Frozen Γ →
+                (outs.get ⟨j, hjOut⟩).Frozen Γ) ∧
             Env.WellFormedAndLive Ξ Γ
               (Env.consAnonList outs.reverse Ω) := by
         intro i hi
         induction i with
         | zero =>
             exact ⟨[], rfl, (fun _ hj _ => by omega),
-              (fun _ hj _ => by omega), by simpa using hwf⟩
+              (fun _ hj _ => by omega),
+              (fun _ hj _ _ => by omega), by simpa using hwf⟩
         | succ i ihi =>
             have hiVs : i < vs.length := by omega
             have hiTarget : i < τs'.length := by omega
-            obtain ⟨outs, hlenOut, hcopyOut, htoOut, hwfOut⟩ :=
+            obtain ⟨outs, hlenOut, hcopyOut, htoOut,
+                hfrozenOut, hwfOut⟩ :=
               ihi (by omega)
             have hreadComp : EnvRead Ω
                 ⟨ρ.pos, ρ.projs ++ [.field i]⟩ vs[i] :=
@@ -437,10 +856,19 @@ theorem Value.exactCopy
                 (held := outs.reverse) (Ω := Ω)
                 (k := ρ.pos) (P := ρ.projs ++ [.field i])
                 (r := vs[i])).2 hreadComp
-            obtain ⟨out, hcopyOne, htoOne, hwfOne⟩ :=
+            obtain ⟨out, hcopyOne, htoOne,
+                hfrozenOne, hwfOne⟩ :=
               ih i (by omega) hwfOut hreadHeld
                 (htos i hiVs (by omega))
-            refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_, ?_⟩
+                (by
+                  have hchild := Value.getElem_size_lt vs i hiVs
+                  have hvRank :
+                      sizeOf (Value.tuple vs) < rank := by
+                    rw [← hvalue]
+                    exact hrank
+                  exact lt_trans hchild hvRank)
+            refine ⟨outs ++ [out], by simp [hlenOut],
+              ?_, ?_, ?_, ?_⟩
             · intro j hj hjOut
               by_cases hji : j < i
               · convert hcopyOut j hji (by omega) using 1
@@ -457,26 +885,55 @@ theorem Value.exactCopy
               · have hjiEq : j = i := by omega
                 subst j
                 simpa [hlenOut] using htoOne
+            · intro j hj hjOut hfrozen
+              by_cases hji : j < i
+              · convert hfrozenOut j hji (by omega) hfrozen using 1
+                simp only [List.get_eq_getElem]
+                exact List.getElem_append_left (by omega)
+              · have hjiEq : j = i := by omega
+                subst j
+                simpa [hlenOut] using hfrozenOne hfrozen
             · simpa [List.reverse_append, Env.consAnonList] using hwfOne
-      obtain ⟨outs, hlenOut, hcopyOut, htoOut, hwfOut⟩ :=
+      obtain ⟨outs, hlenOut, hcopyOut, htoOut,
+          hfrozenOut, hwfOut⟩ :=
         build vs.length (by omega)
       exact ⟨.tuple outs,
-        .tuple rfl rfl hlenOut.symm
+        .tuple hvalue rfl hlenOut.symm
           (fun i hi => hcopyOut i hi (by omega)),
         .tuple rfl rfl (by omega)
           (fun i hi => htoOut i (by omega) hi),
+        fun hfrozen => by
+          rw [hvalue] at hfrozen
+          simp only [Value.Frozen] at hfrozen ⊢
+          exact Values.Frozen.of_get (fun i hi => by
+            have hiSource : i < vs.length := by omega
+            exact hfrozenOut i hiSource hi
+              (Values.Frozen.get hfrozen i hiSource)),
         wf_tuple_of_stack hwfOut⟩
   | shrLoan hsource hinner ih =>
       subst hsource
       obtain ⟨ℓ, v_inner, hvalue, htoInner⟩ :=
         toBC_shrLoan_inv hto
-      subst v
+      rw [hvalue] at hread
       have hreadInner := hread.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
-      obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
+      obtain ⟨target, hcopy, htoTarget,
+          htargetFrozen, hinvariant⟩ :=
         ih hwf hreadInner htoInner
-      exact ⟨target, .shrLoan rfl hcopy,
-        htoTarget, hinvariant⟩
+          (by
+            have hbound :
+                sizeOf v_inner < sizeOf v := by
+              rw [hvalue]
+              simp only [Value.shrLoan.sizeOf_spec]
+              omega
+            omega)
+      exact ⟨target, .shrLoan hvalue hcopy,
+        htoTarget, (fun hfrozen => by
+          rw [hvalue] at hfrozen
+          exact htargetFrozen hfrozen.2), hinvariant⟩
+termination_by rank
+decreasing_by
+  exact hrankDecrease
 
 private theorem BC.SharedSubtype.usableMutLoan_not_copy
     {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
@@ -578,12 +1035,12 @@ theorem Value.sharedCopy
           | u32 _ => simp [BC.Literal.Val.toType] at hsource
           | i32 _ => simp [BC.Literal.Val.toType] at hsource
   | var hv hτ hcontains =>
-      /-
-      Same `Copy-Var` blocker as `Value.exactCopy`: a hidden
-      `deadShrBorrow (some α) τ (some (mutLoan ℓ α₀ β σ []))` has a
-      copyable BC view, while the recursive LLBCα copy is impossible.
-      -/
-      sorry
+      rename_i source τ name inner
+      obtain ⟨target, hcopy, htoTarget, _,
+          hinvariant⟩ :=
+        Value.exactCopy hwf hread (.var hv hτ) hcp
+          (sizeOf source + 1) (Nat.lt_succ_self _)
+      exact ⟨target, hcopy, htoTarget, hinvariant⟩
   | @tuple Γ' _ _ _ _ hv hτ hlenShared hrels ih =>
       subst hv
       subst hτ
@@ -635,7 +1092,8 @@ theorem Value.sharedCopy
                     (Values.AllValidLifetimes.get hal i hiVs)
                     (BC.Values.AllLive.get halτ i (by omega))
                     (hcopies i (by omega))
-                refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_, ?_⟩
+                refine ⟨outs ++ [out], by simp [hlenOut],
+                  ?_, ?_, ?_⟩
                 · intro j hj hjOut
                   by_cases hji : j < i
                   · convert hcopyOut j hji (by omega) using 1

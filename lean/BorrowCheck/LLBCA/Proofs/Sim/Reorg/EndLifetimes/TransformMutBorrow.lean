@@ -18,6 +18,7 @@ private theorem Read.mutBorrow_root_or_inner
       obtain ⟨child, hchild, hinner⟩ :=
         Read.cons_iff.mp hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child

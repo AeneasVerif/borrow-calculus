@@ -469,7 +469,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
     (hvalid : root.loanSet ⊆ Λ)
     (hfresh : ℓ ∉ Λ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
-    (hnoBot : PathElem.bot ∉ Pi) :
+    (hnoBot : PathElem.bot ∉ Pi)
+    (hnoVar : PathElem.var ∉ Pi) :
     Subtype Ξ Γ Λ root out := by
   generalize hnew :
     Value.shrLoan ℓ (some α) v_l = new at hwrite
@@ -484,6 +485,9 @@ theorem WriteRead.write_freshSharedLoan_subtype
           exact Subtype.shrLoanRight rfl rfl hfresh
             hfreshValue (Subtype.refl rfl)
       | _ => simp_all
+  | var hv hPi hout hinner ih =>
+      subst hPi
+      exact (hnoVar (by simp)).elim
   | @derefBox _ _ _ inner inner' _ _ hroot hPi
       hout hwriteInner ih =>
       subst hroot
@@ -499,7 +503,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
             simpa [Value.loanSet, Value.loans] using hvalid
           exact Subtype.box rfl rfl
             (ih hreadInner hsub hvalidInner hfresh
-              hfreshValue (by simpa using hnoBot) rfl)
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar) rfl)
       | _ => simp_all
   | @derefMutBorrow _ _ _ k α₀ α' τ_p current
       current' _ _ hroot hPi hout hwriteInner ih =>
@@ -522,7 +527,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
             ih hreadInner hsub hvalidInner hfresh
-              hfreshValue (by simpa using hnoBot) rfl
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar) rfl
           exact Subtype.mutBorrow rfl rfl
             (BC.LftLe.refl rfl) (BC.Subtype.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
@@ -548,7 +554,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
           exact Subtype.fakeMutLoan rfl rfl
             (BC.LftLe.refl rfl)
             (ih hreadInner hsub hvalid hfresh
-              hfreshValue (by simpa using hnoBot) rfl)
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar) rfl)
       | _ => simp_all
   | bot hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
@@ -573,7 +580,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
             ih hreadInner hsub hvalidInner hfresh
-              hfreshValue (by simpa using hnoBot) rfl
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar) rfl
           exact Subtype.shrLoan rfl rfl
             (BC.LftLe.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
@@ -605,7 +613,8 @@ theorem WriteRead.write_freshSharedLoan_subtype
                   (by simpa [Value.loanSet] using hj))
           have hcomponentSub :=
             ih hreadInner hsub hvalidComponent hfresh
-              hfreshValue (by simpa using hnoBot) rfl
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar) rfl
           exact Subtype.tuple rfl rfl (by simp) (fun j hj => by
             by_cases hji : j = index
             · subst j
@@ -929,7 +938,8 @@ theorem sharedLoan_write_retargetedBindings
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
         (.shrLoan ℓ (some α) v_l) Ω')
-    (hnoBot : PathElem.bot ∉ Pi) :
+    (hnoBot : PathElem.bot ∉ Pi)
+    (hnoVar : PathElem.var ∉ Pi) :
     RetargetedBindings Ξ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings := by
   cases hpl with
@@ -975,7 +985,7 @@ theorem sharedLoan_write_retargetedBindings
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
-              hfreshValue hnoBot
+              hfreshValue hnoBot hnoVar
           have hwfOut : out.WellFormed Ξ Γ :=
             (hwf.wellTyped_of_envRead hrootRead).subtype
               hrootSub
@@ -1015,8 +1025,9 @@ theorem sharedLoan_write_preserves
       EnvWrite Ω ⟨i, Pi⟩
         (.shrLoan ℓ (some α) v_l) Ω') :
     PathElem.bot ∉ Pi →
+    PathElem.var ∉ Pi →
     Env.WellFormedAndLive Ξ Γ Ω' := by
-  intro hnoBot
+  intro hnoBot hnoVar
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hpath, hreadA⟩ :=
@@ -1060,7 +1071,7 @@ theorem sharedLoan_write_preserves
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
-              hfreshValue hnoBot
+              hfreshValue hnoBot hnoVar
           have hwfOut : out.WellFormed Ξ Γ :=
             (hwf.wellTyped_of_envRead hrootRead).subtype hrootSub
           have halOut : out.AllValidLifetimes Γ :=

@@ -90,6 +90,16 @@ theorem ShrValueEnd.box
     (fun hread => .derefBox rfl rfl hread)
     (fun hwrite => .derefBox rfl rfl rfl hwrite)
 
+theorem ShrValueEnd.var
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (name : String) :
+    ShrValueEnd Γ Alpha
+      (.var name source) (.var name target) :=
+  h.wrap (Value.var name)
+    (fun hread => .var rfl rfl hread)
+    (fun hwrite => .var rfl rfl rfl hwrite)
+
 theorem ShrValueEnd.mutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
@@ -250,10 +260,9 @@ theorem Value.endHardShrBorrows_steps
     | lit | mutLoan =>
         exact .refl
     | var name inner =>
-        -- BLOCKER: hard-shared-borrow cleanup recurses into `Var`, but `Read`/`Write`
-        -- deliberately cannot enter a variable. A hidden hard shared borrow therefore
-        -- changes without any direct reorganization step that can reach it.
-        sorry
+        exact (ih (sizeOf inner) (by
+          simp only [Value.var.sizeOf_spec] at hsize
+          omega) inner rfl).var name
     | tuple vs =>
         have hcomponents : ∀ i (hi : i < vs.length),
             ShrValueEnd Γ Alpha vs[i]

@@ -211,6 +211,7 @@ theorem rvShrBorrowFresh_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     sharedLoan_write_preserves
       hwf hpl hsub_l hal_v_l hmut_l hshared_l
       hα hfreshΩ hfreshValue hwrite hacc.bot_not_mem
+      hacc.var_not_mem
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed Ξ Γ :=

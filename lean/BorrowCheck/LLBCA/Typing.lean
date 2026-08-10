@@ -81,6 +81,71 @@ def Values.MutLoansLive (Γ : BC.LftCtx) : List Value → Prop
   | v :: vs => v.MutLoansLive Γ ∧ Values.MutLoansLive Γ vs
 end
 
+/-! ### Frozen values hidden by type variables -/
+
+/-- Every lifetime in a BC type is concrete and frozen, including lifetimes
+    beneath bottom annotations. -/
+def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .mutBorrow α τ_p τ_c =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c
+  | .shrBorrow α τ =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .mutLoan α τ =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .shrLoan α τ =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .box τ => BCValueAllFrozenDeep Γ τ
+  | .bot τ => BCValueAllFrozenDeep Γ τ
+
+mutual
+/-- Every lifetime anywhere in an LLBCα value is concrete and frozen. -/
+@[typst "pvaluefrozen" [true, true]]
+def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ v => v.Frozen Γ
+  | .tuple vs => Values.Frozen Γ vs
+  | .mutLoan _ α₀ α τ_f τs =>
+      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧
+      BCValueAllFrozenDeep Γ τ_f ∧
+      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .mutBorrow _ α₀ α τ_p v =>
+      α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ v.Frozen Γ
+  | .deadMutBorrow α τ_p τ_c none =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ v.Frozen Γ ∧
+      BCValueAllFrozenDeep Γ τ_f ∧
+      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .fakeMutLoan α v =>
+      BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
+  | .shrLoan _ α v =>
+      BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
+  | .shrBorrow _ _ α₀ τ₀ α τ =>
+      α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .deadShrBorrow α τ none =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .deadShrBorrow α τ (some v) =>
+      BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ ∧ v.Frozen Γ
+  | .box v => v.Frozen Γ
+  | .bot none τ => BCValueAllFrozenDeep Γ τ
+  | .bot (some v) τ => v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ
+
+def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
+  | [] => True
+  | v :: vs => v.Frozen Γ ∧ Values.Frozen Γ vs
+end
+
 /-- Every binding value in the environment has only valid optional lifetimes. -/
 @[typst "jalllive" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=

@@ -8,13 +8,15 @@ variable {Ξ : TyVarCtx}
 
 /-- Shared subtyping from well-formed LLBCα values composes with BC shared
     subtyping. -/
-theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
-    (hwf : v.WellFormed Ξ Γ)
+theorem SharedSubtypeVT.trans {Γ Γwf : LftCtx}
+    {v : Value} {τ τ' : BC.Value}
+    (hwf : v.WellFormed Ξ Γwf)
     (h : SharedSubtypeVT Ξ Γ v τ)
     (h' : BC.SharedSubtype Ξ.toBC Γ τ τ') :
     SharedSubtypeVT Ξ Γ v τ' := by
-  have key : ∀ n, ∀ {Γ : LftCtx} {v : Value} {τ τ' : BC.Value},
-      v.WellFormed Ξ Γ →
+  have key : ∀ n, ∀ {Γ Γwf : LftCtx}
+      {v : Value} {τ τ' : BC.Value},
+      v.WellFormed Ξ Γwf →
       SharedSubtypeVT Ξ Γ v τ →
       BC.SharedSubtype Ξ.toBC Γ τ τ' →
       sizeOf v + sizeOf τ + sizeOf τ' < n →
@@ -22,10 +24,10 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
     intro n
     induction n with
     | zero =>
-        intro Γ v τ τ' hwf h h' hsize
+        intro Γ Γwf v τ τ' hwf h h' hsize
         omega
     | succ n ih =>
-        intro Γ v τ τ' hwf h h' hsize
+        intro Γ Γwf v τ τ' hwf h h' hsize
         cases h' with
         | refl heq =>
             subst heq
@@ -33,22 +35,26 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
         | bot hsource htarget hcompat =>
             subst hsource
             subst htarget
-            exact .bot rfl ((h.toCompat hwf).compat hcompat)
+            exact .bot rfl
+              ((SharedSubtypeVT.toCompat
+                (Γ := Γ) (Γwf := Γwf) hwf h).compat hcompat)
         | mutBorrowDeadRight htarget hdead hcompat =>
             subst htarget
             exact .mutBorrowDeadRight rfl hdead
-              ((h.toCompat hwf).compat hcompat)
+              ((SharedSubtypeVT.toCompat
+                (Γ := Γ) (Γwf := Γwf) hwf h).compat hcompat)
         | shrBorrowDeadRight htarget hdead hcompat =>
             subst htarget
             exact .shrBorrowDeadRight rfl hdead
-              ((h.toCompat hwf).compat hcompat)
+              ((SharedSubtypeVT.toCompat
+                (Γ := Γ) (Γwf := Γwf) hwf h).compat hcompat)
         | mutLoanRight hsource htarget hinner =>
             subst hsource
             subst htarget
             rename_i α τ'_inner
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
-              (ih (hwf.mono hctx) (h.mono hctx) hinner (by
+              (ih hwf (h.mono hctx) hinner (by
                 simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
                 omega))
         | shrLoanDeadRight hsource htarget hdead hinner =>
@@ -102,7 +108,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ τ_source v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent) (by
@@ -111,7 +117,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent) (by
@@ -192,7 +198,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner
                     (.shrBorrow rfl rfl hα hcurrent) (by
@@ -201,7 +207,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner
                     (.shrBorrow rfl rfl hα hcurrent) (by
@@ -260,7 +266,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 injection hτ
                 subst_vars
                 rename_i α₁ β₀ v_inner τ_source
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoan rfl rfl (BC.LftLe.trans hα₀ hα)
                   (ih hwf hinner hcurrent (by
                     simp only [Value.fakeMutLoan.sizeOf_spec,
@@ -273,7 +279,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 have hctx : BC.Ctx.Le (Γ.kill α₀) (Γ.kill β) :=
                   BC.Ctx.Le.kill_le hα
                 exact .mutLoanRight rfl
-                  (ih (hwf.mono (BC.Ctx.Le.kill_self Γ β))
+                  (ih hwf
                     (hinner.mono hctx)
                     (hcurrent.mono (BC.Ctx.Le.kill_self Γ β)) (by
                       simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
@@ -302,7 +308,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner
                     (.mutLoan rfl rfl hα hcurrent) (by
@@ -311,7 +317,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner
                     (.mutLoan rfl rfl hα hcurrent) (by
@@ -347,7 +353,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 injection hτ
                 subst_vars
                 rename_i ℓ α₁ β₀ v_inner τ_source
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoan rfl rfl (BC.LftLe.trans hα hα₀)
                   (ih hwf hinner hcurrent (by
                     simp only [Value.shrLoan.sizeOf_spec,
@@ -385,7 +391,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner
                     (.shrLoan rfl rfl hα hcurrent) (by
@@ -394,7 +400,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner
                     (.shrLoan rfl rfl hα hcurrent) (by
@@ -438,7 +444,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 injection hτ
                 subst_vars
                 rename_i v_inner τ_source
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .box rfl rfl
                   (ih hwf hinner hcurrent (by
                     simp only [Value.box.sizeOf_spec,
@@ -468,7 +474,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner (.box rfl rfl hcurrent) (by
                     simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
@@ -476,7 +482,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner (.box rfl rfl hcurrent) (by
                     simp only [Value.shrLoan.sizeOf_spec] at hsize
@@ -552,7 +558,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner htuple (by
                     simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
@@ -560,7 +566,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner htuple (by
                     simp only [Value.shrLoan.sizeOf_spec] at hsize
@@ -610,7 +616,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 injection hτ
                 subst_vars
                 rename_i α₀ v_inner τ_source
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner hcurrent (by
                     simp only [Value.fakeMutLoan.sizeOf_spec,
@@ -628,7 +634,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 | some α₀ =>
                     have hkill := BC.Ctx.Le.kill_self Γ (some α₀)
                     have hback := BC.Ctx.Le.kill_dead_reverse hdead
-                    exact (ih (hwf.mono hkill) hinner
+                    exact (ih hwf hinner
                       (hcurrent.mono hkill) (by
                         simp only [BC.Value.mutLoan.sizeOf_spec] at hsize
                         omega)).mono hback
@@ -658,7 +664,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner houter (by
                     simp only [Value.fakeMutLoan.sizeOf_spec,
@@ -667,7 +673,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner houter (by
                     simp only [Value.shrLoan.sizeOf_spec,
@@ -714,7 +720,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
                 injection hτ
                 subst_vars
                 rename_i ℓ α₀ v_inner τ_source
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner hcurrent (by
                     simp only [Value.shrLoan.sizeOf_spec,
@@ -750,7 +756,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | fakeMutLoanSkip hv hinner =>
                 subst_vars
                 rename_i α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
                   (ih hwf hinner houter (by
                     simp only [Value.fakeMutLoan.sizeOf_spec,
@@ -759,7 +765,7 @@ theorem SharedSubtypeVT.trans {Γ : LftCtx} {v : Value} {τ τ' : BC.Value}
             | shrLoanLeft hv hinner =>
                 subst_vars
                 rename_i ℓ α₀ v_inner
-                change v_inner.WellFormed Ξ Γ at hwf
+                change v_inner.WellFormed Ξ Γwf at hwf
                 exact .shrLoanLeft rfl
                   (ih hwf hinner houter (by
                     simp only [Value.shrLoan.sizeOf_spec,

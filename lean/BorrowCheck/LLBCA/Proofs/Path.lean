@@ -36,6 +36,8 @@ theorem Read.append (h₀ : Read v₀ π₀ v₁) (h₁ : Read v₁ π₁ v₂) 
     Read v₀ (π₀ ++ π₁) v₂ := by
   induction h₀ with
   | base hp he => subst hp; subst he; exact h₁
+  | var he0 hp _ ih =>
+      subst he0; subst hp; exact Read.var rfl rfl (ih h₁)
   | derefBox he0 hp _ ih => subst he0; subst hp; exact Read.derefBox rfl rfl (ih h₁)
   | derefMutBorrow he0 hp _ ih => subst he0; subst hp; exact Read.derefMutBorrow rfl rfl (ih h₁)
   | deadMutBorrow he0 hp _ ih => subst he0; subst hp; exact Read.deadMutBorrow rfl rfl (ih h₁)
@@ -58,6 +60,10 @@ theorem Read.split (h : Read v₀ (π₀ ++ π₁) v₂) :
   | cons e P ih =>
       cases h with
       | base hp _ => simp at hp
+      | var he0 hp hr =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, h1, h2⟩ := ih hr
+          exact ⟨v₁, Read.var he0 rfl h1, h2⟩
       | derefBox he0 hp hr =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
@@ -116,6 +122,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst hp; subst he
       cases hw₀ with
       | base _ ho => subst ho; exact hw₁
+      | var _ hp' _ _ => simp at hp'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow _ hp' _ _ => simp at hp'
@@ -125,10 +132,29 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       | bot _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+  | var he0 hp _ ih =>
+      subst he0; subst hp
+      cases hw₀ with
+      | base hp' _ => simp at hp'
+      | var he0' hp' _ hw₀' =>
+          injection he0' with hname hinner
+          injection hp' with _ hP
+          subst_vars
+          exact Write.var rfl rfl rfl (ih hw₁ hw₀')
+      | derefBox he0' _ _ _ => simp at he0'
+      | derefMutBorrow he0' _ _ _ => simp at he0'
+      | deadMutBorrow he0' _ _ _ => simp at he0'
+      | deadShrBorrow he0' _ _ _ => simp at he0'
+      | virtualMutLoan he0' _ _ _ => simp at he0'
+      | fakeMutLoan he0' _ _ _ => simp at he0'
+      | bot he0' _ _ _ => simp at he0'
+      | shrLoan he0' _ _ _ => simp at he0'
+      | fieldTuple he0' _ _ _ _ => simp at he0'
   | derefBox he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox he0' hp' ho hw₀' =>
           injection he0' with ht; injection hp' with _ hP; subst_vars
           exact Write.derefBox rfl rfl rfl (ih hw₁ hw₀')
@@ -144,6 +170,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox he0' _ _ _ => simp at he0'
       | derefMutBorrow he0' hp' ho hw₀' =>
           injection he0' with hl hα hpr hcur; injection hp' with _ hP; subst_vars
@@ -159,6 +186,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow he0' hp' _ hw₀' =>
@@ -175,6 +203,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow he0' _ _ _ => simp at he0'
@@ -191,6 +220,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow _ hp' _ _ => simp at hp'
@@ -206,6 +236,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow _ hp' _ _ => simp at hp'
@@ -221,6 +252,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow he0' _ _ _ => simp at he0'
@@ -237,6 +269,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst he0; subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow he0' _ _ _ => simp at he0'
@@ -253,6 +286,7 @@ theorem Write.append (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v�
       subst hp
       cases hw₀ with
       | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
       | derefBox _ hp' _ _ => simp at hp'
       | derefMutBorrow _ hp' _ _ => simp at hp'
       | deadMutBorrow _ hp' _ _ => simp at hp'
@@ -279,6 +313,11 @@ theorem Write.split (h : Write v₀ (π₀ ++ π₁) nt out) :
   | cons e P ih =>
       cases h with
       | base hp _ => simp at hp
+      | var he0 hp ho hw =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
+          exact ⟨v₁, v₁', Read.var he0 rfl hread, hw1,
+            Write.var he0 rfl ho hw0⟩
       | derefBox he0 hp ho hw =>
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
@@ -346,6 +385,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
     subst he
     cases h' with
     | base _ he' => exact he'.symm
+    | var _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -355,9 +395,29 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+  | var he0 hp _ ih =>
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' hp' hread' =>
+        rw [hp] at hp'
+        injection hp' with _ hP
+        rw [he0] at he0'
+        injection he0' with hname hinner
+        subst_vars
+        exact ih hread'
+    | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
+    | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
+    | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
+    | deadShrBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
+    | virtualMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | bot he0' _ _ => rw [he0] at he0'; simp at he0'
+    | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
+    | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' hp' hread' =>
         rw [he0] at he0'; injection he0' with ht; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
@@ -373,6 +433,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | derefMutBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' hp' hread' =>
         rw [he0] at he0'; injection he0' with _ _ _ _ hcur; subst hcur
@@ -388,6 +449,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | deadMutBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | deadMutBorrow he0' hp' hread' =>
@@ -403,6 +465,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | deadShrBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
     | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -418,6 +481,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | virtualMutLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -433,6 +497,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | fakeMutLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -448,6 +513,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | bot he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -463,6 +529,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | shrLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ => rw [he0] at he0'; simp at he0'
@@ -478,6 +545,7 @@ theorem Read.det (h : Read v π r) (h' : Read v π r') : r = r' := by
   | fieldTuple he0 hlookup hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -505,6 +573,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base _ ho' => exact ho'.symm
+    | var _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -514,10 +583,31 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+  | var he0 hp ho _ ih =>
+    subst ho
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' hp' ho' hw' =>
+        rw [he0] at he0'
+        rw [hp] at hp'
+        injection he0' with hname hinner
+        injection hp' with _ hP
+        subst_vars
+        rw [ih hw']
+    | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | deadShrBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | virtualMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | fakeMutLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp ho _ ih =>
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' hp' ho' hw' =>
         rw [he0] at he0'; injection he0' with ht; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
@@ -534,6 +624,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' hp' ho' hw' =>
         rw [he0] at he0'; rw [hp] at hp'
@@ -550,6 +641,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | deadMutBorrow he0' hp' ho' hw' =>
@@ -567,6 +659,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -584,6 +677,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -600,6 +694,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -616,6 +711,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -633,6 +729,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow he0' _ _ _ => rw [he0] at he0'; simp at he0'
@@ -649,6 +746,7 @@ theorem Write.det (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
     subst ho
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
@@ -694,6 +792,7 @@ theorem EnvWrite.det (h : EnvWrite env ⟨pos, π⟩ nt env') (h' : EnvWrite env
 theorem Write.readback (h : Write v π nt out) : Read out π nt := by
   induction h with
   | base hp ho => subst ho; exact Read.base hp rfl
+  | var _ hp ho _ ih => subst ho; exact Read.var rfl hp ih
   | derefBox _ hp ho _ ih => subst ho; exact Read.derefBox rfl hp ih
   | derefMutBorrow _ hp ho _ ih => subst ho; exact Read.derefMutBorrow rfl hp ih
   | deadMutBorrow _ hp ho _ ih => subst ho; exact Read.deadMutBorrow rfl hp ih
@@ -763,6 +862,7 @@ apply to the value's shape). Used to characterise single-step reads. Note there 
 for a mutable loan (it carries only a type) or a shared borrow (dereferencing it needs an
 environment jump). -/
 def Value.childAt : Value → PathElem → Option Value
+  | .var _ v, .var => some v
   | .box t, .deref => some t
   | .mutBorrow _ _ _ _ c, .deref => some c
   | .deadMutBorrow _ _ _ (some v), .bot => some v
@@ -788,6 +888,12 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
   · intro h
     cases h with
     | base hp _ => simp at hp
+    | var he0 hp hr =>
+        subst he0
+        injection hp with he hQ
+        subst he
+        subst hQ
+        exact ⟨_, rfl, hr⟩
     | derefBox he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | derefMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
     | deadMutBorrow he0 hp hr => subst he0; injection hp with he hQ; subst he; subst hQ; exact ⟨_, rfl, hr⟩
@@ -804,6 +910,24 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         exact ⟨_, hlookup, hr⟩
   · rintro ⟨c, hc, hr⟩
     cases e with
+    | var =>
+        cases v with
+        | var _ _ =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            exact Read.var rfl rfl hr
+        | lit _ => simp [Value.childAt] at hc
+        | tuple _ => simp [Value.childAt] at hc
+        | box _ => simp [Value.childAt] at hc
+        | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
+        | deadMutBorrow _ _ => simp [Value.childAt] at hc
+        | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | deadShrBorrow _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | fakeMutLoan _ _ => simp [Value.childAt] at hc
+        | shrLoan _ _ _ => simp [Value.childAt] at hc
+        | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
@@ -886,7 +1010,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
 
 def PathElem.branch? : PathElem → Option Nat
   | .field i => some i
-  | .deref | .loan | .bot => none
+  | .deref | .loan | .bot | .var => none
 
 def PathElems.branches (P : PathElems) : List Nat :=
   P.filterMap PathElem.branch?
@@ -894,7 +1018,7 @@ def PathElems.branches (P : PathElems) : List Nat :=
 def PathElem.borrowTrace? : PathElem → Option (Option Nat)
   | .deref => some none
   | .field i => some (some i)
-  | .loan | .bot => none
+  | .loan | .bot | .var => none
 
 def PathElems.borrowTrace (P : PathElems) : List (Option Nat) :=
   P.filterMap PathElem.borrowTrace?
@@ -907,6 +1031,9 @@ def PathElems.borrowTrace (P : PathElems) : List (Option Nat) :=
 
 @[simp] theorem PathElems.branches_bot (P : PathElems) :
     PathElems.branches (.bot :: P) = PathElems.branches P := rfl
+
+@[simp] theorem PathElems.branches_var (P : PathElems) :
+    PathElems.branches (.var :: P) = PathElems.branches P := rfl
 
 @[simp] theorem PathElems.branches_field (i : Nat) (P : PathElems) :
     PathElems.branches (.field i :: P) =
@@ -922,6 +1049,10 @@ def PathElems.borrowTrace (P : PathElems) : List (Option Nat) :=
 
 @[simp] theorem PathElems.borrowTrace_bot (P : PathElems) :
     PathElems.borrowTrace (.bot :: P) =
+      PathElems.borrowTrace P := rfl
+
+@[simp] theorem PathElems.borrowTrace_var (P : PathElems) :
+    PathElems.borrowTrace (.var :: P) =
       PathElems.borrowTrace P := rfl
 
 @[simp] theorem PathElems.borrowTrace_field (i : Nat) (P : PathElems) :
@@ -944,6 +1075,10 @@ theorem PathElems.branches_append (P Q : PathElems) :
             PathElems.branches P ++ PathElems.branches Q
           exact ih
       | bot =>
+          change PathElems.branches (P ++ Q) =
+            PathElems.branches P ++ PathElems.branches Q
+          exact ih
+      | var =>
           change PathElems.branches (P ++ Q) =
             PathElems.branches P ++ PathElems.branches Q
           exact ih
@@ -972,6 +1107,10 @@ theorem PathElems.borrowTrace_append (P Q : PathElems) :
           change PathElems.borrowTrace (P ++ Q) =
             PathElems.borrowTrace P ++ PathElems.borrowTrace Q
           exact ih
+      | var =>
+          change PathElems.borrowTrace (P ++ Q) =
+            PathElems.borrowTrace P ++ PathElems.borrowTrace Q
+          exact ih
       | field i =>
           change some i :: PathElems.borrowTrace (P ++ Q) =
             some i :: (PathElems.borrowTrace P ++
@@ -994,6 +1133,10 @@ private theorem PathElems.borrowTrace_filterMap (P : PathElems) :
             PathElems.branches P
           exact ih
       | bot =>
+          change (PathElems.borrowTrace P).filterMap id =
+            PathElems.branches P
+          exact ih
+      | var =>
           change (PathElems.borrowTrace P).filterMap id =
             PathElems.branches P
           exact ih
@@ -1048,6 +1191,23 @@ theorem Read.comparable_of_branches_comparable
       subst hpath
       subst hvalue
       exact Or.inl List.nil_prefix
+  | var hvalue hpath hinner ih =>
+      subst hvalue
+      subst hpath
+      cases Q with
+      | nil => exact Or.inr List.nil_prefix
+      | cons e Q =>
+          rw [Read.cons_iff] at hQ
+          obtain ⟨child, hchild, hread⟩ := hQ
+          cases e with
+          | var =>
+              simp only [Value.childAt, Option.some.injEq] at hchild
+              subst child
+              exact PathElems.comparable_cons (ih hread hbranches)
+          | deref => simp [Value.childAt] at hchild
+          | loan => simp [Value.childAt] at hchild
+          | bot => simp [Value.childAt] at hchild
+          | field _ => simp [Value.childAt] at hchild
   | derefBox hvalue hpath hinner ih =>
       subst hvalue
       subst hpath
@@ -1057,6 +1217,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref =>
               simp only [Value.childAt, Option.some.injEq] at hchild
               subst child
@@ -1073,6 +1234,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref =>
               simp only [Value.childAt, Option.some.injEq] at hchild
               subst child
@@ -1089,6 +1251,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
           | bot =>
@@ -1105,6 +1268,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
           | bot =>
@@ -1121,6 +1285,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
               simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1137,6 +1302,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
               simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1153,6 +1319,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
           | bot =>
@@ -1169,6 +1336,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan =>
               simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1186,6 +1354,7 @@ theorem Read.comparable_of_branches_comparable
           rw [Read.cons_iff] at hQ
           obtain ⟨child, hchild, hread⟩ := hQ
           cases e with
+          | var => simp [Value.childAt] at hchild
           | deref => simp [Value.childAt] at hchild
           | loan => simp [Value.childAt] at hchild
           | bot => simp [Value.childAt] at hchild
@@ -1216,6 +1385,7 @@ private theorem Read.mutBorrow_nonempty_borrowTrace
       rw [Read.cons_iff] at hread
       obtain ⟨child, hchild, hinner⟩ := hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -1279,6 +1449,24 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
     Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
   | base hp _ => subst hp; exact absurd List.nil_prefix hd.1
+  | var he0 hp ho hw' ih =>
+      subst he0
+      subst hp
+      subst ho
+      cases π' with
+      | nil => exact absurd List.nil_prefix hd.2
+      | cons e' P' =>
+          rw [Read.cons_iff, Read.cons_iff]
+          cases e' with
+          | var =>
+              have hd2 := PathElems.disjoint_cons hd
+              simp only [Value.childAt, Option.some.injEq,
+                exists_eq_left']
+              exact ih hd2
+          | deref => simp [Value.childAt]
+          | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
+          | field _ => simp [Value.childAt]
   | derefBox he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
       cases π' with
@@ -1286,6 +1474,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1299,6 +1488,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1312,6 +1502,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1325,6 +1516,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1338,6 +1530,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1351,6 +1544,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1364,6 +1558,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | bot =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1377,6 +1572,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
@@ -1393,6 +1589,7 @@ theorem Write.read_disjoint_value (hw : Write v π nt out) (hd : BC.PathElems.Di
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
+          | var => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
           | bot => simp [Value.childAt]

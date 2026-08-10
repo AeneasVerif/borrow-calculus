@@ -110,6 +110,11 @@ wrappers represent operationally ended borrows.
       $#jreadty($v$, $#pempty$, $v$)$,
     ) $,
     $ #nrule(
+      name: [Read-Var],
+      $#jreadty($v$, $Pi$, $v'$)$,
+      $#jreadty($#avvar($a$, $v$)$, $#pvar :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-DerefBox],
       $#jreadty($v$, $Pi$, $v'$)$,
       $#jreadty($(#avbox($v$))$, $* :: Pi$, $v'$)$,
@@ -191,6 +196,13 @@ wrappers represent operationally ended borrows.
       $$,
       $#jwritety($v$, $#pempty$, $v_n$, $v_n$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-Var],
+      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
+      $#jwritety($#avvar($a$, $v$)$, $#pvar :: Pi$, $v_n$,
+        $#avvar($a$, $v'$)$)$,
+    ) $),
     $ #nrule(
       name: [Write-DerefBox],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,

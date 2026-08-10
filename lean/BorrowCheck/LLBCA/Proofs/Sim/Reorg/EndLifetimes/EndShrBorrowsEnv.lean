@@ -297,11 +297,11 @@ theorem Value.Endable.endHardShrBorrows
     | lit =>
         trivial
     | var name inner =>
-        -- BLOCKER: `Var` well-formedness supplies only `HasType` for `inner`, while this
-        -- recursive transformation needs the stronger inner well-formedness premise.
-        -- The dead-`α₀`/live-`β` shared-borrow counterexample documented in
-        -- `Value.endHardShrBorrows_result` also blocks this preservation proof.
-        sorry
+        obtain ⟨_, _, hwfInner, _, hfrozen⟩ := hwf
+        have heq :=
+          Value.Frozen.endHardShrBorrows_eq hΓ hdead hfrozen
+        change inner.endHardShrBorrows Alpha = inner at heq
+        simpa only [Value.endHardShrBorrows, Value.Endable, heq] using hend
     | mutLoan =>
         exact hend
     | shrBorrow ℓ P α₀ τ₀ α τ =>

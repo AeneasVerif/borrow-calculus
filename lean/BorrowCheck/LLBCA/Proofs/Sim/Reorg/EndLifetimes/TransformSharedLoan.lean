@@ -16,6 +16,7 @@ private theorem Read.shrLoan_root_or_inner
   | cons e R =>
       obtain ⟨child, hchild, hinner⟩ := Read.cons_iff.mp hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild

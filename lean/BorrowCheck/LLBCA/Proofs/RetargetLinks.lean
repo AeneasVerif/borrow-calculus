@@ -165,6 +165,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -192,6 +193,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -220,6 +222,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -239,6 +242,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -270,6 +274,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -290,6 +295,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -318,6 +324,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -345,6 +352,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -374,6 +382,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -401,6 +410,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -428,6 +438,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -455,6 +466,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -483,6 +495,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -525,6 +538,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -544,6 +558,7 @@ theorem Subtype.mutLoanTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -739,6 +754,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -765,6 +781,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -793,6 +810,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -812,6 +830,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -843,6 +862,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -863,6 +883,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -890,6 +911,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -942,6 +964,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -980,6 +1003,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt,
               Option.some.injEq] at hchild
@@ -1007,6 +1031,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1037,6 +1062,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1063,6 +1089,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1082,6 +1109,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1107,6 +1135,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1129,6 +1158,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1152,6 +1182,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1178,6 +1209,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1204,6 +1236,7 @@ theorem Subtype.mutLoanOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt,
@@ -1347,6 +1380,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -1373,6 +1407,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1401,6 +1436,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1420,6 +1456,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1448,6 +1485,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1468,6 +1506,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1494,6 +1533,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1519,6 +1559,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1547,6 +1588,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1573,6 +1615,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1598,6 +1641,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -1624,6 +1668,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -1650,6 +1695,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1691,6 +1737,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1710,6 +1757,7 @@ theorem Subtype.mutBorrowTargets
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1898,6 +1946,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -1924,6 +1973,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1951,6 +2001,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -1970,6 +2021,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -1997,6 +2049,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2017,6 +2070,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2042,6 +2096,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2090,6 +2145,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2125,6 +2181,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2151,6 +2208,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2181,6 +2239,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2205,6 +2264,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2224,6 +2284,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2248,6 +2309,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2269,6 +2331,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2291,6 +2354,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2316,6 +2380,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2341,6 +2406,7 @@ theorem Subtype.mutBorrowOrigins
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2492,6 +2558,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2520,6 +2587,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2547,6 +2615,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2566,6 +2635,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2593,6 +2663,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2613,6 +2684,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2640,6 +2712,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2696,6 +2769,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2735,6 +2809,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref =>
             simp only [Value.childAt, Option.some.injEq] at hchild
             subst child
@@ -2761,6 +2836,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2794,6 +2870,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2819,6 +2896,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot => simp [Value.childAt] at hchild
@@ -2838,6 +2916,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2863,6 +2942,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2884,6 +2964,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan => simp [Value.childAt] at hchild
         | bot =>
@@ -2906,6 +2987,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2931,6 +3013,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild
@@ -2958,6 +3041,7 @@ theorem Subtype.sharedLoanOriginsOrFresh
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread
         cases e with
+        | var => simp [Value.childAt] at hchild
         | deref => simp [Value.childAt] at hchild
         | loan =>
             simp only [Value.childAt, Option.some.injEq] at hchild

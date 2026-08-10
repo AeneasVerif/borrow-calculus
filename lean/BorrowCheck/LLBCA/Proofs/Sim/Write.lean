@@ -113,6 +113,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | mutLoan _ hp _ _ => simp at hp
           | shrLoan _ hp _ _ => simp at hp
           | fieldTuple _ _ hp _ _ => simp at hp
+      | var _ hp _ _ => simp at hp
       | derefBox _ hp _ _ => simp at hp
       | derefMutBorrow _ hp _ _ => simp at hp
       | deadMutBorrow _ hp _ _ => simp at hp
@@ -128,6 +129,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hPi
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto_old
       cases hwl with
+      | var h _ _ _ => simp at h
       | derefBox hvl hpL hout hwl' =>
           injection hvl with hv
           subst hv
@@ -210,6 +212,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       rcases toBC_mutBorrow_inv hto_old with
         ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
       · cases hwl with
+        | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
             injection hvl with hℓ hα₀ hα hτ hcur
             subst hℓ
@@ -248,6 +251,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
       · cases hwl with
+        | var h _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
         | derefMutBorrow h _ _ _ => simp at h
@@ -277,6 +281,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
           toBC_shrLoan_inv hto_old
         cases hwl with
+        | var h _ _ _ => simp at h
         | shrLoan hvl hpL hout hwl' =>
             injection hvl with hℓ hα hv
             subst hℓ
@@ -323,6 +328,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       have htoComponent := htos component hiValue hiType
       rw [hgetType] at htoComponent
       cases hwl with
+      | var h _ _ _ => simp at h
       | @fieldTuple _ _ _ vi vi' sourceValues sourceIndex
           _ innerPath hvl hlookupL hpL hout hwl' =>
           injection hvl with hvalues

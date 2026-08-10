@@ -121,6 +121,7 @@ theorem Write.mutBorrow_ancestor
     ∃ sourceCurrent,
       source = .mutBorrow ℓ α₀ α τ_p sourceCurrent := by
   cases hwrite with
+  | var hv hP hout hinner => cases hout
   | derefMutBorrow hv hP hout hinner =>
       injection hout
       subst_vars
@@ -146,6 +147,7 @@ theorem Write.mutBorrow_target
     ∃ targetCurrent,
       target = .mutBorrow ℓ α₀ α τ_p targetCurrent := by
   cases hwrite with
+  | var hv hP hout hinner => cases hv
   | derefMutBorrow hv hP hout hinner =>
       subst target
       injection hv
@@ -169,6 +171,7 @@ theorem Write.shrLoan_ancestor
     (hwrite : Write source S new (.shrLoan ℓ α inner)) :
     ∃ sourceInner, source = .shrLoan ℓ α sourceInner := by
   cases hwrite with
+  | var hv hP hout hinner => cases hout
   | shrLoan hv hP hout hinner =>
       injection hout
       subst_vars
@@ -193,6 +196,7 @@ theorem Write.shrLoan_target
     ∃ targetInner,
       target = .shrLoan ℓ α targetInner := by
   cases hwrite with
+  | var hv hP hout hinner => cases hv
   | shrLoan hv hP hout hinner =>
       subst target
       injection hv
@@ -216,6 +220,7 @@ theorem Read.deadMutBorrow_none_eq
   cases hread with
   | base hQ hr =>
       exact ⟨hQ, hr⟩
+  | var hv hQ hinner => cases hv
   | derefBox hv hQ hinner => cases hv
   | derefMutBorrow hv hQ hinner => cases hv
   | deadMutBorrow hv hQ hinner => simp at hv
@@ -235,6 +240,7 @@ theorem Read.mutLoan_eq
     Q = [] := by
   cases hread with
   | base hQ hr => exact hQ
+  | var hv hQ hinner => cases hv
   | derefBox hv hQ hinner => cases hv
   | derefMutBorrow hv hQ hinner => cases hv
   | deadMutBorrow hv hQ hinner => cases hv
@@ -255,6 +261,7 @@ theorem Write.mutLoan_not_ancestor
     False := by
   cases hwrite with
   | base hQ hout => exact hS hQ
+  | var hv hQ hout hinner => cases hout
   | derefBox hv hQ hout hinner => cases hout
   | derefMutBorrow hv hQ hout hinner => cases hout
   | deadMutBorrow hv hQ hout hinner => cases hout
@@ -275,6 +282,7 @@ theorem Write.shrBorrow_not_ancestor
     False := by
   cases hwrite with
   | base hQ hout => exact hS hQ
+  | var hv hQ hout hinner => cases hout
   | derefBox hv hQ hout hinner => cases hout
   | derefMutBorrow hv hQ hout hinner => cases hout
   | deadMutBorrow hv hQ hout hinner => cases hout
@@ -435,6 +443,7 @@ theorem Read.fakeMutLoan_inner_return
   | cons e R =>
       obtain ⟨child, hchild, hinner⟩ := Read.cons_iff.mp hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
@@ -669,6 +678,7 @@ private theorem EnvRead.mutLoan_not_prefix
           | base hS hr =>
               subst r
               exact hnotLoan rfl
+          | var hv hQ hinner => cases hv
           | derefBox hv hQ hinner => cases hv
           | derefMutBorrow hv hQ hinner => cases hv
           | deadMutBorrow hv hQ hinner => cases hv
@@ -757,6 +767,7 @@ theorem EnvRead.mutBorrow_prefix_inner
               rw [Read.cons_iff] at htail
               obtain ⟨child, hchild, hinner⟩ := htail
               cases e with
+              | var => simp [Value.childAt] at hchild
               | deref =>
                   simp only [Value.childAt,
                     Option.some.injEq] at hchild
@@ -1164,6 +1175,7 @@ theorem Env.giveBack_mutBorrowTarget
               rw [Read.cons_iff] at htail
               obtain ⟨child, hchild, hinner⟩ := htail
               cases e with
+              | var => simp [Value.childAt] at hchild
               | deref =>
                   simp only [Value.childAt,
                     Option.some.injEq] at hchild

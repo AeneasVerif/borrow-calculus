@@ -56,6 +56,10 @@ theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value}
   | base hP hout =>
       subst hout
       exact hnt
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih hal hnt
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -151,6 +155,10 @@ theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           subst hv
           exact hshape
       | _ => simp_all
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      simp only [Value.toBC, BC.Value.shape]
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hout
@@ -266,6 +274,14 @@ theorem Value.WellFormed.write_pres {Γ : LftCtx}
   | base hP hout =>
       subst hout
       exact hnt
+  | var hv hP hout hinner ih =>
+      cases hread with
+      | base hP' _ => rw [hP] at hP'; simp at hP'
+      | derefBox hv' _ _ => rw [hv] at hv'; simp at hv'
+      | derefMutBorrow hv' _ _ => rw [hv] at hv'; simp at hv'
+      | fakeMutLoan hv' _ _ => rw [hv] at hv'; simp at hv'
+      | virtualBottom hv' _ _ => rw [hv] at hv'; simp at hv'
+      | fieldTuple hv' _ _ _ => rw [hv] at hv'; simp at hv'
   | derefBox hv hP hout hinner ih =>
       subst hv
       subst hout

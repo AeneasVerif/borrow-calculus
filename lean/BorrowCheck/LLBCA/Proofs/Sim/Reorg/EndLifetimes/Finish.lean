@@ -18,6 +18,10 @@ theorem Value.EndLifetimes.childAt
   | var hsource htarget hinner =>
       subst_vars
       cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at hchild
+          subst child
+          exact ⟨_, rfl, hinner⟩
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -25,6 +29,7 @@ theorem Value.EndLifetimes.childAt
   | lit hsource htarget =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -33,6 +38,7 @@ theorem Value.EndLifetimes.childAt
       rename_i vs vs'
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | field i =>
           obtain ⟨hi, hget⟩ :=
             List.getElem?_eq_some_iff.mp hchild
@@ -46,6 +52,7 @@ theorem Value.EndLifetimes.childAt
   | mutLoan hsource htarget hfuture hlen hcomponents =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -53,6 +60,7 @@ theorem Value.EndLifetimes.childAt
   | mutBorrow hsource htarget hpromise hcurrent =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -63,6 +71,7 @@ theorem Value.EndLifetimes.childAt
   | deadMutBorrowNone hsource htarget hp hc =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -70,6 +79,7 @@ theorem Value.EndLifetimes.childAt
   | deadMutBorrowSome hsource htarget hp hc hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -80,6 +90,7 @@ theorem Value.EndLifetimes.childAt
   | virtualMutLoan hsource htarget hinner hfuture hlen hcomponents =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -90,6 +101,7 @@ theorem Value.EndLifetimes.childAt
   | fakeMutLoan hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -100,6 +112,7 @@ theorem Value.EndLifetimes.childAt
   | shrLoan hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -110,6 +123,7 @@ theorem Value.EndLifetimes.childAt
   | shrBorrow hsource htarget hpromise hcurrent =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -117,6 +131,7 @@ theorem Value.EndLifetimes.childAt
   | deadShrBorrowNone hsource htarget htype =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -124,6 +139,7 @@ theorem Value.EndLifetimes.childAt
   | deadShrBorrowSome hsource htarget htype hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -134,6 +150,7 @@ theorem Value.EndLifetimes.childAt
   | box hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -144,6 +161,7 @@ theorem Value.EndLifetimes.childAt
   | botNone hsource htarget =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -151,6 +169,7 @@ theorem Value.EndLifetimes.childAt
   | botSome hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child
@@ -281,6 +300,10 @@ private theorem Value.EndLifetimes.childAt_right
   | var hsource htarget hinner =>
       subst_vars
       cases e with
+      | var =>
+          simp only [Value.childAt, Option.some.injEq] at hchild
+          subst child'
+          exact ⟨_, rfl, hinner⟩
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -288,6 +311,7 @@ private theorem Value.EndLifetimes.childAt_right
   | lit hsource htarget =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -296,6 +320,7 @@ private theorem Value.EndLifetimes.childAt_right
       rename_i vs vs'
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | field i =>
           obtain ⟨hiTarget, hget⟩ :=
             List.getElem?_eq_some_iff.mp hchild
@@ -309,6 +334,7 @@ private theorem Value.EndLifetimes.childAt_right
   | mutLoan hsource htarget hfuture hlen hcomponents =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -316,6 +342,7 @@ private theorem Value.EndLifetimes.childAt_right
   | mutBorrow hsource htarget hpromise hcurrent =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -326,6 +353,7 @@ private theorem Value.EndLifetimes.childAt_right
   | deadMutBorrowNone hsource htarget hp hc =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -333,6 +361,7 @@ private theorem Value.EndLifetimes.childAt_right
   | deadMutBorrowSome hsource htarget hp hc hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -343,6 +372,7 @@ private theorem Value.EndLifetimes.childAt_right
   | virtualMutLoan hsource htarget hinner hfuture hlen hcomponents =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -353,6 +383,7 @@ private theorem Value.EndLifetimes.childAt_right
   | fakeMutLoan hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -363,6 +394,7 @@ private theorem Value.EndLifetimes.childAt_right
   | shrLoan hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -373,6 +405,7 @@ private theorem Value.EndLifetimes.childAt_right
   | shrBorrow hsource htarget hpromise hcurrent =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -380,6 +413,7 @@ private theorem Value.EndLifetimes.childAt_right
   | deadShrBorrowNone hsource htarget htype =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -387,6 +421,7 @@ private theorem Value.EndLifetimes.childAt_right
   | deadShrBorrowSome hsource htarget htype hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -397,6 +432,7 @@ private theorem Value.EndLifetimes.childAt_right
   | box hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -407,6 +443,7 @@ private theorem Value.EndLifetimes.childAt_right
   | botNone hsource htarget =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
@@ -414,6 +451,7 @@ private theorem Value.EndLifetimes.childAt_right
   | botSome hsource htarget hinner =>
       subst_vars
       cases e with
+      | var => simp [Value.childAt] at hchild
       | bot =>
           simp only [Value.childAt, Option.some.injEq] at hchild
           subst child'
@@ -1067,6 +1105,231 @@ theorem HasType.endLifetimesCtx
   exact ⟨τ'_v, hto',
     hsub.endLifetimesCtx hctx hendτ_v hend⟩
 
+private theorem BCValueAllFrozenDeep.noLifetimeFor
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
+    (havoid : ∀ α ∈ Γ.frozen, α ∉ Alpha)
+    (hfrozen : BCValueAllFrozenDeep Γ τ) :
+    τ.noLifetimeFor Alpha := by
+  have hopt : ∀ {α : Option Lifetime},
+      BC.LftFrozenOpt Γ α → ¬ BC.LftMem α Alpha := by
+    intro α hfrozen hmem
+    cases α with
+    | none => exact hfrozen
+    | some α => exact havoid α hfrozen hmem
+  induction τ using BC.Value.induct with
+  | lit => simp only [BC.Value.noLifetimeFor]
+  | var => simp only [BC.Value.noLifetimeFor]
+  | tuple τs ihs =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      intro τ hmem
+      exact ihs τ hmem (hfrozen τ hmem)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨hopt hfrozen.1,
+        ihp hfrozen.2.1, ihc hfrozen.2.2⟩
+  | shrBorrow α τ ih
+  | mutLoan α τ ih
+  | shrLoan α τ ih =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨hopt hfrozen.1, ih hfrozen.2⟩
+  | box τ ih =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ih hfrozen
+  | bot =>
+      simp only [BC.Value.noLifetimeFor]
+
+private theorem BC.Value.AllFrozen.noLifetimeFor
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
+    (havoid : ∀ α ∈ Γ.frozen, α ∉ Alpha)
+    (hfrozen : τ.AllFrozen Γ) :
+    τ.noLifetimeFor Alpha := by
+  have hopt : ∀ {α : Option Lifetime},
+      BC.LftFrozenOpt Γ α → ¬ BC.LftMem α Alpha := by
+    intro α hfrozen hmem
+    cases α with
+    | none => exact hfrozen
+    | some α => exact havoid α hfrozen hmem
+  induction τ using BC.Value.induct with
+  | lit => simp only [BC.Value.noLifetimeFor]
+  | var => simp only [BC.Value.noLifetimeFor]
+  | tuple τs ihs =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      intro τ hmem
+      exact ihs τ hmem (hfrozen τ hmem)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨hopt hfrozen.1,
+        ihp hfrozen.2.1, ihc hfrozen.2.2⟩
+  | shrBorrow α τ ih
+  | mutLoan α τ ih
+  | shrLoan α τ ih =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨hopt hfrozen.1, ih hfrozen.2⟩
+  | box τ ih =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ih hfrozen
+  | bot =>
+      simp only [BC.Value.noLifetimeFor]
+
+private theorem Values.Frozen.get
+    {Γ : BC.LftCtx} {vs : List Value}
+    (h : Values.Frozen Γ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].Frozen Γ := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+private theorem Value.Frozen.endLifetimes_eq
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v v' : Value}
+    (havoid : ∀ α ∈ Γ.frozen, α ∉ Alpha)
+    (hfrozen : v.Frozen Γ)
+    (hend : v.EndLifetimes Alpha v') :
+    v' = v := by
+  induction hend with
+  | lit hsource htarget =>
+      subst_vars
+      rfl
+  | var hsource htarget hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      rw [ih hfrozen]
+  | tuple hsource htarget hlen hcomponents ih =>
+      rename_i vs vs'
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      congr 1
+      apply List.ext_getElem
+      · exact hlen.symm
+      · intro i hiTarget hiSource
+        exact ih i hiSource (Values.Frozen.get hfrozen i hiSource)
+  | mutLoan hsource htarget hfuture hlen hcomponents =>
+      rename_i ℓ α₀ α τ_f τ'_f τs τs'
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hfutureEq : τ'_f = τ_f :=
+        BC.Value.EndLifetimes.unique hfuture
+          (BC.Value.EndLifetimes.refl_of_noLifetime
+            (BCValueAllFrozenDeep.noLifetimeFor
+              havoid hfrozen.2.2.1))
+      subst τ'_f
+      congr 1
+      apply List.ext_getElem
+      · exact hlen.symm
+      · intro i hiTarget hiSource
+        exact BC.Value.EndLifetimes.unique
+          (hcomponents i hiSource)
+          (BC.Value.EndLifetimes.refl_of_noLifetime
+            (BCValueAllFrozenDeep.noLifetimeFor havoid
+              (hfrozen.2.2.2 τs[i]
+                (List.getElem_mem hiSource))))
+  | mutBorrow hsource htarget hpromise hcurrent ih =>
+      rename_i v_c v'_c ℓ α₀ α τ_p τ'_p
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hp : τ'_p = τ_p :=
+        BC.Value.EndLifetimes.unique hpromise
+          (BC.Value.EndLifetimes.refl_of_noLifetime
+            (BCValueAllFrozenDeep.noLifetimeFor
+              havoid hfrozen.2.2.1))
+      subst τ'_p
+      rw [ih hfrozen.2.2.2]
+  | deadMutBorrowNone hsource htarget hp hc =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hpEq := BC.Value.EndLifetimes.unique hp
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.1))
+      have hcEq := BC.Value.EndLifetimes.unique hc
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.2))
+      subst_vars
+      rfl
+  | deadMutBorrowSome hsource htarget hp hc hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hpEq := BC.Value.EndLifetimes.unique hp
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.1))
+      have hcEq := BC.Value.EndLifetimes.unique hc
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.2.1))
+      subst_vars
+      rw [ih hfrozen.2.2.2]
+  | virtualMutLoan hsource htarget hinner hfuture hlen hcomponents ih =>
+      rename_i v₀ v'₀ α₀ α τ_f τ'_f τs τs'
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hinnerEq := ih hfrozen.2.2.1
+      have hfutureEq := BC.Value.EndLifetimes.unique hfuture
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor
+            havoid hfrozen.2.2.2.1))
+      subst_vars
+      congr 1
+      apply List.ext_getElem
+      · exact hlen.symm
+      · intro i hiTarget hiSource
+        exact BC.Value.EndLifetimes.unique
+          (hcomponents i hiSource)
+          (BC.Value.EndLifetimes.refl_of_noLifetime
+            (BCValueAllFrozenDeep.noLifetimeFor havoid
+              (hfrozen.2.2.2.2 τs[i]
+                (List.getElem_mem hiSource))))
+  | fakeMutLoan hsource htarget hinner ih
+  | shrLoan hsource htarget hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      rw [ih hfrozen.2]
+  | shrBorrow hsource htarget hp hc =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hpEq := BC.Value.EndLifetimes.unique hp
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.1))
+      have hcEq := BC.Value.EndLifetimes.unique hc
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.2.2))
+      subst_vars
+      rfl
+  | deadShrBorrowNone hsource htarget htype =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have htypeEq := BC.Value.EndLifetimes.unique htype
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2))
+      subst_vars
+      rfl
+  | deadShrBorrowSome hsource htarget htype hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have htypeEq := BC.Value.EndLifetimes.unique htype
+        (BC.Value.EndLifetimes.refl_of_noLifetime
+          (BCValueAllFrozenDeep.noLifetimeFor havoid hfrozen.2.1))
+      subst_vars
+      rw [ih hfrozen.2.2]
+  | box hsource htarget hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      rw [ih hfrozen]
+  | botNone hsource htarget =>
+      subst_vars
+      rfl
+  | botSome hsource htarget hinner ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      rw [ih hfrozen.1]
+
 private theorem subtypeSequence.endLifetimesCtx
     {Γ Δ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hctx : BC.EndCtx Γ Δ Alpha) :
@@ -1130,7 +1393,10 @@ private theorem Forgettable.endLifetimesTerminal
 theorem Value.WellFormed.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha) :
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (htyFrozen : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ →
+      τ.AllFrozen (Γ.killSet Alpha)) :
     ∀ {v v' : Value},
       v.WellFormed Ξ (Γ.killSet Alpha) →
       v.AllValidLifetimes Γ →
@@ -1144,10 +1410,33 @@ theorem Value.WellFormed.endLifetimes
         subst_vars
         trivial
     | var hsource htarget hinner ih =>
-        -- BLOCKER: `Var` well-formedness types the hidden value against a fixed
-        -- concretization, but ending lifetimes recursively changes the hidden value.
-        -- The target variable therefore need not retain its concretization type.
-        sorry
+        rename_i source target vInner vInner' name
+        subst_vars
+        obtain ⟨τ, hlookup, hwfInner, htype, hfrozen⟩ := hwf
+        have heq : vInner' = vInner :=
+          Value.Frozen.endLifetimes_eq
+            (fun α hmem hAlpha => by
+              change α ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+              exact hmem.2 hAlpha)
+            hfrozen hinner
+        subst vInner'
+        simp only [Value.AllValidLifetimes] at hvalid
+        simp only [Value.noLifetimeFor] at hnone
+        have hwfInner' :=
+          ih hwfInner hvalid hnone
+        have htype' : HasType Ξ (Γ.endLifetimes Alpha) vInner τ := by
+          apply HasType.endLifetimesCtx hctx htype hnone hinner
+          exact BC.Value.EndLifetimes.refl_of_noLifetime
+            (BC.Value.AllFrozen.noLifetimeFor
+              (fun α hmem hAlpha => by
+                change α ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+                exact hmem.2 hAlpha)
+              (htyFrozen hlookup))
+        exact ⟨τ, hlookup, hwfInner', htype',
+          hfrozen.mono (fun α hmem => by
+            change α ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+            change α ∈ Γ.frozen \ (Alpha : Set Lifetime)
+            exact hmem)⟩
     | tuple hsource htarget hlen hcomponents ih =>
         rename_i vs vs'
         subst_vars
@@ -1483,6 +1772,10 @@ theorem Value.noLifetimeFor_read
   | base hP hv =>
       subst_vars
       exact hnone
+  | var hv hP hinner ih =>
+      subst_vars
+      simp only [Value.noLifetimeFor] at hnone
+      exact ih hnone
   | derefBox hv hP hinner ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -1552,6 +1845,10 @@ private theorem Env.EndLifetimes.bindingsWf
     ∀ p ∈ Ω'.bindings,
       p.2.WellFormed Ξ (Γ.endLifetimes Alpha) := by
   have hwfb := hwf.bindingsWf
+  have htyFrozen : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ →
+      τ.AllFrozen (Γ.killSet Alpha) :=
+    hwf.tyVarsFrozen
   cases Ω with
   | mk bindings =>
     cases Ω' with
@@ -1577,7 +1874,8 @@ private theorem Env.EndLifetimes.bindingsWf
           simp only [List.mem_cons] at hp'
           rcases hp' with rfl | hp'
           · exact Value.WellFormed.endLifetimes
-              hΓ hgroup (hwfb p (by simp))
+              hΓ hgroup htyFrozen
+              (hwfb p (by simp))
               (hvalid p (by simp))
               (hnone p (by simp)) hhead.2.2
           · exact ih

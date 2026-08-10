@@ -27,6 +27,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
       (.mutLoan ℓ α₀ α_l τ_f τs))
+    (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
     (htoCurrent : ToBC current τ_c)
     (hwrite_b : EnvWrite Ω π_b
@@ -88,6 +89,15 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       hinv.2.2.2.2.2.2.1
       hborrow hdeadWf
       (fun hidden _ => hdeadEnd hidden)
+      (by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        rcases hαPending with hnone | hmem
+        · subst α
+          exact hfrozen.2.1.elim
+        · cases α with
+          | none => simp [BC.LftMem] at hmem
+          | some α => exact (hfrozen.2.1.2 hmem).elim)
       hborrowBack
   have hloan₁ : EnvRead Ω₁ π_l
       (.mutLoan ℓ α₀ α_l τ_f τs) := by
@@ -122,6 +132,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
       hfakeWf hfakeEnd
+      (by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (hfrozen.1.2 hα₀).elim)
       hloanBack
   exact ⟨hlocal₁.bindingsWf,
     hlocal₂.bindingsWf, hlocal₂.endable,
@@ -168,7 +182,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
     Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow Alpha := by
   obtain ⟨hbindings₁, hlocal₂⟩ :=
-    hinv.preserve_giveBack_local hborrow hloan hαPending
+    hinv.preserve_giveBack_local hborrow hloan hα₀ hαPending
       htoCurrent hwrite_b htoRestored hrestoredWf
       hrestoredEndable hα_l hwrite_l
   have hkillWf :=

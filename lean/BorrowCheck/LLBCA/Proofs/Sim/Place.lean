@@ -11,6 +11,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
   | base hp hv =>
       intro nv
       exact ⟨nv, .base hp rfl⟩
+  | var hv hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .var hv hp rfl hw⟩
   | derefBox hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv

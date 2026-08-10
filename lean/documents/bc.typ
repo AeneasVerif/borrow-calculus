@@ -943,6 +943,11 @@
       $#jreadty($v$, $#nil$, $v$)$,
     ) $,
     $ #nrule(
+      name: [Read-Var],
+      $#jreadty($v_("inner")$, $Pi$, $v'$)$,
+      $#jreadty($(#avvar($"name"$, $v_("inner")$))$, $#pvar :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
       name: [Read-DerefBox],
       $#jreadty($v_(0)$, $Pi$, $v'$)$,
       $#jreadty($(#tbox($v_(0)$))$, $#pderef :: Pi$, $v'$)$,
@@ -1009,6 +1014,11 @@
       name: [Write-Empty],
       $$,
       $#jwritety($v$, $#nil$, $v_(n)$, $v_(n)$)$,
+    ) $,
+    $ #nrule(
+      name: [Write-Var],
+      $#jwritety($v_("inner")$, $Pi$, $v_(n)$, $"out"'$)$,
+      $#jwritety($(#avvar($"name"$, $v_("inner")$))$, $#pvar :: Pi$, $v_(n)$, $#avvar($"name"$, $"out"'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-DerefBox],

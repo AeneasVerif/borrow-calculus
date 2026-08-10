@@ -17,6 +17,7 @@ private theorem Read.fakeMutLoan_inner_vtf
       obtain ⟨child, hchild, hinner⟩ :=
         Read.cons_iff.mp hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hchild
@@ -45,8 +46,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
       SharedSubtypeVT Ξ Δ (.fakeMutLoan β target) τ := by
   intro Δ τ hΓΔ hview
   have hsteps := hseq.subtypeSteps
-  have htargetInnerWf : target.WellFormed Ξ Δ :=
-    htargetWf.mono hΓΔ
+  have htargetInnerWf : target.WellFormed Ξ Γ := by
+    exact htargetWf
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType
         (Value.virtualMutLoan α₀ α source τ_f τs) σ →
@@ -77,14 +78,16 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
         SharedSubtypeVT.chain_from_stored_view
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
-            hshared.subtype_of_le hΓΔ hwf (hsubs i hi))
-          hΓΔ (hsourceWf.1.mono hΓΔ) hmem
+            hshared.subtype_of_le hΓΔ (BC.Ctx.Le.refl Γ)
+              hΓΔ hwf (hsubs i hi))
+          (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
             have hexact := hwf.shared_toBC
             rw [hto.toBC_eq] at hexact
             exact SharedSubtypeVT.trans hwf
               (.mutLoanRight rfl
-                (hexact.mono (BC.Ctx.Le.kill_self Δ _)))
+                (hexact.mono (BC.Ctx.Le.trans hΓΔ
+                  (BC.Ctx.Le.kill_self Δ _))))
               hview)
       exact .fakeMutLoanSkip rfl hsharedInner
   | virtualMutLoanSkip hsource hinner =>
@@ -92,7 +95,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
       subst_vars
       exact .fakeMutLoanSkip rfl
         (hsteps.sharedSubtype_of_le hΓΔ
-          (hsourceWf.1.mono hΓΔ) hinner)
+          (BC.Ctx.Le.refl Γ) hΓΔ hsourceWf.1 hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>

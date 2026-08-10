@@ -17,6 +17,7 @@ private theorem Read.tuple_root_or_field
   | cons e R =>
       obtain ⟨child, hchild, hinner⟩ := Read.cons_iff.mp hread
       cases e with
+      | var => simp [Value.childAt] at hchild
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild

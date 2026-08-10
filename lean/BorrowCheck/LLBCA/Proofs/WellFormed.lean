@@ -17,7 +17,8 @@ mutual
 def Value.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .var name v =>
-      ∃ τ, Δ.types name = some τ ∧ HasType Δ Γ v τ
+      ∃ τ, Δ.types name = some τ ∧
+        v.WellFormed Δ Γ ∧ HasType Δ Γ v τ ∧ v.Frozen Γ
   | .tuple vs => Values.WellFormed Δ Γ vs
   | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -134,6 +135,11 @@ theorem Value.WellFormed.read {Γ : LftCtx} {v r : Value}
   | base _ hv =>
       subst hv
       exact hwf
+  | var hv _ _ ih =>
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨_, _, hwfInner, _, _⟩ := hwf
+      exact ih hwfInner
   | derefBox hv _ _ ih =>
       subst hv
       simp only [Value.WellFormed] at hwf
@@ -180,6 +186,10 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
   | base _ hv =>
       subst hv
       exact hal
+  | var he0 _ _ ih =>
+      subst he0
+      simp only [Value.AllValidLifetimes] at hal
+      exact ih hal
   | derefBox he0 _ _ ih =>
       subst he0
       simp only [Value.AllValidLifetimes] at hal
@@ -374,9 +384,144 @@ theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
         | bot hv => exact .bot hv
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
+/-- Deep frozen BC types remain frozen when the frozen set grows. -/
+theorem BCValueAllFrozenDeep.mono {Γ Δ : LftCtx} {τ : BC.Value}
+    (hΓΔ : Γ.frozen ⊆ Δ.frozen)
+    (h : BCValueAllFrozenDeep Γ τ) :
+    BCValueAllFrozenDeep Δ τ := by
+  have hopt : ∀ {α : Option Lifetime},
+      BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Δ α := by
+    intro α hα
+    cases α with
+    | none => exact hα.elim
+    | some α => exact hΓΔ hα
+  induction τ using BC.Value.induct with
+  | lit => simp only [BCValueAllFrozenDeep]
+  | var => simp only [BCValueAllFrozenDeep]
+  | tuple τs ihs =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      intro τ hmem
+      exact ihs τ hmem (h τ hmem)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α τ ih
+  | mutLoan α τ ih
+  | shrLoan α τ ih =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ⟨hopt h.1, ih h.2⟩
+  | box τ ih
+  | bot τ ih =>
+      simp only [BCValueAllFrozenDeep] at h ⊢
+      exact ih h
+
+/-- Frozen LLBCα values remain frozen when the frozen set grows. -/
+theorem Value.Frozen.mono {Γ Δ : LftCtx} {v : Value}
+    (hΓΔ : Γ.frozen ⊆ Δ.frozen) (h : v.Frozen Γ) :
+    v.Frozen Δ := by
+  have hopt : ∀ {α : Option Lifetime},
+      BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Δ α := by
+    intro α hα
+    cases α with
+    | none => exact hα.elim
+    | some α => exact hΓΔ hα
+  have key : ∀ n, ∀ {v : Value}, v.Frozen Γ →
+      sizeOf v < n → v.Frozen Δ := by
+    intro n
+    induction n with
+    | zero =>
+        intro v h hsize
+        omega
+    | succ n ih =>
+        intro v h hsize
+        cases v with
+        | lit _ => trivial
+        | var name v =>
+            change v.Frozen Γ at h
+            apply ih h
+            have hvBound :
+                sizeOf v + 1 ≤ sizeOf (Value.var name v) := by
+              simp only [Value.var.sizeOf_spec]
+              omega
+            omega
+        | tuple vs =>
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf (Value.tuple vs) < n + 1 →
+                Values.Frozen Δ vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro h hsize
+                  trivial
+              | cons v vs ihTail =>
+                  intro h hsize
+                  exact ⟨ih h.1 (by simp at hsize; omega),
+                    ihTail h.2 (by simp at hsize ⊢; omega)⟩
+            exact listKey vs h hsize
+        | mutLoan _ _ _ _ _ =>
+            exact ⟨hΓΔ h.1, hΓΔ h.2.1,
+              BCValueAllFrozenDeep.mono hΓΔ h.2.2.1,
+              fun τ hmem =>
+                BCValueAllFrozenDeep.mono hΓΔ (h.2.2.2 τ hmem)⟩
+        | mutBorrow _ _ _ _ v =>
+            exact ⟨hΓΔ h.1, hopt h.2.1,
+              BCValueAllFrozenDeep.mono hΓΔ h.2.2.1,
+              ih h.2.2.2 (by simp_all; omega)⟩
+        | deadMutBorrow _ _ _ vopt =>
+            cases vopt with
+            | none =>
+                exact ⟨hopt h.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2.2⟩
+            | some v =>
+                exact ⟨hopt h.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2.2.1,
+                  ih h.2.2.2 (by simp_all; omega)⟩
+        | virtualMutLoan _ _ v _ _ =>
+            exact ⟨hΓΔ h.1, hΓΔ h.2.1,
+              ih h.2.2.1 (by simp_all; omega),
+              BCValueAllFrozenDeep.mono hΓΔ h.2.2.2.1,
+              fun τ hmem =>
+                BCValueAllFrozenDeep.mono hΓΔ (h.2.2.2.2 τ hmem)⟩
+        | fakeMutLoan _ v
+        | shrLoan _ _ v =>
+            exact ⟨hopt h.1, ih h.2 (by simp_all; omega)⟩
+        | shrBorrow _ _ _ _ _ _ =>
+            exact ⟨hΓΔ h.1,
+              BCValueAllFrozenDeep.mono hΓΔ h.2.1,
+              hopt h.2.2.1,
+              BCValueAllFrozenDeep.mono hΓΔ h.2.2.2⟩
+        | deadShrBorrow _ _ vopt =>
+            cases vopt with
+            | none =>
+                exact ⟨hopt h.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2⟩
+            | some v =>
+                exact ⟨hopt h.1,
+                  BCValueAllFrozenDeep.mono hΓΔ h.2.1,
+                  ih h.2.2 (by simp_all; omega)⟩
+        | box v =>
+            change v.Frozen Γ at h
+            apply ih h
+            have hvBound : sizeOf v + 1 ≤ sizeOf (Value.box v) := by
+              simp only [Value.box.sizeOf_spec]
+              omega
+            omega
+        | bot vopt _ =>
+            cases vopt with
+            | none => exact BCValueAllFrozenDeep.mono hΓΔ h
+            | some v =>
+                exact ⟨ih h.1 (by simp_all; omega),
+                  BCValueAllFrozenDeep.mono hΓΔ h.2⟩
+  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
+
 /-- Value well-formedness is preserved by lifetime-context weakening. -/
 theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (hwf : v.WellFormed Ξ Γ) :
+    (hΓΔ : BC.Ctx.Le Γ Δ)
+    (hFrozenSubset : Γ.frozen ⊆ Δ.frozen)
+    (hwf : v.WellFormed Ξ Γ) :
     v.WellFormed Ξ Δ := by
   have key : ∀ n, ∀ {v : Value}, v.WellFormed Ξ Γ →
       sizeOf v < n → v.WellFormed Ξ Δ := by
@@ -390,8 +535,10 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
         cases v with
         | lit _ => trivial
         | var name v =>
-            obtain ⟨τ, hlookup, htype⟩ := hwf
-            exact ⟨τ, hlookup, htype.mono hΓΔ⟩
+            obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen⟩ := hwf
+            exact ⟨τ, hlookup,
+              ih hwfInner (by simp_all; omega),
+              htype.mono hΓΔ, hvalueFrozen.mono hFrozenSubset⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed Ξ Γ vs →
