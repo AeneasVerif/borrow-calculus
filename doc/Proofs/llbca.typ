@@ -87,8 +87,8 @@ The rules operate on _values_ rather than types. Note that mutable loans
 (`ML ℓ α₀ α τ_f τ_s`) contain only lifetime and type annotations (not a
 value): they cannot be projected into. Values retained by fake and virtual
 mutable loans can be reached through loan traversal.
-Path elements distinguish loan traversal $arrow.b$ from virtual-bottom traversal
-$arrow.b_(bot)$.
+Path elements distinguish loan traversal $arrow.b$, virtual-bottom traversal
+$arrow.b_(bot)$, and type-variable traversal $#pvar$.
 
 Only a dead borrow containing `some(v)` has a traversable hidden child. A
 payload-free DMB/DSB has no value-level child and cannot be entered; such
