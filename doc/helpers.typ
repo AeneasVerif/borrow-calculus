@@ -609,7 +609,6 @@
 
 #let pendableenv(delta, gamma, a, omega) = $#box[#raw("endable")] thin (#delta, #gamma, #a, #omega)$
 
-#let phasnovar(ty) = $#box[#raw("has_no_variable")] thin (#ty)$
 
 /// The value contains only concrete, non-optional frozen lifetimes.
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$

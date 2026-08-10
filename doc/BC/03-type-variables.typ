@@ -36,34 +36,3 @@ The constraint judgements are defined by membership:
   ),
   caption: [Type-variable constraint rules],
 )
-
-*Definition ($#box[#raw("has_no_variable")]$):*
-The predicate recursively checks that a BC type is concrete. Unlike the
-lifetime-oriented predicates, it also checks the type annotation stored in
-$bot$:
-$
-&#phasnovar($tau_"lit"$) = #kw("true") \
-&#phasnovar($a$) = #kw("false") \
-&#phasnovar($(#ov($tau_i$))$)
-  = forall i. thin #phasnovar($tau_i$) \
-&#phasnovar($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-  = #phasnovar($tau_p$) and #phasnovar($tau_c$) \
-&#phasnovar($#tshrb($alpha^?$, $tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tresb_old($ell$, $tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tmutl($alpha^?$, $tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tshrl($alpha^?$, $tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tshrresl($alpha$, $tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tbox($tau$)$)
-  = #phasnovar($tau$) \
-&#phasnovar($#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau_i$)$]$)
-  = forall i. thin #phasnovar($tau_i$) \
-&#phasnovar($#tcons($#ov($tau_i$)$)$)
-  = forall i. thin #phasnovar($tau_i$) \
-&#phasnovar($#tbot($tau$)$)
-  = #phasnovar($tau$).
-$

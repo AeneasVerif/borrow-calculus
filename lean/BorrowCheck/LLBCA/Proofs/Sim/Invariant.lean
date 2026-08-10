@@ -14,6 +14,7 @@ import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Compatibility
 import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Proofs.Lifetime
+import BorrowCheck.LLBCA.Proofs.HasNoVariable
 import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.LLBCA

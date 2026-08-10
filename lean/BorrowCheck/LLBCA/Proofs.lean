@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Env
+import BorrowCheck.LLBCA.Proofs.HasNoVariable
 import BorrowCheck.LLBCA.Proofs.Path
 import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.LLBCA.Proofs.Subtyping
