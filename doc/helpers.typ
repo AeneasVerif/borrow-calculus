@@ -561,6 +561,7 @@
 #let jenvwrite(o, path, ty, o2) = $tack.r #o\[#path\] arrow.l #ty = #o2$
 
 #let jsubtype(delta, g, a, b) = $#delta, #g tack.r #a <= #b$
+#let jequiv(delta, g, a, b) = $#delta, #g tack.r #a tequiv #b$
 
 #let jlftmem(a, alpha) = $#a in #alpha$
 

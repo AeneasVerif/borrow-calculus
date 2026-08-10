@@ -3,6 +3,13 @@
 
 Subtyping ($Delta, Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
 
+We define type equivalence as follows:
+$
+  #jequiv($Delta$, $Gamma$, $tau$, $tau'$)
+  ::= #jsubtype($Delta$, $Gamma$, $tau$, $tau'$)
+    and #jsubtype($Delta$, $Gamma$, $tau'$, $tau$).
+$
+
 #warning[Add Subtype-Cons-Adt rule (that includes lifetime constraints).
 The rule should state that:
 
