@@ -6,13 +6,10 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Ξ : TyVarCtx}
-
-structure SharedEndCtx (Γ Δ : LftCtx)
+structure SharedEndCtx (Γ Γ' : LftCtx)
     (Alpha : Finset Lifetime) : Prop where
-  endCtx : BC.EndCtx Γ Δ Alpha
-  endedDead : ∀ α ∈ Alpha, BC.LftDead Δ (some α)
-
+  endCtx : BC.EndCtx Γ Γ' Alpha
+  endedDead : ∀ α ∈ Alpha, BC.LftDead Γ' (some α)
 private theorem SharedEndCtx.ofGroup
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha) :
@@ -24,38 +21,36 @@ private theorem SharedEndCtx.ofGroup
       simp [BC.LftLive, BC.LftCtx.killSet, hα])
 
 private theorem SharedEndCtx.kill
-    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : SharedEndCtx Γ Δ Alpha) (α : Option Lifetime) :
+    {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : SharedEndCtx Γ Γ' Alpha) (α : Option Lifetime) :
     SharedEndCtx (Γ.kill α)
-      (Δ.kill (BC.endLifetime Alpha α)) Alpha where
+      (Γ'.kill (BC.endLifetime Alpha α)) Alpha where
   endCtx := hctx.endCtx.kill α
   endedDead := by
     intro β hβ
     exact (hctx.endedDead β hβ).kill_mono _
-
 private theorem SharedEndCtx.lftLeLeft
-    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : SharedEndCtx Γ Δ Alpha)
+    {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : SharedEndCtx Γ Γ' Alpha)
     {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
-    BC.LftLe Δ (BC.endLifetime Alpha α) β := by
+    BC.LftLe Γ' (BC.endLifetime Alpha α) β := by
   cases β with
   | none => exact hctx.endCtx.lftLe h
   | some β =>
       by_cases hβ : β ∈ Alpha
       · have hmapped := hctx.endCtx.lftLe h
         have hdead :
-            BC.LftDead Δ (BC.endLifetime Alpha α) := by
+            BC.LftDead Γ' (BC.endLifetime Alpha α) := by
           exact BC.LftDead.leDead BC.LftDead.empty (by
             simpa [BC.endLifetime, BC.LftMem, hβ] using hmapped)
         exact BC.LftLe.deadLe hdead
       · simpa [BC.endLifetime, BC.LftMem, hβ] using
           hctx.endCtx.lftLe h
-
 private theorem SharedEndCtx.lftLeRight
-    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : SharedEndCtx Γ Δ Alpha)
+    {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : SharedEndCtx Γ Γ' Alpha)
     {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
-    BC.LftLe Δ α (BC.endLifetime Alpha β) := by
+    BC.LftLe Γ' α (BC.endLifetime Alpha β) := by
   cases α with
   | none => exact BC.LftLe.deadLe BC.LftDead.empty
   | some α =>
@@ -63,7 +58,6 @@ private theorem SharedEndCtx.lftLeRight
       · exact BC.LftLe.deadLe (hctx.endedDead α hα)
       · simpa [BC.endLifetime, BC.LftMem, hα] using
           hctx.endCtx.lftLe h
-
 private theorem List.Forall₂.exists_of_mem_left
     {R : α → β → Prop} {xs : List α} {ys : List β}
     (h : List.Forall₂ R xs ys) {x : α} (hx : x ∈ xs) :
@@ -366,16 +360,16 @@ private theorem Value.EndLifetimes.botSome_inv
 
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
     in the observed BC type. -/
-theorem SharedSubtypeVT.endLifetimesCtx
-    {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : SharedEndCtx Γ Δ Alpha)
+theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
+    {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : SharedEndCtx Γ Γ' Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Ξ Γ v τ)
+    (hty : SharedSubtypeVT Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT Ξ Δ v' τ' := by
+    SharedSubtypeVT Δ Γ' v' τ' := by
   revert v' τ'
-  induction hty generalizing Δ with
+  induction hty generalizing Γ' with
   | lit hv hτ =>
       intro v' τ' hendv hend
       subst hv
@@ -670,15 +664,14 @@ theorem SharedSubtypeVT.endLifetimesCtx
       exact .shrBorrowDeadRight rfl
         (hctx.endCtx.lftDead hdead)
         (hcompat.endLifetimes hendv hend)
-
-theorem SharedSubtypeVT.endLifetimes {Γ : LftCtx}
+theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Ξ Γ v τ)
+    (hty : SharedSubtypeVT Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT Ξ (Γ.killSet Alpha) v' τ' :=
+    SharedSubtypeVT Δ (Γ.killSet Alpha) v' τ' :=
   hty.endLifetimesCtx (SharedEndCtx.ofGroup hgroup) hendv hend
 
 end BorrowCheck.LLBCA

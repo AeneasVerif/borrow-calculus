@@ -2,15 +2,13 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
-theorem reorganization_sim {Γ Γ' : BC.LftCtx}
+theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Ξ Γ [] Ω)
-    (hbc : BC.Reorg Ξ.toBC Γ Ω.toBC Γ' Ω_r') :
+    (hinv : Env.SimInvariant Δ Γ [] Ω)
+    (hbc : BC.Reorg Δ.toBC Γ Ω.toBC Γ' Ω_r') :
     ∃ Ω',
-      Reorg Ξ Γ Ω Γ' Ω' ∧
-      Env.SimInvariant Ξ Γ' [] Ω' ∧
+      Reorg Δ Γ Ω Γ' Ω' ∧
+      Env.SimInvariant Δ Γ' [] Ω' ∧
       Ω'.toBC = Ω_r' :=
   reorganization_steps_sim hinv rfl hbc
 

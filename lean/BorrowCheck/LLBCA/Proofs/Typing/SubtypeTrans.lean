@@ -4,10 +4,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Δ : TyVarCtx}
-
 /-- Generalized transitivity of LLBCα value subtyping. -/
-theorem Subtype.trans {Γ : LftCtx} {Λ Λ' : Finset LoanId}
+theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     {v v' v'' : Value}
     (h₀₁ : Subtype Δ Γ Λ v v')
     (h₁₂ : Subtype Δ Γ Λ' v' v'')

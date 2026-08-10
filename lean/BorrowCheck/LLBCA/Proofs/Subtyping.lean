@@ -7,8 +7,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
 
-variable {Δ : TyVarCtx}
-
 private theorem foldLoanSet_mono {Λ Λ' : Finset LoanId}
     (vs : List Value) (hΛ : Λ ⊆ Λ') :
     vs.foldl (fun loans v => loans ∪ v.loanSet) Λ ⊆
@@ -40,7 +38,7 @@ attribute [aesop safe]
   SharedSubtypeVT.shrLoanDeadRight
   SharedSubtypeVT.mutBorrowDeadRight SharedSubtypeVT.shrBorrowDeadRight
 
-theorem Subtype.narrowLoans
+theorem Subtype.narrowLoans {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
     (hsub : Subtype Δ Γ Λ' v v')
     (hΛ : Λ ⊆ Λ') :
@@ -183,7 +181,7 @@ theorem Subtype.narrowLoans
   case box => intros; trivial
   case bot => intros; trivial
 
-theorem subtypedValSequence.exists_chain
+theorem subtypedValSequence.exists_chain {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v_f : Value}
     {τ_seq : List BC.Value}
     (h : subtypedValSequence Δ Γ Λ v τ_seq v_f) :
@@ -225,7 +223,7 @@ theorem subtypedValSequence.exists_chain
             simpa only [List.getElem_cons_succ] using htos i hi'
 
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
-theorem Subtype.virtualMutLoanDeadLeftRule {Γ : LftCtx}
+theorem Subtype.virtualMutLoanDeadLeftRule {Δ : TyVarCtx} {Γ : LftCtx}
     {Λ : Finset LoanId} {v v' v_inner : Value}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τ_seq : List BC.Value}

@@ -2,8 +2,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem Read.shrLoan_root_or_inner
     {ℓ : LoanId} {α : Option Lifetime} {inner r : Value}
     {Q : BC.PathElems}
@@ -25,16 +23,16 @@ private theorem Read.shrLoan_root_or_inner
       | bot => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
 
-private theorem Value.EndTransform.shrLoan_sharedView
+private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Ξ Γ Λ source target)
+    (h : Value.EndTransform Δ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime) :
-    ∀ {Δ : BC.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Ξ Δ (.shrLoan ℓ α source) τ →
-      SharedSubtypeVT Ξ Δ (.shrLoan ℓ α target) τ := by
-  intro Δ τ hΓΔ hview
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+      BC.Ctx.Le Γ Γ' →
+      SharedSubtypeVT Δ Γ' (.shrLoan ℓ α source) τ →
+      SharedSubtypeVT Δ Γ' (.shrLoan ℓ α target) τ := by
+  intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.shrLoan ℓ α source) σ →
       CompatType (Value.shrLoan ℓ α target) σ := by
@@ -45,33 +43,33 @@ private theorem Value.EndTransform.shrLoan_sharedView
       rw [hto.toBC_eq]
       exact hc
     have hsub :
-        BC.Subtype Ξ.toBC Δ
+        BC.Subtype Δ.toBC Γ'
           (Value.shrLoan ℓ α target).toBC
           (Value.shrLoan ℓ α source).toBC :=
       by
         simpa only [Value.toBC] using
           BC.Subtype.shrLoan rfl rfl (.refl rfl)
-            (h.subtypeBack.mono hΓΔ)
+            (h.subtypeBack.mono hΓΓ')
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hle hinner =>
       injection hv
       subst_vars
-      exact .shrLoan rfl rfl hle (h.sharedView hΓΔ hinner)
+      exact .shrLoan rfl rfl hle (h.sharedView hΓΓ' hinner)
   | shrLoanLeft hv hinner =>
       injection hv
       subst_vars
-      exact .shrLoanLeft rfl (h.sharedView hΓΔ hinner)
+      exact .shrLoanLeft rfl (h.sharedView hΓΓ' hinner)
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView ℓ α
-          (hΓΔ.trans (BC.Ctx.Le.kill_self Δ _)) hinner)
+          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanDeadRight hτ hdead hinner =>
       exact .shrLoanDeadRight hτ hdead
-        (h.shrLoan_sharedView ℓ α hΓΔ hinner)
+        (h.shrLoan_sharedView ℓ α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | shrBorrowDeadRight hτ hdead hcompat =>
@@ -92,17 +90,16 @@ private theorem Value.EndTransform.shrLoan_sharedView
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
-termination_by Δ τ _ _ => sizeOf τ
-
-theorem Value.EndTransform.shrLoan
+termination_by Γ' τ _ _ => sizeOf τ
+theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Ξ Γ Λ source target)
+    (h : Value.EndTransform Δ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime)
     (hℓ : ℓ ∈ Λ)
-    (hsourceWf : (Value.shrLoan ℓ α source).WellFormed Ξ Γ)
-    (htargetWf : (Value.shrLoan ℓ α target).WellFormed Ξ Γ) :
-    Value.EndTransform Ξ Γ Λ
+    (hsourceWf : (Value.shrLoan ℓ α source).WellFormed Δ Γ)
+    (htargetWf : (Value.shrLoan ℓ α target).WellFormed Δ Γ) :
+    Value.EndTransform Δ Γ Λ
       (.shrLoan ℓ α source) (.shrLoan ℓ α target) := by
   refine {
     sourceWf := hsourceWf

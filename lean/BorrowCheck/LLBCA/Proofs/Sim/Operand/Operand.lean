@@ -10,8 +10,6 @@ import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx)
 
 theorem List.mem_of_mem_set_named
@@ -46,12 +44,12 @@ theorem List.mem_of_mem_set_named
           · exact Or.inl heq
           · exact Or.inr (ih hget hmem)
 
-theorem Env.AnonDroppable.write_place {Γ : LftCtx} {Ω Ω' : Env}
+theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v nv : Value} {π : BC.Path}
-    (hdrop : Env.AnonDroppable Ξ Γ Ω)
+    (hdrop : Env.AnonDroppable Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v π)
     (hwr : EnvWrite Ω π nv Ω') :
-    Env.AnonDroppable Ξ Γ Ω' := by
+    Env.AnonDroppable Δ Γ Ω' := by
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread⟩ :=
@@ -80,10 +78,10 @@ theorem Env.AnonDroppable.write_place {Γ : LftCtx} {Ω Ω' : Env}
               hget hb hmem hanon
           · exact hanon
 
-theorem opLit_sim_held {Γ : LftCtx} {held : List Value}
+theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
-    (hinv : Env.CoreSimInvariant Ξ Γ held Ω) :
-    CoreOpSimHeld Ξ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
+    (hinv : Env.CoreSimInvariant Δ Γ held Ω) :
+    CoreOpSimHeld Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨hwf, hanon⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl,
     ToBC.lit rfl rfl⟩
@@ -91,21 +89,21 @@ theorem opLit_sim_held {Γ : LftCtx} {held : List Value}
   simpa [Env.consAnonList] using
     wf_consAnon_loanFree hwf rfl (by trivial) (by trivial)
 
-theorem opMove_sim_held {Γ : LftCtx} {held : List Value}
+theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.CoreSimInvariant Ξ Γ held Ω)
+    (hinv : Env.CoreSimInvariant Δ Γ held Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
-    (hmv : τ.isMoveable Ξ.toBC)
+    (hmv : τ.isMoveable Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
-    CoreOpSimHeld Ξ Γ held Ω (.move p) τ Ω_r' := by
+    CoreOpSimHeld Δ Γ held Ω (.move p) τ Ω_r' := by
   obtain ⟨hwf, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal⟩ :=
     access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
-  have hmv_v : v.isMoveable Ξ := by
-    rw [toBC_isMoveable Ξ hto]
+  have hmv_v : v.isMoveable Δ := by
+    rw [toBC_isMoveable Δ hto]
     exact hmv
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
@@ -142,12 +140,12 @@ private theorem consAnon_shrBorrow_read
       rw [consAnon_envRead_succ] at hread
       exact Or.inr ⟨⟨i, Q⟩, rfl, hread⟩
 
-theorem wf_consAnon_shrBorrow_existing
+theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
-    (hwt : Value.WellFormed Ξ Γ
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwt : Value.WellFormed Δ Γ
       (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hal : Value.AllValidLifetimes Γ
       (.shrBorrow ℓ P α₀ τ₀ α τ))
@@ -157,8 +155,8 @@ theorem wf_consAnon_shrBorrow_existing
       BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
-      SharedSubtypeVT Ξ Γ v' τ₀) :
-    Env.WellFormedAndLive Ξ Γ
+      SharedSubtypeVT Δ Γ v' τ₀) :
+    Env.WellFormedAndLive Δ Γ
       (Env.consAnon (.shrBorrow ℓ P α₀ τ₀ α τ) Ω) := by
   let head := Value.shrBorrow ℓ P α₀ τ₀ α τ
   refine {
@@ -301,21 +299,21 @@ theorem wf_consAnon_shrBorrow_existing
     · exact hwf.allLive binding hmem
 
 def Value.ExactCopyResult
-    (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
+    (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
     (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Copy Ξ Γ source target ∧
+    Copy Δ Γ source target ∧
     ToBC target targetTy ∧
-    Env.WellFormedAndLive Ξ Γ (Env.consAnon target Ω)
+    Env.WellFormedAndLive Δ Γ (Env.consAnon target Ω)
 
 def Value.ExactCopyFrozenResult
-    (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
+    (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
     (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Copy Ξ Γ source target ∧
+    Copy Δ Γ source target ∧
     ToBC target targetTy ∧
     (source.Frozen Γ → target.Frozen Γ) ∧
-    Env.WellFormedAndLive Ξ Γ (Env.consAnon target Ω)
+    Env.WellFormedAndLive Δ Γ (Env.consAnon target Ω)
 
 private theorem Values.Frozen.get
     {Γ : LftCtx} {vs : List Value}
@@ -351,11 +349,11 @@ private theorem latestFuture_allFrozenDeep
       exact ih (hrest τ (by simp))
         (fun τ' hmem => hrest τ' (by simp [hmem]))
 
-private theorem BC.Copyable.copyResult
+private theorem BC.Copyable.copyResult {Δ : TyVarCtx}
     {Γ : LftCtx} {τ : BC.Value}
     (hcopy : BC.Copyable BC.TyVarCtx.empty τ) :
-    ∃ τ', BC.Copy Ξ.toBC τ τ' ∧
-      BC.Subtype Ξ.toBC Γ τ' τ := by
+    ∃ τ', BC.Copy Δ.toBC τ τ' ∧
+      BC.Subtype Δ.toBC Γ τ' τ := by
   induction hcopy with
   | lit hτ =>
       subst_vars
@@ -387,12 +385,12 @@ private theorem BC.Copyable.copyResult
       exact ⟨τ', .shrLoan rfl hcopy,
         .shrLoanRight rfl rfl hsub⟩
 
-private theorem BC.Copyable.of_subtype
+private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
     {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
     {source target : BC.Value}
     (hsourceFrozen : BCValueAllFrozenDeep Γ source)
     (htargetFrozen : target.AllFrozen Γ)
-    (hsub : BC.Subtype Ξ.toBC Γ source target)
+    (hsub : BC.Subtype Δ.toBC Γ source target)
     (hcopy : BC.Copyable BC.TyVarCtx.empty target) :
     BC.Copyable BC.TyVarCtx.empty source := by
   revert hsourceFrozen htargetFrozen hcopy
@@ -646,15 +644,15 @@ private theorem ToBC.frozenDeep
       | none => exact hfrozen
       | some inner => exact hfrozen.2
 
-theorem Value.exactCopy
+theorem Value.exactCopy {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {v : Value} {τ τ' : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ)
-    (hcp : BC.Copy Ξ.toBC τ τ')
+    (hcp : BC.Copy Δ.toBC τ τ')
     (rank : Nat) (hrank : sizeOf v < rank) :
-    Value.ExactCopyFrozenResult Ξ Γ Ω v τ' := by
+    Value.ExactCopyFrozenResult Δ Γ Ω v τ' := by
   induction hcp generalizing Ω ρ v with
   | lit hτ hτ' =>
       subst hτ
@@ -732,10 +730,10 @@ theorem Value.exactCopy
               (EnvRead.base (π := ⟨0, []⟩)
                 (consAnon_lookup_zero _ _)
                 (Read.base rfl rfl))
-          have htargetType : HasType Ξ Γ targetInner τ_c :=
+          have htargetType : HasType Δ Γ targetInner τ_c :=
             ⟨τ_v', htoTarget, BC.Subtype.trans hback hsub⟩
           have htargetWf :
-              (Value.var name targetInner).WellFormed Ξ Γ :=
+              (Value.var name targetInner).WellFormed Δ Γ :=
             ⟨τ_c, hlookup, htargetInnerWf,
               htargetType, htargetFrozen hfrozen⟩
           exact ⟨.var name targetInner,
@@ -772,10 +770,10 @@ theorem Value.exactCopy
           hwf.sbToSl hread
         let copied :=
           Value.shrBorrow ℓ P α τ (some α) τ
-        have hcopy : Copy Ξ Γ
+        have hcopy : Copy Δ Γ
             v copied :=
           .shrBorrow hvalue rfl hwt.2 hwt.1
-        have hwtCopied : copied.WellFormed Ξ Γ :=
+        have hwtCopied : copied.WellFormed Δ Γ :=
           ⟨.refl rfl, .refl rfl⟩
         have halCopied : copied.AllValidLifetimes Γ :=
           ⟨hal.2.2.1, hal.2.2.2,
@@ -786,7 +784,7 @@ theorem Value.exactCopy
           hpe.outputEnvRead hrootLoan
         have hwfOut :=
           hwf.wellFormed_of_envRead hreadOut
-        have hsharedCopied : SharedSubtypeVT Ξ Γ v' τ :=
+        have hsharedCopied : SharedSubtypeVT Δ Γ v' τ :=
           SharedSubtypeVT.trans hwfOut hshared hwt.2
         exact ⟨copied, hcopy, .shrBorrow rfl rfl,
             fun hfrozen => by
@@ -819,7 +817,7 @@ theorem Value.exactCopy
           ∃ outs : List Value,
             outs.length = i ∧
             (∀ j (hj : j < i) (hjOut : j < outs.length),
-              Copy Ξ Γ (vs.get ⟨j, by omega⟩)
+              Copy Δ Γ (vs.get ⟨j, by omega⟩)
                 (outs.get ⟨j, hjOut⟩)) ∧
             (∀ j (hj : j < i) (hjOut : j < outs.length),
               ToBC (outs.get ⟨j, hjOut⟩)
@@ -827,7 +825,7 @@ theorem Value.exactCopy
             (∀ j (hj : j < i) (hjOut : j < outs.length),
               vs[j].Frozen Γ →
                 (outs.get ⟨j, hjOut⟩).Frozen Γ) ∧
-            Env.WellFormedAndLive Ξ Γ
+            Env.WellFormedAndLive Δ Γ
               (Env.consAnonList outs.reverse Ω) := by
         intro i hi
         induction i with
@@ -935,13 +933,13 @@ termination_by rank
 decreasing_by
   exact hrankDecrease
 
-private theorem BC.SharedSubtype.usableMutLoan_not_copy
+private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
-    (hsub : BC.SharedSubtype Ξ.toBC Γ (.mutLoan α τ) σ)
+    (hsub : BC.SharedSubtype Δ.toBC Γ (.mutLoan α τ) σ)
     (hal : BC.Value.AllLive Γ σ)
-    (hcp : BC.Copy Ξ.toBC σ σ') :
+    (hcp : BC.Copy Δ.toBC σ σ') :
     False := by
   cases hsub with
   | mutLoanDeadLeft hsource htarget hdead hinner =>
@@ -996,16 +994,16 @@ private theorem BC.Values.AllLive.get {Γ : LftCtx}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Value.sharedCopy
+theorem Value.sharedCopy {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {v : Value} {τ τ' : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hread : EnvRead Ω ρ v)
     (hal : Value.AllLive Γ v)
-    (hrel : SharedSubtypeVT Ξ Γ v τ)
+    (hrel : SharedSubtypeVT Δ Γ v τ)
     (halτ : BC.Value.AllLive Γ τ)
-    (hcp : BC.Copy Ξ.toBC τ τ') :
-    Value.ExactCopyResult Ξ Γ Ω v τ' := by
+    (hcp : BC.Copy Δ.toBC τ τ') :
+    Value.ExactCopyResult Δ Γ Ω v τ' := by
   induction hrel generalizing Ω ρ τ' with
   | @lit _ _ _ lv hv hτ =>
       subst hv
@@ -1056,12 +1054,12 @@ theorem Value.sharedCopy
               ∃ outs : List Value,
                 outs.length = i ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
-                  Copy Ξ Γ' (vs.get ⟨j, by omega⟩)
+                  Copy Δ Γ' (vs.get ⟨j, by omega⟩)
                     (outs.get ⟨j, hjOut⟩)) ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
                   ToBC (outs.get ⟨j, hjOut⟩)
                     (τs'.get ⟨j, by omega⟩)) ∧
-                Env.WellFormedAndLive Ξ Γ'
+                Env.WellFormedAndLive Δ Γ'
                   (Env.consAnonList outs.reverse Ω) := by
             intro i hi
             induction i with
@@ -1134,10 +1132,10 @@ theorem Value.sharedCopy
           subst_vars
           let copied :=
             Value.shrBorrow ℓ P δ τ (some δ) τ
-          have hcopy : Copy Ξ Γ'
+          have hcopy : Copy Δ Γ'
               (.shrBorrow ℓ P α₀ τ₀ α τ_b) copied :=
             .shrBorrow rfl rfl hshared hge
-          have hwtCopied : copied.WellFormed Ξ Γ' :=
+          have hwtCopied : copied.WellFormed Δ Γ' :=
             ⟨.refl rfl, .refl rfl⟩
           have halCopied : copied.AllValidLifetimes Γ' :=
             ⟨by
@@ -1157,7 +1155,7 @@ theorem Value.sharedCopy
             (Read.shrLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨ρ_out, hreadOut⟩ :=
             hpe.outputEnvRead hrootLoan
-          have hrel' : SharedSubtypeVT Ξ Γ' v' τ :=
+          have hrel' : SharedSubtypeVT Δ Γ' v' τ :=
             SharedSubtypeVT.trans
               (hwf.wellFormed_of_envRead hreadOut)
               hrel₀ hshared
@@ -1322,13 +1320,13 @@ theorem Value.sharedCopy
       | tuple _ _ _ _ => simp_all
       | shrLoan _ _ => simp_all
 
-theorem opCopy_sim_held {Γ : LftCtx} {held : List Value}
+theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
-    (hinv : Env.CoreSimInvariant Ξ Γ held Ω)
+    (hinv : Env.CoreSimInvariant Δ Γ held Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
-    (hcp : BC.Copy Ξ.toBC τ τ') :
-    CoreOpSimHeld Ξ Γ held Ω (.copy p) τ' Ω.toBC := by
+    (hcp : BC.Copy Δ.toBC τ τ') :
+    CoreOpSimHeld Δ Γ held Ω (.copy p) τ' Ω.toBC := by
   obtain ⟨hwf, hanon⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
@@ -1347,12 +1345,12 @@ theorem opCopy_sim_held {Γ : LftCtx} {held : List Value}
   exact ⟨by
     simpa [Env.consAnonList] using hwfTarget, hanon⟩
 
-theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
+theorem operand_core_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
-    (hbc : BC.EvalOp Ξ.toBC Γ Ω_r op τ Ω_r') :
+    (hbc : BC.EvalOp Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
-      Env.CoreSimInvariant Ξ Γ held Ω → Ω.toBC = Ω_r →
-      CoreOpSimHeld Ξ Γ held Ω op τ Ω_r' := by
+      Env.CoreSimInvariant Δ Γ held Ω → Ω.toBC = Ω_r →
+      CoreOpSimHeld Δ Γ held Ω op τ Ω_r' := by
   induction hbc with
   | move hop hacc hmv hwr =>
       intro held Ω hinv hΩ
@@ -1383,11 +1381,11 @@ theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
             envs[0] = Env.consAnonList held Ω ∧
             envs[i] = Env.consAnonList held cur ∧
             (∀ j (hj : j < i),
-              EvalOp Ξ Γ
+              EvalOp Δ Γ
                 (Env.consAnonList (vals.take j).reverse envs[j])
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
-            Env.CoreSimInvariant Ξ Γ (vals.reverse ++ held) cur ∧
+            Env.CoreSimInvariant Δ Γ (vals.reverse ++ held) cur ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), ToBC vals[j] τs[j]) := by
         intro i hi
@@ -1519,7 +1517,7 @@ theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
       obtain ⟨hwfStack, hanon⟩ := hinvFinal
-      have hwfPrefix : Env.WellFormedAndLive Ξ Γ
+      have hwfPrefix : Env.WellFormedAndLive Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
         simpa only [consAnonList_append] using hwfStack
@@ -1535,36 +1533,36 @@ theorem operand_core_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
 
-theorem operand_core_sim {Γ : LftCtx} {Ω : Env}
+theorem operand_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
-    (hbc : BC.EvalOp Ξ.toBC Γ Ω.toBC op τ Ω_r')
-    (hinv : Env.CoreSimInvariant Ξ Γ [] Ω) :
-    CoreOpSim Ξ Γ Ω op τ Ω_r' := by
+    (hbc : BC.EvalOp Δ.toBC Γ Ω.toBC op τ Ω_r')
+    (hinv : Env.CoreSimInvariant Δ Γ [] Ω) :
+    CoreOpSim Δ Γ Ω op τ Ω_r' := by
   simpa [CoreOpSimHeld, CoreOpSim, Env.consAnonList] using
     (operand_core_sim_held hbc hinv rfl)
 
-theorem opLit_sim {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (hinv : Env.CoreSimInvariant Ξ Γ [] Ω) :
-    CoreOpSim Ξ Γ Ω (.lit lv) lv.toType Ω.toBC := by
+theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : Literal}
+    (hinv : Env.CoreSimInvariant Δ Γ [] Ω) :
+    CoreOpSim Δ Γ Ω (.lit lv) lv.toType Ω.toBC := by
   simpa [CoreOpSimHeld, CoreOpSim, Env.consAnonList] using
     (opLit_sim_held (held := []) hinv)
 
-theorem opMove_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem opMove_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.CoreSimInvariant Ξ Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
-    (hmv : τ.isMoveable Ξ.toBC)
+    (hmv : τ.isMoveable Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
-    CoreOpSim Ξ Γ Ω (.move p) τ Ω_r' := by
+    CoreOpSim Δ Γ Ω (.move p) τ Ω_r' := by
   simpa [CoreOpSimHeld, CoreOpSim, Env.consAnonList] using
     (opMove_sim_held (held := []) hinv hacc hmv hwr)
 
-theorem opCopy_sim {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem opCopy_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
-    (hinv : Env.CoreSimInvariant Ξ Γ [] Ω)
+    (hinv : Env.CoreSimInvariant Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
-    (hcp : BC.Copy Ξ.toBC τ τ') :
-    CoreOpSim Ξ Γ Ω (.copy p) τ' Ω.toBC := by
+    (hcp : BC.Copy Δ.toBC τ τ') :
+    CoreOpSim Δ Γ Ω (.copy p) τ' Ω.toBC := by
   simpa [CoreOpSimHeld, CoreOpSim, Env.consAnonList] using
     (opCopy_sim_held (held := []) hinv hacc hcp)
 

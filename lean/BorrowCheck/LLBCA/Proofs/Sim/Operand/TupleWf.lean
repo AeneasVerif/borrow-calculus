@@ -4,8 +4,6 @@ import BorrowCheck.LLBCA.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 def TupleStackCorr (n : Nat) (σt σs : Path) : Prop :=
@@ -255,10 +253,10 @@ private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
   | cons v held ih =>
       simp [Env.consAnonList, Env.consAnon, ih]
 
-private theorem Values.WellFormed.of_get {Γ : LftCtx}
+private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Ξ Γ) :
-    Values.WellFormed Ξ Γ vs := by
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Δ Γ) :
+    Values.WellFormed Δ Γ vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -285,11 +283,11 @@ private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-theorem wf_tuple_of_stack {Γ : LftCtx} {vs : List Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ
+theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
-    Env.WellFormedAndLive Ξ Γ (Env.consAnon (.tuple vs) Ω) := by
-  have hwt : Values.WellFormed Ξ Γ vs :=
+    Env.WellFormedAndLive Δ Γ (Env.consAnon (.tuple vs) Ω) := by
+  have hwt : Values.WellFormed Δ Γ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])

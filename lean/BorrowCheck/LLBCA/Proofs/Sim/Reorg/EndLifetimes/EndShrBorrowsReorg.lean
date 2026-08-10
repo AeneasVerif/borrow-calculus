@@ -2,8 +2,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem Values.endHardShrBorrows_eq_map
     (Alpha : Finset Lifetime) (vs : List Value) :
     Values.endHardShrBorrows Alpha vs =
@@ -28,18 +26,18 @@ def ShrEnvEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectShrEnvEnd Γ Alpha) Ω Ω'
 
-theorem DirectShrEnvEnd.toDirect
+theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Alpha Ω Ω') :
-    DirectReorgEnd Ξ Γ Alpha Ω Ω' := by
+    DirectReorgEnd Δ Γ Alpha Ω Ω' := by
   cases h with
   | kill hread hdead hwrite =>
       exact .shrBorrowKill hread hdead hwrite
 
-theorem ShrEnvEnd.toReorgEnd
+theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Alpha Ω Ω') :
-    ReorgEnd Ξ Γ Alpha Ω Ω' := by
+    ReorgEnd Δ Γ Alpha Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>
@@ -525,11 +523,11 @@ private theorem Env.endHardShrBorrows_shr
         simpa [Env.consBinding, Env.endHardShrBorrows, tailEnv]
           using hbatch
 
-theorem Env.endHardShrBorrows_reorg
+theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))
     (Ω : Env) :
-    ReorgEnd Ξ Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
+    ReorgEnd Δ Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
   (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
 
 end BorrowCheck.LLBCA

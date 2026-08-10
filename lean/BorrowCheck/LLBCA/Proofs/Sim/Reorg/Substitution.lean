@@ -8,8 +8,6 @@ import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem latestFuture_substLifetimes
     (σ : Lifetime → Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture (τ_f.substLifetimes σ)
@@ -367,11 +365,11 @@ theorem BC.Compat.substLifetimes
       simp only [BC.Value.substLifetimes]
       exact .bot rfl ih
 
-theorem BC.SharedSubtype.substLifetimes
+theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {τ τ' : BC.Value}
-    (h : BC.SharedSubtype Ξ.toBC Γ τ τ') :
-    BC.SharedSubtype Ξ.toBC (BC.LftCtx.substLifetimes σ Γ)
+    (h : BC.SharedSubtype Δ.toBC Γ τ τ') :
+    BC.SharedSubtype Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
       (τ.substLifetimes σ) (τ'.substLifetimes σ) := by
   induction h with
   | refl heq =>
@@ -448,19 +446,19 @@ theorem BC.SharedSubtype.substLifetimes
       exact .shrLoanDeadRight rfl rfl
         (BC.LftDead.substLifetimes σ hinjective hdead) ih
 
-private theorem BC.substLifetimesBoth
+private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ) :
     ∀ n,
     (∀ {Γ : BC.LftCtx} {τ τ' : BC.Value},
-      BC.Subtype Ξ.toBC Γ τ τ' →
+      BC.Subtype Δ.toBC Γ τ τ' →
       2 * (sizeOf τ + sizeOf τ') + 1 < n →
-      BC.Subtype Ξ.toBC (BC.LftCtx.substLifetimes σ Γ)
+      BC.Subtype Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         (τ.substLifetimes σ) (τ'.substLifetimes σ)) ∧
     (∀ {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
       {τ : BC.Value},
-      BC.Forgettable Ξ.toBC Γ α inside τ →
+      BC.Forgettable Δ.toBC Γ α inside τ →
       2 * sizeOf τ < n →
-      BC.Forgettable Ξ.toBC (BC.LftCtx.substLifetimes σ Γ)
+      BC.Forgettable Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         (α.map σ) inside (τ.substLifetimes σ)) := by
   intro n
   induction n with
@@ -645,28 +643,28 @@ private theorem BC.substLifetimesBoth
             simp only [BC.Value.substLifetimes]
             exact .bot rfl
 
-theorem BC.Subtype.substLifetimes
+theorem BC.Subtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
-    {Γ : BC.LftCtx} {τ τ' : BC.Value} (h : BC.Subtype Ξ.toBC Γ τ τ') :
-    BC.Subtype Ξ.toBC (BC.LftCtx.substLifetimes σ Γ)
+    {Γ : BC.LftCtx} {τ τ' : BC.Value} (h : BC.Subtype Δ.toBC Γ τ τ') :
+    BC.Subtype Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
       (τ.substLifetimes σ) (τ'.substLifetimes σ) :=
   (BC.substLifetimesBoth σ hinjective
     (2 * (sizeOf τ + sizeOf τ') + 2)).1 h (by omega)
 
-theorem BC.Forgettable.substLifetimes
+theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
-    {τ : BC.Value} (h : BC.Forgettable Ξ.toBC Γ α inside τ) :
-    BC.Forgettable Ξ.toBC (BC.LftCtx.substLifetimes σ Γ)
+    {τ : BC.Value} (h : BC.Forgettable Δ.toBC Γ α inside τ) :
+    BC.Forgettable Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
       (α.map σ) inside (τ.substLifetimes σ) :=
   (BC.substLifetimesBoth σ hinjective
     (2 * sizeOf τ + 1)).2 h (by omega)
 
-theorem subtypeSequence.substLifetimes
+theorem subtypeSequence.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
-    (h : subtypeSequence Ξ Γ τ_f τs) :
-    subtypeSequence Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : subtypeSequence Δ Γ τ_f τs) :
+    subtypeSequence Δ (BC.LftCtx.substLifetimes σ Γ)
       (τ_f.substLifetimes σ)
       (τs.map (BC.Value.substLifetimes σ)) := by
   induction τs generalizing τ_f with
@@ -683,26 +681,26 @@ theorem CompatType.substLifetimes
   exact ⟨τ_v.substLifetimes σ, hto.substLifetimes σ,
     BC.Compat.substLifetimes σ hc⟩
 
-theorem HasType.substLifetimes
+theorem HasType.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
-    (h : HasType Ξ Γ v τ) :
-    HasType Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : HasType Δ Γ v τ) :
+    HasType Δ (BC.LftCtx.substLifetimes σ Γ)
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
   obtain ⟨τ_v, hto, hsub⟩ := h
   exact ⟨τ_v.substLifetimes σ, hto.substLifetimes σ,
     BC.Subtype.substLifetimes σ hinjective hsub⟩
 
-theorem Forgettable.substLifetimes
+theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
-    {v : Value} (h : Forgettable Ξ Γ α inside v) :
-    Forgettable Ξ (BC.LftCtx.substLifetimes σ Γ)
+    {v : Value} (h : Forgettable Δ Γ α inside v) :
+    Forgettable Δ (BC.LftCtx.substLifetimes σ Γ)
       (α.map σ) inside (v.substLifetimes σ) := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun α inside v _ =>
-      Forgettable Ξ (BC.LftCtx.substLifetimes σ Γ)
+      Forgettable Δ (BC.LftCtx.substLifetimes σ Γ)
         (α.map σ) inside (v.substLifetimes σ))
   case refl => intros; trivial
   case transRule => intros; trivial
@@ -1084,15 +1082,15 @@ private theorem BC.Value.shape_substLifetimes
       simp only [BC.Value.substLifetimes, BC.Value.shape]
       exact ih
 
-private theorem BC.Value.AllFrozen.substEquiv
+private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {τ : BC.Value}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozen : τ.AllFrozen Γ) :
     let Γ' := BC.LftCtx.substLifetimes σ Γ
-    BC.Subtype Ξ.toBC Γ' (τ.substLifetimes σ) τ ∧
-    BC.Subtype Ξ.toBC Γ' τ (τ.substLifetimes σ) ∧
-    BC.SharedSubtype Ξ.toBC Γ' (τ.substLifetimes σ) τ ∧
-    BC.SharedSubtype Ξ.toBC Γ' τ (τ.substLifetimes σ) := by
+    BC.Subtype Δ.toBC Γ' (τ.substLifetimes σ) τ ∧
+    BC.Subtype Δ.toBC Γ' τ (τ.substLifetimes σ) ∧
+    BC.SharedSubtype Δ.toBC Γ' (τ.substLifetimes σ) τ ∧
+    BC.SharedSubtype Δ.toBC Γ' τ (τ.substLifetimes σ) := by
   have hopt : ∀ {α : Option Lifetime},
       BC.LftFrozenOpt Γ α → α.map σ = α := by
     intro α hfrozen
@@ -1214,17 +1212,17 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
         exact hβ
       exact hnot hα)
 
-theorem Value.WellFormed.substLifetimes
+theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (htyFrozen : ∀ {name : String} {τ : BC.Value},
-      Ξ.types name = some τ → τ.AllFrozen Γ)
-    {v : Value} (h : v.WellFormed Ξ Γ) :
-    (v.substLifetimes σ).WellFormed Ξ
+      Δ.types name = some τ → τ.AllFrozen Γ)
+    {v : Value} (h : v.WellFormed Δ Γ) :
+    (v.substLifetimes σ).WellFormed Δ
       (BC.LftCtx.substLifetimes σ Γ) := by
-  have key : ∀ n (v : Value), sizeOf v < n → Value.WellFormed Ξ Γ v →
-      Value.WellFormed Ξ (BC.LftCtx.substLifetimes σ Γ)
+  have key : ∀ n (v : Value), sizeOf v < n → Value.WellFormed Δ Γ v →
+      Value.WellFormed Δ (BC.LftCtx.substLifetimes σ Γ)
         (v.substLifetimes σ)
         := by
     intro n
@@ -1257,7 +1255,7 @@ theorem Value.WellFormed.substLifetimes
             rw [hinnerEq] at htypeSub
             obtain ⟨τ_v, hto_v, hsub_v⟩ := htypeSub
             have htype' :
-                HasType Ξ (BC.LftCtx.substLifetimes σ Γ)
+                HasType Δ (BC.LftCtx.substLifetimes σ Γ)
                   inner τ :=
               ⟨τ_v, hto_v, BC.Subtype.trans hsub_v
                 (BC.Value.AllFrozen.substEquiv hfixes
@@ -1271,9 +1269,9 @@ theorem Value.WellFormed.substLifetimes
         | tuple vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             have listKey : ∀ vs : List Value,
-                Values.WellFormed Ξ Γ vs →
+                Values.WellFormed Δ Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
-                Values.WellFormed Ξ (BC.LftCtx.substLifetimes σ Γ)
+                Values.WellFormed Δ (BC.LftCtx.substLifetimes σ Γ)
                   (vs.map (Value.substLifetimes σ)) := by
               intro vs
               induction vs with
@@ -1359,11 +1357,11 @@ theorem Value.WellFormed.substLifetimes
                   ih v (by simp_all; omega) h.2.2⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
-theorem SharedSubtypeVT.substLifetimes
+theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
-    (h : SharedSubtypeVT Ξ Γ v τ) :
-    SharedSubtypeVT Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : SharedSubtypeVT Δ Γ v τ) :
+    SharedSubtypeVT Δ (BC.LftCtx.substLifetimes σ Γ)
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
   induction h with
   | lit hv hτ =>
@@ -2162,12 +2160,12 @@ theorem Env.loanSet_substLifetimes
           obtain ⟨b, v⟩ := p
           simp [Value.loans_substLifetimes, ih]
 
-theorem relatedMutb.substLifetimes
+theorem relatedMutb.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {α_l₀ α_b₀ : Lifetime}
     {τ_f τ_p : BC.Value}
-    (h : relatedMutb Ξ Γ α_l₀ α_b₀ τ_f τ_p) :
-    relatedMutb Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p) :
+    relatedMutb Δ (BC.LftCtx.substLifetimes σ Γ)
       (σ α_l₀) (σ α_b₀)
       (τ_f.substLifetimes σ) (τ_p.substLifetimes σ) :=
   ⟨congrArg σ h.1,
@@ -2318,12 +2316,12 @@ theorem PlaceEval.substLifetimes
       exact .fieldTuple rfl (by
         simp [List.getElem?_map, hlookup]) rfl ih
 
-theorem Env.WellFormedAndLive.substLifetimes
+theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hinjective : Function.Injective σ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (h : Env.WellFormedAndLive Ξ Γ Ω) :
-    Env.WellFormedAndLive Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : Env.WellFormedAndLive Δ Γ Ω) :
+    Env.WellFormedAndLive Δ (BC.LftCtx.substLifetimes σ Γ)
       (Ω.substLifetimes σ) := by
   let ρ := Function.invFun σ
   have hleft : Function.LeftInverse ρ σ :=
@@ -2432,11 +2430,11 @@ theorem Env.WellFormedAndLive.substLifetimes
     exact Value.AllValidLifetimes.substLifetimes σ
       (h.allLive (b, v) hq)
 
-theorem Env.AnonDroppable.substLifetimes
+theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hinjective : Function.Injective σ)
-    (h : Env.AnonDroppable Ξ Γ Ω) :
-    Env.AnonDroppable Ξ (BC.LftCtx.substLifetimes σ Γ)
+    (h : Env.AnonDroppable Δ Γ Ω) :
+    Env.AnonDroppable Δ (BC.LftCtx.substLifetimes σ Γ)
       (Ω.substLifetimes σ) := by
   intro b v hmem hb
   obtain ⟨q, hq, heq⟩ := List.mem_map.mp hmem
@@ -2449,13 +2447,13 @@ theorem Env.AnonDroppable.substLifetimes
     (α := none) (inside := false) (h hq (by
       simpa [substTypedBinderLifetimes] using hb)))
 
-theorem BC.Value.AllLive.monoLive {Γ Δ : BC.LftCtx}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Δ α) :
+theorem BC.Value.AllLive.monoLive {Γ Γ' : BC.LftCtx}
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) :
     ∀ {τ : BC.Value}, BC.Value.AllLive Γ τ →
-      BC.Value.AllLive Δ τ := by
+      BC.Value.AllLive Γ' τ := by
   intro τ h
   have key : ∀ n (τ : BC.Value), sizeOf τ < n →
-      BC.Value.AllLive Γ τ → BC.Value.AllLive Δ τ := by
+      BC.Value.AllLive Γ τ → BC.Value.AllLive Γ' τ := by
     intro n
     induction n with
     | zero =>
@@ -2470,7 +2468,7 @@ theorem BC.Value.AllLive.monoLive {Γ Δ : BC.LftCtx}
             have listKey : ∀ τs : List BC.Value,
                 BC.Values.AllLive Γ τs →
                 sizeOf (BC.Value.tuple τs) < n + 1 →
-                BC.Values.AllLive Δ τs := by
+                BC.Values.AllLive Γ' τs := by
               intro τs
               induction τs with
               | nil =>
@@ -2516,14 +2514,13 @@ theorem BC.Value.AllLive.monoLive {Γ Δ : BC.LftCtx}
             exact ih τ (by simp_all; omega) h
         | bot => trivial
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
-
-theorem Value.AllValidLifetimes.monoLive {Γ Δ : BC.LftCtx}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Δ α)
+theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     {v : Value} (h : Value.AllValidLifetimes Γ v) :
-    Value.AllValidLifetimes Δ v := by
+    Value.AllValidLifetimes Γ' v := by
   have key : ∀ n v, sizeOf v < n →
       Value.AllValidLifetimes Γ v →
-      Value.AllValidLifetimes Δ v := by
+      Value.AllValidLifetimes Γ' v := by
     intro n
     induction n with
     | zero =>
@@ -2541,7 +2538,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Δ : BC.LftCtx}
             have listKey : ∀ vs : List Value,
                 Values.AllValidLifetimes Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
-                Values.AllValidLifetimes Δ vs := by
+                Values.AllValidLifetimes Γ' vs := by
               intro vs
               induction vs with
               | nil =>
@@ -2641,20 +2638,19 @@ theorem Value.AllValidLifetimes.monoLive {Γ Δ : BC.LftCtx}
                   simp [Value.bot.sizeOf_spec] at hsize ⊢
                   omega) h
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
-
-theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hfrozen : Γ.frozen ⊆ Δ.frozen)
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Δ α)
-    (hlftWf : LftCtxWellFormed Δ)
+theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hlftWf : LftCtxWellFormed Γ')
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
-      Ξ.types name = some τ → τ.AllFrozen Δ)
+      Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
-      TyVarForget Ξ name →
-      ∃ τ, Ξ.types name = some τ ∧
-        BC.Forgettable BC.TyVarCtx.empty Δ.frozenOnly none false τ)
-    (h : Env.WellFormedAndLive Ξ Γ Ω) :
-    Env.WellFormedAndLive Ξ Δ Ω := by
+      TyVarForget Δ name →
+      ∃ τ, Δ.types name = some τ ∧
+        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly none false τ)
+    (h : Env.WellFormedAndLive Δ Γ Ω) :
+    Env.WellFormedAndLive Δ Γ' Ω := by
   refine
     { lftWf := hlftWf
       tyVarsConcrete := h.tyVarsConcrete
@@ -2671,43 +2667,41 @@ theorem Env.WellFormedAndLive.mono {Γ Δ : BC.LftCtx} {Ω : Env}
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΔ hfrozen
+    exact (h.bindingsWf p hp).mono hΓΓ' hfrozen
   · intro π_l ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
-      hborrow, hdisj, hrel.mono hΓΔ⟩
+      hborrow, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, α_l₀, α_l, τ_f, τs,
-      hloan, hdisj, hrel.mono hΓΔ⟩
+      hloan, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hloan,
-      hΓΔ.lftLe hle, hpe.mono hΓΔ, hsub.mono hΓΔ⟩
+      hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
-
-theorem Env.SimInvariant.mono {Γ Δ : BC.LftCtx} {Ω : Env}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hfrozen : Γ.frozen ⊆ Δ.frozen)
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Δ α)
-    (hlftWf : LftCtxWellFormed Δ)
+theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
+    (hlftWf : LftCtxWellFormed Γ')
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
-      Ξ.types name = some τ → τ.AllFrozen Δ)
+      Δ.types name = some τ → τ.AllFrozen Γ')
     (htyVarsForget : ∀ {name : String},
-      TyVarForget Ξ name →
-      ∃ τ, Ξ.types name = some τ ∧
-        BC.Forgettable BC.TyVarCtx.empty Δ.frozenOnly none false τ)
-    (h : Env.SimInvariant Ξ Γ [] Ω) :
-    Env.SimInvariant Ξ Δ [] Ω := by
-  exact ⟨⟨h.1.1.mono hΓΔ hfrozen hlive hlftWf
+      TyVarForget Δ name →
+      ∃ τ, Δ.types name = some τ ∧
+        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly none false τ)
+    (h : Env.SimInvariant Δ Γ [] Ω) :
+    Env.SimInvariant Δ Γ' [] Ω := by
+  exact ⟨⟨h.1.1.mono hΓΓ' hfrozen hlive hlftWf
       htyVarsFrozen htyVarsForget,
-    Env.AnonDroppable.mono hΓΔ h.1.2⟩, h.2⟩
-
+    Env.AnonDroppable.mono hΓΓ' h.1.2⟩, h.2⟩
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint) :
     BC.Ctx.Le Γ (Γ.addConstraint c) := by
@@ -2747,12 +2741,12 @@ theorem LftCtxWellFormed.addConstraint {Γ : BC.LftCtx}
       (some x) (some y) hxy
     exact hmain hx
 
-theorem Env.SimInvariant.substLifetimes
+theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
     (hinjective : Function.Injective σ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (hinv : Env.SimInvariant Ξ Γ [] Ω) :
-    Env.SimInvariant Ξ (BC.LftCtx.substLifetimes σ Γ) []
+    (hinv : Env.SimInvariant Δ Γ [] Ω) :
+    Env.SimInvariant Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
   let ρ := Function.invFun σ
   have hleft : Function.LeftInverse ρ σ :=

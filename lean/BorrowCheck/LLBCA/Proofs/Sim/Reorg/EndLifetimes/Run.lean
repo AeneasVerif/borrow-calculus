@@ -4,18 +4,16 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
-theorem reorganization_endLifetimes_sim
+theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hinv : Env.SimInvariant Δ Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable Δ.toBC Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
     ∃ Ω',
-      Reorg Ξ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
-      Env.SimInvariant Ξ (Γ.endLifetimes Alpha) [] Ω' ∧
+      Reorg Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
+      Env.SimInvariant Δ (Γ.endLifetimes Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
     hinv.toReorgInvariant hgroup hall hend
@@ -36,7 +34,7 @@ theorem reorganization_endLifetimes_sim
   have hreorgInvBatch :=
     hreorgInv.endHardShrTarget hendBatch
   have hbatchSteps :
-      ReorgEnd Ξ (Γ.killSet Alpha) Alpha Ω
+      ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω
         (Ω.endHardShrBorrows Alpha) :=
     Env.endHardShrBorrows_reorg hdead Ω
   have hbatchNoShr :
@@ -51,7 +49,7 @@ theorem reorganization_endLifetimes_sim
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   have hendingSteps :
-      ReorgEnd Ξ (Γ.killSet Alpha) Alpha Ω Ω_e :=
+      ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω Ω_e :=
     hbatchSteps.trans
       (hhardSteps.trans hsimpleSteps.toReorgEnd)
   obtain ⟨Ω', hendLift, hinv', hto⟩ :=

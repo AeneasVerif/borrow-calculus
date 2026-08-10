@@ -3,8 +3,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Helpers
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx)
 
 private theorem listChain_getD {α : Type} [Inhabited α]
@@ -89,22 +87,22 @@ theorem UsableSharedLifetime.trans
   obtain ⟨α₀, hα₀, hle₀⟩ := husable
   exact ⟨α₀, hα₀, .trans hle₀ hle⟩
 
-theorem SubtypeSteps.wellFormed
+theorem SubtypeSteps.wellFormed {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
-    (h : SubtypeSteps Ξ Γ v v') (hwf : v.WellFormed Ξ Γ) :
-    v'.WellFormed Ξ Γ := by
+    (h : SubtypeSteps Δ Γ v v') (hwf : v.WellFormed Δ Γ) :
+    v'.WellFormed Δ Γ := by
   induction h with
   | refl => exact hwf
   | step hsub => exact hwf.subtype hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
 
-theorem SubtypeSteps.sharedSubtype
+theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value}
-    (h : SubtypeSteps Ξ Γ v v')
-    (hwf : v.WellFormed Ξ Γ)
-    (hshared : SharedSubtypeVT Ξ Γ v τ) :
-    SharedSubtypeVT Ξ Γ v' τ := by
+    (h : SubtypeSteps Δ Γ v v')
+    (hwf : v.WellFormed Δ Γ)
+    (hshared : SharedSubtypeVT Δ Γ v τ) :
+    SharedSubtypeVT Δ Γ v' τ := by
   induction h with
   | refl => exact hshared
   | step hsub => exact hshared.subtype hwf hsub
@@ -229,7 +227,7 @@ theorem PlaceEval.outputEnvRead
         (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl)))
 
 structure Value.SharedLoanTargets
-    (Ξ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value},
     Read source Q (.shrLoan ℓ α v_inner) →
@@ -239,10 +237,10 @@ structure Value.SharedLoanTargets
       Read target Q' (.shrLoan ℓ β v'_inner) ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ α β ∧
-      SubtypeSteps Ξ Γ v_inner v'_inner
+      SubtypeSteps Δ Γ v_inner v'_inner
 
 structure Value.SharedBorrowOrigins
-    (Ξ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value},
@@ -251,20 +249,20 @@ structure Value.SharedBorrowOrigins
       Read source Q₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype Ξ.toBC Γ τ τ'
+      BC.SharedSubtype Δ.toBC Γ τ τ'
 
-theorem Value.SharedBorrowOrigins.refl
+theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
-    v.SharedBorrowOrigins Ξ Γ v := by
+    v.SharedBorrowOrigins Δ Γ v := by
   constructor
   intro Q ℓ P α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.SharedBorrowOrigins.trans
+theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀₁ : v₀.SharedBorrowOrigins Ξ Γ v₁)
-    (h₁₂ : v₁.SharedBorrowOrigins Ξ Γ v₂) :
-    v₀.SharedBorrowOrigins Ξ Γ v₂ := by
+    (h₀₁ : v₀.SharedBorrowOrigins Δ Γ v₁)
+    (h₁₂ : v₁.SharedBorrowOrigins Δ Γ v₂) :
+    v₀.SharedBorrowOrigins Δ Γ v₂ := by
   constructor
   intro Q₂ ℓ P α₀ τ₀ γ τ₂ hread₂
   obtain ⟨Q₁, β, τ₁, hread₁, hbranches₁₂,
@@ -277,22 +275,22 @@ theorem Value.SharedBorrowOrigins.trans
     hbranches₀₁.trans hbranches₁₂,
     .trans hγβ hβα, hsub₀₁.trans hsub₁₂⟩
 
-theorem Value.SharedBorrowOrigins.chain
+theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.SharedBorrowOrigins Ξ Γ
+      Value.SharedBorrowOrigins Δ Γ
         (vl[i]?.getD default)
         (vl[i + 1]?.getD default)) :
-    source.SharedBorrowOrigins Ξ Γ target := by
+    source.SharedBorrowOrigins Δ Γ target := by
   have hstart : vl[0]?.getD default = source := by
     simp [hfirst]
   have hend : vl[n]?.getD default = target := by
     simp [hlast]
   have hprefix : ∀ i, i ≤ n →
-      source.SharedBorrowOrigins Ξ Γ
+      source.SharedBorrowOrigins Δ Γ
         (vl[i]?.getD default) := by
     intro i hi
     induction i with
@@ -308,19 +306,19 @@ theorem Value.SharedBorrowOrigins.chain
   rw [hend] at hresult
   exact hresult
 
-theorem Value.SharedLoanTargets.refl
+theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
-    v.SharedLoanTargets Ξ Γ v := by
+    v.SharedLoanTargets Δ Γ v := by
   constructor
   intro Q ℓ α v_inner hread husable
   exact ⟨Q, α, v_inner, hread, rfl,
     .refl rfl, .refl⟩
 
-theorem Value.SharedLoanTargets.trans
+theorem Value.SharedLoanTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀₁ : v₀.SharedLoanTargets Ξ Γ v₁)
-    (h₁₂ : v₁.SharedLoanTargets Ξ Γ v₂) :
-    v₀.SharedLoanTargets Ξ Γ v₂ := by
+    (h₀₁ : v₀.SharedLoanTargets Δ Γ v₁)
+    (h₁₂ : v₁.SharedLoanTargets Δ Γ v₂) :
+    v₀.SharedLoanTargets Δ Γ v₂ := by
   constructor
   intro Q ℓ α v_inner hread husable
   obtain ⟨Q₁, β, v₁Inner, hread₁,
@@ -333,22 +331,22 @@ theorem Value.SharedLoanTargets.trans
     hbranches₁₂.trans hbranches₀₁,
     .trans hαβ hβγ, .trans hsteps₀₁ hsteps₁₂⟩
 
-theorem Value.SharedLoanTargets.chain
+theorem Value.SharedLoanTargets.chain {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.SharedLoanTargets Ξ Γ
+      Value.SharedLoanTargets Δ Γ
         (vl[i]?.getD default)
         (vl[i + 1]?.getD default)) :
-    source.SharedLoanTargets Ξ Γ target := by
+    source.SharedLoanTargets Δ Γ target := by
   have hstart : vl[0]?.getD default = source := by
     simp [hfirst]
   have hend : vl[n]?.getD default = target := by
     simp [hlast]
   have hprefix : ∀ i, i ≤ n →
-      source.SharedLoanTargets Ξ Γ
+      source.SharedLoanTargets Δ Γ
         (vl[i]?.getD default) := by
     intro i hi
     induction i with
@@ -364,13 +362,13 @@ theorem Value.SharedLoanTargets.chain
   rw [hend] at hresult
   exact hresult
 
-theorem Subtype.sharedBorrowOrigins
+theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v') :
-    v.SharedBorrowOrigins Ξ Γ v' := by
+    (hsub : Subtype Δ Γ Λ v v') :
+    v.SharedBorrowOrigins Δ Γ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.SharedBorrowOrigins Ξ Γ target)
+      source.SharedBorrowOrigins Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -576,9 +574,9 @@ theorem Subtype.sharedBorrowOrigins
     obtain ⟨hfirst', hlast', ih'⟩ :=
       listChain_getD
         (R := fun a b =>
-          a.SharedBorrowOrigins Ξ Γ b)
+          a.SharedBorrowOrigins Δ Γ b)
         hlen hfirst hlast ih
-    have hchain : inner.SharedBorrowOrigins Ξ Γ target :=
+    have hchain : inner.SharedBorrowOrigins Δ Γ target :=
       Value.SharedBorrowOrigins.chain hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σ, hread₀, hbranches,
         hγδ, hsub⟩ :=
@@ -907,9 +905,9 @@ theorem Subtype.sharedBorrowOrigins
   case box => intros; trivial
   case bot => intros; trivial
 
-theorem Subtype.sharedBorrowOrigin
+theorem Subtype.sharedBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v')
+    (hsub : Subtype Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
@@ -918,7 +916,7 @@ theorem Subtype.sharedBorrowOrigin
       Read v Q₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype Ξ.toBC Γ τ τ' :=
+      BC.SharedSubtype Δ.toBC Γ τ τ' :=
   hsub.sharedBorrowOrigins.read hread
 
 private theorem Read.sharedLoan_mem_loanSet
@@ -929,14 +927,14 @@ private theorem Read.sharedLoan_mem_loanSet
   have hmem := hread.loans_subset ℓ (by simp [Value.loans])
   simpa [Value.loanSet] using hmem
 
-theorem Subtype.sharedLoanTargets
+theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
     {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v') :
-    v.SharedLoanTargets Ξ Γ v' := by
+    (hsub : Subtype Δ Γ Λ v v') :
+    v.SharedLoanTargets Δ Γ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.SharedLoanTargets Ξ Γ target)
+      source.SharedLoanTargets Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -1153,9 +1151,9 @@ theorem Subtype.sharedLoanTargets
             obtain ⟨hfirst', hlast', ih'⟩ :=
               listChain_getD
                 (R := fun a b =>
-                  a.SharedLoanTargets Ξ Γ b)
+                  a.SharedLoanTargets Δ Γ b)
                 hlen hfirst hlast ih
-            have hchain : inner.SharedLoanTargets Ξ Γ target :=
+            have hchain : inner.SharedLoanTargets Δ Γ target :=
               Value.SharedLoanTargets.chain hfirst' hlast' ih'
             exact hchain.read (Q := Q) hread husable
         | bot => simp [Value.childAt] at hchild
@@ -1435,7 +1433,7 @@ theorem Subtype.sharedLoanTargets
   case bot => intros; trivial
 
 structure Value.PlaceEvalTargetsSameEnv
-    (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+    (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (source target : Value) : Prop where
   eval : ∀ {π π_out : BC.Path} {P : Projs}
     {capa : Capa} {out : Value},
@@ -1444,16 +1442,16 @@ structure Value.PlaceEvalTargetsSameEnv
     ∀ pre' : BC.Path,
       ∃ out' π',
         PlaceEval Γ Ω pre' target P capa out' π' ∧
-        SubtypeSteps Ξ Γ out out'
+        SubtypeSteps Δ Γ out out'
 
-theorem Subtype.placeEvalTargets_sameEnv
+theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v') :
-    v.PlaceEvalTargetsSameEnv Ξ Γ Ω v' := by
+    (hsub : Subtype Δ Γ Λ v v') :
+    v.PlaceEvalTargetsSameEnv Δ Γ Ω v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.PlaceEvalTargetsSameEnv Ξ Γ Ω target)
+      source.PlaceEvalTargetsSameEnv Δ Γ Ω target)
     (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -1721,7 +1719,7 @@ theorem Subtype.placeEvalTargets_sameEnv
                 ∃ out' π',
                   PlaceEval Γ Ω pre'
                     vl[i] P capa out' π' ∧
-                  SubtypeSteps Ξ Γ out out' := by
+                  SubtypeSteps Δ Γ out out' := by
           intro i hi hiVl
           induction i with
           | zero =>
@@ -2044,10 +2042,10 @@ theorem Subtype.placeEvalTargets_sameEnv
   case box => intros; trivial
   case bot => intros; trivial
 
-theorem Subtype.placeEval_sameEnv
+theorem Subtype.placeEval_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v')
+    (hsub : Subtype Δ Γ Λ v v')
     {π π_out : BC.Path} {P : Projs}
     {capa : Capa} {out : Value}
     (hpe : PlaceEval Γ Ω π v P capa out π_out)
@@ -2055,12 +2053,12 @@ theorem Subtype.placeEval_sameEnv
     (pre' : BC.Path) :
     ∃ out' π',
       PlaceEval Γ Ω pre' v' P capa out' π' ∧
-      SubtypeSteps Ξ Γ out out' :=
+      SubtypeSteps Δ Γ out out' :=
   hsub.placeEvalTargets_sameEnv.eval hpe hcap pre'
 
-theorem SubtypeSteps.placeEval_sameEnv
+theorem SubtypeSteps.placeEval_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    {v v' : Value} (hsteps : SubtypeSteps Ξ Γ v v')
+    {v v' : Value} (hsteps : SubtypeSteps Δ Γ v v')
     {π π_out : BC.Path} {P : Projs}
     {capa : Capa} {out : Value}
     (hpe : PlaceEval Γ Ω π v P capa out π_out)
@@ -2068,7 +2066,7 @@ theorem SubtypeSteps.placeEval_sameEnv
     (pre' : BC.Path) :
     ∃ out' π',
       PlaceEval Γ Ω pre' v' P capa out' π' ∧
-      SubtypeSteps Ξ Γ out out' := by
+      SubtypeSteps Δ Γ out out' := by
   induction hsteps generalizing π π_out P capa out pre' with
   | refl =>
       obtain ⟨π', hpe'⟩ := hpe.rebase pre'
@@ -2083,9 +2081,9 @@ theorem SubtypeSteps.placeEval_sameEnv
       exact ⟨out₂, π₂, hpe₂,
         .trans hsteps₀₁ hsteps₁₂⟩
 
-theorem SubtypeSteps.mutLoanOrigin
+theorem SubtypeSteps.mutLoanOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
-    (hsteps : SubtypeSteps Ξ Γ v v')
+    (hsteps : SubtypeSteps Δ Γ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value}
@@ -2106,9 +2104,9 @@ theorem SubtypeSteps.mutLoanOrigin
         ih₁₂ hread
       exact ih₀₁ hread₁
 
-theorem SubtypeSteps.mutBorrowOrigin
+theorem SubtypeSteps.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
-    (hsteps : SubtypeSteps Ξ Γ v v')
+    (hsteps : SubtypeSteps Δ Γ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
@@ -2130,9 +2128,9 @@ theorem SubtypeSteps.mutBorrowOrigin
         ih₁₂ hread
       exact ih₀₁ hread₁
 
-theorem Subtype.sharedLoanUnique_of_retarget
+theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Ξ Γ Λ v v')
+    (hsub : Subtype Δ Γ Λ v v')
     (huniq : v.SharedLoanUnique) :
     v'.SharedLoanUnique := by
   revert huniq

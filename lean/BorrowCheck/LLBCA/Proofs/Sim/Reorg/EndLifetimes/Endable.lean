@@ -2,9 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 
 namespace BorrowCheck.LLBCA
 
-variable {Δ : TyVarCtx}
-
-private theorem Values.Endable.get
+private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value} (h : Values.Endable Δ Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
@@ -12,7 +10,7 @@ private theorem Values.Endable.get
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
-private theorem Values.Endable.of_get
+private theorem Values.Endable.of_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
@@ -34,7 +32,7 @@ private theorem Values.Frozen.get
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-private theorem BC.Values.Endable.get
+private theorem BC.Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {τs : List BC.Value} (h : BC.Values.Endable Δ.toBC Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
@@ -53,7 +51,7 @@ private theorem latestFuture_allFrozenDeep
       exact ih (hrest τ (by simp))
         (fun τ' hmem => hrest τ' (by simp [hmem]))
 
-private theorem BCValueAllFrozenDeep.endable
+private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
@@ -94,7 +92,7 @@ private theorem BCValueAllFrozenDeep.endable
   | bot =>
       simp only [BC.Value.Endable]
 
-theorem Value.Endable.hidden
+theorem Value.Endable.hidden {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.Endable Δ Γ Alpha true := by
   intro v
@@ -171,7 +169,7 @@ theorem Value.Endable.hidden
                 omega) (v := value) rfl
 
 /-- A well-formed value containing only concrete frozen lifetimes is visible-endable. -/
-theorem Value.Endable.of_wellFormed_frozen
+theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed Δ Γwf) (hfrozen : v.Frozen Γwf)
@@ -286,7 +284,7 @@ theorem Value.Endable.of_wellFormed_frozen
                 exact Value.Endable.hidden
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
 
-theorem Value.Endable.of_toBC
+theorem Value.Endable.of_toBC {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ)
@@ -393,7 +391,7 @@ theorem Value.Endable.of_toBC
           simp only [Value.Endable]
           exact Value.Endable.hidden
 
-theorem Value.Endable.read
+theorem Value.Endable.read {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v r : Value} {P : BC.PathElems}
     (hend : v.Endable Δ Γ Alpha hidden)
@@ -455,7 +453,7 @@ theorem Value.Endable.read
       rw [← hget]
       exact Values.Endable.get hend _ hi
 
-theorem Endable.read
+theorem Endable.read {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hend : Endable Δ Γ Alpha Ω)
@@ -471,7 +469,7 @@ theorem Endable.read
         hend p (List.mem_of_getElem? hp)
       exact hrootEndable.read hinner
 
-theorem Env.ReorgInvariant.read_endable
+theorem Env.ReorgInvariant.read_endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
@@ -480,7 +478,7 @@ theorem Env.ReorgInvariant.read_endable
     ∃ hidden, v.Endable Δ Γ Alpha hidden :=
   hinv.2.2.1.read hread
 
-theorem Value.Endable.hide
+theorem Value.Endable.hide {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
     (_ : v.Endable Δ Γ Alpha false) :

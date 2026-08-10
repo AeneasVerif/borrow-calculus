@@ -6,11 +6,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
-variable {Ξ : TyVarCtx}
-
-theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
-    (h : BC.Subtype Ξ.toBC Γ σ (.box τ)) :
-    (∃ σ', σ = .box σ' ∧ BC.Subtype Ξ.toBC Γ σ' τ) ∨
+theorem subtype_box_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ τ : BC.Value}
+    (h : BC.Subtype Δ.toBC Γ σ (.box τ)) :
+    (∃ σ', σ = .box σ' ∧ BC.Subtype Δ.toBC Γ σ' τ) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -36,13 +34,13 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
-theorem subtype_tuple_right_inv {Γ : LftCtx} {σ : BC.Value}
+theorem subtype_tuple_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {τs : List BC.Value}
-    (h : BC.Subtype Ξ.toBC Γ σ (.tuple τs)) :
+    (h : BC.Subtype Δ.toBC Γ σ (.tuple τs)) :
     (∃ σs, σ = .tuple σs ∧
       σs.length = τs.length ∧
       ∀ i (hi : i < σs.length) (hi' : i < τs.length),
-        BC.Subtype Ξ.toBC Γ σs[i] τs[i]) ∨
+        BC.Subtype Δ.toBC Γ σs[i] τs[i]) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -68,14 +66,14 @@ theorem subtype_tuple_right_inv {Γ : LftCtx} {σ : BC.Value}
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
 
-theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
+theorem subtype_mutBorrow_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    (h : BC.Subtype Ξ.toBC Γ σ (.mutBorrow α τ_p τ_c)) :
+    (h : BC.Subtype Δ.toBC Γ σ (.mutBorrow α τ_p τ_c)) :
     (∃ β σ_p σ_c, σ = .mutBorrow β σ_p σ_c ∧
-      BC.Subtype Ξ.toBC Γ σ_c τ_c) ∨
+      BC.Subtype Δ.toBC Γ σ_c τ_c) ∨
     (∃ γ τ0, σ = .mutLoan γ τ0 ∧ LftDead Γ γ) ∨
     (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) ∨
-    (BC.Forgettable Ξ.toBC Γ none false σ ∧ LftDead Γ α ∧
+    (BC.Forgettable Δ.toBC Γ none false σ ∧ LftDead Γ α ∧
       BC.Compat σ (.mutBorrow α τ_p τ_c)) := by
   cases h with
   | refl he =>

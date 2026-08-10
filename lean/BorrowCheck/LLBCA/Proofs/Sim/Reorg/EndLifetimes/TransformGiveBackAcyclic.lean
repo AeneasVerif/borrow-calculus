@@ -4,8 +4,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinksBorrowEdge
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 theorem Env.giveBack_sameOuter_movedEdge
     {Ω : Env} {π_l : BC.Path}
     {ℓ₀ k k' : LoanId} {α₀ α_l γ₀ : Lifetime}
@@ -68,14 +66,14 @@ theorem Env.giveBack_sameOuter_movedEdge
   exact hreverse.trans hforward
 
 
-theorem Env.giveBack_directBorrowDepOrigin
+theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
     {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
-    (hwf : Env.WellFormed Ξ Γ Ω)
+    (hwf : Env.WellFormed Δ Γ Ω)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
@@ -84,7 +82,7 @@ theorem Env.giveBack_directBorrowDepOrigin
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Ξ Γ Λ source target)
+    (hlinks : SequenceLinks Δ Γ Λ source target)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω₂ ℓ ℓ') :
     BorrowDep Ω ℓ ℓ' := by
@@ -266,14 +264,14 @@ theorem Env.giveBack_directBorrowDepOrigin
                         (.derefMutBorrow rfl rfl hsourceOuterLocal))
                       hsourceInnerLocal)
 
-theorem Env.giveBack_borrowAcyclic
+theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
     {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
-    (hwf : Env.WellFormed Ξ Γ Ω)
+    (hwf : Env.WellFormed Δ Γ Ω)
     (hacyc : Env.BorrowAcyclic Ω)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
@@ -283,13 +281,13 @@ theorem Env.giveBack_borrowAcyclic
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Ξ Γ Λ source target) :
+    (hlinks : SequenceLinks Δ Γ Λ source target) :
     Env.BorrowAcyclic Ω₂ :=
   hacyc.of_direct_origin (fun hdep =>
     Env.giveBack_directBorrowDepOrigin hwf hborrow hloan
       hwrite_b hwrite_l hlinks hdep)
 
-theorem Env.giveBack_shrBorrowOrigin
+theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : BC.Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -300,7 +298,7 @@ theorem Env.giveBack_shrBorrowOrigin
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Ξ Γ Λ source target)
+    (hlinks : SequenceLinks Δ Γ Λ source target)
     {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₂ π
@@ -308,7 +306,7 @@ theorem Env.giveBack_shrBorrowOrigin
     ∃ π₀ δ σ,
       EnvRead Ω π₀ (.shrBorrow ℓ P γ₀ τ₀ δ σ) ∧
       BC.LftLe Γ γ δ ∧
-      BC.SharedSubtype Ξ.toBC Γ σ τ ∧
+      BC.SharedSubtype Δ.toBC Γ σ τ ∧
       Env.GivenBack π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -326,7 +324,7 @@ theorem Env.giveBack_shrBorrowOrigin
       hle, hsub, .moved rfl hπ hbranches.symm⟩
   · exact (hwriteOld.shrBorrow_not_ancestor hS).elim
 
-theorem Env.giveBack_noHardShrBorrow
+theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -337,7 +335,7 @@ theorem Env.giveBack_noHardShrBorrow
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Ξ Γ Λ source target)
+    (hlinks : SequenceLinks Δ Γ Λ source target)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     Ω₂.NoHardShrBorrow Alpha := by
   intro π ℓ P γ₀ τ₀ γ τ hread

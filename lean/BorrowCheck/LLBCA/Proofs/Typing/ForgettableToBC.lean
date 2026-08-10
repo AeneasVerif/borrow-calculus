@@ -3,9 +3,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 
 namespace BorrowCheck.LLBCA
 
-variable {Δ : TyVarCtx}
-
-theorem Forgettable.toBC
+theorem Forgettable.toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {track : Option Lifetime}
     {inside : Bool} {v : Value}
     (hforget : Forgettable Δ Γ track inside v) :
@@ -118,7 +116,7 @@ theorem Forgettable.toBC
       simp only [Value.toBC]
       exact .bot rfl
 
-theorem Forgettable.of_toBC
+theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
     {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed Δ Γ)

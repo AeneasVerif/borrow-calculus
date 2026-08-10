@@ -4,8 +4,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
-variable {Δ : TyVarCtx}
-
 def Env.AllNoHard
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.NoHardPending Alpha
@@ -247,7 +245,7 @@ def SimpleReorgEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectSimpleEnd Γ Alpha) Ω Ω'
 
-theorem DirectSimpleEnd.toDirect
+theorem DirectSimpleEnd.toDirect {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Alpha Ω Ω') :
     DirectReorgEnd Δ Γ Alpha Ω Ω' := by
@@ -266,17 +264,17 @@ theorem DirectSimpleEnd.toDirect
       exact .fakeMutLoan hread hdead hwrite
 
 theorem DirectSimpleEnd.allValid
-    {Γ Δ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Alpha Ω Ω')
-    (hall : Env.AllValidLifetimes Δ Ω) :
-    Env.AllValidLifetimes Δ Ω' := by
+    (hall : Env.AllValidLifetimes Γ' Ω) :
+    Env.AllValidLifetimes Γ' Ω' := by
   cases h with
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       have hold := hall.read hread
       have hnew :
-          (Value.deadMutBorrow none τ_p τ_c inner).AllValidLifetimes Δ := by
+          (Value.deadMutBorrow none τ_p τ_c inner).AllValidLifetimes Γ' := by
         cases inner with
         | none => exact ⟨trivial, hold.2.1, hold.2.2⟩
         | some v =>
@@ -286,7 +284,7 @@ theorem DirectSimpleEnd.allValid
       rename_i π α τ inner
       have hold := hall.read hread
       have hnew :
-          (Value.deadShrBorrow none τ inner).AllValidLifetimes Δ := by
+          (Value.deadShrBorrow none τ inner).AllValidLifetimes Γ' := by
         cases inner with
         | none => exact ⟨trivial, hold.2⟩
         | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
@@ -295,43 +293,41 @@ theorem DirectSimpleEnd.allValid
       rename_i π ℓ P α₀ τ₀ α τ
       have hold := hall.read hread
       have hnew :
-          (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllValidLifetimes Δ :=
+          (Value.shrBorrow ℓ P α₀ τ₀ none τ).AllValidLifetimes Γ' :=
         ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrLoan hread hmem hdead hwrite =>
       rename_i π ℓ α v
       have hold := hall.read hread
       have hnew :
-          (Value.shrLoan ℓ none v).AllValidLifetimes Δ :=
+          (Value.shrLoan ℓ none v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p v
       have hold := hall.read hread
       have hnew :
-          (Value.mutBorrow ℓ α₀ none τ_p v).AllValidLifetimes Δ :=
+          (Value.mutBorrow ℓ α₀ none τ_p v).AllValidLifetimes Γ' :=
         ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α v
       have hold := hall.read hread
       have hnew :
-          (Value.fakeMutLoan none v).AllValidLifetimes Δ :=
+          (Value.fakeMutLoan none v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
-
 theorem SimpleReorgEnd.allValid
-    {Γ Δ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (h : SimpleReorgEnd Γ Alpha Ω Ω')
-    (hall : Env.AllValidLifetimes Δ Ω) :
-    Env.AllValidLifetimes Δ Ω' := by
+    (hall : Env.AllValidLifetimes Γ' Ω) :
+    Env.AllValidLifetimes Γ' Ω' := by
   induction h with
   | refl => exact hall
   | tail hprefix hlast ih =>
       exact hlast.allValid ih
-
-theorem SimpleReorgEnd.toReorgEnd
+theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Alpha Ω Ω') :
     ReorgEnd Δ Γ Alpha Ω Ω' := by

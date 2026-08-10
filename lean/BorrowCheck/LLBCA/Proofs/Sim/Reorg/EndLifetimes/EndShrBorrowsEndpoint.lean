@@ -2,8 +2,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsReorg
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem Values.endHardShrBorrows_eq_map
     (Alpha : Finset Lifetime) (vs : List Value) :
     Values.endHardShrBorrows Alpha vs =
@@ -33,14 +31,14 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       exact (hnot hmem).elim
   | _ => simp_all
 
-theorem BC.Value.EndLifetimes.endHardShrBorrows_left
+theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {target : BC.Value}
     (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : v.AllValidLifetimes Γ)
-    (hwf : v.WellFormed Ξ (Γ.killSet Alpha))
+    (hwf : v.WellFormed Δ (Γ.killSet Alpha))
     (hend : v.toBC.EndLifetimes Alpha target) :
     (v.endHardShrBorrows Alpha).toBC.EndLifetimes Alpha target := by
   induction hsize : sizeOf v using Nat.strong_induction_on
@@ -198,7 +196,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left
           simp at hsize ⊢
           omega
         change current.AllValidLifetimes Γ at hvalid
-        change current.WellFormed Ξ (Γ.killSet Alpha) at hwf
+        change current.WellFormed Δ (Γ.killSet Alpha) at hwf
         cases hend with
         | box hsource htarget hendCurrent =>
             simp only [Value.toBC] at hsource
@@ -215,14 +213,14 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left
         | some current =>
             simpa [Value.endHardShrBorrows, Value.toBC] using hend
 
-theorem BC.Env.EndLifetimes.endHardShrBorrows_left
+theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {target : BC.Env}
     (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
-    (hwf : Ω.WellFormed Ξ (Γ.killSet Alpha))
+    (hwf : Ω.WellFormed Δ (Γ.killSet Alpha))
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC target) :
     BC.Env.EndLifetimes Alpha
       (Ω.endHardShrBorrows Alpha).toBC target := by
@@ -232,7 +230,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left
     | mk targets =>
       have hbindingsWf :
           ∀ p ∈ bindings,
-            p.2.WellFormed Ξ (Γ.killSet Alpha) :=
+            p.2.WellFormed Δ (Γ.killSet Alpha) :=
         hwf.bindingsWf
       clear hwf
       unfold Env.toBC at hend ⊢

@@ -8,8 +8,6 @@ import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx)
 
 private theorem BC.Values.AllLive.get {Γ : LftCtx}
@@ -127,13 +125,13 @@ theorem PlaceEval.then {Ω : Env}
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
+theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllLive Γ σ)
-    (hshared : BC.SharedSubtype Ξ.toBC Γ (.mutLoan β τ_view) σ)
+    (hshared : BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     (P = [] ∧ τ = σ ∧ Pi = []) ∨
     ∃ (δ : Option Lifetime) (σ_inner : BC.Value)
@@ -142,7 +140,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
         σ = .mutLoan δ σ_inner) ∧
       Pi = .loan :: Pi_inner ∧
       BC.Access Γ σ_inner P k τ Pi_inner ∧
-      BC.SharedSubtype Ξ.toBC Γ (.mutLoan β τ_view) σ_inner := by
+      BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ_inner := by
   cases hacc with
   | base hP hτ hPi =>
       exact Or.inl ⟨hP, hτ, hPi⟩
@@ -283,15 +281,15 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanDeadRight hsource htarget hdead hsub => simp_all
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base
+theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllLive Γ σ)
-    (hshared : BC.SharedSubtype Ξ.toBC Γ (.mutLoan β τ_view) σ)
+    (hshared : BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
-    P = [] ∧ BC.SharedSubtype Ξ.toBC Γ (.mutLoan β τ_view) τ := by
+    P = [] ∧ BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) τ := by
   rcases hshared.access_usableMutLoan hΓ hnotDead hall hacc with
     ⟨hP, hτ, hPi⟩ |
       ⟨δ, σ_inner, Pi_inner, hσ, hPi,
@@ -316,17 +314,17 @@ decreasing_by
     simp
     omega
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward
+theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx}
     {Γ : LftCtx} {source target out : BC.Value}
     {P : BC.Projs} {δ : Lifetime} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
-    (hsub : BC.SharedSubtype Ξ.toBC Γ source target)
+    (hsub : BC.SharedSubtype Δ.toBC Γ source target)
     (halSource : BC.Value.AllLive Γ source)
     (halTarget : BC.Value.AllLive Γ target)
     (hacc : BC.Access Γ target P (.deref δ) out Pi) :
     ∃ sourceOut sourcePi,
       BC.Access Γ source P (.deref δ) sourceOut sourcePi ∧
-      BC.SharedSubtype Ξ.toBC Γ sourceOut out := by
+      BC.SharedSubtype Δ.toBC Γ sourceOut out := by
   cases hacc with
   | base hP hout hPi =>
       subst hP
@@ -678,13 +676,13 @@ decreasing_by
   all_goals simp_all
   all_goals omega
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow
+theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
     {τ σ : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
-    (h : BC.SharedSubtype Ξ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
+    (h : BC.SharedSubtype Δ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
     False := by
   cases h with
   | mutLoanDeadLeft hsource htarget hdead hinner =>
@@ -700,13 +698,13 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow
       shrLoanDeadRight =>
       simp_all
 
-theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrLoan
+theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
     {τ σ : BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
-    (h : BC.SharedSubtype Ξ.toBC Γ (.mutLoan α τ) (.shrLoan β σ)) :
+    (h : BC.SharedSubtype Δ.toBC Γ (.mutLoan α τ) (.shrLoan β σ)) :
     False := by
   cases h with
   | mutLoanDeadLeft hsource htarget hdead hinner =>
@@ -723,11 +721,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrLoan
       simp_all
 
 
-theorem Env.WellFormedAndLive.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
+theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hread : EnvRead Ω ρ v) (hto : ToBC v τ) :
-    SharedSubtypeVT Ξ Γ v τ := by
+    SharedSubtypeVT Δ Γ v τ := by
   rw [← hto.toBC_eq]
   cases hread with
   | base hlook hinner =>
@@ -739,19 +737,19 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Γ : LftCtx} {Ω : Env}
       exact (hroot.read hinner).shared_toBC
 
 set_option maxHeartbeats 3000000 in
-theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
-    (hrel : SharedSubtypeVT Ξ Γ v σ)
+    (hrel : SharedSubtypeVT Δ Γ v σ)
     (P₀ : BC.Projs) (hP₀ : P = P₀)
     (σ₀ : BC.Value) (hσ₀ : σ = σ₀) :
     ∀ (pre ρ : BC.Path),
       Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVT Ξ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
   induction hsize : sizeOf σ₀ using Nat.strong_induction_on
       generalizing Γ σ P k τ Pi v P₀ σ₀ with
   | h n decr => {
@@ -1247,8 +1245,8 @@ theorem placeEval_shared_subtype {Γ : LftCtx} {Ω : Env}
         hrel, hal_a⟩
   }
 
-theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
     (P₀ : BC.Projs) (_hP₀ : P = P₀) (τ₀ : BC.Value) (_hτ₀ : τ = τ₀) :
@@ -1256,7 +1254,7 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
       Value.AllLive Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
-      SharedSubtypeVT Ξ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
   exact placeEval_shared_subtype hwf hacc (.immut rfl rfl) v
@@ -1264,12 +1262,12 @@ theorem placeEval_shared {Γ : LftCtx} {Ω : Env}
     _ rfl _ rfl pre ρ hal
     (toBC_allLive hal hto) hread
 
-theorem access_shared {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Γ Ω p .immut v π' ∧ SharedSubtypeVT Ξ Γ v τ ∧
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVT Δ Γ v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllLive Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -1401,22 +1399,22 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
         (EnvRead.base (π := ⟨i, []⟩) hlook (Read.base rfl rfl))
 
 
-theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
-    (hrel : SharedSubtypeVT Ξ Γ v (.shrBorrow β τ))
+    (hrel : SharedSubtypeVT Δ Γ v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) (hβlive : BC.LftLive Γ β) :
     ∃ ℓ P α₀ τ₀ α τ_b π_b ρ_b π_l π_a γ v_l v_a,
       Place Γ Ω p .immut (.shrBorrow ℓ P α₀ τ₀ α τ_b) π_b ∧
-      BC.SharedSubtype Ξ.toBC Γ τ₀ τ ∧
+      BC.SharedSubtype Δ.toBC Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
       PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
         v_l P (.deref β) v_a π_a ∧
-      SharedSubtypeVT Ξ Γ v_a τ := by
+      SharedSubtypeVT Δ Γ v_a τ := by
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
   | @shrBorrow _ _ _ ℓ P α₀ τ₀ α targetα τ_b τ'
@@ -1488,16 +1486,16 @@ theorem Place.normalize_sharedBorrow {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact absurd hβlive (lftDead_not_live hwf.lftWf hd)
   | _ => simp_all [BC.Literal.Val.toType]
 
-theorem Place.normalize_sharedLoan {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+theorem Place.normalize_sharedLoan {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
-    (hrel : SharedSubtypeVT Ξ Γ v (.shrLoan β τ))
+    (hrel : SharedSubtypeVT Δ Γ v (.shrLoan β τ))
     (hal : Value.AllLive Γ v)
     (halτ : BC.Value.AllLive Γ (.shrLoan β τ)) :
     ∃ ℓ α v_l π_l ρ_l,
       Place Γ Ω p .immut (.shrLoan ℓ α v_l) π_l ∧
-      BC.LftGe Γ α β ∧ SharedSubtypeVT Ξ Γ v_l τ ∧
+      BC.LftGe Γ α β ∧ SharedSubtypeVT Δ Γ v_l τ ∧
       EnvRead Ω ρ_l (.shrLoan ℓ α v_l) := by
   generalize htarget : BC.Value.shrLoan β τ = target at hrel
   induction hrel generalizing p π with

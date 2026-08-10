@@ -3,13 +3,11 @@ import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
-theorem subtypedValSequence.subtypeSteps
+theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Ξ Γ Λ source views target) :
-    SubtypeSteps Ξ Γ source target := by
+    (hseq : subtypedValSequence Δ Γ Λ source views target) :
+    SubtypeSteps Δ Γ source target := by
   induction views generalizing Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
@@ -20,10 +18,10 @@ theorem subtypedValSequence.subtypeSteps
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
       exact .trans (.step hsub) (ih hrest)
 
-theorem subtypedValSequence.sharedLoanUnique
+theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Ξ Γ Λ source views target)
+    (hseq : subtypedValSequence Δ Γ Λ source views target)
     (huniq : source.SharedLoanUnique) :
     target.SharedLoanUnique := by
   induction views generalizing Λ source with
@@ -36,38 +34,36 @@ theorem subtypedValSequence.sharedLoanUnique
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
       exact ih hrest (hsub.sharedLoanUnique_of_retarget huniq)
 
-theorem SubtypeSteps.wellFormed_of_le
-    {Γ Δ : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Ξ Γ source target)
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hwf : source.WellFormed Ξ Δ) :
-    target.WellFormed Ξ Δ := by
+theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {source target : Value}
+    (hsteps : SubtypeSteps Δ Γ source target)
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hwf : source.WellFormed Δ Γ') :
+    target.WellFormed Δ Γ' := by
   induction hsteps with
   | refl =>
       exact hwf
   | step hsub =>
-      exact Value.WellFormed.subtype_of_le hΓΔ hwf hsub
+      exact Value.WellFormed.subtype_of_le hΓΓ' hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
-
-theorem SubtypeSteps.sharedSubtype_of_le
-    {Γ Δ Γwf : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Ξ Γ source target)
-    (hΓΔ : BC.Ctx.Le Γ Δ)
+theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
+    {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
+    (hsteps : SubtypeSteps Δ Γ source target)
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
-    (hWfΔ : BC.Ctx.Le Γwf Δ)
-    (hwf : source.WellFormed Ξ Γwf)
+    (hWfΓ' : BC.Ctx.Le Γwf Γ')
+    (hwf : source.WellFormed Δ Γwf)
     {τ : BC.Value}
-    (hview : SharedSubtypeVT Ξ Δ source τ) :
-    SharedSubtypeVT Ξ Δ target τ := by
+    (hview : SharedSubtypeVT Δ Γ' source τ) :
+    SharedSubtypeVT Δ Γ' target τ := by
   induction hsteps with
   | refl =>
       exact hview
   | step hsub =>
-      exact hview.subtype_of_le hΓΔ hΓwf hWfΔ hwf hsub
+      exact hview.subtype_of_le hΓΓ' hΓwf hWfΓ' hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
       have hwf₁ := h₀₁.wellFormed_of_le hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
-
 end BorrowCheck.LLBCA

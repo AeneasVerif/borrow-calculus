@@ -7,8 +7,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 private theorem List.take_set_eq_take {α : Type}
@@ -203,7 +201,7 @@ theorem writeExists_of_place_shared
         read_write_exists hread.toRead new
       exact ⟨_, EnvWrite.base hlook hwrite rfl⟩
 
-theorem placeEval_toBC_noShrDeref
+theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ)
     {σ : BC.Value} {P : BC.Projs}
@@ -212,7 +210,7 @@ theorem placeEval_toBC_noShrDeref
     (hacc : BC.Access Γ σ P capa τ Pi) :
     capa = .noShrDeref →
     ∀ (v : Value) (pre : Path),
-      v.WellFormed Ξ Γ →
+      v.WellFormed Δ Γ →
       v.AllValidLifetimes Γ →
       ToBC v σ →
       ∃ v',
@@ -330,10 +328,10 @@ theorem placeEval_toBC_noShrDeref
             (List.getElem?_eq_getElem hiVs) rfl hpe,
         htoOut⟩
 
-theorem access_toBC_noShrDeref
+theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hbc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩) :
@@ -352,7 +350,7 @@ theorem access_toBC_noShrDeref
       have halRoot : root.AllValidLifetimes Γ :=
         hvalue ▸ hwf.allLive entry
           (List.mem_of_getElem? hentry)
-      have hwfRoot : root.WellFormed Ξ Γ :=
+      have hwfRoot : root.WellFormed Δ Γ :=
         hvalue ▸ hwf.bindingsWf entry
           (List.mem_of_getElem? hentry)
       have htoRoot : ToBC root _ := ToBC.total root
@@ -458,20 +456,20 @@ theorem envWrite_toBC_noShrDeref
                   simp only [hget_l, hget_r']
                   exact congrArg BC.Env.mk hupdate
 
-theorem WriteRead.write_freshSharedLoan_subtype
+theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
     {Γ : LftCtx} {root accessed out v_l : Value}
     {Pi : PathElems} {Λ : Finset LoanId}
     {ℓ : LoanId} {α : Lifetime}
     (hread : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
-    (hsub : Subtype Ξ Γ Λ accessed v_l)
+    (hsub : Subtype Δ Γ Λ accessed v_l)
     (hvalid : root.loanSet ⊆ Λ)
     (hfresh : ℓ ∉ Λ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : PathElem.bot ∉ Pi)
     (hnoVar : PathElem.var ∉ Pi) :
-    Subtype Ξ Γ Λ root out := by
+    Subtype Δ Γ Λ root out := by
   generalize hnew :
     Value.shrLoan ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing accessed Λ v_l with
@@ -677,16 +675,16 @@ theorem Write.not_sharedBorrow_target_nonempty
   | base hPi' hout => exact hPi hPi'
   | _ => simp_all
 
-theorem Write.mutBorrowLinked_freshSharedLoan
+theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
-    (hsource : root.MutBorrowLinked Ξ Γ Ω)
-    (hvalue : v_l.MutBorrowLinked Ξ Γ Ω) :
-    out.MutBorrowLinked Ξ Γ Ω := by
+    (hsource : root.MutBorrowLinked Δ Γ Ω)
+    (hvalue : v_l.MutBorrowLinked Δ Γ Ω) :
+    out.MutBorrowLinked Δ Γ Ω := by
   intro Q k α₀ α' τ_p current hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
@@ -709,16 +707,16 @@ theorem Write.mutBorrowLinked_freshSharedLoan
     subst mid
     exact hsource hmid
 
-theorem Write.sharedBorrowLinked_freshSharedLoan
+theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)
     (hwrite :
       Write root Pi (.shrLoan ℓ (some α) v_l) out)
-    (hsource : root.SharedBorrowLinked Ξ Γ Ω)
-    (hvalue : v_l.SharedBorrowLinked Ξ Γ Ω) :
-    out.SharedBorrowLinked Ξ Γ Ω := by
+    (hsource : root.SharedBorrowLinked Δ Γ Ω)
+    (hvalue : v_l.SharedBorrowLinked Δ Γ Ω) :
+    out.SharedBorrowLinked Δ Γ Ω := by
   intro Q k P α₀ τ₀ α' τ hread
   rcases write_read_cases hwrite hread with
     ⟨hdisjoint, hreadSource⟩ |
@@ -758,12 +756,12 @@ private theorem list_split_at_shared
   conv_lhs =>
     rw [← List.take_append_drop i xs, hdrop]
 
-private theorem BindingRetargets.reflAt
+private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     {b : TypedBinder} {v : Value} {π : Path}
     (hread : EnvRead Ω π v) :
-    BindingRetargets Ξ Γ Ω (b, v) (b, v) := by
+    BindingRetargets Δ Γ Ω (b, v) (b, v) := by
   exact ⟨rfl, fun _ => rfl, Subtype.refl rfl,
     hwf.allLive_of_envRead hread,
     hwf.wellTyped_of_envRead hread,
@@ -771,13 +769,13 @@ private theorem BindingRetargets.reflAt
     hwf.mutBorrowLinked_of_envRead hread,
     hwf.sharedBorrowLinked_of_envRead hread⟩
 
-private theorem RetargetedBindings.reflFrom
+private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (pre suffix : List (TypedBinder × Value))
     (hbindings : Ω.bindings = pre ++ suffix)
     (Λ : Finset LoanId) :
-    RetargetedBindings Ξ Γ Ω Λ suffix suffix := by
+    RetargetedBindings Δ Γ Ω Λ suffix suffix := by
   induction suffix generalizing pre Λ with
   | nil =>
       exact RetargetedBindings.nil
@@ -809,19 +807,19 @@ private theorem RetargetedBindings.reflFrom
             (ih (pre ++ [(b, v)]) htailBindings
               (Λ ∪ v.loanSet))
 
-theorem RetargetedBindings.updateNamed
+theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     {i : Nat} {b : TypedBinder} {old out : Value}
     {x : String}
     (hget : Ω.bindings[i]? = some (b, old))
     (hb : b.binder = .named x)
-    (hsub : Subtype Ξ Γ Ω.loanSet old out)
+    (hsub : Subtype Δ Γ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
-    (hwfOut : Value.WellFormed Ξ Γ out)
-    (hmutOut : out.MutBorrowLinked Ξ Γ Ω)
-    (hsharedOut : out.SharedBorrowLinked Ξ Γ Ω) :
-    RetargetedBindings Ξ Γ Ω Ω.loanSet
+    (hwfOut : Value.WellFormed Δ Γ out)
+    (hmutOut : out.MutBorrowLinked Δ Γ Ω)
+    (hsharedOut : out.SharedBorrowLinked Δ Γ Ω) :
+    RetargetedBindings Δ Γ Ω Ω.loanSet
       Ω.bindings (Ω.update i out).bindings := by
   let pre := Ω.bindings.take i
   let tail := Ω.bindings.drop (i + 1)
@@ -835,27 +833,27 @@ theorem RetargetedBindings.updateNamed
   have hreadOld : EnvRead Ω ⟨i, []⟩ old :=
     EnvRead.base hlook (Read.base rfl rfl)
   have htargetRel :
-      BindingRetargets Ξ Γ Ω (b, old) (b, out) := by
+      BindingRetargets Δ Γ Ω (b, old) (b, out) := by
     refine ⟨rfl, ?_, hsub, halOut, hwfOut,
       hwfOut.mutLoanLinked, hmutOut, hsharedOut⟩
     intro hAnon
     rw [hb] at hAnon
     cases hAnon
   have htail :
-      RetargetedBindings Ξ Γ Ω
+      RetargetedBindings Δ Γ Ω
         (Ω.loanSet ∪ out.loanSet) tail tail := by
     apply RetargetedBindings.reflFrom hwf
       (pre ++ [(b, old)]) tail
     simpa [List.append_assoc] using hsplit
   have hselected :
-      RetargetedBindings Ξ Γ Ω Ω.loanSet
+      RetargetedBindings Δ Γ Ω Ω.loanSet
         ((b, old) :: tail) ((b, out) :: tail) :=
     RetargetedBindings.named hb htargetRel hsub htail
   have hprefix :
       ∀ (before front : List (TypedBinder × Value)),
         Ω.bindings =
           before ++ front ++ (b, old) :: tail →
-        RetargetedBindings Ξ Γ Ω Ω.loanSet
+        RetargetedBindings Δ Γ Ω Ω.loanSet
           (front ++ (b, old) :: tail)
           (front ++ (b, out) :: tail) := by
     intro before front
@@ -921,17 +919,17 @@ theorem RetargetedBindings.updateNamed
   rw [hsplit, hupdate]
   exact hrelation
 
-theorem sharedLoan_write_retargetedBindings
+theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_a v_l : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α : Lifetime}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype Ξ Γ Ω.loanSet v_a v_l)
+    (hsub : Subtype Δ Γ Ω.loanSet v_a v_l)
     (hal_l : Value.AllValidLifetimes Γ v_l)
-    (hmut_l : v_l.MutBorrowLinked Ξ Γ Ω)
-    (hshared_l : v_l.SharedBorrowLinked Ξ Γ Ω)
+    (hmut_l : v_l.MutBorrowLinked Δ Γ Ω)
+    (hshared_l : v_l.SharedBorrowLinked Δ Γ Ω)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -940,7 +938,7 @@ theorem sharedLoan_write_retargetedBindings
         (.shrLoan ℓ (some α) v_l) Ω')
     (hnoBot : PathElem.bot ∉ Pi)
     (hnoVar : PathElem.var ∉ Pi) :
-    RetargetedBindings Ξ Γ Ω Ω.loanSet
+    RetargetedBindings Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings := by
   cases hpl with
   | base hfind hlook hpe =>
@@ -979,14 +977,14 @@ theorem sharedLoan_write_retargetedBindings
             simpa using hnamed
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
-          have hrootSub : Subtype Ξ Γ Ω.loanSet old out :=
+          have hrootSub : Subtype Δ Γ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
               hfreshValue hnoBot hnoVar
-          have hwfOut : out.WellFormed Ξ Γ :=
+          have hwfOut : out.WellFormed Δ Γ :=
             (hwf.wellTyped_of_envRead hrootRead).subtype
               hrootSub
           have halOut : out.AllValidLifetimes Γ :=
@@ -994,12 +992,12 @@ theorem sharedLoan_write_retargetedBindings
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
               ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩
-          have hmutOut : out.MutBorrowLinked Ξ Γ Ω :=
+          have hmutOut : out.MutBorrowLinked Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA
               (hwf.mutBorrowLinked_of_envRead hrootRead)
               hmut_l
-          have hsharedOut : out.SharedBorrowLinked Ξ Γ Ω :=
+          have hsharedOut : out.SharedBorrowLinked Δ Γ Ω :=
             hwriteValue.sharedBorrowLinked_freshSharedLoan
               hreadA
               (hwf.sharedBorrowLinked_of_envRead hrootRead)
@@ -1007,17 +1005,17 @@ theorem sharedLoan_write_retargetedBindings
           exact RetargetedBindings.updateNamed hwf hget hb
             hrootSub halOut hwfOut hmutOut hsharedOut
 
-theorem sharedLoan_write_preserves
+theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_a v_l : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α : Lifetime}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype Ξ Γ Ω.loanSet v_a v_l)
+    (hsub : Subtype Δ Γ Ω.loanSet v_a v_l)
     (hal_l : Value.AllValidLifetimes Γ v_l)
-    (hmut_l : v_l.MutBorrowLinked Ξ Γ Ω)
-    (hshared_l : v_l.SharedBorrowLinked Ξ Γ Ω)
+    (hmut_l : v_l.MutBorrowLinked Δ Γ Ω)
+    (hshared_l : v_l.SharedBorrowLinked Δ Γ Ω)
     (hα : BC.LftLive Γ α)
     (hfreshΩ : Ω.FreshLoan ℓ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
@@ -1026,7 +1024,7 @@ theorem sharedLoan_write_preserves
         (.shrLoan ℓ (some α) v_l) Ω') :
     PathElem.bot ∉ Pi →
     PathElem.var ∉ Pi →
-    Env.WellFormedAndLive Ξ Γ Ω' := by
+    Env.WellFormedAndLive Δ Γ Ω' := by
   intro hnoBot hnoVar
   cases hpl with
   | base hfind hlook hpe =>
@@ -1065,26 +1063,26 @@ theorem sharedLoan_write_preserves
             simpa using hnamed
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
-          have hrootSub : Subtype Ξ Γ Ω.loanSet old out :=
+          have hrootSub : Subtype Δ Γ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
               hfreshValue hnoBot hnoVar
-          have hwfOut : out.WellFormed Ξ Γ :=
+          have hwfOut : out.WellFormed Δ Γ :=
             (hwf.wellTyped_of_envRead hrootRead).subtype hrootSub
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
               ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩
-          have hmutOut : out.MutBorrowLinked Ξ Γ Ω :=
+          have hmutOut : out.MutBorrowLinked Δ Γ Ω :=
             hwriteValue.mutBorrowLinked_freshSharedLoan
               hreadA
               (hwf.mutBorrowLinked_of_envRead hrootRead)
               hmut_l
-          have hsharedOut : out.SharedBorrowLinked Ξ Γ Ω :=
+          have hsharedOut : out.SharedBorrowLinked Δ Γ Ω :=
             hwriteValue.sharedBorrowLinked_freshSharedLoan
               hreadA
               (hwf.sharedBorrowLinked_of_envRead hrootRead)
@@ -1094,13 +1092,13 @@ theorem sharedLoan_write_preserves
               hrootSub halOut hwfOut hmutOut hsharedOut
           exact hbindings.wellFormedAndLive hwf
 
-theorem Env.AnonDroppable.write_place_shared
+theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
-    (hdrop : Env.AnonDroppable Ξ Γ Ω)
+    (hdrop : Env.AnonDroppable Δ Γ Ω)
     (hpl : Place Γ Ω p .noShrDeref v π)
     (hwrite : EnvWrite Ω π new Ω') :
-    Env.AnonDroppable Ξ Γ Ω' := by
+    Env.AnonDroppable Δ Γ Ω' := by
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread⟩ :=

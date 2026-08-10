@@ -3,8 +3,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem bindingsToBC_mem_named
     {bindings : List (TypedBinder × Value)}
     {x : String} {ty : BC.Value} {v : Value}
@@ -29,12 +27,12 @@ private theorem bindingsToBC_mem_named
                 simp only [List.mem_cons]
                 exact Or.inr (ih hmem)
 
-theorem Env.SimInvariant.endable_of_toBC
+theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC) :
-    Endable Ξ Γ Alpha Ω := by
+    (hall : BC.Endable Δ.toBC Γ Alpha Ω.toBC) :
+    Endable Δ Γ Alpha Ω := by
   intro p hp
   cases p with
   | mk b v =>
@@ -43,7 +41,7 @@ theorem Env.SimInvariant.endable_of_toBC
           cases binder with
           | named x =>
               have hvalueEnd :
-                  v.toBC.Endable Ξ.toBC Γ Alpha :=
+                  v.toBC.Endable Δ.toBC Γ Alpha :=
                 hall (x, v.toBC)
                   (bindingsToBC_mem_named hp)
               have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v) hp
@@ -53,19 +51,19 @@ theorem Env.SimInvariant.endable_of_toBC
           | anon =>
               exact Value.Endable.hidden
 
-private theorem Env.WellFormed.mono
-    {Γ Δ : BC.LftCtx} {Ω : Env}
-    (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hFrozenSubset : Γ.frozen ⊆ Δ.frozen)
+private theorem Env.WellFormed.mono {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hΓΓ' : BC.Ctx.Le Γ Γ')
+    (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
-      Ξ.types name = some τ → τ.AllFrozen Δ)
+      Δ.types name = some τ → τ.AllFrozen Γ')
     (hTyForget : ∀ {name : String},
-      TyVarForget Ξ name →
-      ∃ τ, Ξ.types name = some τ ∧
+      TyVarForget Δ name →
+      ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable BC.TyVarCtx.empty
-          Δ.frozenOnly none false τ)
-    (h : Env.WellFormed Ξ Γ Ω) :
-    Env.WellFormed Ξ Δ Ω := by
+          Γ'.frozenOnly none false τ)
+    (h : Env.WellFormed Δ Γ Ω) :
+    Env.WellFormed Δ Γ' Ω := by
   refine
     { tyVarsConcrete := h.tyVarsConcrete
       tyVarsFrozen := hTyFrozen
@@ -80,32 +78,31 @@ private theorem Env.WellFormed.mono
       slUnique := h.slUnique
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΔ hFrozenSubset
+    exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset
   · intro π_l ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
-      hborrow, hdisj, hrel.mono hΓΔ⟩
+      hborrow, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, α_l₀, α_l, τ_f, τs,
-      hloan, hdisj, hrel.mono hΓΔ⟩
+      hloan, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, π', β, v_l, v', hloan,
-      hΓΔ.lftLe hle, hpe.mono hΓΔ, hsub.mono hΓΔ⟩
-
-theorem Env.SimInvariant.toReorgInvariant
+      hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
+theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hinv : Env.SimInvariant Δ Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable Δ.toBC Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
-    Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω := by
-  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
+    Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω := by
+  have hwf : Env.WellFormedAndLive Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.1.1
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by

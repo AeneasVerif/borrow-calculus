@@ -4,8 +4,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 open BorrowCheck.BC (LftCtx)
 
 theorem exists_freshLoanSet (Λ : Finset LoanId) : ∃ ℓ, ℓ ∉ Λ := by
@@ -48,33 +46,33 @@ theorem Value.AllLive.fieldsLive {Γ : LftCtx} {v : Value}
     (h : v.AllLive Γ) : v.FieldsLive Γ :=
   h
 
-def Value.Retargets (Ξ : TyVarCtx) (Γ : LftCtx)
+def Value.Retargets (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Λ : Finset LoanId)
     (source : Value) (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Subtype Ξ Γ Λ source target ∧
+    Subtype Δ Γ Λ source target ∧
     ToBC target targetTy ∧
     Value.AllLive Γ target ∧
-    Value.WellFormed Ξ Γ target ∧
-    target.MutLoanLinked Ξ Γ ∧
-    target.MutBorrowLinked Ξ Γ Ω ∧
-    target.SharedBorrowLinked Ξ Γ Ω
+    Value.WellFormed Δ Γ target ∧
+    target.MutLoanLinked Δ Γ ∧
+    target.MutBorrowLinked Δ Γ Ω ∧
+    target.SharedBorrowLinked Δ Γ Ω
 
-def Value.CoreRetargets (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+def Value.CoreRetargets (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Λ : Finset LoanId) (source : Value) (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Subtype Ξ Γ Λ source target ∧
+    Subtype Δ Γ Λ source target ∧
     ToBC target targetTy ∧
     target.FieldsLive Γ ∧
-    Value.WellFormed Ξ Γ target ∧
-    target.MutLoanLinked Ξ Γ ∧
-    target.MutBorrowLinked Ξ Γ Ω ∧
-    target.SharedBorrowLinked Ξ Γ Ω
+    Value.WellFormed Δ Γ target ∧
+    target.MutLoanLinked Δ Γ ∧
+    target.MutBorrowLinked Δ Γ Ω ∧
+    target.SharedBorrowLinked Δ Γ Ω
 
-theorem Env.WellFormedAndLive.wellTyped_of_envRead
+theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive Ξ Γ Ω) {π : BC.Path} {v : Value}
-    (hread : EnvRead Ω π v) : Value.WellFormed Ξ Γ v := by
+    (h : Env.WellFormedAndLive Δ Γ Ω) {π : BC.Path} {v : Value}
+    (hread : EnvRead Ω π v) : Value.WellFormed Δ Γ v := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
@@ -82,9 +80,9 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead
       rw [hv] at hroot
       exact hroot.read hinner
 
-theorem Env.WellFormedAndLive.allLive_of_envRead
+theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive Ξ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive Δ Γ Ω) {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) : Value.AllLive Γ v :=
   h.allLive_read hread
 
@@ -104,27 +102,27 @@ theorem EnvRead.loanSet_subset {Ω : Env} {ρ : BC.Path} {v : Value}
           ⟨p, List.mem_of_getElem? hp, hroot⟩
       simpa [Env.loanSet] using henv
 
-theorem Value.WellFormed.mutLoanLinked
-    {Γ : LftCtx} {v : Value} (h : v.WellFormed Ξ Γ) :
-    v.MutLoanLinked Ξ Γ := by
+theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
+    {Γ : LftCtx} {v : Value} (h : v.WellFormed Δ Γ) :
+    v.MutLoanLinked Δ Γ := by
   intro Q ℓ α₀ α τ_f τs hread
   exact h.read hread
 
-theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead
+theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive Ξ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive Δ Γ Ω) {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.MutBorrowLinked Ξ Γ Ω := by
+    v.MutBorrowLinked Δ Γ Ω := by
   intro Q ℓ α_b₀ α_b τ_p v_c hr
   obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, _, hrelated⟩ :=
     h.mbToMl (hread.append hr)
   exact ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
 
-theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead
+theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive Ξ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive Δ Γ Ω) {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    v.SharedBorrowLinked Ξ Γ Ω := by
+    v.SharedBorrowLinked Δ Γ Ω := by
   intro Q ℓ P α₀ τ₀ α τ hr
   obtain ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩ :=
     h.sbToSl (hread.append hr)

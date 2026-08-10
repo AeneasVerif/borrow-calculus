@@ -2,28 +2,26 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveSimple
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
-theorem Env.ReorgInvariant.preserve_end_write
+theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
     {π : BC.Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (htransform :
-      Value.EndTransform Ξ (Γ.killSet Alpha)
+      Value.EndTransform Δ (Γ.killSet Alpha)
         Ω.loanSet old new)
     (hnewEndable : ∀ hidden,
-      old.Endable Ξ Γ Alpha hidden →
-      new.Endable Ξ Γ Alpha hidden)
+      old.Endable Δ Γ Alpha hidden →
+      new.Endable Δ Γ Alpha hidden)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hend' : BC.Env.EndLifetimes Alpha Ω'.toBC Ω'_r) :
-    Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω' ∧
+    Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
   have hlocalPres :=
     hwrite.endWrite_preserves
@@ -37,7 +35,7 @@ theorem Env.ReorgInvariant.preserve_end_write
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed Ξ (Γ.killSet Alpha) := by
+      target.WellFormed Δ (Γ.killSet Alpha) := by
     intro root target hlook hwriteValue
     have hrootWf :=
       hinv.2.2.2.2.2.1.wellFormed_read

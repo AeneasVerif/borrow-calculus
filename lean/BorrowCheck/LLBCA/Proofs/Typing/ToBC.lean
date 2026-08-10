@@ -5,8 +5,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Δ : TyVarCtx}
-
 theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs ∈ τ_f :: τs := by
   induction τs generalizing τ_f with
@@ -16,7 +14,7 @@ theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
       exact List.mem_cons_of_mem τ_f (ih τ)
 
 /-- A well-formed value admits its deterministic BC conversion as a shared view. -/
-theorem Value.WellFormed.shared_toBC {Γ : LftCtx} {v : Value}
+theorem Value.WellFormed.shared_toBC {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     (hwf : v.WellFormed Δ Γ) :
     SharedSubtypeVT Δ Γ v v.toBC := by
   have key : ∀ n, ∀ {v : Value}, v.WellFormed Δ Γ →

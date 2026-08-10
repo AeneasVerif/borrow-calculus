@@ -6,8 +6,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Ξ : TyVarCtx}
-
 private theorem BC.LftLe.toEnded
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (α : Option Lifetime) :
@@ -62,12 +60,12 @@ theorem latestFuture.endLifetimes
           change BC.Value.EndLifetimes Alpha τs[i] τs'[i] at h
           exact h
 
-theorem Value.EndLifetimes.toBCSubtype
+theorem Value.EndLifetimes.toBCSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes Alpha v' →
       v.toBC.EndLifetimes Alpha τ' →
-      BC.Subtype Ξ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
+      BC.Subtype Δ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
   intro v v' τ' hend hbc
   induction hend generalizing τ' with
   | lit hsource hout =>
@@ -282,13 +280,13 @@ theorem BC.Value.existsEndLifetimes
 
 /-- LLBCα typing is preserved when an endable lifetime group is ended in the
     observed BC type. -/
-theorem HasType.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
+theorem HasType.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasType Ξ Γ v τ)
+    (hty : HasType Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    HasType Ξ (Γ.killSet Alpha) v' τ' := by
+    HasType Δ (Γ.killSet Alpha) v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
     BC.Value.existsEndLifetimes Alpha τ_v

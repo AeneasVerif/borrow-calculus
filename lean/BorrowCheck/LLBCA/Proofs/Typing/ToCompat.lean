@@ -5,8 +5,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Ξ : TyVarCtx}
-
 theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
@@ -16,8 +14,8 @@ theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
       simpa using ih τ
 
 /-- Ordinary LLBCα subtyping preserves the shape of deterministic conversion. -/
-theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Ξ Γ Λ v v') :
+theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype Δ Γ Λ v v') :
     v.toBC.shape = v'.toBC.shape := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ v v' _ =>
@@ -182,10 +180,10 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
   case bot => intros; trivial
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
-theorem CompatType.subtype {Γ : LftCtx} {Λ : Finset LoanId}
+theorem CompatType.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType v τ)
-    (hsub : Subtype Ξ Γ Λ v v') :
+    (hsub : Subtype Δ Γ Λ v v') :
     CompatType v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
   refine ⟨v'.toBC, ToBC.total v', BC.Compat.ofShape ?_⟩
@@ -198,9 +196,9 @@ theorem CompatType.compat {v : Value} {τ τ' : BC.Value}
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
   exact ⟨τ_v, hto, BC.Compat.trans hcompat hτ⟩
 
-private theorem subtypeSequence.mem_shape {Γ : LftCtx}
+private theorem subtypeSequence.mem_shape {Δ : TyVarCtx} {Γ : LftCtx}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hseq : subtypeSequence Ξ Γ τ_f τs)
+    (hseq : subtypeSequence Δ Γ τ_f τs)
     {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
     τ_f.shape = τ.shape := by
   induction τs generalizing τ_f with
@@ -213,9 +211,9 @@ private theorem subtypeSequence.mem_shape {Γ : LftCtx}
       · rfl
       · exact hseq.1.toCompat.toShape.trans (ih hseq.2 hτ)
 
-private theorem SharedSubtypeVT.toBC_shape {Γ Γwf : LftCtx}
+private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Ξ Γwf) (h : SharedSubtypeVT Ξ Γ v τ) :
+    (hwf : v.WellFormed Δ Γwf) (h : SharedSubtypeVT Δ Γ v τ) :
     v.toBC.shape = τ.shape := by
   revert hwf
   induction h generalizing Γwf with
@@ -376,22 +374,22 @@ private theorem SharedSubtypeVT.toBC_shape {Γ Γwf : LftCtx}
       simpa [hto.toBC_eq] using hcompat.toShape
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
-theorem SharedSubtypeVT.toCompat {Γ Γwf : LftCtx}
+theorem SharedSubtypeVT.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Ξ Γwf) (h : SharedSubtypeVT Ξ Γ v τ) :
+    (hwf : v.WellFormed Δ Γwf) (h : SharedSubtypeVT Δ Γ v τ) :
     CompatType v τ :=
   ⟨v.toBC, ToBC.total v, BC.Compat.ofShape (h.toBC_shape hwf)⟩
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
-theorem HasType.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (h : HasType Ξ Γ v τ) :
+theorem HasType.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+    (h : HasType Δ Γ v τ) :
     CompatType v τ := by
   obtain ⟨τ_v, hto, hsub⟩ := h
   exact ⟨τ_v, hto, hsub.toCompat⟩
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
-theorem Subtype.toCompat {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype Ξ Γ Λ v v') :
+theorem Subtype.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+    (h : Subtype Δ Γ Λ v v') :
     Compat v v' :=
   ⟨v.toBC, v'.toBC, ToBC.total v, ToBC.total v',
     BC.Compat.ofShape h.toBC_shape⟩

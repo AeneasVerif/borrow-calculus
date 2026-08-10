@@ -4,8 +4,6 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
-variable {Ξ : TyVarCtx}
-
 theorem List.set_getElem_self {α : Type} (xs : List α)
     (i : Nat) (hi : i < xs.length) :
     xs.set i xs[i] = xs := by
@@ -32,12 +30,12 @@ theorem Values.AllValidLifetimes.set {Γ : LftCtx}
       | succ i =>
           exact ⟨hall.1, ih hall.2 (by simpa using hi)⟩
 
-theorem Values.WellFormed.set {Γ : LftCtx}
+theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {i : Nat} {v : Value}
-    (hwf : Values.WellFormed Ξ Γ vs)
+    (hwf : Values.WellFormed Δ Γ vs)
     (hi : i < vs.length)
-    (hv : v.WellFormed Ξ Γ) :
-    Values.WellFormed Ξ Γ (vs.set i v) := by
+    (hv : v.WellFormed Δ Γ) :
+    Values.WellFormed Δ Γ (vs.set i v) := by
   induction vs generalizing i with
   | nil => simp at hi
   | cons head tail ih =>
@@ -261,15 +259,15 @@ theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
             (List.set_getElem_self _ _ hiMap)
       | _ => simp_all
 
-theorem Value.WellFormed.write_pres {Γ : LftCtx}
+theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
     {w w' nt old : Value} {P : PathElems}
-    (hwf : w.WellFormed Ξ Γ)
+    (hwf : w.WellFormed Δ Γ)
     (hwrite : Write w P nt w')
     (hread : MutRead w P old)
-    (hnt : nt.WellFormed Ξ Γ)
+    (hnt : nt.WellFormed Δ Γ)
     (hshape : nt.toBC.shape = old.toBC.shape)
     (hnoBot : PathElem.bot ∉ P) :
-    w'.WellFormed Ξ Γ := by
+    w'.WellFormed Δ Γ := by
   induction hwrite generalizing old with
   | base hP hout =>
       subst hout
@@ -369,14 +367,14 @@ theorem Value.WellFormed.write_pres {Γ : LftCtx}
               (by simpa using hnoBot))
       | _ => simp_all
 
-theorem Value.WellFormed.write_bot {Γ : LftCtx}
+theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {w w' old : Value} {P : PathElems} {τ_v : BC.Value}
-    (hwf : w.WellFormed Ξ Γ)
+    (hwf : w.WellFormed Δ Γ)
     (hwrite : Write w P (.bot none τ_v) w')
     (hread : MutRead w P old)
     (hto : ToBC old τ_v)
     (hnoBot : PathElem.bot ∉ P) :
-    w'.WellFormed Ξ Γ :=
+    w'.WellFormed Δ Γ :=
   hwf.write_pres hwrite hread (by trivial) (by
     rw [hto.toBC_eq]
     simp [Value.toBC, BC.Value.shape]) hnoBot
@@ -1100,13 +1098,13 @@ theorem reloc_out_mutBorrow {Ω Ω' : Env} {v w0 : Value}
       (consAnon_envRead_succ).mpr
         ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
 
-theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
+theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
-    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hwf : Env.WellFormedAndLive Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
     (hto : ToBC v τ_v)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
-    PathElem.bot ∉ Pi → WellFormedVal Ξ Γ v Ω' := by
+    PathElem.bot ∉ Pi → WellFormedVal Δ Γ v Ω' := by
   intro hnoBot
   cases hpl with
   | base hfind hlook hpe =>
@@ -1133,17 +1131,17 @@ theorem wf_move_relocate {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hwfOld : old.WellFormed Ξ Γ :=
+          have hwfOld : old.WellFormed Δ Γ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes Γ :=
             hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfMoved : v.WellFormed Ξ Γ :=
+          have hwfMoved : v.WellFormed Δ Γ :=
             hwfOld.read hreadV.toRead
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllLive.read halOld hreadV.toRead
-          have hwfOut : out.WellFormed Ξ Γ :=
+          have hwfOut : out.WellFormed Δ Γ :=
             hwfOld.write_bot hwrite hreadV hto hnoBot
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write halOld hwrite (by trivial)

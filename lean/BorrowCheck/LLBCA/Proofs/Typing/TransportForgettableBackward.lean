@@ -4,11 +4,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Δ : TyVarCtx}
-
 /-- BC forgettability of the exact conversion of a well-formed LLBCα value
     implies LLBCα forgettability. -/
-theorem transportForgettableBackward
+theorem transportForgettableBackward {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
     {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed Δ Γ)

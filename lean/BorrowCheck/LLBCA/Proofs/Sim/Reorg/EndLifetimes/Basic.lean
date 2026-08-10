@@ -6,10 +6,10 @@ namespace BorrowCheck
 namespace BC
 
 /-- The premises and conclusion data of one BC `Reorg-EndLifetimes` step. -/
-def reorgEndLifetimes (Ξ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+def reorgEndLifetimes (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   IsEndableLftGroup Γ Alpha ∧
-  Endable Ξ Γ Alpha Ω ∧
+  Endable Δ Γ Alpha Ω ∧
   Env.EndLifetimes Alpha Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
@@ -91,20 +91,20 @@ theorem LftCtxWellFormed.endLifetimesCtx
     (hgroup : BC.IsEndableLftGroup Γ Alpha) :
     BC.EndCtx (Γ.killSet Alpha)
       (Γ.endLifetimes Alpha) Alpha := by
-  let Δ := Γ.endLifetimes Alpha
+  let Γ' := Γ.endLifetimes Alpha
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed hgroup hwf
   have hmapLe : ∀ {a b},
       BC.LftLe (Γ.killSet Alpha) a b →
-      BC.LftLe Δ (BC.endLifetime Alpha a)
+      BC.LftLe Γ' (BC.endLifetime Alpha a)
         (BC.endLifetime Alpha b) := by
     intro a b hle
     exact BC.LftLe.rec
       (motive_1 := fun a b _ =>
-        BC.LftLe Δ (BC.endLifetime Alpha a)
+        BC.LftLe Γ' (BC.endLifetime Alpha a)
           (BC.endLifetime Alpha b))
       (motive_2 := fun a _ =>
-        BC.LftDead Δ (BC.endLifetime Alpha a))
+        BC.LftDead Γ' (BC.endLifetime Alpha a))
       (fun heq =>
         BC.LftLe.refl
           (congrArg (BC.endLifetime Alpha) heq))
@@ -123,18 +123,18 @@ theorem LftCtxWellFormed.endLifetimesCtx
                   (Γ.killSet Alpha) β :=
                 hkillWf.2 α β hαlive (.assum hc)
               exact hβlive.2 hβ
-            have hdead : BC.LftDead Δ (some α) := by
+            have hdead : BC.LftDead Γ' (some α) := by
               apply BC.LftDead.mem
               intro hαlive
               exact hnot ⟨hαlive.1, hαlive.2⟩
             simpa [BC.endLifetime, BC.LftMem,
               hα, hβ] using
               (BC.LftLe.deadLe hdead :
-                BC.LftLe Δ (some α) none)
+                BC.LftLe Γ' (some α) none)
           · simp only [BC.endLifetime, BC.LftMem,
               hα, hβ, ↓reduceIte]
             exact BC.LftLe.assum (by
-              simp only [Δ, BC.LftCtx.endLifetimes,
+              simp only [Γ', BC.LftCtx.endLifetimes,
                 Set.mem_sdiff, BC.LftConstraint.mentions]
               exact ⟨hcΓ, by simp [hα, hβ]⟩))
       (fun _ _ ih₀ ih₁ => BC.LftLe.trans ih₀ ih₁)
@@ -142,7 +142,7 @@ theorem LftCtxWellFormed.endLifetimesCtx
       (fun {α} hnot => by
         by_cases hα : α ∈ Alpha
         · simpa [BC.endLifetime, BC.LftMem, hα] using
-            (BC.LftDead.empty : BC.LftDead Δ none)
+            (BC.LftDead.empty : BC.LftDead Γ' none)
         · simp only [BC.endLifetime, BC.LftMem,
             hα, ↓reduceIte]
           apply BC.LftDead.mem
@@ -154,14 +154,14 @@ theorem LftCtxWellFormed.endLifetimesCtx
       hle
   have hmapDead : ∀ {a},
       BC.LftDead (Γ.killSet Alpha) a →
-      BC.LftDead Δ (BC.endLifetime Alpha a) := by
+      BC.LftDead Γ' (BC.endLifetime Alpha a) := by
     intro a hdead
     exact BC.LftDead.rec
       (motive_1 := fun a b _ =>
-        BC.LftLe Δ (BC.endLifetime Alpha a)
+        BC.LftLe Γ' (BC.endLifetime Alpha a)
           (BC.endLifetime Alpha b))
       (motive_2 := fun a _ =>
-        BC.LftDead Δ (BC.endLifetime Alpha a))
+        BC.LftDead Γ' (BC.endLifetime Alpha a))
       (fun heq =>
         BC.LftLe.refl
           (congrArg (BC.endLifetime Alpha) heq))
@@ -171,7 +171,7 @@ theorem LftCtxWellFormed.endLifetimesCtx
       (fun {α} hnot => by
         by_cases hα : α ∈ Alpha
         · simpa [BC.endLifetime, BC.LftMem, hα] using
-            (BC.LftDead.empty : BC.LftDead Δ none)
+            (BC.LftDead.empty : BC.LftDead Γ' none)
         · simp only [BC.endLifetime, BC.LftMem,
             hα, ↓reduceIte]
           apply BC.LftDead.mem
@@ -182,7 +182,6 @@ theorem LftCtxWellFormed.endLifetimesCtx
         BC.LftDead.leDead ihdead ihle)
       hdead
   exact ⟨hmapLe, hmapDead⟩
-
 theorem EnvRead.write_exists
     {Ω : Env} {π : BC.Path} {old new : Value}
     (hread : EnvRead Ω π old) :

@@ -4,13 +4,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-variable {Ξ : TyVarCtx}
-
-theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
+theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Ξ Γ [] Ω)
-    (hbc : BC.EvalStmt Ξ.toBC Γ Ω.toBC s Ω_r') :
-    StmtSim Ξ Γ Ω s Ω_r' := by
+    (hinv : Env.SimInvariant Δ Γ [] Ω)
+    (hbc : BC.EvalStmt Δ.toBC Γ Ω.toBC s Ω_r') :
+    StmtSim Δ Γ Ω s Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
       hs hrv hacc hdrop hcompat hwr hΩ =>
@@ -41,10 +39,10 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             change EnvRead (Env.consAnon v_rv Ω₁)
               ⟨i_l + 1, Pi⟩ v_dest
             exact EnvRead.base hlookHeld hread_dest.toRead
-          have hwf_dest : v_dest.WellFormed Ξ Γ :=
+          have hwf_dest : v_dest.WellFormed Δ Γ :=
             hwf₁.wellFormed_of_envRead hreadHeld
           have hforget_dest :
-              Forgettable Ξ Γ none false v_dest :=
+              Forgettable Δ Γ none false v_dest :=
             Forgettable.of_toBC hwf_dest hto_dest hdrop
           have hcompat_l : Compat v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
@@ -55,7 +53,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv
-          have hwf_v : v_rv.WellFormed Ξ Γ :=
+          have hwf_v : v_rv.WellFormed Δ Γ :=
             hwf₁.bindingsWf
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
@@ -79,10 +77,10 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           have hbotHeld :=
             hbot.consAnonList (held := [v_rv])
           have hwfMoved :
-              Env.WellFormedAndLive Ξ Γ
+              Env.WellFormedAndLive Δ Γ
                 (Env.consAnon v_dest
                   (Env.consAnon v_rv Ω_b)) := by
-            change WellFormedVal Ξ Γ v_dest
+            change WellFormedVal Δ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁ hplHeld
               hto_dest hbotHeld hacc.bot_not_mem

@@ -2,8 +2,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 
 namespace BorrowCheck.LLBCA
 
-variable {Ξ : TyVarCtx}
-
 private theorem Read.tuple_root_or_field
     {vs : List Value} {r : Value} {Q : BC.PathElems}
     (hread : Read (.tuple vs) Q r) :
@@ -24,16 +22,16 @@ private theorem Read.tuple_root_or_field
       | field i =>
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
-private theorem Value.EndTransform.tuple_sharedView
+private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
-    (h : Value.EndTransform Ξ Γ Λ source target)
+    (h : Value.EndTransform Δ Γ Λ source target)
     (hlookup : vs[i]? = some source) :
-    ∀ {Δ : BC.LftCtx} {τ : BC.Value},
-      BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Ξ Δ (.tuple vs) τ →
-      SharedSubtypeVT Ξ Δ (.tuple (vs.set i target)) τ := by
-  intro Δ τ hΓΔ hview
+    ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
+      BC.Ctx.Le Γ Γ' →
+      SharedSubtypeVT Δ Γ' (.tuple vs) τ →
+      SharedSubtypeVT Δ Γ' (.tuple (vs.set i target)) τ := by
+  intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -44,7 +42,7 @@ private theorem Value.EndTransform.tuple_sharedView
     intro σ hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hback :
-        BC.Subtype Ξ.toBC Δ
+        BC.Subtype Δ.toBC Γ'
           (Value.tuple (vs.set i target)).toBC
           (Value.tuple vs).toBC := by
       simp only [Value.toBC]
@@ -52,7 +50,7 @@ private theorem Value.EndTransform.tuple_sharedView
         by_cases hji : j = i
         · subst j
           simpa [List.getElem_map, List.getElem_set, hi, hget] using
-            h.subtypeBack.mono hΓΔ
+            h.subtypeBack.mono hΓΓ'
         · exact .refl (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
@@ -72,17 +70,17 @@ private theorem Value.EndTransform.tuple_sharedView
           have hcomponent := hcomponents i hi
           rw [hget] at hcomponent
           simpa [List.getElem_set, hi] using
-            h.sharedView hΓΔ hcomponent
+            h.sharedView hΓΓ' hcomponent
         · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
             hcomponents j hjSource)
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (h.tuple_sharedView hlookup
-          (hΓΔ.trans (BC.Ctx.Le.kill_self Δ _)) hinner)
+          (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanDeadRight hτ hdead hinner =>
       exact .shrLoanDeadRight hτ hdead
-        (h.tuple_sharedView hlookup hΓΔ hinner)
+        (h.tuple_sharedView hlookup hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hc =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hc)
   | shrBorrowDeadRight hτ hdead hc =>
@@ -104,8 +102,7 @@ private theorem Value.EndTransform.tuple_sharedView
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
-termination_by Δ τ _ _ => sizeOf τ
-
+termination_by Γ' τ _ _ => sizeOf τ
 private theorem List.set_lookup_cases
     {vs : List Value} {i j : Nat} {target component : Value}
     (hi : i < vs.length)
@@ -126,16 +123,16 @@ private theorem List.set_lookup_cases
     rw [List.getElem_set_ne (fun heq => hji heq.symm)] at hget
     exact List.getElem?_eq_some_iff.mpr ⟨hjSource, hget⟩
 
-theorem Value.EndTransform.tuple
+theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
-    (h : Value.EndTransform Ξ Γ Λ source target)
+    (h : Value.EndTransform Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.tuple vs).loanSet ⊆ Λ)
-    (hsourceWf : (Value.tuple vs).WellFormed Ξ Γ)
+    (hsourceWf : (Value.tuple vs).WellFormed Δ Γ)
     (htargetWf :
-      (Value.tuple (vs.set i target)).WellFormed Ξ Γ) :
-    Value.EndTransform Ξ Γ Λ
+      (Value.tuple (vs.set i target)).WellFormed Δ Γ) :
+    Value.EndTransform Δ Γ Λ
       (.tuple vs) (.tuple (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
