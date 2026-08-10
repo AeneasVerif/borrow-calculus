@@ -27,6 +27,87 @@ private theorem BC.Shape.getElem_size_lt (ss : List BC.Shape)
             omega
   simpa only [BC.Shape.tuple.sizeOf_spec] using get_size
 
+/-- Proof-only shape used by assignment preservation. A type variable retains
+one structural layer above its concrete shape, so descending through `↓var`
+strictly decreases while a `Var a v` and a bottom annotated by `a` have the
+same rank. -/
+def _root_.BorrowCheck.BC.Shape.assignmentShape
+    (Ξ : TyVarCtx) : BC.Shape → BC.Shape
+  | .lit l => .lit l
+  | .var name =>
+      match Ξ.types name with
+      | some τ => .box τ.shape
+      | none => .var name
+  | .tuple ss => .tuple (ss.map (BC.Shape.assignmentShape Ξ))
+  | .mutBorrow p c =>
+      .mutBorrow (BC.Shape.assignmentShape Ξ p)
+        (BC.Shape.assignmentShape Ξ c)
+  | .shrBorrow s => .shrBorrow (BC.Shape.assignmentShape Ξ s)
+  | .box s => .box (BC.Shape.assignmentShape Ξ s)
+
+def Value.assignmentShape (Ξ : TyVarCtx) (v : Value) : BC.Shape :=
+  BC.Shape.assignmentShape Ξ v.toBC.shape
+
+def _root_.BorrowCheck.BC.Value.assignmentShape
+    (Ξ : TyVarCtx) (τ : BC.Value) : BC.Shape :=
+  BC.Shape.assignmentShape Ξ τ.shape
+
+theorem _root_.BorrowCheck.BC.Value.assignmentShape_eq_of_hasNoVariable
+    {τ : BC.Value} (h : τ.hasNoVariable) :
+    τ.assignmentShape Ξ = τ.shape := by
+  induction τ using BC.Value.induct with
+  | lit =>
+      simp [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape]
+  | var =>
+      simp only [BC.Value.hasNoVariable] at h
+  | tuple τs ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape, List.map_map]
+      congr 1
+      apply List.ext_getElem
+      · simp
+      · intro i hi hi'
+        have hiτ : i < τs.length := by simpa using hi
+        simp only [List.getElem_map, Function.comp_apply]
+        exact ih τs[i] (List.getElem_mem hiτ)
+          (h τs[i] (List.getElem_mem hiτ))
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape]
+      change
+        (BC.Value.assignmentShape Ξ τ_p).mutBorrow
+            (BC.Value.assignmentShape Ξ τ_c) =
+          τ_p.shape.mutBorrow τ_c.shape
+      rw [ihp h.1, ihc h.2]
+  | shrBorrow α τ ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape]
+      change (BC.Value.assignmentShape Ξ τ).shrBorrow =
+        τ.shape.shrBorrow
+      rw [ih h]
+  | mutLoan α τ ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape]
+      exact ih h
+  | shrLoan α τ ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape]
+      exact ih h
+  | box τ ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape]
+      change (BC.Value.assignmentShape Ξ τ).box = τ.shape.box
+      rw [ih h]
+  | bot τ ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape]
+      exact ih h
+
 private theorem BC.valuesMoveable_of_get
     {Δ : BC.TyVarCtx} {τs : List BC.Value}
     (h : ∀ i (hi : i < τs.length),
@@ -650,109 +731,263 @@ decreasing_by
   subst_vars
   exact Value.getElem_size_lt _ _ (by assumption)
 
-private theorem PathElem.var_not_mem_tail
-    {P Pi : BC.PathElems} {e : PathElem}
-    (hP : P = e :: Pi) (hnoVar : PathElem.var ∉ P) :
-    PathElem.var ∉ Pi := by
-  subst P
-  intro hmem
-  exact hnoVar (List.mem_cons_of_mem e hmem)
-
-theorem Read.toBC_shape_size_le {Γ : LftCtx}
+theorem Read.assignmentShape_size_le {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
     (h : Read v P r) (hwf : v.WellFormed Ξ Γ)
-    (hnoVar : PathElem.var ∉ P) :
-    sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
+    (hconcrete : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.hasNoVariable) :
+    sizeOf (r.assignmentShape Ξ) ≤ sizeOf (v.assignmentShape Ξ) := by
   induction h with
   | base _ hv =>
       subst hv
       exact Nat.le_refl _
   | var hv hP hinner ih =>
+      rename_i output inner name projs Pi
+      subst hv
       subst hP
-      exact (hnoVar (by simp)).elim
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨τ, hlookup, hwfInner, htype, _⟩ := hwf
+      have hle := ih hwfInner
+      have hinnerShape :
+          inner.assignmentShape Ξ = τ.shape := by
+        unfold Value.assignmentShape
+        rw [htype.toBC_shape]
+        exact BC.Value.assignmentShape_eq_of_hasNoVariable
+          (hconcrete hlookup)
+      unfold Value.assignmentShape at hle
+      change BC.Shape.assignmentShape Ξ inner.toBC.shape = τ.shape at hinnerShape
+      rw [hinnerShape] at hle
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape, hlookup]
+      omega
   | derefBox hv hP _ ih =>
       subst hv
-      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      have hle := ih hwf
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] at hle ⊢
       omega
   | derefMutBorrow hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2 (PathElem.var_not_mem_tail hP hnoVar)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      have hle := ih hwf.2.2
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] at hle ⊢
       omega
   | deadMutBorrow hv hP _ ih =>
       subst hv
       have hle := ih hwf.2.2.2.2
-        (PathElem.var_not_mem_tail hP hnoVar)
-      have hshape := CompatType.toBC_shape hwf.2.2.1
+      have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+        (CompatType.toBC_shape hwf.2.2.1)
+      unfold Value.assignmentShape at hle
       rw [hshape] at hle
-      simpa [Value.toBC, BC.Value.shape] using hle
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] using hle
   | deadShrBorrow hv hP _ ih =>
       subst hv
       have hle := ih hwf.2.2.2
-        (PathElem.var_not_mem_tail hP hnoVar)
-      have hshape := CompatType.toBC_shape hwf.2.1
+      have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+        (CompatType.toBC_shape hwf.2.1)
+      unfold Value.assignmentShape at hle
       rw [hshape] at hle
-      simpa [Value.toBC, BC.Value.shape] using hle
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] using hle
   | virtualMutLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf.1 (PathElem.var_not_mem_tail hP hnoVar)
-      have hinnerShape := HasType.toBC_shape hwf.2.2.1
-      have hfutureShape :=
-        subtypeSequence.latestFuture_shape hwf.2.2.2.1
+      have hle := ih hwf.1
+      have hinnerShape := congrArg (BC.Shape.assignmentShape Ξ)
+        (HasType.toBC_shape hwf.2.2.1)
+      have hfutureShape := congrArg (BC.Shape.assignmentShape Ξ)
+        (subtypeSequence.latestFuture_shape hwf.2.2.2.1)
+      unfold Value.assignmentShape at hle
       rw [hinnerShape, ← hfutureShape] at hle
-      simpa [Value.toBC, BC.Value.shape] using hle
+      simpa [Value.assignmentShape, BC.Value.assignmentShape,
+        Value.toBC, BC.Value.shape] using hle
   | fakeMutLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
-      simpa [Value.toBC, BC.Value.shape] using hle
+      have hle := ih hwf
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape] using hle
   | bot hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2 (PathElem.var_not_mem_tail hP hnoVar)
-      have hshape := CompatType.toBC_shape hwf.2.1
+      have hle := ih hwf.2.2
+      have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+        (CompatType.toBC_shape hwf.2.1)
+      unfold Value.assignmentShape at hle
       rw [hshape] at hle
-      simpa [Value.toBC, BC.Value.shape] using hle
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape] using hle
   | shrLoan hv hP _ ih =>
       subst hv
-      have hle := ih hwf (PathElem.var_not_mem_tail hP hnoVar)
-      simpa [Value.toBC, BC.Value.shape] using hle
+      have hle := ih hwf
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape] using hle
   | fieldTuple hv hlookup hP _ ih =>
       rename_i component vs index projs rest hread
       subst hv
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hwf_i := Values.WellFormed.get hwf _ hi
       rw [hget] at hwf_i
-      have hle := ih hwf_i (PathElem.var_not_mem_tail hP hnoVar)
+      have hle := ih hwf_i
       have hcomponentLt :=
         BC.Shape.getElem_size_lt
-          (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
-      simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
+          (vs.map (Value.assignmentShape Ξ)) _ (by simpa using hi)
+      simp only [List.getElem_map] at hcomponentLt
       rw [hget] at hcomponentLt
-      simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      change sizeOf (component.assignmentShape Ξ) <
+        sizeOf (BC.Shape.tuple
+          (vs.map (Value.assignmentShape Ξ))) at hcomponentLt
+      have htuple :
+          (Value.tuple vs).assignmentShape Ξ =
+            BC.Shape.tuple (vs.map (Value.assignmentShape Ξ)) := by
+        simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+          BC.Shape.assignmentShape, Function.comp_def]
+      rw [htuple]
       omega
+
+private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Γ : LftCtx}
+    {v r : Value} {Q : BC.PathElems} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hsafe : v.AssignmentSafe)
+    (hread : Read v Q r)
+    (hwf : v.WellFormed Ξ Γ)
+    (hconcrete : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.hasNoVariable)
+    (hr : r = .mutLoan ℓ α₀ α τ_f τs) :
+    sizeOf ((latestFuture τ_f τs).assignmentShape Ξ) <
+      sizeOf (v.assignmentShape Ξ) := by
+  induction hread generalizing ℓ α₀ α τ_f τs with
+  | base hQ hv =>
+      subst hQ
+      subst hv
+      subst hr
+      cases hsafe
+  | var hv hQ hinner ih =>
+      rename_i output inner name projs Pi
+      subst hv
+      subst hQ
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨τ, hlookup, hwfInner, htype, _⟩ := hwf
+      have hle := hinner.assignmentShape_size_le hwfInner hconcrete
+      unfold Value.assignmentShape at hle
+      rw [hr] at hle
+      have hinnerShape :
+          inner.assignmentShape Ξ = τ.shape := by
+        unfold Value.assignmentShape
+        rw [htype.toBC_shape]
+        exact BC.Value.assignmentShape_eq_of_hasNoVariable
+          (hconcrete hlookup)
+      change BC.Shape.assignmentShape Ξ inner.toBC.shape = τ.shape at hinnerShape
+      rw [hinnerShape] at hle
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape, BC.Value.assignmentShape, hlookup] at hle ⊢
+      omega
+  | derefBox hv hQ hinner ih =>
+      subst hv
+      have hle := hinner.assignmentShape_size_le hwf hconcrete
+      unfold Value.assignmentShape at hle
+      rw [hr] at hle
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape, BC.Value.assignmentShape] at hle ⊢
+      omega
+  | derefMutBorrow hv hQ hinner ih =>
+      subst hv
+      have hle := hinner.assignmentShape_size_le hwf.2.2 hconcrete
+      unfold Value.assignmentShape at hle
+      rw [hr] at hle
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape, BC.Value.assignmentShape] at hle ⊢
+      omega
+  | deadMutBorrow hv hQ hinner ih =>
+      subst hv
+      cases hsafe with
+      | deadMutBorrowSome hsafeInner =>
+          have hlt := ih hsafeInner hwf.2.2.2.2 hr
+          have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+            (CompatType.toBC_shape hwf.2.2.1)
+          unfold Value.assignmentShape at hlt
+          rw [hshape] at hlt
+          simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+            BC.Value.assignmentShape] using hlt
+  | deadShrBorrow hv hQ hinner ih =>
+      subst hv
+      cases hsafe with
+      | deadShrBorrowSome hsafeInner =>
+          have hlt := ih hsafeInner hwf.2.2.2 hr
+          have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+            (CompatType.toBC_shape hwf.2.1)
+          unfold Value.assignmentShape at hlt
+          rw [hshape] at hlt
+          simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+            BC.Value.assignmentShape] using hlt
+  | virtualMutLoan hv hQ hinner ih =>
+      subst hv
+      cases hsafe
+  | fakeMutLoan hv hQ hinner ih =>
+      subst hv
+      cases hsafe with
+      | fakeMutLoan hsafeInner =>
+          simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+            BC.Value.assignmentShape] using
+            ih hsafeInner hwf hr
+  | bot hv hQ hinner ih =>
+      subst hv
+      cases hsafe with
+      | botSome hsafeInner =>
+          have hlt := ih hsafeInner hwf.2.2 hr
+          have hshape := congrArg (BC.Shape.assignmentShape Ξ)
+            (CompatType.toBC_shape hwf.2.1)
+          unfold Value.assignmentShape at hlt
+          rw [hshape] at hlt
+          simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+            BC.Value.assignmentShape] using hlt
+  | shrLoan hv hQ hinner ih =>
+      subst hv
+      cases hsafe with
+      | shrLoan hsafeInner =>
+          simpa [Value.assignmentShape, Value.toBC, BC.Value.shape,
+            BC.Value.assignmentShape] using
+            ih hsafeInner hwf hr
+  | fieldTuple hv hlookup hQ hinner ih =>
+      rename_i output component components index projs Pi
+      subst hv
+      cases hsafe with
+      | tuple hsafeComponents =>
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          have hwfInner := Values.WellFormed.get hwf _ hi
+          rw [hget] at hwfInner
+          have hsafeInner := hsafeComponents _ hi
+          rw [hget] at hsafeInner
+          have hlt := ih hsafeInner hwfInner hr
+          have hcomponentLt :=
+            BC.Shape.getElem_size_lt
+              (components.map (Value.assignmentShape Ξ)) _
+                (by simpa using hi)
+          simp only [List.getElem_map] at hcomponentLt
+          rw [hget] at hcomponentLt
+          change sizeOf (component.assignmentShape Ξ) <
+            sizeOf (BC.Shape.tuple
+              (components.map (Value.assignmentShape Ξ))) at hcomponentLt
+          have htuple :
+              (Value.tuple components).assignmentShape Ξ =
+                BC.Shape.tuple
+                  (components.map (Value.assignmentShape Ξ)) := by
+            simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+              BC.Shape.assignmentShape, Function.comp_def]
+          rw [htuple]
+          omega
 
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx}
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
     (hread : Read v Q (.mutLoan ℓ α₀ α τ_f τs))
-    (hwf : v.WellFormed Ξ Γ) :
-    sizeOf (latestFuture τ_f τs).shape <
-      sizeOf v.toBC.shape := by
-  /-
-  Semantic blocker: BC erases the hidden value of `Var`, while `Read-Var`
-  can expose a mutable loan whose future shape is arbitrarily larger than
-  the BC variable shape. For example, `Var a (ML ℓ α₀ α τ_f [])` with
-  frozen lifetimes is readable at `[↓var]`, but the required strict shape
-  inequality need not hold. Assignment restoration needs an additional
-  invariant tying assignable type variables to loan-safe hidden values.
-  -/
-  sorry
+    (hwf : v.WellFormed Ξ Γ)
+    (hconcrete : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.hasNoVariable) :
+    sizeOf ((latestFuture τ_f τs).assignmentShape Ξ) <
+      sizeOf (v.assignmentShape Ξ) :=
+  hsafe.mutLoan_shape_lt_aux hread hwf hconcrete rfl
 
-theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
+theorem MutRead.assignmentShape_size_le_noBot
+    {v r : Value} {P : BC.PathElems}
     (h : MutRead v P r) (hnoBot : BC.PathElem.bot ∉ P) :
-    sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
+    sizeOf (r.assignmentShape Ξ) ≤ sizeOf (v.assignmentShape Ξ) := by
   induction h with
   | base _ hv =>
       subst hv
@@ -760,18 +995,19 @@ theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
   | derefBox hv hP _ ih =>
       subst hv
       have hle := ih (by simpa [hP] using hnoBot)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] at hle ⊢
       omega
   | derefMutBorrow hv hP _ ih =>
       subst hv
       have hle := ih (by simpa [hP] using hnoBot)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+        BC.Shape.assignmentShape] at hle ⊢
       omega
   | fakeMutLoan hv hP _ ih =>
       subst hv
       have hle := ih (by simpa [hP] using hnoBot)
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
-      omega
+      simpa [Value.assignmentShape, Value.toBC, BC.Value.shape] using hle
   | virtualBottom _ hP _ _ =>
       exact (hnoBot (by rw [hP]; simp)).elim
   | fieldTuple hv hlookup hP _ ih =>
@@ -781,11 +1017,18 @@ theorem MutRead.toBC_shape_size_le_noBot {v r : Value} {P : BC.PathElems}
       have hle := ih (by simpa [hP] using hnoBot)
       have hcomponentLt :=
         BC.Shape.getElem_size_lt
-          (vs.map (BC.Value.shape ∘ Value.toBC)) _ (by simpa using hi)
-      simp only [List.getElem_map, Function.comp_apply] at hcomponentLt
+          (vs.map (Value.assignmentShape Ξ)) _ (by simpa using hi)
+      simp only [List.getElem_map] at hcomponentLt
       rw [hget] at hcomponentLt
-      simp only [BC.Shape.tuple.sizeOf_spec] at hcomponentLt
-      simp [Value.toBC, BC.Value.shape] at hle ⊢
+      change sizeOf (component.assignmentShape Ξ) <
+        sizeOf (BC.Shape.tuple
+          (vs.map (Value.assignmentShape Ξ))) at hcomponentLt
+      have htuple :
+          (Value.tuple vs).assignmentShape Ξ =
+            BC.Shape.tuple (vs.map (Value.assignmentShape Ξ)) := by
+        simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
+          BC.Shape.assignmentShape, Function.comp_def]
+      rw [htuple]
       omega
 
 theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
@@ -831,6 +1074,8 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
     (hread_v : MutRead w Pi v)
     (hsafe : v.AssignmentSafe)
     (hwf_v : v.WellFormed Ξ Γ)
+    (hconcrete : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.hasNoVariable)
     (hnoBot : BC.PathElem.bot ∉ Pi)
     (hnoVar : BC.PathElem.var ∉ Pi)
     (hwrite : Write w Pi (.bot none τ_h) w')
@@ -943,17 +1188,25 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
                 injection he
                 subst_vars
                 have hle :=
-                  hcur.toBC_shape_size_le_noBot
+                  hcur.assignmentShape_size_le_noBot (Ξ := Ξ)
                     (by simpa using hnoBotS)
                 have hlt :=
-                  hsafe.mutLoan_shape_lt hloan_v hwf_v
+                  hsafe.mutLoan_shape_lt hloan_v hwf_v hconcrete
                 have hwfLoan := hwf_v.read hloan_v
                 have hfutureShape :=
                   subtypeSequence.latestFuture_shape hwfLoan.2
                 have hpromiseFutureShape :=
                   hrelated.2.toCompat.toShape
-                rw [hcurShape, hpromiseFutureShape,
-                  ← hfutureShape] at hle
+                have hcurShape' := congrArg
+                  (BC.Shape.assignmentShape Ξ) hcurShape
+                have hpromiseFutureShape' := congrArg
+                  (BC.Shape.assignmentShape Ξ) hpromiseFutureShape
+                have hfutureShape' := congrArg
+                  (BC.Shape.assignmentShape Ξ) hfutureShape
+                unfold Value.assignmentShape at hle
+                unfold BC.Value.assignmentShape Value.assignmentShape at hlt
+                rw [hcurShape', hpromiseFutureShape',
+                  ← hfutureShape'] at hle
                 omega
             | base hP _ =>
                 exact absurd hP hSne
@@ -1575,7 +1828,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       CompatType.toBC_shape hwfBorrow.2.1
     have hdisjoint :=
       reloc_disj_reflect_matching hlook hread_v hsafe
-        hwf_v hnoBot hnoVar hwrite hloan hborrow
+        hwf_v hwf.tyVarsConcrete hnoBot hnoVar hwrite hloan hborrow
         hcurShape hrelated hrel_l hrel_b
         hloan' hborrow' hdisjoint'
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
@@ -1595,7 +1848,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       CompatType.toBC_shape hwfBorrow.2.1
     have hdisjoint :=
       reloc_disj_reflect_matching hlook hread_v hsafe
-        hwf_v hnoBot hnoVar hwrite hloan hborrow
+        hwf_v hwf.tyVarsConcrete hnoBot hnoVar hwrite hloan hborrow
         hcurShape hrelated hrel_l hrel_b
         hloan' hborrow' hdisjoint'
     exact ⟨π_l, α_l₀, α_l, τ_f, τs,

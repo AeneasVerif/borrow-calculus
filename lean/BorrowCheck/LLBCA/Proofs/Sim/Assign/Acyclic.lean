@@ -1450,17 +1450,17 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
           simpa [Env.consAnonList] using
             hacyc'.box_of_held⟩
 
-def MutBorrowRank (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
+def MutBorrowRank (Ξ : TyVarCtx) (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
   ∃ (π : BC.Path) (α₀ : Lifetime)
     (α : Option Lifetime) (τ_p : BC.Value) (v : Value),
     EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) ∧
-      n = sizeOf v.toBC.shape
+      n = sizeOf (v.assignmentShape Ξ)
 
 theorem MutBorrowRank.unique {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {n n' : Nat}
     (hwf : Env.WellFormedAndLive Ξ Γ Ω)
-    (h : MutBorrowRank Ω ℓ n)
-    (h' : MutBorrowRank Ω ℓ n') :
+    (h : MutBorrowRank Ξ Ω ℓ n)
+    (h' : MutBorrowRank Ξ Ω ℓ n') :
     n = n' := by
   obtain ⟨π, α₀, α, τ_p, v, hread, rfl⟩ := h
   obtain ⟨π', α'₀, α', τ'_p, v', hread', rfl⟩ := h'
@@ -1477,7 +1477,7 @@ theorem EnvRead.mutBorrowRank {Ω : Env}
     {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
       (.mutBorrow ℓ α₀ α τ_p v)) :
-    MutBorrowRank Ω ℓ (sizeOf v.toBC.shape) :=
+    MutBorrowRank Ξ Ω ℓ (sizeOf (v.assignmentShape Ξ)) :=
   ⟨π, α₀, α, τ_p, v, hread, rfl⟩
 
 theorem DirectBorrowDep.rank_le
@@ -1486,23 +1486,71 @@ theorem DirectBorrowDep.rank_le
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ')
     {n n' : Nat}
-    (hrank : MutBorrowRank Ω ℓ n)
-    (hrank' : MutBorrowRank Ω ℓ' n') :
+    (hrank : MutBorrowRank Ξ Ω ℓ n)
+    (hrank' : MutBorrowRank Ξ Ω ℓ' n') :
     n' ≤ n := by
-  /-
-  Semantic blocker: `Read-Var` exposes hidden borrow dependencies, but
-  `MutBorrowRank` is measured with the opaque BC shape of the wrapper.
-  A dependency inside `Var a v` can therefore increase this rank
-  arbitrarily while the wrapper retains the fixed shape `Shape.var a`.
-  The approved invariants do not relate that opaque shape to the hidden
-  value's borrow rank.
-  -/
-  sorry
+  cases hdep with
+  | @mutBorrow π Q k k' α₀ β₀ α β
+      τ_p τ'_p v v' hs ht houter hinner =>
+      subst_vars
+      have hwfOuter := hwf.wellFormed_of_envRead houter
+      have hle :=
+        hinner.assignmentShape_size_le hwfOuter.2.2
+          hwf.tyVarsConcrete
+      have htarget :=
+        houter.append (Read.derefMutBorrow rfl rfl hinner)
+      have hn : n = sizeOf (v.assignmentShape Ξ) :=
+        hrank.unique hwf houter.mutBorrowRank
+      have hn' : n' = sizeOf (v'.assignmentShape Ξ) :=
+        hrank'.unique hwf htarget.mutBorrowRank
+      have hcurrentLe :
+          sizeOf (v'.assignmentShape Ξ) ≤
+            sizeOf (v.assignmentShape Ξ) := by
+        unfold Value.assignmentShape at hle ⊢
+        simp [Value.toBC, BC.Value.shape,
+          BC.Shape.assignmentShape] at hle
+        omega
+      rw [hn, hn']
+      exact hcurrentLe
+  | @mutLoan π Q k k' α₀ α
+      β₀ β τ_p τ_f τs v hs ht houter hinner =>
+      subst_vars
+      have hwfOuter := hwf.wellFormed_of_envRead houter
+      have hle :=
+        hinner.assignmentShape_size_le hwfOuter.2.2
+          hwf.tyVarsConcrete
+      have hloan :=
+        houter.append (Read.derefMutBorrow rfl rfl hinner)
+      obtain ⟨π_b, γ₀, γ, τ'_p, current,
+          hborrow, hdisjoint, hrelated⟩ :=
+        hwf.mlToMb hloan
+      have hwfBorrow := hwf.wellFormed_of_envRead hborrow
+      have hcurrentShape := congrArg
+        (BC.Shape.assignmentShape Ξ)
+        (CompatType.toBC_shape hwfBorrow.2.1)
+      have hpromiseFutureShape := congrArg
+        (BC.Shape.assignmentShape Ξ)
+        hrelated.2.toCompat.toShape
+      have hwfLoan := hwfOuter.2.2.read hinner
+      have hfutureShape := congrArg
+        (BC.Shape.assignmentShape Ξ)
+        (subtypeSequence.latestFuture_shape hwfLoan.2)
+      unfold Value.assignmentShape at hle
+      simp only [Value.toBC, BC.Value.shape] at hle
+      rw [hfutureShape, ← hpromiseFutureShape,
+        ← hcurrentShape] at hle
+      have hn : n = sizeOf (v.assignmentShape Ξ) :=
+        hrank.unique hwf houter.mutBorrowRank
+      have hn' : n' = sizeOf (current.assignmentShape Ξ) :=
+        hrank'.unique hwf hborrow.mutBorrowRank
+      rw [hn, hn']
+      unfold Value.assignmentShape
+      exact hle
 
 theorem DirectBorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
-    ∃ n, MutBorrowRank Ω ℓ n := by
+    ∃ n, MutBorrowRank Ξ Ω ℓ n := by
   cases hdep with
   | mutLoan _ _ houter _
   | mutBorrow _ _ houter _ =>
@@ -1514,7 +1562,7 @@ theorem DirectBorrowDep.target_rank_exists
     (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
-    ∃ n, MutBorrowRank Ω ℓ' n := by
+    ∃ n, MutBorrowRank Ξ Ω ℓ' n := by
   cases hdep with
   | mutBorrow _ _ houter hinner =>
       subst_vars
@@ -1533,7 +1581,7 @@ theorem DirectBorrowDep.target_rank_exists
 theorem BorrowDep.source_rank_exists
     {Ω : Env} {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
-    ∃ n, MutBorrowRank Ω ℓ n := by
+    ∃ n, MutBorrowRank Ξ Ω ℓ n := by
   induction hdep with
   | single hedge =>
       exact hedge.source_rank_exists
@@ -1545,7 +1593,7 @@ theorem BorrowDep.target_rank_exists
     (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
-    ∃ n, MutBorrowRank Ω ℓ' n := by
+    ∃ n, MutBorrowRank Ξ Ω ℓ' n := by
   induction hdep with
   | single hedge =>
       exact hedge.target_rank_exists hwf
@@ -1558,8 +1606,8 @@ theorem BorrowDep.rank_le
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ')
     {n n' : Nat}
-    (hrank : MutBorrowRank Ω ℓ n)
-    (hrank' : MutBorrowRank Ω ℓ' n') :
+    (hrank : MutBorrowRank Ξ Ω ℓ n)
+    (hrank' : MutBorrowRank Ξ Ω ℓ' n') :
     n' ≤ n := by
   induction hdep generalizing n n' with
   | single hedge =>
@@ -1577,20 +1625,20 @@ theorem Env.BorrowAcyclic.of_ranked_edges
     (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hranks : ∀ {ℓ ℓ' : LoanId},
       DirectBorrowDep Ω' ℓ ℓ' →
-      (∃ n, MutBorrowRank Ω ℓ n) ∧
-        ∃ n', MutBorrowRank Ω ℓ' n')
+      (∃ n, MutBorrowRank Ξ Ω ℓ n) ∧
+        ∃ n', MutBorrowRank Ξ Ω ℓ' n')
     (hedges : ∀ {ℓ ℓ' : LoanId}
       (_h : DirectBorrowDep Ω' ℓ ℓ')
       {n n' : Nat},
-      MutBorrowRank Ω ℓ n →
-      MutBorrowRank Ω ℓ' n' →
+      MutBorrowRank Ξ Ω ℓ n →
+      MutBorrowRank Ξ Ω ℓ' n' →
       BorrowDep Ω ℓ ℓ' ∨ n' < n) :
     Ω'.BorrowAcyclic := by
   have hsummary : ∀ {ℓ ℓ' : LoanId}
       (h : BorrowDep Ω' ℓ ℓ')
       {n n' : Nat},
-      MutBorrowRank Ω ℓ n →
-      MutBorrowRank Ω ℓ' n' →
+      MutBorrowRank Ξ Ω ℓ n →
+      MutBorrowRank Ξ Ω ℓ' n' →
       BorrowDep Ω ℓ ℓ' ∨ n' < n := by
     intro ℓ ℓ' h n n' hrank hrank'
     induction h generalizing n n' with
@@ -1615,14 +1663,14 @@ theorem Env.BorrowAcyclic.of_ranked_edges
   intro ℓ hmem hcycle
   have hstart : ∀ {a b : LoanId},
       BorrowDep Ω' a b →
-      ∃ n, MutBorrowRank Ω a n := by
+      ∃ n, MutBorrowRank Ξ Ω a n := by
     intro a b h
     induction h with
     | single hedge => exact (hranks hedge).1
     | tail _ _ ih => exact ih
   have hend : ∀ {a b : LoanId},
       BorrowDep Ω' a b →
-      ∃ n, MutBorrowRank Ω b n := by
+      ∃ n, MutBorrowRank Ξ Ω b n := by
     intro a b h
     induction h with
     | single hedge => exact (hranks hedge).2
@@ -1689,7 +1737,8 @@ theorem restore_outer_shape_ge
       (Env.consAnon v (Ω.update i w')) ⟨i + 1, P⟩
       (.mutBorrow ℓ α₀ α τ_p v'_c))
     (hunder : Pi <+: P ++ S) :
-    sizeOf v.toBC.shape ≤ sizeOf v_c.toBC.shape := by
+    sizeOf (v.assignmentShape Ξ) ≤
+      sizeOf (v_c.assignmentShape Ξ) := by
   have houterPrefix : P <+: Pi := by
     have hP : P <+: P ++ S := ⟨S, rfl⟩
     rcases List.prefix_or_prefix_of_prefix hP hunder with
@@ -1720,7 +1769,7 @@ theorem restore_outer_shape_ge
       | derefMutBorrow he hpath hcur =>
           injection he
           subst_vars
-          exact hcur.toBC_shape_size_le_noBot (by
+          exact hcur.assignmentShape_size_le_noBot (Ξ := Ξ) (by
             intro hm
             apply hnoBot
             exact List.mem_append_right _
@@ -1736,15 +1785,16 @@ theorem Value.mutBorrow_shape_lt
     {τ_p : BC.Value} {v_c : Value}
     (hread : Read v P
       (.mutBorrow ℓ α₀ α τ_p v_c))
-    (hwf : v.WellFormed Ξ Γ) :
-    sizeOf v_c.toBC.shape < sizeOf v.toBC.shape := by
-  /-
-  Semantic blocker: `Read-Var` can expose a mutable borrow beneath an
-  opaque type-variable wrapper. Its current value can have arbitrarily
-  large BC shape, while the wrapper keeps the unrelated shape
-  `Shape.var a`, so the required strict rank decrease is false.
-  -/
-  sorry
+    (hwf : v.WellFormed Ξ Γ)
+    (hconcrete : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.hasNoVariable) :
+    sizeOf (v_c.assignmentShape Ξ) <
+      sizeOf (v.assignmentShape Ξ) := by
+  have hle := hread.assignmentShape_size_le hwf hconcrete
+  unfold Value.assignmentShape at hle ⊢
+  simp [Value.toBC, BC.Value.shape,
+    BC.Shape.assignmentShape] at hle
+  omega
 
 theorem Env.BorrowAcyclic.move_restore
     {Γ : LftCtx} {Ω Ω' : Env}
@@ -1822,7 +1872,7 @@ theorem Env.BorrowAcyclic.move_restore
         subst_vars
         obtain ⟨ρ, v_m, hrel, houter_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr' houter
-        have hn : n = sizeOf v_m.toBC.shape :=
+        have hn : n = sizeOf (v_m.assignmentShape Ξ) :=
           hrank.unique hwfMoved houter_m.mutBorrowRank
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
@@ -1832,7 +1882,7 @@ theorem Env.BorrowAcyclic.move_restore
         obtain ⟨ρ', v'_m, hrel', hinner_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr'
             hcombined
-        have hn' : n' = sizeOf v'_m.toBC.shape :=
+        have hn' : n' = sizeOf (v'_m.assignmentShape Ξ) :=
           hrank'.unique hwfMoved
             hinner_m.mutBorrowRank
         rcases hrel.nested_cases hrel' with
@@ -1863,8 +1913,9 @@ theorem Env.BorrowAcyclic.move_restore
             exact hinner_m
           have hlt :=
             Value.mutBorrow_shape_lt hreadInner hwf_v
+              hwfMoved.tyVarsConcrete
           have hle :=
-            restore_outer_shape_ge hlook
+            restore_outer_shape_ge (Ξ := Ξ) hlook
               hread_v hwrite hnoBot houter houter_m
               ⟨R, hunder.symm⟩
           have hwfOuterSource :=
@@ -1872,11 +1923,14 @@ theorem Env.BorrowAcyclic.move_restore
           have hwfOuterMoved :=
             hwfMoved.wellFormed_of_envRead houter_m
           have houterShape :
-              v_m.toBC.shape = v_c.toBC.shape :=
-            (CompatType.toBC_shape
-              hwfOuterMoved.2.1).trans
-              (CompatType.toBC_shape
-                hwfOuterSource.2.1).symm
+              v_m.assignmentShape Ξ =
+                v_c.assignmentShape Ξ := by
+            unfold Value.assignmentShape
+            exact congrArg (BC.Shape.assignmentShape Ξ)
+              ((CompatType.toBC_shape
+                hwfOuterMoved.2.1).trans
+                (CompatType.toBC_shape
+                  hwfOuterSource.2.1).symm)
           rw [hn, hn', houterShape]
           omega
         · rcases hbad with
@@ -1894,7 +1948,7 @@ theorem Env.BorrowAcyclic.move_restore
         subst_vars
         obtain ⟨ρ, v_m, hrel, houter_m⟩ :=
           reloc_out_mutBorrow hlook hread_v hwr' houter
-        have hn : n = sizeOf v_m.toBC.shape :=
+        have hn : n = sizeOf (v_m.assignmentShape Ξ) :=
           hrank.unique hwfMoved houter_m.mutBorrowRank
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
@@ -1908,7 +1962,7 @@ theorem Env.BorrowAcyclic.move_restore
         obtain ⟨π_b, β₀, β, τ'_p, v'_c,
             hborrow_m, hdisjoint, hrelated⟩ :=
           hwfMoved.mlToMb hloan_m
-        have hn' : n' = sizeOf v'_c.toBC.shape :=
+        have hn' : n' = sizeOf (v'_c.assignmentShape Ξ) :=
           hrank'.unique hwfMoved
             hborrow_m.mutBorrowRank
         rcases hrel.nested_cases hrel' with
@@ -1939,8 +1993,9 @@ theorem Env.BorrowAcyclic.move_restore
             exact hloan_m
           have hlt :=
             hsafe.mutLoan_shape_lt hreadInner hwf_v
+              hwfMoved.tyVarsConcrete
           have hle :=
-            restore_outer_shape_ge hlook
+            restore_outer_shape_ge (Ξ := Ξ) hlook
               hread_v hwrite hnoBot houter houter_m
               ⟨R, hunder.symm⟩
           have hwfOuterSource :=
@@ -1948,21 +2003,36 @@ theorem Env.BorrowAcyclic.move_restore
           have hwfOuterMoved :=
             hwfMoved.wellFormed_of_envRead houter_m
           have houterShape :
-              v_m.toBC.shape = v_c.toBC.shape :=
-            (CompatType.toBC_shape
-              hwfOuterMoved.2.1).trans
-              (CompatType.toBC_shape
-                hwfOuterSource.2.1).symm
+              v_m.assignmentShape Ξ =
+                v_c.assignmentShape Ξ := by
+            unfold Value.assignmentShape
+            exact congrArg (BC.Shape.assignmentShape Ξ)
+              ((CompatType.toBC_shape
+                hwfOuterMoved.2.1).trans
+                (CompatType.toBC_shape
+                  hwfOuterSource.2.1).symm)
           have hwfBorrow :=
             hwfMoved.wellFormed_of_envRead hborrow_m
-          have htargetShape :=
-            CompatType.toBC_shape hwfBorrow.2.1
-          have hpromiseFutureShape :=
-            hrelated.2.toCompat.toShape
+          have htargetShape :
+              v'_c.assignmentShape Ξ =
+                τ'_p.assignmentShape Ξ := by
+            unfold Value.assignmentShape BC.Value.assignmentShape
+            exact congrArg (BC.Shape.assignmentShape Ξ)
+              (CompatType.toBC_shape hwfBorrow.2.1)
+          have hpromiseFutureShape :
+              τ'_p.assignmentShape Ξ =
+                τ'_f.assignmentShape Ξ := by
+            unfold BC.Value.assignmentShape
+            exact congrArg (BC.Shape.assignmentShape Ξ)
+              hrelated.2.toCompat.toShape
           have hwfLoan :=
             hwfMoved.wellFormed_of_envRead hloan_m
-          have hlatestShape :=
-            subtypeSequence.latestFuture_shape hwfLoan.2
+          have hlatestShape :
+              (latestFuture τ'_f τs').assignmentShape Ξ =
+                τ'_f.assignmentShape Ξ := by
+            unfold BC.Value.assignmentShape
+            exact congrArg (BC.Shape.assignmentShape Ξ)
+              (subtypeSequence.latestFuture_shape hwfLoan.2)
           rw [hn, hn', houterShape, htargetShape,
             hpromiseFutureShape, ← hlatestShape]
           omega
