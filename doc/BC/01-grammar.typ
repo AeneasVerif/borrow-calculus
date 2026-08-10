@@ -109,9 +109,9 @@ $
     & n_(sans("i32")) | n_(sans("u32")) | ... && "machine integer" \
 $
 
-*Top-level declarations:*
+*Declarations:*
 $
-  cal(D) ::=& &"      "& "top-level declaration" \
+  cal(d) ::=& &"      "& "declaration" \
     & #kw("fn") f chevron.l #ov($rho$), #ov($tau$) chevron.r
       (#ov($x$)_(#kw("arg")) : #ov($tau$))
       \{ #kw("let") (x_(#kw("ret")) : tau);
@@ -126,11 +126,11 @@ $
 #todo[Functions and types are missing lifetime constraints. Also: higher-ranked lifetimes.]
 #todo[Function pointers, higher-order functions. This will require thinking about subtyping, etc.]
 
-*Crate:*
+*Declaration Context:*
 $
-  cal(C) ::=& &"               "& "crate" \
+  cal(D) ::=& &"               "& "declaration context" \
     & [] && "empty" \
-    & cal(D) :: cal(C) && "declaration" \
+    & cal(d) :: cal(D) && "declaration" \
 $
 
-From now onwards, we implicitly assume a crate $cal(C)$.
+From now onwards, we implicitly assume a declaration context $cal(D)$.
