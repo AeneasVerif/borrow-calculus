@@ -3,6 +3,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftGe)
 
 /-! ### Relocation for a freshly created mutable borrow -/
@@ -841,7 +843,7 @@ theorem wf_mutBorrow_relocate
     {v_c : Value} {i : Nat} {Pi : PathElems}
     {ℓ : LoanId} {α β : Lifetime}
     {τ_p τ_c : BC.Value}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hto : ToBC v_c τ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p)
@@ -854,7 +856,7 @@ theorem wf_mutBorrow_relocate
       EnvWrite Ω ⟨i, Pi⟩
         (.mutLoan ℓ α α τ_p []) Ω') :
     PathElem.bot ∉ Pi →
-    WellFormedVal Γ
+    WellFormedVal Ξ Γ
       (.mutBorrow ℓ α (some β) τ_p v_c) Ω' := by
   intro hnoBot
   cases hpl with
@@ -885,18 +887,18 @@ theorem wf_mutBorrow_relocate
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hwfOld : old.WellFormed Γ :=
+          have hwfOld : old.WellFormed Ξ Γ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes Γ :=
             hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfCurrent : v_c.WellFormed Γ :=
+          have hwfCurrent : v_c.WellFormed Ξ Γ :=
             hwfOld.read hreadV.toRead
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllLive.read halOld hreadV.toRead
           have hwfLoan :
-              (Value.mutLoan ℓ α α τ_p []).WellFormed Γ := by
+              (Value.mutLoan ℓ α α τ_p []).WellFormed Ξ Γ := by
             exact ⟨BC.LftLe.refl rfl, by trivial⟩
           have halLoan :
               Value.AllValidLifetimes Γ
@@ -909,13 +911,13 @@ theorem wf_mutBorrow_relocate
             simpa only [Value.toBC, latestFuture,
               BC.Value.shape] using
               hcompat.toShape
-          have hwfOut : out.WellFormed Γ :=
+          have hwfOut : out.WellFormed Ξ Γ :=
             hwfOld.write_pres hwriteValue hreadV
               hwfLoan hshape hnoBot
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write halOld hwriteValue halLoan
           have hwfHead :
-              Value.WellFormed Γ
+              Value.WellFormed Ξ Γ
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
               ⟨τ_c, hto, BC.Compat.symm hcompat⟩,
@@ -934,6 +936,11 @@ theorem wf_mutBorrow_relocate
               (Ω.update i out)
           refine {
             lftWf := hwf.lftWf
+            tyVarsConcrete := hwf.tyVarsConcrete
+            tyVarsFrozen := hwf.tyVarsFrozen
+            tyVarsCopy := hwf.tyVarsCopy
+            tyVarsMove := hwf.tyVarsMove
+            tyVarsForget := hwf.tyVarsForget
             bindingsWf := ?_
             mlToMb := ?_
             mbToMl := ?_

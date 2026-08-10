@@ -29,6 +29,7 @@ def Literal.Val.ty : Literal.Val → Literal.Ty
 /-- BC values/types -/
 inductive Value where
   | lit : Literal.Ty → Value
+  | var : String → Value
   | tuple : List Value → Value
   | mutBorrow : Option Lifetime → Value → Value → Value
   | shrBorrow : Option Lifetime → Value → Value
@@ -46,6 +47,7 @@ def Literal.Val.toType (lv : Literal.Val) : Value :=
 /-- Lifetimes occurring in a BC type. Bottom annotations are intentionally ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
+  | .var _ => ∅
   | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .mutBorrow α τ_p τ_c =>
       α.toList.toFinset ∪ τ_p.lifetimes ∪ τ_c.lifetimes
@@ -89,6 +91,7 @@ def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
 
 /-! ### DocGen annotations -/
 attribute [typst "tlit" [true] false] Value.lit
+attribute [typst "tvar" [true] false] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "tmutb" [true, true, true]] Value.mutBorrow
 attribute [typst "tshrb" [true, true]] Value.shrBorrow

@@ -2,6 +2,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem Read.shrLoan_root_or_inner
     {ℓ : LoanId} {α : Option Lifetime} {inner r : Value}
     {Q : BC.PathElems}
@@ -25,12 +27,12 @@ private theorem Read.shrLoan_root_or_inner
 private theorem Value.EndTransform.shrLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ (.shrLoan ℓ α source) τ →
-      SharedSubtypeVT Δ (.shrLoan ℓ α target) τ := by
+      SharedSubtypeVT Ξ Δ (.shrLoan ℓ α source) τ →
+      SharedSubtypeVT Ξ Δ (.shrLoan ℓ α target) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.shrLoan ℓ α source) σ →
@@ -42,7 +44,7 @@ private theorem Value.EndTransform.shrLoan_sharedView
       rw [hto.toBC_eq]
       exact hc
     have hsub :
-        BC.Subtype Δ
+        BC.Subtype Ξ.toBC Δ
           (Value.shrLoan ℓ α target).toBC
           (Value.shrLoan ℓ α source).toBC :=
       by
@@ -51,6 +53,7 @@ private theorem Value.EndTransform.shrLoan_sharedView
             (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hle hinner =>
       injection hv
       subst_vars
@@ -93,12 +96,12 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime)
     (hℓ : ℓ ∈ Λ)
-    (hsourceWf : (Value.shrLoan ℓ α source).WellFormed Γ)
-    (htargetWf : (Value.shrLoan ℓ α target).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+    (hsourceWf : (Value.shrLoan ℓ α source).WellFormed Ξ Γ)
+    (htargetWf : (Value.shrLoan ℓ α target).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.shrLoan ℓ α source) (.shrLoan ℓ α target) := by
   refine {
     sourceWf := hsourceWf

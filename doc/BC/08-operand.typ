@@ -1,12 +1,14 @@
 #import "../helpers.typ": *
-
 == Operand
 
-We define the evaluation of operands with the judgement $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in environment $Omega$ and lifetime context $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
+We define the evaluation of operands with the judgement
+$#jeval($Delta$, $Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in
+environment $Omega$, type-variable context $Delta$, and lifetime context
+$Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
 
 === Copyable types
 
-We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
+We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
 
 #figure(
   grid(
@@ -16,22 +18,27 @@ We define the $#pcopyable($tau$)$ predicate for _copyable_ types.
     $ #nrule(
       name: [Copyable-Literal],
       $$,
-      $#pcopyable($tau_"lit"$)$,
+      $#pcopyable($Delta$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [Copyable-Var],
+      $#jtycopy($Delta$, $a$)$,
+      $#pcopyable($Delta$, $a$)$,
     ) $,
     $ #nrule(
       name: [Copyable-SharedBorrow],
       $$,
-      $#pcopyable($#tshrb($alpha$, $tau$)$)$,
+      $#pcopyable($Delta$, $#tshrb($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Tuple],
-      $forall i. quad #pcopyable($tau_i$)$,
-      $#pcopyable($(#ov($tau$))$)$,
+      $forall i. quad #pcopyable($Delta$, $tau_i$)$,
+      $#pcopyable($Delta$, $(#ov($tau$))$)$,
     ) $,
     $ #nrule(
       name: [Copyable-Loan],
-      $#pcopyable($tau$)$,
-      $#pcopyable($#tshrl($alpha^?$, $tau$)$)$,
+      $#pcopyable($Delta$, $tau$)$,
+      $#pcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
   ),
   caption: [Copyable types],
@@ -47,22 +54,27 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
     $ #nrule(
       name: [Copy-Literal],
       $$,
-      $#jcopy($tau_"lit"$, $tau_"lit"$)$,
+      $#jcopy($Delta$, $tau_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [Copy-Var],
+      $#jtycopy($Delta$, $a$)$,
+      $#jcopy($Delta$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedBorrow],
       $$,
-      $#jcopy($#tshrb[$alpha$][$tau$]$, $#tshrb[$alpha$][$tau$]$)$,
+      $#jcopy($Delta$, $#tshrb[$alpha$][$tau$]$, $#tshrb[$alpha$][$tau$]$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
-      $forall i. quad #jcopy($tau_i$, $tau'_i$)$,
-      $#jcopy($(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+      $forall i. quad #jcopy($Delta$, $tau_i$, $tau'_i$)$,
+      $#jcopy($Delta$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedLoan],
-      $#jcopy($tau$, $tau'$)$,
-      $#jcopy($#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
+      $#jcopy($Delta$, $tau$, $tau'$)$,
+      $#jcopy($Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
     ) $,
   ),
   caption: [Copy rules],
@@ -96,14 +108,15 @@ $
 
 *Definition (moveable):*
 $
-&#pmoveable($tau_"lit"$) = #kw("true") \
-&#pmoveable($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
-&#pmoveable($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
-&#pmoveable($#tbox($tau$)$) = #kw("true") \
-&#pmoveable($#tbot($tau$)$) = #kw("true") \
-&#pmoveable($(#ov($tau_i$))$) = forall i. #pmoveable($tau_i$) \
-&#pmoveable($#tmutl($alpha^?$, $tau$)$) = #kw("false") \
-&#pmoveable($#tshrl($alpha^?$, $tau$)$) = #kw("false")
+&#pmoveable($Delta$, $tau_"lit"$) = #kw("true") \
+&#pmoveable($Delta$, $a$) = #jtymove($Delta$, $a$) \
+&#pmoveable($Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
+&#pmoveable($Delta$, $#tshrb($alpha^?$, $tau$)$) = #kw("true") \
+&#pmoveable($Delta$, $#tbox($tau$)$) = #kw("true") \
+&#pmoveable($Delta$, $#tbot($tau$)$) = #kw("true") \
+&#pmoveable($Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($Delta$, $tau_i$) \
+&#pmoveable($Delta$, $#tmutl($alpha^?$, $tau$)$) = #kw("false") \
+&#pmoveable($Delta$, $#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
 
 === Operand evaluation rules
@@ -117,34 +130,34 @@ $
     $ #nrule(
       name: [Op-Move],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau$, $pi$)
-        quad #pmoveable($tau$)$,
+        quad #pmoveable($Delta$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#tbot($tau$)$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau$, $pi$)
-        quad #jcopy($tau$, $tau'$)$,
-      $#jeval($Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
+        quad #jcopy($Delta$, $tau$, $tau'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Literal],
       $$,
-      $#jeval($Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Cons],
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
-      $#jeval($Gamma$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Omega_n$)$,
+      $forall i. quad #jeval($Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
+      $#jeval($Delta$, $Gamma$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Omega_n$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Tuple],
-      $forall i. quad #jeval($Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
-      $#jeval($Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
+      $forall i. quad #jeval($Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
+      $#jeval($Delta$, $Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],

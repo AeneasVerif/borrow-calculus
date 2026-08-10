@@ -72,6 +72,10 @@ theorem ToBC.sizeOf_le_transportWork
           simp [Value.transportWork, BC.Literal.Val.toType,
             BC.Literal.Val.ty]
           omega
+  | var hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.transportWork, BC.Value.var.sizeOf_spec]
   | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ

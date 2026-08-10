@@ -4,6 +4,8 @@ import BorrowCheck.LLBCA.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 def TupleStackCorr (n : Nat) (σt σs : Path) : Prop :=
@@ -254,8 +256,8 @@ private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
 
 private theorem Values.WellFormed.of_get {Γ : LftCtx}
     {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Γ) :
-    Values.WellFormed Γ vs := by
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Ξ Γ) :
+    Values.WellFormed Ξ Γ vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -283,10 +285,10 @@ private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
           simp only [List.getElem_cons_succ])⟩
 
 theorem wf_tuple_of_stack {Γ : LftCtx} {vs : List Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ
+    (hwf : Env.WellFormedAndLive Ξ Γ
       (Env.consAnonList vs.reverse Ω)) :
-    Env.WellFormedAndLive Γ (Env.consAnon (.tuple vs) Ω) := by
-  have hwt : Values.WellFormed Γ vs :=
+    Env.WellFormedAndLive Ξ Γ (Env.consAnon (.tuple vs) Ω) := by
+  have hwt : Values.WellFormed Ξ Γ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
@@ -308,6 +310,11 @@ theorem wf_tuple_of_stack {Γ : LftCtx} {vs : List Value} {Ω : Env}
       exact List.getElem_mem hi)
   refine
     { lftWf := hwf.lftWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_

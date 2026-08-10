@@ -4,19 +4,21 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveHard
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 structure Env.GiveBackLocalPreserves
-    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) : Prop where
   bindingsWf :
-    ∀ p ∈ Ω.bindings, p.2.WellFormed (Γ.killSet Alpha)
-  endable : Endable Γ Alpha Ω
+    ∀ p ∈ Ω.bindings, p.2.WellFormed Ξ (Γ.killSet Alpha)
+  endable : Endable Ξ Γ Alpha Ω
   anonDroppable :
-    Env.AnonDroppable (Γ.killSet Alpha) Ω
+    Env.AnonDroppable Ξ (Γ.killSet Alpha) Ω
 
 theorem Env.ReorgInvariant.preserve_giveBack_local
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω)
     {π_b π_l : BC.Path} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -32,17 +34,17 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
     (htoRestored :
       ToBC restored (latestFuture τ_f τs))
     (hrestoredWf :
-      restored.WellFormed (Γ.killSet Alpha))
+      restored.WellFormed Ξ (Γ.killSet Alpha))
     (hrestoredEndable : ∀ hidden,
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        Γ Alpha hidden →
-      restored.Endable Γ Alpha hidden)
+        Ξ Γ Alpha hidden →
+      restored.Endable Ξ Γ Alpha hidden)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan α'_l restored) Ω₂) :
     (∀ p ∈ Ω₁.bindings,
-      p.2.WellFormed (Γ.killSet Alpha)) ∧
-    Env.GiveBackLocalPreserves Γ Alpha Ω₂ := by
+      p.2.WellFormed Ξ (Γ.killSet Alpha)) ∧
+    Env.GiveBackLocalPreserves Ξ Γ Alpha Ω₂ := by
   have hborrowWf :=
     hinv.2.2.2.2.2.1.wellFormed_read hborrow
   obtain ⟨σ, htoσ, hcompatσ⟩ := hborrowWf.2.1
@@ -64,15 +66,15 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
       | some α => exact BC.LftCtx.dead_killSet hmem
   have hdeadWf :
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
-        (Γ.killSet Alpha) :=
+        Ξ (Γ.killSet Alpha) :=
     ⟨hpromiseCompat, .empty⟩
   have hdeadEnd : ∀ hidden,
       (Value.deadMutBorrow none τ_p τ_c none).Endable
-        Γ Alpha hidden := by
+        Ξ Γ Alpha hidden := by
     intro hidden
     simp [Value.Endable]
   have hborrowBack :
-      BC.Subtype (Γ.killSet Alpha)
+      BC.Subtype Ξ.toBC (Γ.killSet Alpha)
         (Value.deadMutBorrow none τ_p τ_c none).toBC
         (Value.mutBorrow ℓ α₀ α τ_p current).toBC := by
     simp only [Value.toBC]
@@ -98,18 +100,18 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
     exact (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
   have hfakeWf :
       (Value.fakeMutLoan α'_l restored).WellFormed
-        (Γ.killSet Alpha) :=
+        Ξ (Γ.killSet Alpha) :=
     hrestoredWf
   have hfakeEnd : ∀ hidden,
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        Γ Alpha hidden →
+        Ξ Γ Alpha hidden →
       (Value.fakeMutLoan α'_l restored).Endable
-        Γ Alpha hidden := by
+        Ξ Γ Alpha hidden := by
     intro hidden hold
     simpa only [Value.Endable] using
       hrestoredEndable hidden hold
   have hloanBack :
-      BC.Subtype (Γ.killSet Alpha)
+      BC.Subtype Ξ.toBC (Γ.killSet Alpha)
         (Value.fakeMutLoan α'_l restored).toBC
         (Value.mutLoan ℓ α₀ α_l τ_f τs).toBC := by
     simp only [Value.toBC]
@@ -128,7 +130,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local
 theorem Env.ReorgInvariant.preserve_giveBack
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
     {π_b π_l : BC.Path} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
@@ -144,18 +146,18 @@ theorem Env.ReorgInvariant.preserve_giveBack
     (htoCurrent : ToBC current τ_c)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
-    (hsequence : subtypedValSequence
+    (hsequence : subtypedValSequence Ξ
       (Γ.killSet Alpha) Ω.loanSet current
       (τ_f :: τs) restored)
     (htoRestored :
       ToBC restored (latestFuture τ_f τs))
     (hrestoredWf :
-      restored.WellFormed (Γ.killSet Alpha))
+      restored.WellFormed Ξ (Γ.killSet Alpha))
     (hrestoredEndable : ∀ hidden,
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        Γ Alpha hidden →
-      restored.Endable Γ Alpha hidden)
-    (hlinks : SequenceLinks
+        Ξ Γ Alpha hidden →
+      restored.Endable Ξ Γ Alpha hidden)
+    (hlinks : SequenceLinks Ξ
       (Γ.killSet Alpha) Ω.loanSet current restored)
     (hα_l :
       BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
@@ -163,7 +165,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
       (.fakeMutLoan α'_l restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes Alpha Ω₂.toBC Ω'_r) :
-    Env.ReorgInvariant Γ Alpha Ω'_r Ω₂ ∧
+    Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow Alpha := by
   obtain ⟨hbindings₁, hlocal₂⟩ :=
     hinv.preserve_giveBack_local hborrow hloan hαPending
@@ -178,7 +180,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
     hinv.2.2.2.2.2.1.wellFormed_read hloan
   have hdeadWf :
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
-        (Γ.killSet Alpha) := by
+        Ξ (Γ.killSet Alpha) := by
     obtain ⟨σ, htoσ, hcompatσ⟩ := hsourceWf.2.1
     have hcurrentCompat :
         BC.Compat current.toBC τ_p := by
@@ -200,7 +202,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
       Ω.lookup π_b.pos = some root →
       Write root π_b.projs
         (.deadMutBorrow none τ_p τ_c none) out →
-      out.WellFormed (Γ.killSet Alpha) := by
+      out.WellFormed Ξ (Γ.killSet Alpha) := by
     intro root out hlook hwrite
     have hgenerated :
         EnvWrite Ω π_b
@@ -218,7 +220,7 @@ theorem Env.ReorgInvariant.preserve_giveBack
       Ω₁.lookup π_l.pos = some root →
       Write root π_l.projs
         (.fakeMutLoan α'_l restored) out →
-      out.WellFormed (Γ.killSet Alpha) := by
+      out.WellFormed Ξ (Γ.killSet Alpha) := by
     intro root out hlook hwrite
     have hgenerated :
         EnvWrite Ω₁ π_l
@@ -258,7 +260,12 @@ theorem Env.ReorgInvariant.preserve_giveBack
     exact List.cons.inj hp' |>.2
   have htargetSharedUnique : restored.SharedLoanUnique :=
     hsequence.sharedLoanUnique hsourceSharedUnique
-  have hwf₂ : Env.WellFormed (Γ.killSet Alpha) Ω₂ := {
+  have hwf₂ : Env.WellFormed Ξ (Γ.killSet Alpha) Ω₂ := {
+    tyVarsConcrete := hinv.2.2.2.2.2.1.tyVarsConcrete
+    tyVarsFrozen := hinv.2.2.2.2.2.1.tyVarsFrozen
+    tyVarsCopy := hinv.2.2.2.2.2.1.tyVarsCopy
+    tyVarsMove := hinv.2.2.2.2.2.1.tyVarsMove
+    tyVarsForget := hinv.2.2.2.2.2.1.tyVarsForget
     bindingsWf := hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
       hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2

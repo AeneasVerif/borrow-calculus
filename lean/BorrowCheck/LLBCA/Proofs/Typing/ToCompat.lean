@@ -5,6 +5,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
@@ -15,7 +17,7 @@ theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
 
 /-- Ordinary LLBCα subtyping preserves the shape of deterministic conversion. -/
 theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype Γ Λ v v') :
+    {v v' : Value} (hsub : Subtype Ξ Γ Λ v v') :
     v.toBC.shape = v'.toBC.shape := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ v v' _ =>
@@ -151,8 +153,8 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
     have hto := (by assumption : ToBC _ _)
-    have hbase := (by assumption : BC.Subtype _ _ _)
-    have hseq := (by assumption : subtypeSequence _ _ _)
+    have hbase := (by assumption : BC.Subtype _ _ _ _)
+    have hseq := (by assumption : subtypeSequence _ _ _ _)
     exact (by assumption : _ = _).trans
       ((congrArg BC.Value.shape hto.toBC_eq).trans
         (hbase.toCompat.toShape.trans hseq.baseToLatest.toCompat.toShape))
@@ -165,6 +167,7 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
   case lit => intros; trivial
+  case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
@@ -182,7 +185,7 @@ theorem Subtype.toBC_shape {Γ : LftCtx} {Λ : Finset LoanId}
 theorem CompatType.subtype {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType v τ)
-    (hsub : Subtype Γ Λ v v') :
+    (hsub : Subtype Ξ Γ Λ v v') :
     CompatType v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
   refine ⟨v'.toBC, ToBC.total v', BC.Compat.ofShape ?_⟩
@@ -197,7 +200,7 @@ theorem CompatType.compat {v : Value} {τ τ' : BC.Value}
 
 private theorem subtypeSequence.mem_shape {Γ : LftCtx}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hseq : subtypeSequence Γ τ_f τs)
+    (hseq : subtypeSequence Ξ Γ τ_f τs)
     {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
     τ_f.shape = τ.shape := by
   induction τs generalizing τ_f with
@@ -212,7 +215,7 @@ private theorem subtypeSequence.mem_shape {Γ : LftCtx}
 
 private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Γ) (h : SharedSubtypeVT Γ v τ) :
+    (hwf : v.WellFormed Ξ Γ) (h : SharedSubtypeVT Ξ Γ v τ) :
     v.toBC.shape = τ.shape := by
   revert hwf
   induction h with
@@ -220,6 +223,10 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
       intro hwf
       subst_vars
       simp only [Value.toBC]
+  | var hv hτ hcontains =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
   | tuple hv hτ hlen hsubs ih =>
       intro hwf
       subst_vars
@@ -372,20 +379,20 @@ private theorem SharedSubtypeVT.toBC_shape {Γ : LftCtx}
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
 theorem SharedSubtypeVT.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Γ) (h : SharedSubtypeVT Γ v τ) :
+    (hwf : v.WellFormed Ξ Γ) (h : SharedSubtypeVT Ξ Γ v τ) :
     CompatType v τ :=
   ⟨v.toBC, ToBC.total v, BC.Compat.ofShape (h.toBC_shape hwf)⟩
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
 theorem HasType.toCompat {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (h : HasType Γ v τ) :
+    (h : HasType Ξ Γ v τ) :
     CompatType v τ := by
   obtain ⟨τ_v, hto, hsub⟩ := h
   exact ⟨τ_v, hto, hsub.toCompat⟩
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
 theorem Subtype.toCompat {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype Γ Λ v v') :
+    (h : Subtype Ξ Γ Λ v v') :
     Compat v v' :=
   ⟨v.toBC, v'.toBC, ToBC.total v, ToBC.total v',
     BC.Compat.ofShape h.toBC_shape⟩

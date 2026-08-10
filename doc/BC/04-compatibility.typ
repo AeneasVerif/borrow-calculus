@@ -49,6 +49,11 @@ end(x);
       $jcompat(tau, tau)$,
     ) $,
     $ #nrule(
+      name: [Compat-Var],
+      $$,
+      $jcompat(a, a)$,
+    ) $,
+    $ #nrule(
       name: [Compat-Symm],
       $jcompat(tau', tau)$,
       $jcompat(tau, tau')$,
@@ -94,6 +99,7 @@ end(x);
       $jcompat(tau, tau')$,
       $jcompat(#tbot($tau$), tau')$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons],

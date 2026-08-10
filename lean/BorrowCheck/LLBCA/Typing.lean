@@ -17,6 +17,7 @@ mutual
 @[typst "jalllive" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
+  | .var _ v => v.AllValidLifetimes Γ
   | .tuple vs => Values.AllValidLifetimes Γ vs
   | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧
@@ -59,6 +60,7 @@ mutual
     borrows, virtual/fake loans, shared loans, or BC-type annotations. -/
 def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
+  | .var _ v => v.MutLoansLive Γ
   | .tuple vs => Values.MutLoansLive Γ vs
   | .mutLoan _ _ α _ _ => BC.LftLive Γ α
   | .mutBorrow _ _ _ _ v => v.MutLoansLive Γ

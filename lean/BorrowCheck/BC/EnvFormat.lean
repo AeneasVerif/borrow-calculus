@@ -232,6 +232,7 @@ def delabLitValI32 : Delab := do
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
   | .lit _ => true
+  | .var _ => true
   | _ => false
 
 /-- Pretty-print a BC value in document style. -/
@@ -241,6 +242,7 @@ private def optionalLifetimeFmt : Option Lifetime → String
 
 def Value.fmt : Value → String
   | .lit l => l.fmt
+  | .var name => name
   | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
   | .mutBorrow α promise cur =>
     s!"&{optionalLifetimeFmt α} mut ({promise.fmt} | {cur.fmt})"

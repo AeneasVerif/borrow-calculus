@@ -3,14 +3,16 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 theorem PlaceEval.retargetEndEnv
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (hwf : Env.WellFormed (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed Ξ (Γ.killSet Alpha) Ω)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
-    (htransform : Env.RootEndTransform
+    (htransform : Env.RootEndTransform Ξ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     {π π_out ρ : BC.Path} {v out : Value}
@@ -23,11 +25,11 @@ theorem PlaceEval.retargetEndEnv
     ∃ out' π',
       PlaceEval (Γ.killSet Alpha) Ω'
         pre' v P capa out' π' ∧
-      (out.WellFormed (Γ.killSet Alpha) →
-        out'.WellFormed (Γ.killSet Alpha) ∧
+      (out.WellFormed Ξ (Γ.killSet Alpha) →
+        out'.WellFormed Ξ (Γ.killSet Alpha) ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT (Γ.killSet Alpha) out τ →
-          SharedSubtypeVT (Γ.killSet Alpha) out' τ) := by
+          SharedSubtypeVT Ξ (Γ.killSet Alpha) out τ →
+          SharedSubtypeVT Ξ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
@@ -161,10 +163,10 @@ theorem Env.RootEndTransform.sbToSl
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform
+    (h : Env.RootEndTransform Ξ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed Ξ (Γ.killSet Alpha) Ω)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∀ {π_b' : BC.Path} {ℓ : LoanId} {P : Projs}
@@ -179,7 +181,7 @@ theorem Env.RootEndTransform.sbToSl
         PlaceEval (Γ.killSet Alpha) Ω'
           (π_l' ++ [BC.PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT (Γ.killSet Alpha) v_a' τ₀ := by
+        SharedSubtypeVT Ξ (Γ.killSet Alpha) v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
   obtain ⟨π_b, α, τ, hborrow, hposBorrow,
       hbranchesBorrow, hα'α, hττ'⟩ :=
@@ -219,13 +221,18 @@ theorem Env.RootEndTransform.wellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform
+    (h : Env.RootEndTransform Ξ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed Ξ (Γ.killSet Alpha) Ω)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
-    Env.WellFormed (Γ.killSet Alpha) Ω' := {
+    Env.WellFormed Ξ (Γ.killSet Alpha) Ω' := {
+  tyVarsConcrete := hwf.tyVarsConcrete
+  tyVarsFrozen := hwf.tyVarsFrozen
+  tyVarsCopy := hwf.tyVarsCopy
+  tyVarsMove := hwf.tyVarsMove
+  tyVarsForget := hwf.tyVarsForget
   bindingsWf := by
     rw [h.output]
     exact update_forall h.get hwf.bindingsWf
@@ -241,9 +248,9 @@ theorem Env.RootEndTransform.wellFormed
 theorem Env.RootEndTransform.sourceRootMutBorrowUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     source.MutBorrowUnique := by
   intro Q Q' ℓ α₀ α'₀ α α' τ_p τ'_p
       current current' hread hread'
@@ -260,9 +267,9 @@ theorem Env.RootEndTransform.sourceRootMutBorrowUnique
 theorem Env.RootEndTransform.directBorrowDepOrigin
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormed Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω' ℓ ℓ') :
     DirectBorrowDep Ω ℓ ℓ' := by
@@ -355,9 +362,9 @@ theorem Env.RootEndTransform.directBorrowDepOrigin
 theorem Env.RootEndTransform.borrowAcyclic
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormed Ξ Γ Ω)
     (hacyc : Env.BorrowAcyclic Ω) :
     Env.BorrowAcyclic Ω' :=
   hacyc.of_direct_origin
@@ -368,7 +375,7 @@ theorem Env.RootEndTransform.noHardShrBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     Ω'.NoHardShrBorrow Alpha := by

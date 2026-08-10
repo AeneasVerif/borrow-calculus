@@ -4,15 +4,17 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Δ : TyVarCtx}
+
 /-- BC forgettability of the exact conversion of a well-formed LLBCα value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward
     {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Γ)
+    (hwf : v.WellFormed Δ Γ)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable Γ α inside τ) :
-    Forgettable Γ α inside v := by
+    (hforget : BC.Forgettable Δ.toBC Γ α inside τ) :
+    Forgettable Δ Γ α inside v := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v τ α inside with
   | h n ih =>
@@ -28,6 +30,7 @@ theorem transportForgettableBackward
                     simp only [Value.box.sizeOf_spec]
                     omega)
                 hwf htoInner hinner rfl)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
@@ -53,6 +56,7 @@ theorem transportForgettableBackward
                   (Values.WellFormed.get hwf i hi)
                   (htos i hi)
                   (hsubs i (by grind)) rfl)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | mutLoan hv htarget => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
@@ -67,6 +71,7 @@ theorem transportForgettableBackward
       | lit hτ =>
           subst hτ
           cases hto with
+          | var hv htarget => simp at htarget
           | lit hv htarget => exact .lit hv
           | tuple hv htarget _ _ =>
               simp at htarget
@@ -90,6 +95,14 @@ theorem transportForgettableBackward
               simp at htarget
           | bot hv htarget =>
               simp at htarget
+      | var hτ hconstraint =>
+          subst hτ
+          cases hto with
+          | var hv htarget =>
+              injection htarget
+              subst_vars
+              exact .var rfl hconstraint
+          | _ => simp_all [BC.Literal.Val.toType]
       | mutBorrow hτ hsubInner hforgetInner =>
           subst hτ
           cases hto with
@@ -106,6 +119,7 @@ theorem transportForgettableBackward
               subst_vars
               exact .deadMutBorrow rfl
                 (.mutBorrow rfl hsubInner hforgetInner)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
@@ -128,6 +142,7 @@ theorem transportForgettableBackward
               subst_vars
               exact .deadMutBorrow rfl
                 (.mutBorrowEndable rfl hsubInner)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
@@ -143,6 +158,7 @@ theorem transportForgettableBackward
           cases hto with
           | shrBorrow hv htarget => exact .shrBorrow hv
           | deadShrBorrow hv htarget => exact .deadShrBorrow hv
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
@@ -166,14 +182,14 @@ theorem transportForgettableBackward
               subst_vars
               rename_i α₀ current v_inner τ_f τs
               have hforgetWhole :
-                  BC.Forgettable Γ α inside
+                  BC.Forgettable Δ.toBC Γ α inside
                     (.mutLoan (some current)
                       (latestFuture τ_f τs)) :=
                 .mutLoan rfl hforgetInner hdead
               cases inside with
               | true =>
                   have hinnerForget :
-                      Forgettable Γ α true v_inner :=
+                      Forgettable Δ Γ α true v_inner :=
                     Forgettable.retrack hwf.2.2.2.2
                   exact .virtualMutLoan rfl hforgetWhole hinnerForget
               | false =>
@@ -185,22 +201,22 @@ theorem transportForgettableBackward
                   have hfixedDead : BC.LftDead Γ (some α₀) :=
                     .leDead hcurrentDead hwf.2.1
                   have hforgetBase :
-                      BC.Forgettable Γ α false τ_f :=
+                      BC.Forgettable Δ.toBC Γ α false τ_f :=
                     hwf.2.2.2.1.baseToLatest.forgettable_left
                       hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
-                      BC.Forgettable (Γ.kill (some α₀))
+                      BC.Forgettable Δ.toBC (Γ.kill (some α₀))
                         α false τ_v :=
                     hbase.forgettable_left
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
-                      BC.Forgettable Γ α false τ_v :=
+                      BC.Forgettable Δ.toBC Γ α false τ_v :=
                     hforgetKill.mono
                       (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   have hinnerForget :
-                      Forgettable Γ α false v_inner :=
+                      Forgettable Δ Γ α false v_inner :=
                     ih (sizeOf _) (by
                         simp only [Value.virtualMutLoan.sizeOf_spec]
                         omega)
@@ -214,6 +230,7 @@ theorem transportForgettableBackward
                     simp only [Value.fakeMutLoan.sizeOf_spec]
                     omega)
                   hwf htoInner hforgetInner rfl)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
@@ -234,6 +251,7 @@ theorem transportForgettableBackward
                     simp only [Value.shrLoan.sizeOf_spec]
                     omega)
                   hwf htoInner hforgetInner rfl)
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget
@@ -252,6 +270,7 @@ theorem transportForgettableBackward
               injection htarget
               subst_vars
               exact .bot rfl
+          | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
           | mutLoan hv htarget => simp at htarget

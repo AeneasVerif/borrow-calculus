@@ -32,20 +32,20 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
     {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Ξ Γ)
     (htargetWf :
-      (Value.fakeMutLoan β target).WellFormed Γ)
+      (Value.fakeMutLoan β target).WellFormed Ξ Γ)
     (hseq :
-      subtypedValSequence Γ Λ source (τ_f :: τs) target)
+      subtypedValSequence Ξ Γ Λ source (τ_f :: τs) target)
     (hto : ToBC target (latestFuture τ_f τs)) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.virtualMutLoan α₀ α source τ_f τs) τ →
-      SharedSubtypeVT Δ (.fakeMutLoan β target) τ := by
+      SharedSubtypeVT Ξ Δ (.fakeMutLoan β target) τ := by
   intro Δ τ hΓΔ hview
   have hsteps := hseq.subtypeSteps
-  have htargetInnerWf : target.WellFormed Δ :=
+  have htargetInnerWf : target.WellFormed Ξ Δ :=
     htargetWf.mono hΓΔ
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType
@@ -67,6 +67,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView
     exact ⟨_, ToBC.total _,
       BC.Compat.ofShape hshape⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | virtualMutLoan hsource hle hmem hview =>
       injection hsource
       subst_vars
@@ -134,15 +135,15 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general
     {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Ξ Γ)
     (htargetWf :
-      (Value.fakeMutLoan β target).WellFormed Γ)
+      (Value.fakeMutLoan β target).WellFormed Ξ Γ)
     (hseq :
-      subtypedValSequence Γ Λ source (τ_f :: τs) target)
+      subtypedValSequence Ξ Γ Λ source (τ_f :: τs) target)
     (hto : ToBC target (latestFuture τ_f τs))
-    (hlinks : SequenceLinks Γ Λ source target)
+    (hlinks : SequenceLinks Ξ Γ Λ source target)
     (hβ : BC.LftLe Γ β (some α)) :
-    Value.EndTransform Γ Λ
+    Value.EndTransform Ξ Γ Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
   have hsteps := hseq.subtypeSteps

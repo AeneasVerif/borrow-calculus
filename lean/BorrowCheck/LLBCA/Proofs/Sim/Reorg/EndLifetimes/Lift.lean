@@ -13,6 +13,11 @@ theorem Value.EndLifetimes.exists
     cases v with
     | lit l =>
         exact ⟨.lit l, .lit rfl rfl⟩
+    | var name v =>
+        obtain ⟨v', hv'⟩ := ih (sizeOf v) (by
+          simp only [Value.var.sizeOf_spec] at hsize
+          omega) (v := v) rfl
+        exact ⟨.var name v', .var rfl rfl hv'⟩
     | tuple vs =>
         have hsmall : ∀ w ∈ vs, sizeOf w < n := by
           intro w hw
@@ -185,6 +190,10 @@ private theorem Value.EndLifetimes.toBCAux
       subst_vars
       simp only [Value.toBC]
       exact .lit rfl rfl
+  | var hsource htarget hinner ih =>
+      subst_vars
+      simp only [Value.toBC]
+      exact .var rfl rfl
   | tuple hsource htarget hlen hends ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone

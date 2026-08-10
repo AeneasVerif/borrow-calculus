@@ -4,6 +4,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 open BorrowCheck.BC (LftCtx)
 
 def Value.NoMutBorrow (v : Value) : Prop :=
@@ -13,10 +15,16 @@ def Value.NoMutBorrow (v : Value) : Prop :=
     ¬Read v Q (.mutBorrow ℓ α₀ α τ_p current)
 
 theorem Copy.noMutBorrow {Γ : LftCtx} {v out : Value}
-    (hcopy : Copy Γ v out) :
+    (hcopy : Copy Ξ Γ v out) :
     out.NoMutBorrow := by
   induction hcopy with
   | lit hv hout =>
+      subst hv
+      subst hout
+      intro Q ℓ α₀ α τ_p current hread
+      cases hread with
+      | _ => simp_all
+  | var hv hout _ _ =>
       subst hv
       subst hout
       intro Q ℓ α₀ α τ_p current hread
@@ -61,7 +69,7 @@ theorem Copy.noMutBorrow {Γ : LftCtx} {v out : Value}
 
 theorem Subtype.noMutBorrow {Γ : LftCtx}
     {Λ : Finset LoanId} {v out : Value}
-    (hsub : Subtype Γ Λ v out)
+    (hsub : Subtype Ξ Γ Λ v out)
     (hnv : v.NoMutBorrow) :
     out.NoMutBorrow := by
   intro Q ℓ α₀ α τ_p current hread
@@ -262,11 +270,11 @@ theorem opMove_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ held Ω)
+    (hinv : Env.SimInvariant Ξ Γ held Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
-    (hmv : τ.isMoveable = true)
+    (hmv : τ.isMoveable Ξ.toBC)
     (hwrite : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
-    OpSimHeld Γ held Ω (.move p) τ Ω_r' := by
+    OpSimHeld Ξ Γ held Ω (.move p) τ Ω_r' := by
   obtain ⟨Ω', v, heval, hcore, htoEnv, hto⟩ :=
     opMove_sim_held hinv.1 hacc hmv hwrite
   have hacyc :
@@ -292,10 +300,10 @@ theorem opCopy_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
-    (hinv : Env.SimInvariant Γ held Ω)
+    (hinv : Env.SimInvariant Ξ Γ held Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
-    (hcopy : BC.Copy τ τ') :
-    OpSimHeld Γ held Ω (.copy p) τ' Ω.toBC := by
+    (hcopy : BC.Copy Ξ.toBC τ τ') :
+    OpSimHeld Ξ Γ held Ω (.copy p) τ' Ω.toBC := by
   obtain ⟨Ω', out, heval, hcore, htoEnv, hto⟩ :=
     opCopy_sim_held hinv.1 hacc hcopy
   have hacyc :
@@ -322,8 +330,8 @@ theorem opCopy_sim_held_acyclic
 theorem opLit_sim_held_acyclic
     {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant Γ held Ω) :
-    OpSimHeld Γ held Ω (.lit lv) lv.toType Ω.toBC := by
+    (hinv : Env.SimInvariant Ξ Γ held Ω) :
+    OpSimHeld Ξ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨Ω', out, heval, hcore, htoEnv, hto⟩ :=
     opLit_sim_held hinv.1
   have hacyc :
@@ -352,11 +360,11 @@ theorem opLit_sim_held_acyclic
 
 theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
-    (hbc : BC.EvalOp Γ Ω_r op τ Ω_r') :
+    (hbc : BC.EvalOp Ξ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
-      Env.SimInvariant Γ held Ω →
+      Env.SimInvariant Ξ Γ held Ω →
       Ω.toBC = Ω_r →
-      OpSimHeld Γ held Ω op τ Ω_r' := by
+      OpSimHeld Ξ Γ held Ω op τ Ω_r' := by
   induction hbc with
   | move hop hacc hmove hwrite =>
       intro held Ω hinv hΩ
@@ -388,11 +396,11 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
             envs[0] = Env.consAnonList held Ω ∧
             envs[i] = Env.consAnonList held cur ∧
             (∀ j (hj : j < i),
-              EvalOp Γ
+              EvalOp Ξ Γ
                 (Env.consAnonList (vals.take j).reverse envs[j])
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
-            Env.SimInvariant Γ (vals.reverse ++ held) cur ∧
+            Env.SimInvariant Ξ Γ (vals.reverse ++ held) cur ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), ToBC vals[j] τs[j]) := by
         intro i hi
@@ -525,7 +533,7 @@ theorem operand_sim_held {Γ : LftCtx} {Ω_r : BC.Env}
           henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
       obtain ⟨⟨hwfStack, hanon⟩, hacycStack⟩ := hinvFinal
-      have hwfPrefix : Env.WellFormedAndLive Γ
+      have hwfPrefix : Env.WellFormedAndLive Ξ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
         simpa only [consAnonList_append] using hwfStack
@@ -931,8 +939,8 @@ theorem Value.NoMutBorrow.shrBorrow
 
 theorem simInvariant_tail_lit_acyclic
     {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant Γ [.lit lv] Ω) :
-    Env.SimInvariant Γ [] Ω := by
+    (hinv : Env.SimInvariant Ξ Γ [.lit lv] Ω) :
+    Env.SimInvariant Ξ Γ [] Ω := by
   obtain ⟨hcore, hacyc⟩ := hinv
   exact ⟨simInvariant_tail_lit hcore,
     hacyc.tail_consAnon⟩
@@ -941,7 +949,7 @@ theorem rvMutBorrow_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_p τ_c : BC.Value} {π : BC.Path}
     {α β : Lifetime} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat τ_p τ_c)
     (hwfτ : BC.Value.AllLive Γ τ_p)
@@ -949,13 +957,13 @@ theorem rvMutBorrow_sim_acyclic
     (hαβ : BC.LftGe Γ (some α) (some β))
     (hwr : BC.EnvWrite Ω.toBC π
       (.mutLoan (some α) τ_p) Ω_r') :
-    RvSim Γ Ω (.mutBorrow p)
+    RvSim Ξ Γ Ω (.mutBorrow p)
       (.mutBorrow (some β) τ_p τ_c) Ω_r' := by
   obtain ⟨hcore, hacyc⟩ := hinv
   have hacycΩ : Ω.BorrowAcyclic := by
     simpa [Env.consAnonList] using hacyc
   obtain ⟨hwfHeld, hanon⟩ := hcore
-  have hwf : Env.WellFormedAndLive Γ Ω := by
+  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_c, i_l, hpl, hto, hal⟩ :=
@@ -973,7 +981,7 @@ theorem rvMutBorrow_sim_acyclic
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p v_c
   have hwfTarget :
-      Env.WellFormedAndLive Γ
+      Env.WellFormedAndLive Ξ Γ
         (Env.consAnon target Ω') := by
     simpa [target, WellFormedVal] using
       BorrowCheck.LLBCA.wf_mutBorrow_relocate
@@ -1013,39 +1021,39 @@ theorem rvShrBorrowFresh_sim_acyclic
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : BC.Path}
     {α β : Lifetime} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ_a π)
     (hβ : BC.LftLive Γ β)
     (hαβ : BC.LftGe Γ (some α) (some β))
-    (hsub : BC.Subtype Γ τ_a τ_l)
-    (hss : BC.SharedSubtype Γ τ_l τ_c)
+    (hsub : BC.Subtype Ξ.toBC Γ τ_a τ_l)
+    (hss : BC.SharedSubtype Ξ.toBC Γ τ_l τ_c)
     (hal_l : BC.Value.AllLive Γ τ_l)
     (hal_c : BC.Value.AllLive Γ τ_c)
     (hwr : BC.EnvWrite Ω.toBC π
       (.shrLoan (some α) τ_l) Ω_r') :
-    RvSim Γ Ω (.shrBorrow p)
+    RvSim Ξ Γ Ω (.shrBorrow p)
       (.shrBorrow (some β) τ_c) Ω_r' := by
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwfHeld, hanon⟩ := hcore
-  have hwf : Env.WellFormedAndLive Γ Ω := by
+  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
   obtain ⟨v_a, i_l, hpl, hto_a, hal_a⟩ :=
     access_toBC_noShrDeref hwf hacc
   obtain ⟨ρ, hread_a⟩ := hpl.envRead
-  have hwf_a : v_a.WellFormed Γ :=
+  have hwf_a : v_a.WellFormed Ξ Γ :=
     hwf.wellTyped_of_envRead hread_a
-  have hmut_a : v_a.MutBorrowLinked Γ Ω :=
+  have hmut_a : v_a.MutBorrowLinked Ξ Γ Ω :=
     hwf.mutBorrowLinked_of_envRead hread_a
-  have hshared_a : v_a.SharedBorrowLinked Γ Ω :=
+  have hshared_a : v_a.SharedBorrowLinked Ξ Γ Ω :=
     hwf.sharedBorrowLinked_of_envRead hread_a
   obtain ⟨v_l, hsub_l, hto_l, hal_v_l, hwf_l,
       hmutLoan_l, hmut_l, hshared_l⟩ :=
     BC.Subtype.retargetValue hwf.lftWf hsub
       hwf hread_a hto_a hal_a hwf_a hmut_a hshared_a
       hread_a.loanSet_subset hal_l
-  have hrel_l : SharedSubtypeVT Γ v_l τ_c := by
-    have hrefl : SharedSubtypeVT Γ v_l τ_l := by
+  have hrel_l : SharedSubtypeVT Ξ Γ v_l τ_c := by
+    have hrefl : SharedSubtypeVT Ξ Γ v_l τ_l := by
       rw [← hto_l.toBC_eq]
       exact hwf_l.shared_toBC
     exact SharedSubtypeVT.trans hwf_l hrefl hss
@@ -1063,7 +1071,7 @@ theorem rvShrBorrowFresh_sim_acyclic
       (.shrLoan ℓ (some α) v_l)
   have hα : BC.LftLive Γ α :=
     hwf.lftWf.live_of_ge hβ hαβ
-  have hwf' : Env.WellFormedAndLive Γ Ω' :=
+  have hwf' : Env.WellFormedAndLive Ξ Γ Ω' :=
     sharedLoan_write_preserves hwf hpl
       hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
@@ -1076,13 +1084,13 @@ theorem rvShrBorrowFresh_sim_acyclic
       ⟨⟨hwfHeld, hanon⟩, hacyc⟩ hbindings
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
-  have hwfTarget : target.WellFormed Γ :=
+  have hwfTarget : target.WellFormed Ξ Γ :=
     ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
   have hwfResult :
-      Env.WellFormedAndLive Γ
+      Env.WellFormedAndLive Ξ Γ
         (Env.consAnon target Ω') := by
     apply wf_consAnon_shrBorrow_existing
       hwf' hwfTarget halTarget
@@ -1112,19 +1120,19 @@ theorem rvShrBorrowBorrow_sim_acyclic
     {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value}
     {π_b : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut
       (.shrBorrow (some α) τ_l) π_b)
     (hβ : BC.LftLive Γ β)
     (hαβ : BC.LftGe Γ (some α) (some β))
     (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
-    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hss : BC.SharedSubtype Ξ.toBC Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
-    RvSim Γ Ω (.shrBorrow (p ++ .deref :: P))
+    RvSim Ξ Γ Ω (.shrBorrow (p ++ .deref :: P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwfHeld, hanon⟩ := hcore
-  have hwf : Env.WellFormedAndLive Γ Ω := by
+  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hacc
@@ -1142,7 +1150,7 @@ theorem rvShrBorrowBorrow_sim_acyclic
   obtain ⟨τ_a₀, Pi₀, hproj₀, hτ_a₀τ_a⟩ :=
     hstored.access_deref_backward hwf.lftWf
       halBorrow.2.1 halAccess.2 hproj
-  have hss₀ : BC.SharedSubtype Γ τ_a₀ τ_c :=
+  have hss₀ : BC.SharedSubtype Ξ.toBC Γ τ_a₀ τ_c :=
     BC.SharedSubtype.trans hτ_a₀τ_a hss
   have hα₀β : BC.LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
@@ -1172,13 +1180,13 @@ theorem rvShrBorrowBorrow_sim_acyclic
   let target :=
     Value.shrBorrow ℓ (P_b ++ P) β τ_c
       (some β) τ_c
-  have hwfTarget : target.WellFormed Γ :=
+  have hwfTarget : target.WellFormed Ξ Γ :=
     ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
   have hwfResult :
-      Env.WellFormedAndLive Γ
+      Env.WellFormedAndLive Ξ Γ
         (Env.consAnon target Ω) :=
     wf_consAnon_shrBorrow_existing
       hwf hwfTarget halTarget
@@ -1204,19 +1212,19 @@ theorem rvShrBorrowLoan_sim_acyclic
     {P : BC.Projs} {α β : Lifetime}
     {τ_l τ_a τ_c : BC.Value}
     {π : BC.Path} {Pi : BC.PathElems}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut
       (.shrLoan (some α) τ_l) π)
     (hβ : BC.LftLive Γ β)
     (hαβ : BC.LftGe Γ (some α) (some β))
     (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
-    (hss : BC.SharedSubtype Γ τ_a τ_c)
+    (hss : BC.SharedSubtype Ξ.toBC Γ τ_a τ_c)
     (hal_c : BC.Value.AllLive Γ τ_c) :
-    RvSim Γ Ω (.shrBorrow (p ++ P))
+    RvSim Ξ Γ Ω (.shrBorrow (p ++ P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   obtain ⟨hcore, hacyc⟩ := hinv
   obtain ⟨hwfHeld, hanon⟩ := hcore
-  have hwf : Env.WellFormedAndLive Γ Ω := by
+  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
     access_shared hwf hacc
@@ -1257,13 +1265,13 @@ theorem rvShrBorrowLoan_sim_acyclic
     hpe.rebase (π_l ++ [BC.PathElem.loan])
   let target :=
     Value.shrBorrow ℓ P β τ_c (some β) τ_c
-  have hwfTarget : target.WellFormed Γ :=
+  have hwfTarget : target.WellFormed Ξ Γ :=
     ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
   have hwfResult :
-      Env.WellFormedAndLive Γ
+      Env.WellFormedAndLive Ξ Γ
         (Env.consAnon target Ω) :=
     wf_consAnon_shrBorrow_existing
       hwf hwfTarget halTarget
@@ -1286,17 +1294,17 @@ theorem rvShrBorrowLoan_sim_acyclic
 
 theorem operand_sim {Γ : LftCtx} {Ω : Env} {op : BC.Operand}
     {τ : BC.Value} {Ω_r' : BC.Env}
-    (hbc : BC.EvalOp Γ Ω.toBC op τ Ω_r')
-    (hinv : Env.SimInvariant Γ [] Ω) :
-    OpSim Γ Ω op τ Ω_r' := by
+    (hbc : BC.EvalOp Ξ.toBC Γ Ω.toBC op τ Ω_r')
+    (hinv : Env.SimInvariant Ξ Γ [] Ω) :
+    OpSim Ξ Γ Ω op τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
     (operand_sim_held hbc hinv rfl)
 
 theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}
-    (hbc : BC.EvalRv Γ Ω.toBC rv τ Ω_r')
-    (hinv : Env.SimInvariant Γ [] Ω) :
-    RvSim Γ Ω rv τ Ω_r' := by
+    (hbc : BC.EvalRv Ξ.toBC Γ Ω.toBC rv τ Ω_r')
+    (hinv : Env.SimInvariant Ξ Γ [] Ω) :
+    RvSim Ξ Γ Ω rv τ Ω_r' := by
   cases hbc with
   | op hrv hop =>
       subst hrv
@@ -1349,7 +1357,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
         simInvariant_tail_lit_acyclic hinv'
       obtain ⟨hcoreTail, hacycTail⟩ := hinvTail
       obtain ⟨hwfTail, hanon⟩ := hcoreTail
-      have hwfΩ' : Env.WellFormedAndLive Γ Ω' := by
+      have hwfΩ' : Env.WellFormedAndLive Ξ Γ Ω' := by
         simpa [Env.consAnonList] using hwfTail
       have hacycΩ' : Ω'.BorrowAcyclic := by
         simpa [Env.consAnonList] using hacycTail
@@ -1402,7 +1410,7 @@ theorem rvalue_sim {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
         simInvariant_tail_lit_acyclic hinv₂
       obtain ⟨hcore₂, hacyc₂⟩ := hinv₂'
       obtain ⟨hwf₂, hanon₂⟩ := hcore₂
-      have hwfΩ₂ : Env.WellFormedAndLive Γ Ω₂ := by
+      have hwfΩ₂ : Env.WellFormedAndLive Ξ Γ Ω₂ := by
         simpa [Env.consAnonList] using hwf₂
       have hacycΩ₂ : Ω₂.BorrowAcyclic := by
         simpa [Env.consAnonList] using hacyc₂
@@ -1444,7 +1452,7 @@ def MutBorrowRank (Ω : Env) (ℓ : LoanId) (n : Nat) : Prop :=
 
 theorem MutBorrowRank.unique {Γ : LftCtx} {Ω : Env}
     {ℓ : LoanId} {n n' : Nat}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (h : MutBorrowRank Ω ℓ n)
     (h' : MutBorrowRank Ω ℓ n') :
     n = n' := by
@@ -1468,7 +1476,7 @@ theorem EnvRead.mutBorrowRank {Ω : Env}
 
 theorem DirectBorrowDep.rank_le
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ')
     {n n' : Nat}
@@ -1552,7 +1560,7 @@ theorem DirectBorrowDep.source_rank_exists
 
 theorem DirectBorrowDep.target_rank_exists
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω ℓ ℓ') :
     ∃ n, MutBorrowRank Ω ℓ' n := by
@@ -1583,7 +1591,7 @@ theorem BorrowDep.source_rank_exists
 
 theorem BorrowDep.target_rank_exists
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ') :
     ∃ n, MutBorrowRank Ω ℓ' n := by
@@ -1595,7 +1603,7 @@ theorem BorrowDep.target_rank_exists
 
 theorem BorrowDep.rank_le
     {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω ℓ ℓ')
     {n n' : Nat}
@@ -1615,7 +1623,7 @@ theorem BorrowDep.rank_le
 theorem Env.BorrowAcyclic.of_ranked_edges
     {Γ : LftCtx} {Ω Ω' : Env}
     (hacyc : Ω.BorrowAcyclic)
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hranks : ∀ {ℓ ℓ' : LoanId},
       DirectBorrowDep Ω' ℓ ℓ' →
       (∃ n, MutBorrowRank Ω ℓ n) ∧
@@ -1777,7 +1785,7 @@ theorem Value.mutBorrow_shape_lt
     {τ_p : BC.Value} {v_c : Value}
     (hread : Read v P
       (.mutBorrow ℓ α₀ α τ_p v_c))
-    (hwf : v.WellFormed Γ) :
+    (hwf : v.WellFormed Ξ Γ) :
     sizeOf v_c.toBC.shape < sizeOf v.toBC.shape := by
   have hle := hread.toBC_shape_size_le hwf
   simp [Value.toBC, BC.Value.shape] at hle
@@ -1789,8 +1797,8 @@ theorem Env.BorrowAcyclic.move_restore
     {τ_h : BC.Value}
     (hacyc : (Env.consAnon v Ω').BorrowAcyclic)
     (hwfMoved :
-      Env.WellFormedAndLive Γ (Env.consAnon v Ω'))
-    (hwfSource : Env.WellFormedAndLive Γ Ω)
+      Env.WellFormedAndLive Ξ Γ (Env.consAnon v Ω'))
+    (hwfSource : Env.WellFormedAndLive Ξ Γ Ω)
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hsafe : v.AssignmentSafe)
@@ -1810,7 +1818,7 @@ theorem Env.BorrowAcyclic.move_restore
       EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h)
         (Ω.update i w') :=
     EnvWrite.base hlook hwrite rfl
-  have hwf_v : v.WellFormed Γ :=
+  have hwf_v : v.WellFormed Ξ Γ :=
     hwfMoved.bindingsWf
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])

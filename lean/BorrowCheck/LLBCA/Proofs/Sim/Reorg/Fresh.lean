@@ -5,6 +5,8 @@ import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 theorem BC.LftLe.addLive_aux {Γ : BC.LftCtx}
     {α : Lifetime} {β γ : Option Lifetime} (hfresh : Γ.fresh α)
     (h : BC.LftLe Γ β γ) :
@@ -223,8 +225,8 @@ theorem BC.SharedSubtype.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
     (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
-    (h : BC.SharedSubtype Γ τ₀ τ₁) :
-    BC.SharedSubtype (Γ.addLive α) τ₀ τ₁ := by
+    (h : BC.SharedSubtype Ξ.toBC Γ τ₀ τ₁) :
+    BC.SharedSubtype Ξ.toBC (Γ.addLive α) τ₀ τ₁ := by
   induction h with
   | refl heq => exact .refl heq
   | mutBorrow he₀ he₁ hle hc _ ih =>
@@ -320,14 +322,14 @@ theorem BC.SharedSubtype.addLive {Γ : BC.LftCtx}
 private theorem BC.addLiveBoth : ∀ n,
     (∀ {Γ : BC.LftCtx} {α : Lifetime} {τ₀ τ₁ : BC.Value},
       Γ.fresh α → α ∉ τ₀.lifetimes → α ∉ τ₁.lifetimes →
-      BC.Subtype Γ τ₀ τ₁ →
+      BC.Subtype Ξ.toBC Γ τ₀ τ₁ →
       2 * (sizeOf τ₀ + sizeOf τ₁) + 1 < n →
-      BC.Subtype (Γ.addLive α) τ₀ τ₁) ∧
+      BC.Subtype Ξ.toBC (Γ.addLive α) τ₀ τ₁) ∧
     (∀ {Γ : BC.LftCtx} {α : Lifetime} {track : Option Lifetime}
       {inside : Bool} {τ : BC.Value},
       Γ.fresh α → α ∉ τ.lifetimes →
-      BC.Forgettable Γ track inside τ → 2 * sizeOf τ < n →
-      BC.Forgettable (Γ.addLive α) track inside τ) := by
+      BC.Forgettable Ξ.toBC Γ track inside τ → 2 * sizeOf τ < n →
+      BC.Forgettable Ξ.toBC (Γ.addLive α) track inside τ) := by
   intro n
   induction n with
   | zero =>
@@ -467,6 +469,7 @@ private theorem BC.addLiveBoth : ∀ n,
                   simp_all
                   omega))
         | lit heq => exact .lit heq
+        | var heq hconstraint => exact .var heq hconstraint
         | mutBorrow heq hsub hinner =>
             subst_vars
             simp only [BC.Value.lifetimes, Finset.mem_union,
@@ -510,8 +513,8 @@ theorem BC.Subtype.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
     (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
-    (h : BC.Subtype Γ τ₀ τ₁) :
-    BC.Subtype (Γ.addLive α) τ₀ τ₁ :=
+    (h : BC.Subtype Ξ.toBC Γ τ₀ τ₁) :
+    BC.Subtype Ξ.toBC (Γ.addLive α) τ₀ τ₁ :=
   (BC.addLiveBoth (2 * (sizeOf τ₀ + sizeOf τ₁) + 2)).1
     hfresh h₀ h₁ h (by omega)
 
@@ -519,8 +522,8 @@ theorem BC.Forgettable.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {track : Option Lifetime} {inside : Bool}
     {τ : BC.Value}
     (hfresh : Γ.fresh α) (hτ : α ∉ τ.lifetimes)
-    (h : BC.Forgettable Γ track inside τ) :
-    BC.Forgettable (Γ.addLive α) track inside τ :=
+    (h : BC.Forgettable Ξ.toBC Γ track inside τ) :
+    BC.Forgettable Ξ.toBC (Γ.addLive α) track inside τ :=
   (BC.addLiveBoth (2 * sizeOf τ + 1)).2
     hfresh hτ h (by omega)
 
@@ -557,6 +560,7 @@ theorem BC.Value.AllLive.not_mem_lifetimes {Γ : BC.LftCtx}
   | h n ih =>
     cases τ with
     | lit => simp [BC.Value.lifetimes]
+    | var => simp [BC.Value.lifetimes]
     | tuple τs =>
       exact BC.Value.not_mem_tuple_lifetimes_of_get
         (fun i hi => ih (sizeOf τs[i]) (by
@@ -632,6 +636,7 @@ theorem BC.Value.AllLive.addLive {Γ : BC.LftCtx}
   | h n ih =>
     cases τ with
     | lit => trivial
+    | var => trivial
     | tuple τs =>
       exact BC.Values.AllLive.of_get (fun i hi =>
         ih (sizeOf τs[i]) (by
@@ -678,6 +683,66 @@ theorem BC.Value.AllLive.addLive {Γ : BC.LftCtx}
         simp at hsize ⊢
         omega) hall (τ := inner) rfl
     | bot => trivial
+
+theorem BC.Value.AllFrozen.not_mem_lifetimes
+    {Γ : BC.LftCtx} {α : Lifetime} {τ : BC.Value}
+    (hfresh : Γ.fresh α) (hall : τ.AllFrozen Γ) :
+    α ∉ τ.lifetimes := by
+  have hopt : ∀ {β : Option Lifetime},
+      BC.LftFrozenOpt Γ β → α ∉ β.toList.toFinset := by
+    intro β hβ
+    cases β with
+    | none => simp
+    | some β =>
+        simp only [BC.LftFrozenOpt] at hβ
+        intro hmem
+        have heq : α = β := by simpa using hmem
+        exact hfresh.2.1 (heq ▸ hβ)
+  induction τ using BC.Value.induct with
+  | lit => simp [BC.Value.lifetimes]
+  | var => simp [BC.Value.lifetimes]
+  | tuple τs ihs =>
+      simp only [BC.Value.AllFrozen] at hall
+      exact BC.Value.not_mem_tuple_lifetimes_of_get (fun i hi =>
+        ihs τs[i] (List.getElem_mem hi)
+          (hall τs[i] (List.getElem_mem hi)))
+  | mutBorrow β τ_p τ_c ihp ihc =>
+      simp only [BC.Value.AllFrozen] at hall
+      simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+      exact ⟨⟨hopt hall.1, ihp hall.2.1⟩, ihc hall.2.2⟩
+  | shrBorrow β τ ih
+  | mutLoan β τ ih
+  | shrLoan β τ ih =>
+      simp only [BC.Value.AllFrozen] at hall
+      simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+      exact ⟨hopt hall.1, ih hall.2⟩
+  | box τ ih =>
+      simp only [BC.Value.AllFrozen] at hall
+      simpa only [BC.Value.lifetimes] using ih hall
+  | bot => simp [BC.Value.lifetimes]
+
+theorem BC.Value.AllFrozen.addLive
+    {Γ : BC.LftCtx} {α : Lifetime} {τ : BC.Value}
+    (hall : τ.AllFrozen Γ) : τ.AllFrozen (Γ.addLive α) := by
+  induction τ using BC.Value.induct with
+  | lit => simp only [BC.Value.AllFrozen]
+  | var => simp only [BC.Value.AllFrozen]
+  | tuple τs ihs =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      intro τ hτ
+      exact ihs τ hτ (hall τ hτ)
+  | mutBorrow β τ_p τ_c ihp ihc =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      exact ⟨hall.1, ihp hall.2.1, ihc hall.2.2⟩
+  | shrBorrow β τ ih
+  | mutLoan β τ ih
+  | shrLoan β τ ih =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      exact ⟨hall.1, ih hall.2⟩
+  | box τ ih =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      exact ih hall
+  | bot => simp only [BC.Value.AllFrozen]
 
 theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
@@ -781,8 +846,8 @@ private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
 private theorem Values.WellFormed.of_get {Γ : BC.LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      Value.WellFormed Γ vs[i]) :
-    Values.WellFormed Γ vs := by
+      Value.WellFormed Ξ Γ vs[i]) :
+    Values.WellFormed Ξ Γ vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -807,6 +872,11 @@ theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
         intro v hsize h
         cases v with
         | lit => trivial
+        | var name v =>
+            simpa only [Value.AllValidLifetimes] using
+              ih v (by
+                simp only [Value.var.sizeOf_spec] at hsize
+                omega) h
         | tuple vs =>
             exact Values.AllValidLifetimes.of_get (fun i hi =>
               ih vs[i] (by
@@ -984,8 +1054,8 @@ theorem subtypeSequence.addLive {Γ : BC.LftCtx}
     (hfresh : Γ.fresh α)
     (hf : BC.Value.AllLive Γ τ_f)
     (hs : ∀ τ ∈ τs, BC.Value.AllLive Γ τ)
-    (h : subtypeSequence Γ τ_f τs) :
-    subtypeSequence (Γ.addLive α) τ_f τs := by
+    (h : subtypeSequence Ξ Γ τ_f τs) :
+    subtypeSequence Ξ (Γ.addLive α) τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
   | cons τ τs ih =>
@@ -1001,13 +1071,13 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
     {v : Value}
     (hfresh : Γ.fresh α)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Forgettable Γ track inside v) :
-    Forgettable (Γ.addLive α) track inside v := by
+    (h : Forgettable Ξ Γ track inside v) :
+    Forgettable Ξ (Γ.addLive α) track inside v := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun track inside v _ =>
       Value.AllValidLifetimes Γ v →
-      Forgettable (Γ.addLive α) track inside v)
+      Forgettable Ξ (Γ.addLive α) track inside v)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -1034,6 +1104,9 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
   case lit =>
     intro track inside v lv hv _
     exact .lit hv
+  case var =>
+    intro track inside v v_inner name hv hconstraint _
+    exact .var hv hconstraint
   case tuple =>
     intro track inside v vs hv hcomponents ih hal
     subst hv
@@ -1138,13 +1211,15 @@ theorem Forgettable.addLive {Γ : BC.LftCtx}
 theorem Value.WellFormed.addLive {Γ : BC.LftCtx}
     {α : Lifetime} {v : Value}
     (hfresh : Γ.fresh α)
+    (hfrozen : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.AllFrozen Γ)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Value.WellFormed Γ v) :
-    Value.WellFormed (Γ.addLive α) v := by
+    (h : Value.WellFormed Ξ Γ v) :
+    Value.WellFormed Ξ (Γ.addLive α) v := by
   have key : ∀ n (v : Value), sizeOf v < n →
       Value.AllValidLifetimes Γ v →
-      Value.WellFormed Γ v →
-      Value.WellFormed (Γ.addLive α) v := by
+      Value.WellFormed Ξ Γ v →
+      Value.WellFormed Ξ (Γ.addLive α) v := by
     intro n
     induction n with
     | zero =>
@@ -1154,6 +1229,16 @@ theorem Value.WellFormed.addLive {Γ : BC.LftCtx}
         intro v hsize hal h
         cases v with
         | lit => trivial
+        | var name v =>
+            obtain ⟨τ, hlookup, τ_v, hto, hsub⟩ := h
+            simp only [Value.AllValidLifetimes] at hal
+            refine ⟨τ, hlookup, τ_v, hto, ?_⟩
+            exact BC.Subtype.addLive hfresh
+              (BC.Value.AllLive.not_mem_lifetimes hfresh
+                (toBC_allLive hal hto))
+              (BC.Value.AllFrozen.not_mem_lifetimes hfresh
+                (hfrozen hlookup))
+              hsub
         | tuple vs =>
             exact Values.WellFormed.of_get (fun i hi =>
               ih vs[i] (by
@@ -1235,9 +1320,9 @@ theorem Value.WellFormed.addLive {Γ : BC.LftCtx}
 
 theorem BC.SharedSubtype.mutLoan_source_inv
     {Γ : BC.LftCtx} {α : Option Lifetime} {τ τ' : BC.Value}
-    (h : BC.SharedSubtype Γ (.mutLoan α τ) τ') :
-    BC.SharedSubtype Γ τ τ' := by
-  have henter : BC.SharedSubtype Γ τ (.mutLoan α τ) :=
+    (h : BC.SharedSubtype Ξ.toBC Γ (.mutLoan α τ) τ') :
+    BC.SharedSubtype Ξ.toBC Γ τ τ' := by
+  have henter : BC.SharedSubtype Ξ.toBC Γ τ (.mutLoan α τ) :=
     .mutLoanRight rfl rfl (.refl rfl)
   exact BC.SharedSubtype.trans henter h
 
@@ -1246,10 +1331,11 @@ private theorem SharedSubtypeVT.addLiveAux
     (hfreshΓ : Γ.fresh α) (hfreshΔ : Δ.fresh α)
     (hv : Value.AllValidLifetimes Δ v)
     (hτ : BC.Value.AllLive Δ τ)
-    (h : SharedSubtypeVT Γ v τ) :
-    SharedSubtypeVT (Γ.addLive α) v τ := by
+    (h : SharedSubtypeVT Ξ Γ v τ) :
+    SharedSubtypeVT Ξ (Γ.addLive α) v τ := by
   induction h generalizing Δ with
   | lit heq hty => exact .lit heq hty
+  | var heq hty hcontains => exact .var heq hty hcontains
   | tuple heq hty hlen hcomponents ih =>
       subst heq
       subst hty
@@ -1434,8 +1520,8 @@ theorem SharedSubtypeVT.addLive
     (hfresh : Γ.fresh α)
     (hv : Value.AllValidLifetimes Γ v)
     (hτ : BC.Value.AllLive Γ τ)
-    (h : SharedSubtypeVT Γ v τ) :
-    SharedSubtypeVT (Γ.addLive α) v τ :=
+    (h : SharedSubtypeVT Ξ Γ v τ) :
+    SharedSubtypeVT Ξ (Γ.addLive α) v τ :=
   SharedSubtypeVT.addLiveAux hfresh hfresh hv hτ h
 
 theorem relatedMutb.addLive {Γ : BC.LftCtx}
@@ -1443,27 +1529,53 @@ theorem relatedMutb.addLive {Γ : BC.LftCtx}
     (hfresh : Γ.fresh α)
     (hf : BC.Value.AllLive Γ τ_f)
     (hp : BC.Value.AllLive Γ τ_p)
-    (h : relatedMutb Γ α_l₀ α_b₀ τ_f τ_p) :
-    relatedMutb (Γ.addLive α) α_l₀ α_b₀ τ_f τ_p :=
+    (h : relatedMutb Ξ Γ α_l₀ α_b₀ τ_f τ_p) :
+    relatedMutb Ξ (Γ.addLive α) α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, BC.Subtype.addLive hfresh
     (BC.Value.AllLive.not_mem_lifetimes hfresh hp)
     (BC.Value.AllLive.not_mem_lifetimes hfresh hf) h.2⟩
 
 theorem Env.AnonDroppable.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : Env.AnonDroppable Γ Ω) :
-    Env.AnonDroppable (Γ.addLive α) Ω := by
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : Env.AnonDroppable Ξ Γ Ω) :
+    Env.AnonDroppable Ξ (Γ.addLive α) Ω := by
   intro b v hmem hb
   exact Forgettable.addLive hfresh (hwf.allLive (b, v) hmem)
     (h hmem hb)
 
+private theorem BC.Ctx.Le.frozenOnly_addLive
+    {Γ : BC.LftCtx} {α : Lifetime} (hfresh : Γ.fresh α) :
+    BC.Ctx.Le Γ.frozenOnly (Γ.addLive α).frozenOnly := by
+  constructor
+  · intro c hc
+    refine ⟨hc.1, hc.2.1, ?_⟩
+    apply BC.LftLe.addLive_of_ne hfresh
+    · intro heq
+      injection heq with heq
+      subst heq
+      exact hfresh.2.1 hc.1
+    · exact hc.2.2
+  · intro β hβ
+    exact BC.LftDead.mem hβ
+
 theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.WellFormedAndLive Γ Ω) :
-    Env.WellFormedAndLive (Γ.addLive α) Ω := by
+    (h : Env.WellFormedAndLive Ξ Γ Ω) :
+    Env.WellFormedAndLive Ξ (Γ.addLive α) Ω := by
   refine
     { lftWf := h.lftWf.addLive hfresh
+      tyVarsConcrete := h.tyVarsConcrete
+      tyVarsFrozen := fun hlookup =>
+        BC.Value.AllFrozen.addLive (h.tyVarsFrozen hlookup)
+      tyVarsCopy := h.tyVarsCopy
+      tyVarsMove := h.tyVarsMove
+      tyVarsForget := by
+        intro name hconstraint
+        obtain ⟨τ, hlookup, hforget⟩ :=
+          h.tyVarsForget hconstraint
+        exact ⟨τ, hlookup,
+          hforget.mono (BC.Ctx.Le.frozenOnly_addLive hfresh)⟩
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -1473,7 +1585,8 @@ theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    exact Value.WellFormed.addLive hfresh (h.allLive p hp)
+    exact Value.WellFormed.addLive hfresh h.tyVarsFrozen
+      (h.allLive p hp)
       (h.bindingsWf p hp)
   · intro π_l ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
@@ -1513,8 +1626,8 @@ theorem Env.WellFormedAndLive.addLive {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Env.SimInvariant.addLive {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.SimInvariant Γ [] Ω) :
-    Env.SimInvariant (Γ.addLive α) [] Ω :=
+    (h : Env.SimInvariant Ξ Γ [] Ω) :
+    Env.SimInvariant Ξ (Γ.addLive α) [] Ω :=
   ⟨⟨Env.WellFormedAndLive.addLive hfresh h.1.1,
     Env.AnonDroppable.addLive hfresh h.1.1 h.1.2⟩, h.2⟩
 

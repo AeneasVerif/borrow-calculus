@@ -7,6 +7,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
+variable {Ξ : TyVarCtx}
+
 private theorem BC.Values.AllLive.of_getElem?
     {Γ : LftCtx} {τs : List BC.Value} {i : Nat} {τ : BC.Value}
     (hal : BC.Values.AllLive Γ τs)
@@ -81,7 +83,7 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
-      v.WellFormed Γ → Value.AllValidLifetimes Γ v → ToBC v σ →
+      v.WellFormed Ξ Γ → Value.AllValidLifetimes Γ v → ToBC v σ →
       ∃ v', PlaceEval Γ Ω pre v P .mut v'
         ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
   induction hacc with
@@ -171,7 +173,7 @@ theorem placeEval_toBC_mut {Γ : LftCtx} {Ω : Env}
 
 theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
@@ -185,7 +187,7 @@ theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed Γ :=
+      have hwell : v_bind.WellFormed Ξ Γ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hto : ToBC v_bind _ := ToBC.total v_bind
       rw [hto_eq] at hto
@@ -199,7 +201,7 @@ theorem access_toBC_mut {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem access_toBC_mut_held {Γ : LftCtx} {Ω : Env}
     {held : List Value} {p : BC.Place} {τ : BC.Value}
     {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Γ (Env.consAnonList held Ω))
+    (hwf : Env.WellFormedAndLive Ξ Γ (Env.consAnonList held Ω))
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
@@ -214,7 +216,7 @@ theorem access_toBC_mut_held {Γ : LftCtx} {Ω : Env}
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hwell : v_bind.WellFormed Γ :=
+      have hwell : v_bind.WellFormed Ξ Γ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
       have hto : ToBC v_bind _ := ToBC.total v_bind
@@ -257,7 +259,7 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
 
 theorem access_toBC_allLive {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
     BCValueAllLive Γ τ := by
   cases hbc with

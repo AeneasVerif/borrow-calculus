@@ -3,6 +3,8 @@ import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.BC
 
+variable {Ξ : TyVarCtx}
+
 private theorem Values.WellFormed.get {τs : List Value}
     (h : Values.WellFormed τs) (i : Nat) (hi : i < τs.length) :
     τs[i].WellFormed :=
@@ -15,6 +17,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime
   intro τ hnone
   induction τ using Value.induct with
   | lit l => exact .lit rfl rfl
+  | var name => exact .var rfl rfl
   | tuple τs ihs =>
       simp only [Value.noLifetimeFor] at hnone
       exact .tuple rfl rfl rfl (fun i hi =>
@@ -45,6 +48,9 @@ theorem Value.EndLifetimes.noLifetimeFor_right
   intro τ τ' hend
   induction hend with
   | lit hτ hτ' =>
+      subst_vars
+      simp only [Value.noLifetimeFor]
+  | var hτ hτ' =>
       subst_vars
       simp only [Value.noLifetimeFor]
   | tuple hτ hτ' hlen hends ih =>
@@ -357,6 +363,9 @@ theorem Value.EndLifetimes.shape {Alpha : Finset Lifetime}
   | lit hτ hτ' =>
       subst_vars
       rfl
+  | var hτ hτ' =>
+      subst_vars
+      rfl
   | tuple hτ hτ' hlen hends ih =>
       subst_vars
       simp only [Value.shape, Shape.tuple.injEq]
@@ -395,6 +404,7 @@ theorem Value.EndLifetimes.shape {Alpha : Finset Lifetime}
 mutual
 private def Value.ended (Alpha : Finset Lifetime) : Value → Value
   | .lit l => .lit l
+  | .var name => .var name
   | .tuple τs => .tuple (Values.ended Alpha τs)
   | .mutBorrow α τ_p τ_c =>
       .mutBorrow (if LftMem α Alpha then none else α)
@@ -439,6 +449,9 @@ private theorem Value.EndLifetimes.eq_ended
     τ' = τ.ended Alpha := by
   induction h with
   | lit hτ hτ' =>
+      subst_vars
+      rfl
+  | var hτ hτ' =>
       subst_vars
       rfl
   | tuple hτ hτ' hlen hends ih =>
@@ -572,10 +585,10 @@ private theorem tupleComponent_size_lt {as : List Value}
 
 theorem SharedSubtype.endLifetimes {Γ Δ : LftCtx}
     {Alpha : Finset Lifetime} (hctx : EndCtx Γ Δ Alpha)
-    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype Γ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype Ξ Γ τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
-    SharedSubtype Δ τ'₀ τ'₁ := by
+    SharedSubtype Ξ Δ τ'₀ τ'₁ := by
   induction h generalizing Δ τ'₀ τ'₁ with
   | refl heq =>
       subst heq
@@ -729,18 +742,18 @@ private theorem endSubtypeForget : ∀ n,
     (∀ {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
       {τ₀ τ₁ τ'₀ τ'₁ : Value},
       EndCtx Γ Δ Alpha →
-      Subtype Γ τ₀ τ₁ →
+      Subtype Ξ Γ τ₀ τ₁ →
       τ₀.EndLifetimes Alpha τ'₀ →
       τ₁.EndLifetimes Alpha τ'₁ →
       sizeOf τ₀ + sizeOf τ₁ < n →
-      Subtype Δ τ'₀ τ'₁) ∧
+      Subtype Ξ Δ τ'₀ τ'₁) ∧
     (∀ {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
       {track : Option Lifetime} {inside : Bool} {τ τ' : Value},
       EndCtx Γ Δ Alpha →
-      Forgettable Γ track inside τ →
+      Forgettable Ξ Γ track inside τ →
       τ.EndLifetimes Alpha τ' →
       sizeOf τ < n →
-      Forgettable Δ (endLifetime Alpha track) inside τ') := by
+      Forgettable Ξ Δ (endLifetime Alpha track) inside τ') := by
   intro n
   induction n with
   | zero =>
@@ -920,6 +933,7 @@ private theorem endSubtypeForget : ∀ n,
               subst_vars
               exact .box rfl
                 (ih.2 hctx hinner hended (by simp_all; omega))
+            | var hsource _ => cases hsource
             | _ => simp_all
         | tuple hv hsubs =>
             rename_i τs
@@ -934,6 +948,7 @@ private theorem endSubtypeForget : ∀ n,
                 exact ih.2 hctx hforget hended
                   (tupleComponent_size_lt hsize (by omega)))
             | lit hsource _ => cases hsource
+            | var hsource _ => cases hsource
             | mutBorrowDead hsource _ _ _ _ => cases hsource
             | mutBorrowLive hsource _ _ _ _ => cases hsource
             | shrBorrowDead hsource _ _ _ => cases hsource
@@ -951,6 +966,26 @@ private theorem endSubtypeForget : ∀ n,
               injection hsource
               subst_vars
               exact .lit rfl
+            | var hsource _ => cases hsource
+            | tuple hsource _ _ _ => cases hsource
+            | mutBorrowDead hsource _ _ _ _ => cases hsource
+            | mutBorrowLive hsource _ _ _ _ => cases hsource
+            | shrBorrowDead hsource _ _ _ => cases hsource
+            | shrBorrowLive hsource _ _ _ => cases hsource
+            | mutLoanDead hsource _ _ _ => cases hsource
+            | mutLoanLive hsource _ _ _ => cases hsource
+            | shrLoanDead hsource _ _ _ => cases hsource
+            | shrLoanLive hsource _ _ _ => cases hsource
+            | box hsource _ _ => cases hsource
+            | bot hsource _ => cases hsource
+        | var hv hconstraint =>
+            subst hv
+            cases hend with
+            | var hsource hout =>
+              injection hsource
+              subst_vars
+              exact .var rfl hconstraint
+            | lit hsource _ => cases hsource
             | tuple hsource _ _ _ => cases hsource
             | mutBorrowDead hsource _ _ _ _ => cases hsource
             | mutBorrowLive hsource _ _ _ _ => cases hsource
@@ -968,15 +1003,21 @@ private theorem endSubtypeForget : ∀ n,
               Value.EndLifetimes.mutBorrow_inv (out := τ') hend
             rw [hout]
             exact .mutBorrow rfl
-              (ih.1 (hctx.kill _) hsub hc hp (by simp_all; omega))
-              (ih.2 hctx hcurrent hc (by simp_all; omega))
+              (ih.1 (hctx.kill _) hsub hc hp (by
+                simp only [Value.mutBorrow.sizeOf_spec] at hsize
+                omega))
+              (ih.2 hctx hcurrent hc (by
+                simp only [Value.mutBorrow.sizeOf_spec] at hsize
+                omega))
         | mutBorrowEndable hv hsub =>
             subst hv
             obtain ⟨out_p, out_c, hout, hp, hc⟩ :=
               Value.EndLifetimes.mutBorrow_inv (out := τ') hend
             rw [hout]
             exact .mutBorrowEndable rfl
-              (ih.1 hctx hsub hc hp (by simp_all; omega))
+              (ih.1 hctx hsub hc hp (by
+                simp only [Value.mutBorrow.sizeOf_spec] at hsize
+                omega))
         | shrBorrow hv =>
             subst hv
             obtain ⟨out, hout, hinner⟩ :=
@@ -989,7 +1030,9 @@ private theorem endSubtypeForget : ∀ n,
               Value.EndLifetimes.mutLoan_inv (out := τ') hend
             rw [hout]
             exact .mutLoan rfl
-              (ih.2 hctx hinner houtInner (by simp_all; omega))
+              (ih.2 hctx hinner houtInner (by
+                simp only [Value.mutLoan.sizeOf_spec] at hsize
+                omega))
               (hallow.imp_right hctx.lftDead)
         | shrLoan hv hinner hallow =>
             subst hv
@@ -1009,6 +1052,7 @@ private theorem endSubtypeForget : ∀ n,
               subst_vars
               exact .bot rfl
             | lit hsource _ => cases hsource
+            | var hsource _ => cases hsource
             | tuple hsource _ _ _ => cases hsource
             | mutBorrowDead hsource _ _ _ _ => cases hsource
             | mutBorrowLive hsource _ _ _ _ => cases hsource
@@ -1023,10 +1067,10 @@ private theorem endSubtypeForget : ∀ n,
 theorem Subtype.endLifetimesCtx
     {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndCtx Γ Δ Alpha)
-    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Γ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Ξ Γ τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
-    Subtype Δ τ'₀ τ'₁ :=
+    Subtype Ξ Δ τ'₀ τ'₁ :=
   (endSubtypeForget (sizeOf τ₀ + sizeOf τ₁ + 1)).1
     hctx h h₀ h₁ (by omega)
 
@@ -1034,45 +1078,45 @@ theorem Forgettable.endLifetimesCtx
     {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndCtx Γ Δ Alpha)
     {track : Option Lifetime} {inside : Bool} {τ τ' : Value}
-    (h : Forgettable Γ track inside τ)
+    (h : Forgettable Ξ Γ track inside τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable Δ (endLifetime Alpha track) inside τ' :=
+    Forgettable Ξ Δ (endLifetime Alpha track) inside τ' :=
   (endSubtypeForget (sizeOf τ + 1)).2
     hctx h hend (by omega)
 
 theorem Subtype.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
-    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Γ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype Ξ Γ τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
-    Subtype (Γ.killSet Alpha) τ'₀ τ'₁ :=
+    Subtype Ξ (Γ.killSet Alpha) τ'₀ τ'₁ :=
   h.endLifetimesCtx (EndCtx.of_group hgroup) h₀ h₁
 
 theorem SharedSubtype.endLifetimes_killSet
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
-    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype Γ τ₀ τ₁)
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype Ξ Γ τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
-    SharedSubtype (Γ.killSet Alpha) τ'₀ τ'₁ :=
+    SharedSubtype Ξ (Γ.killSet Alpha) τ'₀ τ'₁ :=
   h.endLifetimes (EndCtx.of_group hgroup) h₀ h₁
 
 theorem Forgettable.endLifetimes {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
     {track : Option Lifetime} {inside : Bool} {τ τ' : Value}
-    (h : Forgettable Γ track inside τ)
+    (h : Forgettable Ξ Γ track inside τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable (Γ.killSet Alpha)
+    Forgettable Ξ (Γ.killSet Alpha)
       (endLifetime Alpha track) inside τ' :=
   h.endLifetimesCtx (EndCtx.of_group hgroup) hend
 
 theorem Forgettable.endLifetimes_top {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
-    {τ τ' : Value} (h : Forgettable Γ none false τ)
+    {τ τ' : Value} (h : Forgettable Ξ Γ none false τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable (Γ.killSet Alpha) none false τ' := by
+    Forgettable Ξ (Γ.killSet Alpha) none false τ' := by
   simpa [endLifetime, LftMem] using h.endLifetimes hgroup hend
 
 private inductive EndingPolarity where
@@ -1087,17 +1131,17 @@ private def EndingPolarity.toBool : EndingPolarity → Bool
   | .positive => true
   | .negative => false
 
-private def EndingSubtype (polarity : EndingPolarity)
+private def EndingSubtype (Ξ : TyVarCtx) (polarity : EndingPolarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
   match polarity with
-  | .positive => Subtype Γ regular strong
-  | .negative => Subtype Γ strong regular
+  | .positive => Subtype Ξ Γ regular strong
+  | .negative => Subtype Ξ Γ strong regular
 
-private def EndingSharedSubtype (polarity : EndingPolarity)
+private def EndingSharedSubtype (Ξ : TyVarCtx) (polarity : EndingPolarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
   match polarity with
-  | .positive => SharedSubtype Γ regular strong
-  | .negative => SharedSubtype Γ strong regular
+  | .positive => SharedSubtype Ξ Γ regular strong
+  | .negative => SharedSubtype Ξ Γ strong regular
 
 theorem Value.StrongEndLifetimes.shape
     {Alpha : Finset Lifetime} {τ τ' : Value}
@@ -1105,6 +1149,9 @@ theorem Value.StrongEndLifetimes.shape
     τ'.shape = τ.shape := by
   induction h with
   | lit hτ hτ' =>
+      subst_vars
+      rfl
+  | var hτ hτ' =>
       subst_vars
       rfl
   | tuple hτ hτ' hlen _ ih =>
@@ -1184,13 +1231,24 @@ private theorem Value.endLifetimes_strongEnd_shared
     (hend : τ.EndLifetimes Alpha τ_e)
     (hstrong : τ.StrongEndLifetimes Alpha τ_s)
     (polarity : EndingPolarity) :
-    EndingSharedSubtype polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
+    EndingSharedSubtype Ξ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
       subst hτ
       subst hτs
       cases hend with
       | lit hsource hout =>
+        injection hsource
+        subst_vars
+        cases polarity
+        · exact SharedSubtype.refl rfl
+        · exact SharedSubtype.refl rfl
+      | _ => simp_all
+  | var hτ hτs =>
+      subst hτ
+      subst hτs
+      cases hend with
+      | var hsource hout =>
         injection hsource
         subst_vars
         cases polarity
@@ -1394,14 +1452,25 @@ private theorem Value.endLifetimes_strongEnd
     (hstrong : τ.StrongEndLifetimes Alpha τ_s)
     (polarity : EndingPolarity)
     (hvalueWf : τ.WellFormed)
-    (hendable : τ.StrongEndable Γ Alpha polarity.toBool) :
-    EndingSubtype polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
+    (hendable : τ.StrongEndable Ξ Γ Alpha polarity.toBool) :
+    EndingSubtype Ξ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
       subst hτ
       subst hτs
       cases hend with
       | lit hsource hout =>
+        injection hsource
+        subst_vars
+        cases polarity
+        · exact Subtype.refl rfl
+        · exact Subtype.refl rfl
+      | _ => simp_all
+  | var hτ hτs =>
+      subst hτ
+      subst hτs
+      cases hend with
+      | var hsource hout =>
         injection hsource
         subst_vars
         cases polarity
@@ -1472,16 +1541,16 @@ private theorem Value.endLifetimes_strongEnd
         simp only [EndingPolarity.toBool, Value.StrongEndable,
           hdead, ↓reduceIte] at hsub
         have hsubKilled :
-            Subtype (Γ.killSet Alpha) τ_c τ_p := by
+            Subtype Ξ (Γ.killSet Alpha) τ_c τ_p := by
           have hsub' := hsub.killSet_mono Alpha
           rw [LftCtx.kill_killSet_eq hdead] at hsub'
           exact hsub'
         have hsubEnded :
-            Subtype (Γ.endLifetimes Alpha) τ_ec τ_ep :=
+            Subtype Ξ (Γ.endLifetimes Alpha) τ_ec τ_ep :=
           hsubKilled.endLifetimesCtx
             (EndCtx.of_group_endLifetimes hwf hgroup) hc hp
         have hforget' :
-            Forgettable (Γ.endLifetimes Alpha) none false
+            Forgettable Ξ (Γ.endLifetimes Alpha) none false
               (.mutBorrow none τ_ep τ_ec) :=
           .mutBorrowEndable rfl hsubEnded
         apply Subtype.bot rfl rfl
@@ -1640,10 +1709,10 @@ theorem Env.regularEndingBelowStrongEnding
     (hwf : Γ.WellFormed)
     (hgroup : IsEndableLftGroup Γ Alpha)
     (hΩwf : Ω.WellFormed)
-    (hendable : Ω.StrongEndable Γ Alpha)
+    (hendable : Ω.StrongEndable Ξ Γ Alpha)
     (hend : Ω.EndLifetimes Alpha Ω')
     (hstrong : Ω.StrongEndLifetimes Alpha Ω'') :
-    EnvSubtype (Γ.endLifetimes Alpha) Ω' Ω'' := by
+    EnvSubtype Ξ (Γ.endLifetimes Alpha) Ω' Ω'' := by
   rcases Ω with ⟨bindings⟩
   rcases Ω' with ⟨bindings'⟩
   rcases Ω'' with ⟨bindings''⟩
@@ -1656,12 +1725,12 @@ theorem Env.regularEndingBelowStrongEnding
       Value.StrongEndLifetimes Alpha p.2 p'.2)
     bindings bindings'' at hstrong
   change bindings.Forall
-    (fun p => p.2.StrongEndable Γ Alpha true) at hendable
+    (fun p => p.2.StrongEndable Ξ Γ Alpha true) at hendable
   change bindings.Forall
     (fun p => p.2.WellFormed) at hΩwf
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
-      Subtype (Γ.endLifetimes Alpha) p.2 p'.2)
+      Subtype Ξ (Γ.endLifetimes Alpha) p.2 p'.2)
     bindings' bindings''
   induction hend generalizing bindings'' with
   | nil =>
@@ -1680,16 +1749,16 @@ theorem Env.regularEndingBelowStrongEnding
 
 namespace Reorg
 
-theorem refl {Γ : LftCtx} {Ω : Env} : Reorg Γ Ω Γ Ω :=
+theorem refl {Γ : LftCtx} {Ω : Env} : Reorg Ξ Γ Ω Γ Ω :=
   Relation.ReflTransGen.refl
 
 theorem trans {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
-    (h₀ : Reorg Γ Ω Γ₁ Ω₁) (h₁ : Reorg Γ₁ Ω₁ Γ' Ω') :
-    Reorg Γ Ω Γ' Ω' :=
+    (h₀ : Reorg Ξ Γ Ω Γ₁ Ω₁) (h₁ : Reorg Ξ Γ₁ Ω₁ Γ' Ω') :
+    Reorg Ξ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
 theorem single {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (h : DirectReorg Γ Ω Γ' Ω') : Reorg Γ Ω Γ' Ω' :=
+    (h : DirectReorg Ξ Γ Ω Γ' Ω') : Reorg Ξ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.single h
 
 end Reorg

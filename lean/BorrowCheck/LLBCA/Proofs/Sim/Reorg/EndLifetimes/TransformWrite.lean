@@ -5,6 +5,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformSharedLoan
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem Read.box_inner
     {v : Value} {Q : BC.PathElems} {r : Value}
     (hread : Read (.box v) Q r)
@@ -29,11 +31,11 @@ private theorem Read.box_inner
 private theorem Value.EndTransform.box_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target) :
+    (h : Value.EndTransform Ξ Γ Λ source target) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ (Value.box source) τ →
-      SharedSubtypeVT Δ (Value.box target) τ := by
+      SharedSubtypeVT Ξ Δ (Value.box source) τ →
+      SharedSubtypeVT Ξ Δ (Value.box target) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.box source) σ →
@@ -45,12 +47,13 @@ private theorem Value.EndTransform.box_sharedView
       exact hc
     exact ⟨_, ToBC.total _, by
       have hsub :
-          BC.Subtype Δ (Value.box target).toBC
+          BC.Subtype Ξ.toBC Δ (Value.box target).toBC
             (Value.box source).toBC := by
         simpa only [Value.toBC] using
           BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΔ)
       exact BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | box hv hτ hinner =>
       injection hv
       subst_vars
@@ -92,10 +95,10 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.box
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
-    (hsourceWf : (Value.box source).WellFormed Γ)
-    (htargetWf : (Value.box target).WellFormed Γ) :
-    Value.EndTransform Γ Λ (.box source) (.box target) := by
+    (h : Value.EndTransform Ξ Γ Λ source target)
+    (hsourceWf : (Value.box source).WellFormed Ξ Γ)
+    (htargetWf : (Value.box target).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ (.box source) (.box target) := by
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
@@ -273,13 +276,13 @@ private theorem Read.deadShrBorrow_inner
 private theorem Value.EndTransform.deadShrBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime) (τ_b : BC.Value) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (Value.deadShrBorrow α τ_b (some source)) τ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (Value.deadShrBorrow α τ_b (some target)) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -296,6 +299,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView
       exact hc
     exact ⟨_, ToBC.total _, by simpa [Value.toBC] using hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | deadShrBorrow hv hτ hle hshared =>
       injection hv
       subst_vars
@@ -345,13 +349,13 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.deadShrBorrow
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime) (τ : BC.Value)
     (hsourceWf :
-      (Value.deadShrBorrow α τ (some source)).WellFormed Γ)
+      (Value.deadShrBorrow α τ (some source)).WellFormed Ξ Γ)
     (htargetWf :
-      (Value.deadShrBorrow α τ (some target)).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+      (Value.deadShrBorrow α τ (some target)).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.deadShrBorrow α τ (some source))
       (.deadShrBorrow α τ (some target)) := by
   refine {
@@ -546,12 +550,12 @@ private theorem Read.fakeMutLoan_inner
 private theorem Value.EndTransform.fakeMutLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ (Value.fakeMutLoan α source) τ →
-      SharedSubtypeVT Δ (Value.fakeMutLoan α target) τ := by
+      SharedSubtypeVT Ξ Δ (Value.fakeMutLoan α source) τ →
+      SharedSubtypeVT Ξ Δ (Value.fakeMutLoan α target) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.fakeMutLoan α source) σ →
@@ -563,13 +567,14 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView
       rw [hto.toBC_eq]
       exact hc
     have hsub :
-        BC.Subtype Δ (Value.fakeMutLoan α target).toBC
+        BC.Subtype Ξ.toBC Δ (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
         BC.Subtype.mutLoan rfl rfl (.refl rfl)
           (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | fakeMutLoan hv hτ hle hinner =>
       injection hv
       subst_vars
@@ -616,11 +621,11 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.fakeMutLoan
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime)
-    (hsourceWf : (Value.fakeMutLoan α source).WellFormed Γ)
-    (htargetWf : (Value.fakeMutLoan α target).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+    (hsourceWf : (Value.fakeMutLoan α source).WellFormed Ξ Γ)
+    (htargetWf : (Value.fakeMutLoan α target).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.fakeMutLoan α source) (.fakeMutLoan α target) := by
   refine {
     sourceWf := hsourceWf
@@ -800,13 +805,13 @@ private theorem Read.virtualMutLoan_inner
 private theorem Value.EndTransform.virtualMutLoan_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.virtualMutLoan α₀ α source τ_f τs) τ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.virtualMutLoan α₀ α target τ_f τs) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -823,6 +828,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView
       exact hc
     exact ⟨_, ToBC.total _, by simpa [Value.toBC] using hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | virtualMutLoan hv hle hmem hshared =>
       injection hv
       subst_vars
@@ -865,13 +871,13 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.virtualMutLoan
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Ξ Γ)
     (htargetWf :
-      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+      (Value.virtualMutLoan α₀ α target τ_f τs).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.virtualMutLoan α₀ α target τ_f τs) := by
   refine {
@@ -1049,11 +1055,11 @@ private theorem Read.bot_inner
 private theorem Value.EndTransform.bot_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target) (τ_b : BC.Value) :
+    (h : Value.EndTransform Ξ Γ Λ source target) (τ_b : BC.Value) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ (Value.bot (some source) τ_b) τ →
-      SharedSubtypeVT Δ (Value.bot (some target) τ_b) τ := by
+      SharedSubtypeVT Ξ Δ (Value.bot (some source) τ_b) τ →
+      SharedSubtypeVT Ξ Δ (Value.bot (some target) τ_b) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType (Value.bot (some source) τ_b) σ →
@@ -1066,6 +1072,7 @@ private theorem Value.EndTransform.bot_sharedView
       exact hc
     exact ⟨_, ToBC.total _, by simpa [Value.toBC] using hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | botBot hv hτ hcompat =>
       injection hv
       subst_vars
@@ -1110,10 +1117,10 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.bot
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target) (τ : BC.Value)
-    (hsourceWf : (Value.bot (some source) τ).WellFormed Γ)
-    (htargetWf : (Value.bot (some target) τ).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+    (h : Value.EndTransform Ξ Γ Λ source target) (τ : BC.Value)
+    (hsourceWf : (Value.bot (some source) τ).WellFormed Ξ Γ)
+    (htargetWf : (Value.bot (some target) τ).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.bot (some source) τ) (.bot (some target) τ) := by
   refine {
     sourceWf := hsourceWf
@@ -1252,13 +1259,13 @@ theorem Value.EndTransform.bot
 theorem Value.endTransform_write
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target old new : Value} {P : BC.PathElems}
-    (hsourceWf : source.WellFormed Γ)
-    (htargetWf : target.WellFormed Γ)
+    (hsourceWf : source.WellFormed Ξ Γ)
+    (htargetWf : target.WellFormed Ξ Γ)
     (hsourceLoans : source.loanSet ⊆ Λ)
     (hread : Read source P old)
     (hwrite : Write source P new target)
-    (hlocal : Value.EndTransform Γ Λ old new) :
-    Value.EndTransform Γ Λ source target := by
+    (hlocal : Value.EndTransform Ξ Γ Λ old new) :
+    Value.EndTransform Ξ Γ Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old with
   | @base value replacement out projs hP hout =>
@@ -1449,7 +1456,7 @@ theorem Value.endTransform_write
             Values.WellFormed.get hsourceWf index hi
           rw [hget] at hsourceComponentWf
           have htargetComponentWf :
-              componentTarget.WellFormed Γ := by
+              componentTarget.WellFormed Ξ Γ := by
             have hwf := Values.WellFormed.get htargetWf index (by
               simpa using hi)
             simpa [List.getElem_set, hi] using hwf
@@ -1470,18 +1477,18 @@ theorem Value.endTransform_write
 theorem EnvWrite.rootEndTransform
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : BC.Path} {old new : Value}
-    (hwf : Env.WellFormed Γ Ω)
+    (hwf : Env.WellFormed Ξ Γ Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hnewTransform :
-      Value.EndTransform Γ Ω.loanSet old new)
+      Value.EndTransform Ξ Γ Ω.loanSet old new)
     (htargetRootWf :
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
-        target.WellFormed Γ) :
+        target.WellFormed Ξ Γ) :
     ∃ binder source target,
-      Env.RootEndTransform Γ Ω Ω'
+      Env.RootEndTransform Ξ Γ Ω Ω'
         π.pos binder source target := by
   cases hread with
   | @base source hlook hreadValue =>
@@ -1495,10 +1502,10 @@ theorem EnvWrite.rootEndTransform
             Option.map_eq_some_iff.mp hlook
           simp only at hvalue
           subst source₀
-          have hsourceWf : source.WellFormed Γ :=
+          have hsourceWf : source.WellFormed Ξ Γ :=
             hwf.bindingsWf (binder, source)
               (List.mem_of_getElem? hget)
-          have htargetWf : target.WellFormed Γ :=
+          have htargetWf : target.WellFormed Ξ Γ :=
             htargetRootWf hlook hwriteValue
           have hsourceLoans : source.loanSet ⊆ Ω.loanSet :=
             (EnvRead.base

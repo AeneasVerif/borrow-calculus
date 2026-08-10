@@ -6,6 +6,7 @@ mutual
 noncomputable def Value.endHardShrBorrows
     (Alpha : Finset Lifetime) : Value → Value
   | .lit lv => .lit lv
+  | .var name v => .var name (v.endHardShrBorrows Alpha)
   | .tuple vs => .tuple (Values.endHardShrBorrows Alpha vs)
   | .mutLoan ℓ α₀ α τ_f τs =>
       .mutLoan ℓ α₀ α τ_f τs
@@ -55,6 +56,7 @@ mutual
 def Value.NoHardShrBorrow
     (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
+  | .var _ v => v.NoHardShrBorrow Alpha
   | .tuple vs => Values.NoHardShrBorrow Alpha vs
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ current =>
@@ -106,6 +108,10 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
     cases v with
     | lit | mutLoan =>
         trivial
+    | var name v =>
+        exact ih (v := v) (sizeOf v) (by
+          simp only [Value.var.sizeOf_spec] at hsize
+          omega) rfl
     | tuple vs =>
         have hcomponents : ∀ w ∈ vs,
             (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha := by

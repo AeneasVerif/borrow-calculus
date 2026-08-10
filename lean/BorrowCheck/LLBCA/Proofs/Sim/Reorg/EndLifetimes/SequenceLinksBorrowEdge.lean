@@ -2,10 +2,12 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 theorem SequenceLinks.borrowEdgeOrigin
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (hlinks : SequenceLinks Γ Λ source target)
+    (hlinks : SequenceLinks Ξ Γ Λ source target)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :

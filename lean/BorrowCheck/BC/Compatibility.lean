@@ -1,4 +1,4 @@
-import BorrowCheck.BC.Env
+import BorrowCheck.BC.TypeVariable
 import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
@@ -9,6 +9,11 @@ namespace BorrowCheck.BC
 inductive Compat : Value → Value → Prop where
   /-- Compat-Refl -/
   | refl : ∀ {τ : Value}, Compat τ τ
+  /-- Compat-Var -/
+  | var : ∀ {v₀ v₁ : Value} {name : String},
+      v₀ = .var name →
+      v₁ = .var name →
+      Compat v₀ v₁
   /-- Compat-Symm -/
   | symm : ∀ {τ τ' : Value}, Compat τ' τ → Compat τ τ'
   /-- Compat-Tuple -/
@@ -58,6 +63,7 @@ inductive Compat : Value → Value → Prop where
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Compat.refl
+attribute [docRule "Var"] Compat.var
 attribute [docRule "Symm"] Compat.symm
 attribute [docRule "Tuple"] Compat.tuple
 attribute [docRule "MutableBorrow"] Compat.mutBorrow

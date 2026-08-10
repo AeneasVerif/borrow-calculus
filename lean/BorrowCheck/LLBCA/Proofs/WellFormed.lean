@@ -10,57 +10,61 @@ abbrev Value.AllLive := Value.AllValidLifetimes
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 mutual
 /-- Recursive local consistency obligations for LLBCα values. -/
-def Value.WellFormed (Γ : LftCtx) : Value → Prop
+def Value.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .lit _ => True
-  | .tuple vs => Values.WellFormed Γ vs
+  | .var name v =>
+      ∃ τ, Δ.types name = some τ ∧ HasType Δ Γ v τ
+  | .tuple vs => Values.WellFormed Δ Γ vs
   | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
-      subtypeSequence Γ τ_f τs
+      subtypeSequence Δ Γ τ_f τs
   | .mutBorrow _ α₀ α τ_p v =>
       BC.LftLe Γ α (some α₀) ∧
       CompatType v τ_p ∧
-      v.WellFormed Γ
+      v.WellFormed Δ Γ
   | .deadMutBorrow α τ_p τ_c none =>
       BC.Compat τ_p τ_c ∧ BC.LftDead Γ α
   | .deadMutBorrow α τ_p τ_c (some v) =>
       BC.Compat τ_p τ_c ∧
       BC.LftDead Γ α ∧
       CompatType v (.mutBorrow α τ_p τ_c) ∧
-      Forgettable Γ none false v ∧
-      v.WellFormed Γ
+      Forgettable Δ Γ none false v ∧
+      v.WellFormed Δ Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
-      v.WellFormed Γ ∧
+      v.WellFormed Δ Γ ∧
       BC.LftLe Γ (some α₀) (some α) ∧
-      HasType (Γ.kill (some α₀)) v τ_f ∧
-      subtypeSequence Γ τ_f τs ∧
-      Forgettable Γ (some α₀) true v
-  | .fakeMutLoan _ v => v.WellFormed Γ
-  | .shrLoan _ _ v => v.WellFormed Γ
+      HasType Δ (Γ.kill (some α₀)) v τ_f ∧
+      subtypeSequence Δ Γ τ_f τs ∧
+      Forgettable Δ Γ (some α₀) true v
+  | .fakeMutLoan _ v => v.WellFormed Δ Γ
+  | .shrLoan _ _ v => v.WellFormed Δ Γ
   | .shrBorrow _ _ α₀ τ₀ α τ =>
-      BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype Γ τ₀ τ
+      BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype Δ.toBC Γ τ₀ τ
   | .deadShrBorrow α _ none => BC.LftDead Γ α
   | .deadShrBorrow α τ (some v) =>
       BC.LftDead Γ α ∧
       CompatType v (.shrBorrow α τ) ∧
-      Forgettable Γ none false v ∧
-      v.WellFormed Γ
-  | .box v => v.WellFormed Γ
+      Forgettable Δ Γ none false v ∧
+      v.WellFormed Δ Γ
+  | .box v => v.WellFormed Δ Γ
   | .bot none _ => True
   | .bot (some v) τ =>
-      Forgettable Γ none false v ∧
+      Forgettable Δ Γ none false v ∧
       CompatType v τ ∧
-      v.WellFormed Γ
+      v.WellFormed Δ Γ
 
-def Values.WellFormed (Γ : LftCtx) : List Value → Prop
+def Values.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
   | [] => True
-  | v :: vs => v.WellFormed Γ ∧ Values.WellFormed Γ vs
+  | v :: vs => v.WellFormed Δ Γ ∧ Values.WellFormed Δ Γ vs
 end
 
 theorem Values.WellFormed.get {Γ : LftCtx} {vs : List Value}
-    (h : Values.WellFormed Γ vs) (i : Nat) (hi : i < vs.length) :
-    vs[i].WellFormed Γ := by
+    (h : Values.WellFormed Ξ Γ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].WellFormed Ξ Γ := by
   induction vs generalizing i with
   | nil => simp at hi
   | cons v vs ih =>
@@ -93,7 +97,7 @@ theorem Value.WellFormed.deadMutBorrow_lifetime_eq_none
     {Γ : LftCtx} {α : Option Lifetime} {τ_p τ_c : BC.Value}
     {v : Option Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : (Value.deadMutBorrow α τ_p τ_c v).WellFormed Γ)
+    (hwf : (Value.deadMutBorrow α τ_p τ_c v).WellFormed Ξ Γ)
     (hal : Value.AllValidLifetimes Γ
       (.deadMutBorrow α τ_p τ_c v)) :
     α = none := by
@@ -110,7 +114,7 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none
     {Γ : LftCtx} {α : Option Lifetime} {τ : BC.Value}
     {v : Option Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : (Value.deadShrBorrow α τ v).WellFormed Γ)
+    (hwf : (Value.deadShrBorrow α τ v).WellFormed Ξ Γ)
     (hal : Value.AllValidLifetimes Γ (.deadShrBorrow α τ v)) :
     α = none := by
   cases α with
@@ -124,8 +128,8 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none
 
 /-- Every value reachable inside a well-formed value is well-formed. -/
 theorem Value.WellFormed.read {Γ : LftCtx} {v r : Value}
-    {P : BC.PathElems} (hwf : v.WellFormed Γ) (hread : Read v P r) :
-    r.WellFormed Γ := by
+    {P : BC.PathElems} (hwf : v.WellFormed Ξ Γ) (hread : Read v P r) :
+    r.WellFormed Ξ Γ := by
   induction hread with
   | base _ hv =>
       subst hv
@@ -218,8 +222,8 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Γ Δ : LftCtx} {τ_f : BC.Value}
     {τs : List BC.Value} (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : subtypeSequence Γ τ_f τs) :
-    subtypeSequence Δ τ_f τs := by
+    (h : subtypeSequence Ξ Γ τ_f τs) :
+    subtypeSequence Ξ Δ τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
   | cons τ τs ih =>
@@ -227,19 +231,19 @@ theorem subtypeSequence.mono {Γ Δ : LftCtx} {τ_f : BC.Value}
 
 /-- LLBCα typing is preserved by lifetime-context weakening. -/
 theorem HasType.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : HasType Γ v τ) :
-    HasType Δ v τ := by
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : HasType Ξ Γ v τ) :
+    HasType Ξ Δ v τ := by
   obtain ⟨τ_v, hto, hsub⟩ := h
   exact ⟨τ_v, hto, hsub.mono hΓΔ⟩
 
 /-- LLBCα forgettability is preserved by lifetime-context weakening. -/
 theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
     {inside : Bool} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : Forgettable Γ α inside v) :
-    Forgettable Δ α inside v := by
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : Forgettable Ξ Γ α inside v) :
+    Forgettable Ξ Δ α inside v := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun α inside v _ => Forgettable Δ α inside v)
+    (motive_2 := fun α inside v _ => Forgettable Ξ Δ α inside v)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -266,30 +270,33 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
   case lit =>
     intros
     exact .lit (by assumption)
+  case var =>
+    intros
+    exact .var (by assumption) (by assumption)
   case tuple =>
     intros
     exact .tuple (by assumption) (by aesop)
   case mutBorrow =>
     intros
     exact .mutBorrow (by assumption) (by assumption)
-      ((by assumption : BC.Subtype _ _ _).mono (hΓΔ.kill _))
+      ((by assumption : BC.Subtype _ _ _ _).mono (hΓΔ.kill _))
       (by assumption)
   case mutBorrowEndable =>
     intros
     exact .mutBorrowEndable (by assumption) (by assumption)
-      ((by assumption : BC.Subtype _ _ _).mono hΓΔ)
+      ((by assumption : BC.Subtype _ _ _ _).mono hΓΔ)
   case deadMutBorrow =>
     intros
     exact .deadMutBorrow (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΔ)
+      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΔ)
   case mutLoan =>
     intros
     exact .mutLoan (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΔ)
+      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΔ)
   case virtualMutLoan =>
     intros
     exact .virtualMutLoan (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΔ)
+      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΔ)
       (by assumption)
   case fakeMutLoan =>
     intros
@@ -317,11 +324,11 @@ theorem Forgettable.mono {Γ Δ : LftCtx} {α : Option Lifetime}
 /-- The tracked optional lifetime does not affect forgettability. -/
 theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
     {inside : Bool} {v : Value}
-    (h : Forgettable Γ β inside v) :
-    Forgettable Γ α inside v := by
+    (h : Forgettable Ξ Γ β inside v) :
+    Forgettable Ξ Γ α inside v := by
   have key : ∀ n, ∀ {α β : Option Lifetime} {inside : Bool}
-      {v : Value}, Forgettable Γ β inside v → sizeOf v < n →
-      Forgettable Γ α inside v := by
+      {v : Value}, Forgettable Ξ Γ β inside v → sizeOf v < n →
+      Forgettable Ξ Γ α inside v := by
     intro n
     induction n with
     | zero =>
@@ -331,6 +338,7 @@ theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
         intro α β inside v h hsize
         cases h with
         | lit hv => exact .lit hv
+        | var hv hconstraint => exact .var hv hconstraint
         | tuple hv hsubs =>
             rename_i vs
             subst hv
@@ -368,10 +376,10 @@ theorem Forgettable.retrack {Γ : LftCtx} {α β : Option Lifetime}
 
 /-- Value well-formedness is preserved by lifetime-context weakening. -/
 theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (hwf : v.WellFormed Γ) :
-    v.WellFormed Δ := by
-  have key : ∀ n, ∀ {v : Value}, v.WellFormed Γ →
-      sizeOf v < n → v.WellFormed Δ := by
+    (hΓΔ : BC.Ctx.Le Γ Δ) (hwf : v.WellFormed Ξ Γ) :
+    v.WellFormed Ξ Δ := by
+  have key : ∀ n, ∀ {v : Value}, v.WellFormed Ξ Γ →
+      sizeOf v < n → v.WellFormed Ξ Δ := by
     intro n
     induction n with
     | zero =>
@@ -381,11 +389,14 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
         intro v hwf hsize
         cases v with
         | lit _ => trivial
+        | var name v =>
+            obtain ⟨τ, hlookup, htype⟩ := hwf
+            exact ⟨τ, hlookup, htype.mono hΓΔ⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
-                Values.WellFormed Γ vs →
+                Values.WellFormed Ξ Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
-                Values.WellFormed Δ vs := by
+                Values.WellFormed Ξ Δ vs := by
               intro vs
               induction vs with
               | nil =>
@@ -416,7 +427,7 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
               hwf.2.2.2.1.mono hΓΔ,
               hwf.2.2.2.2.mono hΓΔ⟩
         | fakeMutLoan α v =>
-            change v.WellFormed Γ at hwf
+            change v.WellFormed Ξ Γ at hwf
             apply ih hwf
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.fakeMutLoan α v) := by
@@ -425,7 +436,7 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
             have hvSucc := lt_of_le_of_lt hvBound hsize
             omega
         | shrLoan ℓ α v =>
-            change v.WellFormed Γ at hwf
+            change v.WellFormed Ξ Γ at hwf
             apply ih hwf
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.shrLoan ℓ α v) := by
@@ -443,7 +454,7 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
                   hwf.2.2.1.mono hΓΔ,
                   ih hwf.2.2.2 (by simp_all; omega)⟩
         | box v =>
-            change v.WellFormed Γ at hwf
+            change v.WellFormed Ξ Γ at hwf
             apply ih hwf
             have hvBound : sizeOf v + 1 ≤ sizeOf (Value.box v) := by
               simp only [Value.box.sizeOf_spec]
@@ -459,8 +470,8 @@ theorem Value.WellFormed.mono {Γ Δ : LftCtx} {v : Value}
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 theorem subtypeSequence.baseToLatest {Γ : LftCtx} {τ_f : BC.Value}
-    {τs : List BC.Value} (h : subtypeSequence Γ τ_f τs) :
-    BC.Subtype Γ τ_f (latestFuture τ_f τs) := by
+    {τs : List BC.Value} (h : subtypeSequence Ξ Γ τ_f τs) :
+    BC.Subtype Ξ.toBC Γ τ_f (latestFuture τ_f τs) := by
   induction τs generalizing τ_f with
   | nil => exact .refl rfl
   | cons τ τs ih =>
@@ -468,16 +479,16 @@ theorem subtypeSequence.baseToLatest {Γ : LftCtx} {τ_f : BC.Value}
 
 theorem subtypeSequence.ofAppend {Γ : LftCtx} {τ_f : BC.Value}
     {τs τs' : List BC.Value}
-    (h : subtypeSequence Γ τ_f (τs ++ τs')) :
-    subtypeSequence Γ (latestFuture τ_f τs) τs' := by
+    (h : subtypeSequence Ξ Γ τ_f (τs ++ τs')) :
+    subtypeSequence Ξ Γ (latestFuture τ_f τs) τs' := by
   induction τs generalizing τ_f with
   | nil => exact h
   | cons τ τs ih => exact ih h.2
 
 theorem subtypeSequence.prefixLatest {Γ : LftCtx} {τ_f : BC.Value}
     {τs τs' : List BC.Value} (hp : List.IsPrefix τs τs')
-    (h : subtypeSequence Γ τ_f τs') :
-    BC.Subtype Γ (latestFuture τ_f τs) (latestFuture τ_f τs') := by
+    (h : subtypeSequence Ξ Γ τ_f τs') :
+    BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs) (latestFuture τ_f τs') := by
   obtain ⟨suffix, rfl⟩ := hp
   induction τs generalizing τ_f with
   | nil => exact subtypeSequence.baseToLatest h
@@ -485,10 +496,11 @@ theorem subtypeSequence.prefixLatest {Γ : LftCtx} {τ_f : BC.Value}
 
 /-- LLBC^α shared subtyping is preserved by context weakening. -/
 theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
-    (hΓΔ : BC.Ctx.Le Γ Δ) (h : SharedSubtypeVT Γ v τ) :
-    SharedSubtypeVT Δ v τ := by
+    (hΓΔ : BC.Ctx.Le Γ Δ) (h : SharedSubtypeVT Ξ Γ v τ) :
+    SharedSubtypeVT Ξ Δ v τ := by
   induction h generalizing Δ with
   | lit hv hτ => exact .lit hv hτ
+  | var hv hτ hcontains => exact .var hv hτ hcontains
   | tuple hv hτ hlen _ ih =>
       exact .tuple hv hτ hlen (fun i hi => ih i hi hΓΔ)
   | mutBorrow hv hτ hα hcompat _ ih =>
@@ -534,7 +546,7 @@ theorem SharedSubtypeVT.mono {Γ Δ : LftCtx} {v : Value} {τ : BC.Value}
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     (hΓ : LftCtxWellFormed Γ) {Λ : Finset LoanId} {v v' : Value}
-    (h : v.MutLoansLive Γ) (hsub : Subtype Γ Λ v v') :
+    (h : v.MutLoansLive Γ) (hsub : Subtype Ξ Γ Λ v v') :
     v'.MutLoansLive Γ := by
   revert h
   apply Subtype.rec (t := hsub)
@@ -704,6 +716,7 @@ theorem Value.MutLoansLive.subtype {Γ : LftCtx}
     subst v'
     exact ih h
   case lit => intros; trivial
+  case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial

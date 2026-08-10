@@ -3,6 +3,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem bindingsToBC_mem_named
     {bindings : List (TypedBinder × Value)}
     {x : String} {ty : BC.Value} {v : Value}
@@ -29,8 +31,8 @@ private theorem bindingsToBC_mem_named
 
 theorem Env.SimInvariant.endable_of_toBC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hall : BC.Endable Γ Alpha Ω.toBC) :
-    Endable Γ Alpha Ω := by
+    (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC) :
+    Endable Ξ Γ Alpha Ω := by
   intro p hp
   cases p with
   | mk b v =>
@@ -39,7 +41,7 @@ theorem Env.SimInvariant.endable_of_toBC
           cases binder with
           | named x =>
               have hvalueEnd :
-                  v.toBC.Endable Γ Alpha :=
+                  v.toBC.Endable Ξ.toBC Γ Alpha :=
                 hall (x, v.toBC)
                   (bindingsToBC_mem_named hp)
               exact Value.Endable.of_toBC
@@ -50,10 +52,22 @@ theorem Env.SimInvariant.endable_of_toBC
 private theorem Env.WellFormed.mono
     {Γ Δ : BC.LftCtx} {Ω : Env}
     (hΓΔ : BC.Ctx.Le Γ Δ)
-    (h : Env.WellFormed Γ Ω) :
-    Env.WellFormed Δ Ω := by
+    (hTyFrozen : ∀ {name : String} {τ : BC.Value},
+      Ξ.types name = some τ → τ.AllFrozen Δ)
+    (hTyForget : ∀ {name : String},
+      TyVarForget Ξ name →
+      ∃ τ, Ξ.types name = some τ ∧
+        BC.Forgettable BC.TyVarCtx.empty
+          Δ.frozenOnly none false τ)
+    (h : Env.WellFormed Ξ Γ Ω) :
+    Env.WellFormed Ξ Δ Ω := by
   refine
-    { bindingsWf := ?_
+    { tyVarsConcrete := h.tyVarsConcrete
+      tyVarsFrozen := hTyFrozen
+      tyVarsCopy := h.tyVarsCopy
+      tyVarsMove := h.tyVarsMove
+      tyVarsForget := hTyForget
+      bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
       mlUnique := h.mlUnique
@@ -81,18 +95,64 @@ private theorem Env.WellFormed.mono
 theorem Env.SimInvariant.toReorgInvariant
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Γ Alpha Ω.toBC)
+    (hall : BC.Endable Ξ.toBC Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
-    Env.ReorgInvariant Γ Alpha Ω'_r Ω := by
-  have hwf : Env.WellFormedAndLive Γ Ω := by
+    Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω := by
+  have hwf : Env.WellFormedAndLive Ξ Γ Ω := by
     simpa [Env.consAnonList] using hinv.1.1
+  have hfrozenSubset :
+      Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
+    intro β hβ
+    exact ⟨hβ, fun hβAlpha => hgroup.2.1 β hβAlpha hβ⟩
+  have hallFrozen : ∀ {τ : BC.Value},
+      τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
+    intro τ hτ
+    have hopt : ∀ {β : Option Lifetime},
+        BC.LftFrozenOpt Γ β →
+        BC.LftFrozenOpt (Γ.killSet Alpha) β := by
+      intro β hβ
+      cases β with
+      | none => exact hβ
+      | some β => exact hfrozenSubset hβ
+    induction τ using BC.Value.induct with
+    | lit => simp only [BC.Value.AllFrozen]
+    | var => simp only [BC.Value.AllFrozen]
+    | tuple τs ihs =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        intro τ hmem
+        exact ihs τ hmem (hτ τ hmem)
+    | mutBorrow β τ_p τ_c ihp ihc =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, ihp hτ.2.1, ihc hτ.2.2⟩
+    | shrBorrow β τ ih
+    | mutLoan β τ ih
+    | shrLoan β τ ih =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, ih hτ.2⟩
+    | box τ ih =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ih hτ
+    | bot => simp only [BC.Value.AllFrozen]
+  have hfrozenCtx :
+      BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
+    constructor
+    · intro c hc
+      exact ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
+        (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩
+    · intro β hβ
+      exact BC.LftDead.mem (fun hlive => hβ hlive.1)
   exact ⟨hwf.lftWf, hgroup,
     Env.SimInvariant.endable_of_toBC hall,
     hwf.allLive,
     ⟨Ω.toBC, rfl, hend⟩,
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
+      (fun hlookup => hallFrozen (hwf.tyVarsFrozen hlookup))
+      (fun hconstraint => by
+        obtain ⟨τ, hlookup, hforget⟩ :=
+          hwf.tyVarsForget hconstraint
+        exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed,
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2,

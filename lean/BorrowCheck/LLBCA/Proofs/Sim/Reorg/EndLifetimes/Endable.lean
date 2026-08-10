@@ -2,11 +2,13 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 
 namespace BorrowCheck.LLBCA
 
+variable {Δ : TyVarCtx}
+
 private theorem Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
-    {vs : List Value} (h : Values.Endable Γ Alpha hidden vs)
+    {vs : List Value} (h : Values.Endable Δ Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable Γ Alpha hidden := by
+    vs[i].Endable Δ Γ Alpha hidden := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -14,8 +16,8 @@ private theorem Values.Endable.of_get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].Endable Γ Alpha hidden) :
-    Values.Endable Γ Alpha hidden vs := by
+      vs[i].Endable Δ Γ Alpha hidden) :
+    Values.Endable Δ Γ Alpha hidden vs := by
   simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
@@ -23,15 +25,15 @@ private theorem Values.Endable.of_get
 
 private theorem BC.Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {τs : List BC.Value} (h : BC.Values.Endable Γ Alpha τs)
+    {τs : List BC.Value} (h : BC.Values.Endable Δ.toBC Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
-    τs[i].Endable Γ Alpha := by
+    τs[i].Endable Δ.toBC Γ Alpha := by
   simp only [BC.Values.Endable] at h
   exact h τs[i] (List.getElem_mem hi)
 
 theorem Value.Endable.hidden
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    ∀ {v : Value}, v.Endable Γ Alpha true := by
+    ∀ {v : Value}, v.Endable Δ Γ Alpha true := by
   intro v
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
@@ -39,6 +41,11 @@ theorem Value.Endable.hidden
       cases v with
       | lit =>
           simp [Value.Endable]
+      | var name v =>
+          simp only [Value.Endable]
+          exact ih (sizeOf v) (by
+            simp only [Value.var.sizeOf_spec] at hsize
+            omega) rfl
       | tuple vs =>
           simp only [Value.Endable]
           exact Values.Endable.of_get (fun i hi =>
@@ -104,12 +111,21 @@ theorem Value.Endable.of_toBC
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ)
-    (hend : τ.Endable Γ Alpha) :
-    v.Endable Γ Alpha false := by
+    (hend : τ.Endable Δ.toBC Γ Alpha) :
+    v.Endable Δ Γ Alpha false := by
   induction hto with
   | lit hv hτ =>
       subst_vars
       simp [Value.Endable]
+  | var hv hτ =>
+      subst_vars
+      /-
+      Semantic blocker: `ToBC (Var a v) a` erases `v`, and BC endability
+      of the type variable is always true, while LLBCα endability recurses
+      into `v`. For example, `Var a (MB ℓ α₀ α? (bool | 0u32))` can have
+      a non-endable inner mutable borrow even though `a` is BC-endable.
+      -/
+      sorry
   | tuple hv hτ hlen htos ih =>
       subst_vars
       simp only [Value.Endable]
@@ -185,9 +201,9 @@ theorem Value.Endable.of_toBC
 theorem Value.Endable.read
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v r : Value} {P : BC.PathElems}
-    (hend : v.Endable Γ Alpha hidden)
+    (hend : v.Endable Δ Γ Alpha hidden)
     (hread : Read v P r) :
-    ∃ hidden', r.Endable Γ Alpha hidden' := by
+    ∃ hidden', r.Endable Δ Γ Alpha hidden' := by
   induction hread generalizing hidden with
   | base hP hr =>
       subst_vars
@@ -243,10 +259,10 @@ theorem Value.Endable.read
 theorem Endable.read
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
-    (hend : Endable Γ Alpha Ω)
+    (hend : Endable Δ Γ Alpha Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.Endable Γ Alpha hidden := by
+    ∃ hidden, v.Endable Δ Γ Alpha hidden := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hroot⟩ :=
@@ -259,17 +275,17 @@ theorem Endable.read
 theorem Env.ReorgInvariant.read_endable
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.Endable Γ Alpha hidden :=
+    ∃ hidden, v.Endable Δ Γ Alpha hidden :=
   hinv.2.2.1.read hread
 
 theorem Value.Endable.hide
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
-    (_ : v.Endable Γ Alpha false) :
-    v.Endable Γ Alpha true :=
+    (_ : v.Endable Δ Γ Alpha false) :
+    v.Endable Δ Γ Alpha true :=
   Value.Endable.hidden
 
 end BorrowCheck.LLBCA

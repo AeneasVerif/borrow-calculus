@@ -17,6 +17,7 @@ private theorem Values.endHardShrBorrows_eq_map
       Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
   cases v with
   | lit => rfl
+  | var => rfl
   | tuple vs =>
       cases e with
       | deref => rfl

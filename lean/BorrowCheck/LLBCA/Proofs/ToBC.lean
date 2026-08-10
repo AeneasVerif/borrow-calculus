@@ -37,6 +37,8 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
         cases v with
         | lit lv =>
             exact ToBC.lit rfl (by simp only [Value.toBC])
+        | var name v =>
+            exact ToBC.var rfl (by simp only [Value.toBC])
         | tuple vs =>
             exact ToBC.tuple (τs := vs.map Value.toBC)
               rfl (by simp only [Value.toBC]) (by simp)
@@ -79,6 +81,7 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
 theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ := by
   induction h with
   | lit hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | var hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | tuple hv hτ hlen _ ih =>
       subst hv
       subst hτ
@@ -131,6 +134,11 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
           simp [Value.lit.sizeOf_spec, BC.Value.lit.sizeOf_spec,
             BC.Literal.Val.toType, BC.Literal.Val.ty]
           omega
+  | var hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.var.sizeOf_spec, BC.Value.var.sizeOf_spec]
+      omega
   | tuple hv hτ hlen _ ih =>
       subst hv
       subst hτ

@@ -6,9 +6,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
+variable {Ξ : TyVarCtx}
+
 theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
-    (h : BC.Subtype Γ σ (.box τ)) :
-    (∃ σ', σ = .box σ' ∧ BC.Subtype Γ σ' τ) ∨
+    (h : BC.Subtype Ξ.toBC Γ σ (.box τ)) :
+    (∃ σ', σ = .box σ' ∧ BC.Subtype Ξ.toBC Γ σ' τ) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -36,11 +38,11 @@ theorem subtype_box_right_inv {Γ : LftCtx} {σ τ : BC.Value}
 
 theorem subtype_tuple_right_inv {Γ : LftCtx} {σ : BC.Value}
     {τs : List BC.Value}
-    (h : BC.Subtype Γ σ (.tuple τs)) :
+    (h : BC.Subtype Ξ.toBC Γ σ (.tuple τs)) :
     (∃ σs, σ = .tuple σs ∧
       σs.length = τs.length ∧
       ∀ i (hi : i < σs.length) (hi' : i < τs.length),
-        BC.Subtype Γ σs[i] τs[i]) ∨
+        BC.Subtype Ξ.toBC Γ σs[i] τs[i]) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -68,12 +70,12 @@ theorem subtype_tuple_right_inv {Γ : LftCtx} {σ : BC.Value}
 
 theorem subtype_mutBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    (h : BC.Subtype Γ σ (.mutBorrow α τ_p τ_c)) :
+    (h : BC.Subtype Ξ.toBC Γ σ (.mutBorrow α τ_p τ_c)) :
     (∃ β σ_p σ_c, σ = .mutBorrow β σ_p σ_c ∧
-      BC.Subtype Γ σ_c τ_c) ∨
+      BC.Subtype Ξ.toBC Γ σ_c τ_c) ∨
     (∃ γ τ0, σ = .mutLoan γ τ0 ∧ LftDead Γ γ) ∨
     (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) ∨
-    (BC.Forgettable Γ none false σ ∧ LftDead Γ α ∧
+    (BC.Forgettable Ξ.toBC Γ none false σ ∧ LftDead Γ α ∧
       BC.Compat σ (.mutBorrow α τ_p τ_c)) := by
   cases h with
   | refl he =>
@@ -111,6 +113,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
       injection hτ with hτ'
       subst hτ'
       exact ⟨_, hv, hc⟩
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | mutLoan _ hτ => simp at hτ
@@ -134,6 +137,7 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
       injection hτ with hτs
       subst hτs
       exact ⟨_, hv, hlen, fun i hi _ => htos i hi⟩
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | box _ _ hτ => simp at hτ
   | mutLoan _ hτ => simp at hτ
@@ -164,6 +168,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
       subst hτp
       subst hτc
       exact Or.inr ⟨_, hv⟩
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
@@ -197,6 +202,7 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
       subst hα
       subst hτ
       exact Or.inr (Or.inr ⟨_, hv, hinner⟩)
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
@@ -216,6 +222,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
       subst hα
       subst hτ
       exact ⟨_, _, hv, hc⟩
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
@@ -244,6 +251,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
       subst hα
       subst hτ
       exact Or.inr ⟨_, hv⟩
+  | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ

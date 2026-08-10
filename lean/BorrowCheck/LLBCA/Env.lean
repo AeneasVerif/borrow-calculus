@@ -3,6 +3,7 @@
 -/
 import BorrowCheck.LLBC.Env
 import BorrowCheck.BC.Rvalue
+import BorrowCheck.LLBCA.TypeVariable
 import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
@@ -26,6 +27,7 @@ abbrev Projs := BC.Projs
     symbolic values. They are intentionally omitted. -/
 inductive Value where
   | lit : Literal → Value
+  | var : String → Value → Value
   | tuple : List Value → Value
   /-- Mutable loan `ML ℓ α₀ α τ_f τs`: a base future type and its successive subtype views. -/
   | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
@@ -55,6 +57,7 @@ mutual
 /-- Loan identifiers occurring in a value, including values hidden by virtual wrappers. -/
 def Value.loans : Value → List LoanId
   | .lit _ => []
+  | .var _ v => v.loans
   | .tuple vs => Values.loans vs
   | .mutLoan ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
@@ -87,6 +90,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
 /-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
+  | .var _ v => v.lifetimes
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .mutLoan _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.lifetimes ∪
@@ -179,6 +183,7 @@ def Env.consAnonList : List Value → Env → Env
 
 /-! ### DocGen annotations -/
 attribute [typst "avlit" [true] false] Value.lit
+attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "avml" [true, true, true, true, true]] Value.mutLoan
 attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow

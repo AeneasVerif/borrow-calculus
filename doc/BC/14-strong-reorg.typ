@@ -26,6 +26,7 @@ borrow are compatible. The predicate recursively checks both sides of mutable
 borrows and all other type payloads. Bottom annotations are ignored.
 $
 #pwellformed($tau_"lit"$) &::= #kw("true") \
+#pwellformed($a$) &::= #kw("true") \
 #pwellformed($(#ov($tau_i$)$)) &::=
   forall i, #pwellformed($tau_i$) \
 #pwellformed($#tcons($#ov($tau$)$)$) &::=
@@ -47,8 +48,8 @@ $
 $
 
 *Definition ($#box[#raw("strong_endable")]$):*
-Unlike $#pendable($Gamma$, $Alpha$, $tau$)$,
-$#pstrongendable($Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
+Unlike $#pendable($Delta$, $Gamma$, $Alpha$, $tau$)$,
+$#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
 current position. The initial polarity is positive. Entering the promised
 type of a mutable borrow reverses the polarity; all other recursive positions
 preserve it. A mutable borrow being ended is checked only at positive
@@ -56,39 +57,40 @@ polarity.
 The polarity $p$ belongs to ${+, -}$, with
 $overline(+)= -$ and $overline(-)= +$.
 $
-#pstrongendable($Gamma$, $Alpha$, $p$, $tau_"lit"$) &::= #kw("true") \
-#pstrongendable($Gamma$, $Alpha$, $p$, $(#ov($tau_i$))$) &::=
-  forall i, #pstrongendable($Gamma$, $Alpha$, $p$, $tau_i$) \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tcons($#ov($tau$)$)$) &::=
-  forall i. thin #pstrongendable($Gamma$, $Alpha$, $p$, $tau_i$) \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$, $p$,
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau_"lit"$) &::= #kw("true") \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $a$) &::= #kw("true") \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $(#ov($tau_i$))$) &::=
+  forall i, #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau_i$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tcons($#ov($tau$)$)$) &::=
+  forall i. thin #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau_i$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::=
+  #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
   & #kw("if") thin
       (alpha^? = emptyset or alpha^? in Alpha)
     #kw("then") \
   & quad #kw("if") thin p = + #kw("then")
-      #jsubtype(
+      #jsubtype($Delta$, 
         $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$)
     #kw("else") thin #kw("true") \
   & #kw("else") \
-  & quad #pstrongendable($Gamma$, $Alpha$, $overline(p)$, $tau_p$) and
-      #pstrongendable($Gamma$, $Alpha$, $p$, $tau_c$) \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
+  & quad #pstrongendable($Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and
+      #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau_c$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
   #kw("true") \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #kw("true")
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($Delta$, $Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #kw("true")
 $
 
 We lift positive strong endability pointwise to environments:
 $
-#pstrongendableenv($Gamma$, $Alpha$, $Omega$) ::=
+#pstrongendableenv($Delta$, $Gamma$, $Alpha$, $Omega$) ::=
 forall (x, tau) in Omega,
-  #pstrongendable($Gamma$, $Alpha$, $+$, $tau$).
+  #pstrongendable($Delta$, $Gamma$, $Alpha$, $+$, $tau$).
 $
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
@@ -103,6 +105,11 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       name: [StrongEnd-Literal],
       $$,
       $#jstrongend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [StrongEnd-Var],
+      $$,
+      $#jstrongend($Alpha$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Tuple],
@@ -120,6 +127,7 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       $#jstrongend($Alpha$, $tau$, $tau'$)$,
       $#jstrongend($Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Dead],
@@ -207,13 +215,13 @@ $
 #pwellformedlftctx($Gamma$) quad
 #pisendlftgroup($Gamma$, $Alpha$) quad
 #pwellformed($Omega$) quad
-#pstrongendableenv($Gamma$, $Alpha$, $Omega$) \
+#pstrongendableenv($Delta$, $Gamma$, $Alpha$, $Omega$) \
 #jend($Alpha$, $Omega$, $Omega'$) quad
 #jstrongend($Alpha$, $Omega$, $Omega''$),
 $
 then
 $
-#jsubenv(
+#jsubenv($Delta$, 
   $#lkill($Gamma$, $Alpha$)
     without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
   $Omega'$, $Omega''$).

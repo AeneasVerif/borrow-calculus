@@ -106,11 +106,20 @@ abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
 
+def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
+  { live := Γ.frozen
+    frozen := Γ.frozen
+    constraints := { c |
+      c.shorter ∈ Γ.frozen ∧
+      c.longer ∈ Γ.frozen ∧
+      LftLe Γ (some c.shorter) (some c.longer) } }
+
 /-! ### DocGen annotations -/
 attribute [typst "lconstr"] LftConstraint.mk
 attribute [docRule "Refl"] LftLe.refl
 attribute [docRule "Assum"] LftLe.assum
 attribute [docRule "Trans"] LftLe.trans
+attribute [docRule "Dead-Le"] LftLe.deadLe
 attribute [docRule "Dead"] LftDead.mem
 attribute [docRule "Empty-Dead"] LftDead.empty
 attribute [docRule "Le-Dead"] LftDead.leDead

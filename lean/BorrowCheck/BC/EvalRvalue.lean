@@ -109,93 +109,97 @@ def Value.isBot : Value → Bool
   | .bot _ => true
   | _ => false
 
-mutual
-  /-- Is this value copyable? -/
-  @[simp, typst "vcopyable"]
-  def Value.isCopyable : Value → Bool
-    | .lit _ => true
-    | .shrBorrow (some _) _ => true
-    | .shrBorrow none _ => false
-    | .shrLoan _ v => v.isCopyable
-    | .tuple vs => valuesCopyable vs
-    | _ => false
+def Value.isCopyable (Δ : TyVarCtx) : Value → Prop
+  | .lit _ => True
+  | .var name => TyVarCopy Δ name
+  | .shrBorrow (some _) _ => True
+  | .shrBorrow none _ => False
+  | .shrLoan _ v => v.isCopyable Δ
+  | .tuple vs => ∀ v ∈ vs, v.isCopyable Δ
+  | _ => False
 
-  def valuesCopyable : List Value → Bool
-    | [] => true
-    | v :: vs => v.isCopyable && valuesCopyable vs
-end
+abbrev valuesCopyable (Δ : TyVarCtx) (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.isCopyable Δ
 
-mutual
-  /-- Is this value moveable? -/
-  @[simp, typst "vmoveable"]
-  def Value.isMoveable : Value → Bool
-    | .lit _ => true
-    | .tuple vs => valuesMoveable vs
-    | .mutBorrow .. => true
-    | .shrBorrow .. => true
-    | .box _ => true
-    | .mutLoan .. => false
-    | .shrLoan .. => false
-    | .bot _ => true
+@[typst "vmoveable" [true, true]]
+def Value.isMoveable (Δ : TyVarCtx) : Value → Prop
+  | .lit _ => True
+  | .var name => TyVarMove Δ name
+  | .tuple vs => ∀ v ∈ vs, v.isMoveable Δ
+  | .mutBorrow .. => True
+  | .shrBorrow .. => True
+  | .box _ => True
+  | .mutLoan .. => False
+  | .shrLoan .. => False
+  | .bot _ => True
 
-  def valuesMoveable : List Value → Bool
-    | [] => true
-    | v :: vs => v.isMoveable && valuesMoveable vs
-end
+abbrev valuesMoveable (Δ : TyVarCtx) (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.isMoveable Δ
 
-@[rules "Copyable types", "Copyable", typst "jcopyable" [true]]
-inductive Copyable : Value → Prop where
-  | lit : ∀ {v : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → Copyable v
-  | shrBorrow : ∀ {v : Value} {α : Lifetime} {τ : Value},
-      v = .shrBorrow (some α) τ → Copyable v
-  | tuple : ∀ {v : Value} {τs : List Value},
+@[rules "Copyable types", "Copyable", typst "jcopyable" [true, true]]
+inductive Copyable : TyVarCtx → Value → Prop where
+  | lit : ∀ {Δ : TyVarCtx} {v : Value} {τ_lit : Literal.Ty},
+      v = .lit τ_lit → Copyable Δ v
+  | var : ∀ {Δ : TyVarCtx} {v : Value} {name : String},
+      v = .var name → TyVarCopy Δ name → Copyable Δ v
+  | shrBorrow : ∀ {Δ : TyVarCtx} {v : Value} {α : Lifetime} {τ : Value},
+      v = .shrBorrow (some α) τ → Copyable Δ v
+  | tuple : ∀ {Δ : TyVarCtx} {v : Value} {τs : List Value},
       v = .tuple τs →
-      (∀ i (hi : i < τs.length), Copyable τs[i]) →
-      Copyable v
-  | shrLoan : ∀ {v : Value} {α : Option Lifetime} {τ : Value},
-      v = .shrLoan α τ → Copyable τ → Copyable v
+      (∀ i (hi : i < τs.length), Copyable Δ τs[i]) →
+      Copyable Δ v
+  | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
+      {α : Option Lifetime} {τ : Value},
+      v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
 
-@[rules "Copy rules", "Copy", typst "jcopy" [true, true]]
-inductive Copy : Value → Value → Prop where
-  | lit : ∀ {v v' : Value} {τ_lit : Literal.Ty}, v = .lit τ_lit → v' = .lit τ_lit → Copy v v'
-  | shrBorrow : ∀ {v v' : Value} {α : Lifetime} {τ : Value},
+@[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
+inductive Copy : TyVarCtx → Value → Value → Prop where
+  | lit : ∀ {Δ : TyVarCtx} {v v' : Value} {τ_lit : Literal.Ty},
+      v = .lit τ_lit → v' = .lit τ_lit → Copy Δ v v'
+  | var : ∀ {Δ : TyVarCtx} {v v' : Value} {name : String},
+      v = .var name →
+      v' = .var name →
+      TyVarCopy Δ name →
+      Copy Δ v v'
+  | shrBorrow : ∀ {Δ : TyVarCtx} {v v' : Value} {α : Lifetime} {τ : Value},
       v = .shrBorrow (some α) τ →
       v' = .shrBorrow (some α) τ →
-      Copy v v'
-  | tuple : ∀ {v v' : Value} {τs τs' : List Value},
+      Copy Δ v v'
+  | tuple : ∀ {Δ : TyVarCtx} {v v' : Value} {τs τs' : List Value},
       v = .tuple τs →
       v' = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        Copy τs[i] τs'[i]) →
-      Copy v v'
-  | shrLoan : ∀ {v v' : Value} {α : Option Lifetime} {τ : Value},
-      v = .shrLoan α τ → Copy τ v' → Copy v v'
+        Copy Δ τs[i] τs'[i]) →
+      Copy Δ v v'
+  | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
+      {α : Option Lifetime} {τ : Value},
+      v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
 
-@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true]]
-inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
+@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true]]
+inductive EvalOp : TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {Γ Ω op τ Ω' p π},
+  | move : ∀ {Δ : TyVarCtx} {Γ Ω op τ Ω' p π},
       op = .move p →
       EnvAccess Γ Ω p .mut τ π →
-      τ.isMoveable = true →
+      τ.isMoveable Δ →
       EnvWrite Ω π (.bot τ) Ω' →
-      EvalOp Γ Ω op τ Ω'
+      EvalOp Δ Γ Ω op τ Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {Γ Ω op τ τ' Ω' p π},
+  | copy : ∀ {Δ : TyVarCtx} {Γ Ω op τ τ' Ω' p π},
       op = .copy p →
       EnvAccess Γ Ω p .immut τ π →
-      Copy τ τ' →
+      Copy Δ τ τ' →
       Ω' = Ω →
-      EvalOp Γ Ω op τ' Ω'
+      EvalOp Δ Γ Ω op τ' Ω'
   /-- Op-Literal -/
-  | lit : ∀ {Γ Ω op τ_lit Ω' lv},
+  | lit : ∀ {Δ : TyVarCtx} {Γ Ω op τ_lit Ω' lv},
       op = .lit lv →
       τ_lit = lv.toType →
       Ω' = Ω →
-      EvalOp Γ Ω op τ_lit Ω'
+      EvalOp Δ Γ Ω op τ_lit Ω'
   /-- Op-Tuple -/
-  | tuple : ∀ {Γ Ω op τ Ω'} {ops : List Operand}
+  | tuple : ∀ {Δ : TyVarCtx} {Γ Ω op τ Ω'} {ops : List Operand}
       {τs : List Value} {Ωs : List Env},
       op = .tuple ops →
       τ = .tuple τs →
@@ -204,22 +208,22 @@ inductive EvalOp : LftCtx → Env → Operand → Value → Env → Prop where
       Ωs[ops.length] = Ω' →
       (htypes : τs.length = ops.length) →
       (∀ i (hi : i < ops.length),
-        EvalOp Γ
+        EvalOp Δ Γ
           Ωs[i]
           ops[i]
           τs[i]
           Ωs[i + 1]) →
-      EvalOp Γ Ω op τ Ω'
+      EvalOp Δ Γ Ω op τ Ω'
 
-@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true]]
-inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
+@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true]]
+inductive EvalRv : TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- an operand is an rvalue -/
-  | op : ∀ {Γ Ω rv τ Ω' op},
+  | op : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
       rv = .op op →
-      EvalOp Γ Ω op τ Ω' →
-      EvalRv Γ Ω rv τ Ω'
+      EvalOp Δ Γ Ω op τ Ω' →
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-MutableBorrow -/
-  | mutBorrow : ∀ {Γ Ω rv τ Ω' p τ_c τ_p π α β},
+  | mutBorrow : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_c τ_p π α β},
       rv = .mutBorrow p →
       EnvAccess Γ Ω p .mut τ_c π →
       Compat τ_p τ_c →
@@ -228,38 +232,38 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftGe Γ (some α) (some β) →
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
       τ = .mutBorrow (some β) τ_p τ_c →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
       name is occupied here by the judgement's result-type index `τ` (bound via the
       `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
       is named `τ_a`. The loan is created at an intermediate type `τ_l` with `τ_a ≤ τ_l` and
       `τ_l ≤ˢ τ_c` (plain subtyping and shared subtyping do not compose into one step). -/
-  | shrBorrowFresh : ∀ {Γ Ω rv τ Ω' p τ_a τ_l τ_c π α β},
+  | shrBorrowFresh : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a τ_l τ_c π α β},
       rv = .shrBorrow p →
       EnvAccess Γ Ω p .noShrDeref τ_a π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      Subtype Γ τ_a τ_l →
-      SharedSubtype Γ τ_l τ_c →
+      Subtype Δ Γ τ_a τ_l →
+      SharedSubtype Δ Γ τ_l τ_c →
       Value.AllLive Γ τ_l →
       Value.AllLive Γ τ_c →
       EnvWrite Ω π (.shrLoan (some α) τ_l) Ω' →
       τ = .shrBorrow (some β) τ_c →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
-  | shrBorrowBorrow : ∀ {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π_b Pi P},
+  | shrBorrowBorrow : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' p α β τ_l τ_a τ_c π_b Pi P},
       rv = .shrBorrow (p ++ .deref :: P) →
       EnvAccess Γ Ω p .immut (.shrBorrow (some α) τ_l) π_b →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
       Access Γ τ_l P (.deref β) τ_a Pi →
-      SharedSubtype Γ τ_a τ_c →
+      SharedSubtype Δ Γ τ_a τ_c →
       Value.AllLive Γ τ_c →
       τ = .shrBorrow (some β) τ_c →
       Ω' = Ω →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
-  | shrBorrowLoan : ∀ {Γ Ω rv τ Ω' p}
+  | shrBorrowLoan : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' p}
       {α β : Lifetime}
       {τ_l τ_a τ_c π Pi P},
       rv = .shrBorrow (p ++ P) →
@@ -267,31 +271,31 @@ inductive EvalRv : LftCtx → Env → Rvalue → Value → Env → Prop where
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
       Access Γ τ_l P (.deref β) τ_a Pi →
-      SharedSubtype Γ τ_a τ_c →
+      SharedSubtype Δ Γ τ_a τ_c →
       Value.AllLive Γ τ_c →
       τ = .shrBorrow (some β) τ_c →
       Ω' = Ω →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-BoolNeg -/
-  | boolNeg : ∀ {Γ Ω rv τ Ω' op},
+  | boolNeg : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
       rv = .unOp .neg op →
-      EvalOp Γ Ω op (.lit .bool) Ω' →
+      EvalOp Δ Γ Ω op (.lit .bool) Ω' →
       τ = .lit .bool →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-U32Add -/
-  | u32Add : ∀ {Γ Ω rv τ Ω' op₁ op₂ Ω₁},
+  | u32Add : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' op₁ op₂ Ω₁},
       rv = .binOp .add op₁ op₂ →
-      EvalOp Γ Ω op₁ (.lit .u32) Ω₁ →
-      EvalOp Γ Ω₁ op₂ (.lit .u32) Ω' →
+      EvalOp Δ Γ Ω op₁ (.lit .u32) Ω₁ →
+      EvalOp Δ Γ Ω₁ op₂ (.lit .u32) Ω' →
       τ = .lit .u32 →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
   /-- Rv-New. The reference names the operand's type plain `τ`; that name is taken by the
       result-type index, so the boxed content type is named `τ_inner`. -/
-  | new : ∀ {Γ Ω rv τ Ω' op τ_inner},
+  | new : ∀ {Δ : TyVarCtx} {Γ Ω rv τ Ω' op τ_inner},
       rv = .new op →
-      EvalOp Γ Ω op τ_inner Ω' →
+      EvalOp Δ Γ Ω op τ_inner Ω' →
       τ = .box τ_inner →
-      EvalRv Γ Ω rv τ Ω'
+      EvalRv Δ Γ Ω rv τ Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Base"] Access.base
@@ -303,10 +307,12 @@ attribute [docRule "Enter-MutableLoan"] Access.enterMutableLoan
 attribute [docRule "Field-Tuple"] Access.fieldTuple
 attribute [docRule "Base"] EnvAccess.base
 attribute [docRule "Literal"] Copyable.lit
+attribute [docRule "Var"] Copyable.var
 attribute [docRule "SharedBorrow"] Copyable.shrBorrow
 attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
 attribute [docRule "Literal"] Copy.lit
+attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan

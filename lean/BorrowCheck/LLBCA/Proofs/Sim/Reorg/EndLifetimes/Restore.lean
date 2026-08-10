@@ -5,6 +5,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem listChain_getD {α : Type} [Inhabited α]
     {R : α → α → Prop} {xs : List α} {n : Nat}
     {source target : α}
@@ -45,16 +47,33 @@ private theorem Values.noLifetimeFor_get
   simp only [Values.noLifetimeFor] at h
   exact h vs[i] (List.getElem_mem hi)
 
+private theorem subset_accumulatedLoanSet
+    (Λ : Finset LoanId) (vs : List Value) (i : Nat) :
+    Λ ⊆ accumulatedLoanSet Λ vs i := by
+  unfold accumulatedLoanSet
+  have foldSubset : ∀ (xs : List Value) (Λ : Finset LoanId),
+      Λ ⊆ xs.foldl (fun loans v => loans ∪ v.loanSet) Λ := by
+    intro xs
+    induction xs with
+    | nil => intro Λ; exact subset_rfl
+    | cons v xs ih =>
+        intro Λ
+        exact Finset.Subset.trans Finset.subset_union_left
+          (ih (Λ ∪ v.loanSet))
+  exact foldSubset (vs.take i) Λ
+
 private theorem subtypedValSequence.links
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hseq : subtypedValSequence Γ Λ source τs target) :
-    SequenceLinks Γ Λ source target := by
+    (hseq : subtypedValSequence Ξ Γ Λ source τs target) :
+    SequenceLinks Ξ Γ Λ source target := by
   obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
     subtypedValSequence.exists_chain hseq
   obtain ⟨hfirst', hlast', hsubs'⟩ :=
-    listChain_getD hlen hfirst hlast hsubs
+    listChain_getD hlen hfirst hlast (fun i hi =>
+      (hsubs i hi).narrowLoans
+        (subset_accumulatedLoanSet Λ vl i))
   exact {
     mutLoanTargets := Value.MutLoanTargets.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanTargets)
@@ -87,6 +106,11 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
     cases v with
     | lit =>
         trivial
+    | var name v =>
+        simp only [Value.AllValidLifetimes, Value.noLifetimeFor] at hall hnone
+        exact ih (v := v) v.depth (by
+          simp only [Value.depth, Value.var.sizeOf_spec] at hdepth ⊢
+          omega) hall hnone rfl
     | tuple vs =>
         simp only [Value.noLifetimeFor] at hnone
         exact Values.MutLoansLive.of_get (fun i hi =>
@@ -172,6 +196,11 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
     cases v with
     | lit =>
         trivial
+    | var name v =>
+        simp only [Value.AllValidLifetimes, Value.NoHardPending] at hall hhard
+        exact ih (v := v) v.depth (by
+          simp only [Value.depth, Value.var.sizeOf_spec] at hdepth ⊢
+          omega) hall hhard rfl
     | tuple vs =>
         exact Values.MutLoansLive.of_get (fun i hi =>
           ih vs[i].depth (by
@@ -251,18 +280,18 @@ private theorem BC.LftCtx.killSet_kill_pending
       simp [BC.LftCtx.killSet, BC.LftCtx.kill, hmem]
 
 def RestoredSequence
-    (Γ Δ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ξ : TyVarCtx) (Γ Δ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (source : Value)
     (τ_f : BC.Value) (τs : List BC.Value) : Prop :=
   ∃ value,
-    subtypedValSequence Γ Ω.loanSet source
+    subtypedValSequence Ξ Γ Ω.loanSet source
       (τ_f :: τs) value ∧
     ToBC value (latestFuture τ_f τs) ∧
-    value.WellFormed Γ ∧
+    value.WellFormed Ξ Γ ∧
     value.MutLoansLive Γ ∧
     value.AllValidLifetimes Δ ∧
     value.NoHardPending Alpha ∧
-    SequenceLinks Γ Ω.loanSet source value ∧
+    SequenceLinks Ξ Γ Ω.loanSet source value ∧
     value.transportWork ≤
       source.transportWork +
         bcValueWork τ_f + bcListWork τs
@@ -270,7 +299,7 @@ def RestoredSequence
 theorem Env.ReorgInvariant.restore_mutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω)
     {π_b : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
@@ -278,20 +307,20 @@ theorem Env.ReorgInvariant.restore_mutBorrow
     (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
-      HasType (Γ.killSet Alpha) v_c τ_f)
+      HasType Ξ (Γ.killSet Alpha) v_c τ_f)
     (hhard : v_c.NoHardPending Alpha)
     (hmlive : v_c.MutLoansLive (Γ.killSet Alpha)) :
     ∃ π_l α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) ∧
       BC.Path.Disjoint π_l π_b ∧
-      RestoredSequence (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
+      RestoredSequence Ξ (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
   obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
   obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan
   have hseq :
-      subtypeSequence (Γ.killSet Alpha)
+      subtypeSequence Ξ (Γ.killSet Alpha)
         τ_c (τ_f :: τs) :=
     ⟨hcurrent,
       (hinv.2.2.2.2.2.1.wellFormed_read hloan).2⟩
@@ -335,7 +364,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow
 theorem Env.ReorgInvariant.restore_virtualMutLoan
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant Ξ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
@@ -343,7 +372,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan
     (hα₀ : α₀ ∈ Alpha)
     (hhard : v.NoHardPending Alpha)
     (hmlive : v.MutLoansLive (Γ.killSet Alpha)) :
-    RestoredSequence (Γ.killSet Alpha) Γ Alpha Ω v τ_f τs := by
+    RestoredSequence Ξ (Γ.killSet Alpha) Γ Alpha Ω v τ_f τs := by
   have hwf :=
     hinv.2.2.2.2.2.1.wellFormed_read hread
   obtain ⟨τ_v, hto_v, hsub_v⟩ := hwf.2.2.1
@@ -353,7 +382,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan
     BC.LftCtx.killSet_kill_pending (Or.inr hα₀)
   rw [hkill] at hsub_v
   have hseq :
-      subtypeSequence (Γ.killSet Alpha)
+      subtypeSequence Ξ (Γ.killSet Alpha)
         τ_v (τ_f :: τs) :=
     ⟨hsub_v, hwf.2.2.2.1⟩
   have hvalid :=

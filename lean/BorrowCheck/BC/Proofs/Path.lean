@@ -543,6 +543,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutBorrow _ _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefMutBorrow rfl rfl hr
         | shrBorrow _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefShrBorrow rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
+        | var _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
@@ -552,6 +553,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.mutLoan rfl rfl hr
         | shrLoan _ _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.shrLoan rfl rfl hr
         | lit _ => simp [Value.childAt] at hc
+        | var _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
@@ -560,6 +562,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     | bot =>
         cases v with
         | lit _ => simp [Value.childAt] at hc
+        | var _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ => simp [Value.childAt] at hc
@@ -571,6 +574,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         cases v with
         | tuple τs => exact Read.fieldTuple rfl hc rfl hr
         | lit _ => simp [Value.childAt] at hc
+        | var _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ => simp [Value.childAt] at hc

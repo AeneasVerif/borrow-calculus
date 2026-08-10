@@ -11,7 +11,10 @@ Bear in mind:
 - forgetting lifetime constraints (if one of the lifetimes is dead)
 ]
 
-The reorganization judgement $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$ describes how the lifetime context and environment can be reorganized between evaluation steps. This is a non-deterministic relation: properly choosing which sequence of reorganizations to apply is part of the borrow-checking implementation.
+The reorganization judgement $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$
+describes how the lifetime context and environment can be reorganized between evaluation
+steps. This is a non-deterministic relation: properly choosing which sequence of
+reorganizations to apply is part of the borrow-checking implementation.
 
 To define what it means to end a set of lifetimes, we need several auxiliary definitions.
 
@@ -48,6 +51,11 @@ ended.
       name: [End-Literal],
       $$,
       $#jend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [End-Var],
+      $$,
+      $#jend($Alpha$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [End-Tuple],
@@ -139,7 +147,7 @@ The recursive predicate follows the current type of mutable borrows that are
 not being ended. When a mutable borrow is being ended, it only checks that its
 current type is a subtype of its promised type; it does not recurse into the
 current type. Write
-$B(tau) = #pendable($Gamma$, $Alpha$, $tau$)$.
+$B(tau) = #pendable($Delta$, $Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -157,7 +165,7 @@ $B(tau) = #pendable($Gamma$, $Alpha$, $tau$)$.
       #linebreak()
       #box[
         $quad$
-        #jsubtype(
+        #jsubtype($Delta$, 
           $#lkill($Gamma$, $Alpha$)$, $tau_c$, $tau_p$,
         )
       ]
@@ -179,7 +187,7 @@ $B(tau) = #pendable($Gamma$, $Alpha$, $tau$)$.
 
 We lift endability pointwise to environments:
 $
-#pendable($Gamma$, $Alpha$, $Omega$) ::=
+#pendable($Delta$, $Gamma$, $Alpha$, $Omega$) ::=
 forall (x, tau) in Omega, thin B(tau).
 $
 
@@ -187,9 +195,9 @@ $
 The ending judgement was carefully written so that it would preserve forgettability:
 $
 #pisendlftgroup($Gamma$, $Alpha$) arrow.r.double \
-#jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
+#jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
 #jend($Alpha$, $tau$, $tau'$) arrow.r.double \
-#jforgetbc($#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
+#jforgetbc($Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
 $
 ]
 
@@ -209,40 +217,40 @@ to every type in the environment while preserving binding names.
     $ #nrule(
       name: [Reorg-Refl],
       $$,
-      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Reorg-Trans],
-      $#jreorg($Gamma$, $Omega$, $Gamma_1$, $Omega_1$) quad #jreorg($Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
-      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega_1$) quad #jreorg($Delta$, $Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
-      $#pendable($Gamma$, $Alpha$, $Omega$)$,
+      $#pendable($Delta$, $Gamma$, $Alpha$, $Omega$)$,
       $#jend($Alpha$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
-      $#jreorg($Gamma$, $Omega$,
+      $#jreorg($Delta$, $Gamma$, $Omega$,
         $Gamma'$, $Omega'$)$,
     ) $),
     $ #nrule(
       name: [Reorg-Subtype],
-      $#jsubenv($Gamma$, $Omega$, $Omega'$)$,
+      $#jsubenv($Delta$, $Gamma$, $Omega$, $Omega'$)$,
       $forall (x, tau) in Omega', thin Gamma tack.r tau$,
-      $#jreorg($Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Reorg-FreshLifetime],
       $#palpha_not_in($alpha$, $Gamma$)$,
-      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
-      $#jreorg($Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -252,7 +260,7 @@ to every type in the environment while preserving binding names.
       $forall alpha in Gamma.#kw("frozen"), thin sigma(alpha) = alpha$,
       $sigma(Gamma) = Gamma'
         quad sigma(Omega) = Omega'$,
-      $#jreorg($Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $),
   ),
   caption: [Reorganization rules],

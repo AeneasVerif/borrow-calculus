@@ -152,7 +152,7 @@ def projsFmt (P : Projs) : String :=
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .lit _ | .bot .. | .mutLoan ..
+  | .lit _ | .var .. | .bot .. | .mutLoan ..
   | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow .. => true
   | .fakeMutLoan .. => true
   | _ => false
@@ -160,6 +160,9 @@ def Value.isAtom : Value → Bool
 /-- Pretty-print an LLBC^α value in document style. -/
 def Value.fmt : Value → String
   | .lit lv => lv.fmt
+  | .var name v =>
+    let inner := v.fmt
+    s!"Var {name} {if v.isAtom then inner else s!"({inner})"}"
   | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
   | .mutLoan l α₀ α τ_f τs => s!"ML {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp vc =>

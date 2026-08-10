@@ -4,11 +4,13 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hbc : BC.EvalStmt Γ Ω.toBC s Ω_r') :
-    StmtSim Γ Ω s Ω_r' := by
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hbc : BC.EvalStmt Ξ.toBC Γ Ω.toBC s Ω_r') :
+    StmtSim Ξ Γ Ω s Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
       hs hrv hacc hdrop hcompat hwr hΩ =>
@@ -39,12 +41,11 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             change EnvRead (Env.consAnon v_rv Ω₁)
               ⟨i_l + 1, Pi⟩ v_dest
             exact EnvRead.base hlookHeld hread_dest.toRead
-          have hwf_dest : v_dest.WellFormed Γ :=
+          have hwf_dest : v_dest.WellFormed Ξ Γ :=
             hwf₁.wellFormed_of_envRead hreadHeld
           have hforget_dest :
-              Forgettable Γ none false v_dest :=
-            Forgettable.of_toBC hwf₁.lftWf hal_dest
-              hwf_dest hto_dest hdrop
+              Forgettable Ξ Γ none false v_dest :=
+            Forgettable.of_toBC hwf_dest hto_dest hdrop
           have hcompat_l : Compat v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
           obtain ⟨Ω₂, hwl⟩ :=
@@ -54,7 +55,7 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv
-          have hwf_v : v_rv.WellFormed Γ :=
+          have hwf_v : v_rv.WellFormed Ξ Γ :=
             hwf₁.bindingsWf
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
@@ -62,12 +63,12 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             hwf₁.allLive
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
-          have hmove_v : v_rv.isMoveable = true := by
-            rw [toBC_isMoveable hto_rv]
-            exact hrv.result_moveable
+          have hsafeShape : v_rv.toBC.AssignmentSafe := by
+            rw [hto_rv.toBC_eq]
+            exact hrv.result_assignmentSafe
           have hsafe_rv : v_rv.AssignmentSafe :=
             Value.assignmentSafe_of_wellFormed
-              hwf₁.lftWf hwf_v hal_v hmove_v
+            hwf₁.lftWf hwf_v hal_v hsafeShape
           obtain ⟨Ω_b, hbot⟩ :=
             writeExists_of_place
               (.base hfind hlook_dest hpe)
@@ -78,10 +79,10 @@ theorem assign_sim {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
           have hbotHeld :=
             hbot.consAnonList (held := [v_rv])
           have hwfMoved :
-              Env.WellFormedAndLive Γ
+              Env.WellFormedAndLive Ξ Γ
                 (Env.consAnon v_dest
                   (Env.consAnon v_rv Ω_b)) := by
-            change WellFormedVal Γ v_dest
+            change WellFormedVal Ξ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁ hplHeld
               hto_dest hbotHeld hacc.bot_not_mem

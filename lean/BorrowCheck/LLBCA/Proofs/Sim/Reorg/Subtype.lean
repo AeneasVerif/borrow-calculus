@@ -6,6 +6,8 @@ import BorrowCheck.LLBCA.Reorganization
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 theorem BC.Path.disjoint_of_pos_ne {π π' : BC.Path}
     (h : π.pos ≠ π'.pos) :
     BC.Path.Disjoint π π' := by
@@ -204,7 +206,7 @@ theorem EnvRead.mutBorrow_paths_eq_of_trace
 theorem Subtype.forall₂_refl {Γ : BC.LftCtx} (Λ : Finset LoanId) :
     ∀ bindings : List (TypedBinder × Value),
       List.Forall₂
-        (fun p p' => p.1 = p'.1 ∧ Subtype Γ Λ p.2 p'.2)
+        (fun p p' => p.1 = p'.1 ∧ Subtype Ξ Γ Λ p.2 p'.2)
         bindings bindings
   | [] => .nil
   | _ :: bindings =>
@@ -213,15 +215,15 @@ theorem Subtype.forall₂_refl {Γ : BC.LftCtx} (Λ : Finset LoanId) :
 theorem EnvSubtype.update {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {b : TypedBinder} {v out : Value}
     (hget : Ω.bindings[i]? = some (b, v))
-    (hsub : Subtype Γ Ω.loanSet v out) :
-    EnvSubtype Γ Ω (Ω.update i out) := by
+    (hsub : Subtype Ξ Γ Ω.loanSet v out) :
+    EnvSubtype Ξ Γ Ω (Ω.update i out) := by
   have key : ∀ {bindings : List (TypedBinder × Value)}
       {i : Nat} {b : TypedBinder} {v out : Value},
       bindings[i]? = some (b, v) →
-      Subtype Γ Ω.loanSet v out →
+      Subtype Ξ Γ Ω.loanSet v out →
       List.Forall₂
         (fun p p' =>
-          p.1 = p'.1 ∧ Subtype Γ Ω.loanSet p.2 p'.2)
+          p.1 = p'.1 ∧ Subtype Ξ Γ Ω.loanSet p.2 p'.2)
         bindings (bindings.set i (b, out)) := by
     intro bindings
     induction bindings with
@@ -257,48 +259,48 @@ theorem Env.update_prefix_head
   unfold Env.update
   simp
 
-def BindingRetargets (Γ : BC.LftCtx) (Ω : Env)
+def BindingRetargets (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (source target : TypedBinder × Value) : Prop :=
   source.1 = target.1 ∧
   (source.1.binder = .anon → source.2 = target.2) ∧
-  Subtype Γ Ω.loanSet source.2 target.2 ∧
+  Subtype Ξ Γ Ω.loanSet source.2 target.2 ∧
   Value.AllValidLifetimes Γ target.2 ∧
-  Value.WellFormed Γ target.2 ∧
-  target.2.MutLoanLinked Γ ∧
-  target.2.MutBorrowLinked Γ Ω ∧
-  target.2.SharedBorrowLinked Γ Ω
+  Value.WellFormed Ξ Γ target.2 ∧
+  target.2.MutLoanLinked Ξ Γ ∧
+  target.2.MutBorrowLinked Ξ Γ Ω ∧
+  target.2.SharedBorrowLinked Ξ Γ Ω
 
-inductive RetargetedBindings (Γ : BC.LftCtx) (Ω : Env) :
+inductive RetargetedBindings (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Finset LoanId →
     List (TypedBinder × Value) →
     List (TypedBinder × Value) → Prop where
   | nil {Λ : Finset LoanId} :
-      RetargetedBindings Γ Ω Λ [] []
+      RetargetedBindings Ξ Γ Ω Λ [] []
   | anon {Λ : Finset LoanId}
       {source target : TypedBinder × Value}
       {sourceTail targetTail : List (TypedBinder × Value)} :
       source.1.binder = .anon →
-      BindingRetargets Γ Ω source target →
-      RetargetedBindings Γ Ω Λ sourceTail targetTail →
-      RetargetedBindings Γ Ω Λ
+      BindingRetargets Ξ Γ Ω source target →
+      RetargetedBindings Ξ Γ Ω Λ sourceTail targetTail →
+      RetargetedBindings Ξ Γ Ω Λ
         (source :: sourceTail) (target :: targetTail)
   | named {Λ : Finset LoanId}
       {source target : TypedBinder × Value}
       {sourceTail targetTail : List (TypedBinder × Value)}
       {x : String} :
       source.1.binder = .named x →
-      BindingRetargets Γ Ω source target →
-      Subtype Γ Λ source.2 target.2 →
-      RetargetedBindings Γ Ω (Λ ∪ target.2.loanSet)
+      BindingRetargets Ξ Γ Ω source target →
+      Subtype Ξ Γ Λ source.2 target.2 →
+      RetargetedBindings Ξ Γ Ω (Λ ∪ target.2.loanSet)
         sourceTail targetTail →
-      RetargetedBindings Γ Ω Λ
+      RetargetedBindings Ξ Γ Ω Λ
         (source :: sourceTail) (target :: targetTail)
 
 private theorem RetargetedBindings.forall₂
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (TypedBinder × Value)}
-    (h : RetargetedBindings Γ Ω Λ source target) :
-    List.Forall₂ (BindingRetargets Γ Ω) source target := by
+    (h : RetargetedBindings Ξ Γ Ω Λ source target) :
+    List.Forall₂ (BindingRetargets Ξ Γ Ω) source target := by
   induction h with
   | nil => exact .nil
   | anon _ hhead _ ih => exact .cons hhead ih
@@ -318,7 +320,7 @@ def BindingsSharedLoanUnique
 private theorem RetargetedBindings.sharedLoanOriginOrFresh
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (TypedBinder × Value)}
-    (h : RetargetedBindings Γ Ω Λ source target)
+    (h : RetargetedBindings Ξ Γ Ω Λ source target)
     {i : Nat} {targetBinding : TypedBinder × Value}
     {Q : BC.PathElems} {ℓ : LoanId} {α : Option Lifetime}
     {v : Value}
@@ -378,14 +380,14 @@ private theorem RetargetedBindings.sharedLoanOriginOrFresh
 private theorem RetargetedBindings.getElem?_source
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (TypedBinder × Value)}
-    (h : RetargetedBindings Γ Ω Λ source target) :
+    (h : RetargetedBindings Ξ Γ Ω Λ source target) :
     ∀ {i : Nat} {sourceBinding : TypedBinder × Value},
       source[i]? = some sourceBinding →
       ∃ (targetBinding : TypedBinder × Value)
         (Λ' : Finset LoanId),
         target[i]? = some targetBinding ∧
-        BindingRetargets Γ Ω sourceBinding targetBinding ∧
-        Subtype Γ Λ' sourceBinding.2 targetBinding.2 := by
+        BindingRetargets Ξ Γ Ω sourceBinding targetBinding ∧
+        Subtype Ξ Γ Λ' sourceBinding.2 targetBinding.2 := by
   intro i sourceBinding hget
   induction h generalizing i sourceBinding with
   | nil =>
@@ -429,7 +431,7 @@ private theorem RetargetedBindings.getElem?_source
 private theorem RetargetedBindings.sharedLoanUnique
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (TypedBinder × Value)}
-    (h : RetargetedBindings Γ Ω Λ source target)
+    (h : RetargetedBindings Ξ Γ Ω Λ source target)
     (hsource : BindingsSharedLoanUnique source)
     (hloans : ∀ p ∈ source, p.2.loanSet ⊆ Λ) :
     BindingsSharedLoanUnique target := by
@@ -655,7 +657,7 @@ private theorem RetargetedBindings.sharedLoanUnique
               exact ⟨congrArg Nat.succ hresult.1, hresult.2⟩
 
 private theorem Env.WellFormed.bindingsSharedLoanUnique
-    {Γ : BC.LftCtx} {Ω : Env} (h : Env.WellFormed Γ Ω) :
+    {Γ : BC.LftCtx} {Ω : Env} (h : Env.WellFormed Ξ Γ Ω) :
     BindingsSharedLoanUnique Ω.bindings := by
   intro i i' source target Q Q' ℓ α α' v v'
     hget hget' hread hread'
@@ -684,8 +686,8 @@ private theorem Env.bindingLoanSet_subset
 
 theorem RetargetedBindings.envSharedLoanUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : RetargetedBindings Γ Ω Ω.loanSet
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : RetargetedBindings Ξ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α α' : Option Lifetime} {v v' : Value},
@@ -717,14 +719,14 @@ private theorem retargetBindingsAux {Γ : BC.LftCtx} {Ω : Env}
     (Λ : Finset LoanId)
     (hΩΛ : Ω.loanSet ⊆ Λ)
     (hbindings : Ω.bindings = pre ++ suffix)
-    (hinv : Env.SimInvariant Γ [] Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
     (hbc : List.Forall₂
       (fun p p' =>
-        p.1 = p'.1 ∧ BC.Subtype Γ p.2 p'.2)
+        p.1 = p'.1 ∧ BC.Subtype Ξ.toBC Γ p.2 p'.2)
       (bindingsToBC suffix) targets)
     (hall : ∀ p ∈ targets, BC.Value.AllLive Γ p.2) :
     ∃ out,
-      RetargetedBindings Γ Ω Λ suffix out ∧
+      RetargetedBindings Ξ Γ Ω Λ suffix out ∧
       bindingsToBC out = targets := by
   induction suffix generalizing pre targets Λ with
   | nil =>
@@ -741,22 +743,22 @@ private theorem retargetBindingsAux {Γ : BC.LftCtx} {Ω : Env}
           unfold Env.lookup
           rw [hget]
           rfl) (Read.base rfl rfl)
-      have hwf : Env.WellFormedAndLive Γ Ω := hinv.1.1
+      have hwf : Env.WellFormedAndLive Ξ Γ Ω := hinv.1.1
       have hal_v : Value.AllValidLifetimes Γ v :=
         hwf.allLive_of_envRead hread
-      have hwt_v : Value.WellFormed Γ v :=
+      have hwt_v : Value.WellFormed Ξ Γ v :=
         hwf.wellTyped_of_envRead hread
-      have hmut_v : v.MutLoanLinked Γ :=
+      have hmut_v : v.MutLoanLinked Ξ Γ :=
         hwt_v.mutLoanLinked
-      have hborrow_v : v.MutBorrowLinked Γ Ω :=
+      have hborrow_v : v.MutBorrowLinked Ξ Γ Ω :=
         hwf.mutBorrowLinked_of_envRead hread
-      have hshared_v : v.SharedBorrowLinked Γ Ω :=
+      have hshared_v : v.SharedBorrowLinked Ξ Γ Ω :=
         hwf.sharedBorrowLinked_of_envRead hread
       cases hb : b.binder with
       | anon =>
           have hbc_tail : List.Forall₂
               (fun p p' =>
-                p.1 = p'.1 ∧ BC.Subtype Γ p.2 p'.2)
+                p.1 = p'.1 ∧ BC.Subtype Ξ.toBC Γ p.2 p'.2)
               (bindingsToBC tail) targets := by
             simpa [bindingsToBC, hb] using hbc
           have hbindings_tail :
@@ -791,7 +793,7 @@ private theorem retargetBindingsAux {Γ : BC.LftCtx} {Ω : Env}
                   (ToBC.total v) hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target
-              have hsub_base : Subtype Γ Ω.loanSet v out :=
+              have hsub_base : Subtype Ξ Γ Ω.loanSet v out :=
                 hsub_out.narrowLoans hΩΛ
               have hbindings_tail :
                   Ω.bindings = (pre ++ [(b, v)]) ++ tail := by
@@ -819,18 +821,18 @@ private theorem retargetBindingsAux {Γ : BC.LftCtx} {Ω : Env}
 
 theorem Env.exists_retargeted {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hsub : BC.EnvSubtype Γ Ω.toBC Ω_r')
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hsub : BC.EnvSubtype Ξ.toBC Γ Ω.toBC Ω_r')
     (hall : BC.Env.AllLive Γ Ω_r') :
     ∃ Ω' : Env,
-      RetargetedBindings Γ Ω Ω.loanSet
+      RetargetedBindings Ξ Γ Ω Ω.loanSet
         Ω.bindings Ω'.bindings ∧
       Ω'.toBC = Ω_r' := by
   cases Ω_r' with
   | mk targets =>
       change List.Forall₂
         (fun p p' =>
-          p.1 = p'.1 ∧ BC.Subtype Γ p.2 p'.2)
+          p.1 = p'.1 ∧ BC.Subtype Ξ.toBC Γ p.2 p'.2)
         (bindingsToBC Ω.bindings) targets at hsub
       obtain ⟨out, hout, hto⟩ :=
         retargetBindingsAux [] Ω.bindings targets Ω.loanSet
@@ -840,17 +842,17 @@ theorem Env.exists_retargeted {Γ : BC.LftCtx}
 
 private theorem BindingRetargets.envSubtype {Γ : BC.LftCtx}
     {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings) :
-    EnvSubtype Γ Ω Ω' := by
+    EnvSubtype Ξ Γ Ω Ω' := by
   unfold EnvSubtype
   exact h.imp (fun _ _ hhead =>
     ⟨hhead.1, hhead.2.2.1⟩)
 
 private theorem BindingRetargets.bindingsWf {Γ : BC.LftCtx}
     {Ω : Env} {source targets : List (TypedBinder × Value)}
-    (h : List.Forall₂ (BindingRetargets Γ Ω) source targets) :
-    ∀ p ∈ targets, p.2.WellFormed Γ := by
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω) source targets) :
+    ∀ p ∈ targets, p.2.WellFormed Ξ Γ := by
   induction h with
   | nil =>
       intro p hp
@@ -865,7 +867,7 @@ private theorem BindingRetargets.bindingsWf {Γ : BC.LftCtx}
 private theorem BindingRetargets.allValidLifetimes
     {Γ : BC.LftCtx} {Ω : Env}
     {source targets : List (TypedBinder × Value)}
-    (h : List.Forall₂ (BindingRetargets Γ Ω) source targets) :
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω) source targets) :
     ∀ p ∈ targets, Value.AllValidLifetimes Γ p.2 := by
   induction h with
   | nil =>
@@ -881,13 +883,13 @@ private theorem BindingRetargets.allValidLifetimes
 private theorem BindingRetargets.anonDroppable
     {Γ : BC.LftCtx} {Ω : Env}
     {source targets : List (TypedBinder × Value)}
-    (h : List.Forall₂ (BindingRetargets Γ Ω) source targets)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω) source targets)
     (hdrop : ∀ {b : TypedBinder} {v : Value},
       (b, v) ∈ source → b.binder = .anon →
-      Forgettable Γ none false v) :
+      Forgettable Ξ Γ none false v) :
     ∀ {b : TypedBinder} {v : Value},
       (b, v) ∈ targets → b.binder = .anon →
-      Forgettable Γ none false v := by
+      Forgettable Ξ Γ none false v := by
   induction h with
   | nil =>
       intro b v hmem
@@ -918,12 +920,12 @@ private theorem BindingRetargets.anonDroppable
 private theorem BindingRetargets.getElem?_target
     {Γ : BC.LftCtx} {Ω : Env}
     {source targets : List (TypedBinder × Value)}
-    (h : List.Forall₂ (BindingRetargets Γ Ω) source targets) :
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω) source targets) :
     ∀ {i : Nat} {target : TypedBinder × Value},
       targets[i]? = some target →
       ∃ sourceBinding,
         source[i]? = some sourceBinding ∧
-        BindingRetargets Γ Ω sourceBinding target := by
+        BindingRetargets Ξ Γ Ω sourceBinding target := by
   induction h with
   | nil =>
       intro i target hget
@@ -946,12 +948,12 @@ private theorem BindingRetargets.getElem?_target
 private theorem BindingRetargets.getElem?_source
     {Γ : BC.LftCtx} {Ω : Env}
     {source targets : List (TypedBinder × Value)}
-    (h : List.Forall₂ (BindingRetargets Γ Ω) source targets) :
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω) source targets) :
     ∀ {i : Nat} {sourceBinding : TypedBinder × Value},
       source[i]? = some sourceBinding →
       ∃ target,
         targets[i]? = some target ∧
-        BindingRetargets Γ Ω sourceBinding target := by
+        BindingRetargets Ξ Γ Ω sourceBinding target := by
   induction h with
   | nil =>
       intro i sourceBinding hget
@@ -973,7 +975,7 @@ private theorem BindingRetargets.getElem?_source
 
 theorem BindingRetargets.envRead_mutLoan_target
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -984,7 +986,7 @@ theorem BindingRetargets.envRead_mutLoan_target
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Γ (latestFuture τ_f τs)
+      BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') := by
   cases hread with
   | @base source hlook hinner =>
@@ -1007,7 +1009,7 @@ theorem BindingRetargets.envRead_mutLoan_target
 
 theorem BindingRetargets.envRead_mutLoan_origin
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α₀ β : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
@@ -1018,7 +1020,7 @@ theorem BindingRetargets.envRead_mutLoan_origin
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Γ (latestFuture τ_f τs)
+      BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') := by
   cases hread with
   | @base target hlook hinner =>
@@ -1041,7 +1043,7 @@ theorem BindingRetargets.envRead_mutLoan_origin
 
 theorem BindingRetargets.envRead_mutBorrow_target
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
@@ -1054,8 +1056,8 @@ theorem BindingRetargets.envRead_mutBorrow_target
         PathElems.borrowTrace π.projs ∧
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p ∧
-      SubtypeSteps Γ v_c v'_c := by
+      BC.LftGe Γ α β ∧ BC.Subtype Ξ.toBC Γ τ'_p τ_p ∧
+      SubtypeSteps Ξ Γ v_c v'_c := by
   cases hread with
   | @base source hlook hinner =>
       obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
@@ -1080,7 +1082,7 @@ theorem BindingRetargets.envRead_mutBorrow_target
 
 theorem BindingRetargets.envRead_mutBorrow_origin
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
@@ -1117,7 +1119,7 @@ theorem BindingRetargets.envRead_mutBorrow_origin
 
 theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
     {v_inner : Value}
@@ -1149,7 +1151,7 @@ theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh
 
 theorem BindingRetargets.envRead_sharedBorrow_origin
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -1162,7 +1164,7 @@ theorem BindingRetargets.envRead_sharedBorrow_origin
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype Γ τ τ' := by
+      BC.SharedSubtype Ξ.toBC Γ τ τ' := by
   cases hread with
   | @base target hlook hinner =>
       obtain ⟨targetBinding, htargetGet, htargetValue⟩ :=
@@ -1186,7 +1188,7 @@ theorem BindingRetargets.envRead_sharedBorrow_origin
 theorem RetargetedBindings.envRead_sharedLoan_target
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
-    (h : RetargetedBindings Γ Ω Λ
+    (h : RetargetedBindings Ξ Γ Ω Λ
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value}
@@ -1199,7 +1201,7 @@ theorem RetargetedBindings.envRead_sharedLoan_target
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ α β ∧
-      SubtypeSteps Γ v_inner v'_inner := by
+      SubtypeSteps Ξ Γ v_inner v'_inner := by
   cases hread with
   | @base source hlook hinner =>
       obtain ⟨sourceBinding, hsourceGet, hsourceValue⟩ :=
@@ -1223,8 +1225,8 @@ theorem RetargetedBindings.envRead_sharedLoan_target
 theorem PlaceEval.retargetEnv
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (hbindings : RetargetedBindings Γ Ω Λ
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Λ
       Ω.bindings Ω'.bindings)
     {π π_out ρ : BC.Path} {v out : Value}
     {P : Projs} {capa : Capa}
@@ -1234,7 +1236,7 @@ theorem PlaceEval.retargetEnv
     (pre' : BC.Path) :
     ∃ out' π',
       PlaceEval Γ Ω' pre' v P capa out' π' ∧
-      SubtypeSteps Γ out out' := by
+      SubtypeSteps Ξ Γ out out' := by
   induction hpe generalizing ρ pre' with
   | base hP hout =>
       exact ⟨_, pre', .base hP hout, .refl⟩
@@ -1362,19 +1364,19 @@ theorem PlaceEval.retargetEnv
 theorem PlaceEval.retarget_shared
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (hbindings : RetargetedBindings Γ Ω Λ₀
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Λ₀
       Ω.bindings Ω'.bindings)
     {π π_out ρ : BC.Path} {v v' out : Value}
     {P : Projs} {capa : Capa}
     (hpe : PlaceEval Γ Ω π v P capa out π_out)
     (hroot : EnvRead Ω ρ v)
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
-    (hsub : Subtype Γ Λ v v')
+    (hsub : Subtype Ξ Γ Λ v v')
     (pre' : BC.Path) :
     ∃ out' π',
       PlaceEval Γ Ω' pre' v' P capa out' π' ∧
-      SubtypeSteps Γ out out' := by
+      SubtypeSteps Ξ Γ out out' := by
   obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
     hpe.retargetEnv hΓ hwf hbindings hroot hcap pre'
   obtain ⟨out', π', hout, hsteps₁⟩ :=
@@ -1384,8 +1386,8 @@ theorem PlaceEval.retarget_shared
 
 theorem RetargetedBindings.sbToSl
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (hbindings : RetargetedBindings Γ Ω Λ
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Λ
       Ω.bindings Ω'.bindings) :
     ∀ {π_b' : BC.Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -1398,10 +1400,10 @@ theorem RetargetedBindings.sbToSl
         BC.LftLe Γ (some α₀) β' ∧
         PlaceEval Γ Ω' (π_l' ++ [BC.PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
-        SharedSubtypeVT Γ v_a' τ₀ := by
+        SharedSubtypeVT Ξ Γ v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   obtain ⟨π_b, α, τ, hborrow, hposBorrow,
@@ -1428,12 +1430,12 @@ theorem RetargetedBindings.sbToSl
     hloanSteps.placeEval_sameEnv hmid
       (Or.inr ⟨α₀, rfl⟩)
       (π_l' ++ [BC.PathElem.loan])
-  have hsteps : SubtypeSteps Γ v_a v_a' :=
+  have hsteps : SubtypeSteps Ξ Γ v_a v_a' :=
     .trans hsteps₀ hsteps₁
   obtain ⟨ρ_a, hread_a⟩ :=
     hpe.outputEnvRead hrootLoan
   have hwf_a := hwf.wellTyped_of_envRead hread_a
-  have hshared' : SharedSubtypeVT Γ v_a' τ₀ :=
+  have hshared' : SharedSubtypeVT Ξ Γ v_a' τ₀ :=
     hsteps.sharedSubtype hwf_a hshared
   exact ⟨π_l', π_a', γ, v_l', v_a',
     hloan', .trans hα₀β hβγ,
@@ -1441,8 +1443,8 @@ theorem RetargetedBindings.sbToSl
 
 theorem BindingRetargets.mlToMbData
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_l' : BC.Path} {ℓ : LoanId} {α_l₀ α_l' : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
@@ -1454,7 +1456,7 @@ theorem BindingRetargets.mlToMbData
       EnvRead Ω' π_b'
         (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c') ∧
       BC.Path.Disjoint π_l' π_b' ∧
-      relatedMutb Γ α_l₀ α_b₀
+      relatedMutb Ξ Γ α_l₀ α_b₀
         τ_f τ_p' := by
   obtain ⟨π_l, α_l, τs, hloan, hposLoan,
       hbranchesLoan, _, _⟩ :=
@@ -1476,8 +1478,8 @@ theorem BindingRetargets.mlToMbData
 
 theorem BindingRetargets.mbToMlData
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π_b' : BC.Path} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b' : Option Lifetime} {τ_p' : BC.Value} {v_c' : Value}
@@ -1488,7 +1490,7 @@ theorem BindingRetargets.mbToMlData
       EnvRead Ω' π_l'
         (.mutLoan ℓ α_l₀ α_l' τ_f τs') ∧
       BC.Path.Disjoint π_l' π_b' ∧
-      relatedMutb Γ α_l₀ α_b₀
+      relatedMutb Ξ Γ α_l₀ α_b₀
         τ_f τ_p' := by
   obtain ⟨π_b, β₀, β, σ_p, w_c, hborrow,
       hposBorrow, _, hbranchesBorrow⟩ :=
@@ -1522,8 +1524,8 @@ theorem BindingRetargets.mbToMlData
 
 theorem BindingRetargets.mlUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
@@ -1556,8 +1558,8 @@ theorem BindingRetargets.mlUnique
 
 theorem BindingRetargets.mbUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
@@ -1594,8 +1596,8 @@ theorem BindingRetargets.mbUnique
 
 theorem BindingRetargets.envRead_mutBorrow_origin_steps
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
@@ -1609,7 +1611,7 @@ theorem BindingRetargets.envRead_mutBorrow_origin_steps
         PathElems.borrowTrace π.projs ∧
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
-      SubtypeSteps Γ w_c v_c := by
+      SubtypeSteps Ξ Γ w_c v_c := by
   obtain ⟨π₀, β₀, β, σ_p, w_c, hsource,
       hpos, htrace, hbranches⟩ :=
     BindingRetargets.envRead_mutBorrow_origin h hread
@@ -1649,8 +1651,8 @@ theorem BorrowDep.source_mem
 
 theorem BindingRetargets.directBorrowDep_origin
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω' ℓ ℓ') :
@@ -1681,8 +1683,8 @@ theorem BindingRetargets.directBorrowDep_origin
 
 theorem BindingRetargets.borrowDep_origin
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (h : List.Forall₂ (BindingRetargets Γ Ω)
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (h : List.Forall₂ (BindingRetargets Ξ Γ Ω)
       Ω.bindings Ω'.bindings)
     {ℓ ℓ' : LoanId}
     (hdep : BorrowDep Ω' ℓ ℓ') :
@@ -1699,12 +1701,12 @@ theorem BindingRetargets.borrowDep_origin
 
 theorem RetargetedBindings.borrowAcyclic
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hbindings : RetargetedBindings Γ Ω Ω.loanSet
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.BorrowAcyclic Ω' := by
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   intro ℓ hmem hcycle
@@ -1718,15 +1720,20 @@ theorem RetargetedBindings.borrowAcyclic
 
 theorem RetargetedBindings.wellFormedAndLive
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω)
-    (hbindings : RetargetedBindings Γ Ω Ω.loanSet
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
-    Env.WellFormedAndLive Γ Ω' := by
+    Env.WellFormedAndLive Ξ Γ Ω' := by
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   exact {
+    tyVarsConcrete := hwf.tyVarsConcrete
+    tyVarsFrozen := hwf.tyVarsFrozen
+    tyVarsCopy := hwf.tyVarsCopy
+    tyVarsMove := hwf.tyVarsMove
+    tyVarsForget := hwf.tyVarsForget
     bindingsWf := BindingRetargets.bindingsWf hpointwise
     mlToMb := BindingRetargets.mlToMbData hwf hpointwise
     mbToMl := BindingRetargets.mbToMlData hwf hpointwise
@@ -1740,12 +1747,12 @@ theorem RetargetedBindings.wellFormedAndLive
 
 theorem RetargetedBindings.simInvariant
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hbindings : RetargetedBindings Γ Ω Ω.loanSet
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hbindings : RetargetedBindings Ξ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
-    Env.SimInvariant Γ [] Ω' := by
+    Env.SimInvariant Ξ Γ [] Ω' := by
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   refine ⟨⟨hbindings.wellFormedAndLive hinv.1.1,
@@ -1756,22 +1763,22 @@ theorem RetargetedBindings.simInvariant
 
 theorem Env.exists_retargeted_step {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hsub : BC.EnvSubtype Γ Ω.toBC Ω_r')
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hsub : BC.EnvSubtype Ξ.toBC Γ Ω.toBC Ω_r')
     (hall : BC.Env.AllLive Γ Ω_r') :
     ∃ Ω' : Env,
-      Reorg Γ Ω Γ Ω' ∧
-      (∀ p ∈ Ω'.bindings, p.2.WellFormed Γ) ∧
+      Reorg Ξ Γ Ω Γ Ω' ∧
+      (∀ p ∈ Ω'.bindings, p.2.WellFormed Ξ Γ) ∧
       Env.AllValidLifetimes Γ Ω' ∧
-      Env.AnonDroppable Γ Ω' ∧
+      Env.AnonDroppable Ξ Γ Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hretarget, hto⟩ :=
     Env.exists_retargeted hinv hsub hall
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hretarget.forall₂
-  have henvSubtype : EnvSubtype Γ Ω Ω' :=
+  have henvSubtype : EnvSubtype Ξ Γ Ω Ω' :=
     BindingRetargets.envSubtype hpointwise
   have hall' : Env.AllValidLifetimes Γ Ω' :=
     BindingRetargets.allValidLifetimes hpointwise
@@ -1782,20 +1789,20 @@ theorem Env.exists_retargeted_step {Γ : BC.LftCtx}
 
 theorem Env.exists_retargeted_sim {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant Γ [] Ω)
-    (hsub : BC.EnvSubtype Γ Ω.toBC Ω_r')
+    (hinv : Env.SimInvariant Ξ Γ [] Ω)
+    (hsub : BC.EnvSubtype Ξ.toBC Γ Ω.toBC Ω_r')
     (hall : BC.Env.AllLive Γ Ω_r') :
     ∃ Ω' : Env,
-      Reorg Γ Ω Γ Ω' ∧
-      Env.SimInvariant Γ [] Ω' ∧
+      Reorg Ξ Γ Ω Γ Ω' ∧
+      Env.SimInvariant Ξ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hbindings, hto⟩ :=
     Env.exists_retargeted hinv hsub hall
   have hpointwise :
-      List.Forall₂ (BindingRetargets Γ Ω)
+      List.Forall₂ (BindingRetargets Ξ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
-  have henvSubtype : EnvSubtype Γ Ω Ω' :=
+  have henvSubtype : EnvSubtype Ξ Γ Ω Ω' :=
     BindingRetargets.envSubtype hpointwise
   have hall' : Env.AllValidLifetimes Γ Ω' :=
     BindingRetargets.allValidLifetimes hpointwise

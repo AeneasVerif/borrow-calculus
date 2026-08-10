@@ -1,7 +1,7 @@
 #import "../helpers.typ": *
 == Rvalue
 
-The evaluation of rvalues uses the same judgement as operands: $#jeval($Gamma$, $Omega$, $r v$, $tau$, $Omega'$)$.
+The evaluation of rvalues uses the same judgement as operands: $#jeval($Delta$, $Gamma$, $Omega$, $r v$, $tau$, $Omega'$)$.
 Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
 
 #todo[
@@ -43,7 +43,8 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
 ```
 ]
 
-*Definition (all live):* $Gamma tack.r tau$ means that all the lifetimes used in $tau$ are live according to $Gamma$.
+*Definition (all live):* $Gamma tack.r tau$ means that all the lifetimes used
+in $tau$ are live according to $Gamma$.
 
 #figure(
   grid(
@@ -57,17 +58,18 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
       $#jcompat($tau_p$, $tau_c$) quad Gamma tack.r tau_p$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $Gamma tack.r tau subtype tau_"l" quad Gamma tack.r tau_"l" ssubtype tau_"c"$,
+      $Delta, Gamma tack.r tau subtype tau_"l"
+        quad Delta, Gamma tack.r tau_"l" ssubtype tau_"c"$,
       $Gamma tack.r tau_"l" quad Gamma tack.r tau_"c"$,
       $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau_"l"$]$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_"c"$]$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_"c"$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -76,8 +78,8 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
           $#tshrb($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat [*] pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+      $Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat [*] pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
       grid.cell(colspan: 2,
     $ #nrule(
@@ -86,23 +88,23 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
-      $#jeval($Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+      $Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
-      $#jeval($Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $!o p$, $sans("bool")$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $o p$, $sans("bool")$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $!o p$, $sans("bool")$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-U32Add],
-      $#jeval($Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Omega_1$) quad #jeval($Gamma$, $Omega_1$, $o p_2$, $sans("u32")$, $Omega_2$)$,
-      $#jeval($Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Omega_2$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $o p_1$, $sans("u32")$, $Omega_1$) quad #jeval($Delta$, $Gamma$, $Omega_1$, $o p_2$, $sans("u32")$, $Omega_2$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $o p_1 + o p_2$, $sans("u32")$, $Omega_2$)$,
     ) $,
     $ #nrule(
       name: [Rv-New],
-      $#jeval($Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$,
-      $#jeval($Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$,
+      $#jeval($Delta$, $Gamma$, $Omega$, $#enew($o p$)$, $#tbox($tau$)$, $Omega'$)$,
     ) $,
     $... #text("(remaining unops, binops, etc.)")$
   ),

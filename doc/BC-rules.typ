@@ -16,6 +16,7 @@
 
 #include "BC/01-grammar.typ"
 #include "BC/02-environments.typ"
+#include "BC/03-type-variables.typ"
 #include "BC/03-lifetimes.typ"
 #include "BC/04-compatibility.typ"
 #include "BC/05-subtyping.typ"

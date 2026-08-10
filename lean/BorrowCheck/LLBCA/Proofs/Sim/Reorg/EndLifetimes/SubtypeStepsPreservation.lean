@@ -3,11 +3,13 @@ import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 theorem subtypedValSequence.subtypeSteps
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Γ Λ source views target) :
-    SubtypeSteps Γ source target := by
+    (hseq : subtypedValSequence Ξ Γ Λ source views target) :
+    SubtypeSteps Ξ Γ source target := by
   induction views generalizing Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
@@ -21,7 +23,7 @@ theorem subtypedValSequence.subtypeSteps
 theorem subtypedValSequence.sharedLoanUnique
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Γ Λ source views target)
+    (hseq : subtypedValSequence Ξ Γ Λ source views target)
     (huniq : source.SharedLoanUnique) :
     target.SharedLoanUnique := by
   induction views generalizing Λ source with
@@ -36,10 +38,10 @@ theorem subtypedValSequence.sharedLoanUnique
 
 theorem SubtypeSteps.wellFormed_of_le
     {Γ Δ : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Γ source target)
+    (hsteps : SubtypeSteps Ξ Γ source target)
     (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hwf : source.WellFormed Δ) :
-    target.WellFormed Δ := by
+    (hwf : source.WellFormed Ξ Δ) :
+    target.WellFormed Ξ Δ := by
   induction hsteps with
   | refl =>
       exact hwf
@@ -50,12 +52,12 @@ theorem SubtypeSteps.wellFormed_of_le
 
 theorem SubtypeSteps.sharedSubtype_of_le
     {Γ Δ : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Γ source target)
+    (hsteps : SubtypeSteps Ξ Γ source target)
     (hΓΔ : BC.Ctx.Le Γ Δ)
-    (hwf : source.WellFormed Δ)
+    (hwf : source.WellFormed Ξ Δ)
     {τ : BC.Value}
-    (hview : SharedSubtypeVT Δ source τ) :
-    SharedSubtypeVT Δ target τ := by
+    (hview : SharedSubtypeVT Ξ Δ source τ) :
+    SharedSubtypeVT Ξ Δ target τ := by
   induction hsteps with
   | refl =>
       exact hview

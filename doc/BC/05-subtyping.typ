@@ -1,7 +1,7 @@
 #import "../helpers.typ": *
 == Subtyping
 
-Subtyping ($Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
+Subtyping ($Delta, Gamma tack.r tau_1 <= tau_2$) is driven by lifetime ordering. Lifetimes are _covariant_ in loans (a shorter lifetime is a subtype), and _contravariant_ in borrows (a longer lifetime is a subtype).
 
 #warning[Add Subtype-Cons-Adt rule (that includes lifetime constraints).
 The rule should state that:
@@ -117,77 +117,77 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     $ #nrule(
       name: [SharedSubtype-Refl],
       $$,
-      $Gamma tack.r tau ssubtype tau$,
+      $Delta, Gamma tack.r tau ssubtype tau$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow],
       $Gamma tack.r alpha^? >= beta^?$,
-      $tau_"p" ~ tau'_"p" quad Gamma tack.r tau_"c" ssubtype tau'_"c"$,
-      $Gamma tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
+      $tau_"p" ~ tau'_"p" quad Delta, Gamma tack.r tau_"c" ssubtype tau'_"c"$,
+      $Delta, Gamma tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) ssubtype #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad jssubtype(Gamma, tau, tau')$,
-      $Gamma tack.r #tshrb($alpha^?$, $tau$) ssubtype #tshrb($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? >= beta^? quad jssubtype(Delta, Gamma, tau, tau')$,
+      $Delta, Gamma tack.r #tshrb($alpha^?$, $tau$) ssubtype #tshrb($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan],
-      $Gamma tack.r alpha^? <= beta^? quad Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype #tmutl($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? <= beta^? quad Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype #tmutl($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
-      $Gamma tack.r alpha^? >= beta^? quad Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? >= beta^? quad Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Box],
-      $Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tbox($tau$) ssubtype #tbox($tau'$)$,
+      $Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r #tbox($tau$) ssubtype #tbox($tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Tuple],
-      $forall i. quad Gamma tack.r tau_i ssubtype tau'_i$,
-      $Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
+      $forall i. quad Delta, Gamma tack.r tau_i ssubtype tau'_i$,
+      $Delta, Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Bot],
       $#jcompat($tau$, $tau_p$)$,
-      $Gamma tack.r tau ssubtype #tbot($tau_p$)$,
+      $Delta, Gamma tack.r tau ssubtype #tbot($tau_p$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableBorrow-Dead-Right],
       $Gamma tack.r #ldead($alpha^?$)
         quad #jcompat($tau_0$,
           $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $Gamma tack.r tau_0 ssubtype
+      $Delta, Gamma tack.r tau_0 ssubtype
         #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedBorrow-Dead-Right],
       $Gamma tack.r #ldead($alpha^?$)
         quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $Gamma tack.r tau_0 ssubtype #tshrb($alpha^?$, $tau$)$,
+      $Delta, Gamma tack.r tau_0 ssubtype #tshrb($alpha^?$, $tau$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype tau'$,
+      $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r #tmutl($alpha^?$, $tau$) ssubtype tau'$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan-Left],
-      $Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype tau'$,
+      $Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype tau'$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-MutableLoan-Right],
-      $Gamma."kill"(alpha^?) tack.r tau ssubtype tau'$,
-      $Gamma tack.r tau ssubtype #tmutl($alpha^?$, $tau'$)$,
+      $Delta, Gamma."kill"(alpha^?) tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r tau ssubtype #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau ssubtype tau'$,
-      $Gamma tack.r tau ssubtype #tshrl($alpha^?$, $tau'$)$,
+      $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r tau ssubtype #tshrl($alpha^?$, $tau'$)$,
     ) $,
     /*$ #nrule(
       name: [SharedSubtype-ReservedBorrow-Bot],
@@ -196,13 +196,13 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,*/
     $ #nrule(
       name: [SharedSubtype-Adt],
-      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau'_j$,
-      $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] ssubtype #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Delta, Gamma tack.r tau_j equiv tau'_j$,
+      $Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] ssubtype #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     ) $,
     $ #nrule(
       name: [SharedSubtype-Cons],
-      $forall i. quad Gamma tack.r tau_i ssubtype tau'_i$,
-      $Gamma tack.r #tcons($#ov($tau$)$) ssubtype #tcons($#ov($tau'$)$)$,
+      $forall i. quad Delta, Gamma tack.r tau_i ssubtype tau'_i$,
+      $Delta, Gamma tack.r #tcons($#ov($tau$)$) ssubtype #tcons($#ov($tau'$)$)$,
     ) $,
   ),
   caption: [Shared subtyping rules (definition)],
@@ -235,86 +235,86 @@ p1 = &**p0;
     $ #nrule(
       name: [Subtype-Refl],
       $$,
-      $Gamma tack.r tau <= tau$,
+      $Delta, Gamma tack.r tau <= tau$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad Gamma tack.r tau_"p" >= tau'_"p" quad Gamma tack.r tau_"c" <= tau'_"c"$,
-      $Gamma tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
+      $Gamma tack.r alpha^? >= beta^? quad Delta, Gamma tack.r tau_"p" >= tau'_"p" quad Delta, Gamma tack.r tau_"c" <= tau'_"c"$,
+      $Delta, Gamma tack.r #tmutb($alpha^?$, $tau_"p"$, $tau_"c"$) <= #tmutb($beta^?$, $tau'_"p"$, $tau'_"c"$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
-      $Gamma tack.r alpha^? >= beta^? quad jssubtype(Gamma, tau, tau')$,
-      $Gamma tack.r #tshrb($alpha^?$, $tau$) <= #tshrb($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? >= beta^? quad jssubtype(Delta, Gamma, tau, tau')$,
+      $Delta, Gamma tack.r #tshrb($alpha^?$, $tau$) <= #tshrb($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan],
-      $Gamma tack.r alpha^? <= beta^? quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tmutl($alpha^?$, $tau$) <= #tmutl($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? <= beta^? quad Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r #tmutl($alpha^?$, $tau$) <= #tmutl($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
-      $Gamma tack.r alpha^? <= beta^? quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tshrl($alpha^?$, $tau$) <= #tshrl($beta^?$, $tau'$)$,
+      $Gamma tack.r alpha^? <= beta^? quad Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) <= #tshrl($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Box],
-      $Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tbox($tau$) <= #tbox($tau'$)$,
+      $Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r #tbox($tau$) <= #tbox($tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Tuple],
-      $forall i. quad Gamma tack.r tau_i <= tau'_i$,
-      $Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
+      $forall i. quad Delta, Gamma tack.r tau_i <= tau'_i$,
+      $Delta, Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $,
     $ #nrule(
       name: [Subtype-Bot],
-      $#jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau$)
+      $#jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau$)
         quad #jcompat($tau_b$, $tau$)$,
-      $Gamma tack.r tau <= #tbot($tau_b$)$,
+      $Delta, Gamma tack.r tau <= #tbot($tau_b$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow-Dead-Right],
       $Gamma tack.r #ldead($alpha^?$)
-        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
+        quad #jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
         quad #jcompat($tau_p$, $tau_c$)
         quad #jcompat($tau_0$,
           $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $Gamma tack.r tau_0 <=
+      $Delta, Gamma tack.r tau_0 <=
         #tmutb($alpha^?$, $tau_p$, $tau_c$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow-Dead-Right],
       $Gamma tack.r #ldead($alpha^?$)
-        quad #jforgetbc($Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
+        quad #jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_0$)
         quad #jcompat($tau_0$, $#tshrb($alpha^?$, $tau$)$)$,
-      $Gamma tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
+      $Delta, Gamma tack.r tau_0 <= #tshrb($alpha^?$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tmutl($alpha^?$, $tau$) <= tau'$,
+      $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r #tmutl($alpha^?$, $tau$) <= tau'$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Dead-Left],
-      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r tau <= tau'$,
-      $Gamma tack.r #tshrl($alpha^?$, $tau$) <= tau'$,
+      $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) <= tau'$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Right],
-      $#lkill($Gamma$, $alpha^?$) tack.r tau <= tau'
-        quad #jforgetbc($Gamma$, $alpha^?$, $#kw("true")$, $tau$)$,
-      $Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
+      $Delta, #lkill($Gamma$, $alpha^?$) tack.r tau <= tau'
+        quad #jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("true")$, $tau$)$,
+      $Delta, Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableLoan-Same],
-      $Gamma tack.r tau <= tau'$,
-      $Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
+      $Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r tau <= #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
-      $Gamma tack.r tau <= tau'$,
-      $Gamma tack.r tau <= #tshrl($alpha^?$, $tau'$)$,
+      $Delta, Gamma tack.r tau <= tau'$,
+      $Delta, Gamma tack.r tau <= #tshrl($alpha^?$, $tau'$)$,
     ) $,
     /*$ #nrule(
       name: [Subtype-ReservedBorrow-Bot],
@@ -323,13 +323,13 @@ p1 = &**p0;
     ) $,*/
     $ #nrule(
       name: [Subtype-Adt],
-      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Gamma tack.r tau_j equiv tau'_j$,
-      $Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
+      $forall i. quad Gamma tack.r alpha_i = beta_i quad forall j. quad Delta, Gamma tack.r tau_j equiv tau'_j$,
+      $Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$] <= #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$]$,
     ) $,
     $ #nrule(
       name: [Subtype-Cons],
-      $forall i. quad Gamma tack.r tau_i <= tau'_i$,
-      $Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
+      $forall i. quad Delta, Gamma tack.r tau_i <= tau'_i$,
+      $Delta, Gamma tack.r #tcons($#ov($tau$)$) <= #tcons($#ov($tau'$)$)$,
     ) $,
   ),
   caption: [Subtyping rules (definition)],
@@ -361,7 +361,7 @@ A type is "forgettable" if we can remove it from the context (by replacing it wi
 $bot$) without losing information (all constraints are satisfied between current types and
 promised types, etc.).
 The forgettable judgement
-$#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$ records both the optional
+$#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$ records both the optional
 lifetime of the most recent mutable borrow entered and whether the current
 position is inside a mutable borrow.
 
@@ -381,66 +381,72 @@ are mutually recursive.
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
+      name: [Forgettable-Var],
+      $#jtyforget($Delta$, $a$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $a$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $#tbox($tau$)$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Tuple],
-      $forall i. quad #jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $(#ov($tau_i$))$)$,
+      $forall i. quad #jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $(#ov($tau_i$))$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Cons],
-      $forall i. quad #jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $forall i. quad #jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau_i$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tcons($#ov($tau_i$)$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Literal],
       $$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau_"lit"$)$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau_"lit"$)$,
     ) $,
+    [],
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow],
-      $#lkill($Gamma$, $beta^?$) tack.r tau_c <= tau_p
-        quad #jforgetbc($Gamma$, $beta^?$, $#kw("true")$,
+      $Delta, #lkill($Gamma$, $beta^?$) tack.r tau_c <= tau_p
+        quad #jforgetbc($Delta$, $Gamma$, $beta^?$, $#kw("true")$,
           $tau_c$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-MutableBorrow-Endable],
-      $Gamma tack.r tau_c <= tau_p$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $Delta, Gamma tack.r tau_c <= tau_p$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
     ) $),
     $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tshrb($beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-MutableLoan],
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau$)
         quad #kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tmutl($beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-SharedLoan],
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$, $tau$)
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$, $tau$)
         quad #kw("inside") = #kw("true") or Gamma tack.r #ldead($beta^?$)$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tshrl($beta^?$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bot],
       $$,
-      $#jforgetbc($Gamma$, $alpha^?$, $#kw("inside")$,
+      $#jforgetbc($Delta$, $Gamma$, $alpha^?$, $#kw("inside")$,
         $#tbot($tau$)$)$,
     ) $,
   ),

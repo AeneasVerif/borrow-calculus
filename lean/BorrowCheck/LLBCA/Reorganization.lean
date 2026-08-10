@@ -7,6 +7,7 @@ open BorrowCheck.BC (LftCtx LftLive LftDead)
 
 def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
+  | .var _ v => v.noLifetimeFor Alpha
   | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
   | .mutLoan _ α_s α _ _ => α_s ∉ Alpha ∧ α ∉ Alpha
   | .mutBorrow _ α₀ α _ v =>
@@ -38,6 +39,11 @@ inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
   | lit : ∀ {v v' : Value} {l : Literal},
       v = .lit l →
       v' = .lit l →
+      EndLifetimes Alpha v v'
+  | var : ∀ {v v' v_inner v'_inner : Value} {name : String},
+      v = .var name v_inner →
+      v' = .var name v'_inner →
+      EndLifetimes Alpha v_inner v'_inner →
       EndLifetimes Alpha v v'
   | tuple : ∀ {v v' : Value} {vs vs' : List Value},
       v = .tuple vs →
@@ -151,6 +157,7 @@ def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
 
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .lit l => .lit l
+  | .var name v => .var name (v.substLifetimes σ)
   | .tuple vs => .tuple (vs.map (Value.substLifetimes σ))
   | .mutLoan ℓ α₀ α τ_f τs =>
       .mutLoan ℓ (σ α₀) (σ α)
@@ -200,82 +207,85 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
 def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
   (LftLive Γ α_s ∧ γ = α_s) ∨ (LftDead Γ α_s ∧ γ = α)
 
-def EnvSubtype (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
+def EnvSubtype (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Subtype Γ Ω.loanSet p.2 p'.2)
+    (fun p p' => p.1 = p'.1 ∧ Subtype Δ Γ Ω.loanSet p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-def EndingHasType (Γ : LftCtx) (Alpha : Finset Lifetime)
+def EndingHasType (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ_v τ'_v τ',
     ToBC v τ_v ∧
     BC.Value.EndLifetimes Alpha τ_v τ'_v ∧
     BC.Value.EndLifetimes Alpha τ τ' ∧
-    BC.Subtype Γ τ'_v τ'
+    BC.Subtype Δ.toBC Γ τ'_v τ'
 
 /-- Recursive endability for LLBCα values. `hidden` is true inside values
     omitted from the current BC environment. -/
 def Value.Endable
-    (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) : Value → Prop
   | .lit _ => True
-  | .tuple vs => ∀ v ∈ vs, v.Endable Γ Alpha hidden
+  | .var _ v => v.Endable Δ Γ Alpha hidden
+  | .tuple vs => ∀ v ∈ vs, v.Endable Δ Γ Alpha hidden
   | .mutLoan _ _ _ τ_f τs =>
       hidden = false →
-      (latestFuture τ_f τs).Endable Γ Alpha
+      (latestFuture τ_f τs).Endable Δ.toBC Γ Alpha
   | .mutBorrow _ _ α τ_p v_c =>
       if hidden then
         True
       else if α = none ∨ BC.LftMem α Alpha then
-        HasType (Γ.killSet Alpha) v_c τ_p
+        HasType Δ (Γ.killSet Alpha) v_c τ_p
       else
-        v_c.Endable Γ Alpha hidden
+        v_c.Endable Δ Γ Alpha hidden
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) =>
-      v.Endable Γ Alpha true
+      v.Endable Δ Γ Alpha true
   | .virtualMutLoan _ _ v τ_f τs =>
-      v.Endable Γ Alpha true ∧
+      v.Endable Δ Γ Alpha true ∧
       (hidden = false →
-        (latestFuture τ_f τs).Endable Γ Alpha)
+        (latestFuture τ_f τs).Endable Δ.toBC Γ Alpha)
   | .fakeMutLoan _ v =>
-      v.Endable Γ Alpha hidden
+      v.Endable Δ Γ Alpha hidden
   | .shrLoan _ _ v =>
-      v.Endable Γ Alpha hidden
+      v.Endable Δ Γ Alpha hidden
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) =>
-      v.Endable Γ Alpha true
-  | .box v => v.Endable Γ Alpha hidden
+      v.Endable Δ Γ Alpha true
+  | .box v => v.Endable Δ Γ Alpha hidden
   | .bot none _ => True
-  | .bot (some v) _ => v.Endable Γ Alpha true
+  | .bot (some v) _ => v.Endable Δ Γ Alpha true
 
 abbrev Values.Endable
-    (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.Endable Γ Alpha hidden
+  ∀ v ∈ vs, v.Endable Δ Γ Alpha hidden
 
 /-- Recursive endability of an LLBCα environment. Named bindings are visible
     to BC; anonymous bindings are hidden. -/
 def Endable
-    (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+    (Δ : TyVarCtx) (Γ : LftCtx)
+    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings,
-    p.2.Endable Γ Alpha
+    p.2.Endable Δ Γ Alpha
       (match p.1.binder with
        | .anon => true
        | .named _ => false)
 
-inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
+inductive DirectReorgEnd (Δ : TyVarCtx) (Γ : LftCtx)
+    (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : BC.Path} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p τ_c v_inner) →
       EnvWrite Ω π (.deadMutBorrow none τ_p τ_c v_inner) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | deadShrBorrow : ∀ {π : BC.Path} {α : Option Lifetime}
       {τ : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadShrBorrow α τ v_inner) →
       EnvWrite Ω π (.deadShrBorrow none τ v_inner) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | shrBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
@@ -283,20 +293,20 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | shrBorrowKill : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
       LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | shrLoan : ∀ {π : BC.Path} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       LftDead Γ α →
       EnvWrite Ω π (.shrLoan ℓ none v) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | mutBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v_c : Value},
@@ -304,7 +314,7 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p v_c) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | mutBorrowKill : ∀ {π_b π_l : BC.Path} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -317,9 +327,9 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
       ToBC v_c τ_c →
       EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
-      subtypedValSequence Γ Ω.loanSet v_c (τ_f :: τs) v_f →
+      subtypedValSequence Δ Γ Ω.loanSet v_c (τ_f :: τs) v_f →
       EnvWrite Ω₁ π_l (.fakeMutLoan α'_l v_f) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | virtualMutLoan : ∀ {π : BC.Path} {α₀ α : Lifetime}
       {α' : Option Lifetime} {v v_f : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -327,53 +337,56 @@ inductive DirectReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftDead Γ (some α₀) →
       ((LftLive Γ α ∧ α' = some α) ∨
         (LftDead Γ (some α) ∧ α' = none)) →
-      subtypedValSequence Γ Ω.loanSet v (τ_f :: τs) v_f →
+      subtypedValSequence Δ Γ Ω.loanSet v (τ_f :: τs) v_f →
       EnvWrite Ω π (.fakeMutLoan α' v_f) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
   | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →
       LftDead Γ α →
       EnvWrite Ω π (.fakeMutLoan none v) Ω' →
-      DirectReorgEnd Γ Alpha Ω Ω'
+      DirectReorgEnd Δ Γ Alpha Ω Ω'
 
-def ReorgEnd (Γ : LftCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
-  Relation.ReflTransGen (DirectReorgEnd Γ Alpha) Ω Ω'
+def ReorgEnd (Δ : TyVarCtx) (Γ : LftCtx)
+    (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+  Relation.ReflTransGen (DirectReorgEnd Δ Γ Alpha) Ω Ω'
 
-inductive DirectReorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
+inductive DirectReorg (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | subtype :
       Γ' = Γ →
-      EnvSubtype Γ Ω Ω' →
+      EnvSubtype Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
-      DirectReorg Γ Ω Γ' Ω'
+      DirectReorg Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →
       Γ' = Γ.addLive α →
       Ω' = Ω →
-      DirectReorg Γ Ω Γ' Ω'
+      DirectReorg Δ Γ Ω Γ' Ω'
   | addConstraint : ∀ {α β : Lifetime},
       LftLive Γ α →
       LftLive Γ β →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
-      DirectReorg Γ Ω Γ' Ω'
+      DirectReorg Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       Function.Injective σ →
       (∀ α ∈ Γ.frozen, σ α = α) →
       BC.LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
-      DirectReorg Γ Ω Γ' Ω'
+      DirectReorg Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.IsEndableLftGroup Γ Alpha →
-      Endable Γ Alpha Ω →
+      Endable Δ Γ Alpha Ω →
       Γ' = Γ.endLifetimes Alpha →
-      ReorgEnd (Γ.killSet Alpha) Alpha Ω Ωe →
+      ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω Ωe →
       Ωe.noLifetimeFor Alpha →
       Env.EndLifetimes Alpha Ωe Ω' →
-      DirectReorg Γ Ω Γ' Ω'
+      DirectReorg Δ Γ Ω Γ' Ω'
 
-def Reorg (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
+def Reorg (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   Relation.ReflTransGen
-    (fun s t : LftCtx × Env => DirectReorg s.1 s.2 t.1 t.2)
+    (fun s t : LftCtx × Env => DirectReorg Δ s.1 s.2 t.1 t.2)
     (Γ, Ω) (Γ', Ω')
 
 end BorrowCheck.LLBCA

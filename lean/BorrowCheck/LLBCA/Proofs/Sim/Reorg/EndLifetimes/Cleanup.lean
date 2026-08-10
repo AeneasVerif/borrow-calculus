@@ -4,6 +4,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
+variable {Δ : TyVarCtx}
+
 def Env.AllNoHard
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.NoHardPending Alpha
@@ -241,7 +243,7 @@ def SimpleReorgEnd (Γ : BC.LftCtx)
 theorem DirectSimpleEnd.toDirect
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Alpha Ω Ω') :
-    DirectReorgEnd Γ Alpha Ω Ω' := by
+    DirectReorgEnd Δ Γ Alpha Ω Ω' := by
   cases h with
   | deadMutBorrow hread hmem hwrite =>
       exact .deadMutBorrow hread hwrite
@@ -325,7 +327,7 @@ theorem SimpleReorgEnd.allValid
 theorem SimpleReorgEnd.toReorgEnd
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Alpha Ω Ω') :
-    ReorgEnd Γ Alpha Ω Ω' := by
+    ReorgEnd Δ Γ Alpha Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hsteps hstep ih =>

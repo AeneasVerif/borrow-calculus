@@ -329,86 +329,82 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨out, hw⟩ := read_write_exists hread nv
       exact ⟨_, .base hlook hw rfl⟩
 
-private theorem valuesMoveable_eq {vs : List Value}
+private theorem valuesMoveable_eq (Δ : TyVarCtx) {vs : List Value}
     {τs : List BC.Value}
     (hlen : vs.length = τs.length)
     (h : ∀ i (hi : i < vs.length),
-      vs[i].isMoveable = τs[i].isMoveable) :
-    valuesMoveable vs = BC.valuesMoveable τs := by
-  induction vs generalizing τs with
-  | nil =>
-      cases τs with
-      | nil => rfl
-      | cons τ τs => simp at hlen
-  | cons v vs ih =>
-      cases τs with
-      | nil => simp at hlen
-      | cons τ τs =>
-          have hlenTail : vs.length = τs.length := by
-            simpa using hlen
-          have hhead : v.isMoveable = τ.isMoveable := by
-            convert h 0 (by simp) using 1 <;>
-              simp only [List.getElem_cons_zero]
-          have htail : ∀ i (hi : i < vs.length),
-              vs[i].isMoveable = τs[i].isMoveable := by
-            intro i hi
-            convert h (i + 1)
-              (by simpa using Nat.succ_lt_succ hi) using 1 <;>
-              simp only [List.getElem_cons_succ]
-          simp only [valuesMoveable, BC.valuesMoveable,
-            hhead, ih hlenTail htail]
+      vs[i].isMoveable Δ = τs[i].isMoveable Δ.toBC) :
+    valuesMoveable Δ vs = BC.valuesMoveable Δ.toBC τs := by
+  apply propext
+  constructor
+  · intro hvs τ hτ
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+    rw [← h i (by omega)]
+    exact hvs vs[i] (List.getElem_mem (by omega))
+  · intro hτs v hv
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+    rw [h i hi]
+    exact hτs τs[i] (List.getElem_mem (by omega))
 
-theorem toBC_isMoveable {v : Value} {τ_v : BC.Value}
-    (h : ToBC v τ_v) : v.isMoveable = τ_v.isMoveable := by
+theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
+    (h : ToBC v τ_v) :
+    v.isMoveable Δ = τ_v.isMoveable Δ.toBC := by
   induction h with
   | lit hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp [Value.isMoveable, BC.Value.isMoveable,
+        BC.Literal.Val.toType, BC.Literal.Val.ty]
+  | var hv hτ =>
+      subst hv
+      subst hτ
+      simp only [Value.isMoveable, BC.Value.isMoveable,
+        TyVarMove, BC.TyVarMove]
   | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
-      exact valuesMoveable_eq hlen ih
+      simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact valuesMoveable_eq Δ hlen ih
   | mutLoan hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | mutBorrow hv _ hτ _ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | deadMutBorrow hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | virtualMutLoan hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | fakeMutLoan hv _ hτ _ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | shrLoan hv _ hτ _ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | shrBorrow hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | deadShrBorrow hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | box hv _ hτ _ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
   | bot hv hτ =>
       subst hv
       subst hτ
-      rfl
+      simp only [Value.isMoveable, BC.Value.isMoveable]
 
 theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
     {τs : List BC.Value}
@@ -443,6 +439,9 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
     BCValueAllLive Γ τ_v := by
   induction h with
   | lit _ hτ =>
+      subst hτ
+      trivial
+  | var _ hτ =>
       subst hτ
       trivial
   | tuple hv hτ hlen htos ih =>
@@ -499,9 +498,10 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       subst hτ
       trivial
 
-theorem hasType_bot_bot {Γ : LftCtx} {τ_v τ : BC.Value}
-    (hsub : BC.Subtype Γ τ_v τ) :
-    HasType Γ (.bot none τ_v) (.bot τ) := by
+theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
+    {τ_v τ : BC.Value}
+    (hsub : BC.Subtype Δ.toBC Γ τ_v τ) :
+    HasType Δ Γ (.bot none τ_v) (.bot τ) := by
   refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl hsub.toCompat))

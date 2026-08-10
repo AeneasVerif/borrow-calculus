@@ -4,39 +4,41 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
+variable {Δ : TyVarCtx}
+
 namespace ReorgEnd
 
 theorem refl {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} :
-    ReorgEnd Γ Alpha Ω Ω :=
+    ReorgEnd Δ Γ Alpha Ω Ω :=
   Relation.ReflTransGen.refl
 
 theorem trans {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω' : Env}
-    (h₀ : ReorgEnd Γ Alpha Ω Ω₁)
-    (h₁ : ReorgEnd Γ Alpha Ω₁ Ω') :
-    ReorgEnd Γ Alpha Ω Ω' :=
+    (h₀ : ReorgEnd Δ Γ Alpha Ω Ω₁)
+    (h₁ : ReorgEnd Δ Γ Alpha Ω₁ Ω') :
+    ReorgEnd Δ Γ Alpha Ω Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
 theorem single {Γ : LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
-    (h : DirectReorgEnd Γ Alpha Ω Ω') :
-    ReorgEnd Γ Alpha Ω Ω' :=
+    (h : DirectReorgEnd Δ Γ Alpha Ω Ω') :
+    ReorgEnd Δ Γ Alpha Ω Ω' :=
   Relation.ReflTransGen.single h
 
 end ReorgEnd
 
 namespace Reorg
 
-theorem refl {Γ : LftCtx} {Ω : Env} : Reorg Γ Ω Γ Ω :=
+theorem refl {Γ : LftCtx} {Ω : Env} : Reorg Δ Γ Ω Γ Ω :=
   Relation.ReflTransGen.refl
 
 theorem trans {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
-    (h₀ : Reorg Γ Ω Γ₁ Ω₁) (h₁ : Reorg Γ₁ Ω₁ Γ' Ω') :
-    Reorg Γ Ω Γ' Ω' :=
+    (h₀ : Reorg Δ Γ Ω Γ₁ Ω₁) (h₁ : Reorg Δ Γ₁ Ω₁ Γ' Ω') :
+    Reorg Δ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
 theorem single {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (h : DirectReorg Γ Ω Γ' Ω') : Reorg Γ Ω Γ' Ω' :=
+    (h : DirectReorg Δ Γ Ω Γ' Ω') : Reorg Δ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.single h
 
 end Reorg

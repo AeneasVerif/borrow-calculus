@@ -2,6 +2,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem Values.endHardShrBorrows_eq_map
     (Alpha : Finset Lifetime) (vs : List Value) :
     Values.endHardShrBorrows Alpha vs =
@@ -29,7 +31,7 @@ def ShrEnvEnd (Γ : BC.LftCtx)
 theorem DirectShrEnvEnd.toDirect
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Alpha Ω Ω') :
-    DirectReorgEnd Γ Alpha Ω Ω' := by
+    DirectReorgEnd Ξ Γ Alpha Ω Ω' := by
   cases h with
   | kill hread hdead hwrite =>
       exact .shrBorrowKill hread hdead hwrite
@@ -37,7 +39,7 @@ theorem DirectShrEnvEnd.toDirect
 theorem ShrEnvEnd.toReorgEnd
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Alpha Ω Ω') :
-    ReorgEnd Γ Alpha Ω Ω' := by
+    ReorgEnd Ξ Γ Alpha Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>
@@ -247,6 +249,11 @@ theorem Value.endHardShrBorrows_steps
     cases v with
     | lit | mutLoan =>
         exact .refl
+    | var name inner =>
+        -- BLOCKER: hard-shared-borrow cleanup recurses into `Var`, but `Read`/`Write`
+        -- deliberately cannot enter a variable. A hidden hard shared borrow therefore
+        -- changes without any direct reorganization step that can reach it.
+        sorry
     | tuple vs =>
         have hcomponents : ∀ i (hi : i < vs.length),
             ShrValueEnd Γ Alpha vs[i]
@@ -513,7 +520,7 @@ theorem Env.endHardShrBorrows_reorg
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))
     (Ω : Env) :
-    ReorgEnd Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
+    ReorgEnd Ξ Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
   (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
 
 end BorrowCheck.LLBCA

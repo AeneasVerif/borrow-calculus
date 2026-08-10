@@ -21,23 +21,24 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx Statement)
 
 /-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'`. -/
-@[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true]]
-inductive EvalStmt (Γ : LftCtx) (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
+@[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true, true]]
+inductive EvalStmt (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (s : Statement) (Ω' : Env) : Prop where
   /-- Eval-Assign: evaluate the rvalue, access the droppable destination, write the rvalue there,
       and move the overwritten value `v_dest` to a fresh anonymous binding at the front of the
       resulting environment. The new and displaced values must be compatible. -/
   | assign :
       ∀ {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂},
       s = .assign p rv →
-      EvalRv Γ Ω rv v_rv Ω₁ →
+      EvalRv Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       ToBC v_dest τ_dest →
-      Forgettable Γ none false v_dest →
-      BC.Forgettable Γ none false τ_dest →
+      Forgettable Δ Γ none false v_dest →
+      BC.Forgettable Δ.toBC Γ none false τ_dest →
       Compat v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon τ_dest v_dest →
-      EvalStmt Γ Ω s Ω'
+      EvalStmt Δ Γ Ω s Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Assign"] EvalStmt.assign

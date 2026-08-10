@@ -8,11 +8,13 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 theorem subtypeSequence.append_one {Γ : LftCtx} {τ_f τ' : BC.Value}
     {τs : List BC.Value}
-    (hseq : subtypeSequence Γ τ_f τs)
-    (hsub : BC.Subtype Γ (latestFuture τ_f τs) τ') :
-    subtypeSequence Γ τ_f (τs ++ [τ']) := by
+    (hseq : subtypeSequence Ξ Γ τ_f τs)
+    (hsub : BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs) τ') :
+    subtypeSequence Ξ Γ τ_f (τs ++ [τ']) := by
   induction τs generalizing τ_f with
   | nil =>
       simpa [subtypeSequence, latestFuture] using hsub
@@ -66,6 +68,7 @@ noncomputable def bcListWork : List BC.Value → Nat
 mutual
 noncomputable def Value.transportWork : Value → Nat
   | .lit lv => 1 + sizeOf lv
+  | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
   | .mutLoan _ α₀ α τ_f τs =>
       1 + sizeOf α₀ + sizeOf α +
@@ -99,6 +102,7 @@ mutual
 def Value.NoHardPending
     (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
+  | .var _ v => v.NoHardPending Alpha
   | .tuple vs => Values.NoHardPending Alpha vs
   | .mutLoan _ α₀ α _ _ =>
       α₀ ∉ Alpha ∧ α ∉ Alpha
@@ -171,8 +175,8 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime}
 
 theorem Values.WellFormed.append_one {Γ : LftCtx}
     {vs : List Value} {v : Value}
-    (hvs : Values.WellFormed Γ vs) (hv : v.WellFormed Γ) :
-    Values.WellFormed Γ (vs ++ [v]) := by
+    (hvs : Values.WellFormed Ξ Γ vs) (hv : v.WellFormed Ξ Γ) :
+    Values.WellFormed Ξ Γ (vs ++ [v]) := by
   induction vs with
   | nil => exact ⟨hv, trivial⟩
   | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
@@ -241,8 +245,8 @@ private theorem loanSet_get_subset_tuple (vs : List Value)
 theorem Subtype.antiLoanSet {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')
-    (hsub : Subtype Γ Λ' v v') :
-    Subtype Γ Λ v v' :=
+    (hsub : Subtype Ξ Γ Λ' v v') :
+    Subtype Ξ Γ Λ v v' :=
   hsub.narrowLoans hΛ
 
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
@@ -271,11 +275,11 @@ private theorem transportSubtypeBackwardCore
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Γ)
+    (hwf : v.WellFormed Ξ Γ)
     (hto : ToBC v τ)
-    (hsub : BC.Subtype Γ τ τ') :
-    (∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' ∧
-      v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+    (hsub : BC.Subtype Ξ.toBC Γ τ τ') :
+    (∃ v', Subtype Ξ Γ Λ v v' ∧ ToBC v' τ' ∧
+      v'.WellFormed Ξ Γ ∧ v'.MutLoansLive Γ ∧
       v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
       (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
         BC.Value.AllLive Δ τ' →
@@ -286,10 +290,10 @@ private theorem transportSubtypeBackwardCore
         v'.NoHardPending Alpha)) ∧
     (∀ {Λ₀ : Finset LoanId} {τs : List BC.Value},
       Λ₀ ⊆ Λ →
-      subtypeSequence Γ τ τs →
-      ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
+      subtypeSequence Ξ Γ τ τs →
+      ∃ v', subtypedValSequence Ξ Γ Λ₀ v τs v' ∧
         ToBC v' (latestFuture τ τs) ∧
-        v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+        v'.WellFormed Ξ Γ ∧ v'.MutLoansLive Γ ∧
         v'.transportWork ≤ v.transportWork + bcListWork τs ∧
         (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
           (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →
@@ -303,12 +307,12 @@ private theorem transportSubtypeBackwardCore
         {τ τ' : BC.Value},
         LftCtxWellFormed Γ →
         v.loanSet ⊆ Λ →
-        ToBC v τ → v.WellFormed Γ →
+        ToBC v τ → v.WellFormed Ξ Γ →
         v.MutLoansLive Γ →
-        BC.Subtype Γ τ τ' →
+        BC.Subtype Ξ.toBC Γ τ τ' →
         v.transportWork + bcValueWork τ' < n →
-        ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' ∧
-          v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+        ∃ v', Subtype Ξ Γ Λ v v' ∧ ToBC v' τ' ∧
+          v'.WellFormed Ξ Γ ∧ v'.MutLoansLive Γ ∧
           v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
           (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
             BC.Value.AllLive Δ τ' →
@@ -322,13 +326,13 @@ private theorem transportSubtypeBackwardCore
         LftCtxWellFormed Γ →
         Λ₀ ⊆ Λ →
         v.loanSet ⊆ Λ →
-        ToBC v τ → v.WellFormed Γ →
+        ToBC v τ → v.WellFormed Ξ Γ →
         v.MutLoansLive Γ →
-        subtypeSequence Γ τ τs →
+        subtypeSequence Ξ Γ τ τs →
         v.transportWork + bcListWork τs + τs.length < n →
-        ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
+        ∃ v', subtypedValSequence Ξ Γ Λ₀ v τs v' ∧
           ToBC v' (latestFuture τ τs) ∧
-          v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+          v'.WellFormed Ξ Γ ∧ v'.MutLoansLive Γ ∧
           v'.transportWork ≤ v.transportWork + bcListWork τs ∧
           (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
             (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →
@@ -358,7 +362,7 @@ private theorem transportSubtypeBackwardCore
           | bot hsource htarget hforget hcompat =>
               subst hsource
               subst htarget
-              have hforgetV : Forgettable Γ none false v :=
+              have hforgetV : Forgettable Ξ Γ none false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
                 hforgetV ⟨τ, hto, BC.Compat.symm hcompat⟩,
@@ -373,7 +377,7 @@ private theorem transportSubtypeBackwardCore
                   hnone⟩⟩
           | mutBorrowDeadRight htarget hdead hforget hpc hcompat =>
               subst htarget
-              have hforgetV : Forgettable Γ none false v :=
+              have hforgetV : Forgettable Ξ Γ none false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadMutBorrow _ _ _ (some v),
                 .mutBorrowDeadRight rfl hdead hforgetV hpc
@@ -392,7 +396,7 @@ private theorem transportSubtypeBackwardCore
                   hnone⟩⟩
           | shrBorrowDeadRight htarget hdead hforget hcompat =>
               subst htarget
-              have hforgetV : Forgettable Γ none false v :=
+              have hforgetV : Forgettable Ξ Γ none false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadShrBorrow _ _ (some v),
                 .shrBorrowDeadRight rfl hdead hforgetV
@@ -432,7 +436,7 @@ private theorem transportSubtypeBackwardCore
                       hclean' Alpha hnone hdead⟩⟩
               | some α =>
                   by_cases hlive : BC.LftLive Γ α
-                  · have hforgetV : Forgettable Γ (some α) true v :=
+                  · have hforgetV : Forgettable Ξ Γ (some α) true v :=
                       transportForgettableBackward hwf hto hforget
                     exact ⟨.virtualMutLoan α α v _ [],
                       .virtualMutLoanRight rfl rfl hlive
@@ -587,7 +591,7 @@ private theorem transportSubtypeBackwardCore
                             htarget.2.2⟩,
                         fun _ _ _ => trivial⟩⟩
                   | some v_inner =>
-                      have hbc : BC.Subtype Γ
+                      have hbc : BC.Subtype Ξ.toBC Γ
                           (.mutBorrow α τ_p τ_c)
                           (.mutBorrow β τ'_p τ'_c) :=
                         .mutBorrow rfl rfl hα hpromise hcurrent
@@ -613,6 +617,7 @@ private theorem transportSubtypeBackwardCore
                           ⟨htarget.1, htarget.2.1,
                             htarget.2.2, hal.2.2.2⟩,
                         fun _ hnone _ => hnone⟩⟩
+              | var hv htype => simp at htype
               | lit hv htype => simp [BC.Literal.Val.toType] at htype
               | tuple hv htype _ _ => simp at htype
               | mutLoan hv htype => simp at htype
@@ -741,11 +746,11 @@ private theorem transportSubtypeBackwardCore
                       have hfixedDead :
                           BC.LftDead Γ (some α₀) :=
                         .leDead hcurrentDead hwf.2.1
-                      have hbaseΓ : BC.Subtype Γ τ_v τ_f :=
+                      have hbaseΓ : BC.Subtype Ξ.toBC Γ τ_v τ_f :=
                         hbase.mono
                           (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                       have hfullSeq :
-                          subtypeSequence Γ τ_v (τ_f :: τs) :=
+                          subtypeSequence Ξ Γ τ_v (τ_f :: τs) :=
                         ⟨hbaseΓ, hwf.2.2.2.1⟩
                       obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                           hwork_f, hvalid_f, hclean_f⟩ :=
@@ -755,7 +760,7 @@ private theorem transportSubtypeBackwardCore
                               List.length_cons, bcValueWork] at hsize ⊢
                             omega)
                       have hsubExpose :
-                          Subtype Γ Λ
+                          Subtype Ξ Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             v_f :=
                         Subtype.virtualMutLoanDeadLeftRule
@@ -771,11 +776,11 @@ private theorem transportSubtypeBackwardCore
                             BC.Value.mutLoan.sizeOf_spec] at hsize hwork_f ⊢
                           omega)
                       have hwrap :
-                          Subtype Γ (Λ ∪ v_f.loanSet) v_f
+                          Subtype Ξ Γ (Λ ∪ v_f.loanSet) v_f
                             (.fakeMutLoan none v') :=
                         .fakeMutLoanRight rfl rfl hsubFinal
                       have hsubResult :
-                          Subtype Γ Λ
+                          Subtype Ξ Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             (.fakeMutLoan none v') :=
                         Subtype.trans hsubExpose hwrap
@@ -846,11 +851,11 @@ private theorem transportSubtypeBackwardCore
                         change v_inner.loanSet ⊆ Λ at hΛ
                         change v_inner.MutLoansLive Γ at hml
                         obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
-                        have hbaseΓ : BC.Subtype Γ τ_v τ_f :=
+                        have hbaseΓ : BC.Subtype Ξ.toBC Γ τ_v τ_f :=
                           hbase.mono
                             (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                         have hfullSeq :
-                            subtypeSequence Γ τ_v (τ_f :: τs) :=
+                            subtypeSequence Ξ Γ τ_v (τ_f :: τs) :=
                           ⟨hbaseΓ, hwf.2.2.2.1⟩
                         obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                             hwork_f, hvalid_f, hclean_f⟩ :=
@@ -860,7 +865,7 @@ private theorem transportSubtypeBackwardCore
                                 List.length_cons, bcValueWork] at hsize ⊢
                               omega)
                         have hsubExpose :
-                            Subtype Γ Λ
+                            Subtype Ξ Γ Λ
                               (.virtualMutLoan α₀ current
                                 v_inner τ_f τs) v_f :=
                           Subtype.virtualMutLoanDeadLeftRule
@@ -877,11 +882,11 @@ private theorem transportSubtypeBackwardCore
                                 BC.Value.mutLoan.sizeOf_spec] at hsize hwork_f ⊢
                               omega)
                         have hwrap :
-                            Subtype Γ (Λ ∪ v_f.loanSet) v_f
+                            Subtype Ξ Γ (Λ ∪ v_f.loanSet) v_f
                               (.fakeMutLoan (some β) v') :=
                           .fakeMutLoanRight rfl rfl hsubFinal
                         have hsubResult :
-                            Subtype Γ Λ
+                            Subtype Ξ Γ Λ
                               (.virtualMutLoan α₀ current
                                 v_inner τ_f τs)
                               (.fakeMutLoan (some β) v') :=
@@ -913,7 +918,7 @@ private theorem transportSubtypeBackwardCore
                   subst_vars
                   rename_i source v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Γ at hwf
+                  change v_inner.WellFormed Ξ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -942,7 +947,7 @@ private theorem transportSubtypeBackwardCore
                   injection htype
                   subst_vars
                   rename_i ℓ α v_inner τ_inner
-                  change v_inner.WellFormed Γ at hwf
+                  change v_inner.WellFormed Ξ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   have hΛInner : v_inner.loanSet ⊆ Λ := by
                     intro k hk
@@ -979,7 +984,7 @@ private theorem transportSubtypeBackwardCore
                   subst_vars
                   rename_i v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Γ at hwf
+                  change v_inner.WellFormed Ξ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -1007,14 +1012,14 @@ private theorem transportSubtypeBackwardCore
                   subst_vars
                   rename_i τs' vs τs
                   classical
-                  change Values.WellFormed Γ vs at hwf
+                  change Values.WellFormed Ξ Γ vs at hwf
                   change Values.MutLoansLive Γ vs at hml
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,
                         outs.length = i ∧
                         (∀ j (hj : j < i)
                             (hjOut : j < outs.length),
-                          Subtype Γ
+                          Subtype Ξ Γ
                             (Λ ∪ (Value.tuple (outs.take j)).loanSet)
                             (vs.get ⟨j, by omega⟩)
                             (outs.get ⟨j, hjOut⟩)) ∧
@@ -1022,7 +1027,7 @@ private theorem transportSubtypeBackwardCore
                             (hjOut : j < outs.length),
                           ToBC (outs.get ⟨j, hjOut⟩)
                             (τs'.get ⟨j, by omega⟩)) ∧
-                        Values.WellFormed Γ outs ∧
+                        Values.WellFormed Ξ Γ outs ∧
                         Values.MutLoansLive Γ outs ∧
                         Values.transportWork outs ≤
                           Values.transportWork (vs.take i) +
@@ -1182,11 +1187,11 @@ private theorem transportSubtypeBackwardCore
                   have hfixedDead :
                       BC.LftDead Γ (some α₀) :=
                     .leDead hdead hwf.2.1
-                  have hbaseΓ : BC.Subtype Γ τ_v τ_f :=
+                  have hbaseΓ : BC.Subtype Ξ.toBC Γ τ_v τ_f :=
                     hbase.mono
                       (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   have hfullSeq :
-                      subtypeSequence Γ τ_v (τ_f :: τs) :=
+                      subtypeSequence Ξ Γ τ_v (τ_f :: τs) :=
                     ⟨hbaseΓ, hwf.2.2.2.1⟩
                   obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                       hwork_f, hvalid_f, hclean_f⟩ :=
@@ -1196,7 +1201,7 @@ private theorem transportSubtypeBackwardCore
                           List.length_cons, bcValueWork] at hsize ⊢
                         omega)
                   have hsubExpose :
-                      Subtype Γ Λ
+                      Subtype Ξ Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v_f :=
                     Subtype.virtualMutLoanDeadLeftRule
@@ -1211,7 +1216,7 @@ private theorem transportSubtypeBackwardCore
                         bcListWork] at hsize hwork_f ⊢
                       omega)
                   have hsubResult :
-                      Subtype Γ Λ
+                      Subtype Ξ Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v' :=
                     Subtype.trans hsubExpose hsubFinal
@@ -1238,7 +1243,7 @@ private theorem transportSubtypeBackwardCore
                   subst_vars
                   rename_i source v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Γ at hwf
+                  change v_inner.WellFormed Ξ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -1264,7 +1269,7 @@ private theorem transportSubtypeBackwardCore
                   injection htype
                   subst_vars
                   rename_i ℓ α v_inner τ_inner
-                  change v_inner.WellFormed Γ at hwf
+                  change v_inner.WellFormed Ξ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   have hΛInner : v_inner.loanSet ⊆ Λ := by
                     intro k hk
@@ -1302,7 +1307,7 @@ private theorem transportSubtypeBackwardCore
                 ih.1 hΓ hΛ hto hwf hml hseq.1 (by
                   simp only [bcListWork, List.length_cons] at hsize
                   omega)
-              have hsub₁Base : Subtype Γ Λ₀ v v₁ :=
+              have hsub₁Base : Subtype Ξ Γ Λ₀ v v₁ :=
                 hsub₁.antiLoanSet hΛ₀
               have hΛ₀Next :
                   Λ₀ ∪ v.loanSet ⊆ Λ ∪ v₁.loanSet :=
@@ -1348,10 +1353,10 @@ theorem transportSubtypeBackward
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Γ)
+    (hwf : v.WellFormed Ξ Γ)
     (hto : ToBC v τ)
-    (hsub : BC.Subtype Γ τ τ') :
-    ∃ v', Subtype Γ Λ v v' ∧ ToBC v' τ' := by
+    (hsub : BC.Subtype Ξ.toBC Γ τ τ') :
+    ∃ v', Subtype Ξ Γ Λ v v' ∧ ToBC v' τ' := by
   obtain ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
       hclean'⟩ :=
     (transportSubtypeBackwardCore hΓ hΛ hml hwf hto hsub).1
@@ -1364,12 +1369,12 @@ theorem transportSubtypeSequenceBackward
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Γ)
+    (hwf : v.WellFormed Ξ Γ)
     (hto : ToBC v τ)
-    (hseq : subtypeSequence Γ τ τs) :
-    ∃ v', subtypedValSequence Γ Λ₀ v τs v' ∧
+    (hseq : subtypeSequence Ξ Γ τ τs) :
+    ∃ v', subtypedValSequence Ξ Γ Λ₀ v τs v' ∧
       ToBC v' (latestFuture τ τs) ∧
-      v'.WellFormed Γ ∧ v'.MutLoansLive Γ ∧
+      v'.WellFormed Ξ Γ ∧ v'.MutLoansLive Γ ∧
       v'.transportWork ≤ v.transportWork + bcListWork τs ∧
       (∀ {Δ : LftCtx}, v.AllValidLifetimes Δ →
         (∀ τ' ∈ τs, BC.Value.AllLive Δ τ') →

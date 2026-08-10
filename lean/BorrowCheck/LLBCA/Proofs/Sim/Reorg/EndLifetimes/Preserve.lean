@@ -9,28 +9,30 @@ import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 structure Value.EndWritePreserves
-    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) (source target : Value) : Prop where
-  wellFormed : target.WellFormed (Γ.killSet Alpha)
-  endable : target.Endable Γ Alpha hidden
-  subtype : BC.Subtype (Γ.killSet Alpha) target.toBC source.toBC
+  wellFormed : target.WellFormed Ξ (Γ.killSet Alpha)
+  endable : target.Endable Ξ Γ Alpha hidden
+  subtype : BC.Subtype Ξ.toBC (Γ.killSet Alpha) target.toBC source.toBC
 
 private theorem Values.Endable.get
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
-    {vs : List Value} (h : Values.Endable Γ Alpha hidden vs)
+    {vs : List Value} (h : Values.Endable Ξ Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable Γ Alpha hidden := by
+    vs[i].Endable Ξ Γ Alpha hidden := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.set
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value} {i : Nat} {v : Value}
-    (h : Values.Endable Γ Alpha hidden vs)
+    (h : Values.Endable Ξ Γ Alpha hidden vs)
     (hi : i < vs.length)
-    (hv : v.Endable Γ Alpha hidden) :
-    Values.Endable Γ Alpha hidden (vs.set i v) := by
+    (hv : v.Endable Ξ Γ Alpha hidden) :
+    Values.Endable Ξ Γ Alpha hidden (vs.set i v) := by
   simp only [Values.Endable] at h ⊢
   intro component hcomponent
   obtain ⟨j, hj, hget⟩ :=
@@ -51,18 +53,18 @@ theorem Value.endWrite_preserves
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {source target old new : Value}
     {P : BC.PathElems}
-    (hsourceWf : source.WellFormed (Γ.killSet Alpha))
+    (hsourceWf : source.WellFormed Ξ (Γ.killSet Alpha))
     (hsourceEndable :
-      source.Endable Γ Alpha hidden)
+      source.Endable Ξ Γ Alpha hidden)
     (hread : Read source P old)
     (hwrite : Write source P new target)
-    (hnewWf : new.WellFormed (Γ.killSet Alpha))
+    (hnewWf : new.WellFormed Ξ (Γ.killSet Alpha))
     (hnewEndable : ∀ hidden,
-      old.Endable Γ Alpha hidden →
-      new.Endable Γ Alpha hidden)
+      old.Endable Ξ Γ Alpha hidden →
+      new.Endable Ξ Γ Alpha hidden)
     (hnewSubtype :
-      BC.Subtype (Γ.killSet Alpha) new.toBC old.toBC) :
-    Value.EndWritePreserves Γ Alpha hidden source target := by
+      BC.Subtype Ξ.toBC (Γ.killSet Alpha) new.toBC old.toBC) :
+    Value.EndWritePreserves Ξ Γ Alpha hidden source target := by
   revert hsourceWf hsourceEndable hread hnewWf
     hnewEndable hnewSubtype
   induction hwrite generalizing old hidden with
@@ -109,7 +111,7 @@ theorem Value.endWrite_preserves
         Value.Endable.hidden
         hreadInner hnewWf hnewEndable hnewSubtype
       have hsub :
-          BC.Subtype (Γ.killSet Alpha)
+          BC.Subtype Ξ.toBC (Γ.killSet Alpha)
             (.mutBorrow α τ_p out.toBC)
             (.mutBorrow α τ_p current.toBC) :=
         .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
@@ -124,7 +126,7 @@ theorem Value.endWrite_preserves
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
       have houtEndable :
           (Value.mutBorrow ℓ α₀ α τ_p out).Endable
-            Γ Alpha hidden := by
+            Ξ Γ Alpha hidden := by
         cases hidden with
         | true =>
             exact Value.Endable.hidden
@@ -132,21 +134,21 @@ theorem Value.endWrite_preserves
             by_cases hpending :
                 α = none ∨ BC.LftMem α Alpha
             · have hsourceTyped :
-                  HasType (Γ.killSet Alpha) current τ_p := by
+                  HasType Ξ (Γ.killSet Alpha) current τ_p := by
                 simpa [Value.Endable, hpending] using
                   hsourceEndable
               obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
               have hback :
-                  BC.Subtype (Γ.killSet Alpha)
+                  BC.Subtype Ξ.toBC (Γ.killSet Alpha)
                     out.toBC τ_c := by
                 simpa [hto_c.toBC_eq] using hpres.subtype
               have houtTyped :
-                  HasType (Γ.killSet Alpha) out τ_p :=
+                  HasType Ξ (Γ.killSet Alpha) out τ_p :=
                 ⟨out.toBC, ToBC.total out,
                   BC.Subtype.trans hback hcurrent⟩
               simpa [Value.Endable, hpending] using houtTyped
             · have hcurrentEndable :
-                  current.Endable Γ Alpha false := by
+                  current.Endable Ξ Γ Alpha false := by
                 simpa [Value.Endable, hpending] using
                   hsourceEndable
               have hpresEndable := ih hsourceWf.2.2
@@ -182,7 +184,7 @@ theorem Value.endWrite_preserves
       have houtCompat :
           CompatType out (.mutBorrow α τ_p τ_c) :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
-      have houtForget : Forgettable
+      have houtForget : Forgettable Ξ
           (Γ.killSet Alpha) none false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
@@ -217,7 +219,7 @@ theorem Value.endWrite_preserves
             hcompat.toShape)
       have houtCompat : CompatType out (.shrBorrow α τ) :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
-      have houtForget : Forgettable
+      have houtForget : Forgettable Ξ
           (Γ.killSet Alpha) none false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
@@ -246,7 +248,7 @@ theorem Value.endWrite_preserves
       obtain ⟨τ_v, hto_v, htyped⟩ := hsourceWf.2.2.1
       rw [← hto_v.toBC_eq] at htyped
       have houtTyped :
-          HasType ((Γ.killSet Alpha).kill (some α₀))
+          HasType Ξ ((Γ.killSet Alpha).kill (some α₀))
             out τ_f :=
         ⟨out.toBC, ToBC.total out,
           BC.Subtype.trans
@@ -255,7 +257,7 @@ theorem Value.endWrite_preserves
                 (Γ.killSet Alpha) (some α₀)))
             htyped⟩
       have houtForget :
-          Forgettable (Γ.killSet Alpha) (some α₀) true out :=
+          Forgettable Ξ (Γ.killSet Alpha) (some α₀) true out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left
@@ -308,7 +310,7 @@ theorem Value.endWrite_preserves
       have houtCompat : CompatType out τ :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
       have houtForget :
-          Forgettable (Γ.killSet Alpha) none false out :=
+          Forgettable Ξ (Γ.killSet Alpha) none false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left hsourceWf.1.toBC)
@@ -374,31 +376,31 @@ theorem Value.endWrite_preserves
                     List.getElem_set_ne (fun h => hji h.symm)]))⟩
 
 structure Env.EndWritePreserves
-    (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) : Prop where
   bindingsWf :
-    ∀ p ∈ Ω.bindings, p.2.WellFormed (Γ.killSet Alpha)
-  endable : Endable Γ Alpha Ω
+    ∀ p ∈ Ω.bindings, p.2.WellFormed Ξ (Γ.killSet Alpha)
+  endable : Endable Ξ Γ Alpha Ω
   anonDroppable :
-    Env.AnonDroppable (Γ.killSet Alpha) Ω
+    Env.AnonDroppable Ξ (Γ.killSet Alpha) Ω
 
 theorem EnvWrite.endWrite_preserves
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {π : BC.Path} {old new : Value}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
-        p.2.WellFormed (Γ.killSet Alpha))
-    (hall : Endable Γ Alpha Ω)
-    (hdrop : Env.AnonDroppable (Γ.killSet Alpha) Ω)
+        p.2.WellFormed Ξ (Γ.killSet Alpha))
+    (hall : Endable Ξ Γ Alpha Ω)
+    (hdrop : Env.AnonDroppable Ξ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
-    (hnewWf : new.WellFormed (Γ.killSet Alpha))
+    (hnewWf : new.WellFormed Ξ (Γ.killSet Alpha))
     (hnewEndable : ∀ hidden,
-      old.Endable Γ Alpha hidden →
-      new.Endable Γ Alpha hidden)
+      old.Endable Ξ Γ Alpha hidden →
+      new.Endable Ξ Γ Alpha hidden)
     (hnewSubtype :
-      BC.Subtype (Γ.killSet Alpha) new.toBC old.toBC) :
-    Env.EndWritePreserves Γ Alpha Ω' := by
+      BC.Subtype Ξ.toBC (Γ.killSet Alpha) new.toBC old.toBC) :
+    Env.EndWritePreserves Ξ Γ Alpha Ω' := by
   cases hread with
   | @base root hlook hreadValue =>
       cases hwrite with
@@ -419,7 +421,7 @@ theorem EnvWrite.endWrite_preserves
             hbindingsWf (b, root)
               (List.mem_of_getElem? hget)
           have hsourceEndable :
-              root.Endable Γ Alpha hidden :=
+              root.Endable Ξ Γ Alpha hidden :=
             hall (b, root) (List.mem_of_getElem? hget)
           have hpres :=
             Value.endWrite_preserves
@@ -448,7 +450,7 @@ theorem EnvWrite.endWrite_preserves
               subst v'
               have hb : b.binder = .anon := hb'
               have hsourceForget :
-                  Forgettable (Γ.killSet Alpha)
+                  Forgettable Ξ (Γ.killSet Alpha)
                     none false root :=
                 hdrop (List.mem_of_getElem? hget) hb
               exact transportForgettableBackward
@@ -509,10 +511,10 @@ private theorem Read.fakeMutLoan_inner
 theorem SequenceLinks.virtualMutLoan_fakeMutLoan
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (hlinks : SequenceLinks Γ Λ source target)
+    (hlinks : SequenceLinks Ξ Γ Λ source target)
     (α₀ α : Lifetime) (β : Option Lifetime)
     (τ_f : BC.Value) (τs : List BC.Value) :
-    SequenceLinks Γ Λ
+    SequenceLinks Ξ Γ Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
   refine {
@@ -596,7 +598,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan
       by simpa using hbranches, hle, hsub⟩
 
 structure Value.MutBorrowEndTargets
-    (Γ : BC.LftCtx) (source target : Value) : Prop where
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value},
@@ -606,10 +608,10 @@ structure Value.MutBorrowEndTargets
       Read target Q' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
       PathElems.borrowTrace Q' =
         PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p
+      BC.LftGe Γ α β ∧ BC.Subtype Ξ.toBC Γ τ'_p τ_p
 
 structure Value.SharedLoanEndTargets
-    (Γ : BC.LftCtx) (source target : Value) : Prop where
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value},
     Read source Q (.shrLoan ℓ α v_inner) →
@@ -620,19 +622,19 @@ structure Value.SharedLoanEndTargets
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ α β ∧
       (∀ {τ : BC.Value},
-        SharedSubtypeVT Γ v_inner τ →
-        SharedSubtypeVT Γ v'_inner τ) ∧
+        SharedSubtypeVT Ξ Γ v_inner τ →
+        SharedSubtypeVT Ξ Γ v'_inner τ) ∧
       (∀ {Ω : Env} {π π_out : BC.Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Ω π v_inner P capa out π_out →
         (capa = .immut ∨ ∃ α, capa = .deref α) →
         ∃ out' π',
           PlaceEval Γ Ω π v'_inner P capa out' π' ∧
-          (out.WellFormed Γ →
-            out'.WellFormed Γ ∧
+          (out.WellFormed Ξ Γ →
+            out'.WellFormed Ξ Γ ∧
             ∀ {τ : BC.Value},
-              SharedSubtypeVT Γ out τ →
-              SharedSubtypeVT Γ out' τ))
+              SharedSubtypeVT Ξ Γ out τ →
+              SharedSubtypeVT Ξ Γ out' τ))
 
 inductive Value.BorrowEdge
     (v : Value) (source target : LoanId) : Prop where
@@ -662,34 +664,34 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
     Q' = Q
 
 structure Value.EndTransform
-    (Γ : BC.LftCtx) (Λ : Finset LoanId)
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Λ : Finset LoanId)
     (source target : Value) : Prop where
-  sourceWf : source.WellFormed Γ
-  targetWf : target.WellFormed Γ
-  subtypeBack : BC.Subtype Γ target.toBC source.toBC
+  sourceWf : source.WellFormed Ξ Γ
+  targetWf : target.WellFormed Ξ Γ
+  subtypeBack : BC.Subtype Ξ.toBC Γ target.toBC source.toBC
   sharedView : ∀ {Δ : BC.LftCtx} {τ : BC.Value},
     BC.Ctx.Le Γ Δ →
-    SharedSubtypeVT Δ source τ →
-    SharedSubtypeVT Δ target τ
+    SharedSubtypeVT Ξ Δ source τ →
+    SharedSubtypeVT Ξ Δ target τ
   placeEval : ∀ {Ω : Env} {π π_out : BC.Path}
     {P : Projs} {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
     (capa = .immut ∨ ∃ α, capa = .deref α) →
     ∃ out' π',
       PlaceEval Γ Ω π target P capa out' π' ∧
-      (out.WellFormed Γ →
-        out'.WellFormed Γ ∧
+      (out.WellFormed Ξ Γ →
+        out'.WellFormed Ξ Γ ∧
         ∀ {τ : BC.Value},
-          SharedSubtypeVT Γ out τ →
-          SharedSubtypeVT Γ out' τ)
-  mutLoanTargets : source.MutLoanTargets Γ target
-  mutLoanOrigins : source.MutLoanOrigins Γ target
-  mutBorrowTargets : source.MutBorrowEndTargets Γ target
+          SharedSubtypeVT Ξ Γ out τ →
+          SharedSubtypeVT Ξ Γ out' τ)
+  mutLoanTargets : source.MutLoanTargets Ξ Γ target
+  mutLoanOrigins : source.MutLoanOrigins Ξ Γ target
+  mutBorrowTargets : source.MutBorrowEndTargets Ξ Γ target
   mutBorrowOrigins : source.MutBorrowOrigins target
-  sharedLoanTargets : source.SharedLoanEndTargets Γ target
+  sharedLoanTargets : source.SharedLoanEndTargets Ξ Γ target
   sharedLoanOriginsOrFresh :
     source.SharedLoanOriginsOrFresh Λ target
-  sharedBorrowOrigins : source.SharedBorrowOrigins Γ target
+  sharedBorrowOrigins : source.SharedBorrowOrigins Ξ Γ target
   sharedLoanUnique :
     source.SharedLoanUnique → target.SharedLoanUnique
   borrowEdgeOrigin :
@@ -701,7 +703,7 @@ structure Value.EndTransform
 theorem Value.EndTransform.compatType
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     {τ : BC.Value} (hcompat : CompatType source τ) :
     CompatType target τ := by
   obtain ⟨σ, hto, hcompat⟩ := hcompat
@@ -717,10 +719,10 @@ theorem Subtype.toEndTransform
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hsourceWf : source.WellFormed Γ)
-    (hsub : Subtype Γ Λ source target)
-    (hback : BC.Subtype Γ target.toBC source.toBC) :
-    Value.EndTransform Γ Λ source target := by
+    (hsourceWf : source.WellFormed Ξ Γ)
+    (hsub : Subtype Ξ Γ Λ source target)
+    (hback : BC.Subtype Ξ.toBC Γ target.toBC source.toBC) :
+    Value.EndTransform Ξ Γ Λ source target := by
   refine {
     sourceWf := hsourceWf
     targetWf := hsourceWf.subtype hsub
@@ -863,34 +865,34 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan
     {τ_f : BC.Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Ξ Γ)
     (hsourceLoans : source.loanSet ⊆ Λ)
     (hdead : BC.LftDead Γ (some α))
     (hsequence :
-      subtypedValSequence Γ Λ source (τ_f :: τs) target)
+      subtypedValSequence Ξ Γ Λ source (τ_f :: τs) target)
     (hto : ToBC target (latestFuture τ_f τs))
     (hβ : BC.LftLe Γ β (some α)) :
-    Value.EndTransform Γ Λ
+    Value.EndTransform Ξ Γ Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
   have hexpose :
-      Subtype Γ Λ
+      Subtype Ξ Γ Λ
         (.virtualMutLoan α₀ α source τ_f τs) target :=
     Subtype.virtualMutLoanDeadLeftRule rfl hdead hsequence
   have hwrap :
-      Subtype Γ Λ target (.fakeMutLoan β target) :=
+      Subtype Ξ Γ Λ target (.fakeMutLoan β target) :=
     .fakeMutLoanRight rfl rfl (.refl rfl)
   have hsourceLoans' :
       (Value.virtualMutLoan α₀ α source τ_f τs).loanSet ⊆ Λ := by
     simpa [Value.loanSet, Value.loans] using hsourceLoans
   have hsub :
-      Subtype Γ Λ
+      Subtype Ξ Γ Λ
         (.virtualMutLoan α₀ α source τ_f τs)
         (.fakeMutLoan β target) :=
     Subtype.trans hexpose hwrap
       (Finset.union_subset Finset.Subset.rfl hsourceLoans')
   have hback :
-      BC.Subtype Γ
+      BC.Subtype Ξ.toBC Γ
         (Value.fakeMutLoan β target).toBC
         (Value.virtualMutLoan α₀ α source τ_f τs).toBC := by
     simp only [Value.toBC]
@@ -924,13 +926,13 @@ private theorem Read.deadMutBorrow_inner
 private theorem Value.EndTransform.deadMutBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime) (τ_p τ_c : BC.Value) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.deadMutBorrow α τ_p τ_c (some source)) τ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.deadMutBorrow α τ_p τ_c (some target)) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -949,6 +951,7 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView
     exact ⟨_, ToBC.total _, by
       simpa [Value.toBC] using hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | deadMutBorrow hv hτ hle hpromise hcurrent =>
       injection hv
       subst_vars
@@ -1002,15 +1005,15 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.deadMutBorrow
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (α : Option Lifetime) (τ_p τ_c : BC.Value)
     (hsourceWf :
       (Value.deadMutBorrow α τ_p τ_c
-        (some source)).WellFormed Γ)
+        (some source)).WellFormed Ξ Γ)
     (htargetWf :
       (Value.deadMutBorrow α τ_p τ_c
-        (some target)).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+        (some target)).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.deadMutBorrow α τ_p τ_c (some source))
       (.deadMutBorrow α τ_p τ_c (some target)) := by
   refine {
@@ -1201,18 +1204,18 @@ theorem Value.EndTransform.deadMutBorrow
               hsourceInner
 
 structure Env.RootEndTransform
-    (Γ : BC.LftCtx) (Ω Ω' : Env)
+    (Ξ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
     (pos : Nat) (binder : TypedBinder)
     (source target : Value) : Prop where
   get : Ω.bindings[pos]? = some (binder, source)
   output : Ω' = Ω.update pos target
   transform :
-    Value.EndTransform Γ Ω.loanSet source target
+    Value.EndTransform Ξ Γ Ω.loanSet source target
 
 theorem Env.RootEndTransform.sourceLookup
     {Γ : BC.LftCtx} {Ω Ω' : Env} {pos : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       pos binder source target) :
     Ω.lookup pos = some source := by
   unfold Env.lookup
@@ -1222,7 +1225,7 @@ theorem Env.RootEndTransform.sourceLookup
 theorem Env.RootEndTransform.targetLookup
     {Γ : BC.LftCtx} {Ω Ω' : Env} {pos : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       pos binder source target) :
     Ω'.lookup pos = some target := by
   rw [h.output]
@@ -1231,7 +1234,7 @@ theorem Env.RootEndTransform.targetLookup
 theorem Env.RootEndTransform.lookup_ne
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed pos : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     (hne : pos ≠ changed) :
     Ω'.lookup pos = Ω.lookup pos := by
@@ -1241,7 +1244,7 @@ theorem Env.RootEndTransform.lookup_ne
 theorem Env.RootEndTransform.mutLoanTarget
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -1252,7 +1255,7 @@ theorem Env.RootEndTransform.mutLoanTarget
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Γ (latestFuture τ_f τs)
+      BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') := by
   cases hread with
   | @base root hlook hinner =>
@@ -1278,7 +1281,7 @@ theorem Env.RootEndTransform.mutLoanTarget
 theorem Env.RootEndTransform.mutLoanOrigin
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α₀ β : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
@@ -1289,7 +1292,7 @@ theorem Env.RootEndTransform.mutLoanOrigin
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Γ (latestFuture τ_f τs)
+      BC.Subtype Ξ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') := by
   cases hread with
   | @base root hlook hinner =>
@@ -1315,7 +1318,7 @@ theorem Env.RootEndTransform.mutLoanOrigin
 theorem Env.RootEndTransform.mutBorrowTarget
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
@@ -1328,7 +1331,7 @@ theorem Env.RootEndTransform.mutBorrowTarget
         PathElems.borrowTrace π.projs ∧
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Γ τ'_p τ_p := by
+      BC.LftGe Γ α β ∧ BC.Subtype Ξ.toBC Γ τ'_p τ_p := by
   cases hread with
   | @base root hlook hinner =>
       by_cases hpos : π.pos = changed
@@ -1355,7 +1358,7 @@ theorem Env.RootEndTransform.mutBorrowTarget
 theorem Env.RootEndTransform.mutBorrowOrigin
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
@@ -1393,7 +1396,7 @@ theorem Env.RootEndTransform.mutBorrowOrigin
 theorem Env.RootEndTransform.sharedLoanTarget
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
     {v_inner : Value}
@@ -1407,19 +1410,19 @@ theorem Env.RootEndTransform.sharedLoanTarget
         PathElems.branches π.projs ∧
       BC.LftLe Γ α β ∧
       (∀ {τ : BC.Value},
-        SharedSubtypeVT Γ v_inner τ →
-        SharedSubtypeVT Γ v'_inner τ) ∧
+        SharedSubtypeVT Ξ Γ v_inner τ →
+        SharedSubtypeVT Ξ Γ v'_inner τ) ∧
       (∀ {Δ : Env} {ρ ρ_out : BC.Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Δ ρ v_inner P capa out ρ_out →
         (capa = .immut ∨ ∃ α, capa = .deref α) →
         ∃ out' ρ',
           PlaceEval Γ Δ ρ v'_inner P capa out' ρ' ∧
-          (out.WellFormed Γ →
-            out'.WellFormed Γ ∧
+          (out.WellFormed Ξ Γ →
+            out'.WellFormed Ξ Γ ∧
             ∀ {τ : BC.Value},
-              SharedSubtypeVT Γ out τ →
-              SharedSubtypeVT Γ out' τ)) := by
+              SharedSubtypeVT Ξ Γ out τ →
+              SharedSubtypeVT Ξ Γ out' τ)) := by
   cases hread with
   | @base root hlook hinner =>
       by_cases hpos : π.pos = changed
@@ -1446,7 +1449,7 @@ theorem Env.RootEndTransform.sharedLoanTarget
 theorem Env.RootEndTransform.sharedBorrowOrigin
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -1459,7 +1462,7 @@ theorem Env.RootEndTransform.sharedBorrowOrigin
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
       BC.LftLe Γ β α ∧
-      BC.SharedSubtype Γ τ τ' := by
+      BC.SharedSubtype Ξ.toBC Γ τ τ' := by
   cases hread with
   | @base root hlook hinner =>
       by_cases hpos : π.pos = changed
@@ -1484,7 +1487,7 @@ theorem Env.RootEndTransform.sharedBorrowOrigin
 theorem Env.RootEndTransform.sharedLoanOriginOrFresh
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
     {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
     {v_inner : Value}
@@ -1519,9 +1522,9 @@ theorem Env.RootEndTransform.sharedLoanOriginOrFresh
 theorem Env.RootEndTransform.sourceRootSharedLoanUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     source.SharedLoanUnique := by
   intro Q Q' ℓ α α' inner inner' hread hread'
   have hreadEnv : EnvRead Ω ⟨changed, Q⟩
@@ -1537,9 +1540,9 @@ theorem Env.RootEndTransform.sourceRootSharedLoanUnique
 theorem Env.RootEndTransform.targetRootSharedLoanUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     target.SharedLoanUnique :=
   h.transform.sharedLoanUnique
     (h.sourceRootSharedLoanUnique hwf)
@@ -1547,9 +1550,9 @@ theorem Env.RootEndTransform.targetRootSharedLoanUnique
 theorem Env.RootEndTransform.slUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α α' : Option Lifetime} {v v' : Value},
       EnvRead Ω' π (.shrLoan ℓ α v) →
@@ -1652,9 +1655,9 @@ theorem Env.RootEndTransform.slUnique
 theorem Env.RootEndTransform.mlUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
@@ -1687,9 +1690,9 @@ theorem Env.RootEndTransform.mlUnique
 theorem Env.RootEndTransform.mbUnique
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     ∀ {π π' : BC.Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
       {τ_p τ'_p : BC.Value} {v v' : Value},
@@ -1726,9 +1729,9 @@ theorem Env.RootEndTransform.mbUnique
 theorem Env.RootEndTransform.mlToMb
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     ∀ {π_l' : BC.Path} {ℓ : LoanId}
       {α_l₀ α_l' : Lifetime} {τ_f : BC.Value}
       {τs' : List BC.Value},
@@ -1740,7 +1743,7 @@ theorem Env.RootEndTransform.mlToMb
         EnvRead Ω' π_b'
           (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c') ∧
         BC.Path.Disjoint π_l' π_b' ∧
-        relatedMutb Γ α_l₀ α_b₀ τ_f τ_p' := by
+        relatedMutb Ξ Γ α_l₀ α_b₀ τ_f τ_p' := by
   intro π_l' ℓ α_l₀ α_l' τ_f τs' hloan'
   obtain ⟨π_l, α_l, τs, hloan, hposLoan,
       hbranchesLoan, hleLoan, hfuture⟩ :=
@@ -1763,9 +1766,9 @@ theorem Env.RootEndTransform.mlToMb
 theorem Env.RootEndTransform.mbToMl
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform Γ Ω Ω'
+    (h : Env.RootEndTransform Ξ Γ Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed Γ Ω) :
+    (hwf : Env.WellFormed Ξ Γ Ω) :
     ∀ {π_b' : BC.Path} {ℓ : LoanId}
       {α_b₀ : Lifetime} {α_b' : Option Lifetime}
       {τ_p' : BC.Value} {v_c' : Value},
@@ -1776,7 +1779,7 @@ theorem Env.RootEndTransform.mbToMl
         EnvRead Ω' π_l'
           (.mutLoan ℓ α_l₀ α_l' τ_f τs') ∧
         BC.Path.Disjoint π_l' π_b' ∧
-        relatedMutb Γ α_l₀ α_b₀ τ_f τ_p' := by
+        relatedMutb Ξ Γ α_l₀ α_b₀ τ_f τ_p' := by
   intro π_b' ℓ α_b₀ α_b' τ_p' v_c' hborrow'
   obtain ⟨π_b, β₀, β, σ_p, w_c, hborrow,
       hposBorrow, htraceBorrow, hbranchesBorrow⟩ :=

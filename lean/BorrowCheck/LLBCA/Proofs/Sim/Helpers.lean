@@ -5,6 +5,8 @@ import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftDead)
 
 theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
@@ -103,7 +105,7 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
 
 theorem Env.WellFormedAndLive.allLive_read {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω) (hread : EnvRead Ω π v) :
     Value.AllValidLifetimes Γ v := by
   cases hread with
   | base hlook hr =>
@@ -144,12 +146,17 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
       exact ⟨i, rfl, h⟩
 
 theorem wf_consAnon_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ Ω) (hlf : v0.loans = [])
-    (hwt : Value.WellFormed Γ v0)
+    (hwf : Env.WellFormedAndLive Ξ Γ Ω) (hlf : v0.loans = [])
+    (hwt : Value.WellFormed Ξ Γ v0)
     (hal : Value.AllValidLifetimes Γ v0) :
-    Env.WellFormedAndLive Γ (Env.consAnon v0 Ω) := by
+    Env.WellFormedAndLive Ξ Γ (Env.consAnon v0 Ω) := by
   refine
     { lftWf := hwf.lftWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -255,11 +262,16 @@ theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
         exact hread')
 
 theorem wf_tail_loanFree {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v0 Ω))
+    (hwf : Env.WellFormedAndLive Ξ Γ (Env.consAnon v0 Ω))
     (hlf : v0.loans = []) :
-    Env.WellFormedAndLive Γ Ω := by
+    Env.WellFormedAndLive Ξ Γ Ω := by
   refine
     { lftWf := hwf.lftWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -417,13 +429,18 @@ theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     boxShift_read_output
 
 theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive Γ (Env.consAnon (.box v) Ω) := by
+    (hwf : Env.WellFormedAndLive Ξ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive Ξ Γ (Env.consAnon (.box v) Ω) := by
   have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
     { lftWf := hwf.lftWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -436,7 +453,7 @@ theorem wf_consAnon_box {Γ : LftCtx} {v : Value} {Ω : Env}
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
-      change Value.WellFormed Γ v
+      change Value.WellFormed Ξ Γ v
       exact hwf.bindingsWf _ hhead
     · exact hwf.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]

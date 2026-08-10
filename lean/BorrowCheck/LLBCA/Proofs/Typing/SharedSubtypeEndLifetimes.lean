@@ -6,6 +6,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 structure SharedEndCtx (Γ Δ : LftCtx)
     (Alpha : Finset Lifetime) : Prop where
   endCtx : BC.EndCtx Γ Δ Alpha
@@ -118,6 +120,9 @@ private theorem Value.EndLifetimes.toBCShape
   | lit hsource hout =>
       subst_vars
       rfl
+  | var hsource hout hinner ih =>
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
   | tuple hsource hout hlen hends ih =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape, BC.Shape.tuple.injEq]
@@ -365,10 +370,10 @@ theorem SharedSubtypeVT.endLifetimesCtx
     {Γ Δ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : SharedEndCtx Γ Δ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Γ v τ)
+    (hty : SharedSubtypeVT Ξ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT Δ v' τ' := by
+    SharedSubtypeVT Ξ Δ v' τ' := by
   revert v' τ'
   induction hty generalizing Δ with
   | lit hv hτ =>
@@ -386,6 +391,21 @@ theorem SharedSubtypeVT.endLifetimesCtx
           subst_vars
           exact .lit rfl (by simp only [BC.Literal.Val.toType])
         | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp_all
+  | var hv hτ hcontains =>
+      intro v' τ' hendv hend
+      subst hv
+      subst hτ
+      cases hendv with
+      | var hsource hout hinner =>
+        injection hsource
+        subst_vars
+        cases hend with
+        | var hsourceBC houtBC =>
+          injection hsourceBC
+          subst_vars
+          exact .var rfl rfl hcontains
+        | _ => simp_all
       | _ => simp_all
   | tuple hv hτ hlenType htypes ih =>
       intro v' τ' hendv hend
@@ -655,10 +675,10 @@ theorem SharedSubtypeVT.endLifetimes {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Γ v τ)
+    (hty : SharedSubtypeVT Ξ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT (Γ.killSet Alpha) v' τ' :=
+    SharedSubtypeVT Ξ (Γ.killSet Alpha) v' τ' :=
   hty.endLifetimesCtx (SharedEndCtx.ofGroup hgroup) hendv hend
 
 end BorrowCheck.LLBCA

@@ -10,57 +10,68 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx Operand Rvalue Statement)
 
 /-- Core operand simulation with exact value and environment conversion. -/
-def CoreOpSim (Γ : LftCtx) (Ω : Env) (op : Operand) (τ : BC.Value)
+def CoreOpSim (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp Γ Ω op v Ω' ∧ Env.CoreSimInvariant Γ [v] Ω' ∧
+    EvalOp Δ Γ Ω op v Ω' ∧ Env.CoreSimInvariant Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Core operand simulation under a prefix of held intermediate values. -/
-def CoreOpSimHeld (Γ : LftCtx) (held : List Value) (Ω : Env)
+def CoreOpSimHeld (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
-    Env.CoreSimInvariant Γ (v :: held) Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
+    EvalOp Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.CoreSimInvariant Δ Γ (v :: held) Ω' ∧
+    Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Core rvalue simulation with exact value and environment conversion. -/
-def CoreRvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value)
+def CoreRvSim (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalRv Γ Ω rv v Ω' ∧ Env.CoreSimInvariant Γ [v] Ω' ∧
+    EvalRv Δ Γ Ω rv v Ω' ∧ Env.CoreSimInvariant Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Core statement simulation with exact final environment conversion. -/
-def CoreStmtSim (Γ : LftCtx) (Ω : Env) (s : Statement)
+def CoreStmtSim (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (s : Statement)
     (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' : Env,
-    EvalStmt Γ Ω s Ω' ∧ Env.CoreSimInvariant Γ [] Ω' ∧ Ω'.toBC = Ω_r'
+    EvalStmt Δ Γ Ω s Ω' ∧
+    Env.CoreSimInvariant Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 /-- Operand simulation including borrow-graph acyclicity. -/
-def OpSim (Γ : LftCtx) (Ω : Env) (op : Operand) (τ : BC.Value)
+def OpSim (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp Γ Ω op v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧
+    EvalOp Δ Γ Ω op v Ω' ∧ Env.SimInvariant Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Operand simulation under held intermediate values, including acyclicity. -/
-def OpSimHeld (Γ : LftCtx) (held : List Value) (Ω : Env)
+def OpSimHeld (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalOp Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
-    Env.SimInvariant Γ (v :: held) Ω' ∧ Ω'.toBC = Ω_r' ∧ ToBC v τ
+    EvalOp Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
+    Env.SimInvariant Δ Γ (v :: held) Ω' ∧
+    Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Rvalue simulation including borrow-graph acyclicity. -/
-def RvSim (Γ : LftCtx) (Ω : Env) (rv : Rvalue) (τ : BC.Value)
+def RvSim (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
-    EvalRv Γ Ω rv v Ω' ∧ Env.SimInvariant Γ [v] Ω' ∧
+    EvalRv Δ Γ Ω rv v Ω' ∧ Env.SimInvariant Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Statement simulation including borrow-graph acyclicity. -/
-def StmtSim (Γ : LftCtx) (Ω : Env) (s : Statement)
+def StmtSim (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (s : Statement)
     (Ω_r' : BC.Env) : Prop :=
   ∃ Ω' : Env,
-    EvalStmt Γ Ω s Ω' ∧ Env.SimInvariant Γ [] Ω' ∧ Ω'.toBC = Ω_r'
+    EvalStmt Δ Γ Ω s Ω' ∧
+    Env.SimInvariant Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 end BorrowCheck.LLBCA

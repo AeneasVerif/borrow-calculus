@@ -2,6 +2,8 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 private theorem Read.mutBorrow_root_or_inner
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current r : Value} {Q : BC.PathElems}
@@ -27,14 +29,14 @@ private theorem Read.mutBorrow_root_or_inner
 private theorem Value.EndTransform.mutBorrow_sharedView
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value) :
     ∀ {Δ : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Δ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.mutBorrow ℓ α₀ α τ_p source) τ →
-      SharedSubtypeVT Δ
+      SharedSubtypeVT Ξ Δ
         (.mutBorrow ℓ α₀ α τ_p target) τ := by
   intro Δ τ hΓΔ hview
   have hcompatTarget : ∀ {σ : BC.Value},
@@ -50,7 +52,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView
       rw [hto.toBC_eq]
       exact hc
     have hsub :
-        BC.Subtype Δ
+        BC.Subtype Ξ.toBC Δ
           (Value.mutBorrow ℓ α₀ α τ_p target).toBC
           (Value.mutBorrow ℓ α₀ α τ_p source).toBC :=
       by
@@ -59,6 +61,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView
             (h.subtypeBack.mono hΓΔ)
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
+  | var hv hτ hcontains => cases hv
   | mutBorrow hv hτ hle hpromise hinner =>
       injection hv
       subst_vars
@@ -101,14 +104,14 @@ termination_by Δ τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (h : Value.EndTransform Γ Λ source target)
+    (h : Value.EndTransform Ξ Γ Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed Γ)
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed Ξ Γ)
     (htargetWf :
-      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed Γ) :
-    Value.EndTransform Γ Λ
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed Ξ Γ) :
+    Value.EndTransform Ξ Γ Λ
       (.mutBorrow ℓ α₀ α τ_p source)
       (.mutBorrow ℓ α₀ α τ_p target) := by
   refine {

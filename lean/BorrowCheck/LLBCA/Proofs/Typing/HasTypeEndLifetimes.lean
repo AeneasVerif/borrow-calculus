@@ -6,6 +6,8 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : TyVarCtx}
+
 private theorem BC.LftLe.toEnded
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (α : Option Lifetime) :
@@ -65,7 +67,7 @@ theorem Value.EndLifetimes.toBCSubtype
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes Alpha v' →
       v.toBC.EndLifetimes Alpha τ' →
-      BC.Subtype (Γ.killSet Alpha) v'.toBC τ' := by
+      BC.Subtype Ξ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
   intro v v' τ' hend hbc
   induction hend generalizing τ' with
   | lit hsource hout =>
@@ -80,6 +82,12 @@ theorem Value.EndLifetimes.toBCSubtype
       exact .refl (by
         simpa only [Value.toBC, BC.Literal.Val.toType] using
           (hbc.unique hexpected).symm)
+  | var hsource hout hinner ih =>
+      subst_vars
+      simp only [Value.toBC] at hbc
+      exact .refl (by
+        simpa only [Value.toBC] using
+          (hbc.unique (.var rfl rfl)).symm)
   | tuple hsource hout hlen hends ih =>
       rename_i source ended
       subst_vars
@@ -189,6 +197,7 @@ theorem Value.EndLifetimes.toBCSubtype
         subst_vars
         exact .box (by simp only [Value.toBC]) rfl (ih hinnerBC)
       | lit hsource _ => cases hsource
+      | var hsource _ => cases hsource
       | tuple hsource _ _ _ => cases hsource
       | mutBorrowDead hsource _ _ _ _ => cases hsource
       | mutBorrowLive hsource _ _ _ _ => cases hsource
@@ -218,6 +227,7 @@ theorem BC.Value.existsEndLifetimes
   intro τ
   induction τ using BC.Value.induct with
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
+  | var name => exact ⟨.var name, .var rfl rfl⟩
   | tuple τs ihs =>
       have listExists :
           ∃ τs' : List BC.Value,
@@ -275,10 +285,10 @@ theorem BC.Value.existsEndLifetimes
 theorem HasType.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasType Γ v τ)
+    (hty : HasType Ξ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    HasType (Γ.killSet Alpha) v' τ' := by
+    HasType Ξ (Γ.killSet Alpha) v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
     BC.Value.existsEndLifetimes Alpha τ_v

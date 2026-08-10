@@ -73,6 +73,9 @@
 /// bool literal type
 #let tbool = kw("bool")
 
+/// Type variable
+#let tvar(name) = $#name$
+
 /// uint32 literal type
 #let tu32 = kw("u32")
 
@@ -112,8 +115,8 @@
 /// Shared loan with a unique identifier (for reserved borrows): ⌊α τ⌋_l
 #let tshrresl(l, t) = $floor.l #l thin #t floor.r_ell$
 
-/// Reserved loan: ⌊α τ⌋ᵣ
-#let tresl(l, t) = $floor.l #l thin #t floor.r_r$
+/// Guarded reserved loan: ⌊α τ⌋ᵣ
+#let tresl_guarded(l, t) = $floor.l #l thin #t floor.r_r$
 
 /// ADT type: Adt⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
@@ -132,6 +135,18 @@
 
 /// Frozen lifetime: frozen(α)
 #let lfrozen(lifetime) = $#kw("frozen") (#lifetime)$
+
+/// Type-variable constraint judgement: Δ ⊢ a : K
+#let jtyvar(delta, name, capability) = $#delta tack.r #name : #capability$
+#let jtycopy(delta, name) = jtyvar(delta, name, kw("Copy"))
+#let jtymove(delta, name) = jtyvar(delta, name, kw("Move"))
+#let jtyforget(delta, name) = jtyvar(delta, name, kw("Forget"))
+
+#let tyvarempty = $emptyset$
+
+#let tyvarcontains(delta, name) = $#name in #delta$
+
+#let tyvartobc(delta) = $#delta _"BC"$
 
 /// Dead lifetime: α†
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
@@ -152,7 +167,7 @@
 /// Shared subtyping
 #let ssubtype = $<=^\&$
 #let ssupertype = $>=^\&$
-#let jssubtype(gamma, t1, t2) = $gamma tack.r #t1 ssubtype #t2$
+#let jssubtype(delta, gamma, t1, t2) = $#delta, #gamma tack.r #t1 ssubtype #t2$
 
 // ── Statements (s) ──────────────────────────────────────────────────────────
 // s ::= ...
@@ -233,7 +248,6 @@
 #let econs(C, ops) = $#C (#ops)$
 
 // ── Capabilities (k) ─────────────────────────────────────────────────────────
-#let kmut = $#kw("mut")$
 #let kimmut = $#kw("immut")$
 #let knoshrderef = $#kw("no-deref-shared")$
 #let kderef(l) = $#kw("deref") (#l)$
@@ -242,11 +256,11 @@
 #let mcopy = kw("copy")
 
 // ── Predicates ──────────────────────────────────────────────────────────────
-/// Copyable predicate: copy(τ)
-#let pcopyable(t) = $#box[#raw("copyable")$(#t)$]$
+/// Copyable predicate: copyable(Δ, τ)
+#let pcopyable(delta, t) = $#box[#raw("copyable")$(#delta, #t)$]$
 
-/// Moveable predicate: moveable(τ)
-#let pmoveable(t) = $#box[#raw("moveable")$(#t)$]$
+/// Moveable predicate: moveable(Δ, τ)
+#let pmoveable(delta, t) = $#box[#raw("moveable")$(#delta, #t)$]$
 
 /// is_loan predicate
 #let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
@@ -300,19 +314,16 @@
 /// Access projection on type under a lifetime context: Γ ⊢ τ[P] ⇒^k τ', Π
 #let jplacetyg(gamma, ty, projs, k, ty2, path) = $#gamma tack.r #ty [#projs] =>^#k #ty2, #path$
 
-/// Evaluate operand/rvalue: Γ, Ω ⊢ e ⇓ τ, Ω'
-#let jeval(gamma, omega, e, ty, omega2) = $#gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
+/// Evaluate operand/rvalue: Δ, Γ, Ω ⊢ e ⇓ τ, Ω'
+#let jeval(delta, gamma, omega, e, ty, omega2) = $#delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
-/// Forgettable judgement used by LLBCα: Γ, α? ⊢ τ ≤ ⊥.
-#let jforget(gamma, lft, ty) = $#gamma, #lft tack.r #ty <= bot$
+/// BC forgettable judgement: Δ, Γ, α? ⊢_inside τ ≤ ⊥.
+#let jforgetbc(delta, gamma, lft, inside, ty) = $#delta, #gamma, #lft tack.r_#inside #ty <= bot$
+/// LLBCα forgettable judgement: Δ, Γ, α? ⊢_inside v ≤ ⊥.
+#let jforgetv(delta, gamma, lft, inside, value) = $#delta, #gamma, #lft tack.r_#inside #value <= bot$
 
-/// BC forgettable judgement: Γ, α? ⊢_inside τ ≤ ⊥.
-#let jforgetbc(gamma, lft, inside, ty) = $#gamma, #lft tack.r_#inside #ty <= bot$
-/// LLBCα forgettable judgement: Γ, α? ⊢_inside v ≤ ⊥.
-#let jforgetv(gamma, lft, inside, value) = $#gamma, #lft tack.r_#inside #value <= bot$
-
-/// Reorganization judgement: ⊢ Γ, Ω ⤳ Γ', Ω'
-#let jreorg(gamma, omega, gamma2, omega2) = $tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
+/// Reorganization judgement: Δ ⊢ Γ, Ω ⤳ Γ', Ω'
+#let jreorg(delta, gamma, omega, gamma2, omega2) = $#delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
 
 /// Apply a lifetime substitution.
 #let lsubst(sigma, value) = $#sigma \(#value\)$
@@ -320,8 +331,8 @@
 /// Compatibility judgement: τ₀ ≈ τ₁
 #let jcompat(t0, t1) = $#t0 ~ #t1$
 
-/// Copy judgement: copy(τ) = τ'
-#let jcopy(t, t2) = $tack.r #kw("copy") (#t) = #t2$
+/// Copy judgement: Δ ⊢ copy(τ) = τ'
+#let jcopy(delta, t, t2) = $#delta tack.r #kw("copy") (#t) = #t2$
 
 // ── Auxiliary predicates (reorganization) ───────────────────────────────────
 
@@ -349,14 +360,14 @@
 /// well_formed(x): mutable-borrow promises and currents are recursively compatible
 #let pwellformed(x) = $#box[#raw("well_formed")$(#x)$]$
 
-/// endable(Γ, A, Ω): every borrow for a lifetime of A can be ended
-#let pendable(gamma, a, omega) = $#box[#raw("endable")$(#gamma, #a, #omega)$]$
+/// endable(Δ, Γ, A, Ω): every borrow for a lifetime of A can be ended
+#let pendable(delta, gamma, a, omega) = $#box[#raw("endable")$(#delta, #gamma, #a, #omega)$]$
 
-/// strong_endable(Γ, A, p, τ): polarity-sensitive strong endability
-#let pstrongendable(gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#gamma, #a, #polar, #ty)$]$
+/// strong_endable(Δ, Γ, A, p, τ): polarity-sensitive strong endability
+#let pstrongendable(delta, gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#delta, #gamma, #a, #polar, #ty)$]$
 
-/// strong_endable(Γ, A, Ω): pointwise positive strong endability
-#let pstrongendableenv(gamma, a, omega) = $#box[#raw("strong_endable")$(#gamma, #a, #omega)$]$
+/// strong_endable(Δ, Γ, A, Ω): pointwise positive strong endability
+#let pstrongendableenv(delta, gamma, a, omega) = $#box[#raw("strong_endable")$(#delta, #gamma, #a, #omega)$]$
 
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$
@@ -365,8 +376,8 @@
 #let jend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq #x2$
 #let jstrongend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq_"s" #x2$
 
-/// Subtyping on environments: Γ ⊢ Ω ≤ Ω'
-#let jsubenv(gamma, omega, omega2) = $#gamma tack.r #omega <= #omega2$
+/// Subtyping on environments: Δ, Γ ⊢ Ω ≤ Ω'
+#let jsubenv(delta, gamma, omega, omega2) = $#delta, #gamma tack.r #omega <= #omega2$
 
 // ── Lean-generated document compatibility ──────────────────────────────────
 #let nil = $bracket.l bracket.r$
@@ -389,9 +400,9 @@
 
 #let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
 
-#let psubtype_sequence(gamma, tau, taus) = $#kw("subtypeSequence") (#gamma, #tau, #taus)$
+#let psubtype_sequence(delta, gamma, tau, taus) = $#kw("subtypeSequence") (#delta, #gamma, #tau, #taus)$
 
-#let psubtyped_val_sequence(gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#gamma, #lambda, #v, #taus, #vf)$
+#let psubtyped_val_sequence(delta, gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#delta, #gamma, #lambda, #v, #taus, #vf)$
 
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 
@@ -399,17 +410,42 @@
 
 #let avfml(a, v) = $#kw("FML") thin #a thin #v$
 
-#let avmb(l, a0, a, tp, vc) = $#kw("MB") thin #l thin #a0 thin #a thin \(#tp | #vc\)$
+#let avmb(l, a0, a, tp, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#kw("MB") #l thin #a0 thin (#a | #tp)$
+  } else {
+    let vc = rest.pos().at(0)
+    $#kw("MB") #l thin #a0 thin #a thin (#tp | #vc)$
+  }
+}
 
 #let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
 
+#let avrl(l, v) = $#kw("RL") #l thin #v$
+
+#let avrb(l) = $#kw("RB") #l$
+
 #let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
 
-#let avsb(l, p, a0, t0, a, tc) = $#kw("SB") thin #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+#let avsb(l, p, a0, t0, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#kw("SB") #l thin #p thin #a0 thin #t0$
+  } else {
+    let a = rest.pos().at(0)
+    let tc = rest.pos().at(1)
+    $#kw("SB") #l thin #p thin #a0 thin #t0 thin #a thin #tc$
+  }
+}
 
 #let avdsb(a, t, v) = $#kw("DSB") thin #a thin #t thin #v$
 
+#let avbox(v) = $#kw("Box") #v$
+
+#let avcons(v) = $#kw("Cons") (#v)$
+
 #let avbot(v, t) = $bot\(#v, #t\)$
+
+#let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
 #let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 
@@ -425,6 +461,8 @@
 }
 
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
+
+#let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
 
 #let fsetunion(a, b) = $#a union #b$
 
@@ -454,6 +492,16 @@
 #let pretgtfixed(g, a_s, a, gamma) = $#kw("retarget_fixed_lft")\(#g, #a_s, #a, #gamma\)$
 #let pnone = $#kw("none")$
 #let psome(v) = $#kw("some") (#v)$
+
+#let vcur(l) = $#box[#raw("cur")$(#l)$]$
+
+#let vty(v) = $#box[#raw("type_of")$(#v)$]$
+
+#let strip_shared_loans_v(v) = $#box[#raw("strip_shared_loans")$(#v)$]$
+
+#let vboolneg(v) = $#box[#raw("bool_neg")$(#v)$]$
+
+#let vu32add(v1, v2) = $#box[#raw("u32_add")$(#v1, #v2)$]$
 
 #let kshared = $\&$
 
@@ -501,15 +549,15 @@
 
 #let lconstr(a, b) = $#a <= #b$
 
-#let vmoveable(t) = $#kw("moveable")\(#t\)$
+#let vmoveable(delta, t) = $#kw("moveable")\(#delta, #t\)$
 
-#let vcopyable(t) = $#kw("copyable")\(#t\)$
+#let vcopyable(delta, t) = $#kw("copyable")\(#delta, #t\)$
 
 #let jenvread(o, path, v) = $tack.r #o\[#path\] = #v$
 
 #let jenvwrite(o, path, ty, o2) = $tack.r #o\[#path\] arrow.l #ty = #o2$
 
-#let jsubtype(g, a, b) = $#g tack.r #a <= #b$
+#let jsubtype(delta, g, a, b) = $#delta, #g tack.r #a <= #b$
 
 #let jlftmem(a, alpha) = $#a in #alpha$
 
@@ -517,23 +565,60 @@
 
 #let llfalse = kw("false")
 
-#let jcopyable(t) = $tack.r #kw("copyable")\(#t\)$
+#let jcopyable(delta, t) = $#delta tack.r #kw("copyable")\(#t\)$
 
-#let jacopy(gamma, v, v2) = $#gamma tack.r #kw("copy")\(#v\) = #v2$
+#let jacopy(delta, gamma, v_or_omega, v2_or_v, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#delta, #gamma tack.r #kw("copy") (#v_or_omega) = #v2_or_v$
+  } else {
+    let v2 = rest.pos().at(0)
+    $#delta, #gamma, #v_or_omega tack.r #kw("copy") (#v2_or_v) = #v2$
+  }
+}
 
-#let jshared_type(gamma, v, tau) = $#gamma tack.r #v ssubtype #tau$
+#let jshared_type(delta, gamma, v_or_omega, tau_or_v, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#delta, #gamma tack.r #v_or_omega ssubtype #tau_or_v$
+  } else {
+    let tau = rest.pos().at(0)
+    $#delta, #gamma, #v_or_omega tack.r #tau_or_v ssubtype #tau$
+  }
+}
 
-#let phas_type(gamma, v, tau) = $#gamma tack.r #v subtype #tau$
+#let jsubv(delta, gamma, lambda_or_omega, v_or_lambda, v2_or_v, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#delta, #gamma, #lambda_or_omega tack.r #v_or_lambda <= #v2_or_v$
+  } else {
+    let v2 = rest.pos().at(0)
+    $#delta, #gamma, #lambda_or_omega, #v_or_lambda tack.r #v2_or_v <= #v2$
+  }
+}
 
-#let pending_has_type(gamma, alpha, v, tau) = $#kw("EndingHasType")\(#gamma, #alpha, #v, #tau\)$
+#let jtypev(delta, gamma, v, tau) = $#delta, #gamma tack.r #v <= #tau$
 
-#let jevalop(g, o, op, ty, o2) = $#g, #o tack.r #op arrow.b.double #ty, #o2$
+#let phas_type(delta, gamma, v, tau) = $#delta, #gamma tack.r #v subtype #tau$
 
-#let jevalrv(g, o, rv, ty, o2) = $#g, #o tack.r #rv arrow.b.double #ty, #o2$
+#let pending_has_type(delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#delta, #gamma, #alpha, #v, #tau\)$
 
-#let jevalstmt(g, o, s, o2) = $#g, #o tack.r #s arrow.b.double #o2$
+#let jreorgend(delta, gamma, a, omega, omega2) = $#delta, #gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 
-#let jreorgend(g, a, o, o2) = $#g tack.r #o arrow.r.triple^(#a^dagger) #o2$
+#let pendablev(delta, gamma, a, hidden, v) = $#box[#raw("endable")] thin (#delta, #gamma, #a, #hidden, #v)$
+
+#let pendableenv(delta, gamma, a, omega) = $#box[#raw("endable")] thin (#delta, #gamma, #a, #omega)$
+
+#let phasnovar(ty) = $#box[#raw("has_no_variable")] thin (#ty)$
+
+#let pvaluewf(delta, gamma, value) = $#box[#raw("well_formed")] thin (#delta, #gamma, #value)$
+
+#let pfrozenctx(gamma) = $#box[#raw("frozen")] thin (#gamma)$
+
+#let jevalop(delta, g, o, op, ty, o2) = $#delta, #g, #o tack.r #op arrow.b.double #ty, #o2$
+
+#let jevalrv(delta, g, o, rv, ty, o2) = $#delta, #g, #o tack.r #rv arrow.b.double #ty, #o2$
+
+#let jevalstmt(delta, g, o, s, o2) = $#delta, #g, #o tack.r #s arrow.b.double #o2$
+
+
 
 #let jlftle(g, a, b) = $#g tack.r #a <= #b$
 #let jlftEq(g, a, b) = $#g tack.r #a = #b$

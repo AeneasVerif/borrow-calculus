@@ -4,6 +4,8 @@ import BorrowCheck.LLBCA.Proofs.Typing.Shape
 
 namespace BorrowCheck.LLBCA
 
+variable {Ξ : TyVarCtx}
+
 open BorrowCheck.BC (LftCtx Path PathElem PathElems)
 
 private theorem BC.Shape.getElem_size_lt (ss : List BC.Shape)
@@ -25,19 +27,14 @@ private theorem BC.Shape.getElem_size_lt (ss : List BC.Shape)
             omega
   simpa only [BC.Shape.tuple.sizeOf_spec] using get_size
 
-private theorem BC.valuesMoveable_eq_true_of_get
-    {τs : List BC.Value}
+private theorem BC.valuesMoveable_of_get
+    {Δ : BC.TyVarCtx} {τs : List BC.Value}
     (h : ∀ i (hi : i < τs.length),
-      τs[i].isMoveable = true) :
-    BC.valuesMoveable τs = true := by
-  induction τs with
-  | nil => rfl
-  | cons τ τs ih =>
-      simp only [BC.valuesMoveable, Bool.and_eq_true]
-      exact ⟨h 0 (by simp), ih (fun i hi => by
-        convert h (i + 1)
-            (by simpa using Nat.succ_lt_succ hi) using 1
-        simp only [List.getElem_cons_succ])⟩
+      τs[i].isMoveable Δ) :
+    BC.valuesMoveable Δ τs := by
+  intro τ hmem
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+  exact h i hi
 
 def HeadSwapCorr (source target : Path) : Prop :=
   (∃ Q, source = ⟨0, Q⟩ ∧ target = ⟨1, Q⟩) ∨
@@ -203,12 +200,17 @@ theorem PlaceEval.swap_heads {Γ : LftCtx}
 theorem Env.WellFormedAndLive.swap_heads
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
-      Env.WellFormedAndLive Γ
+      Env.WellFormedAndLive Ξ Γ
         (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.WellFormedAndLive Γ
+    Env.WellFormedAndLive Ξ Γ
       (Env.consAnon b (Env.consAnon a Ω)) := by
   refine {
     lftWf := hwf.lftWf
+    tyVarsConcrete := hwf.tyVarsConcrete
+    tyVarsFrozen := hwf.tyVarsFrozen
+    tyVarsCopy := hwf.tyVarsCopy
+    tyVarsMove := hwf.tyVarsMove
+    tyVarsForget := hwf.tyVarsForget
     bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
@@ -361,10 +363,15 @@ theorem PlaceEval.consAnon_to_pushAnon
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
     (hwf :
-      Env.WellFormedAndLive Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive Γ (Ω.pushAnon τ v) := by
+      Env.WellFormedAndLive Ξ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive Ξ Γ (Ω.pushAnon τ v) := by
   refine {
     lftWf := hwf.lftWf
+    tyVarsConcrete := hwf.tyVarsConcrete
+    tyVarsFrozen := hwf.tyVarsFrozen
+    tyVarsCopy := hwf.tyVarsCopy
+    tyVarsMove := hwf.tyVarsMove
+    tyVarsForget := hwf.tyVarsForget
     bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
@@ -429,9 +436,9 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon
 
 theorem Env.AnonDroppable.pushAnon
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
-    (hdrop : Env.AnonDroppable Γ Ω)
-    (hv : Forgettable Γ none false v) :
-    Env.AnonDroppable Γ (Ω.pushAnon τ v) := by
+    (hdrop : Env.AnonDroppable Ξ Γ Ω)
+    (hv : Forgettable Ξ Γ none false v) :
+    Env.AnonDroppable Ξ Γ (Ω.pushAnon τ v) := by
   intro b value hmem hAnon
   simp only [Env.pushAnon, List.mem_cons] at hmem
   rcases hmem with hhead | htail
@@ -443,6 +450,7 @@ theorem Env.AnonDroppable.pushAnon
 
 inductive Value.AssignmentSafe : Value → Prop where
   | lit : AssignmentSafe (.lit lv)
+  | var : AssignmentSafe (.var name v)
   | tuple :
       (∀ i (hi : i < vs.length), AssignmentSafe vs[i]) →
       AssignmentSafe (.tuple vs)
@@ -461,25 +469,33 @@ inductive Value.AssignmentSafe : Value → Prop where
   | botNone : AssignmentSafe (.bot none τ)
   | botSome : AssignmentSafe v → AssignmentSafe (.bot (some v) τ)
 
+def _root_.BorrowCheck.BC.Value.AssignmentSafe : BC.Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => ∀ τ ∈ τs, τ.AssignmentSafe
+  | .mutBorrow .. => True
+  | .shrBorrow .. => True
+  | .mutLoan .. => False
+  | .shrLoan .. => False
+  | .box _ => True
+  | .bot _ => True
+
 private theorem valuesMoveable_get {vs : List Value}
-    (h : valuesMoveable vs = true) (i : Nat) (hi : i < vs.length) :
-    vs[i].isMoveable = true := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      simp only [valuesMoveable, Bool.and_eq_true] at h
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
+    (h : valuesMoveable Ξ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].isMoveable Ξ :=
+  h vs[i] (List.getElem_mem hi)
 
 theorem Value.assignmentSafe_of_forgettable
     {Γ : LftCtx} {α : Option Lifetime} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : v.WellFormed Γ)
-    (hforget : Forgettable Γ α false v)
+    (hwf : v.WellFormed Ξ Γ)
+    (hforget : Forgettable Ξ Γ α false v)
     (hal : Value.AllLive Γ v) :
     v.AssignmentSafe := by
   cases hforget with
+  | var hv _ =>
+      subst hv
+      exact .var
   | lit hv =>
       subst hv
       exact .lit
@@ -571,22 +587,26 @@ decreasing_by
 
 theorem Value.assignmentSafe_of_wellFormed {Γ : LftCtx} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : v.WellFormed Γ)
+    (hwf : v.WellFormed Ξ Γ)
     (hal : Value.AllLive Γ v)
-    (hmove : v.isMoveable = true) :
+    (hmove : v.toBC.AssignmentSafe) :
     v.AssignmentSafe := by
   cases v with
   | lit =>
       exact .lit
+  | var =>
+      exact .var
   | tuple vs =>
-      simp only [Value.WellFormed, Value.AllLive, Value.isMoveable] at hwf hal hmove
+      simp only [Value.WellFormed, Value.AllLive, Value.toBC,
+        BC.Value.AssignmentSafe] at hwf hal hmove
       exact .tuple (fun i hi =>
         Value.assignmentSafe_of_wellFormed hΓ
           (Values.WellFormed.get hwf i hi)
           (Values.AllValidLifetimes.get hal i hi)
-          (valuesMoveable_get hmove i hi))
+          (hmove vs[i].toBC
+            (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩)))
   | mutLoan =>
-      simp at hmove
+      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | mutBorrow =>
       exact .mutBorrow
   | deadMutBorrow =>
@@ -599,11 +619,11 @@ theorem Value.assignmentSafe_of_wellFormed {Γ : LftCtx} {v : Value}
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2.2.2 hwf.2.2.2.1 hal.2.2.2)
   | virtualMutLoan =>
-      simp at hmove
+      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | fakeMutLoan =>
-      simp at hmove
+      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | shrLoan =>
-      simp at hmove
+      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | shrBorrow =>
       exact .shrBorrow
   | deadShrBorrow =>
@@ -632,7 +652,7 @@ decreasing_by
 
 theorem Read.toBC_shape_size_le {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
-    (h : Read v P r) (hwf : v.WellFormed Γ) :
+    (h : Read v P r) (hwf : v.WellFormed Ξ Γ) :
     sizeOf r.toBC.shape ≤ sizeOf v.toBC.shape := by
   induction h with
   | base _ hv =>
@@ -703,11 +723,15 @@ theorem Value.AssignmentSafe.mutLoan_shape_lt {Γ : LftCtx}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
     (hread : Read v Q (.mutLoan ℓ α₀ α τ_f τs))
-    (hwf : v.WellFormed Γ) :
+    (hwf : v.WellFormed Ξ Γ) :
     sizeOf (latestFuture τ_f τs).shape <
       sizeOf v.toBC.shape := by
   induction hsafe generalizing Q with
   | lit =>
+      cases hread with
+      | base _ hv => simp_all
+      | _ => simp_all
+  | var =>
       cases hread with
       | base _ hv => simp_all
       | _ => simp_all
@@ -888,7 +912,7 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hsafe : v.AssignmentSafe)
-    (hwf_v : v.WellFormed Γ)
+    (hwf_v : v.WellFormed Ξ Γ)
     (hnoBot : BC.PathElem.bot ∉ Pi)
     (hwrite : Write w Pi (.bot none τ_h) w')
     (hloan : EnvRead Ω π_l
@@ -896,7 +920,7 @@ theorem reloc_disj_reflect_matching {Γ : LftCtx} {Ω : Env}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α_b₀ α_b τ_p v_cur))
     (hcurShape : v_cur.toBC.shape = τ_p.shape)
-    (hrelated : relatedMutb Γ α_l₀ α_b₀ τ_f τ_p)
+    (hrelated : relatedMutb Ξ Γ α_l₀ α_b₀ τ_f τ_p)
     (hrel_l : Relocated i Pi π_l π_l')
     (hrel_b : Relocated i Pi π_b π_b')
     (hloan' : EnvRead (Env.consAnon v (Ω.update i w')) π_l'
@@ -1476,7 +1500,7 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
 theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : BC.PathElems}
     {τ_v τ_h : BC.Value}
-    (hwf : Env.WellFormedAndLive Γ (Env.consAnon v Ω'))
+    (hwf : Env.WellFormedAndLive Ξ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hto : ToBC v τ_v)
@@ -1484,7 +1508,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : BC.PathElem.bot ∉ Pi) :
-    Env.WellFormedAndLive Γ Ω := by
+    Env.WellFormedAndLive Ξ Γ Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧
         Ω' = Ω.update i w' := by
@@ -1528,7 +1552,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
   have hmem' :
       (b', w') ∈ (Ω.update i w').bindings :=
     List.mem_of_getElem? hbmem'
-  have hwf_v : v.WellFormed Γ :=
+  have hwf_v : v.WellFormed Ξ Γ :=
     hwf.bindingsWf
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
@@ -1536,7 +1560,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
     hwf.allLive
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
-  have hwf_w' : w'.WellFormed Γ :=
+  have hwf_w' : w'.WellFormed Ξ Γ :=
     hwf.bindingsWf (b', w')
       (List.mem_cons_of_mem _ hmem')
   have hal_w' : w'.AllLive Γ :=
@@ -1550,7 +1574,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
   have hvShape : v.toBC.shape = τ_h.shape :=
     (congrArg BC.Value.shape hto.toBC_eq).trans
       hshape.symm
-  have hwf_w : w.WellFormed Γ :=
+  have hwf_w : w.WellFormed Ξ Γ :=
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
       (by simpa [Value.toBC, BC.Value.shape] using hvShape)
@@ -1558,7 +1582,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
   have hal_w : w.AllLive Γ :=
     Value.AllLive.write hal_w' hreverse hal_v
   have hbindingsWf :
-      ∀ q ∈ Ω.bindings, q.2.WellFormed Γ :=
+      ∀ q ∈ Ω.bindings, q.2.WellFormed Ξ Γ :=
     update_forall_restore hbmem
       (fun q hq =>
         hwf.bindingsWf q
@@ -1573,7 +1597,7 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
       hal_w
   have sourceReadWf :
       ∀ {π : BC.Path} {r : Value},
-        EnvRead Ω π r → r.WellFormed Γ := by
+        EnvRead Ω π r → r.WellFormed Ξ Γ := by
     intro π r hread
     cases hread with
     | base hlook_r hinner =>
@@ -1586,6 +1610,11 @@ theorem wf_move_restore {Γ : LftCtx} {Ω Ω' : Env}
         exact hroot.read hinner
   refine {
     lftWf := hwf.lftWf
+    tyVarsConcrete := hwf.tyVarsConcrete
+    tyVarsFrozen := hwf.tyVarsFrozen
+    tyVarsCopy := hwf.tyVarsCopy
+    tyVarsMove := hwf.tyVarsMove
+    tyVarsForget := hwf.tyVarsForget
     bindingsWf := hbindingsWf
     mlToMb := ?_
     mbToMl := ?_
@@ -1701,85 +1730,121 @@ theorem EnvWrite.consAnonList {Ω Ω' : Env}
         hwrite
         (update_consAnonList held Ω i _).symm
 
-theorem _root_.BorrowCheck.BC.Copy.target_moveable
-    {τ τ' : BC.Value}
-    (h : BC.Copy τ τ') :
-    τ'.isMoveable = true := by
+theorem _root_.BorrowCheck.BC.Value.AssignmentSafe.of_moveable
+    {Δ : BC.TyVarCtx} {τ : BC.Value}
+    (h : τ.isMoveable Δ) :
+    τ.AssignmentSafe := by
+  cases τ with
+  | lit =>
+      simp only [BC.Value.AssignmentSafe]
+  | var =>
+      simp only [BC.Value.AssignmentSafe]
+  | tuple τs =>
+      simp only [BC.Value.isMoveable, BC.Value.AssignmentSafe] at h ⊢
+      intro τ hmem
+      exact BC.Value.AssignmentSafe.of_moveable (h τ hmem)
+  | mutBorrow =>
+      simp only [BC.Value.AssignmentSafe]
+  | shrBorrow =>
+      simp only [BC.Value.AssignmentSafe]
+  | mutLoan =>
+      simp only [BC.Value.isMoveable] at h
+  | shrLoan =>
+      simp only [BC.Value.isMoveable] at h
+  | box =>
+      simp only [BC.Value.AssignmentSafe]
+  | bot =>
+      simp only [BC.Value.AssignmentSafe]
+termination_by sizeOf τ
+decreasing_by
+  subst_vars
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+  exact BC.Value.getElem_size_lt _ _ hi
+
+theorem _root_.BorrowCheck.BC.Copy.target_assignmentSafe
+    {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
+    (h : BC.Copy Δ τ τ') :
+    τ'.AssignmentSafe := by
   induction h with
   | lit hτ hτ' =>
       subst hτ
       subst hτ'
-      rfl
+      simp only [BC.Value.AssignmentSafe]
+  | var hτ hτ' _ =>
+      subst hτ
+      subst hτ'
+      simp only [BC.Value.AssignmentSafe]
   | shrBorrow hτ hτ' =>
       subst hτ
       subst hτ'
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | tuple hτ hτ' hlen hcomponents ih =>
       subst hτ
       subst hτ'
-      simp only [BC.Value.isMoveable]
-      exact BC.valuesMoveable_eq_true_of_get (fun i hi =>
-        ih i (by omega))
+      simp only [BC.Value.AssignmentSafe]
+      intro τ hmem
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+      exact ih i (by omega)
   | shrLoan hτ _ ih =>
       subst hτ
       exact ih
 
-theorem _root_.BorrowCheck.BC.EvalOp.result_moveable
-    {Γ : LftCtx} {Ω Ω' : BC.Env}
+theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
+    {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
     {op : BC.Operand} {τ : BC.Value}
-    (h : BC.EvalOp Γ Ω op τ Ω') :
-    τ.isMoveable = true := by
+    (h : BC.EvalOp Δ Γ Ω op τ Ω') :
+    τ.AssignmentSafe := by
   induction h with
   | move hop _ hmove _ =>
       subst hop
-      exact hmove
+      exact BC.Value.AssignmentSafe.of_moveable hmove
   | copy hop _ hcopy hΩ =>
       subst hop
       subst hΩ
-      exact hcopy.target_moveable
+      exact hcopy.target_assignmentSafe
   | lit hop hτ hΩ =>
       subst hop
       subst hτ
       subst hΩ
-      simp [BC.Literal.Val.toType,
-        BC.Value.isMoveable]
+      simp only [BC.Literal.Val.toType, BC.Value.AssignmentSafe]
   | tuple hop hτ henvs hfirst hlast htypes hcomponents ih =>
       subst hop
       subst hτ
-      simp only [BC.Value.isMoveable]
-      exact BC.valuesMoveable_eq_true_of_get (fun i hi =>
-        ih i (by omega))
+      simp only [BC.Value.AssignmentSafe]
+      intro τ hmem
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+      exact ih i (by omega)
 
-theorem _root_.BorrowCheck.BC.EvalRv.result_moveable
-    {Γ : LftCtx} {Ω Ω' : BC.Env}
+theorem _root_.BorrowCheck.BC.EvalRv.result_assignmentSafe
+    {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
     {rv : BC.Rvalue} {τ : BC.Value}
-    (h : BC.EvalRv Γ Ω rv τ Ω') :
-    τ.isMoveable = true := by
+    (h : BC.EvalRv Δ Γ Ω rv τ Ω') :
+    τ.AssignmentSafe := by
   cases h with
   | op _ hop =>
-      exact hop.result_moveable
+      exact hop.result_assignmentSafe
   | mutBorrow _ _ _ _ _ _ _ hτ =>
       subst hτ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | shrBorrowFresh _ _ _ _ _ _ _ _ _ hτ =>
       subst hτ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | shrBorrowBorrow _ _ _ _ _ _ _ hτ hΩ =>
       subst hτ
       subst hΩ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | shrBorrowLoan _ _ _ _ _ _ _ hτ hΩ =>
       subst hτ
       subst hΩ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | boolNeg _ _ hτ =>
       subst hτ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | u32Add _ _ _ hτ =>
       subst hτ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
   | new _ _ hτ =>
       subst hτ
-      rfl
+      simp only [BC.Value.AssignmentSafe]
 
 end BorrowCheck.LLBCA

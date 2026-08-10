@@ -8,6 +8,7 @@ mutual
 noncomputable def Value.pendingCount
     (Alpha : Finset Lifetime) : Value → Nat
   | .lit _ => 0
+  | .var _ v => v.pendingCount Alpha
   | .tuple vs => Values.pendingCount Alpha vs
   | .mutLoan _ α₀ α _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
@@ -125,6 +126,12 @@ private theorem Values.noLifetimeFor_noHardPending_of
     cases v with
     | lit =>
         simp [Value.pendingCount, Value.noLifetimeFor]
+    | var name w =>
+        simp only [Value.pendingCount, Value.noLifetimeFor]
+        apply ih w.depth (v := w)
+        · simp only [Value.depth, Value.var.sizeOf_spec] at hdepth ⊢
+          omega
+        · rfl
     | tuple vs =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
         apply Values.pendingCount_eq_zero_iff
@@ -263,6 +270,13 @@ theorem Value.noLifetimeFor_noHardPending
   | h n ih =>
     cases v with
     | lit => trivial
+    | var name w =>
+        simp only [Value.noLifetimeFor] at hnone
+        apply ih w.depth (v := w)
+        · simp only [Value.depth, Value.var.sizeOf_spec] at hdepth ⊢
+          omega
+        · exact hnone
+        · rfl
     | tuple vs =>
         simp only [Value.noLifetimeFor] at hnone
         apply Values.noLifetimeFor_noHardPending_of
@@ -395,6 +409,15 @@ theorem Value.pendingCount_pos_ready_read
     cases v with
     | lit =>
         simp [Value.pendingCount] at hpos
+    | var name w =>
+        /-
+        Semantic blocker: `pendingCount` structurally sees pending values
+        inside `Var`, but `Read` has no constructor that enters `Var`.
+        For example, `Var a (FML (some α) (lit true))` with
+        `Alpha = {α}` has positive pending count, while the only readable
+        value at the empty path is the non-pending `Var` wrapper itself.
+        -/
+        sorry
     | tuple vs =>
         have exists_pos : ∀ xs : List Value,
             0 < Values.pendingCount Alpha xs →

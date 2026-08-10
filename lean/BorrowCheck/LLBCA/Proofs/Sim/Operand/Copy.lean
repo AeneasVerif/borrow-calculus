@@ -7,13 +7,15 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+variable {Ξ : BC.TyVarCtx}
+
 theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
-    (h : BC.Subtype Γ σ (.shrBorrow β τ')) :
+    (h : BC.Subtype Ξ Γ σ (.shrBorrow β τ')) :
     (∃ α τ, σ = .shrBorrow α τ) ∨
     (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α) ∨
     (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) ∨
-    (BC.Forgettable Γ none false σ ∧ BC.LftDead Γ β ∧
+    (BC.Forgettable Ξ Γ none false σ ∧ BC.LftDead Γ β ∧
       BC.Compat σ (.shrBorrow β τ')) := by
   cases h with
   | refl he => exact Or.inl ⟨_, _, he⟩
@@ -40,9 +42,9 @@ theorem subtype_shrBorrow_right_inv {Γ : LftCtx} {σ : BC.Value}
 
 theorem subtype_shrLoan_right_inv {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
-    (h : BC.Subtype Γ σ (.shrLoan β τ')) :
-    (∃ α τ, σ = .shrLoan α τ ∧ BC.Subtype Γ τ τ') ∨
-    (BC.Subtype Γ σ τ') ∨
+    (h : BC.Subtype Ξ Γ σ (.shrLoan β τ')) :
+    (∃ α τ, σ = .shrLoan α τ ∧ BC.Subtype Ξ Γ τ τ') ∨
+    (BC.Subtype Ξ Γ σ τ') ∨
     (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α) ∨
     (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) := by
   cases h with
