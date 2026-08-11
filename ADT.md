@@ -1,6 +1,6 @@
 # ADT
 
-I want to add support for ADTs to the mechanization.
+I want to add support for ADTs.
 We will start by updating the reference (do not update the 00-examples.typ file: it has drifted):
 
 ## Reference
@@ -583,8 +583,10 @@ End-Adt: end the field values
 
 - define the declarations and declaration context 𝒟︀ but only define types for now
   (ignore functions)
+
 - in the mechanization, in the BC types, a constructor will be identified by a type name
   and a constructor index
+
 - a field projection will simply be an index (use the same path element/place projection
   as for tuple)
 
@@ -615,59 +617,14 @@ If not present, prove a backward transport moveability theorem that states that
 if `v.toBC` is moveable, then `v` is moveable (assuming the sim invariant - that is: the
 lifetime context is well formed, `v.WellFormed`, etc.).
 
+- after you finished updating the reference and ported the changes to the Lean
+  mechanization: fix the proofs. When fixing the proofs, you're not allowed
+  to modify the rules or the invariants.
 
-
-
-# =====
-
-
-We'll define the well-formed variance rules as:
-We define the positive and negative occurrences of the types and lifetimes with
-`polarities(polarity, tau)`, where `polarity in {+,-,=}`:
-```
-// Variance reversal
-reverse(+) ::= -
-reverse(-) ::= +
-reverse(=) ::= =
-
-// Variance composition
-compose(+, variance) ::= variance
-compose(-, variance) ::= reverse(variance)
-compose(=, variance) ::= =
-
-polarities(𝒟︀, polarity, lit) ::= emptyset
-polarities(𝒟︀, polarity, a) ::= emptyset
-polarities(𝒟︀, polarity, (vec(tau_i))) ::= U_i polarities(𝒟︀, polarity, tau_i)
-polarities(𝒟︀, polarity, &alpha^? mut (tau_p|tau_c)) ::=
-  (match alpha^? with | emptyset => emptyset | alpha => {alpha^polarity})
-  U polarities(𝒟︀, reverse(polarity), tau_p)
-  U polarities(𝒟︀, polarity, tau_c)
-
-polarities(𝒟︀, polarity, &alpha^? tau) ::=
-  (match alpha^? with | emptyset => emptyset | alpha => {alpha^polarity})
-  U polarities(𝒟︀, polarity, tau)
-
-// For ADTs and constructors, we need to compose the variances when exploring
-// the parameters.
-polarities(𝒟︀, polarity, T<alpha^?_i, tau_j>) ::=
-  // Note that T here is the ADT T, while T_d is the type declaration corresponding
-  // to T
-  let T_d := 𝒟[T] in
-  U_i polarities(𝒟︀, compose(variance_alpha(T_d, i)), alpha^?_i)
-  U_j polarities(𝒟︀, compose(variance_tau(T_d, j)), tau_j)
-
-polarities(𝒟︀, polarity, Cons<alpha^?_i, tau_j> tau'_k)
-  // Note that T here is the ADT T, while T_d is the type declaration corresponding
-  // to T
-  let T_d := 𝒟[T] in
-  U_i polarities(𝒟︀, compose(variance_alpha(T_d, i), polarity), alpha^?_i)
-  U_j polarities(𝒟︀, compose(variance_tau(T_d, j), polarity), tau_j)
-  U_k polarities(𝒟︀, polarity, tau'_k)
-
-etc. (preserve the polarity everywhere - it only gets reversed when entering a promised
-type - and don't enter bottom -, register lifetimes when we encounter one)
-```
-
-Given `Cons_i(vec(tau^i_j))` the constructors of `T`, let's define (polarities of a type
-declaration):
-`polarities_𝒹︀(𝒟︀, T) ::= U_i,j polarities(𝒟︀, +, tau^i_j)`
+- report any semantic blocker to me (unprovable theorems, for which you will
+  give me minimum counter examples).
+- you're allowed to update all intermediate theorems/helpers that are introduced
+  only for the purpose of doing the proofs. Do not modify the top level theorems
+  (the assignment and reorganization simulation theorems) by, for instance,
+  adding assumptions.
+- ask me if there is anything unclear or ambiguous.
