@@ -41,7 +41,7 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
             exact EnvRead.base hlookHeld hread_dest.toRead
           have hwf_dest : v_dest.WellFormed Δ Γ :=
             hwf₁.wellFormed_of_envRead hreadHeld
-          have hforget_dest : Forgettable Δ Γ none false v_dest :=
+          have hforget_dest : Forgettable Δ Γ false v_dest :=
             Forgettable.of_toBC hwf_dest hto_dest hdrop
           have hcompat_l : Compat v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩

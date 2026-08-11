@@ -4,14 +4,14 @@ import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 namespace BorrowCheck.LLBCA
 
 theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {track : Option Lifetime}
+    {Γ : BC.LftCtx}
     {inside : Bool} {v : Value}
-    (hforget : Forgettable Δ Γ track inside v) :
-    BC.Forgettable Δ.toBC Γ track inside v.toBC := by
+    (hforget : Forgettable Δ Γ inside v) :
+    BC.Forgettable Δ.toBC Γ inside v.toBC := by
   apply Forgettable.rec (t := hforget)
     (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun track inside v _ =>
-      BC.Forgettable Δ.toBC Γ track inside v.toBC)
+    (motive_2 := fun inside v _ =>
+      BC.Forgettable Δ.toBC Γ inside v.toBC)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -44,20 +44,20 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       intros
       subst_vars
       simp only [Value.toBC]
-      exact .var rfl (by assumption)
+      exact .var rfl (by assumption) (by assumption)
   case tuple =>
       intros
       subst_vars
-      rename_i α inside vs hcomponents ih
+      rename_i inside vs hcomponents ih
       simp only [Value.toBC]
       exact .tuple rfl (fun i hi => by
         simpa only [List.getElem_map] using ih i (by simpa using hi))
   case mutBorrow =>
       intros
       subst_vars
-      rename_i α inside current ℓ β₀ β τ_p τ_c
+      rename_i inside current ℓ β₀ β τ_p τ_c
         hto hsub hinner ih
-      have ih' : BC.Forgettable Δ.toBC Γ β true τ_c := by
+      have ih' : BC.Forgettable Δ.toBC Γ true τ_c := by
         rw [← hto.toBC_eq]
         exact ih
       simp only [Value.toBC]
@@ -66,7 +66,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case mutBorrowEndable =>
       intros
       subst_vars
-      rename_i α inside current ℓ β₀ β τ_p τ_c hto hsub
+      rename_i inside current ℓ β₀ β τ_p τ_c hto hsub
       simp only [Value.toBC]
       rw [hto.toBC_eq]
       exact .mutBorrowEndable rfl hsub
@@ -117,12 +117,12 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {Γ : BC.LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed Δ Γ)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable Δ.toBC Γ track inside τ) :
-    Forgettable Δ Γ track inside v := by
+    (hforget : BC.Forgettable Δ.toBC Γ inside τ) :
+    Forgettable Δ Γ inside v := by
   exact transportForgettableBackward hwf hto hforget
 
 

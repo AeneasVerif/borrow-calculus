@@ -283,7 +283,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       subtypeSequence Δ Γ τ_f τ'_seq →
       ToBC v'_inner τ_v →
       BC.Subtype Δ.toBC (Γ.kill (some α₀)) τ_v τ_f →
-      Forgettable Δ Γ (some α₀) true v'_inner →
+      Forgettable Δ Γ true v'_inner →
       Subtype Δ Γ Λ v v'
   /-- Subtype-FakeMutableLoan -/
   | fakeMutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
@@ -354,7 +354,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       v = v_inner →
       v' = .bot (some v'_inner) τ_b →
       Subtype Δ Γ Λ v_inner v'_inner →
-      Forgettable Δ Γ none false v'_inner →
+      Forgettable Δ Γ false v'_inner →
       CompatType v'_inner τ_b →
       Subtype Δ Γ Λ v v'
   /-- Subtype-Bot-Bot-Empty -/
@@ -371,7 +371,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       v' = .bot (some w_inner) τ' →
       BC.Compat τ τ' →
       Subtype Δ Γ Λ v_inner w_inner →
-      Forgettable Δ Γ none false w_inner →
+      Forgettable Δ Γ false w_inner →
       CompatType w_inner τ' →
       Subtype Δ Γ Λ v v'
   /-- Subtype-MutableBorrow-Dead-Right -/
@@ -379,7 +379,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       {v v' : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value},
       v' = .deadMutBorrow α τ_p τ_c (some v) →
       LftDead Γ α →
-      Forgettable Δ Γ none false v →
+      Forgettable Δ Γ false v →
       BC.Compat τ_p τ_c →
       CompatType v (.mutBorrow α τ_p τ_c) →
       Subtype Δ Γ Λ v v'
@@ -388,7 +388,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       {v v' : Value} {α : Option Lifetime} {τ : BC.Value},
       v' = .deadShrBorrow α τ (some v) →
       LftDead Γ α →
-      Forgettable Δ Γ none false v →
+      Forgettable Δ Γ false v →
       CompatType v (.shrBorrow α τ) →
       Subtype Δ Γ Λ v v'
   /-- Subtype-VirtualMutableLoan-Right -/
@@ -399,7 +399,7 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       v' = .virtualMutLoan α α v'_inner τ_f τ_seq →
       BC.LftLive Γ α →
       Subtype Δ Γ Λ v_inner v'_inner →
-      Forgettable Δ Γ (some α) true v'_inner →
+      Forgettable Δ Γ true v'_inner →
       ToBC v'_inner τ_v →
       BC.Subtype Δ.toBC (Γ.kill (some α)) τ_v τ_f →
       subtypeSequence Δ Γ τ_f τ_seq →
@@ -422,109 +422,109 @@ inductive Subtype : TyVarCtx → LftCtx → Finset LoanId → Value → Value �
       Subtype Δ Γ Λ v v'
 
 /-- Forgettability of an LLBC^α value, `Γ, α? ⊢_inside v ≤ ⊥`. The structural judgement
-    mirrors BC forgettability: `α?` is the most recent mutable-borrow lifetime being tracked
-    and `inside` records whether the current position is inside a mutable borrow. It has no
-    environment parameter and performs no loan lookup. -/
-@[rules "LLBCα forgettability rules", "Forgettable", typst "jforgetv" [true, true, true, true, true]]
+    mirrors BC forgettability: `inside` records whether the current position is inside a
+    mutable borrow. It has no environment parameter and performs no loan lookup. -/
+@[rules "LLBCα forgettability rules", "Forgettable", typst "jforgetv" [true, true, true, true]]
 inductive Forgettable :
-    TyVarCtx → LftCtx → Option Lifetime → Bool → Value → Prop where
+    TyVarCtx → LftCtx → Bool → Value → Prop where
   /-- Forgettable-Var -/
-  | var : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime}
-      {inside : Bool} {v v_inner : Value} {name : String},
+  | var : ∀ {Δ : TyVarCtx} {Γ : LftCtx}
+      {inside inside' : Bool} {v v_inner : Value} {name : String},
       v = .var name v_inner →
-      TyVarForget Δ name →
-      Forgettable Δ Γ α inside v
+      TyVarForget Δ name inside' →
+      (inside' = true → inside = true) →
+      Forgettable Δ Γ inside v
   /-- Forgettable-Literal -/
-  | lit : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | lit : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {lv : Literal},
       v = .lit lv →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
   /-- Forgettable-Tuple -/
-  | tuple : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | tuple : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {vs : List Value},
       v = .tuple vs →
       (∀ i (hi : i < vs.length),
-        Forgettable Δ Γ α inside vs[i]) →
-      Forgettable Δ Γ α inside v
+        Forgettable Δ Γ inside vs[i]) →
+      Forgettable Δ Γ inside v
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
-  | mutBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | mutBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ β₀ β τ_p v_c →
       ToBC v_c τ_c →
       BC.Subtype Δ.toBC (Γ.kill β) τ_c τ_p →
-      Forgettable Δ Γ β true v_c →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ true v_c →
+      Forgettable Δ Γ inside v
   /-- Forgettable-MutableBorrow-Endable -/
   | mutBorrowEndable : ∀
-      {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+      {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_c : BC.Value},
       v = .mutBorrow ℓ β₀ β τ_p v_c →
       ToBC v_c τ_c →
       BC.Subtype Δ.toBC Γ τ_c τ_p →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
   /-- Forgettable-DeadMutableBorrow -/
-  | deadMutBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | deadMutBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p τ_c : BC.Value}
       {v_inner : Option Value},
       v = .deadMutBorrow β τ_p τ_c v_inner →
-      BC.Forgettable Δ.toBC Γ α inside (.mutBorrow β τ_p τ_c) →
-      Forgettable Δ Γ α inside v
+      BC.Forgettable Δ.toBC Γ inside (.mutBorrow β τ_p τ_c) →
+      Forgettable Δ Γ inside v
   /-- Forgettable-MutableLoan -/
-  | mutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | mutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .mutLoan ℓ β₀ β τ_f τ_seq →
-      BC.Forgettable Δ.toBC Γ α inside
+      BC.Forgettable Δ.toBC Γ inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
   /-- Forgettable-VirtualMutableLoan -/
-  | virtualMutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | virtualMutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_inner : Value} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan β₀ β v_inner τ_f τ_seq →
-      BC.Forgettable Δ.toBC Γ α inside
+      BC.Forgettable Δ.toBC Γ inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
-      Forgettable Δ Γ α inside v_inner →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v_inner →
+      Forgettable Δ Γ inside v
   /-- Forgettable-FakeMutableLoan -/
-  | fakeMutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | fakeMutLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_inner : Value} {β : Option Lifetime},
       v = .fakeMutLoan β v_inner →
       (inside = true ∨ LftDead Γ β) →
-      Forgettable Δ Γ α inside v_inner →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v_inner →
+      Forgettable Δ Γ inside v
   /-- Forgettable-SharedLoan -/
-  | shrLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | shrLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_inner : Value} {ℓ : LoanId} {β : Option Lifetime},
       v = .shrLoan ℓ β v_inner →
       (inside = true ∨ LftDead Γ β) →
-      Forgettable Δ Γ α inside v_inner →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v_inner →
+      Forgettable Δ Γ inside v
   /-- Forgettable-SharedBorrow -/
-  | shrBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | shrBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {ℓ : LoanId} {P : Projs} {β₀ : Lifetime} {τ₀ : BC.Value}
       {β : Option Lifetime} {τ : BC.Value},
       v = .shrBorrow ℓ P β₀ τ₀ β τ →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
   /-- Forgettable-DeadSharedBorrow -/
-  | deadShrBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | deadShrBorrow : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ : BC.Value}
       {v_inner : Option Value},
       v = .deadShrBorrow β τ v_inner →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
   /-- Forgettable-Box -/
-  | box : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | box : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_inner : Value},
       v = .box v_inner →
-      Forgettable Δ Γ α inside v_inner →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v_inner →
+      Forgettable Δ Γ inside v
   /-- Forgettable-Bottom -/
-  | bot : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+  | bot : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {v_inner : Option Value} {τ : BC.Value},
       v = .bot v_inner τ →
-      Forgettable Δ Γ α inside v
+      Forgettable Δ Γ inside v
 
 end
 

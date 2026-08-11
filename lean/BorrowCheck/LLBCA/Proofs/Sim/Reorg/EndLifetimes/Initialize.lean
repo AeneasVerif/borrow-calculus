@@ -57,11 +57,11 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (hTyForget : ∀ {name : String},
-      TyVarForget Δ name →
+    (hTyForget : ∀ {name : String} {inside : Bool},
+      TyVarForget Δ name inside →
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable BC.TyVarCtx.empty
-          Γ'.frozenOnly none false τ)
+          Γ'.frozenOnly inside τ)
     (h : Env.WellFormed Δ Γ Ω) :
     Env.WellFormed Δ Γ' Ω := by
   refine

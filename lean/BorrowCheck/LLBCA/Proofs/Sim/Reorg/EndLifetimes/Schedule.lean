@@ -498,8 +498,8 @@ private def BCValueEndableSource
     BC.Subtype Δ.toBC (Γ.killSet Alpha) τ τ' ∧
     τ'.Endable Δ.toBC Γ Alpha ∧
     τ'.AllLive Γ) ∨
-  ∃ track inside,
-    BC.Forgettable Δ.toBC (Γ.killSet Alpha) track inside τ
+  ∃ inside,
+    BC.Forgettable Δ.toBC (Γ.killSet Alpha) inside τ
 
 private theorem BC.Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -520,11 +520,11 @@ private theorem Values.Endable.get {Δ : TyVarCtx}
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Forgettable.tuple_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {track : Option Lifetime} {inside : Bool}
+    {Γ : BC.LftCtx} {inside : Bool}
     {values : List Value}
-    (h : Forgettable Δ Γ track inside (.tuple values))
+    (h : Forgettable Δ Γ inside (.tuple values))
     (i : Nat) (hi : i < values.length) :
-    Forgettable Δ Γ track inside values[i] := by
+    Forgettable Δ Γ inside values[i] := by
   cases h with
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents =>
@@ -546,10 +546,10 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
 
 private theorem BCValueEndableSource_of_forgettable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {track : Option Lifetime} {inside : Bool} {τ : BC.Value}
-    (h : BC.Forgettable Δ.toBC (Γ.killSet Alpha) track inside τ) :
+    {inside : Bool} {τ : BC.Value}
+    (h : BC.Forgettable Δ.toBC (Γ.killSet Alpha) inside τ) :
     BCValueEndableSource Δ Γ Alpha τ :=
-  Or.inr ⟨track, inside, h⟩
+  Or.inr ⟨inside, h⟩
 
 private theorem BCValueEndableSource_mono {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -559,11 +559,11 @@ private theorem BCValueEndableSource_mono {Δ : TyVarCtx}
     BCValueEndableSource Δ Γ Alpha τ₀ := by
   rcases hsource with
     ⟨τ₂, h₁₂, hend, hlive⟩ |
-    ⟨track, inside, hforget⟩
+    ⟨inside, hforget⟩
   · exact Or.inl
       ⟨τ₂, BC.Subtype.trans hsub h₁₂, hend, hlive⟩
   · exact Or.inr
-      ⟨track, inside, hsub.forgettable_left hforget⟩
+      ⟨inside, hsub.forgettable_left hforget⟩
 
 private def BCValueChildSources
     (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) :
@@ -587,12 +587,12 @@ private def BCValueChildSources
 
 private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {track : Option Lifetime} {inside : Bool} {τ : BC.Value}
+    {inside : Bool} {τ : BC.Value}
     (hforget :
-      BC.Forgettable Δ.toBC (Γ.killSet Alpha) track inside τ) :
+      BC.Forgettable Δ.toBC (Γ.killSet Alpha) inside τ) :
     BCValueChildSources Δ Γ Alpha τ := by
   cases hforget with
-  | var htarget hconstraint =>
+  | var htarget hconstraint hmono =>
       subst_vars
       trivial
   | box htarget hinner =>
@@ -633,7 +633,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
   let Γ' := Γ.killSet Alpha
   rcases hsource with
     ⟨target, hsub, hend, hlive⟩ |
-    ⟨track, inside, hforget⟩
+    ⟨inside, hforget⟩
   · have key :
         ∀ {source target : BC.Value},
           BC.Subtype Δ.toBC Γ' source target →
@@ -647,7 +647,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
           target.Endable Δ.toBC Γ Alpha →
           target.AllLive Γ →
           BCValueChildSources Δ Γ Alpha source)
-        (motive_2 := fun _ _ _ _ _ => True)
+        (motive_2 := fun _ _ _ _ => True)
       case var =>
           intros
           trivial
@@ -846,13 +846,13 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
       | some β =>
           exact BC.LftCtx.dead_killSet hpending
   have fromForgettable :
-      ∀ {track : Option Lifetime} {inside : Bool},
-        BC.Forgettable Δ.toBC Γ' track inside
+      ∀ {inside : Bool},
+        BC.Forgettable Δ.toBC Γ' inside
           (.mutBorrow α τ_p τ_c) →
         BC.Subtype Δ.toBC Γ' τ_c τ_p := by
-    intro track inside hforget
+    intro inside hforget
     cases hforget with
-    | var htarget hconstraint => cases htarget
+    | var htarget hconstraint hmono => cases htarget
     | mutBorrow htarget hsub hinner =>
         injection htarget
         subst_vars
@@ -877,7 +877,7 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
         simp at htarget
   rcases hsource with
     ⟨target, hsub, hend, hlive⟩ |
-    ⟨track, inside, hforget⟩
+    ⟨inside, hforget⟩
   · have key :
         ∀ {source target : BC.Value},
           BC.Subtype Δ.toBC Γ' source target →
@@ -893,7 +893,7 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
           target.AllLive Γ →
           source = .mutBorrow α τ_p τ_c →
           BC.Subtype Δ.toBC Γ' τ_c τ_p)
-        (motive_2 := fun _ _ _ _ _ => True)
+        (motive_2 := fun _ _ _ _ => True)
       case var =>
           intros
           trivial
@@ -1064,9 +1064,9 @@ private inductive Value.EndableEvidence
       source.Endable Δ Γ Alpha false →
       EndableEvidence Δ Γ Alpha v
   | forgettable : ∀ {source : Value}
-      {track : Option Lifetime} {inside : Bool},
+      {inside : Bool},
       v = source →
-      Forgettable Δ (Γ.killSet Alpha) track inside source →
+      Forgettable Δ (Γ.killSet Alpha) inside source →
       EndableEvidence Δ Γ Alpha v
   | source : ∀ {source : Value},
       v = source →

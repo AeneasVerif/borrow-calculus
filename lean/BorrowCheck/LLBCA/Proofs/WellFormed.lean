@@ -31,14 +31,14 @@ def Value.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
       BC.Compat τ_p τ_c ∧
       BC.LftDead Γ α ∧
       CompatType v (.mutBorrow α τ_p τ_c) ∧
-      Forgettable Δ Γ none false v ∧
+      Forgettable Δ Γ false v ∧
       v.WellFormed Δ Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
       v.WellFormed Δ Γ ∧
       BC.LftLe Γ (some α₀) (some α) ∧
       HasType Δ (Γ.kill (some α₀)) v τ_f ∧
       subtypeSequence Δ Γ τ_f τs ∧
-      Forgettable Δ Γ (some α₀) true v
+      Forgettable Δ Γ true v
   | .fakeMutLoan _ v => v.WellFormed Δ Γ
   | .shrLoan _ _ v => v.WellFormed Δ Γ
   | .shrBorrow _ _ α₀ τ₀ α τ =>
@@ -47,12 +47,12 @@ def Value.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .deadShrBorrow α τ (some v) =>
       BC.LftDead Γ α ∧
       CompatType v (.shrBorrow α τ) ∧
-      Forgettable Δ Γ none false v ∧
+      Forgettable Δ Γ false v ∧
       v.WellFormed Δ Γ
   | .box v => v.WellFormed Δ Γ
   | .bot none _ => True
   | .bot (some v) τ =>
-      Forgettable Δ Γ none false v ∧
+      Forgettable Δ Γ false v ∧
       CompatType v τ ∧
       v.WellFormed Δ Γ
 
@@ -245,13 +245,13 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ : BC.Valu
   exact ⟨τ_v, hto, hsub.mono hΓΓ'⟩
 
 /-- LLBCα forgettability is preserved by lifetime-context weakening. -/
-theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {α : Option Lifetime}
+theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {inside : Bool} {v : Value}
-    (hΓΓ' : BC.Ctx.Le Γ Γ') (h : Forgettable Δ Γ α inside v) :
-    Forgettable Δ Γ' α inside v := by
+    (hΓΓ' : BC.Ctx.Le Γ Γ') (h : Forgettable Δ Γ inside v) :
+    Forgettable Δ Γ' inside v := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun α inside v _ => Forgettable Δ Γ' α inside v)
+    (motive_2 := fun inside v _ => Forgettable Δ Γ' inside v)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -280,7 +280,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {α : Option Lifetime
     exact .lit (by assumption)
   case var =>
     intros
-    exact .var (by assumption) (by assumption)
+    exact .var (by assumption) (by assumption) (by assumption)
   case tuple =>
     intros
     exact .tuple (by assumption) (by aesop)
@@ -296,15 +296,15 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {α : Option Lifetime
   case deadMutBorrow =>
     intros
     exact .deadMutBorrow (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΓ')
+      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΓ')
   case mutLoan =>
     intros
     exact .mutLoan (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΓ')
+      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΓ')
   case virtualMutLoan =>
     intros
     exact .virtualMutLoan (by assumption)
-      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΓ')
+      ((by assumption : BC.Forgettable _ _ _ _).mono hΓΓ')
       (by assumption)
   case fakeMutLoan =>
     intros
@@ -328,59 +328,6 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {α : Option Lifetime
   case bot =>
     intros
     exact .bot (by assumption)
-
-/-- The tracked optional lifetime does not affect forgettability. -/
-theorem Forgettable.retrack {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime}
-    {inside : Bool} {v : Value}
-    (h : Forgettable Δ Γ β inside v) :
-    Forgettable Δ Γ α inside v := by
-  have key : ∀ n, ∀ {α β : Option Lifetime} {inside : Bool}
-      {v : Value}, Forgettable Δ Γ β inside v → sizeOf v < n →
-      Forgettable Δ Γ α inside v := by
-    intro n
-    induction n with
-    | zero =>
-        intro α β inside v h hsize
-        omega
-    | succ n ih =>
-        intro α β inside v h hsize
-        cases h with
-        | lit hv => exact .lit hv
-        | var hv hconstraint => exact .var hv hconstraint
-        | tuple hv hsubs =>
-            rename_i vs
-            subst hv
-            exact .tuple rfl (fun i hi =>
-              ih (hsubs i hi) (by
-                have hcomponent := Value.getElem_size_lt vs i hi
-                omega))
-        | mutBorrow hv hto hsub hinner =>
-            exact .mutBorrow hv hto hsub hinner
-        | mutBorrowEndable hv hto hsub =>
-            exact .mutBorrowEndable hv hto hsub
-        | deadMutBorrow hv hforget =>
-            exact .deadMutBorrow hv hforget.retrack
-        | mutLoan hv hforget =>
-            exact .mutLoan hv hforget.retrack
-        | virtualMutLoan hv hforget hinner =>
-            subst hv
-            exact .virtualMutLoan rfl hforget.retrack
-              (ih hinner (by simp_all; omega))
-        | fakeMutLoan hv hallow hinner =>
-            subst hv
-            exact .fakeMutLoan rfl hallow
-              (ih hinner (by simp_all; omega))
-        | shrLoan hv hallow hinner =>
-            subst hv
-            exact .shrLoan rfl hallow
-              (ih hinner (by simp_all; omega))
-        | shrBorrow hv => exact .shrBorrow hv
-        | deadShrBorrow hv => exact .deadShrBorrow hv
-        | box hv hinner =>
-            subst hv
-            exact .box rfl (ih hinner (by simp_all; omega))
-        | bot hv => exact .bot hv
-  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
 theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
@@ -696,7 +643,7 @@ theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ v v' _ =>
       v.MutLoansLive Γ → v'.MutLoansLive Γ)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ v v' hv h
     subst v'

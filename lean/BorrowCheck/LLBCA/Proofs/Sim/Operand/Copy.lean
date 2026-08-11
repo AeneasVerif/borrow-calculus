@@ -13,7 +13,7 @@ theorem subtype_shrBorrow_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Va
     (∃ α τ, σ = .shrBorrow α τ) ∨
     (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α) ∨
     (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) ∨
-    (BC.Forgettable Δ Γ none false σ ∧ BC.LftDead Γ β ∧
+    (BC.Forgettable Δ Γ false σ ∧ BC.LftDead Γ β ∧
       BC.Compat σ (.shrBorrow β τ')) := by
   cases h with
   | refl he => exact Or.inl ⟨_, _, he⟩

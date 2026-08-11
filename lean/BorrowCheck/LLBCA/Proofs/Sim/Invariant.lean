@@ -98,11 +98,13 @@ structure Env.WellFormed (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop where
   tyVarsMove : ∀ {name : String},
     TyVarMove Δ name →
     ∃ τ, Δ.types name = some τ ∧ τ.isMoveable BC.TyVarCtx.empty
-  /-- Forget constraints agree under the frozen lifetime context. -/
-  tyVarsForget : ∀ {name : String},
-    TyVarForget Δ name →
+  /-- Forget constraints agree under the frozen lifetime context: a constraint
+      `a : Forget_inside` requires the concretization to be forgettable at the
+      indirection level `inside`. -/
+  tyVarsForget : ∀ {name : String} {inside : Bool},
+    TyVarForget Δ name inside →
     ∃ τ, Δ.types name = some τ ∧
-      BC.Forgettable BC.TyVarCtx.empty Γ.frozenOnly none false τ
+      BC.Forgettable BC.TyVarCtx.empty Γ.frozenOnly inside τ
   /-- Every binding value is well-formed. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed Δ Γ
   /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
@@ -169,7 +171,7 @@ theorem Env.virtualBottomForgettable_of_bindingsWf {Δ : TyVarCtx}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed Δ Γ)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable Δ Γ none false v := by
+    Forgettable Δ Γ false v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
@@ -181,14 +183,14 @@ theorem Env.WellFormed.virtualBottomForgettable {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed Δ Γ Ω)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable Δ Γ none false v :=
+    Forgettable Δ Γ false v :=
   Env.virtualBottomForgettable_of_bindingsWf h.bindingsWf hread
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
-    Forgettable Δ Γ none false v
+    Forgettable Δ Γ false v
 
 /-- Deprecated compatibility predicate. Use
     `Env.WellFormed.vmlLinked` on the relevant environment read. -/

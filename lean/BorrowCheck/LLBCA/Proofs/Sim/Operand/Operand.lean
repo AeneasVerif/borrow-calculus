@@ -401,7 +401,7 @@ private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
       target.AllFrozen ctx →
       BC.Copyable BC.TyVarCtx.empty target →
       BC.Copyable BC.TyVarCtx.empty source)
-    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intro ctx source target heq hΓ hsourceFrozen htargetFrozen hcopy
     subst target

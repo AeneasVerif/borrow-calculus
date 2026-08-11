@@ -360,7 +360,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
           | bot hsource htarget hforget hcompat =>
               subst hsource
               subst htarget
-              have hforgetV : Forgettable Δ Γ none false v :=
+              have hforgetV : Forgettable Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
                 hforgetV ⟨τ, hto, BC.Compat.symm hcompat⟩,
@@ -375,7 +375,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   hnone⟩⟩
           | mutBorrowDeadRight htarget hdead hforget hpc hcompat =>
               subst htarget
-              have hforgetV : Forgettable Δ Γ none false v :=
+              have hforgetV : Forgettable Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadMutBorrow _ _ _ (some v),
                 .mutBorrowDeadRight rfl hdead hforgetV hpc
@@ -394,7 +394,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   hnone⟩⟩
           | shrBorrowDeadRight htarget hdead hforget hcompat =>
               subst htarget
-              have hforgetV : Forgettable Δ Γ none false v :=
+              have hforgetV : Forgettable Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadShrBorrow _ _ (some v),
                 .shrBorrowDeadRight rfl hdead hforgetV
@@ -434,7 +434,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       hclean' Alpha hnone hdead⟩⟩
               | some α =>
                   by_cases hlive : BC.LftLive Γ α
-                  · have hforgetV : Forgettable Δ Γ (some α) true v :=
+                  · have hforgetV : Forgettable Δ Γ true v :=
                       transportForgettableBackward hwf hto hforget
                     exact ⟨.virtualMutLoan α α v _ [],
                       .virtualMutLoanRight rfl rfl hlive

@@ -140,7 +140,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.MutLoanTargets Δ Γ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -729,7 +729,7 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.MutLoanOrigins Δ Γ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -1352,7 +1352,7 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.MutBorrowTargets Δ Γ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -1918,7 +1918,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.MutBorrowOrigins target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -2533,7 +2533,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Λ source target _ =>
       source.SharedLoanOriginsOrFresh Λ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target

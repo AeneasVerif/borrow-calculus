@@ -38,7 +38,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ v v' _ =>
       v.WellFormed Δ Γ' → v'.WellFormed Δ Γ')
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -342,7 +342,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             BC.Ctx.Le Γwf Γ' →
             v.WellFormed Δ Γwf →
             SharedSubtypeVT Δ Γ' v τ → SharedSubtypeVT Δ Γ' v' τ)
-        (motive_2 := fun _ _ _ _ => True)
+        (motive_2 := fun _ _ _ => True)
       case refl =>
         intro Λ v v' hv Γ' τ hsize hΓΓ' hWfΓ' hwf hshared
         subst v'

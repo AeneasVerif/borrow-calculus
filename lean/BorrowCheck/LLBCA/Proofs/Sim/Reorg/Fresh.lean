@@ -319,11 +319,11 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
       BC.Subtype Δ.toBC Γ τ₀ τ₁ →
       2 * (sizeOf τ₀ + sizeOf τ₁) + 1 < n →
       BC.Subtype Δ.toBC (Γ.addLive α) τ₀ τ₁) ∧
-    (∀ {Γ : BC.LftCtx} {α : Lifetime} {track : Option Lifetime}
+    (∀ {Γ : BC.LftCtx} {α : Lifetime}
       {inside : Bool} {τ : BC.Value},
       Γ.fresh α → α ∉ τ.lifetimes →
-      BC.Forgettable Δ.toBC Γ track inside τ → 2 * sizeOf τ < n →
-      BC.Forgettable Δ.toBC (Γ.addLive α) track inside τ) := by
+      BC.Forgettable Δ.toBC Γ inside τ → 2 * sizeOf τ < n →
+      BC.Forgettable Δ.toBC (Γ.addLive α) inside τ) := by
   intro n
   induction n with
   | zero =>
@@ -444,7 +444,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
               not_or] at h₁
             exact .shrLoanRight rfl rfl
               (ih.1 hfresh h₀ h₁.2 hinner (by simp_all; omega))
-      · intro Γ α track inside τ hfresh hτ hforget hlt
+      · intro Γ α inside τ hfresh hτ hforget hlt
         cases hforget with
         | box heq hinner =>
             subst_vars
@@ -463,7 +463,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
                   simp_all
                   omega))
         | lit heq => exact .lit heq
-        | var heq hconstraint => exact .var heq hconstraint
+        | var heq hconstraint hmono => exact .var heq hconstraint hmono
         | mutBorrow heq hsub hinner =>
             subst_vars
             simp only [BC.Value.lifetimes, Finset.mem_union,
@@ -513,11 +513,11 @@ theorem BC.Subtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hfresh h₀ h₁ h (by omega)
 
 theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {α : Lifetime} {track : Option Lifetime} {inside : Bool}
+    {α : Lifetime} {inside : Bool}
     {τ : BC.Value}
     (hfresh : Γ.fresh α) (hτ : α ∉ τ.lifetimes)
-    (h : BC.Forgettable Δ.toBC Γ track inside τ) :
-    BC.Forgettable Δ.toBC (Γ.addLive α) track inside τ :=
+    (h : BC.Forgettable Δ.toBC Γ inside τ) :
+    BC.Forgettable Δ.toBC (Γ.addLive α) inside τ :=
   (BC.addLiveBoth (2 * sizeOf τ + 1)).2
     hfresh hτ h (by omega)
 
@@ -1061,17 +1061,17 @@ theorem subtypeSequence.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun τ' hτ' => hs τ' (by simp [hτ'])) h.2⟩
 
 theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {α : Lifetime} {track : Option Lifetime} {inside : Bool}
+    {α : Lifetime} {inside : Bool}
     {v : Value}
     (hfresh : Γ.fresh α)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Forgettable Δ Γ track inside v) :
-    Forgettable Δ (Γ.addLive α) track inside v := by
+    (h : Forgettable Δ Γ inside v) :
+    Forgettable Δ (Γ.addLive α) inside v := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun track inside v _ =>
+    (motive_2 := fun inside v _ =>
       Value.AllValidLifetimes Γ v →
-      Forgettable Δ (Γ.addLive α) track inside v)
+      Forgettable Δ (Γ.addLive α) inside v)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -1096,18 +1096,18 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case lit =>
-    intro track inside v lv hv _
+    intro inside v lv hv _
     exact .lit hv
   case var =>
-    intro track inside v v_inner name hv hconstraint _
-    exact .var hv hconstraint
+    intro inside inside' v v_inner name hv hconstraint hmono _
+    exact .var hv hconstraint hmono
   case tuple =>
-    intro track inside v vs hv hcomponents ih hal
+    intro inside v vs hv hcomponents ih hal
     subst hv
     exact .tuple rfl (fun i hi =>
       ih i hi (Values.AllValidLifetimes.get hal i hi))
   case mutBorrow =>
-    intro track inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
+    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
       hinner ih hal
     subst hv
     have hτ_c : BC.Value.AllLive Γ τ_c :=
@@ -1122,7 +1122,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (BC.LftLiveOpt.ne_fresh hfresh hal.2.1)] at hsub'
     exact .mutBorrow rfl hto hsub' (ih hal.2.2.2)
   case mutBorrowEndable =>
-    intro track inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub hal
+    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub hal
     subst hv
     have hτ_c : BC.Value.AllLive Γ τ_c :=
       toBC_allLive hal.2.2.2 hto
@@ -1132,7 +1132,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hfresh hal.2.2.1) hsub
     exact .mutBorrowEndable rfl hto hsub'
   case deadMutBorrow =>
-    intro track inside v β τ_p τ_c v_inner hv hforget hal
+    intro inside v β τ_p τ_c v_inner hv hforget hal
     subst hv
     cases v_inner with
     | none =>
@@ -1148,7 +1148,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Forgettable.addLive hfresh
             (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
   case mutLoan =>
-    intro track inside v ℓ β₀ β τ_f τs hv hforget hal
+    intro inside v ℓ β₀ β τ_f τs hv hforget hal
     subst hv
     have hlatest : BC.Value.AllLive Γ (latestFuture τ_f τs) :=
       BC.Value.AllLive.latestFuture hal.2.2.1 hal.2.2.2
@@ -1160,7 +1160,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (BC.Forgettable.addLive hfresh
         (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
   case virtualMutLoan =>
-    intro track inside v v_inner β₀ β τ_f τs hv hforget
+    intro inside v v_inner β₀ β τ_f τs hv hforget
       hinner ih hal
     subst hv
     have hlatest : BC.Value.AllLive Γ (latestFuture τ_f τs) :=
@@ -1174,31 +1174,31 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
       (ih hal.2.2.1)
   case fakeMutLoan =>
-    intro track inside v v_inner β hv hallow hinner ih hal
+    intro inside v v_inner β hv hallow hinner ih hal
     subst hv
     exact .fakeMutLoan rfl
       (hallow.imp_right (BC.LftDead.addLive_of_ne hfresh
         (BC.LftLiveOpt.ne_fresh hfresh hal.1)))
       (ih hal.2)
   case shrLoan =>
-    intro track inside v v_inner ℓ β hv hallow hinner ih hal
+    intro inside v v_inner ℓ β hv hallow hinner ih hal
     subst hv
     exact .shrLoan rfl
       (hallow.imp_right (BC.LftDead.addLive_of_ne hfresh
         (BC.LftLiveOpt.ne_fresh hfresh hal.1)))
       (ih hal.2)
   case shrBorrow =>
-    intro track inside v ℓ P β₀ τ₀ β τ hv _
+    intro inside v ℓ P β₀ τ₀ β τ hv _
     exact .shrBorrow hv
   case deadShrBorrow =>
-    intro track inside v β τ v_inner hv _
+    intro inside v β τ v_inner hv _
     exact .deadShrBorrow hv
   case box =>
-    intro track inside v v_inner hv hinner ih hal
+    intro inside v v_inner hv hinner ih hal
     subst hv
     exact .box rfl (ih hal)
   case bot =>
-    intro track inside v v_inner τ hv _
+    intro inside v v_inner τ hv _
     exact .bot hv
   case a => exact hal
 
@@ -1566,7 +1566,7 @@ theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       tyVarsCopy := h.tyVarsCopy
       tyVarsMove := h.tyVarsMove
       tyVarsForget := by
-        intro name hconstraint
+        intro name inside hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
           h.tyVarsForget hconstraint
         exact ⟨τ, hlookup,

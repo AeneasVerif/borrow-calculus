@@ -516,7 +516,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
 theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
     (hdrop : Env.AnonDroppable Δ Γ Ω)
-    (hv : Forgettable Δ Γ none false v) :
+    (hv : Forgettable Δ Γ false v) :
     Env.AnonDroppable Δ Γ (Ω.pushAnon τ v) := by
   intro b value hmem hAnon
   simp only [Env.pushAnon, List.mem_cons] at hmem
@@ -565,10 +565,10 @@ private theorem valuesMoveable_get {Δ : TyVarCtx} {vs : List Value}
   h vs[i] (List.getElem_mem hi)
 
 theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
-    {Γ : LftCtx} {α : Option Lifetime} {v : Value}
+    {Γ : LftCtx} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
     (hwf : v.WellFormed Δ Γ)
-    (hforget : Forgettable Δ Γ α false v)
+    (hforget : Forgettable Δ Γ false v)
     (hal : Value.AllLive Γ v) :
     v.AssignmentSafe := by
   cases hforget with

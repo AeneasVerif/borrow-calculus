@@ -369,7 +369,7 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.SharedBorrowOrigins Δ Γ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -935,7 +935,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.SharedLoanTargets Δ Γ target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target
@@ -1452,7 +1452,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.PlaceEvalTargetsSameEnv Δ Γ Ω target)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     constructor
@@ -2137,7 +2137,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
       source.SharedLoanUnique → target.SharedLoanUnique)
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
     subst target

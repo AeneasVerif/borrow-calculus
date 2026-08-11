@@ -73,7 +73,7 @@ theorem subtype_mutBorrow_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value
       BC.Subtype Δ.toBC Γ σ_c τ_c) ∨
     (∃ γ τ0, σ = .mutLoan γ τ0 ∧ LftDead Γ γ) ∨
     (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) ∨
-    (BC.Forgettable Δ.toBC Γ none false σ ∧ LftDead Γ α ∧
+    (BC.Forgettable Δ.toBC Γ false σ ∧ LftDead Γ α ∧
       BC.Compat σ (.mutBorrow α τ_p τ_c)) := by
   cases h with
   | refl he =>

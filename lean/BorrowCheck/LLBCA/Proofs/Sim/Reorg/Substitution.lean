@@ -452,12 +452,12 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       2 * (sizeOf τ + sizeOf τ') + 1 < n →
       BC.Subtype Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         (τ.substLifetimes σ) (τ'.substLifetimes σ)) ∧
-    (∀ {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
+    (∀ {Γ : BC.LftCtx} {inside : Bool}
       {τ : BC.Value},
-      BC.Forgettable Δ.toBC Γ α inside τ →
+      BC.Forgettable Δ.toBC Γ inside τ →
       2 * sizeOf τ < n →
       BC.Forgettable Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
-        (α.map σ) inside (τ.substLifetimes σ)) := by
+        inside (τ.substLifetimes σ)) := by
   intro n
   induction n with
   | zero =>
@@ -579,12 +579,12 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             simp only [BC.Value.substLifetimes]
             exact .shrLoanRight rfl rfl
               (ih.1 hinner (by simp_all; omega))
-      · intro Γ α inside τ hforget hsize
+      · intro Γ inside τ hforget hsize
         cases hforget with
-        | var hτ hconstraint =>
+        | var hτ hconstraint hmono =>
             subst hτ
             simp only [BC.Value.substLifetimes]
-            exact .var rfl hconstraint
+            exact .var rfl hconstraint hmono
         | box hτ hinner =>
             subst hτ
             simp only [BC.Value.substLifetimes]
@@ -651,10 +651,10 @@ theorem BC.Subtype.substLifetimes {Δ : TyVarCtx}
 
 theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
-    {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
-    {τ : BC.Value} (h : BC.Forgettable Δ.toBC Γ α inside τ) :
+    {Γ : BC.LftCtx} {inside : Bool}
+    {τ : BC.Value} (h : BC.Forgettable Δ.toBC Γ inside τ) :
     BC.Forgettable Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
-      (α.map σ) inside (τ.substLifetimes σ) :=
+      inside (τ.substLifetimes σ) :=
   (BC.substLifetimesBoth σ hinjective
     (2 * sizeOf τ + 1)).2 h (by omega)
 
@@ -691,15 +691,15 @@ theorem HasType.substLifetimes {Δ : TyVarCtx}
 
 theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
-    {Γ : BC.LftCtx} {α : Option Lifetime} {inside : Bool}
-    {v : Value} (h : Forgettable Δ Γ α inside v) :
+    {Γ : BC.LftCtx} {inside : Bool}
+    {v : Value} (h : Forgettable Δ Γ inside v) :
     Forgettable Δ (BC.LftCtx.substLifetimes σ Γ)
-      (α.map σ) inside (v.substLifetimes σ) := by
+      inside (v.substLifetimes σ) := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun α inside v _ =>
+    (motive_2 := fun inside v _ =>
       Forgettable Δ (BC.LftCtx.substLifetimes σ Γ)
-        (α.map σ) inside (v.substLifetimes σ))
+        inside (v.substLifetimes σ))
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -724,24 +724,24 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case lit =>
-    intro α inside v lv hv
+    intro inside v lv hv
     subst hv
     simp only [Value.substLifetimes]
     exact .lit rfl
   case var =>
-    intro α inside v v_inner name hv hconstraint
+    intro inside inside' v v_inner name hv hconstraint hmono
     subst hv
     simp only [Value.substLifetimes]
-    exact .var rfl hconstraint
+    exact .var rfl hconstraint hmono
   case tuple =>
-    intro α inside v vs hv hcomponents ih
+    intro inside v vs hv hcomponents ih
     subst hv
     simp only [Value.substLifetimes]
     exact .tuple rfl (fun i hi => by
       have hcomponent := ih i (by simpa using hi)
       simpa only [List.getElem_map] using hcomponent)
   case mutBorrow =>
-    intro α inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
+    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
       _ ih
     subst hv
     have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
@@ -749,14 +749,14 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .mutBorrow rfl (hto.substLifetimes σ) hsub' ih
   case mutBorrowEndable =>
-    intro α inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
+    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
     subst hv
     simp only [Value.substLifetimes]
     exact .mutBorrowEndable rfl
       (hto.substLifetimes σ)
       (BC.Subtype.substLifetimes σ hinjective hsub)
   case deadMutBorrow =>
-    intro α inside v β τ_p τ_c v_inner hv hforget
+    intro inside v β τ_p τ_c v_inner hv hforget
     subst hv
     have hforget' := BC.Forgettable.substLifetimes σ hinjective hforget
     simp only [BC.Value.substLifetimes] at hforget'
@@ -770,7 +770,7 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         exact .deadMutBorrow rfl
           hforget'
   case mutLoan =>
-    intro α inside v ℓ β₀ β τ_f τs hv hforget
+    intro inside v ℓ β₀ β τ_f τs hv hforget
     subst hv
     simp only [Value.substLifetimes]
     exact .mutLoan rfl (by
@@ -778,7 +778,7 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hinjective hforget)
   case virtualMutLoan =>
-    intro α inside v v_inner β₀ β τ_f τs hv hforget _ ih
+    intro inside v v_inner β₀ β τ_f τs hv hforget _ ih
     subst hv
     simp only [Value.substLifetimes]
     exact .virtualMutLoan rfl (by
@@ -786,26 +786,26 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hinjective hforget) ih
   case fakeMutLoan =>
-    intro α inside v v_inner β hv hallow _ ih
+    intro inside v v_inner β hv hallow _ ih
     subst hv
     simp only [Value.substLifetimes]
     exact .fakeMutLoan rfl
       (hallow.imp_right
         (BC.LftDead.substLifetimes σ hinjective)) ih
   case shrLoan =>
-    intro α inside v v_inner ℓ β hv hallow _ ih
+    intro inside v v_inner ℓ β hv hallow _ ih
     subst hv
     simp only [Value.substLifetimes]
     exact .shrLoan rfl
       (hallow.imp_right
         (BC.LftDead.substLifetimes σ hinjective)) ih
   case shrBorrow =>
-    intro α inside v ℓ P β₀ τ₀ β τ hv
+    intro inside v ℓ P β₀ τ₀ β τ hv
     subst hv
     simp only [Value.substLifetimes]
     exact .shrBorrow rfl
   case deadShrBorrow =>
-    intro α inside v β τ v_inner hv
+    intro inside v β τ v_inner hv
     subst hv
     cases v_inner with
     | none =>
@@ -815,12 +815,12 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         simp only [Value.substLifetimes]
         exact .deadShrBorrow rfl
   case box =>
-    intro α inside v v_inner hv _ ih
+    intro inside v v_inner hv _ ih
     subst hv
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case bot =>
-    intro α inside v v_inner τ hv
+    intro inside v v_inner τ hv
     subst hv
     cases v_inner with
     | none =>
@@ -2332,7 +2332,7 @@ theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       tyVarsCopy := h.tyVarsCopy
       tyVarsMove := h.tyVarsMove
       tyVarsForget := by
-        intro name hconstraint
+        intro name inside hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
           h.tyVarsForget hconstraint
         exact ⟨τ, hlookup, hforget.mono
@@ -2440,7 +2440,7 @@ theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
   subst b
   subst v
   simpa using (Forgettable.substLifetimes σ hinjective
-    (α := none) (inside := false) (h hq (by
+    (inside := false) (h hq (by
       simpa [substTypedBinderLifetimes] using hb)))
 
 theorem BC.Value.AllLive.monoLive {Γ Γ' : BC.LftCtx}
@@ -2641,10 +2641,10 @@ theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : En
     (hlftWf : LftCtxWellFormed Γ')
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (htyVarsForget : ∀ {name : String},
-      TyVarForget Δ name →
+    (htyVarsForget : ∀ {name : String} {inside : Bool},
+      TyVarForget Δ name inside →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly none false τ)
+        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly inside τ)
     (h : Env.WellFormedAndLive Δ Γ Ω) :
     Env.WellFormedAndLive Δ Γ' Ω := by
   refine
@@ -2689,10 +2689,10 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hlftWf : LftCtxWellFormed Γ')
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (htyVarsForget : ∀ {name : String},
-      TyVarForget Δ name →
+    (htyVarsForget : ∀ {name : String} {inside : Bool},
+      TyVarForget Δ name inside →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly none false τ)
+        BC.Forgettable BC.TyVarCtx.empty Γ'.frozenOnly inside τ)
     (h : Env.SimInvariant Δ Γ [] Ω) :
     Env.SimInvariant Δ Γ' [] Ω := by
   exact ⟨⟨h.1.1.mono hΓΓ' hfrozen hlive hlftWf

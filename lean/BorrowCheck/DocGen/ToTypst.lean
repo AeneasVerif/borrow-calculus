@@ -184,6 +184,10 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return "#lltrue"
     if e.isConstOf ``Bool.false then
       return "#llfalse"
+    -- A non-dependent `∀` is an implication: render it with an arrow rather
+    -- than as a quantifier over an anonymous binder.
+    if e.isArrow then
+      return s!"{← ppTypst e.bindingDomain!} arrow.r.double {← ppTypst e.bindingBody!}"
     if e.isForall then
       return ← forallTelescopeReducing e fun xs body => do
         if xs.size == 2 then
@@ -726,6 +730,9 @@ def renderDocument (sections : List (String × List Name)) : MetaM (String × Ar
   let (body, warnings) ← (renderBody sections).run #[]
   let header :=
     "#import \"../../doc/helpers.typ\": *\n\
+     // TEMPORARY: supplies the declaration context 𝒟 that the reference\n\
+     // judgements take but the Lean mechanization does not carry yet.\n\
+     #import \"dctx-shim.typ\": *\n\
      #set page(paper: \"a4\", margin: 1.2cm)\n\
      #set figure(gap: 1.5em)\n\
      #set heading(numbering: \"1.\")\n\

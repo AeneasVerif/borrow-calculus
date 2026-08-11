@@ -528,10 +528,10 @@ private theorem monoBoth {Δ : TyVarCtx} : ∀ n,
     (∀ {Γ Γ' : LftCtx} {v₀ v₁ : Value}, Ctx.Le Γ Γ' →
       Subtype Δ Γ v₀ v₁ → 2 * (sizeOf v₀ + sizeOf v₁) + 1 < n →
       Subtype Δ Γ' v₀ v₁) ∧
-    (∀ {Γ Γ' : LftCtx} {α : Option Lifetime} {inside : Bool}
+    (∀ {Γ Γ' : LftCtx} {inside : Bool}
       {v : Value}, Ctx.Le Γ Γ' →
-      Forgettable Δ Γ α inside v → 2 * sizeOf v < n →
-      Forgettable Δ Γ' α inside v) := by
+      Forgettable Δ Γ inside v → 2 * sizeOf v < n →
+      Forgettable Δ Γ' inside v) := by
   intro n
   induction n with
   | zero =>
@@ -598,7 +598,7 @@ private theorem monoBoth {Δ : TyVarCtx} : ∀ n,
             subst he0; subst he1
             exact .shrLoanRight rfl rfl
               (ih.1 hΓΓ' hinner (by simp_all; omega))
-      · intro Γ Γ' α inside v hΓΓ' h hlt
+      · intro Γ Γ' inside v hΓΓ' h hlt
         cases h with
         | box hv hinner =>
             subst hv
@@ -612,7 +612,7 @@ private theorem monoBoth {Δ : TyVarCtx} : ∀ n,
                   Value.getElem_size_lt τs i hi
                 omega))
         | lit hv => exact .lit hv
-        | var hv hconstraint => exact .var hv hconstraint
+        | var hv hconstraint hmono => exact .var hv hconstraint hmono
         | mutBorrow hv hsub hcurrent =>
             subst hv
             exact .mutBorrow rfl
@@ -649,87 +649,32 @@ theorem Subtype.killSet_mono {Δ : TyVarCtx} {Γ : LftCtx}
     Subtype Δ (Γ.killSet Alpha) v₀ v₁ :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
-theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {α : Option Lifetime}
+theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {inside : Bool} {v : Value}
-    (hΓΓ' : Ctx.Le Γ Γ') (h : Forgettable Δ Γ α inside v) :
-    Forgettable Δ Γ' α inside v :=
+    (hΓΓ' : Ctx.Le Γ Γ') (h : Forgettable Δ Γ inside v) :
+    Forgettable Δ Γ' inside v :=
   (monoBoth (2 * sizeOf v + 1)).2 hΓΓ' h (by omega)
 theorem Forgettable.killSet_mono {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {inside : Bool} {v : Value}
-    (Alpha : Finset Lifetime)
-    (h : Forgettable Δ Γ α inside v) :
-    Forgettable Δ (Γ.killSet Alpha) α inside v :=
-  h.mono (Ctx.Le.killSet_self Γ Alpha)
-
-theorem Forgettable.retrack {Δ : TyVarCtx} {Γ : LftCtx}
-    {α β : Option Lifetime} {inside : Bool} {v : Value}
-    (h : Forgettable Δ Γ β inside v) :
-    Forgettable Δ Γ α inside v := by
-  have key : ∀ n, ∀ {Γ : LftCtx}
-      {α β : Option Lifetime} {inside : Bool} {v : Value},
-      Forgettable Δ Γ β inside v → sizeOf v < n →
-      Forgettable Δ Γ α inside v := by
-    intro n
-    induction n with
-    | zero => intro _ hlt; omega
-    | succ n ih =>
-      intro Γ α β inside v h hlt
-      cases h with
-      | box hv hinner =>
-          subst hv
-          exact .box rfl (ih hinner (by simp_all; omega))
-      | tuple hv hsubs =>
-          rename_i τs
-          subst hv
-          exact .tuple rfl (fun i hi =>
-            ih (hsubs i hi) (by
-              have hcomponent :=
-                Value.getElem_size_lt τs i hi
-              omega))
-      | lit hv => exact .lit hv
-      | var hv hconstraint => exact .var hv hconstraint
-      | mutBorrow hv hsub hinner =>
-          exact .mutBorrow hv hsub hinner
-      | mutBorrowEndable hv hsub =>
-          exact .mutBorrowEndable hv hsub
-      | shrBorrow hv => exact .shrBorrow hv
-      | mutLoan hv hinner hallow =>
-          subst hv
-          exact .mutLoan rfl
-            (ih hinner (by simp_all; omega)) hallow
-      | shrLoan hv hinner hallow =>
-          subst hv
-          exact .shrLoan rfl
-            (ih hinner (by simp_all; omega)) hallow
-      | bot hv => exact .bot hv
-  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
-
-theorem Forgettable.track_mono {Δ : TyVarCtx} {Γ : LftCtx}
-    {α β : Option Lifetime} {inside : Bool} {v : Value}
-    (_hle : LftLe Γ β α) (h : Forgettable Δ Γ β inside v) :
-    Forgettable Δ Γ α inside v :=
-  h.retrack
-
-theorem Forgettable.of_none {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime}
     {inside : Bool} {v : Value}
-    (h : Forgettable Δ Γ none inside v) :
-    Forgettable Δ Γ α inside v :=
-  h.retrack
+    (Alpha : Finset Lifetime)
+    (h : Forgettable Δ Γ inside v) :
+    Forgettable Δ (Γ.killSet Alpha) inside v :=
+  h.mono (Ctx.Le.killSet_self Γ Alpha)
 
 /-- A value forgettable outside a mutable borrow remains forgettable inside
     one, where live loans are permitted. -/
 theorem Forgettable.inside_true {Δ : TyVarCtx} {Γ : LftCtx}
-    {α : Option Lifetime} {v : Value}
-    (h : Forgettable Δ Γ α false v) :
-    Forgettable Δ Γ α true v := by
-  have key : ∀ n, ∀ {Γ : LftCtx} {α : Option Lifetime}
-      {v : Value}, Forgettable Δ Γ α false v → sizeOf v < n →
-      Forgettable Δ Γ α true v := by
+    {v : Value}
+    (h : Forgettable Δ Γ false v) :
+    Forgettable Δ Γ true v := by
+  have key : ∀ n, ∀ {Γ : LftCtx}
+      {v : Value}, Forgettable Δ Γ false v → sizeOf v < n →
+      Forgettable Δ Γ true v := by
     intro n
     induction n with
     | zero => intro _ hlt; omega
     | succ n ih =>
-        intro Γ α v h hlt
+        intro Γ v h hlt
         cases h with
         | box hv hinner =>
             subst hv
@@ -743,7 +688,7 @@ theorem Forgettable.inside_true {Δ : TyVarCtx} {Γ : LftCtx}
                   Value.getElem_size_lt τs i hi
                 omega))
         | lit hv => exact .lit hv
-        | var hv hconstraint => exact .var hv hconstraint
+        | var hv hconstraint _ => exact .var hv hconstraint (fun _ => rfl)
         | mutBorrow hv hsub hinner =>
             exact .mutBorrow hv hsub hinner
         | mutBorrowEndable hv hsub =>
@@ -761,12 +706,12 @@ theorem Forgettable.inside_true {Δ : TyVarCtx} {Γ : LftCtx}
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 theorem Forgettable.change_indices {Δ : TyVarCtx} {Γ : LftCtx}
-    {α β : Option Lifetime} {inside : Bool} {v : Value}
-    (h : Forgettable Δ Γ α false v) :
-    Forgettable Δ Γ β inside v := by
+    {inside : Bool} {v : Value}
+    (h : Forgettable Δ Γ false v) :
+    Forgettable Δ Γ inside v := by
   cases inside with
-  | false => exact h.retrack
-  | true => exact h.inside_true.retrack
+  | false => exact h
+  | true => exact h.inside_true
 
 private theorem loanAllowed_of_dead {Γ : LftCtx}
     {β : Option Lifetime} (inside : Bool)
@@ -1970,10 +1915,10 @@ theorem Subtype.retarget {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
 
 theorem Subtype.canonicalBot_forgettable {Δ : TyVarCtx} {Γ : LftCtx} {a : Value}
     (h : Subtype Δ Γ a (.bot a)) :
-    Forgettable Δ Γ none false a := by
+    Forgettable Δ Γ false a := by
   have key : ∀ n, ∀ {Γ : LftCtx} {a : Value},
       Subtype Δ Γ a (.bot a) → sizeOf a < n →
-      Forgettable Δ Γ none false a := by
+      Forgettable Δ Γ false a := by
     intro n
     induction n with
     | zero => intro Γ a h hsize; omega
@@ -2081,11 +2026,11 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
       (∀ {Γ : LftCtx} {a b c : Value},
         Subtype Δ Γ a b → Subtype Δ Γ b c →
         sizeOf a + sizeOf b + sizeOf c < n → Subtype Δ Γ a c) ∧
-      (∀ {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+      (∀ {Γ : LftCtx} {inside : Bool}
         {a b : Value}, Subtype Δ Γ a b →
-        Forgettable Δ Γ α inside b →
+        Forgettable Δ Γ inside b →
         sizeOf a + sizeOf b < n →
-        Forgettable Δ Γ α inside a) := by
+        Forgettable Δ Γ inside a) := by
     intro n
     induction n with
     | zero =>
@@ -2095,7 +2040,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
       · intro Γ a b c hab hbc hsize
         by_cases hmb : ∃ α τ_p τ_c,
             c = .mutBorrow α τ_p τ_c ∧
-            LftDead Γ α ∧ Forgettable Δ Γ none false b ∧
+            LftDead Γ α ∧ Forgettable Δ Γ false b ∧
             Compat τ_p τ_c ∧
             Compat b (.mutBorrow α τ_p τ_c)
         · obtain ⟨α, τ_p, τ_c, rfl, hdead, hforget, hpc, hc⟩ := hmb
@@ -2105,7 +2050,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
             (Compat.trans hab.toCompat hc)
         by_cases hsb : ∃ α τ,
             c = .shrBorrow α τ ∧
-            LftDead Γ α ∧ Forgettable Δ Γ none false b ∧
+            LftDead Γ α ∧ Forgettable Δ Γ false b ∧
             Compat b (.shrBorrow α τ)
         · obtain ⟨α, τ, rfl, hdead, hforget, hc⟩ := hsb
           exact .shrBorrowDeadRight rfl hdead
@@ -2489,7 +2434,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                     (hinner.mono (Ctx.Le.kill_le hle))
                     (hinner'.mono (Ctx.Le.kill_self Γ _))
                     (by simp_all; omega))
-                  (hforgetBase.track_mono hle)
+                  hforgetBase
             | mutLoanDeadLeft hb hc hdead hinner' =>
                 injection hb
                 subst_vars
@@ -2605,7 +2550,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 exact .shrLoanRight rfl rfl
                   (ih.1 hbase hinner' (by simp_all; omega))
             | _ => simp_all
-      · intro Γ α inside a b hab hforget hsize
+      · intro Γ inside a b hab hforget hsize
         cases hab with
         | refl he =>
             subst he
@@ -2627,7 +2572,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 have hcp := ih.1 (ih.1 hc' hpc' (by simp_all; omega))
                   hp' (by simp_all; omega)
                 exact .mutBorrow rfl hcp
-                  ((ih.2 hc hcurrent (by simp_all; omega)).retrack)
+                  (ih.2 hc hcurrent (by simp_all; omega))
             | mutBorrowEndable hb hpc =>
                 injection hb
                 subst_vars
@@ -2716,7 +2661,7 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
                 injection hb
                 subst_vars
                 rcases hallow with rfl | hdead
-                · exact hsource.retrack
+                · exact hsource
                 · exact ih.2
                     (hinner.mono (Ctx.Le.kill_dead hdead))
                     hforget (by simp_all; omega)
@@ -2744,20 +2689,20 @@ theorem Subtype.trans {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     h₀ h₁ (Nat.lt_succ_self _)
 
 theorem Subtype.forgettable_left {Δ : TyVarCtx} {Γ : LftCtx}
-    {track : Option Lifetime} {inside : Bool} {a b : Value}
+    {inside : Bool} {a b : Value}
     (h : Subtype Δ Γ a b)
-    (hb : Forgettable Δ Γ track inside b) :
-    Forgettable Δ Γ track inside a := by
-  have key : ∀ n, ∀ {track : Option Lifetime} {inside : Bool}
+    (hb : Forgettable Δ Γ inside b) :
+    Forgettable Δ Γ inside a := by
+  have key : ∀ n, ∀ {inside : Bool}
       {a b : Value}, Subtype Δ Γ a b →
-      Forgettable Δ Γ track inside b →
+      Forgettable Δ Γ inside b →
       sizeOf a + sizeOf b < n →
-      Forgettable Δ Γ track inside a := by
+      Forgettable Δ Γ inside a := by
     intro n
     induction n with
-    | zero => intro track inside a b h hb hsize; omega
+    | zero => intro inside a b h hb hsize; omega
     | succ n ih =>
-      intro track inside a b h hb hsize
+      intro inside a b h hb hsize
       cases h with
       | refl he =>
           subst he
@@ -2779,7 +2724,7 @@ theorem Subtype.forgettable_left {Δ : TyVarCtx} {Γ : LftCtx}
               have hp' := hp.mono (Ctx.Le.kill_self Γ α₀)
               have hcp := Subtype.trans (Subtype.trans hc' hpc') hp'
               exact .mutBorrow rfl hcp
-                ((ih hc hcurrent (by simp_all; omega)).retrack)
+                (ih hc hcurrent (by simp_all; omega))
           | mutBorrowEndable hb' hpc =>
               injection hb'
               subst_vars
@@ -2867,7 +2812,7 @@ theorem Subtype.forgettable_left {Δ : TyVarCtx} {Γ : LftCtx}
               injection hb'
               subst_vars
               rcases hallow with rfl | hdead
-              · exact hsource.retrack
+              · exact hsource
               · exact ih
                   (hinner.mono (Ctx.Le.kill_dead hdead))
                   hforget (by simp_all; omega)

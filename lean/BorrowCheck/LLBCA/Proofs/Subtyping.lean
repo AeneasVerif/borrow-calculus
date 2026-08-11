@@ -47,7 +47,7 @@ theorem Subtype.narrowLoans {Δ : TyVarCtx}
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Λ' v v' _ =>
       ∀ Λ, Λ ⊆ Λ' → Subtype Δ Γ Λ v v')
-    (motive_2 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ => True)
   case refl =>
     intros
     subst_vars

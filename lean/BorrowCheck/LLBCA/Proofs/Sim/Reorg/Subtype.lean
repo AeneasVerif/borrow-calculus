@@ -885,10 +885,10 @@ private theorem BindingRetargets.anonDroppable {Δ : TyVarCtx}
     (h : List.Forall₂ (BindingRetargets Δ Γ Ω) source targets)
     (hdrop : ∀ {b : TypedBinder} {v : Value},
       (b, v) ∈ source → b.binder = .anon →
-      Forgettable Δ Γ none false v) :
+      Forgettable Δ Γ false v) :
     ∀ {b : TypedBinder} {v : Value},
       (b, v) ∈ targets → b.binder = .anon →
-      Forgettable Δ Γ none false v := by
+      Forgettable Δ Γ false v := by
   induction h with
   | nil =>
       intro b v hmem

@@ -7,14 +7,14 @@ open BorrowCheck.BC (LftCtx)
 /-- BC forgettability of the exact conversion of a well-formed LLBCα value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {Δ : TyVarCtx}
-    {Γ : LftCtx} {α : Option Lifetime} {inside : Bool}
+    {Γ : LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed Δ Γ)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable Δ.toBC Γ α inside τ) :
-    Forgettable Δ Γ α inside v := by
+    (hforget : BC.Forgettable Δ.toBC Γ inside τ) :
+    Forgettable Δ Γ inside v := by
   induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v τ α inside with
+      generalizing v τ inside with
   | h n ih =>
       cases hforget with
       | box hτ hinner =>
@@ -93,13 +93,13 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
               simp at htarget
           | bot hv htarget =>
               simp at htarget
-      | var hτ hconstraint =>
+      | var hτ hconstraint hmono =>
           subst hτ
           cases hto with
           | var hv htarget =>
               injection htarget
               subst_vars
-              exact .var rfl hconstraint
+              exact .var rfl hconstraint hmono
           | _ => simp_all [BC.Literal.Val.toType]
       | mutBorrow hτ hsubInner hforgetInner =>
           subst hτ
@@ -180,15 +180,15 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
               subst_vars
               rename_i α₀ current v_inner τ_f τs
               have hforgetWhole :
-                  BC.Forgettable Δ.toBC Γ α inside
+                  BC.Forgettable Δ.toBC Γ inside
                     (.mutLoan (some current)
                       (latestFuture τ_f τs)) :=
                 .mutLoan rfl hforgetInner hdead
               cases inside with
               | true =>
                   have hinnerForget :
-                      Forgettable Δ Γ α true v_inner :=
-                    Forgettable.retrack hwf.2.2.2.2
+                      Forgettable Δ Γ true v_inner :=
+                    hwf.2.2.2.2
                   exact .virtualMutLoan rfl hforgetWhole hinnerForget
               | false =>
                   have hcurrentDead :
@@ -199,22 +199,22 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
                   have hfixedDead : BC.LftDead Γ (some α₀) :=
                     .leDead hcurrentDead hwf.2.1
                   have hforgetBase :
-                      BC.Forgettable Δ.toBC Γ α false τ_f :=
+                      BC.Forgettable Δ.toBC Γ false τ_f :=
                     hwf.2.2.2.1.baseToLatest.forgettable_left
                       hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
                       BC.Forgettable Δ.toBC (Γ.kill (some α₀))
-                        α false τ_v :=
+                        false τ_v :=
                     hbase.forgettable_left
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
-                      BC.Forgettable Δ.toBC Γ α false τ_v :=
+                      BC.Forgettable Δ.toBC Γ false τ_v :=
                     hforgetKill.mono
                       (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   have hinnerForget :
-                      Forgettable Δ Γ α false v_inner :=
+                      Forgettable Δ Γ false v_inner :=
                     ih (sizeOf _) (by
                         simp only [Value.virtualMutLoan.sizeOf_spec]
                         omega)

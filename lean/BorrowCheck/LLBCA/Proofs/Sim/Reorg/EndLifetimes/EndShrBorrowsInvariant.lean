@@ -230,7 +230,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hcompat :=
               hinner.shared.compatType hwf.2.2.1
             have hforget :
-                Forgettable Δ Γ none false
+                Forgettable Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
                 hinner.wellFormed (ToBC.total _)
@@ -260,7 +260,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 (BC.Ctx.Le.kill_self Γ _))
               htyped⟩
         have hforget :
-            Forgettable Δ Γ (some α₀) true
+            Forgettable Δ Γ true
               (inner.endHardShrBorrows Alpha) :=
           transportForgettableBackward
             hinner.wellFormed (ToBC.total _)
@@ -330,7 +330,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hcompat :=
               hinner.shared.compatType hwf.2.1
             have hforget :
-                Forgettable Δ Γ none false
+                Forgettable Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
                 hinner.wellFormed (ToBC.total _)
@@ -363,7 +363,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hcompat :=
               hinner.shared.compatType hwf.2.1
             have hforget :
-                Forgettable Δ Γ none false
+                Forgettable Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
                 hinner.wellFormed (ToBC.total _)

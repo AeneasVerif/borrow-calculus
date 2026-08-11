@@ -741,12 +741,12 @@ private theorem endSubtypeForget {Δ : TyVarCtx} : ∀ n,
       sizeOf τ₀ + sizeOf τ₁ < n →
       Subtype Δ Γ' τ'₀ τ'₁) ∧
     (∀ {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
-      {track : Option Lifetime} {inside : Bool} {τ τ' : Value},
+      {inside : Bool} {τ τ' : Value},
       EndCtx Γ Γ' Alpha →
-      Forgettable Δ Γ track inside τ →
+      Forgettable Δ Γ inside τ →
       τ.EndLifetimes Alpha τ' →
       sizeOf τ < n →
-      Forgettable Δ Γ' (endLifetime Alpha track) inside τ') := by
+      Forgettable Δ Γ' inside τ') := by
   intro n
   induction n with
   | zero =>
@@ -916,7 +916,7 @@ private theorem endSubtypeForget {Δ : TyVarCtx} : ∀ n,
             · rfl
             · rfl
             · exact ih.1 hctx hinner h₀ hb (by simp_all; omega)
-      · intro Γ Γ' Alpha track inside τ τ' hctx hforget hend hsize
+      · intro Γ Γ' Alpha inside τ τ' hctx hforget hend hsize
         cases hforget with
         | box hv hinner =>
             subst hv
@@ -971,13 +971,13 @@ private theorem endSubtypeForget {Δ : TyVarCtx} : ∀ n,
             | shrLoanLive hsource _ _ _ => cases hsource
             | box hsource _ _ => cases hsource
             | bot hsource _ => cases hsource
-        | var hv hconstraint =>
+        | var hv hconstraint hmono =>
             subst hv
             cases hend with
             | var hsource hout =>
               injection hsource
               subst_vars
-              exact .var rfl hconstraint
+              exact .var rfl hconstraint hmono
             | lit hsource _ => cases hsource
             | tuple hsource _ _ _ => cases hsource
             | mutBorrowDead hsource _ _ _ _ => cases hsource
@@ -1068,10 +1068,10 @@ theorem Subtype.endLifetimesCtx {Δ : TyVarCtx}
 theorem Forgettable.endLifetimesCtx {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndCtx Γ Γ' Alpha)
-    {track : Option Lifetime} {inside : Bool} {τ τ' : Value}
-    (h : Forgettable Δ Γ track inside τ)
+    {inside : Bool} {τ τ' : Value}
+    (h : Forgettable Δ Γ inside τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable Δ Γ' (endLifetime Alpha track) inside τ' :=
+    Forgettable Δ Γ' inside τ' :=
   (endSubtypeForget (sizeOf τ + 1)).2
     hctx h hend (by omega)
 theorem Subtype.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -1094,20 +1094,19 @@ theorem SharedSubtype.endLifetimes_killSet {Δ : TyVarCtx}
 theorem Forgettable.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
-    {track : Option Lifetime} {inside : Bool} {τ τ' : Value}
-    (h : Forgettable Δ Γ track inside τ)
+    {inside : Bool} {τ τ' : Value}
+    (h : Forgettable Δ Γ inside τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable Δ (Γ.killSet Alpha)
-      (endLifetime Alpha track) inside τ' :=
+    Forgettable Δ (Γ.killSet Alpha) inside τ' :=
   h.endLifetimesCtx (EndCtx.of_group hgroup) hend
 
 theorem Forgettable.endLifetimes_top {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
-    {τ τ' : Value} (h : Forgettable Δ Γ none false τ)
+    {τ τ' : Value} (h : Forgettable Δ Γ false τ)
     (hend : τ.EndLifetimes Alpha τ') :
-    Forgettable Δ (Γ.killSet Alpha) none false τ' := by
-  simpa [endLifetime, LftMem] using h.endLifetimes hgroup hend
+    Forgettable Δ (Γ.killSet Alpha) false τ' :=
+  h.endLifetimes hgroup hend
 
 private inductive EndingPolarity where
   | positive
@@ -1537,7 +1536,7 @@ private theorem Value.endLifetimes_strongEnd {Δ : TyVarCtx}
           hsubKilled.endLifetimesCtx
             (EndCtx.of_group_endLifetimes hwf hgroup) hc hp
         have hforget' :
-            Forgettable Δ (Γ.endLifetimes Alpha) none false
+            Forgettable Δ (Γ.endLifetimes Alpha) false
               (.mutBorrow none τ_ep τ_ec) :=
           .mutBorrowEndable rfl hsubEnded
         apply Subtype.bot rfl rfl

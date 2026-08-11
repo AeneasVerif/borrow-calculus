@@ -1365,17 +1365,16 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    {track : Option Lifetime} {inside : Bool}
+    {inside : Bool}
     {v v' : Value}
     (hvalid : v.AllValidLifetimes Γ)
     (hwf' : v'.WellFormed Δ (Γ.endLifetimes Alpha))
     (hnone : v.noLifetimeFor Alpha)
-    (htrack : ¬ BC.LftMem track Alpha)
     (hforget : Forgettable Δ (Γ.killSet Alpha)
-      track inside v)
+      inside v)
     (hend : v.EndLifetimes Alpha v') :
     Forgettable Δ (Γ.endLifetimes Alpha)
-      track inside v' := by
+      inside v' := by
   have hctx := hΓ.endLifetimesCtx hgroup
   have hbcEnd := hend.toBC hnone
   have hbcForget :=
@@ -1384,7 +1383,7 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
     hvalid.endLifetimes hnone hend
   have hresult :=
     Forgettable.of_toBC hwf' (ToBC.total v') hbcForget
-  simpa [BC.endLifetime, htrack] using hresult
+  exact hresult
 
 theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1507,8 +1506,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             have hforget :=
               Forgettable.endLifetimesTerminal
                 hΓ hgroup hvalid.2.2.2 hcurrentWf
-                hnone.2 (by simp [BC.LftMem])
-                hwf.2.2.2.1 hcurrent
+                hnone.2 hwf.2.2.2.1 hcurrent
             exact ⟨hwf.1.endLifetimes hp hc, hdead',
               hcompat, hforget, hcurrentWf⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
@@ -1541,7 +1539,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hforget :=
           Forgettable.endLifetimesTerminal
             hΓ hgroup hvalid.2.2.1 hcurrentWf
-            hnone.2.2 hnone.1 hwf.2.2.2.2 hcurrent
+            hnone.2.2 hwf.2.2.2.2 hcurrent
         exact ⟨hcurrentWf, hle', htype',
           subtypeSequence.endLifetimesCtx
             hctx hwf.2.2.2.1 hf
@@ -1601,8 +1599,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             have hforget :=
               Forgettable.endLifetimesTerminal
                 hΓ hgroup hvalid.2.2 hcurrentWf
-                hnone.2 (by simp [BC.LftMem])
-                hwf.2.2.1 hcurrent
+                hnone.2 hwf.2.2.1 hcurrent
             exact ⟨hdead', hcompat, hforget, hcurrentWf⟩
     | box hsource htarget hcurrent ih =>
         subst_vars
@@ -1621,7 +1618,6 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           Forgettable.endLifetimesTerminal
             (v := current) (v' := current')
             hΓ hgroup hvalid hcurrentWf hnone
-            (track := none) (by simp [BC.LftMem])
             hwf.1 hcurrent
         have hshape :
             current'.toBC.shape = τ.shape := by
@@ -2148,7 +2144,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     tyVarsCopy := hwf.tyVarsCopy
     tyVarsMove := hwf.tyVarsMove
     tyVarsForget := by
-      intro name hconstraint
+      intro name inside hconstraint
       obtain ⟨τ, hlookup, hforget⟩ :=
         hwf.tyVarsForget hconstraint
       have hfrozenCtx :
@@ -2316,7 +2312,7 @@ theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
       change (b', v') ∈ bindings' at hmem
       change ∀ {b : TypedBinder} {v : Value},
         (b, v) ∈ bindings → b.binder = .anon →
-          Forgettable Δ (Γ.killSet Alpha) none false v at hdrop
+          Forgettable Δ (Γ.killSet Alpha) false v at hdrop
       change ∀ p ∈ bindings,
         p.2.AllValidLifetimes Γ at hvalid
       change ∀ p ∈ bindings,
@@ -2347,8 +2343,7 @@ theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
               hwfb' (b', v') (by simp)
             exact Forgettable.endLifetimesTerminal
               hΓ hgroup hsourceValid htargetWf
-              hsourceNone (track := none)
-              (by simp [BC.LftMem])
+              hsourceNone
               hsourceForget hhead.2.2
           · exact ih hmem
               (fun {b} {v} hmem hb =>

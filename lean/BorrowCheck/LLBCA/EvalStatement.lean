@@ -33,8 +33,8 @@ inductive EvalStmt (Δ : TyVarCtx) (Γ : LftCtx)
       EvalRv Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       ToBC v_dest τ_dest →
-      Forgettable Δ Γ none false v_dest →
-      BC.Forgettable Δ.toBC Γ none false τ_dest →
+      Forgettable Δ Γ false v_dest →
+      BC.Forgettable Δ.toBC Γ false τ_dest →
       Compat v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon τ_dest v_dest →

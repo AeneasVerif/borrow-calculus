@@ -350,7 +350,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           CompatType out (.mutBorrow α τ_p τ_c) :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable Δ
-          (Γ.killSet Alpha) none false out :=
+          (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left
@@ -385,7 +385,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have houtCompat : CompatType out (.shrBorrow α τ) :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable Δ
-          (Γ.killSet Alpha) none false out :=
+          (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left
@@ -422,7 +422,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                 (Γ.killSet Alpha) (some α₀)))
             htyped⟩
       have houtForget :
-          Forgettable Δ (Γ.killSet Alpha) (some α₀) true out :=
+          Forgettable Δ (Γ.killSet Alpha) true out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left
@@ -475,7 +475,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have houtCompat : CompatType out τ :=
         ⟨out.toBC, ToBC.total out, BC.Compat.ofShape hshape⟩
       have houtForget :
-          Forgettable Δ (Γ.killSet Alpha) none false out :=
+          Forgettable Δ (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total out)
           (hpres.subtype.forgettable_left hsourceWf.1.toBC)
@@ -619,7 +619,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
               have hb : b.binder = .anon := hb'
               have hsourceForget :
                   Forgettable Δ (Γ.killSet Alpha)
-                    none false root :=
+                    false root :=
                 hdrop (List.mem_of_getElem? hget) hb
               exact transportForgettableBackward
                 hpres.wellFormed (ToBC.total out)
