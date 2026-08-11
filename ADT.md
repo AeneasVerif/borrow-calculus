@@ -66,8 +66,8 @@ We'll note:
 - `T.lifetimes`: the lifetimes bound in `T`
   We'll note: `T.lifetimes[i].variance` for the variance of lifetime `i`.
   In the mechanization, a bound lifetime will be a structure with a name and a variance.
-- `T.typeVariables`: the type variables bound in `T`
-  We'll note: `T.typeVariables[i].variance` for the variance of type variable `i`.
+- `T.typeVars`: the type variables bound in `T`
+  We'll note: `T.typeVars[i].variance` for the variance of type variable `i`.
   In the mechanization, a bound type varable will be a structure with a name and a variance.
 - `T.move`: the optional move clause of `T` (which itself is simply a list of booleans).
   We will note `T.move[i]` for the boolean stating whether type variable of index `i`
@@ -359,7 +359,7 @@ Compat-Cons
     upsilon_k ~
       subst({T_d.lifetimes[i] -> alpha_i, T_d.typeVars[j] -> tau_j}, T_d.constructor[n].fields[j])
   ---------
-  𝒟, T.constructor[n]<alpha_i, tau_j> upsilon_k ~ T<alpha'_i, tau'_j>
+  𝒟, T.constructors[n]<alpha_i, tau_j> upsilon_k ~ T<alpha'_i, tau'_j>
 
 SharedSubtype-Adt
   𝒟[T] = T_d
@@ -375,17 +375,17 @@ SharedSubtype-Cons
   forall k, 𝒟, Delta, Gamma |- upsilon_k <=^& upsilon'_k
   ------
   𝒟, Delta, Gamma |- T.constructors[n]<alpha^?_i, tau_j> upsilon_k <=^&
-    T.constructor[n]<alpha'^?_i, tau'_j> upsilon'_k
+    T.constructors[n]<alpha'^?_i, tau'_j> upsilon'_k
 
 SharedSubtype-ConsAdt
   𝒟[T] = T_d<beta_i, a_j>
   forall i, lifetime_comp(Gamma, T_d.lifetimes[i].variance, alpha^?_i, alpha'^?_i)
-  forall j, shared_subtype(𝒟, Delta, Gamma, T_d.typeVar[j].variance, tau_j, tau'_j)
+  forall j, shared_subtype(𝒟, Delta, Gamma, T_d.typeVars[j].variance, tau_j, tau'_j)
   forall k, 𝒟, Delta, Gamma |- upsilon_k <=^&
     subst({beta_l -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[n].fields[k])
   ------
-  𝒟, Delta, Gamma |- T.constructor[n]<alpha^?_i, tau_j> upsilon_k <=
-    T.constructors[n]<alpha'^?_i, tau'_j>
+  𝒟, Delta, Gamma |- T.constructors[n]<alpha^?_i, tau_j> upsilon_k <=^&
+    T<alpha'^?_i, tau'_j>
 
 SharedSubtype-AdtStruct
   𝒟[T] = T_d<beta_i, a_j>
@@ -393,11 +393,11 @@ SharedSubtype-AdtStruct
   forall i, lifetime_comp(Gamma, T_d.lifetimes[i].variance, alpha^?_i, alpha'^?_i)
   forall j, shared_subtype(𝒟, Delta, Gamma, T_d.typeVars[j].variance, tau_j, tau'_j)
   forall k, 𝒟, Delta, Gamma |-
-    subst({beta_l -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[n].fields[k])
+    subst({beta_i -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[0].fields[k])
     <=^& upsilon_k
   ------
   𝒟, Delta, Gamma |-
-    T.constructors[0]<alpha^?_i, tau_j> <=
+    T<alpha^?_i, tau_j> <=^&
     T.constructors[0]<alpha'^?_i, tau'_j> upsilon_k
 
 Subtype-Adt
@@ -414,7 +414,7 @@ Subtype-Cons
   forall k, 𝒟, Delta, Gamma |- upsilon_k <= upsilon'_k
   ------
   𝒟, Delta, Gamma |- T.constructors[n]<alpha^?_i, tau_j> upsilon_k <=
-    T.constructor[n]<alpha'^?_i, tau'_j> upsilon'_k
+    T.constructors[n]<alpha'^?_i, tau'_j> upsilon'_k
 
 Subtype-ConsAdt
   𝒟[T] = T_d<beta_i, a_j>
@@ -423,8 +423,8 @@ Subtype-ConsAdt
   forall k, 𝒟, Delta, Gamma |- upsilon_k <=
     subst({beta_l -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[n].fields[k])
   ------
-  𝒟, Delta, Gamma |- T.constructor[n]<alpha^?_i, tau_j> upsilon_k <=
-    T.constructors[n]<alpha'^?_i, tau'_j>
+  𝒟, Delta, Gamma |- T.constructors[n]<alpha^?_i, tau_j> upsilon_k <=
+    T<alpha'^?_i, tau'_j>
 
 Subtype-AdtStruct
   𝒟[T] = T_d<beta_i, a_j>
@@ -432,32 +432,39 @@ Subtype-AdtStruct
   forall i, lifetime_comp(Gamma, T_d.lifetimes[i].variance, alpha^?_i, alpha'^?_i)
   forall j, subtype(𝒟, Delta, Gamma, T_d.typeVars[j].variance, tau_j, tau'_j)
   forall k, 𝒟, Delta, Gamma |-
-    subst({beta_l -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[n].fields[k])
+    subst({beta_i -> alpha'^?_i, a_j -> tau'_j}, T_d.constructors[0].fields[k])
     <= upsilon_k
   ------
   𝒟, Delta, Gamma |-
-    T.constructors[0]<alpha^?_i, tau_j> <=
+    T<alpha^?_i, tau_j> <=
     T.constructors[0]<alpha'^?_i, tau'_j> upsilon_k
 
 Forgettable-Adt
-  forall j, T.forget[j] => 𝒟, Delta, Gamma |- tau_j <= bot
+  𝒟[T] = T_d
+  T_d.forget = some C_forget
+  forall j delta^? inside', C_forget[j].forget =>
+    ((C_forget[j].lifetime = emptyset => (delta^? = beta^? /\ inside' = true)
+     /\ (C_forget[j].lifetime = gamma =>
+         delta^? = subst({T_d.lifetimes[i] -> alpha^?_i}, gamma) /\
+         inside' = inside))
+    𝒟, Delta, Gamma, delta^? |-_inside' tau_j <= bot
   ----
-  𝒟, Delta, Gamma |- T.constructor[n]<alpha^?_i, tau_j> <= bot
+  𝒟, Delta, Gamma, beta^? |-_inside T<alpha^?_i, tau_j> <= bot
     
 Forgettable-Cons
-  forall k, 𝒟, Delta, Gamma |- upsilon_k <= bot
+  forall k, 𝒟, Delta, Gamma, beta^? |-_inside upsilon_k <= bot
   ----
-  𝒟, Delta, Gamma |- T.constructor[n]<alpha^?_i, tau_j> upsilon_k <= bot
+  𝒟, Delta, Gamma, beta^? |-_inside T.constructors[n]<alpha^?_i, tau_j> upsilon_k <= bot
 
 Read, Write rules: leave unchanged
 PlaceProj rule: leave unchanged
 
 // Moveability
 moveable(𝒟, Delta, T<alpha^?_i, tau_j>) :=
-  exists T_d, 𝒟[T] = T_d /\
-  forall j, T_d.move[j] => moveable(𝒟, Delta, tau_j)
+  exists T_d C_moveable, 𝒟[T] = T_d /\ T_d.moveable = some C_moveable /\
+  forall j, C_moveable[j] => moveable(𝒟, Delta, tau_j)
 
-moveable(𝒟, Delta, T.constructor[n]<alpha^?_i, tau_j> tau'_k) :=
+moveable(𝒟, Delta, T.constructors[n]<alpha^?_i, tau_j> tau'_k) :=
   forall k, moveable(𝒟, Delta, tau'_k)
   
 // Endability
@@ -525,7 +532,7 @@ ToBC-Cons
   forall k, |- v_k ~> mu_k
   ---
   |- Adt T n true alpha^?_i tau^?_j beta^?_i upsilon^?_j v_k ~>
-     T.constructor[n]<beta^?_i, upsilon^?_j> mu_k
+     T.constructors[n]<beta^?_i, upsilon^?_j> mu_k
 
 SharedSubtype-ADT
   𝒟, Delta, Gamma |- T<alpha^?_i, tau^?_j> <=^& T<alpha'^?_i, tau'^?_j>
@@ -630,3 +637,46 @@ lifetime context is well formed, `v.WellFormed`, etc.).
 - ask me if there is anything unclear or ambiguous.
 - Don't forget to dispatch a reviewer after you've updated the reference, then after
   you've ported the reference to Lean (and before you start fixing the proofs).
+
+
+**Update**:
+The forget clauses will be of the shape:
+`forget_clause ::= dead(alpha^?) |- a : Forget | |- a : emptyset`
+
+`dead(alpha^?) |- a : Forget` means `a` is forgettable under the assumption
+`alpha^?` is dead.
+
+Of course, all the `alpha^?` used in such clauses must be bound.
+
+You will update the well-formed forgettability conditions to check that these
+assumptions are enough to assume all the fields in all the constructors
+are forgettable. You will essentially need to define `WfForget` that follows
+`Forgettable` but has a different premise for the variable case (if we want to prve
+`alpha^? |-_inside a <= bot` then we need to have clause `beta^? |-_inside a : Forget`
+such that `alpha^? <= beta^?`).
+
+**Update**:
+
+It seems `Forgettable` does not need to thread the lifetime:
+you will update `Forgettable` to not thread the lifetime. And we will keep the well-formed
+forgettability conditions as they are (no need for `WfForget`), simply we will update the
+type variable context `Delta` to not simply have clauses `a: Forget` but
+`a : Forget_inside` (forgettability is conditional on whether we are behind an indirection
+- and we will use the same clauses in the ADT top-level declaration), and you will
+correspondingly update the `Forgettable-Var` rule:
+```
+Forgettable-Var
+  delta |- a : Forget_inside'
+  inside' => inside
+  ----
+  Delta, Gamma |-_inside a <= bot
+```
+
+You will need to update the type variable context well-formedness in `Env.WellFormed`
+to take this boolean into account (in the `tyVarsForget` clause).
+
+In your plan, you will put that: after updating the reference, you will first update
+`Forgettable` and the `a : Forget` clauses in the Lean mechanization, then update the
+proofs, and ping me.
+Then, after I validate you will propagate the changes related to ADTs from
+the reference to Lean and update the proofs.
