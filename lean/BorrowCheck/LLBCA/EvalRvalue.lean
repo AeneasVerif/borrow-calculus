@@ -217,7 +217,7 @@ inductive EvalRv : TyVarCtx → LftCtx → Env → Rvalue → Value → Env → 
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
-      Place Γ Ω p .immut (.shrLoan ℓ (some α) v_l) π →
+      Place Γ Ω p .noShrDeref (.shrLoan ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →

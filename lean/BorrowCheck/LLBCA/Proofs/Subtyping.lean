@@ -35,7 +35,7 @@ attribute [aesop safe]
   SharedSubtypeVT.shrLoan SharedSubtypeVT.box SharedSubtypeVT.botBot
   SharedSubtypeVT.botEnter SharedSubtypeVT.bot
   SharedSubtypeVT.shrLoanLeft SharedSubtypeVT.mutLoanRight
-  SharedSubtypeVT.shrLoanDeadRight
+  SharedSubtypeVT.shrLoanRight
   SharedSubtypeVT.mutBorrowDeadRight SharedSubtypeVT.shrBorrowDeadRight
 
 theorem Subtype.narrowLoans {Δ : TyVarCtx}

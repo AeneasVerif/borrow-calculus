@@ -324,7 +324,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       simpa [Value.toBC, BC.Value.shape] using ih hwf
-  | shrLoan hv hτ hα hinner ih =>
+  | shrLoan hv hτ hinner ih =>
       intro hwf
       subst_vars
       simpa [Value.toBC, BC.Value.shape] using ih hwf
@@ -358,7 +358,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       simpa [BC.Value.shape] using ih hwf
-  | shrLoanDeadRight hτ hdead hinner ih =>
+  | shrLoanRight hτ hinner ih =>
       intro hwf
       subst_vars
       simpa [BC.Value.shape] using ih hwf

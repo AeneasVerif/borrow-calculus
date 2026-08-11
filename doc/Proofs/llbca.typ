@@ -658,8 +658,7 @@ no rule looks up a matching loan.
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
-      $Gamma tack.r alpha^? >= beta^?
-        quad #jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
+      $#jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
       $#jshared_type($Delta$, $Gamma$, $#avsl($ell$, $alpha^?$, $v$)$,
         $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
@@ -701,9 +700,8 @@ no rule looks up a matching loan.
       $#jshared_type($Delta$, $Gamma$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-SharedLoan-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)
-        quad #jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
+      name: [SharedSubtype-SharedLoan-Right],
+      $#jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
       $#jshared_type($Delta$, $Gamma$, $v$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -1349,7 +1347,7 @@ are introduced only by ending.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$,
         $#avsl($ell$, $alpha$, $v_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$, $v_l$, $P$,

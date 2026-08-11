@@ -251,13 +251,11 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (BC.LftLe.addLive_of_ne hfresh
           (optionalLifetimeSet_not_mem h₀.1) hle)
         (ih hfresh h₀.2 h₁.2)
-  | shrLoan he₀ he₁ hle _ ih =>
+  | shrLoan he₀ he₁ _ ih =>
       subst_vars
       simp only [BC.Value.lifetimes, Finset.mem_union,
         not_or] at h₀ h₁
       exact .shrLoan rfl rfl
-        (BC.LftLe.addLive_of_ne hfresh
-          (optionalLifetimeSet_not_mem h₁.1) hle)
         (ih hfresh h₀.2 h₁.2)
   | box he₀ he₁ _ ih =>
       subst_vars
@@ -308,13 +306,11 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (optionalLifetimeSet_not_mem h₁.1)] at hinner
       exact .mutLoanRight rfl rfl
         hinner
-  | shrLoanDeadRight he₀ he₁ hdead _ ih =>
+  | shrLoanRight he₀ he₁ _ ih =>
       subst_vars
       simp only [BC.Value.lifetimes, Finset.mem_union,
         not_or] at h₁
-      exact .shrLoanDeadRight rfl rfl
-        (BC.LftDead.addLive_of_ne hfresh
-          (optionalLifetimeSet_not_mem h₁.1) hdead)
+      exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
 
 private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
@@ -1475,12 +1471,10 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
       subst heq
       exact .fakeMutLoanSkip rfl
         (ih hfreshΓ hfreshΓ' hv.2 hτ)
-  | shrLoan heq hty hle _ ih =>
+  | shrLoan heq hty _ ih =>
       subst heq
       subst hty
       exact .shrLoan rfl rfl
-        (BC.LftLe.addLive_of_ne hfreshΓ
-          (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hle)
         (ih hfreshΓ hfreshΓ' hv.2 hτ.2)
   | box heq hty _ ih =>
       subst heq
@@ -1502,11 +1496,9 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
       rw [← BC.LftCtx.addLive_kill
         (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1)] at hinner
       exact .mutLoanRight rfl hinner
-  | shrLoanDeadRight hty hdead _ ih =>
+  | shrLoanRight hty _ ih =>
       subst hty
-      exact .shrLoanDeadRight rfl
-        (BC.LftDead.addLive_of_ne hfreshΓ
-          (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hdead)
+      exact .shrLoanRight rfl
         (ih hfreshΓ hfreshΓ' hv hτ.2)
   | mutBorrowDeadRight hty hdead hc =>
       subst hty

@@ -104,8 +104,6 @@ fn reborrow<'b>(s : &'b mut S) -> &'b mut u32 {
 ```
 ]
 
-Note that the subtyping rules for #ssubtype and $<=$ reverse the lifetime constraints about the shared loans.
-
 #info[
 SharedSubtype-MutableBorrow is subtle as the lifetime of the mutable borrow may evole
 independently of the lifetime we see through the shared view. For this reason, in the proof,
@@ -144,7 +142,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
-      $Gamma tack.r alpha^? >= beta^? quad Delta, Gamma tack.r tau ssubtype tau'$,
+      $Delta, Gamma tack.r tau ssubtype tau'$,
       $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -192,8 +190,8 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $Delta, Gamma tack.r tau ssubtype #tmutl($alpha^?$, $tau'$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-SharedLoan-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau ssubtype tau'$,
+      name: [SharedSubtype-SharedLoan-Right],
+      $Delta, Gamma tack.r tau ssubtype tau'$,
       $Delta, Gamma tack.r tau ssubtype #tshrl($alpha^?$, $tau'$)$,
     ) $,
     /*$ #nrule(

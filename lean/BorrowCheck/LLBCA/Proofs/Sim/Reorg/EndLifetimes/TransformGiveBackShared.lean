@@ -169,8 +169,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
         (Value.returnMutBorrow_sharedView
           hΓ hfixed hto hsourceWf htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (Value.returnMutBorrow_sharedView
           hΓ hfixed hto hsourceWf htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -191,7 +191,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -317,8 +317,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         (Value.returnMutLoan_sharedView
           hΓ hcurrentWf htargetWf hseq hto
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (Value.returnMutLoan_sharedView
           hΓ hcurrentWf htargetWf hseq hto hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -339,7 +339,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -447,8 +447,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
         (Value.killShrBorrow_sharedView
           hΓ hfixed hsourceWf htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (Value.killShrBorrow_sharedView
           hΓ hfixed hsourceWf htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -469,7 +469,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource

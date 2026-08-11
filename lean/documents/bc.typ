@@ -168,7 +168,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jssubtype($Delta$, $Gamma$, $tau$, $tau'$)$,
+      $#jssubtype($Delta$, $Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$, $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -212,8 +212,8 @@
       $#jssubtype($Delta$, $Gamma$, $tau$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-SharedLoan-Dead-Right],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jssubtype($Delta$, $Gamma$, $tau$, $tau'$)$,
+      name: [SharedSubtype-SharedLoan-Right],
+      $#jssubtype($Delta$, $Gamma$, $tau$, $tau'$)$,
       $#jssubtype($Delta$, $Gamma$, $tau$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
   )
@@ -686,7 +686,7 @@
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tshrl($alpha$, $tau_(l)$)$, $π$) quad #jlftlive($Gamma$, $beta$)$, $#jlftge($Gamma$, $alpha$, $beta$) quad #jplacetyg($Gamma$, $tau_(l)$, $P$, $#kderef($beta$)$, $tau_(a)$, $Pi$)$, $#jssubtype($Delta$, $Gamma$, $tau_(a)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $#tshrl($alpha$, $tau_(l)$)$, $π$) quad #jlftlive($Gamma$, $beta$)$, $#jlftge($Gamma$, $alpha$, $beta$) quad #jplacetyg($Gamma$, $tau_(l)$, $P$, $#kderef($beta$)$, $tau_(a)$, $Pi$)$, $#jssubtype($Delta$, $Gamma$, $tau_(a)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(c)$)$),
       $#jevalrv($Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double P)$)$, $#tshrb($beta$, $tau_(c)$)$, $Omega$)$,
     ) $,
     $ #nrule(
@@ -1335,7 +1335,7 @@
     ) $,
     $ #nrule(
       name: [SharedSubtype-SharedLoan],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jshared_type($Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
+      $#jshared_type($Delta$, $Gamma$, $v_("inner")$, $tau'$)$,
       $#jshared_type($Delta$, $Gamma$, $#avsl($ell$, $alpha^?$, $v_("inner")$)$, $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -1374,8 +1374,8 @@
       $#jshared_type($Delta$, $Gamma$, $v$, $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-SharedLoan-Dead-Right],
-      $#jlftdead($Gamma$, $alpha^?$) quad #jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
+      name: [SharedSubtype-SharedLoan-Right],
+      $#jshared_type($Delta$, $Gamma$, $v$, $tau'$)$,
       $#jshared_type($Delta$, $Gamma$, $v$, $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
@@ -1760,7 +1760,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avsl($ell$, $alpha$, $v_(l)$)$, $π$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$) quad #jshared_type($Delta$, $Gamma$, $v_(a)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(c)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $#avsl($ell$, $alpha$, $v_(l)$)$, $π$) quad #jlftlive($Gamma$, $beta$) quad #jlftge($Gamma$, $alpha$, $beta$)$, $#jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(l)$, $P$, $#kderef($beta$)$, $v_(a)$, $π'$) quad #jshared_type($Delta$, $Gamma$, $v_(a)$, $tau_(c)$) quad #jalllive($Gamma$, $tau_(c)$)$),
       $#jevalrv($Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double P)$)$, $#avsb($ell$, $P$, $beta$, $tau_(c)$, $beta$, $tau_(c)$)$, $Omega$)$,
     ) $)
   #v(1.4em)

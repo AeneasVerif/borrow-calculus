@@ -132,12 +132,11 @@ inductive SharedSubtypeVT : TyVarCtx → LftCtx → Value → BC.Value → Prop 
       v = .fakeMutLoan α v_inner →
       SharedSubtypeVT Δ Γ v_inner τ →
       SharedSubtypeVT Δ Γ v τ
-  /-- SharedSubtype-SharedLoan -/
+  /-- SharedSubtype-SharedLoan (the lifetimes of the shared loans are unconstrained) -/
   | shrLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {ℓ : LoanId} {α β : Option Lifetime} {v_inner : Value} {τ' : BC.Value},
       v = .shrLoan ℓ α v_inner →
       τ = .shrLoan β τ' →
-      LftGe Γ α β →
       SharedSubtypeVT Δ Γ v_inner τ' →
       SharedSubtypeVT Δ Γ v τ
   /-- SharedSubtype-Box -/
@@ -178,11 +177,10 @@ inductive SharedSubtypeVT : TyVarCtx → LftCtx → Value → BC.Value → Prop 
       τ = .mutLoan α τ' →
       SharedSubtypeVT Δ (Γ.kill α) v τ' →
       SharedSubtypeVT Δ Γ v τ
-  /-- SharedSubtype-SharedLoan-Dead-Right -/
-  | shrLoanDeadRight : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+  /-- SharedSubtype-SharedLoan-Right (no dead premise) -/
+  | shrLoanRight : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {τ' : BC.Value},
       τ = .shrLoan α τ' →
-      LftDead Γ α →
       SharedSubtypeVT Δ Γ v τ' →
       SharedSubtypeVT Δ Γ v τ
   /-- SharedSubtype-MutableBorrow-Dead-Right -/
@@ -605,7 +603,7 @@ attribute [docRule "Bot-Enter"] SharedSubtypeVT.botEnter
 attribute [docRule "Bot"] SharedSubtypeVT.bot
 attribute [docRule "SharedLoan-Left"] SharedSubtypeVT.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
-attribute [docRule "SharedLoan-Dead-Right"] SharedSubtypeVT.shrLoanDeadRight
+attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
 attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtypeVT.mutBorrowDeadRight
 attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtypeVT.shrBorrowDeadRight
 

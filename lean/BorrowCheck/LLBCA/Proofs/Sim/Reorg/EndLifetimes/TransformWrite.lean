@@ -64,8 +64,8 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.box_sharedView
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.box_sharedView hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -86,7 +86,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hv hτ hle hinner => cases hv
   | virtualMutLoanSkip hv hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
@@ -319,8 +319,8 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.deadShrBorrow_sharedView α τ_b
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.deadShrBorrow_sharedView α τ_b hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -339,7 +339,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hv hτ hle hinner => cases hv
   | virtualMutLoanSkip hv hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
@@ -591,8 +591,8 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.fakeMutLoan_sharedView α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.fakeMutLoan_sharedView α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -611,7 +611,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
   | virtualMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
@@ -843,8 +843,8 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -861,7 +861,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
@@ -1089,8 +1089,8 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.bot_sharedView τ_b
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.bot_sharedView τ_b hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -1109,7 +1109,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hv hτ hle hinner => cases hv
   | virtualMutLoanSkip hv hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ

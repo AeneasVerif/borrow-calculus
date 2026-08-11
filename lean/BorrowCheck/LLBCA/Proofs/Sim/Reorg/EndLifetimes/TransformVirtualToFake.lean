@@ -103,8 +103,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hΓ hsourceWf htargetWf hseq hto
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hΓ hsourceWf htargetWf hseq hto hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -124,7 +124,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
-  | shrLoan hv hτ hle hinner => cases hv
+  | shrLoan hv hτ hinner => cases hv
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv

@@ -267,7 +267,7 @@ inductive EvalRv : TyVarCtx → LftCtx → Env → Rvalue → Value → Env → 
       {α β : Lifetime}
       {τ_l τ_a τ_c π Pi P},
       rv = .shrBorrow (p ++ P) →
-      EnvAccess Γ Ω p .immut (.shrLoan (some α) τ_l) π →
+      EnvAccess Γ Ω p .noShrDeref (.shrLoan (some α) τ_l) π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
       Access Γ τ_l P (.deref β) τ_a Pi →

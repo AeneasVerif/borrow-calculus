@@ -671,8 +671,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .virtualMutLoanSkip hv (ih hΓΓ')
   | fakeMutLoanSkip hv _ ih =>
       exact .fakeMutLoanSkip hv (ih hΓΓ')
-  | shrLoan hv hτ hα _ ih =>
-      exact .shrLoan hv hτ (hΓΓ'.lftLe hα) (ih hΓΓ')
+  | shrLoan hv hτ _ ih =>
+      exact .shrLoan hv hτ (ih hΓΓ')
   | box hv hτ _ ih => exact .box hv hτ (ih hΓΓ')
   | botBot hv hτ hcompat => exact .botBot hv hτ hcompat
   | botEnter hv _ ih => exact .botEnter hv (ih hΓΓ')
@@ -680,8 +680,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | shrLoanLeft hv _ ih => exact .shrLoanLeft hv (ih hΓΓ')
   | mutLoanRight hτ _ ih =>
       exact .mutLoanRight hτ (ih (hΓΓ'.kill _))
-  | shrLoanDeadRight hτ hdead _ ih =>
-      exact .shrLoanDeadRight hτ (hΓΓ'.lftDead hdead) (ih hΓΓ')
+  | shrLoanRight hτ _ ih =>
+      exact .shrLoanRight hτ (ih hΓΓ')
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
   | shrBorrowDeadRight hτ hdead hcompat =>

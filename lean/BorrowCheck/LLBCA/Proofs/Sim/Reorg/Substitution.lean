@@ -391,11 +391,10 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       exact .mutLoan rfl rfl
         (BC.LftLe.substLifetimes σ hinjective hle) ih
-  | shrLoan h₀ h₁ hle _ ih =>
+  | shrLoan h₀ h₁ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      exact .shrLoan rfl rfl
-        (BC.LftLe.substLifetimes σ hinjective hle) ih
+      exact .shrLoan rfl rfl ih
   | box h₀ h₁ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
@@ -440,11 +439,10 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       rw [BC.LftCtx.substLifetimes_kill σ hinjective] at ih
       simp only [BC.Value.substLifetimes]
       exact .mutLoanRight rfl rfl ih
-  | shrLoanDeadRight h₀ h₁ hdead _ ih =>
+  | shrLoanRight h₀ h₁ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      exact .shrLoanDeadRight rfl rfl
-        (BC.LftDead.substLifetimes σ hinjective hdead) ih
+      exact .shrLoanRight rfl rfl ih
 
 private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ) :
@@ -1164,8 +1162,8 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
       have hi := ih hfrozen.2
       exact ⟨.shrLoan rfl rfl (.refl rfl) hi.1,
         .shrLoan rfl rfl (.refl rfl) hi.2.1,
-        .shrLoan rfl rfl (.refl rfl) hi.2.2.1,
-        .shrLoan rfl rfl (.refl rfl) hi.2.2.2⟩
+        .shrLoan rfl rfl hi.2.2.1,
+        .shrLoan rfl rfl hi.2.2.2⟩
   | box τ ih =>
       simp only [BC.Value.AllFrozen] at hfrozen
       simp only [BC.Value.substLifetimes]
@@ -1462,11 +1460,10 @@ theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       subst_vars
       simp only [Value.substLifetimes]
       exact .fakeMutLoanSkip rfl ih
-  | shrLoan hv hτ hle _ ih =>
+  | shrLoan hv hτ _ ih =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .shrLoan rfl rfl
-        (BC.LftLe.substLifetimes σ hinjective hle) ih
+      exact .shrLoan rfl rfl ih
   | box hv hτ _ ih =>
       subst_vars
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
@@ -1498,11 +1495,10 @@ theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       rw [BC.LftCtx.substLifetimes_kill σ hinjective] at ih
       simp only [BC.Value.substLifetimes]
       exact .mutLoanRight rfl ih
-  | shrLoanDeadRight hτ hdead _ ih =>
+  | shrLoanRight hτ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      exact .shrLoanDeadRight rfl
-        (BC.LftDead.substLifetimes σ hinjective hdead) ih
+      exact .shrLoanRight rfl ih
   | mutBorrowDeadRight hτ hdead hc =>
       subst_vars
       have hc' := CompatType.substLifetimes σ hc

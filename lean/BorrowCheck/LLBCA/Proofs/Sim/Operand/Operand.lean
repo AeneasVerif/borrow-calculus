@@ -946,7 +946,7 @@ private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
       injection hsource
       subst_vars
       exact hnotDead hdead
-  | shrLoanDeadRight hsource htarget hdead hinner =>
+  | shrLoanRight hsource htarget hinner =>
       cases hcp with
       | var hsource htarget hconstraint => simp_all
       | shrLoan hcopySource hcopyInner =>
@@ -1169,7 +1169,7 @@ theorem Value.sharedCopy {Δ : TyVarCtx}
       | tuple hsource htarget hlen hcomponents => simp at hsource
       | shrLoan hsource hinner => simp at hsource
   | @shrLoan _ _ _ ℓ α β v_inner τ
-      hv hτ hge hinner ih =>
+      hv hτ hinner ih =>
       subst hv
       subst hτ
       cases hcp with
@@ -1240,7 +1240,7 @@ theorem Value.sharedCopy {Δ : TyVarCtx}
           hal.2 halτ hcp
       exact ⟨target, .fakeMutLoanSkip rfl hcopy,
         htoTarget, hinvariant⟩
-  | shrLoanDeadRight hτ hdead hinner ih =>
+  | shrLoanRight hτ hinner ih =>
       subst hτ
       cases hcp with
       | var hsource htarget hconstraint => simp_all

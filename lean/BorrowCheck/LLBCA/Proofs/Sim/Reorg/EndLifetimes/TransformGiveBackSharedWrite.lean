@@ -37,8 +37,8 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.box_sharedView
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.box_sharedView hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -59,7 +59,7 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
@@ -97,8 +97,8 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.var_sharedView name
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.var_sharedView name hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -119,7 +119,7 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -242,8 +242,8 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.fakeMutLoan_sharedView α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.fakeMutLoan_sharedView α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
@@ -262,7 +262,7 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoan hsource hle hmem hshared => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -353,8 +353,8 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.deadMutBorrow_sharedView α τ_p τ_c
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.deadMutBorrow_sharedView α τ_p τ_c hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -371,7 +371,7 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -467,8 +467,8 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.deadShrBorrow_sharedView α τ_b
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.deadShrBorrow_sharedView α τ_b hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -485,7 +485,7 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -578,8 +578,8 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.virtualMutLoan_sharedView α₀ α τ_f τs hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -596,7 +596,7 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -683,8 +683,8 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.bot_sharedView τ_b
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.bot_sharedView τ_b hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -703,7 +703,7 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
 termination_by Γ' τ _ _ => sizeOf τ
@@ -789,8 +789,8 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.mutBorrow_sharedView ℓ α₀ α τ_p
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.mutBorrow_sharedView ℓ α₀ α τ_p hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -808,7 +808,7 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -892,10 +892,10 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       BC.Compat.ofShape (hwrapShape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
-  | shrLoan hsource hτ hle hinner =>
+  | shrLoan hsource hτ hinner =>
       injection hsource
       subst_vars
-      exact .shrLoan rfl rfl hle (h.sharedView hΓΓ' hinner)
+      exact .shrLoan rfl rfl (h.sharedView hΓΓ' hinner)
   | shrLoanLeft hsource hinner =>
       injection hsource
       subst_vars
@@ -905,8 +905,8 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView ℓ α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.shrLoan_sharedView ℓ α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -1041,8 +1041,8 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.tuple_sharedView hlookup
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.tuple_sharedView hlookup hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
@@ -1060,7 +1060,7 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
@@ -1190,8 +1190,8 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (Value.SharedTransform.tuples_sharedView hlen hcomponents
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (Value.SharedTransform.tuples_sharedView hlen hcomponents
           hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
@@ -1210,7 +1210,7 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
   | fakeMutLoanSkip hsource hinner => cases hsource
-  | shrLoan hsource hτ hle hinner => cases hsource
+  | shrLoan hsource hτ hinner => cases hsource
   | box hsource hτ hinner => cases hsource
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource

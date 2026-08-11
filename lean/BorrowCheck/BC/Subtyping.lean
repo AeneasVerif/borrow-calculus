@@ -20,8 +20,8 @@ def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
 
 /-- Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It is self-recursive and only depends on `Compat`, not on
-`Subtype`. Note that, compared to `Subtype`, the lifetime constraints on shared loans are
-reversed. -/
+`Subtype`. Note that the lifetimes of shared loans are unconstrained: in exchange, we
+forbid creating shared reborrows out of shared loans hidden behind a shared borrow. -/
 @[rules "Shared subtyping rules", "SharedSubtype", typst "jssubtype" [true, true, true, true]]
 inductive SharedSubtype : TyVarCtx → LftCtx → Value → Value → Prop where
   /-- SharedSubtype-Refl -/
@@ -53,12 +53,11 @@ inductive SharedSubtype : TyVarCtx → LftCtx → Value → Value → Prop where
       LftLe Γ α β →
       SharedSubtype Δ Γ τ τ' →
       SharedSubtype Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedLoan (reversed lifetime constraint: α ≥ β) -/
+  /-- SharedSubtype-SharedLoan (the lifetimes of the shared loans are unconstrained) -/
   | shrLoan : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
-      LftGe Γ α β →
       SharedSubtype Δ Γ τ τ' →
       SharedSubtype Δ Γ v₀ v₁
   /-- SharedSubtype-Box -/
@@ -117,12 +116,11 @@ inductive SharedSubtype : TyVarCtx → LftCtx → Value → Value → Prop where
       v₁ = .mutLoan α τ' →
       SharedSubtype Δ (Γ.kill α) τ τ' →
       SharedSubtype Δ Γ v₀ v₁
-  /-- SharedSubtype-SharedLoan-Dead-Right -/
-  | shrLoanDeadRight : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+  /-- SharedSubtype-SharedLoan-Right (no dead premise) -/
+  | shrLoanRight : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      LftDead Γ α →
       SharedSubtype Δ Γ τ τ' →
       SharedSubtype Δ Γ v₀ v₁
 
@@ -355,7 +353,7 @@ attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtype.shrBorrowDeadRight
 attribute [docRule "MutableLoan-Dead-Left"] SharedSubtype.mutLoanDeadLeft
 attribute [docRule "SharedLoan-Left"] SharedSubtype.shrLoanLeft
 attribute [docRule "MutableLoan-Right"] SharedSubtype.mutLoanRight
-attribute [docRule "SharedLoan-Dead-Right"] SharedSubtype.shrLoanDeadRight
+attribute [docRule "SharedLoan-Right"] SharedSubtype.shrLoanRight
 attribute [docRule "Refl"] Subtype.refl
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "SharedBorrow"] Subtype.shrBorrow

@@ -581,14 +581,13 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       subst hv
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.fakeMutLoan_inv
       exact .fakeMutLoanSkip rfl (ih hctx hendInner hend)
-  | shrLoan hv hτ hα hinner ih =>
+  | shrLoan hv hτ hinner ih =>
       intro v' τ' hendv hend
       subst hv
       subst hτ
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrLoan_inv
       exact .shrLoan rfl rfl
-        (hctx.lftLeLeft hα)
         (ih hctx hendInner hend')
   | box hv hτ hinner ih =>
       intro v' τ' hendv hend
@@ -642,12 +641,11 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨τ'', rfl, hend'⟩ := hend.mutLoan_inv
       exact .mutLoanRight rfl
         (ih (hctx.kill α) hendv hend')
-  | shrLoanDeadRight hτ hdead hinner ih =>
+  | shrLoanRight hτ hinner ih =>
       intro v' τ' hendv hend
       subst hτ
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrLoan_inv
-      exact .shrLoanDeadRight rfl
-        (hctx.endCtx.lftDead hdead)
+      exact .shrLoanRight rfl
         (ih hctx hendv hend')
   | mutBorrowDeadRight hτ hdead hcompat =>
       intro v' τ' hendv hend

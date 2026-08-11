@@ -387,8 +387,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
                 (.mutBorrow rfl rfl hα hpromise hsubInner)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -414,7 +414,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -460,8 +460,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -481,7 +481,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -512,8 +512,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
               (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -539,7 +539,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -586,8 +586,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -607,7 +607,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -646,8 +646,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -670,7 +670,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -716,8 +716,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hwf hinner
                 (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
                   hto hbase hforget)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -745,7 +745,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | mutLoan hv _ _ _ => simp at hv
         | fakeMutLoan hv _ _ _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -787,8 +787,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
               (.fakeMutLoan rfl rfl hα hsubInner)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -811,7 +811,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | mutLoan hv _ _ _ => simp at hv
         | virtualMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -890,8 +890,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead' hinner =>
-            refine .shrLoanDeadRight hτ hdead' ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -913,7 +913,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | mutLoan hv _ _ _ => simp at hv
         | fakeMutLoan hv _ _ _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -954,8 +954,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
                 (.fakeMutLoanDeadLeft rfl hdead hsubInner)
-        | shrLoanDeadRight hτ hdead' hinner =>
-            refine .shrLoanDeadRight hτ hdead' ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -980,7 +980,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | mutLoan hv _ _ _ => simp at hv
         | virtualMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -992,11 +992,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         subst v'
         cases hshared with
         | var hv hτ hcontains => cases hv
-        | shrLoan hsource hτ hge hinner =>
+        | shrLoan hsource hτ hinner =>
             injection hsource
             subst_vars
             exact .shrLoan rfl rfl
-              (BC.LftLe.trans hge (hΓΓ'.lftLe hα))
               (ih Γ' _ (by
                 simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
                 omega) hΓΓ' hWfΓ' hwf hinner)
@@ -1019,8 +1018,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
               (.shrLoan rfl rfl hα hsubInner)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1054,11 +1053,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         subst v
         cases hshared with
         | var hv hτ hcontains => cases hv
-        | shrLoan hsource hτ hge hinner =>
+        | shrLoan hsource hτ hinner =>
             injection hsource
             subst_vars
-            exact .shrLoanDeadRight rfl
-              (BC.LftDead.leDead (hΓΓ'.lftDead hdead) hge)
+            exact .shrLoanRight rfl
               (ih Γ' _ (by
                 simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
                 omega) hΓΓ' hWfΓ' hwf hinner)
@@ -1081,8 +1079,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
                 (.shrLoanDeadLeft rfl hdead hsubInner)
-        | shrLoanDeadRight hτ hdead' hinner =>
-            refine .shrLoanDeadRight hτ hdead' ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1140,8 +1138,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
               (.box rfl rfl hsubInner)
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1166,7 +1164,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
         | shrLoanLeft hv _ => simp at hv
@@ -1207,8 +1205,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner
               hsubTuple
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1232,7 +1230,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | botBot hv _ _ => simp at hv
         | botEnter hv _ => simp at hv
@@ -1271,8 +1269,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1295,7 +1293,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | shrLoanLeft hv _ => simp at hv
       case botBotValue =>
@@ -1332,8 +1330,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hΓwf
               (BC.Ctx.Le.trans hWfΓ' (BC.Ctx.Le.kill_self Γ' _))
               hwf hinner hsubSelf
-        | shrLoanDeadRight hτ hdead hinner =>
-            refine .shrLoanDeadRight hτ hdead ?_
+        | shrLoanRight hτ hinner =>
+            refine .shrLoanRight hτ ?_
             exact ihFuel (by
               rw [hτ] at hsize
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
@@ -1355,7 +1353,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         | fakeMutLoan hv _ _ _ => simp at hv
         | virtualMutLoanSkip hv _ => simp at hv
         | fakeMutLoanSkip hv _ => simp at hv
-        | shrLoan hv _ _ _ => simp at hv
+        | shrLoan hv _ _ => simp at hv
         | box hv _ _ => simp at hv
         | shrLoanLeft hv _ => simp at hv
       case mutBorrowDeadRight =>

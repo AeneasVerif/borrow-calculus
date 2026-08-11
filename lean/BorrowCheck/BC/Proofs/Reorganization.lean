@@ -619,7 +619,7 @@ theorem SharedSubtype.endLifetimes {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       rw [hout₀]
       rw [hout₁]
       exact .mutLoan rfl rfl (hctx.lftLe hle) (ih hctx ha hb)
-  | shrLoan he₀ he₁ hle hinner ih =>
+  | shrLoan he₀ he₁ hinner ih =>
       subst he₀
       subst he₁
       obtain ⟨a, hout₀, ha⟩ :=
@@ -628,7 +628,7 @@ theorem SharedSubtype.endLifetimes {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         Value.EndLifetimes.shrLoan_inv (out := τ'₁) h₁
       rw [hout₀]
       rw [hout₁]
-      exact .shrLoan rfl rfl (hctx.lftLe hle) (ih hctx ha hb)
+      exact .shrLoan rfl rfl (ih hctx ha hb)
   | box he₀ he₁ hinner ih =>
       subst he₀
       subst he₁
@@ -724,14 +724,13 @@ theorem SharedSubtype.endLifetimes {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         · have hkill := hctx.kill α
           simp [endLifetime, hm] at hkill
           simpa [endLifetime, hm] using ih hkill h₀ hb
-  | shrLoanDeadRight he₀ he₁ hdead hinner ih =>
+  | shrLoanRight he₀ he₁ hinner ih =>
       subst he₀
       subst he₁
       obtain ⟨b, hout₁, hb⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ'₁) h₁
       rw [hout₁]
-      exact .shrLoanDeadRight rfl rfl
-        (hctx.lftDead hdead) (ih hctx h₀ hb)
+      exact .shrLoanRight rfl rfl (ih hctx h₀ hb)
 private theorem endSubtypeForget {Δ : TyVarCtx} : ∀ n,
     (∀ {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
       {τ₀ τ₁ τ'₀ τ'₁ : Value},
@@ -1405,8 +1404,7 @@ private theorem Value.endLifetimes_strongEnd_shared {Δ : TyVarCtx}
       rw [hα]
       cases polarity
       · exact .shrLoanLeft rfl rfl (ih hi .positive)
-      · exact .shrLoanDeadRight rfl rfl LftDead.empty
-          (ih hi .negative)
+      · exact .shrLoanRight rfl rfl (ih hi .negative)
   | shrLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
@@ -1418,10 +1416,8 @@ private theorem Value.endLifetimes_strongEnd_shared {Δ : TyVarCtx}
         simp [endLifetime, hmem]
       rw [hα]
       cases polarity
-      · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .positive)
-      · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .negative)
+      · exact .shrLoan rfl rfl (ih hi .positive)
+      · exact .shrLoan rfl rfl (ih hi .negative)
   | bot hτ hτs =>
       subst hτ
       subst hτs

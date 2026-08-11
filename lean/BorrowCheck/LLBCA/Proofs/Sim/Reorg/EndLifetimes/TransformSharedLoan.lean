@@ -53,10 +53,10 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     exact ⟨_, ToBC.total _, BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
-  | shrLoan hv hτ hle hinner =>
+  | shrLoan hv hτ hinner =>
       injection hv
       subst_vars
-      exact .shrLoan rfl rfl hle (h.sharedView hΓΓ' hinner)
+      exact .shrLoan rfl rfl (h.sharedView hΓΓ' hinner)
   | shrLoanLeft hv hinner =>
       injection hv
       subst_vars
@@ -67,8 +67,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .mutLoanRight hτ
         (h.shrLoan_sharedView ℓ α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
-  | shrLoanDeadRight hτ hdead hinner =>
-      exact .shrLoanDeadRight hτ hdead
+  | shrLoanRight hτ hinner =>
+      exact .shrLoanRight hτ
         (h.shrLoan_sharedView ℓ α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)

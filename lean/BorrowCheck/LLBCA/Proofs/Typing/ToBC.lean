@@ -64,8 +64,7 @@ theorem Value.WellFormed.shared_toBC {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega))
         | shrLoan ℓ α v =>
-            exact .shrLoan rfl (by simp only [Value.toBC])
-              (BC.LftLe.refl rfl)
+            exact .shrLoan (β := α) rfl (by simp only [Value.toBC])
               (ih hwf (by
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
                 omega))

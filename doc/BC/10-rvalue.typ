@@ -84,7 +84,7 @@ in $tau$ are live according to $Gamma$.
       grid.cell(colspan: 2,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$,
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
@@ -110,3 +110,58 @@ in $tau$ are live according to $Gamma$.
   ),
   caption: [Rvalue evaluation rules],
 ) <fig-rvalue-eval>
+
+#info[
+We used to allow creating shared reborrows from shared loans hidden inside shared borrows.
+In such setting, a longer lifetime for a shared loan in a shared borrow implies
+that we can do more things (we can create longer reborrows), so in the subtyping
+relation we have to _shorten_ lifetimes when subtyping the types accessible behind
+shared borrows. We dropped that because of ADTs: the rules about ADTs are a bit heavy
+if we allow that, because we need to take into account regular subtyping and shared
+subtyping, making reasoning about the ADT parameters and their variance overly complex
+for not much expressiveness gain.
+
+The rules were as follows (the important difference is that, as stated above, shared
+subtyping of shared loans required _shortening_ the loans):
+
+#grid(
+  columns: 2,
+  column-gutter: 1.5em,
+  row-gutter: 1.5em,
+  $ #nrule(
+    name: [SharedSubtype-SharedLoan],
+    $Gamma tack.r alpha^? >= beta^? quad Delta, Gamma tack.r tau ssubtype tau'$,
+    $Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
+  ) $,
+  $ #nrule(
+    name: [SharedSubtype-SharedLoan-Dead-Right],
+    $Gamma tack.r #ldead($alpha^?$) quad Delta, Gamma tack.r tau ssubtype tau'$,
+    $Delta, Gamma tack.r tau ssubtype #tshrl($alpha^?$, $tau'$)$,
+  ) $,
+  grid.cell(colspan: 2,
+  $ #nrule(
+    name: [Rv-SharedBorrow-Loan],
+    $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tshrl($alpha$, $tau_l$)$, $pi$)$,
+    $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
+    $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
+    $Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+    $#jeval($Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
+  ) $),
+)
+
+We could use the rules to do the following:
+```rust
+let x = (0, 1);
+let p0 = &x.0;
+let p1 = &x;
+// x  -> shared_loan beta (shared_loan alpha u32, u32)
+// p0 -> &alpha u32
+// p1 -> &beta (shared_loan alpha u32, u32)
+let p2 = &x.0; // we can use the loan lifetime (alpha)
+// p2 -> &alpha u32
+let p3 = &x.0; // we can also use the borrow lifetime (beta)
+// p3 -> &beta u32
+```
+
+]

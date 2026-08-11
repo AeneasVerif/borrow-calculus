@@ -325,7 +325,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
     {π : Path} {Pi : BC.PathElems}
     (hinv : Env.CoreSimInvariant Δ Γ [] Ω)
-    (hacc : BC.EnvAccess Γ Ω.toBC p .immut
+    (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref
       (.shrLoan (some α) τ_l) π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
@@ -336,26 +336,19 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   obtain ⟨hwfHeld, hanon⟩ := hinv
   have hwf : Env.WellFormedAndLive Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
-  obtain ⟨v, π₀, ρ₀, hpl₀, hrel₀, hread₀, hal₀⟩ :=
-    access_shared hwf hacc
-  have halAccess := access_toBC_allLive hwf hacc
-  obtain ⟨ℓ, α₀, v_l, π_l, ρ_l,
-      hpl, hα₀α, hrel_l, hEl⟩ :=
-    hpl₀.normalize_sharedLoan hwf hrel₀ hal₀ halAccess
-  have hαlive : LftLive Γ α := by
-    have h := halAccess.1
-    change LftLive Γ α at h
-    exact h
-  obtain ⟨α_l, hα₀⟩ : ∃ α_l, α₀ = some α_l := by
-    cases α₀ with
-    | none =>
-        exact (hwf.lftWf.not_le_none hαlive hα₀α).elim
-    | some α_l =>
-        exact ⟨α_l, rfl⟩
-  subst α₀
+  obtain ⟨i, Pi_p⟩ := π
+  obtain ⟨v, i_l, hpl, hto, hal⟩ :=
+    BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hacc
+  obtain ⟨ℓ, v_l, rfl, hto_l⟩ := toBC_shrLoan_inv hto
+  have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=
+    toBC_allLive hal hto
+  obtain ⟨ρ_l, hEl⟩ := hpl.envRead
   have hread_l :
       EnvRead Ω (ρ_l ++ [BC.PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
+  have hrel_l : SharedSubtypeVT Δ Γ v_l τ_l := by
+    rw [← hto_l.toBC_eq]
+    exact (hwf.wellFormed_of_envRead hread_l).shared_toBC
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
     placeEval_shared_subtype hwf hproj
       (.deref β rfl rfl) v_l hrel_l
@@ -368,10 +361,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (hwf.wellFormed_of_envRead
         (hpe.envRead_output hread_l).choose_spec)
       hrel_out hss
-  have hα₀β : LftGe Γ α_l β :=
-    BC.LftLe.trans hαβ hα₀α
   obtain ⟨π_eval, hpe_eval⟩ :=
-    hpe.rebase (π_l ++ [BC.PathElem.loan])
+    hpe.rebase ((⟨i_l, Pi_p⟩ : BC.Path) ++ [BC.PathElem.loan])
   let target :=
     Value.shrBorrow ℓ P β τ_c (some β) τ_c
   have hwtTarget : target.WellFormed Δ Γ :=
@@ -382,10 +373,10 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       Env.WellFormedAndLive Δ Γ (Env.consAnon target Ω) :=
     wf_consAnon_shrBorrow_existing
       hwf hwtTarget halTarget
-      ⟨ρ_l, π', some α_l, v_l, v_out, hEl,
-        hα₀β, hpe, hrel_c⟩
+      ⟨ρ_l, π', some α, v_l, v_out, hEl,
+        hαβ, hpe, hrel_c⟩
   refine ⟨Ω, target,
-    EvalRv.shrBorrowLoan rfl hpl hβ hα₀β hpe_eval
+    EvalRv.shrBorrowLoan rfl hpl hβ hαβ hpe_eval
       hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   exact ⟨by
