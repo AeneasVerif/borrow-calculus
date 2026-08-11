@@ -164,4 +164,18 @@ let p3 = &x.0; // we can also use the borrow lifetime (beta)
 // p3 -> &beta u32
 ```
 
+The problem with ADTs is as follows:
+```rust
+struct A<'a>(shared_loan 'a u32);
+```
+The invariant about the concrete values specifies that all field values
+must be `<=` the expected type. This means that `A` should contain a value
+that is shared for `'b <= 'a`. But if we have a shared borrow of `A`,
+we expect the fields of `A` to be `<=^&` the expected field types.
+This means that if we want ADTs to be usable with shared borrows, we need
+their field values to be both `<=` and `<=^&` the expected field types.
+The consequence is that under the older rules, we would need all lifetimes
+used for shared loans inside ADTs to be invariant, which is a bit restrictive.
+I decided to relax the ADT subtyping rules in exchange of restricting the
+creation of shared reborrows - the former seems more useful.
 ]
