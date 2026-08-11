@@ -628,3 +628,5 @@ lifetime context is well formed, `v.WellFormed`, etc.).
   (the assignment and reorganization simulation theorems) by, for instance,
   adding assumptions.
 - ask me if there is anything unclear or ambiguous.
+- Don't forget to dispatch a reviewer after you've updated the reference, then after
+  you've ported the reference to Lean (and before you start fixing the proofs).
