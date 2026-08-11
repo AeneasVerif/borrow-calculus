@@ -5,6 +5,8 @@
 // (manuscript: main_text/aeneas-merged.tex, macros: llbc-rules.tex & mydefinitions.tex)
 
 #set figure(gap: 1em)
+// Allow long rule figures to span several pages.
+#show figure: set block(breakable: true)
 #set page(numbering: "1")
 #set heading(numbering: "1.1.1")
 #show link: set text(fill: blue)

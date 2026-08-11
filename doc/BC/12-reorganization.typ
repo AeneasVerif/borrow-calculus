@@ -11,7 +11,7 @@ Bear in mind:
 - forgetting lifetime constraints (if one of the lifetimes is dead)
 ]
 
-The reorganization judgement $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$
+The reorganization judgement $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$
 describes how the lifetime context and environment can be reorganized between evaluation
 steps. This is a non-deterministic relation: properly choosing which sequence of
 reorganizations to apply is part of the borrow-checking implementation.
@@ -56,17 +56,6 @@ ended.
       name: [End-Var],
       $$,
       $#jend($Alpha$, $a$, $a$)$,
-    ) $,
-    $ #nrule(
-      name: [End-Tuple],
-      $forall i. quad #jend($Alpha$, $tau_i$, $tau'_i$)$,
-      $#jend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
-    ) $,
-    $ #nrule(
-      name: [End-Cons],
-      $forall i. quad #jend($Alpha$, $tau_i$, $tau'_i$)$,
-      $#jend($Alpha$, $#tcons($#ov($tau$)$)$,
-        $#tcons($#ov($tau'$)$)$)$,
     ) $,
     $ #nrule(
       name: [End-Box],
@@ -130,7 +119,33 @@ ended.
       $$,
       $#jend($Alpha$, $#tbot($tau$)$, $#tbot($tau$)$)$,
     ) $,
-  ),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-Tuple],
+      $forall i. quad #jend($Alpha$, $tau_i$, $tau'_i$)$,
+      $#jend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-Adt],
+      $forall i. quad alpha'^?_i =
+        #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
+        thin #kw("else") thin alpha^?_i
+        quad forall j. quad #jend($Alpha$, $tau_j$, $tau'_j$)$,
+      $#jend($Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+        $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-Cons],
+      $forall i. quad alpha'^?_i =
+        #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
+        thin #kw("else") thin alpha^?_i$,
+      $forall j. quad #jend($Alpha$, $tau_j$, $tau'_j$)
+        quad forall k. quad #jend($Alpha$, $upsilon_k$, $upsilon'_k$)$,
+      $#jend($Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+        tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+    ) $),),
   caption: [BC types: lifetime-ending rules],
 )
 
@@ -147,17 +162,17 @@ The recursive predicate follows the current type of mutable borrows that are
 not being ended. When a mutable borrow is being ended, it only checks that its
 current type is a subtype of its promised type; it does not recurse into the
 current type. Write
-$B(tau) = #pendable($Delta$, $Gamma$, $Alpha$, $tau$)$.
+$E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
   row-gutter: 0.5em,
-  [$B(tau_"lit")$], [$::=$], [$#kw("true")$],
-  [$B(a)$], [$::=$], [$#kw("true")$],
-  [$B((#ov($tau$)))$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
-  [$B(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
+  [$E(tau_"lit")$], [$::=$], [$#kw("true")$],
+  [$E(a)$], [$::=$], [$#kw("true")$],
+  [$E((#ov($tau$)))$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), E(tau_i)$],
+  [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
     [
       $#kw("if") thin
         (alpha^? = emptyset or alpha^? in Alpha)
@@ -165,39 +180,56 @@ $B(tau) = #pendable($Delta$, $Gamma$, $Alpha$, $tau$)$.
       #linebreak()
       #box[
         $quad$
-        #jsubtype($Delta$, 
+        #jsubtype($cal(D)$, $Delta$,
           $#lkill($Gamma$, $Alpha$)$, $tau_c$, $tau_p$,
         )
       ]
       #linebreak()
-      $#kw("else") thin B(tau_c)$
+      $#kw("else") thin E(tau_c)$
     ],
-  [$B(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tmutl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tshrl($alpha^?$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tresb_old($ell$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tshrresl($alpha$, $tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tbox($tau$))$], [$::=$], [$B(tau)$],
-  [$B(#tbot($tau$))$], [$::=$], [$#kw("true")$],
-  [$B(#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$])$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
-  [$B(#tcons($#ov($tau$)$))$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), B(tau_i)$],
+  [$E(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$E(#tmutl($alpha^?$, $tau$))$], [$::=$], [$E(tau)$],
+  [$E(#tshrl($alpha^?$, $tau$))$], [$::=$], [$E(tau)$],
+  [$E(#tresb_old($ell$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$E(#tshrresl($alpha$, $tau$))$], [$::=$], [$E(tau)$],
+  [$E(#tbox($tau$))$], [$::=$], [$E(tau)$],
+  [$E(#tbot($tau$))$], [$::=$], [$#kw("true")$],
+  [$E(#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$])$], [$::=$],
+    [$#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
+      and forall j, E(tau_j)$],
+  [$E(#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$))$], [$::=$],
+    [$forall k, E(upsilon_k)$],
 )
+
+where $#box[#raw("adt_lft_ok")]$ checks that ending the lifetime arguments of the ADT that
+belong to $Alpha$ is compatible with the lifetime constraints declared by the ADT: every
+lifetime that the declaration requires to end before $alpha^?_i$ must also be required to
+end before $alpha^?_i$ by $Gamma$ (which, when $Alpha$ is an endable lifetime group,
+implies that this lifetime is dead or belongs to $Alpha$).
+$
+&#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
+&quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
+&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+&quad quad #kw("let") thin Gamma' = #lsubst($sigma$, $#dfield($T_d$, "lifetimes")$) union
+  #lsubst($sigma$, $#dfield($T_d$, "lifetimeConstraints")$) thin #kw("in") \
+&quad quad forall i. thin (alpha^?_i = emptyset or alpha^?_i in Alpha) arrow.r.double \
+&quad quad quad forall beta. thin (Gamma' tack.r beta <= alpha^?_i)
+  arrow.r.double (Gamma tack.r beta <= alpha^?_i)
+$
 
 We lift endability pointwise to environments:
 $
-#pendable($Delta$, $Gamma$, $Alpha$, $Omega$) ::=
-forall (x, tau) in Omega, thin B(tau).
+#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) ::=
+forall (x, tau) in Omega, thin E(tau).
 $
 
 #info[
 The ending judgement was carefully written so that it would preserve forgettability:
 $
 #pisendlftgroup($Gamma$, $Alpha$) arrow.r.double \
-#jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
+#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("false")$, $tau$) arrow.r.double \
 #jend($Alpha$, $tau$, $tau'$) arrow.r.double \
-#jforgetbc($Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
+#jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $#kw("false")$, $tau'$).
 $
 ]
 
@@ -217,40 +249,40 @@ to every type in the environment while preserving binding names.
     $ #nrule(
       name: [Reorg-Refl],
       $$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma$, $Omega$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Reorg-Trans],
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega_1$) quad #jreorg($Delta$, $Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega_1$) quad #jreorg($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
-      $#pendable($Delta$, $Gamma$, $Alpha$, $Omega$)$,
+      $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)$,
       $#jend($Alpha$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
-      $#jreorg($Delta$, $Gamma$, $Omega$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $Gamma'$, $Omega'$)$,
     ) $),
     $ #nrule(
       name: [Reorg-Subtype],
-      $#jsubenv($Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       $forall (x, tau) in Omega', thin Gamma tack.r tau$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Reorg-FreshLifetime],
       $#palpha_not_in($alpha$, $Gamma$)$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -260,7 +292,7 @@ to every type in the environment while preserving binding names.
       $forall alpha in Gamma.#kw("frozen"), thin sigma(alpha) = alpha$,
       $sigma(Gamma) = Gamma'
         quad sigma(Omega) = Omega'$,
-      $#jreorg($Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $),
   ),
   caption: [Reorganization rules],

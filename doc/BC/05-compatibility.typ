@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-== Compatibility
+== Compatibility <sec-compatibility>
 
 #todo[I don't like this compatibility predicate, but we need something like this to allow writing, e.g., a mutable borrow for alpha to a local containing a mutable borrow for beta, while forbidding, e.g., writing a bool to a u32. Similarly, we need it to control writing to $bot$ (we can write any value to $bot$, which means we could move a value from a place then write to this place to turn, e.g., a u32 into a bool).
 
@@ -9,7 +9,7 @@ My expectation is that the compatibility premise in the assignment rule will onl
 necessary in the proof that models the heap (as long as we don't talk about the heap and
 value sizes, there is no need for the compatibility predicate).]
 
-Compatibility ($jcompat(tau_1, tau_2)$) checks that two types have the same memory layout, ignoring lifetimes.
+Compatibility ($jcompat(cal(D), tau_1, tau_2)$) checks that two types have the same memory layout, ignoring lifetimes.
 This is a symmetric relation. We need this to assess whether we're allowing to write a value to a place
 (we must not be able to change a place from, e.g., a bool into a u32). There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
 
@@ -46,73 +46,83 @@ end(x);
     $ #nrule(
       name: [Compat-Refl],
       $$,
-      $jcompat(tau, tau)$,
+      $jcompat(cal(D), tau, tau)$,
     ) $,
     $ #nrule(
       name: [Compat-Var],
       $$,
-      $jcompat(a, a)$,
+      $jcompat(cal(D), a, a)$,
     ) $,
     $ #nrule(
       name: [Compat-Symm],
-      $jcompat(tau', tau)$,
-      $jcompat(tau, tau')$,
-    ) $,
-    $ #nrule(
-      name: [Compat-Tuple],
-      $forall i. quad jcompat(tau_i, tau'_i)$,
-      $jcompat((#ov($tau$)), (#ov($tau'$)))$,
+      $jcompat(cal(D), tau', tau)$,
+      $jcompat(cal(D), tau, tau')$,
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
-      $jcompat(tau_1, tau'_1)
-        quad jcompat(tau_2, tau'_2)$,
-      $jcompat(#tmutb($alpha^?$, $tau_1$, $tau_2$), #tmutb($beta^?$, $tau'_1$, $tau'_2$))$,
+      $jcompat(cal(D), tau_1, tau'_1)
+        quad jcompat(cal(D), tau_2, tau'_2)$,
+      $jcompat(cal(D), #tmutb($alpha^?$, $tau_1$, $tau_2$), #tmutb($beta^?$, $tau'_1$, $tau'_2$))$,
     ) $,
     $ #nrule(
       name: [Compat-SharedBorrow],
-      $jcompat(tau, tau')$,
-      $jcompat(#tshrb($alpha^?$, $tau$), #tshrb($beta^?$, $tau'$))$,
+      $jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tshrb($alpha^?$, $tau$), #tshrb($beta^?$, $tau'$))$,
     ) $,
     $ #nrule(
       name: [Compat-Box],
-      $jcompat(tau, tau')$,
-      $jcompat(#tbox($tau$), #tbox($tau'$))$,
-    ) $,
-    $ #nrule(
-      name: [Compat-Adt],
-      $forall i. quad jcompat(tau_i, tau'_i)$,
-      $jcompat(#tadt[$Tau$][$#ov($alpha$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($beta$)$][$#ov($tau'$)$])$,
+      $jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tbox($tau$), #tbox($tau'$))$,
     ) $,
     $ #nrule(
       name: [Compat-MutableLoan],
-      $jcompat(tau, tau')$,
-      $jcompat(#tmutl($alpha^?$, $tau$), tau')$,
+      $jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tmutl($alpha^?$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-SharedLoan],
-      $jcompat(tau, tau')$,
-      $jcompat(#tshrl($alpha^?$, $tau$), tau')$,
+      $jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tshrl($alpha^?$, $tau$), tau')$,
     ) $,
     $ #nrule(
       name: [Compat-Bot],
-      $jcompat(tau, tau')$,
-      $jcompat(#tbot($tau$), tau')$,
+      $jcompat(cal(D), tau, tau')$,
+      $jcompat(cal(D), #tbot($tau$), tau')$,
     ) $,
-    [],
+
+    $ #nrule(
+      name: [Compat-Tuple],
+      $forall i. quad jcompat(cal(D), tau_i, tau'_i)$,
+      $jcompat(cal(D), (#ov($tau$)), (#ov($tau'$)))$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Adt],
+      $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
+      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+    ) $,    [],
+
+
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons],
-      $forall i. quad jcompat(tau_i, tau'_i)$,
-      $jcompat(#tcons($#ov($tau$)$), #tcons($#ov($tau'$)$))$,
+      $forall j. quad jcompat(cal(D), tau_j, tau'_j)
+        quad forall k. quad jcompat(cal(D), upsilon_k, upsilon'_k)$,
+      $jcompat(cal(D),
+        #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+        #tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
-      $C_i in #tadt[$Tau$][$#ov($rho$)$][$#ov($tau$)$] quad #ov($tau$)' = #ov($tau$) [#ov($rho'$) \/ #ov($rho$), #ov($tau'$) \/ #ov($tau$)] quad forall j. quad
-      jcompat(sigma_j, tau'_j)$,
-      $jcompat(#tcons($#ov($sigma$)$), #tadt[$Tau$][$#ov($rho'$)$][$#ov($tau'$)$])$,
-    ) $),
-  ),
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k. quad jcompat(cal(D), upsilon_k,
+        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
+      $jcompat(cal(D),
+        #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+        #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+    ) $),),
   caption: [Compatibility rules],
 )

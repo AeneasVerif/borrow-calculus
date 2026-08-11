@@ -9,13 +9,13 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
 #figure(
   $ #nrule(
     name: [Eval-Assign],
-    $#jeval($Delta$, $Gamma$, $Omega$, $r v$, $tau_"rv"$, $Omega_1$)
+    $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $tau_"rv"$, $Omega_1$)
       quad #jplaceg($Gamma$, $Omega_1$, $p$, $#kmut$,
         $tau_"dest"$, $pi_"dest"$)$,
-    $#jforgetbc($Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)
-      quad #jcompat($tau_"rv"$, $tau_"dest"$)$,
+    $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("false")$, $tau_"dest"$)
+      quad #jcompat($cal(D)$, $tau_"rv"$, $tau_"dest"$)$,
     $#jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
-    $Delta, Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega_2$,
+    $cal(D), Delta, Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega_2$,
   ) $,
   caption: [Assignment rule],
 )

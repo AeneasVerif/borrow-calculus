@@ -1,8 +1,8 @@
 #import "../helpers.typ": *
-== Operand
+== Operand <sec-operand>
 
 We define the evaluation of operands with the judgement
-$#jeval($Delta$, $Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in
+$#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $tau$, $Omega'$)$: operand $o p$ in
 environment $Omega$, type-variable context $Delta$, and lifetime context
 $Gamma$ evaluates to type $tau$, producing the new environment $Omega'$.
 
@@ -108,16 +108,27 @@ $
 
 *Definition (moveable):*
 $
-&#pmoveable($Delta$, $tau_"lit"$) = #kw("true") \
-&#pmoveable($Delta$, $a$) = #jtymove($Delta$, $a$) \
-&#pmoveable($Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
-&#pmoveable($Delta$, $#tshrb($alpha^?$, $tau$)$) = #kw("true") \
-&#pmoveable($Delta$, $#tbox($tau$)$) = #kw("true") \
-&#pmoveable($Delta$, $#tbot($tau$)$) = #kw("true") \
-&#pmoveable($Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($Delta$, $tau_i$) \
-&#pmoveable($Delta$, $#tmutl($alpha^?$, $tau$)$) = #kw("false") \
-&#pmoveable($Delta$, $#tshrl($alpha^?$, $tau$)$) = #kw("false")
+&#pmoveable($cal(D)$, $Delta$, $tau_"lit"$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $a$) = #jtymove($Delta$, $a$) \
+&#pmoveable($cal(D)$, $Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tshrb($alpha^?$, $tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tbox($tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
+&#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) = \
+&quad exists T_d thin C. thin #dlookup($cal(D)$, $Tau$) = T_d and
+  #dfield($T_d$, "move") = #psome($C$) and \
+&quad quad forall j. thin C[j] arrow.r.double #pmoveable($cal(D)$, $Delta$, $tau_j$) \
+&#pmoveable($cal(D)$, $Delta$,
+  tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) = \
+&quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
+&#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) = #kw("false") \
+&#pmoveable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) = #kw("false")
 $
+
+Note that an ADT with no moveability clause is never moveable, and that the
+moveability of a constructor application only depends on the current types of its
+fields (they are all explicit).
 
 === Operand evaluation rules
 
@@ -130,34 +141,40 @@ $
     $ #nrule(
       name: [Op-Move],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau$, $pi$)
-        quad #pmoveable($Delta$, $tau$)$,
+        quad #pmoveable($cal(D)$, $Delta$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#tbot($tau$)$, $Omega'$)$,
-      $#jeval($Delta$, $Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#emove($p$)$, $tau$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau$, $pi$)
         quad #jcopy($Delta$, $tau$, $tau'$)$,
-      $#jeval($Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $tau'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Literal],
       $$,
-      $#jeval($Delta$, $Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
-    ) $),
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Op-Cons],
-      $forall i. quad #jeval($Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
-      $#jeval($Delta$, $Gamma$, $Omega_0$, $C(o p_1, ..., o p_n)$, $#tcons($tau_1, ..., tau_n$)$, $Omega_n$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $l i t$, $tau_(l i t)$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Tuple],
-      $forall i. quad #jeval($Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
-      $#jeval($Delta$, $Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
+      $forall i. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(i-1)$, $o p_i$, $tau_i$, $Omega_i$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $(o p_1, ..., o p_n)$, $(tau_1, ..., tau_n)$, $Omega_n$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Op-Cons],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k. quad #jcompat($cal(D)$, tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
+        $#dcons($Tau$, $n$) chevron.l #ov($alpha^?$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
+        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],

@@ -75,8 +75,8 @@ We can only project fields of constructors (not of a non-expanded ADT).
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Cons],
-      $#jplacetyg($Gamma$, $tau_f$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplacetyg($Gamma$, $#tcons($#ov($tau_f$)$)$, $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
+      $#jplacetyg($Gamma$, $upsilon_f$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplacetyg($Gamma$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: P$, $k$, $tau'$, $.f :: Pi$)$,
     ) $,
   ),
   caption: [Place evaluation rules],
