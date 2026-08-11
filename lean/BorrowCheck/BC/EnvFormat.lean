@@ -252,6 +252,13 @@ def Value.fmt : Value → String
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
   | .mutLoan α v => s!"⌊{optionalLifetimeFmt α} mut {v.fmt}⌋"
   | .shrLoan α v => s!"⌊{optionalLifetimeFmt α} {v.fmt}⌋"
+  | .adt T αs τs =>
+      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
+      s!"{T}⟨{String.intercalate ", " args}⟩"
+  | .cons T n αs τs υs =>
+      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
+      let fields := υs.map Value.fmt
+      s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"
 
 instance : Repr Value where

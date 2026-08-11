@@ -50,6 +50,8 @@ def Value.isMoveable (Δ : TyVarCtx) : Value → Prop
   | .virtualMutLoan .. => False
   | .fakeMutLoan .. => False
   | .shrLoan .. => False
+  -- An LLBCα ADT is moveable when all its field values are.
+  | .adt _ _ _ _ _ _ _ vs => ∀ v ∈ vs, v.isMoveable Δ
   | .bot .. => True
 
 abbrev valuesMoveable (Δ : TyVarCtx) (vs : List Value) : Prop :=
@@ -78,7 +80,7 @@ inductive Copy : TyVarCtx → LftCtx → Value → Value → Prop where
       {α : Option Lifetime} {τ₀ τ τ' : BC.Value},
       v = .shrBorrow ℓ P α₀ τ₀ α τ →
       v' = .shrBorrow ℓ P β τ' (some β) τ' →
-      BC.SharedSubtype Δ.toBC Γ τ₀ τ' →
+      BC.SharedSubtype D Δ.toBC Γ τ₀ τ' →
       LftGe Γ α₀ β →
       Copy Δ Γ v v'
   /-- Copy-Tuple -/
@@ -117,34 +119,34 @@ inductive Copy : TyVarCtx → LftCtx → Value → Value → Prop where
 
 `Γ, Ω ⊢ op ⇓ (v, Ω')`. -/
 
-@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true]]
-inductive EvalOp : TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
+@[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
+inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_v τ_bot},
+  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_v τ_bot},
       op = .move p →
       Place Γ Ω p .mut v π →
       v.isMoveable Δ →
       ToBC v τ_v →
-      BC.Compat τ_v τ_bot →
+      BC.Compat D τ_v τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
-      EvalOp Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {Δ : TyVarCtx} {Γ Ω op v v' v_c Ω' p π},
+  | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' v_c Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
       Copy Δ Γ v v' →
-      Subtype Δ Γ Ω.loanSet v' v_c →
+      Subtype D Δ Γ Ω.loanSet v' v_c →
       Ω' = Ω →
-      EvalOp Δ Γ Ω op v_c Ω'
+      EvalOp D Δ Γ Ω op v_c Ω'
   /-- Op-Literal -/
-  | lit : ∀ {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
+  | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
       op = .lit lv →
       v = .lit lv →
       Ω' = Ω →
-      EvalOp Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Tuple. Previously evaluated components are held in anonymous
       bindings while later components are evaluated. -/
-  | tuple : ∀ {Δ : TyVarCtx} {Γ Ω op v Ω'} {ops : List Operand}
+  | tuple : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {ops : List Operand}
       {vs : List Value} {Ωs : List Env},
       op = .tuple ops →
       v = .tuple vs →
@@ -153,97 +155,97 @@ inductive EvalOp : TyVarCtx → LftCtx → Env → Operand → Value → Env →
       Ωs[ops.length] = Ω' →
       (hvalues : vs.length = ops.length) →
       (∀ i (hi : i < ops.length),
-        EvalOp Δ Γ
+        EvalOp D Δ Γ
           (Env.consAnonList (vs.take i).reverse
             Ωs[i])
           ops[i]
           vs[i]
           (Env.consAnonList (vs.take i).reverse
             Ωs[i + 1])) →
-      EvalOp Δ Γ Ω op v Ω'
+      EvalOp D Δ Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation
 
 `Γ, Ω ⊢ rv ⇓ (v, Ω')`. -/
 
-@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true]]
-inductive EvalRv : TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
+@[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
+inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
   /-- an operand is an rvalue -/
-  | op : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' o},
+  | op : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o},
       rv = .op o →
-      EvalOp Δ Γ Ω o v Ω' →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalOp D Δ Γ Ω o v Ω' →
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p τ_c π ℓ} {α β : Lifetime},
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p τ_c π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
       ToBC v_c τ_c →
-      BC.Compat τ_p τ_c →
+      BC.Compat D τ_p τ_c →
       BC.Value.AllLive Γ τ_p →
       LftLive Γ β →
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.mutLoan ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p v_c →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in
       the new shared loan; the loan-id set records all identifiers already used by `Ω`. -/
-  | shrBorrowFresh : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a v_l τ_c π ℓ}
+  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a v_l τ_c π ℓ}
       {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      Subtype Δ Γ Ω.loanSet v_a v_l →
-      SharedSubtypeVT Δ Γ v_l τ_c →
+      Subtype D Δ Γ Ω.loanSet v_a v_l →
+      SharedSubtypeVT D Δ Γ v_l τ_c →
       Value.AllValidLifetimes Γ v_l →
       BC.Value.AllLive Γ τ_c →
       Ω.FreshLoan ℓ →
       ℓ ∉ v_l.loanSet →
       EnvWrite Ω π (.shrLoan ℓ (some α) v_l) Ω' →
       v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
-  | shrBorrowBorrow : ∀ {Δ : TyVarCtx} {Γ Ω rv v p τ₀ τ τ_c τ'_c π_b Pi ℓ P_b P}
+  | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p τ₀ τ τ_c τ'_c π_b Pi ℓ P_b P}
       {α₀ β : Lifetime} {α : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
       Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ α τ) π_b →
       BC.Access Γ τ₀ P (.deref β) τ_c Pi →
       LftGe Γ α₀ β →
-      BC.SharedSubtype Δ.toBC Γ τ_c τ'_c →
+      BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
       v = .shrBorrow ℓ (P_b ++ P) β τ'_c (some β) τ'_c →
-      EvalRv Δ Γ Ω rv v Ω
+      EvalRv D Δ Γ Ω rv v Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
-  | shrBorrowLoan : ∀ {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
+  | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
       Place Γ Ω p .noShrDeref (.shrLoan ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllLive Γ τ_c →
       v = .shrBorrow ℓ P β τ_c (some β) τ_c →
-      EvalRv Δ Γ Ω rv v Ω
+      EvalRv D Δ Γ Ω rv v Ω
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
-  | boolNeg : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},
+  | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},
       rv = .unOp .neg o →
-      EvalOp Δ Γ Ω o (.lit (.bool b)) Ω' →
+      EvalOp D Δ Γ Ω o (.lit (.bool b)) Ω' →
       v = .lit (.bool (!b)) →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-U32Add (computes the sum via `u32_add`; `UInt32` addition wraps, as in Rust) -/
-  | u32Add : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m},
+  | u32Add : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o₁ o₂ Ω₁ n m},
       rv = .binOp .add o₁ o₂ →
-      EvalOp Δ Γ Ω o₁ (.lit (.u32 n)) Ω₁ →
-      EvalOp Δ Γ Ω₁ o₂ (.lit (.u32 m)) Ω' →
+      EvalOp D Δ Γ Ω o₁ (.lit (.u32 n)) Ω₁ →
+      EvalOp D Δ Γ Ω₁ o₂ (.lit (.u32 m)) Ω' →
       v = .lit (.u32 (n + m)) →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-New -/
-  | new : ∀ {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
+  | new : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o v_inner},
       rv = .new o →
-      EvalOp Δ Γ Ω o v_inner Ω' →
+      EvalOp D Δ Γ Ω o v_inner Ω' →
       v = .box v_inner →
-      EvalRv Δ Γ Ω rv v Ω'
+      EvalRv D Δ Γ Ω rv v Ω'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Copy.lit

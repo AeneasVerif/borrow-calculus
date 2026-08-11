@@ -36,6 +36,12 @@ inductive Value where
   | mutLoan : Option Lifetime → Value → Value
   | shrLoan : Option Lifetime → Value → Value
   | box : Value → Value
+  /-- `T⟨α?⃗, τ⃗⟩`: an ADT applied to lifetime and type arguments. -/
+  | adt : String → List (Option Lifetime) → List Value → Value
+  /-- `T.C_n⟨α?⃗, τ⃗⟩ υ⃗`: an application of the `n`-th constructor of `T`. The
+      `α?⃗` and `τ⃗` are the arguments of the ADT (exactly as in `adt`), while the
+      trailing `υ⃗` are the *current* types of the fields. -/
+  | cons : String → Nat → List (Option Lifetime) → List Value → List Value → Value
   | bot : Value → Value
   deriving Inhabited
 
@@ -55,6 +61,13 @@ def Value.lifetimes : Value → Finset Lifetime
   | .mutLoan α τ => α.toList.toFinset ∪ τ.lifetimes
   | .shrLoan α τ => α.toList.toFinset ∪ τ.lifetimes
   | .box τ => τ.lifetimes
+  | .adt _ αs τs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .cons _ _ αs τs υs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
+        υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
   | .bot _ => ∅
 
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
@@ -98,6 +111,8 @@ attribute [typst "tshrb" [true, true]] Value.shrBorrow
 attribute [typst "tmutl" [true, true]] Value.mutLoan
 attribute [typst "tshrl" [true, true] false] Value.shrLoan
 attribute [typst "tbox" [true]] Value.box
+attribute [typst "tadt" [true, true, true]] Value.adt
+attribute [typst "tcons" [true, true, true, true, true]] Value.cons
 attribute [typst "tbot" [true] false] Value.bot
 attribute [typst "tbool"] Literal.Ty.bool
 attribute [typst "tu32"] Literal.Ty.u32

@@ -49,6 +49,15 @@ inductive Value where
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   | box : Value → Value
+  /-- ADT `Adt T n? cons α?⃗ τ⃗ β?⃗ τ'⃗ υ⃗`: the constructor index `n?` (`none` when
+      the ADT has no constructor), the `cons` boolean recording whether BC should
+      see this as a constructor application rather than a folded ADT, the
+      *initial* lifetime and type arguments (used for the shared view), the
+      *current* lifetime and type arguments, and the field values. -/
+  | adt : String → Option Nat → Bool →
+      List (Option Lifetime) → List BC.Value →
+      List (Option Lifetime) → List BC.Value →
+      List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
   deriving Inhabited
@@ -70,6 +79,7 @@ def Value.loans : Value → List LoanId
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
   | .box v => v.loans
+  | .adt _ _ _ _ _ _ _ vs => Values.loans vs
   | .bot none _ => []
   | .bot (some v) _ => v.loans
 
@@ -109,6 +119,12 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
+  | .adt _ _ _ αs τs βs τs' vs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
+        (βs.flatMap Option.toList).toFinset ∪
+        τs'.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
+        vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes

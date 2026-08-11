@@ -3,6 +3,7 @@ import BorrowCheck.BC.LifetimeFormat
 import BorrowCheck.BC.Env
 import BorrowCheck.BC.TypeVariable
 import BorrowCheck.BC.Path
+import BorrowCheck.BC.Declarations
 import BorrowCheck.BC.Compatibility
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.BC.EnvFormat
@@ -14,3 +15,4 @@ import BorrowCheck.BC.Statement
 import BorrowCheck.BC.EvalStatement
 import BorrowCheck.BC.EvalStatementFormat
 import BorrowCheck.BC.Reorganization
+import BorrowCheck.BC.DeclWellFormed

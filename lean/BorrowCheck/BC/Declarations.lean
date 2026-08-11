@@ -1,0 +1,177 @@
+/-
+  BorrowCheck.BC.Declarations — Type declarations and the declaration context
+
+  See `doc/BC/01-grammar.typ` (§ Type declarations) for the canonical definitions.
+-/
+import BorrowCheck.BC.TypeVariable
+import BorrowCheck.DocGen.Attr
+
+namespace BorrowCheck.BC
+
+/-- The variance of a binder of a type declaration: covariant (`+`), contravariant
+    (`-`) or invariant (`=`). -/
+inductive Variance where
+  | covariant
+  | contravariant
+  | invariant
+  deriving DecidableEq, Inhabited
+
+@[typst "vcovar"] def Variance.covariantDoc := Variance.covariant
+@[typst "vcontra"] def Variance.contravariantDoc := Variance.contravariant
+@[typst "vinv"] def Variance.invariantDoc := Variance.invariant
+
+/-- `reverse(variance)`: swaps covariance and contravariance, fixes invariance. -/
+@[typst "vreverse" [true] false]
+def Variance.reverse : Variance → Variance
+  | .covariant => .contravariant
+  | .contravariant => .covariant
+  | .invariant => .invariant
+
+/-- Variance ordering: reflexive, with invariance as the top element. -/
+def Variance.Le : Variance → Variance → Prop
+  | _, .invariant => True
+  | v, v' => v = v'
+
+instance : LE Variance := ⟨Variance.Le⟩
+
+/-- `compose(v, v')`: the variance obtained by entering a `v`-position inside a
+    `v'`-position. This operation is symmetric. -/
+@[typst "vcompose" [true, true] false]
+def Variance.compose : Variance → Variance → Variance
+  | .covariant, v => v
+  | .contravariant, v => v.reverse
+  | .invariant, _ => .invariant
+
+/-- A lifetime bound by a type declaration, together with its variance. -/
+structure LftBinder where
+  name : Lifetime
+  variance : Variance
+  deriving DecidableEq, Inhabited
+
+/-- A type variable bound by a type declaration, together with its variance. -/
+structure TyVarBinder where
+  name : String
+  variance : Variance
+  deriving DecidableEq, Inhabited
+
+/-- A constructor of a type declaration: the list of the declared types of its
+    fields. -/
+structure Constructor where
+  fields : List Value
+  deriving Inhabited
+
+/-- The forgettability clause of a type declaration: the declaration-level
+    `inside` boolean together with one optional `inside` boolean per type
+    parameter (`none` is `a : ∅`). -/
+structure ForgetClause where
+  /-- Whether the type may only be forgotten behind a borrow indirection. -/
+  inside : Bool
+  /-- One entry per type parameter: `some inside_j` is `a : Forget_inside_j`. -/
+  vars : List (Option Bool)
+  deriving DecidableEq, Inhabited
+
+/-- A type declaration
+    `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`. -/
+structure TypeDecl where
+  /-- The lifetimes bound by the declaration, with their variances. -/
+  lifetimes : List LftBinder
+  /-- The type variables bound by the declaration, with their variances. -/
+  typeVars : List TyVarBinder
+  /-- The constructors of the declaration. -/
+  constructors : List Constructor
+  /-- The optional moveability clause: one boolean per type parameter. Its
+      absence means the type is *not* moveable. -/
+  move : Option (List Bool)
+  /-- The optional forgettability clause. Its absence means the type is *not*
+      forgettable. -/
+  forget : Option ForgetClause
+  /-- The endability clause: one boolean per type parameter. It is mandatory. -/
+  «end» : List Bool
+  /-- The lifetime constraints declared by the type. -/
+  lifetimeConstraints : Set LftConstraint
+
+/-- `T_d.C_n`: the `n`-th constructor of a type declaration. -/
+@[typst "dcons" [true, true] false]
+def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Option Constructor :=
+  T_d.constructors[n]?
+
+/-- A declaration context `𝒟`. Only type declarations are modelled for now;
+    function declarations are ignored. -/
+structure DeclCtx where
+  types : String → Option TypeDecl
+
+/-- The empty declaration context. -/
+def DeclCtx.empty : DeclCtx := ⟨fun _ => none⟩
+
+/-- `𝒟[T]`: look the declaration of `T` up in `𝒟`. -/
+@[typst "dlookup" [true, true] false]
+def DeclCtx.lookup (D : DeclCtx) (T : String) : Option TypeDecl :=
+  D.types T
+
+/-! ### Instantiating the binders of a declaration
+
+The reference writes `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j}` and
+applies `σ` to the *declared* type of a constructor field. We model `σ` by the
+declaration together with the actual arguments. -/
+
+/-- The actual lifetime argument substituted for a bound lifetime of `T_d`.
+    Lifetimes that are not bound by the declaration are left untouched. -/
+def TypeDecl.lftArg (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (α : Lifetime) : Option Lifetime :=
+  match T_d.lifetimes.findIdx? (fun b => b.name = α) with
+  | some i => (αs[i]?).getD (some α)
+  | none => some α
+
+/-- The actual type argument substituted for a bound type variable of `T_d`.
+    `none` means the variable is not bound by the declaration. -/
+def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
+    (a : String) : Option Value :=
+  match T_d.typeVars.findIdx? (fun b => b.name = a) with
+  | some j => τs[j]?
+  | none => none
+
+/-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type. -/
+@[typst "tsubst" [true, true] false]
+def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (τs : List Value) : Value → Value
+  | .lit l => .lit l
+  | .var a => (T_d.tyArg τs a).getD (.var a)
+  | .tuple vs => .tuple (vs.map (Value.substDecl T_d αs τs))
+  | .mutBorrow α τ_p τ_c =>
+      .mutBorrow (α.bind (T_d.lftArg αs))
+        (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
+  | .shrBorrow α τ =>
+      .shrBorrow (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
+  | .mutLoan α τ =>
+      .mutLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
+  | .shrLoan α τ =>
+      .shrLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
+  | .box τ => .box (τ.substDecl T_d αs τs)
+  | .adt U βs υs =>
+      .adt U (βs.map (fun β => β.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d αs τs))
+  | .cons U n βs υs ws =>
+      .cons U n (βs.map (fun β => β.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d αs τs))
+        (ws.map (Value.substDecl T_d αs τs))
+  | .bot τ => .bot (τ.substDecl T_d αs τs)
+
+/-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
+    under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. -/
+def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List Value) : Option (List Value) :=
+  (T_d.ctor n).map (fun C => C.fields.map (fun τ => τ.substDecl T_d αs τs))
+
+/-- The lifetime context induced by a type declaration instantiated at the
+    lifetime arguments `αs`: the (non-empty) instantiated bound lifetimes,
+    together with the instantiated declared lifetime constraints. -/
+def TypeDecl.instLftCtx (T_d : TypeDecl)
+    (αs : List (Option Lifetime)) : LftCtx :=
+  { live := { α | ∃ b ∈ T_d.lifetimes, T_d.lftArg αs b.name = some α }
+    frozen := ∅
+    constraints :=
+      { c' | ∃ c ∈ T_d.lifetimeConstraints,
+          T_d.lftArg αs c.shorter = some c'.shorter ∧
+          T_d.lftArg αs c.longer = some c'.longer } }
+
+end BorrowCheck.BC

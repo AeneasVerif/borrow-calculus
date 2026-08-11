@@ -1,0 +1,363 @@
+/-
+  BorrowCheck.BC.DeclWellFormed — Well-formedness of type declarations
+
+  See `doc/BC/13-adt.typ` for the canonical definitions.
+-/
+import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.EvalRvalue
+import BorrowCheck.DocGen.Attr
+
+namespace BorrowCheck.BC
+
+/-! ### Consistency -/
+
+/-- The lifetimes that occur in a type. Unlike `Value.lifetimes` this also looks
+    under bottom annotations, since consistency must constrain every occurrence. -/
+def Value.allLifetimes : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .var _ => ∅
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .mutBorrow α τ_p τ_c =>
+      α.toList.toFinset ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
+  | .shrBorrow α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .mutLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .shrLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .box τ => τ.allLifetimes
+  | .adt _ αs τs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .cons _ _ αs τs υs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+        υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
+  | .bot τ => τ.allLifetimes
+
+/-- The type variables that occur in a type. -/
+def Value.typeVars : Value → Finset String
+  | .lit _ => ∅
+  | .var a => {a}
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
+  | .mutBorrow _ τ_p τ_c => τ_p.typeVars ∪ τ_c.typeVars
+  | .shrBorrow _ τ => τ.typeVars
+  | .mutLoan _ τ => τ.typeVars
+  | .shrLoan _ τ => τ.typeVars
+  | .box τ => τ.typeVars
+  | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
+  | .cons _ _ _ τs υs =>
+      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
+        υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅
+  | .bot τ => τ.typeVars
+
+/-- No empty lifetime occurs anywhere in a type. -/
+def Value.noEmptyLifetime : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => ∀ τ ∈ τs, τ.noEmptyLifetime
+  | .mutBorrow α τ_p τ_c =>
+      α ≠ none ∧ τ_p.noEmptyLifetime ∧ τ_c.noEmptyLifetime
+  | .shrBorrow α τ => α ≠ none ∧ τ.noEmptyLifetime
+  | .mutLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
+  | .shrLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
+  | .box τ => τ.noEmptyLifetime
+  | .adt _ αs τs =>
+      (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime)
+  | .cons _ _ αs τs υs =>
+      (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
+        (∀ υ ∈ υs, υ.noEmptyLifetime)
+  | .bot τ => τ.noEmptyLifetime
+
+/-- The set of lifetimes bound by a type declaration. -/
+def TypeDecl.boundLifetimes (T_d : TypeDecl) : Finset Lifetime :=
+  (T_d.lifetimes.map LftBinder.name).toFinset
+
+/-- The set of type variables bound by a type declaration. -/
+def TypeDecl.boundTypeVars (T_d : TypeDecl) : Finset String :=
+  (T_d.typeVars.map TyVarBinder.name).toFinset
+
+/-- *Consistency*: everything referred to by the constructor fields and by the
+    clauses is bound, no empty lifetime occurs in a field, the binders are
+    pairwise distinct, and the clauses have the right length. -/
+def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
+  -- every lifetime and type variable of a field is bound
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
+      τ.allLifetimes ⊆ T_d.boundLifetimes ∧
+      τ.typeVars ⊆ T_d.boundTypeVars) ∧
+  -- no empty lifetime appears in a constructor field
+  (∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, τ.noEmptyLifetime) ∧
+  -- the declared lifetime constraints only relate bound lifetimes
+  (∀ c ∈ T_d.lifetimeConstraints,
+      c.shorter ∈ T_d.boundLifetimes ∧ c.longer ∈ T_d.boundLifetimes) ∧
+  -- the binders are pairwise distinct
+  (T_d.lifetimes.map LftBinder.name).Nodup ∧
+  (T_d.typeVars.map TyVarBinder.name).Nodup ∧
+  -- the clauses have one entry per type parameter
+  (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
+  (∀ C, T_d.forget = some C → C.vars.length = T_d.typeVars.length) ∧
+  T_d.«end».length = T_d.typeVars.length
+
+/-! ### Well-typed constructors -/
+
+/-- `well_typed(𝒟, τ)`: the ADTs and constructor applications inside `τ` are
+    applied to the right number of arguments and their fields have the declared
+    (instantiated) layout. -/
+inductive WellTyped : DeclCtx → Value → Prop where
+  /-- WellTyped-Lit -/
+  | lit : ∀ {D : DeclCtx} {τ : Value} {l : Literal.Ty},
+      τ = .lit l → WellTyped D τ
+  /-- WellTyped-Var -/
+  | var : ∀ {D : DeclCtx} {τ : Value} {a : String},
+      τ = .var a → WellTyped D τ
+  /-- WellTyped-Tuple -/
+  | tuple : ∀ {D : DeclCtx} {τ : Value} {τs : List Value},
+      τ = .tuple τs →
+      (∀ i (hi : i < τs.length), WellTyped D τs[i]) →
+      WellTyped D τ
+  /-- WellTyped-MutableBorrow -/
+  | mutBorrow : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime}
+      {τ_p τ_c : Value},
+      τ = .mutBorrow α τ_p τ_c →
+      WellTyped D τ_p → WellTyped D τ_c → WellTyped D τ
+  /-- WellTyped-SharedBorrow -/
+  | shrBorrow : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
+      τ = .shrBorrow α τ₀ → WellTyped D τ₀ → WellTyped D τ
+  /-- WellTyped-MutableLoan -/
+  | mutLoan : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
+      τ = .mutLoan α τ₀ → WellTyped D τ₀ → WellTyped D τ
+  /-- WellTyped-SharedLoan -/
+  | shrLoan : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
+      τ = .shrLoan α τ₀ → WellTyped D τ₀ → WellTyped D τ
+  /-- WellTyped-Box -/
+  | box : ∀ {D : DeclCtx} {τ τ₀ : Value},
+      τ = .box τ₀ → WellTyped D τ₀ → WellTyped D τ
+  /-- WellTyped-Bottom -/
+  | bot : ∀ {D : DeclCtx} {τ τ₀ : Value},
+      τ = .bot τ₀ → WellTyped D τ₀ → WellTyped D τ
+  /-- WellTyped-Adt -/
+  | adt : ∀ {D : DeclCtx} {τ : Value} {T : String} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Value},
+      τ = .adt T αs τs →
+      D.lookup T = some T_d →
+      T_d.lifetimes.length = αs.length →
+      T_d.typeVars.length = τs.length →
+      (∀ j (hj : j < τs.length), WellTyped D τs[j]) →
+      WellTyped D τ
+  /-- WellTyped-Cons -/
+  | cons : ∀ {D : DeclCtx} {τ : Value} {T : String} {n : Nat} {T_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs υs τf : List Value},
+      τ = .cons T n αs τs υs →
+      D.lookup T = some T_d →
+      WellTyped D (.adt T αs τs) →
+      T_d.fieldTypes n αs τs = some τf →
+      (hlen : τf.length = υs.length) →
+      (∀ k (hk : k < τf.length), Compat D τf[k] υs[k]) →
+      (∀ k (hk : k < υs.length), WellTyped D υs[k]) →
+      WellTyped D τ
+
+/-- A declaration has *well-typed constructors* when every declared field type of
+    every constructor is well typed at the declaration's own binders. -/
+def TypeDecl.WellTypedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, WellTyped D τ
+
+/-! ### Well-formed variance conditions -/
+
+/-- `wf_variance(𝒟, shared, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
+    consistently with their declared variance. `shared` records whether we are
+    inside a shared borrow, `polarity` is the current variance. -/
+inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → Prop where
+  /-- WfVariance-Literal -/
+  | lit : ∀ {D shared p T_d} {τ : Value} {l : Literal.Ty},
+      τ = .lit l → WfVariance D shared p T_d τ
+  /-- WfVariance-Var -/
+  | var : ∀ {D shared p T_d} {τ : Value} {a : String} {i : Nat}
+      (hi : i < T_d.typeVars.length),
+      τ = .var a →
+      (T_d.typeVars[i]).name = a →
+      p ≤ (T_d.typeVars[i]).variance →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-Tuple -/
+  | tuple : ∀ {D shared p T_d} {τ : Value} {τs : List Value},
+      τ = .tuple τs →
+      (∀ i (hi : i < τs.length), WfVariance D shared p T_d τs[i]) →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-MutBorrow -/
+  | mutBorrow : ∀ {D shared p T_d} {τ : Value} {α : Lifetime}
+      {τ_p τ_c : Value} {i : Nat} (hi : i < T_d.lifetimes.length),
+      τ = .mutBorrow (some α) τ_p τ_c →
+      (T_d.lifetimes[i]).name = α →
+      p ≤ (T_d.lifetimes[i]).variance →
+      (shared = false → WfVariance D shared p.reverse T_d τ_p) →
+      WfVariance D shared p T_d τ_c →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-SharedBorrow -/
+  | shrBorrow : ∀ {D shared p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
+      {i : Nat} (hi : i < T_d.lifetimes.length),
+      τ = .shrBorrow (some α) τ₀ →
+      (T_d.lifetimes[i]).name = α →
+      p ≤ (T_d.lifetimes[i]).variance →
+      WfVariance D true p T_d τ₀ →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-MutLoan -/
+  | mutLoan : ∀ {D shared p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
+      {i : Nat} (hi : i < T_d.lifetimes.length),
+      τ = .mutLoan (some α) τ₀ →
+      (T_d.lifetimes[i]).name = α →
+      p ≤ (T_d.lifetimes[i]).variance →
+      WfVariance D shared p T_d τ₀ →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-SharedLoan-Regular -/
+  | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
+      {i : Nat} (hi : i < T_d.lifetimes.length),
+      τ = .shrLoan (some α) τ₀ →
+      (T_d.lifetimes[i]).name = α →
+      p ≤ (T_d.lifetimes[i]).variance →
+      WfVariance D false p T_d τ₀ →
+      WfVariance D false p T_d τ
+  /-- WfVariance-SharedLoan-Shared -/
+  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
+      τ = .shrLoan α τ₀ →
+      WfVariance D true p T_d τ₀ →
+      WfVariance D true p T_d τ
+  /-- WfVariance-Box -/
+  | box : ∀ {D shared p T_d} {τ τ₀ : Value},
+      τ = .box τ₀ →
+      WfVariance D shared p T_d τ₀ →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-Adt -/
+  | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List Value},
+      τ = .adt U αs τs →
+      D.lookup U = some U_d →
+      (hlenα : αs.length = U_d.lifetimes.length) →
+      -- every lifetime argument is a binder of `T_d` whose variance subsumes the
+      -- composition of the current polarity with the declared variance in `U_d`
+      (∀ i (hi : i < αs.length),
+        ∃ l, ∃ hl : l < T_d.lifetimes.length,
+          αs[i] = some (T_d.lifetimes[l]).name ∧
+          (T_d.lifetimes[l]).variance ≤
+            p.compose (U_d.lifetimes[i]).variance) →
+      (hlenτ : τs.length = U_d.typeVars.length) →
+      (∀ j (hj : j < τs.length),
+        WfVariance D shared (p.compose (U_d.typeVars[j]).variance) T_d τs[j]) →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-Cons -/
+  | cons : ∀ {D shared p T_d} {τ : Value} {U : String} {n : Nat}
+      {αs : List (Option Lifetime)} {τs υs : List Value},
+      τ = .cons U n αs τs υs →
+      WfVariance D shared p T_d (.adt U αs τs) →
+      (∀ k (hk : k < υs.length), WfVariance D shared p T_d υs[k]) →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-Bottom -/
+  | bot : ∀ {D shared p T_d} {τ τ₀ : Value},
+      τ = .bot τ₀ → WfVariance D shared p T_d τ
+
+/-- A declaration has *well-formed variance conditions* when every declared field
+    type of every constructor is checked at positive polarity outside any shared
+    borrow. -/
+def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
+    WfVariance D false .covariant T_d τ
+
+/-! ### The type-variable context induced by the clauses -/
+
+/-- The type-variable context of a declaration: its bound type variables, with
+    the `Move` constraints of its move clause and the `Forget` constraints of its
+    forget clause. -/
+def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
+  { names := { a | a ∈ T_d.boundTypeVars }
+    constraints :=
+      { c |
+        (∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
+            C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩) ∨
+        (∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C inside, T_d.forget = some C ∧
+            C.vars[i]? = some (some inside) ∧
+            c = ⟨(T_d.typeVars[i]).name, .forget inside⟩) } }
+
+/-- The lifetime context of a declaration: its bound lifetimes, live, together
+    with its declared lifetime constraints. -/
+def TypeDecl.lftCtx (T_d : TypeDecl) : LftCtx :=
+  { live := { α | α ∈ T_d.boundLifetimes }
+    frozen := ∅
+    constraints := T_d.lifetimeConstraints }
+
+/-! ### Well-formed moveability, forgettability and endability conditions -/
+
+/-- If the declaration has a move clause, all its declared field types must be
+    moveable under the clause. -/
+def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C, T_d.move = some C →
+    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
+      τ.isMoveable D T_d.tyVarCtx
+
+/-- If the declaration has a forget clause, all its declared field types must be
+    forgettable at the declaration-level indirection level. -/
+def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C, T_d.forget = some C →
+    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
+      Forgettable D T_d.tyVarCtx T_d.lftCtx C.inside τ
+
+/-! `wf_endable(𝒟, Δ, Γ, τ)`: the lifetime constraints declared by an ADT are
+    strong enough to end all the borrows it holds. -/
+mutual
+
+/-- `wf_endable(𝒟, Δ, Γ, τ)`. -/
+def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => WfEndables D Δ Γ τs
+  | .shrBorrow _ _ => True
+  | .mutBorrow α τ_p τ_c =>
+      Subtype D Δ (Γ.kill α) τ_c τ_p ∧ WfEndable D Δ Γ τ_c
+  | .box τ => WfEndable D Δ Γ τ
+  | .mutLoan _ τ => WfEndable D Δ Γ τ
+  | .shrLoan _ τ => WfEndable D Δ Γ τ
+  | .bot _ => True
+  -- An ADT whose declaration is missing is never `wf_endable`; otherwise we only
+  -- explore the type parameters selected by its endability clause.
+  | .adt U _ τs =>
+      ∃ U_d, D.lookup U = some U_d ∧ WfEndablesSel D Δ Γ τs U_d.«end»
+  | .cons U _ _ τs υs =>
+      (∃ U_d, D.lookup U = some U_d ∧ WfEndablesSel D Δ Γ τs U_d.«end») ∧
+        WfEndables D Δ Γ υs
+
+def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => WfEndable D Δ Γ τ ∧ WfEndables D Δ Γ τs
+
+/-- `wf_endable` for the type parameters selected by an endability clause.
+
+    As for `Values.isMoveableSel`, the two lists are walked in lockstep and
+    surplus type parameters impose no condition; `TypeDecl.Consistent` and
+    `WellTyped` rule that case out in the well-formed regime. -/
+def WfEndablesSel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+    List Value → List Bool → Prop
+  | [], _ => True
+  | _ :: _, [] => True
+  | τ :: τs, b :: bs =>
+      (b = true → WfEndable D Δ Γ τ) ∧ WfEndablesSel D Δ Γ τs bs
+
+end
+
+/-- All the declared field types satisfy `wf_endable` under the declaration's own
+    contexts. -/
+def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
+    WfEndable D T_d.tyVarCtx T_d.lftCtx τ
+
+/-! ### Well-formed type declaration -/
+
+/-- A type declaration is *well formed* when it satisfies all the conditions
+    above. -/
+@[typst "pwfdecl" [true, true] false]
+def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  T_d.Consistent ∧
+  T_d.WellTypedCtors D ∧
+  T_d.WfVarianceCond D ∧
+  T_d.WfMoveable D ∧
+  T_d.WfForgettable D ∧
+  T_d.WfLftConstraints D
+
+/-- Every type declaration of a declaration context is well formed. -/
+def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
+  ∀ T T_d, D.lookup T = some T_d → T_d.WellFormed D
+
+end BorrowCheck.BC

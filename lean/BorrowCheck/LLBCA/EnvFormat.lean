@@ -186,6 +186,9 @@ def Value.fmt : Value → String
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
+  | .adt T n? cons αs τs βs τs' vs =>
+    let ctor := match n? with | none => "∅" | some n => toString n
+    s!"Adt {T} {ctor} {cons} {αs} {τs} {βs} {τs'} ({String.intercalate ", " (vs.map Value.fmt)})"
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"
