@@ -911,7 +911,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               subst hv
               exact hshared hr
           | _ => simp_all)⟩
-  | adt hv ht hlookup hlenα hlenαd hlft hlenτ hlenτd hargs =>
+  | adt hv ht hlookup hlenα hlft hlenτ hargs =>
       -- BLOCKER: retargeting an LLBCα value along a BC ADT subtyping step
       -- needs the same variance-soundness ingredient as
       -- `transportSubtypeBackward` (see the blocker note in

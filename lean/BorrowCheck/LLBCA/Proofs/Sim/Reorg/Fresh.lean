@@ -404,17 +404,17 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         not_or] at h₁
       exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
-  | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih =>
+  | adt he₀ he₁ hlookup hlenα hlft hlenτ _ ih =>
       subst_vars
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
-      exact .adt rfl rfl hlookup hlenα hlenαd
+      exact .adt rfl rfl hlookup hlenα
         (fun i hi =>
           BC.LftComp.addLive_of_ne hfresh
             (hα₀ _ (List.getElem_mem hi))
             (hα₁ _ (List.getElem_mem (by omega)))
             (hlft i hi))
-        hlenτ hlenτd
+        hlenτ
         (fun j hj => ih j hj _ hfresh (hτ₀ j hj) (hτ₁ j (by omega)))
   | cons he₀ he₁ _ hlenυ _ ihadt ihυ =>
       subst_vars
@@ -593,13 +593,13 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
               not_or] at h₁
             exact .shrLoanRight rfl rfl
               (ih.1 hfresh h₀ h₁.2 hinner (by simp_all; omega))
-        | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd hargs =>
+        | adt he₀ he₁ hlookup hlenα hlft hlenτ hargs =>
             rename_i T T_d αs αs' τs τs'
             subst_vars
             obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
             obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
-            refine .adt rfl rfl hlookup hlenα hlenαd (fun i hi => ?_)
-              hlenτ hlenτd (fun j hj => ?_)
+            refine .adt rfl rfl hlookup hlenα (fun i hi => ?_)
+              hlenτ (fun j hj => ?_)
             · exact BC.LftComp.addLive_of_ne hfresh
                 (hα₀ αs[i] (List.getElem_mem hi))
                 (hα₁ αs'[i] (List.getElem_mem (by omega)))
@@ -612,7 +612,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
                 omega
               have hvar := hargs j hj
               revert hvar
-              generalize (T_d.typeVars[j]).variance = p
+              generalize T_d.tyVarVariance j = p
               intro hvar
               cases hvar with
               | covariant hsub =>

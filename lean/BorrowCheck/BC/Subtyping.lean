@@ -135,7 +135,6 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .shrLoan α τ' →
       SharedSubtype D Δ Γ τ τ' →
       SharedSubtype D Δ Γ v₀ v₁
-
   /-- SharedSubtype-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
@@ -143,14 +142,14 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
       D.lookup T = some T_d →
+      -- the argument lists keep their lengths; that they match the arity
+      -- declared by `T_d` is given by the well-formedness of the value
       (hlenα : αs.length = αs'.length) →
-      (hlenαd : αs.length = T_d.lifetimes.length) →
       (∀ i (hi : i < αs.length),
-        LftComp Γ (T_d.lifetimes[i]).variance αs[i] αs'[i]) →
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
-      (hlenτd : τs.length = T_d.typeVars.length) →
       (∀ j (hj : j < τs.length),
-        SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance τs[j] τs'[j]) →
+        SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -158,6 +157,8 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .cons T n αs' τs' υs' →
+      -- the lifetime/type argument lengths are preserved by the `-Adt`
+      -- premise below; only the field values need their own premise
       SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] υs'[k]) →
@@ -327,7 +328,6 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v₁ = .shrLoan α τ' →
       Subtype D Δ Γ τ τ' →
       Subtype D Δ Γ v₀ v₁
-
   /-- Subtype-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
@@ -335,14 +335,14 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
       D.lookup T = some T_d →
+      -- the argument lists keep their lengths; that they match the arity
+      -- declared by `T_d` is given by the well-formedness of the value
       (hlenα : αs.length = αs'.length) →
-      (hlenαd : αs.length = T_d.lifetimes.length) →
       (∀ i (hi : i < αs.length),
-        LftComp Γ (T_d.lifetimes[i]).variance αs[i] αs'[i]) →
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
-      (hlenτd : τs.length = T_d.typeVars.length) →
       (∀ j (hj : j < τs.length),
-        SubtypeV D Δ Γ (T_d.typeVars[j]).variance τs[j] τs'[j]) →
+        SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       Subtype D Δ Γ v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -350,6 +350,8 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .cons T n αs' τs' υs' →
+      -- the lifetime/type argument lengths are preserved by the `-Adt`
+      -- premise below; only the field values need their own premise
       Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ υs[k] υs'[k]) →

@@ -33,7 +33,7 @@ theorem subtype_box_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
-  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | adt _ hb _ _ _ _ _ => simp at hb
   | cons _ hb _ _ _ => simp at hb
   | consAdt _ hb _ _ _ _ _ => simp at hb
   | adtStruct _ hb _ _ _ _ _ _ => simp at hb
@@ -69,7 +69,7 @@ theorem subtype_tuple_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
-  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | adt _ hb _ _ _ _ _ => simp at hb
   | cons _ hb _ _ _ => simp at hb
   | consAdt _ hb _ _ _ _ _ => simp at hb
   | adtStruct _ hb _ _ _ _ _ _ => simp at hb
@@ -110,7 +110,7 @@ theorem subtype_mutBorrow_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
-  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | adt _ hb _ _ _ _ _ => simp at hb
   | cons _ hb _ _ _ => simp at hb
   | consAdt _ hb _ _ _ _ _ => simp at hb
   | adtStruct _ hb _ _ _ _ _ _ => simp at hb

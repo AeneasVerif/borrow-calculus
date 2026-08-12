@@ -222,6 +222,12 @@
 /// Variance of an indexed binder of a type declaration: T_d.field[i].variance
 #let dvariance(decl, name, i) = $#dat(decl, name, i).#kw("variance")$
 
+/// The declared variance of the i-th lifetime / j-th type parameter. The Lean
+/// model makes these lookups total (out-of-range yields `invariant`), which
+/// well-formedness makes unobservable.
+#let dlftvariance(decl, i) = $#dat(decl, "lifetimes", i).#kw("variance")$
+#let dtyvariance(decl, j) = $#dat(decl, "typeVars", j).#kw("variance")$
+
 /// well_typed(𝒟, τ)
 #let pwelltyped(dctx, t) = $#box[#raw("well_typed")$(#dctx, #t)$]$
 

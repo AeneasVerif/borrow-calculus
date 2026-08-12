@@ -199,6 +199,46 @@ theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
   intro τ _
   exact Value.shape_substDecl hτ τ
 
+/-- Inverting an ADT-to-ADT subtyping step.  Transitivity is a derived theorem
+    rather than a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
+    conclude such a judgement, and both fix the argument arities.  This is what
+    lets a well-formedness proof transport the declared arity from the source of
+    a subtyping step to its target. -/
+theorem Subtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T T' : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value}
+    (h : Subtype D Δ Γ (.adt T αs τs) (.adt T' αs' τs')) :
+    T = T' ∧ αs.length = αs'.length ∧ τs.length = τs'.length := by
+  cases h with
+  | refl heq =>
+      injection heq with hT hα hτ
+      subst hT; subst hα; subst hτ
+      exact ⟨rfl, rfl, rfl⟩
+  | adt hv hv' hlookup hlenα hlft hlenτ hargs =>
+      injection hv with hT hα hτ
+      injection hv' with hT' hα' hτ'
+      subst_vars
+      exact ⟨rfl, hlenα, hlenτ⟩
+  | _ => simp_all
+
+/-- The `SharedSubtype` analogue of `Subtype.adt_arity`. -/
+theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T T' : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value}
+    (h : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T' αs' τs')) :
+    T = T' ∧ αs.length = αs'.length ∧ τs.length = τs'.length := by
+  cases h with
+  | refl heq =>
+      injection heq with hT hα hτ
+      subst hT; subst hα; subst hτ
+      exact ⟨rfl, rfl, rfl⟩
+  | adt hv hv' hlookup hlenα hlft hlenτ hargs =>
+      injection hv with hT hα hτ
+      injection hv' with hT' hα' hτ'
+      subst_vars
+      exact ⟨rfl, hlenα, hlenτ⟩
+  | _ => simp_all
+
 /-- Compatible values have the same shape. -/
 theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) : v₀.shape = v₁.shape := by
   induction h with
@@ -523,7 +563,7 @@ theorem SharedSubtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀
       subst he0; subst he1
       exact Compat.symm (Compat.shrLoan rfl (Compat.symm ih))
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ _ hlenτ _ _ ih
+      intro _ _ _ _ _ _ _ _ _ he0 he1 _ _ _ hlenτ _ ih
       exact Compat.adt he0 he1 hlenτ ih
   case cons =>
       intro _ _ _ _ _ _ _ _ _ _ _ he0 he1 _ hlenυ _ ihadt ihυ
@@ -620,7 +660,7 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
       subst he0; subst he1
       exact Compat.symm (Compat.shrLoan rfl (Compat.symm ih))
   case adt =>
-      intros; rename_i he0 he1 _ _ _ _ hlenτ _ _ ih
+      intros; rename_i he0 he1 _ _ _ hlenτ _ ih
       exact Compat.adt he0 he1 hlenτ ih
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ
@@ -874,10 +914,10 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
       exact SharedSubtype.shrLoanRight he0 he1 (ih _ hΓ)
   case adt =>
       intros
-      rename_i he0 he1 hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih _ hΓ
-      exact SharedSubtype.adt he0 he1 hlookup hlenα hlenαd
+      rename_i he0 he1 hlookup hlenα hlft hlenτ _ ih _ hΓ
+      exact SharedSubtype.adt he0 he1 hlookup hlenα
         (fun i hi => LftComp.mono hΓ (hlft i hi))
-        hlenτ hlenτd (fun j hj => ih j hj _ hΓ)
+        hlenτ (fun j hj => ih j hj _ hΓ)
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact SharedSubtype.cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
@@ -967,10 +1007,10 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
       exact .shrLoanRight he0 he1 (ih _ hΓ)
   case adt =>
       intros
-      rename_i he0 he1 hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih _ hΓ
-      exact .adt he0 he1 hlookup hlenα hlenαd
+      rename_i he0 he1 hlookup hlenα hlft hlenτ _ ih _ hΓ
+      exact .adt he0 he1 hlookup hlenα
         (fun i hi => LftComp.mono hΓ (hlft i hi))
-        hlenτ hlenτd (fun j hj => ih j hj _ hΓ)
+        hlenτ (fun j hj => ih j hj _ hΓ)
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact .cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
@@ -1079,8 +1119,8 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
       exact .shrLoanRight he0 he1 ih
   case adt =>
       intros
-      rename_i he0 he1 hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih
-      exact .adt he0 he1 hlookup hlenα hlenαd hlft hlenτ hlenτd
+      rename_i he0 he1 hlookup hlenα hlft hlenτ _ ih
+      exact .adt he0 he1 hlookup hlenα hlft hlenτ
         (fun j hj => ih j hj)
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ
@@ -2515,7 +2555,7 @@ theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Va
       | mutLoanRight _ he1 _ => simp at he1
       | mutLoanSame _ he1 _ => simp at he1
       | shrLoanRight _ he1 _ => simp at he1
-      | adt _ he1 _ _ _ _ _ _ _ => simp at he1
+      | adt _ he1 _ _ _ _ _ => simp at he1
       | cons _ he1 _ _ _ => simp at he1
       | consAdt _ he1 _ _ _ _ _ => simp at he1
       | adtStruct _ he1 _ _ _ _ _ _ => simp at he1
@@ -2573,7 +2613,7 @@ theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       | mutLoanRight _ ht _ => simp at ht
       | mutLoanSame _ ht _ => simp at ht
       | shrLoanRight _ ht _ => simp at ht
-      | adt _ ht _ _ _ _ _ _ _ => simp at ht
+      | adt _ ht _ _ _ _ _ => simp at ht
       | cons _ ht _ _ _ => simp at ht
       | consAdt _ ht _ _ _ _ _ => simp at ht
       | adtStruct _ ht _ _ _ _ _ _ => simp at ht

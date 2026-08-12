@@ -221,6 +221,8 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     $ #nrule(
       name: [SharedSubtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
+        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
       $forall j. quad vssubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
@@ -231,6 +233,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       name: [SharedSubtype-Cons],
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+      $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype upsilon'_k$,
       $cal(D), Delta, Gamma tack.r
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
@@ -245,6 +248,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
           ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $n$)$, "fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $cal(D), Delta, Gamma tack.r
@@ -260,6 +264,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
         ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $0$)$, "fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r
         #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) ssubtype upsilon_k$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
@@ -389,6 +394,8 @@ p1 = &**p0;
     $ #nrule(
       name: [Subtype-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
+        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
       $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
       $forall j. quad vsubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
@@ -399,6 +406,7 @@ p1 = &**p0;
       name: [Subtype-Cons],
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+      $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k <= upsilon'_k$,
       $cal(D), Delta, Gamma tack.r
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
@@ -413,7 +421,8 @@ p1 = &**p0;
           <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype
+      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $n$)$, "fields").#kw("length")$,
+      $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k <=
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $cal(D), Delta, Gamma tack.r
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
@@ -428,6 +437,7 @@ p1 = &**p0;
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $0$)$, "fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r
         #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) <= upsilon_k$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]

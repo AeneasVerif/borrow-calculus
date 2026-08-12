@@ -114,6 +114,23 @@ The reference writes `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j
 applies `σ` to the *declared* type of a constructor field. We model `σ` by the
 declaration together with the actual arguments. -/
 
+/-- The declared variance of the `i`-th lifetime parameter of `T_d`.
+
+    The lookup is *total*: an index beyond the declared arity gets `invariant`,
+    the most restrictive variance.  Well-formed values never index out of range
+    (their argument lists have the declared arity), so the default is never
+    observed; making the lookup total lets the subtyping rules quantify over the
+    *value's* argument list without restating the arity. -/
+@[typst "dlftvariance" [true, true] false]
+def TypeDecl.lftVariance (T_d : TypeDecl) (i : Nat) : Variance :=
+  (T_d.lifetimes[i]?.map LftBinder.variance).getD .invariant
+
+/-- The declared variance of the `j`-th type parameter of `T_d`; total, as
+    `TypeDecl.lftVariance`. -/
+@[typst "dtyvariance" [true, true] false]
+def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
+  (T_d.typeVars[j]?.map TyVarBinder.variance).getD .invariant
+
 /-- The actual lifetime argument substituted for a bound lifetime of `T_d`.
     Lifetimes that are not bound by the declaration are left untouched. -/
 def TypeDecl.lftArg (T_d : TypeDecl) (αs : List (Option Lifetime))

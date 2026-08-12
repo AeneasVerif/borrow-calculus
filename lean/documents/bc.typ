@@ -244,7 +244,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #kw("len")\(alpha s\) = #kw("len")\(alpha s'\) quad #kw("len")\(alpha s\) = #kw("len")\(T_(d)."lifetimes"\)$, $forall i < #kw("len")\(alpha s\), #vlftcomp($Gamma$, $T_(d)."lifetimes"_(i)."variance"$, $alpha s_(i)$, $alpha s'_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $#kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\) quad forall j < #kw("len")\(tau s\), #vssubtype($D$, $Delta$, $Gamma$, $T_(d)."typeVars"_(j)."variance"$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #kw("len")\(alpha s\) = #kw("len")\(alpha s'\) quad forall i < #kw("len")\(alpha s\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $alpha s_(i)$, $alpha s'_(i)$)$, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #vssubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
@@ -356,7 +356,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #kw("len")\(alpha s\) = #kw("len")\(alpha s'\) quad #kw("len")\(alpha s\) = #kw("len")\(T_(d)."lifetimes"\)$, $forall i < #kw("len")\(alpha s\), #vlftcomp($Gamma$, $T_(d)."lifetimes"_(i)."variance"$, $alpha s_(i)$, $alpha s'_(i)$) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $#kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\) quad forall j < #kw("len")\(tau s\), #vsubtype($D$, $Delta$, $Gamma$, $T_(d)."typeVars"_(j)."variance"$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #kw("len")\(alpha s\) = #kw("len")\(alpha s'\) quad forall i < #kw("len")\(alpha s\), #vlftcomp($Gamma$, $#dlftvariance($T_(d)$, $i$)$, $alpha s_(i)$, $alpha s'_(i)$)$, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #vsubtype($D$, $Delta$, $Gamma$, $#dtyvariance($T_(d)$, $j$)$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)

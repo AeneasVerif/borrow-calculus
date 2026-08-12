@@ -766,6 +766,7 @@ no rule looks up a matching loan.
       $#jssubtype($cal(D)$, $Delta$, $Gamma$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
+      $#ov($upsilon$).#kw("length") = #ov($mu$).#kw("length")$,
       $forall k. quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $mu_k$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
@@ -1012,6 +1013,7 @@ $
         quad #jsubtype($cal(D)$, $Delta$, $Gamma$,
           $#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$]$,
           $#tadt[$Tau$][$#ov($beta'^?$)$][$#ov($tau''$)$]$)$,
+      $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
       $forall k. quad #jsubv($cal(D)$, $Delta$, $Gamma$,
         $Lambda union loansOf({upsilon_j | j != k})
           union loansOf({upsilon'_j | j < k})$,

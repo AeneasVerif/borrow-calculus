@@ -206,28 +206,60 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hchain (τ_f :: τ_seq).length (Nat.le_refl _)
     simpa only [List.get_eq_getElem, hlast] using hlastWf
   case adt =>
-    -- BLOCKER: two remaining gaps (`cons' = true ⇒ n?.isSome` is now supplied
-    -- by `Subtype-Adt`'s last premise, so that part is no longer an issue).
-    --
-    -- (1) *Arity of the target lifetime arguments.*  `Value.WellFormed` demands
-    --     `β̄'?.length = T_d.lifetimes.length`; the source only gives it for
-    --     `β̄?`.  This one is *reachable*: transitivity is a derived theorem,
-    --     not a constructor, so the only rules that can conclude
-    --     `hbcsub : ᴰ, Δ, Γ ⊢ T⟨β̄?, τ̄'⟩ ≤ T⟨β̄'?, τ̄''⟩` are `Subtype-Refl` and
-    --     `Subtype-Adt`, and both fix `β̄?.length = β̄'?.length`.  An inversion
-    --     lemma `BC.Subtype.adt_arity` (a `cases` with a `simp_all` catch-all)
-    --     discharges it.  Left unwritten only because (2) below still blocks
-    --     the case.
-    -- (2) *`CompatType` of the fields at the target arguments.*  The `HasType`
-    --     half is supplied by `Subtype-Adt`'s `hfieldTypes` premise (when
-    --     `cons' = false`), but `Value.WellFormed` also wants
-    --     `CompatType ṿ'[k] τ_f'[k]` unconditionally, with
-    --     `τ_f' = fieldTypes n β̄'? τ̄''`.  That needs a *shape* congruence for
-    --     `Value.substDecl`: instantiating a declared field type at type
-    --     arguments of equal shape yields types of equal shape.  That lemma is
-    --     a routine structural induction and would be worth writing; it is the
-    --     lightest piece of the missing `TypeDecl.fieldTypes` infrastructure.
-    sorry
+    intro Λ v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hlookup hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
+    subst v
+    subst v'
+    obtain ⟨⟨T_d', hlookup', hlenβ, hlenτ', _, hshared, hctor⟩, hvsWf⟩ := hwf
+    have hT_d : T_d' = T_d :=
+      Option.some.inj (hlookup'.symm.trans hlookup)
+    rw [hT_d] at hlenβ hlenτ' hctor
+    have hbcsub' := hbcsub.mono hΓΓ'
+    -- the target arity is recovered from `hbcsub`: transitivity is a derived
+    -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
+    -- conclude an ADT-to-ADT step and both preserve the argument lengths
+    obtain ⟨_, hlenββ', hlenτττ''⟩ := BC.Subtype.adt_arity hbcsub
+    -- the type arguments also have the same shapes, since subtyping implies
+    -- compatibility
+    have hshapes : τs'.map BC.Value.shape = τs''.map BC.Value.shape := by
+      have hc := hbcsub.toCompat.toShape
+      simp only [BC.Value.shape, BC.Shape.adt.injEq] at hc
+      exact hc.2
+    have hvs'Wf : Values.WellFormed D Δ Γ' vs' :=
+      Values.WellFormed.of_get (fun k hk =>
+        ih k (by omega) (Values.WellFormed.get hvsWf k (by omega)))
+    simp only [Value.WellFormed]
+    refine ⟨⟨T_d, hlookup, hlenββ'.symm.trans hlenβ,
+      hlenτττ''.symm.trans hlenτ',
+      hconsSome, BC.Subtype.trans hshared hbcsub', ?_⟩, hvs'Wf⟩
+    cases hn : n? with
+    | none => simpa [hn] using hctor
+    | some n =>
+        simp only [hn] at hctor
+        refine ⟨hctor.1, fun τf' hτf' => ?_⟩
+        -- the declared field types at the source arguments have the same shapes
+        -- as those at the target arguments
+        obtain ⟨τf, hτf, hshapesf⟩ :=
+          BC.TypeDecl.fieldTypes_shape (αs := βs) hshapes hτf'
+        obtain ⟨hlenvs, hcompat, _⟩ := hctor.2 τf hτf
+        have hlenf : τf.length = τf'.length :=
+          BC.Values.shape_map_length hshapesf
+        refine ⟨by omega, fun k hk hk' => ?_, fun hconsFalse k hk hk' => ?_⟩
+        · -- `CompatType` only constrains shapes, and both steps preserve them
+          have hkSource : k < vs.length := by omega
+          have hkf : k < τf.length := by omega
+          have hcompatSource : CompatType D vs[k] τf[k] :=
+            hcompat k hkSource hkf
+          have hcompatTarget : CompatType D vs'[k] τf[k] :=
+            hcompatSource.subtype (hfieldsub k hkSource)
+              (Value.WellFormed.consIndexedDeep _
+                (Values.WellFormed.get hvsWf k hkSource))
+          exact hcompatTarget.compat
+            (BC.Compat.ofShape
+              (BC.Values.shape_map_getElem hshapesf k hkf hk'))
+        · obtain ⟨μ, hto, hsub⟩ :=
+            hfieldTypes n hconsFalse hn hctor.1 τf' hτf' k hk hk'
+          exact ⟨μ, hto, hsub.mono hΓΓ'⟩
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial

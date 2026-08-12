@@ -1300,7 +1300,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun Alpha hnone hdead =>
                       hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
-          | adt hsource htarget hlookup hlenα hlenαd hlft hlenτ hlenτd hargs
+          | adt hsource htarget hlookup hlenα hlft hlenτ hargs
           | cons hsource htarget hargs hlenυ hfields
           | consAdt hsource htarget hlookup hargs hfieldTypes hlenυ hfields
           | adtStruct hsource htarget hlookup hone hargs hfieldTypes hlenυ hfields =>

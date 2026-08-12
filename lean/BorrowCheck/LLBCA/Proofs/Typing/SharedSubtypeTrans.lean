@@ -804,7 +804,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ hshared => simp_all
             | cons hv hτ hshared hlen hfields => simp_all
-        | adt hsource htarget hlookup hlenα hlenαd hlft hlenτ hlenτd hargs =>
+        | adt hsource htarget hlookup hlenα hlft hlenτ hargs =>
             subst hsource
             subst htarget
             cases h with
@@ -812,23 +812,23 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                 injection hτ
                 subst_vars
                 exact .adt rfl rfl
-                  (BC.SharedSubtype.trans hshared (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs))
+                  (BC.SharedSubtype.trans hshared (.adt rfl rfl hlookup hlenα hlft hlenτ hargs))
             | deadMutBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadMutBorrowSkip rfl
-                  (ih hwf.2.2.2.2 hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf.2.2.2.2 hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp_all [Value.deadMutBorrow.sizeOf_spec]
                       omega))
             | deadShrBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadShrBorrowSkip rfl
-                  (ih hwf.2.2.2 hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf.2.2.2 hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp_all [Value.deadShrBorrow.sizeOf_spec]
                       omega))
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
-                  (ih hwf.1 hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf.1 hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp_all [Value.virtualMutLoan.sizeOf_spec]
                       omega))
             | fakeMutLoanSkip hv hinner =>
@@ -836,7 +836,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                 rename_i a0 tsrc vinner
                 change vinner.WellFormed D Δ Γwf at hwf
                 exact .fakeMutLoanSkip rfl
-                  (ih hwf hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                       omega))
             | shrLoanLeft hv hinner =>
@@ -844,21 +844,21 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                 rename_i l0 a0 vinner
                 change vinner.WellFormed D Δ Γwf at hwf
                 exact .shrLoanLeft rfl
-                  (ih hwf hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp only [Value.shrLoan.sizeOf_spec] at hsize
                       omega))
             | botEnter hv hinner =>
                 subst_vars
                 exact .botEnter rfl
-                  (ih hwf.2.2 hinner (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs) (by
+                  (ih hwf.2.2 hinner (.adt rfl rfl hlookup hlenα hlft hlenτ hargs) (by
                       simp_all [Value.bot.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
                 exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans (by assumption) (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs))
+                  (BC.SharedSubtype.trans (by assumption) (.adt rfl rfl hlookup hlenα hlft hlenτ hargs))
             | virtualMutLoan hv ha0 hmem hinner =>
                 exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans (by assumption) (.adt rfl rfl hlookup hlenα hlenαd hlft hlenτ hlenτd hargs))
+                  (BC.SharedSubtype.trans (by assumption) (.adt rfl rfl hlookup hlenα hlft hlenτ hargs))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp_all [BC.Literal.Val.toType]
             | tuple hv hτ hlen hcomponents => simp_all

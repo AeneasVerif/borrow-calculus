@@ -384,6 +384,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       v = .adt T n? cons αs τs βs τs' vs →
       v' = .adt T n? cons' αs τs βs' τs'' vs' →
       D.lookup T = some T_d →
+      -- the current lifetime/type argument lengths are preserved by the BC
+      -- subtyping premise below, and that they match the arity declared by
+      -- `T_d` is given by the well-formedness of the value; only the field
+      -- values need their own premise (`hlen`)
       BC.Subtype D Δ.toBC Γ (.adt T βs τs') (.adt T βs' τs'') →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length),

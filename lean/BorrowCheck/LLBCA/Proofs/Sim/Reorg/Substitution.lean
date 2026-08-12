@@ -494,11 +494,11 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       subst_vars
       simp only [BC.Value.substLifetimes]
       exact .shrLoanRight rfl rfl ih
-  | adt h₀ h₁ hlookup hlenα hlenαd hlfts hlenτ hlenτd _ ih =>
+  | adt h₀ h₁ hlookup hlenα hlfts hlenτ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl rfl hlookup (by simpa) (by simpa using hlenαd)
-        (fun i hi => ?_) (by simpa) (by simpa using hlenτd) (fun j hj => ?_)
+      refine .adt rfl rfl hlookup (by simpa)
+        (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
           BC.LftComp.substLifetimes σ hinjective hlft
@@ -516,15 +516,32 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       refine .consAdt rfl rfl hlookup ?_ ?_ (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
-      · -- BLOCKER: the premise is about the *declared* field types
-        -- `subst({T_d.lifetimes[i] ↦ α'?_i, T_d.typeVars[j] ↦ τ'_j}, T_d.C_n.fields)`.
-        -- Pushing `substLifetimes σ` through them needs
-        --   `(τ.substDecl T_d ᾱ τ̄).substLifetimes σ
-        --      = τ.substDecl T_d (ᾱ.map (Option.map σ)) (τ̄.map (substLifetimes σ))`,
-        -- which is false on a declared field type mentioning a lifetime that
-        -- `T_d` does not bind (the left-hand side renames it, the right-hand
-        -- side does not). `TypeDecl.Consistent` rules that out, but this
-        -- statement does not assume `ᴰ.WellFormed`.
+      · -- BLOCKER (one ingredient left: the declared arity of `ᾱ'?`).
+        --
+        -- The commutation lemma this needs now exists and is proved:
+        --   `BC.TypeDecl.fieldTypes_substLifetimes`
+        --     (`BC/Proofs/SubstDecl.lean`)
+        -- takes `ᴰ.WellFormed` (for `TypeDecl.Consistent`, which bounds the
+        -- lifetimes of a declared field type by the declaration's own binders)
+        -- and `T_d.lifetimes.length ≤ ᾱ'?.length`, and concludes
+        --   `fieldTypes n (ᾱ'?.map (Option.map σ)) (τ̄'.map (substLifetimes σ))
+        --      = some (τ̄_f.map (substLifetimes σ))`.
+        --
+        -- What is still missing is the *arity* premise.  `Subtype-Cons-Adt`
+        -- deliberately does not carry it (per the design rule: lengths are
+        -- preserved, arity comes from well-formedness), and `fieldTypes`
+        -- succeeding does not imply it.  It is derivable, but only after
+        -- threading a well-typedness hypothesis through this induction:
+        --   * `BC.WellTyped D` on the subject value gives the arity of the
+        --     *source* arguments `ᾱ?` (via `WellTyped-Cons`, then
+        --     `WellTyped-Adt`);
+        --   * `BC.SharedSubtype.adt_arity` / `BC.Subtype.adt_arity`
+        --     (`BC/Proofs/Subtyping.lean`) invert the `-Adt` premise to give
+        --     `|ᾱ?| = |ᾱ'?|`, hence the arity of the target arguments.
+        -- `BC.WellTyped` is currently used nowhere in the proofs, so threading
+        -- it means adding the hypothesis to this theorem, to
+        -- `BC.Subtype.substLifetimes` and `BC.SharedSubtype.addLive`, and
+        -- proving the inversion lemmas that propagate it to sub-derivations.
         sorry
       · sorry
   | adtStruct h₀ h₁ hlookup hone _ hfields hlenυ _ ihadt ihυ =>
@@ -674,14 +691,13 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             simp only [BC.Value.substLifetimes]
             exact .shrLoanRight rfl rfl
               (ih.1 hinner (by simp_all; omega))
-        | adt h₀ h₁ hlookup hlenα hlenαd hlfts hlenτ hlenτd hargs =>
+        | adt h₀ h₁ hlookup hlenα hlfts hlenτ hargs =>
             rename_i T T_d αs αs' τs τs'
             subst h₀
             subst h₁
             simp only [BC.Value.substLifetimes]
-            refine .adt rfl rfl hlookup (by simpa) (by simpa using hlenαd)
-              (fun i hi => ?_) (by simpa) (by simpa using hlenτd)
-              (fun j hj => ?_)
+            refine .adt rfl rfl hlookup (by simpa)
+              (fun i hi => ?_) (by simpa) (fun j hj => ?_)
             · have hi₀ : i < αs.length := by simpa using hi
               have hlft := hlfts i hi₀
               simpa only [List.getElem_map] using
@@ -696,7 +712,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
               simp only [List.getElem_map]
               have hvar := hargs j hj₀
               revert hvar
-              generalize (T_d.typeVars[j]).variance = p
+              generalize T_d.tyVarVariance j = p
               intro hvar
               cases hvar with
               | covariant hsub => exact .covariant (ih.1 hsub hsizej)

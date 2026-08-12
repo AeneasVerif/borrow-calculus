@@ -1,0 +1,319 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+
+/-! # Well-formedness of a folded constructor application
+
+The ADT analogue of `Sim/Operand/TupleWf.lean`: `Op-Cons` evaluates its operands
+one at a time, pushing each result onto an anonymous stack, and only then folds
+the stack into a single constructor application.  These lemmas move reads,
+writes and place evaluations between the two presentations.
+
+`TupleStackCorr` (defined in `TupleWf.lean`) relates the two path shapes; it
+talks only about paths, so it is reused verbatim.
+-/
+
+theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {vs : List Value} {r : Value}
+    {Ω : Env} {σt : Path}
+    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs αs τargs vs) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = Value.adt T (some n) true αs τargs αs τargs vs) ∨
+    ∃ σs, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
+  obtain ⟨pos, projs⟩ := σt
+  cases pos with
+  | zero =>
+      rw [consAnon_envRead_zero] at h
+      cases h with
+      | base hp he =>
+          subst hp
+          subst he
+          exact Or.inl ⟨rfl, rfl⟩
+      | var hv hP hinner => cases hv
+      | @fieldAdt _ _ vi _ _ _ _ _ _ _ vs' i _ Pi hv hlookup hpr hrd =>
+          injection hv
+          subst_vars
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          let j := vs'.length - 1 - i
+          have hj : j < vs'.reverse.length := by
+            simp [j]
+            omega
+          have hrev : vs'.reverse[j] = vi := by
+            rw [List.getElem_reverse]
+            change vs'[vs'.length - 1 - (vs'.length - 1 - i)] = vi
+            have hidx :
+                vs'.length - 1 - (vs'.length - 1 - i) = i := by
+              omega
+            simpa only [hidx] using hget
+          refine Or.inr ⟨⟨j, _⟩,
+            Or.inl ⟨i, _, hi, rfl, rfl⟩, ?_⟩
+          exact (consAnonList_envRead_get hj).2 (hrev ▸ hrd)
+      | derefBox hv _ _ => simp at hv
+      | derefMutBorrow hv _ _ => simp at hv
+      | deadMutBorrow hv _ _ => simp at hv
+      | deadShrBorrow hv _ _ => simp at hv
+      | virtualMutLoan hv _ _ => simp at hv
+      | fakeMutLoan hv _ _ => simp at hv
+      | bot hv _ _ => simp at hv
+      | shrLoan hv _ _ => simp at hv
+      | fieldTuple hv _ _ _ => simp at hv
+  | succ k =>
+      rw [consAnon_envRead_succ] at h
+      refine Or.inr ⟨⟨k + vs.length, projs⟩,
+        Or.inr ⟨k, projs, rfl, rfl⟩, ?_⟩
+      simpa [Nat.add_comm] using
+        (consAnonList_envRead_shift
+          (held := vs.reverse) (Ω := Ω) (k := k)
+          (P := projs) (r := r)).2 h
+
+theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {vs : List Value} {r : Value}
+    {Ω : Env} {σs : Path}
+    (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
+    ∃ σt, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs αs τargs vs) Ω) σt r := by
+  obtain ⟨pos, projs⟩ := σs
+  by_cases hpos : pos < vs.length
+  · have hreadRev :
+        Read (vs.reverse.get ⟨pos, by simpa using hpos⟩) projs r :=
+      (consAnonList_envRead_get (by simpa using hpos)).1 h
+    let i := vs.length - 1 - pos
+    have hi : i < vs.length := by
+      simp [i]
+      omega
+    have hrev :
+        vs.reverse.get ⟨pos, by simpa using hpos⟩ = vs[i] := by
+      rw [List.get_eq_getElem]
+      rw [List.getElem_reverse]
+    refine ⟨⟨0, .field i :: projs⟩,
+      Or.inl ⟨i, projs, hi, rfl, ?_⟩, ?_⟩
+    · congr
+      simp [i]
+      omega
+    · rw [consAnon_envRead_zero]
+      exact Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl
+        (hrev ▸ hreadRev)
+  · let k := pos - vs.length
+    have hposEq : pos = vs.length + k := by
+      simp [k]
+      omega
+    have hreadΩ : EnvRead Ω ⟨k, projs⟩ r := by
+      apply (consAnonList_envRead_shift
+        (held := vs.reverse) (Ω := Ω) (k := k)
+        (P := projs) (r := r)).1
+      simpa only [List.length_reverse, ← hposEq] using h
+    refine ⟨⟨k + 1, projs⟩,
+      Or.inr ⟨k, projs, rfl, ?_⟩, ?_⟩
+    · congr
+      omega
+    · rw [consAnon_envRead_succ]
+      exact hreadΩ
+
+theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {vs : List Value}
+    {w w' : Value} {Ω : Env} {σt σs σs' : Path}
+    {P : Projs} {k : Capa}
+    (hcorr : TupleStackCorr vs.length σt σs)
+    (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
+      σs w P k w' σs') :
+    ∃ σt', TupleStackCorr vs.length σt' σs' ∧
+      PlaceEval Γ (Env.consAnon (Value.adt T (some n) true αs τargs αs τargs vs) Ω)
+        σt w P k w' σt' := by
+  induction h generalizing σt with
+  | base hP hv =>
+      exact ⟨σt, hcorr, .base hP hv⟩
+  | derefBox hv hP _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefBox hv hP hpe⟩
+  | derefMutBorrow hv hP hk _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefMutBorrow hv hP hk hpe⟩
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .deref)
+      exact ⟨σt', hcorr', .derefMutBorrowDerefCapa hv hP hk hle hpe⟩
+  | derefShrBorrow hv hread hPk hk _ ih =>
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_cons hread
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
+      exact ⟨σt', hcorr',
+        .derefShrBorrow hv hread_l hPk hk hpe⟩
+  | enterDeadMutBorrow hv hk _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadMutBorrow hv hk hpe⟩
+  | enterDeadShrBorrow hv hk _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterDeadShrBorrow hv hk hpe⟩
+  | enterSharedLoan hv hk _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterSharedLoan hv hk hpe⟩
+  | enterVirtualMutLoan hv hk _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterVirtualMutLoan hv hk hpe⟩
+  | enterFakeMutLoan hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
+  | enterVirtualBottom hv _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
+      exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
+  | fieldTuple hv hlookup hP _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
+      exact ⟨σt', hcorr', .fieldTuple hv hlookup hP hpe⟩
+  | fieldAdt hv hlookup hP _ ih =>
+      rename_i π π' v vi v' T₀ n₀ c₀ αs₀ βs₀ τs₀ τs₀' vs₀ i P₀ Q k₀
+      obtain ⟨σt', hcorr', hpe⟩ :=
+        ih (hcorr.append (.field vs₀))
+      exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
+
+theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {vs : List Value} {r : Value}
+    {Ω : Env} {σt : Path}
+    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs αs τargs vs) Ω) σt r)
+    (hr : r ≠ Value.adt T (some n) true αs τargs αs τargs vs) :
+    ∃ σs, TupleStackCorr vs.length σt σs ∧
+      EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
+  rcases envRead_cons_to_stack h with hwhole | hstack
+  · exact absurd hwhole.2 hr
+  · exact hstack
+
+/-- The `Op-Cons` counterpart of `wf_tuple_of_stack`: folding the operand stack
+    into a constructor application preserves well-formedness.
+
+    Unlike the tuple case, the folded value carries type arguments, so the
+    declaration's arity, the instantiated field types and the liveness of the
+    arguments have to be supplied; `Op-Cons` provides all of them. -/
+theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {T_d : BC.TypeDecl} {τf : List BC.Value}
+    {vs : List Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ
+      (Env.consAnonList vs.reverse Ω))
+    (hlookup : D.lookup T = some T_d)
+    (hlenα : T_d.lifetimes.length = αs.length)
+    (hlenτ : T_d.typeVars.length = τargs.length)
+    (hfieldTypes : T_d.fieldTypes n αs τargs = some τf)
+    (hlenf : vs.length = τf.length)
+    (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+      CompatType D vs[k] τf[k])
+    (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
+    (hτargs : ∀ τ ∈ τargs, BCValueAllLive Γ τ) :
+    Env.WellFormedAndLive D Δ Γ
+      (Env.consAnon
+        (.adt T (some n) true αs τargs αs τargs vs) Ω) := by
+  have hvsWf : Values.WellFormed D Δ Γ vs :=
+    Values.WellFormed.of_get (fun i hi => by
+      apply hwf.bindingsWf
+        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+      rw [consAnonList_bindings]
+      apply List.mem_append_left
+      simp only [List.mem_map]
+      refine ⟨vs[i], ?_, rfl⟩
+      rw [List.mem_reverse]
+      exact List.getElem_mem hi)
+  have hvsLive : Values.AllValidLifetimes Γ vs :=
+    Values.AllValidLifetimes.of_get (fun i hi => by
+      apply hwf.allLive
+        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+      rw [consAnonList_bindings]
+      apply List.mem_append_left
+      simp only [List.mem_map]
+      refine ⟨vs[i], ?_, rfl⟩
+      rw [List.mem_reverse]
+      exact List.getElem_mem hi)
+  -- `fieldTypes` succeeded, so the constructor index is in range
+  have hn : n < T_d.constructors.length := by
+    simp only [BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor,
+      Option.map_eq_some_iff] at hfieldTypes
+    obtain ⟨C, hC, _⟩ := hfieldTypes
+    exact (List.getElem?_eq_some_iff.mp hC).1
+  have hvalueWf :
+      (Value.adt T (some n) true αs τargs αs τargs vs).WellFormed D Δ Γ := by
+    simp only [Value.WellFormed]
+    refine ⟨⟨T_d, hlookup, hlenα.symm, hlenτ.symm, fun _ => rfl,
+      .refl rfl, ⟨hn, fun τf' hτf' => ?_⟩⟩, hvsWf⟩
+    have hτfEq : τf' = τf := by
+      rw [hfieldTypes] at hτf'
+      exact (Option.some.inj hτf').symm
+    subst hτfEq
+    exact ⟨hlenf, hcompat, by simp⟩
+  have hvalueLive :
+      (Value.adt T (some n) true αs τargs αs τargs vs).AllValidLifetimes Γ := by
+    simp only [Value.AllValidLifetimes]
+    exact ⟨hαs, hτargs, hαs, hτargs, hvsLive⟩
+  refine
+    { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
+      tyVarsConcrete := hwf.tyVarsConcrete
+      tyVarsFrozen := hwf.tyVarsFrozen
+      tyVarsCopy := hwf.tyVarsCopy
+      tyVarsMove := hwf.tyVarsMove
+      tyVarsForget := hwf.tyVarsForget
+      bindingsWf := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      mlUnique := ?_
+      mbUnique := ?_
+      slUnique := ?_
+      sbToSl := ?_
+      allLive := ?_ }
+  · intro q hq
+    simp only [Env.consAnon, List.mem_cons] at hq
+    rcases hq with hq | hq
+    · subst hq
+      exact hvalueWf
+    · apply hwf.bindingsWf q
+      rw [consAnonList_bindings]
+      exact List.mem_append_right _ hq
+  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+    obtain ⟨σs, hcorr, hread_s⟩ :=
+      envRead_cons_to_stack' hread (by simp)
+    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
+      hwf.mlToMb hread_s
+    obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_cons hEb
+    exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb',
+      tupleStackCorr_disj hcorr hcorr_b hdisj, hrel⟩
+  · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
+    obtain ⟨σs, hcorr, hread_s⟩ :=
+      envRead_cons_to_stack' hread (by simp)
+    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+      hwf.mbToMl hread_s
+    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
+    exact ⟨π_l', α_l₀, α_l, τ_f, τs, hEl',
+      tupleStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
+  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+    obtain ⟨σs, hc, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_cons_to_stack' hr' (by simp)
+    have heq := hwf.mlUnique hr_s hr_s'
+    subst heq
+    exact tupleStackCorr_inj hc' hc
+  · intro π π' ℓ α₀ α'₀ α α' τ_p τ'_p u u' hr hr'
+    obtain ⟨σs, hc, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_cons_to_stack' hr' (by simp)
+    have heq := hwf.mbUnique hr_s hr_s'
+    subst heq
+    exact tupleStackCorr_inj hc' hc
+  · intro π π' ℓ α α' u u' hr hr'
+    obtain ⟨σs, hc, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
+    obtain ⟨σs', hc', hr_s'⟩ := envRead_cons_to_stack' hr' (by simp)
+    have heq := hwf.slUnique hr_s hr_s'
+    subst heq
+    exact tupleStackCorr_inj hc' hc
+  · intro π_b ℓ P α₀ τ₀ α τ hread
+    obtain ⟨σs, hcorr, hread_s⟩ :=
+      envRead_cons_to_stack' hread (by simp)
+    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ :=
+      hwf.sbToSl hread_s
+    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
+    obtain ⟨π'', hcorr', hpe'⟩ :=
+      hpe.stack_to_cons (hcorr_l.append .loan)
+    exact ⟨π_l', π'', β, v_l, v', hEl', hle, hpe', hsub⟩
+  · intro q hq
+    simp only [Env.consAnon, List.mem_cons] at hq
+    rcases hq with hq | hq
+    · subst hq
+      exact hvalueLive
+    · apply hwf.allLive q
+      rw [consAnonList_bindings]
+      exact List.mem_append_right _ hq
+
+end BorrowCheck.LLBCA
