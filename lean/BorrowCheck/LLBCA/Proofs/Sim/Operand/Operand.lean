@@ -102,9 +102,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   obtain ⟨v, i_l, hpl_base, hto, hal⟩ :=
     access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
-  have hmv_v : v.isMoveable Δ := by
-    rw [toBC_isMoveable Δ hto]
-    exact hmv
+  have hmv_v : v.isMoveable Δ := toBC_isMoveable Δ hto hmv
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
   obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl
@@ -119,6 +117,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     simpa using hwr
   have hto_env :=
     envWrite_toBC hpl hacc_full hwl hwr_full (ToBC.bot rfl rfl)
+      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hto .refl hwl, ?_, ?_, hto⟩
   · exact ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem,
@@ -556,15 +555,13 @@ private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
   case shrLoan => intros; trivial
   case shrBorrow => intros; trivial
   case bot => intros; trivial
-  case adt =>
-    -- DEFERRED (mechanical): ADT case of `Copyable` reflection along subtyping.
-    intros; first | trivial | sorry
-  case cons =>
-    intros; first | trivial | sorry
-  case consAdt =>
-    intros; first | trivial | sorry
-  case adtStruct =>
-    intros; first | trivial | sorry
+  case adt | cons | consAdt | adtStruct =>
+    -- The target of these rules is a folded ADT or a constructor application,
+    -- neither of which `BC.Copyable` can derive.
+    intros
+    rename_i hcopy
+    subst_vars
+    cases hcopy <;> simp_all
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -660,12 +657,19 @@ private theorem ToBC.frozenDeep
       cases v_inner with
       | none => exact hfrozen
       | some inner => exact hfrozen.2
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv hτ =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      simp only [BCValueAllFrozenDeep]
+      exact ⟨hfrozen.2.2.1, hfrozen.2.2.2.1⟩
+  | cons hv hlen hcomponents hτ ih =>
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      simp only [BCValueAllFrozenDeep]
+      refine ⟨hfrozen.2.2.1, hfrozen.2.2.2.1, ?_⟩
+      intro υ hmem
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hmem
+      exact ih k (by omega) (Values.Frozen.get hfrozen.2.2.2.2 k (by omega))
 
 theorem Value.exactCopy {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
@@ -702,11 +706,9 @@ theorem Value.exactCopy {Δ : TyVarCtx}
       | box _ _ htype => simp at htype
       | bot _ htype => simp at htype
       | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+          simp_all
       | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+          simp_all
   | var hτ hτ' hconstraint =>
       rename_i vSource vTarget name
       subst_vars
@@ -786,11 +788,9 @@ theorem Value.exactCopy {Δ : TyVarCtx}
       | box hv hinner hresult => cases hresult
       | bot hv hresult => cases hresult
       | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+          simp_all
       | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+          simp_all
   | @shrBorrow source target α τ hsource htarget =>
       subst source
       subst target
@@ -1013,17 +1013,13 @@ private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
       | tuple _ _ _ _ => simp_all
       | shrLoan _ _ => simp_all
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | consAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | adtStruct =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 termination_by sizeOf σ
 decreasing_by
   subst_vars
@@ -1366,12 +1362,14 @@ theorem Value.sharedCopy {Δ : TyVarCtx}
       | shrBorrow _ _ => simp_all
       | tuple _ _ _ _ => simp_all
       | shrLoan _ _ => simp_all
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv hτ hshared =>
+      -- The shared view is a folded ADT, which `BC.Copy` cannot consume.
+      subst_vars
+      cases hcp <;> simp_all
+  | cons hv hτ hshared hlen hcomponents =>
+      -- The shared view is a constructor application, which `BC.Copy` cannot consume.
+      subst_vars
+      cases hcp <;> simp_all
 
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
@@ -1586,7 +1584,41 @@ theorem operand_core_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
+      -- BLOCKER (missing rule premise): `Op-Cons` does not check the ADT arity.
+      --
+      -- The simulation has to build an LLBCα value
+      --     `v = Adt T (some n) true αs τargs αs τargs vals`
+      -- and prove `v.WellFormed D Δ Γ`, whose ADT clause demands
+      --     `αs.length = T_d.lifetimes.length` and
+      --     `τargs.length = T_d.typeVars.length`.
+      -- BC's `EvalOp.cons` (`BorrowCheck/BC/EvalRvalue.lean`) supplies only
+      --     `D.lookup T = some T_d`, `T_d.fieldTypes n αs τargs = some τf`,
+      --     `υs.length = τf.length` and `Compat D τf[k] υs[k]`.
+      -- `fieldTypes` is `(T_d.ctor n).map (…substDecl…)`, so its success gives
+      -- `n < T_d.constructors.length` but *nothing* about the arities:
+      -- `TypeDecl.lftArg`/`TypeDecl.tyArg` silently fall back (`(αs[i]?).getD`,
+      -- resp. `.getD (.var a)`) when the argument list is too short.  So a
+      -- derivation of `Op-Cons` with, say, `αs = []` for a declaration with one
+      -- lifetime binder is perfectly legal in BC and has no well-formed LLBCα
+      -- counterpart.  Nothing else in scope helps: `D.WellFormed` constrains the
+      -- *declarations*, not the arguments an operand supplies.
+      --
+      -- Two ways out, both needing a decision (and, for the first, an update of
+      -- the Typst reference):
+      --  * add `αs.length = T_d.lifetimes.length` and
+      --    `τargs.length = T_d.typeVars.length` to BC's `Op-Cons` (and to
+      --    `Rv-Cons`), matching what `Subtype-Adt` and `WellTyped-Adt` already
+      --    require; or
+      --  * drop the two arity conjuncts from the LLBCα `Value.WellFormed` ADT
+      --    clause (an *invariant* change) and recover them where they are
+      --    actually used.
+      --
+      -- The rest of the case is mechanical but blocked behind this: it needs the
+      -- `Op-Cons` analogue of the `build` recursion above together with an ADT
+      -- copy of `wf_tuple_of_stack` (`Sim/Operand/TupleWf.lean`), i.e.
+      -- `envRead_cons_to_stack`, `envRead_stack_to_cons` and
+      -- `PlaceEval.stack_to_cons`; `TupleStackCorr` itself is about paths only
+      -- and can be reused unchanged.
       sorry
 
 theorem operand_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

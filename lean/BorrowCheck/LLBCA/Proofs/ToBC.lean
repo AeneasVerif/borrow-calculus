@@ -60,6 +60,87 @@ def Values.ConsIndexed : List Value → Prop
   | v :: vs => v.ConsIndexed ∧ Values.ConsIndexed vs
 end
 
+mutual
+/-- A transitive strengthening of `Value.ConsIndexed`: it descends into the fields of
+    an ADT whatever the `cons` flag, whereas `Value.ConsIndexed` only constrains them
+    when the value is seen as a constructor application.
+
+    `Value.ConsIndexed` alone is not preserved by ordinary subtyping: `Subtype-Adt`
+    may fold a constructor application (`cons = true`, `cons' = false`) and a later
+    step may unfold it again, and the intermediate value carries no information about
+    its fields. This predicate closes that gap and, unlike `Value.WellFormed`, is
+    strong enough to be pushed through `Subtype-Trans`. -/
+def Value.ConsIndexedDeep : Value → Prop
+  | .lit _ => True
+  | .var _ _ => True
+  | .tuple vs => Values.ConsIndexedDeep vs
+  | .mutLoan .. => True
+  | .mutBorrow _ _ _ _ v => v.ConsIndexedDeep
+  | .deadMutBorrow .. => True
+  -- unlike `Value.ConsIndexed` this descends into the payload of a virtual mutable
+  -- loan: `Subtype-VirtualMutableLoan-Dead-Left` replaces the whole value by the last
+  -- element of a chain that starts at the payload, so the payload's invariant is what
+  -- carries over to the target
+  | .virtualMutLoan _ _ v _ _ => v.ConsIndexedDeep
+  | .fakeMutLoan _ v => v.ConsIndexedDeep
+  | .shrLoan _ _ v => v.ConsIndexedDeep
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .box v => v.ConsIndexedDeep
+  | .adt _ n? cons _ _ _ _ vs =>
+      (cons = true → n?.isSome) ∧ Values.ConsIndexedDeep vs
+  | .bot .. => True
+
+def Values.ConsIndexedDeep : List Value → Prop
+  | [] => True
+  | v :: vs => v.ConsIndexedDeep ∧ Values.ConsIndexedDeep vs
+end
+
+mutual
+theorem Value.ConsIndexedDeep.toConsIndexed :
+    ∀ (v : Value), v.ConsIndexedDeep → v.ConsIndexed
+  | .lit _, _ => trivial
+  | .var _ _, _ => trivial
+  | .tuple vs, h => Values.ConsIndexedDeep.toConsIndexed vs h
+  | .mutLoan .., _ => trivial
+  | .mutBorrow _ _ _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
+  | .deadMutBorrow .., _ => trivial
+  | .virtualMutLoan .., _ => trivial
+  | .fakeMutLoan _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
+  | .shrLoan _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
+  | .shrBorrow .., _ => trivial
+  | .deadShrBorrow .., _ => trivial
+  | .box v, h => Value.ConsIndexedDeep.toConsIndexed v h
+  | .adt _ _ _ _ _ _ _ vs, h =>
+      fun hc => ⟨h.1 hc, Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
+  | .bot .., _ => trivial
+
+theorem Values.ConsIndexedDeep.toConsIndexed :
+    ∀ (vs : List Value), Values.ConsIndexedDeep vs → Values.ConsIndexed vs
+  | [], _ => trivial
+  | v :: vs, h =>
+      ⟨Value.ConsIndexedDeep.toConsIndexed v h.1,
+        Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
+end
+
+theorem Values.ConsIndexedDeep.get {vs : List Value}
+    (h : Values.ConsIndexedDeep vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].ConsIndexedDeep := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+theorem Values.ConsIndexedDeep.of_get : ∀ (vs : List Value),
+    (∀ i (hi : i < vs.length), vs[i].ConsIndexedDeep) → Values.ConsIndexedDeep vs
+  | [], _ => trivial
+  | v :: vs, h =>
+      ⟨h 0 (by simp),
+        Values.ConsIndexedDeep.of_get vs
+          (fun i hi => h (i + 1) (by simpa using hi))⟩
+
 theorem Values.ConsIndexed.get {vs : List Value}
     (h : Values.ConsIndexed vs) (i : Nat) (hi : i < vs.length) :
     vs[i].ConsIndexed := by

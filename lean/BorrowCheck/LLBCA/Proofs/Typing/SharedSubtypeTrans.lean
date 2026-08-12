@@ -881,10 +881,20 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             subst htarget
             cases h with
             | cons hv hτ hshared hlenv hfieldsv =>
-                -- Mechanical but sizeable: the fields must be composed pointwise
-                -- through `ih`, which requires re-deriving each field's
-                -- well-formedness and its size bound.  Deferred.
-                sorry
+                injection hτ
+                subst_vars
+                refine .cons rfl rfl
+                  (BC.SharedSubtype.trans hshared hargs)
+                  (by omega) (fun k hk => ?_)
+                have hkμ := hlenv ▸ hk
+                apply ih (Values.WellFormed.get hwf.2 k hk)
+                  (hfieldsv k hk) (hfields k hkμ)
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                have hμlt := BC.Values.getElem_sizeOf_lt _ k hkμ
+                have hυ'lt := BC.Values.getElem_sizeOf_lt _ k (hlenυ ▸ hkμ)
+                simp only [Value.adt.sizeOf_spec,
+                  BC.Value.cons.sizeOf_spec] at hsize
+                omega
             | deadMutBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadMutBorrowSkip rfl
@@ -953,10 +963,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             subst htarget
             cases h with
             | cons hv hτ hshared hlenv hfieldsv =>
-                -- BLOCKER: composing a constructor-shaped shared view with
-                -- `SharedSubtype-Cons-Adt` requires relating the LLBCα fields to
-                -- the *declared* field types of `T`, i.e. `ᴰ`-well-formedness.
-                sorry
+                -- The target of `SharedSubtype-Cons-Adt` is a *folded* ADT, and
+                -- `SharedSubtype-Adt` (LLBCα) has no field premises: only the
+                -- BC subtyping on the type arguments has to be composed.
+                injection hτ
+                subst_vars
+                exact .adt rfl rfl
+                  (BC.SharedSubtype.trans hshared hargs)
             | deadMutBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadMutBorrowSkip rfl
@@ -1025,8 +1038,19 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             subst htarget
             cases h with
             | adt hv hτ hshared =>
-                -- BLOCKER: dual of the previous case; needs the declared field
-                -- types of the single constructor of `T`.
+                -- BLOCKER (folded-ADT gap, dual of the case above).  The target
+                -- of `SharedSubtype-Adt-Struct` is a constructor application
+                -- `T.C_0⟨ᾱ₃?, τ̄₃⟩(ῡ)`, so the only LLBCα rule that can conclude
+                -- is `SharedSubtype-Cons`, which demands (a) that the source
+                -- value carry the constructor index `some 0` and (b) a
+                -- *pointwise* shared view of its field values against `ῡ`.
+                -- Here the source view was derived by `SharedSubtype-Adt`,
+                -- which says nothing at all about the field values `ṿ` (and
+                -- leaves `n?` unconstrained), while `ῡ` is only related to the
+                -- *declared* field types `τ̄_f = fieldTypes 0 ᾱ₃? τ̄₃`.  Bridging
+                -- the two needs the field values to be typed at the declared
+                -- field types, i.e. `ᴰ`-well-formedness plus the missing
+                -- `TypeDecl.fieldTypes` substitution lemma.
                 sorry
             | deadMutBorrowSkip hv hinner =>
                 subst_vars

@@ -201,21 +201,60 @@ theorem ShrValueEnd.tuple
     exact List.set_getElem_self vs i hi
   simpa only [hself] using hwrapped
 
-private theorem ShrValueEnd.tuple_map_aux
+theorem ShrValueEnd.adt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    (f : Value → Value) :
+    {source target : Value} {T : String} {n? : Option Nat} {cons : Bool}
+    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {υs : List Value} {i : Nat}
+    (h : ShrValueEnd Γ Alpha source target)
+    (hlookup : υs[i]? = some source) :
+    ShrValueEnd Γ Alpha
+      (.adt T n? cons αs τs βs τs' υs)
+      (.adt T n? cons αs τs βs τs' (υs.set i target)) := by
+  obtain ⟨hi, hget⟩ :=
+    List.getElem?_eq_some_iff.mp hlookup
+  have hwrapped :=
+    h.wrap (e := .field i)
+      (fun v => .adt T n? cons αs τs βs τs' (υs.set i v))
+      (fun {v r Q} hread =>
+        Read.fieldAdt rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl hread)
+      (fun {v out new Q} hwrite =>
+        Write.fieldAdt rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl (by simp) hwrite)
+  have hself : υs.set i source = υs := by
+    rw [← hget]
+    exact List.set_getElem_self υs i hi
+  simpa only [hself] using hwrapped
+
+/-- Rewrites every component of a value's list of children, one `ShrValueEnd`
+    step at a time.  `mk` rebuilds the enclosing value from its children and
+    `hstep` is the corresponding single-child congruence rule (`ShrValueEnd.tuple`
+    for tuples, `ShrValueEnd.adt` for ADTs). -/
+private theorem ShrValueEnd.list_map_aux
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (f : Value → Value) (mk : List Value → Value)
+    (hstep : ∀ {vs : List Value} {i : Nat} {src tgt : Value},
+      ShrValueEnd Γ Alpha src tgt → vs[i]? = some src →
+      ShrValueEnd Γ Alpha (mk vs) (mk (vs.set i tgt))) :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ Alpha values[i] (f values[i])) →
       ShrValueEnd Γ Alpha
-        (.tuple (pre ++ values))
-        (.tuple (pre ++ values.map f)) := by
+        (mk (pre ++ values))
+        (mk (pre ++ values.map f)) := by
   intro pre values hcomponents
   induction values generalizing pre with
   | nil =>
       change Relation.ReflTransGen
         (DirectShrValueEnd Γ Alpha)
-        (.tuple (pre ++ [])) (.tuple (pre ++ []))
+        (mk (pre ++ [])) (mk (pre ++ []))
       exact .refl
   | cons head tail ih =>
       have hhead :
@@ -227,7 +266,7 @@ private theorem ShrValueEnd.tuple_map_aux
           (pre ++ head :: tail)[pre.length]? =
             some head := by
         simp
-      have hfirst := hhead.tuple hlookup
+      have hfirst := hstep hhead hlookup
       have hset :
           (pre ++ head :: tail).set pre.length (f head) =
             (pre ++ [f head]) ++ tail := by
@@ -235,8 +274,8 @@ private theorem ShrValueEnd.tuple_map_aux
       rw [hset] at hfirst
       have htail :
           ShrValueEnd Γ Alpha
-            (.tuple ((pre ++ [f head]) ++ tail))
-            (.tuple ((pre ++ [f head]) ++ tail.map f)) :=
+            (mk ((pre ++ [f head]) ++ tail))
+            (mk ((pre ++ [f head]) ++ tail.map f)) :=
         ih (pre ++ [f head]) (fun i hi => by
           have hcomponent :=
             hcomponents (i + 1) (by simpa using hi)
@@ -244,6 +283,31 @@ private theorem ShrValueEnd.tuple_map_aux
           exact hcomponent)
       apply Relation.ReflTransGen.trans hfirst
       simpa [ShrValueEnd, List.append_assoc] using htail
+
+private theorem ShrValueEnd.tuple_map_aux
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (f : Value → Value) :
+    ∀ (pre values : List Value),
+      (∀ i (hi : i < values.length),
+        ShrValueEnd Γ Alpha values[i] (f values[i])) →
+      ShrValueEnd Γ Alpha
+        (.tuple (pre ++ values))
+        (.tuple (pre ++ values.map f)) :=
+  ShrValueEnd.list_map_aux f Value.tuple
+    (fun h hlookup => h.tuple hlookup)
+
+private theorem ShrValueEnd.adt_map_aux
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (f : Value → Value) {T : String} {n? : Option Nat} {cons : Bool}
+    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value} :
+    ∀ (pre values : List Value),
+      (∀ i (hi : i < values.length),
+        ShrValueEnd Γ Alpha values[i] (f values[i])) →
+      ShrValueEnd Γ Alpha
+        (.adt T n? cons αs τs βs τs' (pre ++ values))
+        (.adt T n? cons αs τs βs τs' (pre ++ values.map f)) :=
+  ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs βs τs')
+    (fun h hlookup => h.adt hlookup)
 
 theorem Value.endHardShrBorrows_steps
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -327,9 +391,22 @@ theorem Value.endHardShrBorrows_steps
             exact (ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) inner rfl).bot τ
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        have hcomponents : ∀ i (hi : i < vs.length),
+            ShrValueEnd Γ Alpha vs[i]
+              (vs[i].endHardShrBorrows Alpha) := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp at hsize
+            omega) vs[i] rfl
+        simpa only [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map,
+          List.nil_append] using
+          ShrValueEnd.adt_map_aux
+            (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs)
+            (βs := βs) (τs' := τs')
+            (Value.endHardShrBorrows Alpha) [] vs hcomponents
 
 theorem DirectShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

@@ -51,6 +51,12 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
           have hΩ₂ :=
             envWrite_toBC
               (.base hfind hlook_dest hpe) hacc hwl hwr hto_rv
+              (fun q hq =>
+                Value.WellFormed.consIndexed _
+                  (hwf₁.bindingsWf q (by
+                    simp only [Env.consAnonList, Env.consAnon,
+                      List.mem_cons]
+                    exact Or.inr hq)))
           refine ⟨Ω₂.pushAnon τ_dest v_dest,
             EvalStmt.assign rfl hrv_l
               (.base hfind hlook_dest hpe)

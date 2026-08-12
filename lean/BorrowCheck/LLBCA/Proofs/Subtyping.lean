@@ -168,7 +168,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
     intro Λ' v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-      hv hv' hlookup hsub hlen hsubs htyped ih Λ hΛ
+      hv hv' hlookup hsub hlen hsubs htyped hcons ih Λ hΛ
     subst v
     subst v'
     exact .adt rfl rfl hlookup hsub hlen
@@ -178,7 +178,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Value.tuple (vs'.take k)).loanSet)
           (Finset.union_subset_union
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
-      htyped
+      htyped hcons
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -194,27 +194,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case deadShrBorrow => intros; trivial
   case box => intros; trivial
   case bot => intros; trivial
-
-/-- Subtyping preserves convertibility to BC, *except* on ADT values.
-
-    BLOCKER (genuine, with counterexample) for the ADT case: `Subtype-Adt`
-    (doc/Proofs/llbca.typ) relates `Adt T n? cons …` to `Adt T n? cons' …`
-    with `cons` and `cons'` completely unrelated, so the target may be
-    `Adt T ∅ true …`, the one shape for which neither `ToBc-Adt` (which needs
-    `cons = false`) nor `ToBc-Cons` (which needs a constructor index) applies.
-
-    Counterexample: let `ᴰ` declare `T` with no constructor.  Then
-      `v  = Adt T ∅ false [] [] [] [] []`  (convertible, to `T⟨⟩`)
-      `v' = Adt T ∅ true  [] [] [] [] []`  (not convertible)
-    and `Subtype-Adt` derives `ᴰ, Δ, Γ, Λ ⊢ v ≤ v'` — every premise is
-    vacuous or reflexive.
-
-    Ruling this out would require a `cons = true ⇒ n?.isSome` side condition on
-    `Subtype-Adt`, i.e. a change to the rules. -/
-theorem Subtype.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexed) : v'.ConsIndexed := by
-  sorry
 
 theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v_f : Value}

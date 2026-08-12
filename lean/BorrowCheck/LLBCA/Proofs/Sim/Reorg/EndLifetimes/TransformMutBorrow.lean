@@ -58,10 +58,10 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
         simpa only [Value.toBC] using
           BC.Subtype.mutBorrow rfl rfl (.refl rfl) (.refl rfl)
             (h.subtypeBack.mono hΓΓ')
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.trans hsub.toCompat hc'⟩
+    exact ⟨_,
+      ToBC.total (v := _)
+        (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
+      BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutBorrow hv hτ hle hpromise hinner =>

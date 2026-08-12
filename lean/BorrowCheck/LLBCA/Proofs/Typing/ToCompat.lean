@@ -5,6 +5,19 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- Both branches of `Value.toBC` on an ADT produce a BC value whose `Shape` is
+    `BC.Shape.adt` over the *current* type arguments: `BC.Value.shape` gives a
+    constructor application the shape of its ADT, so neither the constructor index
+    nor the fields play any role. -/
+theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
+    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value} :
+    (Value.adt T n? cons αs τs βs τs' vs).toBC.shape
+      = BC.Shape.adt T (τs'.map BC.Value.shape) := by
+  match n?, cons with
+  | some n, true => simp only [Value.toBC, BC.Value.shape]
+  | some n, false => simp only [Value.toBC, BC.Value.shape]
+  | none, _ => simp only [Value.toBC, BC.Value.shape]
+
 theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
@@ -165,29 +178,14 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
   case adt =>
-    -- BLOCKER (genuine, with counterexample).
-    --
-    -- `Subtype-Adt` leaves the `cons` flags of the source and of the target
-    -- unrelated, but `Value.toBC` sends `Adt T n true …` to a *constructor*
-    -- BC value and `Adt T n? false …` to a *folded* one, and those two BC
-    -- values have different `Shape`s by construction (`Shape.cons` vs
-    -- `Shape.adt`).  Shapes cannot be identified either: `Compat-Cons` compares
-    -- the field types pointwise, so `T.C_0⟨⟩(bool)` and `T.C_0⟨⟩(u32)` must
-    -- keep different shapes, while `Compat-Cons-Adt` is `ᴰ`-dependent and
-    -- therefore not expressible on shapes at all (same root cause as the
-    -- documented `sorry` in `BC.Compat.toShape`).
-    --
-    -- Counterexample: `ᴰ` declares `T` as a struct with one `u32` field.  With
-    --   `v  = Adt T 0 false [] [] [] [] [0]`
-    --   `v' = Adt T 0 true  [] [] [] [] [0]`
-    -- `Subtype-Adt` derives `v ≤ v'`, yet
-    --   `v.toBC.shape  = Shape.adt "T" []`
-    --   `v'.toBC.shape = Shape.cons "T" 0 [] [Shape.lit u32]`.
-    --
-    -- Repairing this means replacing the shape-equality statement by
-    -- `BC.Compat ᴰ v.toBC v'.toBC`, which in turn needs the declaration-level
-    -- field-type information carried by `ᴰ.WellFormed`.
-    sorry
+    intro Λ v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hlookup hsub hlen hsubs htyped hcons ih
+    subst v
+    subst v'
+    -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
+    -- current type arguments, and `Subtype-Adt` relates those directly
+    rw [Value.adt_toBC_shape, Value.adt_toBC_shape]
+    simpa only [BC.Value.shape] using hsub.toCompat.toShape
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -204,14 +202,40 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case bot => intros; trivial
   case adt => intros; trivial
 
+/-- Discharges the `Value.ConsIndexedDeep` side condition of `CompatType.subtype` and
+    `Subtype.toCompat` from a well-formedness hypothesis in the context. -/
+macro "consdeep" : tactic => `(tactic| first
+  | assumption
+  | (apply Value.ConsIndexedDeep.toConsIndexed; assumption)
+  | (apply Value.WellFormed.consIndexedDeep; assumption)
+  | (apply Value.WellFormed.consIndexedDeep; simp_all only []; assumption)
+  | (apply Value.WellFormed.consIndexedDeep; tauto))
+
+/-- Discharges the `Value.ConsIndexed` side condition of `ToBC.total` from a
+    well-formedness hypothesis in the context. -/
+macro "consindexed" : tactic => `(tactic| first
+  | assumption
+  | (apply Value.WellFormed.consIndexed; assumption)
+  | (apply Value.ConsIndexedDeep.toConsIndexed; assumption)
+  | (apply Value.WellFormed.consIndexed
+     first
+       | assumption
+       | (simp_all only []; assumption)
+       | tauto)
+  | (apply Value.ConsIndexedDeep.toConsIndexed
+     apply Value.WellFormed.consIndexedDeep
+     first | assumption | tauto))
+
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
 theorem CompatType.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
-    (hsub : Subtype D Δ Γ Λ v v') :
+    (hsub : Subtype D Δ Γ Λ v v')
+    (hv : v.ConsIndexedDeep) :
     CompatType D v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
-  refine ⟨v'.toBC, ToBC.total (hsub.consIndexed hto.consIndexed),
+  refine ⟨v'.toBC,
+    ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (hsub.consIndexedDeep hv)),
     BC.Compat.ofShape ?_⟩
   exact hsub.toBC_shape.symm.trans
     (hto.toBC_eq ▸ hcompat.toShape)
@@ -399,25 +423,24 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       obtain ⟨τ_v, hto, hcompat⟩ := hcompat
       simpa [hto.toBC_eq] using hcompat.toShape
   | adt hv hτ hshared =>
-      -- BLOCKER (genuine, with counterexample), same root cause as the `sorry`
-      -- in `Subtype.toBC_shape` above: `SharedSubtype-Adt` compares the value's
-      -- *shared* view against a folded BC ADT without constraining the value's
-      -- `cons` flag, so for `cons = true` the conversion `Value.toBC` produces a
-      -- `BC.Value.cons`, whose `Shape` differs from the target's `Shape.adt` by
-      -- construction.  Shapes cannot be identified (`Compat-Cons` compares field
-      -- types pointwise) and `Compat-Cons-Adt` is `ᴰ`-dependent.
-      --
-      -- Counterexample: `ᴰ` declares `T` as a struct with one `u32` field and
-      -- `v = Adt T 0 true [] [] [] [] [0]`.  Then `SharedSubtype-Adt` derives
-      -- `v ≤ˢ T⟨⟩`, but `v.toBC.shape = Shape.cons "T" 0 [] [Shape.lit u32]`
-      -- while `(T⟨⟩).shape = Shape.adt "T" []`.
-      sorry
+      intro hwf
+      subst_vars
+      -- the value converts to a BC value shaped `BC.Shape.adt` over its *current*
+      -- type arguments; well-formedness relates those to the *shared* arguments,
+      -- which `SharedSubtype-Adt` relates to the target's
+      obtain ⟨⟨T_d, _, _, _, _, hcur, _⟩, _⟩ := hwf
+      rw [Value.adt_toBC_shape]
+      simpa only [BC.Value.shape] using
+        (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
   | cons hv hτ hshared hlen hfields ih =>
-      -- BLOCKER: dual of the previous case.  `SharedSubtype-Cons` targets a BC
-      -- constructor application without constraining the value's `cons` flag,
-      -- so for `cons = false` the conversion produces a folded `BC.Value.adt`
-      -- whose `Shape` differs from the target's `Shape.cons`.
-      sorry
+      intro hwf
+      subst_vars
+      -- same as the `adt` case: `BC.Value.shape` gives a constructor application
+      -- the shape of its ADT, so the target being `BC.Value.cons` changes nothing
+      obtain ⟨⟨T_d, _, _, _, _, hcur, _⟩, _⟩ := hwf
+      rw [Value.adt_toBC_shape]
+      simpa only [BC.Value.shape] using
+        (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
 theorem SharedSubtypeVT.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx}
@@ -436,9 +459,11 @@ theorem HasType.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Valu
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
 theorem Subtype.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexed) :
+    (h : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexedDeep) :
     Compat D v v' :=
-  ⟨v.toBC, v'.toBC, ToBC.total hv, ToBC.total (h.consIndexed hv),
+  ⟨v.toBC, v'.toBC,
+    ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ hv),
+    ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (h.consIndexedDeep hv)),
     BC.Compat.ofShape h.toBC_shape⟩
 
 end BorrowCheck.LLBCA

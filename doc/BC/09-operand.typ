@@ -122,8 +122,10 @@ $
 &#pmoveable($cal(D)$, $Delta$,
   tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) = \
 &quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
-&#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) = #kw("false") \
-&#pmoveable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) = #kw("false")
+&#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) =
+  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$) \
+&#pmoveable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) =
+  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$)
 $
 
 Note that an ADT with no moveability clause is never moveable, and that the

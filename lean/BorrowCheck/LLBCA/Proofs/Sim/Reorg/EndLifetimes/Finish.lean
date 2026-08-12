@@ -175,9 +175,19 @@ theorem Value.EndLifetimes.childAt
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hυ =>
+      rename_i T n? cns αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      cases e with
+      | var => simp [Value.childAt] at hchild
+      | field f =>
+          obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hchild
+          subst child
+          have hfTarget : f < υs'.length := by omega
+          exact ⟨_, List.getElem?_eq_getElem hfTarget, hυ f hf⟩
+      | deref => simp [Value.childAt] at hchild
+      | loan => simp [Value.childAt] at hchild
+      | bot => simp [Value.childAt] at hchild
 
 theorem Value.EndLifetimes.read
     {Alpha : Finset Lifetime}
@@ -460,9 +470,19 @@ private theorem Value.EndLifetimes.childAt_right
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hυ =>
+      rename_i T n? cns αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      cases e with
+      | var => simp [Value.childAt] at hchild
+      | field f =>
+          obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hchild
+          subst child'
+          have hfSource : f < υs.length := by omega
+          exact ⟨_, List.getElem?_eq_getElem hfSource, hυ f hfSource⟩
+      | deref => simp [Value.childAt] at hchild
+      | loan => simp [Value.childAt] at hchild
+      | bot => simp [Value.childAt] at hchild
 
 theorem Value.EndLifetimes.read_right
     {Alpha : Finset Lifetime} {v v' r' : Value}
@@ -618,12 +638,26 @@ theorem BC.Value.AllLive.endLifetimes
   | bot hsource htarget =>
       subst_vars
       trivial
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | cons hsource htarget hlenτ hτ hlenυ hυ ihτ ihυ =>
+      rename_i T n αs τs τs' υs υs'
+      subst_vars
+      refine ⟨fun α hα => ?_,
+        BC.Values.AllLive.of_get (fun j hjTarget => ?_),
+        BC.Values.AllLive.of_get (fun k hkTarget => ?_)⟩
+      · obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+        exact BC.LftLiveOpt.endLifetimes (Alpha := Alpha) (hall.1 β hβ)
+      · have hjSource : j < τs.length := by omega
+        exact ihτ j hjSource (BC.Values.AllLive.get hall.2.1 j hjSource)
+      · have hkSource : k < υs.length := by omega
+        exact ihυ k hkSource (BC.Values.AllLive.get hall.2.2 k hkSource)
+  | adt hsource htarget hlen hargs ih =>
+      rename_i T αs τs τs'
+      subst_vars
+      refine ⟨fun α hα => ?_, BC.Values.AllLive.of_get (fun j hjTarget => ?_)⟩
+      · obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+        exact BC.LftLiveOpt.endLifetimes (Alpha := Alpha) (hall.1 β hβ)
+      · have hjSource : j < τs.length := by omega
+        exact ih j hjSource (BC.Values.AllLive.get hall.2 j hjSource)
 
 private theorem List.Forall₂.allLive_endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -905,9 +939,36 @@ theorem Value.AllValidLifetimes.endLifetimes
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       exact ih hall hnone
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hυ ihυ =>
+      rename_i T n? cns αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.AllValidLifetimes] at hall ⊢
+      have hlft : ∀ γs : List (Option Lifetime),
+          (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
+          ∀ α ∈ BC.endLftArgs Alpha γs,
+            BC.LftLiveOpt (Γ.endLifetimes Alpha) α := by
+        intro γs hlive α hα
+        obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+        exact BC.LftLiveOpt.endLifetimes (Alpha := Alpha) (hlive β hβ)
+      refine ⟨hlft αs hall.1, ?_, hlft βs hall.2.2.1, ?_, ?_⟩
+      · intro τ hmem
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hmem
+        have hjSource : j < τs.length := by omega
+        exact BC.Value.AllLive.endLifetimes
+          (hall.2.1 _ (List.getElem_mem hjSource))
+          (hτ j hjSource)
+      · intro τ hmem
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hmem
+        have hjSource : j < τs'.length := by omega
+        exact BC.Value.AllLive.endLifetimes
+          (hall.2.2.2.1 _ (List.getElem_mem hjSource))
+          (hτ' j hjSource)
+      · refine Values.AllValidLifetimes.of_get (fun k hk => ?_)
+        have hkSource : k < υs.length := by omega
+        exact ihυ k hkSource
+          (Values.AllValidLifetimes.get hall.2.2.2.2 k hkSource)
+          (hnone _ (List.getElem_mem hkSource))
 
 theorem Value.EndLifetimes.toBC
     {Alpha : Finset Lifetime} :
@@ -1016,9 +1077,27 @@ theorem Value.EndLifetimes.toBC
       simp only [Value.noLifetimeFor] at hnone
       simpa only [Value.toBC] using
         BC.Value.EndLifetimes.bot rfl rfl
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hυ ihυ =>
+      rename_i T n? cns αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      simp only [Value.noLifetimeFor] at hnone
+      match n?, cns with
+      | some n, true =>
+          simp only [Value.toBC]
+          refine BC.Value.EndLifetimes.cons rfl rfl (by simpa) ?_
+            (by simpa) (fun k hk => ?_)
+          · intro j hj
+            simpa only [List.getElem_map] using hτ' j (by simpa using hj)
+          · have hkSource : k < υs.length := by simpa using hk
+            simpa only [List.getElem_map] using
+              ihυ k hkSource (hnone _ (List.getElem_mem hkSource))
+      | some n, false =>
+          simp only [Value.toBC]
+          exact BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
+      | none, cns =>
+          cases cns <;>
+            simpa only [Value.toBC] using
+              BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
 
 theorem Env.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1117,10 +1196,8 @@ theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
     BC.Value.EndLifetimes.unique hendActual hendSource
   have hto' : ToBC v' τ'_v := by
     rw [← heq]
-    exact ToBC.total (v := v') (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)
+    exact ToBC.total (v := v')
+      (hendv.consIndexed hto.consIndexed)
   exact ⟨τ'_v, hto',
     hsub.endLifetimesCtx hctx hendτ_v hend⟩
 private theorem BCValueAllFrozenDeep.noLifetimeFor
@@ -1159,12 +1236,17 @@ private theorem BCValueAllFrozenDeep.noLifetimeFor
       exact ih hfrozen
   | bot =>
       simp only [BC.Value.noLifetimeFor]
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihτ τ hτ (hfrozen.2.1 τ hτ),
+        fun υ hυ => ihυ υ hυ (hfrozen.2.2 υ hυ)⟩
+  | adt T αs τs ihs =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihs τ hτ (hfrozen.2 τ hτ)⟩
 
 private theorem BC.Value.AllFrozen.noLifetimeFor
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
@@ -1202,12 +1284,17 @@ private theorem BC.Value.AllFrozen.noLifetimeFor
       exact ih hfrozen
   | bot =>
       simp only [BC.Value.noLifetimeFor]
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihτ τ hτ (hfrozen.2.1 τ hτ),
+        fun υ hυ => ihυ υ hυ (hfrozen.2.2 υ hυ)⟩
+  | adt T αs τs ihs =>
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.noLifetimeFor]
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihs τ hτ (hfrozen.2 τ hτ)⟩
 
 private theorem Values.Frozen.get
     {Γ : BC.LftCtx} {vs : List Value}
@@ -1359,9 +1446,46 @@ private theorem Value.Frozen.endLifetimes_eq
       subst_vars
       simp only [Value.Frozen] at hfrozen
       rw [ih hfrozen.1]
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hcomponents ih =>
+      rename_i αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      simp only [Value.Frozen] at hfrozen
+      have hfrozenNotMem :
+          ∀ (γs : List (Option Lifetime)),
+            (∀ γ ∈ γs, BC.LftFrozenOpt Γ γ) →
+            BC.endLftArgs Alpha γs = γs := by
+        intro γs hγs
+        refine BC.endLftArgs_eq_self (fun γ hγ => ?_)
+        have := hγs γ hγ
+        cases γ with
+        | none => simp [BC.LftFrozenOpt] at this
+        | some γ =>
+            simp only [BC.LftMem]
+            exact havoid γ this
+      rw [hfrozenNotMem αs hfrozen.1,
+        hfrozenNotMem βs hfrozen.2.2.1]
+      congr 1
+      · apply List.ext_getElem
+        · exact hlenτ.symm
+        · intro j hjTarget hjSource
+          exact BC.Value.EndLifetimes.unique
+            (hτ j hjSource)
+            (BC.Value.EndLifetimes.refl_of_noLifetime
+              (BCValueAllFrozenDeep.noLifetimeFor havoid
+                (hfrozen.2.1 τs[j] (List.getElem_mem hjSource))))
+      · apply List.ext_getElem
+        · exact hlenτ'.symm
+        · intro j hjTarget hjSource
+          exact BC.Value.EndLifetimes.unique
+            (hτ' j hjSource)
+            (BC.Value.EndLifetimes.refl_of_noLifetime
+              (BCValueAllFrozenDeep.noLifetimeFor havoid
+                (hfrozen.2.2.2.1 τs'[j] (List.getElem_mem hjSource))))
+      · apply List.ext_getElem
+        · exact hlenυ.symm
+        · intro k hkTarget hkSource
+          exact ih k hkSource
+            (Values.Frozen.get hfrozen.2.2.2.2 k hkSource)
 
 private theorem subtypeSequence.endLifetimesCtx {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1419,9 +1543,7 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
     hvalid.endLifetimes hnone hend
   have hresult :=
     Forgettable.of_toBC hwf' (ToBC.total (v := v') (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hbcForget
+        consindexed)) hbcForget
   exact hresult
 
 theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
@@ -1665,15 +1787,30 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           have hendBC := hcurrent.toBC hnone
           exact hendBC.shape.trans hsourceShape
         have hcompat : CompatType D current' τ :=
-          ⟨current'.toBC, ToBC.total (v := current') (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+          ⟨current'.toBC, ToBC.total (v := current')
+              (Value.WellFormed.consIndexed _ hcurrentWf),
             BC.Compat.ofShape hshape⟩
         exact ⟨hforget, hcompat, hcurrentWf⟩
 
     | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
+        -- BLOCKER (not mechanical).  `Value.WellFormed` on an ADT carries the
+        -- declared-arity, shared-view-subtyping and field-typing clauses at the
+        -- value's *current* arguments.  `End-Adt` rewrites those arguments with
+        -- `BC.endLftArgs` and rewrites every type argument with
+        -- `BC.Value.EndLifetimes`, so re-establishing well-formedness needs
+        --   `T_d.fieldTypes n (BC.endLftArgs Alpha βs) ρs' = some τf'`
+        -- together with `τf[k].EndLifetimes Alpha τf'[k]`, i.e. that
+        -- instantiation of the declared field types *commutes* with ending
+        -- lifetimes.  That is the same `substDecl`/`fieldTypes` commutation
+        -- infrastructure that is still missing (see the `substDecl` blockers in
+        -- `Sim/Reorg/Substitution.lean`); without it the `CompatType`/`HasType`
+        -- clauses of `Value.WellFormed` cannot be transported.
+        --
+        -- The shared-view clause itself *is* available:
+        -- `BC.Subtype.endLifetimesCtx hctx …` transports
+        -- `T⟨αs, τs⟩ ≤ T⟨βs, τs'⟩` to the ended arguments, and the fields
+        -- follow from the induction hypothesis; only the declared-field-type
+        -- clauses are blocked.
         sorry
 private theorem Value.EndLifetimes.mutLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -1708,8 +1845,7 @@ private theorem Value.EndLifetimes.mutLoan_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 private theorem Value.EndLifetimes.mutBorrow_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -1743,8 +1879,7 @@ private theorem Value.EndLifetimes.mutBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 private theorem Value.EndLifetimes.shrLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -1774,8 +1909,7 @@ private theorem Value.EndLifetimes.shrLoan_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 private theorem Value.EndLifetimes.shrBorrow_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -1808,8 +1942,7 @@ private theorem Value.EndLifetimes.shrBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 theorem Value.noLifetimeFor_read
     {Alpha : Finset Lifetime} {v r : Value}
@@ -1867,9 +2000,16 @@ theorem Value.noLifetimeFor_read
         Values.noLifetimeFor_get hnone index hi
       rw [hget] at hcomponent
       exact ih hcomponent
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | @fieldAdt _ _ component T n? cons αs βs τs τs' values index _ Q
+      hv hlookup hP hinner ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.noLifetimeFor] at hnone
+      have hcomponent :=
+        Values.noLifetimeFor_get hnone index hi
+      rw [hget] at hcomponent
+      exact ih hcomponent
 
 theorem Env.noLifetimeFor_read
     {Alpha : Finset Lifetime} {Ω : Env}
@@ -2149,9 +2289,29 @@ theorem PlaceEval.endLifetimes
               (List.getElem?_eq_getElem hiTarget) rfl hpe',
             hendOut⟩
       | _ => simp_all
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values index _ Q _
+      hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.noLifetimeFor] at hnone
+      cases hendv with
+      | adt hsource htarget hlenτ hτ hlenτ' hτ' hlenυ hcomponents =>
+          rename_i sourceValues targetValues
+          injection hsource
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          subst component
+          have hiTarget : index < targetValues.length := by omega
+          have hnoneComponent :=
+            Values.noLifetimeFor_get hnone index hi
+          obtain ⟨out', hpe', hendOut⟩ :=
+            ih (hcomponents index hi) hnoneComponent hk
+          exact ⟨out',
+            .fieldAdt rfl
+              (List.getElem?_eq_getElem hiTarget) rfl hpe',
+            hendOut⟩
+      | _ => simp_all
 
 private theorem BC.Value.AllFrozen.endLifetimesCtx
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
@@ -2177,12 +2337,18 @@ private theorem BC.Value.AllFrozen.endLifetimesCtx
   | box τ =>
       simp only [BC.Value.AllFrozen] at h ⊢
       exact BC.Value.AllFrozen.endLifetimesCtx h
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | cons T n αs τs υs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      refine ⟨h.1, ?_, ?_⟩
+      · intro τ hmem
+        exact BC.Value.AllFrozen.endLifetimesCtx (h.2.1 τ hmem)
+      · intro υ hmem
+        exact BC.Value.AllFrozen.endLifetimesCtx (h.2.2 υ hmem)
+  | adt T αs τs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      refine ⟨h.1, ?_⟩
+      intro τ hmem
+      exact BC.Value.AllFrozen.endLifetimesCtx (h.2 τ hmem)
 termination_by sizeOf τ
 decreasing_by
   subst_vars
@@ -2190,6 +2356,10 @@ decreasing_by
     first
     | obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact BC.Value.getElem_size_lt _ _ hi
+    | (obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+       have := BC.Values.getElem_sizeOf_lt _ i hi
+       simp
+       omega)
     | decreasing_tactic
 
 theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
@@ -2469,7 +2639,11 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     hinv.2.2.2.2.1
   rw [← hto] at hendBC
   obtain ⟨Ω', hend, hto'⟩ :=
-    Env.endLifetimes_lift hnone hendBC
+    Env.endLifetimes_lift hnone
+      (fun p hp =>
+        Value.WellFormed.consIndexed _
+          (hinv.2.2.2.2.2.1.bindingsWf p hp))
+      hendBC
   have hvalid' :=
     hinv.2.2.2.1.endLifetimes hnone hend
   have hwf' :=

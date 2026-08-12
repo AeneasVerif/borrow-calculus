@@ -127,9 +127,26 @@ theorem Value.Frozen.endHardShrBorrows_eq
             | some inner =>
                 simp only [Value.endHardShrBorrows]
                 rw [ih (by simp_all; omega) hfrozen.1]
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cons αs τs βs τs' vs =>
+            simp only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map]
+            congr 1
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf (Value.tuple vs) < n + 1 →
+                vs.map (Value.endHardShrBorrows Alpha) = vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro hfrozen hsize
+                  rfl
+              | cons v vs ihTail =>
+                  intro hfrozen hsize
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih (by simp at hsize; omega) hfrozen.1,
+                    ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
+            exact listKey vs hfrozen.2.2.2.2
+              (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
@@ -236,10 +253,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
-                hinner.wellFormed (ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+                hinner.wellFormed
+                  (ToBC.total (v := _)
+                    (Value.WellFormed.consIndexed _ hinner.wellFormed))
                 (hinner.subtypeBack.forgettable_left
                   hwf.2.2.2.1.toBC)
             have htargetWf :
@@ -260,10 +276,8 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have htyped' :
             HasType D Δ (Γ.kill (some α₀))
               (inner.endHardShrBorrows Alpha) τ_f :=
-          ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+          ⟨_, ToBC.total (v := _)
+              (Value.WellFormed.consIndexed _ hinner.wellFormed),
             BC.Subtype.trans
               (hinner.subtypeBack.mono
                 (BC.Ctx.Le.kill_self Γ _))
@@ -272,10 +286,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             Forgettable D Δ Γ true
               (inner.endHardShrBorrows Alpha) :=
           transportForgettableBackward
-            hinner.wellFormed (ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+            hinner.wellFormed
+              (ToBC.total (v := _)
+                (Value.WellFormed.consIndexed _ hinner.wellFormed))
             (hinner.subtypeBack.forgettable_left
               hwf.2.2.2.2.toBC)
         have htargetWf :
@@ -345,10 +358,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
-                hinner.wellFormed (ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+                hinner.wellFormed
+                  (ToBC.total (v := _)
+                    (Value.WellFormed.consIndexed _ hinner.wellFormed))
                 (hinner.subtypeBack.forgettable_left
                   hwf.2.2.1.toBC)
             have htargetWf :
@@ -381,10 +393,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
               transportForgettableBackward
-                hinner.wellFormed (ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+                hinner.wellFormed
+                  (ToBC.total (v := _)
+                    (Value.WellFormed.consIndexed _ hinner.wellFormed))
                 (hinner.subtypeBack.forgettable_left hwf.1.toBC)
             have htargetWf :
                 (Value.bot
@@ -393,8 +404,97 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             exact ⟨htargetWf,
               .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf htargetWf⟩
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        have hresults : ∀ i (hi : i < vs.length),
+            Value.EndHardShrResult D Δ Γ Alpha vs[i] := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp at hsize
+            omega) (Values.WellFormed.get hwf.2 i hi) rfl
+        have hfieldsWf :
+            Values.WellFormed D Δ Γ
+              (vs.map (Value.endHardShrBorrows Alpha)) :=
+          Values.WellFormed.of_get (fun i hi => by
+            have hiSource : i < vs.length := by simpa using hi
+            simpa only [List.getElem_map] using
+              (hresults i hiSource).wellFormed)
+        have htargetWf :
+            (Value.adt T n? cons αs τs βs τs'
+              (vs.map (Value.endHardShrBorrows Alpha))).WellFormed
+              D Δ Γ := by
+          obtain ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared,
+            hctor⟩, _⟩ := hwf
+          simp only [Value.WellFormed]
+          refine ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+            hfieldsWf⟩
+          cases n? with
+          | none => simpa using hctor
+          | some n =>
+              simp only at hctor
+              refine ⟨hctor.1, fun τf hτf => ?_⟩
+              obtain ⟨hlenvs, hcompat, htyped⟩ := hctor.2 τf hτf
+              refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
+                fun hconsFalse k hk hk' => ?_⟩
+              · have hkSource : k < vs.length := by simpa using hk
+                have hset :
+                    (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
+                      vs[k].endHardShrBorrows Alpha := by
+                  simp only [List.getElem_map]
+                rw [hset]
+                exact (hresults k hkSource).shared.compatType
+                  (hcompat k hkSource hk')
+              · have hkSource : k < vs.length := by simpa using hk
+                obtain ⟨τ_v, hto_v, hsub_v⟩ :=
+                  htyped hconsFalse k hkSource hk'
+                have hset :
+                    (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
+                      vs[k].endHardShrBorrows Alpha := by
+                  simp only [List.getElem_map]
+                rw [hset]
+                refine ⟨_,
+                  ToBC.total (v := _) (by
+                    have h' := Value.WellFormed.consIndexed _
+                      (hresults k hkSource).wellFormed
+                    exact h'), ?_⟩
+                have hback := (hresults k hkSource).subtypeBack
+                rw [hto_v.toBC_eq] at hback
+                exact BC.Subtype.trans hback hsub_v
+        refine {
+          wellFormed := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map] using htargetWf
+          subtypeBack := ?_
+          shared := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map] using
+              Value.SharedTransform.adts
+                (vs := vs)
+                (vs' := vs.map (Value.endHardShrBorrows Alpha))
+                (by simp)
+                (fun i hi => by
+                  simpa only [List.getElem_map] using
+                    (hresults i hi).shared)
+                hwf htargetWf
+        }
+        -- `ToBc-Adt` ignores the fields, so only the constructor-application
+        -- conversion has anything to compare.
+        cases n? with
+        | none =>
+            exact .refl (by
+              simp [Value.endHardShrBorrows, Value.toBC])
+        | some n =>
+            cases cons with
+            | false =>
+                exact .refl (by
+                  simp [Value.endHardShrBorrows, Value.toBC])
+            | true =>
+                simp only [Value.endHardShrBorrows,
+                  Values.endHardShrBorrows_eq_map, Value.toBC]
+                exact .cons rfl rfl (.refl rfl) (by simp)
+                  (fun k hk => by
+                    have hkSource : k < vs.length := by simpa using hk
+                    simpa only [List.getElem_map] using
+                      (hresults k hkSource).subtypeBack)
 
 end BorrowCheck.LLBCA

@@ -710,7 +710,7 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsub⟩
   case adt =>
     intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields ih
+      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1344,7 +1344,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsteps⟩
   case adt =>
     intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields ih
+      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1991,7 +1991,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv _ => simp at hv
   case adt =>
     intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields ih
+      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
     constructor
     intro π π_out P capa out hpe hcap pre'
     subst source
@@ -2001,7 +2001,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.adt rfl rfl hlookup hargs hlen hcomponents hfields)⟩
+          .step (.adt rfl rfl hlookup hargs hlen hcomponents hfields hcons)⟩
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv hlookupF hP hinnerPe =>
         injection hv with hT hn hc hα hτ hβ hτ' hvs
@@ -2845,11 +2845,152 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | bot hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
   case adt =>
-    -- DEFERRED (mechanical): the ADT counterpart of the `tuple` case
-    -- above.  The argument is identical modulo the head constructor, but
-    -- it is long and index-heavy; it is unrelated to the ADT design
-    -- questions documented elsewhere.
-    sorry
+    intro Λ source target T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
+      hsource htarget hlookupT hbcsub hlen hcomponents hfieldTypes
+      hconsSome ih huniq
+    subst source
+    subst target
+    intro Q Q' ℓ γ γ' u u' hread hread'
+    cases hread with
+    | var hvalue _ _ => simp at hvalue
+    | @fieldAdt _ _ componentI TI nI? consI αsI βsI τsI τsI' valuesI indexI
+        _ pathI hvalue hlookup hpath hcomponentRead =>
+        injection hvalue
+        subst_vars
+        obtain ⟨hi, hget⟩ :=
+          List.getElem?_eq_some_iff.mp hlookup
+        cases hread' with
+        | var hvalue _ _ => simp at hvalue
+        | fieldTuple hvalue' _ _ _ => simp at hvalue'
+        | @fieldAdt _ _ componentJ TJ nJ? consJ αsJ βsJ τsJ τsJ' valuesJ indexJ
+            _ pathJ hvalue' hlookup' hpath' hcomponentRead' =>
+            injection hvalue'
+            subst_vars
+            obtain ⟨hj, hget'⟩ :=
+              List.getElem?_eq_some_iff.mp hlookup'
+            rw [← hget'] at hcomponentRead'
+            have hiSource : indexI < vs.length := by omega
+            have hjSource : indexJ < vs.length := by omega
+            have huniqComponent : vs[indexI].SharedLoanUnique := by
+              intro R R' k δ δ' w w' h₀ h₁
+              exact (List.cons.inj (huniq
+                (Read.fieldAdt rfl
+                  (List.getElem?_eq_getElem hiSource) rfl h₀)
+                (Read.fieldAdt rfl
+                  (List.getElem?_eq_getElem hiSource) rfl h₁))).2
+            by_cases hij : indexI = indexJ
+            · subst indexJ
+              have htargetEq :=
+                Option.some.inj (hlookup.symm.trans hlookup')
+              subst_vars
+              have heq :=
+                ih indexI hiSource huniqComponent
+                  hcomponentRead hcomponentRead'
+              exact congrArg
+                (fun R => BC.PathElem.field indexI :: R) heq
+            · by_cases hijOrder : indexI < indexJ
+              · rcases (hcomponents indexJ hjSource).sharedLoanOriginOrFresh
+                    hcomponentRead' with
+                  ⟨R₂, δ₂, w₂, hsource₂, hbranches₂⟩ |
+                    hfresh₂
+                · rcases (hcomponents indexI hiSource).sharedLoanOriginOrFresh
+                      hcomponentRead with
+                    ⟨R₁, δ₁, w₁, hsource₁, hbranches₁⟩ |
+                      hfresh₁
+                  · have heq := huniq
+                      (Read.fieldAdt rfl
+                        (List.getElem?_eq_getElem hiSource)
+                        rfl hsource₁)
+                      (Read.fieldAdt rfl
+                        (List.getElem?_eq_getElem hjSource)
+                        rfl hsource₂)
+                    injection heq with hhead
+                    injection hhead with heqIndex
+                    exact (hij heqIndex.symm).elim
+                  · exact (hfresh₁
+                      (Finset.mem_union_left _
+                        (Finset.mem_union_right _
+                          (loanSet_subset_tuple_of_mem
+                            (getElem_mem_withoutIndex vs indexJ indexI
+                              hjSource hiSource (fun h => hij h.symm))
+                            hsource₂.sharedLoan_mem_loanSet)))).elim
+                · have hmemTake :
+                      valuesJ[indexI] ∈ valuesJ.take indexJ := by
+                    have hiTake :
+                        indexI < (valuesJ.take indexJ).length := by
+                      simp
+                      omega
+                    have heq :
+                        (valuesJ.take indexJ)[indexI] =
+                          valuesJ[indexI] := by
+                      simp
+                    rw [← heq]
+                    exact List.getElem_mem hiTake
+                  exact (hfresh₂
+                    (Finset.mem_union_right _
+                      (loanSet_subset_tuple_of_mem hmemTake
+                        hcomponentRead.sharedLoan_mem_loanSet))).elim
+              · have hji : indexJ < indexI := by omega
+                rcases (hcomponents indexI hiSource).sharedLoanOriginOrFresh
+                    hcomponentRead with
+                  ⟨R₁, δ₁, w₁, hsource₁, hbranches₁⟩ |
+                    hfresh₁
+                · rcases (hcomponents indexJ hjSource).sharedLoanOriginOrFresh
+                      hcomponentRead' with
+                    ⟨R₂, δ₂, w₂, hsource₂, hbranches₂⟩ |
+                      hfresh₂
+                  · have heq := huniq
+                      (Read.fieldAdt rfl
+                        (List.getElem?_eq_getElem hiSource)
+                        rfl hsource₁)
+                      (Read.fieldAdt rfl
+                        (List.getElem?_eq_getElem hjSource)
+                        rfl hsource₂)
+                    injection heq with hhead
+                    injection hhead with heqIndex
+                    exact (hij heqIndex.symm).elim
+                  · exact (hfresh₂
+                      (Finset.mem_union_left _
+                        (Finset.mem_union_right _
+                          (loanSet_subset_tuple_of_mem
+                            (getElem_mem_withoutIndex vs indexI indexJ
+                              hiSource hjSource hij)
+                            hsource₁.sharedLoan_mem_loanSet)))).elim
+                · have hmemTake :
+                      valuesJ[indexJ] ∈ valuesJ.take indexI := by
+                    have hiTake :
+                        indexJ < (valuesJ.take indexI).length := by
+                      simp
+                      omega
+                    have heq :
+                        (valuesJ.take indexI)[indexJ] =
+                          valuesJ[indexJ] := by
+                      simp
+                    rw [← heq]
+                    exact List.getElem_mem hiTake
+                  exact (hfresh₁
+                    (Finset.mem_union_right _
+                      (loanSet_subset_tuple_of_mem hmemTake
+                        hcomponentRead'.sharedLoan_mem_loanSet))).elim
+        | base hpath hvalue => simp at hvalue
+        | derefBox hvalue _ _ => simp at hvalue
+        | derefMutBorrow hvalue _ _ => simp at hvalue
+        | deadMutBorrow hvalue _ _ => simp at hvalue
+        | deadShrBorrow hvalue _ _ => simp at hvalue
+        | virtualMutLoan hvalue _ _ => simp at hvalue
+        | fakeMutLoan hvalue _ _ => simp at hvalue
+        | bot hvalue _ _ => simp at hvalue
+        | shrLoan hvalue _ _ => simp at hvalue
+    | fieldTuple hv _ _ _ => simp at hv
+    | base hpath hvalue => simp at hvalue
+    | derefBox hvalue _ _ => simp at hvalue
+    | derefMutBorrow hvalue _ _ => simp at hvalue
+    | deadMutBorrow hvalue _ _ => simp at hvalue
+    | deadShrBorrow hvalue _ _ => simp at hvalue
+    | virtualMutLoan hvalue _ _ => simp at hvalue
+    | fakeMutLoan hvalue _ _ => simp at hvalue
+    | bot hvalue _ _ => simp at hvalue
+    | shrLoan hvalue _ _ => simp at hvalue
   case bot =>
     intro Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _ huniq

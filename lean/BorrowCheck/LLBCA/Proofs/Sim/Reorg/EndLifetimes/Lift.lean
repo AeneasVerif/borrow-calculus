@@ -383,6 +383,7 @@ theorem Env.endLifetimes_lift
     {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hnone : Ω.noLifetimeFor Alpha)
+    (hcons : ∀ p ∈ Ω.bindings, p.2.ConsIndexed)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
     ∃ Ω', Env.EndLifetimes Alpha Ω Ω' ∧
       Ω'.toBC = Ω'_r := by
@@ -412,6 +413,10 @@ theorem Env.endLifetimes_lift
                   p.2.noLifetimeFor Alpha := by
                 intro p hp
                 exact hnone p (by simp [hp])
+              have hvCons : v.ConsIndexed := hcons (b, v) (by simp)
+              have hpsCons : ∀ p ∈ ps, p.2.ConsIndexed := by
+                intro p hp
+                exact hcons p (by simp [hp])
               cases b with
               | mk binder ty =>
                   cases binder with
@@ -420,7 +425,7 @@ theorem Env.endLifetimes_lift
                           ⟨bindingsToBC ps⟩ ⟨bindings_r⟩ := by
                         simpa [Env.toBC, bindingsToBC] using hend
                       obtain ⟨bindings', hbindings, hto⟩ :=
-                        ih hps bindings_r hend'
+                        ih hps hpsCons bindings_r hend'
                       obtain ⟨ty', hty⟩ :=
                         BC.Value.existsEndLifetimes Alpha ty
                       obtain ⟨v', hv'⟩ :=
@@ -441,17 +446,11 @@ theorem Env.endLifetimes_lift
                           subst x'
                           obtain ⟨v', hv', hto_v'⟩ :=
                             Value.endLifetimes_lift
-                              Alpha v τ' (by
-                                -- `Value.ConsIndexed` (the domain of `ToBC`)
-                                -- holds of every well-formed value, but this
-                                -- lemma is stated without a well-formedness
-                                -- hypothesis; threading one through would change
-                                -- its interface and that of all its callers.
-                                sorry) hv hvalue
+                              Alpha v τ' hvCons hv hvalue
                           obtain ⟨ty', hty⟩ :=
                             BC.Value.existsEndLifetimes Alpha ty
                           obtain ⟨bindings', hbindings, hto⟩ :=
-                            ih hps bindings_r' htail
+                            ih hps hpsCons bindings_r' htail
                           exact
                             ⟨(⟨.named x, ty'⟩, v') :: bindings',
                               .cons ⟨rfl, hty, hv'⟩ hbindings,

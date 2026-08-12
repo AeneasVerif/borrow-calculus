@@ -25,11 +25,9 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
   | box _ _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {lv : Literal}
@@ -153,7 +151,8 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       hβ hαβ hfresh hwrite rfl,
     ?_,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoan rfl rfl),
+      (ToBC.mutLoan rfl rfl)
+      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.mutBorrow rfl hto rfl⟩
   refine ⟨?_, hanon.write_place hpl hwrite⟩
   simpa [Env.consAnonList, target, WellFormedVal] using
@@ -240,7 +239,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     ?_,
     envWrite_toBC_noShrDeref
       hpl hacc hwrite hwr
-      (ToBC.shrLoan rfl hto_l rfl),
+      (ToBC.shrLoan rfl hto_l rfl)
+      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.shrBorrow rfl rfl⟩
   exact ⟨by
     simpa [Env.consAnonList, target] using hwfResult,

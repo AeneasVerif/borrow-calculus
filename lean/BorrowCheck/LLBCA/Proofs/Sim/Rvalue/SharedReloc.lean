@@ -72,7 +72,9 @@ theorem writeRead_ancestor_descendable
     (∃ inner τ, mid = .bot (some inner) τ) ∨
     (∃ vs, mid = .tuple vs) ∨
     (∃ k α inner, mid = .shrLoan k α inner) ∨
-    (∃ α inner, mid = .fakeMutLoan α inner) := by
+    (∃ α inner, mid = .fakeMutLoan α inner) ∨
+    (∃ T n? cons αs τs βs τs' vs,
+      mid = .adt T n? cons αs τs βs τs' vs) := by
   obtain ⟨suffix, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := haccess.split
   have heq := Read.det hleft.toRead hmid
@@ -91,16 +93,17 @@ theorem writeRead_ancestor_descendable
             (Or.inr (Or.inl ⟨_, _, _, hv⟩))))
       | fakeMutLoan hv hP hinner =>
           exact Or.inr (Or.inr (Or.inr
-            (Or.inr (Or.inr ⟨_, _, hv⟩))))
+            (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))))
       | virtualBottom hv hP hinner =>
           exact Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩))
       | fieldTuple hv hlookup hP hinner =>
           exact Or.inr (Or.inr
             (Or.inr (Or.inl ⟨_, hv⟩)))
 
-      | fieldAdt =>
-          -- DEFERRED (mechanical): ADT counterpart of the case above.
-          sorry
+      | fieldAdt hv hlookup hP hinner =>
+          exact Or.inr (Or.inr (Or.inr
+            (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, _, _, hv⟩)))))
+
 theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {capa : Capa}
@@ -340,9 +343,28 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (List.getElem?_eq_getElem hiVs) rfl hpe,
         htoOut⟩
 
-  | fieldCons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | @fieldCons v τ' υ_f T n αs τs υs f ps P ps' Pi k
+      hv hlookup hP hPi hinner ih =>
+      intro hcapa w pre hwf hal hto
+      subst hv
+      subst hP
+      subst hPi
+      obtain ⟨αs₀, τs₀, ws, rfl, hlen, htos⟩ := toBC_cons_inv hto
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hiWs : f < ws.length := by omega
+      have htoComponent := htos f hiWs hi
+      rw [hget] at htoComponent
+      obtain ⟨out, hpe, htoOut⟩ :=
+        ih hcapa ws[f] (pre ++ [PathElem.field f])
+          (Values.WellFormed.get hwf.2 f hiWs)
+          (Values.AllValidLifetimes.get hal.2.2.2.2 f hiWs)
+          htoComponent
+      exact ⟨out, by
+        simpa [List.append_assoc] using
+          PlaceEval.fieldAdt
+            (Ω := Ω) (π := pre) rfl
+            (List.getElem?_eq_getElem hiWs) rfl hpe,
+        htoOut⟩
 
 theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -370,9 +392,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
         hvalue ▸ hwf.bindingsWf entry
           (List.mem_of_getElem? hentry)
       have htoRoot : ToBC root _ := ToBC.total (v := root) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)
+        consindexed)
       rw [htoEq] at htoRoot
       obtain ⟨v, hpe, htoV⟩ :=
         placeEval_toBC_noShrDeref
@@ -396,7 +416,8 @@ theorem envWrite_toBC_noShrDeref
     (hwrite : EnvWrite Ω ⟨i_l, Pi⟩ new Ω_l')
     (hwriteBC :
       BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
-    (htoNew : ToBC new nt) :
+    (htoNew : ToBC new nt)
+    (hcons : ∀ q ∈ Ω.bindings, q.2.ConsIndexed) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r₀ σ Pi₀ hfind_r hlook_r haccInner hpath =>
@@ -437,9 +458,11 @@ theorem envWrite_toBC_noShrDeref
                   subst old_r
                   have htoOld : ToBC root σ := by
                     have hto := ToBC.total (v := root) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)
+                      obtain ⟨q, hq, hqv⟩ :=
+                        Option.map_eq_some_iff.mp hlook
+                      have hqcons := hcons q (List.mem_of_getElem? hq)
+                      rw [hqv] at hqcons
+                      exact hqcons)
                     rw [htoEq] at hto
                     exact hto
                   have htoOut :=
@@ -667,7 +690,33 @@ theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
       | _ => simp_all
 
   | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      -- BLOCKER (not mechanical).  The ADT field case would be built with
+      -- `Subtype.adt`, whose last interesting premise demands that, when the
+      -- *target* is still seen as a folded ADT in BC (`cons' = false`), every
+      -- field value of the target still has its declared field type
+      -- (`HasType D Δ Γ vs'[k] τf[k]`).  Here the target differs from the
+      -- source only at the written field, whose new value is
+      -- `.shrLoan ℓ (some α) v_l` (or has such a loan nested inside it), so
+      -- discharging the premise requires
+      --   `BC.Subtype D Δ.toBC Γ (.shrLoan (some α) μ_l) τf[f]`
+      -- from `BC.Subtype D Δ.toBC Γ μ_l τf[f]`.  BC has no
+      -- `Subtype-SharedLoan-Left` rule: the only left-hand shared-loan rule is
+      -- `Subtype-SharedLoan-Dead-Left`, which needs `α` dead, whereas `α` is
+      -- the live lifetime of the freshly created shared borrow.  So the
+      -- premise is *false* for a folded ADT.
+      --
+      -- This is not an accident: BC's `Access` only projects into a
+      -- constructor application (`Access.fieldCons` requires `.cons`), never
+      -- into a folded ADT, so in the simulation the write path never traverses
+      -- a folded ADT field.  The fix is to add that fact as a hypothesis --
+      -- e.g. `WriteRead` restricted to `cons = true` at ADT steps, or a
+      -- side condition `root.NoFoldedAdtOn Pi` -- and to discharge it at the
+      -- two call sites (lines ~1028 and ~1114) from the BC access that the
+      -- LLBCα place evaluation mirrors.  That is a structural lemma about
+      -- place evaluation, not a mechanical ADT case, so it is left open here.
+      --
+      -- (Additionally `Subtype.adt` needs `D.lookup T = some T_d`, which would
+      -- come from an added `root.WellFormed D Δ Γ` hypothesis.)
       sorry
 theorem Write.source_mutBorrow_of_target
     {source new : Value} {Pi : PathElems}

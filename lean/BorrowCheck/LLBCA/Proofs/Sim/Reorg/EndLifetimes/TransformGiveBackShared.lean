@@ -81,10 +81,9 @@ theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
   obtain ⟨σ, hto, hc⟩ := hcompat
   have hsourceShape : source.toBC.shape = τ.shape :=
     (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
-  exact ⟨target.toBC, ToBC.total (v := target) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+  exact ⟨target.toBC,
+    ToBC.total (v := target)
+      (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
     BC.Compat.ofShape (h.shape.trans hsourceShape)⟩
 
 theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
@@ -152,9 +151,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
           σ.shape :=
       (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        consindexed),
       BC.Compat.ofShape (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
@@ -203,11 +200,9 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -299,9 +294,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           σ.shape :=
       (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        consindexed),
       BC.Compat.ofShape (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
@@ -361,11 +354,9 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -450,9 +441,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
           σ.shape :=
       (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        consindexed),
       BC.Compat.ofShape (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
@@ -501,11 +490,9 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}

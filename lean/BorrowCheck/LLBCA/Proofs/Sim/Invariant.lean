@@ -346,6 +346,20 @@ def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : F
   Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω ∧
   Env.BorrowAcyclic Ω
 
+/-- Every value reachable in a well-formed environment is well-formed. -/
+theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω)
+    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    v.WellFormed D Δ Γ := by
+  cases hread with
+  | base hlook hinner =>
+      obtain ⟨p, hp, hv⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      have hroot := hwf.bindingsWf p
+        (List.mem_of_getElem? hp)
+      rw [hv] at hroot
+      exact hroot.read hinner
+
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

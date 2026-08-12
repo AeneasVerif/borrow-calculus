@@ -769,6 +769,94 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | cons hv hτ hshared hlen _ ih =>
       exact .cons hv hτ (hshared.mono hΓΓ') hlen (fun k hk => ih k hk hΓΓ')
 
+mutual
+/-- A well-formed value satisfies the deep convertibility invariant: the fields of an
+    ADT are well formed whatever its `cons` flag. -/
+theorem Value.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ (v : Value), v.WellFormed D Δ Γ → v.ConsIndexedDeep
+  | .lit _, _ => trivial
+  | .var _ _, _ => trivial
+  | .tuple vs, h => Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h
+  | .mutLoan .., _ => trivial
+  | .mutBorrow _ _ _ _ v, h =>
+      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.2.2
+  | .deadMutBorrow .., _ => trivial
+  | .virtualMutLoan _ _ v _ _, h =>
+      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.1
+  | .fakeMutLoan _ v, h =>
+      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
+  | .shrLoan _ _ v, h =>
+      Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
+  | .shrBorrow .., _ => trivial
+  | .deadShrBorrow .., _ => trivial
+  | .box v, h => Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
+  | .adt _ _ _ _ _ _ _ vs, h => by
+      show (_ = true → _) ∧ Values.ConsIndexedDeep vs
+      obtain ⟨_, _, _, _, hcons, _⟩ := h.1
+      exact ⟨hcons, Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2⟩
+  | .bot .., _ => trivial
+
+theorem Values.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ (vs : List Value), Values.WellFormed D Δ Γ vs → Values.ConsIndexedDeep vs
+  | [], _ => trivial
+  | v :: vs, h =>
+      ⟨Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h.1,
+        Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2⟩
+end
+
+/-- Ordinary subtyping preserves the deep convertibility invariant.
+
+    The interesting case is `Subtype-Adt`: its `cons' ⇒ isSome(n^?)` premise supplies
+    the target's constructor index, and its field premises supply the fields by
+    induction. Because `Value.ConsIndexedDeep` constrains the fields whatever the
+    `cons` flag, the induction hypothesis applies even across a fold/unfold step, which
+    is what lets the statement pass through `Subtype-Trans`. -/
+theorem Subtype.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value}
+    (hsub : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexedDeep) : v'.ConsIndexedDeep := by
+  revert hv
+  apply Subtype.rec (t := hsub)
+    (motive_1 := fun _ v v' _ => v.ConsIndexedDeep → v'.ConsIndexedDeep)
+    (motive_2 := fun _ _ _ => True)
+  case adt =>
+    intro Λ' v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hlookup hsub hlen hsubs htyped hcons ih hdeep
+    subst v
+    subst v'
+    exact ⟨hcons, Values.ConsIndexedDeep.of_get vs' (fun k hk =>
+      ih k (by omega) (Values.ConsIndexedDeep.get hdeep.2 k (by omega)))⟩
+  case tuple =>
+    intro _ v v' vs vs' hv hv' hlen _ ih hdeep
+    subst v; subst v'
+    exact Values.ConsIndexedDeep.of_get vs' (fun k hk =>
+      ih k (by omega) (Values.ConsIndexedDeep.get hdeep k (by omega)))
+  case virtualMutLoanDeadLeft =>
+    intro Λ' v v' v_inner α₀ α τ_f τ_seq vl
+      hv hdead hlen hfirst hlast _ _ ih hdeep
+    subst v
+    subst hlast
+    -- walk the chain from its first element, which is the payload
+    have hc : (τ_f :: τ_seq).length = τ_seq.length + 1 := rfl
+    have key : ∀ i (hi : i < vl.length), vl[i].ConsIndexedDeep := by
+      intro i
+      induction i with
+      | zero => intro _; rw [hfirst]; exact hdeep
+      | succ i ihi =>
+          intro hi
+          exact ih i (by omega) (ihi (by omega))
+    exact key (τ_seq.length + 1) (by omega)
+  all_goals (intros; subst_vars; first
+    | trivial
+    | assumption
+    | simp_all [Value.ConsIndexedDeep])
+
+/-- Ordinary subtyping keeps a well-formed value convertible to BC. -/
+theorem Subtype.consIndexed {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+    {v v' : Value}
+    (hsub : Subtype D Δ Γ Λ v v') (hwf : v.WellFormed D Δ Γ) : v'.ConsIndexed :=
+  Value.ConsIndexedDeep.toConsIndexed _
+    (hsub.consIndexedDeep (Value.WellFormed.consIndexedDeep _ hwf))
+
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
     ∀ (vs vs' : List Value) (hlen : vs.length = vs'.length),
@@ -900,7 +988,7 @@ theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
   case adt =>
     intros
-    rename_i hv hv' _ _ hlen _ _ ih h
+    rename_i hv hv' _ _ hlen _ _ _ ih h
     subst hv
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h

@@ -138,13 +138,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Compat-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #kw("len")\(upsilon s\) = #kw("len")\(upsilon s'\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jcompat($D$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tcons($T$, $n$, $alpha s'$, $tau s'$, $upsilon s'$)$)$,
+      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$,
+      $#jcompat($D$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tcons($T$, $m$, $alpha s'$, $tau s'$, $upsilon s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Compat-Cons-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#dfieldtypes($T_(d)$, $n$, $alpha s$, $tau s$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
+      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$,
       $#jcompat($D$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
@@ -1654,7 +1654,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $beta s$, $tau s'$)$, $#tadt($T$, $beta s'$, $tau s''$)$) quad #kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #jsubv($D$, $Delta$, $Gamma$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$, $forall n a a a tau f a k "hk" "hk"', exists mu, #jtobc($"vs"'_(k)$, $mu$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $mu$, $tau f_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $beta s$, $tau s'$)$, $#tadt($T$, $beta s'$, $tau s''$)$) quad #kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #jsubv($D$, $Delta$, $Gamma$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$, $forall n a a a tau f a k "hk" "hk"', exists mu, #jtobc($"vs"'_(k)$, $mu$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $mu$, $tau f_(k)$)$, $"cons"' arrow.r.double #oissome($n?^?$)$),
       $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $#avadt($T$, $n?^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#avadt($T$, $n?^?$, $"cons"'$, $alpha s$, $tau s$, $beta s'$, $tau s''$, $"vs"'$)$)$,
     ) $))
   #v(1.4em)
@@ -1789,7 +1789,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-Adt],
-      $#dlookup($D$, $T$) = T_(d) quad T_(d)."forget" = C quad C."inside" arrow.r.double "inside" quad forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$) = T_(d) quad T_(d)."forget" = C quad not ("cons") arrow.r.double C."inside" arrow.r.double "inside"$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avadt($T$, $n?^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$)$,
     ) $)
   #v(1.4em)

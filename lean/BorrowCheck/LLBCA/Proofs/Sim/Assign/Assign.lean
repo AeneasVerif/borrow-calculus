@@ -53,6 +53,12 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv
+              (fun q hq =>
+                Value.WellFormed.consIndexed _
+                  (hwf₁.bindingsWf q (by
+                    simp only [Env.consAnonList, Env.consAnon,
+                      List.mem_cons]
+                    exact Or.inr hq)))
           have hwf_v : v_rv.WellFormed D Δ Γ :=
             hwf₁.bindingsWf
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)

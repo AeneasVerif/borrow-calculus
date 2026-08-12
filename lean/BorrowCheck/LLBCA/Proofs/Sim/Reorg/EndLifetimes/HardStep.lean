@@ -36,11 +36,9 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 private theorem BC.Value.EndLifetimes.mutLoan_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -72,11 +70,9 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 private theorem BC.Value.EndLifetimes.mutBorrow_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -108,11 +104,9 @@ private theorem BC.Value.EndLifetimes.mutBorrow_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 
 def ShrBorrowEndResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -508,9 +502,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         (BC.LftCtx.dead_killSet hα₀)
         (Or.inr ⟨BC.LftCtx.dead_killSet hα_l, rfl⟩)
         (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hwrite_b hsequence hwrite_l
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h')) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
     have hwrapped :=
@@ -529,9 +523,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
           toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))⟩
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h'))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :
@@ -600,9 +594,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
         (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hwrite_b hsequence hto_r
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h')) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂
@@ -633,9 +627,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         (BC.LftCtx.dead_killSet hα₀)
         (Or.inl ⟨hα_l_live, rfl⟩)
         (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hwrite_b hsequence hwrite_l
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h')) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
     have hwrapped := hclean.fakeMutLoan (α := α'_l)
@@ -653,9 +647,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
           toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))⟩
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h'))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :
@@ -717,9 +711,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
         (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hwrite_b hsequence hto_r
+          have h' := Value.WellFormed.consIndexed _
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+          exact h')) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂

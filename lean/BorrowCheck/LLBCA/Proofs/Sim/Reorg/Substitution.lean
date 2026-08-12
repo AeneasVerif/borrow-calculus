@@ -137,23 +137,27 @@ theorem ToBC.substLifetimes
             (τ_inner := τ_inner.substLifetimes σ)
             (by simp [Value.substLifetimes])
             (by simp [BC.Value.substLifetimes])
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv hτ =>
+      subst hv
+      subst hτ
+      simp only [Value.substLifetimes, BC.Value.substLifetimes]
+      exact .adt rfl rfl
+  | cons hv hlen htos hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.substLifetimes, BC.Value.substLifetimes]
+      exact .cons rfl (by simpa) (fun k hk => by
+        have hto := ih k (by simpa using hk)
+        simpa only [List.getElem_map] using hto) rfl
 
 theorem Value.toBC_substLifetimes
-    (σ : Lifetime → Lifetime) (v : Value) :
+    (σ : Lifetime → Lifetime) (v : Value) (hv : v.ConsIndexed) :
     (v.substLifetimes σ).toBC = v.toBC.substLifetimes σ :=
-  (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry) |>.substLifetimes σ).toBC_eq
+  (ToBC.total (v := v) hv |>.substLifetimes σ).toBC_eq
 
 private theorem bindingsToBC_substLifetimes
-    (σ : Lifetime → Lifetime) (bindings : List (TypedBinder × Value)) :
+    (σ : Lifetime → Lifetime) (bindings : List (TypedBinder × Value))
+    (hbindings : ∀ p ∈ bindings, p.2.ConsIndexed) :
     bindingsToBC
         (bindings.map (fun (b, v) =>
           (substTypedBinderLifetimes σ b, v.substLifetimes σ))) =
@@ -163,25 +167,30 @@ private theorem bindingsToBC_substLifetimes
   | nil => rfl
   | cons p bindings ih =>
       obtain ⟨b, v⟩ := p
+      have hhead : v.ConsIndexed := hbindings _ (List.mem_cons_self ..)
+      have htail : ∀ q ∈ bindings, q.2.ConsIndexed :=
+        fun q hq => hbindings q (List.mem_cons_of_mem _ hq)
+      have ihTail := ih htail
       obtain ⟨binder, ty⟩ := b
       cases binder with
       | anon =>
           simpa [bindingsToBC, substTypedBinderLifetimes,
-            Value.toBC_substLifetimes] using ih
+            Value.toBC_substLifetimes σ v hhead] using ihTail
       | named x =>
           simpa [bindingsToBC, substTypedBinderLifetimes,
-            Value.toBC_substLifetimes] using
+            Value.toBC_substLifetimes σ v hhead] using
             congrArg (List.cons (x,
-              BC.Value.substLifetimes σ v.toBC)) ih
+              BC.Value.substLifetimes σ v.toBC)) ihTail
 
 theorem Env.toBC_substLifetimes
-    (σ : Lifetime → Lifetime) (Ω : Env) :
+    (σ : Lifetime → Lifetime) (Ω : Env)
+    (hΩ : ∀ p ∈ Ω.bindings, p.2.ConsIndexed) :
     (Ω.substLifetimes σ).toBC =
       Ω.toBC.substLifetimes σ := by
   cases Ω with
   | mk bindings =>
       apply congrArg BC.Env.mk
-      exact bindingsToBC_substLifetimes σ bindings
+      exact bindingsToBC_substLifetimes σ bindings hΩ
 
 private theorem Option.map_injective {α β : Type}
     {f : α → β} (hf : Function.Injective f) :
@@ -286,6 +295,18 @@ theorem BC.LftDead.substLifetimes
     (fun _ _ ihdead ihle => .leDead ihdead ihle)
     h
 
+theorem BC.LftComp.substLifetimes
+    (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
+    {Γ : BC.LftCtx} {p : BC.Variance} {α β : Option Lifetime}
+    (h : BC.LftComp Γ p α β) :
+    BC.LftComp (BC.LftCtx.substLifetimes σ Γ) p (α.map σ) (β.map σ) := by
+  cases p with
+  | covariant => exact BC.LftLe.substLifetimes σ hinjective h
+  | contravariant => exact BC.LftLe.substLifetimes σ hinjective h
+  | invariant =>
+      exact ⟨BC.LftLe.substLifetimes σ hinjective h.1,
+        BC.LftLe.substLifetimes σ hinjective h.2⟩
+
 theorem LftCtxWellFormed.substLifetimes
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} (h : LftCtxWellFormed Γ) :
@@ -373,15 +394,24 @@ theorem BC.Compat.substLifetimes
       subst_vars
       simp only [BC.Value.substLifetimes]
       exact .bot rfl ih
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | consAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt h₀ h₁ hlen hargs ih =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      exact .adt rfl rfl (by simpa) (fun j hj => by
+        have harg := ih j (by simpa using hj)
+        simpa only [List.getElem_map] using harg)
+  | cons h₀ h₁ hlen hargs ih =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      exact .cons rfl rfl (by simpa) (fun j hj => by
+        have harg := ih j (by simpa using hj)
+        simpa only [List.getElem_map] using harg)
+  | consAdt h₀ h₁ hlen hargs ih =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      exact .consAdt rfl rfl (by simpa) (fun j hj => by
+        have harg := ih j (by simpa using hj)
+        simpa only [List.getElem_map] using harg)
 
 theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
@@ -464,27 +494,50 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       subst_vars
       simp only [BC.Value.substLifetimes]
       exact .shrLoanRight rfl rfl ih
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | consAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adtStruct =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | covariant =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | contravariant =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | invariant =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt h₀ h₁ hlookup hlenα hlenαd hlfts hlenτ hlenτd _ ih =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      refine .adt rfl rfl hlookup (by simpa) (by simpa using hlenαd)
+        (fun i hi => ?_) (by simpa) (by simpa using hlenτd) (fun j hj => ?_)
+      · have hlft := hlfts i (by simpa using hi)
+        simpa only [List.getElem_map] using
+          BC.LftComp.substLifetimes σ hinjective hlft
+      · have harg := ih j (by simpa using hj)
+        simpa only [List.getElem_map] using harg
+  | cons h₀ h₁ _ hlenυ _ ihadt ihυ =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      refine .cons rfl rfl ?_ (by simpa) (fun k hk => ?_)
+      · simpa only [BC.Value.substLifetimes] using ihadt
+      · have hfield := ihυ k (by simpa using hk)
+        simpa only [List.getElem_map] using hfield
+  | consAdt h₀ h₁ hlookup _ hfields hlenυ _ ihadt ihυ =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      refine .consAdt rfl rfl hlookup ?_ ?_ (by simpa) (fun k hk => ?_)
+      · simpa only [BC.Value.substLifetimes] using ihadt
+      · -- BLOCKER: the premise is about the *declared* field types
+        -- `subst({T_d.lifetimes[i] ↦ α'?_i, T_d.typeVars[j] ↦ τ'_j}, T_d.C_n.fields)`.
+        -- Pushing `substLifetimes σ` through them needs
+        --   `(τ.substDecl T_d ᾱ τ̄).substLifetimes σ
+        --      = τ.substDecl T_d (ᾱ.map (Option.map σ)) (τ̄.map (substLifetimes σ))`,
+        -- which is false on a declared field type mentioning a lifetime that
+        -- `T_d` does not bind (the left-hand side renames it, the right-hand
+        -- side does not). `TypeDecl.Consistent` rules that out, but this
+        -- statement does not assume `ᴰ.WellFormed`.
+        sorry
+      · sorry
+  | adtStruct h₀ h₁ hlookup hone _ hfields hlenυ _ ihadt ihυ =>
+      subst_vars
+      simp only [BC.Value.substLifetimes]
+      refine .adtStruct rfl rfl hlookup hone ?_ ?_ (by simpa) (fun k hk => ?_)
+      · simpa only [BC.Value.substLifetimes] using ihadt
+      · -- Same blocker as the `consAdt` case above.
+        sorry
+      · sorry
+  | covariant _ ih => exact .covariant ih
+  | contravariant _ ih => exact .contravariant ih
+  | invariant _ _ ih ih' => exact .invariant ih ih'
 
 private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ) :
@@ -621,17 +674,69 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             simp only [BC.Value.substLifetimes]
             exact .shrLoanRight rfl rfl
               (ih.1 hinner (by simp_all; omega))
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
-        | cons =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt h₀ h₁ hlookup hlenα hlenαd hlfts hlenτ hlenτd hargs =>
+            rename_i T T_d αs αs' τs τs'
+            subst h₀
+            subst h₁
+            simp only [BC.Value.substLifetimes]
+            refine .adt rfl rfl hlookup (by simpa) (by simpa using hlenαd)
+              (fun i hi => ?_) (by simpa) (by simpa using hlenτd)
+              (fun j hj => ?_)
+            · have hi₀ : i < αs.length := by simpa using hi
+              have hlft := hlfts i hi₀
+              simpa only [List.getElem_map] using
+                BC.LftComp.substLifetimes σ hinjective hlft
+            · have hj₀ : j < τs.length := by simpa using hj
+              have hj' : j < τs'.length := by omega
+              have hchild := BC.Values.getElem_sizeOf_lt τs j hj₀
+              have hchild' := BC.Values.getElem_sizeOf_lt τs' j hj'
+              have hsizej : 2 * (sizeOf τs[j] + sizeOf τs'[j]) + 1 < n := by
+                simp only [BC.Value.adt.sizeOf_spec] at hsize
+                omega
+              simp only [List.getElem_map]
+              have hvar := hargs j hj₀
+              revert hvar
+              generalize (T_d.typeVars[j]).variance = p
+              intro hvar
+              cases hvar with
+              | covariant hsub => exact .covariant (ih.1 hsub hsizej)
+              | contravariant hsub =>
+                  exact .contravariant (ih.1 hsub (by omega))
+              | invariant hsub hsub' =>
+                  exact .invariant (ih.1 hsub hsizej) (ih.1 hsub' (by omega))
+        | cons h₀ h₁ hadt hlenυ hfields =>
+            rename_i T n_c αs αs' τs τs' υs υs'
+            subst h₀
+            subst h₁
+            simp only [BC.Value.substLifetimes]
+            refine .cons rfl rfl ?_ (by simpa) (fun k hk => ?_)
+            · have hposυ : 0 < sizeOf υs := by
+                cases υs with
+                | nil => simp
+                | cons a l => simp; omega
+              have hposυ' : 0 < sizeOf υs' := by
+                cases υs' with
+                | nil => simp
+                | cons a l => simp; omega
+              have hsub := ih.1 hadt (by
+                simp only [BC.Value.cons.sizeOf_spec, BC.Value.adt.sizeOf_spec]
+                  at hsize ⊢
+                omega)
+              simpa only [BC.Value.substLifetimes] using hsub
+            · have hk₀ : k < υs.length := by simpa using hk
+              have hk' : k < υs'.length := by omega
+              have hchild := BC.Values.getElem_sizeOf_lt υs k hk₀
+              have hchild' := BC.Values.getElem_sizeOf_lt υs' k hk'
+              have hfield := ih.1 (hfields k hk₀) (by
+                simp only [BC.Value.cons.sizeOf_spec] at hsize
+                omega)
+              simpa only [List.getElem_map] using hfield
         | consAdt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
+            -- BLOCKER: needs the `substDecl`/`substLifetimes` commutation
+            -- lemma; see the note in `BC.SharedSubtype.substLifetimes`.
             sorry
         | adtStruct =>
-            -- DEFERRED (mechanical): ADT case of this induction.
+            -- Same blocker as the `consAdt` case above.
             sorry
       · intro Γ inside τ hforget hsize
         cases hforget with
@@ -694,12 +799,28 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             subst hτ
             simp only [BC.Value.substLifetimes]
             exact .bot rfl
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
-        | cons =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt hτ hlookup hforget hCinside hargs =>
+            rename_i T T_d C αs τs
+            subst hτ
+            simp only [BC.Value.substLifetimes]
+            refine .adt rfl hlookup hforget hCinside (fun j hj inside_j hC => ?_)
+            have hj₀ : j < τs.length := by simpa using hj
+            have hchild := BC.Values.getElem_sizeOf_lt τs j hj₀
+            have harg := ih.2 (hargs j hj₀ inside_j hC) (by
+              simp only [BC.Value.adt.sizeOf_spec] at hsize
+              omega)
+            simpa only [List.getElem_map] using harg
+        | cons hτ hlookup hforget hfields =>
+            rename_i T n_c T_d C αs τs υs
+            subst hτ
+            simp only [BC.Value.substLifetimes]
+            refine .cons rfl hlookup hforget (fun k hk => ?_)
+            have hk₀ : k < υs.length := by simpa using hk
+            have hchild := BC.Values.getElem_sizeOf_lt υs k hk₀
+            have hfield := ih.2 (hfields k hk₀) (by
+              simp only [BC.Value.cons.sizeOf_spec] at hsize
+              omega)
+            simpa only [List.getElem_map] using hfield
 
 theorem BC.Subtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
@@ -937,12 +1058,42 @@ private theorem BCValueAllFrozenDeep.substLifetimes_eq
         simp only [BCValueAllFrozenDeep] at hfrozen
         simp only [BC.Value.substLifetimes]
         rw [ih hfrozen]
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T αs τs ihs =>
+        simp only [BCValueAllFrozenDeep] at hfrozen
+        simp only [BC.Value.substLifetimes, BC.Value.adt.injEq]
+        refine ⟨trivial, ?_, ?_⟩
+        · apply List.ext_getElem
+          · simp
+          · intro i _ hi
+            simp only [List.getElem_map]
+            exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
+        · apply List.ext_getElem
+          · simp
+          · intro j _ hj
+            simp only [List.getElem_map]
+            exact ihs τs[j] (List.getElem_mem hj)
+              (hfrozen.2 τs[j] (List.getElem_mem hj))
+  | cons T n αs τs υs ihτ ihυ =>
+        simp only [BCValueAllFrozenDeep] at hfrozen
+        simp only [BC.Value.substLifetimes, BC.Value.cons.injEq]
+        refine ⟨trivial, trivial, ?_, ?_, ?_⟩
+        · apply List.ext_getElem
+          · simp
+          · intro i _ hi
+            simp only [List.getElem_map]
+            exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
+        · apply List.ext_getElem
+          · simp
+          · intro j _ hj
+            simp only [List.getElem_map]
+            exact ihτ τs[j] (List.getElem_mem hj)
+              (hfrozen.2.1 τs[j] (List.getElem_mem hj))
+        · apply List.ext_getElem
+          · simp
+          · intro k _ hk
+            simp only [List.getElem_map]
+            exact ihυ υs[k] (List.getElem_mem hk)
+              (hfrozen.2.2 υs[k] (List.getElem_mem hk))
 
 private theorem Values.Frozen.get
     {Γ : BC.LftCtx} {vs : List Value}
@@ -1091,9 +1242,43 @@ private theorem Value.Frozen.substLifetimes_eq
                   rw [ih (by simp_all; omega) hfrozen.1,
                     BCValueAllFrozenDeep.substLifetimes_eq
                       hfixes hfrozen.2]
-          | adt =>
-              -- DEFERRED (mechanical): ADT case of this induction.
-              sorry
+          | adt T n? cns αs τs βs τs' vs =>
+              simp only [Value.Frozen] at hfrozen
+              have hlft : ∀ γs : List (Option Lifetime),
+                  (∀ α ∈ γs, BC.LftFrozenOpt Γ α) →
+                  γs.map (fun α => α.map σ) = γs := by
+                intro γs hall
+                apply List.ext_getElem
+                · simp
+                · intro i _ hi
+                  simp only [List.getElem_map]
+                  exact hopt (hall γs[i] (List.getElem_mem hi))
+              have hbc : ∀ τs : List BC.Value,
+                  (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) →
+                  τs.map (BC.Value.substLifetimes σ) = τs := by
+                intro τs hall
+                apply List.ext_getElem
+                · simp
+                · intro i _ hi
+                  simp only [List.getElem_map]
+                  exact BCValueAllFrozenDeep.substLifetimes_eq hfixes
+                    (hall τs[i] (List.getElem_mem hi))
+              have hvals : ∀ vs : List Value, Values.Frozen Γ vs →
+                  sizeOf vs < n →
+                  vs.map (Value.substLifetimes σ) = vs := by
+                intro vs
+                induction vs with
+                | nil => intro _ _; rfl
+                | cons w ws ihTail =>
+                    intro hall hsizeList
+                    simp only [List.map_cons, List.cons.injEq]
+                    exact ⟨ih (by simp at hsizeList; omega) hall.1,
+                      ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+              simp only [Value.substLifetimes, Value.adt.injEq]
+              exact ⟨trivial, trivial, trivial, hlft αs hfrozen.1,
+                hbc τs hfrozen.2.1, hlft βs hfrozen.2.2.1,
+                hbc τs' hfrozen.2.2.2.1,
+                hvals vs hfrozen.2.2.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
 private theorem BC.Value.AllFrozen.substCtx_fixed
@@ -1129,12 +1314,15 @@ private theorem BC.Value.AllFrozen.substCtx_fixed
       simp only [BC.Value.AllFrozen] at hfrozen ⊢
       exact ih hfrozen
   | bot => simp only [BC.Value.AllFrozen]
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T αs τs ihs =>
+      simp only [BC.Value.AllFrozen] at hfrozen ⊢
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihs τ hτ (hfrozen.2 τ hτ)⟩
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BC.Value.AllFrozen] at hfrozen ⊢
+      exact ⟨fun α hα => hopt (hfrozen.1 α hα),
+        fun τ hτ => ihτ τ hτ (hfrozen.2.1 τ hτ),
+        fun υ hυ => ihυ υ hυ (hfrozen.2.2 υ hυ)⟩
 
 private theorem BC.Value.shape_substLifetimes
     (σ : Lifetime → Lifetime) (τ : BC.Value) :
@@ -1163,12 +1351,24 @@ private theorem BC.Value.shape_substLifetimes
   | bot τ ih =>
       simp only [BC.Value.substLifetimes, BC.Value.shape]
       exact ih
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T αs τs ihs =>
+      simp only [BC.Value.substLifetimes, BC.Value.shape,
+        BC.Shape.adt.injEq]
+      refine ⟨trivial, ?_⟩
+      apply List.ext_getElem
+      · simp
+      · intro j hjMap hjSource
+        have hj : j < τs.length := by simpa using hjSource
+        simpa only [List.getElem_map] using ihs τs[j] (List.getElem_mem hj)
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BC.Value.substLifetimes, BC.Value.shape,
+        BC.Shape.adt.injEq]
+      refine ⟨trivial, ?_⟩
+      apply List.ext_getElem
+      · simp
+      · intro j hjMap hjSource
+        have hj : j < τs.length := by simpa using hjSource
+        simpa only [List.getElem_map] using ihτ τs[j] (List.getElem_mem hj)
 
 private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {τ : BC.Value}
@@ -1273,10 +1473,38 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
         .bot rfl rfl (.bot rfl hc),
         .bot rfl rfl (.bot rfl hc.symm)⟩
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
+      -- BLOCKER (missing hypothesis): `Subtype-Adt` needs the declared arities.
+      --
+      -- Everything else is in reach: `hfrozen` says every lifetime argument is
+      -- frozen, so `hopt` turns `αs.map (Option.map σ)` into `αs`, and the
+      -- induction hypotheses give both subtyping directions for the type
+      -- arguments (`SubtypeV` at any variance follows from the pair).  What is
+      -- missing is `Subtype-Adt`'s
+      --     `D.lookup T = some T_d`, `αs.length = T_d.lifetimes.length`,
+      --     `τs.length = T_d.typeVars.length`
+      -- premises.  `τ` here is a *type-variable concretization* (the only
+      -- caller is the `var` case of `Value.WellFormed.substLifetimes`, applied
+      -- to a `τ` obtained from `Δ.types name = some τ`), and the simulation
+      -- invariant only records `tyVarsConcrete` (`τ.hasNoVariable`) and
+      -- `tyVarsFrozen` (`τ.AllFrozen Γ`) about it — neither mentions arities.
+      -- Note the statement is *not* provable by `Subtype.refl`: `AllFrozen` is
+      -- `True` under a `.bot τ₀`, so `τ.substLifetimes σ ≠ τ` in general.
+      --
+      -- Two ways out, both needing a decision:
+      --  * add a `tyVarsWellTyped : Δ.types name = some τ → BC.WellTyped D τ`
+      --    clause to `Env.WellFormedAndLive` (an *invariant* change), and
+      --    thread `BC.WellTyped D τ` into this lemma; or
+      --  * derive it: prove `ToBC v μ → v.WellFormed D Δ Γ → BC.WellTyped D μ`
+      --    (the LLBCα `Value.WellFormed` ADT clause does carry the arities) and
+      --    `BC.Subtype D Δ Γ μ τ → BC.WellTyped D μ → BC.WellTyped D τ`, then
+      --    apply them to `htype : HasType D Δ Γ inner τ` at the call site.  The
+      --    second lemma's `Subtype-Cons` case needs the `fieldTypes`
+      --    commutation infrastructure that is still missing.
       sorry
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
+      -- BLOCKER (missing hypothesis): as for the `adt` case just above —
+      -- `Subtype-Cons` goes through `Subtype-Adt` on the type arguments, so it
+      -- inherits the same missing arity premises.
       sorry
 
 private theorem BC.Ctx.Le.frozenOnly_subst_fixed
@@ -1449,9 +1677,37 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
                 exact ⟨Forgettable.substLifetimes σ hinjective h.1,
                   CompatType.substLifetimes σ h.2.1,
                   ih v (by simp_all; omega) h.2.2⟩
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cns αs τs βs τs' vs =>
+            simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
+            obtain ⟨⟨T_d, hlookup, hlenβ, hlenτ, hcons, hsub, hfields⟩,
+              hvals⟩ := h
+            have hvalues : ∀ vs : List Value,
+                Values.WellFormed D Δ Γ vs → sizeOf vs < n →
+                Values.WellFormed D Δ (BC.LftCtx.substLifetimes σ Γ)
+                  (vs.map (Value.substLifetimes σ)) := by
+              intro vs
+              induction vs with
+              | nil => intro _ _; trivial
+              | cons w ws ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih w (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            refine ⟨⟨T_d, hlookup, by simpa using hlenβ,
+              by simpa using hlenτ, hcons, ?_, ?_⟩,
+              hvalues vs hvals (by simp at hsize ⊢; omega)⟩
+            · have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
+              simpa only [BC.Value.substLifetimes] using hsub'
+            · -- BLOCKER: the field clause is stated about the *declared* field
+              -- types `T_d.fieldTypes n β̄? τ̄'`. Pushing `substLifetimes σ`
+              -- through them needs the commutation lemma
+              --   `(τ.substDecl T_d ᾱ τ̄).substLifetimes σ
+              --      = τ.substDecl T_d (ᾱ.map (Option.map σ))
+              --                        (τ̄.map (substLifetimes σ))`,
+              -- which holds only for a field type all of whose lifetimes `T_d`
+              -- binds (`TypeDecl.Consistent`); proving it needs the currently
+              -- unused first clause of `Consistent`, whose statement is in
+              -- terms of the `foldl`-shaped `Value.allLifetimes`.
+              sorry
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
@@ -1614,12 +1870,22 @@ theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (BC.LftDead.substLifetimes σ hinjective hdead)
         hc'
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv hτ hshared =>
+      subst_vars
+      have hshared' :=
+        BC.SharedSubtype.substLifetimes σ hinjective hshared
+      simp only [BC.Value.substLifetimes] at hshared'
+      simp only [Value.substLifetimes, BC.Value.substLifetimes]
+      exact .adt rfl rfl hshared'
+  | cons hv hτ hshared hlen _ ih =>
+      subst_vars
+      have hshared' :=
+        BC.SharedSubtype.substLifetimes σ hinjective hshared
+      simp only [BC.Value.substLifetimes] at hshared'
+      simp only [Value.substLifetimes, BC.Value.substLifetimes]
+      exact .cons rfl rfl hshared' (by simpa) (fun k hk => by
+        have hf := ih k (by simpa using hk)
+        simpa only [List.getElem_map] using hf)
 
 theorem BC.Value.substLifetimes_leftInverse
     {σ ρ : Lifetime → Lifetime} (hleft : Function.LeftInverse ρ σ) :
@@ -1696,12 +1962,52 @@ theorem BC.Value.substLifetimes_leftInverse
         | bot τ =>
             simp [BC.Value.substLifetimes,
               ih τ (by simp_all; omega)]
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
-        | cons =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T αs τs =>
+            have hlist : ∀ τs : List BC.Value, sizeOf τs < n →
+                ((τs.map (BC.Value.substLifetimes σ)).map
+                  (BC.Value.substLifetimes ρ)) = τs := by
+              intro τs
+              induction τs with
+              | nil => intro _; rfl
+              | cons τ τs ihTail =>
+                  intro hsizeList
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih τ (by simp at hsizeList; omega),
+                    ihTail (by simp at hsizeList ⊢; omega)⟩
+            simp only [BC.Value.substLifetimes, BC.Value.adt.injEq]
+            refine ⟨trivial, ?_, hlist τs (by simp at hsize ⊢; omega)⟩
+            simp only [List.map_map]
+            apply List.ext_getElem
+            · simp
+            · intro i _ hi
+              simp only [List.getElem_map, Function.comp_apply]
+              cases hα : αs[i] with
+              | none => simp
+              | some α => simp [hleft α]
+        | cons T m αs τs υs =>
+            have hlist : ∀ τs : List BC.Value, sizeOf τs < n →
+                ((τs.map (BC.Value.substLifetimes σ)).map
+                  (BC.Value.substLifetimes ρ)) = τs := by
+              intro τs
+              induction τs with
+              | nil => intro _; rfl
+              | cons τ τs ihTail =>
+                  intro hsizeList
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih τ (by simp at hsizeList; omega),
+                    ihTail (by simp at hsizeList ⊢; omega)⟩
+            simp only [BC.Value.substLifetimes, BC.Value.cons.injEq]
+            refine ⟨trivial, trivial, ?_,
+              hlist τs (by simp at hsize ⊢; omega),
+              hlist υs (by simp at hsize ⊢; omega)⟩
+            simp only [List.map_map]
+            apply List.ext_getElem
+            · simp
+            · intro i _ hi
+              simp only [List.getElem_map, Function.comp_apply]
+              cases hα : αs[i] with
+              | none => simp
+              | some α => simp [hleft α]
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _)
 
 private theorem BC.Value.list_substLifetimes_leftInverse
@@ -1849,9 +2155,34 @@ theorem Value.substLifetimes_leftInverse
                 simp [Value.substLifetimes,
                   BC.Value.substLifetimes_leftInverse hleft,
                   ih v (by simp_all; omega)]
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cns αs τs βs τs' vs =>
+            have hvals : ∀ vs : List Value, sizeOf vs < n →
+                ((vs.map (Value.substLifetimes σ)).map
+                  (Value.substLifetimes ρ)) = vs := by
+              intro vs
+              induction vs with
+              | nil => intro _; rfl
+              | cons w ws ihTail =>
+                  intro hsizeList
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih w (by simp at hsizeList; omega),
+                    ihTail (by simp at hsizeList ⊢; omega)⟩
+            have hlft : ∀ γs : List (Option Lifetime),
+                ((γs.map (fun α => α.map σ)).map (fun α => α.map ρ)) = γs := by
+              intro γs
+              simp only [List.map_map]
+              apply List.ext_getElem
+              · simp
+              · intro i _ hi
+                simp only [List.getElem_map, Function.comp_apply]
+                cases hα : γs[i] with
+                | none => simp
+                | some α => simp [hleft α]
+            simp only [Value.substLifetimes, Value.adt.injEq]
+            refine ⟨trivial, trivial, trivial, hlft αs, ?_, hlft βs, ?_,
+              hvals vs (by simp at hsize ⊢; omega)⟩
+            · exact BC.Value.list_substLifetimes_leftInverse hleft τs
+            · exact BC.Value.list_substLifetimes_leftInverse hleft τs'
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
 
 theorem Env.substLifetimes_leftInverse
@@ -1921,9 +2252,11 @@ theorem Read.substLifetimes
       simp only [Value.substLifetimes]
       exact .fieldTuple rfl (by
         simp [List.getElem?_map, hlookup]) rfl ih
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | fieldAdt hv hlookup hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .fieldAdt rfl (by
+        simp [List.getElem?_map, hlookup]) rfl ih
 
 theorem Env.lookup_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) (i : Nat) :
@@ -2030,12 +2363,51 @@ theorem BC.Value.AllLive.substLifetimes
             exact ih τ (by simp_all; omega) h
         | bot τ =>
             simp only [BC.Value.substLifetimes, BC.Value.AllLive]
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
-        | cons =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T αs τs =>
+            simp only [BC.Value.substLifetimes, BC.Value.AllLive] at h ⊢
+            have listKey : ∀ τs : List BC.Value,
+                BC.Values.AllLive Γ τs →
+                sizeOf τs < n →
+                BC.Values.AllLive (BC.LftCtx.substLifetimes σ Γ)
+                  (τs.map (BC.Value.substLifetimes σ)) := by
+              intro τs
+              induction τs with
+              | nil =>
+                  intro hall hsize
+                  trivial
+              | cons τ τs ihTail =>
+                  intro hall hsize
+                  exact ⟨ih τ (by simp at hsize; omega) hall.1,
+                    ihTail hall.2 (by simp at hsize ⊢; omega)⟩
+            refine ⟨?_, listKey τs h.2 (by simp at hsize ⊢; omega)⟩
+            intro α hα
+            obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+            cases β with
+            | none => trivial
+            | some β => exact BC.LftLive.substLifetimes σ (h.1 (some β) hβ)
+        | cons T m αs τs υs =>
+            simp only [BC.Value.substLifetimes, BC.Value.AllLive] at h ⊢
+            have listKey : ∀ τs : List BC.Value,
+                BC.Values.AllLive Γ τs →
+                sizeOf τs < n →
+                BC.Values.AllLive (BC.LftCtx.substLifetimes σ Γ)
+                  (τs.map (BC.Value.substLifetimes σ)) := by
+              intro τs
+              induction τs with
+              | nil =>
+                  intro hall hsize
+                  trivial
+              | cons τ τs ihTail =>
+                  intro hall hsize
+                  exact ⟨ih τ (by simp at hsize; omega) hall.1,
+                    ihTail hall.2 (by simp at hsize ⊢; omega)⟩
+            refine ⟨?_, listKey τs h.2.1 (by simp at hsize ⊢; omega),
+              listKey υs h.2.2 (by simp at hsize ⊢; omega)⟩
+            intro α hα
+            obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+            cases β with
+            | none => trivial
+            | some β => exact BC.LftLive.substLifetimes σ (h.1 (some β) hβ)
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
 
 theorem Value.AllValidLifetimes.substLifetimes
@@ -2184,9 +2556,38 @@ theorem Value.AllValidLifetimes.substLifetimes
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 exact ih v (by simp_all; omega) h
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cns αs τs βs τs' vs =>
+            simp only [Value.substLifetimes,
+              Value.AllValidLifetimes] at h ⊢
+            have hlft : ∀ γs : List (Option Lifetime),
+                (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
+                ∀ α ∈ γs.map (fun α => α.map σ),
+                  BC.LftLiveOpt (BC.LftCtx.substLifetimes σ Γ) α := by
+              intro γs hall α hα
+              obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
+              cases β with
+              | none => trivial
+              | some β => exact BC.LftLive.substLifetimes σ (hall (some β) hβ)
+            have hvals : ∀ vs : List Value,
+                Values.AllValidLifetimes Γ vs →
+                sizeOf vs < n →
+                Values.AllValidLifetimes (BC.LftCtx.substLifetimes σ Γ)
+                  (vs.map (Value.substLifetimes σ)) := by
+              intro vs
+              induction vs with
+              | nil => intro _ _; trivial
+              | cons w ws ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih w (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            refine ⟨hlft αs h.1, ?_, hlft βs h.2.2.1, ?_,
+              hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
+            · intro τ hτ
+              obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+              exact BC.Value.AllLive.substLifetimes σ (h.2.1 τ₀ hτ₀)
+            · intro τ hτ
+              obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+              exact BC.Value.AllLive.substLifetimes σ (h.2.2.2.1 τ₀ hτ₀)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 theorem Value.loans_substLifetimes
@@ -2267,9 +2668,20 @@ theorem Value.loans_substLifetimes
             | some v =>
                 simp [Value.substLifetimes, Value.loans,
                   ih v (by simp_all; omega)]
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cns αs τs βs τs' vs =>
+            have hvals : ∀ vs : List Value, sizeOf vs < n →
+                Values.loans (vs.map (Value.substLifetimes σ))
+                  = Values.loans vs := by
+              intro vs
+              induction vs with
+              | nil => intro _; rfl
+              | cons w ws ihTail =>
+                  intro hsizeList
+                  simp only [List.map_cons, Values.loans]
+                  rw [ih w (by simp at hsizeList; omega),
+                    ihTail (by simp at hsizeList ⊢; omega)]
+            simp only [Value.substLifetimes, Value.loans]
+            exact hvals vs (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
 
 theorem Env.loanSet_substLifetimes
@@ -2440,9 +2852,11 @@ theorem PlaceEval.substLifetimes
       simp only [Value.substLifetimes]
       exact .fieldTuple rfl (by
         simp [List.getElem?_map, hlookup]) rfl ih
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | fieldAdt hv hlookup hP _ ih =>
+      subst_vars
+      simp only [Value.substLifetimes]
+      exact .fieldAdt rfl (by
+        simp [List.getElem?_map, hlookup]) rfl ih
 
 theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
@@ -2642,12 +3056,38 @@ theorem BC.Value.AllLive.monoLive {Γ Γ' : BC.LftCtx}
         | box τ =>
             exact ih τ (by simp_all; omega) h
         | bot => trivial
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
-        | cons =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T αs τs =>
+            have hvals : ∀ τs : List BC.Value,
+                BC.Values.AllLive Γ τs → sizeOf τs < n →
+                BC.Values.AllLive Γ' τs := by
+              intro τs
+              induction τs with
+              | nil => intro _ _; trivial
+              | cons τ τs ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            refine ⟨fun α hα => ?_, hvals τs h.2 (by simp at hsize ⊢; omega)⟩
+            cases α with
+            | none => trivial
+            | some α => exact hlive α (h.1 (some α) hα)
+        | cons T m αs τs υs =>
+            have hvals : ∀ τs : List BC.Value,
+                BC.Values.AllLive Γ τs → sizeOf τs < n →
+                BC.Values.AllLive Γ' τs := by
+              intro τs
+              induction τs with
+              | nil => intro _ _; trivial
+              | cons τ τs ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            refine ⟨fun α hα => ?_,
+              hvals τs h.2.1 (by simp at hsize ⊢; omega),
+              hvals υs h.2.2 (by simp at hsize ⊢; omega)⟩
+            cases α with
+            | none => trivial
+            | some α => exact hlive α (h.1 (some α) hα)
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
 theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
@@ -2772,9 +3212,29 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                 exact ih v (by
                   simp [Value.bot.sizeOf_spec] at hsize ⊢
                   omega) h
-        | adt =>
-            -- DEFERRED (mechanical): ADT case of this induction.
-            sorry
+        | adt T n? cns αs τs βs τs' vs =>
+            have hlft : ∀ γs : List (Option Lifetime),
+                (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
+                ∀ α ∈ γs, BC.LftLiveOpt Γ' α := by
+              intro γs hall α hα
+              cases α with
+              | none => trivial
+              | some α => exact hlive α (hall (some α) hα)
+            have hvals : ∀ vs : List Value,
+                Values.AllValidLifetimes Γ vs → sizeOf vs < n →
+                Values.AllValidLifetimes Γ' vs := by
+              intro vs
+              induction vs with
+              | nil => intro _ _; trivial
+              | cons w ws ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih w (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            exact ⟨hlft αs h.1,
+              fun τ hτ => BC.Value.AllLive.monoLive hlive (h.2.1 τ hτ),
+              hlft βs h.2.2.1,
+              fun τ hτ => BC.Value.AllLive.monoLive hlive (h.2.2.2.1 τ hτ),
+              hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')

@@ -172,18 +172,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | derefMutBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -206,18 +198,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | derefSharedBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -240,18 +224,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | enterSharedLoan hv hk hP hPi hinner =>
       cases hshared with
       | shrLoanRight hsource htarget hsub =>
@@ -276,18 +252,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | enterMutableLoan hv hdead hP hPi hinner =>
       cases hshared with
       | refl heq =>
@@ -318,18 +286,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrBorrowDeadRight htarget hdead' hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | fieldTuple hv hlookup hP hPi hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -349,22 +309,34 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
 
-  | fieldCons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | fieldCons hv hlookup hP hPi hinner =>
+      cases hshared with
+      | mutLoanDeadLeft hsource htarget hdead hsub =>
+          injection hsource with hβ hτ
+          subst_vars
+          exact (hnotDead hdead).elim
+      | refl heq => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp_all
+      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutLoan hsource htarget hge hsub => simp_all
+      | shrLoan hsource htarget hsub => simp_all
+      | box hsource htarget hsub => simp_all
+      | tuple hsource htarget hlen hcomponents => simp_all
+      | bot hsource htarget hcompat => simp_all
+      | mutBorrowDeadRight htarget hdead hcompat => simp_all
+      | shrBorrowDeadRight htarget hdead hcompat => simp_all
+      | shrLoanLeft hsource htarget hsub => simp_all
+      | mutLoanRight hsource htarget hsub => simp_all
+      | shrLoanRight hsource htarget hsub => simp_all
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -459,18 +431,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | derefMutBorrow htarget hP hPi hallow hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -540,18 +504,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | derefSharedBorrow htarget hP hPi hallow hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -615,18 +571,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | enterMutableLoan htarget hdead hP hPi hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -681,18 +629,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead' hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead' hcompat => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | enterSharedLoan htarget hk hP hPi hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -742,18 +682,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
   | fieldTuple htarget hlookup hP hPi hinner =>
       rename_i targetComponent index innerP innerPi
       have haccWhole :
@@ -814,21 +746,94 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
-      | adt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
+      | adt => simp_all
+      | cons => simp_all
+      | consAdt => simp_all
+      | adtStruct => simp_all
+  | fieldCons htarget hlookup hP hPi hinner =>
+      rename_i targetField index innerP innerPi
+      have haccWhole :
+          BC.Access Γ target P (.deref δ) out Pi :=
+        .fieldCons htarget hlookup hP hPi hinner
+      cases hsub with
+      | refl heq =>
+          subst_vars
+          exact ⟨out, _, .fieldCons rfl hlookup rfl rfl hinner,
+            .refl rfl⟩
+      | cons hsource htarget' hview hlen hcomponents =>
+          rename_i sourceFields targetFields
+          injection (htarget'.symm.trans htarget)
+          subst_vars
+          obtain ⟨hiTarget, hgetTarget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hiSource : index < sourceFields.length := by omega
+          have hsourceSize :=
+            BC.Values.getElem_sizeOf_lt sourceFields index hiSource
+          have htargetSize :=
+            BC.Values.getElem_sizeOf_lt targetFields index hiTarget
+          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
+            (hcomponents index hiSource).access_deref_backward hΓ
+              (BC.Values.AllLive.get halSource.2.2 _ hiSource)
+              (BC.Values.AllLive.get halTarget.2.2 _ hiTarget)
+              (by
+                rw [← hgetTarget] at hinner
+                exact hinner)
+          exact ⟨sourceOut, .field index :: sourcePi,
+            .fieldCons rfl
+              (List.getElem?_eq_getElem hiSource) rfl rfl hacc',
+            hrel⟩
+      | mutLoanDeadLeft hsource htarget' hdead hsub =>
+          subst_vars
+          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
+            hsub.access_deref_backward hΓ
+              halSource.2 halTarget haccWhole
+          exact ⟨sourceOut, .loan :: sourcePi,
+            .enterMutableLoan rfl hdead
+              rfl rfl hacc',
+            hrel⟩
+      | shrLoanLeft hsource htarget' hsub =>
+          subst_vars
+          obtain ⟨sourceOut, sourcePi, hacc', hrel⟩ :=
+            hsub.access_deref_backward hΓ
+              halSource.2 halTarget haccWhole
+          exact ⟨sourceOut, .loan :: sourcePi,
+            .enterSharedLoan rfl (by simp) rfl rfl hacc',
+            hrel⟩
+      | adtStruct hsource htarget' hlookupD hcons hview hfields
+          hlenf hcomponents =>
+          -- BLOCKER (not mechanical).  `SharedSubtype-Adt-Struct` relates a
+          -- *folded* source `T⟨αs, τs⟩` to an *unfolded* target
+          -- `T.C_0⟨αs', τs'⟩(υs)`.  The target admits the field projection we
+          -- are transporting, but `BC.Access` has no rule for a folded ADT
+          -- (`Access.fieldCons` requires a `.cons`, and there is no
+          -- `Access.fieldAdt`), so no source access exists and the conclusion
+          -- of this lemma is *false* for this rule.
+          --
+          -- Minimal counterexample: `Γ ⊢ T⟨⟩ ≤ˢʰ T.C_0⟨⟩(&'a mut u32)` by
+          -- Adt-Struct, and the target can be accessed at `field 0 · deref`,
+          -- but `T⟨⟩` cannot be accessed at `field 0` at all.
+          --
+          -- The fix has to come from outside: either the caller knows the
+          -- source is already unfolded (which is what the simulation actually
+          -- guarantees -- a BC environment value that is projected into is a
+          -- constructor application), in which case this lemma should take
+          -- that as a hypothesis, or `Access` needs an unfolding rule for
+          -- single-constructor ADTs.  Both are design decisions, not
+          -- mechanical ADT bookkeeping, so this case is left open.
           sorry
-      | cons =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | consAdt =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-      | adtStruct =>
-          -- DEFERRED (mechanical): ADT case of this induction.
-          sorry
-  | fieldCons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      | mutBorrow hsource htarget' hle hcompat hsub => simp_all
+      | shrBorrow hsource htarget' hle hsub => simp_all
+      | mutLoan hsource htarget' hle hsub => simp_all
+      | shrLoan hsource htarget' hsub => simp_all
+      | box hsource htarget' hsub => simp_all
+      | tuple hsource htarget' hlen hcomponents => simp_all
+      | bot hsource htarget' hcompat => simp_all
+      | mutBorrowDeadRight htarget' hdead hcompat => simp_all
+      | shrBorrowDeadRight htarget' hdead hcompat => simp_all
+      | mutLoanRight hsource htarget' hsub => simp_all
+      | shrLoanRight hsource htarget' hsub => simp_all
+      | adt => simp_all
+      | consAdt => simp_all
 termination_by sizeOf source + sizeOf target
 decreasing_by
   all_goals remove_invImage_assumptions
@@ -857,18 +862,11 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
       mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
       shrLoanRight =>
       simp_all
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt => simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
-      sorry
-  | consAdt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | adtStruct =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
+  | consAdt => simp_all
+  | adtStruct => simp_all
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {v : Value} {τ : BC.Value}
@@ -962,9 +960,7 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               (List.getElem?_eq_getElem hiValue) rfl hpe,
             hrel, hal_a⟩
       | fieldCons hv hlookup hP hPi hinner =>
-          -- DEFERRED (mechanical): constructor-shaped counterpart of the
-          -- `fieldTuple` case above; the argument is identical.
-          sorry
+          simp_all
       | _ =>
           clear decr
           simp_all
@@ -1396,12 +1392,59 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           hacc hinner
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv hσ hview =>
+      -- A folded ADT admits no projection in BC, so only `Access-Base` applies.
+      subst hv
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | _ =>
+          clear decr
+          simp_all
+  | @cons _ _ _ T n consFlag αs βs τs τs' αs' τs'' vs μs
+      hv hσ hview hlen hcomponents ih =>
+      subst hv
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | @fieldCons _ _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
+          hv hlookup hP hPi hinner =>
+          injection hv
+          subst_vars
+          obtain ⟨hiTarget, hgetTarget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hiValue : fieldIndex < vs.length := by omega
+          rw [← hgetTarget] at hinner
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            decr (sizeOf fieldValues[fieldIndex])
+              (by
+                have hlt :=
+                  BC.Values.getElem_sizeOf_lt fieldValues fieldIndex hiTarget
+                simp
+                omega)
+              hwf hinner hcap vs[fieldIndex]
+              (hcomponents fieldIndex hiValue)
+              _ rfl fieldValues[fieldIndex] rfl rfl
+              (pre ++ [BC.PathElem.field fieldIndex]) _
+              (Values.AllValidLifetimes.get hal.2.2.2.2 fieldIndex hiValue)
+              (BC.Values.AllLive.get halσ.2.2 fieldIndex hiTarget)
+              (hread.append
+                (Read.fieldAdt rfl
+                  (List.getElem?_eq_getElem hiValue) rfl
+                  (Read.base rfl rfl)))
+          exact ⟨v_a, π',
+            PlaceEval.fieldAdt rfl
+              (List.getElem?_eq_getElem hiValue) rfl hpe,
+            hrel, hal_a⟩
+      | _ =>
+          clear decr
+          simp_all
   }
 
 theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -1435,9 +1478,11 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)
+        have h' := Value.WellFormed.consIndexed _
+          (hwf.wellFormed_of_envRead
+            (EnvRead.base (π := ⟨i_l, []⟩) hl_l
+              (Read.base rfl rfl)))
+        exact h')
       rw [hto_eq] at hto
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)

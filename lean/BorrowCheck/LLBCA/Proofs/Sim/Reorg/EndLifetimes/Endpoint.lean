@@ -41,11 +41,9 @@ private theorem Write.read_source
       exact ⟨old, .fieldTuple hv hlookup hP hread⟩
 
   | fieldAdt hv hlookup hP hout hinner ih =>
-      -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
-      -- case above.  `Value.toBC` branches on `n?`/`cons` for ADTs, so the
-      -- same argument has to be replayed on `BC.Value.adt` and
-      -- `BC.Value.cons`; the reasoning is unchanged.
-      sorry
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldAdt hv hlookup hP hread⟩
+
 theorem BC.Value.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
     {v old new out : Value} {τ' : BC.Value}
@@ -176,12 +174,54 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                 hendj)
       | _ => simp_all
 
-  | fieldAdt hv hlookup hP hout hinner ih =>
-      -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
-      -- case above; `Value.toBC` branches on `n?`/`cons` for ADTs, so the
-      -- same argument has to be replayed on `BC.Value.adt` and
-      -- `BC.Value.cons`.
-      sorry
+  | @fieldAdt _ _ _ component target T n? consFlag αs βs τs τs' vs index _ Pi
+      hv hlookup hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldAdt rfl hlookup rfl hread₀)
+      subst old
+      have hunfolded :
+          ∀ (n : Nat), n? = some n → consFlag = true →
+            (Value.adt T n? consFlag αs τs βs τs'
+              (vs.set index target)).toBC.EndLifetimes Alpha τ' := by
+        intro n hn hcons
+        subst hn
+        subst hcons
+        simp only [Value.toBC] at hend ⊢
+        cases hend with
+        | cons hsource htarget hlenτ hendsτ hlenυ hends =>
+            injection hsource
+            subst_vars
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hlookup
+            exact .cons rfl rfl hlenτ hendsτ
+              (by simpa only [List.length_map, List.length_set] using hlenυ)
+              (fun j hj => by
+                by_cases hji : j = index
+                · subst j
+                  have hendComponent :=
+                    hends index (by simpa using hi)
+                  rw [List.getElem_map, hget] at hendComponent
+                  simpa [List.getElem_map, List.getElem_set, hi] using
+                    ih hendComponent hread₀ hsame
+                · have hjSource : j < vs.length := by
+                    simpa only [List.length_map, List.length_set] using hj
+                  have hendj := hends j (by simpa using hjSource)
+                  rw [List.getElem_map] at hendj
+                  simpa [List.getElem_map,
+                    List.getElem_set_ne (fun h => hji h.symm)] using
+                    hendj)
+        | _ => simp_all
+      cases n? with
+      | none =>
+          -- a folded ADT converts to `T⟨βs, τs'⟩`, which the write leaves alone
+          simpa only [Value.toBC] using hend
+      | some n =>
+          cases consFlag with
+          | false => simpa only [Value.toBC] using hend
+          | true => exact hunfolded n rfl rfl
+
 private theorem bindingsToBC_endLifetimes_set_left
     {Alpha : Finset Lifetime} :
     ∀ {bindings : List (TypedBinder × Value)}

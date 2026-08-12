@@ -81,6 +81,23 @@ private theorem WriteRead.fieldTuple_inv
 
   | fieldAdt hv hlookup' hPi hinner => simp_all
 
+private theorem WriteRead.fieldAdt_inv
+    {T : String} {n? : Option Nat} {cons : Bool}
+    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
+    (hlookup : vs[i]? = some v_i)
+    (h : WriteRead (.adt T n? cons αs τs βs τs' vs) (.field i :: Pi) out) :
+    WriteRead v_i Pi out := by
+  cases h with
+  | base hPi hout => simp_all
+  | derefBox hv hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp_all
+  | fieldTuple hv hlookup' hPi hinner => simp_all
+  | fieldAdt hv hlookup' hPi hinner => simp_all
+
 private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
     {i : Nat} {v : Value} {τ : BC.Value}
     (hlen : vs.length = τs.length)
@@ -94,6 +111,24 @@ private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
       simpa [List.getElem_set] using hto
     · rw [List.getElem_set_ne heq, List.getElem_set_ne heq]
       exact htos j (by simpa only [List.length_set] using hj))
+
+private theorem ToBC.cons_set {T : String} {n : Nat}
+    {αs₀ βs : List (Option Lifetime)} {τs₀ τs' : List BC.Value}
+    {vs : List Value} {μs : List BC.Value}
+    {i : Nat} {v : Value} {μ : BC.Value}
+    (hlen : vs.length = μs.length)
+    (htos : ∀ j (hj : j < vs.length), ToBC vs[j] μs[j])
+    (hto : ToBC v μ) :
+    ToBC (.adt T (some n) true αs₀ τs₀ βs τs' (vs.set i v))
+      (.cons T n βs τs' (μs.set i μ)) :=
+  ToBC.cons rfl (by simpa only [List.length_set] using hlen)
+    (fun j hj => by
+      by_cases heq : i = j
+      · subst j
+        simpa [List.getElem_set] using hto
+      · rw [List.getElem_set_ne heq, List.getElem_set_ne heq]
+        exact htos j (by simpa only [List.length_set] using hj))
+    rfl
 
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
@@ -403,12 +438,64 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | bot h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
-  | fieldCons hv hlookup hP hPi _ ih =>
-      -- DEFERRED (mechanical): the constructor-shaped counterpart of the
-      -- `fieldTuple` case above.  It needs `toBC_cons_inv` plus a
-      -- `ToBC.cons_set` analogue of `ToBC.tuple_set`; the argument is the
-      -- same, only the head constructor changes.
-      sorry
+  | @fieldCons _ _ _ _ _ _ _ fieldTypes fieldIndex _ innerP _ innerPi _
+      hv hlookup hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      obtain ⟨αs₀, τs₀, vs, rfl, hlen, htos⟩ := toBC_cons_inv hto_old
+      obtain ⟨hiType, hgetType⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hiValue : fieldIndex < vs.length := by omega
+      have htoComponent := htos fieldIndex hiValue hiType
+      rw [hgetType] at htoComponent
+      cases hwl with
+      | var h _ _ _ => simp at h
+      | fieldTuple h _ _ _ _ => simp at h
+      | @fieldAdt _ _ _ vi vi' _ _ _ _ _ _ _ sourceValues sourceIndex
+          _ innerPath hvl hlookupL hpL hout hwl' =>
+          injection hvl with hT hn hcons hαs hτs hβs hτs' hvalues
+          injection hpL with hheadL hpathL
+          injection hheadL with hiL
+          subst_vars
+          cases hwr with
+          | fieldTuple h _ _ _ _ => simp at h
+          | @fieldCons _ _ _ targetComponent targetOut _ _ _ _
+              targetTypes targetIndex _ targetPath
+              hvr hlookupR hpr hout hwr' =>
+              injection hvr with hTr hnr hαsr hτsr htypes
+              injection hpr with hheadR hpathR
+              injection hheadR with hiR
+              subst_vars
+              obtain ⟨_, hgetR⟩ :=
+                List.getElem?_eq_some_iff.mp hlookupR
+              subst targetComponent
+              obtain ⟨hiValue', hgetValue⟩ :=
+                List.getElem?_eq_some_iff.mp hlookupL
+              rw [hgetValue] at htoComponent
+              have hcomponent :=
+                ih hk htoComponent
+                  (hread.fieldAdt_inv hlookupL)
+                  hwl' hwr'
+              exact ToBC.cons_set hlen
+                (fun j hj => htos j hj (by omega))
+                hcomponent
+          | base hp _ => simp at hp
+          | derefBox h _ _ _ => simp at h
+          | derefMutBorrow h _ _ _ => simp at h
+          | derefShrBorrow h _ _ _ => simp at h
+          | mutLoan h _ _ _ => simp at h
+          | shrLoan h _ _ _ => simp at h
+      | base hp _ => simp at hp
+      | derefBox h _ _ _ => simp at h
+      | derefMutBorrow h _ _ _ => simp at h
+      | deadMutBorrow h _ _ _ => simp at h
+      | deadShrBorrow h _ _ _ => simp at h
+      | virtualMutLoan h _ _ _ => simp at h
+      | fakeMutLoan h _ _ _ => simp at h
+      | bot h _ _ _ => simp at h
+      | shrLoan h _ _ _ => simp at h
+
 theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value}
     {τ nt : BC.Value}
@@ -416,7 +503,8 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
     (hwl : EnvWrite Ω ⟨i_l, Pi⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
-    (hto_new : ToBC nv nt) :
+    (hto_new : ToBC nv nt)
+    (hcons : ∀ q ∈ Ω.bindings, q.2.ConsIndexed) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r0 σ Pi0 hfind_r hlook_r hacc_inner hpath =>
@@ -454,11 +542,11 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   subst old_r
                   have hto_old : ToBC w σ := by
                     have ht := ToBC.total (v := w) (by
-                      -- `Value.ConsIndexed` (the domain of `ToBC`) holds of
-                      -- every well-formed value, but this lemma has no
-                      -- well-formedness hypothesis; threading one in would
-                      -- change its interface and that of its callers.
-                      sorry)
+                      obtain ⟨q, hq, hqv⟩ :=
+                        Option.map_eq_some_iff.mp hlook
+                      have hqcons := hcons q (List.mem_of_getElem? hq)
+                      rw [hqv] at hqcons
+                      exact hqcons)
                     rw [hto_eq] at ht
                     exact ht
                   have hto_out :=

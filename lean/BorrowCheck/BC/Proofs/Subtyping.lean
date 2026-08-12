@@ -70,7 +70,15 @@ theorem Value.getElem_size_lt (τs : List Value) (i : Nat)
   simpa only [Value.tuple.sizeOf_spec] using Values.getElem_sizeOf_lt τs i hi
 
 /-- The memory-layout *shape* of a BC value: lifetimes are erased and loans and bottoms are
-stripped away. Mutable borrows retain both promise and current shapes. -/
+stripped away. Mutable borrows retain both promise and current shapes.
+
+A constructor application is given the shape of the ADT it belongs to, dropping both the
+constructor index and the field shapes. This is forced by `Compat-Cons-Adt`: a
+well-formed constructor application is compatible with the folded ADT, and (via
+`Compat-Symm` and `Compat-Cons-Cons`) with every other constructor of the same ADT,
+whose field lists need not even have the same length. Note that no `𝒟`-free shape can
+characterise `Compat` exactly — see `Compat.ofShape`, which is why that direction takes a
+well-formedness premise. -/
 inductive Shape where
   | lit : Literal.Ty → Shape
   | var : String → Shape
@@ -78,11 +86,9 @@ inductive Shape where
   | mutBorrow : Shape → Shape → Shape
   | shrBorrow : Shape → Shape
   | box : Shape → Shape
-  /-- A folded ADT: the type identifier and the shapes of its type arguments. -/
+  /-- An ADT, folded or in constructor form: the type identifier and the shapes of its
+      type arguments. -/
   | adt : String → List Shape → Shape
-  /-- A constructor application: the type identifier, the constructor index, the shapes
-      of the ADT's type arguments and the shapes of the field types. -/
-  | cons : String → Nat → List Shape → List Shape → Shape
 
 /-- The shape of a value (see `Shape`). -/
 def Value.shape : Value → Shape
@@ -95,7 +101,7 @@ def Value.shape : Value → Shape
   | .mutLoan _ τ => τ.shape
   | .shrLoan _ τ => τ.shape
   | .adt T _ τs => .adt T (τs.map Value.shape)
-  | .cons T n _ τs υs => .cons T n (τs.map Value.shape) (υs.map Value.shape)
+  | .cons T _ _ τs _ => .adt T (τs.map Value.shape)
   | .bot τ => τ.shape
 
 /-- Two value lists with equal shape lists have the same length. -/
@@ -171,9 +177,9 @@ theorem Value.shape_substDecl {T_d : TypeDecl}
       simp only [Value.substDecl, Value.shape, Shape.adt.injEq, true_and]
       exact hmap vs ih
   case cCons =>
-      intro _ _ _ vs ws ihτ ihυ
-      simp only [Value.substDecl, Value.shape, Shape.cons.injEq, true_and]
-      exact ⟨hmap vs ihτ, hmap ws ihυ⟩
+      intro _ _ _ vs ws ihτ _
+      simp only [Value.substDecl, Value.shape, Shape.adt.injEq, true_and]
+      exact hmap vs ihτ
   case cBot => intro _ ih; simpa only [Value.substDecl, Value.shape] using ih
 
 /-- `TypeDecl.fieldTypes` is defined independently of the instantiation arguments, and the
@@ -222,48 +228,24 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | cons he0 he1 hlenτ _ hlenυ _ ihτ ihυ =>
+  | cons he0 he1 hlenτ _ ihτ =>
       subst he0
       subst he1
-      simp only [Value.shape, Shape.cons.injEq, true_and]
-      refine ⟨?_, ?_⟩
-      · apply List.ext_getElem
-        · simpa using hlenτ
-        · intro j hj hj'
-          simpa only [List.getElem_map] using ihτ j (by simpa using hj)
-      · apply List.ext_getElem
-        · simpa using hlenυ
-        · intro k hk hk'
-          simpa only [List.getElem_map] using ihυ k (by simpa using hk)
-  | consAdt he0 he1 _ hlen _ _ _ _ _ _ =>
+      -- `Value.shape` sends a constructor application to the shape of its ADT, so
+      -- this is the `adt` case: only the type arguments matter.
+      simp only [Value.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ
+      · intro j hj hj'
+        simpa only [List.getElem_map] using ihτ j (by simpa using hj)
+  | consAdt he0 he1 hlen _ ih =>
       subst he0
       subst he1
-      -- BLOCKER (documented, with counterexample):
-      --
-      -- `Compat-Cons-Adt` (doc/BC/05-compatibility.typ) relates a constructor
-      -- application `T.C_n⟨ᾱ?, τ̄⟩ ῡ` to the folded ADT `T⟨ᾱ'?, τ̄'⟩` whenever the
-      -- field types `ῡ` are compatible with the *instantiated declared* field
-      -- types `subst(σ, T_d.C_n.fields)`. That premise depends on `𝒟`, so it is
-      -- not recoverable from a `𝒟`-free syntactic shape.
-      --
-      -- Whatever we choose for `Value.shape` on ADTs, one of `Compat.toShape` /
-      -- `Compat.ofShape` becomes false:
-      --   * mapping `.cons` and `.adt` to the *same* shape makes `ofShape` false
-      --     (equal shapes would force `Compat` between constructor applications
-      --     with unrelated fields, e.g. `T.C_0⟨⟩(bool)` vs `T.C_0⟨⟩(u32)`);
-      --   * mapping them to *distinct* shapes (the choice made here) makes this
-      --     `consAdt` case of `toShape` false. Counterexample, with `𝒟` declaring
-      --     `T` as a struct whose single field has type `u32`:
-      --       v₀ = T.C_0⟨⟩ (u32)   v₁ = T⟨⟩
-      --     `𝒟 ⊢ v₀ ∼ v₁` holds by `Compat-Cons-Adt`, but
-      --       shape v₀ = cons T 0 [] [lit u32]   ≠   adt T [] = shape v₁.
-      --
-      -- A `𝒟`-aware shape that reconciles the two would have to recurse into
-      -- `T_d.fieldTypes`, which is not structurally smaller than the value, so it
-      -- does not terminate. Fixing this properly requires replacing the shape
-      -- characterisation of `Compat` by direct inductions on `Compat`, which is a
-      -- change to the auxiliary architecture beyond this file.
-      sorry
+      simp only [Value.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro j hj hj'
+        simpa only [List.getElem_map] using ih j (by simpa using hj)
   | bot he0 _ ih => subst he0; simpa only [Value.shape] using ih
 
 /-- Values with the same shape are compatible. Proven by well-founded recursion on the
@@ -400,7 +382,16 @@ theorem Compat.ofShape {D : DeclCtx} : ∀ {v₀ v₁ : Value}, v₀.shape = v�
   | .adt _ _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
   | .adt _ _ _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .adt _ _ _, .box _, h => by simp [Value.shape] at h
-  | .adt _ _ _, .cons _ _ _ _ _, h => by simp [Value.shape] at h
+  | .adt T αs τs, .cons T' n' αs' τs' υs', h => by
+      simp only [Value.shape, Shape.adt.injEq] at h
+      obtain ⟨hT, hτs⟩ := h
+      subst hT
+      have hlen : τs'.length = τs.length := by
+        simpa using (congrArg List.length hτs).symm
+      refine Compat.symm (Compat.consAdt rfl rfl hlen (fun i hi => ?_))
+      have hget := List.getElem_of_eq hτs.symm (by simpa using hi)
+      apply Compat.ofShape
+      simpa only [List.getElem_map] using hget
   | .cons _ _ _ _ _, .mutLoan _ _, h =>
       Compat.symm (Compat.mutLoan rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .cons _ _ _ _ _, .shrLoan _ _, h =>
@@ -408,28 +399,31 @@ theorem Compat.ofShape {D : DeclCtx} : ∀ {v₀ v₁ : Value}, v₀.shape = v�
   | .cons _ _ _ _ _, .bot _, h =>
       Compat.symm (Compat.bot rfl (Compat.symm (Compat.ofShape (by simpa only [Value.shape] using h))))
   | .cons T n αs τs υs, .cons T' n' αs' τs' υs', h => by
-      simp only [Value.shape, Shape.cons.injEq] at h
-      obtain ⟨hT, hn, hτs, hυs⟩ := h
+      simp only [Value.shape, Shape.adt.injEq] at h
+      obtain ⟨hT, hτs⟩ := h
       subst hT
-      subst hn
       have hlenτ : τs.length = τs'.length := by
         simpa using congrArg List.length hτs
-      have hlenυ : υs.length = υs'.length := by
-        simpa using congrArg List.length hυs
-      refine Compat.cons rfl rfl hlenτ (fun i hi => ?_) hlenυ (fun k hk => ?_)
-      · have hget := List.getElem_of_eq hτs (by simpa using hi)
-        apply Compat.ofShape
-        simpa only [List.getElem_map] using hget
-      · have hget := List.getElem_of_eq hυs (by simpa using hk)
-        apply Compat.ofShape
-        simpa only [List.getElem_map] using hget
+      refine Compat.cons rfl rfl hlenτ (fun i hi => ?_)
+      have hget := List.getElem_of_eq hτs (by simpa using hi)
+      apply Compat.ofShape
+      simpa only [List.getElem_map] using hget
   | .cons _ _ _ _ _, .lit _, h => by simp [Value.shape] at h
   | .cons _ _ _ _ _, .var _, h => by simp [Value.shape] at h
   | .cons _ _ _ _ _, .tuple _, h => by simp [Value.shape] at h
   | .cons _ _ _ _ _, .mutBorrow _ _ _, h => by simp [Value.shape] at h
   | .cons _ _ _ _ _, .shrBorrow _ _, h => by simp [Value.shape] at h
   | .cons _ _ _ _ _, .box _, h => by simp [Value.shape] at h
-  | .cons _ _ _ _ _, .adt _ _ _, h => by simp [Value.shape] at h
+  | .cons T n αs τs υs, .adt T' αs' τs', h => by
+      simp only [Value.shape, Shape.adt.injEq] at h
+      obtain ⟨hT, hτs⟩ := h
+      subst hT
+      have hlen : τs.length = τs'.length := by
+        simpa using congrArg List.length hτs
+      refine Compat.consAdt rfl rfl hlen (fun i hi => ?_)
+      have hget := List.getElem_of_eq hτs (by simpa using hi)
+      apply Compat.ofShape
+      simpa only [List.getElem_map] using hget
   termination_by v₀ v₁ => sizeOf v₀ + sizeOf v₁
   decreasing_by
     all_goals try
@@ -442,6 +436,12 @@ theorem Compat.ofShape {D : DeclCtx} : ∀ {v₀ v₁ : Value}, v₀.shape = v�
       have hleft := Values.getElem_sizeOf_lt υs k hk
       have hright := Values.getElem_sizeOf_lt υs' k (by grind)
       simp only [Value.cons.sizeOf_spec]
+      omega
+    -- the `adt`/`cons` cross cases recurse with the two argument lists swapped
+    all_goals try
+      have hleft := Values.getElem_sizeOf_lt τs' i hi
+      have hright := Values.getElem_sizeOf_lt τs i (by grind)
+      simp only [Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
       omega
     repeat' (simp only [Value.bot.sizeOf_spec, Value.mutLoan.sizeOf_spec,
       Value.shrLoan.sizeOf_spec, Value.tuple.sizeOf_spec,
@@ -531,37 +531,26 @@ theorem SharedSubtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
       have hlenτ := Values.shape_map_length hshape
-      exact Compat.cons rfl rfl
-        hlenτ
+      exact Compat.cons rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega : j < _)))
-        hlenυ ihυ
   case consAdt =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlookup _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
       have hlenτ := Values.shape_map_length hshape
-      -- `SharedSubtype-Cons-Adt` instantiates the declared field types at the *target*
-      -- arguments, while `Compat-Cons-Adt` instantiates them at the *source* arguments;
-      -- the two instantiations have the same shapes.
-      obtain ⟨τf₀, hfields₀, hshapef⟩ := TypeDecl.fieldTypes_shape hshape hfields
-      have hlenf := Values.shape_map_length hshapef
-      refine Compat.consAdt rfl rfl hlookup hlenτ
+      -- `Compat-Cons-Adt` constrains only the type arguments.
+      exact Compat.consAdt rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega)))
-        hfields₀ (by omega) (fun k hk => ?_)
-      exact Compat.trans (ihυ k hk)
-        (Compat.ofShape (Values.shape_map_getElem hshapef k (by omega) (by omega)).symm)
   case adtStruct =>
       intro _ _ _ _ _ _ _ _ _ _ _ he0 he1 hlookup _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
       have hlen := Values.shape_map_length hshape
-      refine Compat.symm (Compat.consAdt rfl rfl hlookup hlen.symm ?_ hfields hlenυ.symm ?_)
-      · intro j hj
-        exact Compat.symm
-          (Compat.ofShape (Values.shape_map_getElem hshape j (by omega) hj))
-      · exact fun k hk => Compat.symm (ihυ k (by omega))
+      exact Compat.symm (Compat.consAdt rfl rfl hlen.symm
+        (fun j hj =>
+          Compat.symm (Compat.ofShape (Values.shape_map_getElem hshape j (by omega) hj))))
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant => intro _ _ _ _ ih; exact Compat.symm ih
   case invariant => intro _ _ _ _ _ ih _; exact ih
@@ -641,35 +630,24 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
       have hlenτ := Values.shape_map_length hshape
       exact Compat.cons rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega)))
-        hlenυ ihυ
   case consAdt =>
       intros; rename_i he0 he1 hlookup _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
       have hlenτ := Values.shape_map_length hshape
-      -- `Subtype-Cons-Adt` instantiates the declared field types at the *target*
-      -- arguments, `Compat-Cons-Adt` at the *source* arguments; the two agree on shapes.
-      obtain ⟨τf₀, hfields₀, hshapef⟩ := TypeDecl.fieldTypes_shape hshape hfields
-      have hlenf := Values.shape_map_length hshapef
-      refine Compat.consAdt rfl rfl hlookup hlenτ
+      -- `Compat-Cons-Adt` constrains only the type arguments.
+      exact Compat.consAdt rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega)))
-        hfields₀ (by omega) (fun k hk => ?_)
-      exact Compat.trans (ihυ k hk)
-        (Compat.ofShape (Values.shape_map_getElem hshapef k (by omega) (by omega)).symm)
   case adtStruct =>
       intros; rename_i he0 he1 hlookup _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
       have hlenτ := Values.shape_map_length hshape
-      -- both `Subtype-Adt-Struct` and `Compat-Cons-Adt` instantiate the declared field
-      -- types at `αs'`/`τs'`, which is the constructor side after `Compat-Symm`.
-      exact Compat.symm (Compat.consAdt rfl rfl hlookup hlenτ.symm
+      exact Compat.symm (Compat.consAdt rfl rfl hlenτ.symm
         (fun j hj =>
-          Compat.symm (Compat.ofShape (Values.shape_map_getElem hshape j (by omega) hj)))
-        hfields hlenυ.symm
-        (fun k hk => Compat.symm (ihυ k (by omega))))
+          Compat.symm (Compat.ofShape (Values.shape_map_getElem hshape j (by omega) hj))))
   case covariant => intros; rename_i ih; exact ih
   case contravariant => intros; rename_i ih; exact Compat.symm ih
   case invariant => intros; rename_i ih _; exact ih

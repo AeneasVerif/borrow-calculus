@@ -431,9 +431,15 @@ theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .fieldTuple rfl hlookup hP hpe', hpres⟩
 
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
-      sorry
+  | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values index _ Q _
+      hsource hlookup hP hinner ih =>
+      subst hsource
+      have hroot' := hroot.append
+        (.fieldAdt rfl hlookup rfl (.base rfl rfl))
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih hroot' (pre' ++ [BC.PathElem.field _]) hcapa
+      exact ⟨out', π',
+        .fieldAdt rfl hlookup hP hpe', hpres⟩
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (htransform : Env.SharedTransform D Δ Γ Ω Ω')

@@ -66,9 +66,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
           congrArg BC.Value.shape htoSource.toBC_eq
         _ = σ.shape := hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        consindexed),
       BC.Compat.ofShape hshape⟩
   cases hview with
   | var hv hτ hcontains => cases hv

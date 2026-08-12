@@ -27,19 +27,24 @@ private theorem BC.Value.AllFrozen.addConstraint
   | box τ =>
       simp only [BC.Value.AllFrozen] at h ⊢
       exact BC.Value.AllFrozen.addConstraint h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T αs τs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      refine ⟨h.1, fun τ hmem => ?_⟩
+      exact BC.Value.AllFrozen.addConstraint (h.2 τ hmem)
+  | cons T n αs τs υs =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      refine ⟨h.1, fun τ hmem => ?_, fun υ hmem => ?_⟩
+      · exact BC.Value.AllFrozen.addConstraint (h.2.1 τ hmem)
+      · exact BC.Value.AllFrozen.addConstraint (h.2.2 υ hmem)
 termination_by sizeOf τ
 decreasing_by
   subst_vars
   all_goals
     first
     | obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
-      exact BC.Value.getElem_size_lt _ _ hi
+      first
+      | exact BC.Value.getElem_size_lt _ _ hi
+      | (have := BC.Values.getElem_sizeOf_lt _ _ hi; simp at *; omega)
     | decreasing_tactic
 
 theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
@@ -52,7 +57,10 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
       Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
       Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
-    Env.toBC_substLifetimes σ Ω⟩
+    Env.toBC_substLifetimes σ Ω (fun p hp =>
+      Value.WellFormed.consIndexed _
+        (hinv.1.1.bindingsWf p (by
+          simpa [Env.consAnonList] using hp)))⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
   · exact hinv.substLifetimes σ hinjective hfixes
 

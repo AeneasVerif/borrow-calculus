@@ -217,6 +217,7 @@
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
+#let oissome(x) = $exists y. #x = #kw("some") y$
 
 /// Variance of an indexed binder of a type declaration: T_d.field[i].variance
 #let dvariance(decl, name, i) = $#dat(decl, name, i).#kw("variance")$

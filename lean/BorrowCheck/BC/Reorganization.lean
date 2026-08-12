@@ -82,11 +82,17 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .mutLoan α τ => ¬ LftMem α Alpha ∧ τ.noLifetimeFor Alpha
   | .shrLoan α τ => ¬ LftMem α Alpha ∧ τ.noLifetimeFor Alpha
   | .box τ => τ.noLifetimeFor Alpha
-  -- The lifetime parameters of an ADT designate no loan or borrow, so the
-  -- reorganization rules cannot eliminate them: they are ignored here and
-  -- eliminated by the lifetime-ending judgement instead.
-  | .adt _ _ τs => ∀ τ ∈ τs, τ.noLifetimeFor Alpha
-  | .cons _ _ _ τs υs =>
+  -- The lifetime parameters of an ADT designate no loan or borrow, so no
+  -- reorganization rule eliminates them; `End-Adt`/`End-Cons` do, by replacing
+  -- every parameter of `Alpha` with the empty lifetime. They are therefore
+  -- listed here, exactly like the lifetime of a loan or of a borrow: this
+  -- predicate records the occurrences of `Alpha` that the lifetime-ending
+  -- judgement still has to rewrite, which is what makes that judgement
+  -- reflexive on values that have none (`EndLifetimes.refl_of_noLifetime`).
+  | .adt _ αs τs =>
+      (∀ α ∈ αs, ¬ LftMem α Alpha) ∧ ∀ τ ∈ τs, τ.noLifetimeFor Alpha
+  | .cons _ _ αs τs υs =>
+      (∀ α ∈ αs, ¬ LftMem α Alpha) ∧
       (∀ τ ∈ τs, τ.noLifetimeFor Alpha) ∧ (∀ υ ∈ υs, υ.noLifetimeFor Alpha)
   | .bot _ => True
 
@@ -95,6 +101,33 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
 def endLftArgs (Alpha : Finset Lifetime) (αs : List (Option Lifetime)) :
     List (Option Lifetime) :=
   αs.map (fun α => if LftMem α Alpha then none else α)
+
+/-- After `endLftArgs`, no lifetime argument belongs to `Alpha` any more. -/
+theorem endLftArgs_notMem {Alpha : Finset Lifetime}
+    {αs : List (Option Lifetime)} :
+    ∀ α ∈ endLftArgs Alpha αs, ¬ LftMem α Alpha := by
+  intro α hα
+  simp only [endLftArgs, List.mem_map] at hα
+  obtain ⟨β, _, hβ⟩ := hα
+  by_cases hmem : LftMem β Alpha
+  · rw [if_pos hmem] at hβ
+    subst hβ
+    simp [LftMem]
+  · rw [if_neg hmem] at hβ
+    subst hβ
+    exact hmem
+
+/-- `End-Adt` and `End-Cons` leave the lifetime arguments alone exactly when none of
+    them belongs to `Alpha`, which is what `no_lifetime_for` records. -/
+theorem endLftArgs_eq_self {Alpha : Finset Lifetime}
+    {αs : List (Option Lifetime)} (h : ∀ α ∈ αs, ¬ LftMem α Alpha) :
+    endLftArgs Alpha αs = αs := by
+  induction αs with
+  | nil => rfl
+  | cons α αs ih =>
+      simp only [endLftArgs, List.map_cons, List.cons.injEq]
+      refine ⟨if_neg (h α (by simp)), ?_⟩
+      exact ih (fun β hβ => h β (by simp [hβ]))
 
 @[rules "BC lifetime-ending rules", "End", typst "jend" [true, true]]
 inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
@@ -330,8 +363,10 @@ def Value.WellFormed (D : DeclCtx) : Value → Prop
   | .mutLoan _ τ => τ.WellFormed D
   | .shrLoan _ τ => τ.WellFormed D
   | .box τ => τ.WellFormed D
-  | .adt _ _ τs => ∀ τ ∈ τs, τ.WellFormed D
-  | .cons _ _ _ τs υs =>
+  | .adt T _ τs =>
+      (∃ T_d, D.lookup T = some T_d) ∧ ∀ τ ∈ τs, τ.WellFormed D
+  | .cons T _ _ τs υs =>
+      (∃ T_d, D.lookup T = some T_d) ∧
       (∀ τ ∈ τs, τ.WellFormed D) ∧ (∀ υ ∈ υs, υ.WellFormed D)
   | .bot _ => True
 

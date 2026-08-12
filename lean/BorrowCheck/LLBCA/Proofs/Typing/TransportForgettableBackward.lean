@@ -316,21 +316,36 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           -- call sites.
           sorry
       | cons hτ hlookup hforget hfields =>
-          -- BLOCKER (genuine, with counterexample).
-          --
-          -- `BC.Forgettable-Cons` deliberately omits the `inside_T ⟹ inside`
-          -- premise (doc/BC/13-adt.typ: "note that `Forgettable-Cons` does not
-          -- enforce it as in the constructor case we can directly inspect the
-          -- fields"), but `LLBCα.Forgettable-Adt` (doc/Proofs/llbca.typ:1149)
-          -- imposes it on *every* ADT value, constructor-shaped or not.
-          --
-          -- Counterexample: let `𝒟` declare `T` with `forget = some (true, C)`
-          -- and a single constructor `C_0 { u32 }`.  Take
-          --   `v = adt T (some 0) true [] [] [] [] [lit 0]`, `inside = false`.
-          -- Then `ToBC v (cons T 0 [] [] [u32])` and
-          -- `BC.Forgettable 𝒟 Δ Γ false (cons T 0 [] [] [u32])` both hold, yet
-          -- `LLBCα.Forgettable 𝒟 Δ Γ false v` needs `inside_T = true ⟹ false`,
-          -- which fails.
-          sorry
+          subst hτ
+          cases hto with
+          | cons hv hlen htos htarget =>
+              injection htarget with hT hn hβ hτ' hμ
+              subst_vars
+              -- `LLBCα.Forgettable-Adt` guards its `inside_T ⇒ inside` premise by
+              -- `¬ cons`, which is exactly the branch `ToBc-Cons` rules out, so the
+              -- premise is discharged vacuously here — matching `BC.Forgettable-Cons`,
+              -- which omits it because the fields can be inspected directly
+              refine .adt rfl hlookup hforget (by simp) (fun k hk => ?_)
+              obtain ⟨_, _, _, _, _, _⟩ := hwf.1
+              refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2 k hk)
+                (htos k hk) ?_ rfl
+              · have := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.adt.sizeOf_spec]
+                omega
+              · exact hfields k (by omega)
+          | var hv htarget => simp at htarget
+          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
+          | tuple hv htarget _ _ => simp at htarget
+          | mutBorrow hv _ htarget => simp at htarget
+          | deadMutBorrow hv htarget => simp at htarget
+          | mutLoan hv htarget => simp at htarget
+          | virtualMutLoan hv htarget => simp at htarget
+          | fakeMutLoan hv _ htarget => simp at htarget
+          | shrLoan hv _ htarget => simp at htarget
+          | shrBorrow hv htarget => simp at htarget
+          | deadShrBorrow hv htarget => simp at htarget
+          | box hv _ htarget => simp at htarget
+          | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
 
 end BorrowCheck.LLBCA

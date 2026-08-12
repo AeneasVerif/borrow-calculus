@@ -399,6 +399,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
             -- `HasType D Δ Γ vs'[k] τf[k]`, inlined: it is defined after this
             -- mutual block.
             ∃ μ, ToBC vs'[k] μ ∧ BC.Subtype D Δ.toBC Γ μ τf[k]) →
+      -- a target seen as a constructor application in BC has a constructor, so
+      -- that it stays convertible to BC (`ToBc-Cons` needs the index and
+      -- `ToBc-Adt` needs `cons' = false`)
+      (cons' = true → n?.isSome) →
       Subtype D Δ Γ Λ v v'
   /-- Subtype-Bot -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
@@ -580,7 +584,12 @@ inductive Forgettable :
       v = .adt T n? cons αs τs βs τs' vs →
       D.lookup T = some T_d →
       T_d.forget = some C →
-      (C.inside = true → inside = true) →
+      -- guarded by `cons = false` to match the BC side through `ToBC`: a folded
+      -- ADT converts to `BC.Value.adt` and must satisfy `BC.Forgettable-Adt`,
+      -- which carries this premise, whereas a value seen as a constructor
+      -- application converts to `BC.Value.cons` and must satisfy
+      -- `BC.Forgettable-Cons`, which deliberately omits it
+      (cons = false → (C.inside = true → inside = true)) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ inside vs[k]) →
       Forgettable D Δ Γ inside v
   /-- Forgettable-Bottom -/
@@ -610,6 +619,8 @@ def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Subtype.refl
+attribute [typst "oissome" [true] false] Option.isSome
+
 attribute [docRule "Trans"] Subtype.transRule
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Subtype.deadMutBorrow

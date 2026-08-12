@@ -46,10 +46,14 @@ def Value.isMoveable (Δ : TyVarCtx) : Value → Prop
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .box _ => True
+  -- A loan is moveable exactly when its lifetime is empty: a loan for a non-empty
+  -- lifetime records an outstanding borrow, but a loan for `∅` can never be claimed,
+  -- so the place simply holds the value under it.  A concrete mutable loan always
+  -- carries a non-empty lifetime, so it is never moveable.
   | .mutLoan .. => False
   | .virtualMutLoan .. => False
-  | .fakeMutLoan .. => False
-  | .shrLoan .. => False
+  | .fakeMutLoan α v => α = none ∧ v.isMoveable Δ
+  | .shrLoan _ α v => α = none ∧ v.isMoveable Δ
   -- An LLBCα ADT is moveable when all its field values are.
   | .adt _ _ _ _ _ _ _ vs => ∀ v ∈ vs, v.isMoveable Δ
   | .bot .. => True

@@ -43,9 +43,6 @@ def _root_.BorrowCheck.BC.Shape.assignmentShape
   | .shrBorrow s => .shrBorrow (BC.Shape.assignmentShape Δ s)
   | .box s => .box (BC.Shape.assignmentShape Δ s)
   | .adt T ss => .adt T (ss.map (BC.Shape.assignmentShape Δ))
-  | .cons T n ss us =>
-      .cons T n (ss.map (BC.Shape.assignmentShape Δ))
-        (us.map (BC.Shape.assignmentShape Δ))
 
 def Value.assignmentShape (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : BC.Shape :=
   BC.Shape.assignmentShape Δ v.toBC.shape
@@ -109,12 +106,30 @@ theorem _root_.BorrowCheck.BC.Value.assignmentShape_eq_of_hasNoVariable {Δ : Ty
       simp only [BC.Value.hasNoVariable] at h
       simp only [BC.Value.assignmentShape, BC.Value.shape]
       exact ih h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T αs τs ih =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape, List.map_map]
+      congr 1
+      apply List.ext_getElem
+      · simp
+      · intro i hi hi'
+        have hiτ : i < τs.length := by simpa using hi
+        simp only [List.getElem_map, Function.comp_apply]
+        exact ih τs[i] (List.getElem_mem hiτ)
+          (h τs[i] (List.getElem_mem hiτ))
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.assignmentShape, BC.Value.shape,
+        BC.Shape.assignmentShape, List.map_map]
+      congr 1
+      apply List.ext_getElem
+      · simp
+      · intro i hi hi'
+        have hiτ : i < τs.length := by simpa using hi
+        simp only [List.getElem_map, Function.comp_apply]
+        exact ihτ τs[i] (List.getElem_mem hiτ)
+          (h.1 τs[i] (List.getElem_mem hiτ))
 
 private theorem BC.valuesMoveable_of_get
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τs : List BC.Value}
@@ -568,6 +583,13 @@ inductive Value.AssignmentSafe : Value → Prop where
   | deadShrBorrowSome : AssignmentSafe v →
       AssignmentSafe (.deadShrBorrow α τ (some v))
   | box : AssignmentSafe (.box v)
+  -- Mirrors `ToBC`: a value seen as a constructor application converts to
+  -- `BC.Value.cons`, whose `BC.Value.AssignmentSafe` clause quantifies over the
+  -- fields, whereas a folded ADT converts to `BC.Value.adt`, whose clause is
+  -- `True`.  Guarding by `cons = true` keeps the two sides in step.
+  | adt :
+      (cons = true → ∀ i (hi : i < vs.length), AssignmentSafe vs[i]) →
+      AssignmentSafe (.adt T n? cons αs τs βs τs' vs)
   | botNone : AssignmentSafe (.bot none τ)
   | botSome : AssignmentSafe v → AssignmentSafe (.bot (some v) τ)
 
@@ -577,8 +599,10 @@ def _root_.BorrowCheck.BC.Value.AssignmentSafe : BC.Value → Prop
   | .tuple τs => ∀ τ ∈ τs, τ.AssignmentSafe
   | .mutBorrow .. => True
   | .shrBorrow .. => True
-  | .mutLoan .. => False
-  | .shrLoan .. => False
+  -- as for moveability, a loan for the empty lifetime can never be claimed, so
+  -- overwriting the place is as safe as overwriting the value under it
+  | .mutLoan α τ => α = none ∧ τ.AssignmentSafe
+  | .shrLoan α τ => α = none ∧ τ.AssignmentSafe
   | .box _ => True
   | .adt _ _ _ => True
   | .cons _ _ _ _ υs => ∀ υ ∈ υs, υ.AssignmentSafe
@@ -682,14 +706,21 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt hv _ _ _ hfields =>
+      subst hv
+      exact .adt (fun _ i hi =>
+        Value.assignmentSafe_of_forgettable hΓ
+          (Values.WellFormed.get hwf.2 i hi)
+          (hfields i hi)
+          (Values.AllValidLifetimes.get hal.2.2.2.2 i hi))
 termination_by sizeOf v
 decreasing_by
   all_goals subst_vars
   all_goals first
     | exact Value.getElem_size_lt _ _ (by assumption)
+    | (have := Values.getElem_sizeOf_lt _ _ (by assumption)
+       simp only [Value.adt.sizeOf_spec]
+       omega)
     | decreasing_tactic
 
 theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
@@ -713,7 +744,10 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           (hmove vs[i].toBC
             (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩)))
   | mutLoan =>
-      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      first
+        | simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
+        | (simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+           exact absurd hmove.1 (by simp))
   | mutBorrow =>
       exact .mutBorrow
   | deadMutBorrow =>
@@ -726,11 +760,18 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2.2.2 hwf.2.2.2.1 hal.2.2.2)
   | virtualMutLoan =>
-      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      first
+        | simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
+        | (simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+           exact absurd hmove.1 (by simp))
   | fakeMutLoan =>
       simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      exact .fakeMutLoan
+        (Value.assignmentSafe_of_wellFormed hΓ hwf hal.2 hmove.2)
   | shrLoan =>
       simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      exact .shrLoan
+        (Value.assignmentSafe_of_wellFormed hΓ hwf hal.2 hmove.2)
   | shrBorrow =>
       exact .shrBorrow
   | deadShrBorrow =>
@@ -752,13 +793,27 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt T n? cons αs τs βs τs' vs =>
+      obtain ⟨⟨T_d, _, _, _, hconsSome, _⟩, hfieldsWf⟩ := hwf
+      refine .adt (fun hcons i hi => ?_)
+      obtain ⟨n, hn⟩ := Option.isSome_iff_exists.mp (hconsSome hcons)
+      subst hn
+      subst hcons
+      simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      exact Value.assignmentSafe_of_wellFormed hΓ
+        (Values.WellFormed.get hfieldsWf i hi)
+        (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
+        (hmove vs[i].toBC
+          (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩))
 termination_by sizeOf v
 decreasing_by
-  subst_vars
-  exact Value.getElem_size_lt _ _ (by assumption)
+  all_goals subst_vars
+  all_goals first
+    | exact Value.getElem_size_lt _ _ (by assumption)
+    | (have := Values.getElem_sizeOf_lt _ _ (by assumption)
+       simp only [Value.adt.sizeOf_spec]
+       omega)
+    | (simp only [Value.fakeMutLoan.sizeOf_spec, Value.shrLoan.sizeOf_spec]; omega)
 
 theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
@@ -870,7 +925,35 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       omega
 
   | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      -- BLOCKER (structural): the assignment measure cannot see ADT fields.
+      --
+      -- `Value.assignmentShape D Δ v` is `BC.Shape.assignmentShape Δ v.toBC.shape`,
+      -- and `BC.Value.shape` maps *both* ADT forms to `.adt T (τs.map shape)`:
+      -- only the *type arguments* survive, never the field values.  So reading
+      -- into a field of an LLBCα ADT relates a field's shape to a shape that
+      -- does not contain it, and neither `≤` nor `<` holds in general.
+      --
+      -- Minimal counterexample for the `≤` direction.  Declare
+      --   struct S⟨X⟩ { C_0(((X, X), (X, X))) }
+      -- and take `v = S.C_0⟨⟩(bool)(w)` where the single field value `w` is the
+      -- nested pair.  Then
+      --   v.assignmentShape = .adt "S" [.lit bool]
+      --   w.assignmentShape = .tuple [.tuple [lit, lit], .tuple [lit, lit]]
+      -- and `sizeOf w.assignmentShape > sizeOf v.assignmentShape`; widening the
+      -- declared field type makes the gap arbitrarily large.  The `cons = true`
+      -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
+      -- `.adt T (τs.map shape)` and discards `υs`.
+      --
+      -- Suggested fix (proof-side only, no rule change): replace the shape-based
+      -- measure by an LLBCα-level rank
+      --   `Value.assignmentRank : Value → Nat`
+      -- defined by structural recursion on the LLBCα value, with
+      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
+      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
+      -- (the loan clause is what forces a measure at all: `latestFuture` is not
+      -- a subterm).  Every `Read` step then descends into a structural subterm,
+      -- so the rank decreases for tuple *and* ADT projections alike, and the
+      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
       sorry
 private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : LftCtx}
     {v r : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -1005,7 +1088,35 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
           omega
 
   | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      -- BLOCKER (structural): the assignment measure cannot see ADT fields.
+      --
+      -- `Value.assignmentShape D Δ v` is `BC.Shape.assignmentShape Δ v.toBC.shape`,
+      -- and `BC.Value.shape` maps *both* ADT forms to `.adt T (τs.map shape)`:
+      -- only the *type arguments* survive, never the field values.  So reading
+      -- into a field of an LLBCα ADT relates a field's shape to a shape that
+      -- does not contain it, and neither `≤` nor `<` holds in general.
+      --
+      -- Minimal counterexample for the `≤` direction.  Declare
+      --   struct S⟨X⟩ { C_0(((X, X), (X, X))) }
+      -- and take `v = S.C_0⟨⟩(bool)(w)` where the single field value `w` is the
+      -- nested pair.  Then
+      --   v.assignmentShape = .adt "S" [.lit bool]
+      --   w.assignmentShape = .tuple [.tuple [lit, lit], .tuple [lit, lit]]
+      -- and `sizeOf w.assignmentShape > sizeOf v.assignmentShape`; widening the
+      -- declared field type makes the gap arbitrarily large.  The `cons = true`
+      -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
+      -- `.adt T (τs.map shape)` and discards `υs`.
+      --
+      -- Suggested fix (proof-side only, no rule change): replace the shape-based
+      -- measure by an LLBCα-level rank
+      --   `Value.assignmentRank : Value → Nat`
+      -- defined by structural recursion on the LLBCα value, with
+      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
+      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
+      -- (the loan clause is what forces a measure at all: `latestFuture` is not
+      -- a subterm).  Every `Read` step then descends into a structural subterm,
+      -- so the rank decreases for tuple *and* ADT projections alike, and the
+      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
       sorry
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -1067,7 +1178,35 @@ theorem MutRead.assignmentShape_size_le_noBot {Δ : TyVarCtx}
       omega
 
   | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      -- BLOCKER (structural): the assignment measure cannot see ADT fields.
+      --
+      -- `Value.assignmentShape D Δ v` is `BC.Shape.assignmentShape Δ v.toBC.shape`,
+      -- and `BC.Value.shape` maps *both* ADT forms to `.adt T (τs.map shape)`:
+      -- only the *type arguments* survive, never the field values.  So reading
+      -- into a field of an LLBCα ADT relates a field's shape to a shape that
+      -- does not contain it, and neither `≤` nor `<` holds in general.
+      --
+      -- Minimal counterexample for the `≤` direction.  Declare
+      --   struct S⟨X⟩ { C_0(((X, X), (X, X))) }
+      -- and take `v = S.C_0⟨⟩(bool)(w)` where the single field value `w` is the
+      -- nested pair.  Then
+      --   v.assignmentShape = .adt "S" [.lit bool]
+      --   w.assignmentShape = .tuple [.tuple [lit, lit], .tuple [lit, lit]]
+      -- and `sizeOf w.assignmentShape > sizeOf v.assignmentShape`; widening the
+      -- declared field type makes the gap arbitrarily large.  The `cons = true`
+      -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
+      -- `.adt T (τs.map shape)` and discards `υs`.
+      --
+      -- Suggested fix (proof-side only, no rule change): replace the shape-based
+      -- measure by an LLBCα-level rank
+      --   `Value.assignmentRank : Value → Nat`
+      -- defined by structural recursion on the LLBCα value, with
+      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
+      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
+      -- (the loan clause is what forces a measure at all: `latestFuture` is not
+      -- a subterm).  Every `Read` step then descends into a structural subterm,
+      -- so the rank decreases for tuple *and* ADT projections alike, and the
+      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
       sorry
 theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
     {σ σ' ρ : BC.Path}
@@ -2048,25 +2187,44 @@ theorem _root_.BorrowCheck.BC.Value.AssignmentSafe.of_moveable
       simp only [BC.Value.AssignmentSafe]
   | shrBorrow =>
       simp only [BC.Value.AssignmentSafe]
-  | mutLoan =>
+  | mutLoan α τ =>
       simp only [BC.Value.isMoveable] at h
-  | shrLoan =>
+      simp only [BC.Value.AssignmentSafe]
+      exact ⟨h.1, BC.Value.AssignmentSafe.of_moveable h.2⟩
+  | shrLoan α τ =>
       simp only [BC.Value.isMoveable] at h
+      simp only [BC.Value.AssignmentSafe]
+      exact ⟨h.1, BC.Value.AssignmentSafe.of_moveable h.2⟩
   | box =>
       simp only [BC.Value.AssignmentSafe]
   | bot =>
       simp only [BC.Value.AssignmentSafe]
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      -- `BC.Value.AssignmentSafe` is `True` for a folded ADT.
+      simp only [BC.Value.AssignmentSafe]
+  | cons T n αs τs υs =>
+      simp only [BC.Value.isMoveable, BC.Value.AssignmentSafe] at h ⊢
+      intro υ hmem
+      have hcomp : ∀ (xs : List BC.Value), BC.Values.isMoveable D Δ xs →
+          ∀ x ∈ xs, x.isMoveable D Δ := by
+        intro xs
+        induction xs with
+        | nil => intro _ x hx; simp at hx
+        | cons y ys ih =>
+            intro hxs x hx
+            rcases List.mem_cons.mp hx with rfl | hx
+            · exact hxs.1
+            · exact ih hxs.2 x hx
+      exact BC.Value.AssignmentSafe.of_moveable (hcomp υs h υ hmem)
 termination_by sizeOf τ
 decreasing_by
-  subst_vars
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
-  exact BC.Value.getElem_size_lt _ _ hi
+  all_goals subst_vars
+  all_goals first
+    | (obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+       first
+       | exact BC.Value.getElem_size_lt _ _ hi
+       | (have := BC.Values.getElem_sizeOf_lt _ _ hi; simp at *; omega))
+    | (simp only [BC.Value.mutLoan.sizeOf_spec, BC.Value.shrLoan.sizeOf_spec]; omega)
 
 theorem _root_.BorrowCheck.BC.Copy.target_assignmentSafe
     {Δ : BC.TyVarCtx} {τ τ' : BC.Value}
@@ -2121,9 +2279,14 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i (by omega)
-  | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | cons hop hτ hlookup henvs hfirst hlast htypes hcomponents
+      hfields hlenf hcompat ih =>
+      subst hop
+      subst hτ
+      simp only [BC.Value.AssignmentSafe]
+      intro υ hmem
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+      exact ih k (by omega)
 
 theorem _root_.BorrowCheck.BC.EvalRv.result_assignmentSafe
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}

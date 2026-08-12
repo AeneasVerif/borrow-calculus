@@ -1018,6 +1018,7 @@ $
         $upsilon_k$, $upsilon'_k$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> beta'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau''_j}$,
+      $#kw("cons")' arrow.r.double exists m. quad n^? = #kw("some") m$,
       $forall m. quad not #kw("cons")' arrow.r.double
        n^? = #kw("some") m arrow.r.double forall k. quad
         #jtypev($cal(D)$, $Delta$, $Gamma$, $upsilon'_k$,
@@ -1149,7 +1150,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       name: [Forgettable-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
-        quad #kw("inside")_Tau arrow.r.double #kw("inside")$,
+        quad not #kw("cons") arrow.r.double
+          (#kw("inside")_Tau arrow.r.double #kw("inside"))$,
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
@@ -1571,7 +1573,7 @@ $
 $
 
 #info[
-The lifetime parameters of an ADT are deliberately ignored by
+The lifetime parameters of an #llbca ADT are deliberately ignored by
 $#box[#raw("no_lifetime_for")]$. Unlike the lifetime of a loan or of a borrow,
 they do not designate a loan or a borrow that the reorganization rules could end:
 there is nothing to reorganize, so the reorganization rules cannot eliminate them.

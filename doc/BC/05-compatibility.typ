@@ -89,7 +89,6 @@ end(x);
       $jcompat(cal(D), tau, tau')$,
       $jcompat(cal(D), #tbot($tau$), tau')$,
     ) $,
-
     $ #nrule(
       name: [Compat-Tuple],
       $forall i. quad jcompat(cal(D), tau_i, tau'_i)$,
@@ -99,30 +98,21 @@ end(x);
       name: [Compat-Adt],
       $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
-    ) $,    [],
-
-
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [Compat-Cons],
-      $forall j. quad jcompat(cal(D), tau_j, tau'_j)
-        quad forall k. quad jcompat(cal(D), upsilon_k, upsilon'_k)$,
+      $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $jcompat(cal(D),
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
-        #tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
-    ) $),
-    grid.cell(colspan: 2,
+        #tcons($Tau$, $m$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+    ) $,
     $ #nrule(
       name: [Compat-Cons-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad jcompat(cal(D), upsilon_k,
-        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
+      $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $jcompat(cal(D),
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
-    ) $),),
+    ) $,
+    ),
   caption: [Compatibility rules],
 )

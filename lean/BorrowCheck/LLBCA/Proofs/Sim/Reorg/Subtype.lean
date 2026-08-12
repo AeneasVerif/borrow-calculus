@@ -792,9 +792,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   hwf.lftWf hsub hwf hread
                   (ToBC.total (v := v) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry)) hal_v hwt_v hborrow_v hshared_v
+        consindexed)) hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target
               have hsub_base : Subtype D Δ Γ Ω.loanSet v out :=

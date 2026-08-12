@@ -162,26 +162,6 @@ theorem MutRead.toRead {v v' : Value} {P : PathElems}
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP ih
 
-private theorem map_toBC_shape_set
-    {vs : List Value} {i : Nat} {comp tgt : Value}
-    (hget : vs[i]? = some comp)
-    (hshape : tgt.toBC.shape = comp.toBC.shape) :
-    ((vs.set i tgt).map Value.toBC).map BC.Value.shape
-      = (vs.map Value.toBC).map BC.Value.shape := by
-  obtain ⟨hi, hval⟩ := List.getElem?_eq_some_iff.mp hget
-  simp only [List.map_map, List.map_set]
-  rw [hshape]
-  have hiMap :
-      i < (List.map (BC.Value.shape ∘ Value.toBC) vs).length := by
-    simpa using hi
-  have hshapeAt :
-      (List.map (BC.Value.shape ∘ Value.toBC) vs)[i]'hiMap
-        = comp.toBC.shape := by
-    simp only [List.getElem_map, Function.comp_apply]
-    rw [hval]
-  rw [← hshapeAt]
-  exact List.set_getElem_self _ _ hiMap
-
 private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
     {cons : Bool} {αs βs : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value} {i : Nat}
@@ -190,10 +170,10 @@ private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
     (hshape : tgt.toBC.shape = comp.toBC.shape) :
     (Value.adt T n? cons αs τs βs τs' (vs.set i tgt)).toBC.shape
       = (Value.adt T n? cons αs τs βs τs' vs).toBC.shape := by
+  -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
+  -- field cannot change it
   match n?, cons with
-  | some n, true =>
-      simp only [Value.toBC, BC.Value.shape]
-      rw [map_toBC_shape_set hget hshape]
+  | some n, true => simp only [Value.toBC, BC.Value.shape]
   | some n, false => simp only [Value.toBC, BC.Value.shape]
   | none, _ => simp only [Value.toBC, BC.Value.shape]
 

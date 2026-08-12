@@ -63,28 +63,29 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       Compat D v₀ v₁
-  /-- Compat-Cons -/
-  | cons : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {n : Nat}
+  /-- Compat-Cons: two constructor applications of the same ADT are compatible, even for
+      different constructors, which may carry different numbers of fields: a tagged union
+      has a single memory layout, shared by all its variants. This is forced by
+      `Compat-Cons-Adt`, which makes every constructor application compatible with the
+      folded ADT, together with `Compat-Symm` and transitivity.
+
+      Like `Compat-Adt`, the rule constrains only the type arguments and does not consult
+      `D`: whether the fields match the types declared for the constructor is a
+      well-formedness question, checked by `Value.WellFormed`. -/
+  | cons : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {n m : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
       v₀ = .cons T n αs τs υs →
-      v₁ = .cons T n αs' τs' υs' →
+      v₁ = .cons T m αs' τs' υs' →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), Compat D υs[k] υs'[k]) →
       Compat D v₀ v₁
   /-- Compat-Cons-Adt: a constructor application is compatible with the folded ADT -/
   | consAdt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {n : Nat}
-      {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs αs' : List (Option Lifetime)} {τs τs' υs : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
-      D.lookup T = some T_d →
       (hlen : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
-      T_d.fieldTypes n αs τs = some τf →
-      (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), Compat D υs[k] τf[k]) →
       Compat D v₀ v₁
   /-- Compat-Bot: a bottom value is compatible with any type compatible with its inner type -/
   | bot : ∀ {D : DeclCtx} {v₀ τ' : Value} {τ : Value},

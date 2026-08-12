@@ -171,16 +171,13 @@ private theorem Value.EndLifetimes.toBCShape
         intro j hj hj'
         simp only [List.length_map] at hj hj'
         simpa only [List.getElem_map] using (hendsτ' j hj).shape.symm
+      -- both branches of `Value.toBC` produce `BC.Shape.adt` over the current type
+      -- arguments, so the fields play no role
       match hn : n?, hc : cons with
       | some n, true =>
           subst hn; subst hc
-          have hυ : (υs.map Value.toBC).map BC.Value.shape
-              = (υs'.map Value.toBC).map BC.Value.shape := by
-            refine List.ext_getElem (by simpa using hlenυ) (fun k hk hk' => ?_)
-            simp only [List.length_map] at hk hk'
-            simpa only [List.getElem_map] using ih k hk
           simp only [Value.toBC, BC.Value.shape]
-          rw [hτ', hυ]
+          rw [hτ']
       | some n, false =>
           subst hn; subst hc
           simp only [Value.toBC, BC.Value.shape]

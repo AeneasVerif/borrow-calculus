@@ -83,9 +83,7 @@ theorem Value.endHardShrBorrows_mutLoan_inv
       cases inner with
       | none => simp [Value.endHardShrBorrows] at h
       | some inner => simp [Value.endHardShrBorrows] at h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt => simp [Value.endHardShrBorrows] at h
 
 theorem Value.endHardShrBorrows_mutBorrow_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -126,9 +124,7 @@ theorem Value.endHardShrBorrows_mutBorrow_inv
       cases inner with
       | none => simp [Value.endHardShrBorrows] at h
       | some inner => simp [Value.endHardShrBorrows] at h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt => simp [Value.endHardShrBorrows] at h
 
 theorem Value.endHardShrBorrows_shrLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -167,9 +163,7 @@ theorem Value.endHardShrBorrows_shrLoan_inv
       cases inner with
       | none => simp [Value.endHardShrBorrows] at h
       | some inner => simp [Value.endHardShrBorrows] at h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt => simp [Value.endHardShrBorrows] at h
 
 theorem Value.endHardShrBorrows_shrBorrow_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -207,9 +201,7 @@ theorem Value.endHardShrBorrows_shrBorrow_inv
       cases inner with
       | none => simp [Value.endHardShrBorrows] at h
       | some inner => simp [Value.endHardShrBorrows] at h
-  | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+  | adt => simp [Value.endHardShrBorrows] at h
 
 theorem Value.AllValidLifetimes.endHardShrBorrows
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -290,9 +282,19 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
             exact ih (v := inner) (sizeOf inner) (by
               simp at hsize ⊢
               omega) hvalid rfl
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        rw [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map]
+        refine ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1,
+          hvalid.2.2.2.1, ?_⟩
+        exact Values.AllValidLifetimes.of_get (fun i hi => by
+          have hiSource : i < vs.length := by simpa using hi
+          simpa only [List.getElem_map] using
+            ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hiSource
+              simp at hsize
+              omega)
+              (Values.AllValidLifetimes.get hvalid.2.2.2.2 i hiSource) rfl)
 
 theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -361,10 +363,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
               have htyped :
                   HasType D Δ (Γ.killSet Alpha)
                     (current.endHardShrBorrows Alpha) τ_p :=
-                ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+                ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
                   BC.Subtype.trans hback hcurrent⟩
               simpa [Value.Endable, hpending] using htyped
             · have hcurrentEndable :
@@ -449,9 +448,21 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                 (sizeOf inner) (by
               simp at hsize ⊢
               omega) hwf.2.2 hinnerEnd rfl
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        rw [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map]
+        simp only [Value.Endable] at hend ⊢
+        intro w hw
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+        have hiSource : i < vs.length := by simpa using hi
+        simpa only [List.getElem_map] using
+          ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hiSource
+            simp at hsize
+            omega)
+            (Values.WellFormed.get hwf.2 i hiSource)
+            (hend vs[i] (List.getElem_mem hiSource))
+            rfl
 
 theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -552,10 +563,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hresult :=
       Value.endHardShrBorrows_result hΓ' hdead hsourceWf
     exact transportForgettableBackward
-      hresult.wellFormed (ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+      hresult.wellFormed (ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'))
       (hresult.subtypeBack.forgettable_left hsourceDrop.toBC)
   have hshared :=
     Env.SharedTransform.endHardShrBorrows

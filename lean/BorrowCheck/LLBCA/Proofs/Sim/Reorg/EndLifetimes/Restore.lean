@@ -181,9 +181,15 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall hnone rfl
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact Values.MutLoansLive.of_get (fun i hi =>
+          ih vs[i].depth (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp [Value.depth] at hdepth ⊢
+            omega)
+            (Values.AllValidLifetimes.get hall.2.2.2.2 i hi)
+            (Values.noLifetimeFor_get hnone i hi) rfl)
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
@@ -264,9 +270,14 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall hhard rfl
-    | adt =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+    | adt T n? cons αs τs βs τs' vs =>
+        exact Values.MutLoansLive.of_get (fun i hi =>
+          ih vs[i].depth (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp [Value.depth] at hdepth ⊢
+            omega)
+            (Values.AllValidLifetimes.get hall.2.2.2.2 i hi)
+            (Values.NoHardPending.get hhard i hi) rfl)
 
 private theorem BC.LftCtx.killSet_kill_pending
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

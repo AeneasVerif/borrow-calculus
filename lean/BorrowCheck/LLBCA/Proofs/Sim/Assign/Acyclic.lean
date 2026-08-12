@@ -297,8 +297,7 @@ theorem opMove_sim_held_acyclic {Δ : TyVarCtx}
     | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
     | cons =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+        simp_all
   exact ⟨Ω', v, heval, ⟨hcore, hacyc⟩, htoEnv, hto⟩
 
 theorem opCopy_sim_held_acyclic {Δ : TyVarCtx}
@@ -330,8 +329,7 @@ theorem opCopy_sim_held_acyclic {Δ : TyVarCtx}
     | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
     | cons =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+        simp_all
   exact ⟨Ω', out, heval, ⟨hcore, hacyc⟩,
     htoEnv, hto⟩
 
@@ -364,8 +362,7 @@ theorem opLit_sim_held_acyclic {Δ : TyVarCtx}
     | tuple hop hτ henvs hfirst hlast htypes hcomponents =>
         simp at hop
     | cons =>
-        -- DEFERRED (mechanical): ADT case of this induction.
-        sorry
+        simp_all
   exact ⟨Ω', out, heval, ⟨hcore, hacyc⟩,
     htoEnv, hto⟩
 
@@ -569,7 +566,41 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
+      -- BLOCKER (missing rule premise): `Op-Cons` does not check the ADT arity.
+      --
+      -- The simulation has to build an LLBCα value
+      --     `v = Adt T (some n) true αs τargs αs τargs vals`
+      -- and prove `v.WellFormed D Δ Γ`, whose ADT clause demands
+      --     `αs.length = T_d.lifetimes.length` and
+      --     `τargs.length = T_d.typeVars.length`.
+      -- BC's `EvalOp.cons` (`BorrowCheck/BC/EvalRvalue.lean`) supplies only
+      --     `D.lookup T = some T_d`, `T_d.fieldTypes n αs τargs = some τf`,
+      --     `υs.length = τf.length` and `Compat D τf[k] υs[k]`.
+      -- `fieldTypes` is `(T_d.ctor n).map (…substDecl…)`, so its success gives
+      -- `n < T_d.constructors.length` but *nothing* about the arities:
+      -- `TypeDecl.lftArg`/`TypeDecl.tyArg` silently fall back (`(αs[i]?).getD`,
+      -- resp. `.getD (.var a)`) when the argument list is too short.  So a
+      -- derivation of `Op-Cons` with, say, `αs = []` for a declaration with one
+      -- lifetime binder is perfectly legal in BC and has no well-formed LLBCα
+      -- counterpart.  Nothing else in scope helps: `D.WellFormed` constrains the
+      -- *declarations*, not the arguments an operand supplies.
+      --
+      -- Two ways out, both needing a decision (and, for the first, an update of
+      -- the Typst reference):
+      --  * add `αs.length = T_d.lifetimes.length` and
+      --    `τargs.length = T_d.typeVars.length` to BC's `Op-Cons` (and to
+      --    `Rv-Cons`), matching what `Subtype-Adt` and `WellTyped-Adt` already
+      --    require; or
+      --  * drop the two arity conjuncts from the LLBCα `Value.WellFormed` ADT
+      --    clause (an *invariant* change) and recover them where they are
+      --    actually used.
+      --
+      -- The rest of the case is mechanical but blocked behind this: it needs the
+      -- `Op-Cons` analogue of the `build` recursion above together with an ADT
+      -- copy of `wf_tuple_of_stack` (`Sim/Operand/TupleWf.lean`), i.e.
+      -- `envRead_cons_to_stack`, `envRead_stack_to_cons` and
+      -- `PlaceEval.stack_to_cons`; `TupleStackCorr` itself is about paths only
+      -- and can be reused unchanged.
       sorry
 
 theorem Env.BorrowAcyclic.of_inserted_node_acyclic
@@ -1028,7 +1059,8 @@ theorem rvMutBorrow_sim_acyclic {Δ : TyVarCtx}
       hanon.write_place hpl hwrite⟩,
       by simpa [Env.consAnonList] using hacycTarget⟩,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoan rfl rfl),
+      (ToBC.mutLoan rfl rfl)
+      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.mutBorrow rfl hto rfl⟩
 
 theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
@@ -1128,7 +1160,8 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
       hanon.write_place_shared hpl hwrite⟩,
       by simpa [Env.consAnonList] using hacycResult⟩,
     envWrite_toBC_noShrDeref hpl hacc
-      hwrite hwr (ToBC.shrLoan rfl hto_l rfl),
+      hwrite hwr (ToBC.shrLoan rfl hto_l rfl)
+      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.shrBorrow rfl rfl⟩
 
 theorem rvShrBorrowBorrow_sim_acyclic {Δ : TyVarCtx}

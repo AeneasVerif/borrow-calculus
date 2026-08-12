@@ -219,6 +219,94 @@ private theorem BC.Value.not_mem_tuple_lifetimes_of_get
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
     exact h i hi
 
+private theorem BC.Value.not_mem_adt_lifetimes_get
+    {α : Lifetime} {T : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value}
+    (h : α ∉ (BC.Value.adt T αs τs).lifetimes) :
+    (∀ β ∈ αs, β ≠ some α) ∧
+      ∀ i (hi : i < τs.length), α ∉ τs[i].lifetimes := by
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at h
+  refine ⟨fun β hβ hβα => ?_, fun i hi hmem => ?_⟩
+  · subst hβα
+    exact h.1 (by
+      simp only [List.mem_toFinset, List.mem_flatMap]
+      exact ⟨some α, hβ, by simp⟩)
+  · exact h.2 (BC.mem_foldl_lifetimes_of_get (acc := ∅) i hi hmem)
+
+private theorem BC.Value.not_mem_cons_lifetimes_get
+    {α : Lifetime} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τs υs : List BC.Value}
+    (h : α ∉ (BC.Value.cons T n αs τs υs).lifetimes) :
+    (∀ β ∈ αs, β ≠ some α) ∧
+      (∀ i (hi : i < τs.length), α ∉ τs[i].lifetimes) ∧
+      ∀ k (hk : k < υs.length), α ∉ υs[k].lifetimes := by
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or] at h
+  refine ⟨fun β hβ hβα => ?_, fun i hi hmem => ?_, fun k hk hmem => ?_⟩
+  · subst hβα
+    exact h.1.1 (by
+      simp only [List.mem_toFinset, List.mem_flatMap]
+      exact ⟨some α, hβ, by simp⟩)
+  · exact h.1.2 (BC.mem_foldl_lifetimes_of_get (acc := ∅) i hi hmem)
+  · exact h.2 (BC.mem_foldl_lifetimes_of_get (acc := ∅) k hk hmem)
+
+theorem BC.LftComp.addLive_of_ne {Γ : BC.LftCtx}
+    {α : Lifetime} {p : BC.Variance} {β γ : Option Lifetime}
+    (hfresh : Γ.fresh α) (hβ : β ≠ some α) (hγ : γ ≠ some α)
+    (h : BC.LftComp Γ p β γ) :
+    BC.LftComp (Γ.addLive α) p β γ := by
+  cases p with
+  | covariant => exact BC.LftLe.addLive_of_ne hfresh hβ h
+  | contravariant => exact BC.LftLe.addLive_of_ne hfresh hγ h
+  | invariant =>
+      exact ⟨BC.LftLe.addLive_of_ne hfresh hβ h.1,
+        BC.LftLe.addLive_of_ne hfresh hγ h.2⟩
+
+private theorem BC.Value.not_mem_flatMap_lifetimes
+    {α : Lifetime} {αs : List (Option Lifetime)}
+    (h : ∀ β ∈ αs, β ≠ some α) :
+    α ∉ (αs.flatMap Option.toList).toFinset := by
+  simp only [List.mem_toFinset, List.mem_flatMap, not_exists]
+  rintro β ⟨hβ, hmem⟩
+  cases β with
+  | none => simp at hmem
+  | some β =>
+      simp only [Option.toList, List.mem_singleton] at hmem
+      exact h (some β) hβ (by rw [hmem])
+
+private theorem BC.Value.not_mem_adt_lifetimes_of_get
+    {α : Lifetime} {T : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value}
+    (hα : ∀ β ∈ αs, β ≠ some α)
+    (h : ∀ i (hi : i < τs.length), α ∉ τs[i].lifetimes) :
+    α ∉ (BC.Value.adt T αs τs).lifetimes := by
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+  refine ⟨BC.Value.not_mem_flatMap_lifetimes hα, ?_⟩
+  apply BC.not_mem_foldl_lifetimes
+  · simp
+  · intro τ hτ
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+    exact h i hi
+
+private theorem BC.Value.not_mem_cons_lifetimes_of_get
+    {α : Lifetime} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τs υs : List BC.Value}
+    (hα : ∀ β ∈ αs, β ≠ some α)
+    (hτ : ∀ i (hi : i < τs.length), α ∉ τs[i].lifetimes)
+    (hυ : ∀ k (hk : k < υs.length), α ∉ υs[k].lifetimes) :
+    α ∉ (BC.Value.cons T n αs τs υs).lifetimes := by
+  simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
+  refine ⟨⟨BC.Value.not_mem_flatMap_lifetimes hα, ?_⟩, ?_⟩
+  · apply BC.not_mem_foldl_lifetimes
+    · simp
+    · intro τ hmem
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+      exact hτ i hi
+  · apply BC.not_mem_foldl_lifetimes
+    · simp
+    · intro υ hmem
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hmem
+      exact hυ k hk
+
 theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
@@ -317,36 +405,62 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
   | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih =>
-      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
-      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
-      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
-      -- routine but lengthy list plumbing; it is unrelated to the ADT design
-      -- questions documented elsewhere.
-      sorry
+      subst_vars
+      obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
+      obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
+      exact .adt rfl rfl hlookup hlenα hlenαd
+        (fun i hi =>
+          BC.LftComp.addLive_of_ne hfresh
+            (hα₀ _ (List.getElem_mem hi))
+            (hα₁ _ (List.getElem_mem (by omega)))
+            (hlft i hi))
+        hlenτ hlenτd
+        (fun j hj => ih j hj _ hfresh (hτ₀ j hj) (hτ₁ j (by omega)))
   | cons he₀ he₁ _ hlenυ _ ihadt ihυ =>
-      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
-      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
-      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
-      -- routine but lengthy list plumbing; it is unrelated to the ADT design
-      -- questions documented elsewhere.
-      sorry
+      subst_vars
+      obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
+      obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
+      exact .cons rfl rfl
+        (ihadt hfresh
+          (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀)
+          (BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁))
+        hlenυ
+        (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
   | consAdt he₀ he₁ hlookup _ hfields hlenυ _ ihadt ihυ =>
-      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
-      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
-      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
-      -- routine but lengthy list plumbing; it is unrelated to the ADT design
-      -- questions documented elsewhere.
+      -- BLOCKER (missing `substDecl` lemma): unlike `Subtype-Adt`/`Subtype-Cons`,
+      -- this rule compares the field values against `τ̄_f`, the *instantiated
+      -- declared* field types `T_d.fieldTypes n ᾱ'? τ̄'`.  The induction
+      -- hypothesis needs `α ∉ τ_f[k].lifetimes`, which does not follow from
+      -- `α ∉ (T⟨ᾱ'?, τ̄'⟩).lifetimes`: `Value.substDecl` lets a lifetime that is
+      -- *not* one of `T_d`'s binders pass through untouched
+      -- (`TypeDecl.lftArg … α = some α` in the `none` branch), so a declaration
+      -- that literally names `α` would put it into `τ_f[k]`.  Ruling that out
+      -- needs `ᴰ.WellFormed` (declared types only mention declared binders)
+      -- plus the `TypeDecl.fieldTypes` substitution lemma — the same missing
+      -- infrastructure as the other `fieldTypes` blockers.
       sorry
   | adtStruct he₀ he₁ hlookup hone _ hfields hlenυ _ ihadt ihυ =>
-      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
-      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
-      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
-      -- routine but lengthy list plumbing; it is unrelated to the ADT design
-      -- questions documented elsewhere.
+      -- BLOCKER (missing `substDecl` lemma): unlike `Subtype-Adt`/`Subtype-Cons`,
+      -- this rule compares the field values against `τ̄_f`, the *instantiated
+      -- declared* field types `T_d.fieldTypes n ᾱ'? τ̄'`.  The induction
+      -- hypothesis needs `α ∉ τ_f[k].lifetimes`, which does not follow from
+      -- `α ∉ (T⟨ᾱ'?, τ̄'⟩).lifetimes`: `Value.substDecl` lets a lifetime that is
+      -- *not* one of `T_d`'s binders pass through untouched
+      -- (`TypeDecl.lftArg … α = some α` in the `none` branch), so a declaration
+      -- that literally names `α` would put it into `τ_f[k]`.  Ruling that out
+      -- needs `ᴰ.WellFormed` (declared types only mention declared binders)
+      -- plus the `TypeDecl.fieldTypes` substitution lemma — the same missing
+      -- infrastructure as the other `fieldTypes` blockers.
       sorry
-  | covariant _ ih => sorry
-  | contravariant _ ih => sorry
-  | invariant _ _ ih ih' => sorry
+  | covariant _ ih =>
+      rename_i αv hfr ha hb
+      exact .covariant (ih hfr ha hb)
+  | contravariant _ ih =>
+      rename_i αv hfr ha hb
+      exact .contravariant (ih hfr hb ha)
+  | invariant _ _ ih ih' =>
+      rename_i αv hfr ha hb
+      exact .invariant (ih hfr ha hb) (ih' hfr hb ha)
 
 private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
     (∀ {Γ : BC.LftCtx} {α : Lifetime} {τ₀ τ₁ : BC.Value},
@@ -480,20 +594,77 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
             exact .shrLoanRight rfl rfl
               (ih.1 hfresh h₀ h₁.2 hinner (by simp_all; omega))
         | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd hargs =>
-            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
-            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
-            sorry
-        | cons he₀ he₁ hargs hlenυ hfields =>
-            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
-            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
-            sorry
+            rename_i T T_d αs αs' τs τs'
+            subst_vars
+            obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
+            obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
+            refine .adt rfl rfl hlookup hlenα hlenαd (fun i hi => ?_)
+              hlenτ hlenτd (fun j hj => ?_)
+            · exact BC.LftComp.addLive_of_ne hfresh
+                (hα₀ αs[i] (List.getElem_mem hi))
+                (hα₁ αs'[i] (List.getElem_mem (by omega)))
+                (hlft i hi)
+            · have hj' : j < τs'.length := by omega
+              have hchild := BC.Values.getElem_sizeOf_lt τs j hj
+              have hchild' := BC.Values.getElem_sizeOf_lt τs' j hj'
+              have hsizej : 2 * (sizeOf τs[j] + sizeOf τs'[j]) + 1 < n := by
+                simp only [BC.Value.adt.sizeOf_spec] at hlt
+                omega
+              have hvar := hargs j hj
+              revert hvar
+              generalize (T_d.typeVars[j]).variance = p
+              intro hvar
+              cases hvar with
+              | covariant hsub =>
+                  exact .covariant (ih.1 hfresh (hτ₀ j hj) (hτ₁ j hj') hsub
+                    hsizej)
+              | contravariant hsub =>
+                  exact .contravariant (ih.1 hfresh (hτ₁ j hj') (hτ₀ j hj)
+                    hsub (by omega))
+              | invariant hsub hsub' =>
+                  exact .invariant
+                    (ih.1 hfresh (hτ₀ j hj) (hτ₁ j hj') hsub hsizej)
+                    (ih.1 hfresh (hτ₁ j hj') (hτ₀ j hj) hsub' (by omega))
+        | cons he₀ he₁ hadt hlenυ hfields =>
+            rename_i T n_c αs αs' τs τs' υs υs'
+            subst_vars
+            obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
+            obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
+            refine .cons rfl rfl ?_ hlenυ (fun k hk => ?_)
+            · have hposυ : 0 < sizeOf υs := by
+                cases υs with
+                | nil => simp
+                | cons a l => simp; omega
+              have hposυ' : 0 < sizeOf υs' := by
+                cases υs' with
+                | nil => simp
+                | cons a l => simp; omega
+              exact ih.1 hfresh
+                (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀)
+                (BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁)
+                hadt (by
+                  simp only [BC.Value.cons.sizeOf_spec,
+                    BC.Value.adt.sizeOf_spec] at hlt ⊢
+                  omega)
+            · have hk' : k < υs'.length := by omega
+              have hchild := BC.Values.getElem_sizeOf_lt υs k hk
+              have hchild' := BC.Values.getElem_sizeOf_lt υs' k hk'
+              exact ih.1 hfresh (hυ₀ k hk) (hυ₁ k hk') (hfields k hk) (by
+                simp only [BC.Value.cons.sizeOf_spec] at hlt
+                omega)
         | consAdt he₀ he₁ hlookup hargs hfields hlenυ hf =>
-            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
-            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            -- BLOCKER: the field premises compare `υs[k]` with the
+            -- *instantiated declared* field types `T_d.fieldTypes n ᾱ'? τ̄'`,
+            -- so the induction hypothesis needs `α ∉ τf[k].lifetimes`.  Every
+            -- lifetime of a declared field type is bound by `T_d`
+            -- (`TypeDecl.Consistent`), hence instantiation only introduces
+            -- lifetimes of `ᾱ'?`, which `h₁` keeps away from `α`; but that
+            -- argument needs the (so far unused) first clause of `Consistent`,
+            -- stated over the `foldl`-shaped `Value.allLifetimes`, plus the
+            -- declared arity, which this statement does not assume.
             sorry
         | adtStruct he₀ he₁ hlookup hone hargs hfields hlenυ hf =>
-            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
-            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            -- Same blocker as the `consAdt` case above.
             sorry
       · intro Γ α inside τ hfresh hτ hforget hlt
         cases hforget with
@@ -514,11 +685,24 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
                   simp_all
                   omega))
         | adt heq hlookup hforget hCinside hvars =>
-            -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-            sorry
+            rename_i T T_d C αs τs
+            subst_vars
+            obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
+            refine .adt rfl hlookup hforget hCinside
+              (fun j hj inside_j hC => ?_)
+            have hchild := BC.Values.getElem_sizeOf_lt τs j hj
+            exact ih.2 hfresh (hτs j hj) (hvars j hj inside_j hC) (by
+              simp only [BC.Value.adt.sizeOf_spec] at hlt
+              omega)
         | cons heq hlookup hforget hfields =>
-            -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-            sorry
+            rename_i T n_c T_d C αs τs υs
+            subst_vars
+            obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
+            refine .cons rfl hlookup hforget (fun k hk => ?_)
+            have hchild := BC.Values.getElem_sizeOf_lt υs k hk
+            exact ih.2 hfresh (hυs k hk) (hfields k hk) (by
+              simp only [BC.Value.cons.sizeOf_spec] at hlt
+              omega)
         | lit heq => exact .lit heq
         | var heq hconstraint hmono => exact .var heq hconstraint hmono
         | mutBorrow heq hsub hinner =>
@@ -618,11 +802,40 @@ theorem BC.Value.AllLive.not_mem_lifetimes {Γ : BC.LftCtx}
           have hlt := BC.Value.getElem_size_lt τs i hi
           omega) (BC.Values.AllLive.get hall i hi) rfl)
     | adt T αs τs =>
-    -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-    sorry
+      simp only [BC.Value.AllLive] at hall
+      refine BC.Value.not_mem_adt_lifetimes_of_get (fun β hβ => ?_)
+        (fun i hi => ih (sizeOf τs[i]) (by
+          have hlt := BC.Value.getElem_size_lt τs i hi
+          simp only [BC.Value.adt.sizeOf_spec] at hsize
+          simp only [BC.Value.tuple.sizeOf_spec] at hlt
+          omega) (BC.Values.AllLive.get hall.2 i hi) rfl)
+      cases β with
+      | none => simp
+      | some β =>
+          intro heq
+          have hlive := hall.1 (some β) hβ
+          injection heq with heq
+          exact hfresh.1 (heq ▸ hlive)
     | cons T n αs τs υs =>
-    -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-    sorry
+      simp only [BC.Value.AllLive] at hall
+      refine BC.Value.not_mem_cons_lifetimes_of_get (fun β hβ => ?_)
+        (fun i hi => ih (sizeOf τs[i]) (by
+          have hlt := BC.Value.getElem_size_lt τs i hi
+          simp only [BC.Value.cons.sizeOf_spec] at hsize
+          simp only [BC.Value.tuple.sizeOf_spec] at hlt
+          omega) (BC.Values.AllLive.get hall.2.1 i hi) rfl)
+        (fun k hk => ih (sizeOf υs[k]) (by
+          have hlt := BC.Value.getElem_size_lt υs k hk
+          simp only [BC.Value.cons.sizeOf_spec] at hsize
+          simp only [BC.Value.tuple.sizeOf_spec] at hlt
+          omega) (BC.Values.AllLive.get hall.2.2 k hk) rfl)
+      cases β with
+      | none => simp
+      | some β =>
+          intro heq
+          have hlive := hall.1 (some β) hβ
+          injection heq with heq
+          exact hfresh.1 (heq ▸ hlive)
     | mutBorrow β τ_p τ_c =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
       refine ⟨⟨?_, ?_⟩, ?_⟩
@@ -787,11 +1000,33 @@ theorem BC.Value.AllFrozen.not_mem_lifetimes
         ihs τs[i] (List.getElem_mem hi)
           (hall τs[i] (List.getElem_mem hi)))
   | adt T αs τs ihs =>
-      -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-      sorry
+      simp only [BC.Value.AllFrozen] at hall
+      refine BC.Value.not_mem_adt_lifetimes_of_get (fun β hβ => ?_)
+        (fun i hi => ihs τs[i] (List.getElem_mem hi)
+          (hall.2 τs[i] (List.getElem_mem hi)))
+      cases β with
+      | none => simp
+      | some β =>
+          intro heq
+          injection heq with heq
+          have := hall.1 (some β) hβ
+          simp only [BC.LftFrozenOpt] at this
+          exact hfresh.2.1 (heq ▸ this)
   | cons T n αs τs υs ihτ ihυ =>
-      -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
-      sorry
+      simp only [BC.Value.AllFrozen] at hall
+      refine BC.Value.not_mem_cons_lifetimes_of_get (fun β hβ => ?_)
+        (fun i hi => ihτ τs[i] (List.getElem_mem hi)
+          (hall.2.1 τs[i] (List.getElem_mem hi)))
+        (fun k hk => ihυ υs[k] (List.getElem_mem hk)
+          (hall.2.2 υs[k] (List.getElem_mem hk)))
+      cases β with
+      | none => simp
+      | some β =>
+          intro heq
+          injection heq with heq
+          have := hall.1 (some β) hβ
+          simp only [BC.LftFrozenOpt] at this
+          exact hfresh.2.1 (heq ▸ this)
   | mutBorrow β τ_p τ_c ihp ihc =>
       simp only [BC.Value.AllFrozen] at hall
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
@@ -1387,10 +1622,17 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             obtain ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := h
             refine ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, ?_, ?_⟩,
               Values.WellFormed.of_get (fun i hi => ?_)⟩
-            · -- DEFERRED (mechanical): the shared-view subtyping premise needs
-              -- `α ∉ lifetimes` of both ADT views, which is routine list
-              -- plumbing over `BC.Value.lifetimes` for ADTs.
-              sorry
+            · refine BC.Subtype.addLive hfresh
+                (BC.Value.not_mem_adt_lifetimes_of_get
+                  (fun β hβ => BC.LftLiveOpt.ne_fresh hfresh (hal.1 β hβ))
+                  (fun i hi => BC.Value.AllLive.not_mem_lifetimes hfresh
+                    (hal.2.1 τs[i] (List.getElem_mem hi))))
+                (BC.Value.not_mem_adt_lifetimes_of_get
+                  (fun β hβ =>
+                    BC.LftLiveOpt.ne_fresh hfresh (hal.2.2.1 β hβ))
+                  (fun i hi => BC.Value.AllLive.not_mem_lifetimes hfresh
+                    (hal.2.2.2.1 τs'[i] (List.getElem_mem hi))))
+                hsub
             · cases n? with
               | none => exact hmatch
               | some m =>
@@ -1399,7 +1641,14 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                   refine ⟨hlen, hcompat, fun hc k hk hk' => ?_⟩
                   obtain ⟨τ_v, hto, hsubk⟩ := htype hc k hk hk'
                   refine ⟨τ_v, hto, ?_⟩
-                  -- DEFERRED (mechanical): same list plumbing as above.
+                  -- BLOCKER: this needs `α ∉ τf[k].lifetimes` for an
+                  -- *instantiated declared* field type `τf = T_d.fieldTypes m
+                  -- β̄? τ̄'`.  Every lifetime of a declared field type is bound
+                  -- by `T_d` (`TypeDecl.Consistent`), so instantiation only
+                  -- introduces lifetimes of `β̄?`, which `hal` keeps away from
+                  -- `α`; but that argument needs the (so far unused) first
+                  -- clause of `Consistent`, stated over the `foldl`-shaped
+                  -- `Value.allLifetimes`, plus the declared arity.
                   sorry
             · refine ih vs[i] ?_
                 (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
@@ -1512,11 +1761,35 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hle)
         hc (ih hfreshΓ hfreshΓ' hv.2.2.2 hτ.2.2)
   | adt heq hty hshared =>
-      -- DEFERRED (mechanical): `α ∉ lifetimes` plumbing for the ADT views.
-      sorry
+      subst heq
+      subst hty
+      rename_i T n? cns αs βs τs τs' αs' τs'' vs
+      simp only [Value.AllValidLifetimes] at hv
+      obtain ⟨hα', hτ'⟩ := BC.Value.not_mem_adt_lifetimes_get
+        (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hτ)
+      refine .adt rfl rfl (BC.SharedSubtype.addLive hfreshΓ ?_ ?_ hshared)
+      · exact BC.Value.not_mem_adt_lifetimes_of_get
+          (fun β hβ => BC.LftLiveOpt.ne_fresh hfreshΓ' (hv.1 β hβ))
+          (fun i hi => BC.Value.AllLive.not_mem_lifetimes hfreshΓ'
+            (hv.2.1 τs[i] (List.getElem_mem hi)))
+      · exact BC.Value.not_mem_adt_lifetimes_of_get hα' hτ'
   | cons heq hty hshared hlen hfields ih =>
-      -- DEFERRED (mechanical): `α ∉ lifetimes` plumbing for the ADT views.
-      sorry
+      subst heq
+      subst hty
+      rename_i T n_c cns αs βs τs τs' αs' τs'' vs μs
+      simp only [Value.AllValidLifetimes] at hv
+      obtain ⟨hα', hτ', hμ⟩ := BC.Value.not_mem_cons_lifetimes_get
+        (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hτ)
+      refine .cons rfl rfl (BC.SharedSubtype.addLive hfreshΓ ?_ ?_ hshared)
+        hlen (fun k hk => ?_)
+      · exact BC.Value.not_mem_adt_lifetimes_of_get
+          (fun β hβ => BC.LftLiveOpt.ne_fresh hfreshΓ' (hv.1 β hβ))
+          (fun i hi => BC.Value.AllLive.not_mem_lifetimes hfreshΓ'
+            (hv.2.1 τs[i] (List.getElem_mem hi)))
+      · exact BC.Value.not_mem_adt_lifetimes_of_get hα' hτ'
+      · exact ih k hk hfreshΓ hfreshΓ'
+          (Values.AllValidLifetimes.get hv.2.2.2.2 k hk)
+          (BC.Values.AllLive.get hτ.2.2 k (by omega))
   | deadMutBorrow heq hty hle hc hshared =>
       subst heq
       subst hty

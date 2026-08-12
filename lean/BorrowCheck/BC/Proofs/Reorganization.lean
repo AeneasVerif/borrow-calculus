@@ -55,18 +55,19 @@ theorem Value.EndLifetimes.refl_of_noLifetime
       exact .box rfl rfl
         (ih (by simpa only [Value.noLifetimeFor] using hnone))
   | adt T αs τs ihs =>
-      -- BLOCKER (documented, with counterexample): by design `no_lifetime_for`
-      -- ignores the lifetime *parameters* of an ADT (doc/BC/12-reorganization.typ:
-      -- they designate no loan or borrow, so reorganization cannot eliminate
-      -- them; `EndValue-Adt` does). `End-Adt` however always replaces them by
-      -- `endLftArgs`, so reflexivity fails: for `Alpha = {α}` the value
-      -- `T⟨α⟩` satisfies `no_lifetime_for(A, T⟨α⟩)` but
-      -- `End(A, T⟨α⟩, T⟨α⟩)` would need `endLftArgs A [α] = [α]`, whereas
-      -- `endLftArgs A [α] = [∅]`.
-      sorry
+      simp only [Value.noLifetimeFor] at hnone
+      refine .adt rfl ?_ rfl (fun j hj =>
+        ihs τs[j] (List.getElem_mem hj) (hnone.2 τs[j] (List.getElem_mem hj)))
+      rw [endLftArgs_eq_self hnone.1]
   | cons T n αs τs υs ihτ ihυ =>
-      -- Same blocker as the `adt` case above.
-      sorry
+      simp only [Value.noLifetimeFor] at hnone
+      refine .cons rfl ?_ rfl
+        (fun j hj => ihτ τs[j] (List.getElem_mem hj)
+          (hnone.2.1 τs[j] (List.getElem_mem hj)))
+        rfl
+        (fun k hk => ihυ υs[k] (List.getElem_mem hk)
+          (hnone.2.2 υs[k] (List.getElem_mem hk)))
+      rw [endLftArgs_eq_self hnone.1]
   | bot τ => exact .bot rfl rfl
 
 theorem Value.EndLifetimes.noLifetimeFor_right
@@ -126,14 +127,14 @@ theorem Value.EndLifetimes.noLifetimeFor_right
   | adt hτ hτ' hlen hends ih =>
       subst_vars
       simp only [Value.noLifetimeFor]
-      intro out hmem
+      refine ⟨endLftArgs_notMem, fun out hmem => ?_⟩
       obtain ⟨j, hj, heq⟩ := List.getElem_of_mem hmem
       subst heq
       exact ih j (by grind)
   | cons hτ hτ' hlenτ hendsτ hlenυ hendsυ ihτ ihυ =>
       subst_vars
       simp only [Value.noLifetimeFor]
-      refine ⟨fun out hmem => ?_, fun out hmem => ?_⟩
+      refine ⟨endLftArgs_notMem, fun out hmem => ?_, fun out hmem => ?_⟩
       · obtain ⟨j, hj, heq⟩ := List.getElem_of_mem hmem
         subst heq
         exact ihτ j (by grind)
@@ -443,18 +444,14 @@ theorem Value.EndLifetimes.shape {Alpha : Finset Lifetime}
       · simpa using hlen.symm
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj')
-  | cons hτ hτ' hlenτ hendsτ hlenυ hendsυ ihτ ihυ =>
+  | cons hτ hτ' hlenτ hendsτ _ _ ihτ _ =>
       subst_vars
-      simp only [Value.shape, Shape.cons.injEq, true_and]
-      refine ⟨?_, ?_⟩
-      · apply List.ext_getElem
-        · simpa using hlenτ.symm
-        · intro j hj hj'
-          simpa only [List.getElem_map] using ihτ j (by simpa using hj')
-      · apply List.ext_getElem
-        · simpa using hlenυ.symm
-        · intro k hk hk'
-          simpa only [List.getElem_map] using ihυ k (by simpa using hk')
+      -- `Value.shape` sends a constructor application to the shape of its ADT
+      simp only [Value.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ.symm
+      · intro j hj hj'
+        simpa only [List.getElem_map] using ihτ j (by simpa using hj')
   | box hτ hτ' _ ih =>
       subst_vars
       simp only [Value.shape, ih]
@@ -1306,18 +1303,14 @@ theorem Value.StrongEndLifetimes.shape
       · simpa using hlen.symm
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj')
-  | cons hτ hτ' hlenτ hendsτ hlenυ hendsυ ihτ ihυ =>
+  | cons hτ hτ' hlenτ hendsτ _ _ ihτ _ =>
       subst_vars
-      simp only [Value.shape, Shape.cons.injEq, true_and]
-      refine ⟨?_, ?_⟩
-      · apply List.ext_getElem
-        · simpa using hlenτ.symm
-        · intro j hj hj'
-          simpa only [List.getElem_map] using ihτ j (by simpa using hj')
-      · apply List.ext_getElem
-        · simpa using hlenυ.symm
-        · intro k hk hk'
-          simpa only [List.getElem_map] using ihυ k (by simpa using hk')
+      -- `Value.shape` sends a constructor application to the shape of its ADT
+      simp only [Value.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ.symm
+      · intro j hj hj'
+        simpa only [List.getElem_map] using ihτ j (by simpa using hj')
 private theorem LftCtx.kill_killSet_eq
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     {α : Option Lifetime}

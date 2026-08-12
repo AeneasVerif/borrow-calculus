@@ -368,47 +368,45 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨out, hw⟩ := read_write_exists hread nv
       exact ⟨_, .base hlook hw rfl⟩
 
-private theorem valuesMoveable_eq (Δ : TyVarCtx) :
+private theorem valuesMoveable_of (Δ : TyVarCtx) :
     ∀ {vs : List Value} {τs : List BC.Value},
-    ∀ (hlen : vs.length = τs.length),
-    (∀ i (hi : i < vs.length),
-      vs[i].isMoveable Δ = τs[i].isMoveable D Δ.toBC) →
-    valuesMoveable Δ vs = BC.Values.isMoveable D Δ.toBC τs := by
+    ∀ (_hlen : vs.length = τs.length),
+    (∀ i (hi : i < vs.length) (hi' : i < τs.length),
+      τs[i].isMoveable D Δ.toBC → vs[i].isMoveable Δ) →
+    BC.Values.isMoveable D Δ.toBC τs → valuesMoveable Δ vs := by
   intro vs
   induction vs with
-  | nil =>
-      intro τs hlen _
-      cases τs with
-      | nil => simp [valuesMoveable, BC.Values.isMoveable]
-      | cons τ τs => simp at hlen
+  | nil => intro _ _ _ _ _ hmem; simp at hmem
   | cons v vs ih =>
-      intro τs hlen h
+      intro τs hlen h hall
       cases τs with
       | nil => simp at hlen
       | cons τ τs =>
           have hlenTail : vs.length = τs.length := by simpa using hlen
-          have hhead : v.isMoveable Δ = τ.isMoveable D Δ.toBC := by
-            have h0 := h 0 (by simp)
-            simpa only [List.getElem_cons_zero] using h0
-          have htail := ih hlenTail (fun i hi => by
-            have hs := h (i + 1) (by simpa using Nat.succ_lt_succ hi)
-            simpa only [List.getElem_cons_succ] using hs)
-          simp only [valuesMoveable, BC.Values.isMoveable] at htail ⊢
-          apply propext
-          constructor
-          · intro hall
-            refine ⟨hhead ▸ hall v (by simp), ?_⟩
-            rw [← htail]
-            exact fun w hw => hall w (by simp [hw])
-          · intro hall w hw
-            rcases List.mem_cons.mp hw with rfl | hw
-            · exact hhead ▸ hall.1
-            · have := htail ▸ hall.2
-              exact this w hw
+          simp only [BC.Values.isMoveable] at hall
+          have hhead : v.isMoveable Δ := by
+            have h0 := h 0 (by simp) (by simp)
+            simpa using h0 hall.1
+          have htail : valuesMoveable Δ vs :=
+            ih hlenTail
+              (fun i hi hi' => by
+                have hs := h (i + 1) (by simpa using Nat.succ_lt_succ hi)
+                  (by simpa using Nat.succ_lt_succ hi')
+                simpa using hs)
+              hall.2
+          intro w hw
+          rcases List.mem_cons.mp hw with rfl | hw
+          · exact hhead
+          · exact htail w hw
 
+/-- A BC-moveable type has an LLBCα-moveable value behind it.
+
+    Only this direction holds, and only this direction is needed (by `opMove_sim_held`):
+    the converse fails on a folded ADT, because `BC.Value.isMoveable` additionally
+    requires the declaration to carry a move clause — see the note on the `adt` case. -/
 theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
     (h : ToBC v τ_v) :
-    v.isMoveable Δ = τ_v.isMoveable D Δ.toBC := by
+    τ_v.isMoveable D Δ.toBC → v.isMoveable Δ := by
   induction h with
   | lit hv hτ =>
       subst hv
@@ -420,65 +418,131 @@ theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable,
         TyVarMove, BC.TyVarMove]
+      exact id
   | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
-      exact valuesMoveable_eq Δ hlen ih
+      exact valuesMoveable_of Δ hlen (fun i hi _ => ih i hi)
   | adt hv hτ =>
       subst hv
       subst hτ
-      -- BLOCKER: `BC.Value.isMoveable` on a *folded* ADT consults the declared
-      -- move clause of `T` (`ᴰ.lookup T` and `T_d.move`), while the LLBCα side
-      -- only records that every field value is moveable.  Relating the two needs
-      -- `ᴰ.WellFormed` (`TypeDecl.WfMoveable`) plus a substitution lemma for
-      -- `TypeDecl.fieldTypes`, neither of which is available here.
+      simp only [Value.isMoveable, BC.Value.isMoveable]
+      intro hmv
+      -- BLOCKER.  The plan for this case was: assume `ᴰ.WellFormed`, `v.WellFormed`
+      -- and `Value.AllValidLifetimes Γ v` (all three available at the sole call site
+      -- `opMove_sim_held`), get `τf[k].isMoveable` from `WfMoveable` through
+      -- `BC.Value.isMoveable_substDecl` (BC/Proofs/Substitution.lean), and turn the
+      -- `HasType ᴰ Δ Γ v̄s[k] τf[k]` clause of `Value.WellFormed` into
+      -- `v̄s[k].isMoveable` with a lemma stating that *subtyping reflects moveability*:
+      --
+      --   `μ ≤ τ` and `τ` moveable and every lifetime of `μ` live-or-empty ⟹ `μ` moveable.
+      --
+      -- Making loans for the empty lifetime moveable did kill the original
+      -- counterexample (a `.mutLoan` for a dead lifetime under
+      -- `Subtype-MutableLoan-Dead-Left`), and the reflection lemma does go through for
+      -- `Subtype-Refl`, both borrow rules, `-Box`, `-Tuple`, both `-Loan` rules, both
+      -- `-Loan-Dead-Left` rules, `-MutableLoan-Right/-Same`, `-SharedLoan-Right`,
+      -- `-Cons`, and both `-Borrow-Dead-Right` rules (there `Compat` forces the source
+      -- to be a borrow under loan/⊥ wrappers, forgettability forces each wrapper's
+      -- lifetime dead, and liveness then forces it empty, hence moveable).
+      --
+      -- Three rules genuinely refute it, each with a counterexample:
+      --
+      -- (1) `Subtype-Bot`.  `⊥⟨τ_b⟩` is moveable and every *forgettable* value is below
+      --     it.  With `a : Forget` but not `a : Move`, `.var a ≤ ⊥⟨.var a⟩` while
+      --     `.var a` is not moveable.  Reachable as soon as a declared field type is a
+      --     `⊥`, which `TypeDecl.Consistent` does not forbid.
+      --
+      -- (2) `Subtype-Adt` with a *contravariant* type parameter selected by the move
+      --     clause.  Let `T⟨a⟩` declare `a` contravariant with `T_d.move = some [true]`.
+      --     Then `T⟨σ⟩ ≤ T⟨σ'⟩` needs only `σ' ≤ σ`, and the target's moveability gives
+      --     `σ'` moveable, not `σ`: take `σ = .mutLoan (some α) u32` (α live, not
+      --     moveable) and `σ' = u32` (`σ' ≤ σ` by `Subtype-MutableLoan-Same`).
+      --     `WfMoveable` does not constrain the clause on contravariant binders,
+      --     since a contravariant binder only occurs in promise position, where
+      --     `isMoveable` is `True` regardless.
+      --
+      -- (3) `Subtype-Adt-Struct`.  `T⟨ᾱ, τ̄⟩ ≤ T.C_0⟨ᾱ', τ̄'⟩(ῡ)` holds for a
+      --     single-constructor `T` whenever the declared field types are below `ῡ`.
+      --     A constructor application is moveable as soon as its fields are, but the
+      --     folded ADT on the left additionally needs a *declared move clause*.  With
+      --     `T_d.move = none` and one `u32` field, `T.C_0⟨⟩(u32)` is moveable and
+      --     `T⟨⟩ ≤ T.C_0⟨⟩(u32)` while `T⟨⟩` is not moveable.
+      --
+      -- `Subtype-Cons-Adt` is additionally not provable for a different reason: it
+      -- needs `τ̄'.length = T_d.typeVars.length` to instantiate `WfMoveable`, and no
+      -- premise (nor `BC.Value.WellFormed`, which only asserts that the declaration
+      -- exists) supplies the arity.
+      --
+      -- Suggested fixes, in decreasing order of preference:
+      --  * definitional (kills all three at once): give `LLBCα.Value.isMoveable` a `ᴰ`
+      --    parameter and make it mirror `ToBC` — consult the move clause on a *folded*
+      --    ADT, keep the pointwise reading only for a constructor application.  This
+      --    case then holds by `rfl` and no reflection lemma is needed at all;
+      --  * rule level: make `BC.Value.isMoveable` on `.cons` also require the move
+      --    clause (kills (3)); require declared field types to be `⊥`-free and
+      --    move-selected type parameters to be non-contravariant in
+      --    `TypeDecl.Consistent` (kills (1) and (2)); add the declared arity to
+      --    `BC.Value.WellFormed` (kills the `Subtype-Cons-Adt` gap).
       sorry
   | cons hv hlen htos hτ ih =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
-      exact valuesMoveable_eq Δ hlen (fun i hi => ih i hi)
+      exact valuesMoveable_of Δ hlen (fun i hi _ => ih i hi)
   | mutLoan hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun h => absurd h.1 (by simp)
   | mutBorrow hv _ hτ _ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
   | deadMutBorrow hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
   | virtualMutLoan hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
-  | fakeMutLoan hv _ hτ _ =>
+      exact fun h => absurd h.1 (by simp)
+  | fakeMutLoan hv _ hτ ih =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
-  | shrLoan hv _ hτ _ =>
+      rintro ⟨hempty, hinner⟩
+      exact ⟨hempty, ih hinner⟩
+  | shrLoan hv _ hτ ih =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      rintro ⟨hempty, hinner⟩
+      exact ⟨hempty, ih hinner⟩
   | shrBorrow hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
   | deadShrBorrow hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
   | box hv _ hτ _ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
   | bot hv hτ =>
       subst hv
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact fun _ => trivial
 
 theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
     {τs : List BC.Value}

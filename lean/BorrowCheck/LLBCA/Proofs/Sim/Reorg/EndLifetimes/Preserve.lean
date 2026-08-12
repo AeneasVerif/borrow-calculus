@@ -255,10 +255,9 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         simpa [htoInner.toBC_eq] using hsubInner
       have houtType :
           HasType D Δ (Γ.killSet Alpha) out τ :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        ⟨out.toBC,
+          ToBC.total (v := out)
+            (Value.WellFormed.consIndexed _ hpres.wellFormed),
           BC.Subtype.trans hpres.subtype hsubInner'⟩
       have houtFrozen :
           out.Frozen (Γ.killSet Alpha) :=
@@ -312,9 +311,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             hcompat.toShape)
       have houtCompat : CompatType D out τ_p :=
         ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.ofShape hshape⟩
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtEndable :
           (Value.mutBorrow ℓ α₀ α τ_p out).Endable
             D Δ Γ Alpha hidden := by
@@ -336,9 +333,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
               have houtTyped :
                   HasType D Δ (Γ.killSet Alpha) out τ_p :=
                 ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
                   BC.Subtype.trans hback hcurrent⟩
               simpa [Value.Endable, hpending] using houtTyped
             · have hcurrentEndable :
@@ -378,16 +373,12 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have houtCompat :
           CompatType D out (.mutBorrow α τ_p τ_c) :=
         ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.ofShape hshape⟩
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
             hsourceWf.2.2.2.1.toBC)
       exact
@@ -419,16 +410,12 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             hcompat.toShape)
       have houtCompat : CompatType D out (.shrBorrow α τ) :=
         ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.ofShape hshape⟩
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
             hsourceWf.2.2.1.toBC)
       exact
@@ -457,9 +444,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           HasType D Δ ((Γ.killSet Alpha).kill (some α₀))
             out τ_f :=
         ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
           BC.Subtype.trans
             (hpres.subtype.mono
               (BC.Ctx.Le.kill_self
@@ -469,9 +454,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           Forgettable D Δ (Γ.killSet Alpha) true out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
             hsourceWf.2.2.2.2.toBC)
       exact
@@ -521,16 +504,12 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             hcompat.toShape)
       have houtCompat : CompatType D out τ :=
         ⟨out.toBC, ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.ofShape hshape⟩
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) false out :=
         transportForgettableBackward hpres.wellFormed
           (ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left hsourceWf.1.toBC)
       exact
         ⟨⟨houtForget, houtCompat, hpres.wellFormed⟩,
@@ -593,13 +572,106 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                   simp [List.getElem_map,
                     List.getElem_set_ne (fun h => hji h.symm)]))⟩
 
-  | fieldAdt hsource hlookup hP htarget hinner ih =>
-      -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
-      -- case above.  `Value.WellFormed`/`Value.Endable`/`Value.toBC` all
-      -- have an extra layer for ADTs (declaration data and the `n?`/`cons`
-      -- split), so the same argument has to be replayed on both branches of
-      -- `Value.toBC`.
-      sorry
+  | @fieldAdt source new target component out T n? cons αs βs τs τs' vs index
+      P Q hsource hlookup hP htarget hinner ih =>
+      intro hsourceWf hsourceEndable hread hnewWf
+        hnewEndable hnewFrozen hnewSubtype
+      subst source
+      subst P
+      subst target
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt] at hchild
+      have hcomponent :=
+        Option.some.inj (hlookup.symm.trans hchild)
+      subst child
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared,
+        hctor⟩, hfieldsWf⟩ := hsourceWf
+      simp only [Value.Endable] at hsourceEndable
+      have hwf_i := Values.WellFormed.get hfieldsWf index hi
+      have hend_i :=
+        Values.Endable.get hsourceEndable index hi
+      rw [hget] at hwf_i hend_i
+      have hpres := ih hwf_i hend_i
+        hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
+      have hfieldsWf' :=
+        Values.WellFormed.set hfieldsWf hi hpres.wellFormed
+      -- The declared-field obligations transfer along the subtyping the
+      -- recursive call provides: `out.toBC ≤ vs[index].toBC`.
+      have houtToBC := ToBC.total (v := out) (by
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed
+        exact h')
+      have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
+        simp
+      have hwfTarget :
+          (Value.adt T n? cons αs τs βs τs'
+            (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) := by
+        simp only [Value.WellFormed]
+        refine ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+          hfieldsWf'⟩
+        cases n? with
+        | none => simpa using hctor
+        | some n =>
+            simp only at hctor
+            refine ⟨hctor.1, fun τf hτf => ?_⟩
+            obtain ⟨hlenvs, hcompat, htyped⟩ := hctor.2 τf hτf
+            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
+              fun hconsFalse k hk hk' => ?_⟩
+            · by_cases hki : k = index
+              · subst k
+                obtain ⟨τ_v, hto_v, hcompat_v⟩ :=
+                  hcompat index (by simpa using hi) hk'
+                rw [hget] at hto_v
+                have hshape :
+                    out.toBC.shape = τf[index].shape :=
+                  hpres.subtype.toCompat.toShape.trans
+                    ((congrArg BC.Value.shape hto_v.toBC_eq).trans
+                      hcompat_v.toShape)
+                rw [hsetIndex]
+                exact ⟨out.toBC, houtToBC, BC.Compat.ofShape hshape⟩
+              · simpa [List.getElem_set_ne
+                  (fun h => hki h.symm)] using
+                  hcompat k (by simpa using hk) hk'
+            · by_cases hki : k = index
+              · subst k
+                obtain ⟨τ_v, hto_v, hsub_v⟩ :=
+                  htyped hconsFalse index (by simpa using hi) hk'
+                rw [hget] at hto_v
+                have hback :
+                    BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+                      out.toBC τ_v := by
+                  simpa [hto_v.toBC_eq] using hpres.subtype
+                rw [hsetIndex]
+                exact ⟨out.toBC, houtToBC,
+                  BC.Subtype.trans hback hsub_v⟩
+              · simpa [List.getElem_set_ne
+                  (fun h => hki h.symm)] using
+                  htyped hconsFalse k (by simpa using hk) hk'
+      refine ⟨hwfTarget,
+        by
+          simpa only [Value.Endable] using
+            Values.Endable.set hsourceEndable hi hpres.endable,
+        ?_⟩
+      -- `ToBc-Adt` ignores the fields, so only the constructor-application
+      -- conversion has anything to check.
+      cases n? with
+      | none => exact .refl (by simp [Value.toBC])
+      | some n =>
+          cases cons with
+          | false => exact .refl (by simp [Value.toBC])
+          | true =>
+              simp only [Value.toBC]
+              refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
+                (fun k hk => ?_)
+              by_cases hki : k = index
+              · subst k
+                simpa [List.getElem_map, List.getElem_set, hi, hget] using
+                  hpres.subtype
+              · exact .refl (by
+                  simp [List.getElem_map,
+                    List.getElem_set_ne (fun h => hki h.symm)])
 structure Env.EndWritePreserves
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) : Prop where
@@ -683,9 +755,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
                 hdrop (List.mem_of_getElem? hget) hb
               exact transportForgettableBackward
                 hpres.wellFormed (ToBC.total (v := out) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry))
+        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
                 (hpres.subtype.forgettable_left
                   hsourceForget.toBC)
 
@@ -945,9 +1015,7 @@ theorem Value.EndTransform.compatType {Δ : TyVarCtx}
       ((congrArg BC.Value.shape hto.toBC_eq).trans
         hcompat.toShape)
   exact ⟨target.toBC, ToBC.total (v := target) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry),
+        have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
     BC.Compat.ofShape hshape⟩
 
 theorem Subtype.toEndTransform {Δ : TyVarCtx}
@@ -1186,9 +1254,7 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
       rw [hto.toBC_eq]
       exact hc
     exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), by
+        trivial), by
       simpa [Value.toBC] using hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv

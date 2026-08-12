@@ -45,10 +45,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
     have hc' : BC.Compat D (Value.box source).toBC σ := by
       rw [hto.toBC_eq]
       exact hc
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), by
+    exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'), by
       have hsub :
           BC.Subtype D Δ.toBC Γ' (Value.box target).toBC
             (Value.box source).toBC := by
@@ -303,10 +300,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
           (Value.deadShrBorrow α τ_b (some source)).toBC σ := by
       rw [hto.toBC_eq]
       exact hc
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), by simpa [Value.toBC] using hc'⟩
+    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | deadShrBorrow hv hτ hle hshared =>
@@ -354,11 +348,9 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
   | adt =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
   | cons =>
-      -- DEFERRED (mechanical): ADT case of this induction.
-      sorry
+      simp_all
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -588,10 +580,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       simpa only [Value.toBC] using
         BC.Subtype.mutLoan rfl rfl (.refl rfl)
           (h.subtypeBack.mono hΓΓ')
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), BC.Compat.trans hsub.toCompat hc'⟩
+    exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'), BC.Compat.trans hsub.toCompat hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | fakeMutLoan hv hτ hle hinner =>
@@ -848,10 +837,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
           (Value.virtualMutLoan α₀ α source τ_f τs).toBC σ := by
       rw [hto.toBC_eq]
       exact hc
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), by simpa [Value.toBC] using hc'⟩
+    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | virtualMutLoan hv hle hmem hshared =>
@@ -1098,10 +1084,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
         BC.Compat D (Value.bot (some source) τ_b).toBC σ := by
       rw [hto.toBC_eq]
       exact hc
-    exact ⟨_, ToBC.total (v := _) (by
-        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
-        -- well-formedness; this lemma has no such hypothesis.
-        sorry), by simpa [Value.toBC] using hc'⟩
+    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | botBot hv hτ hcompat =>
@@ -1684,9 +1667,47 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
             hsourceWf htargetWf
       | _ => simp_all
 
-  | fieldAdt =>
-      -- DEFERRED (mechanical): ADT counterpart of the case above.
-      sorry
+  | @fieldAdt _ _ _ component componentTarget T n? cons αs βs τs τs'
+      values index _ _
+      hroot hlookup hP hout hinner ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldAdt _ _ readComponent _ _ _ _ _ _ _ readValues readIndex
+          _ readP hroot' hlookup' hP' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hP' with hindex hrest
+          injection hindex with hindex'
+          subst hindex'
+          subst hrest
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst readComponent
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hsourceComponentWf :=
+            Values.WellFormed.get hsourceWf.2 index hi
+          rw [hget] at hsourceComponentWf
+          have htargetComponentWf :
+              componentTarget.WellFormed D Δ Γ := by
+            have hwf := Values.WellFormed.get htargetWf.2 index (by
+              simpa using hi)
+            simpa [List.getElem_set, hi] using hwf
+          have hcomponentLoans : component.loanSet ⊆ Λ := by
+            intro k hk
+            apply hsourceLoans
+            have hk' : k ∈ component.loans := by
+              simpa [Value.loanSet] using hk
+            simpa [Value.loanSet, Value.loans] using
+              Values.loans_of_getElem?_eq_some hlookup hk'
+          have htransform :=
+            ih hsourceComponentWf htargetComponentWf
+              hcomponentLoans hreadInner hlocal
+          exact htransform.adt hlookup hsourceLoans
+            hsourceWf htargetWf
+      | _ => simp_all
 theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : BC.Path} {old new : Value}
