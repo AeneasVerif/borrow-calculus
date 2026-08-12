@@ -1351,7 +1351,11 @@ $
     $ #nrule(
       name: [Op-Cons],
       $Omega = Omega_0 quad #dlookup($cal(D)$, $Tau$) = T_d$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $forall i. quad #jlftlive($Gamma$, $alpha_i$)
+        quad forall j. quad #jalllive($Gamma$, $tau_j$)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r upsilon_k ~
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
@@ -1361,9 +1365,9 @@ $
         $(\_ -> upsilon_(k-1), ..., \_ -> upsilon_1, Omega_k)$)$,
       $Omega_m = Omega'$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#dcons($Tau$, $n$) chevron.l #ov($alpha^?$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
-        avadt($Tau$, $(#psome($n$))$, $#kw("true")$, $#ov($alpha^?$)$, $#ov($tau$)$,
-          $#ov($alpha^?$)$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega'$)$,
+        $#dcons($Tau$, $n$) chevron.l #ov($alpha$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
+        avadt($Tau$, $(#psome($n$))$, $#kw("true")$, $#ov($alpha$)$, $#ov($tau$)$,
+          $#ov($alpha$)$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega'$)$,
     ) $),
   ),
   caption: [#llbca operand evaluation rules],

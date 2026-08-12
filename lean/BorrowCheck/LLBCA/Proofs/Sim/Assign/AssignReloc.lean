@@ -2279,8 +2279,8 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i (by omega)
-  | cons hop hτ hlookup henvs hfirst hlast htypes hcomponents
-      hfields hlenf hcompat ih =>
+  | cons hop hτ hlookup hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
+      htypes hcomponents hfields hlenf hcompat ih =>
       subst hop
       subst hτ
       simp only [BC.Value.AssignmentSafe]

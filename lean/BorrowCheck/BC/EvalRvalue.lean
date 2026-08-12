@@ -258,11 +258,18 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {T : String} {n : Nat}
-      {T_d : TypeDecl} {αs : List (Option Lifetime)} {τargs : List Value}
+      {T_d : TypeDecl} {αs : List Lifetime} {τargs : List Value}
       {ops : List Operand} {υs : List Value} {τf : List Value} {Ωs : List Env},
       op = .cons T n αs τargs ops →
-      τ = .cons T n αs τargs υs →
+      τ = .cons T n (αs.map Option.some) τargs υs →
       D.lookup T = some T_d →
+      -- the arguments have the arity declared by `T_d`, so that the
+      -- instantiation `σ` below really substitutes every binder
+      T_d.lifetimes.length = αs.length →
+      T_d.typeVars.length = τargs.length →
+      -- and they only mention live lifetimes, as for the borrow rules
+      (∀ α ∈ αs, LftLive Γ α) →
+      (∀ τ ∈ τargs, Value.AllLive Γ τ) →
       (henvs : Ωs.length = ops.length + 1) →
       Ωs[0] = Ω →
       Ωs[ops.length] = Ω' →
@@ -271,7 +278,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
         EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       -- the field types produced by the operands are compatible with the
       -- declared (instantiated) field types of the constructor
-      T_d.fieldTypes n αs τargs = some τf →
+      T_d.fieldTypes n (αs.map Option.some) τargs = some τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D τf[k] υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'

@@ -210,12 +210,14 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     -- by `Subtype-Adt`'s last premise, so that part is no longer an issue).
     --
     -- (1) *Arity of the target lifetime arguments.*  `Value.WellFormed` demands
-    --     `β̄'?.length = T_d.lifetimes.length`.  The source gives it for `β̄?`,
-    --     and `hbcsub : ᴰ, Δ, Γ ⊢ T⟨β̄?, τ̄'⟩ ≤ T⟨β̄'?, τ̄''⟩` gives the *type*
-    --     arity through `Compat`/`shape` — but `Compat` erases lifetimes, so
-    --     `β̄'?.length` is unconstrained.  Inverting `hbcsub` is not an option
-    --     either: `Subtype-Trans` may route through an arbitrary middle value.
-    --     This is the same missing-arity family as the `Op-Cons` blocker.
+    --     `β̄'?.length = T_d.lifetimes.length`; the source only gives it for
+    --     `β̄?`.  This one is *reachable*: transitivity is a derived theorem,
+    --     not a constructor, so the only rules that can conclude
+    --     `hbcsub : ᴰ, Δ, Γ ⊢ T⟨β̄?, τ̄'⟩ ≤ T⟨β̄'?, τ̄''⟩` are `Subtype-Refl` and
+    --     `Subtype-Adt`, and both fix `β̄?.length = β̄'?.length`.  An inversion
+    --     lemma `BC.Subtype.adt_arity` (a `cases` with a `simp_all` catch-all)
+    --     discharges it.  Left unwritten only because (2) below still blocks
+    --     the case.
     -- (2) *`CompatType` of the fields at the target arguments.*  The `HasType`
     --     half is supplied by `Subtype-Adt`'s `hfieldTypes` premise (when
     --     `cons' = false`), but `Value.WellFormed` also wants

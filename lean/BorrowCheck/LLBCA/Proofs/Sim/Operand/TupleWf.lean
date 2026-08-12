@@ -58,7 +58,7 @@ theorem TupleStackCorr.append {n : Nat} {σt σs : Path}
   · exact Or.inl ⟨i, Q ++ [e], hi, rfl, rfl⟩
   · exact Or.inr ⟨k, Q ++ [e], rfl, rfl⟩
 
-private theorem consAnonList_envRead_get
+theorem consAnonList_envRead_get
     {held : List Value} {Ω : Env} {i : Nat} {P : PathElems} {r : Value}
     (hi : i < held.length) :
     EnvRead (Env.consAnonList held Ω) ⟨i, P⟩ r ↔
@@ -247,7 +247,7 @@ theorem envRead_tuple_to_stack' {vs : List Value} {r : Value}
   · exact absurd hwhole.2 hr
   · exact hstack
 
-private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
+theorem consAnonList_bindings (held : List Value) (Ω : Env) :
     (Env.consAnonList held Ω).bindings =
       held.map (fun v =>
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), v)) ++
@@ -257,7 +257,7 @@ private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
   | cons v held ih =>
       simp [Env.consAnonList, Env.consAnon, ih]
 
-private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ) :
     Values.WellFormed D Δ Γ vs := by
@@ -272,7 +272,7 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by

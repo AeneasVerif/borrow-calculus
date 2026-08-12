@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignCore
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 
 namespace BorrowCheck.LLBCA
 
@@ -130,6 +131,27 @@ theorem Env.BorrowAcyclic.tuple_of_stack
       subst_vars
       obtain ⟨π, hcorr, houter'⟩ :=
         envRead_tuple_to_stack' houter (by simp)
+      exact BorrowDep.mutBorrow houter' hinner
+
+theorem Env.BorrowAcyclic.cons_of_stack
+    {Ω : Env} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τargs : List BC.Value} {vs : List Value}
+    (hacyc : Env.BorrowAcyclic
+      (Env.consAnonList vs.reverse Ω)) :
+    (Env.consAnon
+      (.adt T (some n) true αs τargs αs τargs vs) Ω).BorrowAcyclic := by
+  apply hacyc.of_direct_origin
+  intro ℓ ℓ' hdep
+  cases hdep with
+  | mutLoan hsource htarget houter hinner =>
+      subst_vars
+      obtain ⟨π, hcorr, houter'⟩ :=
+        envRead_cons_to_stack' houter (by simp)
+      exact BorrowDep.mutLoan houter' hinner
+  | mutBorrow hsource htarget houter hinner =>
+      subst_vars
+      obtain ⟨π, hcorr, houter'⟩ :=
+        envRead_cons_to_stack' houter (by simp)
       exact BorrowDep.mutBorrow houter' hinner
 
 theorem Relocated.source_append
@@ -565,44 +587,203 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       · subst hτ
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
-  | cons =>
-      -- BLOCKER (missing rule premise): `Op-Cons` does not check the ADT arity.
-      --
-      -- The simulation has to build an LLBCα value
-      --     `v = Adt T (some n) true αs τargs αs τargs vals`
-      -- and prove `v.WellFormed D Δ Γ`, whose ADT clause demands
-      --     `αs.length = T_d.lifetimes.length` and
-      --     `τargs.length = T_d.typeVars.length`.
-      -- BC's `EvalOp.cons` (`BorrowCheck/BC/EvalRvalue.lean`) supplies only
-      --     `D.lookup T = some T_d`, `T_d.fieldTypes n αs τargs = some τf`,
-      --     `υs.length = τf.length` and `Compat D τf[k] υs[k]`.
-      -- `fieldTypes` is `(T_d.ctor n).map (…substDecl…)`, so its success gives
-      -- `n < T_d.constructors.length` but *nothing* about the arities:
-      -- `TypeDecl.lftArg`/`TypeDecl.tyArg` silently fall back (`(αs[i]?).getD`,
-      -- resp. `.getD (.var a)`) when the argument list is too short.  So a
-      -- derivation of `Op-Cons` with, say, `αs = []` for a declaration with one
-      -- lifetime binder is perfectly legal in BC and has no well-formed LLBCα
-      -- counterpart.  Nothing else in scope helps: `D.WellFormed` constrains the
-      -- *declarations*, not the arguments an operand supplies.
-      --
-      -- Two ways out, both needing a decision (and, for the first, an update of
-      -- the Typst reference):
-      --  * add `αs.length = T_d.lifetimes.length` and
-      --    `τargs.length = T_d.typeVars.length` to BC's `Op-Cons` (and to
-      --    `Rv-Cons`), matching what `Subtype-Adt` and `WellTyped-Adt` already
-      --    require; or
-      --  * drop the two arity conjuncts from the LLBCα `Value.WellFormed` ADT
-      --    clause (an *invariant* change) and recover them where they are
-      --    actually used.
-      --
-      -- The rest of the case is mechanical but blocked behind this: it needs the
-      -- `Op-Cons` analogue of the `build` recursion above together with an ADT
-      -- copy of `wf_tuple_of_stack` (`Sim/Operand/TupleWf.lean`), i.e.
-      -- `envRead_cons_to_stack`, `envRead_stack_to_cons` and
-      -- `PlaceEval.stack_to_cons`; `TupleStackCorr` itself is about paths only
-      -- and can be reused unchanged.
-      sorry
-
+  | cons hop hτ hlookup hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
+      htypes hsteps hfieldTypes hlenf hcompatBC ih =>
+      intro held Ω hinv hΩ
+      subst hop
+      rename_i T n T_d αs τargs ops υs τf Ωs
+      classical
+      have build : ∀ i, (hi : i ≤ ops.length) →
+          ∃ (vals : List Value) (envs : List Env) (cur : Env),
+            ∃ hlenVals : vals.length = i,
+            ∃ hlenEnvs : envs.length = i + 1,
+            envs[0] = Env.consAnonList held Ω ∧
+            envs[i] = Env.consAnonList held cur ∧
+            (∀ j (hj : j < i),
+              EvalOp D Δ Γ
+                (Env.consAnonList (vals.take j).reverse envs[j])
+                ops[j] vals[j]
+                (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
+            Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
+            cur.toBC = Ωs[i] ∧
+            (∀ j (hj : j < i), ToBC vals[j] υs[j]) := by
+        intro i hi
+        induction i with
+        | zero =>
+            refine ⟨[], [Env.consAnonList held Ω], Ω,
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_, (fun _ hj => by omega)⟩
+            · simp
+            · intro j hj
+              omega
+            · simpa [hfirst] using hΩ
+        | succ i ihi =>
+            have hiOps : i < ops.length := by omega
+            obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
+                henvFirst, henvLast, hevals, hinvCur,
+                hcurBC, htos⟩ := ihi (by omega)
+            obtain ⟨next, value, heval, hinvNext,
+                hnextBC, htoValue⟩ :=
+              ih i hiOps hinvCur hcurBC
+            refine ⟨vals ++ [value],
+              envs ++ [Env.consAnonList held next], next,
+              by simp [hlenVals], by simp [hlenEnvs],
+              ?_, ?_, ?_, ?_, hnextBC, ?_⟩
+            · convert henvFirst using 1
+              exact List.getElem_append_left (by omega)
+            · simp [hlenEnvs]
+            · intro j hj
+              by_cases hji : j < i
+              · have htake :
+                    (vals ++ [value]).take j = vals.take j :=
+                  List.take_append_of_le_length (by omega)
+                have hjEnv : j < envs.length := by omega
+                have hjEnvNew :
+                    j < (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have hjVal : j < vals.length := by omega
+                have hjValNew : j < (vals ++ [value]).length := by
+                  simp [hlenVals]
+                  omega
+                have hjSuccEnv : j + 1 < envs.length := by omega
+                have hjSuccEnvNew :
+                    j + 1 <
+                      (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have henvJ :
+                    (envs ++ [Env.consAnonList held next]).get
+                        ⟨j, hjEnvNew⟩ =
+                      envs.get ⟨j, hjEnv⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjEnv
+                have hvalJ :
+                    (vals ++ [value]).get ⟨j, hjValNew⟩ =
+                      vals.get ⟨j, hjVal⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjVal
+                have henvSucc :
+                    (envs ++ [Env.consAnonList held next]).get
+                        ⟨j + 1, hjSuccEnvNew⟩ =
+                      envs.get ⟨j + 1, hjSuccEnv⟩ := by
+                  simp only [List.get_eq_getElem]
+                  exact List.getElem_append_left hjSuccEnv
+                convert hevals j hji using 1
+                · rw [htake]
+                  exact congrArg
+                    (fun env =>
+                      Env.consAnonList (vals.take j).reverse env)
+                    (by simpa only [List.get_eq_getElem] using henvJ)
+                · simpa only [List.get_eq_getElem] using hvalJ
+                · rw [htake]
+                  exact congrArg
+                    (fun env =>
+                      Env.consAnonList (vals.take j).reverse env)
+                    (by simpa only [List.get_eq_getElem] using henvSucc)
+              · have hjiEq : j = i := by omega
+                subst j
+                have htakeVals : vals.take i = vals :=
+                  (List.take_eq_self_iff vals).mpr (by omega)
+                have hiEnvNew :
+                    i < (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                  omega
+                have hiValNew : i < (vals ++ [value]).length := by
+                  simp [hlenVals]
+                have hiNextEnvNew :
+                    i + 1 <
+                      (envs ++ [Env.consAnonList held next]).length := by
+                  simp [hlenEnvs]
+                have henvCurrent :
+                    (envs ++ [Env.consAnonList held next])[i] =
+                      Env.consAnonList held cur := by
+                  rw [List.getElem_append_left (by omega)]
+                  exact henvLast
+                have hvalueCurrent :
+                    (vals ++ [value])[i] = value := by
+                  simp [hlenVals]
+                have henvNext :
+                    (envs ++ [Env.consAnonList held next])[i + 1] =
+                      Env.consAnonList held next := by
+                  simp [hlenEnvs]
+                have htakeAppend :
+                    (vals ++ [value]).take i = vals := by
+                  rw [List.take_append_of_le_length (by omega)]
+                  exact htakeVals
+                have hinput :
+                    Env.consAnonList
+                        ((vals ++ [value]).take i).reverse
+                        (envs ++ [Env.consAnonList held next])[i] =
+                      Env.consAnonList (vals.reverse ++ held) cur := by
+                  rw [htakeAppend, henvCurrent, consAnonList_append]
+                have houtput :
+                    Env.consAnonList
+                        ((vals ++ [value]).take i).reverse
+                        (envs ++ [Env.consAnonList held next])[i + 1] =
+                      Env.consAnonList (vals.reverse ++ held) next := by
+                  rw [htakeAppend, henvNext, consAnonList_append]
+                simpa only [hinput, hvalueCurrent, houtput] using heval
+            · simpa [List.reverse_append, List.append_assoc] using
+                hinvNext
+            · intro j hj
+              by_cases hji : j < i
+              · convert htos j hji using 1
+                exact List.getElem_append_left (by omega)
+              · have hjiEq : j = i := by omega
+                subst j
+                simpa [hlenVals] using htoValue
+      obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
+          henvFirst, henvLast, hevals, hinvFinal,
+          hcurBC, htos⟩ := build ops.length (by omega)
+      obtain ⟨⟨hwfStack, hanon⟩, hacycStack⟩ := hinvFinal
+      have hwfPrefix : Env.WellFormedAndLive D Δ Γ
+          (Env.consAnonList vals.reverse
+            (Env.consAnonList held cur)) := by
+        simpa only [consAnonList_append] using hwfStack
+      have hacycPrefix : Env.BorrowAcyclic
+          (Env.consAnonList vals.reverse
+            (Env.consAnonList held cur)) := by
+        simpa only [consAnonList_append] using hacycStack
+      have hacycCons :=
+        Env.BorrowAcyclic.cons_of_stack
+          (T := T) (n := n) (αs := αs.map Option.some)
+          (τargs := τargs) hacycPrefix
+      -- the field values are compatible with the declared field types: the BC
+      -- premise gives `Compat τf[k] τs[k]` and `htos` converts `vals[k]` to
+      -- `τs[k]`
+      have hcompat : ∀ k (hk : k < vals.length) (hk' : k < τf.length),
+          CompatType D vals[k] τf[k] := by
+        intro k hk hk'
+        have hto := htos k (by omega)
+        exact ⟨_, hto, BC.Compat.symm (hcompatBC k (by omega))⟩
+      have hwfCons :=
+        wf_cons_of_stack (T := T) (n := n) (αs := αs.map Option.some)
+          (τargs := τargs)
+          hwfPrefix hlookup (by simpa using hlenα) hlenτ hfieldTypes
+          (by omega) hcompat
+          (by
+            intro α hα
+            obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα
+            exact hαsLive a ha)
+          hτargsLive
+      refine ⟨cur,
+        .adt T (some n) true (αs.map Option.some) τargs
+          (αs.map Option.some) τargs vals,
+        ?_, ?_, ?_, ?_⟩
+      · exact EvalOp.cons rfl rfl hlookup hlenα hlenτ hαsLive hτargsLive
+          hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
+          hfieldTypes (by omega)
+          (fun k hk => hcompat k hk (by omega))
+      · refine ⟨?_, ?_⟩
+        · exact ⟨by
+            simpa [Env.consAnonList] using hwfCons,
+            hanon⟩
+        · simpa [Env.consAnonList] using hacycCons
+      · simp [hlast] at hcurBC
+        exact hcurBC
+      · subst hτ
+        exact ToBC.cons rfl (by omega)
+          (fun k hk => htos k (by omega)) rfl
 theorem Env.BorrowAcyclic.of_inserted_node_acyclic
     {Ω Ω' : Env} {fresh : LoanId}
     (hacyc : Ω.BorrowAcyclic)

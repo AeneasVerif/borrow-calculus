@@ -69,9 +69,7 @@ def Operand.fmt : Operand → String
   | .lit l => l.fmt
   | .tuple ops => s!"({String.intercalate ", " (ops.map Operand.fmt)})"
   | .cons T n αs τs ops =>
-      let args := (αs.map (fun α => match α with
-        | none => "∅"
-        | some a => toString a)) ++ (τs.map Value.fmt)
+      let args := (αs.map toString) ++ (τs.map Value.fmt)
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩({String.intercalate ", " (ops.map Operand.fmt)})"
 
 instance : Repr Operand where

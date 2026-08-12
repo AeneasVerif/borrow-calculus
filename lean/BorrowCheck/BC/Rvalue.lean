@@ -27,8 +27,10 @@ inductive Operand where
   | copy : Place → Operand
   | lit : Literal.Val → Operand
   | tuple : List Operand → Operand
-  /-- `T.C_n⟨α?⃗, τ⃗⟩(op⃗)`: a constructor applied to operands. -/
-  | cons : String → Nat → List (Option Lifetime) → List Value → List Operand → Operand
+  /-- `T.C_n⟨α⃗, τ⃗⟩(op⃗)`: a constructor applied to operands.  The lifetime
+      arguments are *concrete*: a constructor application never introduces an
+      empty lifetime (those only ever arise from ending). -/
+  | cons : String → Nat → List Lifetime → List Value → List Operand → Operand
   deriving Inhabited
 
 inductive BinOp where

@@ -170,11 +170,18 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   /-- Op-Cons. As for tuples, previously evaluated fields are held in
       anonymous bindings while later fields are evaluated. -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {T : String} {n : Nat}
-      {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τargs : List BC.Value}
+      {T_d : BC.TypeDecl} {αs : List Lifetime} {τargs : List BC.Value}
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env},
       op = .cons T n αs τargs ops →
-      v = .adt T (some n) true αs τargs αs τargs υs →
+      v = .adt T (some n) true (αs.map Option.some) τargs (αs.map Option.some) τargs υs →
       D.lookup T = some T_d →
+      -- the arguments have the arity declared by `T_d`, so that the
+      -- instantiation `σ` below really substitutes every binder
+      T_d.lifetimes.length = αs.length →
+      T_d.typeVars.length = τargs.length →
+      -- and they only mention live lifetimes, as for the borrow rules
+      (∀ α ∈ αs, LftLive Γ α) →
+      (∀ τ ∈ τargs, BC.Value.AllLive Γ τ) →
       (henvs : Ωs.length = ops.length + 1) →
       Ωs[0] = Ω →
       Ωs[ops.length] = Ω' →
@@ -189,7 +196,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
             Ωs[k + 1])) →
       -- the field values are compatible with the declared (instantiated)
       -- field types of the constructor
-      T_d.fieldTypes n αs τargs = some τf →
+      T_d.fieldTypes n (αs.map Option.some) τargs = some τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
       EvalOp D Δ Γ Ω op v Ω'

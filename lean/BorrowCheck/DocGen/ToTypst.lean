@@ -276,6 +276,13 @@ partial def ppTypst (e : Expr) : TypstM String := do
         {← ppArg args[args.size - 2]!}\\)"
     if fn == ``List.reverse then
       return s!"#kw(\"reverse\")\\({← ppArg args[args.size - 1]!}\\)"
+    if fn == ``List.map then
+      -- `map some ᾱ` injects concrete lifetimes into optional ones; as for
+      -- `Option.some` above, that coercion is invisible in the judgements.
+      let f := args[args.size - 2]!
+      if f.getAppFn.isConstOf ``Option.some then
+        return ← ppArg args[args.size - 1]!
+      return s!"#kw(\"map\")\\({← ppArg f}, {← ppArg args[args.size - 1]!}\\)"
     if fn == ``OfNat.ofNat then
       return ← ppTypst args[1]!
     if fn.toString == "BorrowCheck.LLBCA.Env.consAnonList" then
