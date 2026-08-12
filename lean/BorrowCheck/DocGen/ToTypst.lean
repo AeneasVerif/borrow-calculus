@@ -37,6 +37,7 @@ def greekName? (c : Char) : Option String :=
   | 'τ' => some "tau"   | 'σ' => some "sigma" | 'ρ' => some "rho"
   | 'λ' => some "lambda"| 'μ' => some "mu"    | 'ν' => some "nu"
   | 'ω' => some "omega" | 'ℓ' => some "ell"   | 'ε' => some "epsilon"
+  | 'υ' => some "upsilon"
   | _   => none
 
 /-- Convert a unicode subscript digit to the corresponding ascii digit. -/
@@ -48,7 +49,7 @@ def subDigit? (c : Char) : Option Char :=
 def typstSymbolNames : List String :=
   ["Alpha", "Beta", "Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
    "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
-   "omega", "pi", "phi", "psi", "theta", "epsilon"]
+   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon"]
 
 /-- Render a run of characters to typst math: Greek letters become their symbol names,
     ascii-letter runs of length ≥ 2 are quoted (typst errors on bare multi-letter idents)
@@ -730,8 +731,6 @@ def renderDocument (sections : List (String × List Name)) : MetaM (String × Ar
   let (body, warnings) ← (renderBody sections).run #[]
   let header :=
     "#import \"../../doc/helpers.typ\": *\n\
-     // TEMPORARY: supplies the declaration context 𝒟 that the reference\n\
-     // judgements take but the Lean mechanization does not carry yet.\n\
      #import \"dctx-shim.typ\": *\n\
      #set page(paper: \"a4\", margin: 1.2cm)\n\
      #set figure(gap: 1.5em)\n\

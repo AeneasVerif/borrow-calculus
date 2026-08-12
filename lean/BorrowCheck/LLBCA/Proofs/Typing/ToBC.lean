@@ -14,11 +14,11 @@ theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
       exact List.mem_cons_of_mem τ_f (ih τ)
 
 /-- A well-formed value admits its deterministic BC conversion as a shared view. -/
-theorem Value.WellFormed.shared_toBC {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
-    (hwf : v.WellFormed Δ Γ) :
-    SharedSubtypeVT Δ Γ v v.toBC := by
-  have key : ∀ n, ∀ {v : Value}, v.WellFormed Δ Γ →
-      sizeOf v < n → SharedSubtypeVT Δ Γ v v.toBC := by
+theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+    (hwf : v.WellFormed D Δ Γ) :
+    SharedSubtypeVT D Δ Γ v v.toBC := by
+  have key : ∀ n, ∀ {v : Value}, v.WellFormed D Δ Γ →
+      sizeOf v < n → SharedSubtypeVT D Δ Γ v v.toBC := by
     intro n
     induction n with
     | zero =>
@@ -80,6 +80,30 @@ theorem Value.WellFormed.shared_toBC {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
               omega))
         | bot v τ =>
             exact .botBot rfl (by simp only [Value.toBC]) BC.Compat.refl
+        | adt T n? cons αs τs βs τs' vs =>
+            obtain ⟨⟨T_d, hlookup, _, _, _, hsub, _⟩, hvs⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
+              intro k hk
+              refine ih (Values.WellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            match hn : n?, hc : cons with
+            | some n, true =>
+                subst hn
+                subst hc
+                refine .cons (αs' := βs) (τs'' := τs') (μs := vs.map Value.toBC)
+                  rfl (by simp only [Value.toBC]) hsub.toShared
+                  (by simp) (fun k hk => ?_)
+                simpa only [List.getElem_map] using hfields k hk
+            | some n, false =>
+                subst hn
+                subst hc
+                exact .adt rfl (by simp only [Value.toBC]) hsub.toShared
+            | none, _ =>
+                subst hn
+                exact .adt rfl (by simp only [Value.toBC]) hsub.toShared
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

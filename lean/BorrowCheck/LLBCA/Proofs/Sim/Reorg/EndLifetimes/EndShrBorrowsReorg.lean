@@ -29,7 +29,7 @@ def ShrEnvEnd (Γ : BC.LftCtx)
 theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Alpha Ω Ω') :
-    DirectReorgEnd Δ Γ Alpha Ω Ω' := by
+    DirectReorgEnd D Δ Γ Alpha Ω Ω' := by
   cases h with
   | kill hread hdead hwrite =>
       exact .shrBorrowKill hread hdead hwrite
@@ -37,7 +37,7 @@ theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
 theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Alpha Ω Ω') :
-    ReorgEnd Δ Γ Alpha Ω Ω' := by
+    ReorgEnd D Δ Γ Alpha Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hprefix hlast ih =>
@@ -327,6 +327,9 @@ theorem Value.endHardShrBorrows_steps
             exact (ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) inner rfl).bot τ
+    | adt =>
+        -- DEFERRED (mechanical): ADT case of this induction.
+        sorry
 
 theorem DirectShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -527,7 +530,7 @@ theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))
     (Ω : Env) :
-    ReorgEnd Δ Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
+    ReorgEnd D Δ Γ Alpha Ω (Ω.endHardShrBorrows Alpha) :=
   (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
 
 end BorrowCheck.LLBCA

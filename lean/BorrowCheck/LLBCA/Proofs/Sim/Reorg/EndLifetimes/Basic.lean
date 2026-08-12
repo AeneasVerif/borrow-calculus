@@ -6,10 +6,10 @@ namespace BorrowCheck
 namespace BC
 
 /-- The premises and conclusion data of one BC `Reorg-EndLifetimes` step. -/
-def reorgEndLifetimes (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
+def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   IsEndableLftGroup Γ Alpha ∧
-  Endable Δ Γ Alpha Ω ∧
+  Endable D Δ Γ Alpha Ω ∧
   Env.EndLifetimes Alpha Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
@@ -18,13 +18,13 @@ end BC
 namespace LLBCA
 
 /-- The premises and conclusion data of one LLBCα `Reorg-EndLifetimes` step. -/
-def reorgEndLifetimes (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.IsEndableLftGroup Γ Alpha ∧
-  Endable Δ Γ Alpha Ω ∧
+  Endable D Δ Γ Alpha Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
-    ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω Ωe ∧
+    ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ωe ∧
     Ωe.noLifetimeFor Alpha ∧
     Env.EndLifetimes Alpha Ωe Ω'
 

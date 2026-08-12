@@ -38,7 +38,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : v.AllValidLifetimes Γ)
-    (hwf : v.WellFormed Δ (Γ.killSet Alpha))
+    (hwf : v.WellFormed D Δ (Γ.killSet Alpha))
     (hend : v.toBC.EndLifetimes Alpha target) :
     (v.endHardShrBorrows Alpha).toBC.EndLifetimes Alpha target := by
   induction hsize : sizeOf v using Nat.strong_induction_on
@@ -196,7 +196,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           simp at hsize ⊢
           omega
         change current.AllValidLifetimes Γ at hvalid
-        change current.WellFormed Δ (Γ.killSet Alpha) at hwf
+        change current.WellFormed D Δ (Γ.killSet Alpha) at hwf
         cases hend with
         | box hsource htarget hendCurrent =>
             simp only [Value.toBC] at hsource
@@ -212,6 +212,9 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         | none => exact hend
         | some current =>
             simpa [Value.endHardShrBorrows, Value.toBC] using hend
+    | adt =>
+        -- DEFERRED (mechanical): ADT case of this induction.
+        sorry
 
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -220,7 +223,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
-    (hwf : Ω.WellFormed Δ (Γ.killSet Alpha))
+    (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha))
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC target) :
     BC.Env.EndLifetimes Alpha
       (Ω.endHardShrBorrows Alpha).toBC target := by
@@ -230,7 +233,7 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | mk targets =>
       have hbindingsWf :
           ∀ p ∈ bindings,
-            p.2.WellFormed Δ (Γ.killSet Alpha) :=
+            p.2.WellFormed D Δ (Γ.killSet Alpha) :=
         hwf.bindingsWf
       clear hwf
       unfold Env.toBC at hend ⊢

@@ -138,6 +138,19 @@ inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
       v' = .box v'₀ →
       EndLifetimes Alpha v₀ v'₀ →
       EndLifetimes Alpha v v'
+  | adt : ∀ {v v' : Value} {T : String} {n? : Option Nat} {cons : Bool}
+      {αs βs : List (Option Lifetime)} {τs τs' ρs ρs' : List BC.Value}
+      {υs υs' : List Value},
+      v = .adt T n? cons αs τs βs τs' υs →
+      v' = .adt T n? cons (BC.endLftArgs Alpha αs) ρs
+             (BC.endLftArgs Alpha βs) ρs' υs' →
+      (hlenτ : τs.length = ρs.length) →
+      (∀ j (hj : j < τs.length), BC.Value.EndLifetimes Alpha τs[j] ρs[j]) →
+      (hlenτ' : τs'.length = ρs'.length) →
+      (∀ j (hj : j < τs'.length), BC.Value.EndLifetimes Alpha τs'[j] ρs'[j]) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), EndLifetimes Alpha υs[k] υs'[k]) →
+      EndLifetimes Alpha v v'
   | botNone : ∀ {v v' : Value} {τ : BC.Value},
       v = .bot none τ →
       v' = .bot none τ →

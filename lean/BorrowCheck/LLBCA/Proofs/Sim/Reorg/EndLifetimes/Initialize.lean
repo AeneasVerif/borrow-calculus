@@ -29,10 +29,10 @@ private theorem bindingsToBC_mem_named
 
 theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Δ.toBC Γ Alpha Ω.toBC) :
-    Endable Δ Γ Alpha Ω := by
+    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
+    Endable D Δ Γ Alpha Ω := by
   intro p hp
   cases p with
   | mk b v =>
@@ -41,13 +41,13 @@ theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
           cases binder with
           | named x =>
               have hvalueEnd :
-                  v.toBC.Endable Δ.toBC Γ Alpha :=
+                  v.toBC.Endable D Δ.toBC Γ Alpha :=
                 hall (x, v.toBC)
                   (bindingsToBC_mem_named hp)
               have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v) hp
               exact Value.Endable.of_toBC
-                (ToBC.total v) Set.Subset.rfl
-                hvalueWf hgroup hvalueEnd
+                (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
+                Set.Subset.rfl hvalueWf hgroup hvalueEnd
           | anon =>
               exact Value.Endable.hidden
 
@@ -60,12 +60,13 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     (hTyForget : ∀ {name : String} {inside : Bool},
       TyVarForget Δ name inside →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable BC.TyVarCtx.empty
+        BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly inside τ)
-    (h : Env.WellFormed Δ Γ Ω) :
-    Env.WellFormed Δ Γ' Ω := by
+    (h : Env.WellFormed D Δ Γ Ω) :
+    Env.WellFormed D Δ Γ' Ω := by
   refine
-    { tyVarsConcrete := h.tyVarsConcrete
+    { declsWf := h.declsWf
+      tyVarsConcrete := h.tyVarsConcrete
       tyVarsFrozen := hTyFrozen
       tyVarsCopy := h.tyVarsCopy
       tyVarsMove := h.tyVarsMove
@@ -97,12 +98,12 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.SimInvariant Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hall : BC.Endable Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
     (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
-    Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω := by
-  have hwf : Env.WellFormedAndLive Δ Γ Ω := by
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.1.1
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
@@ -136,6 +137,15 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     | box τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ih hτ
+    | adt T αs τs ihs =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨fun β hβ => hopt (hτ.1 β hβ),
+          fun τ' hτ' => ihs τ' hτ' (hτ.2 τ' hτ')⟩
+    | cons T n αs τs υs ihτ ihυ =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨fun β hβ => hopt (hτ.1 β hβ),
+          fun τ' hτ' => ihτ τ' hτ' (hτ.2.1 τ' hτ'),
+          fun υ hυ => ihυ υ hυ (hτ.2.2 υ hυ)⟩
     | bot => simp only [BC.Value.AllFrozen]
   have hfrozenCtx :
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by

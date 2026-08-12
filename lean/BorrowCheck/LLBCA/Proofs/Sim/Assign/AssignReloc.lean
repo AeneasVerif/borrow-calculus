@@ -42,8 +42,12 @@ def _root_.BorrowCheck.BC.Shape.assignmentShape
         (BC.Shape.assignmentShape Δ c)
   | .shrBorrow s => .shrBorrow (BC.Shape.assignmentShape Δ s)
   | .box s => .box (BC.Shape.assignmentShape Δ s)
+  | .adt T ss => .adt T (ss.map (BC.Shape.assignmentShape Δ))
+  | .cons T n ss us =>
+      .cons T n (ss.map (BC.Shape.assignmentShape Δ))
+        (us.map (BC.Shape.assignmentShape Δ))
 
-def Value.assignmentShape (Δ : TyVarCtx) (v : Value) : BC.Shape :=
+def Value.assignmentShape (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : BC.Shape :=
   BC.Shape.assignmentShape Δ v.toBC.shape
 
 def _root_.BorrowCheck.BC.Value.assignmentShape
@@ -105,12 +109,18 @@ theorem _root_.BorrowCheck.BC.Value.assignmentShape_eq_of_hasNoVariable {Δ : Ty
       simp only [BC.Value.hasNoVariable] at h
       simp only [BC.Value.assignmentShape, BC.Value.shape]
       exact ih h
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 private theorem BC.valuesMoveable_of_get
-    {Δ : BC.TyVarCtx} {τs : List BC.Value}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τs : List BC.Value}
     (h : ∀ i (hi : i < τs.length),
-      τs[i].isMoveable Δ) :
-    BC.valuesMoveable Δ τs := by
+      τs[i].isMoveable D Δ) :
+    BC.valuesMoveable D Δ τs := by
   intro τ hmem
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
   exact h i hi
@@ -276,15 +286,24 @@ theorem PlaceEval.swap_heads {Γ : LftCtx}
       exact ⟨targetOut, hcorrOut,
         .fieldTuple hv hlookup hP hpe⟩
 
+  | fieldAdt hv hlookup hP hinner ih =>
+      rename_i innerSource innerOut root component output vs index
+        projs rest capa'
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append (.field index))
+      exact ⟨targetOut, hcorrOut,
+        .fieldAdt hv hlookup hP hpe⟩
+
 theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     {Γ : LftCtx} {a b : Value} {Ω : Env}
     (hwf :
-      Env.WellFormedAndLive Δ Γ
+      Env.WellFormedAndLive D Δ Γ
         (Env.consAnon a (Env.consAnon b Ω))) :
-    Env.WellFormedAndLive Δ Γ
+    Env.WellFormedAndLive D Δ Γ
       (Env.consAnon b (Env.consAnon a Ω)) := by
   refine {
     lftWf := hwf.lftWf
+    declsWf := hwf.declsWf
     tyVarsConcrete := hwf.tyVarsConcrete
     tyVarsFrozen := hwf.tyVarsFrozen
     tyVarsCopy := hwf.tyVarsCopy
@@ -439,13 +458,17 @@ theorem PlaceEval.consAnon_to_pushAnon
   | fieldTuple hv hlookup hP hinner ih =>
       exact .fieldTuple hv hlookup hP ih
 
+  | fieldAdt hv hlookup hP hinner ih =>
+      exact .fieldAdt hv hlookup hP ih
+
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
     (hwf :
-      Env.WellFormedAndLive Δ Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive Δ Γ (Ω.pushAnon τ v) := by
+      Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive D Δ Γ (Ω.pushAnon τ v) := by
   refine {
     lftWf := hwf.lftWf
+    declsWf := hwf.declsWf
     tyVarsConcrete := hwf.tyVarsConcrete
     tyVarsFrozen := hwf.tyVarsFrozen
     tyVarsCopy := hwf.tyVarsCopy
@@ -515,9 +538,9 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
 
 theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
-    (hdrop : Env.AnonDroppable Δ Γ Ω)
-    (hv : Forgettable Δ Γ false v) :
-    Env.AnonDroppable Δ Γ (Ω.pushAnon τ v) := by
+    (hdrop : Env.AnonDroppable D Δ Γ Ω)
+    (hv : Forgettable D Δ Γ false v) :
+    Env.AnonDroppable D Δ Γ (Ω.pushAnon τ v) := by
   intro b value hmem hAnon
   simp only [Env.pushAnon, List.mem_cons] at hmem
   rcases hmem with hhead | htail
@@ -557,6 +580,8 @@ def _root_.BorrowCheck.BC.Value.AssignmentSafe : BC.Value → Prop
   | .mutLoan .. => False
   | .shrLoan .. => False
   | .box _ => True
+  | .adt _ _ _ => True
+  | .cons _ _ _ _ υs => ∀ υ ∈ υs, υ.AssignmentSafe
   | .bot _ => True
 
 private theorem valuesMoveable_get {Δ : TyVarCtx} {vs : List Value}
@@ -567,8 +592,8 @@ private theorem valuesMoveable_get {Δ : TyVarCtx} {vs : List Value}
 theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : v.WellFormed Δ Γ)
-    (hforget : Forgettable Δ Γ false v)
+    (hwf : v.WellFormed D Δ Γ)
+    (hforget : Forgettable D Δ Γ false v)
     (hal : Value.AllLive Γ v) :
     v.AssignmentSafe := by
   cases hforget with
@@ -657,6 +682,9 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 termination_by sizeOf v
 decreasing_by
   all_goals subst_vars
@@ -666,7 +694,7 @@ decreasing_by
 
 theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hal : Value.AllLive Γ v)
     (hmove : v.toBC.AssignmentSafe) :
     v.AssignmentSafe := by
@@ -724,6 +752,9 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 termination_by sizeOf v
 decreasing_by
   subst_vars
@@ -731,10 +762,10 @@ decreasing_by
 
 theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
     {v r : Value} {P : BC.PathElems}
-    (h : Read v P r) (hwf : v.WellFormed Δ Γ)
+    (h : Read v P r) (hwf : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable) :
-    sizeOf (r.assignmentShape Δ) ≤ sizeOf (v.assignmentShape Δ) := by
+    sizeOf (r.assignmentShape D Δ) ≤ sizeOf (v.assignmentShape D Δ) := by
   induction h with
   | base _ hv =>
       subst hv
@@ -747,7 +778,7 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨τ, hlookup, hwfInner, htype, _⟩ := hwf
       have hle := ih hwfInner
       have hinnerShape :
-          inner.assignmentShape Δ = τ.shape := by
+          inner.assignmentShape D Δ = τ.shape := by
         unfold Value.assignmentShape
         rw [htype.toBC_shape]
         exact BC.Value.assignmentShape_eq_of_hasNoVariable
@@ -824,31 +855,34 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       have hle := ih hwf_i
       have hcomponentLt :=
         BC.Shape.getElem_size_lt
-          (vs.map (Value.assignmentShape Δ)) _ (by simpa using hi)
+          (vs.map (Value.assignmentShape D Δ)) _ (by simpa using hi)
       simp only [List.getElem_map] at hcomponentLt
       rw [hget] at hcomponentLt
-      change sizeOf (component.assignmentShape Δ) <
+      change sizeOf (component.assignmentShape D Δ) <
         sizeOf (BC.Shape.tuple
-          (vs.map (Value.assignmentShape Δ))) at hcomponentLt
+          (vs.map (Value.assignmentShape D Δ))) at hcomponentLt
       have htuple :
-          (Value.tuple vs).assignmentShape Δ =
-            BC.Shape.tuple (vs.map (Value.assignmentShape Δ)) := by
+          (Value.tuple vs).assignmentShape D Δ =
+            BC.Shape.tuple (vs.map (Value.assignmentShape D Δ)) := by
         simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
           BC.Shape.assignmentShape, Function.comp_def]
       rw [htuple]
       omega
 
+  | fieldAdt =>
+      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      sorry
 private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : LftCtx}
     {v r : Value} {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
     (hread : Read v Q r)
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable)
     (hr : r = .mutLoan ℓ α₀ α τ_f τs) :
     sizeOf ((latestFuture τ_f τs).assignmentShape Δ) <
-      sizeOf (v.assignmentShape Δ) := by
+      sizeOf (v.assignmentShape D Δ) := by
   induction hread generalizing ℓ α₀ α τ_f τs with
   | base hQ hv =>
       subst hQ
@@ -865,7 +899,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       unfold Value.assignmentShape at hle
       rw [hr] at hle
       have hinnerShape :
-          inner.assignmentShape Δ = τ.shape := by
+          inner.assignmentShape D Δ = τ.shape := by
         unfold Value.assignmentShape
         rw [htype.toBC_shape]
         exact BC.Value.assignmentShape_eq_of_hasNoVariable
@@ -954,38 +988,41 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
           have hlt := ih hsafeInner hwfInner hr
           have hcomponentLt :=
             BC.Shape.getElem_size_lt
-              (components.map (Value.assignmentShape Δ)) _
+              (components.map (Value.assignmentShape D Δ)) _
                 (by simpa using hi)
           simp only [List.getElem_map] at hcomponentLt
           rw [hget] at hcomponentLt
-          change sizeOf (component.assignmentShape Δ) <
+          change sizeOf (component.assignmentShape D Δ) <
             sizeOf (BC.Shape.tuple
-              (components.map (Value.assignmentShape Δ))) at hcomponentLt
+              (components.map (Value.assignmentShape D Δ))) at hcomponentLt
           have htuple :
-              (Value.tuple components).assignmentShape Δ =
+              (Value.tuple components).assignmentShape D Δ =
                 BC.Shape.tuple
-                  (components.map (Value.assignmentShape Δ)) := by
+                  (components.map (Value.assignmentShape D Δ)) := by
             simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
               BC.Shape.assignmentShape, Function.comp_def]
           rw [htuple]
           omega
 
+  | fieldAdt =>
+      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      sorry
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
     (hread : Read v Q (.mutLoan ℓ α₀ α τ_f τs))
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable) :
     sizeOf ((latestFuture τ_f τs).assignmentShape Δ) <
-      sizeOf (v.assignmentShape Δ) :=
+      sizeOf (v.assignmentShape D Δ) :=
   hsafe.mutLoan_shape_lt_aux hread hwf hconcrete rfl
 
 theorem MutRead.assignmentShape_size_le_noBot {Δ : TyVarCtx}
     {v r : Value} {P : BC.PathElems}
     (h : MutRead v P r) (hnoBot : BC.PathElem.bot ∉ P) :
-    sizeOf (r.assignmentShape Δ) ≤ sizeOf (v.assignmentShape Δ) := by
+    sizeOf (r.assignmentShape D Δ) ≤ sizeOf (v.assignmentShape D Δ) := by
   induction h with
   | base _ hv =>
       subst hv
@@ -1015,20 +1052,23 @@ theorem MutRead.assignmentShape_size_le_noBot {Δ : TyVarCtx}
       have hle := ih (by simpa [hP] using hnoBot)
       have hcomponentLt :=
         BC.Shape.getElem_size_lt
-          (vs.map (Value.assignmentShape Δ)) _ (by simpa using hi)
+          (vs.map (Value.assignmentShape D Δ)) _ (by simpa using hi)
       simp only [List.getElem_map] at hcomponentLt
       rw [hget] at hcomponentLt
-      change sizeOf (component.assignmentShape Δ) <
+      change sizeOf (component.assignmentShape D Δ) <
         sizeOf (BC.Shape.tuple
-          (vs.map (Value.assignmentShape Δ))) at hcomponentLt
+          (vs.map (Value.assignmentShape D Δ))) at hcomponentLt
       have htuple :
-          (Value.tuple vs).assignmentShape Δ =
-            BC.Shape.tuple (vs.map (Value.assignmentShape Δ)) := by
+          (Value.tuple vs).assignmentShape D Δ =
+            BC.Shape.tuple (vs.map (Value.assignmentShape D Δ)) := by
         simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
           BC.Shape.assignmentShape, Function.comp_def]
       rw [htuple]
       omega
 
+  | fieldAdt =>
+      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      sorry
 theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
     {σ σ' ρ : BC.Path}
     (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
@@ -1071,7 +1111,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hsafe : v.AssignmentSafe)
-    (hwf_v : v.WellFormed Δ Γ)
+    (hwf_v : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable)
     (hnoBot : BC.PathElem.bot ∉ Pi)
@@ -1082,7 +1122,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α_b₀ α_b τ_p v_cur))
     (hcurShape : v_cur.toBC.shape = τ_p.shape)
-    (hrelated : relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p)
+    (hrelated : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p)
     (hrel_l : Relocated i Pi π_l π_l')
     (hrel_b : Relocated i Pi π_b π_b')
     (hloan' : EnvRead (Env.consAnon v (Ω.update i w')) π_l'
@@ -1122,7 +1162,9 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               ⟨a, b, c, d, e, hx⟩ |
               ⟨x, σ, hx⟩ |
               ⟨vs, hx⟩ |
+              ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
               ⟨α, x, hx⟩
+            · simp at hx
             · simp at hx
             · simp at hx
             · simp at hx
@@ -1186,7 +1228,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                 injection he
                 subst_vars
                 have hle :=
-                  hcur.assignmentShape_size_le_noBot (Δ := Δ)
+                  hcur.assignmentShape_size_le_noBot (D := D) (Δ := Δ)
                     (by simpa using hnoBotS)
                 have hlt :=
                   hsafe.mutLoan_shape_lt hloan_v hwf_v hconcrete
@@ -1241,7 +1283,9 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
       (∀ a b c d e, r ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r ≠ .bot (some x) τ) ∧
       (∀ vs, r ≠ .tuple vs) ∧
-      (∀ α x, r ≠ .fakeMutLoan α x))
+      (∀ α x, r ≠ .fakeMutLoan α x) ∧
+      (∀ T n? cons αs τs βs τs' vs,
+        r ≠ .adt T n? cons αs τs βs τs' vs))
     (hnotBot : ∀ x τ, r ≠ .bot x τ)
     (hread : EnvRead Ω σ r)
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
@@ -1275,12 +1319,14 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨a, b, c, d, e, hx⟩ |
           ⟨x, τ, hx⟩ |
           ⟨vs, hx⟩ |
+          ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
           ⟨α, x, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
         · exact absurd hx (hnd.2.2.2.1 vs)
-        · exact absurd hx (hnd.2.2.2.2 α x)
+        · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f βs_f τs'_f vs_f)
+        · exact absurd hx (hnd.2.2.2.2.1 α x)
   simp only [BC.Path.Disjoint, BC.Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
@@ -1304,12 +1350,16 @@ theorem reloc_disj_reflect_simple {Ω : Env}
       (∀ a b c d e, r₁ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₁ ≠ .bot (some x) τ) ∧
       (∀ vs, r₁ ≠ .tuple vs) ∧
-      (∀ α x, r₁ ≠ .fakeMutLoan α x))
+      (∀ α x, r₁ ≠ .fakeMutLoan α x) ∧
+      (∀ T n? cons αs τs βs τs' vs,
+        r₁ ≠ .adt T n? cons αs τs βs τs' vs))
     (hnd₂ : (∀ x, r₂ ≠ .box x) ∧
       (∀ a b c d e, r₂ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₂ ≠ .bot (some x) τ) ∧
       (∀ vs, r₂ ≠ .tuple vs) ∧
-      (∀ α x, r₂ ≠ .fakeMutLoan α x))
+      (∀ α x, r₂ ≠ .fakeMutLoan α x) ∧
+      (∀ T n? cons αs τs βs τs' vs,
+        r₂ ≠ .adt T n? cons αs τs βs τs' vs))
     (hnotBot₁ : ∀ x τ, r₁ ≠ .bot x τ)
     (hnotBot₂ : ∀ x τ, r₂ ≠ .bot x τ)
     (h₁ : EnvRead Ω σ₁ r₁)
@@ -1465,6 +1515,25 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
             simp [hi]) hP (by simp) (ih hw₂)
       | _ => simp_all
 
+  | fieldAdt he hlookup hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | fieldAdt he₂ hlookup₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hiEq eP
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst eP
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup₂)
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact Write.fieldAdt rfl (by
+            simp [hi]) hP (by simp) (ih hw₂)
+      | _ => simp_all
+
 theorem MutRead.write_new {w old new out : Value}
     {P : BC.PathElems}
     (hread : MutRead w P old)
@@ -1532,6 +1601,24 @@ theorem MutRead.write_new {w old new out : Value}
             simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
+  | fieldAdt he hlookup hP _ ih =>
+      subst he
+      cases hwrite with
+      | fieldAdt he₂ hlookup₂ hP₂ hout hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hiEq eP
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst eP
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup₂)
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact MutRead.fieldAdt rfl (by
+            simp [hi]) hP (ih hw₂)
+      | _ => simp_all
+
 theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
     (hread : MutRead w P old) :
     Write w P old w := by
@@ -1560,6 +1647,15 @@ theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
           rw [← hget]
           exact congrArg Value.tuple
             (List.set_getElem_self _ _ hi).symm) ih
+
+  | fieldAdt he hlookup hP _ ih =>
+      subst he
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      exact Write.fieldAdt rfl hlookup hP
+        (by
+          rw [← hget]
+          congr 1
+          exact (List.set_getElem_self _ _ hi).symm) ih
 
 theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : TypedBinder} {w w' : Value}
@@ -1683,10 +1779,17 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
       exact ⟨σ', hrel',
         .fieldTuple hu hlookup hP hpe⟩
 
+  | fieldAdt hu hlookup hP _ ih =>
+      rename_i index projs rest capa hinner
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append (.field index))
+      exact ⟨σ', hrel',
+        .fieldAdt hu hlookup hP hpe⟩
+
 theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {w v : Value} {i : Nat} {Pi : BC.PathElems}
     {τ_v τ_h : BC.Value}
-    (hwf : Env.WellFormedAndLive Δ Γ (Env.consAnon v Ω'))
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hto : ToBC v τ_v)
@@ -1695,7 +1798,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : BC.PathElem.bot ∉ Pi)
     (hnoVar : BC.PathElem.var ∉ Pi) :
-    Env.WellFormedAndLive Δ Γ Ω := by
+    Env.WellFormedAndLive D Δ Γ Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
       ∃ w', Write w Pi (.bot none τ_h) w' ∧
         Ω' = Ω.update i w' := by
@@ -1739,7 +1842,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hmem' :
       (b', w') ∈ (Ω.update i w').bindings :=
     List.mem_of_getElem? hbmem'
-  have hwf_v : v.WellFormed Δ Γ :=
+  have hwf_v : v.WellFormed D Δ Γ :=
     hwf.bindingsWf
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
@@ -1747,7 +1850,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     hwf.allLive
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
-  have hwf_w' : w'.WellFormed Δ Γ :=
+  have hwf_w' : w'.WellFormed D Δ Γ :=
     hwf.bindingsWf (b', w')
       (List.mem_cons_of_mem _ hmem')
   have hal_w' : w'.AllLive Γ :=
@@ -1761,7 +1864,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hvShape : v.toBC.shape = τ_h.shape :=
     (congrArg BC.Value.shape hto.toBC_eq).trans
       hshape.symm
-  have hwf_w : w.WellFormed Δ Γ :=
+  have hwf_w : w.WellFormed D Δ Γ :=
     Value.WellFormed.write_pres hwf_w' hreverse
       hreadBot hwf_v
       (by simpa [Value.toBC, BC.Value.shape] using hvShape)
@@ -1769,7 +1872,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   have hal_w : w.AllLive Γ :=
     Value.AllLive.write hal_w' hreverse hal_v
   have hbindingsWf :
-      ∀ q ∈ Ω.bindings, q.2.WellFormed Δ Γ :=
+      ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ :=
     update_forall_restore hbmem
       (fun q hq =>
         hwf.bindingsWf q
@@ -1784,7 +1887,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       hal_w
   have sourceReadWf :
       ∀ {π : BC.Path} {r : Value},
-        EnvRead Ω π r → r.WellFormed Δ Γ := by
+        EnvRead Ω π r → r.WellFormed D Δ Γ := by
     intro π r hread
     cases hread with
     | base hlook_r hinner =>
@@ -1797,6 +1900,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
         exact hroot.read hinner
   refine {
     lftWf := hwf.lftWf
+    declsWf := hwf.declsWf
     tyVarsConcrete := hwf.tyVarsConcrete
     tyVarsFrozen := hwf.tyVarsFrozen
     tyVarsCopy := hwf.tyVarsCopy
@@ -1918,8 +2022,8 @@ theorem EnvWrite.consAnonList {Ω Ω' : Env}
         (update_consAnonList held Ω i _).symm
 
 theorem _root_.BorrowCheck.BC.Value.AssignmentSafe.of_moveable
-    {Δ : BC.TyVarCtx} {τ : BC.Value}
-    (h : τ.isMoveable Δ) :
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Value}
+    (h : τ.isMoveable D Δ) :
     τ.AssignmentSafe := by
   cases τ with
   | lit =>
@@ -1929,7 +2033,17 @@ theorem _root_.BorrowCheck.BC.Value.AssignmentSafe.of_moveable
   | tuple τs =>
       simp only [BC.Value.isMoveable, BC.Value.AssignmentSafe] at h ⊢
       intro τ hmem
-      exact BC.Value.AssignmentSafe.of_moveable (h τ hmem)
+      have hcomp : ∀ (xs : List BC.Value), BC.Values.isMoveable D Δ xs →
+          ∀ x ∈ xs, x.isMoveable D Δ := by
+        intro xs
+        induction xs with
+        | nil => intro _ x hx; simp at hx
+        | cons y ys ih =>
+            intro hxs x hx
+            rcases List.mem_cons.mp hx with rfl | hx
+            · exact hxs.1
+            · exact ih hxs.2 x hx
+      exact BC.Value.AssignmentSafe.of_moveable (hcomp τs h τ hmem)
   | mutBorrow =>
       simp only [BC.Value.AssignmentSafe]
   | shrBorrow =>
@@ -1942,6 +2056,12 @@ theorem _root_.BorrowCheck.BC.Value.AssignmentSafe.of_moveable
       simp only [BC.Value.AssignmentSafe]
   | bot =>
       simp only [BC.Value.AssignmentSafe]
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 termination_by sizeOf τ
 decreasing_by
   subst_vars
@@ -1977,9 +2097,9 @@ theorem _root_.BorrowCheck.BC.Copy.target_assignmentSafe
       exact ih
 
 theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
-    {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
     {op : BC.Operand} {τ : BC.Value}
-    (h : BC.EvalOp Δ Γ Ω op τ Ω') :
+    (h : BC.EvalOp D Δ Γ Ω op τ Ω') :
     τ.AssignmentSafe := by
   induction h with
   | move hop _ hmove _ =>
@@ -2001,11 +2121,14 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i (by omega)
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 theorem _root_.BorrowCheck.BC.EvalRv.result_assignmentSafe
-    {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Ω Ω' : BC.Env}
     {rv : BC.Rvalue} {τ : BC.Value}
-    (h : BC.EvalRv Δ Γ Ω rv τ Ω') :
+    (h : BC.EvalRv D Δ Γ Ω rv τ Ω') :
     τ.AssignmentSafe := by
   cases h with
   | op _ hop =>

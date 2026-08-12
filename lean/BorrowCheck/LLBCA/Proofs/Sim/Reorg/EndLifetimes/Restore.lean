@@ -64,8 +64,8 @@ private theorem subtypedValSequence.links {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
-    (hseq : subtypedValSequence Δ Γ Λ source τs target) :
-    SequenceLinks Δ Γ Λ source target := by
+    (hseq : subtypedValSequence D Δ Γ Λ source τs target) :
+    SequenceLinks D Δ Γ Λ source target := by
   obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
     subtypedValSequence.exists_chain hseq
   obtain ⟨hfirst', hlast', hsubs'⟩ :=
@@ -181,6 +181,9 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall hnone rfl
+    | adt =>
+        -- DEFERRED (mechanical): ADT case of this induction.
+        sorry
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
@@ -261,6 +264,9 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall hhard rfl
+    | adt =>
+        -- DEFERRED (mechanical): ADT case of this induction.
+        sorry
 
 private theorem BC.LftCtx.killSet_kill_pending
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -278,25 +284,25 @@ private theorem BC.LftCtx.killSet_kill_pending
       simp [BC.LftCtx.killSet, BC.LftCtx.kill, hmem]
 
 def RestoredSequence
-    (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (source : Value)
     (τ_f : BC.Value) (τs : List BC.Value) : Prop :=
   ∃ value,
-    subtypedValSequence Δ Γ Ω.loanSet source
+    subtypedValSequence D Δ Γ Ω.loanSet source
       (τ_f :: τs) value ∧
     ToBC value (latestFuture τ_f τs) ∧
-    value.WellFormed Δ Γ ∧
+    value.WellFormed D Δ Γ ∧
     value.MutLoansLive Γ ∧
     value.AllValidLifetimes Γ' ∧
     value.NoHardPending Alpha ∧
-    SequenceLinks Δ Γ Ω.loanSet source value ∧
+    SequenceLinks D Δ Γ Ω.loanSet source value ∧
     value.transportWork ≤
       source.transportWork +
         bcValueWork τ_f + bcListWork τs
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
@@ -304,20 +310,20 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
-      HasType Δ (Γ.killSet Alpha) v_c τ_f)
+      HasType D Δ (Γ.killSet Alpha) v_c τ_f)
     (hhard : v_c.NoHardPending Alpha)
     (hmlive : v_c.MutLoansLive (Γ.killSet Alpha)) :
     ∃ π_l α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) ∧
       BC.Path.Disjoint π_l π_b ∧
-      RestoredSequence Δ (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
+      RestoredSequence D Δ (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
   obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
   obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan
   have hseq :
-      subtypeSequence Δ (Γ.killSet Alpha)
+      subtypeSequence D Δ (Γ.killSet Alpha)
         τ_c (τ_f :: τs) :=
     ⟨hcurrent,
       (hinv.2.2.2.2.2.1.wellFormed_read hloan).2⟩
@@ -361,7 +367,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
@@ -369,7 +375,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     (hα₀ : α₀ ∈ Alpha)
     (hhard : v.NoHardPending Alpha)
     (hmlive : v.MutLoansLive (Γ.killSet Alpha)) :
-    RestoredSequence Δ (Γ.killSet Alpha) Γ Alpha Ω v τ_f τs := by
+    RestoredSequence D Δ (Γ.killSet Alpha) Γ Alpha Ω v τ_f τs := by
   have hwf :=
     hinv.2.2.2.2.2.1.wellFormed_read hread
   obtain ⟨τ_v, hto_v, hsub_v⟩ := hwf.2.2.1
@@ -379,7 +385,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     BC.LftCtx.killSet_kill_pending (Or.inr hα₀)
   rw [hkill] at hsub_v
   have hseq :
-      subtypeSequence Δ (Γ.killSet Alpha)
+      subtypeSequence D Δ (Γ.killSet Alpha)
         τ_v (τ_f :: τs) :=
     ⟨hsub_v, hwf.2.2.2.1⟩
   have hvalid :=

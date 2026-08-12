@@ -6,12 +6,12 @@ namespace BorrowCheck.LLBCA
 theorem Forgettable.toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {inside : Bool} {v : Value}
-    (hforget : Forgettable Δ Γ inside v) :
-    BC.Forgettable Δ.toBC Γ inside v.toBC := by
+    (hforget : Forgettable D Δ Γ inside v) :
+    BC.Forgettable D Δ.toBC Γ inside v.toBC := by
   apply Forgettable.rec (t := hforget)
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun inside v _ =>
-      BC.Forgettable Δ.toBC Γ inside v.toBC)
+      BC.Forgettable D Δ.toBC Γ inside v.toBC)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -35,6 +35,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case virtualMutLoanRight => intros; trivial
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
+  case adt => intros; trivial
   case lit =>
       intros
       subst_vars
@@ -57,7 +58,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst_vars
       rename_i inside current ℓ β₀ β τ_p τ_c
         hto hsub hinner ih
-      have ih' : BC.Forgettable Δ.toBC Γ true τ_c := by
+      have ih' : BC.Forgettable D Δ.toBC Γ true τ_c := by
         rw [← hto.toBC_eq]
         exact ih
       simp only [Value.toBC]
@@ -115,14 +116,45 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst_vars
       simp only [Value.toBC]
       exact .bot rfl
+  case adt =>
+      intros
+      rename_i inside v T n? cons T_d C αs βs τs τs' vs
+        hv hlookup hforget hCinside hfields ih
+      subst hv
+      match hn : n?, hc : cons with
+      | some n, true =>
+          subst hn; subst hc
+          simp only [Value.toBC]
+          exact .cons rfl hlookup hforget (fun k hk => by
+            simpa only [List.getElem_map] using ih k (by simpa using hk))
+      | some n, false
+      | none, _ =>
+          -- BLOCKER (genuine, with counterexample).
+          --
+          -- `LLBCα.Forgettable-Adt` (doc/Proofs/llbca.typ:1149) only requires the
+          -- *field values* to be forgettable, while `BC.Forgettable-Adt`
+          -- (doc/BC/06-subtyping.typ:555) requires the *type arguments* listed in
+          -- the forget clause `C` to be forgettable.  Going from the former to
+          -- the latter needs the declaration-level guarantee that the clause is
+          -- consistent with the constructors' field types (`TypeDecl.WfForgettable`),
+          -- i.e. a `ᴰ.WellFormed` hypothesis plus a substitution lemma for
+          -- `TypeDecl.fieldTypes` — neither is available at this signature.
+          --
+          -- Counterexample without it: take `ᴰ` declaring `T⟨X⟩` with
+          -- `forget = some (false, C)` where `C.vars = [some false]`, and a value
+          -- `Adt T ∅ false [] [] [] [&'a mut u32] []` with no field at all.  The
+          -- LLBCα premise "all fields forgettable" is vacuous, but
+          -- `BC.Forgettable-Adt` demands `&'a mut u32` be forgettable, which fails
+          -- for a live `'a`.
+          sorry
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable Δ.toBC Γ inside τ) :
-    Forgettable Δ Γ inside v := by
+    (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :
+    Forgettable D Δ Γ inside v := by
   exact transportForgettableBackward hwf hto hforget
 
 

@@ -16,6 +16,7 @@ import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.LLBCA.Proofs.HasNoVariable
 import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.DeclWellFormed
 
 namespace BorrowCheck.LLBCA
 
@@ -24,18 +25,18 @@ open BorrowCheck.BC (LftCtx LftLive LftLe Path)
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
-def relatedMutb (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
+def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
   α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ τ_p τ_f
 
 /-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts. -/
-def Value.MutLoanLinked (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
+def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan ℓ α₀ α τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs
 
-def Value.MutBorrowLinked (Δ : TyVarCtx) (Γ : LftCtx)
+def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
@@ -43,9 +44,9 @@ def Value.MutBorrowLinked (Δ : TyVarCtx) (Γ : LftCtx)
     ∃ (π_l : BC.Path) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) ∧
-      relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p
+      relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
 
-def Value.SharedBorrowLinked (Δ : TyVarCtx) (Γ : LftCtx)
+def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
@@ -56,12 +57,12 @@ def Value.SharedBorrowLinked (Δ : TyVarCtx) (Γ : LftCtx)
       BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
-      SharedSubtypeVT Δ Γ v' τ₀
+      SharedSubtypeVT D Δ Γ v' τ₀
 
 /-- Deprecated compatibility predicate. VML typing is a direct consequence of
     `Value.WellFormed`; use `Value.WellFormed.vmlTyped` to query a reachable
     virtual mutable loan. -/
-def Value.VmlTyped (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
+def Value.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v P (.virtualMutLoan α₀ α w τ_f τs) →
@@ -70,7 +71,7 @@ def Value.VmlTyped (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
 /-! ### Environment well-formedness (the simulation invariant)
 
 `Env.WellFormed D Δ Γ Ω` contains structural cross-value obligations;
-`Env.WellFormedAndLive Δ Γ Ω` additionally carries lifetime-context
+`Env.WellFormedAndLive D Δ Γ Ω` additionally carries lifetime-context
 well-formedness and validity. Loans/borrows are located by reading the
 environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
 (`Path.Disjoint`) means the loan and borrow occupy distinct, non-nested
@@ -100,14 +101,14 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Move constraints agree with their concretizations. -/
   tyVarsMove : ∀ {name : String},
     TyVarMove Δ name →
-    ∃ τ, Δ.types name = some τ ∧ τ.isMoveable BC.TyVarCtx.empty
+    ∃ τ, Δ.types name = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty
   /-- Forget constraints agree under the frozen lifetime context: a constraint
       `a : Forget_inside` requires the concretization to be forgettable at the
       indirection level `inside`. -/
   tyVarsForget : ∀ {name : String} {inside : Bool},
     TyVarForget Δ name inside →
     ∃ τ, Δ.types name = some τ ∧
-      BC.Forgettable BC.TyVarCtx.empty Γ.frozenOnly inside τ
+      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly inside τ
   /-- Every binding value is well-formed. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ
   /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
@@ -118,7 +119,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_p : BC.Value) (v_cur : Value),
         EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_cur) ∧
         BC.Path.Disjoint π_l π_b ∧
-        relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p
+        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Every mutable borrow has a matching, disjoint mutable loan (`relatedMutb`). -/
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
       {α_b : Option Lifetime} {τ_p : BC.Value} {v_cur : Value},
@@ -127,7 +128,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) ∧
         BC.Path.Disjoint π_l π_b ∧
-        relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p
+        relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Mutable loans are unique per loan id. -/
   mlUnique : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
@@ -158,7 +159,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
         PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
-        SharedSubtypeVT Δ Γ v' τ₀
+        SharedSubtypeVT D Δ Γ v' τ₀
 
 /-- Environment well-formedness together with the lifetime validity assumptions
     required by execution and simulation proofs. -/
@@ -191,13 +192,13 @@ theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
-def Env.AnonDroppable (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable D Δ Γ false v
 
 /-- Deprecated compatibility predicate. Use
     `Env.WellFormed.vmlLinked` on the relevant environment read. -/
-def Env.VmlLinked (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+def Env.VmlLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
@@ -205,7 +206,7 @@ def Env.VmlLinked (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
 
 /-- Deprecated compatibility predicate. Use
     `Env.WellFormed.vmlTyped` on the relevant environment read. -/
-def Env.VmlTyped (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+def Env.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
@@ -320,34 +321,34 @@ def Env.BorrowAcyclic (Ω : Env) : Prop :=
 /-- The structural simulation invariant, excluding borrow-graph acyclicity. `held` is a
     distinguished prefix of intermediate operand results; only anonymous bindings in the
     persistent base `Ω` must be droppable. -/
-def Env.CoreSimInvariant (Δ : TyVarCtx) (Γ : LftCtx)
+def Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop :=
-  Env.WellFormedAndLive Δ Γ (Env.consAnonList held Ω) ∧
-  Env.AnonDroppable Δ Γ Ω
+  Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω) ∧
+  Env.AnonDroppable D Δ Γ Ω
 
 /-- Full simulation invariant: the core invariant plus an acyclic borrow graph. -/
-def Env.SimInvariant (Δ : TyVarCtx) (Γ : LftCtx)
+def Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop :=
-  Env.CoreSimInvariant Δ Γ held Ω ∧
+  Env.CoreSimInvariant D Δ Γ held Ω ∧
   Env.BorrowAcyclic (Env.consAnonList held Ω)
 
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation. -/
-def Env.ReorgInvariant (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (Ω'_r : BC.Env) (Ω : Env) : Prop :=
   LftCtxWellFormed Γ ∧
   BC.IsEndableLftGroup Γ Alpha ∧
-  Endable Δ Γ Alpha Ω ∧
+  Endable D Δ Γ Alpha Ω ∧
   Env.AllValidLifetimes Γ Ω ∧
   (∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes Alpha Ω' Ω'_r) ∧
-  Env.WellFormed Δ (Γ.killSet Alpha) Ω ∧
-  Env.AnonDroppable Δ (Γ.killSet Alpha) Ω ∧
+  Env.WellFormed D Δ (Γ.killSet Alpha) Ω ∧
+  Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω ∧
   Env.BorrowAcyclic Ω
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) :
     v.WellFormed D Δ Γ := by
   cases hread with
@@ -393,8 +394,8 @@ well-formed (`Env.consAnon`, defined in `Env.lean`). The anonymous binder's type
 immaterial to `Env.WellFormed` (whose conditions read binding *values*, not their annotations). -/
 
 /-- `Γ ⊢ wellFormed (v, Ω)`. -/
-def WellFormedVal (Δ : TyVarCtx) (Γ : LftCtx)
+def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v : Value) (Ω : Env) : Prop :=
-  Env.WellFormedAndLive Δ Γ (Env.consAnon v Ω)
+  Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)
 
 end BorrowCheck.LLBCA

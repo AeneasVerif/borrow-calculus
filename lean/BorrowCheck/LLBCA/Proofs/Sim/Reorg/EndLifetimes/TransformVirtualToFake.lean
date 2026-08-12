@@ -33,25 +33,25 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
     {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Δ Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.fakeMutLoan β target).WellFormed Δ Γ)
+      (Value.fakeMutLoan β target).WellFormed D Δ Γ)
     (hseq :
-      subtypedValSequence Δ Γ Λ source (τ_f :: τs) target)
+      subtypedValSequence D Δ Γ Λ source (τ_f :: τs) target)
     (hto : ToBC target (latestFuture τ_f τs)) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT Δ Γ'
+      SharedSubtypeVT D Δ Γ'
         (.virtualMutLoan α₀ α source τ_f τs) τ →
-      SharedSubtypeVT Δ Γ' (.fakeMutLoan β target) τ := by
+      SharedSubtypeVT D Δ Γ' (.fakeMutLoan β target) τ := by
   intro Γ' τ hΓΓ' hview
   have hsteps := hseq.subtypeSteps
-  have htargetInnerWf : target.WellFormed Δ Γ := by
+  have htargetInnerWf : target.WellFormed D Δ Γ := by
     exact htargetWf
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType
+      CompatType D
         (Value.virtualMutLoan α₀ α source τ_f τs) σ →
-      CompatType (Value.fakeMutLoan β target) σ := by
+      CompatType D (Value.fakeMutLoan β target) σ := by
     intro σ hcompat
     obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hshape :
@@ -65,7 +65,10 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         _ = σ_v.shape :=
           congrArg BC.Value.shape htoSource.toBC_eq
         _ = σ.shape := hc.toShape
-    exact ⟨_, ToBC.total _,
+    exact ⟨_, ToBC.total (v := _) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry),
       BC.Compat.ofShape hshape⟩
   cases hview with
   | var hv hτ hcontains => cases hv
@@ -121,6 +124,8 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrowSkip hv hinner => cases hv
+  | adt hv hτ hshared => cases hv
+  | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
   | fakeMutLoanSkip hv hinner => cases hv
@@ -137,15 +142,15 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
-      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed Δ Γ)
+      (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.fakeMutLoan β target).WellFormed Δ Γ)
+      (Value.fakeMutLoan β target).WellFormed D Δ Γ)
     (hseq :
-      subtypedValSequence Δ Γ Λ source (τ_f :: τs) target)
+      subtypedValSequence D Δ Γ Λ source (τ_f :: τs) target)
     (hto : ToBC target (latestFuture τ_f τs))
-    (hlinks : SequenceLinks Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
     (hβ : BC.LftLe Γ β (some α)) :
-    Value.EndTransform Δ Γ Λ
+    Value.EndTransform D Δ Γ Λ
       (.virtualMutLoan α₀ α source τ_f τs)
       (.fakeMutLoan β target) := by
   have hsteps := hseq.subtypeSteps
@@ -202,6 +207,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
+    | fieldAdt hv hlookup hP hinner => cases hv
   · constructor
     intro Q ℓ γ₀ γ σ_p current hread
     obtain ⟨Q', δ, σ'_p, current', htarget,

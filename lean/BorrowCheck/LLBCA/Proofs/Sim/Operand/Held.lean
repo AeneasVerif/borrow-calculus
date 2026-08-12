@@ -110,6 +110,9 @@ theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
   | fieldTuple hv hlookup hP _ ih =>
       exact PlaceEval.fieldTuple hv hlookup hP (ih hk)
 
+  | fieldAdt hv hlookup hP _ ih =>
+      exact PlaceEval.fieldAdt hv hlookup hP (ih hk)
+
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/
 theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : Value} {i : Nat}

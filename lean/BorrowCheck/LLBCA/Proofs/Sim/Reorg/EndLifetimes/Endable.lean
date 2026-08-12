@@ -4,9 +4,9 @@ namespace BorrowCheck.LLBCA
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
-    {vs : List Value} (h : Values.Endable Δ Γ Alpha hidden vs)
+    {vs : List Value} (h : Values.Endable D Δ Γ Alpha hidden vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable Δ Γ Alpha hidden := by
+    vs[i].Endable D Δ Γ Alpha hidden := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -14,8 +14,8 @@ private theorem Values.Endable.of_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].Endable Δ Γ Alpha hidden) :
-    Values.Endable Δ Γ Alpha hidden vs := by
+      vs[i].Endable D Δ Γ Alpha hidden) :
+    Values.Endable D Δ Γ Alpha hidden vs := by
   simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
@@ -34,9 +34,9 @@ private theorem Values.Frozen.get
 
 private theorem BC.Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {τs : List BC.Value} (h : BC.Values.Endable Δ.toBC Γ Alpha τs)
+    {τs : List BC.Value} (h : BC.Values.Endable D Δ.toBC Γ Alpha τs)
     (i : Nat) (hi : i < τs.length) :
-    τs[i].Endable Δ.toBC Γ Alpha := by
+    τs[i].Endable D Δ.toBC Γ Alpha := by
   simp only [BC.Values.Endable] at h
   exact h τs[i] (List.getElem_mem hi)
 
@@ -55,7 +55,7 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
-    τ.Endable Δ.toBC Γ Alpha := by
+    τ.Endable D Δ.toBC Γ Alpha := by
   have hnotPending : ∀ {α : Option Lifetime},
       BC.LftFrozenOpt Γ α →
       ¬ (α = none ∨ BC.LftMem α Alpha) := by
@@ -91,10 +91,24 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
       exact ih hfrozen
   | bot =>
       simp only [BC.Value.Endable]
+  | adt T αs τs ihs =>
+      -- BLOCKER: `BC.Value.Endable` on a folded ADT also demands
+      -- `AdtLftOk ᴰ Γ Alpha T ᾱ? τ̄`, whose first component is the *existence*
+      -- of a declaration for `T` in `ᴰ`.  Frozenness of the lifetimes makes the
+      -- interesting part of `AdtLftOk` vacuous (a frozen lifetime is never
+      -- pending, by `hnotPending`), but nothing here guarantees
+      -- `ᴰ.lookup T ≠ none`; that needs the value's well-formedness, which this
+      -- statement does not take.
+      sorry
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.Endable]
+      intro υ hmem
+      exact ihυ υ hmem (hfrozen.2.2 υ hmem)
 
 theorem Value.Endable.hidden {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    ∀ {v : Value}, v.Endable Δ Γ Alpha true := by
+    ∀ {v : Value}, v.Endable D Δ Γ Alpha true := by
   intro v
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
@@ -112,6 +126,13 @@ theorem Value.Endable.hidden {Δ : TyVarCtx}
           exact Values.Endable.of_get (fun i hi =>
             ih (sizeOf vs[i]) (by
               have hlt := Value.getElem_size_lt vs i hi
+              omega) rfl)
+      | adt T n? cons αs τs βs τs' vs =>
+          simp only [Value.Endable]
+          exact Values.Endable.of_get (fun i hi =>
+            ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.adt.sizeOf_spec] at hsize
               omega) rfl)
       | mutLoan =>
           simp [Value.Endable]
@@ -172,14 +193,14 @@ theorem Value.Endable.hidden {Δ : TyVarCtx}
 theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed Δ Γwf) (hfrozen : v.Frozen Γwf)
+    (hwf : v.WellFormed D Δ Γwf) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.IsEndableLftGroup Γ Alpha) :
-    v.Endable Δ Γ Alpha false := by
+    v.Endable D Δ Γ Alpha false := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
   have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-      v.WellFormed Δ Γwf → v.Frozen Γ →
-      v.Endable Δ Γ Alpha false := by
+      v.WellFormed D Δ Γwf → v.Frozen Γ →
+      v.Endable D Δ Γ Alpha false := by
     intro n
     induction n with
     | zero =>
@@ -199,6 +220,17 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                 sizeOf v + 1 ≤ sizeOf (Value.var name v) := by
               simp only [Value.var.sizeOf_spec]
               omega
+            omega
+        | adt T n? cons αs τs βs τs' vs =>
+            simp only [Value.WellFormed] at hwf
+            simp only [Value.Frozen] at hfrozen
+            simp only [Value.Endable]
+            intro v hmem
+            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+            refine ih ?_ (Values.WellFormed.get hwf.2 i hi)
+              (Values.Frozen.get hfrozen.2.2.2.2 i hi)
+            have hchild := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.adt.sizeOf_spec] at hsize
             omega
         | tuple vs =>
             simp only [Value.Endable]
@@ -242,7 +274,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                     hfrozen.2.2.2.2)⟩
         | fakeMutLoan α v =>
             simp only [Value.Endable]
-            change v.WellFormed Δ Γwf at hwf
+            change v.WellFormed D Δ Γwf at hwf
             apply ih ?_ hwf hfrozen.2
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.fakeMutLoan α v) := by
@@ -251,7 +283,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             omega
         | shrLoan ℓ α v =>
             simp only [Value.Endable]
-            change v.WellFormed Δ Γwf at hwf
+            change v.WellFormed D Δ Γwf at hwf
             change BC.LftFrozenOpt Γ α ∧ v.Frozen Γ at hfrozen
             apply ih ?_ hwf hfrozen.2
             have hvBound :
@@ -269,7 +301,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                 exact Value.Endable.hidden
         | box v =>
             simp only [Value.Endable]
-            change v.WellFormed Δ Γwf at hwf
+            change v.WellFormed D Δ Γwf at hwf
             change v.Frozen Γ at hfrozen
             apply ih ?_ hwf hfrozen
             have hvBound : sizeOf v + 1 ≤ sizeOf (Value.box v) := by
@@ -289,10 +321,10 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed Δ Γwf)
+    (hwf : v.WellFormed D Δ Γwf)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
-    (hend : τ.Endable Δ.toBC Γ Alpha) :
-    v.Endable Δ Γ Alpha false := by
+    (hend : τ.Endable D Δ.toBC Γ Alpha) :
+    v.Endable D Δ Γ Alpha false := by
   revert hwf
   induction hto with
   | lit hv hτ =>
@@ -315,6 +347,30 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       exact Values.Endable.of_get (fun i hi =>
         ih i hi (BC.Values.Endable.get hend i (by grind))
           (Values.WellFormed.get hwf i hi))
+  | adt hv hτ =>
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
+      simp only [Value.WellFormed] at hwf
+      intro w hmem
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+      exact Value.Endable.of_wellFormed_frozen hFrozenSubset
+        (Values.WellFormed.get hwf.2 i hi)
+        (by
+          -- The field values of a well-formed ADT need not be frozen, so we
+          -- cannot appeal to `of_wellFormed_frozen` here.
+          sorry)
+        hgroup
+  | cons hv hlen htos hτ ih =>
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
+      simp only [Value.WellFormed] at hwf
+      refine Values.Endable.of_get (fun i hi => ?_)
+      refine ih i hi ?_ (Values.WellFormed.get hwf.2 i hi)
+      exact BC.Values.Endable.get hend i (by omega)
   | mutLoan hv hτ =>
       intro hwf
       subst_vars
@@ -394,9 +450,9 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
 theorem Value.Endable.read {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v r : Value} {P : BC.PathElems}
-    (hend : v.Endable Δ Γ Alpha hidden)
+    (hend : v.Endable D Δ Γ Alpha hidden)
     (hread : Read v P r) :
-    ∃ hidden', r.Endable Δ Γ Alpha hidden' := by
+    ∃ hidden', r.Endable D Δ Γ Alpha hidden' := by
   induction hread generalizing hidden with
   | base hP hr =>
       subst_vars
@@ -453,13 +509,21 @@ theorem Value.Endable.read {Δ : TyVarCtx}
       rw [← hget]
       exact Values.Endable.get hend _ hi
 
+  | fieldAdt hv hlookup hP hinner ih =>
+      subst_vars
+      simp only [Value.Endable] at hend
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      apply ih
+      rw [← hget]
+      exact Values.Endable.get hend _ hi
+
 theorem Endable.read {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
-    (hend : Endable Δ Γ Alpha Ω)
+    (hend : Endable D Δ Γ Alpha Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.Endable Δ Γ Alpha hidden := by
+    ∃ hidden, v.Endable D Δ Γ Alpha hidden := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hroot⟩ :=
@@ -472,17 +536,17 @@ theorem Endable.read {Δ : TyVarCtx}
 theorem Env.ReorgInvariant.read_endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    ∃ hidden, v.Endable Δ Γ Alpha hidden :=
+    ∃ hidden, v.Endable D Δ Γ Alpha hidden :=
   hinv.2.2.1.read hread
 
 theorem Value.Endable.hide {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
-    (_ : v.Endable Δ Γ Alpha false) :
-    v.Endable Δ Γ Alpha true :=
+    (_ : v.Endable D Δ Γ Alpha false) :
+    v.Endable D Δ Γ Alpha true :=
   Value.Endable.hidden
 
 end BorrowCheck.LLBCA

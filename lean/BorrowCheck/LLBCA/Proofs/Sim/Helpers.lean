@@ -21,6 +21,7 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | bot he0 _ _ => simp at he0
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
+  | fieldAdt he0 _ _ _ => simp at he0
 
 theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
     (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
@@ -71,6 +72,11 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       intro ℓ hℓ
       simp only [Value.loans]
       exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
+  | fieldAdt he0 hlookup _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans]
+      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
 
 theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
@@ -108,7 +114,7 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
 
 theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω) (hread : EnvRead Ω π v) :
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hread : EnvRead Ω π v) :
     Value.AllValidLifetimes Γ v := by
   cases hread with
   | base hlook hr =>
@@ -149,12 +155,13 @@ theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
       exact ⟨i, rfl, h⟩
 
 theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω) (hlf : v0.loans = [])
-    (hwt : Value.WellFormed Δ Γ v0)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = [])
+    (hwt : Value.WellFormed D Δ Γ v0)
     (hal : Value.AllValidLifetimes Γ v0) :
-    Env.WellFormedAndLive Δ Γ (Env.consAnon v0 Ω) := by
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
   refine
     { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
       tyVarsConcrete := hwf.tyVarsConcrete
       tyVarsFrozen := hwf.tyVarsFrozen
       tyVarsCopy := hwf.tyVarsCopy
@@ -265,11 +272,12 @@ theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
         exact hread')
 
 theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ (Env.consAnon v0 Ω))
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω))
     (hlf : v0.loans = []) :
-    Env.WellFormedAndLive Δ Γ Ω := by
+    Env.WellFormedAndLive D Δ Γ Ω := by
   refine
     { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
       tyVarsConcrete := hwf.tyVarsConcrete
       tyVarsFrozen := hwf.tyVarsFrozen
       tyVarsCopy := hwf.tyVarsCopy
@@ -398,6 +406,7 @@ theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
       | bot he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
+      | fieldAdt he0 _ _ _ => simp at he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,
@@ -433,13 +442,14 @@ theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     boxShift_read_output
 
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive Δ Γ (Env.consAnon (.box v) Ω) := by
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
   have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
     { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
       tyVarsConcrete := hwf.tyVarsConcrete
       tyVarsFrozen := hwf.tyVarsFrozen
       tyVarsCopy := hwf.tyVarsCopy
@@ -457,7 +467,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
-      change Value.WellFormed Δ Γ v
+      change Value.WellFormed D Δ Γ v
       exact hwf.bindingsWf _ hhead
     · exact hwf.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]
@@ -585,6 +595,7 @@ theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | bot he0 _ _ => simp at he0
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
+      | fieldAdt he0 _ _ _ => simp at he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,
@@ -623,14 +634,15 @@ theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
 
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
-    (hwrapWf : (Value.var name v).WellFormed Δ Γ)
-    (hwf : Env.WellFormedAndLive Δ Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive Δ Γ (Env.consAnon (.var name v) Ω) := by
+    (hwrapWf : (Value.var name v).WellFormed D Δ Γ)
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
   have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
     { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
       tyVarsConcrete := hwf.tyVarsConcrete
       tyVarsFrozen := hwf.tyVarsFrozen
       tyVarsCopy := hwf.tyVarsCopy

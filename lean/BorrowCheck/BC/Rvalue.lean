@@ -56,6 +56,7 @@ attribute [typst "omove" [false] false] Operand.move
 attribute [typst "ocopy" [false] false] Operand.copy
 attribute [typst "olit" [true] false] Operand.lit
 attribute [typst "otuple" [true] false] Operand.tuple
+attribute [typst "ocons" [true, true, true, true, true] false] Operand.cons
 attribute [typst "rop" [true] false] Rvalue.op
 attribute [typst "rmutbrw" [false] false] Rvalue.mutBorrow
 attribute [typst "rshrbrw" [false] false] Rvalue.shrBorrow

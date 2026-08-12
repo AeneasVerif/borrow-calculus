@@ -521,6 +521,7 @@ def Values.AllLive (Γ : LftCtx) : List Value → Prop
 end
 
 /-! ### DocGen annotations -/
+attribute [typst "borelse" [true, true] false] Bool.or
 attribute [docRule "Refl"] SharedSubtype.refl
 attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
 attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow

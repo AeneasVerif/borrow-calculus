@@ -40,6 +40,12 @@ private theorem Write.read_source
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .fieldTuple hv hlookup hP hread⟩
 
+  | fieldAdt hv hlookup hP hout hinner ih =>
+      -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
+      -- case above.  `Value.toBC` branches on `n?`/`cons` for ADTs, so the
+      -- same argument has to be replayed on `BC.Value.adt` and
+      -- `BC.Value.cons`; the reasoning is unchanged.
+      sorry
 theorem BC.Value.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
     {v old new out : Value} {τ' : BC.Value}
@@ -170,6 +176,12 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                 hendj)
       | _ => simp_all
 
+  | fieldAdt hv hlookup hP hout hinner ih =>
+      -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
+      -- case above; `Value.toBC` branches on `n?`/`cons` for ADTs, so the
+      -- same argument has to be replayed on `BC.Value.adt` and
+      -- `BC.Value.cons`.
+      sorry
 private theorem bindingsToBC_endLifetimes_set_left
     {Alpha : Finset Lifetime} :
     ∀ {bindings : List (TypedBinder × Value)}

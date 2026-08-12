@@ -7,8 +7,8 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
 theorem subtype_box_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ τ : BC.Value}
-    (h : BC.Subtype Δ.toBC Γ σ (.box τ)) :
-    (∃ σ', σ = .box σ' ∧ BC.Subtype Δ.toBC Γ σ' τ) ∨
+    (h : BC.Subtype D Δ.toBC Γ σ (.box τ)) :
+    (∃ σ', σ = .box σ' ∧ BC.Subtype D Δ.toBC Γ σ' τ) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -33,14 +33,18 @@ theorem subtype_box_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ τ : BC.Value}
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
+  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | cons _ hb _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
 
 theorem subtype_tuple_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {τs : List BC.Value}
-    (h : BC.Subtype Δ.toBC Γ σ (.tuple τs)) :
+    (h : BC.Subtype D Δ.toBC Γ σ (.tuple τs)) :
     (∃ σs, σ = .tuple σs ∧
       σs.length = τs.length ∧
       ∀ i (hi : i < σs.length) (hi' : i < τs.length),
-        BC.Subtype Δ.toBC Γ σs[i] τs[i]) ∨
+        BC.Subtype D Δ.toBC Γ σs[i] τs[i]) ∨
     (∃ α τ0, σ = .mutLoan α τ0 ∧ LftDead Γ α) ∨
     (∃ α τ0, σ = .shrLoan α τ0 ∧ LftDead Γ α) := by
   cases h with
@@ -65,16 +69,20 @@ theorem subtype_tuple_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
+  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | cons _ hb _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
 
 theorem subtype_mutBorrow_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    (h : BC.Subtype Δ.toBC Γ σ (.mutBorrow α τ_p τ_c)) :
+    (h : BC.Subtype D Δ.toBC Γ σ (.mutBorrow α τ_p τ_c)) :
     (∃ β σ_p σ_c, σ = .mutBorrow β σ_p σ_c ∧
-      BC.Subtype Δ.toBC Γ σ_c τ_c) ∨
+      BC.Subtype D Δ.toBC Γ σ_c τ_c) ∨
     (∃ γ τ0, σ = .mutLoan γ τ0 ∧ LftDead Γ γ) ∨
     (∃ γ τ0, σ = .shrLoan γ τ0 ∧ LftDead Γ γ) ∨
-    (BC.Forgettable Δ.toBC Γ false σ ∧ LftDead Γ α ∧
-      BC.Compat σ (.mutBorrow α τ_p τ_c)) := by
+    (BC.Forgettable D Δ.toBC Γ false σ ∧ LftDead Γ α ∧
+      BC.Compat D σ (.mutBorrow α τ_p τ_c)) := by
   cases h with
   | refl he =>
       exact Or.inl ⟨α, τ_p, τ_c, he, .refl rfl⟩
@@ -102,6 +110,10 @@ theorem subtype_mutBorrow_right_inv {Δ : TyVarCtx} {Γ : LftCtx} {σ : BC.Value
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
+  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | cons _ hb _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
 
 theorem toBC_box_inv {v : Value} {τ : BC.Value}
     (h : ToBC v (.box τ)) :
@@ -123,6 +135,41 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
   | shrBorrow _ hτ => simp at hτ
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
+
+theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs μs : List BC.Value}
+    (h : ToBC v (.cons T n αs τs μs)) :
+    ∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value)
+      (vs : List Value),
+      v = .adt T (some n) true αs₀ τs₀ αs τs vs ∧
+      vs.length = μs.length ∧
+      ∀ k (hk : k < vs.length) (hk' : k < μs.length),
+        ToBC vs[k] μs[k] := by
+  cases h with
+  | cons hv hlen htos hτ =>
+      injection hτ with hT hn hα hτ' hμ
+      subst hT
+      subst hn
+      subst hα
+      subst hτ'
+      subst hμ
+      exact ⟨_, _, _, hv, hlen, fun k hk _ => htos k hk⟩
+  | var _ hτ => simp at hτ
+  | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
+  | tuple _ hτ _ _ => simp at hτ
+  | mutLoan _ hτ => simp at hτ
+  | mutBorrow _ _ hτ => simp at hτ
+  | deadMutBorrow _ hτ => simp at hτ
+  | virtualMutLoan _ hτ => simp at hτ
+  | fakeMutLoan _ _ hτ => simp at hτ
+  | shrLoan _ _ hτ => simp at hτ
+  | shrBorrow _ hτ => simp at hτ
+  | deadShrBorrow _ hτ => simp at hτ
+  | box _ _ hτ => simp at hτ
+  | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
 
 theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     (h : ToBC v (.tuple τs)) :
@@ -147,6 +194,8 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
   | shrBorrow _ hτ => simp at hτ
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
 
 theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (h : ToBC v (.mutBorrow α τ_p τ_c)) :
@@ -177,6 +226,8 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
   | shrBorrow _ hτ => simp at hτ
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
 
 theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     {τ : BC.Value} (h : ToBC v (.mutLoan α τ)) :
@@ -210,6 +261,8 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
   | shrBorrow _ hτ => simp at hτ
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
 
 theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     {τ : BC.Value} (h : ToBC v (.shrLoan α τ)) :
@@ -232,6 +285,8 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
   | shrBorrow _ hτ => simp at hτ
   | deadShrBorrow _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
 
 theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_b : BC.Value} (h : ToBC v (.shrBorrow α τ_b)) :
@@ -260,5 +315,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
   | fakeMutLoan _ _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
+  | adt _ hτ => simp at hτ
+  | cons _ _ _ hτ => simp at hτ
 
 end BorrowCheck.LLBCA

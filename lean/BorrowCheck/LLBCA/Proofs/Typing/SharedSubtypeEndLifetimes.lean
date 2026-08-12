@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Reorganization
+import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
 
 namespace BorrowCheck.LLBCA
@@ -159,26 +160,57 @@ private theorem Value.EndLifetimes.toBCShape
   | botSome hsource hout _ _ =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
+  | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
+      rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      -- `End-Adt` preserves both `n?` and `cons`, so both conversions take the
+      -- same branch of `Value.toBC`; the current type arguments and the fields
+      -- keep their shapes.
+      have hτ' : τs'.map BC.Value.shape = ρs'.map BC.Value.shape := by
+        refine List.ext_getElem (by simpa using hlenτ') ?_
+        intro j hj hj'
+        simp only [List.length_map] at hj hj'
+        simpa only [List.getElem_map] using (hendsτ' j hj).shape.symm
+      match hn : n?, hc : cons with
+      | some n, true =>
+          subst hn; subst hc
+          have hυ : (υs.map Value.toBC).map BC.Value.shape
+              = (υs'.map Value.toBC).map BC.Value.shape := by
+            refine List.ext_getElem (by simpa using hlenυ) (fun k hk hk' => ?_)
+            simp only [List.length_map] at hk hk'
+            simpa only [List.getElem_map] using ih k hk
+          simp only [Value.toBC, BC.Value.shape]
+          rw [hτ', hυ]
+      | some n, false =>
+          subst hn; subst hc
+          simp only [Value.toBC, BC.Value.shape]
+          rw [hτ']
+      | none, _ =>
+          subst hn
+          simp only [Value.toBC, BC.Value.shape]
+          rw [hτ']
 
 theorem CompatType.endLifetimes
     {Alpha : Finset Lifetime} {v v' : Value} {τ τ' : BC.Value}
-    (hcompat : CompatType v τ)
+    (hcompat : CompatType D v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    CompatType v' τ' := by
+    CompatType D v' τ' := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
-  refine ⟨v'.toBC, ToBC.total v', BC.Compat.ofShape ?_⟩
+  refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
+    BC.Compat.ofShape ?_⟩
   exact hendv.toBCShape.symm.trans
     ((congrArg BC.Value.shape hto.toBC_eq).trans
       (hcompat.toShape.trans hend.shape.symm))
 
 private theorem CompatType.endValue
     {Alpha : Finset Lifetime} {v v' : Value} {τ : BC.Value}
-    (hcompat : CompatType v τ)
+    (hcompat : CompatType D v τ)
     (hendv : v.EndLifetimes Alpha v') :
-    CompatType v' τ := by
+    CompatType D v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
-  refine ⟨v'.toBC, ToBC.total v', BC.Compat.ofShape ?_⟩
+  refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
+    BC.Compat.ofShape ?_⟩
   exact hendv.toBCShape.symm.trans
     ((congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape)
 
@@ -364,10 +396,10 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
     (hctx : SharedEndCtx Γ Γ' Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Δ Γ v τ)
+    (hty : SharedSubtypeVT D Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT Δ Γ' v' τ' := by
+    SharedSubtypeVT D Δ Γ' v' τ' := by
   revert v' τ'
   induction hty generalizing Γ' with
   | lit hv hτ =>
@@ -662,14 +694,52 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (hctx.endCtx.lftDead hdead)
         (hcompat.endLifetimes hendv hend)
+  | adt hv hτ hshared =>
+      intro v' τ' hendv hend
+      subst hv
+      subst hτ
+      cases hendv with
+      | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ =>
+        injection hsource
+        subst_vars
+        cases hend with
+        | adt hsourceBC houtBC hlenBC hendsBC =>
+          injection hsourceBC
+          subst_vars
+          exact .adt rfl rfl
+            (hshared.endLifetimes hctx.endCtx
+              (.adt rfl rfl hlenτ hendsτ) (.adt rfl rfl hlenBC hendsBC))
+        | _ => simp_all
+      | _ => simp_all
+  | cons hv hτ hshared hlen hfields ih =>
+      intro v' τ' hendv hend
+      subst hv
+      subst hτ
+      cases hendv with
+      | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ =>
+        injection hsource
+        subst_vars
+        cases hend with
+        | cons hsourceBC houtBC hlenBC hendsBC hlenμ hendsμ =>
+          injection hsourceBC
+          subst_vars
+          exact .cons rfl rfl
+            (hshared.endLifetimes hctx.endCtx
+              (.adt rfl rfl hlenτ hendsτ) (.adt rfl rfl hlenBC hendsBC))
+            (hlenυ.symm.trans (hlen.trans hlenμ))
+            (fun k hk =>
+              ih k (by grind) hctx (hendsυ k (by grind)) (hendsμ k (by grind)))
+        | _ => simp_all
+      | _ => simp_all
+
 theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : SharedSubtypeVT Δ Γ v τ)
+    (hty : SharedSubtypeVT D Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    SharedSubtypeVT Δ (Γ.killSet Alpha) v' τ' :=
+    SharedSubtypeVT D Δ (Γ.killSet Alpha) v' τ' :=
   hty.endLifetimesCtx (SharedEndCtx.ofGroup hgroup) hendv hend
 
 end BorrowCheck.LLBCA

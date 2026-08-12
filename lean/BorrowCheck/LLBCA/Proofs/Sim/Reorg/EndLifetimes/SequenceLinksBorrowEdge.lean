@@ -5,7 +5,7 @@ namespace BorrowCheck.LLBCA
 theorem SequenceLinks.borrowEdgeOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
-    (hlinks : SequenceLinks Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :

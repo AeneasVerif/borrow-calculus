@@ -66,6 +66,12 @@ theorem _root_.BorrowCheck.BC.Access.bot_not_mem {Γ : LftCtx}
       subst hPi
       simpa using ih
 
+  | fieldCons hv hlookup hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+
 theorem _root_.BorrowCheck.BC.Access.var_not_mem {Γ : LftCtx}
     {σ τ : BC.Value} {P : BC.Projs}
     {k : BC.Capa} {Pi : PathElems}
@@ -107,6 +113,12 @@ theorem _root_.BorrowCheck.BC.Access.var_not_mem {Γ : LftCtx}
       subst hPi
       simpa using ih
 
+  | fieldCons hv hlookup hP hPi _ ih =>
+      subst hv
+      subst hP
+      subst hPi
+      simpa using ih
+
 theorem _root_.BorrowCheck.BC.EnvAccess.bot_not_mem {Γ : LftCtx}
     {Ω : BC.Env} {p : BC.Place} {k : BC.Capa}
     {τ : BC.Value} {π : Path}
@@ -132,7 +144,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
-      v.WellFormed Δ Γ → Value.AllValidLifetimes Γ v → ToBC v σ →
+      v.WellFormed D Δ Γ → Value.AllValidLifetimes Γ v → ToBC v σ →
       ∃ v', PlaceEval Γ Ω pre v P .mut v'
         ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
   induction hacc with
@@ -220,9 +232,32 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
           (List.getElem?_eq_getElem hiVs) rfl hpe
 
+  | @fieldCons _ target _ _ _ _ _ _ component _ _ _ _ _
+      hv hlookup hP hPi _ ih =>
+      intro hk v pre hwf hal hto
+      subst hv
+      subst hP
+      subst hPi
+      obtain ⟨αs₀, τs₀, vs, rfl, hlen, htos⟩ := toBC_cons_inv hto
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hiVs : component < vs.length := by omega
+      have htoComponent := htos component hiVs hi
+      rw [hget] at htoComponent
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.AllValidLifetimes] at hal
+      obtain ⟨v', hpe, hto'⟩ :=
+        ih hk vs[component] (pre ++ [PathElem.field component])
+          (Values.WellFormed.get hwf.2 component hiVs)
+          (Values.AllValidLifetimes.get hal.2.2.2.2 component hiVs)
+          htoComponent
+      refine ⟨v', ?_, hto'⟩
+      simpa [List.append_assoc] using
+        PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl
+          (List.getElem?_eq_getElem hiVs) rfl hpe
+
 theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
@@ -236,9 +271,10 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hwell : v_bind.WellFormed Δ Γ :=
+      have hwell : v_bind.WellFormed D Δ Γ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total v_bind
+      have hto : ToBC v_bind _ :=
+        ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v⟩ :=
         placeEval_toBC_mut hwf.lftWf hacc rfl v_bind
@@ -250,7 +286,7 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
 theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {held : List Value} {p : BC.Place} {τ : BC.Value}
     {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Δ Γ (Env.consAnonList held Ω))
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
       ToBC v τ ∧ Value.AllLive Γ v := by
@@ -265,10 +301,11 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hwell : v_bind.WellFormed Δ Γ :=
+      have hwell : v_bind.WellFormed D Δ Γ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hto : ToBC v_bind _ := ToBC.total v_bind
+      have hto : ToBC v_bind _ :=
+        ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v⟩ :=
         placeEval_toBC_mut hwf.lftWf hacc rfl v_bind
@@ -306,9 +343,14 @@ theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
       subst hv; subst hP; subst hPi
       exact ih (BC.Values.AllLive.of_getElem? hal hlookup)
 
+  | fieldCons hv hlookup hP hPi _ ih =>
+      subst hv; subst hP; subst hPi
+      simp only [BCValueAllLive, BC.Value.AllLive] at hal
+      exact ih (BC.Values.AllLive.of_getElem? hal.2.2 hlookup)
+
 theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .immut τ ⟨i_r, Pi⟩) :
     BCValueAllLive Γ τ := by
   cases hbc with
@@ -319,7 +361,10 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total v_bind
+      have hwell : v_bind.WellFormed D Δ Γ :=
+        hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
+      have hto : ToBC v_bind _ :=
+        ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
 

@@ -210,6 +210,7 @@ attribute [typst "avsl" [true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
 attribute [typst "tbox" [true]] Value.box
+attribute [typst "avadt" [true, true, true, true, true, true, true, true] false] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot
 attribute [typst "lvbool" [true] false] BorrowCheck.BC.Literal.Val.bool
 attribute [typst "lvu32" [true] false] BorrowCheck.BC.Literal.Val.u32

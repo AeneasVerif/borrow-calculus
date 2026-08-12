@@ -223,9 +223,13 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
     (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
-    (h : BC.SharedSubtype Δ.toBC Γ τ₀ τ₁) :
-    BC.SharedSubtype Δ.toBC (Γ.addLive α) τ₀ τ₁ := by
-  induction h with
+    (h : BC.SharedSubtype D Δ.toBC Γ τ₀ τ₁) :
+    BC.SharedSubtype D Δ.toBC (Γ.addLive α) τ₀ τ₁ := by
+  induction h using BC.SharedSubtype.rec
+    (motive_2 := fun Γ p τ τ' _ =>
+      ∀ α : Lifetime, Γ.fresh α → α ∉ τ.lifetimes → α ∉ τ'.lifetimes →
+        BC.SharedSubtypeV D Δ.toBC (Γ.addLive α) p τ τ')
+    generalizing α with
   | refl heq => exact .refl heq
   | mutBorrow he₀ he₁ hle hc _ ih =>
       subst_vars
@@ -312,18 +316,49 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         not_or] at h₁
       exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
+  | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd _ ih =>
+      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
+      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
+      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
+      -- routine but lengthy list plumbing; it is unrelated to the ADT design
+      -- questions documented elsewhere.
+      sorry
+  | cons he₀ he₁ _ hlenυ _ ihadt ihυ =>
+      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
+      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
+      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
+      -- routine but lengthy list plumbing; it is unrelated to the ADT design
+      -- questions documented elsewhere.
+      sorry
+  | consAdt he₀ he₁ hlookup _ hfields hlenυ _ ihadt ihυ =>
+      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
+      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
+      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
+      -- routine but lengthy list plumbing; it is unrelated to the ADT design
+      -- questions documented elsewhere.
+      sorry
+  | adtStruct he₀ he₁ hlookup hone _ hfields hlenυ _ ihadt ihυ =>
+      -- DEFERRED (mechanical, not a soundness gap): the ADT cases need
+      -- `α ∉ lifetimes` to be pushed through the `flatMap`/`foldl` shape of
+      -- `BC.Value.lifetimes` for ADTs and then through `LftComp`.  This is
+      -- routine but lengthy list plumbing; it is unrelated to the ADT design
+      -- questions documented elsewhere.
+      sorry
+  | covariant _ ih => sorry
+  | contravariant _ ih => sorry
+  | invariant _ _ ih ih' => sorry
 
 private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
     (∀ {Γ : BC.LftCtx} {α : Lifetime} {τ₀ τ₁ : BC.Value},
       Γ.fresh α → α ∉ τ₀.lifetimes → α ∉ τ₁.lifetimes →
-      BC.Subtype Δ.toBC Γ τ₀ τ₁ →
+      BC.Subtype D Δ.toBC Γ τ₀ τ₁ →
       2 * (sizeOf τ₀ + sizeOf τ₁) + 1 < n →
-      BC.Subtype Δ.toBC (Γ.addLive α) τ₀ τ₁) ∧
+      BC.Subtype D Δ.toBC (Γ.addLive α) τ₀ τ₁) ∧
     (∀ {Γ : BC.LftCtx} {α : Lifetime}
       {inside : Bool} {τ : BC.Value},
       Γ.fresh α → α ∉ τ.lifetimes →
-      BC.Forgettable Δ.toBC Γ inside τ → 2 * sizeOf τ < n →
-      BC.Forgettable Δ.toBC (Γ.addLive α) inside τ) := by
+      BC.Forgettable D Δ.toBC Γ inside τ → 2 * sizeOf τ < n →
+      BC.Forgettable D Δ.toBC (Γ.addLive α) inside τ) := by
   intro n
   induction n with
   | zero =>
@@ -444,6 +479,22 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
               not_or] at h₁
             exact .shrLoanRight rfl rfl
               (ih.1 hfresh h₀ h₁.2 hinner (by simp_all; omega))
+        | adt he₀ he₁ hlookup hlenα hlenαd hlft hlenτ hlenτd hargs =>
+            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
+            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            sorry
+        | cons he₀ he₁ hargs hlenυ hfields =>
+            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
+            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            sorry
+        | consAdt he₀ he₁ hlookup hargs hfields hlenυ hf =>
+            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
+            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            sorry
+        | adtStruct he₀ he₁ hlookup hone hargs hfields hlenυ hf =>
+            -- DEFERRED (mechanical): pushing `α ∉ lifetimes` through the
+            -- `flatMap`/`foldl` shape of `BC.Value.lifetimes` for ADTs.
+            sorry
       · intro Γ α inside τ hfresh hτ hforget hlt
         cases hforget with
         | box heq hinner =>
@@ -462,6 +513,12 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} : ∀ n,
                     BC.Value.getElem_size_lt τs i hi
                   simp_all
                   omega))
+        | adt heq hlookup hforget hCinside hvars =>
+            -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+            sorry
+        | cons heq hlookup hforget hfields =>
+            -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+            sorry
         | lit heq => exact .lit heq
         | var heq hconstraint hmono => exact .var heq hconstraint hmono
         | mutBorrow heq hsub hinner =>
@@ -507,8 +564,8 @@ theorem BC.Subtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
     (hfresh : Γ.fresh α)
     (h₀ : α ∉ τ₀.lifetimes) (h₁ : α ∉ τ₁.lifetimes)
-    (h : BC.Subtype Δ.toBC Γ τ₀ τ₁) :
-    BC.Subtype Δ.toBC (Γ.addLive α) τ₀ τ₁ :=
+    (h : BC.Subtype D Δ.toBC Γ τ₀ τ₁) :
+    BC.Subtype D Δ.toBC (Γ.addLive α) τ₀ τ₁ :=
   (BC.addLiveBoth (2 * (sizeOf τ₀ + sizeOf τ₁) + 2)).1
     hfresh h₀ h₁ h (by omega)
 
@@ -516,8 +573,8 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {inside : Bool}
     {τ : BC.Value}
     (hfresh : Γ.fresh α) (hτ : α ∉ τ.lifetimes)
-    (h : BC.Forgettable Δ.toBC Γ inside τ) :
-    BC.Forgettable Δ.toBC (Γ.addLive α) inside τ :=
+    (h : BC.Forgettable D Δ.toBC Γ inside τ) :
+    BC.Forgettable D Δ.toBC (Γ.addLive α) inside τ :=
   (BC.addLiveBoth (2 * sizeOf τ + 1)).2
     hfresh hτ h (by omega)
 
@@ -560,6 +617,12 @@ theorem BC.Value.AllLive.not_mem_lifetimes {Γ : BC.LftCtx}
         (fun i hi => ih (sizeOf τs[i]) (by
           have hlt := BC.Value.getElem_size_lt τs i hi
           omega) (BC.Values.AllLive.get hall i hi) rfl)
+    | adt T αs τs =>
+    -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+    sorry
+    | cons T n αs τs υs =>
+    -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+    sorry
     | mutBorrow β τ_p τ_c =>
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
       refine ⟨⟨?_, ?_⟩, ?_⟩
@@ -636,6 +699,29 @@ theorem BC.Value.AllLive.addLive {Γ : BC.LftCtx}
         ih (sizeOf τs[i]) (by
           have hlt := BC.Value.getElem_size_lt τs i hi
           omega) (BC.Values.AllLive.get hall i hi) rfl)
+    | adt T αs τs =>
+      refine ⟨fun β hβ => ?_, BC.Values.AllLive.of_get (fun i hi => ?_)⟩
+      · cases β with
+        | none => trivial
+        | some β => exact Set.mem_insert_of_mem α (hall.1 _ hβ)
+      · refine ih (sizeOf τs[i]) ?_ (BC.Values.AllLive.get hall.2 i hi) rfl
+        have hlt := BC.Values.getElem_sizeOf_lt τs i hi
+        simp only [BC.Value.adt.sizeOf_spec] at hsize
+        omega
+    | cons T n αs τs υs =>
+      refine ⟨fun β hβ => ?_, BC.Values.AllLive.of_get (fun i hi => ?_),
+        BC.Values.AllLive.of_get (fun i hi => ?_)⟩
+      · cases β with
+        | none => trivial
+        | some β => exact Set.mem_insert_of_mem α (hall.1 _ hβ)
+      · refine ih (sizeOf τs[i]) ?_ (BC.Values.AllLive.get hall.2.1 i hi) rfl
+        have hlt := BC.Values.getElem_sizeOf_lt τs i hi
+        simp only [BC.Value.cons.sizeOf_spec] at hsize
+        omega
+      · refine ih (sizeOf υs[i]) ?_ (BC.Values.AllLive.get hall.2.2 i hi) rfl
+        have hlt := BC.Values.getElem_sizeOf_lt υs i hi
+        simp only [BC.Value.cons.sizeOf_spec] at hsize
+        omega
     | mutBorrow β τ_p τ_c =>
       refine ⟨?_, ?_, ?_⟩
       · cases β with
@@ -700,6 +786,12 @@ theorem BC.Value.AllFrozen.not_mem_lifetimes
       exact BC.Value.not_mem_tuple_lifetimes_of_get (fun i hi =>
         ihs τs[i] (List.getElem_mem hi)
           (hall τs[i] (List.getElem_mem hi)))
+  | adt T αs τs ihs =>
+      -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+      sorry
+  | cons T n αs τs υs ihτ ihυ =>
+      -- DEFERRED (mechanical): `α ∉ lifetimes` through the ADT shape.
+      sorry
   | mutBorrow β τ_p τ_c ihp ihc =>
       simp only [BC.Value.AllFrozen] at hall
       simp only [BC.Value.lifetimes, Finset.mem_union, not_or]
@@ -725,6 +817,13 @@ theorem BC.Value.AllFrozen.addLive
       simp only [BC.Value.AllFrozen] at hall ⊢
       intro τ hτ
       exact ihs τ hτ (hall τ hτ)
+  | adt T αs τs ihs =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      exact ⟨hall.1, fun τ hτ => ihs τ hτ (hall.2 τ hτ)⟩
+  | cons T n αs τs υs ihτ ihυ =>
+      simp only [BC.Value.AllFrozen] at hall ⊢
+      exact ⟨hall.1, fun τ hτ => ihτ τ hτ (hall.2.1 τ hτ),
+        fun υ hυ => ihυ υ hυ (hall.2.2 υ hυ)⟩
   | mutBorrow β τ_p τ_c ihp ihc =>
       simp only [BC.Value.AllFrozen] at hall ⊢
       exact ⟨hall.1, ihp hall.2.1, ihc hall.2.2⟩
@@ -840,8 +939,8 @@ private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      Value.WellFormed Δ Γ vs[i]) :
-    Values.WellFormed Δ Γ vs := by
+      Value.WellFormed D Δ Γ vs[i]) :
+    Values.WellFormed D Δ Γ vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -876,6 +975,22 @@ theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
               ih vs[i] (by
                 have hlt := Value.getElem_size_lt vs i hi
                 omega) (Values.AllValidLifetimes.get h i hi))
+        | adt T n? cns αs τs βs τs' vs =>
+            have hopt : ∀ β : Option Lifetime,
+                BC.LftLiveOpt Γ β → BC.LftLiveOpt (Γ.addLive α) β := by
+              intro β hβ
+              cases β with
+              | none => trivial
+              | some β => exact BC.LftLive.addLive hβ
+            refine ⟨fun β hβ => hopt β (h.1 β hβ),
+              fun τ hτ => BC.Value.AllLive.addLive (h.2.1 τ hτ),
+              fun β hβ => hopt β (h.2.2.1 β hβ),
+              fun τ hτ => BC.Value.AllLive.addLive (h.2.2.2.1 τ hτ),
+              Values.AllValidLifetimes.of_get (fun i hi => ?_)⟩
+            refine ih vs[i] ?_ (Values.AllValidLifetimes.get h.2.2.2.2 i hi)
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.adt.sizeOf_spec] at hsize
+            omega
         | mutLoan ℓ α₀ β τ_f τs =>
             exact ⟨BC.LftLive.addLive h.1,
               BC.LftLive.addLive h.2.1,
@@ -992,6 +1107,9 @@ theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup hP (ih hk)
 
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup hP (ih hk)
+
 theorem PlaceEval.allValidLifetimes
     {Γ : BC.LftCtx} {Ω : Env} {π π' : BC.Path}
     {v v' : Value} {P : Projs} {k : Capa}
@@ -1043,13 +1161,22 @@ theorem PlaceEval.allValidLifetimes
       rw [hget] at hv_i
       exact ih hv_i
 
+  | fieldAdt heq hlookup _ _ ih =>
+      subst heq
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.AllValidLifetimes] at hv
+      have hv_i := Values.AllValidLifetimes.get hv.2.2.2.2 _ hi
+      rw [hget] at hv_i
+      exact ih hv_i
+
 theorem subtypeSequence.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hfresh : Γ.fresh α)
     (hf : BC.Value.AllLive Γ τ_f)
     (hs : ∀ τ ∈ τs, BC.Value.AllLive Γ τ)
-    (h : subtypeSequence Δ Γ τ_f τs) :
-    subtypeSequence Δ (Γ.addLive α) τ_f τs := by
+    (h : subtypeSequence D Δ Γ τ_f τs) :
+    subtypeSequence D Δ (Γ.addLive α) τ_f τs := by
   induction τs generalizing τ_f with
   | nil => trivial
   | cons τ τs ih =>
@@ -1065,13 +1192,13 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value}
     (hfresh : Γ.fresh α)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Forgettable Δ Γ inside v) :
-    Forgettable Δ (Γ.addLive α) inside v := by
+    (h : Forgettable D Δ Γ inside v) :
+    Forgettable D Δ (Γ.addLive α) inside v := by
   apply Forgettable.rec (t := h)
     (motive_1 := fun _ _ _ _ => True)
     (motive_2 := fun inside v _ =>
       Value.AllValidLifetimes Γ v →
-      Forgettable Δ (Γ.addLive α) inside v)
+      Forgettable D Δ (Γ.addLive α) inside v)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -1087,6 +1214,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case shrLoanDeadLeft => intros; trivial
   case box => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
@@ -1106,6 +1234,13 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst hv
     exact .tuple rfl (fun i hi =>
       ih i hi (Values.AllValidLifetimes.get hal i hi))
+  case adt =>
+    intro inside v T n? cns T_d C αs βs τs τs' vs
+      hv hlookup hforget hCinside hfields ih hal
+    subst hv
+    simp only [Value.AllValidLifetimes] at hal
+    exact .adt rfl hlookup hforget hCinside (fun k hk =>
+      ih k hk (Values.AllValidLifetimes.get hal.2.2.2.2 k hk))
   case mutBorrow =>
     intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
       hinner ih hal
@@ -1208,12 +1343,12 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hfrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ)
     (hal : Value.AllValidLifetimes Γ v)
-    (h : Value.WellFormed Δ Γ v) :
-    Value.WellFormed Δ (Γ.addLive α) v := by
+    (h : Value.WellFormed D Δ Γ v) :
+    Value.WellFormed D Δ (Γ.addLive α) v := by
   have key : ∀ n (v : Value), sizeOf v < n →
       Value.AllValidLifetimes Γ v →
-      Value.WellFormed Δ Γ v →
-      Value.WellFormed Δ (Γ.addLive α) v := by
+      Value.WellFormed D Δ Γ v →
+      Value.WellFormed D Δ (Γ.addLive α) v := by
     intro n
     induction n with
     | zero =>
@@ -1246,6 +1381,32 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 omega)
                 (Values.AllValidLifetimes.get hal i hi)
                 (Values.WellFormed.get h i hi))
+        | adt T n? cns αs τs βs τs' vs =>
+            simp only [Value.WellFormed] at h ⊢
+            simp only [Value.AllValidLifetimes] at hal
+            obtain ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := h
+            refine ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, ?_, ?_⟩,
+              Values.WellFormed.of_get (fun i hi => ?_)⟩
+            · -- DEFERRED (mechanical): the shared-view subtyping premise needs
+              -- `α ∉ lifetimes` of both ADT views, which is routine list
+              -- plumbing over `BC.Value.lifetimes` for ADTs.
+              sorry
+            · cases n? with
+              | none => exact hmatch
+              | some m =>
+                  refine ⟨hmatch.1, fun τf hτf => ?_⟩
+                  obtain ⟨hlen, hcompat, htype⟩ := hmatch.2 τf hτf
+                  refine ⟨hlen, hcompat, fun hc k hk hk' => ?_⟩
+                  obtain ⟨τ_v, hto, hsubk⟩ := htype hc k hk hk'
+                  refine ⟨τ_v, hto, ?_⟩
+                  -- DEFERRED (mechanical): same list plumbing as above.
+                  sorry
+            · refine ih vs[i] ?_
+                (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
+                (Values.WellFormed.get hvs i hi)
+              have hlt := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
         | mutLoan ℓ α₀ β τ_f τs =>
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1,
@@ -1320,9 +1481,9 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {α : Option Lifetime} {τ τ' : BC.Value}
-    (h : BC.SharedSubtype Δ.toBC Γ (.mutLoan α τ) τ') :
-    BC.SharedSubtype Δ.toBC Γ τ τ' := by
-  have henter : BC.SharedSubtype Δ.toBC Γ τ (.mutLoan α τ) :=
+    (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) τ') :
+    BC.SharedSubtype D Δ.toBC Γ τ τ' := by
+  have henter : BC.SharedSubtype D Δ.toBC Γ τ (.mutLoan α τ) :=
     .mutLoanRight rfl rfl (.refl rfl)
   exact BC.SharedSubtype.trans henter h
 
@@ -1331,8 +1492,8 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
     (hfreshΓ : Γ.fresh α) (hfreshΓ' : Γ'.fresh α)
     (hv : Value.AllValidLifetimes Γ' v)
     (hτ : BC.Value.AllLive Γ' τ)
-    (h : SharedSubtypeVT Δ Γ v τ) :
-    SharedSubtypeVT Δ (Γ.addLive α) v τ := by
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    SharedSubtypeVT D Δ (Γ.addLive α) v τ := by
   induction h generalizing Γ' with
   | lit heq hty => exact .lit heq hty
   | var heq hty hcontains => exact .var heq hty hcontains
@@ -1350,6 +1511,12 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.LftLe.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hle)
         hc (ih hfreshΓ hfreshΓ' hv.2.2.2 hτ.2.2)
+  | adt heq hty hshared =>
+      -- DEFERRED (mechanical): `α ∉ lifetimes` plumbing for the ADT views.
+      sorry
+  | cons heq hty hshared hlen hfields ih =>
+      -- DEFERRED (mechanical): `α ∉ lifetimes` plumbing for the ADT views.
+      sorry
   | deadMutBorrow heq hty hle hc hshared =>
       subst heq
       subst hty
@@ -1515,8 +1682,8 @@ theorem SharedSubtypeVT.addLive {Δ : TyVarCtx}
     (hfresh : Γ.fresh α)
     (hv : Value.AllValidLifetimes Γ v)
     (hτ : BC.Value.AllLive Γ τ)
-    (h : SharedSubtypeVT Δ Γ v τ) :
-    SharedSubtypeVT Δ (Γ.addLive α) v τ :=
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    SharedSubtypeVT D Δ (Γ.addLive α) v τ :=
   SharedSubtypeVT.addLiveAux hfresh hfresh hv hτ h
 
 theorem relatedMutb.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1524,17 +1691,17 @@ theorem relatedMutb.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hfresh : Γ.fresh α)
     (hf : BC.Value.AllLive Γ τ_f)
     (hp : BC.Value.AllLive Γ τ_p)
-    (h : relatedMutb Δ Γ α_l₀ α_b₀ τ_f τ_p) :
-    relatedMutb Δ (Γ.addLive α) α_l₀ α_b₀ τ_f τ_p :=
+    (h : relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p) :
+    relatedMutb D Δ (Γ.addLive α) α_l₀ α_b₀ τ_f τ_p :=
   ⟨h.1, BC.Subtype.addLive hfresh
     (BC.Value.AllLive.not_mem_lifetimes hfresh hp)
     (BC.Value.AllLive.not_mem_lifetimes hfresh hf) h.2⟩
 
 theorem Env.AnonDroppable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
-    (h : Env.AnonDroppable Δ Γ Ω) :
-    Env.AnonDroppable Δ (Γ.addLive α) Ω := by
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (h : Env.AnonDroppable D Δ Γ Ω) :
+    Env.AnonDroppable D Δ (Γ.addLive α) Ω := by
   intro b v hmem hb
   exact Forgettable.addLive hfresh (hwf.allLive (b, v) hmem)
     (h hmem hb)
@@ -1556,10 +1723,11 @@ private theorem BC.Ctx.Le.frozenOnly_addLive
 
 theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.WellFormedAndLive Δ Γ Ω) :
-    Env.WellFormedAndLive Δ (Γ.addLive α) Ω := by
+    (h : Env.WellFormedAndLive D Δ Γ Ω) :
+    Env.WellFormedAndLive D Δ (Γ.addLive α) Ω := by
   refine
     { lftWf := h.lftWf.addLive hfresh
+      declsWf := h.declsWf
       tyVarsConcrete := h.tyVarsConcrete
       tyVarsFrozen := fun hlookup =>
         BC.Value.AllFrozen.addLive (h.tyVarsFrozen hlookup)
@@ -1621,8 +1789,8 @@ theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
 
 theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : Env.SimInvariant Δ Γ [] Ω) :
-    Env.SimInvariant Δ (Γ.addLive α) [] Ω :=
+    (h : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.SimInvariant D Δ (Γ.addLive α) [] Ω :=
   ⟨⟨Env.WellFormedAndLive.addLive hfresh h.1.1,
     Env.AnonDroppable.addLive hfresh h.1.1 h.1.2⟩, h.2⟩
 

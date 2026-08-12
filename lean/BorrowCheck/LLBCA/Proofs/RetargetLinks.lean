@@ -40,18 +40,18 @@ private theorem subset_accumulatedLoanSet
           (ih (Λ ∪ v.loanSet))
   exact foldSubset (vs.take i) Λ
 
-inductive SubtypeSteps (Δ : TyVarCtx) (Γ : LftCtx) :
+inductive SubtypeSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Value → Value → Prop where
-  | refl {v : Value} : SubtypeSteps Δ Γ v v
+  | refl {v : Value} : SubtypeSteps D Δ Γ v v
   | step {Λ : Finset LoanId} {v v' : Value} :
-      Subtype Δ Γ Λ v v' → SubtypeSteps Δ Γ v v'
+      Subtype D Δ Γ Λ v v' → SubtypeSteps D Δ Γ v v'
   | trans {v₀ v₁ v₂ : Value} :
-      SubtypeSteps Δ Γ v₀ v₁ →
-      SubtypeSteps Δ Γ v₁ v₂ →
-      SubtypeSteps Δ Γ v₀ v₂
+      SubtypeSteps D Δ Γ v₀ v₁ →
+      SubtypeSteps D Δ Γ v₁ v₂ →
+      SubtypeSteps D Δ Γ v₀ v₂
 
 structure Value.MutLoanTargets
-    (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value},
@@ -61,21 +61,21 @@ structure Value.MutLoanTargets
       Read target Q' (.mutLoan ℓ α₀ β τ_f τs') ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Δ.toBC Γ (latestFuture τ_f τs)
+      BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
 theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
-    v.MutLoanTargets Δ Γ v := by
+    v.MutLoanTargets D Δ Γ v := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
 theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀₁ : v₀.MutLoanTargets Δ Γ v₁)
-    (h₁₂ : v₁.MutLoanTargets Δ Γ v₂) :
-    v₀.MutLoanTargets Δ Γ v₂ := by
+    (h₀₁ : v₀.MutLoanTargets D Δ Γ v₁)
+    (h₁₂ : v₁.MutLoanTargets D Δ Γ v₂) :
+    v₀.MutLoanTargets D Δ Γ v₂ := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   obtain ⟨Q₁, β, τs₁, hread₁, hbranches₀₁, hαβ, hτ₀₁⟩ :=
@@ -92,10 +92,10 @@ theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.MutLoanTargets Δ Γ
+      Value.MutLoanTargets D Δ Γ
         (vl[i]?.getD default)
         (vl[i + 1]?.getD default)) :
-    source.MutLoanTargets Δ Γ target := by
+    source.MutLoanTargets D Δ Γ target := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   have hstart : vl[0]?.getD default = source := by
@@ -109,7 +109,7 @@ theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
           (.mutLoan ℓ α₀ β τ_f τs') ∧
         PathElems.branches Q' = PathElems.branches Q ∧
         BC.LftLe Γ (some α) (some β) ∧
-        BC.Subtype Δ.toBC Γ (latestFuture τ_f τs)
+        BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
           (latestFuture τ_f τs') := by
     intro i hi
     induction i with
@@ -135,11 +135,11 @@ theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
 
 theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v') :
-    v.MutLoanTargets Δ Γ v' := by
+    (hsub : Subtype D Δ Γ Λ v v') :
+    v.MutLoanTargets D Δ Γ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.MutLoanTargets Δ Γ target)
+      source.MutLoanTargets D Δ Γ target)
     (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -358,7 +358,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
             subst child
             obtain ⟨hfirst', hlast', ih'⟩ :=
               listChain_getD hlen hfirst hlast ih
-            have hchain : inner.MutLoanTargets Δ Γ target :=
+            have hchain : inner.MutLoanTargets D Δ Γ target :=
               Value.MutLoanTargets.chain hfirst' hlast' ih'
             obtain ⟨Q', δ, σs', hread',
                 hbranches, hγδ, hsub'⟩ :=
@@ -510,6 +510,38 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
               Read.fieldTuple rfl
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
+  case adt =>
+    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hlookup hargs hlen hcomponents hfields ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ α τ_f τs hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hi' : i < vs'.length := by omega
+            obtain ⟨Q', β, τs', hread',
+                hbranches, hαβ, hsub'⟩ :=
+              (ih i hi).read hread
+            exact ⟨.field i :: Q', β, τs',
+              Read.fieldAdt rfl
+                (List.getElem?_eq_getElem hi') rfl hread',
+              by simp [hbranches], hαβ, hsub'⟩
   case bot =>
     intro Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _
@@ -630,6 +662,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -644,7 +677,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
 
 theorem Subtype.mutLoanTarget {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v')
+    (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : Read v Q (.mutLoan ℓ α₀ α τ_f τs)) :
@@ -653,12 +686,12 @@ theorem Subtype.mutLoanTarget {Δ : TyVarCtx}
       Read v' Q' (.mutLoan ℓ α₀ β τ_f τs') ∧
       PathElems.branches Q' = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Δ.toBC Γ (latestFuture τ_f τs)
+      BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') :=
   hsub.mutLoanTargets.read hread
 
 structure Value.MutLoanOrigins
-    (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ β : Lifetime} {τ_f : BC.Value}
     {τs' : List BC.Value},
@@ -668,21 +701,21 @@ structure Value.MutLoanOrigins
       Read source Q₀ (.mutLoan ℓ α₀ α τ_f τs) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Δ.toBC Γ (latestFuture τ_f τs)
+      BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
 theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
-    v.MutLoanOrigins Δ Γ v := by
+    v.MutLoanOrigins D Δ Γ v := by
   constructor
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
 theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀₁ : v₀.MutLoanOrigins Δ Γ v₁)
-    (h₁₂ : v₁.MutLoanOrigins Δ Γ v₂) :
-    v₀.MutLoanOrigins Δ Γ v₂ := by
+    (h₀₁ : v₀.MutLoanOrigins D Δ Γ v₁)
+    (h₁₂ : v₁.MutLoanOrigins D Δ Γ v₂) :
+    v₀.MutLoanOrigins D Δ Γ v₂ := by
   constructor
   intro Q₂ ℓ α₀ γ τ_f τs₂ hread₂
   obtain ⟨Q₁, β, τs₁, hread₁, hbranches₁₂, hβγ, hτ₁₂⟩ :=
@@ -698,16 +731,16 @@ theorem Value.MutLoanOrigins.chain {Δ : TyVarCtx}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.MutLoanOrigins Δ Γ
+      Value.MutLoanOrigins D Δ Γ
         (vl[i]?.getD default)
         (vl[i + 1]?.getD default)) :
-    source.MutLoanOrigins Δ Γ target := by
+    source.MutLoanOrigins D Δ Γ target := by
   have hstart : vl[0]?.getD default = source := by
     simp [hfirst]
   have hend : vl[n]?.getD default = target := by
     simp [hlast]
   have hprefix : ∀ i, i ≤ n →
-      source.MutLoanOrigins Δ Γ (vl[i]?.getD default) := by
+      source.MutLoanOrigins D Δ Γ (vl[i]?.getD default) := by
     intro i hi
     induction i with
     | zero =>
@@ -724,11 +757,11 @@ theorem Value.MutLoanOrigins.chain {Δ : TyVarCtx}
 
 theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v') :
-    v.MutLoanOrigins Δ Γ v' := by
+    (hsub : Subtype D Δ Γ Λ v v') :
+    v.MutLoanOrigins D Δ Γ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.MutLoanOrigins Δ Γ target)
+      source.MutLoanOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -930,7 +963,7 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
     intro Q ℓ γ₀ γ σ_f σs hread
     obtain ⟨hfirst', hlast', ih'⟩ :=
       listChain_getD hlen hfirst hlast ih
-    have hchain : inner.MutLoanOrigins Δ Γ target :=
+    have hchain : inner.MutLoanOrigins D Δ Γ target :=
       Value.MutLoanOrigins.chain hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σs₀, hread₀, hbranches, hδγ, hsub₀⟩ :=
       hchain.read hread
@@ -1043,6 +1076,37 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
               (ih i hiSource).read hread
             exact ⟨.field i :: Q₀, β, τs₀,
               Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              by simp [hbranches], hαβ, hsub₀⟩
+  case adt =>
+    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hlookup hargs hlen hcomponents hfields ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ α τ_f τs hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β, τs₀, hread₀, hbranches, hαβ, hsub₀⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β, τs₀,
+              Read.fieldAdt rfl
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case bot =>
@@ -1249,6 +1313,7 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -1263,7 +1328,7 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
 
 theorem Subtype.mutLoanOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v')
+    (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {α₀ β : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
     (hread : Read v' Q (.mutLoan ℓ α₀ β τ_f τs')) :
@@ -1272,12 +1337,12 @@ theorem Subtype.mutLoanOrigin {Δ : TyVarCtx}
       Read v Q₀ (.mutLoan ℓ α₀ α τ_f τs) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ (some α) (some β) ∧
-      BC.Subtype Δ.toBC Γ (latestFuture τ_f τs)
+      BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs') :=
   hsub.mutLoanOrigins.read hread
 
 structure Value.MutBorrowTargets
-    (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
   read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value},
@@ -1286,12 +1351,12 @@ structure Value.MutBorrowTargets
       (τ'_p : BC.Value) (v'_c : Value),
       Read target Q' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Δ.toBC Γ τ'_p τ_p ∧
-      SubtypeSteps Δ Γ v_c v'_c
+      BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ τ'_p τ_p ∧
+      SubtypeSteps D Δ Γ v_c v'_c
 
 theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
-    v.MutBorrowTargets Δ Γ v := by
+    v.MutBorrowTargets D Δ Γ v := by
   constructor
   intro Q ℓ α₀ α τ_p v_c hread
   exact ⟨Q, α, τ_p, v_c, hread, rfl,
@@ -1299,9 +1364,9 @@ theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
 
 theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀₁ : v₀.MutBorrowTargets Δ Γ v₁)
-    (h₁₂ : v₁.MutBorrowTargets Δ Γ v₂) :
-    v₀.MutBorrowTargets Δ Γ v₂ := by
+    (h₀₁ : v₀.MutBorrowTargets D Δ Γ v₁)
+    (h₁₂ : v₁.MutBorrowTargets D Δ Γ v₂) :
+    v₀.MutBorrowTargets D Δ Γ v₂ := by
   constructor
   intro Q ℓ α₀ α τ_p v_c hread
   obtain ⟨Q₁, β, τ₁, v₁, hread₁, hbranches₀₁,
@@ -1321,16 +1386,16 @@ theorem Value.MutBorrowTargets.chain {Δ : TyVarCtx}
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
-      Value.MutBorrowTargets Δ Γ
+      Value.MutBorrowTargets D Δ Γ
         (vl[i]?.getD default)
         (vl[i + 1]?.getD default)) :
-    source.MutBorrowTargets Δ Γ target := by
+    source.MutBorrowTargets D Δ Γ target := by
   have hstart : vl[0]?.getD default = source := by
     simp [hfirst]
   have hend : vl[n]?.getD default = target := by
     simp [hlast]
   have hprefix : ∀ i, i ≤ n →
-      source.MutBorrowTargets Δ Γ (vl[i]?.getD default) := by
+      source.MutBorrowTargets D Δ Γ (vl[i]?.getD default) := by
     intro i hi
     induction i with
     | zero =>
@@ -1347,11 +1412,11 @@ theorem Value.MutBorrowTargets.chain {Δ : TyVarCtx}
 
 theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v') :
-    v.MutBorrowTargets Δ Γ v' := by
+    (hsub : Subtype D Δ Γ Λ v v') :
+    v.MutBorrowTargets D Δ Γ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.MutBorrowTargets Δ Γ target)
+      source.MutBorrowTargets D Δ Γ target)
     (motive_2 := fun _ _ _ => True)
   case refl =>
     intro Λ source target heq
@@ -1564,7 +1629,7 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
             subst child
             obtain ⟨hfirst', hlast', ih'⟩ :=
               listChain_getD hlen hfirst hlast ih
-            have hchain : inner.MutBorrowTargets Δ Γ target :=
+            have hchain : inner.MutBorrowTargets D Δ Γ target :=
               Value.MutBorrowTargets.chain hfirst' hlast' ih'
             obtain ⟨Q', δ, τ', w', hread',
                 hbranches, hγδ, hsub'⟩ :=
@@ -1709,6 +1774,37 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
               Read.fieldTuple rfl
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
+  case adt =>
+    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hlookup hargs hlen hcomponents hfields ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ α τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hi' : i < vs'.length := by omega
+            obtain ⟨Q', β, τ', w', hread', hbranches, hαβ, hsub'⟩ :=
+              (ih i hi).read hread
+            exact ⟨.field i :: Q', β, τ', w',
+              Read.fieldAdt rfl
+                (List.getElem?_eq_getElem hi') rfl hread',
+              by simp [hbranches], hαβ, hsub'⟩
   case bot =>
     intro Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _
@@ -1824,6 +1920,7 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -1838,7 +1935,7 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
 
 theorem Subtype.mutBorrowTarget {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v')
+    (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
@@ -1847,8 +1944,8 @@ theorem Subtype.mutBorrowTarget {Δ : TyVarCtx}
       (τ'_p : BC.Value) (v'_c : Value),
       Read v' Q' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q ∧
-      BC.LftGe Γ α β ∧ BC.Subtype Δ.toBC Γ τ'_p τ_p ∧
-      SubtypeSteps Δ Γ v_c v'_c :=
+      BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ τ'_p τ_p ∧
+      SubtypeSteps D Δ Γ v_c v'_c :=
   hsub.mutBorrowTargets.read hread
 
 structure Value.MutBorrowOrigins
@@ -1913,7 +2010,7 @@ theorem Value.MutBorrowOrigins.chain
 
 theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v') :
+    (hsub : Subtype D Δ Γ Λ v v') :
     v.MutBorrowOrigins v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
@@ -2222,6 +2319,37 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
               Read.fieldTuple rfl
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
+  case adt =>
+    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hlookup hargs hlen hcomponents hfields ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ α τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β₀, β, σ_p, u, hread₀, hbranches⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, β, σ_p, u,
+              Read.fieldAdt rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              by simp [hbranches]⟩
   case bot =>
     intro Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _
@@ -2418,6 +2546,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -2432,7 +2561,7 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
 
 theorem Subtype.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v')
+    (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
@@ -2528,7 +2657,7 @@ theorem Value.SharedLoanOriginsOrFresh.chain
 
 theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v') :
+    (hsub : Subtype D Δ Γ Λ v v') :
     v.SharedLoanOriginsOrFresh Λ v' := by
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Λ source target _ =>
@@ -2853,6 +2982,40 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
             · exact Or.inr (fun hmem =>
                 hfresh (Finset.mem_union_left _
                   (Finset.mem_union_left _ hmem)))
+  case adt =>
+    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hlookup hargs hlen hcomponents hfields ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            rcases (ih i hiSource).read hread with
+              ⟨Q₀, β, u, hread₀, hbranches⟩ | hfresh
+            · exact Or.inl ⟨.field i :: Q₀, β, u,
+                Read.fieldAdt rfl
+                  (List.getElem?_eq_getElem hiSource) rfl hread₀,
+                by simp [hbranches]⟩
+            · exact Or.inr (fun hmem =>
+                hfresh (Finset.mem_union_left _
+                  (Finset.mem_union_left _ hmem)))
   case bot =>
     intro Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _
@@ -3054,6 +3217,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
+  case adt => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
@@ -3068,7 +3232,7 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
 
 theorem Subtype.sharedLoanOriginOrFresh {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ v v')
+    (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value}
     (hread : Read v' Q (.shrLoan ℓ α v_inner)) :

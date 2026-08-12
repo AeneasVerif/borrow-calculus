@@ -10,9 +10,9 @@ open BorrowCheck.BC (LftCtx)
 
 theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : LftCtx} {τ_f τ' : BC.Value}
     {τs : List BC.Value}
-    (hseq : subtypeSequence Δ Γ τ_f τs)
-    (hsub : BC.Subtype Δ.toBC Γ (latestFuture τ_f τs) τ') :
-    subtypeSequence Δ Γ τ_f (τs ++ [τ']) := by
+    (hseq : subtypeSequence D Δ Γ τ_f τs)
+    (hsub : BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs) τ') :
+    subtypeSequence D Δ Γ τ_f (τs ++ [τ']) := by
   induction τs generalizing τ_f with
   | nil =>
       simpa [subtypeSequence, latestFuture] using hsub
@@ -88,6 +88,9 @@ noncomputable def Value.transportWork : Value → Nat
   | .deadShrBorrow α τ (some v) =>
       1 + sizeOf α + sizeOf τ + v.transportWork
   | .box v => 1 + v.transportWork
+  | .adt T n? _ αs τs βs τs' vs =>
+      3 + sizeOf T + sizeOf n? + sizeOf αs + bcListWork τs + sizeOf βs +
+        bcListWork τs' + Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
 
@@ -116,6 +119,9 @@ def Value.NoHardPending
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPending Alpha
   | .box v => v.NoHardPending Alpha
+  -- The lifetime parameters of an ADT designate no loan nor borrow, so only the
+  -- fields can carry a pending obligation.
+  | .adt _ _ _ _ _ _ _ vs => Values.NoHardPending Alpha vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPending Alpha
 
@@ -173,8 +179,8 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime}
 
 theorem Values.WellFormed.append_one {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {v : Value}
-    (hvs : Values.WellFormed Δ Γ vs) (hv : v.WellFormed Δ Γ) :
-    Values.WellFormed Δ Γ (vs ++ [v]) := by
+    (hvs : Values.WellFormed D Δ Γ vs) (hv : v.WellFormed D Δ Γ) :
+    Values.WellFormed D Δ Γ (vs ++ [v]) := by
   induction vs with
   | nil => exact ⟨hv, trivial⟩
   | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
@@ -243,8 +249,8 @@ private theorem loanSet_get_subset_tuple (vs : List Value)
 theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')
-    (hsub : Subtype Δ Γ Λ' v v') :
-    Subtype Δ Γ Λ v v' :=
+    (hsub : Subtype D Δ Γ Λ' v v') :
+    Subtype D Δ Γ Λ v v' :=
   hsub.narrowLoans hΛ
 
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
@@ -273,11 +279,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
-    (hsub : BC.Subtype Δ.toBC Γ τ τ') :
-    (∃ v', Subtype Δ Γ Λ v v' ∧ ToBC v' τ' ∧
-      v'.WellFormed Δ Γ ∧ v'.MutLoansLive Γ ∧
+    (hsub : BC.Subtype D Δ.toBC Γ τ τ') :
+    (∃ v', Subtype D Δ Γ Λ v v' ∧ ToBC v' τ' ∧
+      v'.WellFormed D Δ Γ ∧ v'.MutLoansLive Γ ∧
       v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
       (∀ {Γ' : LftCtx}, v.AllValidLifetimes Γ' →
         BC.Value.AllLive Γ' τ' →
@@ -288,10 +294,10 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
         v'.NoHardPending Alpha)) ∧
     (∀ {Λ₀ : Finset LoanId} {τs : List BC.Value},
       Λ₀ ⊆ Λ →
-      subtypeSequence Δ Γ τ τs →
-      ∃ v', subtypedValSequence Δ Γ Λ₀ v τs v' ∧
+      subtypeSequence D Δ Γ τ τs →
+      ∃ v', subtypedValSequence D Δ Γ Λ₀ v τs v' ∧
         ToBC v' (latestFuture τ τs) ∧
-        v'.WellFormed Δ Γ ∧ v'.MutLoansLive Γ ∧
+        v'.WellFormed D Δ Γ ∧ v'.MutLoansLive Γ ∧
         v'.transportWork ≤ v.transportWork + bcListWork τs ∧
         (∀ {Γ' : LftCtx}, v.AllValidLifetimes Γ' →
           (∀ τ' ∈ τs, BC.Value.AllLive Γ' τ') →
@@ -305,12 +311,12 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
         {τ τ' : BC.Value},
         LftCtxWellFormed Γ →
         v.loanSet ⊆ Λ →
-        ToBC v τ → v.WellFormed Δ Γ →
+        ToBC v τ → v.WellFormed D Δ Γ →
         v.MutLoansLive Γ →
-        BC.Subtype Δ.toBC Γ τ τ' →
+        BC.Subtype D Δ.toBC Γ τ τ' →
         v.transportWork + bcValueWork τ' < n →
-        ∃ v', Subtype Δ Γ Λ v v' ∧ ToBC v' τ' ∧
-          v'.WellFormed Δ Γ ∧ v'.MutLoansLive Γ ∧
+        ∃ v', Subtype D Δ Γ Λ v v' ∧ ToBC v' τ' ∧
+          v'.WellFormed D Δ Γ ∧ v'.MutLoansLive Γ ∧
           v'.transportWork ≤ v.transportWork + bcValueWork τ' ∧
           (∀ {Γ' : LftCtx}, v.AllValidLifetimes Γ' →
             BC.Value.AllLive Γ' τ' →
@@ -324,13 +330,13 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
         LftCtxWellFormed Γ →
         Λ₀ ⊆ Λ →
         v.loanSet ⊆ Λ →
-        ToBC v τ → v.WellFormed Δ Γ →
+        ToBC v τ → v.WellFormed D Δ Γ →
         v.MutLoansLive Γ →
-        subtypeSequence Δ Γ τ τs →
+        subtypeSequence D Δ Γ τ τs →
         v.transportWork + bcListWork τs + τs.length < n →
-        ∃ v', subtypedValSequence Δ Γ Λ₀ v τs v' ∧
+        ∃ v', subtypedValSequence D Δ Γ Λ₀ v τs v' ∧
           ToBC v' (latestFuture τ τs) ∧
-          v'.WellFormed Δ Γ ∧ v'.MutLoansLive Γ ∧
+          v'.WellFormed D Δ Γ ∧ v'.MutLoansLive Γ ∧
           v'.transportWork ≤ v.transportWork + bcListWork τs ∧
           (∀ {Γ' : LftCtx}, v.AllValidLifetimes Γ' →
             (∀ τ' ∈ τs, BC.Value.AllLive Γ' τ') →
@@ -360,7 +366,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
           | bot hsource htarget hforget hcompat =>
               subst hsource
               subst htarget
-              have hforgetV : Forgettable Δ Γ false v :=
+              have hforgetV : Forgettable D Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
                 hforgetV ⟨τ, hto, BC.Compat.symm hcompat⟩,
@@ -375,7 +381,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   hnone⟩⟩
           | mutBorrowDeadRight htarget hdead hforget hpc hcompat =>
               subst htarget
-              have hforgetV : Forgettable Δ Γ false v :=
+              have hforgetV : Forgettable D Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadMutBorrow _ _ _ (some v),
                 .mutBorrowDeadRight rfl hdead hforgetV hpc
@@ -394,7 +400,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   hnone⟩⟩
           | shrBorrowDeadRight htarget hdead hforget hcompat =>
               subst htarget
-              have hforgetV : Forgettable Δ Γ false v :=
+              have hforgetV : Forgettable D Δ Γ false v :=
                 transportForgettableBackward hwf hto hforget
               exact ⟨.deadShrBorrow _ _ (some v),
                 .shrBorrowDeadRight rfl hdead hforgetV
@@ -434,7 +440,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       hclean' Alpha hnone hdead⟩⟩
               | some α =>
                   by_cases hlive : BC.LftLive Γ α
-                  · have hforgetV : Forgettable Δ Γ true v :=
+                  · have hforgetV : Forgettable D Δ Γ true v :=
                       transportForgettableBackward hwf hto hforget
                     exact ⟨.virtualMutLoan α α v _ [],
                       .virtualMutLoanRight rfl rfl hlive
@@ -546,7 +552,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   have hcompatEq : τ_compat = τ_c :=
                     htoCompat.toBC_eq.symm.trans htoInner.toBC_eq
                   subst τ_compat
-                  have hcompat' : BC.Compat τ'_c τ'_p :=
+                  have hcompat' : BC.Compat D τ'_c τ'_p :=
                     BC.Compat.trans (BC.Compat.symm hcurrent.toCompat)
                       (BC.Compat.trans hcompat
                         (BC.Compat.symm hpromise.toCompat))
@@ -589,13 +595,13 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                             htarget.2.2⟩,
                         fun _ _ _ => trivial⟩⟩
                   | some v_inner =>
-                      have hbc : BC.Subtype Δ.toBC Γ
+                      have hbc : BC.Subtype D Δ.toBC Γ
                           (.mutBorrow α τ_p τ_c)
                           (.mutBorrow β τ'_p τ'_c) :=
                         .mutBorrow rfl rfl hα hpromise hcurrent
                       obtain ⟨τ_compat, htoCompat, hcompat⟩ :=
                         hwf.2.2.1
-                      have hcompatTarget : CompatType v_inner
+                      have hcompatTarget : CompatType D v_inner
                           (.mutBorrow β τ'_p τ'_c) := by
                         refine ⟨τ_compat, htoCompat, ?_⟩
                         exact BC.Compat.trans hcompat hbc.toCompat
@@ -626,6 +632,8 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               | deadShrBorrow hv htype => simp at htype
               | box hv _ htype => simp at htype
               | bot hv htype => simp at htype
+              | adt hv htype => simp at htype
+              | cons hv _ _ htype => simp at htype
           | shrBorrow hsource htarget hα hshared =>
               subst hsource
               subst htarget
@@ -668,7 +676,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | some v_inner =>
                       obtain ⟨τ_compat, htoCompat, hcompat⟩ :=
                         hwf.2.1
-                      have hcompatTarget : CompatType v_inner
+                      have hcompatTarget : CompatType D v_inner
                           (.shrBorrow β τ'_inner) := by
                         refine ⟨τ_compat, htoCompat, ?_⟩
                         exact BC.Compat.trans hcompat
@@ -744,11 +752,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       have hfixedDead :
                           BC.LftDead Γ (some α₀) :=
                         .leDead hcurrentDead hwf.2.1
-                      have hbaseΓ : BC.Subtype Δ.toBC Γ τ_v τ_f :=
+                      have hbaseΓ : BC.Subtype D Δ.toBC Γ τ_v τ_f :=
                         hbase.mono
                           (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                       have hfullSeq :
-                          subtypeSequence Δ Γ τ_v (τ_f :: τs) :=
+                          subtypeSequence D Δ Γ τ_v (τ_f :: τs) :=
                         ⟨hbaseΓ, hwf.2.2.2.1⟩
                       obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                           hwork_f, hvalid_f, hclean_f⟩ :=
@@ -758,7 +766,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                               List.length_cons, bcValueWork] at hsize ⊢
                             omega)
                       have hsubExpose :
-                          Subtype Δ Γ Λ
+                          Subtype D Δ Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             v_f :=
                         Subtype.virtualMutLoanDeadLeftRule
@@ -774,11 +782,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                             BC.Value.mutLoan.sizeOf_spec] at hsize hwork_f ⊢
                           omega)
                       have hwrap :
-                          Subtype Δ Γ (Λ ∪ v_f.loanSet) v_f
+                          Subtype D Δ Γ (Λ ∪ v_f.loanSet) v_f
                             (.fakeMutLoan none v') :=
                         .fakeMutLoanRight rfl rfl hsubFinal
                       have hsubResult :
-                          Subtype Δ Γ Λ
+                          Subtype D Δ Γ Λ
                             (.virtualMutLoan α₀ current v_inner τ_f τs)
                             (.fakeMutLoan none v') :=
                         Subtype.trans hsubExpose hwrap
@@ -849,11 +857,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         change v_inner.loanSet ⊆ Λ at hΛ
                         change v_inner.MutLoansLive Γ at hml
                         obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
-                        have hbaseΓ : BC.Subtype Δ.toBC Γ τ_v τ_f :=
+                        have hbaseΓ : BC.Subtype D Δ.toBC Γ τ_v τ_f :=
                           hbase.mono
                             (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                         have hfullSeq :
-                            subtypeSequence Δ Γ τ_v (τ_f :: τs) :=
+                            subtypeSequence D Δ Γ τ_v (τ_f :: τs) :=
                           ⟨hbaseΓ, hwf.2.2.2.1⟩
                         obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                             hwork_f, hvalid_f, hclean_f⟩ :=
@@ -863,7 +871,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                                 List.length_cons, bcValueWork] at hsize ⊢
                               omega)
                         have hsubExpose :
-                            Subtype Δ Γ Λ
+                            Subtype D Δ Γ Λ
                               (.virtualMutLoan α₀ current
                                 v_inner τ_f τs) v_f :=
                           Subtype.virtualMutLoanDeadLeftRule
@@ -880,11 +888,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                                 BC.Value.mutLoan.sizeOf_spec] at hsize hwork_f ⊢
                               omega)
                         have hwrap :
-                            Subtype Δ Γ (Λ ∪ v_f.loanSet) v_f
+                            Subtype D Δ Γ (Λ ∪ v_f.loanSet) v_f
                               (.fakeMutLoan (some β) v') :=
                           .fakeMutLoanRight rfl rfl hsubFinal
                         have hsubResult :
-                            Subtype Δ Γ Λ
+                            Subtype D Δ Γ Λ
                               (.virtualMutLoan α₀ current
                                 v_inner τ_f τs)
                               (.fakeMutLoan (some β) v') :=
@@ -916,7 +924,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   subst_vars
                   rename_i source v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Δ Γ at hwf
+                  change v_inner.WellFormed D Δ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -945,7 +953,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   injection htype
                   subst_vars
                   rename_i ℓ α v_inner τ_inner
-                  change v_inner.WellFormed Δ Γ at hwf
+                  change v_inner.WellFormed D Δ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   have hΛInner : v_inner.loanSet ⊆ Λ := by
                     intro k hk
@@ -982,7 +990,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   subst_vars
                   rename_i v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Δ Γ at hwf
+                  change v_inner.WellFormed D Δ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -1010,14 +1018,14 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   subst_vars
                   rename_i τs' vs τs
                   classical
-                  change Values.WellFormed Δ Γ vs at hwf
+                  change Values.WellFormed D Δ Γ vs at hwf
                   change Values.MutLoansLive Γ vs at hml
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,
                         outs.length = i ∧
                         (∀ j (hj : j < i)
                             (hjOut : j < outs.length),
-                          Subtype Δ Γ
+                          Subtype D Δ Γ
                             (Λ ∪ (Value.tuple (outs.take j)).loanSet)
                             (vs.get ⟨j, by omega⟩)
                             (outs.get ⟨j, hjOut⟩)) ∧
@@ -1025,7 +1033,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                             (hjOut : j < outs.length),
                           ToBC (outs.get ⟨j, hjOut⟩)
                             (τs'.get ⟨j, by omega⟩)) ∧
-                        Values.WellFormed Δ Γ outs ∧
+                        Values.WellFormed D Δ Γ outs ∧
                         Values.MutLoansLive Γ outs ∧
                         Values.transportWork outs ≤
                           Values.transportWork (vs.take i) +
@@ -1185,11 +1193,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   have hfixedDead :
                       BC.LftDead Γ (some α₀) :=
                     .leDead hdead hwf.2.1
-                  have hbaseΓ : BC.Subtype Δ.toBC Γ τ_v τ_f :=
+                  have hbaseΓ : BC.Subtype D Δ.toBC Γ τ_v τ_f :=
                     hbase.mono
                       (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   have hfullSeq :
-                      subtypeSequence Δ Γ τ_v (τ_f :: τs) :=
+                      subtypeSequence D Δ Γ τ_v (τ_f :: τs) :=
                     ⟨hbaseΓ, hwf.2.2.2.1⟩
                   obtain ⟨v_f, hseqV, hto_f, hwf_f, hml_f,
                       hwork_f, hvalid_f, hclean_f⟩ :=
@@ -1199,7 +1207,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                           List.length_cons, bcValueWork] at hsize ⊢
                         omega)
                   have hsubExpose :
-                      Subtype Δ Γ Λ
+                      Subtype D Δ Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v_f :=
                     Subtype.virtualMutLoanDeadLeftRule
@@ -1214,7 +1222,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         bcListWork] at hsize hwork_f ⊢
                       omega)
                   have hsubResult :
-                      Subtype Δ Γ Λ
+                      Subtype D Δ Γ Λ
                         (.virtualMutLoan α₀ current v_inner τ_f τs)
                         v' :=
                     Subtype.trans hsubExpose hsubFinal
@@ -1241,7 +1249,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   subst_vars
                   rename_i source v_inner τ_inner
                   change v_inner.loanSet ⊆ Λ at hΛ
-                  change v_inner.WellFormed Δ Γ at hwf
+                  change v_inner.WellFormed D Δ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   obtain ⟨v', hsubV, hto', hwf', hml', hwork',
                       hvalid', hclean'⟩ :=
@@ -1267,7 +1275,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   injection htype
                   subst_vars
                   rename_i ℓ α v_inner τ_inner
-                  change v_inner.WellFormed Δ Γ at hwf
+                  change v_inner.WellFormed D Δ Γ at hwf
                   change v_inner.MutLoansLive Γ at hml
                   have hΛInner : v_inner.loanSet ⊆ Λ := by
                     intro k hk
@@ -1292,6 +1300,28 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun Alpha hnone hdead =>
                       hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
+          | adt hsource htarget hlookup hlenα hlenαd hlft hlenτ hlenτd hargs
+          | cons hsource htarget hargs hlenυ hfields
+          | consAdt hsource htarget hlookup hargs hfieldTypes hlenυ hfields
+          | adtStruct hsource htarget hlookup hone hargs hfieldTypes hlenυ hfields =>
+              -- BLOCKER: transporting a BC ADT subtyping step back to LLBCα
+              -- needs *variance soundness*.
+              --
+              -- Take `v = Adt T n? false ᾱ? τ̄ β̄? τ̄' ṿ` with `ToBC v (T⟨β̄?, τ̄'⟩)`
+              -- and `ᴰ, Δ_BC, Γ ⊢ T⟨β̄?, τ̄'⟩ ≤ T⟨β̄'?, τ̄''⟩`.  The natural
+              -- witness is `v' = Adt T n? false ᾱ? τ̄ β̄'? τ̄'' ṿ` (the fields are
+              -- unchanged, so every field premise of `Subtype-Adt` is `Subtype-Refl`),
+              -- but the *last* premise of `Subtype-Adt` and the field clause of
+              -- `Value.WellFormed` both require the fields to be well typed at the
+              -- *new* arguments `β̄'?, τ̄''`, i.e.
+              --   `fieldTypes n β̄? τ̄' ≤ fieldTypes n β̄'? τ̄''`.
+              -- That is exactly the statement that the declared variances are sound
+              -- for substitution into the constructor field types, which is not
+              -- derivable here: it needs a `ᴰ.WellFormed` hypothesis (the
+              -- `WfVarianceCond` component) plus a substitution lemma for
+              -- `TypeDecl.fieldTypes`.  Deferred with the rest of the variance
+              -- soundness development.
+              sorry
         · intro Γ Λ₀ Λ v τ τs hΓ hΛ₀ hΛ hto hwf hml hseq hsize
           cases τs with
           | nil =>
@@ -1305,7 +1335,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                 ih.1 hΓ hΛ hto hwf hml hseq.1 (by
                   simp only [bcListWork, List.length_cons] at hsize
                   omega)
-              have hsub₁Base : Subtype Δ Γ Λ₀ v v₁ :=
+              have hsub₁Base : Subtype D Δ Γ Λ₀ v v₁ :=
                 hsub₁.antiLoanSet hΛ₀
               have hΛ₀Next :
                   Λ₀ ∪ v.loanSet ⊆ Λ ∪ v₁.loanSet :=
@@ -1350,10 +1380,10 @@ theorem transportSubtypeBackward {Δ : TyVarCtx}
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
-    (hsub : BC.Subtype Δ.toBC Γ τ τ') :
-    ∃ v', Subtype Δ Γ Λ v v' ∧ ToBC v' τ' := by
+    (hsub : BC.Subtype D Δ.toBC Γ τ τ') :
+    ∃ v', Subtype D Δ Γ Λ v v' ∧ ToBC v' τ' := by
   obtain ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
       hclean'⟩ :=
     (transportSubtypeBackwardCore hΓ hΛ hml hwf hto hsub).1
@@ -1366,12 +1396,12 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
-    (hseq : subtypeSequence Δ Γ τ τs) :
-    ∃ v', subtypedValSequence Δ Γ Λ₀ v τs v' ∧
+    (hseq : subtypeSequence D Δ Γ τ τs) :
+    ∃ v', subtypedValSequence D Δ Γ Λ₀ v τs v' ∧
       ToBC v' (latestFuture τ τs) ∧
-      v'.WellFormed Δ Γ ∧ v'.MutLoansLive Γ ∧
+      v'.WellFormed D Δ Γ ∧ v'.MutLoansLive Γ ∧
       v'.transportWork ≤ v.transportWork + bcListWork τs ∧
       (∀ {Γ' : LftCtx}, v.AllValidLifetimes Γ' →
         (∀ τ' ∈ τs, BC.Value.AllLive Γ' τ') →

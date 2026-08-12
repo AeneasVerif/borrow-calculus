@@ -51,6 +51,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .fieldTuple hv hlookup hp rfl hw⟩
+  | fieldAdt hv hlookup hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .fieldAdt hv hlookup hp rfl hw⟩
 
 theorem EnvWrite.read_written
     {Ω Ω' : Env} {π : Path} {v : Value}
@@ -97,6 +101,13 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .tuple vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
+  | fieldAdt : ∀ {v v_i out : Value} {T : String} {n? : Option Nat}
+      {cons : Bool} {αs βs : List (Option Lifetime)}
+      {τs τs' : List BC.Value} {vs : List Value}
+      {i : Nat} {Pi Q : PathElems},
+      v = .adt T n? cons αs τs βs τs' vs → vs[i]? = some v_i →
+      Pi = .field i :: Q →
+      WriteRead v_i Q out → WriteRead v Pi out
 
 theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
     (hread : WriteRead v Pi out) : Read v Pi out := by
@@ -110,6 +121,8 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
   | virtualBottom hv hPi hinner ih => exact .bot hv hPi ih
   | fieldTuple hv hlookup hPi hinner ih =>
       exact .fieldTuple hv hlookup hPi ih
+  | fieldAdt hv hlookup hPi hinner ih =>
+      exact .fieldAdt hv hlookup hPi ih
 
 theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
     (hread : WriteRead v₀ (P₀ ++ P₁) v₂) :
@@ -155,6 +168,12 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .fieldTuple hv hlookup rfl hleft, hright⟩
+      | fieldAdt hv hlookup hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fieldAdt hv hlookup rfl hleft, hright⟩
 
 theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
@@ -238,6 +257,14 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc],
         .fieldTuple hv hlookup rfl hread⟩
+  | @fieldAdt π π' v v_i v' T n? cons αs βs τs τs' vs i P Q k
+      hv hlookup hP _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      exact ⟨.field i :: Pi, by
+        rw [hπ]
+        simp [List.append_assoc],
+        .fieldAdt hv hlookup rfl hread⟩
 
 theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
@@ -317,6 +344,14 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         .fieldTuple hv hlookup rfl hread⟩
       rw [hπ]
       simp [List.append_assoc]
+  | @fieldAdt π π' v v_i v' T n? cons αs βs τs τs' vs i P Q k
+      hv hlookup hP _ ih =>
+      intro hk
+      obtain ⟨Pi, hπ, hread⟩ := ih hk
+      refine ⟨PathElem.field i :: Pi, ?_,
+        .fieldAdt hv hlookup rfl hread⟩
+      rw [hπ]
+      simp [List.append_assoc]
 
 theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
@@ -333,26 +368,47 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨out, hw⟩ := read_write_exists hread nv
       exact ⟨_, .base hlook hw rfl⟩
 
-private theorem valuesMoveable_eq (Δ : TyVarCtx) {vs : List Value}
-    {τs : List BC.Value}
-    (hlen : vs.length = τs.length)
-    (h : ∀ i (hi : i < vs.length),
-      vs[i].isMoveable Δ = τs[i].isMoveable Δ.toBC) :
-    valuesMoveable Δ vs = BC.valuesMoveable Δ.toBC τs := by
-  apply propext
-  constructor
-  · intro hvs τ hτ
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-    rw [← h i (by omega)]
-    exact hvs vs[i] (List.getElem_mem (by omega))
-  · intro hτs v hv
-    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
-    rw [h i hi]
-    exact hτs τs[i] (List.getElem_mem (by omega))
+private theorem valuesMoveable_eq (Δ : TyVarCtx) :
+    ∀ {vs : List Value} {τs : List BC.Value},
+    ∀ (hlen : vs.length = τs.length),
+    (∀ i (hi : i < vs.length),
+      vs[i].isMoveable Δ = τs[i].isMoveable D Δ.toBC) →
+    valuesMoveable Δ vs = BC.Values.isMoveable D Δ.toBC τs := by
+  intro vs
+  induction vs with
+  | nil =>
+      intro τs hlen _
+      cases τs with
+      | nil => simp [valuesMoveable, BC.Values.isMoveable]
+      | cons τ τs => simp at hlen
+  | cons v vs ih =>
+      intro τs hlen h
+      cases τs with
+      | nil => simp at hlen
+      | cons τ τs =>
+          have hlenTail : vs.length = τs.length := by simpa using hlen
+          have hhead : v.isMoveable Δ = τ.isMoveable D Δ.toBC := by
+            have h0 := h 0 (by simp)
+            simpa only [List.getElem_cons_zero] using h0
+          have htail := ih hlenTail (fun i hi => by
+            have hs := h (i + 1) (by simpa using Nat.succ_lt_succ hi)
+            simpa only [List.getElem_cons_succ] using hs)
+          simp only [valuesMoveable, BC.Values.isMoveable] at htail ⊢
+          apply propext
+          constructor
+          · intro hall
+            refine ⟨hhead ▸ hall v (by simp), ?_⟩
+            rw [← htail]
+            exact fun w hw => hall w (by simp [hw])
+          · intro hall w hw
+            rcases List.mem_cons.mp hw with rfl | hw
+            · exact hhead ▸ hall.1
+            · have := htail ▸ hall.2
+              exact this w hw
 
 theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
     (h : ToBC v τ_v) :
-    v.isMoveable Δ = τ_v.isMoveable Δ.toBC := by
+    v.isMoveable Δ = τ_v.isMoveable D Δ.toBC := by
   induction h with
   | lit hv hτ =>
       subst hv
@@ -369,6 +425,20 @@ theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
       subst hτ
       simp only [Value.isMoveable, BC.Value.isMoveable]
       exact valuesMoveable_eq Δ hlen ih
+  | adt hv hτ =>
+      subst hv
+      subst hτ
+      -- BLOCKER: `BC.Value.isMoveable` on a *folded* ADT consults the declared
+      -- move clause of `T` (`ᴰ.lookup T` and `T_d.move`), while the LLBCα side
+      -- only records that every field value is moveable.  Relating the two needs
+      -- `ᴰ.WellFormed` (`TypeDecl.WfMoveable`) plus a substitution lemma for
+      -- `TypeDecl.fieldTypes`, neither of which is available here.
+      sorry
+  | cons hv hlen htos hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.isMoveable, BC.Value.isMoveable]
+      exact valuesMoveable_eq Δ hlen (fun i hi => ih i hi)
   | mutLoan hv hτ =>
       subst hv
       subst hτ
@@ -454,6 +524,20 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       exact BC.Values.AllLive.of_get (fun i hi =>
         ih i (by grind)
           (Values.AllValidLifetimes.get hal i (by grind)))
+  | adt hv hτ =>
+      subst hv
+      subst hτ
+      exact ⟨hal.2.2.1, BC.Values.AllLive.of_get (fun i hi =>
+        hal.2.2.2.1 _ (List.getElem_mem hi))⟩
+  | cons hv hlen htos hτ ih =>
+      subst hv
+      subst hτ
+      exact ⟨hal.2.2.1,
+        BC.Values.AllLive.of_get (fun i hi =>
+          hal.2.2.2.1 _ (List.getElem_mem hi)),
+        BC.Values.AllLive.of_get (fun i hi =>
+          ih i (by grind)
+            (Values.AllValidLifetimes.get hal.2.2.2.2 i (by grind)))⟩
   | mutLoan hv hτ =>
       subst hv
       subst hτ
@@ -504,8 +588,8 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
 
 theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {τ_v τ : BC.Value}
-    (hsub : BC.Subtype Δ.toBC Γ τ_v τ) :
-    HasType Δ Γ (.bot none τ_v) (.bot τ) := by
+    (hsub : BC.Subtype D Δ.toBC Γ τ_v τ) :
+    HasType D Δ Γ (.bot none τ_v) (.bot τ) := by
   refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl hsub.toCompat))

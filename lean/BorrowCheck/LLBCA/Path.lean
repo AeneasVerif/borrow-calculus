@@ -87,6 +87,14 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .field i :: Pi →
       Read v_i Pi v' →
       Read v projs v'
+  | fieldAdt : ∀ {v v' υ_f : Value} {T : String} {n? : Option Nat} {cons : Bool}
+      {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {υs : List Value} {f : Nat} {projs Pi : PathElems},
+      v = .adt T n? cons αs τs βs τs' υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      Read υ_f Pi v' →
+      Read v projs v'
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
 inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
@@ -172,6 +180,15 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .tuple (vs.set i v_i') →
       Write v_i Pi v_n v_i' →
       Write v projs v_n out
+  | fieldAdt : ∀ {v v_n out υ_f υ' : Value} {T : String} {n? : Option Nat} {cons : Bool}
+      {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {υs : List Value} {f : Nat} {projs Pi : PathElems},
+      v = .adt T n? cons αs τs βs τs' υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      out = .adt T n? cons αs τs βs τs' (υs.set f υ') →
+      Write υ_f Pi v_n υ' →
+      Write v projs v_n out
 
 @[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
 inductive EnvWrite (Ω : Env) (π : Path) (v_n : Value) (Ω' : Env) : Prop where
@@ -189,9 +206,7 @@ environment `Ω`. It yields the accessed value `v'` and the final path `π'`.
 
 The environment `Ω` and prefix path `π` are threaded because, when dereferencing a shared
 borrow, evaluation jumps to a shared loan located elsewhere in the environment (via `EnvRead`)
-and continues from there.
-
-`Field-Cons` is **out of scope** (no `Cons` value form; see `Env.lean`). -/
+and continues from there. -/
 @[rules "Place evaluation rules", "PlaceProj", typst "jplaceval" [true, true, true, false, true, true, true, true]]
 inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
     Path → Value → Projs → Capa → Value → Path → Prop where
@@ -286,6 +301,15 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       P = Proj.field i :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field i]) v_i Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Field-Adt -/
+  | fieldAdt : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n? : Option Nat}
+      {cons : Bool} {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {υs : List Value} {f : Nat} {P Q : Projs} {k : Capa},
+      v = .adt T n? cons αs τs βs τs' υs →
+      υs[f]? = some υ_f →
+      P = Proj.field f :: Q →
+      PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path. -/
@@ -320,6 +344,7 @@ attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
 attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
+attribute [docRule "FieldAdt"] Read.fieldAdt
 attribute [docRule "Base"] EnvWrite.base
 attribute [docRule "Empty"] Write.base
 attribute [docRule "Var"] Write.var
@@ -332,6 +357,7 @@ attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
 attribute [docRule "SharedLoan"] Write.shrLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
+attribute [docRule "FieldAdt"] Write.fieldAdt
 attribute [docRule "Base"] Place.base
 attribute [docRule "Base"] PlaceEval.base
 attribute [docRule "Deref-Box"] PlaceEval.derefBox
@@ -345,5 +371,6 @@ attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
 attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
+attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 
 end BorrowCheck.LLBCA

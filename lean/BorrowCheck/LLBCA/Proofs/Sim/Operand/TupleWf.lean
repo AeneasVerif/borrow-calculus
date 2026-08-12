@@ -132,6 +132,7 @@ theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | fakeMutLoan hv _ _ => simp at hv
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
+      | fieldAdt hv _ _ _ => simp at hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -227,6 +228,9 @@ theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
+  | fieldAdt hv hlookup hP _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
+      exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
   | fieldTuple hv hlookup hP _ ih =>
       rename_i π π' v vi v' vs₀ i P₀ Q k₀
       obtain ⟨σt', hcorr', hpe⟩ :=
@@ -255,8 +259,8 @@ private theorem consAnonList_bindings (held : List Value) (Ω : Env) :
 
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed Δ Γ) :
-    Values.WellFormed Δ Γ vs := by
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ) :
+    Values.WellFormed D Δ Γ vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -284,10 +288,10 @@ private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
           simp only [List.getElem_cons_succ])⟩
 
 theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ
+    (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
-    Env.WellFormedAndLive Δ Γ (Env.consAnon (.tuple vs) Ω) := by
-  have hwt : Values.WellFormed Δ Γ vs :=
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon (.tuple vs) Ω) := by
+  have hwt : Values.WellFormed D Δ Γ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
@@ -309,6 +313,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       exact List.getElem_mem hi)
   refine
     { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
       tyVarsConcrete := hwf.tyVarsConcrete
       tyVarsFrozen := hwf.tyVarsFrozen
       tyVarsCopy := hwf.tyVarsCopy

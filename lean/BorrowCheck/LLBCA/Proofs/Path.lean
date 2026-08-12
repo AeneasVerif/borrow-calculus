@@ -49,6 +49,10 @@ theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : R
       subst he0
       subst hp
       exact Read.fieldTuple rfl hlookup rfl (ih h₁)
+  | fieldAdt he0 hlookup hp _ ih =>
+      subst he0
+      subst hp
+      exact Read.fieldAdt rfl hlookup rfl (ih h₁)
 
 theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ (π₀ ++ π₁) v₂) :
     ∃ v₁, Read v₀ π₀ v₁ ∧ Read v₁ π₁ v₂ := by
@@ -97,6 +101,10 @@ theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ 
           injection hp with he hQ; subst he; subst hQ
           obtain ⟨v₁, h1, h2⟩ := ih hr
           exact ⟨v₁, Read.fieldTuple he0 hlookup rfl h1, h2⟩
+      | fieldAdt he0 hlookup hp hr =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, h1, h2⟩ := ih hr
+          exact ⟨v₁, Read.fieldAdt he0 hlookup rfl h1, h2⟩
 
 theorem EnvRead.append {v₁ v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env} (h₀ : EnvRead env ⟨pos, π₀⟩ v₁) (h₁ : Read v₁ π₁ v₂) :
     EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂ := by
@@ -129,6 +137,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | var he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -147,6 +156,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple he0' _ _ _ _ => simp at he0'
+      | fieldAdt he0' _ _ _ _ => simp at he0'
   | derefBox he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -163,6 +173,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | derefMutBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -179,6 +190,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot _ hp' _ _ => simp at hp'
       | shrLoan _ hp' _ _ => simp at hp'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | deadMutBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -196,6 +208,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | deadShrBorrow he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -213,6 +226,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | virtualMutLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -229,6 +243,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | fakeMutLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -245,6 +260,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
       | bot he0' _ _ _ => simp at he0'
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | bot he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -262,6 +278,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           exact Write.bot rfl rfl rfl (ih hw₁ hw₀')
       | shrLoan he0' _ _ _ => simp at he0'
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | shrLoan he0 hp _ ih =>
       subst he0; subst hp
       cases hw₀ with
@@ -278,6 +295,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection he0' with hl hα; injection hp' with _ hP; subst_vars
           exact Write.shrLoan rfl rfl rfl (ih hw₁ hw₀')
       | fieldTuple _ _ hp' _ _ => simp at hp'
+      | fieldAdt _ _ hp' _ _ => simp at hp'
   | fieldTuple he0 hlookup hp _ ih =>
       subst he0
       subst hp
@@ -302,6 +320,32 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection hlookup'
           subst_vars
           exact Write.fieldTuple rfl hlookup rfl rfl (ih hw₁ hw₀')
+      | fieldAdt he0' _ _ _ _ => simp at he0'
+  | fieldAdt he0 hlookup hp _ ih =>
+      subst he0
+      subst hp
+      cases hw₀ with
+      | base hp' _ => simp at hp'
+      | var he0' _ _ _ => simp at he0'
+      | derefBox _ hp' _ _ => simp at hp'
+      | derefMutBorrow _ hp' _ _ => simp at hp'
+      | deadMutBorrow _ hp' _ _ => simp at hp'
+      | deadShrBorrow _ hp' _ _ => simp at hp'
+      | virtualMutLoan _ hp' _ _ => simp at hp'
+      | fakeMutLoan _ hp' _ _ => simp at hp'
+      | bot _ hp' _ _ => simp at hp'
+      | shrLoan _ hp' _ _ => simp at hp'
+      | fieldTuple he0' _ _ _ _ => simp at he0'
+      | fieldAdt he0' hlookup' hp' ho hw₀' =>
+          injection hp' with hhead hP
+          injection hhead
+          subst_vars
+          injection he0' with _ _ _ _ _ _ _ hlist
+          subst hlist
+          rw [hlookup] at hlookup'
+          injection hlookup'
+          subst_vars
+          exact Write.fieldAdt rfl hlookup rfl rfl (ih hw₁ hw₀')
 
 theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
     ∃ v₁ v₁', Read v₀ π₀ v₁ ∧ Write v₁ π₁ nt v₁' ∧ Write v₀ π₀ v₁' out := by
@@ -357,6 +401,12 @@ theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v
           exact ⟨v₁, v₁',
             Read.fieldTuple he0 hlookup rfl hread,
             hw1, Write.fieldTuple he0 hlookup rfl ho hw0⟩
+      | fieldAdt he0 hlookup hp ho hw =>
+          injection hp with he hQ; subst he; subst hQ
+          obtain ⟨v₁, v₁', hread, hw1, hw0⟩ := ih hw
+          exact ⟨v₁, v₁',
+            Read.fieldAdt he0 hlookup rfl hread,
+            hw1, Write.fieldAdt he0 hlookup rfl ho hw0⟩
 
 theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env env' : Env} (hr : EnvRead env ⟨pos, π₀⟩ v₁) (hw₁ : Write v₁ π₁ nt v₁')
     (hw₀ : EnvWrite env ⟨pos, π₀⟩ v₁' env') : EnvWrite env ⟨pos, π₀ ++ π₁⟩ nt env' := by
@@ -392,6 +442,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | var he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -411,6 +462,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | fieldAdt he0' _ _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -427,6 +479,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot _ hp' _ => rw [hp] at hp'; simp at hp'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | derefMutBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -443,6 +496,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | deadMutBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -459,6 +513,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | deadShrBorrow he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -475,6 +530,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | virtualMutLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -491,6 +547,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | fakeMutLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -507,6 +564,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | bot he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -523,6 +581,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         exact ih hread'
     | shrLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | shrLoan he0 hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -539,6 +598,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ => rw [hp] at hp'; simp at hp'
   | fieldTuple he0 hlookup hp _ ih =>
     cases h' with
     | base hp' _ => rw [hp] at hp'; simp at hp'
@@ -554,6 +614,32 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | fieldTuple he0' hlookup' hp' hread' =>
         rw [he0] at he0'
         injection he0' with hlist
+        subst hlist
+        rw [hp] at hp'
+        injection hp' with hhead hP
+        injection hhead
+        subst_vars
+        rw [hlookup] at hlookup'
+        injection hlookup'
+        subst_vars
+        exact ih hread'
+    | fieldAdt he0' _ _ _ => rw [he0] at he0'; simp at he0'
+  | fieldAdt he0 hlookup hp _ ih =>
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ => rw [he0] at he0'; simp at he0'
+    | derefBox _ hp' _ => rw [hp] at hp'; simp at hp'
+    | derefMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
+    | deadMutBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
+    | deadShrBorrow _ hp' _ => rw [hp] at hp'; simp at hp'
+    | virtualMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fakeMutLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | bot _ hp' _ => rw [hp] at hp'; simp at hp'
+    | shrLoan _ hp' _ => rw [hp] at hp'; simp at hp'
+    | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | fieldAdt he0' hlookup' hp' hread' =>
+        rw [he0] at he0'
+        injection he0' with _ _ _ _ _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -580,6 +666,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | var he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -600,6 +687,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
+    | fieldAdt he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
   | derefBox he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -617,6 +705,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | derefMutBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -634,6 +723,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | deadMutBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -652,6 +742,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | deadShrBorrow he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -670,6 +761,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | virtualMutLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -687,6 +779,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | fakeMutLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -704,6 +797,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | bot he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | bot he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -722,6 +816,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars; rw [ih hw']
     | shrLoan he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | shrLoan he0 hp ho _ ih =>
     subst ho
     cases h' with
@@ -739,6 +834,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         injection he0' with hl hα; injection hp' with _ hP
         subst_vars; rw [ih hw']
     | fieldTuple _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldAdt _ _ hp' _ _ => rw [hp] at hp'; simp at hp'
   | fieldTuple he0 hlookup hp ho _ ih =>
     subst ho
     cases h' with
@@ -755,6 +851,33 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | fieldTuple he0' hlookup' hp' ho' hw' =>
         rw [he0] at he0'
         injection he0' with hlist
+        subst hlist
+        rw [hp] at hp'
+        injection hp' with hhead hP
+        injection hhead
+        subst_vars
+        rw [hlookup] at hlookup'
+        injection hlookup'
+        subst_vars
+        rw [ih hw']
+    | fieldAdt he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
+  | fieldAdt he0 hlookup hp ho _ ih =>
+    subst ho
+    cases h' with
+    | base hp' _ => rw [hp] at hp'; simp at hp'
+    | var he0' _ _ _ => rw [he0] at he0'; simp at he0'
+    | derefBox _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | derefMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | deadMutBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | deadShrBorrow _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | virtualMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fakeMutLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | bot _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | shrLoan _ hp' _ _ => rw [hp] at hp'; simp at hp'
+    | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
+    | fieldAdt he0' hlookup' hp' ho' hw' =>
+        rw [he0] at he0'
+        injection he0' with _ _ _ _ _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -798,6 +921,10 @@ theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt ou
   | fakeMutLoan _ hp ho _ ih => subst ho; exact Read.fakeMutLoan rfl hp ih
   | bot _ hp ho _ ih => subst ho; exact Read.bot rfl hp ih
   | shrLoan _ hp ho _ ih => subst ho; exact Read.shrLoan rfl hp ih
+  | fieldAdt _ hlookup hp ho _ ih =>
+      subst ho
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      exact Read.fieldAdt rfl (by simp [hi]) hp ih
   | fieldTuple _ hlookup hp ho _ ih =>
       subst ho
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
@@ -869,6 +996,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
+  | .adt _ _ _ _ _ _ _ υs, .field f => υs[f]?
   | _, _ => none
 
 /-- Disjointness is preserved by dropping a shared head element. -/
@@ -905,6 +1033,12 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         subst he
         subst hQ
         exact ⟨_, hlookup, hr⟩
+    | fieldAdt he0 hlookup hp hr =>
+        subst he0
+        injection hp with he hQ
+        subst he
+        subst hQ
+        exact ⟨_, hlookup, hr⟩
   · rintro ⟨c, hc, hr⟩
     cases e with
     | var =>
@@ -924,6 +1058,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
@@ -939,6 +1074,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
@@ -958,6 +1094,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
@@ -989,9 +1126,11 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
+        | adt _ _ _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
         | lit _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc
@@ -1368,6 +1507,33 @@ theorem Read.comparable_of_branches_comparable
                 exact PathElems.comparable_cons (ih hread htails)
               · simp [PathElems.branches_field, hij] at hbranches
                 exact (hij hbranches.1.symm).elim
+  | fieldAdt hvalue hlookup hpath hinner ih =>
+      rename_i _ _ fieldIndex _ _
+      subst hvalue
+      subst hpath
+      cases Q with
+      | nil => exact Or.inr List.nil_prefix
+      | cons e Q =>
+          rw [Read.cons_iff] at hQ
+          obtain ⟨child, hchild, hread⟩ := hQ
+          cases e with
+          | var => simp [Value.childAt] at hchild
+          | deref => simp [Value.childAt] at hchild
+          | loan => simp [Value.childAt] at hchild
+          | bot => simp [Value.childAt] at hchild
+          | field j =>
+              by_cases hij : fieldIndex = j
+              · subst j
+                simp only [Value.childAt] at hchild
+                rw [hlookup] at hchild
+                injection hchild
+                subst_vars
+                have htails := hbranches
+                simp only [PathElems.branches_field,
+                  List.cons_prefix_cons, true_and] at htails
+                exact PathElems.comparable_cons (ih hread htails)
+              · simp [PathElems.branches_field, hij] at hbranches
+                exact (hij hbranches.1.symm).elim
 
 private theorem Read.mutBorrow_nonempty_borrowTrace
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
@@ -1601,6 +1767,31 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
                 rw [hget]
                 exact ih hd2
               · simp [Value.childAt, hij]
+  | fieldAdt he0 hlookup hp ho hw' ih =>
+      rename_i _ fieldIndex _ _
+      subst he0
+      subst hp
+      subst ho
+      cases π' with
+      | nil => exact absurd List.nil_prefix hd.2
+      | cons e' P' =>
+          rw [Read.cons_iff, Read.cons_iff]
+          cases e' with
+          | var => simp [Value.childAt]
+          | deref => simp [Value.childAt]
+          | loan => simp [Value.childAt]
+          | bot => simp [Value.childAt]
+          | field j =>
+              by_cases hij : fieldIndex = j
+              · subst j
+                have hd2 := PathElems.disjoint_cons hd
+                obtain ⟨hi, hget⟩ :=
+                  List.getElem?_eq_some_iff.mp hlookup
+                simp only [Value.childAt]
+                simp [hi, Option.some.injEq, exists_eq_left']
+                rw [hget]
+                exact ih hd2
+              · simp [Value.childAt, hij]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
 theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
@@ -1672,6 +1863,8 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv ih
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup hP ih
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup hP ih
 private theorem PlaceEval.deref_mono_aux
     {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa} {α β : Lifetime}
@@ -1715,6 +1908,8 @@ private theorem PlaceEval.deref_mono_aux
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hle hk)
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup hP (ih hle hk)
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup hP (ih hle hk)
 
 theorem PlaceEval.deref_mono {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {α β : Lifetime}
@@ -1751,6 +1946,8 @@ private theorem PlaceEval.deref_to_immut_aux
   | enterVirtualBottom hv _ ih => exact .enterVirtualBottom hv (ih hk)
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup hP (ih hk)
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup hP (ih hk)
 
 theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {β : Lifetime}

@@ -158,6 +158,7 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
 
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
     under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. -/
+@[typst "dfieldtypes" [true, true, true, true] false]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Value) : Option (List Value) :=
   (T_d.ctor n).map (fun C => C.fields.map (fun τ => τ.substDecl T_d αs τs))

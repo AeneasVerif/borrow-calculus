@@ -35,6 +35,12 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 private theorem BC.Value.EndLifetimes.mutLoan_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -65,6 +71,12 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 private theorem BC.Value.EndLifetimes.mutBorrow_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -95,12 +107,18 @@ private theorem BC.Value.EndLifetimes.mutBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 def ShrBorrowEndResult
-    (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (Ω'_r : BC.Env) (π : BC.Path) : Prop :=
   ∃ env τ,
-    ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω env ∧
+    ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω env ∧
     EnvRead env π (.deadShrBorrow none τ none) ∧
     Env.AllValidLifetimes Γ env ∧
     env.pendingCount Alpha < Ω.pendingCount Alpha ∧
@@ -109,14 +127,14 @@ def ShrBorrowEndResult
 theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω π
       (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hα₀ : α₀ ∈ Alpha) :
-    ShrBorrowEndResult Δ Γ Alpha Ω Ω'_r π := by
+    ShrBorrowEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨Ω', hwrite⟩ :=
     hread.write_exists (new := .deadShrBorrow none τ none)
   have hvalid := hinv.2.2.2.1.read hread
@@ -181,22 +199,22 @@ theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
     htarget⟩
 
 def VmlEndResult
-    (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (Ω'_r : BC.Env) (π : BC.Path) : Prop :=
   ∃ env value lifetime,
-    ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω env ∧
+    ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω env ∧
     EnvRead env π (Value.fakeMutLoan lifetime value) ∧
     Env.AllValidLifetimes Γ env ∧
     (Value.fakeMutLoan lifetime value).noLifetimeFor Alpha ∧
     env.pendingCount Alpha < Ω.pendingCount Alpha ∧
     BC.Env.EndLifetimes Alpha env.toBC Ω'_r ∧
-    Env.ReorgInvariant Δ Γ Alpha Ω'_r env ∧
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
 
 theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : BC.Path} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
@@ -204,7 +222,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     (hα₀ : α₀ ∈ Alpha)
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
-    VmlEndResult Δ Γ Alpha Ω Ω'_r π := by
+    VmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   have hmlive :
       v.MutLoansLive (Γ.killSet Alpha) :=
     (hinv.2.2.2.1.read hread).2.2.1
@@ -214,15 +232,15 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     hinv.restore_virtualMutLoan hread hα₀ hhard hmlive
   have hendable_r : ∀ hidden,
       (Value.virtualMutLoan α₀ α v τ_f τs).Endable
-        Δ Γ Alpha hidden →
+        D Δ Γ Alpha hidden →
       (Value.fakeMutLoan none v_r).Endable
-        Δ Γ Alpha hidden := by
+        D Δ Γ Alpha hidden := by
     intro hidden hold
     cases hidden with
     | true =>
         exact Value.Endable.hidden
     | false =>
-        have hv : v_r.Endable Δ Γ Alpha false :=
+        have hv : v_r.Endable D Δ Γ Alpha false :=
           Value.Endable.of_toBC hto_r
             (fun γ hmem => by
               change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
@@ -239,7 +257,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
   · let α' : Option Lifetime := none
     obtain ⟨Ω₁, hwrite⟩ :=
       hread.write_exists (new := .fakeMutLoan α' v_r)
-    have hstep : DirectReorgEnd Δ
+    have hstep : DirectReorgEnd D Δ
         (Γ.killSet Alpha) Alpha Ω Ω₁ :=
       .virtualMutLoan hread
         (BC.LftCtx.dead_killSet hα₀)
@@ -320,7 +338,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       ⟨(hinv.2.2.2.1.read hread).2.1, hα⟩
     obtain ⟨Ω₁, hwrite⟩ :=
       hread.write_exists (new := .fakeMutLoan α' v_r)
-    have hstep : DirectReorgEnd Δ
+    have hstep : DirectReorgEnd D Δ
         (Γ.killSet Alpha) Alpha Ω Ω₁ :=
       .virtualMutLoan hread
         (BC.LftCtx.dead_killSet hα₀)
@@ -393,24 +411,24 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     ⟩
 
 def MutBorrowEndResult
-    (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (Ω'_r : BC.Env)
     (π_b π_l : BC.Path) : Prop :=
   ∃ env value lifetime τ_p τ_c,
-    ReorgEnd Δ (Γ.killSet Alpha) Alpha Ω env ∧
+    ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω env ∧
     EnvRead env π_b (.deadMutBorrow none τ_p τ_c none) ∧
     EnvRead env π_l (.fakeMutLoan lifetime value) ∧
     Env.AllValidLifetimes Γ env ∧
     (Value.fakeMutLoan lifetime value).noLifetimeFor Alpha ∧
     env.pendingCount Alpha < Ω.pendingCount Alpha ∧
     BC.Env.EndLifetimes Alpha env.toBC Ω'_r ∧
-    Env.ReorgInvariant Δ Γ Alpha Ω'_r env ∧
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
 
 theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
-    (hinv : Env.ReorgInvariant Δ Γ Alpha Ω'_r Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π_b : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hborrow : EnvRead Ω π_b
@@ -419,11 +437,11 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
-      HasType Δ (Γ.killSet Alpha) v τ_f)
+      HasType D Δ (Γ.killSet Alpha) v τ_f)
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∃ π_l,
-      MutBorrowEndResult Δ Γ Alpha Ω Ω'_r π_b π_l := by
+      MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l := by
   have hmlive :
       v.MutLoansLive (Γ.killSet Alpha) :=
     (hinv.2.2.2.1.read hborrow).2.2.2
@@ -434,8 +452,8 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     hinv.restore_mutBorrow hborrow hfuture hhard hmlive
   have hendable_r : ∀ hidden,
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        Δ Γ Alpha hidden →
-      v_r.Endable Δ Γ Alpha hidden := by
+        D Δ Γ Alpha hidden →
+      v_r.Endable D Δ Γ Alpha hidden := by
     intro hidden hold
     cases hidden with
     | true =>
@@ -484,12 +502,15 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
     obtain ⟨Ω₂, hwrite_l⟩ :=
       hloan₁.write_exists (new := .fakeMutLoan α'_l v_r)
-    have hstep : DirectReorgEnd Δ
+    have hstep : DirectReorgEnd D Δ
         (Γ.killSet Alpha) Alpha Ω Ω₂ :=
       .mutBorrowKill hborrow hloan hdisj.symm
         (BC.LftCtx.dead_killSet hα₀)
         (Or.inr ⟨BC.LftCtx.dead_killSet hα_l, rfl⟩)
-        (ToBC.total v) hwrite_b hsequence hwrite_l
+        (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry)) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
     have hwrapped :=
@@ -507,7 +528,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       have hnew :
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
-          toBC_allLive hold.2.2.2 (ToBC.total v)⟩
+          toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :
@@ -575,7 +599,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
-        (ToBC.total v) hwrite_b hsequence hto_r
+        (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry)) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂
@@ -600,12 +627,15 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
     obtain ⟨Ω₂, hwrite_l⟩ :=
       hloan₁.write_exists (new := .fakeMutLoan α'_l v_r)
-    have hstep : DirectReorgEnd Δ
+    have hstep : DirectReorgEnd D Δ
         (Γ.killSet Alpha) Alpha Ω Ω₂ :=
       .mutBorrowKill hborrow hloan hdisj.symm
         (BC.LftCtx.dead_killSet hα₀)
         (Or.inl ⟨hα_l_live, rfl⟩)
-        (ToBC.total v) hwrite_b hsequence hwrite_l
+        (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry)) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
     have hwrapped := hclean.fakeMutLoan (α := α'_l)
@@ -622,7 +652,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       have hnew :
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
-          toBC_allLive hold.2.2.2 (ToBC.total v)⟩
+          toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :
@@ -683,7 +716,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
-        (ToBC.total v) hwrite_b hsequence hto_r
+        (ToBC.total (v := v) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry)) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂

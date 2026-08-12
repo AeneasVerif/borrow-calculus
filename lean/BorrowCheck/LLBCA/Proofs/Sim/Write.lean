@@ -16,6 +16,8 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
   | virtualBottom hv hPi hinner => simp_all
   | fieldTuple hv hlookup hPi hinner => simp_all
 
+  | fieldAdt hv hlookup hPi hinner => simp_all
+
 private theorem WriteRead.derefMutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v out : Value} {Pi : PathElems}
@@ -29,6 +31,8 @@ private theorem WriteRead.derefMutBorrow_inv
   | fakeMutLoan hv hPi hinner => simp_all
   | virtualBottom hv hPi hinner => simp_all
   | fieldTuple hv hlookup hPi hinner => simp_all
+
+  | fieldAdt hv hlookup hPi hinner => simp_all
 
 private theorem WriteRead.shrLoan_inv
     {ℓ : LoanId} {α : Option Lifetime}
@@ -44,6 +48,8 @@ private theorem WriteRead.shrLoan_inv
   | virtualBottom hv hPi hinner => simp_all
   | fieldTuple hv hlookup hPi hinner => simp_all
 
+  | fieldAdt hv hlookup hPi hinner => simp_all
+
 private theorem WriteRead.fakeMutLoan_inv
     {α : Option Lifetime} {v out : Value} {Pi : PathElems}
     (h : WriteRead (.fakeMutLoan α v) (.loan :: Pi) out) :
@@ -56,6 +62,8 @@ private theorem WriteRead.fakeMutLoan_inv
   | fakeMutLoan hv hPi hinner => simp_all
   | virtualBottom hv hPi hinner => simp_all
   | fieldTuple hv hlookup hPi hinner => simp_all
+
+  | fieldAdt hv hlookup hPi hinner => simp_all
 
 private theorem WriteRead.fieldTuple_inv
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
@@ -70,6 +78,8 @@ private theorem WriteRead.fieldTuple_inv
   | fakeMutLoan hv hPi hinner => simp_all
   | virtualBottom hv hPi hinner => simp_all
   | fieldTuple hv hlookup' hPi hinner => simp_all
+
+  | fieldAdt hv hlookup' hPi hinner => simp_all
 
 private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
     {i : Nat} {v : Value} {τ : BC.Value}
@@ -113,6 +123,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | mutLoan _ hp _ _ => simp at hp
           | shrLoan _ hp _ _ => simp at hp
           | fieldTuple _ _ hp _ _ => simp at hp
+          | fieldCons _ _ hp _ _ => simp at hp
       | var _ hp _ _ => simp at hp
       | derefBox _ hp _ _ => simp at hp
       | derefMutBorrow _ hp _ _ => simp at hp
@@ -123,6 +134,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | bot _ hp _ _ => simp at hp
       | shrLoan _ hp _ _ => simp at hp
       | fieldTuple _ _ hp _ _ => simp at hp
+      | fieldAdt _ _ hp _ _ => simp at hp
   | derefBox hv hP hPi _ ih =>
       subst hv
       subst hP
@@ -151,6 +163,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           | mutLoan h _ _ _ => simp at h
           | shrLoan h _ _ _ => simp at h
           | fieldTuple h _ _ _ _ => simp at h
+          | fieldCons h _ _ _ _ => simp at h
       | base hp _ => simp at hp
       | derefMutBorrow h _ _ _ => simp at h
       | deadMutBorrow h _ _ _ => simp at h
@@ -160,6 +173,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | bot h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
+      | fieldAdt h _ _ _ _ => simp at h
   | enterMutableLoan hv hdead hP hPi hinner ih =>
       subst hv
       subst hP
@@ -176,6 +190,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fakeMutLoan hv hPi hinner => simp_all
         | virtualBottom hv hPi hinner => simp_all
         | fieldTuple hv hlookup hPi hinner => simp_all
+        | fieldAdt hv hlookup hPi hinner => simp_all
       · cases hread with
         | base hPi hout => simp_all
         | derefBox hv hPi hinner => simp_all
@@ -184,6 +199,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fakeMutLoan hv hPi hinner => simp_all
         | virtualBottom hv hPi hinner => simp_all
         | fieldTuple hv hlookup hPi hinner => simp_all
+        | fieldAdt hv hlookup hPi hinner => simp_all
       · cases hwl with
         | fakeMutLoan hvl hpL hout hwl' =>
             injection hvl with hα hv
@@ -241,6 +257,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             | mutLoan h _ _ _ => simp at h
             | shrLoan h _ _ _ => simp at h
             | fieldTuple h _ _ _ _ => simp at h
+            | fieldCons h _ _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
         | deadMutBorrow h _ _ _ => simp at h
@@ -250,6 +267,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | bot h _ _ _ => simp at h
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
+        | fieldAdt h _ _ _ _ => simp at h
       · cases hwl with
         | var h _ _ _ => simp at h
         | base hp _ => simp at hp
@@ -262,6 +280,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | bot h _ _ _ => simp at h
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
+        | fieldAdt h _ _ _ _ => simp at h
   | derefSharedBorrow _ _ _ hallow _ _ =>
       rcases hk with hk | hk
       · subst hk
@@ -307,6 +326,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
             | derefShrBorrow h _ _ _ => simp at h
             | mutLoan h _ _ _ => simp at h
             | fieldTuple h _ _ _ _ => simp at h
+            | fieldCons h _ _ _ _ => simp at h
         | base hp _ => simp at hp
         | derefBox h _ _ _ => simp at h
         | derefMutBorrow h _ _ _ => simp at h
@@ -316,6 +336,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
+        | fieldAdt h _ _ _ _ => simp at h
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       subst hv
@@ -329,6 +350,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       rw [hgetType] at htoComponent
       cases hwl with
       | var h _ _ _ => simp at h
+      | fieldAdt h _ _ _ _ => simp at h
       | @fieldTuple _ _ _ vi vi' sourceValues sourceIndex
           _ innerPath hvl hlookupL hpL hout hwl' =>
           injection hvl with hvalues
@@ -338,6 +360,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           subst innerPath
           subst new_l
           cases hwr with
+          | fieldCons h _ _ _ _ => simp at h
           | @fieldTuple _ _ _ targetComponent targetOut
               targetTypes targetIndex _ targetPath
               hvr hlookupR hpr hout hwr' =>
@@ -380,6 +403,12 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | bot h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
+  | fieldCons hv hlookup hP hPi _ ih =>
+      -- DEFERRED (mechanical): the constructor-shaped counterpart of the
+      -- `fieldTuple` case above.  It needs `toBC_cons_inv` plus a
+      -- `ToBC.cons_set` analogue of `ToBC.tuple_set`; the argument is the
+      -- same, only the head constructor changes.
+      sorry
 theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems} {v nv : Value}
     {τ nt : BC.Value}
@@ -424,7 +453,12 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                     Option.some.inj (hlook_r.symm.trans hlook_wr)
                   subst old_r
                   have hto_old : ToBC w σ := by
-                    have ht := ToBC.total w
+                    have ht := ToBC.total (v := w) (by
+                      -- `Value.ConsIndexed` (the domain of `ToBC`) holds of
+                      -- every well-formed value, but this lemma has no
+                      -- well-formedness hypothesis; threading one in would
+                      -- change its interface and that of its callers.
+                      sorry)
                     rw [hto_eq] at ht
                     exact ht
                   have hto_out :=

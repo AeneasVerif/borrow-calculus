@@ -8,7 +8,7 @@
   converting the value with `ToBC` and using the corresponding BC relation on the resulting
   type.
 
-  Out of scope (see `Env.lean`): `Cons` operands, reserved borrows/loans.
+  Out of scope (see `Env.lean`): reserved borrows/loans.
 -/
 import BorrowCheck.LLBCA.Path
 import BorrowCheck.LLBCA.ToBC
@@ -163,6 +163,32 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
           (Env.consAnonList (vs.take i).reverse
             Ωs[i + 1])) →
       EvalOp D Δ Γ Ω op v Ω'
+  /-- Op-Cons. As for tuples, previously evaluated fields are held in
+      anonymous bindings while later fields are evaluated. -/
+  | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω'} {T : String} {n : Nat}
+      {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τargs : List BC.Value}
+      {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env},
+      op = .cons T n αs τargs ops →
+      v = .adt T (some n) true αs τargs αs τargs υs →
+      D.lookup T = some T_d →
+      (henvs : Ωs.length = ops.length + 1) →
+      Ωs[0] = Ω →
+      Ωs[ops.length] = Ω' →
+      (hvalues : υs.length = ops.length) →
+      (∀ k (hk : k < ops.length),
+        EvalOp D Δ Γ
+          (Env.consAnonList (υs.take k).reverse
+            Ωs[k])
+          ops[k]
+          υs[k]
+          (Env.consAnonList (υs.take k).reverse
+            Ωs[k + 1])) →
+      -- the field values are compatible with the declared (instantiated)
+      -- field types of the constructor
+      T_d.fieldTypes n αs τargs = some τf →
+      (hlenf : υs.length = τf.length) →
+      (∀ k (hk : k < υs.length), CompatType D υs[k] τf[k]) →
+      EvalOp D Δ Γ Ω op v Ω'
 
 /-! ### Rvalue evaluation
 
@@ -262,6 +288,7 @@ attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
 attribute [docRule "Tuple"] EvalOp.tuple
+attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh

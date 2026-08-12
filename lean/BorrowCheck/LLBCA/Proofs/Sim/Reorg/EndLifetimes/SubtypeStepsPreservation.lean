@@ -6,8 +6,8 @@ namespace BorrowCheck.LLBCA
 theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Δ Γ Λ source views target) :
-    SubtypeSteps Δ Γ source target := by
+    (hseq : subtypedValSequence D Δ Γ Λ source views target) :
+    SubtypeSteps D Δ Γ source target := by
   induction views generalizing Λ source with
   | nil =>
       simp only [subtypedValSequence] at hseq
@@ -21,7 +21,7 @@ theorem subtypedValSequence.subtypeSteps {Δ : TyVarCtx}
 theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {views : List BC.Value}
-    (hseq : subtypedValSequence Δ Γ Λ source views target)
+    (hseq : subtypedValSequence D Δ Γ Λ source views target)
     (huniq : source.SharedLoanUnique) :
     target.SharedLoanUnique := by
   induction views generalizing Λ source with
@@ -36,10 +36,10 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
 
 theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Δ Γ source target)
+    (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hwf : source.WellFormed Δ Γ') :
-    target.WellFormed Δ Γ' := by
+    (hwf : source.WellFormed D Δ Γ') :
+    target.WellFormed D Δ Γ' := by
   induction hsteps with
   | refl =>
       exact hwf
@@ -49,14 +49,14 @@ theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
       exact ih₁₂ (ih₀₁ hwf)
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
-    (hsteps : SubtypeSteps Δ Γ source target)
+    (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
-    (hwf : source.WellFormed Δ Γwf)
+    (hwf : source.WellFormed D Δ Γwf)
     {τ : BC.Value}
-    (hview : SharedSubtypeVT Δ Γ' source τ) :
-    SharedSubtypeVT Δ Γ' target τ := by
+    (hview : SharedSubtypeVT D Δ Γ' source τ) :
+    SharedSubtypeVT D Δ Γ' target τ := by
   induction hsteps with
   | refl =>
       exact hview

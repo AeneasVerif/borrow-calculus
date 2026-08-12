@@ -73,7 +73,7 @@ theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
-    (hwf : Env.WellFormed Δ Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
@@ -82,7 +82,7 @@ theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω₂ ℓ ℓ') :
     BorrowDep Ω ℓ ℓ' := by
@@ -271,7 +271,7 @@ theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
-    (hwf : Env.WellFormed Δ Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω)
     (hacyc : Env.BorrowAcyclic Ω)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
@@ -281,7 +281,7 @@ theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Δ Γ Λ source target) :
+    (hlinks : SequenceLinks D Δ Γ Λ source target) :
     Env.BorrowAcyclic Ω₂ :=
   hacyc.of_direct_origin (fun hdep =>
     Env.giveBack_directBorrowDepOrigin hwf hborrow hloan
@@ -298,7 +298,7 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
     {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
     (hread : EnvRead Ω₂ π
@@ -306,7 +306,7 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
     ∃ π₀ δ σ,
       EnvRead Ω π₀ (.shrBorrow ℓ P γ₀ τ₀ δ σ) ∧
       BC.LftLe Γ γ δ ∧
-      BC.SharedSubtype Δ.toBC Γ σ τ ∧
+      BC.SharedSubtype D Δ.toBC Γ σ τ ∧
       Env.GivenBack π_b π_l π₀ π := by
   rcases hwrite_l.read_cases hread with
     ⟨hdisj, hsource⟩ |
@@ -335,7 +335,7 @@ theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan β target) Ω₂)
-    (hlinks : SequenceLinks Δ Γ Λ source target)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     Ω₂.NoHardShrBorrow Alpha := by
   intro π ℓ P γ₀ τ₀ γ τ hread

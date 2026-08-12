@@ -6,13 +6,13 @@ open BorrowCheck.BC (LftCtx)
 
 /-- BC forgettability of the exact conversion of a well-formed LLBCα value
     implies LLBCα forgettability. -/
-theorem transportForgettableBackward {Δ : TyVarCtx}
+theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
-    (hwf : v.WellFormed Δ Γ)
+    (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable Δ.toBC Γ inside τ) :
-    Forgettable Δ Γ inside v := by
+    (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :
+    Forgettable D Δ Γ inside v := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v τ inside with
   | h n ih =>
@@ -40,6 +40,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | shrBorrow hv htarget => simp at htarget
           | deadShrBorrow hv htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | tuple hτ hsubs =>
           subst hτ
           cases hto with
@@ -66,6 +68,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | lit hτ =>
           subst hτ
           cases hto with
@@ -92,6 +96,10 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | box hv _ htarget =>
               simp at htarget
           | bot hv htarget =>
+              simp at htarget
+          | adt hv htarget =>
+              simp at htarget
+          | cons hv _ _ htarget =>
               simp at htarget
       | var hτ hconstraint hmono =>
           subst hτ
@@ -128,6 +136,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | mutBorrowEndable hτ hsubInner =>
           subst hτ
           cases hto with
@@ -151,6 +161,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | shrBorrow hτ =>
           subst hτ
           cases hto with
@@ -167,6 +179,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | shrLoan hv _ htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | mutLoan hτ hforgetInner hdead =>
           subst hτ
           cases hto with
@@ -180,14 +194,14 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
               subst_vars
               rename_i α₀ current v_inner τ_f τs
               have hforgetWhole :
-                  BC.Forgettable Δ.toBC Γ inside
+                  BC.Forgettable D Δ.toBC Γ inside
                     (.mutLoan (some current)
                       (latestFuture τ_f τs)) :=
                 .mutLoan rfl hforgetInner hdead
               cases inside with
               | true =>
                   have hinnerForget :
-                      Forgettable Δ Γ true v_inner :=
+                      Forgettable D Δ Γ true v_inner :=
                     hwf.2.2.2.2
                   exact .virtualMutLoan rfl hforgetWhole hinnerForget
               | false =>
@@ -199,22 +213,22 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
                   have hfixedDead : BC.LftDead Γ (some α₀) :=
                     .leDead hcurrentDead hwf.2.1
                   have hforgetBase :
-                      BC.Forgettable Δ.toBC Γ false τ_f :=
+                      BC.Forgettable D Δ.toBC Γ false τ_f :=
                     hwf.2.2.2.1.baseToLatest.forgettable_left
                       hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
-                      BC.Forgettable Δ.toBC (Γ.kill (some α₀))
+                      BC.Forgettable D Δ.toBC (Γ.kill (some α₀))
                         false τ_v :=
                     hbase.forgettable_left
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
-                      BC.Forgettable Δ.toBC Γ false τ_v :=
+                      BC.Forgettable D Δ.toBC Γ false τ_v :=
                     hforgetKill.mono
                       (BC.Ctx.Le.kill_dead_reverse hfixedDead)
                   have hinnerForget :
-                      Forgettable Δ Γ false v_inner :=
+                      Forgettable D Δ Γ false v_inner :=
                     ih (sizeOf _) (by
                         simp only [Value.virtualMutLoan.sizeOf_spec]
                         omega)
@@ -238,6 +252,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | shrLoan hτ hforgetInner hdead =>
           subst hτ
           cases hto with
@@ -261,6 +277,8 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | bot hτ =>
           subst hτ
           cases hto with
@@ -280,5 +298,39 @@ theorem transportForgettableBackward {Δ : TyVarCtx}
           | shrBorrow hv htarget => simp at htarget
           | deadShrBorrow hv htarget => simp at htarget
           | box hv _ htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
+      | adt hτ hlookup hforget hCinside hvars =>
+          -- BLOCKER (documented, no fix available at this signature).
+          --
+          -- `BC.Forgettable-Adt` on the converted type `T⟨β̄?, τ̄'⟩` only gives
+          -- forgettability of the *type arguments* listed in the forget clause
+          -- `C`, whereas `LLBCα.Forgettable-Adt` requires forgettability of the
+          -- *field values* `ῡ`.  Bridging the two needs the declaration-level
+          -- fact that every field type of every constructor of `T` is
+          -- forgettable once the clause variables are (this is precisely what
+          -- `WfForget` checks), i.e. a `𝒟`-well-formedness hypothesis plus a
+          -- substitution lemma for `TypeDecl.fieldTypes`.  Neither is available
+          -- from `v.WellFormed D Δ Γ` alone, and adding a `𝒟.WellFormed`
+          -- premise would change this lemma's interface and that of its ~80
+          -- call sites.
+          sorry
+      | cons hτ hlookup hforget hfields =>
+          -- BLOCKER (genuine, with counterexample).
+          --
+          -- `BC.Forgettable-Cons` deliberately omits the `inside_T ⟹ inside`
+          -- premise (doc/BC/13-adt.typ: "note that `Forgettable-Cons` does not
+          -- enforce it as in the constructor case we can directly inspect the
+          -- fields"), but `LLBCα.Forgettable-Adt` (doc/Proofs/llbca.typ:1149)
+          -- imposes it on *every* ADT value, constructor-shaped or not.
+          --
+          -- Counterexample: let `𝒟` declare `T` with `forget = some (true, C)`
+          -- and a single constructor `C_0 { u32 }`.  Take
+          --   `v = adt T (some 0) true [] [] [] [] [lit 0]`, `inside = false`.
+          -- Then `ToBC v (cons T 0 [] [] [u32])` and
+          -- `BC.Forgettable 𝒟 Δ Γ false (cons T 0 [] [] [u32])` both hold, yet
+          -- `LLBCα.Forgettable 𝒟 Δ Γ false v` needs `inside_T = true ⟹ false`,
+          -- which fails.
+          sorry
 
 end BorrowCheck.LLBCA

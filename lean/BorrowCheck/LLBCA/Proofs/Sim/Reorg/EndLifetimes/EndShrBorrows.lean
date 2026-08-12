@@ -36,6 +36,9 @@ noncomputable def Value.endHardShrBorrows
         (some (inner.endHardShrBorrows Alpha))
   | .box inner =>
       .box (inner.endHardShrBorrows Alpha)
+  | .adt T n? cons αs τs βs τs' vs =>
+      .adt T n? cons αs τs βs τs'
+        (Values.endHardShrBorrows Alpha vs)
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Alpha)) τ
@@ -75,6 +78,7 @@ def Value.NoHardShrBorrow
   | .deadShrBorrow _ _ (some inner) =>
       inner.NoHardShrBorrow Alpha
   | .box inner => inner.NoHardShrBorrow Alpha
+  | .adt _ _ _ _ _ _ _ vs => Values.NoHardShrBorrow Alpha vs
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Alpha
@@ -121,6 +125,28 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
           exact ih (sizeOf vs[i]) (by
             have hlt := Value.getElem_size_lt vs i hi
             omega) rfl
+        have build : ∀ xs : List Value,
+            (∀ w ∈ xs,
+              (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha) →
+            Values.NoHardShrBorrow Alpha
+              (Values.endHardShrBorrows Alpha xs) := by
+          intro xs hall
+          induction xs with
+          | nil => trivial
+          | cons head tail ihList =>
+              exact ⟨hall head (by simp),
+                ihList (fun w hw => hall w (by simp [hw]))⟩
+        exact build vs hcomponents
+    | adt T n? cns αs τs βs τs' vs =>
+        have hcomponents : ∀ w ∈ vs,
+            (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha := by
+          intro w hw
+          obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hw
+          subst w
+          refine ih (sizeOf vs[i]) ?_ rfl
+          have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.adt.sizeOf_spec] at hsize
+          omega
         have build : ∀ xs : List Value,
             (∀ w ∈ xs,
               (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha) →
@@ -204,6 +230,13 @@ theorem Value.NoHardShrBorrow.read
       subst hsource
       exact ih h
   | fieldTuple hsource hlookup hQ hinner ih =>
+      subst hsource
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      apply ih
+      rw [← hget]
+      exact Values.NoHardShrBorrow.get h _ hi
+
+  | fieldAdt hsource hlookup hQ hinner ih =>
       subst hsource
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       apply ih

@@ -9,12 +9,12 @@ open BorrowCheck.BC (LftCtx)
 
 theorem subtype_shrBorrow_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
-    (h : BC.Subtype Δ Γ σ (.shrBorrow β τ')) :
+    (h : BC.Subtype D Δ Γ σ (.shrBorrow β τ')) :
     (∃ α τ, σ = .shrBorrow α τ) ∨
     (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α) ∨
     (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) ∨
-    (BC.Forgettable Δ Γ false σ ∧ BC.LftDead Γ β ∧
-      BC.Compat σ (.shrBorrow β τ')) := by
+    (BC.Forgettable D Δ Γ false σ ∧ BC.LftDead Γ β ∧
+      BC.Compat D σ (.shrBorrow β τ')) := by
   cases h with
   | refl he => exact Or.inl ⟨_, _, he⟩
   | shrBorrow hv0 _ _ _ => exact Or.inl ⟨_, _, hv0⟩
@@ -37,12 +37,16 @@ theorem subtype_shrBorrow_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Va
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
+  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | cons _ hb _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
 
 theorem subtype_shrLoan_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
-    (h : BC.Subtype Δ Γ σ (.shrLoan β τ')) :
-    (∃ α τ, σ = .shrLoan α τ ∧ BC.Subtype Δ Γ τ τ') ∨
-    (BC.Subtype Δ Γ σ τ') ∨
+    (h : BC.Subtype D Δ Γ σ (.shrLoan β τ')) :
+    (∃ α τ, σ = .shrLoan α τ ∧ BC.Subtype D Δ Γ τ τ') ∨
+    (BC.Subtype D Δ Γ σ τ') ∨
     (∃ α τ, σ = .mutLoan α τ ∧ BC.LftDead Γ α) ∨
     (∃ α τ, σ = .shrLoan α τ ∧ BC.LftDead Γ α) := by
   cases h with
@@ -73,5 +77,9 @@ theorem subtype_shrLoan_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Valu
   | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
+  | adt _ hb _ _ _ _ _ _ _ => simp at hb
+  | cons _ hb _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
 
 end BorrowCheck.LLBCA

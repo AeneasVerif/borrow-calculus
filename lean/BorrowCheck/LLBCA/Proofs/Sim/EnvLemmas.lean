@@ -96,6 +96,9 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Pat
   | fieldTuple hv hlookup hP _ ih =>
       apply PlaceEval.fieldTuple hv hlookup hP
       simpa [happend] using ih
+  | fieldAdt hv hlookup hP _ ih =>
+      apply PlaceEval.fieldAdt hv hlookup hP
+      simpa [happend] using ih
 
 def shiftPath : BC.Path → BC.Path
   | ⟨i, P⟩ => ⟨i + 1, P⟩

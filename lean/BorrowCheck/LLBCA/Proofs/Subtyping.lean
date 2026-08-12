@@ -38,15 +38,15 @@ attribute [aesop safe]
   SharedSubtypeVT.shrLoanRight
   SharedSubtypeVT.mutBorrowDeadRight SharedSubtypeVT.shrBorrowDeadRight
 
-theorem Subtype.narrowLoans {Δ : TyVarCtx}
+theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ Λ' : Finset LoanId} {v v' : Value}
-    (hsub : Subtype Δ Γ Λ' v v')
+    (hsub : Subtype D Δ Γ Λ' v v')
     (hΛ : Λ ⊆ Λ') :
-    Subtype Δ Γ Λ v v' := by
+    Subtype D Δ Γ Λ v v' := by
   revert Λ
   apply Subtype.rec (t := hsub)
     (motive_1 := fun Λ' v v' _ =>
-      ∀ Λ, Λ ⊆ Λ' → Subtype Δ Γ Λ v v')
+      ∀ Λ, Λ ⊆ Λ' → Subtype D Δ Γ Λ v v')
     (motive_2 := fun _ _ _ => True)
   case refl =>
     intros
@@ -166,11 +166,25 @@ theorem Subtype.narrowLoans {Δ : TyVarCtx}
       (fun hmem => hfresh (hΛ hmem))
       hfreshValue
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
+  case adt =>
+    intro Λ' v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hlookup hsub hlen hsubs htyped ih Λ hΛ
+    subst v
+    subst v'
+    exact .adt rfl rfl hlookup hsub hlen
+      (fun k hk =>
+        ih k hk
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          (Finset.union_subset_union
+            (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+      htyped
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial
+  case adt => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -181,16 +195,37 @@ theorem Subtype.narrowLoans {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
 
-theorem subtypedValSequence.exists_chain {Δ : TyVarCtx}
+/-- Subtyping preserves convertibility to BC, *except* on ADT values.
+
+    BLOCKER (genuine, with counterexample) for the ADT case: `Subtype-Adt`
+    (doc/Proofs/llbca.typ) relates `Adt T n? cons …` to `Adt T n? cons' …`
+    with `cons` and `cons'` completely unrelated, so the target may be
+    `Adt T ∅ true …`, the one shape for which neither `ToBc-Adt` (which needs
+    `cons = false`) nor `ToBc-Cons` (which needs a constructor index) applies.
+
+    Counterexample: let `ᴰ` declare `T` with no constructor.  Then
+      `v  = Adt T ∅ false [] [] [] [] []`  (convertible, to `T⟨⟩`)
+      `v' = Adt T ∅ true  [] [] [] [] []`  (not convertible)
+    and `Subtype-Adt` derives `ᴰ, Δ, Γ, Λ ⊢ v ≤ v'` — every premise is
+    vacuous or reflexive.
+
+    Ruling this out would require a `cons = true ⇒ n?.isSome` side condition on
+    `Subtype-Adt`, i.e. a change to the rules. -/
+theorem Subtype.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexed) : v'.ConsIndexed := by
+  sorry
+
+theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v_f : Value}
     {τ_seq : List BC.Value}
-    (h : subtypedValSequence Δ Γ Λ v τ_seq v_f) :
+    (h : subtypedValSequence D Δ Γ Λ v τ_seq v_f) :
     ∃ vl : List Value,
       ∃ hlen : vl.length = τ_seq.length + 1,
         vl[0] = v ∧
         vl[τ_seq.length] = v_f ∧
         (∀ i (hi : i < τ_seq.length),
-          Subtype Δ Γ (accumulatedLoanSet Λ vl i)
+          Subtype D Δ Γ (accumulatedLoanSet Λ vl i)
             vl[i] vl[i + 1]) ∧
         (∀ i (hi : i < τ_seq.length),
           ToBC vl[i + 1] τ_seq[i]) := by
@@ -210,7 +245,7 @@ theorem subtypedValSequence.exists_chain {Δ : TyVarCtx}
       · intro i hi
         cases i with
         | zero =>
-            change Subtype Δ Γ Λ v vl[0]
+            change Subtype D Δ Γ Λ v vl[0]
             simpa [hfirst] using hle
         | succ i =>
             have hi' : i < τ_seq.length := Nat.succ_lt_succ_iff.mp hi
@@ -223,15 +258,15 @@ theorem subtypedValSequence.exists_chain {Δ : TyVarCtx}
             simpa only [List.getElem_cons_succ] using htos i hi'
 
 /-- Canonical presentation of Subtype-VirtualMutableLoan-Dead-Left. -/
-theorem Subtype.virtualMutLoanDeadLeftRule {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Λ : Finset LoanId} {v v' v_inner : Value}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τ_seq : List BC.Value}
     (hv : v = .virtualMutLoan α₀ α v_inner τ_f τ_seq)
     (hdead : LftDead Γ (some α))
-    (hseq : subtypedValSequence Δ Γ Λ v_inner
+    (hseq : subtypedValSequence D Δ Γ Λ v_inner
       (τ_f :: τ_seq) v') :
-    Subtype Δ Γ Λ v v' := by
+    Subtype D Δ Γ Λ v v' := by
   obtain ⟨vl, hlen, hfirst, hlast, hsub, hto⟩ :=
     subtypedValSequence.exists_chain hseq
   exact .virtualMutLoanDeadLeft vl hv hdead hlen hfirst

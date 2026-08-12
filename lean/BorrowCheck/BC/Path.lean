@@ -73,6 +73,14 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .field i :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
+  | fieldCons : ∀ {v τ' υ_f : Value} {T : String} {n : Nat}
+      {αs : List (Option Lifetime)} {τs υs : List Value}
+      {f : Nat} {projs Pi : PathElems},
+      v = .cons T n αs τs υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      Read υ_f Pi τ' →
+      Read v projs τ'
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
 inductive EnvRead (Ω : Env) (π : Path) (τ' : Value) : Prop where
@@ -129,6 +137,15 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .tuple (τs.set i τ') →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
+  | fieldCons : ∀ {v τ_n out υ_f υ' : Value} {T : String} {n : Nat}
+      {αs : List (Option Lifetime)} {τs υs : List Value}
+      {f : Nat} {projs Pi : PathElems},
+      v = .cons T n αs τs υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      out = .cons T n αs τs (υs.set f υ') →
+      Write υ_f Pi τ_n υ' →
+      Write v projs τ_n out
 
 @[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
 inductive EnvWrite (Ω : Env) (π : Path) (τ_n : Value) (Ω' : Env) : Prop where
@@ -173,6 +190,7 @@ attribute [docRule "MutableLoan"] Read.mutLoan
 attribute [docRule "SharedBorrow"] Read.derefShrBorrow
 attribute [docRule "SharedLoan"] Read.shrLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
+attribute [docRule "FieldCons"] Read.fieldCons
 attribute [docRule "Base"] EnvRead.base
 attribute [docRule "Empty"] Write.base
 attribute [docRule "DerefBox"] Write.derefBox
@@ -181,6 +199,7 @@ attribute [docRule "MutableLoan"] Write.mutLoan
 attribute [docRule "SharedBorrow"] Write.derefShrBorrow
 attribute [docRule "SharedLoan"] Write.shrLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
+attribute [docRule "FieldCons"] Write.fieldCons
 attribute [docRule "Base"] EnvWrite.base
 
 end BorrowCheck.BC

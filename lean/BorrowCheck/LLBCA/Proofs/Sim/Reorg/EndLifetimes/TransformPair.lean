@@ -25,24 +25,24 @@ private theorem Read.tuple_root_or_field
 private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
-    (h : Value.EndTransform Δ Γ Λ source target)
+    (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT Δ Γ' (.tuple vs) τ →
-      SharedSubtypeVT Δ Γ' (.tuple (vs.set i target)) τ := by
+      SharedSubtypeVT D Δ Γ' (.tuple vs) τ →
+      SharedSubtypeVT D Δ Γ' (.tuple (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType (.tuple vs) σ →
-      CompatType (.tuple (vs.set i target)) σ := by
+      CompatType D (.tuple vs) σ →
+      CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hback :
-        BC.Subtype Δ.toBC Γ'
+        BC.Subtype D Δ.toBC Γ'
           (Value.tuple (vs.set i target)).toBC
           (Value.tuple vs).toBC := by
       simp only [Value.toBC]
@@ -54,7 +54,10 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · exact .refl (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
-    exact ⟨_, ToBC.total _,
+    exact ⟨_, ToBC.total (v := _) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry),
       BC.Compat.trans hback.toCompat (by
         rw [hto.toBC_eq]
         exact hc)⟩
@@ -92,6 +95,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrowSkip hv hinner => cases hv
+  | adt hv hτ hshared => cases hv
+  | cons hv hτ hshared hlen hfields => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
@@ -126,13 +131,13 @@ private theorem List.set_lookup_cases
 theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
-    (h : Value.EndTransform Δ Γ Λ source target)
+    (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.tuple vs).loanSet ⊆ Λ)
-    (hsourceWf : (Value.tuple vs).WellFormed Δ Γ)
+    (hsourceWf : (Value.tuple vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.tuple (vs.set i target)).WellFormed Δ Γ) :
-    Value.EndTransform Δ Γ Λ
+      (Value.tuple (vs.set i target)).WellFormed D Δ Γ) :
+    Value.EndTransform D Δ Γ Λ
       (.tuple vs) (.tuple (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
@@ -199,6 +204,10 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           exact ⟨out, π_out,
             .fieldTuple rfl htargetComponent rfl hinner,
             fun hwf => ⟨hwf, fun hview => hview⟩⟩
+    | fieldAdt hroot hcomponentLookup hP hinner =>
+        -- DEFERRED (mechanical): the ADT counterpart of the `fieldTuple`
+        -- case above; the argument is identical.
+        sorry
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv

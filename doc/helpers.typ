@@ -211,6 +211,13 @@
 /// Field k of the nth constructor of a type declaration: T_d.C_n.fields[k]
 #let dconsfield(decl, n, k) = $#dcons(decl, n).#kw("fields")#box[$bracket.l #k bracket.r$]$
 
+/// The declared field types of the nth constructor of a type declaration,
+/// instantiated at the given lifetime and type arguments.
+#let dfieldtypes(decl, n, l, t) = $#kw("field_types")\(#decl, #n, #l, #t\)$
+
+/// Boolean disjunction of two `inside` flags.
+#let borelse(a, b) = $#a or #b$
+
 /// Variance of an indexed binder of a type declaration: T_d.field[i].variance
 #let dvariance(decl, name, i) = $#dat(decl, name, i).#kw("variance")$
 
@@ -582,6 +589,9 @@
 #let olit(v) = $#v$
 
 #let otuple(ops) = $\(#ops\)$
+
+/// A constructor operand: T.C_n<l, t>(ops)
+#let ocons(adt, n, l, t, ops) = $#dcons(adt, n) chevron.l #l, #t chevron.r \(#ops\)$
 
 #let rop(o) = $#o$
 

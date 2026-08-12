@@ -3,37 +3,82 @@ import BorrowCheck.LLBCA.Proofs.Env
 
 namespace BorrowCheck.LLBCA
 
+/-- Every element of a value list is structurally smaller than the list itself. -/
+theorem Values.getElem_sizeOf_lt (vs : List Value) (i : Nat)
+    (hi : i < vs.length) : sizeOf vs[i] < 1 + sizeOf vs := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero =>
+          simp
+          omega
+      | succ i =>
+          simp only [List.getElem_cons_succ]
+          have hi' : i < vs.length := by simpa using hi
+          have hlt := ih i hi'
+          simp only [List.cons.sizeOf_spec]
+          omega
+
 /-- Every tuple component is structurally smaller than the tuple. -/
 theorem Value.getElem_size_lt (vs : List Value) (i : Nat)
     (hi : i < vs.length) :
     sizeOf vs[i] < sizeOf (Value.tuple vs) := by
-  have get_size : ∀ (vs : List Value) (i : Nat)
-      (hi : i < vs.length), sizeOf vs[i] < 1 + sizeOf vs := by
-    intro vs i hi
-    induction vs generalizing i with
-    | nil => simp at hi
-    | cons v vs ih =>
-        cases i with
-        | zero =>
-            simp
-            omega
-        | succ i =>
-            simp only [List.getElem_cons_succ]
-            have hi' : i < vs.length := by simpa using hi
-            have hlt := ih i hi'
-            simp only [List.cons.sizeOf_spec]
-            omega
-  simpa only [Value.tuple.sizeOf_spec] using get_size vs i hi
+  simpa only [Value.tuple.sizeOf_spec] using Values.getElem_sizeOf_lt vs i hi
 
-theorem ToBC.total (v : Value) : ToBC v v.toBC := by
-  have key : ∀ n, ∀ v : Value, sizeOf v < n → ToBC v v.toBC := by
+mutual
+/-- Exactly the domain of the `ToBC` conversion judgement: it mirrors the
+    recursion of `ToBC` and rules out the only shape that has no conversion
+    rule.
+
+    `ToBc-Cons` (doc/Proofs/llbca.typ) only applies to `Adt T n true …`, and
+    `ToBc-Adt` only to `Adt T n? false …`; so the degenerate shape
+    `Adt T ∅ true …` has no conversion to BC. Sub-values that `ToBC` never
+    descends into (the payload of a variable, of a dead borrow, of a virtual
+    mutable loan, or of a bottom) are unconstrained. The predicate is implied by
+    `Value.WellFormed` (see `Value.WellFormed.consIndexed`) and, conversely,
+    holds of every convertible value (see `ToBC.consIndexed`). -/
+def Value.ConsIndexed : Value → Prop
+  | .lit _ => True
+  | .var _ _ => True
+  | .tuple vs => Values.ConsIndexed vs
+  | .mutLoan .. => True
+  | .mutBorrow _ _ _ _ v => v.ConsIndexed
+  | .deadMutBorrow .. => True
+  | .virtualMutLoan .. => True
+  | .fakeMutLoan _ v => v.ConsIndexed
+  | .shrLoan _ _ v => v.ConsIndexed
+  | .shrBorrow .. => True
+  | .deadShrBorrow .. => True
+  | .box v => v.ConsIndexed
+  | .adt _ n? cons _ _ _ _ vs =>
+      cons = true → n?.isSome ∧ Values.ConsIndexed vs
+  | .bot .. => True
+
+def Values.ConsIndexed : List Value → Prop
+  | [] => True
+  | v :: vs => v.ConsIndexed ∧ Values.ConsIndexed vs
+end
+
+theorem Values.ConsIndexed.get {vs : List Value}
+    (h : Values.ConsIndexed vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].ConsIndexed := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons v vs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+theorem ToBC.total {v : Value} (hv : v.ConsIndexed) : ToBC v v.toBC := by
+  have key : ∀ n, ∀ v : Value, v.ConsIndexed → sizeOf v < n → ToBC v v.toBC := by
     intro n
     induction n with
     | zero =>
-        intro v hsize
+        intro v _ hsize
         omega
     | succ n ih =>
-        intro v hsize
+        intro v hv hsize
         cases v with
         | lit lv =>
             exact ToBC.lit rfl (by simp only [Value.toBC])
@@ -44,14 +89,14 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
               rfl (by simp only [Value.toBC]) (by simp)
               (fun i hi => by
                 simpa only [List.getElem_map] using
-                  ih vs[i] (by
+                  ih vs[i] (hv.get i hi) (by
                     have hcomponent := Value.getElem_size_lt vs i hi
                     omega))
         | mutLoan ℓ α_s α τ_s τ_f =>
             exact ToBC.mutLoan rfl (by simp only [Value.toBC])
         | mutBorrow ℓ α₀ α τ_p v_c =>
             exact ToBC.mutBorrow rfl
-              (ih v_c (by simp_all; omega))
+              (ih v_c hv (by simp_all; omega))
               (by simp only [Value.toBC])
         | deadMutBorrow α τ_p τ_c v_inner =>
             exact ToBC.deadMutBorrow rfl (by simp only [Value.toBC])
@@ -59,11 +104,11 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
             exact ToBC.virtualMutLoan rfl (by simp only [Value.toBC])
         | fakeMutLoan α v =>
             exact ToBC.fakeMutLoan rfl
-              (ih v (by simp_all; omega))
+              (ih v hv (by simp_all; omega))
               (by simp only [Value.toBC])
         | shrLoan ℓ α v =>
             exact ToBC.shrLoan rfl
-              (ih v (by simp_all; omega))
+              (ih v hv (by simp_all; omega))
               (by simp only [Value.toBC])
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             exact ToBC.shrBorrow rfl (by simp only [Value.toBC])
@@ -71,11 +116,31 @@ theorem ToBC.total (v : Value) : ToBC v v.toBC := by
             exact ToBC.deadShrBorrow rfl (by simp only [Value.toBC])
         | box v =>
             exact ToBC.box rfl
-              (ih v (by simp_all; omega))
+              (ih v hv (by simp_all; omega))
               (by simp only [Value.toBC])
+        | adt T n? cons αs τs βs τs' vs =>
+            match hn : n?, hc : cons with
+            | some n, true =>
+                refine ToBC.cons (μs := vs.map Value.toBC) rfl (by simp)
+                  (fun k hk => by
+                    simpa only [List.getElem_map] using
+                      ih vs[k] ((hv rfl).2.get k hk) (by
+                        have hfield := Values.getElem_sizeOf_lt vs k hk
+                        simp only [Value.adt.sizeOf_spec] at hsize
+                        omega))
+                  (by simp only [Value.toBC])
+            | none, false =>
+                exact ToBC.adt rfl (by simp only [Value.toBC])
+            | some n, false =>
+                exact ToBC.adt rfl (by simp only [Value.toBC])
+            | none, true =>
+                -- Excluded by `Value.ConsIndexed`: `ToBc-Cons` needs a
+                -- constructor index and `ToBc-Adt` needs `cons = false`, so
+                -- `Adt T ∅ true …` has no conversion to BC.
+                exact absurd (hv rfl).1 (by simp)
         | bot v τ =>
             exact ToBC.bot rfl (by simp only [Value.toBC])
-  exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
+  exact key (sizeOf v + 1) v hv (Nat.lt_succ_self _)
 
 /-- The relational conversion agrees with `Value.toBC`. -/
 theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ := by
@@ -99,10 +164,57 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | shrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | deadShrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | box hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | adt hv hτ =>
+      subst hv
+      subst hτ
+      simp only [Value.toBC]
+  | cons hv hlen _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.toBC, BC.Value.cons.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro k hk hk'
+        simpa only [List.getElem_map] using ih k (by simpa using hk)
   | bot hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
 
-theorem toBC_iff {v : Value} {τ : BC.Value} : ToBC v τ ↔ v.toBC = τ :=
-  ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total v⟩
+theorem Values.ConsIndexed.of_get : ∀ (vs : List Value),
+    (∀ i (hi : i < vs.length), vs[i].ConsIndexed) → Values.ConsIndexed vs := by
+  intro vs
+  induction vs with
+  | nil => intro _; trivial
+  | cons v vs ihTail =>
+      intro hpoint
+      exact ⟨hpoint 0 (by simp),
+        ihTail (fun i hi => hpoint (i + 1) (by simp; omega))⟩
+
+/-- Every convertible value lies in the domain of the conversion. -/
+theorem ToBC.consIndexed {v : Value} {τ : BC.Value} (h : ToBC v τ) :
+    v.ConsIndexed := by
+  induction h with
+  | lit hv _ => subst hv; trivial
+  | var hv _ => subst hv; trivial
+  | tuple hv _ hlen _ ih =>
+      subst hv
+      exact Values.ConsIndexed.of_get _ (fun i hi => ih i hi)
+  | mutLoan hv _ => subst hv; trivial
+  | mutBorrow hv _ _ ih => subst hv; exact ih
+  | adt hv _ => subst hv; exact fun hc => by simp at hc
+  | cons hv hlen _ _ ih =>
+      subst hv
+      exact fun _ => ⟨rfl, Values.ConsIndexed.of_get _ (fun k hk => ih k hk)⟩
+  | deadMutBorrow hv _ => subst hv; trivial
+  | virtualMutLoan hv _ => subst hv; trivial
+  | fakeMutLoan hv _ _ ih => subst hv; exact ih
+  | shrLoan hv _ _ ih => subst hv; exact ih
+  | shrBorrow hv _ => subst hv; trivial
+  | deadShrBorrow hv _ => subst hv; trivial
+  | box hv _ _ ih => subst hv; exact ih
+  | bot hv _ => subst hv; trivial
+
+theorem toBC_iff {v : Value} {τ : BC.Value} (hv : v.ConsIndexed) :
+    ToBC v τ ↔ v.toBC = τ :=
+  ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total hv⟩
 
 private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
     (τs : List BC.Value) :
@@ -113,6 +225,33 @@ private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
       simp only [latestFuture, List.cons.sizeOf_spec]
       have h := ih τ
       omega
+
+/-- Pointwise size bounds on two lists lift to a size bound on the lists. -/
+private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
+    (hlen : vs.length = τs.length) →
+    (∀ i (hi : i < vs.length), sizeOf τs[i] ≤ 2 * sizeOf vs[i]) →
+    sizeOf τs ≤ 2 * sizeOf vs := by
+  intro vs
+  induction vs with
+  | nil =>
+      intro τs hlen hpoint
+      cases τs with
+      | nil => simp
+      | cons τ τs => simp at hlen
+  | cons v vs ihTail =>
+      intro τs hlen hpoint
+      cases τs with
+      | nil => simp at hlen
+      | cons τ τs =>
+          simp only [List.length_cons, Nat.succ.injEq] at hlen
+          simp only [List.cons.sizeOf_spec]
+          have hhead := hpoint 0 (by simp)
+          change sizeOf τ ≤ 2 * sizeOf v at hhead
+          have htail := ihTail τs hlen (fun i hi => by
+            have hp := hpoint (Nat.succ i) (by simp; omega)
+            change sizeOf τs[i] ≤ 2 * sizeOf vs[i] at hp
+            exact hp)
+          omega
 
 /-- Exact BC conversion does not increase structural size. -/
 theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
@@ -143,33 +282,7 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
       subst hv
       subst hτ
       rename_i source target hconv
-      have listBound : ∀ (vs : List Value) (τs : List BC.Value),
-          (hlen : vs.length = τs.length) →
-          (∀ i (hi : i < vs.length),
-            sizeOf τs[i] ≤ 2 * sizeOf vs[i]) →
-          sizeOf τs ≤ 2 * sizeOf vs := by
-        intro vs
-        induction vs with
-        | nil =>
-            intro τs hlen hpoint
-            cases τs with
-            | nil => simp
-            | cons τ τs => simp at hlen
-        | cons v vs ihTail =>
-            intro τs hlen hpoint
-            cases τs with
-            | nil => simp at hlen
-            | cons τ τs =>
-                simp only [List.length_cons, Nat.succ.injEq] at hlen
-                simp only [List.cons.sizeOf_spec]
-                have hhead := hpoint 0 (by simp)
-                change sizeOf τ ≤ 2 * sizeOf v at hhead
-                have htail := ihTail τs hlen (fun i hi => by
-                  have hp := hpoint (Nat.succ i) (by simp; omega)
-                  change sizeOf τs[i] ≤ 2 * sizeOf vs[i] at hp
-                  exact hp)
-                omega
-      have hlists := listBound source target hlen ih
+      have hlists := sizeOf_le_list source target hlen ih
       simp only [Value.tuple.sizeOf_spec, BC.Value.tuple.sizeOf_spec]
       omega
   | mutLoan hv hτ =>
@@ -228,6 +341,19 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
       subst hv
       subst hτ
       simp only [Value.box.sizeOf_spec, BC.Value.box.sizeOf_spec]
+      omega
+  | adt hv hτ =>
+      subst hv
+      subst hτ
+      simp only [Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec]
+      omega
+  | cons hv hlen _ hτ ih =>
+      subst hv
+      subst hτ
+      rename_i source target hconv
+      have hlists := sizeOf_le_list source target hlen ih
+      simp only [Value.adt.sizeOf_spec, BC.Value.cons.sizeOf_spec,
+        Option.some.sizeOf_spec]
       omega
   | bot hv hτ =>
       subst hv

@@ -67,6 +67,14 @@ private theorem Value.NoHardPending.read
       rw [hget] at hcomponent
       exact ih hcomponent
 
+  | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPending.get h _ hi
+      rw [hget] at hcomponent
+      exact ih hcomponent
+
 private theorem Env.AllNoHard.read
     {Alpha : Finset Lifetime} {Ω : Env}
     (h : Ω.AllNoHard Alpha)
@@ -128,6 +136,16 @@ private theorem Value.NoHardPending.write
       subst hout
       exact ih h hnew
   | fieldTuple hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      have hcomponent := Values.NoHardPending.get h _ hi
+      rw [hget] at hcomponent
+      exact Values.NoHardPending.set h hi
+        (ih hcomponent hnew)
+
+  | fieldAdt hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       obtain ⟨hi, hget⟩ :=
@@ -245,10 +263,10 @@ def SimpleReorgEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectSimpleEnd Γ Alpha) Ω Ω'
 
-theorem DirectSimpleEnd.toDirect {Δ : TyVarCtx}
+theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Alpha Ω Ω') :
-    DirectReorgEnd Δ Γ Alpha Ω Ω' := by
+    DirectReorgEnd D Δ Γ Alpha Ω Ω' := by
   cases h with
   | deadMutBorrow hread hmem hwrite =>
       exact .deadMutBorrow hread hwrite
@@ -330,7 +348,7 @@ theorem SimpleReorgEnd.allValid
 theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : SimpleReorgEnd Γ Alpha Ω Ω') :
-    ReorgEnd Δ Γ Alpha Ω Ω' := by
+    ReorgEnd D Δ Γ Alpha Ω Ω' := by
   induction h with
   | refl => exact .refl
   | tail hsteps hstep ih =>

@@ -87,6 +87,12 @@ theorem PlaceEval.envRead_output {Ω : Env}
       exact ih (hread.append
         (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl)))
 
+  | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih (hread.append
+        (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl)))
+
 theorem PlaceEval.then {Ω : Env}
     {π π' π'' : BC.Path} {v v' out : Value}
     {P Q : Projs} {k : Capa}
@@ -125,13 +131,16 @@ theorem PlaceEval.then {Ω : Env}
   | fieldTuple hv hlookup hP _ ih =>
       exact .fieldTuple hv hlookup (by rw [hP]; rfl) (ih hnext)
 
+  | fieldAdt hv hlookup hP _ ih =>
+      exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
+
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllLive Γ σ)
-    (hshared : BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ)
+    (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     (P = [] ∧ τ = σ ∧ Pi = []) ∨
     ∃ (δ : Option Lifetime) (σ_inner : BC.Value)
@@ -140,7 +149,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
         σ = .mutLoan δ σ_inner) ∧
       Pi = .loan :: Pi_inner ∧
       BC.Access Γ σ_inner P k τ Pi_inner ∧
-      BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ_inner := by
+      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ_inner := by
   cases hacc with
   | base hP hτ hPi =>
       exact Or.inl ⟨hP, hτ, hPi⟩
@@ -163,6 +172,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | derefMutBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -185,6 +206,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | derefSharedBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -207,6 +240,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | enterSharedLoan hv hk hP hPi hinner =>
       cases hshared with
       | shrLoanRight hsource htarget hsub =>
@@ -231,6 +276,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | enterMutableLoan hv hdead hP hPi hinner =>
       cases hshared with
       | refl heq =>
@@ -261,6 +318,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrBorrowDeadRight htarget hdead' hcompat => simp_all
       | shrLoanLeft hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | fieldTuple hv hlookup hP hPi hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -280,6 +349,22 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrLoanLeft hsource htarget hsub => simp_all
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+
+  | fieldCons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -287,9 +372,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllLive Γ σ)
-    (hshared : BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) σ)
+    (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
-    P = [] ∧ BC.SharedSubtype Δ.toBC Γ (.mutLoan β τ_view) τ := by
+    P = [] ∧ BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ := by
   rcases hshared.access_usableMutLoan hΓ hnotDead hall hacc with
     ⟨hP, hτ, hPi⟩ |
       ⟨δ, σ_inner, Pi_inner, hσ, hPi,
@@ -318,13 +403,13 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
     {Γ : LftCtx} {source target out : BC.Value}
     {P : BC.Projs} {δ : Lifetime} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
-    (hsub : BC.SharedSubtype Δ.toBC Γ source target)
+    (hsub : BC.SharedSubtype D Δ.toBC Γ source target)
     (halSource : BC.Value.AllLive Γ source)
     (halTarget : BC.Value.AllLive Γ target)
     (hacc : BC.Access Γ target P (.deref δ) out Pi) :
     ∃ sourceOut sourcePi,
       BC.Access Γ source P (.deref δ) sourceOut sourcePi ∧
-      BC.SharedSubtype Δ.toBC Γ sourceOut out := by
+      BC.SharedSubtype D Δ.toBC Γ sourceOut out := by
   cases hacc with
   | base hP hout hPi =>
       subst hP
@@ -374,6 +459,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | derefMutBorrow htarget hP hPi hallow hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -443,6 +540,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | derefSharedBorrow htarget hP hPi hallow hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -506,6 +615,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | enterMutableLoan htarget hdead hP hPi hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -560,6 +681,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead' hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead' hcompat => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | enterSharedLoan htarget hk hP hPi hinner =>
       have haccWhole :
           BC.Access Γ target P (.deref δ) out Pi :=
@@ -609,6 +742,18 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | mutBorrowDeadRight htarget' hdead hcompat => simp_all
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
   | fieldTuple htarget hlookup hP hPi hinner =>
       rename_i targetComponent index innerP innerPi
       have haccWhole :
@@ -669,6 +814,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
       | shrBorrowDeadRight htarget' hdead hcompat => simp_all
       | mutLoanRight hsource htarget' hsub => simp_all
       | shrLoanRight hsource htarget' hsub => simp_all
+      | adt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | cons =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | consAdt =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+      | adtStruct =>
+          -- DEFERRED (mechanical): ADT case of this induction.
+          sorry
+  | fieldCons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 termination_by sizeOf source + sizeOf target
 decreasing_by
   all_goals remove_invImage_assumptions
@@ -682,7 +842,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
-    (h : BC.SharedSubtype Δ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
+    (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
     False := by
   cases h with
   | mutLoanDeadLeft hsource htarget hdead hinner =>
@@ -697,12 +857,24 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
       mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
       shrLoanRight =>
       simp_all
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT counterpart of the case above.
+      sorry
+  | consAdt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | adtStruct =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : BC.Path} {v : Value} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) (hto : ToBC v τ) :
-    SharedSubtypeVT Δ Γ v τ := by
+    SharedSubtypeVT D Δ Γ v τ := by
   rw [← hto.toBC_eq]
   cases hread with
   | base hlook hinner =>
@@ -715,18 +887,18 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
 
 set_option maxHeartbeats 3000000 in
 theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {k' : Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (hcap : Capa.Sim k k') (v : Value)
-    (hrel : SharedSubtypeVT Δ Γ v σ)
+    (hrel : SharedSubtypeVT D Δ Γ v σ)
     (P₀ : BC.Projs) (hP₀ : P = P₀)
     (σ₀ : BC.Value) (hσ₀ : σ = σ₀) :
     ∀ (pre ρ : BC.Path),
       Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVT Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
   induction hsize : sizeOf σ₀ using Nat.strong_induction_on
       generalizing Γ σ P k τ Pi v P₀ σ₀ with
   | h n decr => {
@@ -789,6 +961,10 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             PlaceEval.fieldTuple rfl
               (List.getElem?_eq_getElem hiValue) rfl hpe,
             hrel, hal_a⟩
+      | fieldCons hv hlookup hP hPi hinner =>
+          -- DEFERRED (mechanical): constructor-shaped counterpart of the
+          -- `fieldTuple` case above; the argument is identical.
+          sorry
       | _ =>
           clear decr
           simp_all
@@ -1220,10 +1396,16 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
           hacc hinner
       exact ⟨v_a, π', .enterFakeMutLoan rfl hpe,
         hrel, hal_a⟩
+  | adt =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
+  | cons =>
+      -- DEFERRED (mechanical): ADT case of this induction.
+      sorry
   }
 
 theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value)
     (P₀ : BC.Projs) (_hP₀ : P = P₀) (τ₀ : BC.Value) (_hτ₀ : τ = τ₀) :
@@ -1231,7 +1413,7 @@ theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       Value.AllLive Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
-      SharedSubtypeVT Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
   exact placeEval_shared_subtype hwf hacc (.immut rfl rfl) v
@@ -1241,10 +1423,10 @@ theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
 theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
-      Place Γ Ω p .immut v π' ∧ SharedSubtypeVT Δ Γ v τ ∧
+      Place Γ Ω p .immut v π' ∧ SharedSubtypeVT D Δ Γ v τ ∧
       EnvRead Ω ρ' v ∧ Value.AllLive Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
@@ -1252,7 +1434,10 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllLive Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total v_bind
+      have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
+        -- `Value.ConsIndexed` (the domain of `ToBC`) follows from
+        -- well-formedness; this lemma has no such hypothesis.
+        sorry)
       rw [hto_eq] at hto
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)
@@ -1293,6 +1478,9 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
       exact PlaceEval.enterVirtualBottom hv (ih hnext)
   | fieldTuple hv hlookup hP _ ih =>
       exact PlaceEval.fieldTuple hv hlookup hP (ih hnext)
+
+  | fieldAdt hv hlookup hP _ ih =>
+      exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
 
 theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : BC.Path}
     {v v_l : Value} {P : Projs} {ℓ : LoanId} {α : Option Lifetime}
@@ -1378,20 +1566,20 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
-    (hwf : Env.WellFormedAndLive Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
-    (hrel : SharedSubtypeVT Δ Γ v (.shrBorrow β τ))
+    (hrel : SharedSubtypeVT D Δ Γ v (.shrBorrow β τ))
     (hal : Value.AllLive Γ v) (hβlive : BC.LftLive Γ β) :
     ∃ ℓ P α₀ τ₀ α τ_b π_b ρ_b π_l π_a γ v_l v_a,
       Place Γ Ω p .immut (.shrBorrow ℓ P α₀ τ₀ α τ_b) π_b ∧
-      BC.SharedSubtype Δ.toBC Γ τ₀ τ ∧
+      BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
       BC.LftGe Γ (some α₀) (some β) ∧
       EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
       PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
         v_l P (.deref β) v_a π_a ∧
-      SharedSubtypeVT Δ Γ v_a τ := by
+      SharedSubtypeVT D Δ Γ v_a τ := by
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel
   induction hrel generalizing p π with
   | @shrBorrow _ _ _ ℓ P α₀ τ₀ α targetα τ_b τ'

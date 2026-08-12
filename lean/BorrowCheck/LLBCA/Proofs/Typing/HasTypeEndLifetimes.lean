@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Reorganization
+import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
 
 namespace BorrowCheck.LLBCA
@@ -60,12 +61,12 @@ theorem latestFuture.endLifetimes
           change BC.Value.EndLifetimes Alpha τs[i] τs'[i] at h
           exact h
 
-theorem Value.EndLifetimes.toBCSubtype {Δ : TyVarCtx}
+theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes Alpha v' →
       v.toBC.EndLifetimes Alpha τ' →
-      BC.Subtype Δ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
   intro v v' τ' hend hbc
   induction hend generalizing τ' with
   | lit hsource hout =>
@@ -205,7 +206,65 @@ theorem Value.EndLifetimes.toBCSubtype {Δ : TyVarCtx}
       | mutLoanLive hsource _ _ _ => cases hsource
       | shrLoanDead hsource _ _ _ => cases hsource
       | shrLoanLive hsource _ _ _ => cases hsource
+      | adt hsource _ _ _ => cases hsource
+      | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
+  | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
+      rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      -- `Value.toBC` splits on `n?` and `cons`; both branches keep the current
+      -- lifetime/type arguments, which `EndLifetimes` rewrites identically on
+      -- the source and on the ended value.
+      have hlist : ∀ (σs : List BC.Value) (hlenσ : τs'.length = σs.length),
+          (∀ j (hj : j < τs'.length), BC.Value.EndLifetimes Alpha τs'[j] σs[j]) →
+          ρs' = σs := by
+        intro σs hlenσ hendsσ
+        refine List.ext_getElem (by omega) ?_
+        intro j hj hj'
+        have hjτ : j < τs'.length := by omega
+        exact (hendsτ' j hjτ).unique (hendsσ j hjτ)
+      match hn : n?, hc : cons with
+      | some n, true =>
+          subst hn; subst hc
+          simp only [Value.toBC] at hbc
+          cases hbc with
+          | cons hsourceBC houtBC hlenBC hendsBC hlenυBC hendsυBC =>
+              injection hsourceBC with hT hn' hα hτ hυ
+              subst_vars
+              simp only [List.length_map] at hlenυBC
+              refine .cons (τs := ρs') (υs := υs'.map Value.toBC)
+                (by simp only [Value.toBC]; exact rfl) rfl ?_
+                (by simp only [List.length_map]; omega) ?_
+              · exact .refl (by rw [hlist _ hlenBC hendsBC])
+              · intro k hk
+                simp only [List.length_map] at hk
+                have hkυ : k < υs.length := by omega
+                have hb := hendsυBC k (by simp only [List.length_map]; omega)
+                rw [List.getElem_map] at hb
+                simpa only [List.getElem_map] using ih k hkυ hb
+          | _ => simp_all
+      | some n, false =>
+          subst hn; subst hc
+          simp only [Value.toBC] at hbc
+          cases hbc with
+          | adt hsourceBC houtBC hlenBC hendsBC =>
+              injection hsourceBC with hT hα hτ
+              subst_vars
+              exact .refl (by
+                simp only [Value.toBC]
+                rw [hlist _ hlenBC hendsBC])
+          | _ => simp_all
+      | none, _ =>
+          subst hn
+          simp only [Value.toBC] at hbc
+          cases hbc with
+          | adt hsourceBC houtBC hlenBC hendsBC =>
+              injection hsourceBC with hT hα hτ
+              subst_vars
+              exact .refl (by
+                simp only [Value.toBC]
+                rw [hlist _ hlenBC hendsBC])
+          | _ => simp_all
   | botNone hsource hout =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -218,6 +277,31 @@ theorem Value.EndLifetimes.toBCSubtype {Δ : TyVarCtx}
       exact .refl (by
         simpa only [Value.toBC] using
           (hbc.unique (.bot rfl rfl)).symm)
+
+theorem BC.Values.existsEndLifetimes
+    (Alpha : Finset Lifetime) :
+    ∀ (τs : List BC.Value),
+      (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes Alpha τ τ') →
+      ∃ τs' : List BC.Value, ∃ _hlen : τs.length = τs'.length,
+        ∀ i (hi : i < τs.length), BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+  intro τs
+  induction τs with
+  | nil =>
+      intro _
+      refine ⟨[], rfl, ?_⟩
+      intro i hi
+      simp at hi
+  | cons τ τs ihTail =>
+      intro hs
+      obtain ⟨τ', hτ⟩ := hs τ (by simp)
+      obtain ⟨τs', hlen, hends⟩ := ihTail (fun w hw => hs w (by simp [hw]))
+      refine ⟨τ' :: τs', by simp [hlen], ?_⟩
+      intro i hi
+      cases i with
+      | zero => exact hτ
+      | succ i =>
+          simpa only [List.getElem_cons_succ] using
+            hends i (by simpa using hi)
 
 theorem BC.Value.existsEndLifetimes
     (Alpha : Finset Lifetime) :
@@ -277,23 +361,31 @@ theorem BC.Value.existsEndLifetimes
       obtain ⟨τ', hτ⟩ := ih
       exact ⟨.box τ', .box rfl rfl hτ⟩
   | bot τ ih => exact ⟨.bot τ, .bot rfl rfl⟩
+  | adt T αs τs ihs =>
+      obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Alpha τs ihs
+      exact ⟨.adt T (BC.endLftArgs Alpha αs) τs', .adt rfl rfl hlen hends⟩
+  | cons T n αs τs υs ihτ ihυ =>
+      obtain ⟨τs', hlenτ, hendsτ⟩ := BC.Values.existsEndLifetimes Alpha τs ihτ
+      obtain ⟨υs', hlenυ, hendsυ⟩ := BC.Values.existsEndLifetimes Alpha υs ihυ
+      exact ⟨.cons T n (BC.endLftArgs Alpha αs) τs' υs',
+        .cons rfl rfl hlenτ hendsτ hlenυ hendsυ⟩
 
 /-- LLBCα typing is preserved when an endable lifetime group is ended in the
     observed BC type. -/
-theorem HasType.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasType Δ Γ v τ)
+    (hty : HasType D Δ Γ v τ)
     (hendv : v.EndLifetimes Alpha v')
     (hend : τ.EndLifetimes Alpha τ') :
-    HasType Δ (Γ.killSet Alpha) v' τ' := by
+    HasType D Δ (Γ.killSet Alpha) v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
     BC.Value.existsEndLifetimes Alpha τ_v
   have hendSource : v.toBC.EndLifetimes Alpha τ'_v := by
     rw [hto.toBC_eq]
     exact hendτ_v
-  exact ⟨v'.toBC, ToBC.total v',
+  exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
     BC.Subtype.trans
       (hendv.toBCSubtype hendSource)
       (hsub.endLifetimes hgroup hendτ_v hend)⟩

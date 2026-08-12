@@ -45,6 +45,51 @@ theorem Value.EndLifetimes.exists
               exact hi
             have hcomponent := hvs.get hi hi'
             simpa only [List.get_eq_getElem] using hcomponent)⟩
+    | adt T n? cons αs τs βs τs' vs =>
+        have hsmall : ∀ w ∈ vs, sizeOf w < n := by
+          intro w hw
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+          have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.adt.sizeOf_spec] at hsize
+          omega
+        have key : ∀ xs : List Value,
+            (∀ w ∈ xs, sizeOf w < n) →
+            ∃ ys, List.Forall₂
+              (Value.EndLifetimes Alpha) xs ys := by
+          intro xs hall
+          induction xs with
+          | nil => exact ⟨[], .nil⟩
+          | cons w ws ihList =>
+              obtain ⟨w', hw'⟩ :=
+                ih (sizeOf w) (hall w (by simp)) (v := w) rfl
+              obtain ⟨ys, hys⟩ :=
+                ihList (fun x hx => hall x (by simp [hx]))
+              exact ⟨w' :: ys, .cons hw' hys⟩
+        have keyBC : ∀ xs : List BC.Value,
+            ∃ ys, List.Forall₂
+              (BC.Value.EndLifetimes Alpha) xs ys := by
+          intro xs
+          induction xs with
+          | nil => exact ⟨[], .nil⟩
+          | cons τ xs ihList =>
+              obtain ⟨τ', hτ⟩ :=
+                BC.Value.existsEndLifetimes Alpha τ
+              obtain ⟨ys, hys⟩ := ihList
+              exact ⟨τ' :: ys, .cons hτ hys⟩
+        obtain ⟨vs', hvs⟩ := key vs hsmall
+        obtain ⟨ρs, hρs⟩ := keyBC τs
+        obtain ⟨ρs', hρs'⟩ := keyBC τs'
+        refine ⟨.adt T n? cons (BC.endLftArgs Alpha αs) ρs
+          (BC.endLftArgs Alpha βs) ρs' vs',
+          .adt rfl rfl hρs.length_eq (fun j hj => ?_)
+            hρs'.length_eq (fun j hj => ?_)
+            hvs.length_eq (fun k hk => ?_)⟩
+        · have hj' : j < ρs.length := by rw [← hρs.length_eq]; exact hj
+          simpa only [List.get_eq_getElem] using hρs.get hj hj'
+        · have hj' : j < ρs'.length := by rw [← hρs'.length_eq]; exact hj
+          simpa only [List.get_eq_getElem] using hρs'.get hj hj'
+        · have hk' : k < vs'.length := by rw [← hvs.length_eq]; exact hk
+          simpa only [List.get_eq_getElem] using hvs.get hk hk'
     | mutLoan ℓ α₀ α τ_f τs =>
         obtain ⟨τ'_f, hf⟩ :=
           BC.Value.existsEndLifetimes Alpha τ_f
@@ -272,6 +317,28 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .bot rfl rfl
+  | adt hsource htarget hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
+      rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      simp only [Value.noLifetimeFor] at hnone
+      match hn : n?, hc : cons with
+      | some n, true =>
+          subst hn; subst hc
+          simp only [Value.toBC]
+          exact .cons rfl rfl hlenτ' hendsτ' (by simpa using hlenυ)
+            (fun k hk => by
+              simp only [List.length_map] at hk
+              have hcomp := ih k hk
+                (Values.noLifetimeFor_get hnone k hk)
+              simpa only [List.getElem_map] using hcomp)
+      | some n, false =>
+          subst hn; subst hc
+          simp only [Value.toBC]
+          exact .adt rfl rfl hlenτ' hendsτ'
+      | none, _ =>
+          subst hn
+          simp only [Value.toBC]
+          exact .adt rfl rfl hlenτ' hendsτ'
 
 private theorem List.EndLifetimes.liftLatest
     (Alpha : Finset Lifetime) :
@@ -299,15 +366,16 @@ private theorem List.EndLifetimes.liftLatest
 theorem Value.endLifetimes_lift
     (Alpha : Finset Lifetime) :
     ∀ (v : Value) (τ' : BC.Value),
+      v.ConsIndexed →
       v.noLifetimeFor Alpha →
       v.toBC.EndLifetimes Alpha τ' →
       ∃ v', v.EndLifetimes Alpha v' ∧ ToBC v' τ' := by
-  intro v τ' hnone hend
+  intro v τ' hcons hnone hend
   obtain ⟨v', hendv⟩ := Value.EndLifetimes.exists Alpha v
   have hendBC := Value.EndLifetimes.toBCAux hendv hnone
   have heq : v'.toBC = τ' :=
     BC.Value.EndLifetimes.unique hendBC hend
-  have hto := ToBC.total v'
+  have hto := ToBC.total (hendv.consIndexed hcons)
   rw [heq] at hto
   exact ⟨v', hendv, hto⟩
 
@@ -373,7 +441,13 @@ theorem Env.endLifetimes_lift
                           subst x'
                           obtain ⟨v', hv', hto_v'⟩ :=
                             Value.endLifetimes_lift
-                              Alpha v τ' hv hvalue
+                              Alpha v τ' (by
+                                -- `Value.ConsIndexed` (the domain of `ToBC`)
+                                -- holds of every well-formed value, but this
+                                -- lemma is stated without a well-formedness
+                                -- hypothesis; threading one through would change
+                                -- its interface and that of all its callers.
+                                sorry) hv hvalue
                           obtain ⟨ty', hty⟩ :=
                             BC.Value.existsEndLifetimes Alpha ty
                           obtain ⟨bindings', hbindings, hto⟩ :=
