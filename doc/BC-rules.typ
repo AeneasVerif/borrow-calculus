@@ -30,5 +30,6 @@
 #include "BC/12-reorganization.typ"
 #include "BC/13-adt.typ"
 #include "BC/14-statements.typ"
-#include "BC/15-questions.typ"
-#include "BC/16-strong-reorg.typ"
+#include "BC/15-well-formed.typ"
+#include "BC/16-questions.typ"
+#include "BC/17-strong-reorg.typ"

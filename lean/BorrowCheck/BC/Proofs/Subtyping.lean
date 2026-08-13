@@ -472,11 +472,6 @@ theorem Compat.ofShape {D : DeclCtx} : ∀ {v₀ v₁ : Value}, v₀.shape = v�
       simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec,
         Value.cons.sizeOf_spec]
       omega
-    all_goals try
-      have hleft := Values.getElem_sizeOf_lt υs k hk
-      have hright := Values.getElem_sizeOf_lt υs' k (by grind)
-      simp only [Value.cons.sizeOf_spec]
-      omega
     -- the `adt`/`cons` cross cases recurse with the two argument lists swapped
     all_goals try
       have hleft := Values.getElem_sizeOf_lt τs' i hi

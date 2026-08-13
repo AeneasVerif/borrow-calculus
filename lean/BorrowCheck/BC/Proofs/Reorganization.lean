@@ -337,6 +337,20 @@ theorem EndCtx.of_group_endLifetimes
       (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
       h
   exact ⟨hmapLe, hmapDead⟩
+theorem EndCtx.lftComp {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
+    (hctx : EndCtx Γ Γ' Alpha) {p : Variance} {α β : Option Lifetime}
+    (h : LftComp Γ p α β) :
+    LftComp Γ' p (endLifetime Alpha α) (endLifetime Alpha β) := by
+  cases p with
+  | covariant => exact hctx.lftLe h
+  | contravariant => exact hctx.lftLe h
+  | invariant => exact ⟨hctx.lftLe h.1, hctx.lftLe h.2⟩
+
+/-- `endLftArgs` is the pointwise `endLifetime`. -/
+theorem endLftArgs_eq_map {Alpha : Finset Lifetime}
+    {αs : List (Option Lifetime)} :
+    endLftArgs Alpha αs = αs.map (endLifetime Alpha) := rfl
+
 theorem EndCtx.kill {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndCtx Γ Γ' Alpha) (γ : Option Lifetime) :
     EndCtx (Γ.kill γ) (Γ'.kill (endLifetime Alpha γ)) Alpha := by
@@ -647,6 +661,38 @@ theorem Value.EndLifetimes.shrLoan_inv {Alpha : Finset Lifetime}
       exact ⟨_, by simp [endLifetime, hnot], hinner⟩
   | _ => simp_all
 
+theorem Value.EndLifetimes.adt_inv {Alpha : Finset Lifetime}
+    {T : String} {αs : List (Option Lifetime)} {τs : List Value} {out : Value}
+    (h : (Value.adt T αs τs).EndLifetimes Alpha out) :
+    ∃ τe, out = .adt T (endLftArgs Alpha αs) τe ∧
+      ∃ _hlen : τs.length = τe.length,
+        ∀ j (hj : j < τs.length),
+          τs[j].EndLifetimes Alpha (τe[j]'(by omega)) := by
+  cases h with
+  | adt hsource hout hlen hargs =>
+      injection hsource with hT hα hτ
+      subst_vars
+      exact ⟨_, rfl, hlen, hargs⟩
+  | _ => simp_all
+
+theorem Value.EndLifetimes.cons_inv {Alpha : Finset Lifetime}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {τs υs : List Value} {out : Value}
+    (h : (Value.cons T n αs τs υs).EndLifetimes Alpha out) :
+    ∃ τe υe, out = .cons T n (endLftArgs Alpha αs) τe υe ∧
+      ∃ _hlenτ : τs.length = τe.length,
+      ∃ _hlenυ : υs.length = υe.length,
+        (∀ j (hj : j < τs.length),
+          τs[j].EndLifetimes Alpha (τe[j]'(by omega))) ∧
+        ∀ k (hk : k < υs.length),
+          υs[k].EndLifetimes Alpha (υe[k]'(by omega)) := by
+  cases h with
+  | cons hsource hout hlenτ hargs hlenυ hfields =>
+      injection hsource with hT hn hα hτ hυ
+      subst_vars
+      exact ⟨_, _, rfl, hlenτ, hlenυ, hargs, hfields⟩
+  | _ => simp_all
+
 theorem Compat.endLifetimes {Alpha : Finset Lifetime}
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Compat D τ₀ τ₁)
     (h₀ : τ₀.EndLifetimes Alpha τ'₀)
@@ -678,7 +724,11 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
     (h₁ : τ₁.EndLifetimes Alpha τ'₁) :
     SharedSubtype D Δ Γ' τ'₀ τ'₁ := by
   induction h using SharedSubtype.rec
-    (motive_2 := fun _ _ _ _ _ => True) generalizing Γ' τ'₀ τ'₁ with
+    (motive_2 := fun Γ p τ τ' _ =>
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+        τ.EndLifetimes Alpha σ₀ → τ'.EndLifetimes Alpha σ₁ →
+        SharedSubtypeV D Δ Γ' p σ₀ σ₁)
+    generalizing Γ' τ'₀ τ'₁ with
   | refl heq =>
       subst heq
       exact .refl (h₀.unique h₁)
@@ -825,13 +875,55 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
         Value.EndLifetimes.shrLoan_inv (out := τ'₁) h₁
       rw [hout₁]
       exact .shrLoanRight rfl rfl (ih hctx h₀ hb)
-  | adt => sorry
-  | cons => sorry
-  | consAdt => sorry
-  | adtStruct => sorry
-  | covariant => trivial
-  | contravariant => trivial
-  | invariant => trivial
+  | adt he₀ he₁ hlookup hlenα hlfts hlenτ hargs ih =>
+      subst he₀
+      subst he₁
+      obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
+        Value.EndLifetimes.adt_inv (out := τ'₀) h₀
+      obtain ⟨τe₁, hout₁, hlen₁, hend₁⟩ :=
+        Value.EndLifetimes.adt_inv (out := τ'₁) h₁
+      subst hout₀
+      subst hout₁
+      refine .adt rfl rfl hlookup (by simpa [endLftArgs] using hlenα)
+        (fun i hi => ?_) (by omega) (fun j hj => ?_)
+      · have hlft := hlfts i (by simpa [endLftArgs] using hi)
+        simpa only [endLftArgs_eq_map, List.getElem_map] using
+          hctx.lftComp hlft
+      · exact ih j (by omega) hctx (hend₀ j (by omega)) (hend₁ j (by omega))
+  | cons he₀ he₁ hadt hlenυ hfields ihadt ihυ =>
+      subst he₀
+      subst he₁
+      obtain ⟨τe₀, υe₀, hout₀, hlenτ₀, hlenυ₀, hendτ₀, hendυ₀⟩ :=
+        Value.EndLifetimes.cons_inv (out := τ'₀) h₀
+      obtain ⟨τe₁, υe₁, hout₁, hlenτ₁, hlenυ₁, hendτ₁, hendυ₁⟩ :=
+        Value.EndLifetimes.cons_inv (out := τ'₁) h₁
+      subst hout₀
+      subst hout₁
+      refine .cons rfl rfl ?_ (by omega) (fun k hk => ?_)
+      · exact ihadt hctx (.adt rfl rfl hlenτ₀ hendτ₀)
+          (.adt rfl rfl hlenτ₁ hendτ₁)
+      · exact ihυ k (by omega) hctx (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
+  | consAdt
+  | adtStruct =>
+      -- BLOCKER: these two rules compare the field values against the
+      -- *instantiated declared* field types `T_d.fieldTypes n ᾱ'? τ̄'`, which
+      -- `End-Adt`/`End-Cons` rewrite through `endLftArgs` on the arguments
+      -- only.  Relating `fieldTypes n (endLftArgs ᾱ'?) τ̄_e` to
+      -- `endLifetimes (fieldTypes n ᾱ'? τ̄')` is exactly the soundness of the
+      -- declared variances (`WfVariance`, `doc/BC/13-adt.typ`), which this
+      -- statement does not assume, plus the declared arity of `ᾱ'?` (see the
+      -- note in `BC.SharedSubtype.substLifetimes`,
+      -- `LLBCA/Proofs/Sim/Reorg/Substitution.lean`).
+      sorry
+  | covariant _ ih =>
+      rename_i hctx' hs₀ hs₁
+      exact .covariant (ih hctx' hs₀ hs₁)
+  | contravariant _ ih =>
+      rename_i hctx' hs₀ hs₁
+      exact .contravariant (ih hctx' hs₁ hs₀)
+  | invariant _ _ ih ih' =>
+      rename_i hctx' hs₀ hs₁
+      exact .invariant (ih hctx' hs₀ hs₁) (ih' hctx' hs₁ hs₀)
 private theorem endSubtypeForget {D : DeclCtx} {Δ : TyVarCtx} : ∀ n,
     (∀ {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
       {τ₀ τ₁ τ'₀ τ'₁ : Value},
@@ -1017,10 +1109,85 @@ private theorem endSubtypeForget {D : DeclCtx} {Δ : TyVarCtx} : ∀ n,
             · rfl
             · rfl
             · exact ih.1 hctx hinner h₀ hb (by simp_all; omega)
-        | adt => sorry
-        | cons => sorry
-        | consAdt => sorry
-        | adtStruct => sorry
+        | adt he₀ he₁ hlookup hlenα hlfts hlenτ hargs =>
+            subst he₀
+            subst he₁
+            obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
+              Value.EndLifetimes.adt_inv (out := τ'₀) h₀
+            obtain ⟨τe₁, hout₁, hlen₁, hend₁⟩ :=
+              Value.EndLifetimes.adt_inv (out := τ'₁) h₁
+            subst hout₀
+            subst hout₁
+            rename_i T T_d αs αs' τs τs'
+            refine .adt rfl rfl hlookup (by simpa [endLftArgs] using hlenα)
+              (fun i hi => ?_) (by omega) (fun j hj => ?_)
+            · have hlft := hlfts i (by simpa [endLftArgs] using hi)
+              simpa only [endLftArgs_eq_map, List.getElem_map] using
+                hctx.lftComp hlft
+            · have hj₀ : j < τs.length := by omega
+              have hsizej : sizeOf τs[j] + sizeOf τs'[j] < n := by
+                have hleft := Values.getElem_sizeOf_lt τs j hj₀
+                have hright := Values.getElem_sizeOf_lt τs' j (by omega)
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              have harg := hargs j hj₀
+              generalize T_d.tyVarVariance j = p at harg ⊢
+              cases harg with
+              | covariant harg =>
+                  exact .covariant (ih.1 hctx harg (hend₀ j hj₀)
+                    (hend₁ j (by omega)) hsizej)
+              | contravariant harg =>
+                  exact .contravariant (ih.1 hctx harg
+                    (hend₁ j (by omega)) (hend₀ j hj₀) (by omega))
+              | invariant harg harg' =>
+                  exact .invariant
+                    (ih.1 hctx harg (hend₀ j hj₀) (hend₁ j (by omega)) hsizej)
+                    (ih.1 hctx harg' (hend₁ j (by omega)) (hend₀ j hj₀)
+                      (by omega))
+        | cons he₀ he₁ hadt hlenυ hfields =>
+            subst he₀
+            subst he₁
+            obtain ⟨τe₀, υe₀, hout₀, hlenτ₀, hlenυ₀, hendτ₀, hendυ₀⟩ :=
+              Value.EndLifetimes.cons_inv (out := τ'₀) h₀
+            obtain ⟨τe₁, υe₁, hout₁, hlenτ₁, hlenυ₁, hendτ₁, hendυ₁⟩ :=
+              Value.EndLifetimes.cons_inv (out := τ'₁) h₁
+            subst hout₀
+            subst hout₁
+            rename_i T nc αs αs' τs τs' υs υs'
+            refine .cons rfl rfl ?_ (by omega) (fun k hk => ?_)
+            · refine ih.1 hctx hadt (.adt rfl rfl hlenτ₀ hendτ₀)
+                (.adt rfl rfl hlenτ₁ hendτ₁) ?_
+              have hposυ : 0 < sizeOf υs := by
+                cases υs with
+                | nil => simp
+                | cons a l => simp; omega
+              have hposυ' : 0 < sizeOf υs' := by
+                cases υs' with
+                | nil => simp
+                | cons a l => simp; omega
+              simp only [Value.cons.sizeOf_spec, Value.adt.sizeOf_spec]
+                at hsize ⊢
+              omega
+            · have hk₀ : k < υs.length := by omega
+              refine ih.1 hctx (hfields k hk₀) (hendυ₀ k hk₀)
+                (hendυ₁ k (by omega)) ?_
+              have hleft := Values.getElem_sizeOf_lt υs k hk₀
+              have hright := Values.getElem_sizeOf_lt υs' k (by omega)
+              simp only [Value.cons.sizeOf_spec] at hsize
+              omega
+        | consAdt
+        | adtStruct =>
+            -- BLOCKER: these two rules compare the field values against the
+            -- *instantiated declared* field types
+            -- `T_d.fieldTypes n ᾱ'? τ̄'`, which `End-Adt`/`End-Cons` rewrite
+            -- through `endLftArgs` on the arguments only.  Relating
+            -- `fieldTypes n (endLftArgs ᾱ'?) τ̄_e` to
+            -- `endLifetimes (fieldTypes n ᾱ'? τ̄')` is exactly the soundness of
+            -- the declared variances (`WfVariance`, `doc/BC/13-adt.typ`), which
+            -- this statement does not assume, plus the declared arity of `ᾱ'?`
+            -- (see the note in `BC.SharedSubtype.substLifetimes`,
+            -- `LLBCA/Proofs/Sim/Reorg/Substitution.lean`).
+            sorry
       · intro Γ Γ' Alpha inside τ τ' hctx hforget hend hsize
         cases hforget with
         | box hv hinner =>
@@ -1169,8 +1336,30 @@ private theorem endSubtypeForget {D : DeclCtx} {Δ : TyVarCtx} : ∀ n,
             | box hsource _ _ => cases hsource
             | adt hsource _ _ _ => cases hsource
             | cons hsource _ _ _ _ _ => cases hsource
-        | adt => sorry
-        | cons => sorry
+        | adt hv hlookup hforget hCinside hvars =>
+            rename_i T T_d C αs τs
+            subst hv
+            obtain ⟨τe, hout, hlen, hends⟩ :=
+              Value.EndLifetimes.adt_inv (out := τ') hend
+            subst hout
+            refine .adt rfl hlookup hforget hCinside (fun j hj i_j hC => ?_)
+            have hj₀ : j < τs.length := by omega
+            refine ih.2 hctx (hvars j hj₀ i_j hC) (hends j hj₀) ?_
+            have hleft := Values.getElem_sizeOf_lt τs j hj₀
+            simp only [Value.adt.sizeOf_spec] at hsize
+            omega
+        | cons hv hlookup hforget hfields =>
+            rename_i T nc T_d C αs τs υs
+            subst hv
+            obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
+              Value.EndLifetimes.cons_inv (out := τ') hend
+            subst hout
+            refine .cons rfl hlookup hforget (fun k hk => ?_)
+            have hk₀ : k < υs.length := by omega
+            refine ih.2 hctx (hfields k hk₀) (hendυ k hk₀) ?_
+            have hleft := Values.getElem_sizeOf_lt υs k hk₀
+            simp only [Value.cons.sizeOf_spec] at hsize
+            omega
 theorem Subtype.endLifetimesCtx {D : DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndCtx Γ Γ' Alpha)
@@ -1557,8 +1746,28 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         · exact SharedSubtype.refl rfl
         · exact SharedSubtype.refl rfl
       | _ => simp_all
-  | adt => sorry
-  | cons => sorry
+  | adt
+  | cons =>
+      -- BLOCKER (rule level, two independent reasons).
+      --
+      -- 1. `(Shared)Subtype-Adt` compares the type arguments with
+      --    `(Shared)SubtypeV` at the *declared* variance, so a contravariant
+      --    (resp. invariant) parameter needs the opposite (resp. both)
+      --    direction(s).  The induction hypothesis is available at one
+      --    polarity only: `Value.StrongEndable` on `.adt` checks every type
+      --    argument at the *same* polarity as the ADT itself
+      --    (`BC/Reorganization.lean`, `.adt` clause), so there is no way to
+      --    obtain the flipped-polarity premise.  Closing this needs
+      --    `strong_endable` to check ADT type arguments at the polarity
+      --    *composed with the declared variance* — a change to the
+      --    `strong_endable` definition, i.e. to the rules.
+      -- 2. `(Shared)Subtype-Adt` also needs `𝒟[T] = T_d`, which this statement
+      --    does not assume (`BC.Value.WellFormed` would supply it, and now the
+      --    arity too, but it is not a hypothesis here).
+      --
+      -- `.cons` reduces to `.adt` through the `(Shared)Subtype-Cons` premise,
+      -- so it is blocked for exactly the same reasons.
+      sorry
 private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hwf : Γ.WellFormed)
@@ -1819,8 +2028,28 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
         · exact Subtype.refl rfl
         · exact Subtype.refl rfl
       | _ => simp_all
-  | adt => sorry
-  | cons => sorry
+  | adt
+  | cons =>
+      -- BLOCKER (rule level, two independent reasons).
+      --
+      -- 1. `(Shared)Subtype-Adt` compares the type arguments with
+      --    `(Shared)SubtypeV` at the *declared* variance, so a contravariant
+      --    (resp. invariant) parameter needs the opposite (resp. both)
+      --    direction(s).  The induction hypothesis is available at one
+      --    polarity only: `Value.StrongEndable` on `.adt` checks every type
+      --    argument at the *same* polarity as the ADT itself
+      --    (`BC/Reorganization.lean`, `.adt` clause), so there is no way to
+      --    obtain the flipped-polarity premise.  Closing this needs
+      --    `strong_endable` to check ADT type arguments at the polarity
+      --    *composed with the declared variance* — a change to the
+      --    `strong_endable` definition, i.e. to the rules.
+      -- 2. `(Shared)Subtype-Adt` also needs `𝒟[T] = T_d`, which this statement
+      --    does not assume (`BC.Value.WellFormed` would supply it, and now the
+      --    arity too, but it is not a hypothesis here).
+      --
+      -- `.cons` reduces to `.adt` through the `(Shared)Subtype-Cons` premise,
+      -- so it is blocked for exactly the same reasons.
+      sorry
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
     (hwf : Γ.WellFormed)

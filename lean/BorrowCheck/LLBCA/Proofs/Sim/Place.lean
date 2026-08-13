@@ -471,9 +471,11 @@ theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
       --     `T⟨⟩ ≤ T.C_0⟨⟩(u32)` while `T⟨⟩` is not moveable.
       --
       -- `Subtype-Cons-Adt` is additionally not provable for a different reason: it
-      -- needs `τ̄'.length = T_d.typeVars.length` to instantiate `WfMoveable`, and no
-      -- premise (nor `BC.Value.WellFormed`, which only asserts that the declaration
-      -- exists) supplies the arity.
+      -- needs `τ̄'.length = T_d.typeVars.length` to instantiate `WfMoveable`.  No
+      -- *premise* supplies the arity; `BC.Value.WellFormed` now does carry it, but
+      -- it is not available at this signature (see the note in
+      -- `BC.SharedSubtype.substLifetimes`, `Sim/Reorg/Substitution.lean`, for why
+      -- threading it needs an LLBCα invariant change).
       --
       -- Suggested fixes, in decreasing order of preference:
       --  * definitional (kills all three at once): give `LLBCα.Value.isMoveable` a `ᴰ`
@@ -483,8 +485,8 @@ theorem toBC_isMoveable (Δ : TyVarCtx) {v : Value} {τ_v : BC.Value}
       --  * rule level: make `BC.Value.isMoveable` on `.cons` also require the move
       --    clause (kills (3)); require declared field types to be `⊥`-free and
       --    move-selected type parameters to be non-contravariant in
-      --    `TypeDecl.Consistent` (kills (1) and (2)); add the declared arity to
-      --    `BC.Value.WellFormed` (kills the `Subtype-Cons-Adt` gap).
+      --    `TypeDecl.Consistent` (kills (1) and (2)); thread `BC.Value.WellFormed`
+      --    down to here (kills the `Subtype-Cons-Adt` gap).
       sorry
   | cons hv hlen htos hτ ih =>
       subst hv

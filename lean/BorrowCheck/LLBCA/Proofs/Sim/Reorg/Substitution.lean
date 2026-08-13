@@ -5,6 +5,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 import BorrowCheck.LLBCA.Proofs.Path
 import BorrowCheck.BC.Proofs.Path
+import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.LLBCA
 
@@ -516,32 +517,41 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       refine .consAdt rfl rfl hlookup ?_ ?_ (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
-      · -- BLOCKER (one ingredient left: the declared arity of `ᾱ'?`).
+      · -- BLOCKER (missing invariant, *not* missing infrastructure).
         --
-        -- The commutation lemma this needs now exists and is proved:
-        --   `BC.TypeDecl.fieldTypes_substLifetimes`
-        --     (`BC/Proofs/SubstDecl.lean`)
-        -- takes `ᴰ.WellFormed` (for `TypeDecl.Consistent`, which bounds the
-        -- lifetimes of a declared field type by the declaration's own binders)
-        -- and `T_d.lifetimes.length ≤ ᾱ'?.length`, and concludes
+        -- The commutation lemma exists and is proved:
+        --   `BC.TypeDecl.fieldTypes_substLifetimes` (`BC/Proofs/SubstDecl.lean`)
+        -- takes `ᴰ.WellFormed` and `T_d.lifetimes.length ≤ ᾱ'?.length`, and
+        -- concludes
         --   `fieldTypes n (ᾱ'?.map (Option.map σ)) (τ̄'.map (substLifetimes σ))
         --      = some (τ̄_f.map (substLifetimes σ))`.
         --
-        -- What is still missing is the *arity* premise.  `Subtype-Cons-Adt`
-        -- deliberately does not carry it (per the design rule: lengths are
-        -- preserved, arity comes from well-formedness), and `fieldTypes`
-        -- succeeding does not imply it.  It is derivable, but only after
-        -- threading a well-typedness hypothesis through this induction:
-        --   * `BC.WellTyped D` on the subject value gives the arity of the
-        --     *source* arguments `ᾱ?` (via `WellTyped-Cons`, then
-        --     `WellTyped-Adt`);
-        --   * `BC.SharedSubtype.adt_arity` / `BC.Subtype.adt_arity`
-        --     (`BC/Proofs/Subtyping.lean`) invert the `-Adt` premise to give
-        --     `|ᾱ?| = |ᾱ'?|`, hence the arity of the target arguments.
-        -- `BC.WellTyped` is currently used nowhere in the proofs, so threading
-        -- it means adding the hypothesis to this theorem, to
-        -- `BC.Subtype.substLifetimes` and `BC.SharedSubtype.addLive`, and
-        -- proving the inversion lemmas that propagate it to sub-derivations.
+        -- What is missing is the *arity* premise `|ᾱ'?| = |T_d.lifetimes|`.
+        -- It would follow from `BC.Value.WellFormed ᴰ` on the subject value
+        -- (whose ADT clauses now carry the arity) plus
+        -- `BC.SharedSubtype.adt_arity` (`BC/Proofs/Subtyping.lean`), which
+        -- transports it from `ᾱ?` to `ᾱ'?`.  Threading it is *not* possible
+        -- today: this lemma is applied (from `Value.WellFormed.substLifetimes`
+        -- and `SharedSubtypeVT.substLifetimes`) to bare BC types stored inside
+        -- LLBCα values — shared-borrow views `τ₀`/`τ`, loan future types
+        -- `τ_f`/`τ̄`, promised/current types `τ_p`/`τ_c`, and type-variable
+        -- concretizations from `Δ` — and *no* LLBCα invariant records
+        -- `BC.Value.WellFormed` for them.
+        --
+        -- Without the arity the statement is not merely unprovable, it is
+        -- FALSE.  With `struct T⟨'a⟩ { C_0(&'a mut int) }`,
+        --   `T::C_0⟨⟩⟨⟩(&'a mut int) ≤ˢʰ T⟨⟩⟨⟩`
+        -- holds by `SharedSubtype-Cons-Adt` (`fieldTypes 0 [] []` succeeds and
+        -- returns `[&'a mut int]`, since `TypeDecl.lftArg` falls back to the
+        -- binder itself when the argument list is too short).  Renaming
+        -- `'a ↦ 'b` turns the field value into `&'b mut int` while
+        -- `fieldTypes 0 [] []` still returns `&'a mut int`, and no rule derives
+        -- `&'b mut int ≤ˢʰ &'a mut int` in a general `Γ`.
+        --
+        -- Unblocking this needs an *invariant* change: adding
+        -- `BC.Value.WellFormed ᴰ` conjuncts to the LLBCα `Value.WellFormed`
+        -- clauses that store bare BC types, plus a `tyVarsWellFormed` field on
+        -- `Env.WellFormed`.
         sorry
       · sorry
   | adtStruct h₀ h₁ hlookup hone _ hfields hlenυ _ ihadt ihυ =>
@@ -1552,7 +1562,7 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
 
 theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} (hD : D.WellFormed)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (htyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ)
@@ -1713,17 +1723,37 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
               hvalues vs hvals (by simp at hsize ⊢; omega)⟩
             · have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
               simpa only [BC.Value.substLifetimes] using hsub'
-            · -- BLOCKER: the field clause is stated about the *declared* field
-              -- types `T_d.fieldTypes n β̄? τ̄'`. Pushing `substLifetimes σ`
-              -- through them needs the commutation lemma
-              --   `(τ.substDecl T_d ᾱ τ̄).substLifetimes σ
-              --      = τ.substDecl T_d (ᾱ.map (Option.map σ))
-              --                        (τ̄.map (substLifetimes σ))`,
-              -- which holds only for a field type all of whose lifetimes `T_d`
-              -- binds (`TypeDecl.Consistent`); proving it needs the currently
-              -- unused first clause of `Consistent`, whose statement is in
-              -- terms of the `foldl`-shaped `Value.allLifetimes`.
-              sorry
+            · cases hn : n? with
+              | none => simpa only [hn] using hfields
+              | some n =>
+                  rw [hn] at hfields
+                  obtain ⟨hnlt, hf⟩ := hfields
+                  refine ⟨hnlt, ?_⟩
+                  intro τf₂ hτf₂
+                  obtain ⟨C, hC, hτf₂eq⟩ :=
+                    Option.map_eq_some_iff.mp hτf₂
+                  have hfield₀ : T_d.fieldTypes n βs τs'
+                      = some (C.fields.map
+                        (fun τ => τ.substDecl T_d βs τs')) := by
+                    simp only [BC.TypeDecl.fieldTypes, hC, Option.map_some]
+                  have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
+                    (σ := σ) hD hlookup (by omega) hfield₀
+                  rw [hcomm] at hτf₂
+                  have hτfeq : τf₂ =
+                      (C.fields.map (fun τ => τ.substDecl T_d βs τs')).map
+                        (BC.Value.substLifetimes σ) :=
+                    (Option.some.inj hτf₂).symm
+                  obtain ⟨hlenvs, hcompat, htyped⟩ := hf _ hfield₀
+                  subst hτfeq
+                  refine ⟨by simpa using hlenvs, ?_, ?_⟩
+                  · intro k hk hk'
+                    have hck := CompatType.substLifetimes σ
+                      (hcompat k (by simpa using hk) (by simpa using hk'))
+                    simpa only [List.getElem_map] using hck
+                  · intro hcns k hk hk'
+                    have htk := HasType.substLifetimes σ hinjective
+                      (htyped hcns k (by simpa using hk) (by simpa using hk'))
+                    simpa only [List.getElem_map] using htk
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
@@ -2911,7 +2941,7 @@ theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
-    exact Value.WellFormed.substLifetimes σ hinjective hfixes
+    exact Value.WellFormed.substLifetimes σ hinjective h.declsWf hfixes
       h.tyVarsFrozen
       (h.bindingsWf (b, v) hq)
   · intro π_l ℓ α_l₀ α_l τ_f τs hread

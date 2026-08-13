@@ -19,36 +19,6 @@ $
   (Gamma tack.r alpha) and (Gamma tack.r beta).
 $
 
-*Definition ($#box[#raw("well_formed")]$):*
-A type is well formed when the promised and current types of every mutable
-borrow are compatible. The predicate recursively checks both sides of mutable
-borrows and all other type payloads. Bottom annotations are ignored.
-$
-#pwellformed($cal(D)$, $tau_"lit"$) &::= #kw("true") \
-#pwellformed($cal(D)$, $a$) &::= #kw("true") \
-#pwellformed($cal(D)$, $(#ov($tau_i$)$)) &::=
-  forall i, #pwellformed($cal(D)$, $tau_i$) \
-#pwellformed($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  forall j. thin #pwellformed($cal(D)$, $tau_j$) \
-#pwellformed($cal(D)$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  forall j. thin #pwellformed($cal(D)$, $tau_j$) and
-  forall k. thin #pwellformed($cal(D)$, $upsilon_k$) \
-#pwellformed($cal(D)$, $#tbox($tau$)$) &::= #pwellformed($cal(D)$, $tau$) \
-#pwellformed($cal(D)$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
-  #jcompat($cal(D)$, $tau_p$, $tau_c$) and
-  #pwellformed($cal(D)$, $tau_p$) and #pwellformed($cal(D)$, $tau_c$) \
-#pwellformed($cal(D)$, $#tshrb($alpha^?$, $tau$)$) &::= #pwellformed($cal(D)$, $tau$) \
-#pwellformed($cal(D)$, $#tmutl($alpha^?$, $tau$)$) &::= #pwellformed($cal(D)$, $tau$) \
-#pwellformed($cal(D)$, $#tshrl($alpha^?$, $tau$)$) &::= #pwellformed($cal(D)$, $tau$) \
-#pwellformed($cal(D)$, $#tbot($tau$)$) &::= #kw("true")
-$
-
-We lift well-formedness pointwise to environments:
-$
-#pwellformed($cal(D)$, $Omega$) ::= forall (x, tau) in Omega,
-  #pwellformed($cal(D)$, $tau$).
-$
-
 *Definition ($#box[#raw("strong_endable")]$):*
 Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$,
 $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the

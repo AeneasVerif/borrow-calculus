@@ -44,7 +44,7 @@ def _root_.BorrowCheck.BC.Shape.assignmentShape
   | .box s => .box (BC.Shape.assignmentShape Δ s)
   | .adt T ss => .adt T (ss.map (BC.Shape.assignmentShape Δ))
 
-def Value.assignmentShape (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : BC.Shape :=
+def Value.assignmentShape (_D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : BC.Shape :=
   BC.Shape.assignmentShape Δ v.toBC.shape
 
 def _root_.BorrowCheck.BC.Value.assignmentShape
@@ -744,10 +744,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           (hmove vs[i].toBC
             (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩)))
   | mutLoan =>
-      first
-        | simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
-        | (simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
-           exact absurd hmove.1 (by simp))
+      simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | mutBorrow =>
       exact .mutBorrow
   | deadMutBorrow =>
@@ -760,10 +757,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2.2.2 hwf.2.2.2.1 hal.2.2.2)
   | virtualMutLoan =>
-      first
-        | simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
-        | (simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
-           exact absurd hmove.1 (by simp))
+      simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | fakeMutLoan =>
       simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
       exact .fakeMutLoan

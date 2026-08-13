@@ -166,8 +166,8 @@ private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
     {cons : Bool} {αs βs : List (Option Lifetime)}
     {τs τs' : List BC.Value} {vs : List Value} {i : Nat}
     {comp tgt : Value}
-    (hget : vs[i]? = some comp)
-    (hshape : tgt.toBC.shape = comp.toBC.shape) :
+    (_hget : vs[i]? = some comp)
+    (_hshape : tgt.toBC.shape = comp.toBC.shape) :
     (Value.adt T n? cons αs τs βs τs' (vs.set i tgt)).toBC.shape
       = (Value.adt T n? cons αs τs βs τs' vs).toBC.shape := by
   -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
