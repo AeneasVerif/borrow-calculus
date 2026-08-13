@@ -447,6 +447,10 @@
 /// strong_endable(𝒟, Δ, Γ, A, Ω): pointwise positive strong endability
 #let pstrongendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
 
+/// polarity_ok(variance, p, q): the polarities at which a `variance` position
+/// sitting inside a `p` position has to be checked
+#let ppolarityok(v, p, q) = $#box[#raw("polarity_ok")$(#v, #p, #q)$]$
+
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$
 

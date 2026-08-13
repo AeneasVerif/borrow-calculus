@@ -36,10 +36,15 @@ $
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
   #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
-  & quad forall j. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_j$) \
+  & quad (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
+  & quad quad forall j, q. thin
+      #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
+  & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $q$, $tau_j$)) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $upsilon_k$) \
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
+    $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
+  & quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $upsilon_k$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::=
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
