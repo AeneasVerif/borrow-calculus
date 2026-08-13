@@ -50,20 +50,19 @@ other cases simply recurse structurally into the sub-types.
     ) $,
     $ #nrule(
       name: [WellTyped-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")$,
-      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")
+      $#dmem($cal(D)$, $Tau$)
+        quad #dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")
         quad forall j. quad #pwelltyped($cal(D)$, $tau_j$)$,
       $#pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
     ) $,
     $ #nrule(
       name: [WellTyped-Cons],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $#dfield($#dcons($T_d$, $n$)$, "fields").#kw("length") = #ov($upsilon$).#kw("length")$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
-          #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad jcompat(cal(D), #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), upsilon_k)
+      $#pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+      $#dfield(dcons(dlookup($cal(D)$, $Tau$), $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
+          #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
+      $forall k. quad jcompat(cal(D), #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$)), upsilon_k)
         quad forall k. quad #pwelltyped($cal(D)$, $upsilon_k$)$,
       $#pwelltyped($cal(D)$,
         tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$))$,
@@ -165,11 +164,10 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-Adt],
-      $#dlookup($cal(D)$, $Upsilon$) = U_d$,
       $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
-        and #kw("variance") <= #vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$)$,
+        and #kw("variance") <= #vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$)$)$,
       $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
-        $#vcompose($p$, $#dvariance($U_d$, "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
+        $#vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
         $#tadt[$Upsilon$][$#ov($alpha$)$][$#ov($tau$)$]$)$,
     ) $,
@@ -260,8 +258,8 @@ $
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) &::= #kw("true") \
 #pwfendable($cal(D)$, $Delta$, $Gamma$,
   $#tadt[$Upsilon$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  exists U_d thin C. thin #dlookup($cal(D)$, $Upsilon$) = U_d and
-    #dfield($U_d$, "end") = C and \
+  #dmem($cal(D)$, $Upsilon$) and \
+  & quad #kw("let") thin C = #dfield(dlookup($cal(D)$, $Upsilon$), "end") thin #kw("in") \
   & quad forall j. thin C[j] arrow.r.double
     #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_j$) \
 #pwfendable($cal(D)$, $Delta$, $Gamma$,
@@ -274,9 +272,7 @@ $
 For mutable borrows we check that the borrow can be ended (its current type must
 become a subtype of its promised type once its own lifetime is killed) and we
 recursively explore the current type. For shared borrows there is nothing to
-check. For ADTs we consult the endability clause of the declaration and only
-explore the type parameters that the clause selects; contrary to the moveability
-and forgettability clauses, the endability clause is mandatory.
+check.
 
 Given the type declaration $T_d$, posing
 $Delta := #dfield($T_d$, "typeVars") union C$ (where $C$ is the forget clause of

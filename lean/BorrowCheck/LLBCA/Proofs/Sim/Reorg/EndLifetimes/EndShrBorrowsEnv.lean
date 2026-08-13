@@ -495,7 +495,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hendTarget : BC.Env.EndLifetimes Alpha
+    (hendTarget : BC.Env.EndLifetimes D Alpha
       (Ω.endHardShrBorrows Alpha).toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r
       (Ω.endHardShrBorrows Alpha) := by

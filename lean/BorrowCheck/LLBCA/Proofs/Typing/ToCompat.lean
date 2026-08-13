@@ -178,8 +178,8 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
   case adt =>
-    intro Λ v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-      hv hv' hlookup hsub hlen hsubs htyped hcons ih
+    intro Λ v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hsub hlen hsubs htyped hcons ih
     subst v
     subst v'
     -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
@@ -428,7 +428,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       -- the value converts to a BC value shaped `BC.Shape.adt` over its *current*
       -- type arguments; well-formedness relates those to the *shared* arguments,
       -- which `SharedSubtype-Adt` relates to the target's
-      obtain ⟨⟨T_d, _, _, _, _, hcur, _⟩, _⟩ := hwf
+      obtain ⟨⟨_, _, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
         (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
@@ -437,7 +437,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       -- same as the `adt` case: `BC.Value.shape` gives a constructor application
       -- the shape of its ADT, so the target being `BC.Value.cons` changes nothing
-      obtain ⟨⟨T_d, _, _, _, _, hcur, _⟩, _⟩ := hwf
+      obtain ⟨⟨_, _, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
         (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)

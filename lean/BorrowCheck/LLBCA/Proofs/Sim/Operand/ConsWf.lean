@@ -184,14 +184,15 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifeti
     arguments have to be supplied; `Op-Cons` provides all of them. -/
 theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {n : Nat} {αs : List (Option Lifetime)}
-    {τargs : List BC.Value} {T_d : BC.TypeDecl} {τf : List BC.Value}
+    {τargs : List BC.Value} {τf : List BC.Value}
     {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
-    (hlookup : D.lookup T = some T_d)
-    (hlenα : T_d.lifetimes.length = αs.length)
-    (hlenτ : T_d.typeVars.length = τargs.length)
-    (hfieldTypes : T_d.fieldTypes n αs τargs = some τf)
+    (hlookup : D.Mem T)
+    (hn : n < (D.lookup T).constructors.length)
+    (hlenα : (D.lookup T).lifetimes.length = αs.length)
+    (hlenτ : (D.lookup T).typeVars.length = τargs.length)
+    (hfieldTypes : (D.lookup T).fieldTypes n αs τargs = τf)
     (hlenf : vs.length = τf.length)
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
@@ -220,20 +221,14 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       refine ⟨vs[i], ?_, rfl⟩
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
-  -- `fieldTypes` succeeded, so the constructor index is in range
-  have hn : n < T_d.constructors.length := by
-    simp only [BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor,
-      Option.map_eq_some_iff] at hfieldTypes
-    obtain ⟨C, hC, _⟩ := hfieldTypes
-    exact (List.getElem?_eq_some_iff.mp hC).1
   have hvalueWf :
       (Value.adt T (some n) true αs τargs αs τargs vs).WellFormed D Δ Γ := by
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hlookup, hlenα.symm, hlenτ.symm, fun _ => rfl,
+    refine ⟨⟨hlookup, hlenα.symm, hlenτ.symm, fun _ => rfl,
       .refl rfl, ⟨hn, fun τf' hτf' => ?_⟩⟩, hvsWf⟩
     have hτfEq : τf' = τf := by
       rw [hfieldTypes] at hτf'
-      exact (Option.some.inj hτf').symm
+      exact hτf'.symm
     subst hτfEq
     exact ⟨hlenf, hcompat, by simp⟩
   have hvalueLive :

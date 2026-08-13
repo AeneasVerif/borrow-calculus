@@ -51,19 +51,19 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
       v.WellFormed D Δ Γ
   | .box v => v.WellFormed D Δ Γ
   | .adt T n? cons αs τs βs τs' vs =>
-      (∃ T_d, D.lookup T = some T_d ∧
-        -- the current arguments have the arity declared by `T_d`
-        βs.length = T_d.lifetimes.length ∧
-        τs'.length = T_d.typeVars.length ∧
+      (D.Mem T ∧
+        -- the current arguments have the arity declared for `T`
+        βs.length = (D.lookup T).lifetimes.length ∧
+        τs'.length = (D.lookup T).typeVars.length ∧
         -- a value seen as a constructor application in BC has a constructor
         (cons = true → n?.isSome) ∧
         -- the shared view is above the current view
         BC.Subtype D Δ.toBC Γ (.adt T αs τs) (.adt T βs τs') ∧
         (match n? with
-         | none => T_d.constructors.length = 0
+         | none => (D.lookup T).constructors.length = 0
          | some n =>
-             n < T_d.constructors.length ∧
-             ∀ τf, T_d.fieldTypes n βs τs' = some τf →
+             n < (D.lookup T).constructors.length ∧
+             ∀ τf, (D.lookup T).fieldTypes n βs τs' = τf →
                vs.length = τf.length ∧
                -- the field values always have the declared layout
                (∀ k (hk : k < vs.length) (hk' : k < τf.length),
@@ -117,7 +117,7 @@ theorem Value.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   | .box v, h => Value.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) v h
   | .adt _ _ _ _ _ _ _ vs, h => by
       intro hc
-      obtain ⟨_, _, _, _, hcons, _⟩ := h.1
+      obtain ⟨_, _, _, hcons, _⟩ := h.1
       exact ⟨hcons hc,
         Values.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) vs h.2⟩
   | .bot .., _ => trivial
@@ -399,8 +399,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     exact .box (by assumption) (by assumption)
   case adt =>
     intros
-    rename_i he hlookup hforget hinside _ ih
-    exact .adt he hlookup hforget hinside ih
+    rename_i he hforget hinside _ ih
+    exact .adt he hforget hinside ih
   case bot =>
     intros
     exact .bot (by assumption)
@@ -431,10 +431,11 @@ theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
   | shrLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨hopt h.1, ih h.2⟩
-  | box τ ih
-  | bot τ ih =>
+  | box τ ih =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ih h
+  | bot τ ih =>
+      simp only [BCValueAllFrozenDeep]
   | adt _ αs τs ihs =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihs τ hτ (h.2 τ hτ)⟩
@@ -537,12 +538,18 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
               simp only [Value.box.sizeOf_spec]
               omega
             omega
-        | bot vopt _ =>
+        | bot vopt τ =>
             cases vopt with
-            | none => exact BCValueAllFrozenDeep.mono hΓΓ' h
+            | none => trivial
             | some v =>
-                exact ⟨ih h.1 (by simp_all; omega),
-                  BCValueAllFrozenDeep.mono hΓΓ' h.2⟩
+                change v.Frozen Γ at h
+                apply ih h
+                have hvBound :
+                    sizeOf v + 1 ≤ sizeOf (Value.bot (some v) τ) := by
+                  simp only [Value.bot.sizeOf_spec,
+                    Option.some.sizeOf_spec]
+                  omega
+                omega
         | adt _ _ _ αs τs βs τs' vs =>
             have listKey : ∀ vs : List Value,
                 Values.Frozen Γ vs →
@@ -665,7 +672,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
                   ih hwf.2.2 (by simp_all; omega)⟩
         | adt T n? cons αs τs βs τs' vs =>
             simp only [Value.WellFormed] at hwf ⊢
-            obtain ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := hwf
+            obtain ⟨⟨hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := hwf
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ vs →
                 sizeOf vs < n + 1 →
@@ -682,7 +689,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            refine ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, hsub.mono hΓΓ', ?_⟩,
+            refine ⟨⟨hlookup, hβ, hτ', hconsIdx, hsub.mono hΓΓ', ?_⟩,
               listKey vs hvs hvsSize⟩
             cases n? with
             | none => exact hmatch
@@ -792,7 +799,7 @@ theorem Value.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
   | .box v, h => Value.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) v h
   | .adt _ _ _ _ _ _ _ vs, h => by
       show (_ = true → _) ∧ Values.ConsIndexedDeep vs
-      obtain ⟨_, _, _, _, hcons, _⟩ := h.1
+      obtain ⟨_, _, _, hcons, _⟩ := h.1
       exact ⟨hcons, Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2⟩
   | .bot .., _ => trivial
 
@@ -819,8 +826,8 @@ theorem Subtype.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanI
     (motive_1 := fun _ v v' _ => v.ConsIndexedDeep → v'.ConsIndexedDeep)
     (motive_2 := fun _ _ _ => True)
   case adt =>
-    intro Λ' v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-      hv hv' hlookup hsub hlen hsubs htyped hcons ih hdeep
+    intro Λ' v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hsub hlen hsubs htyped hcons ih hdeep
     subst v
     subst v'
     exact ⟨hcons, Values.ConsIndexedDeep.of_get vs' (fun k hk =>
@@ -988,7 +995,7 @@ theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
   case adt =>
     intros
-    rename_i hv hv' _ _ hlen _ _ _ ih h
+    rename_i hv hv' _ hlen _ _ _ ih h
     subst hv
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h

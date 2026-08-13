@@ -511,8 +511,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1079,8 +1079,8 @@ theorem Subtype.mutLoanOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1775,8 +1775,8 @@ theorem Subtype.mutBorrowTargets {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -2320,8 +2320,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -2983,8 +2983,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
                 hfresh (Finset.mem_union_left _
                   (Finset.mem_union_left _ hmem)))
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor

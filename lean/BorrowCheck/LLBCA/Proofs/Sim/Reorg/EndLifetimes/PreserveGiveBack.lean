@@ -176,7 +176,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan α'_l restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
-    (hend₂ : BC.Env.EndLifetimes Alpha Ω₂.toBC Ω'_r) :
+    (hend₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow Alpha := by
   obtain ⟨hbindings₁, hlocal₂⟩ :=

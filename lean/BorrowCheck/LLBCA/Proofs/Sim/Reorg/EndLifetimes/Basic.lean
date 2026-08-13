@@ -10,7 +10,7 @@ def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   IsEndableLftGroup Γ Alpha ∧
   Endable D Δ Γ Alpha Ω ∧
-  Env.EndLifetimes Alpha Ω Ω' ∧
+  Env.EndLifetimes D Alpha Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
 end BC
@@ -26,7 +26,7 @@ def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : En
   ∃ Ωe,
     ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ωe ∧
     Ωe.noLifetimeFor Alpha ∧
-    Env.EndLifetimes Alpha Ωe Ω'
+    Env.EndLifetimes D Alpha Ωe Ω'
 
 theorem BC.IsEndableLftGroup.killSet_wellFormed
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

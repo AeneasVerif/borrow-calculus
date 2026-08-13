@@ -709,8 +709,8 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hγδ, hsub⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1343,8 +1343,8 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hγδ, hsteps⟩
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     subst source
     subst target
     constructor
@@ -1990,8 +1990,8 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterFakeMutLoan hv _ => simp at hv
     | enterVirtualBottom hv _ => simp at hv
   case adt =>
-    intro Λ source target T n? cns cns' T_d αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hlookup hargs hlen hcomponents hfields hcons ih
+    intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields hcons ih
     constructor
     intro π π_out P capa out hpe hcap pre'
     subst source
@@ -2001,7 +2001,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.adt rfl rfl hlookup hargs hlen hcomponents hfields hcons)⟩
+          .step (.adt rfl rfl hargs hlen hcomponents hfields hcons)⟩
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv hlookupF hP hinnerPe =>
         injection hv with hT hn hc hα hτ hβ hτ' hvs
@@ -2845,8 +2845,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | bot hvalue _ _ => simp at hvalue
     | shrLoan hvalue _ _ => simp at hvalue
   case adt =>
-    intro Λ source target T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-      hsource htarget hlookupT hbcsub hlen hcomponents hfieldTypes
+    intro Λ source target T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+      hsource htarget hbcsub hlen hcomponents hfieldTypes
       hconsSome ih huniq
     subst source
     subst target

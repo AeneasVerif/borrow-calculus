@@ -1009,8 +1009,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$,
           $#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$]$,
           $#tadt[$Tau$][$#ov($beta'^?$)$][$#ov($tau''$)$]$)$,
       $#ov($upsilon$).#kw("length") = #ov($upsilon'$).#kw("length")$,
@@ -1018,13 +1017,13 @@ $
         $Lambda union loansOf({upsilon_j | j != k})
           union loansOf({upsilon'_j | j < k})$,
         $upsilon_k$, $upsilon'_k$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> beta'^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau''_j}$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> beta'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau''_j}$,
       $#kw("cons")' arrow.r.double exists m. quad n^? = #kw("some") m$,
       $forall m. quad not #kw("cons")' arrow.r.double
        n^? = #kw("some") m arrow.r.double forall k. quad
         #jtypev($cal(D)$, $Delta$, $Gamma$, $upsilon'_k$,
-          tsubst($sigma$, dconsfield($T_d$, $m$, $k$)))$,
+          tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $m$, $k$)))$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
           $#ov($beta^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$),
@@ -1150,8 +1149,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
+      $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
         quad not #kw("cons") arrow.r.double
           (#kw("inside")_Tau arrow.r.double #kw("inside"))$,
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,
@@ -1352,15 +1350,16 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Cons],
-      $Omega = Omega_0 quad #dlookup($cal(D)$, $Tau$) = T_d$,
-      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
-        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $Omega = Omega_0 quad #dmem($cal(D)$, $Tau$)
+        quad n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)
         quad forall j. quad #jalllive($Gamma$, $tau_j$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r upsilon_k ~
-        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$))$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$,
         $(\_ -> upsilon_(k-1), ..., \_ -> upsilon_1, Omega_(k-1))$,
         $o p_k$, $upsilon_k$,
@@ -1598,7 +1597,7 @@ $
 
 The BC lifetime-ending judgement from `doc/BC/12-reorganization.typ` is
 lifted structurally to #llbca values. We overload the notation
-$#jend($Alpha$, $v$, $v'$)$ for this value judgement. The purpose of this
+$#jend($cal(D)$, $Alpha$, $v$, $v'$)$ for this value judgement. The purpose of this
 judgement is, after we ended all borrows and loans for a given lifetime group,
 to eliminate the occurrences remaining in their _types_. This judgement
 leaves the concrete values unmodified.
@@ -1613,131 +1612,131 @@ leaves the concrete values unmodified.
     $ #nrule(
       name: [EndValue-Literal],
       $$,
-      $#jend($Alpha$, $v_"lit"$, $v_"lit"$)$,
+      $#jend($cal(D)$, $Alpha$, $v_"lit"$, $v_"lit"$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Symbolic],
       $$,
-      $#jend($Alpha$, $x$, $x$)$,
+      $#jend($cal(D)$, $Alpha$, $x$, $x$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Var],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $#avvar($a$, $v$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avvar($a$, $v$)$,
         $#avvar($a$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-MutLoan],
-      $#jend($Alpha$, $tau_f$, $tau'_f$)
-        quad forall i. #jend($Alpha$, $tau_f^i$, $tau_f'^i$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau_f$, $tau'_f$)
+        quad forall i. #jend($cal(D)$, $Alpha$, $tau_f^i$, $tau_f'^i$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$)$,
         $#avml($ell$, $alpha_0$, $alpha$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-FakeMutableLoan],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avfml($alpha^?$, $v$)$,
         $#avfml($alpha^?$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-SharedLoan],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $#avsl($ell$, $alpha^?$, $v$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avsl($ell$, $alpha^?$, $v$)$,
         $#avsl($ell$, $alpha^?$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-SharedBorrow],
-      $#jend($Alpha$, $tau_0$, $tau'_0$)
-        quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau_0$, $tau'_0$)
+        quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
         $#avsb($ell$, $P$, $alpha_0$, $tau'_0$, $alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-DeadSharedBorrow-None],
-      $#jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avdsb($alpha^?$, $tau$, $#pnone$)$,
         $#avdsb($alpha^?$, $tau'$, $#pnone$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-DeadSharedBorrow-Some],
-      $#jend($Alpha$, $tau$, $tau'$)
-        quad #jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau$, $tau'$)
+        quad #jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$,
         $#avdsb($alpha^?$, $tau'$, $(#psome($v'$))$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Box],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $#avbox($v$)$, $#avbox($v'$)$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avbox($v$)$, $#avbox($v'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-ReservedLoan],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $#avrl($ell$, $v$)$, $#avrl($ell$, $v'$)$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avrl($ell$, $v$)$, $#avrl($ell$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-ReservedBorrow],
       $$,
-      $#jend($Alpha$, $#avrb($ell$)$, $#avrb($ell$)$)$,
+      $#jend($cal(D)$, $Alpha$, $#avrb($ell$)$, $#avrb($ell$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Bottom-None],
-      $$,
-      $#jend($Alpha$, $#avbot($#pnone$, $tau$)$,
-        $#avbot($#pnone$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avbot($#pnone$, $tau$)$,
+        $#avbot($#pnone$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Bottom-Some],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $#avbot($#psome($v$)$, $tau$)$,
-        $#avbot($#psome($v'$)$, $tau$)$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$) quad #jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$,
+        $#avbot($#psome($v'$)$, $tau'$)$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-Tuple],
-      $forall i. quad #jend($Alpha$, $v_i$, $v'_i$)$,
-      $#jend($Alpha$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
+      $forall i. quad #jend($cal(D)$, $Alpha$, $v_i$, $v'_i$)$,
+      $#jend($cal(D)$, $Alpha$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-MutBorrow],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$,
         $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-DeadMutBorrow-None],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
-      $#jend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$,
         $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $#pnone$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-DeadMutBorrow-Some],
-      $#jend($Alpha$, $tau_p$, $tau'_p$)$,
-      $#jend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$)$,
         $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $(#psome($v'$))$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-VirtualMutLoan],
-      $#jend($Alpha$, $v$, $v'$)$,
-      $#jend($Alpha$, $tau_f$, $tau'_f$)$,
-      $forall i. #jend($Alpha$, $tau_f^i$, $tau_f'^i$)$,
-      $#jend($Alpha$,
+      $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
+      $#jend($cal(D)$, $Alpha$, $tau_f$, $tau'_f$)$,
+      $forall i. #jend($cal(D)$, $Alpha$, $tau_f^i$, $tau_f'^i$)$,
+      $#jend($cal(D)$, $Alpha$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$,
         $#avvml($alpha_0$, $alpha$, $v'$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $),
@@ -1752,10 +1751,10 @@ leaves the concrete values unmodified.
         quad forall i. quad beta'^?_i =
         #kw("if") thin beta^?_i in Alpha thin #kw("then") thin emptyset
         thin #kw("else") thin beta^?_i$,
-      $forall j. quad #jend($Alpha$, $tau_j$, $rho_j$)
-        quad forall j. quad #jend($Alpha$, $tau'_j$, $rho'_j$)$,
-      $forall k. quad #jend($Alpha$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($Alpha$, avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
+      $forall j. quad #jend($cal(D)$, $Alpha$, $tau_j$, $rho_j$)
+        quad forall j. quad #jend($cal(D)$, $Alpha$, $tau'_j$, $rho'_j$)$,
+      $forall k. quad #jend($cal(D)$, $Alpha$, $upsilon_k$, $upsilon'_k$)$,
+      $#jend($cal(D)$, $Alpha$, avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
           $#ov($beta^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$),
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha'^?$)$, $#ov($rho$)$,
           $#ov($beta'^?$)$, $#ov($rho'$)$, $#ov($upsilon'$)$))$,
@@ -1763,7 +1762,9 @@ leaves the concrete values unmodified.
   caption: [#llbca lifetime-ending rules],
 )]
 
-Existing bottom annotations are left unchanged. Because
+As in BC, the BC type carried by a bottom is only a memory-layout witness, so
+the #box[EndValue-Bottom] rules may replace it by any compatible type rather
+than preserving it, exactly as BC's #box[End-Bottom] does. Because
 $#pnolft($Alpha$, $v$)$ holds before the lifetime-ending judgement is applied,
 the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
@@ -1907,7 +1908,7 @@ typed binder, while preserving binders and loan identifiers.
         $#lkill($Gamma$, $Alpha$)$,
         $Alpha$, $Omega$, $Omega_e$)$,
       $#pnolft($Alpha$, $Omega_e$)
-        quad #jend($Alpha$, $Omega_e$, $Omega'$)$,
+        quad #jend($cal(D)$, $Alpha$, $Omega_e$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,

@@ -587,11 +587,11 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       · subst hτ
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
-  | cons hop hτ hlookup hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
+  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
       htypes hsteps hfieldTypes hlenf hcompatBC ih =>
       intro held Ω hinv hΩ
       subst hop
-      rename_i T n T_d αs τargs ops υs τf Ωs
+      rename_i T n αs τargs ops υs τf Ωs
       classical
       have build : ∀ i, (hi : i ≤ ops.length) →
           ∃ (vals : List Value) (envs : List Env) (cur : Env),
@@ -759,7 +759,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       have hwfCons :=
         wf_cons_of_stack (T := T) (n := n) (αs := αs.map Option.some)
           (τargs := τargs)
-          hwfPrefix hlookup (by simpa using hlenα) hlenτ hfieldTypes
+          hwfPrefix hmem hn (by simpa using hlenα) hlenτ hfieldTypes
           (by omega) hcompat
           (by
             intro α hα
@@ -770,7 +770,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
         .adt T (some n) true (αs.map Option.some) τargs
           (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_⟩
-      · exact EvalOp.cons rfl rfl hlookup hlenα hlenτ hαsLive hτargsLive
+      · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
           hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))

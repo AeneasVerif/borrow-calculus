@@ -706,7 +706,7 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
-  | adt hv _ _ _ hfields =>
+  | adt hv _ _ hfields =>
       subst hv
       exact .adt (fun _ i hi =>
         Value.assignmentSafe_of_forgettable hΓ
@@ -788,7 +788,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
   | adt T n? cons αs τs βs τs' vs =>
-      obtain ⟨⟨T_d, _, _, _, hconsSome, _⟩, hfieldsWf⟩ := hwf
+      obtain ⟨⟨_, _, _, hconsSome, _, _⟩, hfieldsWf⟩ := hwf
       refine .adt (fun hcons i hi => ?_)
       obtain ⟨n, hn⟩ := Option.isSome_iff_exists.mp (hconsSome hcons)
       subst hn
@@ -2273,7 +2273,7 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i (by omega)
-  | cons hop hτ hlookup hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
+  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
       htypes hcomponents hfields hlenf hcompat ih =>
       subst hop
       subst hτ

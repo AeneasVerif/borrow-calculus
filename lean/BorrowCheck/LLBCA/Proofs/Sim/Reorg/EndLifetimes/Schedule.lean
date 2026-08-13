@@ -571,7 +571,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ inside values[i] := by
   cases h with
-  | adt htarget hlookup hforget hinside hfields =>
+  | adt htarget hforget hinside hfields =>
       injection htarget
       subst_vars
       exact hfields i hi
@@ -678,10 +678,10 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
   | bot htarget =>
       subst_vars
       trivial
-  | adt htarget hlookup hforget hinside hcomponents =>
+  | adt htarget hforget hinside hcomponents =>
       subst_vars
       trivial
-  | cons htarget hlookup hforget hfields =>
+  | cons htarget hforget hfields =>
       subst_vars
       intro k hk
       exact BCValueEndableSource_of_forgettable (hfields k hk)
@@ -1908,7 +1908,7 @@ theorem Env.HardReady.perform {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha ∧
       Ω'.pendingCount Alpha < Ω.pendingCount Alpha ∧
-      BC.Env.EndLifetimes Alpha Ω'.toBC Ω'_r := by
+      BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r := by
   cases hready with
   | shrBorrow hread hα₀ =>
       exact (hnosb hread hα₀).elim

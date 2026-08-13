@@ -341,7 +341,7 @@ def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : F
   Endable D Δ Γ Alpha Ω ∧
   Env.AllValidLifetimes Γ Ω ∧
   (∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes Alpha Ω' Ω'_r) ∧
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r) ∧
   Env.WellFormed D Δ (Γ.killSet Alpha) Ω ∧
   Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω ∧
   Env.BorrowAcyclic Ω

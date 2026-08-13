@@ -178,8 +178,12 @@
 
 // ── Declarations and variance ───────────────────────────────────────────────
 
-/// Declaration-context lookup: 𝒟[T]
+/// Declaration-context lookup: 𝒟[T]. Total: it yields the default (empty)
+/// declaration when T is not declared in 𝒟.
 #let dlookup(dctx, adt) = $#dctx [#adt]$
+
+/// T is declared in 𝒟: T ∈ 𝒟
+#let dmem(dctx, adt) = $#adt in #dctx$
 
 /// Variance annotations: covariant, contravariant, invariant
 #let vcovar = $+$
@@ -215,6 +219,39 @@
 /// instantiated at the given lifetime and type arguments.
 #let dfieldtypes(decl, n, l, t) = $#kw("field_types")\(#decl, #n, #l, #t\)$
 
+// ── Total declaration lookups ───────────────────────────────────────────────
+//
+// The helpers above take a type *declaration* $T_d$, so using them in a rule
+// requires an explicit $#dlookup($cal(D)$, $Tau$) = T_d$ premise.  The helpers
+// below take the declaration *context* and the type name instead, and are
+// *total*: when $Tau$ is not declared in $cal(D)$ they take the default value
+// of the corresponding field of a declaration, namely the empty list for
+// `lifetimes`, `typeVars`, `constructors` and `fields`, and `invariant` for a
+// variance.  Well-formed types are always declared, so the defaults are never
+// observed; making the lookups total lets the rules below drop the lookup
+// premise altogether.
+
+/// Field of the declaration of T in 𝒟: T.field^𝒟
+#let ddfield(dctx, adt, name) = $#adt.#kw(name)^#dctx$
+
+/// Indexed field of the declaration of T in 𝒟: T.field^𝒟[i]
+#let ddat(dctx, adt, name, i) = $#ddfield(dctx, adt, name)#box[$bracket.l #i bracket.r$]$
+
+/// The nth constructor of the declaration of T in 𝒟: T.C^𝒟_n
+#let ddcons(dctx, adt, n) = $#adt.#math.attach($C$, br: n, tr: dctx)$
+
+/// Field k of the nth constructor of the declaration of T in 𝒟:
+/// T.C^𝒟_n.fields[k]
+#let ddconsfield(dctx, adt, n, k) = $#ddcons(dctx, adt, n).#kw("fields")#box[$bracket.l #k bracket.r$]$
+
+/// Variance of an indexed binder of the declaration of T in 𝒟:
+/// T.field^𝒟[i].variance
+#let ddvariance(dctx, adt, name, i) = $#ddat(dctx, adt, name, i).#kw("variance")$
+
+/// The declared field types of the nth constructor of the declaration of T in
+/// 𝒟, instantiated at the given lifetime and type arguments.
+#let ddfieldtypes(dctx, adt, n, l, t) = $#kw("field_types")\(#dctx, #adt, #n, #l, #t\)$
+
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
 #let oissome(x) = $exists y. #x = #kw("some") y$
@@ -227,6 +264,10 @@
 /// well-formedness makes unobservable.
 #let dlftvariance(decl, i) = $#dat(decl, "lifetimes", i).#kw("variance")$
 #let dtyvariance(decl, j) = $#dat(decl, "typeVars", j).#kw("variance")$
+
+/// The same, looked up through the declaration context: T.lifetimes^𝒟[i].variance
+#let ddlftvariance(dctx, adt, i) = $#ddat(dctx, adt, "lifetimes", i).#kw("variance")$
+#let ddtyvariance(dctx, adt, j) = $#ddat(dctx, adt, "typeVars", j).#kw("variance")$
 
 /// well_typed(𝒟, τ)
 #let pwelltyped(dctx, t) = $#box[#raw("well_typed")$(#dctx, #t)$]$
@@ -454,9 +495,11 @@
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$
 
-/// A† ⊢ x ⇒† x': end the lifetimes of A in a type, value, or environment
-#let jend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq #x2$
-#let jstrongend(a, x, x2) = $#ldeadset(a) tack.r #x tilde.eq_"s" #x2$
+/// 𝒟, A† ⊢ x ≃ x': end the lifetimes of A in a type, value, or environment.
+/// The declaration context is needed by the compatibility premise of the
+/// Bottom rules, which may replace a bottom annotation by any compatible type.
+#let jend(dctx, a, x, x2) = $#dctx, #ldeadset(a) tack.r #x tilde.eq #x2$
+#let jstrongend(dctx, a, x, x2) = $#dctx, #ldeadset(a) tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
 #let jsubenv(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega <= #omega2$

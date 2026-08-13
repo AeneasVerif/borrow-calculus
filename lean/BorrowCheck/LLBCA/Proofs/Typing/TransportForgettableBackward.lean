@@ -300,7 +300,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | box hv _ htarget => simp at htarget
           | adt hv htarget => simp at htarget
           | cons hv _ _ htarget => simp at htarget
-      | adt hτ hlookup hforget hCinside hvars =>
+      | adt hτ hforget hCinside hvars =>
           -- BLOCKER (documented, no fix available at this signature).
           --
           -- `BC.Forgettable-Adt` on the converted type `T⟨β̄?, τ̄'⟩` only gives
@@ -315,7 +315,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           -- premise would change this lemma's interface and that of its ~80
           -- call sites.
           sorry
-      | cons hτ hlookup hforget hfields =>
+      | cons hτ hforget hfields =>
           subst hτ
           cases hto with
           | cons hv hlen htos htarget =>
@@ -325,8 +325,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `¬ cons`, which is exactly the branch `ToBc-Cons` rules out, so the
               -- premise is discharged vacuously here — matching `BC.Forgettable-Cons`,
               -- which omits it because the fields can be inspected directly
-              refine .adt rfl hlookup hforget (by simp) (fun k hk => ?_)
-              obtain ⟨_, _, _, _, _, _⟩ := hwf.1
+              refine .adt rfl hforget (by simp) (fun k hk => ?_)
+              obtain ⟨_, _, _, _, _⟩ := hwf.1
               refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2 k hk)
                 (htos k hk) ?_ rfl
               · have := Values.getElem_sizeOf_lt _ k hk

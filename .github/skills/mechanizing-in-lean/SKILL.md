@@ -127,6 +127,26 @@ the subscript (this is valid for the Lean and the typst): `$tau'_c$` rather than
 
 ## Reference-first rule changes
 
+**Always start with the reference. This is the first step, every time, without
+exception** — including when the user proposes a concrete rule in their message,
+when the change looks small or purely mechanical, when the Lean change is
+"obvious", and when you are already mid-task with edits in flight. Never open a
+Lean definition file to change a rule before the corresponding reference edit
+exists on disk.
+
+The mandatory order is:
+
+**reference → Lean rules → *stop and get review* → proofs.**
+
+Never touch proofs in the same stretch of work as a rule change. After the
+reference and the Lean rules agree, present them for review and wait. A broken
+build is the *expected* state at that review point: do not "fix the proofs
+first" to keep the build green, and do not repair proof fallout (including
+mechanical fallout such as threading a new parameter through signatures) until
+the rules have been reviewed. If you notice mid-flight that you changed Lean
+before the reference, stop immediately, write the reference, re-check that the
+Lean rules match it, and only then resume.
+
 When changing a judgement, inference rule, invariant, grammar production, or
 other formal definition:
 
@@ -142,6 +162,15 @@ other formal definition:
    non-trivial fixes. Do not proceed until the latest edited reference both
    renders and passes review.
 4. Only then update the Lean mechanization to match the reviewed reference.
+   Dispatch an independent reviewer for the *Lean* change too, whose task is to
+   check that the mechanization is faithful to the reference: rule-by-rule
+   premises and conclusions, orientation of each premise, complete and
+   consistent parameter threading, project conventions, DocGen annotations
+   (`@[rules]`, `@[typst]` argument-list arity, `@[docRule]`,
+   `DocGen/Sections.lean`), and any other declaration in the definition layer
+   that mirrors the changed rules. Fix all findings and re-review after
+   non-trivial fixes. "Get the rules reviewed" means *both* reviews: one for
+   the reference and one for the Lean mechanization.
 5. Run `make lean-doc` whenever a changed declaration:
    - is a judgement marked `@[rules]` or `@[rules_ext]`;
    - is a constructor of such a judgement;
@@ -179,6 +208,10 @@ PDFs, including `doc/BC.pdf`, `doc/BC-rules.pdf`, `doc/Proofs.pdf`, and
 
 Do not introduce a rule or invariant change in Lean before documenting it in
 the reference.
+
+8. Only after the reference and the Lean rules have been reviewed and accepted,
+   update the proofs. Treat "the rules changed" and "the proofs were repaired"
+   as two separate, separately reviewable units of work.
 
 ## Explain formal rules using the reference
 

@@ -149,7 +149,7 @@ def Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   -- An ADT is moveable only if it declares a move clause, and then only the
   -- type parameters that the clause selects have to be moveable.
   | .adt T _ τs =>
-      ∃ T_d C, D.lookup T = some T_d ∧ T_d.move = some C ∧
+      ∃ C, (D.lookup T).move = some C ∧
         Values.isMoveableSel D Δ τs C
   -- A constructor application is moveable when all its fields are.
   | .cons _ _ _ _ υs => Values.isMoveable D Δ υs
@@ -258,15 +258,20 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       EvalOp D Δ Γ Ω op τ Ω'
   /-- Op-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω op τ Ω'} {T : String} {n : Nat}
-      {T_d : TypeDecl} {αs : List Lifetime} {τargs : List Value}
+      {αs : List Lifetime} {τargs : List Value}
       {ops : List Operand} {υs : List Value} {τf : List Value} {Ωs : List Env},
       op = .cons T n αs τargs ops →
       τ = .cons T n (αs.map Option.some) τargs υs →
-      D.lookup T = some T_d →
-      -- the arguments have the arity declared by `T_d`, so that the
+      -- building a constructor application is one of the rules that
+      -- *establishes* declaredness, hence the membership premise
+      D.Mem T →
+      -- and `n` is a real constructor index (this used to be implied by the
+      -- partial `fieldTypes` lookup below)
+      n < (D.lookup T).constructors.length →
+      -- the arguments have the arity declared for `T`, so that the
       -- instantiation `σ` below really substitutes every binder
-      T_d.lifetimes.length = αs.length →
-      T_d.typeVars.length = τargs.length →
+      (D.lookup T).lifetimes.length = αs.length →
+      (D.lookup T).typeVars.length = τargs.length →
       -- and they only mention live lifetimes, as for the borrow rules
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τargs, Value.AllLive Γ τ) →
@@ -278,7 +283,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
         EvalOp D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1]) →
       -- the field types produced by the operands are compatible with the
       -- declared (instantiated) field types of the constructor
-      T_d.fieldTypes n (αs.map Option.some) τargs = some τf →
+      (D.lookup T).fieldTypes n (αs.map Option.some) τargs = τf →
       (hlenf : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Compat D τf[k] υs[k]) →
       EvalOp D Δ Γ Ω op τ Ω'

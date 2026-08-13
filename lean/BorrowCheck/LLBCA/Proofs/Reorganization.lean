@@ -44,8 +44,8 @@ end Reorg
 
 /-- Ending a lifetime group preserves convertibility to BC: the rules keep the
     constructor index and the `cons` flag of every ADT sub-value. -/
-theorem Value.EndLifetimes.consIndexed {Alpha : Finset Lifetime} :
-    ∀ {v v' : Value}, v.EndLifetimes Alpha v' → v.ConsIndexed → v'.ConsIndexed := by
+theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Alpha : Finset Lifetime} :
+    ∀ {v v' : Value}, v.EndLifetimes D Alpha v' → v.ConsIndexed → v'.ConsIndexed := by
   intro v v' hend
   induction hend with
   | lit hs ho => intro _; subst_vars; trivial
@@ -73,7 +73,7 @@ theorem Value.EndLifetimes.consIndexed {Alpha : Finset Lifetime} :
       obtain ⟨hn, hυ⟩ := h hc
       refine ⟨hn, Values.ConsIndexed.of_get _ (fun k hk => ?_)⟩
       exact ih k (by omega) (Values.ConsIndexed.get hυ k (by omega))
-  | botNone hs ho => intro _; subst_vars; trivial
-  | botSome hs ho _ _ => intro _; subst_vars; trivial
+  | botNone hs ho _ => intro _; subst_vars; trivial
+  | botSome hs ho _ _ _ => intro _; subst_vars; trivial
 
 end BorrowCheck.LLBCA

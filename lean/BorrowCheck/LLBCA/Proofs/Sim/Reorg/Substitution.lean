@@ -495,10 +495,10 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       subst_vars
       simp only [BC.Value.substLifetimes]
       exact .shrLoanRight rfl rfl ih
-  | adt h₀ h₁ hlookup hlenα hlfts hlenτ _ ih =>
+  | adt h₀ h₁ hlenα hlfts hlenτ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl rfl hlookup (by simpa)
+      refine .adt rfl rfl (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
@@ -512,19 +512,19 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | consAdt h₀ h₁ hlookup _ hfields hlenυ hsubs ihadt ihυ =>
-      subst_vars
+  | consAdt h₀ h₁ _ hfields hlenυ hsubs ihadt ihυ =>
+      subst h₀; subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl hlookup ?_
+      refine .consAdt rfl rfl ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | adtStruct h₀ h₁ hlookup hone _ hfields hlenυ hsubs ihadt ihυ =>
-      subst_vars
+  | adtStruct h₀ h₁ hone _ hfields hlenυ hsubs ihadt ihυ =>
+      subst h₀; subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adtStruct rfl rfl hlookup hone ?_
+      refine .adtStruct rfl rfl hone ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -684,11 +684,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       exact .shrLoanRight rfl rfl ih
   case adt =>
       intros
-      rename_i h₀ h₁ hlookup hlenα hlfts hlenτ _ ih
+      rename_i h₀ h₁ hlenα hlfts hlenτ _ ih
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl rfl hlookup (by simpa)
+      refine .adt rfl rfl (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
@@ -707,11 +707,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hlookup _ hfields hlenυ _ ihadt ihυ
+      rename_i h₀ h₁ _ hfields hlenυ _ ihadt ihυ
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl hlookup ?_
+      refine .consAdt rfl rfl ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -719,11 +719,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hlookup hone _ hfields hlenυ _ ihadt ihυ
+      rename_i h₀ h₁ hone _ hfields hlenυ _ ihadt ihυ
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adtStruct rfl rfl hlookup hone ?_
+      refine .adtStruct rfl rfl hone ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -802,18 +802,18 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         (hallow.imp_right (BC.LftDead.substLifetimes σ hinjective))
   case fadt =>
       intros
-      rename_i hτ hlookup hforget hCinside _ ih
+      rename_i hτ hforget hCinside _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl hlookup hforget hCinside (fun j hj inside_j hC => ?_)
+      refine .adt rfl hforget hCinside (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
   case fcons =>
       intros
-      rename_i hτ hlookup hforget _ ih
+      rename_i hτ hforget _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl hlookup hforget (fun k hk => ?_)
+      refine .cons rfl hforget (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fbot =>
@@ -916,18 +916,18 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
         (hallow.imp_right (BC.LftDead.substLifetimes σ hinjective))
   case fadt =>
       intros
-      rename_i hτ hlookup hforget hCinside _ ih
+      rename_i hτ hforget hCinside _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl hlookup hforget hCinside (fun j hj inside_j hC => ?_)
+      refine .adt rfl hforget hCinside (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
   case fcons =>
       intros
-      rename_i hτ hlookup hforget _ ih
+      rename_i hτ hforget _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl hlookup hforget (fun k hk => ?_)
+      refine .cons rfl hforget (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fbot =>
@@ -1101,11 +1101,11 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case adt =>
-    intro inside v T n? cns T_d C αs βs τs τs' vs
-      hv hlookup hforget hCinside hfields ih
+    intro inside v T n? cns C αs βs τs τs' vs
+      hv hforget hCinside hfields ih
     subst hv
     simp only [Value.substLifetimes]
-    exact .adt rfl hlookup hforget hCinside (fun k hk => by
+    exact .adt rfl hforget hCinside (fun k hk => by
       have hs := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hs)
   case bot =>
@@ -1119,80 +1119,68 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         simp only [Value.substLifetimes]
         exact .bot rfl
 
-private theorem BCValueAllFrozenDeep.substLifetimes_eq
+/-- Substituting lifetimes preserves deep frozenness: a frozen lifetime is
+    fixed by `σ`, and bottom annotations are layout-only witnesses that
+    `BCValueAllFrozenDeep` ignores. -/
+private theorem BCValueAllFrozenDeep.substLifetimes
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {τ : BC.Value}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
-    τ.substLifetimes σ = τ := by
+    BCValueAllFrozenDeep Γ (τ.substLifetimes σ) := by
   have hopt : ∀ {α : Option Lifetime},
-        BC.LftFrozenOpt Γ α → α.map σ = α := by
-    intro α hfrozen
+        BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (α.map σ) := by
+    intro α hα
     cases α with
-    | none => exact hfrozen.elim
-    | some α => simp [hfixes α hfrozen]
+    | none => exact hα.elim
+    | some α => simpa [hfixes α hα] using hα
   induction τ using BC.Value.induct with
-  | lit => simp only [BC.Value.substLifetimes]
-  | var => simp only [BC.Value.substLifetimes]
+  | lit => simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+  | var => simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
   | tuple τs ihs =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BC.Value.tuple.injEq]
-        apply List.ext_getElem
-        · simp
-        · intro i hiMap hiSource
-          simp only [List.getElem_map]
-          exact ihs τs[i] (List.getElem_mem hiSource)
-            (hfrozen τs[i] (List.getElem_mem hiSource))
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        intro ρ hmem
+        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
+        exact ihs τ hτ (hfrozen τ hτ)
   | mutBorrow α τ_p τ_c ihp ihc =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes]
-        rw [hopt hfrozen.1, ihp hfrozen.2.1, ihc hfrozen.2.2]
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        exact ⟨hopt hfrozen.1, ihp hfrozen.2.1, ihc hfrozen.2.2⟩
   | shrBorrow α τ ih
   | mutLoan α τ ih
   | shrLoan α τ ih =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes]
-        rw [hopt hfrozen.1, ih hfrozen.2]
-  | box τ ih
-  | bot τ ih =>
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        exact ⟨hopt hfrozen.1, ih hfrozen.2⟩
+  | box τ ih =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes]
-        rw [ih hfrozen]
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        exact ih hfrozen
+  | bot τ ih =>
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
   | adt T αs τs ihs =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BC.Value.adt.injEq]
-        refine ⟨trivial, ?_, ?_⟩
-        · apply List.ext_getElem
-          · simp
-          · intro i _ hi
-            simp only [List.getElem_map]
-            exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
-        · apply List.ext_getElem
-          · simp
-          · intro j _ hj
-            simp only [List.getElem_map]
-            exact ihs τs[j] (List.getElem_mem hj)
-              (hfrozen.2 τs[j] (List.getElem_mem hj))
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        refine ⟨?_, ?_⟩
+        · intro α hmem
+          obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hmem
+          exact hopt (hfrozen.1 β hβ)
+        · intro ρ hmem
+          obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
+          exact ihs τ hτ (hfrozen.2 τ hτ)
   | cons T n αs τs υs ihτ ihυ =>
         simp only [BCValueAllFrozenDeep] at hfrozen
-        simp only [BC.Value.substLifetimes, BC.Value.cons.injEq]
-        refine ⟨trivial, trivial, ?_, ?_, ?_⟩
-        · apply List.ext_getElem
-          · simp
-          · intro i _ hi
-            simp only [List.getElem_map]
-            exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
-        · apply List.ext_getElem
-          · simp
-          · intro j _ hj
-            simp only [List.getElem_map]
-            exact ihτ τs[j] (List.getElem_mem hj)
-              (hfrozen.2.1 τs[j] (List.getElem_mem hj))
-        · apply List.ext_getElem
-          · simp
-          · intro k _ hk
-            simp only [List.getElem_map]
-            exact ihυ υs[k] (List.getElem_mem hk)
-              (hfrozen.2.2 υs[k] (List.getElem_mem hk))
+        simp only [BC.Value.substLifetimes, BCValueAllFrozenDeep]
+        refine ⟨?_, ?_, ?_⟩
+        · intro α hmem
+          obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hmem
+          exact hopt (hfrozen.1 β hβ)
+        · intro ρ hmem
+          obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
+          exact ihτ τ hτ (hfrozen.2.1 τ hτ)
+        · intro ρ hmem
+          obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hmem
+          exact ihυ υ hυ (hfrozen.2.2 υ hυ)
 
 private theorem Values.Frozen.get
     {Γ : BC.LftCtx} {vs : List Value}
@@ -1205,32 +1193,58 @@ private theorem Values.Frozen.get
         | zero => exact h.1
         | succ i => exact ih h.2 i (by simpa using hi)
 
-private theorem Value.Frozen.substLifetimes_eq
+/-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`. This
+    replaces the earlier syntactic-equality statement: `frozen_value` no longer
+    constrains bottom annotations, which `subst` does rewrite. -/
+private theorem Value.Frozen.substLifetimes
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {v : Value}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozen : v.Frozen Γ) :
-    v.substLifetimes σ = v := by
+    (v.substLifetimes σ).Frozen Γ := by
   have hopt : ∀ {α : Option Lifetime},
-        BC.LftFrozenOpt Γ α → α.map σ = α := by
-    intro α hfrozen
+        BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ (α.map σ) := by
+    intro α hα
     cases α with
-    | none => exact hfrozen.elim
-    | some α => simp [hfixes α hfrozen]
+    | none => exact hα.elim
+    | some α => simpa [hfixes α hα] using hα
+  have hbc : ∀ {τs : List BC.Value},
+        (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) →
+        ∀ ρ ∈ τs.map (BC.Value.substLifetimes σ),
+          BCValueAllFrozenDeep Γ ρ := by
+    intro τs hall ρ hmem
+    obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hmem
+    exact BCValueAllFrozenDeep.substLifetimes hfixes (hall τ hτ)
+  have hlft : ∀ {γs : List (Option Lifetime)},
+        (∀ γ ∈ γs, BC.LftFrozenOpt Γ γ) →
+        ∀ δ ∈ γs.map (fun γ => γ.map σ), BC.LftFrozenOpt Γ δ := by
+    intro γs hall δ hmem
+    obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp hmem
+    exact hopt (hall γ hγ)
   have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-        v.Frozen Γ → v.substLifetimes σ = v := by
+        v.Frozen Γ → (v.substLifetimes σ).Frozen Γ := by
     intro n
     induction n with
     | zero =>
           intro v hsize
           omega
     | succ n ih =>
+          have hvals : ∀ vs : List Value, Values.Frozen Γ vs →
+              sizeOf vs < n →
+              Values.Frozen Γ (vs.map (Value.substLifetimes σ)) := by
+            intro vs
+            induction vs with
+            | nil => intro _ _; trivial
+            | cons w ws ihTail =>
+                intro hall hsizeList
+                exact ⟨ih (by simp at hsizeList; omega) hall.1,
+                  ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
           intro v hsize hfrozen
           cases v with
-          | lit _ => simp only [Value.substLifetimes]
+          | lit _ => simp only [Value.substLifetimes, Value.Frozen]
           | var name inner =>
               change inner.Frozen Γ at hfrozen
               simp only [Value.substLifetimes]
-              congr 1
+              change (inner.substLifetimes σ).Frozen Γ
               apply ih ?_ hfrozen
               have hbound :
                   sizeOf inner + 1 ≤ sizeOf (Value.var name inner) := by
@@ -1238,145 +1252,91 @@ private theorem Value.Frozen.substLifetimes_eq
                 omega
               omega
           | tuple vs =>
-              simp only [Value.substLifetimes]
-              congr 1
-              apply List.ext_getElem
-              · simp
-              · intro i hiMap hiSource
-                simp only [List.getElem_map]
-                apply ih ?_ (Values.Frozen.get hfrozen i hiSource)
-                have hlt := Value.getElem_size_lt vs i hiSource
-                omega
+              simp only [Value.substLifetimes, Value.Frozen] at hfrozen ⊢
+              exact hvals vs hfrozen (by simp at hsize ⊢; omega)
           | mutLoan _ α₀ α τ_f τs =>
-              simp only [Value.substLifetimes]
-              rw [hfixes α₀ hfrozen.1, hfixes α hfrozen.2.1,
-                BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes hfrozen.2.2.1]
-              congr 1
-              apply List.ext_getElem
-              · simp
-              · intro i hiMap hiSource
-                simp only [List.getElem_map]
-                exact BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes (hfrozen.2.2.2 τs[i]
-                    (List.getElem_mem hiSource))
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              refine ⟨by simpa [hfixes α₀ hfrozen.1] using hfrozen.1,
+                by simpa [hfixes α hfrozen.2.1] using hfrozen.2.1,
+                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.1,
+                hbc hfrozen.2.2.2⟩
           | mutBorrow _ α₀ α τ_p inner =>
-              simp only [Value.substLifetimes]
-              rw [hfixes α₀ hfrozen.1, hopt hfrozen.2.1,
-                BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes hfrozen.2.2.1,
-                ih (by simp_all; omega) hfrozen.2.2.2]
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨by simpa [hfixes α₀ hfrozen.1] using hfrozen.1,
+                hopt hfrozen.2.1,
+                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.1,
+                ih (by simp_all; omega) hfrozen.2.2.2⟩
           | deadMutBorrow α τ_p τ_c inner =>
               cases inner with
               | none =>
-                  simp only [Value.substLifetimes]
-                  rw [hopt hfrozen.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2.2]
+                  simp only [Value.Frozen] at hfrozen
+                  simp only [Value.substLifetimes, Value.Frozen]
+                  exact ⟨hopt hfrozen.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2⟩
               | some inner =>
-                  simp only [Value.substLifetimes]
-                  rw [hopt hfrozen.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2.2.1,
-                    ih (by simp_all; omega) hfrozen.2.2.2]
+                  simp only [Value.Frozen] at hfrozen
+                  simp only [Value.substLifetimes, Value.Frozen]
+                  exact ⟨hopt hfrozen.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.1,
+                    ih (by simp_all; omega) hfrozen.2.2.2⟩
           | virtualMutLoan α₀ α inner τ_f τs =>
-              simp only [Value.substLifetimes]
-              rw [hfixes α₀ hfrozen.1, hfixes α hfrozen.2.1,
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨by simpa [hfixes α₀ hfrozen.1] using hfrozen.1,
+                by simpa [hfixes α hfrozen.2.1] using hfrozen.2.1,
                 ih (by simp_all; omega) hfrozen.2.2.1,
-                BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes hfrozen.2.2.2.1]
-              congr 1
-              apply List.ext_getElem
-              · simp
-              · intro i hiMap hiSource
-                simp only [List.getElem_map]
-                exact BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes (hfrozen.2.2.2.2 τs[i]
-                    (List.getElem_mem hiSource))
+                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.2.1,
+                hbc hfrozen.2.2.2.2⟩
           | fakeMutLoan α inner =>
-              simp only [Value.substLifetimes]
-              rw [hopt hfrozen.1,
-                ih (by simp_all; omega) hfrozen.2]
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨hopt hfrozen.1, ih (by simp_all; omega) hfrozen.2⟩
           | shrLoan _ α inner =>
-              simp only [Value.substLifetimes]
-              rw [hopt hfrozen.1,
-                ih (by simp_all; omega) hfrozen.2]
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨hopt hfrozen.1, ih (by simp_all; omega) hfrozen.2⟩
           | shrBorrow _ _ α₀ τ₀ α τ =>
-              simp only [Value.substLifetimes]
-              rw [hfixes α₀ hfrozen.1,
-                BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes hfrozen.2.1,
+              simp only [Value.Frozen] at hfrozen
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨by simpa [hfixes α₀ hfrozen.1] using hfrozen.1,
+                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.1,
                 hopt hfrozen.2.2.1,
-                BCValueAllFrozenDeep.substLifetimes_eq
-                  hfixes hfrozen.2.2.2]
+                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.2⟩
           | deadShrBorrow α τ inner =>
               cases inner with
               | none =>
-                  simp only [Value.substLifetimes]
-                  rw [hopt hfrozen.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2]
+                  simp only [Value.Frozen] at hfrozen
+                  simp only [Value.substLifetimes, Value.Frozen]
+                  exact ⟨hopt hfrozen.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2⟩
               | some inner =>
-                  simp only [Value.substLifetimes]
-                  rw [hopt hfrozen.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2.1,
-                    ih (by simp_all; omega) hfrozen.2.2]
+                  simp only [Value.Frozen] at hfrozen
+                  simp only [Value.substLifetimes, Value.Frozen]
+                  exact ⟨hopt hfrozen.1,
+                    BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.1,
+                    ih (by simp_all; omega) hfrozen.2.2⟩
           | box inner =>
+              change inner.Frozen Γ at hfrozen
               simp only [Value.substLifetimes]
-              congr 1
+              change (inner.substLifetimes σ).Frozen Γ
               exact ih (by simp_all; omega) hfrozen
           | bot inner τ =>
               cases inner with
               | none =>
-                  simp only [Value.substLifetimes]
-                  rw [BCValueAllFrozenDeep.substLifetimes_eq
-                    hfixes hfrozen]
+                  simp only [Value.substLifetimes, Value.Frozen]
               | some inner =>
-                  simp only [Value.substLifetimes]
-                  rw [ih (by simp_all; omega) hfrozen.1,
-                    BCValueAllFrozenDeep.substLifetimes_eq
-                      hfixes hfrozen.2]
+                  simp only [Value.Frozen] at hfrozen
+                  simp only [Value.substLifetimes, Value.Frozen]
+                  exact ih (by simp_all; omega) hfrozen
           | adt T n? cns αs τs βs τs' vs =>
               simp only [Value.Frozen] at hfrozen
-              have hlft : ∀ γs : List (Option Lifetime),
-                  (∀ α ∈ γs, BC.LftFrozenOpt Γ α) →
-                  γs.map (fun α => α.map σ) = γs := by
-                intro γs hall
-                apply List.ext_getElem
-                · simp
-                · intro i _ hi
-                  simp only [List.getElem_map]
-                  exact hopt (hall γs[i] (List.getElem_mem hi))
-              have hbc : ∀ τs : List BC.Value,
-                  (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) →
-                  τs.map (BC.Value.substLifetimes σ) = τs := by
-                intro τs hall
-                apply List.ext_getElem
-                · simp
-                · intro i _ hi
-                  simp only [List.getElem_map]
-                  exact BCValueAllFrozenDeep.substLifetimes_eq hfixes
-                    (hall τs[i] (List.getElem_mem hi))
-              have hvals : ∀ vs : List Value, Values.Frozen Γ vs →
-                  sizeOf vs < n →
-                  vs.map (Value.substLifetimes σ) = vs := by
-                intro vs
-                induction vs with
-                | nil => intro _ _; rfl
-                | cons w ws ihTail =>
-                    intro hall hsizeList
-                    simp only [List.map_cons, List.cons.injEq]
-                    exact ⟨ih (by simp at hsizeList; omega) hall.1,
-                      ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-              simp only [Value.substLifetimes, Value.adt.injEq]
-              exact ⟨trivial, trivial, trivial, hlft αs hfrozen.1,
-                hbc τs hfrozen.2.1, hlft βs hfrozen.2.2.1,
-                hbc τs' hfrozen.2.2.2.1,
+              simp only [Value.substLifetimes, Value.Frozen]
+              exact ⟨hlft hfrozen.1, hbc hfrozen.2.1,
+                hlft hfrozen.2.2.1, hbc hfrozen.2.2.2.1,
                 hvals vs hfrozen.2.2.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
@@ -1658,10 +1618,9 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
             simp only [Value.substLifetimes, Value.WellFormed]
         | var name inner =>
             obtain ⟨τ, hlookup, hwfInner, htype, hfrozen⟩ := h
-            have hinnerEq :=
-              Value.Frozen.substLifetimes_eq hfixes hfrozen
+            have hfrozenSub :=
+              Value.Frozen.substLifetimes hfixes hfrozen
             simp only [Value.substLifetimes]
-            rw [hinnerEq]
             have hwfInner' :=
               ih inner (by
                 have hbound :
@@ -1670,20 +1629,19 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
                   simp only [Value.var.sizeOf_spec]
                   omega
                 omega) hwfInner
-            rw [hinnerEq] at hwfInner'
             have htypeSub :=
               HasType.substLifetimes σ hinjective htype
-            rw [hinnerEq] at htypeSub
             obtain ⟨τ_v, hto_v, hsub_v⟩ := htypeSub
             have htype' :
                 HasType D Δ (BC.LftCtx.substLifetimes σ Γ)
-                  inner τ :=
+                  (inner.substLifetimes σ) τ :=
               ⟨τ_v, hto_v, BC.Subtype.trans hsub_v
                 (BC.Value.AllFrozen.substEquiv hfixes
                   (htyFrozen hlookup)).1⟩
             have hfrozen' :
-                inner.Frozen (BC.LftCtx.substLifetimes σ Γ) :=
-              hfrozen.mono (fun α hα => by
+                (inner.substLifetimes σ).Frozen
+                  (BC.LftCtx.substLifetimes σ Γ) :=
+              hfrozenSub.mono (fun α hα => by
                 change α ∈ σ '' Γ.frozen
                 exact ⟨α, hα, hfixes α hα⟩)
             exact ⟨τ, hlookup, hwfInner', htype', hfrozen'⟩
@@ -1778,7 +1736,7 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
                   ih v (by simp_all; omega) h.2.2⟩
         | adt T n? cns αs τs βs τs' vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-            obtain ⟨⟨T_d, hlookup, hlenβ, hlenτ, hcons, hsub, hfields⟩,
+            obtain ⟨⟨hlookup, hlenβ, hlenτ, hcons, hsub, hfields⟩,
               hvals⟩ := h
             have hvalues : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ vs → sizeOf vs < n →
@@ -1791,7 +1749,7 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
                   intro hall hsizeList
                   exact ⟨ih w (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨⟨T_d, hlookup, by simpa using hlenβ,
+            refine ⟨⟨hlookup, by simpa using hlenβ,
               by simpa using hlenτ, hcons, ?_, ?_⟩,
               hvalues vs hvals (by simp at hsize ⊢; omega)⟩
             · have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
@@ -1803,21 +1761,13 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
                   obtain ⟨hnlt, hf⟩ := hfields
                   refine ⟨hnlt, ?_⟩
                   intro τf₂ hτf₂
-                  obtain ⟨C, hC, hτf₂eq⟩ :=
-                    Option.map_eq_some_iff.mp hτf₂
-                  have hfield₀ : T_d.fieldTypes n βs τs'
-                      = some (C.fields.map
-                        (fun τ => τ.substDecl T_d βs τs')) := by
-                    simp only [BC.TypeDecl.fieldTypes, hC, Option.map_some]
                   have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
-                    (σ := σ) hfield₀
-                  rw [hcomm] at hτf₂
-                  have hτfeq : τf₂ =
-                      (C.fields.map (fun τ => τ.substDecl T_d βs τs')).map
-                        (BC.Value.substLifetimes σ) :=
-                    (Option.some.inj hτf₂).symm
-                  obtain ⟨hlenvs, hcompat, htyped⟩ := hf _ hfield₀
-                  subst hτfeq
+                    (T_d := D.lookup T) (n := n) (αs := βs) (τs := τs')
+                    (σ := σ) rfl
+                  obtain ⟨hlenvs, hcompat, htyped⟩ :=
+                    hf ((D.lookup T).fieldTypes n βs τs') rfl
+                  subst hτf₂
+                  rw [hcomm]
                   refine ⟨by simpa using hlenvs, ?_, ?_⟩
                   · intro k hk hk'
                     have hck := CompatType.substLifetimes σ

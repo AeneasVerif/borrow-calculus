@@ -5,6 +5,28 @@ description: Lean proof engineering workflows, termination strategies, and proje
 
 # Lean Proof Engineering
 
+## Never repair proofs before the rules are reviewed
+
+If a task involves changing a judgement, inference rule, or invariant, the order
+is **reference → Lean rules → review → proofs** (see the `mechanizing-in-lean`
+skill). Proof repair is a *separate* unit of work that starts only after the
+reference and the Lean rules have been reviewed and accepted.
+
+Concretely, while a rule change is awaiting review:
+
+- do not fix the resulting build errors, not even mechanical ones such as
+  threading a new parameter through theorem signatures;
+- do not "keep the build green" — a broken build is the expected state at that
+  point, and hiding the rule change inside a large proof diff makes it
+  unreviewable;
+- if you realize you already started repairing proofs, stop, make sure the
+  reference is written and the Lean rules match it, and hand those over for
+  review before continuing.
+
+"Reviewed" means an *independent reviewer was dispatched* — one for the
+reference and one for the Lean rules, checking the mechanization against the
+reference. Presenting a summary to the user is not a substitute.
+
 ## Sub-agents
 
 You're allowed to use agents to do Lean proofs in this repo.

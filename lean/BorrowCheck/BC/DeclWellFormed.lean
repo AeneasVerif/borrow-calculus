@@ -133,21 +133,22 @@ inductive WellTyped : DeclCtx → Value → Prop where
   | bot : ∀ {D : DeclCtx} {τ τ₀ : Value},
       τ = .bot τ₀ → WellTyped D τ₀ → WellTyped D τ
   /-- WellTyped-Adt -/
-  | adt : ∀ {D : DeclCtx} {τ : Value} {T : String} {T_d : TypeDecl}
+  | adt : ∀ {D : DeclCtx} {τ : Value} {T : String}
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt T αs τs →
-      D.lookup T = some T_d →
-      T_d.lifetimes.length = αs.length →
-      T_d.typeVars.length = τs.length →
+      -- well-typedness is one of the judgements that *establishes* declaredness
+      D.Mem T →
+      (D.lookup T).lifetimes.length = αs.length →
+      (D.lookup T).typeVars.length = τs.length →
       (∀ j (hj : j < τs.length), WellTyped D τs[j]) →
       WellTyped D τ
   /-- WellTyped-Cons -/
-  | cons : ∀ {D : DeclCtx} {τ : Value} {T : String} {n : Nat} {T_d : TypeDecl}
+  | cons : ∀ {D : DeclCtx} {τ : Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs υs τf : List Value},
       τ = .cons T n αs τs υs →
-      D.lookup T = some T_d →
+      -- `T ∈ 𝒟` is not restated: the `-Adt` premise below already implies it
       WellTyped D (.adt T αs τs) →
-      T_d.fieldTypes n αs τs = some τf →
+      (D.lookup T).fieldTypes n αs τs = τf →
       (hlen : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Compat D τf[k] υs[k]) →
       (∀ k (hk : k < υs.length), WellTyped D υs[k]) →
@@ -223,21 +224,20 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-Adt -/
-  | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
+  | adt : ∀ {D shared p T_d} {τ : Value} {U : String}
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt U αs τs →
-      D.lookup U = some U_d →
-      (hlenα : αs.length = U_d.lifetimes.length) →
+      (hlenα : αs.length = (D.lookup U).lifetimes.length) →
       -- every lifetime argument is a binder of `T_d` whose variance subsumes the
-      -- composition of the current polarity with the declared variance in `U_d`
+      -- composition of the current polarity with the variance declared for `U`
       (∀ i (hi : i < αs.length),
         ∃ l, ∃ hl : l < T_d.lifetimes.length,
           αs[i] = some (T_d.lifetimes[l]).name ∧
           (T_d.lifetimes[l]).variance ≤
-            p.compose (U_d.lifetimes[i]).variance) →
-      (hlenτ : τs.length = U_d.typeVars.length) →
+            p.compose ((D.lookup U).lftVariance i)) →
+      (hlenτ : τs.length = (D.lookup U).typeVars.length) →
       (∀ j (hj : j < τs.length),
-        WfVariance D shared (p.compose (U_d.typeVars[j]).variance) T_d τs[j]) →
+        WfVariance D shared (p.compose ((D.lookup U).tyVarVariance j)) T_d τs[j]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Cons -/
   | cons : ∀ {D shared p T_d} {τ : Value} {U : String} {n : Nat}
@@ -311,12 +311,14 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
   | .mutLoan _ τ => WfEndable D Δ Γ τ
   | .shrLoan _ τ => WfEndable D Δ Γ τ
   | .bot _ => True
-  -- An ADT whose declaration is missing is never `wf_endable`; otherwise we only
-  -- explore the type parameters selected by its endability clause.
+  -- The nested ADT must be declared; we then only explore the type parameters
+  -- selected by its endability clause.
   | .adt U _ τs =>
-      ∃ U_d, D.lookup U = some U_d ∧ WfEndablesSel D Δ Γ τs U_d.«end»
+      D.Mem U ∧ WfEndablesSel D Δ Γ τs (D.lookup U).«end»
+  -- as in the reference, the constructor case delegates the declaration checks
+  -- to the ADT case (inlined here, so that the recursion stays structural)
   | .cons U _ _ τs υs =>
-      (∃ U_d, D.lookup U = some U_d ∧ WfEndablesSel D Δ Γ τs U_d.«end») ∧
+      (D.Mem U ∧ WfEndablesSel D Δ Γ τs (D.lookup U).«end») ∧
         WfEndables D Δ Γ υs
 
 def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
@@ -358,6 +360,6 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-- Every type declaration of a declaration context is well formed. -/
 def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
-  ∀ T T_d, D.lookup T = some T_d → T_d.WellFormed D
+  ∀ T, D.Mem T → (D.lookup T).WellFormed D
 
 end BorrowCheck.BC

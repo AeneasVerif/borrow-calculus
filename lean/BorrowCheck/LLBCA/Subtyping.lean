@@ -377,16 +377,14 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       have the declared field types. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n? : Option Nat} {cons cons' : Bool}
-      {T_d : BC.TypeDecl}
       {αs : List (Option Lifetime)} {τs : List BC.Value}
       {βs βs' : List (Option Lifetime)} {τs' τs'' : List BC.Value}
       {vs vs' : List Value},
       v = .adt T n? cons αs τs βs τs' vs →
       v' = .adt T n? cons' αs τs βs' τs'' vs' →
-      D.lookup T = some T_d →
       -- the current lifetime/type argument lengths are preserved by the BC
-      -- subtyping premise below, and that they match the arity declared by
-      -- `T_d` is given by the well-formedness of the value; only the field
+      -- subtyping premise below, and that they match the arity declared for
+      -- `T` is given by the well-formedness of the value; only the field
       -- values need their own premise (`hlen`)
       BC.Subtype D Δ.toBC Γ (.adt T βs τs') (.adt T βs' τs'') →
       (hlen : vs.length = vs'.length) →
@@ -397,8 +395,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
           vs[k]
           vs'[k]) →
       (∀ (n : Nat), cons' = false → n? = some n →
-        n < T_d.constructors.length →
-        ∀ (τf : List BC.Value), T_d.fieldTypes n βs' τs'' = some τf →
+        n < (D.lookup T).constructors.length →
+        ∀ (τf : List BC.Value), (D.lookup T).fieldTypes n βs' τs'' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             -- `HasType D Δ Γ vs'[k] τf[k]`, inlined: it is defined after this
             -- mutual block.
@@ -582,12 +580,11 @@ inductive Forgettable :
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {T : String} {n? : Option Nat} {cons : Bool}
-      {T_d : BC.TypeDecl} {C : BC.ForgetClause}
+      {C : BC.ForgetClause}
       {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
       {vs : List Value},
       v = .adt T n? cons αs τs βs τs' vs →
-      D.lookup T = some T_d →
-      T_d.forget = some C →
+      (D.lookup T).forget = some C →
       -- guarded by `cons = false` to match the BC side through `ToBC`: a folded
       -- ADT converts to `BC.Value.adt` and must satisfy `BC.Forgettable-Adt`,
       -- which carries this premise, whereas a value seen as a constructor

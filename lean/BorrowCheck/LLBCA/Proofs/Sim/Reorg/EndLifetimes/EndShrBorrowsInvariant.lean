@@ -121,12 +121,21 @@ theorem Value.Frozen.endHardShrBorrows_eq
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen
-        | bot inner _ =>
+        | bot inner τ =>
             cases inner with
             | none => rfl
             | some inner =>
+                change inner.Frozen Γ at hfrozen
                 simp only [Value.endHardShrBorrows]
-                rw [ih (by simp_all; omega) hfrozen.1]
+                congr 2
+                apply ih ?_ hfrozen
+                have hbound :
+                    sizeOf inner + 1 ≤
+                      sizeOf (Value.bot (some inner) τ) := by
+                  simp only [Value.bot.sizeOf_spec,
+                    Option.some.sizeOf_spec]
+                  omega
+                omega
         | adt T n? cons αs τs βs τs' vs =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map]
@@ -423,10 +432,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs βs τs'
               (vs.map (Value.endHardShrBorrows Alpha))).WellFormed
               D Δ Γ := by
-          obtain ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared,
+          obtain ⟨⟨hmemT, hlenβ, hlenτ', hconsSome, hshared,
             hctor⟩, _⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+          refine ⟨⟨hmemT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
             hfieldsWf⟩
           cases n? with
           | none => simpa using hctor

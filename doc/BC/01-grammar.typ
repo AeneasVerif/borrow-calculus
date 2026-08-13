@@ -224,6 +224,26 @@ write:
   $#dat($T_d$, "end", $i$)$ notation.
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
 
+#info[
+In order to avoid adding well-formedness premises to a large set of rules, the
+lookup $#dlookup($cal(D)$, $Tau$)$ is *total*: it is the declaration of $Tau$
+when $Tau$ is declared in $cal(D)$, and a default, empty declaration otherwise
+(empty constructors, lifetimes, type variables, lifetime constraints, and no
+moveability or forgettability clauses). We write $#dmem($cal(D)$, $Tau$)$ to
+state that $Tau$ is actually declared in $cal(D)$. We use this in particular
+in Op-Cons to make sure one can not introduce a non-existing constructor.
+This technical trick allows us to avoid adding well-formedness premises to
+many rules; adding such premises would of course not be an issue, but would
+add rather uninteresting premises to already quite heavy rules. Of course,
+the rules are also designed in such a way that it is not possible to introduce
+ill-formed types (see Op-Cons in particular).
+
+Two indexed lookups are made total in the same spirit, for any declaration:
+an out-of-range binder has variance $vinv$ (invariance, the most restrictive
+variance), and an out-of-range constructor $#dcons($T_d$, $n$)$ is the
+constructor with no field.
+]
+
 #todo[In the future we may want more fine-grained forgettability conditions, for
 instance of the shape #ldeadset($Alpha$) $tack.r tau <= tau'$ (some type must be a
 subtype of another type under the assumption that a set of lifetimes is dead).]

@@ -100,10 +100,14 @@ structure TypeDecl where
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
 
-/-- `T_d.C_n`: the `n`-th constructor of a type declaration. -/
+/-- `T_d.C_n`: the `n`-th constructor of a type declaration.
+
+    The lookup is *total*: an out-of-range index yields the constructor with no
+    field. Well-formed values never index out of range, so the default is never
+    observed. -/
 @[typst "dcons" [true, true] false]
-def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Option Constructor :=
-  T_d.constructors[n]?
+def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
+  (T_d.constructors[n]?).getD ⟨[]⟩
 
 /-- A declaration context `𝒟`. Only type declarations are modelled for now;
     function declarations are ignored. -/
@@ -113,10 +117,36 @@ structure DeclCtx where
 /-- The empty declaration context. -/
 def DeclCtx.empty : DeclCtx := ⟨fun _ => none⟩
 
-/-- `𝒟[T]`: look the declaration of `T` up in `𝒟`. -/
+/-- The default declaration, used for an undeclared type: no parameters, no
+    constructors, no clauses, no constraints. -/
+def TypeDecl.default : TypeDecl where
+  lifetimes := []
+  typeVars := []
+  constructors := []
+  move := none
+  forget := none
+  «end» := []
+  lifetimeConstraints := ∅
+
+instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
+
+/-- `𝒟[T]`: the declaration of `T` in `𝒟`.
+
+    The lookup is *total*: an undeclared type yields `TypeDecl.default`. This is
+    what lets the rules that merely *read* a declaration avoid carrying a lookup
+    premise — and hence lets the theorems about them avoid assuming, and their
+    proofs avoid re-establishing, the well-formedness of every type they
+    manipulate. The rules that are responsible for *establishing* declaredness
+    (`Op-Cons`, `WellTyped-Adt`, the well-formedness predicates) instead require
+    `DeclCtx.Mem`. See `doc/BC/01-grammar.typ`. -/
 @[typst "dlookup" [true, true] false]
-def DeclCtx.lookup (D : DeclCtx) (T : String) : Option TypeDecl :=
-  D.types T
+def DeclCtx.lookup (D : DeclCtx) (T : String) : TypeDecl :=
+  (D.types T).getD .default
+
+/-- `T ∈ 𝒟`: `T` is declared in `𝒟`. -/
+@[typst "dmem" [true, true] false]
+def DeclCtx.Mem (D : DeclCtx) (T : String) : Prop :=
+  (D.types T).isSome
 
 /-! ### Instantiating the binders of a declaration
 
@@ -187,11 +217,12 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
   | .bot τ => .bot (τ.substDecl T_d αs τs)
 
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
-    under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. -/
+    under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as
+    `TypeDecl.ctor`. -/
 @[typst "dfieldtypes" [true, true, true, true] false]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
-    (αs : List (Option Lifetime)) (τs : List Value) : Option (List Value) :=
-  (T_d.ctor n).map (fun C => C.fields.map (fun τ => τ.substDecl T_d αs τs))
+    (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
+  (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d αs τs)
 
 /-- The lifetime context induced by a type declaration instantiated at the
     lifetime arguments `αs`: the (non-empty) instantiated bound lifetimes,

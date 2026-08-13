@@ -26,14 +26,14 @@ def Value.WellFormed (D : DeclCtx) : Value → Prop
   | .shrLoan _ τ => τ.WellFormed D
   | .box τ => τ.WellFormed D
   | .adt T αs τs =>
-      (∃ T_d, D.lookup T = some T_d ∧
-        T_d.lifetimes.length = αs.length ∧
-        T_d.typeVars.length = τs.length) ∧
+      (D.Mem T ∧
+        (D.lookup T).lifetimes.length = αs.length ∧
+        (D.lookup T).typeVars.length = τs.length) ∧
       ∀ τ ∈ τs, τ.WellFormed D
   | .cons T _ αs τs υs =>
-      (∃ T_d, D.lookup T = some T_d ∧
-        T_d.lifetimes.length = αs.length ∧
-        T_d.typeVars.length = τs.length) ∧
+      (D.Mem T ∧
+        (D.lookup T).lifetimes.length = αs.length ∧
+        (D.lookup T).typeVars.length = τs.length) ∧
       (∀ τ ∈ τs, τ.WellFormed D) ∧ (∀ υ ∈ υs, υ.WellFormed D)
   | .bot _ => True
 

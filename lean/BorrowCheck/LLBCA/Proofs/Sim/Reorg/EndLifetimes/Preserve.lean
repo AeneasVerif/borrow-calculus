@@ -162,7 +162,7 @@ private theorem Value.Frozen.write
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
-      exact ⟨ih hsource.1 hreadInner hnew, hsource.2⟩
+      exact ih hsource hreadInner hnew
   | @fieldTuple _ _ _ _ _ vs index _ _
       hsourceEq hlookup hP htarget hinner ih =>
       subst hsourceEq
@@ -587,7 +587,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared,
+      obtain ⟨⟨hlookupT, hlenβ, hlenτ', hconsSome, hshared,
         hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf index hi
@@ -609,7 +609,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           (Value.adt T n? cons αs τs βs τs'
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) := by
         simp only [Value.WellFormed]
-        refine ⟨⟨T_d, hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+        refine ⟨⟨hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
           hfieldsWf'⟩
         cases n? with
         | none => simpa using hctor

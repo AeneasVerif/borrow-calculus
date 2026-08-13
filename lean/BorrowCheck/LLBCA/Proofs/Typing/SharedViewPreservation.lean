@@ -206,14 +206,11 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hchain (τ_f :: τ_seq).length (Nat.le_refl _)
     simpa only [List.get_eq_getElem, hlast] using hlastWf
   case adt =>
-    intro Λ v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-      hv hv' hlookup hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
+    intro Λ v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+      hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
     subst v
     subst v'
-    obtain ⟨⟨T_d', hlookup', hlenβ, hlenτ', _, hshared, hctor⟩, hvsWf⟩ := hwf
-    have hT_d : T_d' = T_d :=
-      Option.some.inj (hlookup'.symm.trans hlookup)
-    rw [hT_d] at hlenβ hlenτ' hctor
+    obtain ⟨⟨hlookup', hlenβ, hlenτ', _, hshared, hctor⟩, hvsWf⟩ := hwf
     have hbcsub' := hbcsub.mono hΓΓ'
     -- the target arity is recovered from `hbcsub`: transitivity is a derived
     -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
@@ -229,7 +226,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       Values.WellFormed.of_get (fun k hk =>
         ih k (by omega) (Values.WellFormed.get hvsWf k (by omega)))
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hlookup, hlenββ'.symm.trans hlenβ,
+    refine ⟨⟨hlookup', hlenββ'.symm.trans hlenβ,
       hlenτττ''.symm.trans hlenτ',
       hconsSome, BC.Subtype.trans hshared hbcsub', ?_⟩, hvs'Wf⟩
     cases hn : n? with
@@ -239,9 +236,11 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
         refine ⟨hctor.1, fun τf' hτf' => ?_⟩
         -- the declared field types at the source arguments have the same shapes
         -- as those at the target arguments
-        obtain ⟨τf, hτf, hshapesf⟩ :=
-          BC.TypeDecl.fieldTypes_shape (αs := βs) hshapes hτf'
-        obtain ⟨hlenvs, hcompat, _⟩ := hctor.2 τf hτf
+        set τf := (D.lookup T).fieldTypes n βs τs' with hτfDef
+        have hshapesf :=
+          BC.TypeDecl.fieldTypes_shape (T_d := D.lookup T) (n := n)
+            (αs := βs) hshapes hτf'
+        obtain ⟨hlenvs, hcompat, _⟩ := hctor.2 τf hτfDef.symm
         have hlenf : τf.length = τf'.length :=
           BC.Values.shape_map_length hshapesf
         refine ⟨by omega, fun k hk hk' => ?_, fun hconsFalse k hk hk' => ?_⟩
@@ -1478,8 +1477,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         exact .shrLoanLeft rfl
           (ih Γ' τ hsize hΓΓ' hWfΓ' hwf hshared)
       case adt =>
-        intro Λ v v' T n? cons cons' T_d αs τs βs βs' τs' τs'' vs vs'
-          hv hv' hlookup hbcsub hlen hfieldsub hfieldTypes hconsSome ih
+        intro Λ v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+          hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih
           Γ' τ hsize hΓΓ' hWfΓ' hwf hshared
         subst v
         subst v'
@@ -1487,7 +1486,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             Subtype D Δ Γ Λ
               (.adt T n? cons αs τs βs τs' vs)
               (.adt T n? cons' αs τs βs' τs'' vs') :=
-          .adt rfl rfl hlookup hbcsub hlen hfieldsub hfieldTypes hconsSome
+          .adt rfl rfl hbcsub hlen hfieldsub hfieldTypes hconsSome
         cases hshared with
         | var hv hτ hcontains => cases hv
         | adt hsource hτ hbcshared =>

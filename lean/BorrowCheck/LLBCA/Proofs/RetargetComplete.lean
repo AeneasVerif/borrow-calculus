@@ -911,7 +911,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               subst hv
               exact hshared hr
           | _ => simp_all)⟩
-  | adt hv ht hlookup hlenα hlft hlenτ hargs =>
+  | adt hv ht hlenα hlft hlenτ hargs =>
       -- BLOCKER: retargeting an LLBCα value along a BC ADT subtyping step
       -- needs the same variance-soundness ingredient as
       -- `transportSubtypeBackward` (see the blocker note in
@@ -925,14 +925,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       -- `Typing/TransportSubtypeBackward.lean`): the fields must be re-typed at
       -- the *target* type arguments, which requires `ᴰ.WellFormed`.
       sorry
-  | consAdt hv ht hlookup hargs hfieldTypes hlenυ hfields =>
+  | consAdt hv ht hargs hfieldTypes hlenυ hfields =>
       -- BLOCKER: retargeting an LLBCα value along a BC ADT subtyping step
       -- needs the same variance-soundness ingredient as
       -- `transportSubtypeBackward` (see the blocker note in
       -- `Typing/TransportSubtypeBackward.lean`): the fields must be re-typed at
       -- the *target* type arguments, which requires `ᴰ.WellFormed`.
       sorry
-  | adtStruct hv ht hlookup hone hargs hfieldTypes hlenυ hfields =>
+  | adtStruct hv ht hone hargs hfieldTypes hlenυ hfields =>
       -- BLOCKER: retargeting an LLBCα value along a BC ADT subtyping step
       -- needs the same variance-soundness ingredient as
       -- `transportSubtypeBackward` (see the blocker note in

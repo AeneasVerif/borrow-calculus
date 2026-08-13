@@ -240,14 +240,13 @@ private theorem BC.Value.not_mem_adt_lifetimes_get
 private theorem BC.Value.not_mem_fieldTypes_lifetimes
     {α : Lifetime} {T : String} {T_d : BC.TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs τf : List BC.Value}
-    (hfields : T_d.fieldTypes n αs τs = some τf)
+    (hfields : T_d.fieldTypes n αs τs = τf)
     (h : α ∉ (BC.Value.adt T αs τs).lifetimes) :
     ∀ k (hk : k < τf.length), α ∉ τf[k].lifetimes := by
   obtain ⟨hα, hτ⟩ := BC.Value.not_mem_adt_lifetimes_get h
   intro k hk hmem
-  simp only [BC.TypeDecl.fieldTypes, Option.map_eq_some_iff] at hfields
-  obtain ⟨C, _, hτf⟩ := hfields
-  subst hτf
+  subst hfields
+  simp only [BC.TypeDecl.fieldTypes] at hmem
   simp only [List.getElem_map] at hmem
   rcases BC.Value.mem_substDecl_lifetimes _ hmem with hlft | ⟨v, hv, hvmem⟩
   · exact hα _ hlft rfl
@@ -425,11 +424,11 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         not_or] at h₁
       exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
-  | adt he₀ he₁ hlookup hlenα hlft hlenτ _ ih =>
+  | adt he₀ he₁ hlenα hlft hlenτ _ ih =>
       subst_vars
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
-      exact .adt rfl rfl hlookup hlenα
+      exact .adt rfl rfl hlenα
         (fun i hi =>
           BC.LftComp.addLive_of_ne hfresh
             (hα₀ _ (List.getElem_mem hi))
@@ -447,25 +446,25 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁))
         hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
-  | consAdt he₀ he₁ hlookup hadt hfields hlenυ hsubs ihadt ihυ =>
-      subst_vars
+  | consAdt he₀ he₁ hadt hfields hlenυ hsubs ihadt ihυ =>
+      subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₁
-      exact .consAdt rfl rfl hlookup
+      exact .consAdt rfl rfl
         (ihadt hfresh
           (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁)
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hτf k (by omega)))
-  | adtStruct he₀ he₁ hlookup hone hadt hfields hlenυ hsubs ihadt ihυ =>
-      rename_i T T_d αs αs' τs τs' υs τf
-      subst_vars
+  | adtStruct he₀ he₁ hone hadt hfields hlenυ hsubs ihadt ihυ =>
+      rename_i T αs αs' τs τs' υs τf
+      subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
       have hadtTarget : α ∉ (BC.Value.adt T αs' τs').lifetimes :=
         BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields hadtTarget
-      exact .adtStruct rfl rfl hlookup hone
+      exact .adtStruct rfl rfl hone
         (ihadt hfresh h₀ hadtTarget)
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hτf k hk) (hυ₁ k (by omega)))
@@ -624,11 +623,11 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact .shrLoanRight rfl rfl (ih hfresh h₀ h₁.2)
   case adt =>
       intros
-      rename_i T_d _ _ _ _ he₀ he₁ hlookup hlenα hlft hlenτ _ ih α hfresh h₀ h₁
+      rename_i _ _ _ _ he₀ he₁ hlenα hlft hlenτ _ ih α hfresh h₀ h₁
       subst_vars
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
-      refine .adt rfl rfl hlookup hlenα (fun i hi => ?_)
+      refine .adt rfl rfl hlenα (fun i hi => ?_)
         hlenτ (fun j hj => ?_)
       · exact BC.LftComp.addLive_of_ne hfresh
           (hα₀ _ (List.getElem_mem hi))
@@ -649,26 +648,26 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
   case consAdt =>
       intros
-      rename_i he₀ he₁ hlookup _ hfields hlenυ _ ihadt ihυ α hfresh h₀ h₁
-      subst_vars
+      rename_i he₀ he₁ _ hfields hlenυ _ ihadt ihυ α hfresh h₀ h₁
+      subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₁
-      exact .consAdt rfl rfl hlookup
+      exact .consAdt rfl rfl
         (ihadt hfresh
           (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁)
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hτf k (by omega)))
   case adtStruct =>
       intros
-      rename_i T _ _ _ _ _ _ _ he₀ he₁ hlookup hone _ hfields hlenυ _ ihadt ihυ
+      rename_i T _ _ _ _ _ _ he₀ he₁ hone _ hfields hlenυ _ ihadt ihυ
         α hfresh h₀ h₁
-      subst_vars
+      subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
       have hadtTarget := BC.Value.not_mem_adt_lifetimes_of_get (T := T) hα₁ hτ₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields hadtTarget
-      exact .adtStruct rfl rfl hlookup hone
+      exact .adtStruct rfl rfl hone
         (ihadt hfresh h₀ hadtTarget)
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hτf k hk) (hυ₁ k (by omega)))
@@ -743,17 +742,17 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (optionalLifetimeSet_not_mem hτ.1)))
   case fadt =>
       intros
-      rename_i heq hlookup hforget hCinside _ ih α hfresh hτ
+      rename_i heq hforget hCinside _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
-      exact .adt rfl hlookup hforget hCinside
+      exact .adt rfl hforget hCinside
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros
-      rename_i heq hlookup hforget _ ih α hfresh hτ
+      rename_i heq hforget _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
-      exact .cons rfl hlookup hforget
+      exact .cons rfl hforget
         (fun k hk => ih k hk hfresh (hυs k hk))
   case fbot =>
       intros
@@ -851,17 +850,17 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (optionalLifetimeSet_not_mem hτ.1)))
   case fadt =>
       intros
-      rename_i heq hlookup hforget hCinside _ ih α hfresh hτ
+      rename_i heq hforget hCinside _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
-      exact .adt rfl hlookup hforget hCinside
+      exact .adt rfl hforget hCinside
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros
-      rename_i heq hlookup hforget _ ih α hfresh hτ
+      rename_i heq hforget _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
-      exact .cons rfl hlookup hforget
+      exact .cons rfl hforget
         (fun k hk => ih k hk hfresh (hυs k hk))
   case fbot =>
       intros
@@ -1577,11 +1576,11 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .tuple rfl (fun i hi =>
       ih i hi (Values.AllValidLifetimes.get hal i hi))
   case adt =>
-    intro inside v T n? cns T_d C αs βs τs τs' vs
-      hv hlookup hforget hCinside hfields ih hal
+    intro inside v T n? cns C αs βs τs τs' vs
+      hv hforget hCinside hfields ih hal
     subst hv
     simp only [Value.AllValidLifetimes] at hal
-    exact .adt rfl hlookup hforget hCinside (fun k hk =>
+    exact .adt rfl hforget hCinside (fun k hk =>
       ih k hk (Values.AllValidLifetimes.get hal.2.2.2.2 k hk))
   case mutBorrow =>
     intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
@@ -1726,8 +1725,8 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | adt T n? cns αs τs βs τs' vs =>
             simp only [Value.WellFormed] at h ⊢
             simp only [Value.AllValidLifetimes] at hal
-            obtain ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := h
-            refine ⟨⟨T_d, hlookup, hβ, hτ', hconsIdx, ?_, ?_⟩,
+            obtain ⟨⟨hlookup, hβ, hτ', hconsIdx, hsub, hmatch⟩, hvs⟩ := h
+            refine ⟨⟨hlookup, hβ, hτ', hconsIdx, ?_, ?_⟩,
               Values.WellFormed.of_get (fun i hi => ?_)⟩
             · refine BC.Subtype.addLive hfresh
                 (BC.Value.not_mem_adt_lifetimes_of_get
@@ -1748,15 +1747,21 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                   refine ⟨hlen, hcompat, fun hc k hk hk' => ?_⟩
                   obtain ⟨τ_v, hto, hsubk⟩ := htype hc k hk hk'
                   refine ⟨τ_v, hto, ?_⟩
-                  -- BLOCKER: this needs `α ∉ τf[k].lifetimes` for an
-                  -- *instantiated declared* field type `τf = T_d.fieldTypes m
-                  -- β̄? τ̄'`.  Every lifetime of a declared field type is bound
-                  -- by `T_d` (`TypeDecl.Consistent`), so instantiation only
-                  -- introduces lifetimes of `β̄?`, which `hal` keeps away from
-                  -- `α`; but that argument needs the (so far unused) first
-                  -- clause of `Consistent`, stated over the `foldl`-shaped
-                  -- `Value.allLifetimes`, plus the declared arity.
-                  sorry
+                  -- the shared view keeps `α` away from `β̄?` and `τ̄'`, and
+                  -- instantiation introduces no lifetime of its own, so `α`
+                  -- does not occur in the declared field type either
+                  have hadtLive : α ∉ (BC.Value.adt T βs τs').lifetimes :=
+                    BC.Value.not_mem_adt_lifetimes_of_get
+                      (fun β hβ =>
+                        BC.LftLiveOpt.ne_fresh hfresh (hal.2.2.1 β hβ))
+                      (fun i hi => BC.Value.AllLive.not_mem_lifetimes hfresh
+                        (hal.2.2.2.1 τs'[i] (List.getElem_mem hi)))
+                  exact BC.Subtype.addLive hfresh
+                    (BC.Value.AllLive.not_mem_lifetimes hfresh
+                      (toBC_allLive
+                        (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) hto))
+                    (BC.Value.not_mem_fieldTypes_lifetimes hτf hadtLive k hk')
+                    hsubk
             · refine ih vs[i] ?_
                 (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
                 (Values.WellFormed.get hvs i hi)

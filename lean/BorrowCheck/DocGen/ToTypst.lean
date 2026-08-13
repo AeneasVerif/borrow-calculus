@@ -258,6 +258,12 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
       return s!"{← ppArg args[args.size - 1]!} in {← ppArg args[args.size - 2]!}"
+    -- Order comparisons are typeclass projections, so they must be rendered
+    -- infix before the generic structure-projection fallback below.
+    if fn == ``LT.lt then
+      return s!"{← ppArg args[args.size - 2]!} < {← ppArg args[args.size - 1]!}"
+    if fn == ``LE.le then
+      return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
     if fn == ``List.length then
       return s!"#kw(\"len\")\\({← ppArg args[args.size - 1]!}\\)"

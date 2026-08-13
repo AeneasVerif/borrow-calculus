@@ -13,14 +13,14 @@ $
 #pwellformed($cal(D)$, $(#ov($tau_i$)$)) &::=
   forall i, #pwellformed($cal(D)$, $tau_i$) \
 #pwellformed($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and
-    #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
-  & quad quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")) and \
+  (#dmem($cal(D)$, $Tau$) and
+    #dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
+  & quad quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")) and \
   & quad forall j. thin #pwellformed($cal(D)$, $tau_j$) \
 #pwellformed($cal(D)$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and
-    #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
-  & quad quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")) and \
+  (#dmem($cal(D)$, $Tau$) and
+    #dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
+  & quad quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")) and \
   & quad forall j. thin #pwellformed($cal(D)$, $tau_j$) and
   forall k. thin #pwellformed($cal(D)$, $upsilon_k$) \
 #pwellformed($cal(D)$, $#tbox($tau$)$) &::= #pwellformed($cal(D)$, $tau$) \

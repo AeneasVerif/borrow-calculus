@@ -20,7 +20,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
-    (hend' : BC.Env.EndLifetimes Alpha Ω'.toBC Ω'_r) :
+    (hend' : BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
   have hlocalPres :=

@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
+import BorrowCheck.BC.Proofs.StrongEnd.Transport
 
 namespace BorrowCheck.LLBCA
 
@@ -39,11 +40,11 @@ private theorem BC.LftLe.fromEnded
 theorem latestFuture.endLifetimes
     {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
-    (hf : τ_f.EndLifetimes Alpha τ'_f)
+    (hf : τ_f.EndLifetimes D Alpha τ'_f)
     (hlen : τs.length = τs'.length)
     (hs : ∀ i (hi : i < τs.length),
-      BC.Value.EndLifetimes Alpha τs[i] τs'[i]) :
-    (latestFuture τ_f τs).EndLifetimes Alpha
+      BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) :
+    (latestFuture τ_f τs).EndLifetimes D Alpha
       (latestFuture τ'_f τs') := by
   induction τs generalizing τs' τ_f τ'_f with
   | nil =>
@@ -58,14 +59,14 @@ theorem latestFuture.endLifetimes
           apply ih (hs 0 (by simp)) hlen
           intro i hi
           have h := hs (Nat.succ i) (by simp; omega)
-          change BC.Value.EndLifetimes Alpha τs[i] τs'[i] at h
+          change BC.Value.EndLifetimes D Alpha τs[i] τs'[i] at h
           exact h
 
 theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v v' : Value} {τ' : BC.Value},
-      v.EndLifetimes Alpha v' →
-      v.toBC.EndLifetimes Alpha τ' →
+      v.EndLifetimes D Alpha v' →
+      v.toBC.EndLifetimes D Alpha τ' →
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
   intro v v' τ' hend hbc
   induction hend generalizing τ' with
@@ -73,20 +74,18 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i l
       subst_vars
       have hexpected :
-          BC.Value.EndLifetimes Alpha
+          BC.Value.EndLifetimes D Alpha
             (Value.lit l).toBC (.lit l.ty) :=
         .lit (by
           simp only [Value.toBC, BC.Literal.Val.toType])
           rfl
-      exact .refl (by
-        simpa only [Value.toBC, BC.Literal.Val.toType] using
-          (hbc.unique hexpected).symm)
+      simpa only [Value.toBC, BC.Literal.Val.toType] using
+        (hexpected.related hbc).1
   | var hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
-      exact .refl (by
-        simpa only [Value.toBC] using
-          (hbc.unique (.var rfl rfl)).symm)
+      simpa only [Value.toBC] using
+        ((BC.Value.EndLifetimes.var rfl rfl).related hbc).1
   | tuple hsource hout hlen hends ih =>
       rename_i source ended
       subst_vars
@@ -115,7 +114,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .mutLoan (by simp only [Value.toBC]) rfl
         (BC.LftLe.toEnded (some α))
-        (.refl (hinner.unique hlatest).symm)
+        (hlatest.related hinner).1
   | mutBorrow hsource hout hp hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -123,7 +122,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hpBC.unique hp)) (ih hcBC)
+        (hpBC.related hp).1 (ih hcBC)
   | deadMutBorrowNone hsource hout hp hc =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -131,7 +130,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hpBC.unique hp)) (.refl (hc.unique hcBC))
+        (hpBC.related hp).1 (hc.related hcBC).1
   | deadMutBorrowSome hsource hout hp hc hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -139,7 +138,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .mutBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hpBC.unique hp)) (.refl (hc.unique hcBC))
+        (hpBC.related hp).1 (hc.related hcBC).1
   | virtualMutLoan hsource hout hinner hf hlen hs ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -148,7 +147,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .mutLoan (by simp only [Value.toBC]) rfl
         (BC.LftLe.toEnded _)
-        (.refl (hinnerBC.unique hlatest).symm)
+        (hlatest.related hinnerBC).1
   | fakeMutLoan hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -170,7 +169,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .shrBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hb.unique hinnerBC))
+        (hb.related hinnerBC).2.2.1
   | deadShrBorrowNone hsource hout hb =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -178,7 +177,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .shrBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hb.unique hinnerBC))
+        (hb.related hinnerBC).2.2.1
   | deadShrBorrowSome hsource hout hb hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -186,7 +185,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [houtBC]
       exact .shrBorrow (by simp only [Value.toBC]) rfl
         (BC.LftLe.fromEnded _)
-        (.refl (hb.unique hinnerBC))
+        (hb.related hinnerBC).2.2.1
   | box hsource hout hinner ih =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -215,14 +214,15 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       -- `Value.toBC` splits on `n?` and `cons`; both branches keep the current
       -- lifetime/type arguments, which `EndLifetimes` rewrites identically on
       -- the source and on the ended value.
+      -- `End-Bottom` may change a bottom's annotation, so the two endings of
+      -- the type arguments need not be equal; they are related by subtyping
       have hlist : ∀ (σs : List BC.Value) (hlenσ : τs'.length = σs.length),
-          (∀ j (hj : j < τs'.length), BC.Value.EndLifetimes Alpha τs'[j] σs[j]) →
-          ρs' = σs := by
-        intro σs hlenσ hendsσ
-        refine List.ext_getElem (by omega) ?_
-        intro j hj hj'
-        have hjτ : j < τs'.length := by omega
-        exact (hendsτ' j hjτ).unique (hendsσ j hjτ)
+          (∀ j (hj : j < τs'.length), BC.Value.EndLifetimes D Alpha τs'[j] σs[j]) →
+          BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+            (.adt T (BC.endLftArgs Alpha βs) ρs')
+            (.adt T (BC.endLftArgs Alpha βs) σs) := fun σs hlenσ hendsσ =>
+        ((BC.Value.EndLifetimes.adt rfl rfl hlenτ' hendsτ').related
+          (BC.Value.EndLifetimes.adt rfl rfl hlenσ hendsσ)).1
       match hn : n?, hc : cons with
       | some n, true =>
           subst hn; subst hc
@@ -235,7 +235,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
               refine .cons (τs := ρs') (υs := υs'.map Value.toBC)
                 (by simp only [Value.toBC]; exact rfl) rfl ?_
                 (by simp only [List.length_map]; omega) ?_
-              · exact .refl (by rw [hlist _ hlenBC hendsBC])
+              · exact hlist _ hlenBC hendsBC
               · intro k hk
                 simp only [List.length_map] at hk
                 have hkυ : k < υs.length := by omega
@@ -250,9 +250,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           | adt hsourceBC houtBC hlenBC hendsBC =>
               injection hsourceBC with hT hα hτ
               subst_vars
-              exact .refl (by
-                simp only [Value.toBC]
-                rw [hlist _ hlenBC hendsBC])
+              simpa only [Value.toBC] using hlist _ hlenBC hendsBC
           | _ => simp_all
       | none, _ =>
           subst hn
@@ -261,29 +259,25 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           | adt hsourceBC houtBC hlenBC hendsBC =>
               injection hsourceBC with hT hα hτ
               subst_vars
-              exact .refl (by
-                simp only [Value.toBC]
-                rw [hlist _ hlenBC hendsBC])
+              simpa only [Value.toBC] using hlist _ hlenBC hendsBC
           | _ => simp_all
-  | botNone hsource hout =>
+  | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc
-      exact .refl (by
-        simpa only [Value.toBC] using
-          (hbc.unique (.bot rfl rfl)).symm)
-  | botSome hsource hout hinner ih =>
+      simpa only [Value.toBC] using
+        ((BC.Value.EndLifetimes.bot rfl rfl hc).related hbc).1
+  | botSome hsource hout hinner hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc
-      exact .refl (by
-        simpa only [Value.toBC] using
-          (hbc.unique (.bot rfl rfl)).symm)
+      simpa only [Value.toBC] using
+        ((BC.Value.EndLifetimes.bot rfl rfl hc).related hbc).1
 
 theorem BC.Values.existsEndLifetimes
     (Alpha : Finset Lifetime) :
     ∀ (τs : List BC.Value),
-      (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes Alpha τ τ') →
+      (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes D Alpha τ τ') →
       ∃ τs' : List BC.Value, ∃ _hlen : τs.length = τs'.length,
-        ∀ i (hi : i < τs.length), BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+        ∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
   intro τs
   induction τs with
   | nil =>
@@ -305,7 +299,7 @@ theorem BC.Values.existsEndLifetimes
 
 theorem BC.Value.existsEndLifetimes
     (Alpha : Finset Lifetime) :
-    ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes Alpha τ' := by
+    ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes D Alpha τ' := by
   intro τ
   induction τ using BC.Value.induct with
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
@@ -315,7 +309,7 @@ theorem BC.Value.existsEndLifetimes
           ∃ τs' : List BC.Value,
             ∃ hlen : τs.length = τs'.length,
             ∀ i (hi : i < τs.length),
-              BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+              BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
         induction τs with
         | nil =>
             refine ⟨[], rfl, ?_⟩
@@ -360,7 +354,7 @@ theorem BC.Value.existsEndLifetimes
   | box τ ih =>
       obtain ⟨τ', hτ⟩ := ih
       exact ⟨.box τ', .box rfl rfl hτ⟩
-  | bot τ ih => exact ⟨.bot τ, .bot rfl rfl⟩
+  | bot τ ih => exact ⟨.bot τ, .bot rfl rfl BC.Compat.refl⟩
   | adt T αs τs ihs =>
       obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Alpha τs ihs
       exact ⟨.adt T (BC.endLftArgs Alpha αs) τs', .adt rfl rfl hlen hends⟩
@@ -376,13 +370,13 @@ theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alp
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : HasType D Δ Γ v τ)
-    (hendv : v.EndLifetimes Alpha v')
-    (hend : τ.EndLifetimes Alpha τ') :
+    (hendv : v.EndLifetimes D Alpha v')
+    (hend : τ.EndLifetimes D Alpha τ') :
     HasType D Δ (Γ.killSet Alpha) v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
     BC.Value.existsEndLifetimes Alpha τ_v
-  have hendSource : v.toBC.EndLifetimes Alpha τ'_v := by
+  have hendSource : v.toBC.EndLifetimes D Alpha τ'_v := by
     rw [hto.toBC_eq]
     exact hendτ_v
   exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),

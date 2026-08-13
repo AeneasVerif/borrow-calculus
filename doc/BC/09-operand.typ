@@ -116,8 +116,7 @@ $
 &#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
 &#pmoveable($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) = \
-&quad exists T_d thin C. thin #dlookup($cal(D)$, $Tau$) = T_d and
-  #dfield($T_d$, "move") = #psome($C$) and \
+&quad exists C. thin #dfield(dlookup($cal(D)$, $Tau$), "move") = #psome($C$) and \
 &quad quad forall j. thin C[j] arrow.r.double #pmoveable($cal(D)$, $Delta$, $tau_j$) \
 &#pmoveable($cal(D)$, $Delta$,
   tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) = \
@@ -169,15 +168,17 @@ fields (they are all explicit).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Cons],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")$,
-      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $#dmem($cal(D)$, $Tau$)
+        quad n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)
         quad forall j. quad #jalllive($Gamma$, $tau_j$)$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad #jcompat($cal(D)$, tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
+      $forall k. quad #jcompat($cal(D)$,
+        tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$)), $upsilon_k$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
         $#dcons($Tau$, $n$) chevron.l #ov($alpha$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
         tcons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,

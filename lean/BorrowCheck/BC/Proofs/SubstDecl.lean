@@ -45,25 +45,31 @@ theorem TypeDecl.findIdx?_of_mem_boundLifetimes {T_d : TypeDecl} {α : Lifetime}
     bound lifetime whose argument is missing) yield the empty lifetime, which
     every renaming fixes, so no boundedness or arity hypothesis is needed —
     exactly as for `TypeDecl.tyArg_substLifetimes`. -/
-theorem TypeDecl.lftArg_substLifetimes {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {σ : Lifetime → Lifetime} {α : Lifetime} :
-    (T_d.lftArg αs α).map σ =
-      T_d.lftArg (αs.map (Option.map σ)) α := by
+theorem TypeDecl.lftArg_map {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {f : Option Lifetime → Option Lifetime}
+    (hf : f none = none) {α : Lifetime} :
+    f (T_d.lftArg αs α) = T_d.lftArg (αs.map f) α := by
   cases hidx : T_d.lifetimes.findIdx? (fun b => b.name = α) with
-  | none => simp [TypeDecl.lftArg, hidx]
+  | none => simp [TypeDecl.lftArg, hidx, hf]
   | some i =>
       by_cases hi : i < αs.length
       · simp only [TypeDecl.lftArg, hidx,
           List.getElem?_eq_getElem hi,
-          List.getElem?_eq_getElem (show i < (αs.map (Option.map σ)).length by
+          List.getElem?_eq_getElem (show i < (αs.map f).length by
             simpa using hi),
           Option.getD_some, List.getElem_map]
       · have hge : αs.length ≤ i := by omega
         simp only [TypeDecl.lftArg, hidx,
           List.getElem?_eq_none hge,
-          List.getElem?_eq_none (show (αs.map (Option.map σ)).length ≤ i by
+          List.getElem?_eq_none (show (αs.map f).length ≤ i by
             simpa using hge),
-          Option.getD_none, Option.map_none]
+          Option.getD_none, hf]
+
+theorem TypeDecl.lftArg_substLifetimes {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {σ : Lifetime → Lifetime} {α : Lifetime} :
+    (T_d.lftArg αs α).map σ =
+      T_d.lftArg (αs.map (Option.map σ)) α :=
+  TypeDecl.lftArg_map (f := Option.map σ) rfl
 
 /-- The type-argument lookup commutes with a renaming unconditionally. -/
 theorem TypeDecl.tyArg_substLifetimes {T_d : TypeDecl} {τs : List Value}
@@ -316,15 +322,12 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
 theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
     {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
     {σ : Lifetime → Lifetime}
-    (h : T_d.fieldTypes n αs τs = some τf) :
+    (h : T_d.fieldTypes n αs τs = τf) :
     T_d.fieldTypes n (αs.map (Option.map σ))
         (τs.map (Value.substLifetimes σ)) =
-      some (τf.map (Value.substLifetimes σ)) := by
-  simp only [TypeDecl.fieldTypes, Option.map_eq_some_iff] at h ⊢
-  obtain ⟨C, hC, hfields⟩ := h
-  refine ⟨C, hC, ?_⟩
-  subst hfields
-  simp only [List.map_map]
+      τf.map (Value.substLifetimes σ) := by
+  subst h
+  simp only [TypeDecl.fieldTypes, List.map_map]
   refine (List.map_congr_left ?_).symm
   intro τ _
   simp only [Function.comp_apply]

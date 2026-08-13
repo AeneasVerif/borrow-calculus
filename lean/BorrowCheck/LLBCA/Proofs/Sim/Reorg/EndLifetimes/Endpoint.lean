@@ -48,13 +48,13 @@ theorem BC.Value.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
     {v old new out : Value} {τ' : BC.Value}
     {P : BC.PathElems}
-    (hend : v.toBC.EndLifetimes Alpha τ')
+    (hend : v.toBC.EndLifetimes D Alpha τ')
     (hread : Read v P old)
     (hwrite : Write v P new out)
     (hsame : ∀ {target},
-      old.toBC.EndLifetimes Alpha target →
-      new.toBC.EndLifetimes Alpha target) :
-    out.toBC.EndLifetimes Alpha τ' := by
+      old.toBC.EndLifetimes D Alpha target →
+      new.toBC.EndLifetimes D Alpha target) :
+    out.toBC.EndLifetimes D Alpha τ' := by
   induction hwrite generalizing old τ' with
   | base hP hout =>
       subst_vars
@@ -184,7 +184,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       have hunfolded :
           ∀ (n : Nat), n? = some n → consFlag = true →
             (Value.adt T n? consFlag αs τs βs τs'
-              (vs.set index target)).toBC.EndLifetimes Alpha τ' := by
+              (vs.set index target)).toBC.EndLifetimes D Alpha τ' := by
         intro n hn hcons
         subst hn
         subst hcons
@@ -230,16 +230,16 @@ private theorem bindingsToBC_endLifetimes_set_left
       List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧
-          p.2.EndLifetimes Alpha p'.2)
+          p.2.EndLifetimes D Alpha p'.2)
         (bindingsToBC bindings) targets →
       bindings[i]? = some (b, root) →
       (∀ {target},
-        root.toBC.EndLifetimes Alpha target →
-        root'.toBC.EndLifetimes Alpha target) →
+        root.toBC.EndLifetimes D Alpha target →
+        root'.toBC.EndLifetimes D Alpha target) →
       List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧
-          p.2.EndLifetimes Alpha p'.2)
+          p.2.EndLifetimes D Alpha p'.2)
         (bindingsToBC (bindings.set i (b, root'))) targets := by
   intro bindings
   induction bindings with
@@ -288,13 +288,13 @@ theorem BC.Env.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω_r : BC.Env} {π : BC.Path}
     {old new : Value}
-    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r)
+    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω_r)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hsame : ∀ {target},
-      old.toBC.EndLifetimes Alpha target →
-      new.toBC.EndLifetimes Alpha target) :
-    BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+      old.toBC.EndLifetimes D Alpha target →
+      new.toBC.EndLifetimes D Alpha target) :
+    BC.Env.EndLifetimes D Alpha Ω'.toBC Ω_r := by
   cases hread with
   | base hlook hread =>
       cases hwrite with
@@ -321,8 +321,8 @@ theorem DirectSimpleEnd.endTarget
     {Alpha : Finset Lifetime} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env}
     (hstep : DirectSimpleEnd Γ Alpha Ω Ω')
-    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r) :
-    BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω_r) :
+    BC.Env.EndLifetimes D Alpha Ω'.toBC Ω_r := by
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
       exact BC.Env.EndLifetimes.write_left_llbca
@@ -385,8 +385,8 @@ theorem SimpleReorgEnd.endTarget
     {Alpha : Finset Lifetime} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_r : BC.Env}
     (hsteps : SimpleReorgEnd Γ Alpha Ω Ω')
-    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω_r) :
-    BC.Env.EndLifetimes Alpha Ω'.toBC Ω_r := by
+    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω_r) :
+    BC.Env.EndLifetimes D Alpha Ω'.toBC Ω_r := by
   induction hsteps with
   | refl =>
       exact hend

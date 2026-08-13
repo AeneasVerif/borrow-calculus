@@ -220,11 +220,10 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
         grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
         quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
-      $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
-      $forall j. quad vssubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $forall i. quad vlftcomp(Gamma, dvariance(dlookup(cal(D), Tau), "lifetimes", i), alpha^?_i, alpha'^?_i)$,
+      $forall j. quad vssubtype(cal(D), Delta, Gamma, dvariance(dlookup(cal(D), Tau), "typeVars", j), tau_j, tau'_j)$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
     ) $),
@@ -243,14 +242,13 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Cons-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
           ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $n$)$, "fields").#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $n$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k ssubtype
-        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$))$,
       $cal(D), Delta, Gamma tack.r
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
         ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
@@ -258,15 +256,14 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt-Struct],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "constructors").#kw("length") = 1$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") = 1$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $0$)$, "fields").#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $0$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r
-        #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) ssubtype upsilon_k$,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $0$, $k$)) ssubtype upsilon_k$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         ssubtype
         #tcons($Tau$, $0$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
@@ -393,11 +390,10 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
         quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
-      $forall i. quad vlftcomp(Gamma, dvariance(T_d, "lifetimes", i), alpha^?_i, alpha'^?_i)$,
-      $forall j. quad vsubtype(cal(D), Delta, Gamma, dvariance(T_d, "typeVars", j), tau_j, tau'_j)$,
+      $forall i. quad vlftcomp(Gamma, dvariance(dlookup(cal(D), Tau), "lifetimes", i), alpha^?_i, alpha'^?_i)$,
+      $forall j. quad vsubtype(cal(D), Delta, Gamma, dvariance(dlookup(cal(D), Tau), "typeVars", j), tau_j, tau'_j)$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
     ) $),
@@ -416,14 +412,13 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Cons-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
           <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $n$)$, "fields").#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $n$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r upsilon_k <=
-        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$))$,
       $cal(D), Delta, Gamma tack.r
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
@@ -431,15 +426,14 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt-Struct],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "constructors").#kw("length") = 1$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") = 1$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
-      $#ov($upsilon$).#kw("length") = #dfield($#dcons($T_d$, $0$)$, "fields").#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $0$).#kw("fields").#kw("length")$,
       $forall k. quad cal(D), Delta, Gamma tack.r
-        #tsubst($sigma$, dconsfield($T_d$, $0$, $k$)) <= upsilon_k$,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $0$, $k$)) <= upsilon_k$,
       $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
         <=
         #tcons($Tau$, $0$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
@@ -563,8 +557,7 @@ are mutually recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Adt],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
+      $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
         quad #kw("inside")_Tau arrow.r.double #kw("inside")$,
       $forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$,
@@ -575,8 +568,7 @@ are mutually recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Cons],
-      $#dlookup($cal(D)$, $Tau$) = T_d
-        quad #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)$,
+      $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)$,
       $forall k. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)$,

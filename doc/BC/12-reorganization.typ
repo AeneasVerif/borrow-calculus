@@ -37,7 +37,7 @@ $
 $
 
 *Definition ($#box[#raw("end")]$ judgement):*
-The judgement $#jend($Alpha$, $tau$, $tau'$)$ ends all the lifetimes of
+The judgement $#jend($cal(D)$, $Alpha$, $tau$, $tau'$)$ ends all the lifetimes of
 $Alpha$ inside $tau$. For borrows and loans whose lifetime is in $Alpha$,
 we update the lifetime to the empty lifetime. Their payloads are recursively
 ended.
@@ -50,80 +50,80 @@ ended.
     $ #nrule(
       name: [End-Literal],
       $$,
-      $#jend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+      $#jend($cal(D)$, $Alpha$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [End-Var],
       $$,
-      $#jend($Alpha$, $a$, $a$)$,
+      $#jend($cal(D)$, $Alpha$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [End-Box],
-      $#jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+      $#jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutBorrow-Dead],
       $alpha^? in Alpha
-        quad #jend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        quad #jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tmutb($emptyset$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutBorrow-Live],
       $alpha^? in.not Alpha
-        quad #jend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        quad #jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tmutb($alpha^?$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedBorrow-Dead],
-      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+      $alpha^? in Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedBorrow-Live],
-      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+      $alpha^? in.not Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutLoan-Dead],
-      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+      $alpha^? in Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$,
         $#tmutl($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-MutLoan-Live],
-      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+      $alpha^? in.not Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$,
         $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedLoan-Dead],
-      $alpha^? in Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+      $alpha^? in Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$,
         $#tshrl($emptyset$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-SharedLoan-Live],
-      $alpha^? in.not Alpha quad #jend($Alpha$, $tau$, $tau'$)$,
-      $#jend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+      $alpha^? in.not Alpha quad #jend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$,
         $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [End-Bottom],
-      $$,
-      $#jend($Alpha$, $#tbot($tau$)$, $#tbot($tau$)$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jend($cal(D)$, $Alpha$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Tuple],
-      $forall i. quad #jend($Alpha$, $tau_i$, $tau'_i$)$,
-      $#jend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+      $forall i. quad #jend($cal(D)$, $Alpha$, $tau_i$, $tau'_i$)$,
+      $#jend($cal(D)$, $Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -131,8 +131,8 @@ ended.
       $forall i. quad alpha'^?_i =
         #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i
-        quad forall j. quad #jend($Alpha$, $tau_j$, $tau'_j$)$,
-      $#jend($Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+        quad forall j. quad #jend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)$,
+      $#jend($cal(D)$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -141,19 +141,21 @@ ended.
       $forall i. quad alpha'^?_i =
         #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i$,
-      $forall j. quad #jend($Alpha$, $tau_j$, $tau'_j$)
-        quad forall k. quad #jend($Alpha$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+      $forall j. quad #jend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)
+        quad forall k. quad #jend($cal(D)$, $Alpha$, $upsilon_k$, $upsilon'_k$)$,
+      $#jend($cal(D)$, $Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),),
   caption: [BC types: lifetime-ending rules],
 )
 
-The types inside bottom annotations are used only for layout information, so
-we do not dive recursively into bottom to end lifetimes.
+The types inside bottom annotations are used only for layout information, so we
+do not dive recursively into a bottom to end lifetimes. For the same reason
+#box[End-Bottom] does not require the annotation to be preserved: it may be
+replaced by any *compatible* type, that is, by any type with the same layout.
 
 We lift the judgement pointwise to environments:
-$#jend($Alpha$, $Omega$, $Omega'$)$ holds when the bindings have the same
+$#jend($cal(D)$, $Alpha$, $Omega$, $Omega'$)$ holds when the bindings have the same
 names and the judgement relates each input type to the corresponding output
 type.
 
@@ -208,12 +210,11 @@ end before $alpha^?_i$ by $Gamma$ (which, when $Alpha$ is an endable lifetime gr
 implies that this lifetime is dead or belongs to $Alpha$).
 $
 &#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
-&quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad quad #kw("let") thin Gamma' = #lsubst($sigma$, $#dfield($T_d$, "lifetimes")$) union
-  #lsubst($sigma$, $#dfield($T_d$, "lifetimeConstraints")$) thin #kw("in") \
-&quad quad forall i. thin (alpha^?_i = emptyset or alpha^?_i in Alpha) arrow.r.double \
-&quad quad quad forall beta. thin (Gamma' tack.r beta <= alpha^?_i)
+&quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+&quad #kw("let") thin Gamma' = #lsubst($sigma$, $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes")$) union
+  #lsubst($sigma$, $#dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints")$) thin #kw("in") \
+&quad forall i. thin (alpha^?_i = emptyset or alpha^?_i in Alpha) arrow.r.double \
+&quad quad forall beta. thin (Gamma' tack.r beta <= alpha^?_i)
   arrow.r.double (Gamma tack.r beta <= alpha^?_i)
 $
 
@@ -228,7 +229,7 @@ The ending judgement was carefully written so that it would preserve forgettabil
 $
 #pisendlftgroup($Gamma$, $Alpha$) arrow.r.double \
 #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("false")$, $tau$) arrow.r.double \
-#jend($Alpha$, $tau$, $tau'$) arrow.r.double \
+#jend($cal(D)$, $Alpha$, $tau$, $tau'$) arrow.r.double \
 #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $#kw("false")$, $tau'$).
 $
 ]
@@ -261,7 +262,7 @@ to every type in the environment while preserving binding names.
       name: [Reorg-EndLifetimes],
       $#pisendlftgroup($Gamma$, $Alpha$)$,
       $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)$,
-      $#jend($Alpha$, $Omega$, $Omega'$)$,
+      $#jend($cal(D)$, $Alpha$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,

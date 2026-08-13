@@ -118,14 +118,14 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
   case adt =>
       intros
-      rename_i inside v T n? cons T_d C αs βs τs τs' vs
-        hv hlookup hforget hCinside hfields ih
+      rename_i inside v T n? cons C αs βs τs τs' vs
+        hv hforget hCinside hfields ih
       subst hv
       match hn : n?, hc : cons with
       | some n, true =>
           subst hn; subst hc
           simp only [Value.toBC]
-          exact .cons rfl hlookup hforget (fun k hk => by
+          exact .cons rfl hforget (fun k hk => by
             simpa only [List.getElem_map] using ih k (by simpa using hk))
       | some n, false
       | none, _ =>

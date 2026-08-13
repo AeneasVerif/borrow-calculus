@@ -101,7 +101,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
-    (hend : BC.Env.EndLifetimes Alpha Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.1.1

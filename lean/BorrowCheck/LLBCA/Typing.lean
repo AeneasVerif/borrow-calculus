@@ -88,8 +88,9 @@ end
 
 /-! ### Frozen values hidden by type variables -/
 
-/-- Every lifetime in a BC type is concrete and frozen, including lifetimes
-    beneath bottom annotations. -/
+/-- Every lifetime in a BC type is concrete and frozen. Bottom annotations are
+    layout-only witnesses, so their lifetimes are ignored, exactly as in
+    `BC.Value.AllFrozen`, `BC.Value.AllLive` and `Value.noLifetimeFor`. -/
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -109,10 +110,13 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .cons _ _ αs τs υs =>
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
       (∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ)
-  | .bot τ => BCValueAllFrozenDeep Γ τ
+  | .bot _ => True
 
 mutual
-/-- Every lifetime anywhere in an LLBCα value is concrete and frozen. -/
+/-- Every lifetime anywhere in an LLBCα value is concrete and frozen. The BC
+    type carried by a bottom is a layout-only witness, so its lifetimes are
+    ignored: `EndValue-Bottom-None` and `EndValue-Bottom-Some` may replace that
+    annotation by any compatible type. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
@@ -154,8 +158,8 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       (∀ β ∈ βs, BC.LftFrozenOpt Γ β) ∧
       (∀ τ ∈ τs', BCValueAllFrozenDeep Γ τ) ∧
       Values.Frozen Γ vs
-  | .bot none τ => BCValueAllFrozenDeep Γ τ
-  | .bot (some v) τ => v.Frozen Γ ∧ BCValueAllFrozenDeep Γ τ
+  | .bot none _ => True
+  | .bot (some v) _ => v.Frozen Γ
 
 def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
   | [] => True

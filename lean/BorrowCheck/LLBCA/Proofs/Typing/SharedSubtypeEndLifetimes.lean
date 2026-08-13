@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.Reorganization
+import BorrowCheck.BC.Proofs.StrongEnd.Transport
 
 namespace BorrowCheck.LLBCA
 
@@ -85,10 +86,10 @@ private theorem List.exists_of_mem_left_indexed
 private theorem latestFuture_shape_end
     {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
-    (hf : τ_f.EndLifetimes Alpha τ'_f)
+    (hf : τ_f.EndLifetimes D Alpha τ'_f)
     (hlen : τs.length = τs'.length)
     (hs : ∀ i (hi : i < τs.length),
-      BC.Value.EndLifetimes Alpha τs[i] τs'[i]) :
+      BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) :
     (latestFuture τ_f τs).shape = (latestFuture τ'_f τs').shape := by
   induction τs generalizing τs' τ_f τ'_f with
   | nil =>
@@ -103,12 +104,12 @@ private theorem latestFuture_shape_end
           apply ih (hs 0 (by simp)) hlen
           intro i hi
           have h := hs (Nat.succ i) (by simp; omega)
-          change BC.Value.EndLifetimes Alpha τs[i] τs'[i] at h
+          change BC.Value.EndLifetimes D Alpha τs[i] τs'[i] at h
           exact h
 
 private theorem Value.EndLifetimes.toBCShape
     {Alpha : Finset Lifetime} :
-    ∀ {v v' : Value}, v.EndLifetimes Alpha v' →
+    ∀ {v v' : Value}, v.EndLifetimes D Alpha v' →
       v.toBC.shape = v'.toBC.shape := by
   intro v v' h
   induction h with
@@ -156,10 +157,11 @@ private theorem Value.EndLifetimes.toBCShape
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg BC.Shape.box ih
-  | botNone hsource hout
-  | botSome hsource hout _ _ =>
+  | botNone hsource hout hc
+  | botSome hsource hout _ hc =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
+      exact hc.toShape
   | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
       rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
       subst_vars
@@ -190,8 +192,8 @@ private theorem Value.EndLifetimes.toBCShape
 theorem CompatType.endLifetimes
     {Alpha : Finset Lifetime} {v v' : Value} {τ τ' : BC.Value}
     (hcompat : CompatType D v τ)
-    (hendv : v.EndLifetimes Alpha v')
-    (hend : τ.EndLifetimes Alpha τ') :
+    (hendv : v.EndLifetimes D Alpha v')
+    (hend : τ.EndLifetimes D Alpha τ') :
     CompatType D v' τ' := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
   refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
@@ -203,7 +205,7 @@ theorem CompatType.endLifetimes
 private theorem CompatType.endValue
     {Alpha : Finset Lifetime} {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
-    (hendv : v.EndLifetimes Alpha v') :
+    (hendv : v.EndLifetimes D Alpha v') :
     CompatType D v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
   refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
@@ -214,12 +216,12 @@ private theorem CompatType.endValue
 private theorem Value.EndLifetimes.deadMutBorrowNone_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {out : Value}
-    (h : Value.EndLifetimes Alpha
+    (h : Value.EndLifetimes D Alpha
       (.deadMutBorrow α τ_p τ_c none) out) :
     ∃ τ'_p τ'_c,
       out = .deadMutBorrow α τ'_p τ'_c none ∧
-      τ_p.EndLifetimes Alpha τ'_p ∧
-      τ_c.EndLifetimes Alpha τ'_c := by
+      τ_p.EndLifetimes D Alpha τ'_p ∧
+      τ_c.EndLifetimes D Alpha τ'_c := by
   cases h with
   | deadMutBorrowNone hsource hout hp hc =>
       injection hsource
@@ -230,13 +232,13 @@ private theorem Value.EndLifetimes.deadMutBorrowNone_inv
 private theorem Value.EndLifetimes.deadMutBorrowSome_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v out : Value}
-    (h : Value.EndLifetimes Alpha
+    (h : Value.EndLifetimes D Alpha
       (.deadMutBorrow α τ_p τ_c (some v)) out) :
     ∃ τ'_p τ'_c v',
       out = .deadMutBorrow α τ'_p τ'_c (some v') ∧
-      τ_p.EndLifetimes Alpha τ'_p ∧
-      τ_c.EndLifetimes Alpha τ'_c ∧
-      v.EndLifetimes Alpha v' := by
+      τ_p.EndLifetimes D Alpha τ'_p ∧
+      τ_c.EndLifetimes D Alpha τ'_c ∧
+      v.EndLifetimes D Alpha v' := by
   cases h with
   | deadMutBorrowSome hsource hout hp hc hv =>
       injection hsource with _ _ _ hopt
@@ -250,11 +252,11 @@ private theorem Value.EndLifetimes.shrBorrow_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ τ : BC.Value} {α : Option Lifetime}
     {out : Value}
-    (h : Value.EndLifetimes Alpha
+    (h : Value.EndLifetimes D Alpha
       (.shrBorrow ℓ P α₀ τ₀ α τ) out) :
     ∃ τ'₀ τ',
       out = .shrBorrow ℓ P α₀ τ'₀ α τ' ∧
-      τ₀.EndLifetimes Alpha τ'₀ ∧ τ.EndLifetimes Alpha τ' := by
+      τ₀.EndLifetimes D Alpha τ'₀ ∧ τ.EndLifetimes D Alpha τ' := by
   cases h with
   | shrBorrow hsource hout h₀ hb =>
       injection hsource
@@ -265,9 +267,9 @@ private theorem Value.EndLifetimes.shrBorrow_inv
 private theorem Value.EndLifetimes.deadShrBorrowNone_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {τ : BC.Value} {out : Value}
-    (h : Value.EndLifetimes Alpha (.deadShrBorrow α τ none) out) :
+    (h : Value.EndLifetimes D Alpha (.deadShrBorrow α τ none) out) :
     ∃ τ', out = .deadShrBorrow α τ' none ∧
-      τ.EndLifetimes Alpha τ' := by
+      τ.EndLifetimes D Alpha τ' := by
   cases h with
   | deadShrBorrowNone hsource hout hb =>
       injection hsource
@@ -278,9 +280,9 @@ private theorem Value.EndLifetimes.deadShrBorrowNone_inv
 private theorem Value.EndLifetimes.deadShrBorrowSome_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {τ : BC.Value} {v out : Value}
-    (h : Value.EndLifetimes Alpha (.deadShrBorrow α τ (some v)) out) :
+    (h : Value.EndLifetimes D Alpha (.deadShrBorrow α τ (some v)) out) :
     ∃ τ' v', out = .deadShrBorrow α τ' (some v') ∧
-      τ.EndLifetimes Alpha τ' ∧ v.EndLifetimes Alpha v' := by
+      τ.EndLifetimes D Alpha τ' ∧ v.EndLifetimes D Alpha v' := by
   cases h with
   | deadShrBorrowSome hsource hout hb hv =>
       injection hsource with _ _ hopt
@@ -293,8 +295,8 @@ private theorem Value.EndLifetimes.deadShrBorrowSome_inv
 private theorem Value.EndLifetimes.fakeMutLoan_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {v out : Value}
-    (h : Value.EndLifetimes Alpha (.fakeMutLoan α v) out) :
-    ∃ v', out = .fakeMutLoan α v' ∧ v.EndLifetimes Alpha v' := by
+    (h : Value.EndLifetimes D Alpha (.fakeMutLoan α v) out) :
+    ∃ v', out = .fakeMutLoan α v' ∧ v.EndLifetimes D Alpha v' := by
   cases h with
   | fakeMutLoan hsource hout hv =>
       injection hsource with _ hvalue
@@ -306,12 +308,12 @@ private theorem Value.EndLifetimes.fakeMutLoan_inv
 private theorem Value.EndLifetimes.mutLoan_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
-    (h : Value.EndLifetimes Alpha (.mutLoan ℓ α₀ α τ_f τs) out) :
+    (h : Value.EndLifetimes D Alpha (.mutLoan ℓ α₀ α τ_f τs) out) :
     ∃ τ'_f τs', out = .mutLoan ℓ α₀ α τ'_f τs' ∧
-      τ_f.EndLifetimes Alpha τ'_f ∧
+      τ_f.EndLifetimes D Alpha τ'_f ∧
       ∃ hlen : τs.length = τs'.length,
         ∀ i (hi : i < τs.length),
-          BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+          BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
   cases h with
   | mutLoan hsource hout hf hlen hs =>
       injection hsource
@@ -322,15 +324,15 @@ private theorem Value.EndLifetimes.mutLoan_inv
 private theorem Value.EndLifetimes.virtualMutLoan_inv
     {Alpha : Finset Lifetime} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
-    (h : Value.EndLifetimes Alpha
+    (h : Value.EndLifetimes D Alpha
       (.virtualMutLoan α₀ α v τ_f τs) out) :
     ∃ v' τ'_f τs',
       out = .virtualMutLoan α₀ α v' τ'_f τs' ∧
-      v.EndLifetimes Alpha v' ∧
-      τ_f.EndLifetimes Alpha τ'_f ∧
+      v.EndLifetimes D Alpha v' ∧
+      τ_f.EndLifetimes D Alpha τ'_f ∧
       ∃ hlen : τs.length = τs'.length,
         ∀ i (hi : i < τs.length),
-          BC.Value.EndLifetimes Alpha τs[i] τs'[i] := by
+          BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
   cases h with
   | virtualMutLoan hsource hout hv hf hlen hs =>
       injection hsource
@@ -341,8 +343,8 @@ private theorem Value.EndLifetimes.virtualMutLoan_inv
 private theorem Value.EndLifetimes.shrLoan_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {α : Option Lifetime}
     {v out : Value}
-    (h : Value.EndLifetimes Alpha (.shrLoan ℓ α v) out) :
-    ∃ v', out = .shrLoan ℓ α v' ∧ v.EndLifetimes Alpha v' := by
+    (h : Value.EndLifetimes D Alpha (.shrLoan ℓ α v) out) :
+    ∃ v', out = .shrLoan ℓ α v' ∧ v.EndLifetimes D Alpha v' := by
   cases h with
   | shrLoan hsource hout hv =>
       injection hsource
@@ -353,8 +355,8 @@ private theorem Value.EndLifetimes.shrLoan_inv
 
 private theorem Value.EndLifetimes.box_inv
     {Alpha : Finset Lifetime} {v out : Value}
-    (h : Value.EndLifetimes Alpha (.box v) out) :
-    ∃ v', out = .box v' ∧ v.EndLifetimes Alpha v' := by
+    (h : Value.EndLifetimes D Alpha (.box v) out) :
+    ∃ v', out = .box v' ∧ v.EndLifetimes D Alpha v' := by
   cases h with
   | box hsource hout hv =>
       injection hsource
@@ -364,27 +366,30 @@ private theorem Value.EndLifetimes.box_inv
 
 private theorem Value.EndLifetimes.botNone_inv
     {Alpha : Finset Lifetime} {τ : BC.Value} {out : Value}
-    (h : Value.EndLifetimes Alpha (.bot none τ) out) :
-    out = .bot none τ := by
+    (h : Value.EndLifetimes D Alpha (.bot none τ) out) :
+    ∃ τ', out = .bot none τ' ∧ BC.Compat D τ τ' := by
   cases h with
-  | botNone hsource hout =>
-      injection hsource
-      subst_vars
-      rfl
+  | botNone hsource hout hc =>
+      injection hsource with _ hτ
+      subst hτ
+      subst hout
+      exact ⟨_, rfl, hc⟩
   | _ => simp_all
 
 private theorem Value.EndLifetimes.botSome_inv
     {Alpha : Finset Lifetime} {v : Value} {τ : BC.Value}
     {out : Value}
-    (h : Value.EndLifetimes Alpha (.bot (some v) τ) out) :
-    ∃ v', out = .bot (some v') τ ∧ v.EndLifetimes Alpha v' := by
+    (h : Value.EndLifetimes D Alpha (.bot (some v) τ) out) :
+    ∃ v' τ', out = .bot (some v') τ' ∧ v.EndLifetimes D Alpha v' ∧
+      BC.Compat D τ τ' := by
   cases h with
-  | botSome hsource hout hv =>
-      injection hsource with hopt _
+  | botSome hsource hout hv hc =>
+      injection hsource with hopt hτ
       injection hopt with hvalue
       subst hvalue
-      subst_vars
-      exact ⟨_, rfl, hv⟩
+      subst hτ
+      subst hout
+      exact ⟨_, _, rfl, hv, hc⟩
   | _ => simp_all
 
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
@@ -394,8 +399,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
     (hctx : SharedEndCtx Γ Γ' Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
-    (hendv : v.EndLifetimes Alpha v')
-    (hend : τ.EndLifetimes Alpha τ') :
+    (hendv : v.EndLifetimes D Alpha v')
+    (hend : τ.EndLifetimes D Alpha τ') :
     SharedSubtypeVT D Δ Γ' v' τ' := by
   revert v' τ'
   induction hty generalizing Γ' with
@@ -546,7 +551,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
                   hendseq i (by simpa using hi))
           hmem
       have hsource :
-          (BC.Value.mutLoan β τ_view).EndLifetimes Alpha
+          (BC.Value.mutLoan β τ_view).EndLifetimes D Alpha
             (.mutLoan (BC.endLifetime Alpha β) τ'_view) := by
         by_cases hβ : BC.LftMem β Alpha
         · simpa [BC.endLifetime, hβ] using
@@ -577,7 +582,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
                   hendseq i (by simpa using hi))
           hmem
       have hsource :
-          (BC.Value.mutLoan β τ_view).EndLifetimes Alpha
+          (BC.Value.mutLoan β τ_view).EndLifetimes D Alpha
             (.mutLoan (BC.endLifetime Alpha β) τ'_view) := by
         by_cases hβ : BC.LftMem β Alpha
         · simpa [BC.endLifetime, hβ] using
@@ -634,30 +639,37 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hend with
-      | bot hsource hout =>
-        injection hsource
-        subst_vars
+      | bot hsource hout hcb =>
+        injection hsource with hsource
+        subst hsource
+        subst hout
         cases v_inner with
         | none =>
-            rw [hendv.botNone_inv]
-            exact .botBot rfl rfl hcompat
+            obtain ⟨τ'_s, rfl, hcs⟩ := hendv.botNone_inv
+            exact .botBot rfl rfl
+              (BC.Compat.ofShape
+                (hcs.toShape.symm.trans (hcompat.toShape.trans hcb.toShape)))
         | some v_inner =>
-            obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.botSome_inv
-            exact .botBot rfl rfl hcompat
+            obtain ⟨v'_inner, τ'_s, rfl, hendInner, hcs⟩ := hendv.botSome_inv
+            exact .botBot rfl rfl
+              (BC.Compat.ofShape
+                (hcs.toShape.symm.trans (hcompat.toShape.trans hcb.toShape)))
       | _ => simp_all
   | botEnter hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
-      obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.botSome_inv
+      obtain ⟨v'_inner, _, rfl, hendInner, _⟩ := hendv.botSome_inv
       exact .botEnter rfl (ih hctx hendInner hend)
   | bot hτ hcompat =>
       intro v' τ' hendv hend
       subst hτ
       cases hend with
-      | bot hsource hout =>
-        injection hsource
-        subst_vars
-        exact .bot rfl (hcompat.endValue hendv)
+      | bot hsource hout hcb =>
+        injection hsource with hsource
+        subst hsource
+        subst hout
+        obtain ⟨μ, hto, hc⟩ := hcompat.endValue hendv
+        exact .bot rfl ⟨μ, hto, BC.Compat.ofShape (hc.toShape.trans hcb.toShape)⟩
       | _ => simp_all
   | shrLoanLeft hv hinner ih =>
       intro v' τ' hendv hend
@@ -734,8 +746,8 @@ theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
-    (hendv : v.EndLifetimes Alpha v')
-    (hend : τ.EndLifetimes Alpha τ') :
+    (hendv : v.EndLifetimes D Alpha v')
+    (hend : τ.EndLifetimes D Alpha τ') :
     SharedSubtypeVT D Δ (Γ.killSet Alpha) v' τ' :=
   hty.endLifetimesCtx (SharedEndCtx.ofGroup hgroup) hendv hend
 

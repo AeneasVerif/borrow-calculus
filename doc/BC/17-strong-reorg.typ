@@ -36,10 +36,9 @@ $
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
   #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
-  & quad (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
-  & quad quad forall j, q. thin
-      #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
-  & quad quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $q$, $tau_j$)) \
+  & quad (forall j, q. thin
+      #ppolarityok($#dtyvariance(dlookup($cal(D)$, $Tau$), $j$)$, $p$, $q$) arrow.r.double \
+  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $q$, $tau_j$)) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
@@ -76,7 +75,8 @@ forall (x, tau) in Omega,
 $
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
-The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly removes loans and replaces borrows with $bot$.
+The strong-ending judgement $#jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$
+directly removes loans and replaces borrows with $bot$.
 
 #figure(
   grid(
@@ -86,67 +86,67 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
     $ #nrule(
       name: [StrongEnd-Literal],
       $$,
-      $#jstrongend($Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Var],
       $$,
-      $#jstrongend($Alpha$, $a$, $a$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Box],
-      $#jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Dead],
       $(alpha^? = emptyset or alpha^? in Alpha)
         quad #jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
-      $#jstrongend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Live],
       $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tshrb($alpha^?$, $tau$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-MutLoan-Dead],
       $(alpha^? = emptyset or alpha^? in Alpha)
-        quad #jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-MutLoan-Live],
       $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tmutl($alpha^?$, $tau$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$,
         $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedLoan-Dead],
       $(alpha^? = emptyset or alpha^? in Alpha)
-        quad #jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedLoan-Live],
       $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($Alpha$, $#tshrl($alpha^?$, $tau$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$,
         $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Bottom],
-      $$,
-      $#jstrongend($Alpha$, $#tbot($tau$)$, $#tbot($tau$)$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Tuple],
-      $forall i. quad #jstrongend($Alpha$, $tau_i$, $tau'_i$)$,
-      $#jstrongend($Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+      $forall i. quad #jstrongend($cal(D)$, $Alpha$, $tau_i$, $tau'_i$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,    [],
 
 
@@ -156,16 +156,16 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       name: [StrongEnd-MutBorrow-Dead],
       $(alpha^? = emptyset or alpha^? in Alpha)
         quad #jcompat($cal(D)$, $tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $#jstrongend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Live],
       $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($Alpha$, $tau_p$, $tau'_p$)
-        quad #jstrongend($Alpha$, $tau_c$, $tau'_c$)$,
-      $#jstrongend($Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+        quad #jstrongend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)
+        quad #jstrongend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tmutb($alpha^?$, $tau'_p$, $tau'_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -174,8 +174,8 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       $forall i. quad alpha'^?_i =
         #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i
-        quad forall j. quad #jstrongend($Alpha$, $tau_j$, $tau'_j$)$,
-      $#jstrongend($Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+        quad forall j. quad #jstrongend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)$,
+      $#jstrongend($cal(D)$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -184,9 +184,9 @@ The strong-ending judgement $#jstrongend($Alpha$, $tau$, $tau'$)$ directly remov
       $forall i. quad alpha'^?_i =
         #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i$,
-      $forall j. quad #jstrongend($Alpha$, $tau_j$, $tau'_j$)
-        quad forall k. quad #jstrongend($Alpha$, $upsilon_k$, $upsilon'_k$)$,
-      $#jstrongend($Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+      $forall j. quad #jstrongend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)
+        quad forall k. quad #jstrongend($cal(D)$, $Alpha$, $upsilon_k$, $upsilon'_k$)$,
+      $#jstrongend($cal(D)$, $Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
@@ -196,10 +196,10 @@ We lift strong ending pointwise to environments, preserving binding names and
 the environment domain. Concretely, if
 $Omega = [(x_i, tau_i)]_i$, then
 $
-#jstrongend($Alpha$, $Omega$, $Omega'$) ::=
+#jstrongend($cal(D)$, $Alpha$, $Omega$, $Omega'$) ::=
 exists (#ov($tau'$)). thin
   Omega' = [(x_i, tau'_i)]_i and
-  forall i. thin #jstrongend($Alpha$, $tau_i$, $tau'_i$).
+  forall i. thin #jstrongend($cal(D)$, $Alpha$, $tau_i$, $tau'_i$).
 $
 
 == Compatibility of regular and strong ending
@@ -214,8 +214,8 @@ $
 #pisendlftgroup($Gamma$, $Alpha$) quad
 #pwellformed($cal(D)$, $Omega$) quad
 #pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) \
-#jend($Alpha$, $Omega$, $Omega'$) quad
-#jstrongend($Alpha$, $Omega$, $Omega''$),
+#jend($cal(D)$, $Alpha$, $Omega$, $Omega'$) quad
+#jstrongend($cal(D)$, $Alpha$, $Omega$, $Omega''$),
 $
 then
 $

@@ -130,111 +130,115 @@ theorem endLftArgs_eq_self {Alpha : Finset Lifetime}
       refine ⟨if_neg (h α (by simp)), ?_⟩
       exact ih (fun β hβ => h β (by simp [hβ]))
 
-@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true]]
-inductive Value.EndLifetimes (Alpha : Finset Lifetime) :
+@[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true, true]]
+inductive Value.EndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) :
     Value → Value → Prop where
   | lit : ∀ {τ τ' : Value} {l : Literal.Ty},
       τ = .lit l →
       τ' = .lit l →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ τ'
   | var : ∀ {τ τ' : Value} {name : String},
       τ = .var name →
       τ' = .var name →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ τ'
   | tuple : ∀ {τ τ' : Value} {τs τs' : List Value},
       τ = .tuple τs →
       τ' = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        EndLifetimes Alpha τs[i] τs'[i]) →
-      EndLifetimes Alpha τ τ'
+        EndLifetimes D Alpha τs[i] τs'[i]) →
+      EndLifetimes D Alpha τ τ'
   | adt : ∀ {τ τ' : Value} {T : String}
       {αs : List (Option Lifetime)} {τs τs' : List Value},
       τ = .adt T αs τs →
       τ' = .adt T (endLftArgs Alpha αs) τs' →
       (hlen : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), EndLifetimes Alpha τs[j] τs'[j]) →
-      EndLifetimes Alpha τ τ'
+      (∀ j (hj : j < τs.length), EndLifetimes D Alpha τs[j] τs'[j]) →
+      EndLifetimes D Alpha τ τ'
   | cons : ∀ {τ τ' : Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs τs' υs υs' : List Value},
       τ = .cons T n αs τs υs →
       τ' = .cons T n (endLftArgs Alpha αs) τs' υs' →
       (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), EndLifetimes Alpha τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), EndLifetimes D Alpha τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), EndLifetimes Alpha υs[k] υs'[k]) →
-      EndLifetimes Alpha τ τ'
+      (∀ k (hk : k < υs.length), EndLifetimes D Alpha υs[k] υs'[k]) →
+      EndLifetimes D Alpha τ τ'
   | mutBorrowDead : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : Value},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow none τ'_p τ'_c →
       LftMem α Alpha →
-      EndLifetimes Alpha τ_p τ'_p →
-      EndLifetimes Alpha τ_c τ'_c →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ_p τ'_p →
+      EndLifetimes D Alpha τ_c τ'_c →
+      EndLifetimes D Alpha τ τ'
   | mutBorrowLive : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ_p τ_c τ'_p τ'_c : Value},
       τ = .mutBorrow α τ_p τ_c →
       τ' = .mutBorrow α τ'_p τ'_c →
       ¬ LftMem α Alpha →
-      EndLifetimes Alpha τ_p τ'_p →
-      EndLifetimes Alpha τ_c τ'_c →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ_p τ'_p →
+      EndLifetimes D Alpha τ_c τ'_c →
+      EndLifetimes D Alpha τ τ'
   | shrBorrowDead : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow none τ'₀ →
       LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | shrBorrowLive : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrBorrow α τ₀ →
       τ' = .shrBorrow α τ'₀ →
       ¬ LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | mutLoanDead : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan none τ'₀ →
       LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | mutLoanLive : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .mutLoan α τ₀ →
       τ' = .mutLoan α τ'₀ →
       ¬ LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | shrLoanDead : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan none τ'₀ →
       LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | shrLoanLive : ∀ {τ τ' : Value} {α : Option Lifetime}
       {τ₀ τ'₀ : Value},
       τ = .shrLoan α τ₀ →
       τ' = .shrLoan α τ'₀ →
       ¬ LftMem α Alpha →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
   | box : ∀ {τ τ' τ₀ τ'₀ : Value},
       τ = .box τ₀ →
       τ' = .box τ'₀ →
-      EndLifetimes Alpha τ₀ τ'₀ →
-      EndLifetimes Alpha τ τ'
-  | bot : ∀ {τ τ' τ₀ : Value},
+      EndLifetimes D Alpha τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
+  /-- End-Bottom: a bottom's annotation is only a memory-layout witness, so
+      ending may replace it by any compatible type — in particular by the one
+      obtained by rewriting the lifetimes of `Alpha` inside it. -/
+  | bot : ∀ {τ τ' τ₀ τ'₀ : Value},
       τ = .bot τ₀ →
-      τ' = .bot τ₀ →
-      EndLifetimes Alpha τ τ'
+      τ' = .bot τ'₀ →
+      Compat D τ₀ τ'₀ →
+      EndLifetimes D Alpha τ τ'
 
 /-- Strong lifetime ending removes dead loans and replaces dead borrows with
     compatible bottom values. -/
-@[rules "BC strong lifetime-ending rules", "StrongEnd", typst "jstrongend" [true, true, true]]
+@[rules "BC strong lifetime-ending rules", "StrongEnd", typst "jstrongend" [true, true, true, true]]
 inductive Value.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) :
     Value → Value → Prop where
   | lit : ∀ {τ τ' : Value} {l : Literal.Ty},
@@ -336,18 +340,22 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) :
       ¬ LftMem α Alpha →
       StrongEndLifetimes D Alpha τ₀ τ'₀ →
       StrongEndLifetimes D Alpha τ τ'
-  | bot : ∀ {τ τ' τ_b : Value},
+  /-- StrongEnd-Bottom: as for `End-Bottom`, the annotation may be replaced by
+      any compatible type. -/
+  | bot : ∀ {τ τ' τ_b τ'_b : Value},
       τ = .bot τ_b →
-      τ' = .bot τ_b →
+      τ' = .bot τ'_b →
+      Compat D τ_b τ'_b →
       StrongEndLifetimes D Alpha τ τ'
 
-@[typst "jend" [true, true, true]]
-def Env.EndLifetimes (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
+@[typst "jend" [true, true, true, true]]
+def Env.EndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime)
+    (Ω Ω' : Env) : Prop :=
   List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes Alpha p.2 p'.2)
+    (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-@[typst "jstrongend" [true, true, true]]
+@[typst "jstrongend" [true, true, true, true]]
 def Env.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   List.Forall₂
     (fun p p' =>
@@ -361,11 +369,10 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env
 @[typst "padtlftok" [true, true, true, true, true, true] false]
 def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
-  ∃ T_d, D.lookup T = some T_d ∧
-    ∀ i (hi : i < αs.length),
-      (αs[i] = none ∨ LftMem αs[i] Alpha) →
-      ∀ β : Lifetime,
-        LftLe (T_d.instLftCtx αs) (some β) αs[i] → LftLe Γ (some β) αs[i]
+  ∀ i (hi : i < αs.length),
+    (αs[i] = none ∨ LftMem αs[i] Alpha) →
+    ∀ β : Lifetime,
+      LftLe ((D.lookup T).instLftCtx αs) (some β) αs[i] → LftLe Γ (some β) αs[i]
 
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
@@ -386,10 +393,9 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .box τ => τ.StrongEndable D Δ Γ Alpha positive
   | .adt T αs τs =>
       AdtLftOk D Γ Alpha T αs τs ∧
-        ∃ T_d, D.lookup T = some T_d ∧
-          ∀ j (hj : j < τs.length) (q : Bool),
-            (T_d.tyVarVariance j).PolarityOk positive q →
-            τs[j].StrongEndable D Δ Γ Alpha q
+        (∀ j (hj : j < τs.length) (q : Bool),
+          ((D.lookup T).tyVarVariance j).PolarityOk positive q →
+          τs[j].StrongEndable D Δ Γ Alpha q)
   -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
   -- application are checked by delegating to the folded ADT
   | .cons T _ αs τs υs =>
@@ -531,7 +537,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       IsEndableLftGroup Γ Alpha →
       Endable D Δ Γ Alpha Ω →
-      Env.EndLifetimes Alpha Ω Ω' →
+      Env.EndLifetimes D Alpha Ω Ω' →
       Γ' = Γ.endLifetimes Alpha →
       DirectReorg D Δ Γ Ω Γ' Ω'
 

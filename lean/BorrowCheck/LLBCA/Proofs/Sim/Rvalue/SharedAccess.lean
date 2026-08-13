@@ -799,7 +799,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
           exact ⟨sourceOut, .loan :: sourcePi,
             .enterSharedLoan rfl (by simp) rfl rfl hacc',
             hrel⟩
-      | adtStruct hsource htarget' hlookupD hcons hview hfields
+      | adtStruct hsource htarget' hcons hview hfields
           hlenf hcomponents =>
           -- BLOCKER (not mechanical).  `SharedSubtype-Adt-Struct` relates a
           -- *folded* source `T⟨αs, τs⟩` to an *unfolded* target

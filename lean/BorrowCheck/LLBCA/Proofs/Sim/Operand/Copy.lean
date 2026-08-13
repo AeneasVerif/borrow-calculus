@@ -37,10 +37,10 @@ theorem subtype_shrBorrow_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Va
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
   | shrLoanRight _ hb _ => simp at hb
-  | adt _ hb _ _ _ _ _ => simp at hb
+  | adt _ hb _ _ _ _ => simp at hb
   | cons _ hb _ _ _ => simp at hb
-  | consAdt _ hb _ _ _ _ _ => simp at hb
-  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ => simp at hb
 
 theorem subtype_shrLoan_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
@@ -77,9 +77,9 @@ theorem subtype_shrLoan_right_inv {Δ : BC.TyVarCtx} {Γ : LftCtx} {σ : BC.Valu
   | shrBorrowDeadRight he _ _ _ => cases he
   | mutLoanRight _ hb _ _ => simp at hb
   | mutLoanSame _ hb _ => simp at hb
-  | adt _ hb _ _ _ _ _ => simp at hb
+  | adt _ hb _ _ _ _ => simp at hb
   | cons _ hb _ _ _ => simp at hb
-  | consAdt _ hb _ _ _ _ _ => simp at hb
-  | adtStruct _ hb _ _ _ _ _ _ => simp at hb
+  | consAdt _ hb _ _ _ _ => simp at hb
+  | adtStruct _ hb _ _ _ _ _ => simp at hb
 
 end BorrowCheck.LLBCA
