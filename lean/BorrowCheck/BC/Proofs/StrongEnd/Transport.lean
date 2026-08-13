@@ -20,33 +20,6 @@ theorem Value.EndLifetimes.compat {Alpha : Finset Lifetime}
     Compat D τ₀ τ₁ :=
   Compat.ofShape (h₀.shape.trans h₁.shape.symm)
 
-/-- Any variance comparison of a lifetime with itself holds. -/
-theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option Lifetime} :
-    LftComp Γ p α α := by
-  cases p
-  · exact LftLe.refl rfl
-  · exact LftLe.refl rfl
-  · exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
-
-/-- A variance-indexed comparison follows from having subtyping both ways. -/
-theorem SubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ τ' : Value}
-    (h : Subtype D Δ Γ τ τ') (h' : Subtype D Δ Γ τ' τ) :
-    SubtypeV D Δ Γ p τ τ' := by
-  cases p
-  · exact .covariant h
-  · exact .contravariant h'
-  · exact .invariant h h'
-
-theorem SharedSubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ τ' : Value}
-    (h : SharedSubtype D Δ Γ τ τ') (h' : SharedSubtype D Δ Γ τ' τ) :
-    SharedSubtypeV D Δ Γ p τ τ' := by
-  cases p
-  · exact .covariant h
-  · exact .contravariant h'
-  · exact .invariant h h'
-
 private theorem tupleComponents_size_lt {as bs : List Value}
     {n i : Nat}
     (hsize : sizeOf (Value.tuple as) + sizeOf (Value.tuple bs) < n + 1)

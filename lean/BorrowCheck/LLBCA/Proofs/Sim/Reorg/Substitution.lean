@@ -1531,40 +1531,108 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
           (BC.Compat.symm (.bot rfl hc.symm)),
         .bot rfl rfl (.bot rfl hc),
         .bot rfl rfl (.bot rfl hc.symm)⟩
-  | adt =>
-      -- BLOCKER (missing hypothesis): `Subtype-Adt` needs the declared arities.
-      --
-      -- Everything else is in reach: `hfrozen` says every lifetime argument is
-      -- frozen, so `hopt` turns `αs.map (Option.map σ)` into `αs`, and the
-      -- induction hypotheses give both subtyping directions for the type
-      -- arguments (`SubtypeV` at any variance follows from the pair).  What is
-      -- missing is `Subtype-Adt`'s
-      --     `D.lookup T = some T_d`, `αs.length = T_d.lifetimes.length`,
-      --     `τs.length = T_d.typeVars.length`
-      -- premises.  `τ` here is a *type-variable concretization* (the only
-      -- caller is the `var` case of `Value.WellFormed.substLifetimes`, applied
-      -- to a `τ` obtained from `Δ.types name = some τ`), and the simulation
-      -- invariant only records `tyVarsConcrete` (`τ.hasNoVariable`) and
-      -- `tyVarsFrozen` (`τ.AllFrozen Γ`) about it — neither mentions arities.
-      -- Note the statement is *not* provable by `Subtype.refl`: `AllFrozen` is
-      -- `True` under a `.bot τ₀`, so `τ.substLifetimes σ ≠ τ` in general.
-      --
-      -- Two ways out, both needing a decision:
-      --  * add a `tyVarsWellTyped : Δ.types name = some τ → BC.WellTyped D τ`
-      --    clause to `Env.WellFormedAndLive` (an *invariant* change), and
-      --    thread `BC.WellTyped D τ` into this lemma; or
-      --  * derive it: prove `ToBC v μ → v.WellFormed D Δ Γ → BC.WellTyped D μ`
-      --    (the LLBCα `Value.WellFormed` ADT clause does carry the arities) and
-      --    `BC.Subtype D Δ Γ μ τ → BC.WellTyped D μ → BC.WellTyped D τ`, then
-      --    apply them to `htype : HasType D Δ Γ inner τ` at the call site.  The
-      --    second lemma's `Subtype-Cons` case needs the `fieldTypes`
-      --    commutation infrastructure that is still missing.
-      sorry
-  | cons =>
-      -- BLOCKER (missing hypothesis): as for the `adt` case just above —
-      -- `Subtype-Cons` goes through `Subtype-Adt` on the type arguments, so it
-      -- inherits the same missing arity premises.
-      sorry
+  | adt T αs τs ihs =>
+      -- `Subtype-Adt` no longer carries the declared arities (`𝒟[T]` is a
+      -- total lookup), so the frozen lifetime arguments — which `σ` fixes —
+      -- and the induction hypotheses on the type arguments are enough.
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.substLifetimes]
+      have hαs : αs.map (fun α => α.map σ) = αs := by
+        apply List.ext_getElem
+        · simp
+        · intro i _ hi
+          simp only [List.getElem_map]
+          exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
+      rw [hαs]
+      have hlen : (τs.map (BC.Value.substLifetimes σ)).length = τs.length := by
+        simp
+      have harg : ∀ j (hj : j < τs.length),
+          BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+              (τs[j].substLifetimes σ) τs[j] ∧
+            BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+              τs[j] (τs[j].substLifetimes σ) ∧
+            BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+              (τs[j].substLifetimes σ) τs[j] ∧
+            BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+              τs[j] (τs[j].substLifetimes σ) :=
+        fun j hj =>
+          ihs τs[j] (List.getElem_mem hj)
+            (hfrozen.2 τs[j] (List.getElem_mem hj))
+      refine ⟨.adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+          hlen (fun j hj => ?_),
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+          hlen.symm (fun j hj => ?_),
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+          hlen (fun j hj => ?_),
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+          hlen.symm (fun j hj => ?_)⟩
+      · have hj' : j < τs.length := by simpa using hj
+        simpa only [List.getElem_map] using
+          BC.SubtypeV.of_both (harg j hj').1 (harg j hj').2.1
+      · simpa only [List.getElem_map] using
+          BC.SubtypeV.of_both (harg j hj).2.1 (harg j hj).1
+      · have hj' : j < τs.length := by simpa using hj
+        simpa only [List.getElem_map] using
+          BC.SharedSubtypeV.of_both (harg j hj').2.2.1 (harg j hj').2.2.2
+      · simpa only [List.getElem_map] using
+          BC.SharedSubtypeV.of_both (harg j hj).2.2.2 (harg j hj).2.2.1
+  | cons T n αs τs υs ihτ ihυ =>
+      -- `Subtype-Cons` goes through `Subtype-Adt` on the type arguments and
+      -- compares the fields pointwise; both are now available.
+      simp only [BC.Value.AllFrozen] at hfrozen
+      simp only [BC.Value.substLifetimes]
+      have hαs : αs.map (fun α => α.map σ) = αs := by
+        apply List.ext_getElem
+        · simp
+        · intro i _ hi
+          simp only [List.getElem_map]
+          exact hopt (hfrozen.1 αs[i] (List.getElem_mem hi))
+      rw [hαs]
+      have hlenτ : (τs.map (BC.Value.substLifetimes σ)).length = τs.length := by
+        simp
+      have hlenυ : (υs.map (BC.Value.substLifetimes σ)).length = υs.length := by
+        simp
+      have hargτ := fun j (hj : j < τs.length) =>
+        ihτ τs[j] (List.getElem_mem hj) (hfrozen.2.1 τs[j] (List.getElem_mem hj))
+      have hargυ := fun k (hk : k < υs.length) =>
+        ihυ υs[k] (List.getElem_mem hk)
+          (hfrozen.2.2 υs[k] (List.getElem_mem hk))
+      have hadtFwd : BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+          (.adt T αs (τs.map (BC.Value.substLifetimes σ))) (.adt T αs τs) :=
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ
+          (fun j hj => by
+            have hj' : j < τs.length := by simpa using hj
+            simpa only [List.getElem_map] using
+              BC.SubtypeV.of_both (hargτ j hj').1 (hargτ j hj').2.1)
+      have hadtBwd : BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+          (.adt T αs τs) (.adt T αs (τs.map (BC.Value.substLifetimes σ))) :=
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
+          (fun j hj => by
+            simpa only [List.getElem_map] using
+              BC.SubtypeV.of_both (hargτ j hj).2.1 (hargτ j hj).1)
+      have hsadtFwd : BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+          (.adt T αs (τs.map (BC.Value.substLifetimes σ))) (.adt T αs τs) :=
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ
+          (fun j hj => by
+            have hj' : j < τs.length := by simpa using hj
+            simpa only [List.getElem_map] using
+              BC.SharedSubtypeV.of_both (hargτ j hj').2.2.1 (hargτ j hj').2.2.2)
+      have hsadtBwd : BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
+          (.adt T αs τs) (.adt T αs (τs.map (BC.Value.substLifetimes σ))) :=
+        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
+          (fun j hj => by
+            simpa only [List.getElem_map] using
+              BC.SharedSubtypeV.of_both (hargτ j hj).2.2.2 (hargτ j hj).2.2.1)
+      refine ⟨.cons rfl rfl hadtFwd hlenυ (fun k hk => ?_),
+        .cons rfl rfl hadtBwd hlenυ.symm (fun k hk => ?_),
+        .cons rfl rfl hsadtFwd hlenυ (fun k hk => ?_),
+        .cons rfl rfl hsadtBwd hlenυ.symm (fun k hk => ?_)⟩
+      · have hk' : k < υs.length := by simpa using hk
+        simpa only [List.getElem_map] using (hargυ k hk').1
+      · simpa only [List.getElem_map] using (hargυ k hk).2.1
+      · have hk' : k < υs.length := by simpa using hk
+        simpa only [List.getElem_map] using (hargυ k hk').2.2.1
+      · simpa only [List.getElem_map] using (hargυ k hk).2.2.2
 
 private theorem BC.Ctx.Le.frozenOnly_subst_fixed
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime}

@@ -12,6 +12,33 @@ This file proves the "warming up" properties of the BC subtyping judgement:
 
 namespace BorrowCheck.BC
 
+/-- Any variance comparison of a lifetime with itself holds. -/
+theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option Lifetime} :
+    LftComp Γ p α α := by
+  cases p
+  · exact LftLe.refl rfl
+  · exact LftLe.refl rfl
+  · exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+
+/-- A variance-indexed comparison follows from having subtyping both ways. -/
+theorem SubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : Subtype D Δ Γ τ τ') (h' : Subtype D Δ Γ τ' τ) :
+    SubtypeV D Δ Γ p τ τ' := by
+  cases p
+  · exact .covariant h
+  · exact .contravariant h'
+  · exact .invariant h h'
+
+theorem SharedSubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ τ' : Value}
+    (h : SharedSubtype D Δ Γ τ τ') (h' : SharedSubtype D Δ Γ τ' τ) :
+    SharedSubtypeV D Δ Γ p τ τ' := by
+  cases p
+  · exact .covariant h
+  · exact .contravariant h'
+  · exact .invariant h h'
+
 /-- Structural induction over BC values with one induction hypothesis for
     every component of a tuple. -/
 theorem Value.induct {motive : Value → Prop}
