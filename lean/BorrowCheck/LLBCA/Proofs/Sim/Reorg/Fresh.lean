@@ -275,8 +275,8 @@ theorem BC.LftComp.addLive_of_ne {Γ : BC.LftCtx}
     (h : BC.LftComp Γ p β γ) :
     BC.LftComp (Γ.addLive α) p β γ := by
   cases p with
-  | covariant => exact BC.LftLe.addLive_of_ne hfresh hβ h
-  | contravariant => exact BC.LftLe.addLive_of_ne hfresh hγ h
+  | covariant => exact BC.LftLe.addLive_of_ne hfresh hγ h
+  | contravariant => exact BC.LftLe.addLive_of_ne hfresh hβ h
   | invariant =>
       exact ⟨BC.LftLe.addLive_of_ne hfresh hβ h.1,
         BC.LftLe.addLive_of_ne hfresh hγ h.2⟩

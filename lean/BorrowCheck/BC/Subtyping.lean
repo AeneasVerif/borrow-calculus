@@ -19,11 +19,17 @@ def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
     constraints := Γ.constraints }
 
 /-- `lifetime_comp(Γ, variance, α?, β?)`: compare two optional lifetimes according
-    to the variance declared for the corresponding binder of an ADT. -/
+    to the variance declared for the corresponding binder of an ADT.
+
+    A lifetime position is *covariant* when subtyping may only make the lifetime
+    shorter — as for the lifetime of a borrow — and *contravariant* when it may
+    only make it longer — as for the lifetime of a loan. This is the usual
+    convention (the one Rust uses for the lifetime of a reference), and hence the
+    opposite of `LftLe`, under which a dead lifetime is the smallest element. -/
 @[typst "vlftcomp" [true, true, true, true] false]
 def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime → Prop
-  | .covariant, α, β => LftLe Γ α β
-  | .contravariant, α, β => LftGe Γ α β
+  | .covariant, α, β => LftGe Γ α β
+  | .contravariant, α, β => LftLe Γ α β
   | .invariant, α, β => LftEq Γ α β
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows

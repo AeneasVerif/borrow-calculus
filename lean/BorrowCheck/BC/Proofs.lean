@@ -5,5 +5,6 @@ import BorrowCheck.BC.Proofs.WellFormed
 import BorrowCheck.BC.Proofs.Path
 import BorrowCheck.BC.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.SubstDecl
+import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 import BorrowCheck.BC.Proofs.StrongEnd.Transport

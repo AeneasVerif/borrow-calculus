@@ -163,7 +163,18 @@ def TypeDecl.WellTypedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-- `wf_variance(𝒟, shared, polarity, T_d, τ)`: `τ` uses the binders of `T_d`
     consistently with their declared variance. `shared` records whether we are
-    inside a shared borrow, `polarity` is the current variance. -/
+    inside a shared borrow, `polarity` is the current variance.
+
+    Every premise about a lifetime binder has the uniform shape
+    `Variance.compose polarity q ≤ variance`, where `q` is the variance of the
+    *position* the lifetime occupies, i.e. the variance at which `LftComp`
+    compares it in the subtyping rules: `.covariant` for the lifetime of a borrow,
+    `.contravariant` for the lifetime of a loan (the two are dual), and
+    `(D.lookup U).lftVariance i` for the `i`-th lifetime argument of an ADT `U`.
+    The inequality points that way because a binder declared with `variance` only
+    ever yields `LftComp Γ variance`, which entails `LftComp Γ q'` exactly when
+    `q' ≤ variance`. `WfVariance-Var` reads the same way, at position variance
+    `.covariant`. -/
 inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → Prop where
   /-- WfVariance-Literal -/
   | lit : ∀ {D shared p T_d} {τ : Value} {l : Literal.Ty},
@@ -202,7 +213,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       {i : Nat} (hi : i < T_d.lifetimes.length),
       τ = .mutLoan (some α) τ₀ →
       (T_d.lifetimes[i]).name = α →
-      p ≤ (T_d.lifetimes[i]).variance →
+      p.reverse ≤ (T_d.lifetimes[i]).variance →
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedLoan-Regular -/
@@ -210,7 +221,7 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       {i : Nat} (hi : i < T_d.lifetimes.length),
       τ = .shrLoan (some α) τ₀ →
       (T_d.lifetimes[i]).name = α →
-      p ≤ (T_d.lifetimes[i]).variance →
+      p.reverse ≤ (T_d.lifetimes[i]).variance →
       WfVariance D false p T_d τ₀ →
       WfVariance D false p T_d τ
   /-- WfVariance-SharedLoan-Shared -/
@@ -228,13 +239,14 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt U αs τs →
       (hlenα : αs.length = (D.lookup U).lifetimes.length) →
-      -- every lifetime argument is a binder of `T_d` whose variance subsumes the
-      -- composition of the current polarity with the variance declared for `U`
+      -- every lifetime argument is a binder of `T_d` whose declared variance
+      -- subsumes the composition of the current polarity with the variance
+      -- declared for the corresponding binder of `U`
       (∀ i (hi : i < αs.length),
         ∃ l, ∃ hl : l < T_d.lifetimes.length,
           αs[i] = some (T_d.lifetimes[l]).name ∧
-          (T_d.lifetimes[l]).variance ≤
-            p.compose ((D.lookup U).lftVariance i)) →
+          p.compose ((D.lookup U).lftVariance i) ≤
+            (T_d.lifetimes[l]).variance) →
       (hlenτ : τs.length = (D.lookup U).typeVars.length) →
       (∀ j (hj : j < τs.length),
         WfVariance D shared (p.compose ((D.lookup U).tyVarVariance j)) T_d τs[j]) →
