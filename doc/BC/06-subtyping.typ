@@ -32,9 +32,9 @@ $
   #vsubtype($cal(D)$, $Delta$, $Gamma$, $#vinv$, $tau$, $tau'$)
     &::= #jequiv($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$) \
   #vlftcomp($Gamma$, $#vcovar$, $alpha^?$, $beta^?$)
-    &::= Gamma tack.r alpha^? <= beta^? \
-  #vlftcomp($Gamma$, $#vcontra$, $alpha^?$, $beta^?$)
     &::= Gamma tack.r alpha^? >= beta^? \
+  #vlftcomp($Gamma$, $#vcontra$, $alpha^?$, $beta^?$)
+    &::= Gamma tack.r alpha^? <= beta^? \
   #vlftcomp($Gamma$, $#vinv$, $alpha^?$, $beta^?$)
     &::= Gamma tack.r alpha^? = beta^?
 $

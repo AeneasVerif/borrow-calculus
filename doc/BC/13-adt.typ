@@ -142,13 +142,13 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-MutLoan],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad p <= #kw("variance")
+      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad #vreverse($p$) <= #kw("variance")
         quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $tau$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $#tmutl($alpha$, $tau$)$)$,
     ) $,
     $ #nrule(
       name: [WfVariance-SharedLoan-Regular],
-      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad p <= #kw("variance")
+      $#dat($T_d$, "lifetimes", $i$) = alpha^#kw("variance") quad #vreverse($p$) <= #kw("variance")
         quad #pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $tau$)$,
       $#pwfvariance($cal(D)$, $#kw("false")$, $p$, $T_d$, $#tshrl($alpha$, $tau$)$)$,
     ) $,
@@ -165,7 +165,7 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     $ #nrule(
       name: [WfVariance-Adt],
       $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
-        and #kw("variance") <= #vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$)$)$,
+        and #vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$)$) <= #kw("variance")$,
       $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
         $#vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
