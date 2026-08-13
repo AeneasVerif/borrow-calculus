@@ -3,11 +3,6 @@ import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.BC
 
-private theorem Values.WellFormed.get {D : DeclCtx} {τs : List Value}
-    (h : Values.WellFormed D τs) (i : Nat) (hi : i < τs.length) :
-    τs[i].WellFormed D :=
-  h τs[i] (List.getElem_mem hi)
-
 /-! ### Blocker: composing ADT rules with the lifetime-ending judgements
 
 Several proofs below leave `sorry`s on their ADT alternatives, for the two
@@ -1537,7 +1532,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
     {τ τ_e τ_s : Value}
     (hend : τ.EndLifetimes Alpha τ_e)
     (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
-    (polarity : EndingPolarity) :
+    (polarity : EndingPolarity)
+    (hvalueWf : τ.WellFormed D) :
     EndingSharedSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
@@ -1566,6 +1562,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rename_i τs ss
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       cases hend with
       | tuple hsource hout hlenEnd hends =>
         injection hsource
@@ -1574,22 +1571,25 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         · exact .tuple rfl rfl
             (hlenEnd.symm.trans hlenStrong)
             (fun i hi =>
-              ih i (by grind) (hends i (by grind)) .positive)
+              ih i (by grind) (hends i (by grind)) .positive
+                (hvalueWf _ (List.getElem_mem (by grind))))
         · exact .tuple rfl rfl
             (hlenStrong.symm.trans hlenEnd)
             (fun i hi =>
-              ih i (by grind) (hends i (by grind)) .negative)
+              ih i (by grind) (hends i (by grind)) .negative
+                (hvalueWf _ (List.getElem_mem (by grind))))
       | _ => simp_all
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       cases hend with
       | box hsource hout hended =>
         injection hsource
         subst_vars
         cases polarity
-        · exact .box rfl rfl (ih hended .positive)
-        · exact .box rfl rfl (ih hended .negative)
+        · exact .box rfl rfl (ih hended .positive hvalueWf)
+        · exact .box rfl rfl (ih hended .negative hvalueWf)
       | _ => simp_all
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
@@ -1620,6 +1620,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rename_i τ_p τ_c τ'_p τ'_c α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1630,9 +1631,9 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         Compat.ofShape (hp.shape.trans hstrongp.shape.symm)
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          hpcompat (ihc hc .positive)
+          hpcompat (ihc hc .positive hvalueWf.2.2)
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          hpcompat.symm (ihc hc .negative)
+          hpcompat.symm (ihc hc .negative hvalueWf.2.2)
   | shrBorrowDead hτ hτs hdead hcompat =>
       rename_i τ τ_b α
       subst hτ
@@ -1661,6 +1662,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1669,13 +1671,14 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rw [hα]
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (ih hi .positive)
+          (ih hi .positive hvalueWf)
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (ih hi .negative)
+          (ih hi .negative hvalueWf)
   | mutLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1687,14 +1690,15 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
-          (ih hi .positive)
+          (ih hi .positive hvalueWf)
       · exact .mutLoanRight rfl rfl
           (by simpa [EndingSharedSubtype, LftCtx.kill] using
-            ih hi .negative)
+            ih hi .negative hvalueWf)
   | mutLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1703,13 +1707,14 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .positive)
+          (ih hi .positive hvalueWf)
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .negative)
+          (ih hi .negative hvalueWf)
   | shrLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1720,12 +1725,13 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         · simp [endLifetime, hmem]
       rw [hα]
       cases polarity
-      · exact .shrLoanLeft rfl rfl (ih hi .positive)
-      · exact .shrLoanRight rfl rfl (ih hi .negative)
+      · exact .shrLoanLeft rfl rfl (ih hi .positive hvalueWf)
+      · exact .shrLoanRight rfl rfl (ih hi .negative hvalueWf)
   | shrLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1733,8 +1739,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         simp [endLifetime, hmem]
       rw [hα]
       cases polarity
-      · exact .shrLoan rfl rfl (ih hi .positive)
-      · exact .shrLoan rfl rfl (ih hi .negative)
+      · exact .shrLoan rfl rfl (ih hi .positive hvalueWf)
+      · exact .shrLoan rfl rfl (ih hi .negative hvalueWf)
   | bot hτ hτs =>
       subst hτ
       subst hτs
@@ -1746,28 +1752,109 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx} {Δ : TyVarCtx
         · exact SharedSubtype.refl rfl
         · exact SharedSubtype.refl rfl
       | _ => simp_all
-  | adt
-  | cons =>
-      -- BLOCKER (rule level, two independent reasons).
-      --
-      -- 1. `(Shared)Subtype-Adt` compares the type arguments with
-      --    `(Shared)SubtypeV` at the *declared* variance, so a contravariant
-      --    (resp. invariant) parameter needs the opposite (resp. both)
-      --    direction(s).  The induction hypothesis is available at one
-      --    polarity only: `Value.StrongEndable` on `.adt` checks every type
-      --    argument at the *same* polarity as the ADT itself
-      --    (`BC/Reorganization.lean`, `.adt` clause), so there is no way to
-      --    obtain the flipped-polarity premise.  Closing this needs
-      --    `strong_endable` to check ADT type arguments at the polarity
-      --    *composed with the declared variance* — a change to the
-      --    `strong_endable` definition, i.e. to the rules.
-      -- 2. `(Shared)Subtype-Adt` also needs `𝒟[T] = T_d`, which this statement
-      --    does not assume (`BC.Value.WellFormed` would supply it, and now the
-      --    arity too, but it is not a hypothesis here).
-      --
-      -- `.cons` reduces to `.adt` through the `(Shared)Subtype-Cons` premise,
-      -- so it is blocked for exactly the same reasons.
-      sorry
+  | adt hτ hτs hlenStrong hstrongs ih =>
+      rename_i T αs τs ss
+      subst hτ
+      subst hτs
+      simp only [Value.WellFormed] at hvalueWf
+      obtain ⟨⟨T_d, hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
+      obtain ⟨τe, hout, hlenEnd, hends⟩ :=
+        Value.EndLifetimes.adt_inv (out := τ_e) hend
+      subst hout
+      -- both sides carry the same (ended) lifetime arguments, so every
+      -- `LftComp` premise holds by reflexivity
+      have hlft : ∀ (p : Variance) (i : Nat) (hi : i < (endLftArgs Alpha αs).length),
+          LftComp (Γ.endLifetimes Alpha) p
+            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+        intro p i hi
+        cases p with
+        | covariant => exact LftLe.refl rfl
+        | contravariant => exact LftLe.refl rfl
+        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+      have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D :=
+        fun j hj => hargsWf _ (List.getElem_mem hj)
+      cases polarity
+      · refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        generalize T_d.tyVarVariance j = p
+        cases p with
+        | covariant =>
+            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+        | contravariant =>
+            exact .contravariant
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+        | invariant =>
+            exact .invariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+      · refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        generalize T_d.tyVarVariance j = p
+        cases p with
+        | covariant =>
+            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+        | contravariant =>
+            exact .contravariant
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+        | invariant =>
+            exact .invariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+  | cons hτ hτs hlenτStrong hstrongτ hlenυStrong hstrongυ ihτ ihυ =>
+      rename_i T n αs τs ss υs υss
+      subst hτ
+      subst hτs
+      simp only [Value.WellFormed] at hvalueWf
+      obtain ⟨⟨T_d, hlookup, hlenαd, hlenτd⟩, hargsWf, hfieldsWf⟩ := hvalueWf
+      obtain ⟨τe, υe, hout, hlenτEnd, hlenυEnd, hendsτ, hendsυ⟩ :=
+        Value.EndLifetimes.cons_inv (out := τ_e) hend
+      subst hout
+      -- as in `(Shared)Subtype-Cons`, the arguments are handled by the ADT
+      -- premise; we build it here from the per-argument hypotheses
+      have hlft : ∀ (p : Variance) (i : Nat)
+          (hi : i < (endLftArgs Alpha αs).length),
+          LftComp (Γ.endLifetimes Alpha) p
+            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+        intro p i hi
+        cases p with
+        | covariant => exact LftLe.refl rfl
+        | contravariant => exact LftLe.refl rfl
+        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+      have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D :=
+        fun j hj => hargsWf _ (List.getElem_mem hj)
+      cases polarity
+      · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
+          ihυ k (by omega) (hendsυ k (by omega)) .positive
+            (hfieldsWf _ (List.getElem_mem (by omega))))
+        refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        generalize T_d.tyVarVariance j = p
+        cases p with
+        | covariant =>
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀))
+        | contravariant =>
+            exact .contravariant
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀))
+        | invariant =>
+            exact .invariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀))
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀))
+      · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
+          ihυ k (by omega) (hendsυ k (by omega)) .negative
+            (hfieldsWf _ (List.getElem_mem (by omega))))
+        refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        generalize T_d.tyVarVariance j = p
+        cases p with
+        | covariant =>
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀))
+        | contravariant =>
+            exact .contravariant
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀))
+        | invariant =>
+            exact .invariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀))
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀))
 private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hwf : Γ.WellFormed)
@@ -1936,6 +2023,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
       rename_i τ τ' α
       subst hτ
       subst hτs
+      simp only [Value.WellFormed] at hvalueWf
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1944,9 +2032,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
       rw [hα]
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (Value.endLifetimes_strongEnd_shared hi hstrong .positive)
+          (Value.endLifetimes_strongEnd_shared hi hstrong .positive hvalueWf)
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (Value.endLifetimes_strongEnd_shared hi hstrong .negative)
+          (Value.endLifetimes_strongEnd_shared hi hstrong .negative hvalueWf)
   | mutLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
@@ -2028,28 +2116,143 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx} {Δ : TyVarCtx}
         · exact Subtype.refl rfl
         · exact Subtype.refl rfl
       | _ => simp_all
-  | adt
-  | cons =>
-      -- BLOCKER (rule level, two independent reasons).
-      --
-      -- 1. `(Shared)Subtype-Adt` compares the type arguments with
-      --    `(Shared)SubtypeV` at the *declared* variance, so a contravariant
-      --    (resp. invariant) parameter needs the opposite (resp. both)
-      --    direction(s).  The induction hypothesis is available at one
-      --    polarity only: `Value.StrongEndable` on `.adt` checks every type
-      --    argument at the *same* polarity as the ADT itself
-      --    (`BC/Reorganization.lean`, `.adt` clause), so there is no way to
-      --    obtain the flipped-polarity premise.  Closing this needs
-      --    `strong_endable` to check ADT type arguments at the polarity
-      --    *composed with the declared variance* — a change to the
-      --    `strong_endable` definition, i.e. to the rules.
-      -- 2. `(Shared)Subtype-Adt` also needs `𝒟[T] = T_d`, which this statement
-      --    does not assume (`BC.Value.WellFormed` would supply it, and now the
-      --    arity too, but it is not a hypothesis here).
-      --
-      -- `.cons` reduces to `.adt` through the `(Shared)Subtype-Cons` premise,
-      -- so it is blocked for exactly the same reasons.
-      sorry
+  | adt hτ hτs hlenStrong hstrongs ih =>
+      rename_i T αs τs ss
+      subst hτ
+      subst hτs
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
+      obtain ⟨⟨T_d, hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
+      obtain ⟨_, T_d', hlookup', hpol⟩ := hendable
+      cases Option.some.inj (hlookup'.symm.trans hlookup)
+      obtain ⟨τe, hout, hlenEnd, hends⟩ :=
+        Value.EndLifetimes.adt_inv (out := τ_e) hend
+      subst hout
+      -- both sides carry the same (ended) lifetime arguments
+      have hlft : ∀ (p : Variance) (i : Nat)
+          (hi : i < (endLftArgs Alpha αs).length),
+          LftComp (Γ.endLifetimes Alpha) p
+            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+        intro p i hi
+        cases p with
+        | covariant => exact LftLe.refl rfl
+        | contravariant => exact LftLe.refl rfl
+        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+      have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D :=
+        fun j hj => hargsWf _ (List.getElem_mem hj)
+      cases polarity
+      · refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
+        cases p with
+        | covariant =>
+            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+              (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | contravariant =>
+            exact .contravariant
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp false (by
+                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | invariant =>
+            exact .invariant
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp true (by simp [Variance.PolarityOk])))
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp false (by simp [Variance.PolarityOk])))
+      · refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
+        cases p with
+        | covariant =>
+            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+              (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | contravariant =>
+            exact .contravariant
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp true (by
+                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | invariant =>
+            exact .invariant
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp false (by simp [Variance.PolarityOk])))
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp true (by simp [Variance.PolarityOk])))
+  | cons hτ hτs hlenτStrong hstrongτ hlenυStrong hstrongυ ihτ ihυ =>
+      rename_i T n αs τs ss υs υss
+      subst hτ
+      subst hτs
+      simp only [Value.WellFormed, Value.StrongEndable] at hvalueWf hendable
+      obtain ⟨⟨T_d, hlookup, hlenαd, hlenτd⟩, hargsWf, hfieldsWf⟩ := hvalueWf
+      obtain ⟨hadtEndable, hfieldsEndable⟩ := hendable
+      obtain ⟨_, T_d', hlookup', hpol⟩ := hadtEndable
+      cases Option.some.inj (hlookup'.symm.trans hlookup)
+      obtain ⟨τe, υe, hout, hlenτEnd, hlenυEnd, hendsτ, hendsυ⟩ :=
+        Value.EndLifetimes.cons_inv (out := τ_e) hend
+      subst hout
+      -- as in `Subtype-Cons`, the arguments are handled by the ADT premise
+      have hlft : ∀ (p : Variance) (i : Nat)
+          (hi : i < (endLftArgs Alpha αs).length),
+          LftComp (Γ.endLifetimes Alpha) p
+            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+        intro p i hi
+        cases p with
+        | covariant => exact LftLe.refl rfl
+        | contravariant => exact LftLe.refl rfl
+        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+      have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D :=
+        fun j hj => hargsWf _ (List.getElem_mem hj)
+      cases polarity
+      · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
+          ihυ k (by omega) (hendsυ k (by omega)) .positive
+            (hfieldsWf _ (List.getElem_mem (by omega)))
+            (hfieldsEndable _ (List.getElem_mem (by omega))))
+        refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
+        cases p with
+        | covariant =>
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
+              (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | contravariant =>
+            exact .contravariant
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
+                (hp false (by
+                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | invariant =>
+            exact .invariant
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
+                (hp true (by simp [Variance.PolarityOk])))
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
+                (hp false (by simp [Variance.PolarityOk])))
+      · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
+          ihυ k (by omega) (hendsυ k (by omega)) .negative
+            (hfieldsWf _ (List.getElem_mem (by omega)))
+            (hfieldsEndable _ (List.getElem_mem (by omega))))
+        refine .adt rfl rfl hlookup (by omega) (fun i hi => hlft _ i hi)
+          (by omega) (fun j hj => ?_)
+        have hj₀ : j < τs.length := by omega
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
+        cases p with
+        | covariant =>
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
+              (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | contravariant =>
+            exact .contravariant
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
+                (hp true (by
+                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+        | invariant =>
+            exact .invariant
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
+                (hp false (by simp [Variance.PolarityOk])))
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
+                (hp true (by simp [Variance.PolarityOk])))
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
     (hwf : Γ.WellFormed)

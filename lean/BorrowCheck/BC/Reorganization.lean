@@ -1,5 +1,6 @@
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.Proofs.WellFormed
 import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.DocGen.Attr
 
@@ -353,34 +354,6 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env
       p.1 = p'.1 ∧ Value.StrongEndLifetimes D Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-def Value.WellFormed (D : DeclCtx) : Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.WellFormed D
-  | .mutBorrow _ τ_p τ_c =>
-      Compat D τ_p τ_c ∧ τ_p.WellFormed D ∧ τ_c.WellFormed D
-  | .shrBorrow _ τ => τ.WellFormed D
-  | .mutLoan _ τ => τ.WellFormed D
-  | .shrLoan _ τ => τ.WellFormed D
-  | .box τ => τ.WellFormed D
-  | .adt T αs τs =>
-      (∃ T_d, D.lookup T = some T_d ∧
-        T_d.lifetimes.length = αs.length ∧
-        T_d.typeVars.length = τs.length) ∧
-      ∀ τ ∈ τs, τ.WellFormed D
-  | .cons T _ αs τs υs =>
-      (∃ T_d, D.lookup T = some T_d ∧
-        T_d.lifetimes.length = αs.length ∧
-        T_d.typeVars.length = τs.length) ∧
-      (∀ τ ∈ τs, τ.WellFormed D) ∧ (∀ υ ∈ υs, υ.WellFormed D)
-  | .bot _ => True
-
-abbrev Values.WellFormed (D : DeclCtx) (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.WellFormed D
-
-def Env.WellFormed (D : DeclCtx) (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.WellFormed D)
-
 /-- `adt_lft_ok(𝒟, Γ, A, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
     that belong to `A` is compatible with the lifetime constraints declared by
     the ADT — every lifetime that the declaration requires to end before `α?_i`
@@ -413,10 +386,38 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .box τ => τ.StrongEndable D Δ Γ Alpha positive
   | .adt T αs τs =>
       AdtLftOk D Γ Alpha T αs τs ∧
-        ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha positive
-  | .cons _ _ _ _ υs =>
-      ∀ υ ∈ υs, υ.StrongEndable D Δ Γ Alpha positive
+        ∃ T_d, D.lookup T = some T_d ∧
+          ∀ j (hj : j < τs.length) (q : Bool),
+            (T_d.tyVarVariance j).PolarityOk positive q →
+            τs[j].StrongEndable D Δ Γ Alpha q
+  -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
+  -- application are checked by delegating to the folded ADT
+  | .cons T _ αs τs υs =>
+      (Value.adt T αs τs).StrongEndable D Δ Γ Alpha positive ∧
+        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ Alpha positive
   | .bot _ => True
+termination_by τ => sizeOf τ
+decreasing_by
+  all_goals
+    first
+      | (have hmem := List.sizeOf_lt_of_mem (by assumption)
+         simp only [Value.tuple.sizeOf_spec, Value.cons.sizeOf_spec]
+         omega)
+      | (have hmem := List.sizeOf_lt_of_mem (List.getElem_mem (by assumption))
+         simp only [Value.adt.sizeOf_spec]
+         omega)
+      | (simp only [Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+           Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
+           Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
+         omega)
+      -- the `.cons` clause delegates to the folded ADT, which is smaller
+      -- because a constructor application also stores its field values
+      | (have hpos : 0 < sizeOf υs := by
+           cases υs with
+           | nil => simp
+           | cons a l => simp; omega
+         simp only [Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
+         omega)
 
 def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)

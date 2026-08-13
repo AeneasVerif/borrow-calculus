@@ -42,6 +42,16 @@ def Variance.compose : Variance → Variance → Variance
   | .contravariant, v => v.reverse
   | .invariant, _ => .invariant
 
+/-- `polarity_ok(variance, p, q)`: the polarities `q` at which a `variance`
+    position sitting inside a `p`-position has to be checked. A covariant
+    position keeps the polarity, a contravariant one reverses it, and an
+    invariant one has to be checked at both. -/
+@[typst "ppolarityok" [true, true, true] false]
+def Variance.PolarityOk : Variance → Bool → Bool → Prop
+  | .covariant, p, q => q = p
+  | .contravariant, p, q => q = !p
+  | .invariant, _, _ => True
+
 /-- A lifetime bound by a type declaration, together with its variance. -/
 structure LftBinder where
   name : Lifetime
