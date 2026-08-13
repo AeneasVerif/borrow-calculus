@@ -142,12 +142,15 @@ def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
   (T_d.typeVars[j]?.map TyVarBinder.variance).getD .invariant
 
 /-- The actual lifetime argument substituted for a bound lifetime of `T_d`.
-    Lifetimes that are not bound by the declaration are left untouched. -/
+    Lifetimes that are not bound by the declaration are mapped to `none`
+    (this shouldn't happen for well-formed types, but this modelling choice
+    allows proving some important theorems without requiring any well-formedness
+    assumptions). -/
 def TypeDecl.lftArg (T_d : TypeDecl) (αs : List (Option Lifetime))
     (α : Lifetime) : Option Lifetime :=
   match T_d.lifetimes.findIdx? (fun b => b.name = α) with
-  | some i => (αs[i]?).getD (some α)
-  | none => some α
+  | some i => (αs[i]?).getD none
+  | none => none
 
 /-- The actual type argument substituted for a bound type variable of `T_d`.
     `none` means the variable is not bound by the declaration. -/

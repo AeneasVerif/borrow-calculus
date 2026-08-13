@@ -39,20 +39,31 @@ theorem TypeDecl.findIdx?_of_mem_boundLifetimes {T_d : TypeDecl} {α : Lifetime}
   obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hsome
   exact ⟨i, hi, (List.findIdx?_eq_some_iff_findIdx_eq.mp hi).1⟩
 
-/-- The lifetime-argument lookup commutes with a renaming, provided the lifetime
-    is declared and the argument list has at least the declared arity. -/
+/-- The lifetime-argument lookup commutes with a renaming, *unconditionally*.
+
+    Both of `lftArg`'s total-lookup defaults (an undeclared lifetime, and a
+    bound lifetime whose argument is missing) yield the empty lifetime, which
+    every renaming fixes, so no boundedness or arity hypothesis is needed —
+    exactly as for `TypeDecl.tyArg_substLifetimes`. -/
 theorem TypeDecl.lftArg_substLifetimes {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {σ : Lifetime → Lifetime} {α : Lifetime}
-    (hbound : α ∈ T_d.boundLifetimes)
-    (hlen : T_d.lifetimes.length ≤ αs.length) :
+    {αs : List (Option Lifetime)} {σ : Lifetime → Lifetime} {α : Lifetime} :
     (T_d.lftArg αs α).map σ =
       T_d.lftArg (αs.map (Option.map σ)) α := by
-  obtain ⟨i, hidx, hi⟩ := TypeDecl.findIdx?_of_mem_boundLifetimes hbound
-  have hiαs : i < αs.length := lt_of_lt_of_le hi hlen
-  simp only [TypeDecl.lftArg, hidx]
-  rw [List.getElem?_eq_getElem hiαs,
-    List.getElem?_eq_getElem (by simpa using hiαs)]
-  simp only [Option.getD_some, List.getElem_map]
+  cases hidx : T_d.lifetimes.findIdx? (fun b => b.name = α) with
+  | none => simp [TypeDecl.lftArg, hidx]
+  | some i =>
+      by_cases hi : i < αs.length
+      · simp only [TypeDecl.lftArg, hidx,
+          List.getElem?_eq_getElem hi,
+          List.getElem?_eq_getElem (show i < (αs.map (Option.map σ)).length by
+            simpa using hi),
+          Option.getD_some, List.getElem_map]
+      · have hge : αs.length ≤ i := by omega
+        simp only [TypeDecl.lftArg, hidx,
+          List.getElem?_eq_none hge,
+          List.getElem?_eq_none (show (αs.map (Option.map σ)).length ≤ i by
+            simpa using hge),
+          Option.getD_none, Option.map_none]
 
 /-- The type-argument lookup commutes with a renaming unconditionally. -/
 theorem TypeDecl.tyArg_substLifetimes {T_d : TypeDecl} {τs : List Value}
@@ -107,128 +118,204 @@ theorem Values.mem_foldl_allLifetimes {α : Lifetime} {τs : List Value}
 
 /-- **Declaration instantiation commutes with a lifetime renaming.**
 
-    The hypotheses are exactly what a well-formed declaration context supplies
-    for a declared field type: every lifetime of `τ` is bound by `T_d`
-    (`TypeDecl.Consistent`), and the lifetime arguments have at least the
-    declared arity (from the well-formedness of the instantiated value). -/
+    No hypothesis is needed: `TypeDecl.lftArg` and `TypeDecl.tyArg` are total
+    lookups whose defaults (the empty lifetime, resp. the type variable itself)
+    are fixed by every renaming. -/
 theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value} {σ : Lifetime → Lifetime}
-    (hlen : T_d.lifetimes.length ≤ αs.length) :
-    ∀ τ : Value, τ.allLifetimes ⊆ T_d.boundLifetimes →
+    {αs : List (Option Lifetime)} {τs : List Value} {σ : Lifetime → Lifetime} :
+    ∀ τ : Value,
       (τ.substDecl T_d αs τs).substLifetimes σ =
         τ.substDecl T_d (αs.map (Option.map σ))
           (τs.map (Value.substLifetimes σ)) := by
   have hopt : ∀ {a : Option Lifetime},
-      (∀ α ∈ a.toList.toFinset, α ∈ T_d.boundLifetimes) →
       (a.bind (T_d.lftArg αs)).map σ =
         a.bind (T_d.lftArg (αs.map (Option.map σ))) := by
-    intro a ha
+    intro a
     cases a with
     | none => rfl
-    | some α =>
-        exact TypeDecl.lftArg_substLifetimes (ha α (by simp)) hlen
+    | some α => exact TypeDecl.lftArg_substLifetimes
   have hmap : ∀ vs : List Value,
-      (∀ v ∈ vs, v.allLifetimes ⊆ T_d.boundLifetimes) →
       (∀ v ∈ vs, (v.substDecl T_d αs τs).substLifetimes σ =
         v.substDecl T_d (αs.map (Option.map σ))
           (τs.map (Value.substLifetimes σ))) →
       (vs.map (Value.substDecl T_d αs τs)).map (Value.substLifetimes σ) =
         vs.map (Value.substDecl T_d (αs.map (Option.map σ))
           (τs.map (Value.substLifetimes σ))) := by
-    intro vs _ ih
+    intro vs ih
     simp only [List.map_map]
     exact List.map_congr_left (fun v hv => ih v hv)
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
     ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
-  case cLit => intro _ _; simp only [Value.substDecl, Value.substLifetimes]
+  case cLit => intro _; simp only [Value.substDecl, Value.substLifetimes]
   case cVar =>
-      intro a _
+      intro a
       simpa only [Value.substDecl] using
         TypeDecl.tyArg_substLifetimes (T_d := T_d) (τs := τs) (σ := σ) (a := a)
   case cTuple =>
-      intro vs ih hsub
-      simp only [Value.substDecl, Value.substLifetimes, Value.allLifetimes] at *
-      exact congrArg Value.tuple (hmap vs
-        (fun v hv => fun α hα => hsub (Values.mem_foldl_allLifetimes hv hα))
-        (fun v hv => ih v hv (fun α hα =>
-          hsub (Values.mem_foldl_allLifetimes hv hα))))
+      intro vs ih
+      simp only [Value.substDecl, Value.substLifetimes]
+      exact congrArg Value.tuple (hmap vs ih)
   case cMutBorrow =>
-      intro a τ_p τ_c ihp ihc hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
+      intro a τ_p τ_c ihp ihc
       simp only [Value.substDecl, Value.substLifetimes]
-      rw [hopt (fun α hα => hsub.1.1 hα), ihp hsub.1.2, ihc hsub.2]
-  case cShrBorrow =>
-      intro a τ ih hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
+      rw [hopt, ihp, ihc]
+  case cShrBorrow
+  | cMutLoan
+  | cShrLoan =>
+      intro a τ ih
       simp only [Value.substDecl, Value.substLifetimes]
-      rw [hopt (fun α hα => hsub.1 hα), ih hsub.2]
-  case cMutLoan =>
-      intro a τ ih hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
+      rw [hopt, ih]
+  case cBox | cBot =>
+      intro τ ih
       simp only [Value.substDecl, Value.substLifetimes]
-      rw [hopt (fun α hα => hsub.1 hα), ih hsub.2]
-  case cShrLoan =>
-      intro a τ ih hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
-      simp only [Value.substDecl, Value.substLifetimes]
-      rw [hopt (fun α hα => hsub.1 hα), ih hsub.2]
-  case cBox =>
-      intro τ ih hsub
-      simp only [Value.allLifetimes] at hsub
-      simp only [Value.substDecl, Value.substLifetimes]
-      rw [ih hsub]
+      rw [ih]
   case cAdt =>
-      intro T as vs ih hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
+      intro T as vs ih
       simp only [Value.substDecl, Value.substLifetimes, Value.adt.injEq,
         true_and]
-      constructor
-      · simp only [List.map_map]
-        apply List.map_congr_left
-        intro a ha
-        exact hopt (fun α hα => hsub.1 (by
-          simp only [List.mem_toFinset, List.mem_flatMap]
-          simp only [Option.mem_toList, List.mem_toFinset] at hα
-          exact ⟨a, ha, by simpa using hα⟩))
-      · exact hmap vs
-          (fun v hv => fun α hα => hsub.2 (Values.mem_foldl_allLifetimes hv hα))
-          (fun v hv => ih v hv (fun α hα =>
-            hsub.2 (Values.mem_foldl_allLifetimes hv hα)))
+      refine ⟨?_, hmap vs ih⟩
+      simp only [List.map_map]
+      exact List.map_congr_left (fun a _ => hopt)
   case cCons =>
-      intro T n as vs υs ihτ ihυ hsub
-      simp only [Value.allLifetimes, Finset.union_subset_iff] at hsub
+      intro T n as vs υs ihτ ihυ
       simp only [Value.substDecl, Value.substLifetimes, Value.cons.injEq,
         true_and]
-      refine ⟨?_, ?_, ?_⟩
-      · simp only [List.map_map]
-        apply List.map_congr_left
-        intro a ha
-        exact hopt (fun α hα => hsub.1.1 (by
-          simp only [List.mem_toFinset, List.mem_flatMap]
-          simp only [Option.mem_toList, List.mem_toFinset] at hα
-          exact ⟨a, ha, by simpa using hα⟩))
-      · exact hmap vs
-          (fun v hv => fun α hα =>
-            hsub.1.2 (Values.mem_foldl_allLifetimes hv hα))
-          (fun v hv => ihτ v hv (fun α hα =>
-            hsub.1.2 (Values.mem_foldl_allLifetimes hv hα)))
-      · exact hmap υs
-          (fun v hv => fun α hα => hsub.2 (Values.mem_foldl_allLifetimes hv hα))
-          (fun v hv => ihυ v hv (fun α hα =>
-            hsub.2 (Values.mem_foldl_allLifetimes hv hα)))
-  case cBot =>
-      intro τ ih hsub
-      simp only [Value.allLifetimes] at hsub
-      simp only [Value.substDecl, Value.substLifetimes]
-      rw [ih hsub]
+      refine ⟨?_, hmap vs ihτ, hmap υs ihυ⟩
+      simp only [List.map_map]
+      exact List.map_congr_left (fun a _ => hopt)
+
+/-! ### Instantiation only introduces the lifetimes it is given -/
+
+/-- Membership in a `foldl`-shaped union of `Value.lifetimes`. -/
+private theorem Values.mem_foldl_lifetimes_iff {α : Lifetime} {τs : List Value}
+    {acc : Finset Lifetime} :
+    α ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc ↔
+      α ∈ acc ∨ ∃ τ ∈ τs, α ∈ τ.lifetimes := by
+  induction τs generalizing acc with
+  | nil => simp
+  | cons τ τs ih =>
+      simp only [List.foldl_cons, ih, Finset.mem_union, List.mem_cons]
+      constructor
+      · rintro ((h | h) | ⟨v, hv, hα⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨τ, Or.inl rfl, h⟩
+        · exact Or.inr ⟨v, Or.inr hv, hα⟩
+      · rintro (h | ⟨v, hv | hv, hα⟩)
+        · exact Or.inl (Or.inl h)
+        · subst hv; exact Or.inl (Or.inr hα)
+        · exact Or.inr ⟨v, hv, hα⟩
+
+/-- **Instantiation introduces no new lifetime.**
+
+    Because `TypeDecl.lftArg` is a total lookup whose default is the *empty*
+    lifetime, every lifetime of an instantiated declared type comes either from
+    the lifetime arguments or from the type arguments — never from the
+    declaration itself. -/
+theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List Value} {α : Lifetime} :
+    ∀ τ : Value, α ∈ (τ.substDecl T_d αs τs).lifetimes →
+      some α ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes := by
+  have hopt : ∀ {a : Option Lifetime},
+      α ∈ (a.bind (T_d.lftArg αs)).toList.toFinset → some α ∈ αs := by
+    intro a ha
+    cases a with
+    | none => simp at ha
+    | some β =>
+        replace ha : α ∈ (T_d.lftArg αs β).toList.toFinset := ha
+        cases hb : T_d.lftArg αs β with
+        | none => rw [hb] at ha; simp at ha
+        | some γ =>
+            rw [hb] at ha
+            simp only [Option.toList_some, List.toFinset_cons,
+              List.toFinset_nil, Finset.mem_insert, Finset.notMem_empty,
+              or_false] at ha
+            subst ha
+            -- `lftArg` returned an actual lifetime, so it read it off `αs`
+            simp only [TypeDecl.lftArg] at hb
+            split at hb
+            · rename_i i _
+              cases hi : αs[i]? with
+              | none => rw [hi] at hb; simp at hb
+              | some a' =>
+                  rw [hi] at hb
+                  simp only [Option.getD_some] at hb
+                  subst hb
+                  exact List.mem_of_getElem? hi
+            · simp at hb
+  have hlist : ∀ vs : List Value,
+      (∀ v ∈ vs, α ∈ (v.substDecl T_d αs τs).lifetimes →
+        some α ∈ αs ∨ ∃ w ∈ τs, α ∈ w.lifetimes) →
+      α ∈ (vs.map (Value.substDecl T_d αs τs)).foldl
+            (fun acc τ => acc ∪ τ.lifetimes) ∅ →
+      some α ∈ αs ∨ ∃ w ∈ τs, α ∈ w.lifetimes := by
+    intro vs ih hmem
+    rcases Values.mem_foldl_lifetimes_iff.mp hmem with h | ⟨v, hv, hα⟩
+    · simp at h
+    · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+      exact ih w hw hα
+  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
+    ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
+  case cLit => intro _ h; simp [Value.substDecl, Value.lifetimes] at h
+  case cBot => intro _ _ h; simp [Value.substDecl, Value.lifetimes] at h
+  case cVar =>
+      intro a h
+      simp only [Value.substDecl, TypeDecl.tyArg] at h
+      split at h
+      · rename_i j _
+        cases hj : τs[j]? with
+        | none => rw [hj] at h; simp [Value.lifetimes] at h
+        | some v =>
+            rw [hj] at h
+            simp only [Option.getD_some] at h
+            exact Or.inr ⟨v, List.mem_of_getElem? hj, h⟩
+      · simp [Value.lifetimes] at h
+  case cTuple =>
+      intro vs ih h
+      simp only [Value.substDecl, Value.lifetimes] at h
+      exact hlist vs ih h
+  case cMutBorrow =>
+      intro a τ_p τ_c ihp ihc h
+      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
+      rcases h with (h | h) | h
+      · exact Or.inl (hopt h)
+      · exact ihp h
+      · exact ihc h
+  case cShrBorrow | cMutLoan | cShrLoan =>
+      intro a τ ih h
+      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
+      rcases h with h | h
+      · exact Or.inl (hopt h)
+      · exact ih h
+  case cBox =>
+      intro τ ih h
+      simp only [Value.substDecl, Value.lifetimes] at h
+      exact ih h
+  case cAdt =>
+      intro T as vs ih h
+      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
+      rcases h with h | h
+      · simp only [List.mem_toFinset, List.mem_flatMap] at h
+        obtain ⟨b, hb, hα⟩ := h
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+        exact Or.inl (hopt (by simpa using hα))
+      · exact hlist vs ih h
+  case cCons =>
+      intro T n as vs υs ihτ ihυ h
+      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
+      rcases h with (h | h) | h
+      · simp only [List.mem_toFinset, List.mem_flatMap] at h
+        obtain ⟨b, hb, hα⟩ := h
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+        exact Or.inl (hopt (by simpa using hα))
+      · exact hlist vs ihτ h
+      · exact hlist υs ihυ h
 
 /-- The instantiated field types of a constructor commute with a lifetime
-    renaming, under the same hypotheses lifted to the declaration context. -/
-theorem TypeDecl.fieldTypes_substLifetimes {D : DeclCtx} {T_d : TypeDecl}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
+    renaming.  Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
+    in particular neither the declared arity of `ᾱ?` nor `𝒟.WellFormed`. -/
+theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
+    {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
     {σ : Lifetime → Lifetime}
-    (hD : D.WellFormed) (hlookup : D.lookup T = some T_d)
-    (hlen : T_d.lifetimes.length ≤ αs.length)
     (h : T_d.fieldTypes n αs τs = some τf) :
     T_d.fieldTypes n (αs.map (Option.map σ))
         (τs.map (Value.substLifetimes σ)) =
@@ -239,14 +326,8 @@ theorem TypeDecl.fieldTypes_substLifetimes {D : DeclCtx} {T_d : TypeDecl}
   subst hfields
   simp only [List.map_map]
   refine (List.map_congr_left ?_).symm
-  intro τ hτ
+  intro τ _
   simp only [Function.comp_apply]
-  -- `TypeDecl.Consistent` (from `𝒟.WellFormed`) bounds the lifetimes of every
-  -- declared field type by the declaration's own binders
-  have hconsistent := (hD T T_d hlookup).1
-  have hbound : τ.allLifetimes ⊆ T_d.boundLifetimes :=
-    (hconsistent.1 C (by
-      simpa only [TypeDecl.ctor] using List.mem_of_getElem? hC) τ hτ).1
-  exact Value.substDecl_substLifetimes (τs := τs) hlen τ hbound
+  exact Value.substDecl_substLifetimes (τs := τs) τ
 
 end BorrowCheck.BC
