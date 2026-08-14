@@ -31,6 +31,93 @@ theorem Variance.le_elim {p q : Variance} (h : p ≤ q) :
   · exact Or.inr h
   · exact Or.inl rfl
 
+/-- `invariant` is the bottom of `Variance.Le`, so only invariance is above it. -/
+theorem Variance.eq_invariant_of_le {p : Variance}
+    (h : (Variance.invariant : Variance) ≤ p) : p = .invariant := by
+  cases p
+  · exact absurd h (by simp [LE.le, Variance.Le])
+  · exact absurd h (by simp [LE.le, Variance.Le])
+  · rfl
+
+/-- Variance-indexed shared subtyping is preserved by context weakening. -/
+theorem SharedSubtypeV.mono {Γ Γ' : LftCtx} {p : Variance} {a b : Value}
+    (hΓ : Ctx.Le Γ Γ') (h : SharedSubtypeV D Δ Γ p a b) :
+    SharedSubtypeV D Δ Γ' p a b := by
+  cases h with
+  | covariant h => exact .covariant (h.mono hΓ)
+  | contravariant h => exact .contravariant (h.mono hΓ)
+  | invariant h₀ h₁ => exact .invariant (h₀.mono hΓ) (h₁.mono hΓ)
+
+theorem Variance.le_trans {p q r : Variance} (h₀ : p ≤ q) (h₁ : q ≤ r) : p ≤ r := by
+  rcases Variance.le_elim h₁ with rfl | rfl
+  · exact Variance.le_invariant
+  · exact h₀
+
+theorem Variance.reverse_le_reverse {p q : Variance} (h : p ≤ q) :
+    p.reverse ≤ q.reverse := by
+  rcases Variance.le_elim h with rfl | rfl
+  · exact Variance.le_invariant
+  · exact Variance.le_refl
+
+/-- Entering a `q`-position from a polarity that supplies the forward direction
+    leaves the comparison at least as strong as `q`. -/
+theorem Variance.le_compose {p q : Variance} (hp : Variance.covariant ≤ p) :
+    q ≤ p.compose q := by
+  cases p with
+  | covariant => exact Variance.le_refl
+  | contravariant => exact absurd hp (by simp [LE.le, Variance.Le])
+  | invariant => exact Variance.le_invariant
+
+theorem Variance.reverse_le_compose {p q : Variance} (hp : Variance.contravariant ≤ p) :
+    q.reverse ≤ p.compose q := by
+  cases p with
+  | covariant => exact absurd hp (by simp [LE.le, Variance.Le])
+  | contravariant => exact Variance.le_refl
+  | invariant => exact Variance.le_invariant
+
+theorem Variance.compose_le_compose {p q : Variance} (h : p ≤ q) (v : Variance) :
+    p.compose v ≤ q.compose v := by
+  rcases Variance.le_elim h with rfl | rfl
+  · exact Variance.le_invariant
+  · exact Variance.le_refl
+
+theorem Variance.compose_assoc (p q v : Variance) :
+    (p.compose q).compose v = p.compose (q.compose v) := by
+  cases p with
+  | covariant => rfl
+  | invariant => rfl
+  | contravariant =>
+      cases q with
+      | covariant => rfl
+      | invariant => rfl
+      | contravariant =>
+          cases v with
+          | covariant => rfl
+          | contravariant => rfl
+          | invariant => rfl
+
+theorem Variance.compose_reverse (p q : Variance) :
+    (p.compose q).reverse = p.compose q.reverse := by
+  cases p with
+  | covariant => rfl
+  | contravariant => rfl
+  | invariant => rfl
+
+theorem Variance.compose_le_compose_right {q v : Variance} (h : q ≤ v) (p : Variance) :
+    p.compose q ≤ p.compose v := by
+  rcases Variance.le_elim h with rfl | rfl
+  · cases p
+    · exact Variance.le_invariant
+    · exact Variance.le_invariant
+    · exact Variance.le_refl
+  · exact Variance.le_refl
+
+theorem Variance.compose_covariant (p : Variance) : p.compose .covariant = p := by
+  cases p with
+  | covariant => rfl
+  | contravariant => rfl
+  | invariant => rfl
+
 /-! ### Transporting the variance-indexed comparisons -/
 
 /-- A comparison at a *stronger* variance entails the comparison at a weaker one:
