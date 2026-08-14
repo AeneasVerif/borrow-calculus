@@ -49,6 +49,15 @@ theorem Variance.covariant_not_le_contravariant :
     ¬ ((Variance.covariant : Variance) ≤ Variance.contravariant) := by
   simp [LE.le, Variance.Le]
 
+/-- Variance-indexed subtyping is preserved by context weakening. -/
+theorem SubtypeV.mono {Γ Γ' : LftCtx} {p : Variance} {a b : Value}
+    (hΓ : Ctx.Le Γ Γ') (h : SubtypeV D Δ Γ p a b) :
+    SubtypeV D Δ Γ' p a b := by
+  cases h with
+  | covariant h => exact .covariant (h.mono hΓ)
+  | contravariant h => exact .contravariant (h.mono hΓ)
+  | invariant h₀ h₁ => exact .invariant (h₀.mono hΓ) (h₁.mono hΓ)
+
 /-- Variance-indexed shared subtyping is preserved by context weakening. -/
 theorem SharedSubtypeV.mono {Γ Γ' : LftCtx} {p : Variance} {a b : Value}
     (hΓ : Ctx.Le Γ Γ') (h : SharedSubtypeV D Δ Γ p a b) :

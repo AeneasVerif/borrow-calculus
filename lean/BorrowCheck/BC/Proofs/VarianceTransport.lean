@@ -88,6 +88,14 @@ theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
   | cons heq _ _ iha ihw => exact .cons heq iha ihw
   | bot heq => exact .bot heq
 
+/-- A `shared = false` derivation is available at any flag. -/
+theorem WfVariance.any_flag {T_d : TypeDecl} {p : Variance} {τ : Value}
+    (h : WfVariance D false p T_d τ) : ∀ {sh : Bool}, WfVariance D sh p T_d τ := by
+  intro sh
+  cases sh with
+  | false => exact h
+  | true => exact h.shared_mono
+
 /-- The instantiated `j`-th type argument of `T_d`, as `WfVariance.substDeclShared`
     reads it. -/
 private def tyD (T_d : TypeDecl) (τs : List Value) (j : Nat)
@@ -223,6 +231,35 @@ theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     (h : WfVariance D true p T_d (.shrLoan α g)) : WfVariance D true p T_d g := by
   cases h with
   | shrLoanShared heq h => injection heq with _ hg; exact hg ▸ h
+  | _ => simp_all
+
+/-- At `shared = false` the promise type of a mutable borrow *is* checked, at
+    the reversed polarity.  `mutBorrow_inv` drops that premise because the
+    shared calculus's borrow promise is a `Compat` and the condition is
+    vacuous there; `Subtype-MutableBorrow` has a real contravariant premise and
+    needs it. -/
+theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
+    {α : Option Lifetime} {gp gc : Value}
+    (h : WfVariance D false p T_d (.mutBorrow α gp gc)) :
+    WfVariance D false p.reverse T_d gp := by
+  cases h with
+  | mutBorrow _ heq _ _ hprom _ =>
+      injection heq with _ hp _
+      exact hp ▸ hprom rfl
+  | _ => simp_all
+
+/-- At `shared = false` a shared loan carries the same lifetime condition as a
+    mutable loan. -/
+theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
+    {α : Option Lifetime} {g : Value}
+    (h : WfVariance D false p T_d (.shrLoan α g)) :
+    ∃ i, ∃ hi : i < T_d.lifetimes.length,
+      α = some (T_d.lifetimes[i]).name ∧ p.reverse ≤ (T_d.lifetimes[i]).variance ∧
+        WfVariance D false p T_d g := by
+  cases h with
+  | shrLoanRegular hi heq hname hle h =>
+      injection heq with hα hg
+      exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
   | _ => simp_all
 
 theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
@@ -373,6 +410,127 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
       simp only [Value.substDecl]
       exact .bot rfl
 
+
+theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : String}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    (hU : D.lookup U = U_d)
+    (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
+    (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
+    (hadt : WfVariance D false p T_d (.adt U βs υs)) :
+    ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
+      WfVariance D sh (p.compose q) T_d (g.substDecl U_d βs υs) := by
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv
+  rw [hU] at hlα hcl hlτ hgl
+  clear hU hadt
+  intro sh q g h
+  induction h with
+  | lit heq =>
+      subst heq
+      simp only [Value.substDecl]
+      exact .lit rfl
+  | @var _ _ _ _ _ i hi heq hname hle =>
+      subst heq; subst hname
+      have hiυ : i < υs.length := by omega
+      simp only [Value.substDecl, TypeDecl.tyArg_getElem hndt hi,
+        List.getElem?_eq_getElem hiυ, Option.getD_some]
+      refine WfVariance.any_flag ?_
+      refine (hgl i hiυ).of_le (Variance.compose_le_compose_right ?_ p)
+      rw [TypeDecl.tyVarVariance_getElem hi]
+      exact hle
+  | tuple heq _ ih =>
+      subst heq
+      simp only [Value.substDecl]
+      exact .tuple rfl (fun i hi => by
+        simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi) hnd hndt hlα hcl hlτ hgl)
+  | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ ihp ihc =>
+      subst heq; subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      refine .mutBorrow hl rfl rfl ?_
+        (fun hs => by
+          rw [Variance.compose_reverse]
+          exact ihp hs hnd hndt hlα hcl hlτ hgl)
+        (ihc hnd hndt hlα hcl hlτ hgl)
+      refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+      rw [TypeDecl.lftVariance_getElem hi]
+      exact hle
+  | @shrBorrow _ _ _ _ _ _ i hi heq hname hle _ ih =>
+      subst heq; subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      refine .shrBorrow hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+      rw [TypeDecl.lftVariance_getElem hi]
+      exact hle
+  | @mutLoan _ _ _ _ _ _ i hi heq hname hle _ ih =>
+      subst heq; subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      refine .mutLoan hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      rw [Variance.compose_reverse]
+      refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+      rw [TypeDecl.lftVariance_getElem hi]
+      exact hle
+  | @shrLoanRegular _ _ _ _ _ i hi heq hname hle _ ih =>
+      subst heq; subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      refine .shrLoanRegular hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      rw [Variance.compose_reverse]
+      refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+      rw [TypeDecl.lftVariance_getElem hi]
+      exact hle
+  | shrLoanShared heq _ ih =>
+      subst heq
+      simp only [Value.substDecl]
+      exact .shrLoanShared rfl (ih hnd hndt hlα hcl hlτ hgl)
+  | box heq _ ih =>
+      subst heq
+      simp only [Value.substDecl]
+      exact .box rfl (ih hnd hndt hlα hcl hlτ hgl)
+  | @adt _ _ _ _ U' cs gs heq hlenα hl hlenτ _ ih =>
+      subst heq
+      simp only [Value.substDecl]
+      refine .adt rfl (by simpa only [List.length_map] using hlenα) ?_
+        (by simpa only [List.length_map] using hlenτ) ?_
+      · intro i hi
+        simp only [List.length_map] at hi
+        obtain ⟨j, hj, hcs, hcle⟩ := hl i hi
+        have hjβ : j < βs.length := by omega
+        obtain ⟨m, hm, hβ, hle'⟩ := hcl j hjβ
+        refine ⟨m, hm, ?_, ?_⟩
+        · rw [List.getElem_map, hcs, Option.bind_some,
+            TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hjβ,
+            Option.getD_some, hβ]
+        · rw [Variance.compose_assoc]
+          refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+          rw [TypeDecl.lftVariance_getElem hj]
+          exact hcle
+      · intro j hj
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        rw [Variance.compose_assoc]
+        exact ih j hj hnd hndt hlα hcl hlτ hgl
+  | cons heq _ _ iha ihw =>
+      subst heq
+      have iha' := iha hnd hndt hlα hcl hlτ hgl
+      simp only [Value.substDecl] at iha' ⊢
+      exact .cons rfl iha' (fun k hk => by
+        simpa only [List.getElem_map] using
+          ihw k (by simpa only [List.length_map] using hk) hnd hndt hlα hcl hlτ hgl)
+  | bot heq =>
+      subst heq
+      simp only [Value.substDecl]
+      exact .bot rfl
+
 /-- The declared field types of any constructor index are well-varianced.
     Undeclared types are covered too: the default declaration has no
     constructors, so the membership hypothesis is vacuous. -/
@@ -420,6 +578,21 @@ theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Varian
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hg := (hD.ctor_wfVariance U n (List.getElem_mem hk)).shared_mono
   have hres := WfVariance.substDecl_wf rfl hnd hndt hadt hg
+  rwa [Variance.compose_covariant] at hres
+
+/-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
+    transport.  No `shared_mono` is needed: `ctor_wfVariance` already delivers a
+    `false` derivation. -/
+theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
+    {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    (hadt : WfVariance D false p T_d (.adt U βs υs)) {n k : Nat}
+    (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
+    WfVariance D false p T_d (((D.lookup U).fieldTypes n βs υs)[k]) := by
+  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup U
+  simp only [TypeDecl.fieldTypes, List.length_map] at hk
+  simp only [TypeDecl.fieldTypes, List.getElem_map]
+  have hg := hD.ctor_wfVariance U n (List.getElem_mem hk)
+  have hres := WfVariance.substDecl_wf_gen rfl hnd hndt hadt hg
   rwa [Variance.compose_covariant] at hres
 
 /-- The header comparison for a lifetime binder, read at the polarity the
