@@ -226,7 +226,7 @@ theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     hloan', .trans hα₀β hβγ,
     hpe', hshared₁ (hshared₀ hshared)⟩
 
-theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
+theorem Env.RootEndTransform.wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
@@ -247,8 +247,8 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     rw [h.output]
     exact update_forall h.get hwf.bindingsWf
       h.transform.targetWf
-  mlToMb := h.mlToMb hwf
-  mbToMl := h.mbToMl hwf
+  mlToMb := h.mlToMb hD hwf
+  mbToMl := h.mbToMl hD hwf
   mlUnique := h.mlUnique hwf
   mbUnique := h.mbUnique hwf
   slUnique := h.slUnique hwf

@@ -28,6 +28,7 @@ theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
 
 /-- Ordinary LLBCα subtyping preserves the shape of deterministic conversion. -/
 theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+    (hD : D.WellFormed)
     {v v' : Value} (hsub : Subtype D Δ Γ Λ v v') :
     v.toBC.shape = v'.toBC.shape := by
   apply Subtype.rec (t := hsub)
@@ -81,13 +82,13 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     intros
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
-    exact (subtypeSequence.prefixLatest
+    exact (subtypeSequence.prefixLatest hD
       (by assumption) (by assumption)).toCompat.toShape
   case virtualMutLoan =>
     intros
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
-    exact (subtypeSequence.prefixLatest
+    exact (subtypeSequence.prefixLatest hD
       (by assumption) (by assumption)).toCompat.toShape
   case fakeMutLoan =>
     intros
@@ -168,7 +169,8 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     have hseq := (by assumption : subtypeSequence _ _ _ _ _)
     exact (by assumption : _ = _).trans
       ((congrArg BC.Value.shape hto.toBC_eq).trans
-        (hbase.toCompat.toShape.trans hseq.baseToLatest.toCompat.toShape))
+        (hbase.toCompat.toShape.trans
+          (hseq.baseToLatest (hD := hD)).toCompat.toShape))
   case fakeMutLoanRight =>
     intros
     subst_vars
@@ -228,6 +230,7 @@ macro "consindexed" : tactic => `(tactic| first
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
 theorem CompatType.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+    (hD : D.WellFormed)
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
     (hsub : Subtype D Δ Γ Λ v v')
@@ -237,7 +240,7 @@ theorem CompatType.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   refine ⟨v'.toBC,
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (hsub.consIndexedDeep hv)),
     BC.Compat.ofShape ?_⟩
-  exact hsub.toBC_shape.symm.trans
+  exact (hsub.toBC_shape (hD := hD)).symm.trans
     (hto.toBC_eq ▸ hcompat.toShape)
 
 theorem CompatType.compat {v : Value} {τ τ' : BC.Value}
@@ -459,11 +462,12 @@ theorem HasType.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Valu
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
 theorem Subtype.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+    (hD : D.WellFormed)
     (h : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexedDeep) :
     Compat D v v' :=
   ⟨v.toBC, v'.toBC,
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ hv),
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (h.consIndexedDeep hv)),
-    BC.Compat.ofShape h.toBC_shape⟩
+    BC.Compat.ofShape (h.toBC_shape (hD := hD))⟩
 
 end BorrowCheck.LLBCA

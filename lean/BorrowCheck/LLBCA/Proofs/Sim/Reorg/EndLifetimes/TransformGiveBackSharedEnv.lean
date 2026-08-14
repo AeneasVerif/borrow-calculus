@@ -36,7 +36,7 @@ theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     exact ⟨π, β, τ, hread, .refl rfl, .refl rfl⟩
 }
 
-theorem Env.SharedTransform.trans {Δ : TyVarCtx}
+theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
     (h₁₂ : Env.SharedTransform D Δ Γ Ω₁ Ω₂) :
@@ -58,7 +58,7 @@ theorem Env.SharedTransform.trans {Δ : TyVarCtx}
       h₀₁.sharedBorrowOrigin hread₁
     exact ⟨π₀, α, τ₀', hread₀,
       .trans hγβ hβα,
-      BC.SharedSubtype.trans hτ₀₁ hτ₁₂⟩
+      BC.SharedSubtype.trans hD hτ₀₁ hτ₁₂⟩
 }
 
 theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}

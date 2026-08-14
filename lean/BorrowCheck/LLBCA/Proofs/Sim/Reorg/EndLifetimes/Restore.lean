@@ -60,7 +60,7 @@ private theorem subset_accumulatedLoanSet
           (ih (Λ ∪ v.loanSet))
   exact foldSubset (vs.take i) Λ
 
-private theorem subtypedValSequence.links {Δ : TyVarCtx}
+private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
@@ -73,12 +73,12 @@ private theorem subtypedValSequence.links {Δ : TyVarCtx}
       (hsubs i hi).narrowLoans
         (subset_accumulatedLoanSet Λ vl i))
   exact {
-    mutLoanTargets := Value.MutLoanTargets.chain
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanTargets)
-    mutLoanOrigins := Value.MutLoanOrigins.chain
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanOrigins)
-    mutBorrowTargets := Value.MutBorrowTargets.chain
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowTargets)
+    mutLoanTargets := Value.MutLoanTargets.chain hD
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanTargets hD)
+    mutLoanOrigins := Value.MutLoanOrigins.chain hD
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanOrigins hD)
+    mutBorrowTargets := Value.MutBorrowTargets.chain hD
+      hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowTargets hD)
     mutBorrowOrigins := Value.MutBorrowOrigins.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowOrigins)
     sharedLoanTargets := Value.SharedLoanTargets.chain
@@ -88,8 +88,8 @@ private theorem subtypedValSequence.links {Δ : TyVarCtx}
       Value.SharedLoanOriginsOrFresh.chain
         hfirst' hlast'
           (fun i hi => (hsubs' i hi).sharedLoanOriginsOrFresh)
-    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain
-      hfirst' hlast' (fun i hi => (hsubs' i hi).sharedBorrowOrigins)
+    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain hD
+      hfirst' hlast' (fun i hi => (hsubs' i hi).sharedBorrowOrigins hD)
   }
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -372,7 +372,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hml_f, hvalidOut, hcleanOut,
-      hsequence.links hkillWf, by
+      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf, by
         simp only [bcListWork] at hwork ⊢
         omega⟩⟩
 
@@ -429,7 +429,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hml_f, hvalidOut, hcleanOut,
-    hsequence.links hkillWf, by
+    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf, by
       simp only [bcListWork] at hwork ⊢
       omega⟩
 

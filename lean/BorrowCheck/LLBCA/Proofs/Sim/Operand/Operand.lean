@@ -556,6 +556,7 @@ private theorem BC.Copyable.of_subtype {Δ : TyVarCtx}
   case mutLoan => intros; trivial
   case shrLoan => intros; trivial
   case shrBorrow => intros; trivial
+  case struct => intros; trivial
   case bot => intros; trivial
   case adt | cons | consAdt | adtStruct =>
     -- The target of these rules is a folded ADT or a constructor application,
@@ -669,7 +670,7 @@ private theorem ToBC.frozenDeep
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hmem
       exact ih k (by omega) (Values.Frozen.get hfrozen.2.2.2.2 k (by omega))
 
-theorem Value.exactCopy {Δ : TyVarCtx}
+theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -752,7 +753,7 @@ theorem Value.exactCopy {Δ : TyVarCtx}
             omega
           obtain ⟨targetInner, hcopyInner, htoTarget,
               htargetFrozen, htargetInv⟩ :=
-            Value.exactCopy hwf hreadInner htoInner hcopyBC
+            Value.exactCopy hD hwf hreadInner htoInner hcopyBC
               (sizeOf inner + 1) (Nat.lt_succ_self _)
           have htargetInnerWf :=
             htargetInv.wellFormed_of_envRead
@@ -760,7 +761,7 @@ theorem Value.exactCopy {Δ : TyVarCtx}
                 (consAnon_lookup_zero _ _)
                 (Read.base rfl rfl))
           have htargetType : HasType D Δ Γ targetInner τ_c :=
-            ⟨τ_v', htoTarget, BC.Subtype.trans hback hsub⟩
+            ⟨τ_v', htoTarget, BC.Subtype.trans hD hback hsub⟩
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ :=
             ⟨τ_c, hlookup, htargetInnerWf,
@@ -1035,7 +1036,7 @@ private theorem BC.Values.AllLive.get {Γ : LftCtx}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Value.sharedCopy {Δ : TyVarCtx}
+theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -1077,7 +1078,7 @@ theorem Value.sharedCopy {Δ : TyVarCtx}
       rename_i source τ name inner
       obtain ⟨target, hcopy, htoTarget, _,
           hinvariant⟩ :=
-        Value.exactCopy hwf hread (.var hv hτ) hcp
+        Value.exactCopy hD hwf hread (.var hv hτ) hcp
           (sizeOf source + 1) (Nat.lt_succ_self _)
       exact ⟨target, hcopy, htoTarget, hinvariant⟩
   | @tuple Γ' _ _ _ _ hv hτ hlenShared hrels ih =>
@@ -1387,7 +1388,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   have halτ : BC.Value.AllLive Γ τ :=
     access_toBC_allLive hwf haccFull
   obtain ⟨target, hcopy, htoTarget, hwfTarget⟩ :=
-    Value.sharedCopy hwf hread hal hrel halτ hcp
+    Value.sharedCopy hwf.declsWf hwf hread hal hrel halτ hcp
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl hcopy (.refl rfl) rfl,
     ?_, rfl, htoTarget⟩

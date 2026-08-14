@@ -66,7 +66,7 @@ theorem Env.giveBack_sameOuter_movedEdge
   exact hreverse.trans hforward
 
 
-theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
+theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
     {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
@@ -164,7 +164,7 @@ theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
                 hwrite_l.read_written.fakeMutLoan_inner_read houter
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutLoan houterLocal hinner
-              cases hlinks.borrowEdgeOrigin hsourceUnique hedge with
+              cases hlinks.borrowEdgeOrigin hD hsourceUnique hedge with
               | @mutLoan A B η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single
@@ -247,7 +247,7 @@ theorem Env.giveBack_directBorrowDepOrigin {Δ : TyVarCtx}
                 hwrite_l.read_written.fakeMutLoan_inner_read houter
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutBorrow houterLocal hinner
-              cases hlinks.borrowEdgeOrigin hsourceUnique hedge with
+              cases hlinks.borrowEdgeOrigin hD hsourceUnique hedge with
               | @mutLoan A B η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single
@@ -284,7 +284,7 @@ theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
     (hlinks : SequenceLinks D Δ Γ Λ source target) :
     Env.BorrowAcyclic Ω₂ :=
   hacyc.of_direct_origin (fun hdep =>
-    Env.giveBack_directBorrowDepOrigin hwf hborrow hloan
+    Env.giveBack_directBorrowDepOrigin hwf.declsWf hwf hborrow hloan
       hwrite_b hwrite_l hlinks hdep)
 
 theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}

@@ -1114,7 +1114,7 @@ theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
                 simpa [Env.loanSet] using hfreshΩ)
               hfreshValue hnoBot hnoVar (hpath old hlook)
           have hwfOut : out.WellFormed D Δ Γ :=
-            (hwf.wellTyped_of_envRead hrootRead).subtype
+            (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf
               hrootSub
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write
@@ -1201,7 +1201,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
                 simpa [Env.loanSet] using hfreshΩ)
               hfreshValue hnoBot hnoVar (hunfolded old hlook)
           have hwfOut : out.WellFormed D Δ Γ :=
-            (hwf.wellTyped_of_envRead hrootRead).subtype hrootSub
+            (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf hrootSub
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write
               (hwf.allLive_of_envRead hrootRead)
@@ -1220,7 +1220,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
           have hbindings :=
             RetargetedBindings.updateNamed hwf hget hb
               hrootSub halOut hwfOut hmutOut hsharedOut
-          exact hbindings.wellFormedAndLive hwf
+          exact hbindings.wellFormedAndLive hwf.declsWf hwf
 
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}

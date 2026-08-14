@@ -184,6 +184,7 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
       SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      n < (D.lookup T).constructors.length →
       (D.lookup T).fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] τf[k]) →
@@ -196,7 +197,8 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       v₁ = .cons T 0 αs' τs' υs →
       (D.lookup T).constructors.length = 1 →
       SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
-      (D.lookup T).fieldTypes 0 αs' τs' = τf →
+      -- the source is unfolded at its *own* arguments
+      (D.lookup T).fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
@@ -374,6 +376,7 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
       Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      n < (D.lookup T).constructors.length →
       (D.lookup T).fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ υs[k] τf[k]) →
@@ -386,7 +389,8 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       v₁ = .cons T 0 αs' τs' υs →
       (D.lookup T).constructors.length = 1 →
       Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
-      (D.lookup T).fieldTypes 0 αs' τs' = τf →
+      -- the source is unfolded at its *own* arguments
+      (D.lookup T).fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Subtype D Δ Γ τf[k] υs[k]) →
       Subtype D Δ Γ v₀ v₁
@@ -493,6 +497,15 @@ inductive Forgettable :
       v = .cons T n αs τs υs →
       (∀ k (hk : k < υs.length), Forgettable D Δ Γ inside υs[k]) →
       Forgettable D Δ Γ inside v
+  /-- Forgettable-Struct -/
+  | struct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
+      {v : Value} {T : String}
+      {αs : List (Option Lifetime)} {τs τf : List Value},
+      v = .adt T αs τs →
+      (D.lookup T).constructors.length = 1 →
+      (D.lookup T).fieldTypes 0 αs τs = τf →
+      (∀ k (hk : k < τf.length), Forgettable D Δ Γ inside τf[k]) →
+      Forgettable D Δ Γ inside v
   /-- Forgettable-Bot -/
   | bot : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v τ : Value},
@@ -586,6 +599,7 @@ attribute [docRule "MutableLoan"] Forgettable.mutLoan
 attribute [docRule "SharedLoan"] Forgettable.shrLoan
 attribute [docRule "Adt"] Forgettable.adt
 attribute [docRule "Cons"] Forgettable.cons
+attribute [docRule "Struct"] Forgettable.struct
 attribute [docRule "Bot"] Forgettable.bot
 
 end BorrowCheck.BC

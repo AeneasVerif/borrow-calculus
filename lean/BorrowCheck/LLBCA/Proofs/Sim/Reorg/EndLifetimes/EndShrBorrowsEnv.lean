@@ -365,7 +365,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                   HasType D Δ (Γ.killSet Alpha)
                     (current.endHardShrBorrows Alpha) τ_p :=
                 ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
-                  BC.Subtype.trans hback hcurrent⟩
+                  BC.Subtype.trans hD hback hcurrent⟩
               simpa [Value.Endable, hpending] using htyped
             · have hcurrentEndable :
                   current.Endable D Δ Γ Alpha false := by
@@ -565,7 +565,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       Value.endHardShrBorrows_result hinv.2.2.2.2.2.1.declsWf hΓ' hdead hsourceWf
     exact transportForgettableBackward hinv.2.2.2.2.2.1.declsWf
       hresult.wellFormed (ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'))
-      (hresult.subtypeBack.forgettable_left hsourceDrop.toBC)
+      (hresult.subtypeBack.forgettable_left hinv.2.2.2.2.2.1.declsWf hsourceDrop.toBC)
   have hshared :=
     Env.SharedTransform.endHardShrBorrows
       hΓ' hdead hinv.2.2.2.2.2.1

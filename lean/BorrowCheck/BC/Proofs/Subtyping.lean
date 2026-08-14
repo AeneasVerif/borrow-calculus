@@ -1,4 +1,5 @@
 import BorrowCheck.BC.Subtyping
+import BorrowCheck.BC.DeclWellFormed
 
 /-!
 # Properties of BC subtyping
@@ -592,7 +593,7 @@ theorem SharedSubtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀
       exact Compat.cons rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega : j < _)))
   case consAdt =>
-      intros; rename_i he0 he1 _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
@@ -625,7 +626,7 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fBot h
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl => intros; rename_i heq; subst heq; exact Compat.refl
   case mutBorrow =>
       intros; rename_i he0 he1 _ _ _ ihp ihc
@@ -689,7 +690,7 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
       exact Compat.cons rfl rfl hlenτ
         (fun j hj => Compat.ofShape (Values.shape_map_getElem hshape j hj (by omega)))
   case consAdt =>
-      intros; rename_i he0 he1 _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       have hshape := ihadt.toShape
       simp only [Value.shape, Shape.adt.injEq, true_and] at hshape
@@ -720,6 +721,7 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
   case fShrLoan => intros; trivial
   case fAdt => intros; trivial
   case fCons => intros; trivial
+  case fStruct => intros; trivial
   case fBot => intros; trivial
 
 /-- Subtyping is reflexive. -/
@@ -947,8 +949,8 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact SharedSubtype.cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
   case consAdt =>
-      intros; rename_i he0 he1 _ hfields hlenυ _ ihadt ihυ _ hΓ
-      exact SharedSubtype.consAdt he0 he1 (ihadt _ hΓ) hfields hlenυ
+      intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ _ hΓ
+      exact SharedSubtype.consAdt he0 he1 (ihadt _ hΓ) hn hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
       intros
@@ -986,7 +988,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fBot h Γ' hΓΓ'
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; rename_i heq _ _; exact .refl heq
   case mutBorrow =>
       intros; rename_i he0 he1 hle _ _ ihp ihc _ hΓ
@@ -1040,8 +1042,8 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact .cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
   case consAdt =>
-      intros; rename_i he0 he1 _ hfields hlenυ _ ihadt ihυ _ hΓ
-      exact .consAdt he0 he1 (ihadt _ hΓ) hfields hlenυ
+      intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ _ hΓ
+      exact .consAdt he0 he1 (ihadt _ hΓ) hn hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
       intros
@@ -1079,6 +1081,9 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
   case fCons =>
       intros; rename_i hv _ ih _ hΓ
       exact .cons hv (fun k hk => ih k hk _ hΓ)
+  case fStruct =>
+      intros; rename_i hv hone hτf _ ih _ hΓ
+      exact .struct hv hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 
@@ -1100,7 +1105,7 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fBot h
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl => intros; rename_i heq; exact .refl heq
   case mutBorrow =>
       intros; rename_i he0 he1 hle hp _ _ ihc
@@ -1151,8 +1156,8 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ
       exact .cons he0 he1 ihadt hlenυ (fun k hk => ihυ k hk)
   case consAdt =>
-      intros; rename_i he0 he1 _ hfields hlenυ _ ihadt ihυ
-      exact .consAdt he0 he1 ihadt hfields hlenυ
+      intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ
+      exact .consAdt he0 he1 ihadt hn hfields hlenυ
         (fun k hk => ihυ k hk)
   case adtStruct =>
       intros
@@ -1173,6 +1178,7 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
   case fShrLoan => intros; trivial
   case fAdt => intros; trivial
   case fCons => intros; trivial
+  case fStruct => intros; trivial
   case fBot => intros; trivial
 
 theorem SubtypeV.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1198,7 +1204,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fBot h Γ' hΓΓ'
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; trivial
   case mutBorrow => intros; trivial
   case shrBorrow => intros; trivial
@@ -1247,6 +1253,9 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   case fCons =>
       intros; rename_i hv _ ih _ hΓ
       exact .cons hv (fun k hk => ih k hk _ hΓ)
+  case fStruct =>
+      intros; rename_i hv hone hτf _ ih _ hΓ
+      exact .struct hv hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1269,58 +1278,68 @@ theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
 /-- A value forgettable outside a mutable borrow remains forgettable inside
-    one, where live loans are permitted. -/
+    one, where live loans are permitted.
+
+    The recursion is on the *derivation* rather than on `sizeOf v`, because
+    `Forgettable-Struct`'s premise is about `field_types`, which a recursive
+    declaration can make strictly larger than the value it came from. -/
 theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value}
     (h : Forgettable D Δ Γ false v) :
     Forgettable D Δ Γ true v := by
-  have key : ∀ n, ∀ {Γ : LftCtx}
-      {v : Value}, Forgettable D Δ Γ false v → sizeOf v < n →
-      Forgettable D Δ Γ true v := by
-    intro n
-    induction n with
-    | zero => intro _ hlt; omega
-    | succ n ih =>
-        intro Γ v h hlt
-        cases h with
-        | box hv hinner =>
-            subst hv
-            exact .box rfl (ih hinner (by simp_all; omega))
-        | tuple hv hsubs =>
-            rename_i τs
-            subst hv
-            exact .tuple rfl (fun i hi =>
-              ih (hsubs i hi) (by
-                have hcomponent :=
-                  Value.getElem_size_lt τs i hi
-                omega))
-        | lit hv => exact .lit hv
-        | var hv hconstraint _ => exact .var hv hconstraint (fun _ => rfl)
-        | mutBorrow hv hsub hinner =>
-            exact .mutBorrow hv hsub hinner
-        | mutBorrowEndable hv hsub =>
-            exact .mutBorrowEndable hv hsub
-        | shrBorrow hv => exact .shrBorrow hv
-        | mutLoan hv hinner _ =>
-            subst hv
-            exact .mutLoan rfl
-              (ih hinner (by simp_all; omega)) (Or.inl rfl)
-        | shrLoan hv hinner _ =>
-            subst hv
-            exact .shrLoan rfl
-              (ih hinner (by simp_all; omega)) (Or.inl rfl)
-        | adt hv hforget _ hlft hfields =>
-            subst hv
-            exact .adt rfl hforget (fun _ => rfl) hlft hfields
-        | cons hv hfields =>
-            rename_i υs
-            subst hv
-            refine .cons rfl (fun k hk => ih (hfields k hk) ?_)
-            have hcomponent := Values.getElem_sizeOf_lt υs k hk
-            simp only [Value.cons.sizeOf_spec] at hlt
-            omega
-        | bot hv => exact .bot hv
-  exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
+  refine Forgettable.rec (t := h)
+    (motive_1 := fun _ _ _ _ => True)
+    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_3 := fun Γ inside v _ =>
+      inside = false → Forgettable D Δ Γ true v)
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?covariant ?contravariant ?invariant
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot rfl
+  case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
+    | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
+    | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
+    | consAdt | adtStruct | covariant | contravariant | invariant =>
+      intros; trivial
+  case fVar =>
+      intros; rename_i hv hconstraint _ _
+      exact .var hv hconstraint (fun _ => rfl)
+  case fBox =>
+      intros; rename_i hv _ ih hins
+      exact .box hv (ih hins)
+  case fTuple =>
+      intros; rename_i hv _ ih hins
+      exact .tuple hv (fun i hi => ih i hi hins)
+  case fLit => intros; rename_i hv _; exact .lit hv
+  case fMutBorrow =>
+      -- the premises are already at `inside = true`, so they are reused as they
+      -- stand: `Forgettable-MutableBorrow` concludes at any level
+      intros; rename_i hv hsub hinner _ _ _
+      exact .mutBorrow hv hsub hinner
+  case fMutBorrowEndable =>
+      intros; rename_i hv hsub _ _
+      exact .mutBorrowEndable hv hsub
+  case fShrBorrow => intros; rename_i hv _; exact .shrBorrow hv
+  case fMutLoan =>
+      intros; rename_i hv _ _ ih hins
+      exact .mutLoan hv (ih hins) (Or.inl rfl)
+  case fShrLoan =>
+      intros; rename_i hv _ _ ih hins
+      exact .shrLoan hv (ih hins) (Or.inl rfl)
+  case fAdt =>
+      -- the clause premises are at the absolute `inside_j`, so they too are
+      -- reused unchanged
+      intros; rename_i hv hforget _ hlft hfields _ _
+      exact .adt hv hforget (fun _ => rfl) hlft hfields
+  case fCons =>
+      intros; rename_i hv _ ih hins
+      exact .cons hv (fun k hk => ih k hk hins)
+  case fStruct =>
+      intros; rename_i hv hone hτf _ ih hins
+      exact .struct hv hone hτf (fun k hk => ih k hk hins)
+  case fBot => intros; rename_i hv _; exact .bot hv
 
 theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {v : Value}
@@ -1675,6 +1694,7 @@ Proven by strong induction on `sizeOf v₀ + sizeOf v₁ + sizeOf v₂`. Mirrors
 `shrLoanRight` are the universal second-derivation rules; head-matching rules compose
 componentwise. -/
 theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    (hD : D.WellFormed)
     (h₀ : SharedSubtype D Δ Γ v₀ v₁) (h₁ : SharedSubtype D Δ Γ v₁ v₂) : SharedSubtype D Δ Γ v₀ v₂ := by
   have key : ∀ n, ∀ {Γ : LftCtx} {v₀ v₁ v₂ : Value},
       SharedSubtype D Δ Γ v₀ v₁ → SharedSubtype D Δ Γ v₁ v₂ →
@@ -2048,10 +2068,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
     h₀ h₁ (Nat.lt_succ_self _)
 
 theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ_b τ' : Value}
+    (hD : D.WellFormed)
     (hleft : Subtype D Δ Γ τ (.bot τ_b))
     (hright : SharedSubtype D Δ Γ (.bot τ_b) τ') :
     SharedSubtype D Δ Γ τ τ' :=
-  SharedSubtype.trans
+  SharedSubtype.trans hD
     (.bot rfl rfl hleft.toCompat.bot_right)
     hright
 
@@ -2686,6 +2707,7 @@ set_option maxHeartbeats 2000000 in
 /-- Subtyping is transitive. The proof simultaneously establishes that
 forgettability is preserved backward through subtyping. -/
 theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    (hD : D.WellFormed)
     (h₀ : Subtype D Δ Γ v₀ v₁) (h₁ : Subtype D Δ Γ v₁ v₂) : Subtype D Δ Γ v₀ v₂ := by
   have key : ∀ n,
       (∀ {Γ : LftCtx} {a b c : Value},
@@ -2854,7 +2876,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 injection hb
                 subst_vars
                 exact .shrBorrow rfl rfl (LftLe.trans hle' hle)
-                  (SharedSubtype.trans hshared hshared')
+                  (SharedSubtype.trans hD hshared hshared')
             | bot hb hc hforget hcompat =>
                 subst hb
                 subst hc
@@ -3435,6 +3457,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
 
 theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {a b : Value}
+    (hD : D.WellFormed)
     (h : Subtype D Δ Γ a b)
     (hb : Forgettable D Δ Γ inside b) :
     Forgettable D Δ Γ inside a := by
@@ -3467,14 +3490,14 @@ theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               have hc' := hc.mono (Ctx.Le.kill_self Γ α₀)
               have hpc' := hpc.mono (Ctx.Le.kill_le hle)
               have hp' := hp.mono (Ctx.Le.kill_self Γ α₀)
-              have hcp := Subtype.trans (Subtype.trans hc' hpc') hp'
+              have hcp := Subtype.trans hD (Subtype.trans hD hc' hpc') hp'
               exact .mutBorrow rfl hcp
                 (ih hc hcurrent (by simp_all; omega))
           | mutBorrowEndable hb' hpc =>
               injection hb'
               subst_vars
               exact .mutBorrowEndable rfl
-                (Subtype.trans (Subtype.trans hc hpc) hp)
+                (Subtype.trans hD (Subtype.trans hD hc hpc) hp)
           | _ => simp_all
       | shrBorrow ha hb' hle hshared =>
           subst ha

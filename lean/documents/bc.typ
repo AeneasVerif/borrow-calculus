@@ -256,13 +256,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Cons-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad #dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jssubtype($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $tau f_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jssubtype($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $tau f_(k)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt-Struct],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."constructors"\) = 1 quad #jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $0$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\(tau f\) = #kw("len")\(upsilon s\)$, $forall k < #kw("len")\(tau f\), #jssubtype($D$, $Delta$, $Gamma$, $tau f_(k)$, $upsilon s_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."constructors"\) = 1 quad #jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $0$, $alpha s$, $tau s$) = tau f quad #kw("len")\(tau f\) = #kw("len")\(upsilon s\)$, $forall k < #kw("len")\(tau f\), #jssubtype($D$, $Delta$, $Gamma$, $tau f_(k)$, $upsilon s_(k)$)$),
       $#jssubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tcons($T$, $0$, $alpha s'$, $tau s'$, $upsilon s$)$)$,
     ) $)
 ],
@@ -368,13 +368,13 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-Cons-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad #dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jsubtype($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $tau f_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jsubtype($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $tau f_(k)$)$),
       $#jsubtype($D$, $Delta$, $Gamma$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-Adt-Struct],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."constructors"\) = 1 quad #jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $0$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\(tau f\) = #kw("len")\(upsilon s\)$, $forall k < #kw("len")\(tau f\), #jsubtype($D$, $Delta$, $Gamma$, $tau f_(k)$, $upsilon s_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."constructors"\) = 1 quad #jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $0$, $alpha s$, $tau s$) = tau f quad #kw("len")\(tau f\) = #kw("len")\(upsilon s\)$, $forall k < #kw("len")\(tau f\), #jsubtype($D$, $Delta$, $Gamma$, $tau f_(k)$, $upsilon s_(k)$)$),
       $#jsubtype($D$, $Delta$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tcons($T$, $0$, $alpha s'$, $tau s'$, $upsilon s$)$)$,
     ) $)
 ],
@@ -443,6 +443,11 @@
       name: [Forgettable-Cons],
       $forall k < #kw("len")\(upsilon s\), #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $upsilon s_(k)$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-Struct],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."constructors"\) = 1$, $#dfieldtypes($#dlookup($D$, $T$)$, $0$, $alpha s$, $tau s$) = tau f$, $forall k < #kw("len")\(tau f\), #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $tau f_(k)$)$),
+      $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tadt($T$, $alpha s$, $tau s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Bot],

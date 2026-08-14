@@ -661,7 +661,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     .shrBorrow rfl rfl hα hshared,
                     .shrBorrow rfl rfl,
                     ⟨BC.LftLe.trans hα hwf.1,
-                      BC.SharedSubtype.trans hwf.2 hshared⟩, trivial,
+                      BC.SharedSubtype.trans hD hwf.2 hshared⟩, trivial,
                     ⟨by
                       simp only [Value.transportWork, bcValueWork,
                         BC.Value.shrBorrow.sizeOf_spec]
@@ -1355,7 +1355,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     obtain ⟨hlenvf, _, hhas⟩ := hfields _ rfl
                     obtain ⟨μ, hμ, hsubμ⟩ := hhas rfl k hk (by
                       rw [hlenf n]; exact hk')
-                    exact ⟨μ, hμ, BC.Subtype.trans hsubμ
+                    exact ⟨μ, hμ, BC.Subtype.trans hD hsubμ
                       (hfsub n k (by rw [hlenf n]; exact hk'))⟩
                   have hcompatType : ∀ (n : Nat), n? = some n →
                       ∀ k (hk : k < vs.length)
@@ -1374,7 +1374,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (by simp),
                     .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega, hconsSome,
-                      BC.Subtype.trans hview hbcsub, ?_⟩, hwfvs⟩
+                      BC.Subtype.trans hD hview hbcsub, ?_⟩, hwfvs⟩
                     cases hn? : n? with
                     | none =>
                         rw [hn?] at hmatch; exact hmatch
@@ -1405,7 +1405,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   · intro Alpha hnone _
                     simpa only [Value.NoHardPending] using hnone
               | _ => simp_all [BC.Literal.Val.toType]
-          | consAdt hsource htarget hargs hfieldTypes hlenυ hfields =>
+          | consAdt hsource htarget hargs hnidx hfieldTypes hlenυ hfields =>
               rename_i T n βs βs' τs' τs'' μs τf
               subst hsource
               subst htarget
@@ -1435,7 +1435,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (by simp),
                     .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega, by simp,
-                      BC.Subtype.trans hview hargs, ?_, ?_⟩, hwfvs⟩
+                      BC.Subtype.trans hD hview hargs, ?_, ?_⟩, hwfvs⟩
                     · exact hmatch.1
                     · intro τf hτf
                       subst hτf
@@ -1648,7 +1648,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         (Values.WellFormed.get hwfOut k hk)), ?_⟩
                     have hshapeOut :
                         outs[k].toBC.shape = vs[k].toBC.shape :=
-                      ((hsubs k hkv).toBC_shape).symm
+                      ((hsubs k hkv).toBC_shape (hD := hD)).symm
                     have hshapeField :=
                       BC.Values.shape_map_getElem (hshapef n) k
                         (by rw [hlenf n]; exact hk') hk'
@@ -1662,7 +1662,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (fun k hk => htosOut k (by omega) (by omega)) rfl,
                     ?_, hmlOut, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega, by simp,
-                      BC.Subtype.trans hview hargs, hmatch.1, ?_⟩, hwfOut⟩
+                      BC.Subtype.trans hD hview hargs, hmatch.1, ?_⟩, hwfOut⟩
                     intro τf hτf
                     subst hτf
                     obtain ⟨hlenvf, _, _⟩ := hmatch.2 _ rfl
@@ -1726,7 +1726,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         ((D.lookup T).fieldTypes m βs' τs'').length := by
                     intro m; simp [BC.TypeDecl.fieldTypes]
                   have hlenvs : vs.length = μs.length := by
-                    rw [hlenvf, hlenf 0]; exact hlenυ
+                    rw [hlenvf]; exact hlenυ
                   -- the BC subtyping each field value must follow
                   have hfieldSub : ∀ k (hk : k < vs.length),
                       ∃ σ, ToBC vs[k] σ ∧
@@ -1734,9 +1734,12 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     intro k hk
                     obtain ⟨σ, hσ, hσsub⟩ :=
                       hhasvs rfl k hk (by omega)
-                    refine ⟨σ, hσ, BC.Subtype.trans hσsub
-                      (BC.Subtype.trans (hfsub k (by omega))
-                        (hfields k (by rw [hlenf 0] at *; omega)))⟩
+                    -- `Subtype-Adt-Struct` now states its field premise at the
+                    -- *source* arguments, which are exactly the ones the value's
+                    -- well-formedness supplies, so no variance transport is
+                    -- needed here any more
+                    refine ⟨σ, hσ, BC.Subtype.trans hD hσsub
+                      (hfields k (by omega))⟩
                   have hmlvs : Values.MutLoansLive Γ vs := hml
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,
@@ -1895,7 +1898,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         (Values.WellFormed.get hwfOut k hk)), ?_⟩
                     have hshapeOut :
                         outs[k].toBC.shape = vs[k].toBC.shape :=
-                      ((hsubs k hkv).toBC_shape).symm
+                      ((hsubs k hkv).toBC_shape (hD := hD)).symm
                     exact BC.Compat.trans (BC.Compat.ofShape hshapeOut)
                       (BC.Compat.trans hμc
                         ((hfsub k (by rw [hlenf 0]; exact hk')).toCompat))
@@ -1906,7 +1909,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (fun k hk => htosOut k (by omega) (by omega)) rfl,
                     ?_, hmlOut, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega, by simp,
-                      BC.Subtype.trans hview hargs, by omega, ?_⟩, hwfOut⟩
+                      BC.Subtype.trans hD hview hargs, by omega, ?_⟩, hwfOut⟩
                     intro τf' hτf'
                     subst hτf'
                     exact ⟨by rw [hlenOut, hlenvf, hlenf 0], hcompatOut,

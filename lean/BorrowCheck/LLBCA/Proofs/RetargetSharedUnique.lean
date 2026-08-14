@@ -87,13 +87,13 @@ theorem UsableSharedLifetime.trans
   obtain ⟨α₀, hα₀, hle₀⟩ := husable
   exact ⟨α₀, hα₀, .trans hle₀ hle⟩
 
-theorem SubtypeSteps.wellFormed {Δ : TyVarCtx}
+theorem SubtypeSteps.wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (h : SubtypeSteps D Δ Γ v v') (hwf : v.WellFormed D Δ Γ) :
     v'.WellFormed D Δ Γ := by
   induction h with
   | refl => exact hwf
-  | step hsub => exact hwf.subtype hsub
+  | step hsub => exact hwf.subtype hD hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
 
@@ -108,7 +108,7 @@ theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
   | refl => exact hshared
   | step hsub => exact hshared.subtype hD hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-      exact ih₁₂ (h₀₁.wellFormed hwf)
+      exact ih₁₂ (h₀₁.wellFormed hD hwf)
         (ih₀₁ hwf hshared)
 
 theorem PlaceEval.rebase
@@ -270,7 +270,7 @@ theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
   intro Q ℓ P α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
+theorem Value.SharedBorrowOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedBorrowOrigins D Δ Γ v₁)
     (h₁₂ : v₁.SharedBorrowOrigins D Δ Γ v₂) :
@@ -285,9 +285,9 @@ theorem Value.SharedBorrowOrigins.trans {Δ : TyVarCtx}
     h₀₁.read hread₁
   exact ⟨Q₀, α, τ, hread₀,
     hbranches₀₁.trans hbranches₁₂,
-    .trans hγβ hβα, hsub₀₁.trans hsub₁₂⟩
+    .trans hγβ hβα, BC.SharedSubtype.trans hD hsub₀₁ hsub₁₂⟩
 
-theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
+theorem Value.SharedBorrowOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
     (hfirst : vl[0]? = some source)
@@ -312,7 +312,7 @@ theorem Value.SharedBorrowOrigins.chain {Δ : TyVarCtx}
     | succ i ih =>
         have hi' : i ≤ n := Nat.le_trans (Nat.le_succ i) hi
         have hlt : i < n := Nat.lt_of_succ_le hi
-        exact Value.SharedBorrowOrigins.trans
+        exact Value.SharedBorrowOrigins.trans hD
           (ih hi') (hsteps i hlt)
   have hresult := hprefix n (Nat.le_refl n)
   rw [hend] at hresult
@@ -374,7 +374,7 @@ theorem Value.SharedLoanTargets.chain {Δ : TyVarCtx}
   rw [hend] at hresult
   exact hresult
 
-theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
+theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Λ v v') :
     v.SharedBorrowOrigins D Δ Γ v' := by
@@ -388,7 +388,7 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
     exact Value.SharedBorrowOrigins.refl
   case transRule =>
     intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
-    exact ih₀₁.trans ih₁₂
+    exact ih₀₁.trans hD ih₁₂
   case mutBorrow =>
     intro Λ source target ℓ α₀ α β τ_p τ'_p
       v_c v'_c hsource htarget hle hp hcur ih
@@ -589,7 +589,7 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
           a.SharedBorrowOrigins D Δ Γ b)
         hlen hfirst hlast ih
     have hchain : inner.SharedBorrowOrigins D Δ Γ target :=
-      Value.SharedBorrowOrigins.chain hfirst' hlast' ih'
+      Value.SharedBorrowOrigins.chain hD hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σ, hread₀, hbranches,
         hγδ, hsub⟩ :=
       hchain.read hread
@@ -950,7 +950,7 @@ theorem Subtype.sharedBorrowOrigins {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
 
-theorem Subtype.sharedBorrowOrigin {Δ : TyVarCtx}
+theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
@@ -962,7 +962,7 @@ theorem Subtype.sharedBorrowOrigin {Δ : TyVarCtx}
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ' :=
-  hsub.sharedBorrowOrigins.read hread
+  (hsub.sharedBorrowOrigins hD).read hread
 
 private theorem Read.sharedLoan_mem_loanSet
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -2213,7 +2213,7 @@ theorem SubtypeSteps.placeEval_sameEnv {Δ : TyVarCtx}
       exact ⟨out₂, π₂, hpe₂,
         .trans hsteps₀₁ hsteps₁₂⟩
 
-theorem SubtypeSteps.mutLoanOrigin {Δ : TyVarCtx}
+theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v')
     {Q : BC.PathElems} {ℓ : LoanId}
@@ -2229,7 +2229,7 @@ theorem SubtypeSteps.mutLoanOrigin {Δ : TyVarCtx}
   | step hsub =>
       obtain ⟨Q₀, β, σs, hsource, hbranches,
           hle, hfuture⟩ :=
-        hsub.mutLoanOrigin hread
+        hsub.mutLoanOrigin hD hread
       exact ⟨Q₀, α₀, β, τ_f, σs, hsource⟩
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       obtain ⟨Q₁, β₀, β, σ_f, σs, hread₁⟩ :=

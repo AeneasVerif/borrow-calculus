@@ -34,7 +34,7 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
       exact ih hrest (hsub.sharedLoanUnique_of_retarget huniq)
 
-theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
+theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
@@ -44,7 +44,7 @@ theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
   | refl =>
       exact hwf
   | step hsub =>
-      exact Value.WellFormed.subtype_of_le hΓΓ' hwf hsub
+      exact Value.WellFormed.subtype_of_le hD hΓΓ' hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (ih₀₁ hwf)
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
@@ -65,6 +65,6 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
       exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ' hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
-      have hwf₁ := h₀₁.wellFormed_of_le hΓwf hwf
+      have hwf₁ := h₀₁.wellFormed_of_le hD hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
 end BorrowCheck.LLBCA

@@ -480,14 +480,14 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁))
         hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
-  | consAdt he₀ he₁ hadt hfields hlenυ hsubs ihadt ihυ =>
+  | consAdt he₀ he₁ hadt hn hfields hlenυ hsubs ihadt ihυ =>
       subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₁
       exact .consAdt rfl rfl
         (ihadt hfresh
-          (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁)
+          (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁) hn
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hτf k (by omega)))
   | adtStruct he₀ he₁ hone hadt hfields hlenυ hsubs ihadt ihυ =>
@@ -497,7 +497,7 @@ theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
       have hadtTarget : α ∉ (BC.Value.adt T αs' τs').lifetimes :=
         BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁
-      have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields hadtTarget
+      have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₀
       exact .adtStruct rfl rfl hone
         (ihadt hfresh h₀ hadtTarget)
         hfields hlenυ
@@ -537,7 +537,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fbot h hfresh h₀ h₁
+    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h hfresh h₀ h₁
   case refl =>
       intros
       rename_i heq α hfresh h₀ h₁
@@ -682,14 +682,14 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
   case consAdt =>
       intros
-      rename_i he₀ he₁ _ hfields hlenυ _ ihadt ihυ α hfresh h₀ h₁
+      rename_i he₀ he₁ _ hn hfields hlenυ _ ihadt ihυ α hfresh h₀ h₁
       subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₁
       exact .consAdt rfl rfl
         (ihadt hfresh
-          (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁)
+          (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁) hn
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hτf k (by omega)))
   case adtStruct =>
@@ -700,7 +700,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
       have hadtTarget := BC.Value.not_mem_adt_lifetimes_of_get (T := T) hα₁ hτ₁
-      have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields hadtTarget
+      have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₀
       exact .adtStruct rfl rfl hone
         (ihadt hfresh h₀ hadtTarget)
         hfields hlenυ
@@ -789,6 +789,13 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
       exact .cons rfl
         (fun k hk => ih k hk hfresh (hυs k hk))
+  case fstruct =>
+      intros
+      rename_i heq hone hfields _ ih α hfresh hτ
+      subst heq
+      exact .struct rfl hone hfields (fun k hk =>
+        ih k hk hfresh
+          (BC.Value.not_mem_fieldTypes_lifetimes hfields hτ k hk))
   case fbot =>
       intros
       rename_i heq α hfresh hτ
@@ -818,7 +825,7 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fbot h hfresh hτ
+    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h hfresh hτ
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
   | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
@@ -898,6 +905,13 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
       exact .cons rfl
         (fun k hk => ih k hk hfresh (hυs k hk))
+  case fstruct =>
+      intros
+      rename_i heq hone hfields _ ih α hfresh hτ
+      subst heq
+      exact .struct rfl hone hfields (fun k hk =>
+        ih k hk hfresh
+          (BC.Value.not_mem_fieldTypes_lifetimes hfields hτ k hk))
   case fbot =>
       intros
       rename_i heq α hfresh hτ
@@ -1882,14 +1896,16 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) hal h
 
 theorem BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ : BC.LftCtx} {α : Option Lifetime} {τ τ' : BC.Value}
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) τ') :
     BC.SharedSubtype D Δ.toBC Γ τ τ' := by
   have henter : BC.SharedSubtype D Δ.toBC Γ τ (.mutLoan α τ) :=
     .mutLoanRight rfl rfl (.refl rfl)
-  exact BC.SharedSubtype.trans henter h
+  exact BC.SharedSubtype.trans hD henter h
 
 private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ Γ' : BC.LftCtx} {α : Lifetime} {v : Value} {τ : BC.Value}
     (hfreshΓ : Γ.fresh α) (hfreshΓ' : Γ'.fresh α)
     (hv : Value.AllValidLifetimes Γ' v)
@@ -2005,7 +2021,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           BC.LftLe.addLive_to_fresh hfreshΓ hsourceNe
             (hγ ▸ hle)
         have hinner :=
-          BC.SharedSubtype.mutLoan_source_inv (hγ ▸ hshared)
+          BC.SharedSubtype.mutLoan_source_inv hD (hγ ▸ hshared)
         have hinner' := BC.SharedSubtype.addLive hfreshΓ
           (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hview)
           (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hτ) hinner
@@ -2034,7 +2050,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           BC.LftLe.addLive_to_fresh hfreshΓ hsourceNe
             (hγ ▸ hle)
         have hinner :=
-          BC.SharedSubtype.mutLoan_source_inv (hγ ▸ hshared)
+          BC.SharedSubtype.mutLoan_source_inv hD (hγ ▸ hshared)
         have hinner' := BC.SharedSubtype.addLive hfreshΓ
           (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hview)
           (BC.Value.AllLive.not_mem_lifetimes hfreshΓ' hτ) hinner
@@ -2104,13 +2120,14 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.LftDead.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hdead) hc
 theorem SharedSubtypeVT.addLive {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ : BC.LftCtx} {α : Lifetime} {v : Value} {τ : BC.Value}
     (hfresh : Γ.fresh α)
     (hv : Value.AllValidLifetimes Γ v)
     (hτ : BC.Value.AllLive Γ τ)
     (h : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ (Γ.addLive α) v τ :=
-  SharedSubtypeVT.addLiveAux hfresh hfresh hv hτ h
+  SharedSubtypeVT.addLiveAux hD hfresh hfresh hv hτ h
 
 theorem relatedMutb.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α α_l₀ α_b₀ : Lifetime} {τ_f τ_p : BC.Value}
@@ -2209,7 +2226,7 @@ theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
         intro heq
         subst α₀
         exact hfresh.1 halb.1) hpe,
-      SharedSubtypeVT.addLive hfresh hv' halb.2.1 hsub⟩
+      SharedSubtypeVT.addLive h.declsWf hfresh hv' halb.2.1 hsub⟩
   · intro p hp
     exact Value.AllValidLifetimes.addLive (h.allLive p hp)
 

@@ -266,7 +266,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))
-                (hinner.subtypeBack.forgettable_left
+                (hinner.subtypeBack.forgettable_left hD
                   hwf.2.2.2.1.toBC)
             have htargetWf :
                 (Value.deadMutBorrow α τ_p τ_c
@@ -288,7 +288,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (inner.endHardShrBorrows Alpha) τ_f :=
           ⟨_, ToBC.total (v := _)
               (Value.WellFormed.consIndexed _ hinner.wellFormed),
-            BC.Subtype.trans
+            BC.Subtype.trans hD
               (hinner.subtypeBack.mono
                 (BC.Ctx.Le.kill_self Γ _))
               htyped⟩
@@ -299,7 +299,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             hinner.wellFormed
               (ToBC.total (v := _)
                 (Value.WellFormed.consIndexed _ hinner.wellFormed))
-            (hinner.subtypeBack.forgettable_left
+            (hinner.subtypeBack.forgettable_left hD
               hwf.2.2.2.2.toBC)
         have htargetWf :
             (Value.virtualMutLoan α₀ α
@@ -371,7 +371,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))
-                (hinner.subtypeBack.forgettable_left
+                (hinner.subtypeBack.forgettable_left hD
                   hwf.2.2.1.toBC)
             have htargetWf :
                 (Value.deadShrBorrow α τ
@@ -406,7 +406,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))
-                (hinner.subtypeBack.forgettable_left hwf.1.toBC)
+                (hinner.subtypeBack.forgettable_left hD hwf.1.toBC)
             have htargetWf :
                 (Value.bot
                   (some (inner.endHardShrBorrows Alpha)) τ).WellFormed D Δ Γ :=
@@ -469,7 +469,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                     exact h'), ?_⟩
                 have hback := (hresults k hkSource).subtypeBack
                 rw [hto_v.toBC_eq] at hback
-                exact BC.Subtype.trans hback hsub_v
+                exact BC.Subtype.trans hD hback hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

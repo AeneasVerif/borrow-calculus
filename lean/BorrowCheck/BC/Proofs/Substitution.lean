@@ -422,7 +422,7 @@ theorem WellTyped.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
         (fun j hj => by
           simp only [List.getElem_map]
           exact ih j (by simpa using hj))
-  | @cons _ T n as ts υs τf hv hadt hf hlen hcompat _ ihadt ihf =>
+  | @cons _ T n as ts υs τf hv hadt hn hf hlen hcompat _ ihadt ihf =>
       subst hv
       simp only [Value.substDecl]
       -- the arity needed to compose the two instantiations comes from the
@@ -432,7 +432,7 @@ theorem WellTyped.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       subst hf
       refine .cons (τf := ((D.lookup T).fieldTypes n as ts).map
           (Value.substDecl T_d αs τs)) rfl
-        (by simpa only [Value.substDecl] using ihadt) ?_ ?_ ?_ ?_
+        (by simpa only [Value.substDecl] using ihadt) hn ?_ ?_ ?_ ?_
       · exact (TypeDecl.fieldTypes_substDecl hD (T_d := T_d) (αs := αs)
           (τs := τs) (n := n) (βs := as) hlenτ).symm
       · simpa using hlen
@@ -523,7 +523,7 @@ theorem WellTyped.arityOk {D : DeclCtx} :
       exact ⟨le_of_eq hlenτ, Values.ArityOk.of_forall (fun w hw => by
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
         exact ih i hi)⟩
-  | cons hv hadt _ _ _ _ ihadt ihf =>
+  | cons hv hadt _ _ _ _ _ ihadt ihf =>
       subst hv
       exact ⟨ihadt.1, ihadt.2, Values.ArityOk.of_forall (fun w hw => by
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -755,7 +755,7 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
       simp only [List.getElem_map]
       exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case consAdt =>
-      intros; rename_i τf hv₀ hv₁ _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ _ hn hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       have harity : Values.ArityOk D τf := by
@@ -764,7 +764,7 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
         (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
       simp only [Value.substDecl] at hadt
-      refine .consAdt rfl rfl hadt rfl ?_ ?_
+      refine .consAdt rfl rfl hadt hn rfl ?_ ?_
       · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
         simpa using hlenυ
       · intro k hk
@@ -776,18 +776,18 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       have harity : Values.ArityOk D τf := by
-        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2.1
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
       have hadt := ihadt Δ' Γ hΓ
         (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
       simp only [Value.substDecl] at hadt
       refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf]
         simpa using hlenυ
       · intro k hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf,
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf,
           List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf, List.getElem_map]
         exact ih k hk Δ' Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case covariant =>
       intros; rename_i _ ih Δ' Γ hΓ h₀ h₁
@@ -846,7 +846,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
-    ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?bot_1
+    ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   case refl =>
       intros; rename_i heq _ _ _ _
       exact .refl (by rw [heq])
@@ -953,7 +953,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       simp only [List.getElem_map]
       exact ih k hk Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case consAdt =>
-      intros; rename_i τf hv₀ hv₁ _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ _ hn hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       have harity : Values.ArityOk D τf := by
@@ -962,7 +962,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
       simp only [Value.substDecl] at hadt
-      refine .consAdt rfl rfl hadt rfl ?_ ?_
+      refine .consAdt rfl rfl hadt hn rfl ?_ ?_
       · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
         simpa using hlenυ
       · intro k hk
@@ -974,18 +974,18 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       have harity : Values.ArityOk D τf := by
-        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2.1
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
       have hadt := ihadt Γ hΓ
         (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
       simp only [Value.substDecl] at hadt
       refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf]
         simpa using hlenυ
       · intro k hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf,
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf,
           List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf, List.getElem_map]
         exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case covariant =>
       intros; rename_i _ ih Γ hΓ h₀ h₁
@@ -1070,6 +1070,15 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact ih k hk Γ hΓ (h₀.2.2.get k hk)
+  case struct_1 =>
+      intros; rename_i τf hv hone hτf _ ih Γ hΓ h₀
+      subst hv; subst hτf
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD h₀.1).symm
+        (fun k hk => ?_)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact ih k hk Γ hΓ ((TypeDecl.fieldTypes_arityOk hD h₀.2).get k hk)
   case bot_1 =>
       intros; rename_i hv Γ hΓ h₀
       subst hv
@@ -1105,7 +1114,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx C.inside f :=
-    (hD T hmem).2.2.2.2.1 C hforget _ hctor f hf
+    (hD T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
   refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hlft, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb

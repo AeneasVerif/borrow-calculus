@@ -29,6 +29,7 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [List.getElem_cons_succ])⟩
 
 theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hwf : v.WellFormed D Δ Γ')
@@ -53,7 +54,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     subst v'
     rcases hwf with ⟨hlft, hcompat, hwfInner⟩
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hlft,
-      (hcompat.subtype hsubInner (by consdeep)).compat
+      (hcompat.subtype hD hsubInner (by consdeep)).compat
         (BC.Compat.symm hpromise.toCompat),
       ih hwfInner⟩
   case deadMutBorrow =>
@@ -82,7 +83,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     subst v
     subst v'
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hα) hwf.1,
-      BC.SharedSubtype.trans hwf.2 (hshared.mono hΓΓ')⟩
+      BC.SharedSubtype.trans hD hwf.2 (hshared.mono hΓΓ')⟩
   case deadShrBorrow =>
     intro Λ v v' α β τ τ' v_inner hv hv' hα hshared hwf
     subst v
@@ -228,7 +229,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     simp only [Value.WellFormed]
     refine ⟨⟨hlookup', hlenββ'.symm.trans hlenβ,
       hlenτττ''.symm.trans hlenτ',
-      hconsSome, BC.Subtype.trans hshared hbcsub', ?_⟩, hvs'Wf⟩
+      hconsSome, BC.Subtype.trans hD hshared hbcsub', ?_⟩, hvs'Wf⟩
     cases hn : n? with
     | none =>
         simp only [hn] at hctor
@@ -254,7 +255,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
           have hcompatSource : CompatType D vs[k] τf[k] :=
             hcompat k hkSource hkf
           have hcompatTarget : CompatType D vs'[k] τf[k] :=
-            hcompatSource.subtype (hfieldsub k hkSource)
+            hcompatSource.subtype hD (hfieldsub k hkSource)
               (Value.WellFormed.consIndexedDeep _
                 (Values.WellFormed.get hvsWf k hkSource))
           exact hcompatTarget.compat
@@ -279,11 +280,12 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   case bot => intros; trivial
   case adt => intros; trivial
 
-theorem Value.WellFormed.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+theorem Value.WellFormed.subtype {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} (hwf : v.WellFormed D Δ Γ)
     (hsub : Subtype D Δ Γ Λ v v') :
     v'.WellFormed D Δ Γ :=
-  Value.WellFormed.subtype_of_le (ctxLe_refl Γ) hwf hsub
+  Value.WellFormed.subtype_of_le hD (ctxLe_refl Γ) hwf hsub
 
 private theorem sizeOf_lt_rightWrapper {v out : Value}
     (h :
@@ -304,6 +306,7 @@ private theorem sizeOf_lt_rightWrapper {v out : Value}
     omega
 
 theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ Γ' Γwf : LftCtx}
     {Λ : Finset LoanId} {views : List BC.Value}
     {vl : List Value} {v₀ v_f : Value}
@@ -340,7 +343,7 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
     | zero =>
         simpa [hfirst] using hwf₀
     | succ i ih =>
-        exact Value.WellFormed.subtype_of_le hΓwf
+        exact Value.WellFormed.subtype_of_le hD hΓwf
           (ih (Nat.le_of_succ_le hi))
           (hsubs i (Nat.lt_of_succ_le hi))
   obtain ⟨j, hj, hget⟩ := List.mem_iff_getElem.mp hmem
@@ -414,7 +417,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         have hshared₁ :=
           ih₀₁ Γ' τ hsize hΓΓ' hWfΓ' hwf hshared
         have hwf₁ :=
-          Value.WellFormed.subtype_of_le hΓwf hwf h₀₁
+          Value.WellFormed.subtype_of_le hD hΓwf hwf h₀₁
         exact ih₁₂ Γ' τ hsize hΓΓ' hWfΓ' hwf₁ hshared₁
       case mutBorrow =>
         intro Λ v v' ℓ α₀ α β τ_p τ'_p v_c v'_c
@@ -435,7 +438,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hWfΓ' hwf.2.2 hinner
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.mutBorrow rfl rfl hα hpromise hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
@@ -457,11 +460,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (.mutBorrow rfl rfl hα hpromise hsubInner)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.mutBorrow rfl rfl hα hpromise hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.mutBorrow rfl rfl hα hpromise hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
@@ -503,7 +506,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact .mutBorrowDeadRight rfl
               (BC.LftDead.leDead hsourceDead hge)
               ((SharedSubtypeVT.toCompat hwf
-                (.deadMutBorrow rfl rfl hge hcompat hinner)).subtype hsubSelf (by consdeep))
+                (.deadMutBorrow rfl rfl hge hcompat hinner)).subtype hD hsubSelf (by consdeep))
         | deadMutBorrowSkip hsource hinner =>
             cases v_inner with
             | none => simp at hsource
@@ -512,7 +515,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 injection hopt with hinnerEq
                 subst hinnerEq
                 exact .deadMutBorrowSkip rfl hinner
-        | bot hτ hcompat => exact .bot hτ (hcompat.subtype hsubSelf (by consdeep))
+        | bot hτ hcompat => exact .bot hτ (hcompat.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -530,9 +533,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hcompat =>
-            exact .mutBorrowDeadRight hτ hdead (hcompat.subtype hsubSelf (by consdeep))
+            exact .mutBorrowDeadRight hτ hdead (hcompat.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
-            exact .shrBorrowDeadRight hτ hdead (hcompat.subtype hsubSelf (by consdeep))
+            exact .shrBorrowDeadRight hτ hdead (hcompat.subtype hD hsubSelf (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -564,7 +567,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact .shrBorrow rfl rfl hge hview
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
@@ -586,11 +589,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (Subtype.shrBorrow (Λ := Λ) rfl rfl hα hstored) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
@@ -632,7 +635,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact .shrBorrowDeadRight rfl
               (BC.LftDead.leDead hdeadSource hge)
               ((SharedSubtypeVT.toCompat hwf
-                (.deadShrBorrow rfl rfl hge hview)).subtype hsubSelf (by consdeep))
+                (.deadShrBorrow rfl rfl hge hview)).subtype hD hsubSelf (by consdeep))
         | deadShrBorrowSkip hsource hinner =>
             cases v_inner with
             | none => simp at hsource
@@ -642,7 +645,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 subst hinnerEq
                 exact .deadShrBorrowSkip rfl hinner
         | bot hτ hcompat =>
-            exact .bot hτ (hcompat.subtype hsubSelf (by consdeep))
+            exact .bot hτ (hcompat.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -660,9 +663,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hcompat =>
-            exact .mutBorrowDeadRight hτ hdead (hcompat.subtype hsubSelf (by consdeep))
+            exact .mutBorrowDeadRight hτ hdead (hcompat.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
-            exact .shrBorrowDeadRight hτ hdead (hcompat.subtype hsubSelf (by consdeep))
+            exact .shrBorrowDeadRight hτ hdead (hcompat.subtype hD hsubSelf (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -704,7 +707,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 · exact Or.inr (Or.inl hmem))
               hview
         | bot hτ hcompat =>
-            exact .bot hτ (hcompat.subtype hsubSelf (by consdeep))
+            exact .bot hτ (hcompat.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -723,10 +726,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubSelf (by consdeep))
+              (hcompat.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubSelf (by consdeep))
+              (hcompat.subtype hD hsubSelf (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -772,7 +775,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (ih Γ' τ hsize hΓΓ' hWfΓ' hwf.1 hinner)
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
                   hto hbase hforget) (by consdeep))
         | mutLoanRight hτ hinner =>
@@ -797,12 +800,12 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                   hto hbase hforget)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
                   hto hbase hforget) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.virtualMutLoan rfl rfl hα hprefix hsubInner hseq
                   hto hbase hforget) (by consdeep))
         | lit hv _ => simp at hv
@@ -848,7 +851,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (ih Γ' τ hsize hΓΓ' hWfΓ' hwf hinner)
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -869,10 +872,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (.fakeMutLoan rfl rfl hα hsubInner)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.fakeMutLoan rfl rfl hα hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -908,7 +911,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           | zero =>
               simpa [hfirst] using hwf.1
           | succ i ihIndex =>
-              exact Value.WellFormed.subtype_of_le hΓwf
+              exact Value.WellFormed.subtype_of_le hD hΓwf
                 (ihIndex (Nat.le_of_succ_le hi))
                 (hsubs i (Nat.lt_of_succ_le hi))
         cases hshared with
@@ -920,7 +923,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             cases heqv
             cases heqτ
             cases heqτs
-            have hsharedMid := SharedSubtypeVT.chain_from_stored_view
+            have hsharedMid := SharedSubtypeVT.chain_from_stored_view hD
               hlen hfirst hlast hsubs htos
               (fun i hi _ hsharedi =>
                 ih i hi Γ' τ hsize hΓΓ' hWfΓ'
@@ -954,7 +957,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hsharedChain (τ_f :: τs).length (Nat.le_refl _)
             simpa only [List.get_eq_getElem, hlast] using hfinal
         | bot hτ hcompat =>
-            exact .bot hτ (hcompat.subtype hsubSelf (by consdeep))
+            exact .bot hτ (hcompat.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -973,10 +976,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubSelf (by consdeep))
+              (hcompat.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubSelf (by consdeep))
+              (hcompat.subtype hD hsubSelf (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -1018,7 +1021,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact ih Γ' τ hsize hΓΓ' hWfΓ' hwf hinner
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.fakeMutLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
@@ -1040,11 +1043,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (.fakeMutLoanDeadLeft rfl hdead hsubInner)
         | mutBorrowDeadRight hτ hdeadTarget hcompat =>
             exact .mutBorrowDeadRight hτ hdeadTarget
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.fakeMutLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdeadTarget hcompat =>
             exact .shrBorrowDeadRight hτ hdeadTarget
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.fakeMutLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
@@ -1085,7 +1088,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (ih Γ' τ hsize hΓΓ' hWfΓ' hwf hinner)
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype (.shrLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.shrLoan rfl rfl hα hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1106,10 +1109,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (.shrLoan rfl rfl hα hsubInner)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype (.shrLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.shrLoan rfl rfl hα hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype (.shrLoan rfl rfl hα hsubInner) (by consdeep))
+              (hcompat.subtype hD (.shrLoan rfl rfl hα hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -1147,7 +1150,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact ih Γ' τ hsize hΓΓ' hWfΓ' hwf hinner
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.shrLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
@@ -1169,11 +1172,11 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (.shrLoanDeadLeft rfl hdead hsubInner)
         | mutBorrowDeadRight hτ hdeadTarget hcompat =>
             exact .mutBorrowDeadRight hτ hdeadTarget
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.shrLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdeadTarget hcompat =>
             exact .shrBorrowDeadRight hτ hdeadTarget
-              (hcompat.subtype
+              (hcompat.subtype hD
                 (.shrLoanDeadLeft rfl hdead hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
@@ -1209,7 +1212,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hWfΓ' hwf hinner
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype (.box rfl rfl hsubInner) (by consdeep))
+              (hcompat.subtype hD (.box rfl rfl hsubInner) (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1230,10 +1233,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (.box rfl rfl hsubInner)
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype (.box rfl rfl hsubInner) (by consdeep))
+              (hcompat.subtype hD (.box rfl rfl hsubInner) (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype (.box rfl rfl hsubInner) (by consdeep))
+              (hcompat.subtype hD (.box rfl rfl hsubInner) (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -1278,7 +1281,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
                 (hshareds i hiSource)
         | bot hτ hcompat =>
             exact .bot hτ
-              (hcompat.subtype hsubTuple (by consdeep))
+              (hcompat.subtype hD hsubTuple (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1299,10 +1302,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               hsubTuple
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubTuple (by consdeep))
+              (hcompat.subtype hD hsubTuple (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubTuple (by consdeep))
+              (hcompat.subtype hD hsubTuple (by consdeep))
         | lit hv _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
         | deadMutBorrow hv _ _ _ _ => simp at hv
@@ -1345,7 +1348,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact .botBot rfl rfl
               (BC.Compat.trans (BC.Compat.symm hcompat) hview)
         | bot hτ hview =>
-            exact .bot hτ (hview.subtype hsubSelf (by consdeep))
+            exact .bot hτ (hview.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1363,9 +1366,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hview =>
-            exact .mutBorrowDeadRight hτ hdead (hview.subtype hsubSelf (by consdeep))
+            exact .mutBorrowDeadRight hτ hdead (hview.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hview =>
-            exact .shrBorrowDeadRight hτ hdead (hview.subtype hsubSelf (by consdeep))
+            exact .shrBorrowDeadRight hτ hdead (hview.subtype hD hsubSelf (by consdeep))
         | botEnter hsource _ => simp at hsource
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
@@ -1408,7 +1411,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             exact .botEnter rfl
               (ih Γ' τ hsize hΓΓ' hWfΓ' hwf.2.2 hinner)
         | bot hτ hview =>
-            exact .bot hτ (hview.subtype hsubSelf (by consdeep))
+            exact .bot hτ (hview.subtype hD hsubSelf (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1426,9 +1429,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               simp only [BC.Value.shrLoan.sizeOf_spec] at hsize
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubSelf
         | mutBorrowDeadRight hτ hdead hview =>
-            exact .mutBorrowDeadRight hτ hdead (hview.subtype hsubSelf (by consdeep))
+            exact .mutBorrowDeadRight hτ hdead (hview.subtype hD hsubSelf (by consdeep))
         | shrBorrowDeadRight hτ hdead hview =>
-            exact .shrBorrowDeadRight hτ hdead (hview.subtype hsubSelf (by consdeep))
+            exact .shrBorrowDeadRight hτ hdead (hview.subtype hD hsubSelf (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv
@@ -1515,7 +1518,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (Values.WellFormed.get hwf.2 k hkSource)
               (hfieldsv k hkSource)
         | bot hτ hcompat =>
-            exact .bot hτ (hcompat.subtype hsubAdt (by consdeep))
+            exact .bot hτ (hcompat.subtype hD hsubAdt (by consdeep))
         | mutLoanRight hτ hinner =>
             refine .mutLoanRight hτ ?_
             exact ihFuel (by
@@ -1534,10 +1537,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               omega) hΓΓ' hΓwf hWfΓ' hwf hinner hsubAdt
         | mutBorrowDeadRight hτ hdead hcompat =>
             exact .mutBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubAdt (by consdeep))
+              (hcompat.subtype hD hsubAdt (by consdeep))
         | shrBorrowDeadRight hτ hdead hcompat =>
             exact .shrBorrowDeadRight hτ hdead
-              (hcompat.subtype hsubAdt (by consdeep))
+              (hcompat.subtype hD hsubAdt (by consdeep))
         | lit hv _ => simp at hv
         | tuple hv _ _ _ => simp at hv
         | mutBorrow hv _ _ _ _ => simp at hv

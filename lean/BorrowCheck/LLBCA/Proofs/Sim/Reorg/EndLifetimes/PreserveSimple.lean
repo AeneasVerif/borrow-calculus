@@ -77,7 +77,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1 hread
       hlocalTransform htargetRootWf
   have hwf' :=
-    hroot.wellFormed
+    hroot.wellFormed hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb
   have hacyc' :=
     hroot.borrowAcyclic

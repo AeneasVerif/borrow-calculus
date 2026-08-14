@@ -59,6 +59,7 @@ other cases simply recurse structurally into the sub-types.
     $ #nrule(
       name: [WellTyped-Cons],
       $#pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+      $n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
       $#dfield(dcons(dlookup($cal(D)$, $Tau$), $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length")$,
       $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
           #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
@@ -234,6 +235,33 @@ forgetting the type when it sits behind a borrow indirection, which is what
 $#kw("inside")$ boolean to be #kw("true");
 note that `Forgettable-Cons` does not enforce it as in the constructor case we can
 directly inspect the fields.
+
+We additionally require that every type parameter selected by the forget clause
+be declared covariant or invariant --- never contravariant:
+$
+forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
+  #dtyvariance($T_d$, $j$) != vcontra
+$
+
+#info[
+This last condition is what gives us the property
+$
+cal(D), Delta, Gamma tack.r tau <= tau' quad and quad
+  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau'$)
+  quad arrow.r.double quad
+  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau$)
+$
+(if we may forget a supertype, we may forget the type itself), which is a good
+property to have, and which the proofs need --- it is also what makes subtyping
+transitive, through `Subtype-Bot`.
+
+Otherwise we can do something like this: $#kw("Contra<")T^−#kw(">") := C_0() | C_1()$ (contravariant in $T^-$).
+We can then do: $#tadt[#kw("Contra"))][][#tmutl($alpha$, $#kw("u32")$)] <= #tadt[#kw("Contra")][][$#kw("u32")$]$.
+We have that $#tadt[#kw("Contra")][][$#kw("u32")$]$ is forgettable, but $#tadt[#kw("Contra")][][#tmutl($alpha$, $#kw("u32")$)]$
+is not. Of course we could solve it by baking the above property directly into the rules,
+but we prefer not to, especially as we should never need a contravariant type to be forgettable
+(a definition is contravariant in a type parameter if this type is used in a promised type).
+]
 
 === Well-formed type lifetime constraints
 

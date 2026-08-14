@@ -597,7 +597,7 @@ private theorem BCValueEndableSource_of_forgettable {Δ : TyVarCtx}
     BCValueEndableSource D Δ Γ Alpha τ :=
   Or.inr ⟨inside, h⟩
 
-private theorem BCValueEndableSource_mono {Δ : TyVarCtx}
+private theorem BCValueEndableSource_mono (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {τ₀ τ₁ : BC.Value}
     (hsub : BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ₀ τ₁)
@@ -607,9 +607,9 @@ private theorem BCValueEndableSource_mono {Δ : TyVarCtx}
     ⟨τ₂, h₁₂, hend, hlive⟩ |
     ⟨inside, hforget⟩
   · exact Or.inl
-      ⟨τ₂, BC.Subtype.trans hsub h₁₂, hend, hlive⟩
+      ⟨τ₂, BC.Subtype.trans hD hsub h₁₂, hend, hlive⟩
   · exact Or.inr
-      ⟨inside, hsub.forgettable_left hforget⟩
+      ⟨inside, hsub.forgettable_left hD hforget⟩
 
 private def BCValueChildSources
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) :
@@ -679,6 +679,9 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
       subst_vars
       trivial
   | adt htarget _ hcomponents =>
+      subst_vars
+      trivial
+  | struct htarget _ _ _ =>
       subst_vars
       trivial
   | cons htarget hfields =>
@@ -773,8 +776,8 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
                 BC.Subtype D Δ.toBC Γ' τ'_c τ'_p := by
                 simpa [hpending] using hend
             exact Or.inr
-              (BC.Subtype.trans hcurrent
-                (BC.Subtype.trans htargetCurrent hpromise))
+              (BC.Subtype.trans hD hcurrent
+                (BC.Subtype.trans hD htargetCurrent hpromise))
           · exact Or.inl (Or.inl
               ⟨τ'_c, hcurrent,
                 by simpa [hpending] using hend,
@@ -913,6 +916,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
       case adtStruct => intros; subst_vars; trivial
       case adt => intros; trivial
       case cons => intros; trivial
+      case struct => intros; trivial
       case a => rfl
     exact key hsub hend hlive
   · exact BCValueChildSources_of_forgettable hforget
@@ -927,7 +931,7 @@ private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ_c τ_p := by
   exact BCValueEndableSource_childSources hD hsource
 
-private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
+private theorem BCValueEndableSource_pending_mutBorrow (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
@@ -979,6 +983,8 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
     | adt =>
         simp_all
     | cons =>
+        simp_all
+    | struct =>
         simp_all
   rcases hsource with
     ⟨target, hsub, hend, hlive⟩ |
@@ -1032,8 +1038,8 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
           have htargetCurrent :
               BC.Subtype D Δ.toBC Γ' σ'_c σ'_p := by
             simpa [BC.Value.Endable, hγPending] using hend
-          exact BC.Subtype.trans hcurrent
-            (BC.Subtype.trans htargetCurrent hpromise)
+          exact BC.Subtype.trans hD hcurrent
+            (BC.Subtype.trans hD htargetCurrent hpromise)
       case shrBorrow =>
           intros
           subst_vars
@@ -1141,6 +1147,7 @@ private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
           simp_all
       case adt => intros; trivial
       case cons => intros; trivial
+      case struct => intros; trivial
       case a => rfl
     exact key hsub hend hlive rfl
   · exact fromForgettable hforget
@@ -1190,7 +1197,7 @@ private inductive Value.EndableEvidence
       BCValueEndableSource D Δ Γ Alpha source.toBC →
       EndableEvidence D Δ Γ Alpha v
 
-private theorem Value.EndableEvidence.of_hasType {Δ : TyVarCtx}
+private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {τ_p τ_f : BC.Value}
     (htype : HasType D Δ (Γ.killSet Alpha) v τ_p)
@@ -1201,9 +1208,9 @@ private theorem Value.EndableEvidence.of_hasType {Δ : TyVarCtx}
   have hsub' :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) v.toBC τ_f := by
     rw [hto.toBC_eq]
-    exact BC.Subtype.trans hsub hfuture
+    exact BC.Subtype.trans hD hsub hfuture
   exact .source rfl
-    (BCValueEndableSource_mono hsub' hsource)
+    (BCValueEndableSource_mono hD hsub' hsource)
 
 private def EndableTargetShape
     (ℓ : LoanId) (target : Value) : Prop :=
@@ -1291,7 +1298,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               exact BCValueEndableSource_of_forgettable
                 (by simpa [Value.toBC] using hforget.toBC)
             have hsub :=
-              BCValueEndableSource_pending_mutBorrow
+              BCValueEndableSource_pending_mutBorrow hinv.2.2.2.2.2.1.declsWf
                 hinv.1 hinv.2.1 hpending hsource
             exact ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2), hsub⟩
@@ -1302,7 +1309,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   (.mutBorrow α τ_p current.toBC) := by
               simpa [Value.toBC] using hsource
             have hsub :=
-              BCValueEndableSource_pending_mutBorrow
+              BCValueEndableSource_pending_mutBorrow hinv.2.2.2.2.2.1.declsWf
                 hinv.1 hinv.2.1 hpending hsource'
             exact ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2), hsub⟩
@@ -1340,8 +1347,8 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 simpa [Value.toBC] using hsource
               simpa [BCValueChildSources] using
                 BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hwhole
-        exact BCValueEndableSource_mono
-          hwf.2.baseToLatest hlatest
+        exact BCValueEndableSource_mono hinv.2.2.2.2.2.1.declsWf
+          (hwf.2.baseToLatest hinv.2.2.2.2.2.1.declsWf) hlatest
   | var hvalue hP hinner ih =>
       subst_vars
       obtain ⟨_, _, hwfInner, _, hfrozen⟩ := hwf
@@ -1402,7 +1409,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             · have htype :
                   HasType D Δ (Γ.killSet Alpha) current τ_p := by
                 simpa [Value.Endable, hpending] using hend
-              exact Value.EndableEvidence.of_hasType
+              exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
                 htype hrelated.2 hfuture
             · exact .endable rfl (by
                 simpa [Value.Endable, hpending] using hend)
@@ -1416,7 +1423,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             | mutBorrowEndable htarget hto hsub =>
                 injection htarget
                 subst_vars
-                exact Value.EndableEvidence.of_hasType
+                exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
                   ⟨_, hto, hsub⟩ hrelated.2 hfuture
             | _ => simp_all
         | source heq hsource =>
@@ -1428,7 +1435,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             rcases BCValueEndableSource_mutBorrow_current hinv.2.2.2.2.2.1.declsWf hwhole with
               hcurrentSource | hcurrentSubtype
             · exact .source rfl hcurrentSource
-            · exact Value.EndableEvidence.of_hasType
+            · exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
                 ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2),
                   hcurrentSubtype⟩
@@ -1739,7 +1746,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
       subst_vars
       obtain ⟨τ_v, hto, hsub⟩ := hpromise
       exact ⟨τ_v, hto,
-        BC.Subtype.trans hsub hrelated.2⟩
+        BC.Subtype.trans hinv.2.2.2.2.2.1.declsWf hsub hrelated.2⟩
     · intro π_l α₀ α τ_f τs hloan
       have htarget :=
         readFact hloan

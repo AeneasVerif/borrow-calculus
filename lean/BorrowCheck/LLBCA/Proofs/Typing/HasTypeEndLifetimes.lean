@@ -367,6 +367,7 @@ theorem BC.Value.existsEndLifetimes
 /-- LLBCα typing is preserved when an endable lifetime group is ended in the
     observed BC type. -/
 theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+    (hD : D.WellFormed)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : HasType D Δ Γ v τ)
@@ -380,7 +381,7 @@ theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alp
     rw [hto.toBC_eq]
     exact hendτ_v
   exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
-    BC.Subtype.trans
+    BC.Subtype.trans hD
       (hendv.toBCSubtype hendSource)
       (hsub.endLifetimes hgroup hendτ_v hend)⟩
 

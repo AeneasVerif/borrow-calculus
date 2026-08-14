@@ -279,7 +279,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     hstored.access_deref_backward hwf.lftWf
       halBorrow.2.1 halAccess.2 hproj
   have hss₀ : BC.SharedSubtype D Δ.toBC Γ τ_a₀ τ_c :=
-    BC.SharedSubtype.trans hτ_a₀τ_a hss
+    BC.SharedSubtype.trans hwf.declsWf hτ_a₀τ_a hss
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :

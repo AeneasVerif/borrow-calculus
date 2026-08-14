@@ -96,12 +96,12 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     clear hsourceWf
     induction hsteps with
     | refl => rfl
-    | step hsub => exact hsub.toBC_shape.symm
+    | step hsub => exact (hsub.toBC_shape (hD := hD)).symm
     | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
         exact ih₁₂.trans ih₀₁
   exact {
     sourceWf := hsourceWf
-    targetWf := hsteps.wellFormed hsourceWf
+    targetWf := hsteps.wellFormed hD hsourceWf
     shape := hshape
     sharedView := by
       intro Δ τ hΓΔ hview
@@ -112,7 +112,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
       obtain ⟨out', π', hpe', hstepsOut⟩ :=
         hsteps.placeEval_sameEnv hpe (Or.inr ⟨δ, rfl⟩) π
       exact ⟨out', π', hpe',
-        fun hwf => ⟨hstepsOut.wellFormed hwf,
+        fun hwf => ⟨hstepsOut.wellFormed hD hwf,
           fun hview => hstepsOut.sharedSubtype hD hwf hview⟩⟩
   }
 
@@ -308,7 +308,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
         subtypedValSequence.exists_chain hseq
       have hsharedInner :=
-        SharedSubtypeVT.chain_from_stored_view
+        SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hview =>
             hview.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)

@@ -77,7 +77,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
         subtypedValSequence.exists_chain hseq
       have hsharedInner :=
-        SharedSubtypeVT.chain_from_stored_view
+        SharedSubtypeVT.chain_from_stored_view hD
           hlen hfirst hlast hsubs htos
           (fun i hi hwf hshared =>
             hshared.subtype_of_le hD hΓΓ' (BC.Ctx.Le.refl Γ)
@@ -195,7 +195,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
           hsteps.placeEval_sameEnv hinner hcap _
         exact ⟨out', π',
           .enterFakeMutLoan rfl hinner',
-          fun hwf => ⟨hstepsOut.wellFormed hwf,
+          fun hwf => ⟨hstepsOut.wellFormed hD hwf,
             fun hview => hstepsOut.sharedSubtype hD hwf hview⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
@@ -230,7 +230,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         obtain ⟨out', π', hpe', hstepsOut⟩ :=
           hinnerSteps.placeEval_sameEnv hpe hcap _
         exact ⟨out', π', hpe',
-          fun hwf => ⟨hstepsOut.wellFormed hwf,
+          fun hwf => ⟨hstepsOut.wellFormed hD hwf,
             fun hview => hstepsOut.sharedSubtype hD hwf hview⟩⟩⟩
   · intro huniq
     have hsourceInnerUnique : source.SharedLoanUnique := by
@@ -249,6 +249,6 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     exact congrArg (fun S => .loan :: S)
       (htargetInnerUnique hinner hinner')
   · intro huniq ℓ ℓ' hedge
-    exact hwholeLinks.borrowEdgeOrigin huniq hedge
+    exact hwholeLinks.borrowEdgeOrigin hD huniq hedge
 
 end BorrowCheck.LLBCA

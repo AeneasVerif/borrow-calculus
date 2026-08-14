@@ -148,6 +148,7 @@ inductive WellTyped : DeclCtx → Value → Prop where
       τ = .cons T n αs τs υs →
       -- `T ∈ 𝒟` is not restated: the `-Adt` premise below already implies it
       WellTyped D (.adt T αs τs) →
+      n < (D.lookup T).constructors.length →
       (D.lookup T).fieldTypes n αs τs = τf →
       (hlen : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Compat D τf[k] υs[k]) →
@@ -301,11 +302,21 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       τ.isMoveable D T_d.tyVarCtx
 
 /-- If the declaration has a forget clause, all its declared field types must be
-    forgettable at the declaration-level indirection level. -/
+    forgettable at the declaration-level indirection level, and every type
+    parameter the clause selects must be declared covariant or invariant.
+
+    The variance condition is what gives `Subtype.forgettable_left` — if a
+    supertype may be forgotten then so may the type itself.  At a contravariant
+    selected parameter the clause premise of `Forgettable-Adt` would have to
+    travel the *wrong* way along `Subtype-Adt`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C, T_d.forget = some C →
+  (∀ C, T_d.forget = some C →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      Forgettable D T_d.tyVarCtx T_d.lftCtx C.inside τ
+      Forgettable D T_d.tyVarCtx T_d.lftCtx C.inside τ) ∧
+  (∀ C, T_d.forget = some C →
+    ∀ j (hj : j < T_d.typeVars.length) (inside_j : Bool),
+      C.vars[j]? = some (some inside_j) →
+      (T_d.typeVars[j]).variance ≠ .contravariant)
 
 /-! `wf_endable(𝒟, Δ, Γ, τ)`: the lifetime constraints declared by an ADT are
     strong enough to end all the borrows it holds. -/

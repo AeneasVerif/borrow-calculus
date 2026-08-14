@@ -701,12 +701,13 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
                   fun hc k hk hk' => (htype hc k hk hk').mono hΓΓ'⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
+    (hD : D.WellFormed)
     {τs : List BC.Value} (h : subtypeSequence D Δ Γ τ_f τs) :
     BC.Subtype D Δ.toBC Γ τ_f (latestFuture τ_f τs) := by
   induction τs generalizing τ_f with
   | nil => exact .refl rfl
   | cons τ τs ih =>
-      exact BC.Subtype.trans h.1 (ih h.2)
+      exact BC.Subtype.trans hD h.1 (ih h.2)
 
 theorem subtypeSequence.ofAppend {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
     {τs τs' : List BC.Value}
@@ -717,12 +718,13 @@ theorem subtypeSequence.ofAppend {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
   | cons τ τs ih => exact ih h.2
 
 theorem subtypeSequence.prefixLatest {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
+    (hD : D.WellFormed)
     {τs τs' : List BC.Value} (hp : List.IsPrefix τs τs')
     (h : subtypeSequence D Δ Γ τ_f τs') :
     BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs) (latestFuture τ_f τs') := by
   obtain ⟨suffix, rfl⟩ := hp
   induction τs generalizing τ_f with
-  | nil => exact subtypeSequence.baseToLatest h
+  | nil => exact subtypeSequence.baseToLatest hD h
   | cons τ τs ih => exact ih h.2
 
 /-- LLBC^α shared subtyping is preserved by context weakening. -/

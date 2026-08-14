@@ -512,10 +512,10 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | consAdt h₀ h₁ _ hfields hlenυ hsubs ihadt ihυ =>
+  | consAdt h₀ h₁ _ hn hfields hlenυ hsubs ihadt ihυ =>
       subst h₀; subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl ?_
+      refine .consAdt rfl rfl ?_ hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -573,7 +573,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fbot h
+    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
   case refl =>
       intros
       rename_i heq
@@ -717,11 +717,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ _ hfields hlenυ _ ihadt ihυ
+      rename_i h₀ h₁ _ hn hfields hlenυ _ ihadt ihυ
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl ?_
+      refine .consAdt rfl rfl ?_ hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -820,6 +820,15 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
+  case fstruct =>
+      intros
+      rename_i hτ hone hτf _ ih
+      subst hτ
+      simp only [BC.Value.substLifetimes]
+      refine .struct rfl hone
+        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
+      have hfield := ih k (by simpa using hk)
+      simpa only [List.getElem_map] using hfield
   case fcons =>
       intros
       rename_i hτ _ ih
@@ -859,7 +868,7 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fbot h
+    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
   | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
@@ -936,6 +945,15 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
         (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
+  case fstruct =>
+      intros
+      rename_i hτ hone hτf _ ih
+      subst hτ
+      simp only [BC.Value.substLifetimes]
+      refine .struct rfl hone
+        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
+      have hfield := ih k (by simpa using hk)
+      simpa only [List.getElem_map] using hfield
   case fcons =>
       intros
       rename_i hτ _ ih
@@ -1677,7 +1695,7 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
         exact hβ
       exact hnot hα)
 
-theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
+theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
@@ -1719,7 +1737,7 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
             have htype' :
                 HasType D Δ (BC.LftCtx.substLifetimes σ Γ)
                   (inner.substLifetimes σ) τ :=
-              ⟨τ_v, hto_v, BC.Subtype.trans hsub_v
+              ⟨τ_v, hto_v, BC.Subtype.trans hD hsub_v
                 (BC.Value.AllFrozen.substEquiv hfixes
                   (htyFrozen hlookup)).1⟩
             have hfrozen' :
@@ -3050,7 +3068,7 @@ theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
-    exact Value.WellFormed.substLifetimes σ hinjective hfixes
+    exact Value.WellFormed.substLifetimes h.declsWf σ hinjective hfixes
       h.tyVarsFrozen
       (h.bindingsWf (b, v) hq)
   · intro π_l ℓ α_l₀ α_l τ_f τs hread

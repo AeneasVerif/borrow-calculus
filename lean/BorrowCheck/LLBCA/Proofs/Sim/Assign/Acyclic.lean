@@ -1310,7 +1310,7 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
       hacc.var_not_mem hup
   have hacyc' : Ω'.BorrowAcyclic :=
-    RetargetedBindings.borrowAcyclic
+    RetargetedBindings.borrowAcyclic hwfHeld.declsWf
       ⟨⟨hwfHeld, hanon⟩, hacyc⟩ hbindings
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
@@ -1382,7 +1382,7 @@ theorem rvShrBorrowBorrow_sim_acyclic {Δ : TyVarCtx}
     hstored.access_deref_backward hwf.lftWf
       halBorrow.2.1 halAccess.2 hproj
   have hss₀ : BC.SharedSubtype D Δ.toBC Γ τ_a₀ τ_c :=
-    BC.SharedSubtype.trans hτ_a₀τ_a hss
+    BC.SharedSubtype.trans hwf.declsWf hτ_a₀τ_a hss
   have hα₀β : BC.LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :

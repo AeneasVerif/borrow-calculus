@@ -216,13 +216,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     .leDead hcurrentDead hwf.2.1
                   have hforgetBase :
                       BC.Forgettable D Δ.toBC Γ false τ_f :=
-                    hwf.2.2.2.1.baseToLatest.forgettable_left
+                    ((hwf.2.2.2.1.baseToLatest (hD := hD)).forgettable_left hD)
                       hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀))
                         false τ_v :=
-                    hbase.forgettable_left
+                    hbase.forgettable_left hD
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
@@ -343,9 +343,53 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   · have hcomponent := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
                     omega
-                  · exact hsub'.forgettable_left (hlift hCinside
+                  · exact hsub'.forgettable_left hD (hlift hCinside
                       (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ
                         hlft hvars m (List.getElem_mem (hlenf ▸ hk))))
+          | var hv htarget => simp at htarget
+          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
+          | tuple hv htarget _ _ => simp at htarget
+          | mutBorrow hv _ htarget => simp at htarget
+          | deadMutBorrow hv htarget => simp at htarget
+          | mutLoan hv htarget => simp at htarget
+          | virtualMutLoan hv htarget => simp at htarget
+          | fakeMutLoan hv _ htarget => simp at htarget
+          | shrLoan hv _ htarget => simp at htarget
+          | shrBorrow hv htarget => simp at htarget
+          | deadShrBorrow hv htarget => simp at htarget
+          | box hv _ htarget => simp at htarget
+          | bot hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
+      | struct hτ hone hτf hfields =>
+          subst hτ; subst hτf
+          cases hto with
+          | adt hv htarget =>
+              subst hv
+              rename_i _ nq _ _ _ _ vs
+              refine .adt rfl (fun _ => htarget ▸ .struct rfl hone rfl hfields)
+                (fun k hk => ?_)
+              injection htarget with hT hβ hτ
+              subst hT; subst hβ; subst hτ
+              obtain ⟨_, _, _, _, _, hctor⟩ := hwf.1
+              cases hn : nq with
+              | none =>
+                  rw [hn] at hctor
+                  rw [hctor.2] at hk
+                  simp at hk
+              | some m =>
+                  rw [hn] at hctor
+                  obtain ⟨hmlt, hfieldsWf⟩ := hctor
+                  -- a single-constructor declaration only has index `0`
+                  have hm : m = 0 := by omega
+                  subst hm
+                  obtain ⟨hlenf, _, hty⟩ := hfieldsWf _ rfl
+                  obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
+                  refine ih (sizeOf vs[k]) ?_
+                    (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+                  · have hcomponent := Values.getElem_sizeOf_lt vs k hk
+                    simp only [Value.adt.sizeOf_spec] at hsize
+                    omega
+                  · exact hsub'.forgettable_left hD (hfields k (hlenf ▸ hk))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
