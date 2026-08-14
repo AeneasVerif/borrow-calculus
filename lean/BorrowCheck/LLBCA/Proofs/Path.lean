@@ -999,6 +999,118 @@ def Value.childAt : Value → PathElem → Option Value
   | .adt _ _ _ _ _ _ _ υs, .field f => υs[f]?
   | _, _ => none
 
+/-- `v.UnfoldedPath Pi`: following the path elements `Pi` from `v`, no `field`
+    element ever selects a field of a *folded* ADT (one whose `cons` flag is
+    `false`).
+
+    BC place projection has no rule for a folded ADT — `PlaceProj-Field-Cons`
+    requires a constructor application and there is no `PlaceProj-Field-Adt` on
+    the BC side — so every LLBCα path that mirrors a BC access satisfies this
+    (`PlaceEval.unfoldedPath`).  Auxiliary results that must rebuild BC typing
+    information after walking a path take it as a side condition: for a folded
+    ADT, `Value.WellFormed` constrains the fields by the *declared* field types
+    (`HasType`), and that cannot be re-established from the layout information a
+    write preserves. -/
+inductive Value.UnfoldedPath : Value → PathElems → Prop where
+  /-- The empty path imposes nothing. -/
+  | nil : ∀ {v : Value} {Pi : PathElems}, Pi = [] → Value.UnfoldedPath v Pi
+  /-- A step may descend into any child; selecting a field of an ADT requires
+      that ADT to be a constructor application carrying its index. -/
+  | step : ∀ {v c : Value} {e : PathElem} {Pi Q : PathElems},
+      Pi = e :: Q →
+      v.childAt e = some c →
+      (∀ {T : String} {n? : Option Nat} {cons : Bool}
+        {αs βs : List (Option BC.Lifetime)}
+        {τs τs' : List BC.Value} {υs : List Value} {f : Nat},
+        v = .adt T n? cons αs τs βs τs' υs → e = .field f →
+        cons = true ∧ n?.isSome) →
+      Value.UnfoldedPath c Q →
+      Value.UnfoldedPath v Pi
+
+/-- Inversion: a nonempty unfolded path selects a child and its tail is
+    unfolded from that child. -/
+theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
+    (h : Value.UnfoldedPath v (e :: Q)) (hchild : v.childAt e = some c) :
+    Value.UnfoldedPath c Q := by
+  cases h with
+  | nil hPi => simp at hPi
+  | step hPi hchild' _ hinner =>
+      injection hPi with he hQ
+      subst he
+      subst hQ
+      rw [hchild'] at hchild
+      injection hchild with hc
+      subst hc
+      exact hinner
+
+/-- Inversion: a nonempty unfolded path out of an ADT that selects a field
+    forces the ADT to be a constructor application. -/
+theorem Value.UnfoldedPath.adt_cons {T : String} {n? : Option Nat}
+    {cons : Bool} {αs βs : List (Option BC.Lifetime)}
+    {τs τs' : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
+    (h : Value.UnfoldedPath (.adt T n? cons αs τs βs τs' υs)
+      (.field f :: Q)) :
+    cons = true ∧ n?.isSome := by
+  cases h with
+  | nil hPi => simp at hPi
+  | step hPi _ hadt _ =>
+      injection hPi with he _
+      subst he
+      exact hadt rfl rfl
+
+/-- Writing through a path preserves the side condition: a write replaces the
+    value at the end of the path and leaves every ADT it traverses (in
+    particular its `cons` flag) untouched. -/
+theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
+    (hwrite : Write w P nt w') (h : w.UnfoldedPath P) :
+    w'.UnfoldedPath P := by
+  induction hwrite with
+  | base hP hout => exact .nil hP
+  | var hv hP hout _ ih
+  | derefBox hv hP hout _ ih
+  | derefMutBorrow hv hP hout _ ih
+  | deadMutBorrow hv hP hout _ ih
+  | deadShrBorrow hv hP hout _ ih
+  | virtualMutLoan hv hP hout _ ih
+  | fakeMutLoan hv hP hout _ ih
+  | bot hv hP hout _ ih
+  | shrLoan hv hP hout _ ih =>
+      subst hv
+      subst hout
+      subst hP
+      exact .step rfl rfl (by simp) (ih (h.tail rfl))
+  | fieldTuple hv hlookup hP hout _ ih =>
+      subst hv
+      subst hout
+      subst hP
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      refine .step rfl ?_ (by simp)
+        (ih (h.tail (by simpa [Value.childAt] using hlookup)))
+      simpa [Value.childAt] using
+        List.getElem?_set_self (by simpa using hi)
+  | fieldAdt hv hlookup hP hout _ ih =>
+      subst hv
+      subst hout
+      subst hP
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨hcons, hn?⟩ := h.adt_cons
+      subst hcons
+      refine .step rfl ?_ (fun hv _ => by
+          injection hv with _ hn hc _ _ _ _ _
+          subst hn
+          subst hc
+          exact ⟨rfl, hn?⟩)
+        (ih (h.tail (by simpa [Value.childAt] using hlookup)))
+      simpa [Value.childAt] using
+        List.getElem?_set_self (by simpa using hi)
+
+/-- `Ω.UnfoldedPath π`: the environment path `π` never selects a field of a
+    folded ADT (see `Value.UnfoldedPath`).  This is the form in which the side
+    condition travels through the simulation proofs, because a place evaluation
+    resolves a variable before walking its projections. -/
+def Env.UnfoldedPath (Ω : Env) (π : Path) : Prop :=
+  ∀ root, Ω.lookup π.pos = some root → root.UnfoldedPath π.projs
+
 /-- Disjointness is preserved by dropping a shared head element. -/
 theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
     (hd : BC.PathElems.Disjoint (e :: P) (e :: P')) : BC.PathElems.Disjoint P P' :=

@@ -146,7 +146,8 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     k = .mut → ∀ (v : Value) (pre : Path),
       v.WellFormed D Δ Γ → Value.AllValidLifetimes Γ v → ToBC v σ →
       ∃ v', PlaceEval Γ Ω pre v P .mut v'
-        ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ := by
+        ⟨pre.pos, pre.projs ++ Pi⟩ ∧ ToBC v' τ ∧
+        v.UnfoldedPath Pi := by
   induction hacc with
   | base hP hτ hPi =>
       intro _ v pre _ _ hto
@@ -154,17 +155,18 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hτ
       subst hPi
       exact ⟨v, by simpa using
-        PlaceEval.base (Ω := Ω) (π := pre) rfl rfl, hto⟩
+        PlaceEval.base (Ω := Ω) (π := pre) rfl rfl, hto, .nil rfl⟩
   | derefBox hv hP hPi _ ih =>
       intro hk v pre hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
-      obtain ⟨v', hpe, hto'⟩ :=
+      obtain ⟨v', hpe, hto', hup⟩ :=
         ih hk v_inner (pre ++ [PathElem.deref]) hwf hal hto_inner
       exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto'⟩
+        PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto',
+        .step rfl rfl (by simp) hup⟩
   | derefMutBorrow hv hP hPi _ _ ih =>
       intro hk v pre hwf hal hto
       subst hv
@@ -172,10 +174,10 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hPi
       rcases toBC_mutBorrow_inv hto with
         ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
-      · obtain ⟨v', hpe, hto'⟩ :=
+      · obtain ⟨v', hpe, hto', hup⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             hwf.2.2 hal.2.2.2 hto_cur
-        refine ⟨v', ?_, hto'⟩
+        refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup⟩
         simpa [List.append_assoc] using
           PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
             (v := .mutBorrow ℓ α₀ _ _ v_cur)
@@ -202,12 +204,12 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         ⟨v_inner, rfl, hto_inner⟩
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
-      · obtain ⟨v', hpe, hto'⟩ :=
+      · obtain ⟨v', hpe, hto', hup⟩ :=
           ih hk v_inner (pre ++ [PathElem.loan])
             hwf hal.2 hto_inner
         exact ⟨v', by simpa [List.append_assoc] using
           PlaceEval.enterFakeMutLoan (Ω := Ω) (π := pre) rfl hpe,
-          hto'⟩
+          hto', .step rfl rfl (by simp) hup⟩
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
@@ -222,12 +224,13 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hiVs : component < vs.length := by omega
       have htoComponent := htos component hiVs hi
       rw [hget] at htoComponent
-      obtain ⟨v', hpe, hto'⟩ :=
+      obtain ⟨v', hpe, hto', hup⟩ :=
         ih hk vs[component] (pre ++ [PathElem.field component])
           (Values.WellFormed.get hwf component hiVs)
           (Values.AllValidLifetimes.get hal component hiVs)
           htoComponent
-      refine ⟨v', ?_, hto'⟩
+      refine ⟨v', ?_, hto',
+        .step rfl (by simp [Value.childAt]) (by simp) hup⟩
       simpa [List.append_assoc] using
         PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
           (List.getElem?_eq_getElem hiVs) rfl hpe
@@ -245,12 +248,17 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       rw [hget] at htoComponent
       simp only [Value.WellFormed] at hwf
       simp only [Value.AllValidLifetimes] at hal
-      obtain ⟨v', hpe, hto'⟩ :=
+      obtain ⟨v', hpe, hto', hup⟩ :=
         ih hk vs[component] (pre ++ [PathElem.field component])
           (Values.WellFormed.get hwf.2 component hiVs)
           (Values.AllValidLifetimes.get hal.2.2.2.2 component hiVs)
           htoComponent
-      refine ⟨v', ?_, hto'⟩
+      refine ⟨v', ?_, hto',
+        .step rfl (by simp [Value.childAt]) (fun hv _ => by
+            injection hv with _ hn hc _ _ _ _ _
+            subst hn
+            subst hc
+            exact ⟨rfl, rfl⟩) hup⟩
       simpa [List.append_assoc] using
         PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl
           (List.getElem?_eq_getElem hiVs) rfl hpe
@@ -260,7 +268,8 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
-      ToBC v τ ∧ Value.AllLive Γ v := by
+      ToBC v τ ∧ Value.AllLive Γ v ∧
+      Env.UnfoldedPath Ω ⟨i_l, Pi⟩ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [Path.mk.injEq] at hpath
@@ -276,12 +285,17 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hto : ToBC v_bind _ :=
         ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
-      obtain ⟨v, hpe, hto_v⟩ :=
+      obtain ⟨v, hpe, hto_v, hup⟩ :=
         placeEval_toBC_mut hwf.lftWf hacc rfl v_bind
           ⟨i_l, []⟩ hwell hal hto
       obtain ⟨Pi', hpath, hread⟩ := placeEval_mut_read hpe rfl
-      exact ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
-        hto_v, Value.AllLive.read hal hread⟩
+      refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
+        hto_v, Value.AllLive.read hal hread, ?_⟩
+      intro root hroot
+      have : root = v_bind :=
+        Option.some.inj (hroot.symm.trans hl_l)
+      subst this
+      exact hup
 
 theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {held : List Value} {p : BC.Place} {τ : BC.Value}
@@ -289,7 +303,8 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω))
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, Pi⟩ ∧
-      ToBC v τ ∧ Value.AllLive Γ v := by
+      ToBC v τ ∧ Value.AllLive Γ v ∧
+      Env.UnfoldedPath Ω ⟨i_l, Pi⟩ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [Path.mk.injEq] at hpath
@@ -307,12 +322,17 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hto : ToBC v_bind _ :=
         ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
-      obtain ⟨v, hpe, hto_v⟩ :=
+      obtain ⟨v, hpe, hto_v, hup⟩ :=
         placeEval_toBC_mut hwf.lftWf hacc rfl v_bind
           ⟨i_l, []⟩ hwell hal hto
       obtain ⟨Pi', hpath, hread⟩ := placeEval_mut_read hpe rfl
-      exact ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
-        hto_v, Value.AllLive.read hal hread⟩
+      refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
+        hto_v, Value.AllLive.read hal hread, ?_⟩
+      intro root hroot
+      have : root = v_bind :=
+        Option.some.inj (hroot.symm.trans hl_l)
+      subst this
+      exact hup
 
 theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : PathElems}

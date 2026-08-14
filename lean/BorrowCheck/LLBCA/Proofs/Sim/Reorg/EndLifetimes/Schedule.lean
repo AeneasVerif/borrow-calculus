@@ -1223,19 +1223,27 @@ private def EndableTargetFact
     target = .mutLoan ℓ α₀ α τ_f τs ∧
     BCValueEndableSource D Δ Γ Alpha τ_f
 
-/-- BLOCKER (not mechanical).  When an LLBCα value is a *folded* ADT, BC sees
-    only `T⟨βs, τs'⟩`, whose endable-source evidence talks about the type
-    arguments `τs'`, never about the LLBCα field values `vs`.  BC itself has no
-    projection into a folded ADT (`BC.Access`/`BC.Read` only descend into a
-    `.cons`), so nothing relates `vs[i].toBC` to `τs'`.
+/-- BLOCKER.  When an LLBCα value is a *folded* ADT, BC sees only `T⟨βs, τs'⟩`,
+    whose endable-source evidence talks about the type arguments `τs'`, never
+    about the LLBCα field values `vs`.  BC has no projection into a folded ADT
+    (`BC.Access` only descends into a `.cons`), so nothing relates `vs[i].toBC`
+    to `τs'`.
 
-    Recovering this would need the declared field types
-    `T_d.fieldTypes n βs τs'` and a substitution/variance lemma transporting
-    endability from the type arguments to the instantiated field types -- the
-    same missing infrastructure as `Subtype-Cons-Adt` in
-    `BCValueEndableSource_childSources hD`.  Alternatively the reorganization
-    invariant could record that a folded ADT is never projected into on the
-    LLBCα side either. -/
+    THE SIDE-CONDITION FIX USED ELSEWHERE DOES NOT APPLY HERE.  The write-path
+    instances of this gap are closed with `Value.UnfoldedPath`
+    (LLBCα/Proofs/Path.lean), discharged from the BC access that the LLBCα
+    place evaluation mirrors.  Here the path is an arbitrary environment
+    `Read` reaching a loan or a borrow (`Env.ReorgInvariant.read_endableTarget`),
+    not a place-evaluation path, so there is no BC access to read the condition
+    off.  Discharging it would need an environment invariant stating that no
+    loan or borrow ever lives inside a field of a folded ADT — true
+    operationally, since loans are only created through place evaluation, but
+    not currently recorded anywhere.
+
+    The alternative is the declaration route: recover the declared field types
+    `T_d.fieldTypes n βs τs'` and transport endability from the type arguments
+    to the instantiated field types (the substitution lemma for `WfEndable` that
+    `BCValueEndableSource_childSources` also wants for `Subtype-Cons-Adt`). -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {βs : List (Option Lifetime)} {τs' : List BC.Value}

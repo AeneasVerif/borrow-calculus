@@ -21,7 +21,7 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
       rw [← hΩ₁] at hacc hwr
       obtain ⟨hwf₁, hanon₁⟩ := hinv₁
       obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest⟩ :=
+      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup⟩ :=
         access_toBC_mut_held (held := [v_rv]) hwf₁ hacc
       cases hpl with
       | base hfind hlook_dest hpe =>
@@ -95,7 +95,9 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
               change WellFormedVal D Δ Γ v_dest
                 (Env.consAnonList [v_rv] Ω_b)
               exact wf_move_relocate hwf₁ hplHeld
-                hto_dest hbotHeld hacc.bot_not_mem
+                hto_dest hbotHeld
+                (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
+                hacc.bot_not_mem
             have hwfSwapped := hwfMoved.swap_heads
             cases hwl with
             | @base old_new out_new hlook_new
@@ -157,6 +159,8 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
                         hreadNew hto_rv hsafe_rv
                         (BC.Compat.toShape hcompat).symm
                         hrestore hacc.bot_not_mem hacc.var_not_mem
+                        (Value.UnfoldedPath.write hwrite_new
+                          (hup _ hlook_dest))
                     exact
                       Env.WellFormedAndLive.pushAnon_of_consAnon
                         hwfRestored

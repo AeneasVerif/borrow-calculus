@@ -127,6 +127,14 @@ theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : V
         ((lookup_consAnonList held Ω_base _).trans hlook) ?_
       simpa using placeEval_mut_posShift (Ω' := Env.consAnonList held Ω_base) hpe rfl (held.length + _)
 
+/-- The folded-ADT side condition survives the shift by a held prefix. -/
+theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}
+    {i : Nat} {Pi : PathElems}
+    (h : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
+    Env.UnfoldedPath (Env.consAnonList held Ω) ⟨held.length + i, Pi⟩ := by
+  intro root hroot
+  exact h root ((lookup_consAnonList held Ω i).symm.trans hroot)
+
 /-! ### Writes under a held prefix -/
 
 /-- Updating `consAnon w Ω` at a successor position updates only the tail. -/

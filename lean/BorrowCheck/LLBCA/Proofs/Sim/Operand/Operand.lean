@@ -100,7 +100,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     CoreOpSimHeld D Δ Γ held Ω (.move p) τ Ω_r' := by
   obtain ⟨hwf, hanon⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
-  obtain ⟨v, i_l, hpl_base, hto, hal⟩ :=
+  obtain ⟨v, i_l, hpl_base, hto, hal, hup⟩ :=
     access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
   have hmv_v : v.isMoveable Δ := toBC_isMoveable Δ hto hmv
@@ -121,7 +121,8 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hto .refl hwl, ?_, ?_, hto⟩
-  · exact ⟨wf_move_relocate hwf hpl hto hwl hacc.bot_not_mem,
+  · exact ⟨wf_move_relocate hwf hpl hto hwl
+      (Env.UnfoldedPath.consAnonList (held := held) hup) hacc.bot_not_mem,
       hanon.write_place hpl_base hwl_base⟩
   · simpa using hto_env
 

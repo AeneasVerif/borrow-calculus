@@ -323,7 +323,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
     (hread : MutRead w P old)
     (hnt : nt.WellFormed D Δ Γ)
     (hshape : nt.toBC.shape = old.toBC.shape)
-    (hnoBot : PathElem.bot ∉ P) :
+    (hnoBot : PathElem.bot ∉ P)
+    (hpath : w.UnfoldedPath P) :
     w'.WellFormed D Δ Γ := by
   induction hwrite generalizing old with
   | base hP hout =>
@@ -348,7 +349,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           injection hP' with _ hrest
           subst hrest
           exact ih hwf hreadInner hnt hshape
-            (by simpa using hnoBot)
+            (by simpa using hnoBot) (hpath.tail rfl)
       | _ => simp_all
   | derefMutBorrow hv hP hout hinner ih =>
       subst hv
@@ -360,7 +361,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           injection hP' with _ hrest
           subst hrest
           have hwfInner := ih hwf.2.2 hreadInner hnt hshape
-            (by simpa using hnoBot)
+            (by simpa using hnoBot) (hpath.tail rfl)
           have hshapeCurrent :=
             hinner.toBC_shape hreadInner.toRead hshape
           obtain ⟨τ_c, hto_c, hcompat⟩ := hwf.2.1
@@ -392,7 +393,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           injection hP' with _ hrest
           subst hrest
           exact ih hwf hreadInner hnt hshape
-            (by simpa using hnoBot)
+            (by simpa using hnoBot) (hpath.tail rfl)
       | _ => simp_all
   | bot hv hP hout hinner ih =>
       exact (hnoBot (by rw [hP]; simp)).elim
@@ -422,17 +423,69 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           rw [hget] at hwf_i
           exact Values.WellFormed.set hwf hi
             (ih hwf_i hreadInner hnt hshape
-              (by simpa using hnoBot))
+              (by simpa using hnoBot)
+              (hpath.tail (by simpa [Value.childAt] using hlookup)))
       | _ => simp_all
 
-  | fieldAdt hv hlookup hP hout hinner ih =>
-      -- BLOCKER: `Value.WellFormed` of an ADT constrains each field by the
-      -- *declared* field type (`CompatType` always, `HasType` when the value is
-      -- folded).  Writing into a field only preserves the BC *shape* of that
-      -- field (`hshape`), which gives back `CompatType` but not `HasType`.
-      -- Re-establishing the latter needs the declaration-level information
-      -- carried by `ᴰ.WellFormed`, exactly as in the other ADT blockers.
-      sorry
+  | @fieldAdt source new out υ_f υ' T n? consFlag αs βs τs τs' υs
+      f projs Pi hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      have hcons : consFlag = true := by
+        subst hP
+        exact hpath.adt_cons.1
+      subst hcons
+      cases hread with
+      | fieldAdt hv' hlookup' hP' hreadInner =>
+          injection hv' with hT hn hc hα hτ hβ hτ' hυ
+          subst_vars
+          rename_i v_i T n? αs βs τs τs' υs i Q
+          injection hP' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst hrest
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst hcomponent
+          obtain ⟨hf, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hchild :
+              (Value.adt T n? true αs τs βs τs' υs).childAt
+                (.field f) = some υ_f := by
+            simpa [Value.childAt] using hlookup
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview,
+            hmatch⟩, hwfυs⟩ := hwf
+          have hwf_f : υ_f.WellFormed D Δ Γ := by
+            have h := Values.WellFormed.get hwfυs f hf
+            rwa [hget] at h
+          have hwf' : υ'.WellFormed D Δ Γ :=
+            ih hwf_f hreadInner hnt hshape
+              (by simpa using hnoBot) (hpath.tail hchild)
+          have hinnerShape :=
+            Write.toBC_shape hinner hreadInner.toRead hshape
+          refine ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview, ?_⟩,
+            Values.WellFormed.set hwfυs hf hwf'⟩
+          cases n? with
+          | none => exact hmatch
+          | some n =>
+              refine ⟨hmatch.1, fun τf hτf => ?_⟩
+              obtain ⟨hlenυ, hcompat, _⟩ := hmatch.2 τf hτf
+              refine ⟨by simpa using hlenυ, ?_, by simp⟩
+              intro k hk hk'
+              by_cases hkf : k = f
+              · subst hkf
+                obtain ⟨μ, hμ, hμc⟩ :=
+                  hcompat k (by simpa using hk) hk'
+                rw [hget] at hμ
+                rw [List.getElem_set_self]
+                refine ⟨υ'.toBC, ToBC.total
+                  (Value.WellFormed.consIndexed _ hwf'), ?_⟩
+                rw [← hμ.toBC_eq] at hμc
+                exact BC.Compat.trans
+                  (BC.Compat.ofShape hinnerShape) hμc
+              · rw [List.getElem_set_ne (Ne.symm hkf)]
+                exact hcompat k (by simpa using hk) hk'
+      | _ => simp_all
 
 theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {w w' old : Value} {P : PathElems} {τ_v : BC.Value}
@@ -440,11 +493,12 @@ theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
     (hwrite : Write w P (.bot none τ_v) w')
     (hread : MutRead w P old)
     (hto : ToBC old τ_v)
-    (hnoBot : PathElem.bot ∉ P) :
+    (hnoBot : PathElem.bot ∉ P)
+    (hpath : w.UnfoldedPath P) :
     w'.WellFormed D Δ Γ :=
   hwf.write_pres hwrite hread (by trivial) (by
     rw [hto.toBC_eq]
-    simp [Value.toBC, BC.Value.shape]) hnoBot
+    simp [Value.toBC, BC.Value.shape]) hnoBot hpath
 
 theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
     {b : TypedBinder} {w0 w' : Value}
@@ -1219,7 +1273,8 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
     (hto : ToBC v τ_v)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω') :
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
+    (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
     PathElem.bot ∉ Pi → WellFormedVal D Δ Γ v Ω' := by
   intro hnoBot
   cases hpl with
@@ -1259,6 +1314,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
             Value.AllLive.read halOld hreadV.toRead
           have hwfOut : out.WellFormed D Δ Γ :=
             hwfOld.write_bot hwrite hreadV hto hnoBot
+              (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write halOld hwrite (by trivial)
           refine {

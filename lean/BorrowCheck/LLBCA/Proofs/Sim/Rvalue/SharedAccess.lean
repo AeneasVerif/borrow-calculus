@@ -801,25 +801,41 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx
             hrel⟩
       | adtStruct hsource htarget' hcons hview hfields
           hlenf hcomponents =>
-          -- BLOCKER (not mechanical).  `SharedSubtype-Adt-Struct` relates a
-          -- *folded* source `T⟨αs, τs⟩` to an *unfolded* target
-          -- `T.C_0⟨αs', τs'⟩(υs)`.  The target admits the field projection we
-          -- are transporting, but `BC.Access` has no rule for a folded ADT
-          -- (`Access.fieldCons` requires a `.cons`, and there is no
-          -- `Access.fieldAdt`), so no source access exists and the conclusion
-          -- of this lemma is *false* for this rule.
+          -- BLOCKER.  `SharedSubtype-Adt-Struct` relates a *folded* source
+          -- `T⟨αs, τs⟩` to an unfolded target `T.C_0⟨αs', τs'⟩(υs)`.  The
+          -- target admits the field projection we are transporting, but
+          -- `BC.Access` has no rule for a folded ADT (`Access.fieldCons`
+          -- requires a `.cons`, and there is no `Access.fieldAdt`), so no
+          -- source access exists and the conclusion is *false* for this rule.
           --
           -- Minimal counterexample: `Γ ⊢ T⟨⟩ ≤ˢʰ T.C_0⟨⟩(&'a mut u32)` by
-          -- Adt-Struct, and the target can be accessed at `field 0 · deref`,
-          -- but `T⟨⟩` cannot be accessed at `field 0` at all.
+          -- Adt-Struct; the target is accessible at `field 0 · deref` while
+          -- `T⟨⟩` is not accessible at `field 0` at all.
           --
-          -- The fix has to come from outside: either the caller knows the
-          -- source is already unfolded (which is what the simulation actually
-          -- guarantees -- a BC environment value that is projected into is a
-          -- constructor application), in which case this lemma should take
-          -- that as a hypothesis, or `Access` needs an unfolding rule for
-          -- single-constructor ADTs.  Both are design decisions, not
-          -- mechanical ADT bookkeeping, so this case is left open.
+          -- THE SIDE-CONDITION FIX USED ELSEWHERE DOES NOT APPLY HERE.  The
+          -- LLBCα-side instances of this gap (`Value.WellFormed.write_pres`
+          -- and `WriteRead.write_freshSharedLoan_subtype`) are now closed with
+          -- `Value.UnfoldedPath` (LLBCα/Proofs/Path.lean), discharged at every
+          -- call site from the BC access the place evaluation mirrors
+          -- (`placeEval_toBC_mut` / `placeEval_toBC_noShrDeref`).  That route
+          -- is unavailable here because the "source" is the *stored view* `τ₀`
+          -- of an LLBCα shared borrow, which exists only on the LLBCα side:
+          -- there is no BC access into `τ₀` to read the condition off.  The
+          -- required premise, `∃ o q, BC.Access Γ source P (.deref δ) o q`,
+          -- would have to be discharged at `rvShrBorrowBorrow_sim`
+          -- (Sim/Rvalue/Rvalue.lean) and `rvShrBorrowBorrow_sim_acyclic`
+          -- (Sim/Assign/Acyclic.lean), where nothing relates `τ₀` to the
+          -- projections `P` supplied by the program: `Value.WellFormed` of a
+          -- shared borrow only records `SharedSubtype D Δ Γ τ₀ τ`, and
+          -- `Env.WellFormed.sbToSl` only records a place evaluation into the
+          -- matching loan.
+          --
+          -- So closing this needs one of (decisions for the author):
+          --  * an invariant clause stating that a shared borrow's stored view
+          --    is accessible wherever its loan value is (`Env.WellFormed`);
+          --  * a BC `Access` rule unfolding a single-constructor ADT; or
+          --  * proving the simulation of `Rv-SharedBorrow-Borrow` through
+          --    `Rv-SharedBorrow-Loan` instead when the stored view is folded.
           sorry
       | mutBorrow hsource htarget' hle hcompat hsub => simp_all
       | shrBorrow hsource htarget' hle hsub => simp_all

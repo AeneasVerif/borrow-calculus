@@ -132,7 +132,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_c, i_l, hpl, hto, hal⟩ :=
+  obtain ⟨v_c, i_l, hpl, hto, hal, hup⟩ :=
     access_toBC_mut hwf hacc
   have hα : LftLive Γ α :=
     hwf.lftWf.live_of_ge hβ hαβ
@@ -158,7 +158,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   simpa [Env.consAnonList, target, WellFormedVal] using
     BorrowCheck.LLBCA.wf_mutBorrow_relocate
       hwf hpl hto hwfτ hcompat
-      hα hβ hαβ hfresh hwrite hacc.bot_not_mem
+      hα hβ hαβ hfresh hwrite hup hacc.bot_not_mem
 
 theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime}
@@ -177,7 +177,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_a, i_l, hpl, hto_a, hal_a⟩ :=
+  obtain ⟨v_a, i_l, hpl, hto_a, hal_a, hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref
       hwf hacc
   obtain ⟨ρ, hread_a⟩ := hpl.envRead
@@ -214,7 +214,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω' :=
     sharedLoan_write_preserves
       hwf hpl hsub_l hal_v_l hmut_l hshared_l
-      hα hfreshΩ hfreshValue hwrite hacc.bot_not_mem
+      hα hfreshΩ hfreshValue hwrite hup hacc.bot_not_mem
       hacc.var_not_mem
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
@@ -344,7 +344,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi_p⟩ := π
-  obtain ⟨v, i_l, hpl, hto, hal⟩ :=
+  obtain ⟨v, i_l, hpl, hto, hal, _hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hacc
   obtain ⟨ℓ, v_l, rfl, hto_l⟩ := toBC_shrLoan_inv hto
   have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=

@@ -876,7 +876,8 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     (hfresh : Ω.FreshLoan ℓ)
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
-        (.mutLoan ℓ α α τ_p []) Ω') :
+        (.mutLoan ℓ α α τ_p []) Ω')
+    (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
     PathElem.bot ∉ Pi →
     WellFormedVal D Δ Γ
       (.mutBorrow ℓ α (some β) τ_p v_c) Ω' := by
@@ -935,7 +936,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               hcompat.toShape
           have hwfOut : out.WellFormed D Δ Γ :=
             hwfOld.write_pres hwriteValue hreadV
-              hwfLoan hshape hnoBot
+              hwfLoan hshape hnoBot (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllLive.write halOld hwriteValue halLoan
           have hwfHead :

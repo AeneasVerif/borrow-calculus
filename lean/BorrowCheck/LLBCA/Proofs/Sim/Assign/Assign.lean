@@ -21,7 +21,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
       obtain ⟨hwf₁, hanon₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest⟩ :=
+      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup⟩ :=
         access_toBC_mut_held (held := [v_rv]) hwf₁ hacc
       cases hpl with
       | base hfind hlook_dest hpe =>
@@ -90,7 +90,9 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             change WellFormedVal D Δ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
             exact wf_move_relocate hwf₁ hplHeld
-              hto_dest hbotHeld hacc.bot_not_mem
+              hto_dest hbotHeld
+              (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
+              hacc.bot_not_mem
           have hacycMoved :
               (Env.consAnon v_dest
                 (Env.consAnon v_rv Ω_b)).BorrowAcyclic := by
@@ -161,6 +163,8 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                       hreadNew hto_rv hsafe_rv
                       (BC.Compat.toShape hcompat).symm
                       hrestore hacc.bot_not_mem hacc.var_not_mem
+                      (Value.UnfoldedPath.write hwrite_new
+                        (hup _ hlook_dest))
                   have hacycRestored :=
                     hacycSwapped.move_restore
                       hwfSwapped hwfRestored hlookNew

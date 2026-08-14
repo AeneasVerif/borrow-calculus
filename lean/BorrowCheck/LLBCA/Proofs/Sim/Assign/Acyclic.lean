@@ -1192,7 +1192,7 @@ theorem rvMutBorrow_sim_acyclic {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_c, i_l, hpl, hto, hal⟩ :=
+  obtain ⟨v_c, i_l, hpl, hto, hal, hup⟩ :=
     access_toBC_mut hwf hacc
   have hα : BC.LftLive Γ α :=
     hwf.lftWf.live_of_ge hβ hαβ
@@ -1212,7 +1212,7 @@ theorem rvMutBorrow_sim_acyclic {Δ : TyVarCtx}
     simpa [target, WellFormedVal] using
       BorrowCheck.LLBCA.wf_mutBorrow_relocate
         hwf hpl hto hwfτ hcompat hα hβ hαβ
-        hfresh hwrite hacc.bot_not_mem
+        hfresh hwrite hup hacc.bot_not_mem
   obtain ⟨w, hlook_l, hread_l⟩ :
       ∃ w, Ω.lookup i_l = some w ∧
         MutRead w Pi v_c := by
@@ -1266,7 +1266,7 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi⟩ := π
-  obtain ⟨v_a, i_l, hpl, hto_a, hal_a⟩ :=
+  obtain ⟨v_a, i_l, hpl, hto_a, hal_a, hup⟩ :=
     access_toBC_noShrDeref hwf hacc
   obtain ⟨ρ, hread_a⟩ := hpl.envRead
   have hwf_a : v_a.WellFormed D Δ Γ :=
@@ -1302,13 +1302,13 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω' :=
     sharedLoan_write_preserves hwf hpl
       hsub_l hal_v_l hmut_l hshared_l hα
-      hfreshΩ hfreshValue hwrite hacc.bot_not_mem
+      hfreshΩ hfreshValue hwrite hup hacc.bot_not_mem
       hacc.var_not_mem
   have hbindings :=
     sharedLoan_write_retargetedBindings
       hwf hpl hsub_l hal_v_l hmut_l hshared_l hα
       hfreshΩ hfreshValue hwrite hacc.bot_not_mem
-      hacc.var_not_mem
+      hacc.var_not_mem hup
   have hacyc' : Ω'.BorrowAcyclic :=
     RetargetedBindings.borrowAcyclic
       ⟨⟨hwfHeld, hanon⟩, hacyc⟩ hbindings
@@ -1458,7 +1458,7 @@ theorem rvShrBorrowLoan_sim_acyclic {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hwfHeld
   obtain ⟨i, Pi_p⟩ := π
-  obtain ⟨v, i_l, hpl, hto, hal⟩ :=
+  obtain ⟨v, i_l, hpl, hto, hal, _hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hacc
   obtain ⟨ℓ, v_l, rfl, hto_l⟩ := toBC_shrLoan_inv hto
   have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=
