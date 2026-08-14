@@ -61,7 +61,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
         -- the shared view is above the current view
         BC.Subtype D Δ.toBC Γ (.adt T αs τs) (.adt T βs τs') ∧
         (match n? with
-         | none => (D.lookup T).constructors.length = 0
+         | none => (D.lookup T).constructors.length = 0 ∧ vs = []
          | some n =>
              n < (D.lookup T).constructors.length ∧
              ∀ τf, (D.lookup T).fieldTypes n βs τs' = τf →

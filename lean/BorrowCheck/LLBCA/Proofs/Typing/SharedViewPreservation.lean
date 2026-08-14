@@ -230,7 +230,11 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hlenτττ''.symm.trans hlenτ',
       hconsSome, BC.Subtype.trans hshared hbcsub', ?_⟩, hvs'Wf⟩
     cases hn : n? with
-    | none => simpa [hn] using hctor
+    | none =>
+        simp only [hn] at hctor
+        refine ⟨hctor.1, ?_⟩
+        have hzero : vs'.length = 0 := by rw [← hlen, hctor.2]; simp
+        simpa using hzero
     | some n =>
         simp only [hn] at hctor
         refine ⟨hctor.1, fun τf' hτf' => ?_⟩

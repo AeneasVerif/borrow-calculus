@@ -466,7 +466,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           refine ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf'⟩
           cases n? with
-          | none => exact hmatch
+          | none => exact ⟨hmatch.1, by rw [hmatch.2]; simp⟩
           | some n =>
               refine ⟨hmatch.1, fun τf hτf => ?_⟩
               obtain ⟨hlenυ, hcompat, _⟩ := hmatch.2 τf hτf

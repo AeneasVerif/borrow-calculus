@@ -309,19 +309,43 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               subst hv
               -- `LLBCα.Forgettable-Adt` piggy-backs on the BC judgement for the
               -- converted type, which is exactly the hypothesis here
+              rename_i _ nq _ _ _ _ vs
               refine .adt rfl (fun _ => htarget ▸ .adt rfl hforget hCinside hlft hvars)
                 (fun k hk => ?_)
-              obtain ⟨_, _, _, _, _, hctor⟩ := hwf.1
-              -- Remaining: `WfForgettable` says every *declared* field type is
-              -- forgettable at `C.inside` under the declaration's own contexts;
-              -- `hctor` says every field value has the *instantiated* declared
-              -- type.  Bridging them needs the substitution lemma
-              -- `Forgettable.substDecl`, whose two former obstructions are now
-              -- gone: `Forgettable-Adt` states its type-argument premise at the
-              -- absolute `inside_j`, and carries `AdtLftEntailed`, which is what
-              -- transports the declared lifetime constraints used by the
-              -- `Subtype` premises of `Forgettable-MutableBorrow`.
-              sorry
+              injection htarget with hT hβ hτ
+              subst hT; subst hβ; subst hτ
+              obtain ⟨hmem, _, hlenτ, _, _, hctor⟩ := hwf.1
+              -- forgettability at the clause's own indirection level is enough
+              have hlift : ∀ {b : Bool} {w : BC.Value}, (b = true → inside = true) →
+                  BC.Forgettable D Δ.toBC Γ b w →
+                  BC.Forgettable D Δ.toBC Γ inside w := by
+                intro b w hb hw
+                cases b with
+                | true => rw [hb rfl]; exact hw
+                | false =>
+                    cases inside with
+                    | false => exact hw
+                    | true => exact hw.inside_true
+              cases hn : nq with
+              | none =>
+                  -- an ADT with no constructor index has no constructor, hence
+                  -- no fields
+                  rw [hn] at hctor
+                  rw [hctor.2] at hk
+                  simp at hk
+              | some m =>
+                  rw [hn] at hctor
+                  obtain ⟨_, hfields⟩ := hctor
+                  obtain ⟨hlenf, _, hty⟩ := hfields _ rfl
+                  obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
+                  refine ih (sizeOf vs[k]) ?_
+                    (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+                  · have hcomponent := Values.getElem_sizeOf_lt vs k hk
+                    simp only [Value.adt.sizeOf_spec] at hsize
+                    omega
+                  · exact hsub'.forgettable_left (hlift hCinside
+                      (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ
+                        hlft hvars m (List.getElem_mem (hlenf ▸ hk))))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget

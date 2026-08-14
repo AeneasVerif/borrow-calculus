@@ -1,6 +1,7 @@
 import BorrowCheck.BC.DeclWellFormed
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.SubstDecl
+import BorrowCheck.BC.Proofs.Variance
 
 /-!
 # Substitution lemmas for declared field types
@@ -441,5 +442,685 @@ theorem WellTyped.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
       · intro k hk
         simp only [List.getElem_map]
         exact ihf k (by simpa using hk)
+
+
+/-! ### The arity invariant carried by the substitution lemma
+
+`Subtype-Cons-Adt` and `Subtype-Adt-Struct` compare their fields against
+`fieldTypes`, and `Value.substDecl_substDecl` only composes when enough type
+arguments were supplied.  `WellTyped` records that, but it also records the
+field *layout*, which the subtyping induction would then have to re-establish.
+`ArityOk` keeps only what is needed, and is consequently closed under
+instantiation with no side conditions. -/
+
+mutual
+/-- Every ADT node is applied to at least its declared number of type
+    arguments. -/
+def Value.ArityOk (D : DeclCtx) : Value → Prop
+  | .lit _ => True
+  | .var _ => True
+  | .tuple τs => Values.ArityOk D τs
+  | .mutBorrow _ τ_p τ_c => τ_p.ArityOk D ∧ τ_c.ArityOk D
+  | .shrBorrow _ τ => τ.ArityOk D
+  | .mutLoan _ τ => τ.ArityOk D
+  | .shrLoan _ τ => τ.ArityOk D
+  | .box τ => τ.ArityOk D
+  | .adt T _ τs =>
+      (D.lookup T).typeVars.length ≤ τs.length ∧ Values.ArityOk D τs
+  | .cons T _ _ τs υs =>
+      (D.lookup T).typeVars.length ≤ τs.length ∧
+        Values.ArityOk D τs ∧ Values.ArityOk D υs
+  | .bot τ => τ.ArityOk D
+
+def Values.ArityOk (D : DeclCtx) : List Value → Prop
+  | [] => True
+  | τ :: τs => τ.ArityOk D ∧ Values.ArityOk D τs
+end
+
+theorem Values.ArityOk.get {D : DeclCtx} {τs : List Value}
+    (h : Values.ArityOk D τs) (i : Nat) (hi : i < τs.length) :
+    τs[i].ArityOk D := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+theorem Values.ArityOk.of_forall {D : DeclCtx} {τs : List Value}
+    (h : ∀ τ ∈ τs, τ.ArityOk D) : Values.ArityOk D τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun w hw => h w (by simp [hw]))⟩
+
+theorem Values.ArityOk.mem {D : DeclCtx} {τs : List Value}
+    (h : Values.ArityOk D τs) {τ : Value} (hτ : τ ∈ τs) : τ.ArityOk D := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+  exact h.get i hi
+
+mutual
+/-- Well-typed values satisfy the arity invariant. -/
+theorem WellTyped.arityOk {D : DeclCtx} :
+    ∀ {τ : Value}, WellTyped D τ → τ.ArityOk D := by
+  intro τ h
+  induction h with
+  | lit hv => subst hv; trivial
+  | var hv => subst hv; trivial
+  | tuple hv _ ih =>
+      subst hv
+      exact Values.ArityOk.of_forall (fun w hw => by
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact ih i hi)
+  | mutBorrow hv _ _ ihp ihc => subst hv; exact ⟨ihp, ihc⟩
+  | shrBorrow hv _ ih => subst hv; exact ih
+  | mutLoan hv _ ih => subst hv; exact ih
+  | shrLoan hv _ ih => subst hv; exact ih
+  | box hv _ ih => subst hv; exact ih
+  | bot hv _ ih => subst hv; exact ih
+  | adt hv _ _ hlenτ _ ih =>
+      subst hv
+      exact ⟨le_of_eq hlenτ, Values.ArityOk.of_forall (fun w hw => by
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact ih i hi)⟩
+  | cons hv hadt _ _ _ _ ihadt ihf =>
+      subst hv
+      exact ⟨ihadt.1, ihadt.2, Values.ArityOk.of_forall (fun w hw => by
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact ihf i hi)⟩
+end
+
+/-- The arity invariant is closed under instantiation. -/
+theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List Value}
+    (hargs : Values.ArityOk D τs) :
+    ∀ τ : Value, τ.ArityOk D → (τ.substDecl T_d αs τs).ArityOk D := by
+  have hmap : ∀ vs : List Value,
+      (∀ v ∈ vs, v.ArityOk D → (v.substDecl T_d αs τs).ArityOk D) →
+      Values.ArityOk D vs →
+      Values.ArityOk D (vs.map (Value.substDecl T_d αs τs)) := by
+    intro vs ih h
+    refine Values.ArityOk.of_forall (fun w hw => ?_)
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+    exact ih v hv (h.mem hv)
+  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
+    ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
+  case cLit => intro _ _; simp only [Value.substDecl, Value.ArityOk]
+  case cVar =>
+      intro a _
+      simp only [Value.substDecl, TypeDecl.tyArg]
+      split
+      · rename_i j _
+        cases hj : τs[j]? with
+        | none => simp only [Option.getD_none, Value.ArityOk]
+        | some τ' =>
+            simp only [Option.getD_some]
+            exact hargs.mem (List.mem_of_getElem? hj)
+      · trivial
+  case cTuple =>
+      intro vs ih h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact hmap vs ih h
+  case cMutBorrow =>
+      intro _ τ_p τ_c ihp ihc h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ⟨ihp h.1, ihc h.2⟩
+  case cShrBorrow | cMutLoan | cShrLoan =>
+      intro _ τ ih h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ih h
+  case cBox | cBot =>
+      intro τ ih h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ih h
+  case cAdt =>
+      intro T as vs ih h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ⟨by simpa using h.1, hmap vs ih h.2⟩
+  case cCons =>
+      intro T n as vs υs ihτ ihυ h
+      simp only [Value.substDecl, Value.ArityOk] at h ⊢
+      exact ⟨by simpa using h.1, hmap vs ihτ h.2.1, hmap υs ihυ h.2.2⟩
+
+/-- Every declared field type of every constructor satisfies the arity
+    invariant.  Undeclared types are covered: the default declaration has no
+    constructors. -/
+theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
+    (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
+    τ.ArityOk D := by
+  by_cases hmem : D.Mem U
+  · refine WellTyped.arityOk ((hD U hmem).2.1 ((D.lookup U).ctor n) ?_ τ hτ)
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : (D.lookup U).constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn
+  · exfalso
+    have hdef : D.lookup U = TypeDecl.default := by
+      simp only [DeclCtx.lookup]
+      cases hU : D.types U with
+      | none => rfl
+      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
+    rw [hdef] at hτ
+    simp [TypeDecl.ctor, TypeDecl.default] at hτ
+
+/-- The instantiated field types of a constructor satisfy the arity
+    invariant. -/
+theorem TypeDecl.fieldTypes_arityOk {D : DeclCtx} (hD : D.WellFormed)
+    {U : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List Value}
+    (hargs : Values.ArityOk D τs) :
+    Values.ArityOk D ((D.lookup U).fieldTypes n αs τs) := by
+  refine Values.ArityOk.of_forall (fun w hw => ?_)
+  simp only [TypeDecl.fieldTypes] at hw
+  obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
+  exact Value.ArityOk.substDecl hargs τ (hD.ctor_arityOk U n hτ)
+
+/-! ### Substitution for shared subtyping
+
+`SharedSubtype` does not mention the type-variable context at all, so the only
+data the induction has to carry is the lifetime simulation `LftSubstOk` and the
+arity invariant needed by the ADT rules. -/
+
+/-- Variance-indexed lifetime comparison transfers along an instantiation. -/
+theorem LftComp.substDecl {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    {Γ_d Γ : LftCtx} (h : LftSubstOk T_d αs Γ_d Γ) {var : Variance}
+    {α β : Option Lifetime} (hc : LftComp Γ_d var α β) :
+    LftComp Γ var (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)) := by
+  cases var with
+  | covariant => exact h.1 hc
+  | contravariant => exact h.1 hc
+  | invariant => exact ⟨h.1 hc.1, h.1 hc.2⟩
+
+/-- **Shared subtyping is preserved by instantiating a declaration's binders.**
+
+`SharedSubtype` never inspects the type-variable context, so the conclusion is
+available at an arbitrary `Δ'`. -/
+theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value}
+    (hD : D.WellFormed)
+    {Γ_d : LftCtx} {v₀ v₁ : Value}
+    (h : SharedSubtype D Δ_d Γ_d v₀ v₁) :
+    ∀ (Δ' : TyVarCtx) (Γ : LftCtx), LftSubstOk T_d αs Γ_d Γ →
+      v₀.ArityOk D → v₁.ArityOk D →
+      SharedSubtype D Δ' Γ (v₀.substDecl T_d αs ρs) (v₁.substDecl T_d αs ρs) := by
+  refine SharedSubtype.rec
+    (motive_1 := fun Γ_d w₀ w₁ _ =>
+      ∀ (Δ' : TyVarCtx) (Γ : LftCtx), LftSubstOk T_d αs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtype D Δ' Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (motive_2 := fun Γ_d var w₀ w₁ _ =>
+      ∀ (Δ' : TyVarCtx) (Γ : LftCtx), LftSubstOk T_d αs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SharedSubtypeV D Δ' Γ var (w₀.substDecl T_d αs ρs)
+          (w₁.substDecl T_d αs ρs))
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?covariant ?contravariant ?invariant h
+  case refl =>
+      intros; rename_i heq _ _ _ _ _
+      exact .refl (by rw [heq])
+  case mutBorrow =>
+      intros; rename_i hv₀ hv₁ hge hcp _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .mutBorrow rfl rfl (hΓ.1 hge) (Compat.substDecl hcp)
+        (ih Δ' Γ hΓ h₀.2 h₁.2)
+  case shrBorrow =>
+      intros; rename_i hv₀ hv₁ hge _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .shrBorrow rfl rfl (hΓ.1 hge) (ih Δ' Γ hΓ h₀ h₁)
+  case mutLoan =>
+      intros; rename_i hv₀ hv₁ hle _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .mutLoan rfl rfl (hΓ.1 hle) (ih Δ' Γ hΓ h₀ h₁)
+  case shrLoan =>
+      intros; rename_i hv₀ hv₁ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .shrLoan rfl rfl (ih Δ' Γ hΓ h₀ h₁)
+  case box =>
+      intros; rename_i hv₀ hv₁ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .box rfl rfl (ih Δ' Γ hΓ h₀ h₁)
+  case tuple =>
+      intros; rename_i hv₀ hv₁ hlen _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi Δ' Γ hΓ (h₀.get i hi) (h₁.get i (hlen ▸ hi))
+  case bot =>
+      intros; rename_i hv₀ hv₁ hcp Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl]
+      exact .bot rfl rfl (Compat.substDecl hcp)
+  case mutBorrowDeadRight =>
+      intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
+      subst hv₁
+      simp only [Value.substDecl]
+      exact .mutBorrowDeadRight rfl (hΓ.2 hdead)
+        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+  case shrBorrowDeadRight =>
+      intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
+      subst hv₁
+      simp only [Value.substDecl]
+      exact .shrBorrowDeadRight rfl (hΓ.2 hdead)
+        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+  case mutLoanDeadLeft =>
+      intros; rename_i hv₀ hv₁ hdead _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .mutLoanDeadLeft rfl rfl (hΓ.2 hdead) (ih Δ' Γ hΓ h₀ h₁)
+  case shrLoanLeft =>
+      intros; rename_i hv₀ hv₁ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .shrLoanLeft rfl rfl (ih Δ' Γ hΓ h₀ h₁)
+  case mutLoanRight =>
+      intros; rename_i hv₀ hv₁ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
+      exact .mutLoanRight rfl rfl (ih Δ' _ (hΓ.kill _) h₀ h₁)
+  case shrLoanRight =>
+      intros; rename_i hv₀ hv₁ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
+      exact .shrLoanRight rfl rfl (ih Δ' Γ hΓ h₀ h₁)
+  case adt =>
+      intros; rename_i hv₀ hv₁ hlenα hcomp hlenτ _ ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      refine .adt rfl rfl (by simpa using hlenα) (fun i hi => ?_)
+        (by simpa using hlenτ) (fun j hj => ?_)
+      · simp only [List.length_map] at hi
+        simp only [List.getElem_map]
+        exact LftComp.substDecl hΓ (hcomp i hi)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact ih j hj Δ' Γ hΓ (h₀.2.get j hj) (h₁.2.get j (hlenτ ▸ hj))
+  case cons =>
+      intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have hadt := ihadt Δ' Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+      simp only [Value.substDecl] at hadt
+      refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+  case consAdt =>
+      intros; rename_i τf hv₀ hv₁ _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have harity : Values.ArityOk D τf := by
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2
+      have hadt := ihadt Δ' Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
+      simp only [Value.substDecl] at hadt
+      refine .consAdt rfl rfl hadt rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+        simpa using hlenυ
+      · intro k hk
+        simp only [List.length_map] at hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
+  case adtStruct =>
+      intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have harity : Values.ArityOk D τf := by
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2.1
+      have hadt := ihadt Δ' Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+      simp only [Value.substDecl] at hadt
+      refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+        simpa using hlenυ
+      · intro k hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf,
+          List.length_map] at hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        exact ih k hk Δ' Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+  case covariant =>
+      intros; rename_i _ ih Δ' Γ hΓ h₀ h₁
+      exact .covariant (ih Δ' Γ hΓ h₀ h₁)
+  case contravariant =>
+      intros; rename_i _ ih Δ' Γ hΓ h₀ h₁
+      exact .contravariant (ih Δ' Γ hΓ h₁ h₀)
+  case invariant =>
+      intros; rename_i _ _ ih₀ ih₁ Δ' Γ hΓ h₀ h₁
+      exact .invariant (ih₀ Δ' Γ hΓ h₀ h₁) (ih₁ Δ' Γ hΓ h₁ h₀)
+
+/-! ### Substitution for subtyping and forgettability
+
+Unlike `SharedSubtype`, `Forgettable` reads the type-variable context, so the
+induction carries one more piece of data: every type argument must be forgettable
+at the level the declaration's own context ascribes to the corresponding binder.
+Both halves have to survive the `Γ.kill` of `Forgettable-MutableBorrow`, which
+is why they are bundled and given a single `kill` lemma. -/
+
+/-- The simulation the subtyping substitution descends along. -/
+structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
+    (αs : List (Option Lifetime)) (ρs : List Value) (Γ_d Γ : LftCtx) : Prop where
+  lft : LftSubstOk T_d αs Γ_d Γ
+  var : ∀ (a : String) (b : Bool), TyVarForget Δ_d a b →
+    Forgettable D Δ Γ b ((T_d.tyArg ρs a).getD (.var a))
+
+/-- Killing a lifetime on both sides preserves the simulation. -/
+theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (β : Option Lifetime) :
+    SubstOk D Δ Δ_d T_d αs ρs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) :=
+  ⟨h.lft.kill β, fun a b hb => (h.var a b hb).mono (Ctx.Le.kill_self _ _)⟩
+
+/-- **Forgettability is preserved by instantiating a declaration's binders.** -/
+theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value}
+    (hD : D.WellFormed)
+    {Γ_d : LftCtx} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ_d Γ_d inside v) :
+    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.ArityOk D →
+      Forgettable D Δ Γ inside (v.substDecl T_d αs ρs) := by
+  refine Forgettable.rec (t := h)
+    (motive_1 := fun Γ_d w₀ w₁ _ =>
+      ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        Subtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (motive_2 := fun Γ_d p w₀ w₁ _ =>
+      ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+        w₀.ArityOk D → w₁.ArityOk D →
+        SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+    (motive_3 := fun Γ_d ins w _ =>
+      ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
+        Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?covariant ?contravariant ?invariant
+    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
+    ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?bot_1
+  case refl =>
+      intros; rename_i heq _ _ _ _
+      exact .refl (by rw [heq])
+  case mutBorrow =>
+      intros; rename_i hv₀ hv₁ hge _ _ ihp ihc Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .mutBorrow rfl rfl (hΓ.lft.1 hge) (ihp Γ hΓ h₁.1 h₀.1)
+        (ihc Γ hΓ h₀.2 h₁.2)
+  case shrBorrow =>
+      intros; rename_i hv₀ hv₁ hge hss Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .shrBorrow rfl rfl (hΓ.lft.1 hge)
+        (SharedSubtype.substDecl hD hss Δ Γ hΓ.lft h₀ h₁)
+  case mutLoan =>
+      intros; rename_i hv₀ hv₁ hle _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .mutLoan rfl rfl (hΓ.lft.1 hle) (ih Γ hΓ h₀ h₁)
+  case shrLoan =>
+      intros; rename_i hv₀ hv₁ hle _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .shrLoan rfl rfl (hΓ.lft.1 hle) (ih Γ hΓ h₀ h₁)
+  case box =>
+      intros; rename_i hv₀ hv₁ _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .box rfl rfl (ih Γ hΓ h₀ h₁)
+  case tuple =>
+      intros; rename_i hv₀ hv₁ hlen _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      refine .tuple rfl rfl (by simpa using hlen) (fun i hi => ?_)
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi Γ hΓ (h₀.get i hi) (h₁.get i (hlen ▸ hi))
+  case bot =>
+      intros; rename_i hv₀ hv₁ _ hcp ihf Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl]
+      exact .bot rfl rfl (ihf Γ hΓ h₀) (Compat.substDecl hcp)
+  case mutBorrowDeadRight =>
+      intros; rename_i hv₁ hdead _ hcpc hcp ihf Γ hΓ h₀ h₁
+      subst hv₁
+      simp only [Value.substDecl]
+      exact .mutBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
+        (Compat.substDecl hcpc)
+        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+  case shrBorrowDeadRight =>
+      intros; rename_i hv₁ hdead _ hcp ihf Γ hΓ h₀ h₁
+      subst hv₁
+      simp only [Value.substDecl]
+      exact .shrBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
+        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+  case mutLoanDeadLeft =>
+      intros; rename_i hv₀ hv₁ hdead _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .mutLoanDeadLeft rfl rfl (hΓ.lft.2 hdead) (ih Γ hΓ h₀ h₁)
+  case shrLoanDeadLeft =>
+      intros; rename_i hv₀ hv₁ hdead _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .shrLoanDeadLeft rfl rfl (hΓ.lft.2 hdead) (ih Γ hΓ h₀ h₁)
+  case mutLoanRight =>
+      intros; rename_i hv₀ hv₁ _ _ ihsub ihf Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
+      exact .mutLoanRight rfl rfl (ihsub _ (hΓ.kill _) h₀ h₁) (ihf Γ hΓ h₀)
+  case mutLoanSame =>
+      intros; rename_i hv₀ hv₁ _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
+      exact .mutLoanSame rfl rfl (ih Γ hΓ h₀ h₁)
+  case shrLoanRight =>
+      intros; rename_i hv₀ hv₁ _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
+      exact .shrLoanRight rfl rfl (ih Γ hΓ h₀ h₁)
+  case adt =>
+      intros; rename_i hv₀ hv₁ hlenα hcomp hlenτ _ ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      refine .adt rfl rfl (by simpa using hlenα) (fun i hi => ?_)
+        (by simpa using hlenτ) (fun j hj => ?_)
+      · simp only [List.length_map] at hi
+        simp only [List.getElem_map]
+        exact LftComp.substDecl hΓ.lft (hcomp i hi)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact ih j hj Γ hΓ (h₀.2.get j hj) (h₁.2.get j (hlenτ ▸ hj))
+  case cons =>
+      intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have hadt := ihadt Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+      simp only [Value.substDecl] at hadt
+      refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact ih k hk Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+  case consAdt =>
+      intros; rename_i τf hv₀ hv₁ _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have harity : Values.ArityOk D τf := by
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2
+      have hadt := ihadt Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
+      simp only [Value.substDecl] at hadt
+      refine .consAdt rfl rfl hadt rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+        simpa using hlenυ
+      · intro k hk
+        simp only [List.length_map] at hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        exact ih k hk Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
+  case adtStruct =>
+      intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+      subst hv₀; subst hv₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      have harity : Values.ArityOk D τf := by
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2.1
+      have hadt := ihadt Γ hΓ
+        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
+        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+      simp only [Value.substDecl] at hadt
+      refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+        simpa using hlenυ
+      · intro k hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf,
+          List.length_map] at hk
+        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+  case covariant =>
+      intros; rename_i _ ih Γ hΓ h₀ h₁
+      exact .covariant (ih Γ hΓ h₀ h₁)
+  case contravariant =>
+      intros; rename_i _ ih Γ hΓ h₀ h₁
+      exact .contravariant (ih Γ hΓ h₁ h₀)
+  case invariant =>
+      intros; rename_i _ _ ih₀ ih₁ Γ hΓ h₀ h₁
+      exact .invariant (ih₀ Γ hΓ h₀ h₁) (ih₁ Γ hΓ h₁ h₀)
+  case var =>
+      intros; rename_i _ ins ins' _ nm hv htv himp Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl]
+      have hf := hΓ.var nm ins' htv
+      cases ins' with
+      | true => cases himp rfl; exact hf
+      | false =>
+          cases ins with
+          | false => exact hf
+          | true => exact hf.inside_true
+  case box_1 =>
+      intros; rename_i hv _ ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .box rfl (ih Γ hΓ h₀)
+  case tuple_1 =>
+      intros; rename_i hv _ ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      refine .tuple rfl (fun i hi => ?_)
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi Γ hΓ (h₀.get i hi)
+  case lit =>
+      intros; rename_i hv Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl]
+      exact .lit rfl
+  case mutBorrow_1 =>
+      intros; rename_i hv _ _ ihsub ihf Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .mutBorrow rfl (ihsub _ (hΓ.kill _) h₀.2 h₀.1) (ihf Γ hΓ h₀.2)
+  case mutBorrowEndable =>
+      intros; rename_i hv _ ihsub Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .mutBorrowEndable rfl (ihsub Γ hΓ h₀.2 h₀.1)
+  case shrBorrow_1 =>
+      intros; rename_i hv Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl]
+      exact .shrBorrow rfl
+  case mutLoan_1 =>
+      intros; rename_i hv _ hcond ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .mutLoan rfl (ih Γ hΓ h₀) (hcond.imp id (fun hd => hΓ.lft.2 hd))
+  case shrLoan_1 =>
+      intros; rename_i hv _ hcond ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      exact .shrLoan rfl (ih Γ hΓ h₀) (hcond.imp id (fun hd => hΓ.lft.2 hd))
+  case adt_1 =>
+      intros; rename_i hv hforget hCinside hlftE _ ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      refine .adt rfl hforget hCinside ?_ (fun j hj inside_j hcj => ?_)
+      · intro c hc
+        have hle := hΓ.lft.1 (hlftE c hc)
+        simpa only [TypeDecl.lftArg_map
+          (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
+  case cons_1 =>
+      intros; rename_i hv _ ih Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+      refine .cons rfl (fun k hk => ?_)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact ih k hk Γ hΓ (h₀.2.2.get k hk)
+  case bot_1 =>
+      intros; rename_i hv Γ hΓ h₀
+      subst hv
+      simp only [Value.substDecl]
+      exact .bot rfl
+
+/-! ### The forgettability conditions of a declaration, read at a use site -/
+
+/-- **Every instantiated field type of a declared ADT is forgettable at the
+level recorded in its forget clause**, as soon as the use site satisfies the
+clause: the type arguments selected by the clause are forgettable at the level
+it records, and the ambient context entails the declared lifetime constraints.
+
+These are exactly the premises of `Forgettable-Adt`, so a folded ADT that is
+forgettable hands down forgettability to each of its instantiated field
+types. -/
+theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {C : ForgetClause}
+    {αs : List (Option Lifetime)} {τs : List Value}
+    (hmem : D.Mem T)
+    (hforget : (D.lookup T).forget = some C)
+    (hlen : τs.length = (D.lookup T).typeVars.length)
+    (hlft : AdtLftEntailed D Γ T αs)
+    (hvars : ∀ j (hj : j < τs.length) (inside_j : Bool),
+      C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ inside_j τs[j])
+    (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
+    Forgettable D Δ Γ C.inside τ := by
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
+  -- the constructor at index `n` is either a real one or the empty default
+  have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
+    simp only [TypeDecl.ctor] at hf ⊢
+    cases hn : (D.lookup T).constructors[n]? with
+    | none => rw [hn] at hf; simp at hf
+    | some Ctor => simpa using List.mem_of_getElem? hn
+  have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx C.inside f :=
+    (hD T hmem).2.2.2.2.1 C hforget _ hctor f hf
+  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hlft, ?_⟩
+    (hD.ctor_arityOk T n hf)
+  intro a b hb
+  simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hb
+  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, C', inside, hforget', hvi, heq⟩
+  · exact absurd heq (by simp)
+  · injection heq with hname hcap
+    injection hcap with hins
+    subst hname; subst hins
+    rw [hforget] at hforget'
+    injection hforget' with hCC
+    subst hCC
+    have hiρ : i < τs.length := by omega
+    rw [TypeDecl.tyArg_getElem (hD T hmem).1.2.2.2.2.1 hi,
+      List.getElem?_eq_getElem hiρ, Option.getD_some]
+    exact hvars i hiρ b hvi
 
 end BorrowCheck.BC

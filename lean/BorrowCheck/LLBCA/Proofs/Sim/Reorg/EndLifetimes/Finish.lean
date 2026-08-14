@@ -1895,7 +1895,11 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.Subtype.endLifetimesCtx hctx hview (.adt rfl rfl hlenτ hends)
             (.adt rfl rfl hlenτ' hends'), ?_⟩, hfieldsWf⟩
         cases hn? : n? with
-        | none => rw [hn?] at hmatch; exact hmatch
+        | none =>
+            rw [hn?] at hmatch
+            refine ⟨hmatch.1, ?_⟩
+            have hzero : υs'.length = 0 := by rw [← hlenυ, hmatch.2]; simp
+            simpa using hzero
         | some n =>
             rw [hn?] at hmatch
             obtain ⟨hn, hfields⟩ := hmatch

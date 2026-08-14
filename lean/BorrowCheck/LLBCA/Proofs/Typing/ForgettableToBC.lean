@@ -135,7 +135,8 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           subst hn
           -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
           -- carries the BC judgement for exactly that type
-          cases hc <;> simp only [Value.toBC] <;> exact hclause rfl
+          simp only [Value.toBC]
+          exact hclause rfl
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}

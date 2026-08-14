@@ -1839,7 +1839,9 @@ theorem Value.WellFormed.substLifetimes {Δ : TyVarCtx}
             · have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
               simpa only [BC.Value.substLifetimes] using hsub'
             · cases hn : n? with
-              | none => simpa only [hn] using hfields
+              | none =>
+                  simp only [hn] at hfields
+                  exact ⟨hfields.1, by rw [hfields.2]; simp⟩
               | some n =>
                   rw [hn] at hfields
                   obtain ⟨hnlt, hf⟩ := hfields
