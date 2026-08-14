@@ -558,23 +558,33 @@ are mutually recursive.
     $ #nrule(
       name: [Forgettable-Adt],
       $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
-        quad #kw("inside")_Tau arrow.r.double #kw("inside")$,
+        quad #kw("inside")_Tau arrow.r.double #kw("inside")
+        quad #padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
       $forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$,
-          $#kw("inside")_j or #kw("inside")$, $tau_j$)$,
+          $#kw("inside")_j$, $tau_j$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Cons],
-      $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)$,
       $forall k. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)$,
     ) $),),
   caption: [Forgettable rules (definition)],
 )
+
+where $#box[#raw("adt_lft_entailed")]$ checks that the ambient lifetime context
+entails every lifetime constraint declared by the ADT, read at the instantiated
+lifetime arguments:
+$
+&#padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
+&quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+&quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
+  thin Gamma tack.r sigma(beta) <= sigma(gamma)
+$
 
 #info[Subtyping is transitive]
 

@@ -293,16 +293,27 @@ moveability conditions, well-formed forgettability conditions and well-formed ty
 lifetime constraints.
 
 #info[
-Some of the rules above (and some of the ADT rules of the previous sections) are a
+The rules above (and some of the ADT rules of the previous sections) are a
 bit coarse:
 - for endability, we could ignore the type parameters that are only used inside
   shared borrows or promised types;
-- we could be more precise for forgettability depending on whether we assume the ADT
-  is inside a mutable borrow or not.
+- we could be more precise for forgettability. For instance, we may want to handle
+the following cases:
+```rust
+// It is enough for T to be forgettable under the condition 'a is dead for T0
+// to be forgettable.
+type T0<'a, T> = C0(&'a mut (bot|T))
+
+// The forgettability conditions on T depend on whether T1 is itself inside
+// a mutable borrow or not (this matters if we instantiate T with a loan).
+type T1<'a, T> = C1(T)
+```
+
 - for shared subtyping, we could relax the rules for the types that appear inside
   shared borrows (we can relax the constraints about the lifetimes appearing inside
   shared loans that are themselves inside shared borrows).
 
 For now we keep things simple: there is no evidence that being more precise would
-unlock interesting use cases. We leave such improvements to future work.
+unlock interesting use cases. We leave such improvements to future work (there is
+probably a lot that can be done with such a permissive type system).
 ]

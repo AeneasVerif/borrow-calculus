@@ -400,8 +400,8 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     exact .box (by assumption) (by assumption)
   case adt =>
     intros
-    rename_i he hforget hinside _ ih
-    exact .adt he hforget hinside ih
+    rename_i he hclause _ ih
+    exact .adt he (fun hc => (hclause hc).mono hΓΓ') ih
   case bot =>
     intros
     exact .bot (by assumption)

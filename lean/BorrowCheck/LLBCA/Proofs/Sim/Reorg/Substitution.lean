@@ -543,6 +543,16 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
     The recursor is applied positionally (rather than through `induction … with`)
     because `Subtype` and `Forgettable` share constructor names, which `with`
     rejects as duplicate alternatives. -/
+theorem BC.AdtLftEntailed.substLifetimes
+    (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
+    {Γ : BC.LftCtx} {T : String} {αs : List (Option Lifetime)}
+    (h : BC.AdtLftEntailed D Γ T αs) :
+    BC.AdtLftEntailed D (BC.LftCtx.substLifetimes σ Γ) T
+      (αs.map (fun α => α.map σ)) := by
+  intro c hc
+  simpa only [← BC.TypeDecl.lftArg_map (f := fun α => α.map σ) rfl] using
+    BC.LftLe.substLifetimes σ hinjective (h c hc)
+
 private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {τ τ' : BC.Value} (h : BC.Subtype D Δ.toBC Γ τ τ') :
@@ -802,18 +812,20 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         (hallow.imp_right (BC.LftDead.substLifetimes σ hinjective))
   case fadt =>
       intros
-      rename_i hτ hforget hCinside _ ih
+      rename_i hτ hforget hCinside hlft _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl hforget hCinside (fun j hj inside_j hC => ?_)
+      refine .adt rfl hforget hCinside
+        (BC.AdtLftEntailed.substLifetimes σ hinjective hlft)
+        (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
   case fcons =>
       intros
-      rename_i hτ hforget _ ih
+      rename_i hτ _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl hforget (fun k hk => ?_)
+      refine .cons rfl (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fbot =>
@@ -916,18 +928,20 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
         (hallow.imp_right (BC.LftDead.substLifetimes σ hinjective))
   case fadt =>
       intros
-      rename_i hτ hforget hCinside _ ih
+      rename_i hτ hforget hCinside hlft _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl hforget hCinside (fun j hj inside_j hC => ?_)
+      refine .adt rfl hforget hCinside
+        (BC.AdtLftEntailed.substLifetimes σ hinjective hlft)
+        (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
   case fcons =>
       intros
-      rename_i hτ hforget _ ih
+      rename_i hτ _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl hforget (fun k hk => ?_)
+      refine .cons rfl (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fbot =>
@@ -1101,13 +1115,15 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case adt =>
-    intro inside v T n? cns C αs βs τs τs' vs
-      hv hforget hCinside hfields ih
+    intro inside v T n? cns αs βs τs τs' vs
+      hv hclause hfields ih
     subst hv
     simp only [Value.substLifetimes]
-    exact .adt rfl hforget hCinside (fun k hk => by
+    refine .adt rfl (fun hc => ?_) (fun k hk => by
       have hs := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hs)
+    simpa only [BC.Value.substLifetimes] using
+      BC.Forgettable.substLifetimes σ hinjective (hclause hc)
   case bot =>
     intro inside v v_inner τ hv
     subst hv

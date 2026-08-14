@@ -571,7 +571,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ inside values[i] := by
   cases h with
-  | adt htarget hforget hinside hfields =>
+  | adt htarget _ hfields =>
       injection htarget
       subst_vars
       exact hfields i hi
@@ -678,10 +678,10 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
   | bot htarget =>
       subst_vars
       trivial
-  | adt htarget hforget hinside hcomponents =>
+  | adt htarget _ hcomponents =>
       subst_vars
       trivial
-  | cons htarget hforget hfields =>
+  | cons htarget hfields =>
       subst_vars
       intro k hk
       exact BCValueEndableSource_of_forgettable (hfields k hk)

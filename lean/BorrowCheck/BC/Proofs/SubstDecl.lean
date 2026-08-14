@@ -333,4 +333,173 @@ theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
   simp only [Function.comp_apply]
   exact Value.substDecl_substLifetimes (τs := τs) τ
 
+/-! ### Composing two instantiations
+
+A *declared* field type of `U` may itself mention `U`'s binders; instantiating
+`U` and then instantiating an outer declaration `T_d` is the same as
+instantiating `U` at the already-instantiated arguments.
+
+The lifetime half needs no hypothesis at all — `TypeDecl.lftArg_map` is
+unconditional, because both of `lftArg`'s total-lookup defaults are the empty
+lifetime, which every substitution fixes.  The type-variable half does need
+hypotheses: `tyArg`'s default is the *variable itself*, which the outer
+substitution may capture.  So we ask that the declared type only mentions `U`'s
+binders, and that enough type arguments were supplied. -/
+
+/-- Membership in a `foldl`-shaped union of `Value.typeVars`. -/
+private theorem Values.mem_foldl_typeVars_iff {a : String} {τs : List Value}
+    {acc : Finset String} :
+    a ∈ τs.foldl (fun acc τ => acc ∪ τ.typeVars) acc ↔
+      a ∈ acc ∨ ∃ τ ∈ τs, a ∈ τ.typeVars := by
+  induction τs generalizing acc with
+  | nil => simp
+  | cons τ τs ih =>
+      simp only [List.foldl_cons, ih, Finset.mem_union, List.mem_cons]
+      constructor
+      · rintro ((h | h) | ⟨v, hv, ha⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨τ, Or.inl rfl, h⟩
+        · exact Or.inr ⟨v, Or.inr hv, ha⟩
+      · rintro (h | ⟨v, hv | hv, ha⟩)
+        · exact Or.inl (Or.inl h)
+        · subst hv; exact Or.inl (Or.inr ha)
+        · exact Or.inr ⟨v, hv, ha⟩
+
+/-- A member of a list whose type variables are all bound has its own type
+    variables bound. -/
+private theorem Values.typeVars_subset_of_mem {U_d : TypeDecl} {τs : List Value}
+    (h : τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ⊆ U_d.boundTypeVars)
+    {τ : Value} (hτ : τ ∈ τs) : τ.typeVars ⊆ U_d.boundTypeVars :=
+  fun _ ha => h (Values.mem_foldl_typeVars_iff.mpr (Or.inr ⟨τ, hτ, ha⟩))
+
+/-- `findIdx?` of a bound type variable is in range. -/
+private theorem TypeDecl.findIdx?_of_mem_boundTypeVars {U_d : TypeDecl}
+    {a : String} (h : a ∈ U_d.boundTypeVars) :
+    ∃ j, U_d.typeVars.findIdx? (fun b => b.name = a) = some j ∧
+      j < U_d.typeVars.length := by
+  simp only [TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at h
+  obtain ⟨b, hb, hname⟩ := h
+  have hany : U_d.typeVars.any (fun b => b.name = a) = true := by
+    simp only [List.any_eq_true]
+    exact ⟨b, hb, by simpa using hname⟩
+  have hsome : (U_d.typeVars.findIdx? (fun b => b.name = a)).isSome = true := by
+    rw [List.findIdx?_isSome]; exact hany
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hsome
+  exact ⟨j, hj, (List.findIdx?_eq_some_iff_findIdx_eq.mp hj).1⟩
+
+/-- **Instantiation composes.** -/
+theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
+    (hυ : U_d.typeVars.length ≤ υs.length) :
+    ∀ τ : Value, τ.typeVars ⊆ U_d.boundTypeVars →
+      (τ.substDecl U_d βs υs).substDecl T_d αs τs
+        = τ.substDecl U_d (βs.map (fun β => β.bind (T_d.lftArg αs)))
+            (υs.map (Value.substDecl T_d αs τs)) := by
+  have hopt : ∀ {a : Option Lifetime},
+      (a.bind (U_d.lftArg βs)).bind (T_d.lftArg αs) =
+        a.bind (U_d.lftArg (βs.map (fun β => β.bind (T_d.lftArg αs)))) := by
+    intro a
+    cases a with
+    | none => rfl
+    | some β =>
+        exact TypeDecl.lftArg_map
+          (f := fun β => β.bind (T_d.lftArg αs)) rfl
+  have hmap : ∀ vs : List Value,
+      (∀ v ∈ vs, v.typeVars ⊆ U_d.boundTypeVars →
+        (v.substDecl U_d βs υs).substDecl T_d αs τs =
+          v.substDecl U_d (βs.map (fun β => β.bind (T_d.lftArg αs)))
+            (υs.map (Value.substDecl T_d αs τs))) →
+      vs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ⊆ U_d.boundTypeVars →
+      (vs.map (Value.substDecl U_d βs υs)).map (Value.substDecl T_d αs τs) =
+        vs.map (Value.substDecl U_d (βs.map (fun β => β.bind (T_d.lftArg αs)))
+          (υs.map (Value.substDecl T_d αs τs))) := by
+    intro vs ih hsub
+    simp only [List.map_map]
+    exact List.map_congr_left
+      (fun v hv => ih v hv (Values.typeVars_subset_of_mem hsub hv))
+  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
+    ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
+  case cLit => intro _ _; simp only [Value.substDecl]
+  case cVar =>
+      intro a ha
+      have hmem : a ∈ U_d.boundTypeVars := ha (by simp [Value.typeVars])
+      obtain ⟨j, hfind, hj⟩ := TypeDecl.findIdx?_of_mem_boundTypeVars hmem
+      have hjlen : j < υs.length := by omega
+      simp only [Value.substDecl, TypeDecl.tyArg, hfind,
+        List.getElem?_eq_getElem hjlen,
+        List.getElem?_eq_getElem (show j < (υs.map
+          (Value.substDecl T_d αs τs)).length by simpa using hjlen),
+        Option.getD_some, List.getElem_map]
+  case cTuple =>
+      intro vs ih hsub
+      simp only [Value.substDecl, Value.typeVars] at *
+      exact congrArg Value.tuple (hmap vs ih hsub)
+  case cMutBorrow =>
+      intro a τ_p τ_c ihp ihc hsub
+      simp only [Value.typeVars, Finset.union_subset_iff] at hsub
+      simp only [Value.substDecl]
+      rw [hopt, ihp hsub.1, ihc hsub.2]
+  case cShrBorrow | cMutLoan | cShrLoan =>
+      intro a τ ih hsub
+      simp only [Value.typeVars] at hsub
+      simp only [Value.substDecl]
+      rw [hopt, ih hsub]
+  case cBox | cBot =>
+      intro τ ih hsub
+      simp only [Value.typeVars] at hsub
+      simp only [Value.substDecl]
+      rw [ih hsub]
+  case cAdt =>
+      intro T as vs ih hsub
+      simp only [Value.typeVars] at hsub
+      simp only [Value.substDecl, Value.adt.injEq, true_and]
+      refine ⟨?_, hmap vs ih hsub⟩
+      simp only [List.map_map]
+      exact List.map_congr_left (fun a _ => hopt)
+  case cCons =>
+      intro T n as vs υs' ihτ ihυ hsub
+      simp only [Value.typeVars, Finset.union_subset_iff] at hsub
+      simp only [Value.substDecl, Value.cons.injEq, true_and]
+      refine ⟨?_, hmap vs ihτ hsub.1, hmap υs' ihυ hsub.2⟩
+      simp only [List.map_map]
+      exact List.map_congr_left (fun a _ => hopt)
+
+/-- A declaration whose constructors are consistent has, for every constructor
+    index, declared field types mentioning only its own binders.  Undeclared
+    types are covered too: the default declaration has no constructors. -/
+theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellFormed)
+    (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
+    τ.typeVars ⊆ (D.lookup U).boundTypeVars := by
+  by_cases hmem : D.Mem U
+  · refine ((hD U hmem).1.1 ((D.lookup U).ctor n) ?_ τ hτ).2
+    -- the constructor at index `n` is either a real one or the empty default
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : (D.lookup U).constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn
+  · exfalso
+    have : D.lookup U = TypeDecl.default := by
+      simp only [DeclCtx.lookup]
+      cases hU : D.types U with
+      | none => rfl
+      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
+    rw [this] at hτ
+    simp [TypeDecl.ctor, TypeDecl.default] at hτ
+
+/-- **The instantiated field types of a constructor compose.** -/
+theorem TypeDecl.fieldTypes_substDecl {D : DeclCtx} (hD : D.WellFormed)
+    {T_d : TypeDecl} {U : String} {n : Nat}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value}
+    (hυ : (D.lookup U).typeVars.length ≤ υs.length) :
+    ((D.lookup U).fieldTypes n βs υs).map (Value.substDecl T_d αs τs) =
+      (D.lookup U).fieldTypes n
+        (βs.map (fun β => β.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d αs τs)) := by
+  simp only [TypeDecl.fieldTypes, List.map_map]
+  refine List.map_congr_left (fun τ hτ => ?_)
+  simp only [Function.comp_apply]
+  exact Value.substDecl_substDecl hυ τ (hD.ctor_typeVars U n hτ)
+
 end BorrowCheck.BC

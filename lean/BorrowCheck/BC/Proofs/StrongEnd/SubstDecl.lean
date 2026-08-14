@@ -21,6 +21,15 @@ theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Alpha : Finset Lifetime}
       T_d.lftArg (endLftArgs Alpha αs) α :=
   TypeDecl.lftArg_map (f := endLifetime Alpha) (by simp [endLifetime, LftMem])
 
+/-- Entailment of an ADT's declared lifetime constraints survives ending a
+    group of lifetimes. -/
+theorem AdtLftEntailed.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
+    {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
+    (h : AdtLftEntailed D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
+    AdtLftEntailed D Γ' T (endLftArgs Alpha αs) := by
+  intro c hc
+  simpa only [← TypeDecl.lftArg_endLftArgs] using hctx.lftLe (h c hc)
+
 /-- Instantiating a *declared* type commutes with ending `Alpha`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
     hypothesis. -/

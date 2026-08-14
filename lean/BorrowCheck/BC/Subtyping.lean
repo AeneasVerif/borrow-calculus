@@ -32,6 +32,15 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
   | .contravariant, α, β => LftLe Γ α β
   | .invariant, α, β => LftEq Γ α β
 
+/-- `adt_lft_entailed(𝒟, Γ, T⟨α?⃗⟩)`: the ambient lifetime context entails every
+    lifetime constraint declared by `T`, read at the instantiated arguments. -/
+@[typst "padtlftentailed" [true, true, true, true] false]
+def AdtLftEntailed (D : DeclCtx) (Γ : LftCtx) (T : String)
+    (αs : List (Option Lifetime)) : Prop :=
+  ∀ c ∈ (D.lookup T).lifetimeConstraints,
+    LftLe Γ ((D.lookup T).lftArg αs c.shorter)
+      ((D.lookup T).lftArg αs c.longer)
+
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It only depends on `Compat`, not on `Subtype`. Note that
 the lifetimes of shared loans are unconstrained: in exchange, we forbid creating shared
@@ -472,16 +481,16 @@ inductive Forgettable :
       v = .adt T αs τs →
       (D.lookup T).forget = some C →
       (C.inside = true → inside = true) →
+      AdtLftEntailed D Γ T αs →
       (∀ j (hj : j < τs.length) (inside_j : Bool),
         C.vars[j]? = some (some inside_j) →
-        Forgettable D Δ Γ (inside_j || inside) τs[j]) →
+        Forgettable D Δ Γ inside_j τs[j]) →
       Forgettable D Δ Γ inside v
   /-- Forgettable-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
-      {v : Value} {T : String} {n : Nat} {C : ForgetClause}
+      {v : Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs υs : List Value},
       v = .cons T n αs τs υs →
-      (D.lookup T).forget = some C →
       (∀ k (hk : k < υs.length), Forgettable D Δ Γ inside υs[k]) →
       Forgettable D Δ Γ inside v
   /-- Forgettable-Bot -/
@@ -522,6 +531,7 @@ end
 
 /-! ### DocGen annotations -/
 attribute [typst "borelse" [true, true] false] Bool.or
+attribute [typst "bandalso" [true, true] false] Bool.and
 attribute [docRule "Refl"] SharedSubtype.refl
 attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
 attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow

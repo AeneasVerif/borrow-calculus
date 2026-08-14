@@ -118,35 +118,24 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
   case adt =>
       intros
-      rename_i inside v T n? cons C αs βs τs τs' vs
-        hv hforget hCinside hfields ih
+      rename_i inside v T n? cons αs βs τs τs' vs
+        hv hclause hfields ih
       subst hv
       match hn : n?, hc : cons with
       | some n, true =>
           subst hn; subst hc
           simp only [Value.toBC]
-          exact .cons rfl hforget (fun k hk => by
+          exact .cons rfl (fun k hk => by
             simpa only [List.getElem_map] using ih k (by simpa using hk))
-      | some n, false
+      | some n, false =>
+          subst hn; subst hc
+          simp only [Value.toBC]
+          exact hclause rfl
       | none, _ =>
-          -- BLOCKER (genuine, with counterexample).
-          --
-          -- `LLBCα.Forgettable-Adt` (doc/Proofs/llbca.typ:1149) only requires the
-          -- *field values* to be forgettable, while `BC.Forgettable-Adt`
-          -- (doc/BC/06-subtyping.typ:555) requires the *type arguments* listed in
-          -- the forget clause `C` to be forgettable.  Going from the former to
-          -- the latter needs the declaration-level guarantee that the clause is
-          -- consistent with the constructors' field types (`TypeDecl.WfForgettable`),
-          -- i.e. a `ᴰ.WellFormed` hypothesis plus a substitution lemma for
-          -- `TypeDecl.fieldTypes` — neither is available at this signature.
-          --
-          -- Counterexample without it: take `ᴰ` declaring `T⟨X⟩` with
-          -- `forget = some (false, C)` where `C.vars = [some false]`, and a value
-          -- `Adt T ∅ false [] [] [] [&'a mut u32] []` with no field at all.  The
-          -- LLBCα premise "all fields forgettable" is vacuous, but
-          -- `BC.Forgettable-Adt` demands `&'a mut u32` be forgettable, which fails
-          -- for a live `'a`.
-          sorry
+          subst hn
+          -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
+          -- carries the BC judgement for exactly that type
+          cases hc <;> simp only [Value.toBC] <;> exact hclause rfl
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}

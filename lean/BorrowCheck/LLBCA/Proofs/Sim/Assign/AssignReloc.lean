@@ -706,7 +706,7 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2 hwf.1 hal)
-  | adt hv _ _ hfields =>
+  | adt hv _ hfields =>
       subst hv
       exact .adt (fun _ i hi =>
         Value.assignmentSafe_of_forgettable hΓ

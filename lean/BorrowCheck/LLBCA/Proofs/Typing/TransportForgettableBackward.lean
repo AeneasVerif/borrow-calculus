@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
+import BorrowCheck.BC.Proofs.Substitution
 
 namespace BorrowCheck.LLBCA
 
@@ -301,22 +302,41 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | box hv _ htarget => simp at htarget
           | adt hv htarget => simp at htarget
           | cons hv _ _ htarget => simp at htarget
-      | adt hτ hforget hCinside hvars =>
-          -- BLOCKER (documented, no fix available at this signature).
-          --
-          -- `BC.Forgettable-Adt` on the converted type `T⟨β̄?, τ̄'⟩` only gives
-          -- forgettability of the *type arguments* listed in the forget clause
-          -- `C`, whereas `LLBCα.Forgettable-Adt` requires forgettability of the
-          -- *field values* `ῡ`.  Bridging the two needs the declaration-level
-          -- fact that every field type of every constructor of `T` is
-          -- forgettable once the clause variables are (this is precisely what
-          -- `WfForget` checks), i.e. a `𝒟`-well-formedness hypothesis plus a
-          -- substitution lemma for `TypeDecl.fieldTypes`.  Neither is available
-          -- from `v.WellFormed D Δ Γ` alone, and adding a `𝒟.WellFormed`
-          -- premise would change this lemma's interface and that of its ~80
-          -- call sites.
-          sorry
-      | cons hτ hforget hfields =>
+      | adt hτ hforget hCinside hlft hvars =>
+          subst hτ
+          cases hto with
+          | adt hv htarget =>
+              subst hv
+              -- `LLBCα.Forgettable-Adt` piggy-backs on the BC judgement for the
+              -- converted type, which is exactly the hypothesis here
+              refine .adt rfl (fun _ => htarget ▸ .adt rfl hforget hCinside hlft hvars)
+                (fun k hk => ?_)
+              obtain ⟨_, _, _, _, _, hctor⟩ := hwf.1
+              -- Remaining: `WfForgettable` says every *declared* field type is
+              -- forgettable at `C.inside` under the declaration's own contexts;
+              -- `hctor` says every field value has the *instantiated* declared
+              -- type.  Bridging them needs the substitution lemma
+              -- `Forgettable.substDecl`, whose two former obstructions are now
+              -- gone: `Forgettable-Adt` states its type-argument premise at the
+              -- absolute `inside_j`, and carries `AdtLftEntailed`, which is what
+              -- transports the declared lifetime constraints used by the
+              -- `Subtype` premises of `Forgettable-MutableBorrow`.
+              sorry
+          | var hv htarget => simp at htarget
+          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
+          | tuple hv htarget _ _ => simp at htarget
+          | mutBorrow hv _ htarget => simp at htarget
+          | deadMutBorrow hv htarget => simp at htarget
+          | mutLoan hv htarget => simp at htarget
+          | virtualMutLoan hv htarget => simp at htarget
+          | fakeMutLoan hv _ htarget => simp at htarget
+          | shrLoan hv _ htarget => simp at htarget
+          | shrBorrow hv htarget => simp at htarget
+          | deadShrBorrow hv htarget => simp at htarget
+          | box hv _ htarget => simp at htarget
+          | bot hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
+      | cons hτ hfields =>
           subst hτ
           cases hto with
           | cons hv hlen htos htarget =>
@@ -326,7 +346,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `¬ cons`, which is exactly the branch `ToBc-Cons` rules out, so the
               -- premise is discharged vacuously here — matching `BC.Forgettable-Cons`,
               -- which omits it because the fields can be inspected directly
-              refine .adt rfl hforget (by simp) (fun k hk => ?_)
+              refine .adt rfl (by simp) (fun k hk => ?_)
               obtain ⟨_, _, _, _, _⟩ := hwf.1
               refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2 k hk)
                 (htos k hk) ?_ rfl

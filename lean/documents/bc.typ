@@ -436,12 +436,12 @@
     ) $,
     $ #nrule(
       name: [Forgettable-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$)."forget" = C quad C."inside" arrow.r.double "inside"$, $forall j "hj" "inside"_(j) a, #jforgetbc($D$, $Delta$, $Gamma$, $#borelse($"inside"_(j)$, $"inside"$)$, $tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$)."forget" = C quad C."inside" arrow.r.double "inside"$, $#padtlftentailed($D$, $Gamma$, $T$, $alpha s$)$, $forall j "hj" "inside"_(j) a, #jforgetbc($D$, $Delta$, $Gamma$, $"inside"_(j)$, $tau s_(j)$)$),
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tadt($T$, $alpha s$, $tau s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookup($D$, $T$)."forget" = C$, $forall k < #kw("len")\(upsilon s\), #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $upsilon s_(k)$)$),
+      $forall k < #kw("len")\(upsilon s\), #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $upsilon s_(k)$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$)$,
     ) $,
     $ #nrule(
@@ -1789,7 +1789,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-Adt],
-      $#dlookup($D$, $T$)."forget" = C quad not ("cons") arrow.r.double C."inside" arrow.r.double "inside" quad forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $not (#bandalso($#oissome($n?^?$)$, $"cons"$)) arrow.r.double #jforgetbc($D$, $#tyvartobc($Delta$)$, $Gamma$, $"inside"$, $#tadt($T$, $beta s$, $tau s'$)$)$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avadt($T$, $n?^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$)$,
     ) $)
   #v(1.4em)

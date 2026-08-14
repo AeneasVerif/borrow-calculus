@@ -580,17 +580,16 @@ inductive Forgettable :
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {T : String} {n? : Option Nat} {cons : Bool}
-      {C : BC.ForgetClause}
       {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
       {vs : List Value},
       v = .adt T n? cons αs τs βs τs' vs →
-      (D.lookup T).forget = some C →
-      -- guarded by `cons = false` to match the BC side through `ToBC`: a folded
-      -- ADT converts to `BC.Value.adt` and must satisfy `BC.Forgettable-Adt`,
-      -- which carries this premise, whereas a value seen as a constructor
-      -- application converts to `BC.Value.cons` and must satisfy
-      -- `BC.Forgettable-Cons`, which deliberately omits it
-      (cons = false → (C.inside = true → inside = true)) →
+      -- guarded to match `Value.toBC` exactly: a value converts to
+      -- `BC.Value.cons` precisely when it carries a constructor index *and* is
+      -- seen as a constructor application, in which case `BC.Forgettable-Cons`
+      -- only inspects the fields; in every other case it converts to the folded
+      -- `BC.Value.adt` and must satisfy `BC.Forgettable-Adt`
+      ((n?.isSome && cons) = false →
+        BC.Forgettable D Δ.toBC Γ inside (.adt T βs τs')) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ inside vs[k]) →
       Forgettable D Δ Γ inside v
   /-- Forgettable-Bottom -/

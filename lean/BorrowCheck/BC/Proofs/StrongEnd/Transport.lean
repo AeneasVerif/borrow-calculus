@@ -481,7 +481,11 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
     ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
       τ₀.EndLifetimes D Alpha σ₀ → τ₁.EndLifetimes D Alpha σ₁ →
       Subtype D Δ Γ' σ₀ σ₁ := by
-  induction h using Subtype.rec
+  refine Subtype.rec (t := h)
+    (motive_1 := fun Γ τ₀ τ₁ _ =>
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+        τ₀.EndLifetimes D Alpha σ₀ → τ₁.EndLifetimes D Alpha σ₁ →
+        Subtype D Δ Γ' σ₀ σ₁)
     (motive_2 := fun Γ p τ τ' _ =>
       ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
         τ.EndLifetimes D Alpha σ₀ → τ'.EndLifetimes D Alpha σ₁ →
@@ -490,6 +494,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
         τ.EndLifetimes D Alpha σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' inside σ₁)
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?bot_1
   case refl =>
       intros
       rename_i heq _ _ _ _ h₀ h₁
@@ -724,21 +729,25 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       · exact ihυ k (by omega) hctx
           (hendf k (by omega)) (hendυ₁ k (by omega))
   case covariant =>
+      intros
       rename_i hsub ih _ _ _ hctx h₀ h₁
       exact .covariant (ih hctx h₀ h₁)
   case contravariant =>
+      intros
       rename_i hsub ih _ _ _ hctx h₀ h₁
       exact .contravariant (ih hctx h₁ h₀)
   case invariant =>
+      intros
       rename_i hsub hsub' ih ih' _ _ _ hctx h₀ h₁
       exact .invariant (ih hctx h₀ h₁) (ih' hctx h₁ h₀)
   case var =>
+      intros
       rename_i hv hconstraint hmono _ _ _ hctx hend heq
       subst heq
       subst hv
       rw [Value.EndLifetimes.var_inv hend]
       exact .var rfl hconstraint hmono
-  case box =>
+  case box_1 =>
       intros
       rename_i hv hinner ih _ _ _ hctx hend heq
       subst heq
@@ -747,7 +756,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
         Value.EndLifetimes.box_inv hend
       subst hout
       exact .box rfl (ih hctx ha rfl)
-  case tuple =>
+  case tuple_1 =>
       intros
       rename_i hv hsubs ih _ _ _ hctx hend heq
       subst heq
@@ -758,12 +767,13 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       exact .tuple rfl
         (fun i hi => ih i (by omega) hctx (ha i (by omega)) rfl)
   case lit =>
+      intros
       rename_i hv _ _ _ hctx hend heq
       subst heq
       subst hv
       rw [Value.EndLifetimes.lit_inv hend]
       exact .lit rfl
-  case mutBorrow =>
+  case mutBorrow_1 =>
       intros
       rename_i hv hsub hcurrent ihsub ihcurrent _ _ _ hctx hend heq
       subst heq
@@ -774,6 +784,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       exact .mutBorrow rfl
         (ihsub (hctx.kill _) hc hp) (ihcurrent hctx hc rfl)
   case mutBorrowEndable =>
+      intros
       rename_i hv hsub ihsub _ _ _ hctx hend heq
       subst heq
       subst hv
@@ -781,7 +792,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
         Value.EndLifetimes.mutBorrow_inv hend
       rw [hout]
       exact .mutBorrowEndable rfl (ihsub hctx hc hp)
-  case shrBorrow =>
+  case shrBorrow_1 =>
       intros
       rename_i hv _ _ _ hctx hend heq
       subst heq
@@ -790,7 +801,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
         Value.EndLifetimes.shrBorrow_inv hend
       rw [hout]
       exact .shrBorrow rfl
-  case mutLoan =>
+  case mutLoan_1 =>
       intros
       rename_i hv hinner hallow ih _ _ _ hctx hend heq
       subst heq
@@ -800,7 +811,7 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       rw [hout]
       exact .mutLoan rfl (ih hctx houtInner rfl)
         (hallow.imp_right hctx.lftDead)
-  case shrLoan =>
+  case shrLoan_1 =>
       intros
       rename_i hv hinner hallow ih _ _ _ hctx hend heq
       subst heq
@@ -810,27 +821,28 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       rw [hout]
       exact .shrLoan rfl (ih hctx houtInner rfl)
         (hallow.imp_right hctx.lftDead)
-  case adt =>
+  case adt_1 =>
       intros
-      rename_i hv hforget hCinside hvars ih _ _ _ hctx hend heq
+      rename_i hv hforget hCinside hlft hvars ih _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
         Value.EndLifetimes.adt_inv hend
       subst hout
-      exact .adt rfl hforget hCinside (fun j hj i_j hC =>
-        ih j (by omega) i_j hC hctx (hends j (by omega)) rfl)
-  case cons =>
+      exact .adt rfl hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+        (fun j hj i_j hC =>
+          ih j (by omega) i_j hC hctx (hends j (by omega)) rfl)
+  case cons_1 =>
       intros
-      rename_i hv hforget hfields ih _ _ _ hctx hend heq
+      rename_i hv hfields ih _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
         Value.EndLifetimes.cons_inv hend
       subst hout
-      exact .cons rfl hforget (fun k hk =>
+      exact .cons rfl (fun k hk =>
         ih k (by omega) hctx (hendυ k (by omega)) rfl)
-  case bot =>
+  case bot_1 =>
       intros
       rename_i hv _ _ _ hctx hend heq
       subst heq
@@ -1007,26 +1019,27 @@ private theorem endForget {D : DeclCtx} {Δ : TyVarCtx} : ∀ n,
         | box hsource _ _ => cases hsource
         | adt hsource _ _ _ => cases hsource
         | cons hsource _ _ _ _ _ => cases hsource
-    | adt hv hforget hCinside hvars =>
+    | adt hv hforget hCinside hlft hvars =>
         rename_i T C αs τs
         subst hv
         obtain ⟨τe, hout, hlen, hends⟩ :=
           Value.EndLifetimes.adt_inv (out := τ') hend
         subst hout
-        refine .adt rfl hforget hCinside (fun j hj i_j hC => ?_)
+        refine .adt rfl hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+          (fun j hj i_j hC => ?_)
         have hj₀ : j < τs.length := by omega
         refine ih hctx (hvars j hj₀ i_j hC)
           (hends j hj₀) ?_
         have hleft := Values.getElem_sizeOf_lt τs j hj₀
         simp only [Value.adt.sizeOf_spec] at hsize
         omega
-    | cons hv hforget hfields =>
-        rename_i T nc C αs τs υs
+    | cons hv hfields =>
+        rename_i T nc αs τs υs
         subst hv
         obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
           Value.EndLifetimes.cons_inv (out := τ') hend
         subst hout
-        refine .cons rfl hforget (fun k hk => ?_)
+        refine .cons rfl (fun k hk => ?_)
         have hk₀ : k < υs.length := by omega
         refine ih hctx (hfields k hk₀)
           (hendυ k hk₀) ?_

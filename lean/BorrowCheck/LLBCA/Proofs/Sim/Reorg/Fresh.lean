@@ -220,9 +220,43 @@ private theorem BC.Value.not_mem_tuple_lifetimes_of_get
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
     exact h i hi
 
+/-- A declared lifetime binder reads back either to nothing or to one of the
+    supplied arguments. -/
+private theorem BC.Values.AllLive.of_forall {Γ : BC.LftCtx}
+    {τs : List BC.Value} (h : ∀ τ ∈ τs, BCValueAllLive Γ τ) :
+    BC.Values.AllLive Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons a l ih =>
+      exact ⟨h a (by simp), ih (fun w hw => h w (by simp [hw]))⟩
+
+private theorem BC.TypeDecl.lftArg_eq_none_or_mem {T_d : BC.TypeDecl}
+    {αs : List (Option Lifetime)} {x : Lifetime} :
+    T_d.lftArg αs x = none ∨ T_d.lftArg αs x ∈ αs := by
+  simp only [BC.TypeDecl.lftArg]
+  cases T_d.lifetimes.findIdx? (fun b => b.name = x) with
+  | none => exact Or.inl rfl
+  | some i =>
+      cases h : αs[i]? with
+      | none => exact Or.inl (by simp [h])
+      | some a => exact Or.inr (by simpa [h] using List.mem_of_getElem? h)
+
+/-- Entailment of an ADT's declared lifetime constraints survives adding a fresh
+    live lifetime that the arguments do not mention. -/
+private theorem BC.AdtLftEntailed.addLive {Γ : BC.LftCtx} {α : Lifetime}
+    {T : String} {αs : List (Option Lifetime)}
+    (hfresh : Γ.fresh α) (hα : ∀ β ∈ αs, β ≠ some α)
+    (h : BC.AdtLftEntailed D Γ T αs) :
+    BC.AdtLftEntailed D (Γ.addLive α) T αs := by
+  intro c hc
+  refine BC.LftLe.addLive_of_ne hfresh ?_ (h c hc)
+  rcases BC.TypeDecl.lftArg_eq_none_or_mem
+      (T_d := D.lookup T) (αs := αs) (x := c.shorter) with hnone | hmem
+  · simp [hnone]
+  · exact hα _ hmem
+
 private theorem BC.Value.not_mem_adt_lifetimes_get
-    {α : Lifetime} {T : String} {αs : List (Option Lifetime)}
-    {τs : List BC.Value}
+    {α : Lifetime} {T : String} {αs : List (Option Lifetime)}    {τs : List BC.Value}
     (h : α ∉ (BC.Value.adt T αs τs).lifetimes) :
     (∀ β ∈ αs, β ≠ some α) ∧
       ∀ i (hi : i < τs.length), α ∉ τs[i].lifetimes := by
@@ -742,17 +776,18 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (optionalLifetimeSet_not_mem hτ.1)))
   case fadt =>
       intros
-      rename_i heq hforget hCinside _ ih α hfresh hτ
+      rename_i heq hforget hCinside hlft _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
       exact .adt rfl hforget hCinside
+        (BC.AdtLftEntailed.addLive hfresh hα hlft)
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros
-      rename_i heq hforget _ ih α hfresh hτ
+      rename_i heq _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
-      exact .cons rfl hforget
+      exact .cons rfl
         (fun k hk => ih k hk hfresh (hυs k hk))
   case fbot =>
       intros
@@ -850,17 +885,18 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             (optionalLifetimeSet_not_mem hτ.1)))
   case fadt =>
       intros
-      rename_i heq hforget hCinside _ ih α hfresh hτ
+      rename_i heq hforget hCinside hlft _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
       exact .adt rfl hforget hCinside
+        (BC.AdtLftEntailed.addLive hfresh hα hlft)
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros
-      rename_i heq hforget _ ih α hfresh hτ
+      rename_i heq _ ih α hfresh hτ
       subst_vars
       obtain ⟨hα, hτs, hυs⟩ := BC.Value.not_mem_cons_lifetimes_get hτ
-      exact .cons rfl hforget
+      exact .cons rfl
         (fun k hk => ih k hk hfresh (hυs k hk))
   case fbot =>
       intros
@@ -1576,12 +1612,17 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .tuple rfl (fun i hi =>
       ih i hi (Values.AllValidLifetimes.get hal i hi))
   case adt =>
-    intro inside v T n? cns C αs βs τs τs' vs
-      hv hforget hCinside hfields ih hal
+    intro inside v T n? cns αs βs τs τs' vs
+      hv hclause hfields ih hal
     subst hv
     simp only [Value.AllValidLifetimes] at hal
-    exact .adt rfl hforget hCinside (fun k hk =>
-      ih k hk (Values.AllValidLifetimes.get hal.2.2.2.2 k hk))
+    have hall : BC.Value.AllLive Γ (.adt T βs τs') :=
+      ⟨hal.2.2.1, BC.Values.AllLive.of_forall hal.2.2.2.1⟩
+    exact .adt rfl
+      (fun hc => BC.Forgettable.addLive hfresh
+        (BC.Value.AllLive.not_mem_lifetimes hfresh hall) (hclause hc))
+      (fun k hk =>
+        ih k hk (Values.AllValidLifetimes.get hal.2.2.2.2 k hk))
   case mutBorrow =>
     intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
       hinner ih hal

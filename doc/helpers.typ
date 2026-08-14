@@ -254,6 +254,7 @@
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
+#let bandalso(a, b) = $#a and #b$
 #let oissome(x) = $exists y. #x = #kw("some") y$
 
 /// Variance of an indexed binder of a type declaration: T_d.field[i].variance
@@ -469,6 +470,10 @@
 /// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT lifetime arguments that belong to A
 /// is compatible with the lifetime constraints declared by the ADT.
 #let padtlftok(dctx, gamma, a, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #a, #tadt(adt, l, t))$]$
+
+/// adt_lft_entailed(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
+/// lifetime constraint declared by T, read at the instantiated arguments.
+#let padtlftentailed(dctx, gamma, adt, l) = $#box[#raw("adt_lft_entailed")$(#dctx, #gamma, #adt chevron.l #l chevron.r)$]$
 
 /// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
 #let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$

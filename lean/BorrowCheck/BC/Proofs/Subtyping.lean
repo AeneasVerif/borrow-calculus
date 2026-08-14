@@ -828,6 +828,13 @@ theorem Ctx.Le.lftDead {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     LftDead.empty
     (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
     hd
+
+/-- Weakening preserves entailment of an ADT's declared lifetime constraints. -/
+theorem AdtLftEntailed.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
+    {αs : List (Option Lifetime)}
+    (h : AdtLftEntailed D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
+    AdtLftEntailed D Γ' T αs :=
+  fun c hc => hΓ.lftLe (h c hc)
 theorem Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
     (hΓΓ' : Ctx.Le Γ Γ') (hΓ'Γ'' : Ctx.Le Γ' Γ'') :
     Ctx.Le Γ Γ'' := by
@@ -1066,12 +1073,12 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
       intros; rename_i hv _ hallow ih _ hΓ
       exact .shrLoan hv (ih _ hΓ) (hallow.imp_right hΓ.lftDead)
   case fAdt =>
-      intros; rename_i hv hforget hCinside _ ih _ hΓ
-      exact .adt hv hforget hCinside
+      intros; rename_i hv hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv hforget _ ih _ hΓ
-      exact .cons hv hforget (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv _ ih _ hΓ
+      exact .cons hv (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 
@@ -1234,12 +1241,12 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       intros; rename_i hv _ hallow ih _ hΓ
       exact .shrLoan hv (ih _ hΓ) (hallow.imp_right hΓ.lftDead)
   case fAdt =>
-      intros; rename_i hv hforget hCinside _ ih _ hΓ
-      exact .adt hv hforget hCinside
+      intros; rename_i hv hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv hforget _ ih _ hΓ
-      exact .cons hv hforget (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv _ ih _ hΓ
+      exact .cons hv (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1302,25 +1309,13 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv
             exact .shrLoan rfl
               (ih hinner (by simp_all; omega)) (Or.inl rfl)
-        | adt hv hforget _ hfields =>
-            rename_i τs _
+        | adt hv hforget _ hlft hfields =>
             subst hv
-            refine .adt rfl hforget (fun _ => rfl)
-              (fun j hj inside_j hvar => ?_)
-            have hf := hfields j hj inside_j hvar
-            simp only [Bool.or_false] at hf
-            simp only [Bool.or_true]
-            cases inside_j with
-            | true => exact hf
-            | false =>
-                refine ih hf ?_
-                have hcomponent := Values.getElem_sizeOf_lt τs j hj
-                simp only [Value.adt.sizeOf_spec] at hlt
-                omega
-        | cons hv hforget hfields =>
+            exact .adt rfl hforget (fun _ => rfl) hlft hfields
+        | cons hv hfields =>
             rename_i υs
             subst hv
-            refine .cons rfl hforget (fun k hk => ih (hfields k hk) ?_)
+            refine .cons rfl (fun k hk => ih (hfields k hk) ?_)
             have hcomponent := Values.getElem_sizeOf_lt υs k hk
             simp only [Value.cons.sizeOf_spec] at hlt
             omega
