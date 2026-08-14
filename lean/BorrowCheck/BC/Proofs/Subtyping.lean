@@ -21,6 +21,14 @@ theorem LftComp.refl_self {Γ : LftCtx} {p : Variance} {α : Option Lifetime} :
   · exact LftLe.refl rfl
   · exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
 
+/-- Variance-indexed lifetime comparison is transitive at every variance. -/
+theorem LftComp.trans {Γ : LftCtx} {p : Variance} {α β γ : Option Lifetime}
+    (h₀ : LftComp Γ p α β) (h₁ : LftComp Γ p β γ) : LftComp Γ p α γ := by
+  cases p with
+  | covariant => exact LftLe.trans h₁ h₀
+  | contravariant => exact LftLe.trans h₀ h₁
+  | invariant => exact ⟨LftLe.trans h₀.1 h₁.1, LftLe.trans h₁.2 h₀.2⟩
+
 /-- A variance-indexed comparison follows from having subtyping both ways. -/
 theorem SubtypeV.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
@@ -831,12 +839,46 @@ theorem Ctx.Le.lftDead {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
     hd
 
+/-- Variance-indexed lifetime comparison is preserved by context weakening. -/
+theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
+    (hΓΓ' : Ctx.Le Γ Γ') (h : LftComp Γ p α β) : LftComp Γ' p α β := by
+  cases p with
+  | covariant => exact hΓΓ'.lftLe h
+  | contravariant => exact hΓΓ'.lftLe h
+  | invariant => exact ⟨hΓΓ'.lftLe h.1, hΓΓ'.lftLe h.2⟩
+
 /-- Weakening preserves entailment of an ADT's declared lifetime constraints. -/
 theorem AdtLftEntailed.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
     {αs : List (Option Lifetime)}
     (h : AdtLftEntailed D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
-    AdtLftEntailed D Γ' T αs :=
-  fun c hc => hΓ.lftLe (h c hc)
+    AdtLftEntailed D Γ' T αs := by
+  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
+  exact ⟨αs', hlen, fun i hi => (hcomp i hi).mono hΓ, fun c hc => hΓ.lftLe (hcons c hc)⟩
+
+/-- The direct reading — the constraints hold at the instantiated arguments
+    themselves — is the special case where the witness is the argument list. -/
+theorem AdtLftEntailed.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
+    {αs : List (Option Lifetime)}
+    (h : ∀ c ∈ (D.lookup T).lifetimeConstraints,
+      LftLe Γ ((D.lookup T).lftArg αs c.shorter)
+        ((D.lookup T).lftArg αs c.longer)) :
+    AdtLftEntailed D Γ T αs :=
+  ⟨αs, rfl, fun _ _ => LftComp.refl_self, h⟩
+
+/-- **`AdtLftEntailed` is stable under subtyping of the ADT header.** Since
+    `LftComp` is transitive at each variance, an entailment at the target
+    arguments transports to the source ones by composing with the header's
+    comparisons — the witness is reused unchanged. This is what makes
+    `Forgettable-Adt` closed under left-subtyping. -/
+theorem AdtLftEntailed.ofComp {D : DeclCtx} {Γ : LftCtx} {T : String}
+    {αs αs' : List (Option Lifetime)}
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega)))
+    (h : AdtLftEntailed D Γ T αs') :
+    AdtLftEntailed D Γ T αs := by
+  obtain ⟨αs'', hlen, hcomp, hcons⟩ := h
+  exact ⟨αs'', by omega, fun i hi => (hα i hi).trans (hcomp i (by omega)), hcons⟩
 theorem Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
     (hΓΓ' : Ctx.Le Γ Γ') (hΓ'Γ'' : Ctx.Le Γ' Γ'') :
     Ctx.Le Γ Γ'' := by
@@ -880,14 +922,6 @@ theorem Ctx.Le.killSet_self (Γ : LftCtx)
   refine ⟨subset_rfl, fun x hdead => LftDead.mem ?_⟩
   intro hlive
   exact hdead hlive.1
-
-/-- Variance-indexed lifetime comparison is preserved by context weakening. -/
-theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
-    (hΓΓ' : Ctx.Le Γ Γ') (h : LftComp Γ p α β) : LftComp Γ' p α β := by
-  cases p with
-  | covariant => exact hΓΓ'.lftLe h
-  | contravariant => exact hΓΓ'.lftLe h
-  | invariant => exact ⟨hΓΓ'.lftLe h.1, hΓΓ'.lftLe h.2⟩
 
 /-- Shared subtyping is preserved by context weakening. -/
 theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Value}

@@ -32,14 +32,26 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
   | .contravariant, α, β => LftLe Γ α β
   | .invariant, α, β => LftEq Γ α β
 
-/-- `adt_lft_entailed(𝒟, Γ, T⟨α?⃗⟩)`: the ambient lifetime context entails every
-    lifetime constraint declared by `T`, read at the instantiated arguments. -/
+/-- `adt_lft_entailed(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails every
+    lifetime constraint declared by `T` — not necessarily at the instantiated
+    arguments themselves, but at arguments `α'?⃗` they may first be weakened to
+    along the declared variances.
+
+    The existential is what makes `Forgettable-Adt` stable under subtyping of the
+    ADT header: since `LftComp` is transitive at each variance, an entailment at
+    the target arguments transports to the source ones by composing with the
+    header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
+    (`AdtLftEntailed.of_direct`). -/
 @[typst "padtlftentailed" [true, true, true, true] false]
 def AdtLftEntailed (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
-  ∀ c ∈ (D.lookup T).lifetimeConstraints,
-    LftLe Γ ((D.lookup T).lftArg αs c.shorter)
-      ((D.lookup T).lftArg αs c.longer)
+  ∃ αs' : List (Option Lifetime),
+    ∃ _ : αs.length = αs'.length,
+    (∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega))) ∧
+    ∀ c ∈ (D.lookup T).lifetimeConstraints,
+      LftLe Γ ((D.lookup T).lftArg αs' c.shorter)
+        ((D.lookup T).lftArg αs' c.longer)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It only depends on `Compat`, not on `Subtype`. Note that

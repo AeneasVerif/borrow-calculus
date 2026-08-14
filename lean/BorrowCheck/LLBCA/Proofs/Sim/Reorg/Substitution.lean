@@ -549,9 +549,14 @@ theorem BC.AdtLftEntailed.substLifetimes
     (h : BC.AdtLftEntailed D Γ T αs) :
     BC.AdtLftEntailed D (BC.LftCtx.substLifetimes σ Γ) T
       (αs.map (fun α => α.map σ)) := by
-  intro c hc
-  simpa only [← BC.TypeDecl.lftArg_map (f := fun α => α.map σ) rfl] using
-    BC.LftLe.substLifetimes σ hinjective (h c hc)
+  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
+  refine ⟨αs'.map (fun α => α.map σ), by simpa only [List.length_map],
+    fun i hi => ?_, fun c hc => ?_⟩
+  · simp only [List.length_map] at hi
+    simpa only [List.getElem_map] using
+      BC.LftComp.substLifetimes σ hinjective (hcomp i hi)
+  · simpa only [← BC.TypeDecl.lftArg_map (f := fun α => α.map σ) rfl] using
+      BC.LftLe.substLifetimes σ hinjective (hcons c hc)
 
 private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)

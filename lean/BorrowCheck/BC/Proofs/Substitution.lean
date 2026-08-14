@@ -1055,10 +1055,15 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       subst hv
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
       refine .adt rfl hforget hCinside ?_ (fun j hj inside_j hcj => ?_)
-      · intro c hc
-        have hle := hΓ.lft.1 (hlftE c hc)
-        simpa only [TypeDecl.lftArg_map
-          (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
+      · obtain ⟨βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
+        refine ⟨βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
+          by simpa only [List.length_map], fun i hi => ?_, fun c hc => ?_⟩
+        · simp only [List.length_map] at hi
+          simpa only [List.getElem_map] using
+            LftComp.substDecl hΓ.lft (hcompβ i hi)
+        · have hle := hΓ.lft.1 (hconsβ c hc)
+          simpa only [TypeDecl.lftArg_map
+            (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
         exact ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
@@ -1115,7 +1120,16 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx C.inside f :=
     (hD T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
-  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hlft, ?_⟩
+  /- `AdtLftEntailed` only entails the declared constraints at a witness `αs'`
+     the arguments may be weakened to, so forgettability is obtained there first
+     and pulled back along the resulting subtyping. -/
+  obtain ⟨αs', hlenα, hcompα, hcons⟩ := hlft
+  refine Subtype.forgettable_left hD
+    ((((hD T hmem).2.2.1 _ hctor f hf).substDecl rfl
+      (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα)
+      (TypeDecl.tyArg_bridge (hD T hmem).1.2.2.2.2.1 rfl
+        (fun _ _ => SubtypeV.refl_self)) rfl).out_cov) ?_
+  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hb

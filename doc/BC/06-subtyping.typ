@@ -590,13 +590,17 @@ are mutually recursive.
 )
 
 where $#box[#raw("adt_lft_entailed")]$ checks that the ambient lifetime context
-entails every lifetime constraint declared by the ADT, read at the instantiated
-lifetime arguments:
+entails every lifetime constraint declared by the ADT --- not necessarily at the
+instantiated lifetime arguments themselves, but at arguments they may first be
+weakened to along the declared variances (essentially we allow leveraging this:
+$tau <= bot <-> exists tau', tau <= tau' and tau' <= bot$):
 $
 &#padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
-&quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
-  thin Gamma tack.r sigma(beta) <= sigma(gamma)
+&quad exists #ov($alpha'^?$). thin #ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length") and\
+&quad quad (forall i. thin #vlftcomp($Gamma$, dlftvariance(dlookup($cal(D)$, $Tau$), $i$), $alpha^?_i$, $alpha'^?_i$)) and \
+&quad quad #kw("let") thin sigma' = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i} thin #kw("in") \
+&quad quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
+  thin Gamma tack.r sigma'(beta) <= sigma'(gamma)
 $
 
 #info[Subtyping is transitive]

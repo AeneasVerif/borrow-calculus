@@ -243,18 +243,6 @@ private theorem BC.TypeDecl.lftArg_eq_none_or_mem {T_d : BC.TypeDecl}
 
 /-- Entailment of an ADT's declared lifetime constraints survives adding a fresh
     live lifetime that the arguments do not mention. -/
-private theorem BC.AdtLftEntailed.addLive {Γ : BC.LftCtx} {α : Lifetime}
-    {T : String} {αs : List (Option Lifetime)}
-    (hfresh : Γ.fresh α) (hα : ∀ β ∈ αs, β ≠ some α)
-    (h : BC.AdtLftEntailed D Γ T αs) :
-    BC.AdtLftEntailed D (Γ.addLive α) T αs := by
-  intro c hc
-  refine BC.LftLe.addLive_of_ne hfresh ?_ (h c hc)
-  rcases BC.TypeDecl.lftArg_eq_none_or_mem
-      (T_d := D.lookup T) (αs := αs) (x := c.shorter) with hnone | hmem
-  · simp [hnone]
-  · exact hα _ hmem
-
 private theorem BC.Value.not_mem_adt_lifetimes_get
     {α : Lifetime} {T : String} {αs : List (Option Lifetime)}    {τs : List BC.Value}
     (h : α ∉ (BC.Value.adt T αs τs).lifetimes) :
@@ -314,6 +302,71 @@ theorem BC.LftComp.addLive_of_ne {Γ : BC.LftCtx}
   | invariant =>
       exact ⟨BC.LftLe.addLive_of_ne hfresh hβ h.1,
         BC.LftLe.addLive_of_ne hfresh hγ h.2⟩
+
+/-! ### Erasing a freshly revived lifetime from an existential witness
+
+`AdtLftEntailed` quantifies existentially over lifetime arguments, and its
+witness may legitimately mention `α` while `α` is still dead — `LftComp Γ
+covariant β α` holds for any `β` by `Lft-Dead`. Reviving `α` breaks that. The
+repair is to *normalise* the witness first, replacing `α` by the empty lifetime
+`∅`, which is dead in every context: whatever the witness said through `α`, it
+says at least as much through `∅`. -/
+
+/-- Replace `α` by the empty lifetime. -/
+private def BC.eraseLft (α : Lifetime) (β : Option Lifetime) : Option Lifetime :=
+  if β = some α then none else β
+
+private theorem BC.eraseLft_none {α : Lifetime} : BC.eraseLft α none = none := by
+  simp [BC.eraseLft]
+
+private theorem BC.eraseLft_eq_self {α : Lifetime} {β : Option Lifetime}
+    (hβ : β ≠ some α) : BC.eraseLft α β = β := by
+  simp [BC.eraseLft, hβ]
+
+private theorem BC.eraseLft_self {α : Lifetime} :
+    BC.eraseLft α (some α) = none := by
+  simp [BC.eraseLft]
+
+private theorem BC.LftLe.addLive_erase {Γ : BC.LftCtx}
+    {α : Lifetime} {β γ : Option Lifetime} (hfresh : Γ.fresh α)
+    (h : BC.LftLe Γ β γ) :
+    BC.LftLe (Γ.addLive α) (BC.eraseLft α β) (BC.eraseLft α γ) := by
+  by_cases hβ : β = some α
+  · subst hβ
+    rw [BC.eraseLft_self]
+    exact BC.LftLe.deadLe BC.LftDead.empty
+  by_cases hγ : γ = some α
+  · subst hγ
+    rw [BC.eraseLft_eq_self hβ, BC.eraseLft_self]
+    obtain ⟨δ, _, hdead, hle⟩ := BC.LftLe.addLive_to_fresh hfresh hβ h
+    exact BC.LftLe.deadLe (BC.LftDead.leDead hdead hle)
+  · rw [BC.eraseLft_eq_self hβ, BC.eraseLft_eq_self hγ]
+    exact BC.LftLe.addLive_of_ne hfresh hβ h
+
+private theorem BC.LftComp.addLive_erase {Γ : BC.LftCtx}
+    {α : Lifetime} {p : BC.Variance} {β γ : Option Lifetime}
+    (hfresh : Γ.fresh α) (h : BC.LftComp Γ p β γ) :
+    BC.LftComp (Γ.addLive α) p (BC.eraseLft α β) (BC.eraseLft α γ) := by
+  cases p with
+  | covariant => exact BC.LftLe.addLive_erase hfresh h
+  | contravariant => exact BC.LftLe.addLive_erase hfresh h
+  | invariant =>
+      exact ⟨BC.LftLe.addLive_erase hfresh h.1, BC.LftLe.addLive_erase hfresh h.2⟩
+
+private theorem BC.AdtLftEntailed.addLive {Γ : BC.LftCtx} {α : Lifetime}
+    {T : String} {αs : List (Option Lifetime)}
+    (hfresh : Γ.fresh α) (hα : ∀ β ∈ αs, β ≠ some α)
+    (h : BC.AdtLftEntailed D Γ T αs) :
+    BC.AdtLftEntailed D (Γ.addLive α) T αs := by
+  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
+  have hmap : ∀ x, (D.lookup T).lftArg (αs'.map (BC.eraseLft α)) x =
+      BC.eraseLft α ((D.lookup T).lftArg αs' x) :=
+    fun _ => (BC.TypeDecl.lftArg_map (f := BC.eraseLft α) BC.eraseLft_none).symm
+  refine ⟨αs'.map (BC.eraseLft α), by simpa only [List.length_map], fun i hi => ?_,
+    fun c hc => ?_⟩
+  · rw [← BC.eraseLft_eq_self (hα _ (List.getElem_mem hi))]
+    simpa only [List.getElem_map] using BC.LftComp.addLive_erase hfresh (hcomp i hi)
+  · simpa only [hmap] using BC.LftLe.addLive_erase hfresh (hcons c hc)
 
 private theorem BC.Value.not_mem_flatMap_lifetimes
     {α : Lifetime} {αs : List (Option Lifetime)}

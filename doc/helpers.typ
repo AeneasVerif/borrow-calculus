@@ -473,7 +473,7 @@
 
 /// adt_lft_entailed(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
 /// lifetime constraint declared by T, read at the instantiated arguments.
-#let padtlftentailed(dctx, gamma, adt, l) = $#box[#raw("adt_lft_entailed")$(#dctx, #gamma, #adt chevron.l #l chevron.r)$]$
+#let padtlftentailed(dctx, gamma, adt, l) = $#box[#raw("adt_lft_entailed")$(#dctx, #gamma, #adt, #l)$]$
 
 /// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
 #let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$
