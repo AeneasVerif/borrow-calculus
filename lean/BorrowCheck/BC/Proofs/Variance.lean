@@ -712,6 +712,33 @@ This is the form the ADT subtyping rules need: `Subtype-Cons-Adt` and
 `𝒟[Υ].fieldTypes n ᾱ? τ̄`, and the argument comparisons they have available are
 exactly the premises of `Subtype-Adt`. -/
 
+/-- Inverting an ADT-to-ADT subtyping step into the variance premises of
+    `Subtype-Adt`.  As for `Subtype.adt_arity`, transitivity is a derived
+    theorem rather than a constructor, so only `Subtype-Refl` and `Subtype-Adt`
+    can conclude such a judgement, and `Subtype-Refl` supplies the premises
+    reflexively. -/
+theorem Subtype.adt_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (h : Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs')) :
+    ∃ _ : αs.length = αs'.length, ∃ _ : τs.length = τs'.length,
+      (∀ i (hi : i < αs.length) (hi' : i < αs'.length),
+        LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) ∧
+      (∀ j (hj : j < τs.length) (hj' : j < τs'.length),
+        SubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) := by
+  cases h with
+  | refl heq =>
+      injection heq with hT hα hτ
+      subst hα; subst hτ
+      exact ⟨rfl, rfl, (fun _ _ _ => LftComp.refl_self),
+        (fun _ _ _ => SubtypeV.refl_self)⟩
+  | adt hv hv' hlenα hlft hlenτ hargs =>
+      injection hv with hT hα hτ
+      injection hv' with hT' hα' hτ'
+      subst_vars
+      exact ⟨hlenα, hlenτ, (fun i hi _ => hlft i hi),
+        (fun j hj _ => hargs j hj)⟩
+  | _ => simp_all
+
 theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}

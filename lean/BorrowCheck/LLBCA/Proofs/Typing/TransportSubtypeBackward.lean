@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Reorganization
@@ -164,6 +165,17 @@ theorem bcListWork_le_tuple (τs : List BC.Value) :
   | cons τ τs ih =>
       simp only [bcListWork, bcValueWork,
         BC.Value.tuple.sizeOf_spec, List.cons.sizeOf_spec] at ih ⊢
+      omega
+
+/-- A sharper bound than `bcListWork_le_tuple`, without the tuple wrapper's
+    constant: it is needed for the ADT cases, whose `transportWork` already
+    charges the type-argument lists. -/
+theorem bcListWork_le_sizeOf (τs : List BC.Value) :
+    bcListWork τs ≤ 4 * sizeOf τs := by
+  induction τs with
+  | nil => simp [bcListWork]
+  | cons τ τs ih =>
+      simp only [bcListWork, bcValueWork, List.cons.sizeOf_spec] at ih ⊢
       omega
 
 theorem Values.NoHardPending.get {Alpha : Finset Lifetime}
@@ -1450,35 +1462,470 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   · intro Alpha hnone _
                     simpa only [Value.NoHardPending] using hnone
               | _ => simp_all [BC.Literal.Val.toType]
-          | cons hsource htarget hargs hlenυ hfields
+          | cons hsource htarget hargs hlenυ hfields =>
+              rename_i T n βs βs' τs' τs'' μs μs'
+              subst hsource
+              subst htarget
+              cases hto with
+              | @cons _ _ _ _ αs τs _ _ vs _ hv hlenTo htos hτ =>
+                  injection hτ with hT hn hβ hτs hμ
+                  subst hT; subst hn; subst hβ; subst hτs; subst hμ
+                  subst hv
+                  classical
+                  obtain ⟨_, hlenα, hlenτ⟩ := hargs.adt_arity
+                  obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview,
+                      hmatch⟩, hwfvs⟩ := hwf
+                  have hshapeArgs :
+                      τs'.map BC.Value.shape = τs''.map BC.Value.shape := by
+                    have h := hargs.toCompat.toShape
+                    simp only [BC.Value.shape] at h
+                    injection h
+                  have hlenf : ∀ m : Nat,
+                      ((D.lookup T).fieldTypes m βs τs').length =
+                        ((D.lookup T).fieldTypes m βs' τs'').length := by
+                    intro m; simp [BC.TypeDecl.fieldTypes]
+                  have hshapef : ∀ m : Nat,
+                      ((D.lookup T).fieldTypes m βs τs').map BC.Value.shape =
+                        ((D.lookup T).fieldTypes m βs' τs'').map
+                          BC.Value.shape :=
+                    fun m => BC.TypeDecl.fieldTypes_shape hshapeArgs rfl
+                  have hmlvs : Values.MutLoansLive Γ vs := hml
+                  have build : ∀ i, (hi : i ≤ vs.length) →
+                      ∃ outs : List Value,
+                        outs.length = i ∧
+                        (∀ j (hj : j < i) (hjOut : j < outs.length),
+                          Subtype D Δ Γ
+                            (Λ ∪ (Value.tuple (outs.take j)).loanSet)
+                            (vs.get ⟨j, by omega⟩)
+                            (outs.get ⟨j, hjOut⟩)) ∧
+                        (∀ j (hj : j < i) (hjOut : j < outs.length),
+                          ToBC (outs.get ⟨j, hjOut⟩)
+                            (μs'.get ⟨j, by omega⟩)) ∧
+                        Values.WellFormed D Δ Γ outs ∧
+                        Values.MutLoansLive Γ outs ∧
+                        Values.transportWork outs ≤
+                          Values.transportWork (vs.take i) +
+                            bcListWork (μs'.take i) ∧
+                        (∀ {Γ' : LftCtx},
+                          Values.AllValidLifetimes Γ' vs →
+                          BC.Values.AllLive Γ' μs' →
+                          Values.AllValidLifetimes Γ' outs) ∧
+                        (∀ (Alpha : Finset Lifetime),
+                          Values.NoHardPending Alpha vs →
+                          (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                          Values.NoHardPending Alpha outs) := by
+                    intro i hi
+                    induction i with
+                    | zero =>
+                        exact ⟨[], rfl, (fun _ hj _ => by omega),
+                          (fun _ hj _ => by omega), trivial, trivial,
+                          by simp [Values.transportWork, bcListWork],
+                          (fun _ _ => trivial),
+                          (fun _ _ _ => trivial)⟩
+                    | succ i ihi =>
+                        have hiElem : i < vs.length := by omega
+                        have hiTarget : i < μs'.length := by omega
+                        obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                            hwfOut, hmlOut, hworkOut, hvalidOut,
+                            hcleanOut⟩ := ihi (by omega)
+                        have hΛi :
+                            vs[i].loanSet ⊆
+                              Λ ∪ (Value.tuple outs).loanSet := by
+                          intro ℓ hℓ
+                          exact Finset.mem_union_left _
+                            (hΛ (loanSet_get_subset_tuple vs i hiElem hℓ))
+                        obtain ⟨out, hsubOut, htoOut, hwfOne, hmlOne,
+                            hworkOne, hvalidOne, hcleanOne⟩ :=
+                          ih.1 hΓ hΛi (htos i hiElem)
+                            (Values.WellFormed.get hwfvs i hiElem)
+                            (Values.MutLoansLive.get hmlvs i hiElem)
+                            (hfields i (by omega)) (by
+                              have hvWork :=
+                                Values.transportWork_get_le vs i hiElem
+                              have hτSize :=
+                                BC.Values.getElem_sizeOf_lt μs' i hiTarget
+                              simp only [Value.transportWork,
+                                bcValueWork,
+                                BC.Value.cons.sizeOf_spec] at hsize ⊢
+                              omega)
+                        refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
+                          Values.WellFormed.append_one hwfOut hwfOne,
+                          Values.MutLoansLive.append_one hmlOut hmlOne,
+                          ?_, ?_, ?_⟩
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert hsubsOut j hji (by omega) using 1
+                            · rw [List.take_append_of_le_length (by omega)]
+                            · simp only [List.get_eq_getElem]
+                              exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            have htakeOut : outs.take i = outs :=
+                              (List.take_eq_self_iff outs).mpr (by omega)
+                            simpa [hlenOut, htakeOut,
+                              List.take_append_of_le_length
+                                (show i ≤ outs.length by omega)] using
+                              hsubOut
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert htosOut j hji (by omega) using 1
+                            simp only [List.get_eq_getElem]
+                            exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            simpa [hlenOut] using htoOut
+                        · have htakeVs :
+                              vs.take (i + 1) = vs.take i ++ [vs[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiElem]
+                            rfl
+                          have htakeTargets :
+                              μs'.take (i + 1) =
+                                μs'.take i ++ [μs'[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiTarget]
+                            rfl
+                          rw [Values.transportWork_append_one,
+                            htakeVs, htakeTargets,
+                            Values.transportWork_append_one,
+                            bcListWork_append_one]
+                          omega
+                        · intro Γ' hal htarget
+                          exact Values.AllValidLifetimes.append_one
+                            (hvalidOut hal htarget)
+                            (hvalidOne
+                              (Values.AllValidLifetimes.get hal i hiElem)
+                              (BC.Values.AllLive.get htarget i hiTarget))
+                        · intro Alpha hnone hdead
+                          exact Values.NoHardPending.append_one
+                            (hcleanOut Alpha hnone hdead)
+                            (hcleanOne Alpha
+                              (Values.NoHardPending.get hnone i hiElem)
+                              hdead)
+                  obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                      hwfOut, hmlOut, hworkOut, hvalidOut,
+                      hcleanOut⟩ := build vs.length (by omega)
+                  have htakeVs : vs.take vs.length = vs :=
+                    (List.take_eq_self_iff vs).mpr (by omega)
+                  have htakeTargets : μs'.take vs.length = μs' :=
+                    (List.take_eq_self_iff μs').mpr (by omega)
+                  rw [htakeVs, htakeTargets] at hworkOut
+                  have hbcWork := bcListWork_le_sizeOf μs'
+                  have hsubs : ∀ k (hk : k < vs.length),
+                      Subtype D Δ Γ
+                        ((Λ ∪ (Value.tuple
+                            (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+                          (Value.tuple (outs.take k)).loanSet)
+                        vs[k] (outs[k]'(by omega)) := by
+                    intro k hk
+                    apply Subtype.antiLoanSet
+                      (hsub := hsubsOut k hk (by omega))
+                    intro ℓ hℓ
+                    simp only [Finset.mem_union] at hℓ ⊢
+                    rcases hℓ with (hbase | hprefix)
+                    · rcases hbase with hbase | hother
+                      · exact Or.inl hbase
+                      · exact Or.inl (hΛ (tupleLoanSet_mono
+                          (fun w hw => by
+                            simp only [List.mem_append] at hw
+                            rcases hw with hw | hw
+                            · exact List.mem_of_mem_take hw
+                            · exact List.mem_of_mem_drop hw)
+                          hother))
+                    · exact Or.inr hprefix
+                  have hcompatOut : ∀ k (hk : k < outs.length)
+                      (hk' : k < ((D.lookup T).fieldTypes n βs' τs'').length),
+                      CompatType D outs[k]
+                        ((D.lookup T).fieldTypes n βs' τs'')[k] := by
+                    intro k hk hk'
+                    have hkv : k < vs.length := by omega
+                    obtain ⟨_, hcompat, _⟩ := hmatch.2 _ rfl
+                    obtain ⟨μ, hμ, hμc⟩ :=
+                      hcompat k (by omega) (by rw [hlenf n]; exact hk')
+                    rw [← hμ.toBC_eq] at hμc
+                    refine ⟨outs[k].toBC, ToBC.total
+                      (Value.WellFormed.consIndexed _
+                        (Values.WellFormed.get hwfOut k hk)), ?_⟩
+                    have hshapeOut :
+                        outs[k].toBC.shape = vs[k].toBC.shape :=
+                      ((hsubs k hkv).toBC_shape).symm
+                    have hshapeField :=
+                      BC.Values.shape_map_getElem (hshapef n) k
+                        (by rw [hlenf n]; exact hk') hk'
+                    exact BC.Compat.trans (BC.Compat.ofShape hshapeOut)
+                      (BC.Compat.trans hμc
+                        (BC.Compat.ofShape hshapeField))
+                  refine ⟨.adt T (some n) true αs τs βs' τs'' outs,
+                    .adt rfl rfl hargs (by omega) (fun k hk => hsubs k hk)
+                      (by simp) (by simp),
+                    .cons rfl (by omega)
+                      (fun k hk => htosOut k (by omega) (by omega)) rfl,
+                    ?_, hmlOut, ?_, ?_, ?_⟩
+                  · refine ⟨⟨hmem, by omega, by omega, by simp,
+                      BC.Subtype.trans hview hargs, hmatch.1, ?_⟩, hwfOut⟩
+                    intro τf hτf
+                    subst hτf
+                    obtain ⟨hlenvf, _, _⟩ := hmatch.2 _ rfl
+                    exact ⟨by rw [hlenOut, hlenvf, hlenf n], hcompatOut,
+                      by simp⟩
+                  · have h₁ := bcListWork_le_sizeOf τs''
+                    simp only [Value.transportWork, bcValueWork,
+                      BC.Value.cons.sizeOf_spec]
+                    omega
+                  · intro Γ' hal haltarget
+                    simp only [Value.AllValidLifetimes] at hal ⊢
+                    simp only [BC.Value.AllLive] at haltarget
+                    refine ⟨hal.1, hal.2.1, haltarget.1, ?_, ?_⟩
+                    · intro τ hτ
+                      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+                      exact BC.Values.AllLive.get haltarget.2.1 j hj
+                    · exact hvalidOut hal.2.2.2.2 haltarget.2.2
+                  · intro Alpha hnone hdead
+                    exact hcleanOut Alpha hnone hdead
+              | _ => simp_all [BC.Literal.Val.toType]
           | adtStruct hsource htarget hone hargs hfieldTypes hlenυ hfields =>
-              -- REMAINING (mechanical, but not yet done).  The `adt` and
-              -- `consAdt` cases just above are closed: there the retargeted
-              -- LLBCα value keeps the *field values* untouched and only moves
-              -- the current view, so the `HasType` clause of `Subtype-Adt` is
-              -- discharged by `BC.TypeDecl.fieldTypes_subtype` (`adt`) or
-              -- directly by the `Subtype-Cons-Adt` field premises (`consAdt`).
-              --
-              -- `cons` and `adtStruct` both produce a target whose *fields*
-              -- differ, so each field must be transported by `ih`, exactly as
-              -- in the `tuple` case above:
-              --  * `cons`: source `T.C_n⟨β̄, τ̄'⟩(μ̄)`, target
-              --    `T.C_n⟨β̄', τ̄''⟩(μ̄')` with `μ̄[k] ≤ μ̄'[k]`.  Convert
-              --    `v = Adt T (some n) true ᾱ τ̄ β̄ τ̄' v̄` with `ToBC v̄[k] μ̄[k]`,
-              --    call `ih` on each field, and rebuild with `cons' = true`.
-              --  * `adtStruct`: source `T⟨β̄, τ̄'⟩`, target `T.C_0⟨β̄', τ̄''⟩(μ̄)`.
-              --    `hone` plus the `match n?` clause of `Value.WellFormed`
-              --    forces `n? = some 0`; each field then satisfies
-              --    `v̄[k].toBC ≤ (fieldTypes 0 β̄ τ̄')[k] ≤ (fieldTypes 0 β̄' τ̄'')[k]
-              --    ≤ μ̄[k]` (`fieldTypes_subtype` then `hfields`), so `ih`
-              --    applies and the rebuilt value has `cons' = true`.
-              --
-              -- Both need the `build`/`Good` induction of the `tuple` case to
-              -- thread `Subtype-Adt`'s loan-set side condition
-              -- `Λ ∪ (tuple (v̄.take k ++ v̄.drop (k+1))).loanSet
-              --    ∪ (tuple (v̄'.take k)).loanSet`, which in turn needs an ADT
-              -- analogue of `loanSet_get_subset_tuple` (line ~239).
-              sorry
+              rename_i T βs βs' τs' τs'' μs τf
+              subst hsource
+              subst htarget
+              subst hfieldTypes
+              cases hto with
+              | @adt _ _ _ n? αs τs _ _ vs hv hτ =>
+                  injection hτ with hT hβ hτs
+                  subst hT; subst hβ; subst hτs
+                  subst hv
+                  classical
+                  obtain ⟨hlenα, hlenτ, hlft, hargsV⟩ := hargs.adt_inv
+                  obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview,
+                      hmatch⟩, hwfvs⟩ := hwf
+                  -- `T` has a single constructor, so the value carries index `0`
+                  obtain ⟨rfl⟩ : ∃ _ : n? = some 0, True := by
+                    cases hn? : n? with
+                    | none =>
+                        rw [hn?] at hmatch
+                        omega
+                    | some m =>
+                        rw [hn?] at hmatch
+                        have : m = 0 := by omega
+                        subst this
+                        exact ⟨rfl, trivial⟩
+                  obtain ⟨_, hfieldsMatch⟩ := hmatch
+                  obtain ⟨hlenvf, hcompatvs, hhasvs⟩ := hfieldsMatch _ rfl
+                  have hfsub :
+                      ∀ k (hk : k < ((D.lookup T).fieldTypes 0 βs τs').length),
+                      BC.Subtype D Δ.toBC Γ
+                        ((D.lookup T).fieldTypes 0 βs τs')[k]
+                        (((D.lookup T).fieldTypes 0 βs' τs'')[k]'(by
+                          simpa only [BC.TypeDecl.fieldTypes,
+                            List.length_map] using hk)) :=
+                    BC.TypeDecl.fieldTypes_subtype (hD.consistent T)
+                      (hD.wfVarianceCond T) hlenα
+                      (fun i hi => hlft i hi (by omega)) hlenτ
+                      (fun j hj => hargsV j hj (by omega))
+                  have hlenf : ∀ m : Nat,
+                      ((D.lookup T).fieldTypes m βs τs').length =
+                        ((D.lookup T).fieldTypes m βs' τs'').length := by
+                    intro m; simp [BC.TypeDecl.fieldTypes]
+                  have hlenvs : vs.length = μs.length := by
+                    rw [hlenvf, hlenf 0]; exact hlenυ
+                  -- the BC subtyping each field value must follow
+                  have hfieldSub : ∀ k (hk : k < vs.length),
+                      ∃ σ, ToBC vs[k] σ ∧
+                        BC.Subtype D Δ.toBC Γ σ (μs[k]'(by omega)) := by
+                    intro k hk
+                    obtain ⟨σ, hσ, hσsub⟩ :=
+                      hhasvs rfl k hk (by omega)
+                    refine ⟨σ, hσ, BC.Subtype.trans hσsub
+                      (BC.Subtype.trans (hfsub k (by omega))
+                        (hfields k (by rw [hlenf 0] at *; omega)))⟩
+                  have hmlvs : Values.MutLoansLive Γ vs := hml
+                  have build : ∀ i, (hi : i ≤ vs.length) →
+                      ∃ outs : List Value,
+                        outs.length = i ∧
+                        (∀ j (hj : j < i) (hjOut : j < outs.length),
+                          Subtype D Δ Γ
+                            (Λ ∪ (Value.tuple (outs.take j)).loanSet)
+                            (vs.get ⟨j, by omega⟩)
+                            (outs.get ⟨j, hjOut⟩)) ∧
+                        (∀ j (hj : j < i) (hjOut : j < outs.length),
+                          ToBC (outs.get ⟨j, hjOut⟩)
+                            (μs.get ⟨j, by omega⟩)) ∧
+                        Values.WellFormed D Δ Γ outs ∧
+                        Values.MutLoansLive Γ outs ∧
+                        Values.transportWork outs ≤
+                          Values.transportWork (vs.take i) +
+                            bcListWork (μs.take i) ∧
+                        (∀ {Γ' : LftCtx},
+                          Values.AllValidLifetimes Γ' vs →
+                          BC.Values.AllLive Γ' μs →
+                          Values.AllValidLifetimes Γ' outs) ∧
+                        (∀ (Alpha : Finset Lifetime),
+                          Values.NoHardPending Alpha vs →
+                          (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                          Values.NoHardPending Alpha outs) := by
+                    intro i hi
+                    induction i with
+                    | zero =>
+                        exact ⟨[], rfl, (fun _ hj _ => by omega),
+                          (fun _ hj _ => by omega), trivial, trivial,
+                          by simp [Values.transportWork, bcListWork],
+                          (fun _ _ => trivial),
+                          (fun _ _ _ => trivial)⟩
+                    | succ i ihi =>
+                        have hiElem : i < vs.length := by omega
+                        have hiTarget : i < μs.length := by omega
+                        obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                            hwfOut, hmlOut, hworkOut, hvalidOut,
+                            hcleanOut⟩ := ihi (by omega)
+                        have hΛi :
+                            vs[i].loanSet ⊆
+                              Λ ∪ (Value.tuple outs).loanSet := by
+                          intro ℓ hℓ
+                          exact Finset.mem_union_left _
+                            (hΛ (loanSet_get_subset_tuple vs i hiElem hℓ))
+                        obtain ⟨σ, hσ, hσsub⟩ := hfieldSub i hiElem
+                        obtain ⟨out, hsubOut, htoOut, hwfOne, hmlOne,
+                            hworkOne, hvalidOne, hcleanOne⟩ :=
+                          ih.1 hΓ hΛi hσ
+                            (Values.WellFormed.get hwfvs i hiElem)
+                            (Values.MutLoansLive.get hmlvs i hiElem)
+                            hσsub (by
+                              have hvWork :=
+                                Values.transportWork_get_le vs i hiElem
+                              have hτSize :=
+                                BC.Values.getElem_sizeOf_lt μs i hiTarget
+                              simp only [Value.transportWork,
+                                bcValueWork,
+                                BC.Value.cons.sizeOf_spec] at hsize ⊢
+                              omega)
+                        refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
+                          Values.WellFormed.append_one hwfOut hwfOne,
+                          Values.MutLoansLive.append_one hmlOut hmlOne,
+                          ?_, ?_, ?_⟩
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert hsubsOut j hji (by omega) using 1
+                            · rw [List.take_append_of_le_length (by omega)]
+                            · simp only [List.get_eq_getElem]
+                              exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            have htakeOut : outs.take i = outs :=
+                              (List.take_eq_self_iff outs).mpr (by omega)
+                            simpa [hlenOut, htakeOut,
+                              List.take_append_of_le_length
+                                (show i ≤ outs.length by omega)] using
+                              hsubOut
+                        · intro j hj hjOut
+                          by_cases hji : j < i
+                          · convert htosOut j hji (by omega) using 1
+                            simp only [List.get_eq_getElem]
+                            exact List.getElem_append_left (by omega)
+                          · have hjiEq : j = i := by omega
+                            subst j
+                            simpa [hlenOut] using htoOut
+                        · have htakeVs :
+                              vs.take (i + 1) = vs.take i ++ [vs[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiElem]
+                            rfl
+                          have htakeTargets :
+                              μs.take (i + 1) = μs.take i ++ [μs[i]] := by
+                            rw [List.take_add_one,
+                              List.getElem?_eq_getElem hiTarget]
+                            rfl
+                          rw [Values.transportWork_append_one,
+                            htakeVs, htakeTargets,
+                            Values.transportWork_append_one,
+                            bcListWork_append_one]
+                          omega
+                        · intro Γ' hal htarget
+                          exact Values.AllValidLifetimes.append_one
+                            (hvalidOut hal htarget)
+                            (hvalidOne
+                              (Values.AllValidLifetimes.get hal i hiElem)
+                              (BC.Values.AllLive.get htarget i hiTarget))
+                        · intro Alpha hnone hdead
+                          exact Values.NoHardPending.append_one
+                            (hcleanOut Alpha hnone hdead)
+                            (hcleanOne Alpha
+                              (Values.NoHardPending.get hnone i hiElem)
+                              hdead)
+                  obtain ⟨outs, hlenOut, hsubsOut, htosOut,
+                      hwfOut, hmlOut, hworkOut, hvalidOut,
+                      hcleanOut⟩ := build vs.length (by omega)
+                  have htakeVs : vs.take vs.length = vs :=
+                    (List.take_eq_self_iff vs).mpr (by omega)
+                  have htakeTargets : μs.take vs.length = μs :=
+                    (List.take_eq_self_iff μs).mpr (by omega)
+                  rw [htakeVs, htakeTargets] at hworkOut
+                  have hbcWork := bcListWork_le_sizeOf μs
+                  have hsubs : ∀ k (hk : k < vs.length),
+                      Subtype D Δ Γ
+                        ((Λ ∪ (Value.tuple
+                            (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+                          (Value.tuple (outs.take k)).loanSet)
+                        vs[k] (outs[k]'(by omega)) := by
+                    intro k hk
+                    apply Subtype.antiLoanSet
+                      (hsub := hsubsOut k hk (by omega))
+                    intro ℓ hℓ
+                    simp only [Finset.mem_union] at hℓ ⊢
+                    rcases hℓ with (hbase | hprefix)
+                    · rcases hbase with hbase | hother
+                      · exact Or.inl hbase
+                      · exact Or.inl (hΛ (tupleLoanSet_mono
+                          (fun w hw => by
+                            simp only [List.mem_append] at hw
+                            rcases hw with hw | hw
+                            · exact List.mem_of_mem_take hw
+                            · exact List.mem_of_mem_drop hw)
+                          hother))
+                    · exact Or.inr hprefix
+                  have hcompatOut : ∀ k (hk : k < outs.length)
+                      (hk' : k < ((D.lookup T).fieldTypes 0 βs' τs'').length),
+                      CompatType D outs[k]
+                        ((D.lookup T).fieldTypes 0 βs' τs'')[k] := by
+                    intro k hk hk'
+                    have hkv : k < vs.length := by omega
+                    obtain ⟨μ, hμ, hμc⟩ :=
+                      hcompatvs k (by omega) (by rw [hlenf 0]; exact hk')
+                    rw [← hμ.toBC_eq] at hμc
+                    refine ⟨outs[k].toBC, ToBC.total
+                      (Value.WellFormed.consIndexed _
+                        (Values.WellFormed.get hwfOut k hk)), ?_⟩
+                    have hshapeOut :
+                        outs[k].toBC.shape = vs[k].toBC.shape :=
+                      ((hsubs k hkv).toBC_shape).symm
+                    exact BC.Compat.trans (BC.Compat.ofShape hshapeOut)
+                      (BC.Compat.trans hμc
+                        ((hfsub k (by rw [hlenf 0]; exact hk')).toCompat))
+                  refine ⟨.adt T (some 0) true αs τs βs' τs'' outs,
+                    .adt rfl rfl hargs (by omega) (fun k hk => hsubs k hk)
+                      (by simp) (by simp),
+                    .cons rfl (by omega)
+                      (fun k hk => htosOut k (by omega) (by omega)) rfl,
+                    ?_, hmlOut, ?_, ?_, ?_⟩
+                  · refine ⟨⟨hmem, by omega, by omega, by simp,
+                      BC.Subtype.trans hview hargs, by omega, ?_⟩, hwfOut⟩
+                    intro τf' hτf'
+                    subst hτf'
+                    exact ⟨by rw [hlenOut, hlenvf, hlenf 0], hcompatOut,
+                      by simp⟩
+                  · have h₁ := bcListWork_le_sizeOf τs''
+                    simp only [Value.transportWork, bcValueWork,
+                      BC.Value.cons.sizeOf_spec]
+                    omega
+                  · intro Γ' hal haltarget
+                    simp only [Value.AllValidLifetimes] at hal ⊢
+                    simp only [BC.Value.AllLive] at haltarget
+                    refine ⟨hal.1, hal.2.1, haltarget.1, ?_, ?_⟩
+                    · intro τ hτ
+                      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+                      exact BC.Values.AllLive.get haltarget.2.1 j hj
+                    · exact hvalidOut hal.2.2.2.2 haltarget.2.2
+                  · intro Alpha hnone hdead
+                    exact hcleanOut Alpha hnone hdead
+              | _ => simp_all [BC.Literal.Val.toType]
         · intro Γ Λ₀ Λ v τ τs hΓ hΛ₀ hΛ hto hwf hml hseq hsize
           cases τs with
           | nil =>
