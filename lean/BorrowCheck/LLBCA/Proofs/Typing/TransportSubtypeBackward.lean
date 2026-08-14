@@ -253,6 +253,7 @@ theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanI
     Subtype D Δ Γ Λ v v' :=
   hsub.narrowLoans hΛ
 
+set_option maxHeartbeats 1000000 in
 /-- Transport BC subtyping back to LLBCα. Concrete mutable loans must have
     live current lifetimes because they contain no value that
     `Subtype-MutableLoan-Dead-Left` could expose (we may eliminate
@@ -276,6 +277,7 @@ theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanI
 -/
 private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
@@ -367,7 +369,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               have hforgetV : Forgettable D Δ Γ false v :=
-                transportForgettableBackward hwf hto hforget
+                transportForgettableBackward hD hwf hto hforget
               exact ⟨.bot (some v) _, .bot rfl rfl (.refl rfl)
                 hforgetV ⟨τ, hto, BC.Compat.symm hcompat⟩,
                 .bot rfl rfl, ⟨hforgetV,
@@ -382,7 +384,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
           | mutBorrowDeadRight htarget hdead hforget hpc hcompat =>
               subst htarget
               have hforgetV : Forgettable D Δ Γ false v :=
-                transportForgettableBackward hwf hto hforget
+                transportForgettableBackward hD hwf hto hforget
               exact ⟨.deadMutBorrow _ _ _ (some v),
                 .mutBorrowDeadRight rfl hdead hforgetV hpc
                   ⟨τ, hto, hcompat⟩,
@@ -401,7 +403,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
           | shrBorrowDeadRight htarget hdead hforget hcompat =>
               subst htarget
               have hforgetV : Forgettable D Δ Γ false v :=
-                transportForgettableBackward hwf hto hforget
+                transportForgettableBackward hD hwf hto hforget
               exact ⟨.deadShrBorrow _ _ (some v),
                 .shrBorrowDeadRight rfl hdead hforgetV
                   ⟨τ, hto, hcompat⟩,
@@ -441,7 +443,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               | some α =>
                   by_cases hlive : BC.LftLive Γ α
                   · have hforgetV : Forgettable D Δ Γ true v :=
-                      transportForgettableBackward hwf hto hforget
+                      transportForgettableBackward hD hwf hto hforget
                     exact ⟨.virtualMutLoan α α v _ [],
                       .virtualMutLoanRight rfl rfl hlive
                         (.refl rfl)
@@ -1300,27 +1302,182 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun Alpha hnone hdead =>
                       hclean' Alpha hnone hdead⟩⟩
               | _ => simp_all [BC.Literal.Val.toType]
-          | adt hsource htarget hlenα hlft hlenτ hargs
+          | adt hsource htarget hlenα hlft hlenτ hargs =>
+              rename_i T βs βs' τs' τs''
+              subst hsource
+              subst htarget
+              clear ih hsize
+              cases hto with
+              | @adt _ _ _ n? αs τs _ _ vs hv hτ =>
+                  injection hτ with hT hβ hτs
+                  subst hT; subst hβ; subst hτs
+                  subst hv
+                  have hbcsub :
+                      BC.Subtype D Δ.toBC Γ (.adt T βs τs')
+                        (.adt T βs' τs'') :=
+                    .adt rfl rfl hlenα hlft hlenτ hargs
+                  obtain ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview,
+                      hmatch⟩, hwfvs⟩ := hwf
+                  have hfsub : ∀ (m : Nat) k
+                      (hk : k < ((D.lookup T).fieldTypes m βs τs').length),
+                      BC.Subtype D Δ.toBC Γ
+                        ((D.lookup T).fieldTypes m βs τs')[k]
+                        (((D.lookup T).fieldTypes m βs' τs'')[k]'(by
+                          simpa only [BC.TypeDecl.fieldTypes,
+                            List.length_map] using hk)) :=
+                    fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent T)
+                      (hD.wfVarianceCond T) hlenα hlft hlenτ hargs
+                  have hlenf : ∀ m : Nat,
+                      ((D.lookup T).fieldTypes m βs τs').length =
+                        ((D.lookup T).fieldTypes m βs' τs'').length := by
+                    intro m; simp [BC.TypeDecl.fieldTypes]
+                  have hhasType : ∀ (n : Nat), n? = some n →
+                      n < (D.lookup T).constructors.length →
+                      ∀ k (hk : k < vs.length)
+                        (hk' : k < ((D.lookup T).fieldTypes n βs' τs'').length),
+                        HasType D Δ Γ vs[k]
+                          ((D.lookup T).fieldTypes n βs' τs'')[k] := by
+                    intro n hn _ k hk hk'
+                    rw [hn] at hmatch
+                    obtain ⟨_, hfields⟩ := hmatch
+                    obtain ⟨hlenvf, _, hhas⟩ := hfields _ rfl
+                    obtain ⟨μ, hμ, hsubμ⟩ := hhas rfl k hk (by
+                      rw [hlenf n]; exact hk')
+                    exact ⟨μ, hμ, BC.Subtype.trans hsubμ
+                      (hfsub n k (by rw [hlenf n]; exact hk'))⟩
+                  have hcompatType : ∀ (n : Nat), n? = some n →
+                      ∀ k (hk : k < vs.length)
+                        (hk' : k < ((D.lookup T).fieldTypes n βs' τs'').length),
+                        CompatType D vs[k]
+                          ((D.lookup T).fieldTypes n βs' τs'')[k] := by
+                    intro n hn k hk hk'
+                    obtain ⟨μ, hμ, hsubμ⟩ := hhasType n hn (by
+                      rw [hn] at hmatch; exact hmatch.1) k hk hk'
+                    exact ⟨μ, hμ, hsubμ.toCompat⟩
+                  refine ⟨.adt T n? false αs τs βs' τs'' vs,
+                    .adt rfl rfl hbcsub rfl (fun k _ => .refl rfl)
+                      (fun n _ hn hlt τf hτf k hk hk' => by
+                        subst hτf
+                        exact hhasType n hn hlt k (by simpa using hk) hk')
+                      (by simp),
+                    .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
+                  · refine ⟨⟨hmem, by omega, by omega, hconsSome,
+                      BC.Subtype.trans hview hbcsub, ?_⟩, hwfvs⟩
+                    cases hn? : n? with
+                    | none =>
+                        rw [hn?] at hmatch; exact hmatch
+                    | some n =>
+                        rw [hn?] at hmatch
+                        refine ⟨hmatch.1, fun τf hτf => ?_⟩
+                        subst hτf
+                        obtain ⟨hlenvf, _, _⟩ := hmatch.2 _ rfl
+                        refine ⟨by rw [hlenvf, hlenf n], ?_, ?_⟩
+                        · intro k hk hk'
+                          exact hcompatType n hn? k hk hk'
+                        · intro _ k hk hk'
+                          exact hhasType n hn? hmatch.1 k hk hk'
+                  · have h₁ := bcListWork_le_tuple τs''
+                    simp only [bcValueWork,
+                      BC.Value.tuple.sizeOf_spec] at h₁
+                    simp only [Value.transportWork, bcValueWork,
+                      BC.Value.adt.sizeOf_spec]
+                    omega
+                  · intro Γ' hal haltarget
+                    simp only [Value.AllValidLifetimes] at hal ⊢
+                    simp only [BC.Value.AllLive] at haltarget
+                    refine ⟨hal.1, hal.2.1, haltarget.1, ?_,
+                      hal.2.2.2.2⟩
+                    intro τ hτ
+                    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+                    exact BC.Values.AllLive.get haltarget.2 j hj
+                  · intro Alpha hnone _
+                    simpa only [Value.NoHardPending] using hnone
+              | _ => simp_all [BC.Literal.Val.toType]
+          | consAdt hsource htarget hargs hfieldTypes hlenυ hfields =>
+              rename_i T n βs βs' τs' τs'' μs τf
+              subst hsource
+              subst htarget
+              subst hfieldTypes
+              clear ih hsize
+              cases hto with
+              | @cons _ _ _ _ αs τs _ _ vs _ hv hlenv htos hτ =>
+                  injection hτ with hT hn hβ hτs hμ
+                  subst hT; subst hn; subst hβ; subst hτs; subst hμ
+                  subst hv
+                  obtain ⟨_, hlenα, hlenτ⟩ := hargs.adt_arity
+                  obtain ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview,
+                      hmatch⟩, hwfvs⟩ := hwf
+                  have hhasType : ∀ k (hk : k < vs.length)
+                      (hk' : k < ((D.lookup T).fieldTypes n βs' τs'').length),
+                      HasType D Δ Γ vs[k]
+                        ((D.lookup T).fieldTypes n βs' τs'')[k] :=
+                    fun k hk hk' =>
+                      ⟨_, htos k hk, hfields k (by omega)⟩
+                  refine ⟨.adt T (some n) false αs τs βs' τs'' vs,
+                    .adt rfl rfl hargs rfl (fun k _ => .refl rfl)
+                      (fun m _ hm _ τf hτf k hk hk' => by
+                        injection hm with hm
+                        subst hm
+                        subst hτf
+                        exact hhasType k (by simpa using hk) hk')
+                      (by simp),
+                    .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
+                  · refine ⟨⟨hmem, by omega, by omega, by simp,
+                      BC.Subtype.trans hview hargs, ?_, ?_⟩, hwfvs⟩
+                    · exact hmatch.1
+                    · intro τf hτf
+                      subst hτf
+                      refine ⟨by omega, ?_, ?_⟩
+                      · intro k hk hk'
+                        obtain ⟨μ, hμ, hsubμ⟩ := hhasType k hk hk'
+                        exact ⟨μ, hμ, hsubμ.toCompat⟩
+                      · intro _ k hk hk'
+                        exact hhasType k hk hk'
+                  · have h₁ := bcListWork_le_tuple τs''
+                    simp only [bcValueWork,
+                      BC.Value.tuple.sizeOf_spec] at h₁
+                    simp only [Value.transportWork, bcValueWork,
+                      BC.Value.adt.sizeOf_spec]
+                    omega
+                  · intro Γ' hal haltarget
+                    simp only [Value.AllValidLifetimes] at hal ⊢
+                    simp only [BC.Value.AllLive] at haltarget
+                    refine ⟨hal.1, hal.2.1, haltarget.1, ?_,
+                      hal.2.2.2.2⟩
+                    intro τ hτ
+                    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+                    exact BC.Values.AllLive.get haltarget.2 j hj
+                  · intro Alpha hnone _
+                    simpa only [Value.NoHardPending] using hnone
+              | _ => simp_all [BC.Literal.Val.toType]
           | cons hsource htarget hargs hlenυ hfields
-          | consAdt hsource htarget hargs hfieldTypes hlenυ hfields
           | adtStruct hsource htarget hone hargs hfieldTypes hlenυ hfields =>
-              -- BLOCKER: transporting a BC ADT subtyping step back to LLBCα
-              -- needs *variance soundness*.
+              -- REMAINING (mechanical, but not yet done).  The `adt` and
+              -- `consAdt` cases just above are closed: there the retargeted
+              -- LLBCα value keeps the *field values* untouched and only moves
+              -- the current view, so the `HasType` clause of `Subtype-Adt` is
+              -- discharged by `BC.TypeDecl.fieldTypes_subtype` (`adt`) or
+              -- directly by the `Subtype-Cons-Adt` field premises (`consAdt`).
               --
-              -- Take `v = Adt T n? false ᾱ? τ̄ β̄? τ̄' ṿ` with `ToBC v (T⟨β̄?, τ̄'⟩)`
-              -- and `ᴰ, Δ_BC, Γ ⊢ T⟨β̄?, τ̄'⟩ ≤ T⟨β̄'?, τ̄''⟩`.  The natural
-              -- witness is `v' = Adt T n? false ᾱ? τ̄ β̄'? τ̄'' ṿ` (the fields are
-              -- unchanged, so every field premise of `Subtype-Adt` is `Subtype-Refl`),
-              -- but the *last* premise of `Subtype-Adt` and the field clause of
-              -- `Value.WellFormed` both require the fields to be well typed at the
-              -- *new* arguments `β̄'?, τ̄''`, i.e.
-              --   `fieldTypes n β̄? τ̄' ≤ fieldTypes n β̄'? τ̄''`.
-              -- That is exactly the statement that the declared variances are sound
-              -- for substitution into the constructor field types, which is not
-              -- derivable here: it needs a `ᴰ.WellFormed` hypothesis (the
-              -- `WfVarianceCond` component) plus a substitution lemma for
-              -- `TypeDecl.fieldTypes`.  Deferred with the rest of the variance
-              -- soundness development.
+              -- `cons` and `adtStruct` both produce a target whose *fields*
+              -- differ, so each field must be transported by `ih`, exactly as
+              -- in the `tuple` case above:
+              --  * `cons`: source `T.C_n⟨β̄, τ̄'⟩(μ̄)`, target
+              --    `T.C_n⟨β̄', τ̄''⟩(μ̄')` with `μ̄[k] ≤ μ̄'[k]`.  Convert
+              --    `v = Adt T (some n) true ᾱ τ̄ β̄ τ̄' v̄` with `ToBC v̄[k] μ̄[k]`,
+              --    call `ih` on each field, and rebuild with `cons' = true`.
+              --  * `adtStruct`: source `T⟨β̄, τ̄'⟩`, target `T.C_0⟨β̄', τ̄''⟩(μ̄)`.
+              --    `hone` plus the `match n?` clause of `Value.WellFormed`
+              --    forces `n? = some 0`; each field then satisfies
+              --    `v̄[k].toBC ≤ (fieldTypes 0 β̄ τ̄')[k] ≤ (fieldTypes 0 β̄' τ̄'')[k]
+              --    ≤ μ̄[k]` (`fieldTypes_subtype` then `hfields`), so `ih`
+              --    applies and the rebuilt value has `cons' = true`.
+              --
+              -- Both need the `build`/`Good` induction of the `tuple` case to
+              -- thread `Subtype-Adt`'s loan-set side condition
+              -- `Λ ∪ (tuple (v̄.take k ++ v̄.drop (k+1))).loanSet
+              --    ∪ (tuple (v̄'.take k)).loanSet`, which in turn needs an ADT
+              -- analogue of `loanSet_get_subset_tuple` (line ~239).
               sorry
         · intro Γ Λ₀ Λ v τ τs hΓ hΛ₀ hΛ hto hwf hml hseq hsize
           cases τs with
@@ -1377,6 +1534,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
       hclean'⟩
 theorem transportSubtypeBackward {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hΛ : v.loanSet ⊆ Λ)
     (hml : v.MutLoansLive Γ)
@@ -1386,12 +1544,13 @@ theorem transportSubtypeBackward {Δ : TyVarCtx}
     ∃ v', Subtype D Δ Γ Λ v v' ∧ ToBC v' τ' := by
   obtain ⟨v', hsub', hto', hwf', hml', hwork', hvalid',
       hclean'⟩ :=
-    (transportSubtypeBackwardCore hΓ hΛ hml hwf hto hsub).1
+    (transportSubtypeBackwardCore hD hΓ hΛ hml hwf hto hsub).1
   exact ⟨v', hsub', hto'⟩
 
 theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ₀ Λ : Finset LoanId}
     {v : Value} {τ : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hΛ₀ : Λ₀ ⊆ Λ)
     (hΛ : v.loanSet ⊆ Λ)
@@ -1410,6 +1569,6 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
         v.NoHardPending Alpha →
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.NoHardPending Alpha) :=
-  (transportSubtypeBackwardCore hΓ hΛ hml hwf hto
+  (transportSubtypeBackwardCore hD hΓ hΛ hml hwf hto
     (BC.Subtype.refl' τ)).2 hΛ₀ hseq
 end BorrowCheck.LLBCA

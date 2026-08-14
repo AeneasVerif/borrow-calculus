@@ -250,7 +250,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       exact ⟨π_l ++ (.loan :: Q'), γ, inner',
         hwrite_l.read_written.append
           (.fakeMutLoan rfl rfl htarget),
-        hle, hsteps.toSharedTransform hinnerWf⟩
+        hle, hsteps.toSharedTransform hwf.declsWf hinnerWf⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside
           hwf.bindingsWf hborrow hborrowTransform

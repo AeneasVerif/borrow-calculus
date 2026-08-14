@@ -688,6 +688,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
 
 private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hsource : BCValueEndableSource D Δ Γ Alpha τ) :
     BCValueChildSources D Δ Γ Alpha τ := by
   let Γ' := Γ.killSet Alpha
@@ -918,12 +919,13 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
 private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hD : D.WellFormed)
     (hsource :
       BCValueEndableSource D Δ Γ Alpha
         (.mutBorrow α τ_p τ_c)) :
     BCValueEndableSource D Δ Γ Alpha τ_c ∨
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ_c τ_p := by
-  exact BCValueEndableSource_childSources hsource
+  exact BCValueEndableSource_childSources hD hsource
 
 private theorem BCValueEndableSource_pending_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1231,7 +1233,7 @@ private def EndableTargetFact
     `T_d.fieldTypes n βs τs'` and a substitution/variance lemma transporting
     endability from the type arguments to the instantiated field types -- the
     same missing infrastructure as `Subtype-Cons-Adt` in
-    `BCValueEndableSource_childSources`.  Alternatively the reorganization
+    `BCValueEndableSource_childSources hD`.  Alternatively the reorganization
     invariant could record that a folded ADT is never projected into on the
     LLBCα side either. -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
@@ -1320,7 +1322,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 BCValueEndableSource_of_forgettable
                   (by simpa [Value.toBC] using hforget.toBC)
               simpa [BCValueChildSources] using
-                BCValueEndableSource_childSources hwhole
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hwhole
           | source heq hsource =>
               subst_vars
               have hwhole :
@@ -1329,7 +1331,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                       (latestFuture τ_f τs)) := by
                 simpa [Value.toBC] using hsource
               simpa [BCValueChildSources] using
-                BCValueEndableSource_childSources hwhole
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hwhole
         exact BCValueEndableSource_mono
           hwf.2.baseToLatest hlatest
   | var hvalue hP hinner ih =>
@@ -1366,7 +1368,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             subst_vars
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
-                BCValueEndableSource_childSources hsource)
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hsource)
   | @derefMutBorrow v target k α₀ α τ_p current
       projs Pi hvalue hP hinner ih =>
       subst_vars
@@ -1415,7 +1417,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 BCValueEndableSource D Δ Γ Alpha
                   (.mutBorrow α τ_p current.toBC) := by
               simpa [Value.toBC] using hsource
-            rcases BCValueEndableSource_mutBorrow_current hwhole with
+            rcases BCValueEndableSource_mutBorrow_current hinv.2.2.2.2.2.1.declsWf hwhole with
               hcurrentSource | hcurrentSubtype
             · exact .source rfl hcurrentSource
             · exact Value.EndableEvidence.of_hasType
@@ -1466,7 +1468,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             subst_vars
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
-                BCValueEndableSource_childSources hsource)
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hsource)
   | bot hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -1496,7 +1498,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             subst_vars
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
-                BCValueEndableSource_childSources hsource)
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hsource)
   | @fieldTuple _ _ component values index _ Q
       hvalue hlookup hP hinner ih =>
       subst hvalue
@@ -1535,7 +1537,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             exact .source rfl
               (by
                 have hs :=
-                  BCValueEndableSource_childSources hsourceTuple
+                  BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hsourceTuple
                 simp only [Value.toBC, BCValueChildSources] at hs
                 have hcomponentSource :=
                   hs index (by simpa using hi)
@@ -1586,7 +1588,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               subst hcons
               simp only [Value.toBC] at hsourceAdt
               have hs :=
-                BCValueEndableSource_childSources hsourceAdt
+                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf hsourceAdt
               simp only [BCValueChildSources] at hs
               have hcomponentSource :=
                 hs index (by simpa using hi)

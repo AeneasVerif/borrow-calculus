@@ -92,25 +92,14 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
   | bot =>
       simp only [BC.Value.Endable]
   | adt T αs τs ihs =>
-      -- BLOCKER: `BC.Value.Endable` on a folded ADT also demands
-      -- `AdtLftOk ᴰ Γ Alpha T ᾱ? τ̄`, whose first component is the *existence*
-      -- of a declaration for `T` in `ᴰ`.  Frozenness of the lifetimes makes the
-      -- interesting part of `AdtLftOk` vacuous (a frozen lifetime is never
-      -- pending, by `hnotPending`), but nothing here guarantees
-      -- `ᴰ.lookup T ≠ none`.
-      --
-      -- `BC.Value.WellFormed D τ` is exactly the missing premise (its `.adt`
-      -- clause *is* `∃ T_d, D.lookup T = some T_d`), so this lemma could simply
-      -- take it.  What blocks that is the two call sites below (~lines 247 and
-      -- 272): both apply this lemma to `latestFuture τ_f τs`, the BC future
-      -- type stored in an LLBCα mutable (resp. virtual mutable) loan, and there
-      -- is currently no way to get `BC.Value.WellFormed D` for it.  Supplying
-      -- it needs new infrastructure:
-      --   * `ToBC v μ → v.WellFormed D Δ Γ → BC.Value.WellFormed D μ`, and
-      --   * its propagation along `subtypeSequence` / `latestFuture`
-      -- (`BC.Subtype` preserves `BC.Value.WellFormed`, since every ADT rule
-      -- carries `D.lookup T = some T_d`).
-      sorry
+      -- `AdtLftOk` is now a *total* condition: it no longer requires a
+      -- declaration for `T` (the lookup `𝒟[T]` is total).  Its only real
+      -- content is about *pending* lifetime arguments, and a frozen lifetime is
+      -- never pending, so it holds vacuously here.
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.Endable, BC.AdtLftOk]
+      refine ⟨fun i hi hpending _ _ => ?_, fun τ hmem => ihs τ hmem (hfrozen.2 τ hmem)⟩
+      exact absurd hpending (hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)))
   | cons T n αs τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable]

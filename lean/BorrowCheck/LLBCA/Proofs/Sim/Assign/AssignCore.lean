@@ -8,7 +8,8 @@ open BorrowCheck.BC (LftCtx)
 theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Ω_r' : BC.Env}
     (hinv : Env.CoreSimInvariant D Δ Γ [] Ω)
-    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r') :
+    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r')
+    (hD : D.WellFormed) :
     CoreStmtSim D Δ Γ Ω s Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
@@ -16,7 +17,7 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
       subst hs
       subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_core_sim hrv hinv
+        rvalue_core_sim hrv hinv hD
       rw [← hΩ₁] at hacc hwr
       obtain ⟨hwf₁, hanon₁⟩ := hinv₁
       obtain ⟨i, Pi⟩ := π_dest
@@ -42,7 +43,7 @@ theorem assign_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Stateme
           have hwf_dest : v_dest.WellFormed D Δ Γ :=
             hwf₁.wellFormed_of_envRead hreadHeld
           have hforget_dest : Forgettable D Δ Γ false v_dest :=
-            Forgettable.of_toBC hwf_dest hto_dest hdrop
+            Forgettable.of_toBC hD hwf_dest hto_dest hdrop
           have hcompat_l : Compat D v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
           obtain ⟨Ω₂, hwl⟩ :=

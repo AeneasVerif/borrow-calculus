@@ -205,6 +205,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {source target old new : Value}
     {P : BC.PathElems}
+    (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha))
     (hsourceEndable :
       source.Endable D Δ Γ Alpha hidden)
@@ -376,7 +377,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) false out :=
-        transportForgettableBackward hpres.wellFormed
+        transportForgettableBackward hD hpres.wellFormed
           (ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
@@ -413,7 +414,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) false out :=
-        transportForgettableBackward hpres.wellFormed
+        transportForgettableBackward hD hpres.wellFormed
           (ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
@@ -452,7 +453,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             htyped⟩
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) true out :=
-        transportForgettableBackward hpres.wellFormed
+        transportForgettableBackward hD hpres.wellFormed
           (ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left
@@ -507,7 +508,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'), BC.Compat.ofShape hshape⟩
       have houtForget :
           Forgettable D Δ (Γ.killSet Alpha) false out :=
-        transportForgettableBackward hpres.wellFormed
+        transportForgettableBackward hD hpres.wellFormed
           (ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
           (hpres.subtype.forgettable_left hsourceWf.1.toBC)
@@ -684,6 +685,7 @@ structure Env.EndWritePreserves
 theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    (hD : D.WellFormed)
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha))
@@ -724,7 +726,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
               root.Endable D Δ Γ Alpha hidden :=
             hall (b, root) (List.mem_of_getElem? hget)
           have hpres :=
-            Value.endWrite_preserves
+            Value.endWrite_preserves hD
               hsourceWf hsourceEndable hreadValue
               hwriteValue hnewWf hnewEndable hnewFrozen hnewSubtype
           refine {
@@ -753,7 +755,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
                   Forgettable D Δ (Γ.killSet Alpha)
                     false root :=
                 hdrop (List.mem_of_getElem? hget) hb
-              exact transportForgettableBackward
+              exact transportForgettableBackward hD
                 hpres.wellFormed (ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'))
                 (hpres.subtype.forgettable_left
@@ -1021,6 +1023,7 @@ theorem Value.EndTransform.compatType {Δ : TyVarCtx}
 theorem Subtype.toEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf : source.WellFormed D Δ Γ)
     (hsub : Subtype D Δ Γ Λ source target)
@@ -1031,14 +1034,14 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     targetWf := hsourceWf.subtype hsub
     subtypeBack := hback
     sharedView := fun hΓΔ hview =>
-      hview.subtype_of_le hΓΔ (BC.Ctx.Le.refl Γ) hΓΔ
+      hview.subtype_of_le hD hΓΔ (BC.Ctx.Le.refl Γ) hΓΔ
         hsourceWf hsub
     placeEval := fun hpe hcap => by
       obtain ⟨out', π', hpe', hsteps⟩ :=
         hsub.placeEval_sameEnv hpe hcap _
       exact ⟨out', π', hpe', fun hwf =>
         ⟨hsteps.wellFormed hwf,
-          fun hview => hsteps.sharedSubtype hwf hview⟩⟩
+          fun hview => hsteps.sharedSubtype hD hwf hview⟩⟩
     mutLoanTargets := hsub.mutLoanTargets
     mutLoanOrigins := hsub.mutLoanOrigins
     mutBorrowTargets := ?_
@@ -1065,7 +1068,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
       (hsub.sharedLoanTargets hΓ).read hread husable
     exact ⟨Q', β, v'_inner, htarget,
       hbranches, hle,
-      fun hview => hsteps.sharedSubtype
+      fun hview => hsteps.sharedSubtype hD
         (hsourceWf.read
           (hread.append
             (.shrLoan rfl rfl (.base rfl rfl))))
@@ -1076,7 +1079,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
         exact ⟨out', π', hpe',
           fun hwf => ⟨hsteps'.wellFormed hwf,
             fun hview =>
-              hsteps'.sharedSubtype hwf hview⟩⟩⟩
+              hsteps'.sharedSubtype hD hwf hview⟩⟩⟩
   · intro huniq ℓ ℓ' hedge
     cases hedge with
     | @mutLoan Q R α₀ α τ_p current
@@ -1167,6 +1170,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     {source target : Value}
     {α₀ α : Lifetime} {β : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ)
@@ -1202,7 +1206,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     simp only [Value.toBC]
     rw [hto.toBC_eq]
     exact .mutLoan rfl rfl hβ (.refl rfl)
-  exact hsub.toEndTransform hΓ hsourceWf hback
+  exact hsub.toEndTransform hD hΓ hsourceWf hback
 
 private theorem Read.deadMutBorrow_inner
     {α : Option Lifetime} {τ_p τ_c : BC.Value}

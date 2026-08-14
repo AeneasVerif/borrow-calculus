@@ -817,7 +817,7 @@ theorem Value.exactCopy {Δ : TyVarCtx}
         have hwfOut :=
           hwf.wellFormed_of_envRead hreadOut
         have hsharedCopied : SharedSubtypeVT D Δ Γ v' τ :=
-          SharedSubtypeVT.trans hwfOut hshared hwt.2
+          SharedSubtypeVT.trans hwf.declsWf hwfOut hshared hwt.2
         exact ⟨copied, hcopy, .shrBorrow rfl rfl,
             fun hfrozen => by
               rw [hvalue] at hfrozen
@@ -1196,7 +1196,7 @@ theorem Value.sharedCopy {Δ : TyVarCtx}
           obtain ⟨ρ_out, hreadOut⟩ :=
             hpe.outputEnvRead hrootLoan
           have hrel' : SharedSubtypeVT D Δ Γ' v' τ :=
-            SharedSubtypeVT.trans
+            SharedSubtypeVT.trans hwf.declsWf
               (hwf.wellFormed_of_envRead hreadOut)
               hrel₀ hshared
           exact ⟨copied, hcopy, .shrBorrow rfl rfl,

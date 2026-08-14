@@ -365,6 +365,7 @@ theorem SharedSubtypeVT.chain_from_stored_view {Δ : TyVarCtx}
   simpa only [List.get_eq_getElem, hlast] using hfinal
 private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
@@ -924,7 +925,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
               (fun hwfa htoa => by
                 have hexact := hwfa.shared_toBC
                 rw [htoa.toBC_eq] at hexact
-                exact SharedSubtypeVT.trans hwfa
+                exact SharedSubtypeVT.trans hD hwfa
                   (.mutLoanRight rfl
                     (hexact.mono (BC.Ctx.Le.trans hWfΓ'
                       (BC.Ctx.Le.kill_self Γ' _))))
@@ -1580,16 +1581,18 @@ shared views, we know that the final value we derive will respect all the interm
 views we saved in the snapshot. -/
 theorem SharedSubtypeVT.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ)
     (hshared : SharedSubtypeVT D Δ Γ v τ)
     (hsub : Subtype D Δ Γ Λ v v') :
     SharedSubtypeVT D Δ Γ v' τ :=
-  SharedSubtypeVT.subtype_structural
+  SharedSubtypeVT.subtype_structural hD
     (ctxLe_refl Γ) (ctxLe_refl Γ) (ctxLe_refl Γ)
     hwf hshared hsub
 
 theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     {Λ : Finset LoanId} {v v' : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
@@ -1597,6 +1600,6 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
     (hshared : SharedSubtypeVT D Δ Γ' v τ)
     (hsub : Subtype D Δ Γ Λ v v') :
     SharedSubtypeVT D Δ Γ' v' τ :=
-  SharedSubtypeVT.subtype_structural
+  SharedSubtypeVT.subtype_structural hD
     hΓΓ' hΓwf hWfΓ' hwf hshared hsub
 end BorrowCheck.LLBCA

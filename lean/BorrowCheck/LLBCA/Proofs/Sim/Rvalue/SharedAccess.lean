@@ -1025,7 +1025,7 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             (hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           have hprefixWf := hwf.wellFormed_of_envRead hreal
           have hprefixRel' :=
-            SharedSubtypeVT.trans hprefixWf hprefixRel hshared
+            SharedSubtypeVT.trans hwf.declsWf hprefixWf hprefixRel hshared
           obtain ⟨v_a, π_out, hpe', hrel, hal_a⟩ :=
             decr (sizeOf τ') (by rw [← hσ₀]; simp; omega)
               hwf hacc_inner hcap v_prefix hprefixRel'
@@ -1638,7 +1638,7 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p
       obtain ⟨ρ_a, hread_a⟩ := hpe.envRead_output
         (hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
       have hrel_a' :=
-        SharedSubtypeVT.trans (hwf.wellFormed_of_envRead hread_a)
+        SharedSubtypeVT.trans hwf.declsWf (hwf.wellFormed_of_envRead hread_a)
           hrel_a hinner
       exact ⟨ℓ, P, α₀, τ₀, α, τ_b, π, ρ_b, π_l, π_a,
         γ, v_l, v_a, hpl, hinner, hge, hread_b, hEl,

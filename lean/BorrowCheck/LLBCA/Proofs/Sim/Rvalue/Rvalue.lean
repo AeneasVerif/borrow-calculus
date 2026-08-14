@@ -170,7 +170,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_l τ_c)
     (hal_l : BC.Value.AllLive Γ τ_l)
     (hal_c : BC.Value.AllLive Γ τ_c)
-    (hwr : BC.EnvWrite Ω.toBC π (.shrLoan (some α) τ_l) Ω_r') :
+    (hwr : BC.EnvWrite Ω.toBC π (.shrLoan (some α) τ_l) Ω_r')
+    (hD : D.WellFormed) :
     CoreRvSim D Δ Γ Ω (.shrBorrow p) (.shrBorrow (some β) τ_c) Ω_r' := by
   obtain ⟨hwfHeld, hanon⟩ := hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -190,12 +191,12 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
       hmutLoan_l, hmut_l, hshared_l⟩ :=
     BC.Subtype.retargetValue hwf.lftWf hsub
       hwf hread_a hto_a hal_a hwf_a hmut_a hshared_a
-      hread_a.loanSet_subset hal_l
+      hread_a.loanSet_subset hal_l hD
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_l τ_l := by
       rw [← hto_l.toBC_eq]
       exact hwf_l.shared_toBC
-    exact SharedSubtypeVT.trans hwf_l hrefl hss
+    exact SharedSubtypeVT.trans hD hwf_l hrefl hss
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -294,7 +295,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       (hwf.allLive_read hread_a)
       halAccess.2 hread_a
   have hrel_c :=
-    SharedSubtypeVT.trans
+    SharedSubtypeVT.trans hwf.declsWf
       (hwf.wellFormed_of_envRead
         (hpe.envRead_output hread_a).choose_spec)
       hrel_out hss
@@ -363,7 +364,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       (ρ_l ++ [BC.PathElem.loan])
       (hwf.allLive_read hread_l) halAccess.2 hread_l
   have hrel_c :=
-    SharedSubtypeVT.trans
+    SharedSubtypeVT.trans hwf.declsWf
       (hwf.wellFormed_of_envRead
         (hpe.envRead_output hread_l).choose_spec)
       hrel_out hss
@@ -391,7 +392,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
 theorem rvalue_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
     {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
-    (hinv : Env.CoreSimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.CoreSimInvariant D Δ Γ [] Ω)
+    (hD : D.WellFormed) :
     CoreRvSim D Δ Γ Ω rv τ Ω_r' := by
   cases hbc with
   | op hrv ho =>
@@ -405,7 +407,7 @@ theorem rvalue_core_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue
       subst hrv
       subst hτ
       exact rvShrBorrowFresh_sim hinv hacc hβ hαβ
-        hsub hss hal_l hal_c hwr
+        hsub hss hal_l hal_c hwr hD
   | shrBorrowBorrow hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
       subst hrv
       subst hτ

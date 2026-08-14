@@ -5,11 +5,12 @@ namespace BorrowCheck.LLBCA
 theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbc : BC.Reorg D Δ.toBC Γ Ω.toBC Γ' Ω_r') :
+    (hbc : BC.Reorg D Δ.toBC Γ Ω.toBC Γ' Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
       Ω'.toBC = Ω_r' :=
-  reorganization_steps_sim hinv rfl hbc
+  reorganization_steps_sim hinv rfl hbc hD
 
 end BorrowCheck.LLBCA

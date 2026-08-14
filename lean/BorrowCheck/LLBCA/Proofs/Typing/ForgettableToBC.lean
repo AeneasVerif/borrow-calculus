@@ -151,11 +151,12 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
     (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :
     Forgettable D Δ Γ inside v := by
-  exact transportForgettableBackward hwf hto hforget
+  exact transportForgettableBackward hD hwf hto hforget
 
 
 end BorrowCheck.LLBCA

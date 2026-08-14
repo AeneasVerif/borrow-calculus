@@ -68,11 +68,12 @@ private theorem reorganization_subtype_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllLive Γ Ω_r') :
+    (hall : BC.Env.AllLive Γ Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  exact Env.exists_retargeted_sim hinv hsub hall
+  exact Env.exists_retargeted_sim hinv hsub hall hD
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
@@ -122,7 +123,8 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbc : BC.DirectReorg D Δ.toBC Γ Ω.toBC Γ' Ω_r') :
+    (hbc : BC.DirectReorg D Δ.toBC Γ Ω.toBC Γ' Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
@@ -130,7 +132,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   cases hbc with
   | subtype hΓ hsub hall =>
       subst hΓ
-      exact reorganization_subtype_sim hinv hsub hall
+      exact reorganization_subtype_sim hinv hsub hall hD
   | freshLifetime hfresh hΓ hΩ =>
       subst hΓ
       subst hΩ
@@ -152,7 +154,8 @@ theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hto : Ω.toBC = Ω_r)
-    (hbc : BC.Reorg D Δ.toBC Γ Ω_r Γ' Ω_r') :
+    (hbc : BC.Reorg D Δ.toBC Γ Ω_r Γ' Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω',
       Reorg D Δ Γ Ω Γ' Ω' ∧
       Env.SimInvariant D Δ Γ' [] Ω' ∧
@@ -176,7 +179,7 @@ theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         obtain ⟨Γ₁, Ω₁⟩ := b
         simp only [r] at hstep hto ⊢
         rw [← hto] at hstep
-        exact reorganization_step_sim hinv hstep
+        exact reorganization_step_sim hinv hstep hD
     | @trans a b c h₀ h₁ ih₀ ih₁ =>
         intro Ω hinv hto
         obtain ⟨Ω₁, hreorg₁, hinv₁, hto₁⟩ := ih₀ hinv hto

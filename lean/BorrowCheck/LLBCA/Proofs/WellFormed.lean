@@ -1,6 +1,7 @@
 import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.LLBCA.Path
 import BorrowCheck.LLBCA.Typing
+import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Subtyping
 

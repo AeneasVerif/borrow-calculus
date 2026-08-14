@@ -348,6 +348,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
   obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f, hwork,
       hvalid_f, hclean_f⟩ :=
     transportSubtypeSequenceBackward
+      hinv.2.2.2.2.2.1.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
@@ -407,6 +408,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f, hwork,
       hvalid_f, hclean_f⟩ :=
     transportSubtypeSequenceBackward
+      hinv.2.2.2.2.2.1.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)

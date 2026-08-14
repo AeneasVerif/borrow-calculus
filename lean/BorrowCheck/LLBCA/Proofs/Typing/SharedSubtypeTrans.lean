@@ -8,6 +8,7 @@ open BorrowCheck.BC (LftCtx)
     subtyping. -/
 theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {v : Value} {τ τ' : BC.Value}
+    (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γwf)
     (h : SharedSubtypeVT D Δ Γ v τ)
     (h' : BC.SharedSubtype D Δ.toBC Γ τ τ') :

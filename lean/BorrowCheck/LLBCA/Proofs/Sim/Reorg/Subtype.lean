@@ -718,6 +718,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (pre suffix : List (TypedBinder × Value))
     (targets : List (String × BC.Value))
     (Λ : Finset LoanId)
+    (hD : D.WellFormed)
     (hΩΛ : Ω.loanSet ⊆ Λ)
     (hbindings : Ω.bindings = pre ++ suffix)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -794,7 +795,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                   (ToBC.total (v := v) (by
         consindexed)) hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
-                  hal_target
+                  hal_target hD
               have hsub_base : Subtype D Δ Γ Ω.loanSet v out :=
                 hsub_out.narrowLoans hΩΛ
               have hbindings_tail :
@@ -825,7 +826,8 @@ theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllLive Γ Ω_r') :
+    (hall : BC.Env.AllLive Γ Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet
         Ω.bindings Ω'.bindings ∧
@@ -837,7 +839,7 @@ theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
           p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ p.2 p'.2)
         (bindingsToBC Ω.bindings) targets at hsub
       obtain ⟨out, hout, hto⟩ :=
-        retargetBindingsAux [] Ω.bindings targets Ω.loanSet
+        retargetBindingsAux [] Ω.bindings targets Ω.loanSet hD
           Finset.Subset.rfl (by simp) hinv hsub hall
       exact ⟨⟨out⟩, hout,
         congrArg BC.Env.mk hto⟩
@@ -1447,7 +1449,7 @@ theorem RetargetedBindings.sbToSl {Δ : TyVarCtx}
     hpe.outputEnvRead hrootLoan
   have hwf_a := hwf.wellTyped_of_envRead hread_a
   have hshared' : SharedSubtypeVT D Δ Γ v_a' τ₀ :=
-    hsteps.sharedSubtype hwf_a hshared
+    hsteps.sharedSubtype hwf.declsWf hwf_a hshared
   exact ⟨π_l', π_a', γ, v_l', v_a',
     hloan', .trans hα₀β hβγ,
     hpe', hshared'⟩
@@ -1777,7 +1779,8 @@ theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllLive Γ Ω_r') :
+    (hall : BC.Env.AllLive Γ Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ) ∧
@@ -1785,7 +1788,7 @@ theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.AnonDroppable D Δ Γ Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hretarget, hto⟩ :=
-    Env.exists_retargeted hinv hsub hall
+    Env.exists_retargeted hinv hsub hall hD
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
@@ -1803,13 +1806,14 @@ theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
-    (hall : BC.Env.AllLive Γ Ω_r') :
+    (hall : BC.Env.AllLive Γ Ω_r')
+    (hD : D.WellFormed) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   obtain ⟨Ω', hbindings, hto⟩ :=
-    Env.exists_retargeted hinv hsub hall
+    Env.exists_retargeted hinv hsub hall hD
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=

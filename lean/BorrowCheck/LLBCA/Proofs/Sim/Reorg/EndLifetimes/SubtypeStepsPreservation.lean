@@ -50,6 +50,7 @@ theorem SubtypeSteps.wellFormed_of_le {Δ : TyVarCtx}
 theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
     {Γ Γ' Γwf : BC.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
+    (hD : D.WellFormed)
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hΓwf : BC.Ctx.Le Γ Γwf)
     (hWfΓ' : BC.Ctx.Le Γwf Γ')
@@ -61,7 +62,7 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
   | refl =>
       exact hview
   | step hsub =>
-      exact hview.subtype_of_le hΓΓ' hΓwf hWfΓ' hwf hsub
+      exact hview.subtype_of_le hD hΓΓ' hΓwf hWfΓ' hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       have hview₁ := ih₀₁ hwf hview
       have hwf₁ := h₀₁.wellFormed_of_le hΓwf hwf

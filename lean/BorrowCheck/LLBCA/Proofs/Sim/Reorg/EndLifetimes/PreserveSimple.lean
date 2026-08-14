@@ -42,9 +42,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     BC.IsEndableLftGroup.killSet_wellFormed
       hinv.2.1 hinv.1
   have hlocalTransform :=
-    hsub.toEndTransform hkillWf hsourceWf hback
+    hsub.toEndTransform hinv.2.2.2.2.2.1.declsWf hkillWf hsourceWf hback
   have hlocalPres :=
-    hwrite.endWrite_preserves
+    hwrite.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
@@ -62,7 +62,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hinv.2.2.1.read
         (EnvRead.base (π := ⟨π.pos, []⟩)
           hlook (.base rfl rfl))
-    exact (Value.endWrite_preserves
+    exact (Value.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hrootWf hrootEndable
       (by
         cases hread with

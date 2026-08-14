@@ -7,7 +7,8 @@ open BorrowCheck.BC (LftCtx)
 theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r') :
+    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r')
+    (hD : D.WellFormed) :
     StmtSim D Δ Γ Ω s Ω_r' := by
   cases hbc with
   | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
@@ -15,7 +16,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       subst hs
       subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_sim hrv hinv
+        rvalue_sim hrv hinv hD
       rw [← hΩ₁] at hacc hwr
       obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
       obtain ⟨hwf₁, hanon₁⟩ := hcore₁
@@ -43,7 +44,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             hwf₁.wellFormed_of_envRead hreadHeld
           have hforget_dest :
               Forgettable D Δ Γ false v_dest :=
-            Forgettable.of_toBC hwf_dest hto_dest hdrop
+            Forgettable.of_toBC hD hwf_dest hto_dest hdrop
           have hcompat_l : Compat D v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
           obtain ⟨Ω₂, hwl⟩ :=

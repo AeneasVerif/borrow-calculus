@@ -81,7 +81,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     exact .mutBorrow rfl rfl (.deadLe hdeadCurrent)
       (.refl rfl) (.refl rfl)
   have hlocal₁ :=
-    hwrite_b.endWrite_preserves
+    hwrite_b.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
@@ -126,7 +126,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     rw [htoRestored.toBC_eq]
     exact .mutLoan rfl rfl hα_l (.refl rfl)
   have hlocal₂ :=
-    hwrite_l.endWrite_preserves
+    hwrite_l.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
       hfakeWf hfakeEnd
@@ -203,11 +203,11 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       exact hcurrentCompat.symm
     exact ⟨hpromiseCompat, .empty⟩
   have hborrowShared :=
-    Value.SharedTransform.returnMutBorrow hkillWf
+    Value.SharedTransform.returnMutBorrow hinv.2.2.2.2.2.1.declsWf hkillWf
       (BC.LftCtx.dead_killSet hα₀)
       htoCurrent hsourceWf hdeadWf
   have hloanShared :=
-    Value.SharedTransform.returnMutLoan (β := α'_l) hkillWf
+    Value.SharedTransform.returnMutLoan (β := α'_l) hinv.2.2.2.2.2.1.declsWf hkillWf
       hloanWf hsourceWf.2.2 hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},

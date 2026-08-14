@@ -938,16 +938,32 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
       -- `.adt T (τs.map shape)` and discards `υs`.
       --
-      -- Suggested fix (proof-side only, no rule change): replace the shape-based
-      -- measure by an LLBCα-level rank
-      --   `Value.assignmentRank : Value → Nat`
-      -- defined by structural recursion on the LLBCα value, with
-      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
-      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
-      -- (the loan clause is what forces a measure at all: `latestFuture` is not
-      -- a subterm).  Every `Read` step then descends into a structural subterm,
-      -- so the rank decreases for tuple *and* ADT projections alike, and the
-      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
+      -- REFUTED SUGGESTION.  An earlier note here proposed replacing the
+      -- shape-based measure by an LLBCα-level rank recursing on the *value*,
+      -- with `.adt … vs ↦ 1 + Σ rank vs[i]` and
+      -- `.mutLoan _ _ _ τ_f τs ↦ sizeOf (BC.Shape.assignmentShape Δ
+      -- (latestFuture τ_f τs).shape)`.  That does repair the three lemmas here,
+      -- but it breaks `DirectBorrowDep.rank_le` (`Sim/Assign/Acyclic.lean`,
+      -- `mutLoan` branch), so it is not a fix.  The two requirements are
+      -- incompatible:
+      --
+      --   (R1) reading descends into ADT fields, so the rank must dominate the
+      --        rank of every field value;
+      --   (R2) a mutable loan and the mutable borrow that owns it live in
+      --        *different* places of the environment and are related only
+      --        through their BC types (`CompatType` + `latestFuture_shape`), so
+      --        the rank must be a function `g` of the value's BC type alone.
+      --
+      -- Together they force `g(τ_f.shape) ≤ g(adt T (τ̄.map shape))` for every
+      -- declared field type `τ_f`.  A recursive declaration such as
+      -- `struct List⟨X⟩ { Nil | Cons(X, Box(List⟨X⟩)) }` then demands
+      -- `g(box(adt List [X])) ≤ g(adt List [X])`, while `Read`'s `derefBox`
+      -- demands `g(adt List [X]) ≤ g(box(adt List [X]))`: `g` would have to be
+      -- constant along the recursion, which no `sizeOf`-like measure is.
+      --
+      -- So closing this needs a genuinely different acyclicity argument (for
+      -- instance an explicit well-founded order on loan ids maintained by the
+      -- operational semantics), which is an invariant-level design decision.
       sorry
 private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : LftCtx}
     {v r : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -1101,16 +1117,32 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
       -- `.adt T (τs.map shape)` and discards `υs`.
       --
-      -- Suggested fix (proof-side only, no rule change): replace the shape-based
-      -- measure by an LLBCα-level rank
-      --   `Value.assignmentRank : Value → Nat`
-      -- defined by structural recursion on the LLBCα value, with
-      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
-      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
-      -- (the loan clause is what forces a measure at all: `latestFuture` is not
-      -- a subterm).  Every `Read` step then descends into a structural subterm,
-      -- so the rank decreases for tuple *and* ADT projections alike, and the
-      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
+      -- REFUTED SUGGESTION.  An earlier note here proposed replacing the
+      -- shape-based measure by an LLBCα-level rank recursing on the *value*,
+      -- with `.adt … vs ↦ 1 + Σ rank vs[i]` and
+      -- `.mutLoan _ _ _ τ_f τs ↦ sizeOf (BC.Shape.assignmentShape Δ
+      -- (latestFuture τ_f τs).shape)`.  That does repair the three lemmas here,
+      -- but it breaks `DirectBorrowDep.rank_le` (`Sim/Assign/Acyclic.lean`,
+      -- `mutLoan` branch), so it is not a fix.  The two requirements are
+      -- incompatible:
+      --
+      --   (R1) reading descends into ADT fields, so the rank must dominate the
+      --        rank of every field value;
+      --   (R2) a mutable loan and the mutable borrow that owns it live in
+      --        *different* places of the environment and are related only
+      --        through their BC types (`CompatType` + `latestFuture_shape`), so
+      --        the rank must be a function `g` of the value's BC type alone.
+      --
+      -- Together they force `g(τ_f.shape) ≤ g(adt T (τ̄.map shape))` for every
+      -- declared field type `τ_f`.  A recursive declaration such as
+      -- `struct List⟨X⟩ { Nil | Cons(X, Box(List⟨X⟩)) }` then demands
+      -- `g(box(adt List [X])) ≤ g(adt List [X])`, while `Read`'s `derefBox`
+      -- demands `g(adt List [X]) ≤ g(box(adt List [X]))`: `g` would have to be
+      -- constant along the recursion, which no `sizeOf`-like measure is.
+      --
+      -- So closing this needs a genuinely different acyclicity argument (for
+      -- instance an explicit well-founded order on loan ids maintained by the
+      -- operational semantics), which is an invariant-level design decision.
       sorry
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -1191,16 +1223,32 @@ theorem MutRead.assignmentShape_size_le_noBot {Δ : TyVarCtx}
       -- case is no better: `BC.Value.shape (.cons T n αs τs υs)` is also
       -- `.adt T (τs.map shape)` and discards `υs`.
       --
-      -- Suggested fix (proof-side only, no rule change): replace the shape-based
-      -- measure by an LLBCα-level rank
-      --   `Value.assignmentRank : Value → Nat`
-      -- defined by structural recursion on the LLBCα value, with
-      --   `.adt _ _ _ _ _ _ _ vs ↦ 1 + Σ rank vs[i]` and
-      --   `.mutLoan _ _ _ τ_f τs ↦ BC.Shape.assignmentShape Δ (latestFuture τ_f τs).shape`
-      -- (the loan clause is what forces a measure at all: `latestFuture` is not
-      -- a subterm).  Every `Read` step then descends into a structural subterm,
-      -- so the rank decreases for tuple *and* ADT projections alike, and the
-      -- loan clause keeps `Value.AssignmentSafe.mutLoan_shape_lt` provable.
+      -- REFUTED SUGGESTION.  An earlier note here proposed replacing the
+      -- shape-based measure by an LLBCα-level rank recursing on the *value*,
+      -- with `.adt … vs ↦ 1 + Σ rank vs[i]` and
+      -- `.mutLoan _ _ _ τ_f τs ↦ sizeOf (BC.Shape.assignmentShape Δ
+      -- (latestFuture τ_f τs).shape)`.  That does repair the three lemmas here,
+      -- but it breaks `DirectBorrowDep.rank_le` (`Sim/Assign/Acyclic.lean`,
+      -- `mutLoan` branch), so it is not a fix.  The two requirements are
+      -- incompatible:
+      --
+      --   (R1) reading descends into ADT fields, so the rank must dominate the
+      --        rank of every field value;
+      --   (R2) a mutable loan and the mutable borrow that owns it live in
+      --        *different* places of the environment and are related only
+      --        through their BC types (`CompatType` + `latestFuture_shape`), so
+      --        the rank must be a function `g` of the value's BC type alone.
+      --
+      -- Together they force `g(τ_f.shape) ≤ g(adt T (τ̄.map shape))` for every
+      -- declared field type `τ_f`.  A recursive declaration such as
+      -- `struct List⟨X⟩ { Nil | Cons(X, Box(List⟨X⟩)) }` then demands
+      -- `g(box(adt List [X])) ≤ g(adt List [X])`, while `Read`'s `derefBox`
+      -- demands `g(adt List [X]) ≤ g(box(adt List [X]))`: `g` would have to be
+      -- constant along the recursion, which no `sizeOf`-like measure is.
+      --
+      -- So closing this needs a genuinely different acyclicity argument (for
+      -- instance an explicit well-founded order on loan ids maintained by the
+      -- operational semantics), which is an invariant-level design decision.
       sorry
 theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
     {σ σ' ρ : BC.Path}

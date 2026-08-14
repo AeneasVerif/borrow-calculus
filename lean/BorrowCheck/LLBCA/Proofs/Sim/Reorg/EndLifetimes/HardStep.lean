@@ -306,6 +306,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.wellFormed_read hread
     have hlocalTransform :=
       Value.EndTransform.virtualMutLoan_fakeMutLoan_general
+        hinv.2.2.2.2.2.1.declsWf
         (BC.IsEndableLftGroup.killSet_wellFormed
           hinv.2.1 hinv.1)
         hsourceWf hwf_r hsequence hto_r hlinks_r
@@ -380,6 +381,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.wellFormed_read hread
     have hlocalTransform :=
       Value.EndTransform.virtualMutLoan_fakeMutLoan_general
+        hinv.2.2.2.2.2.1.declsWf
         (BC.IsEndableLftGroup.killSet_wellFormed
           hinv.2.1 hinv.1)
         hsourceWf hwf_r hsequence hto_r hlinks_r

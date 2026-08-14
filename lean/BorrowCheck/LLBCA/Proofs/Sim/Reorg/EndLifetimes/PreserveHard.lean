@@ -24,7 +24,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
   have hlocalPres :=
-    hwrite.endWrite_preserves
+    hwrite.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
@@ -45,7 +45,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.2.2.1.read
         (EnvRead.base (π := ⟨π.pos, []⟩)
           hlook (.base rfl rfl))
-    exact (Value.endWrite_preserves
+    exact (Value.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hrootWf hrootEndable
       (by
         cases hread with

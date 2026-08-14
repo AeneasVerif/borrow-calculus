@@ -299,6 +299,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
 theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {v : Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
     (hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α))
@@ -354,7 +355,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                 simpa [Value.Endable, hpending] using hend
               obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
               have hresult :=
-                Value.endHardShrBorrows_result
+                Value.endHardShrBorrows_result hD
                   hΓ hdead hwf.2.2
               have hback :
                   BC.Subtype D Δ.toBC (Γ.killSet Alpha)
@@ -478,7 +479,7 @@ theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
       hwf.wellFormed_read
         (hread.append (.shrLoan rfl rfl (.base rfl rfl)))
     have hresult :=
-      Value.endHardShrBorrows_result hΓ hdead hinnerWf
+      Value.endHardShrBorrows_result hwf.declsWf hΓ hdead hinnerWf
     exact ⟨π, α, inner.endHardShrBorrows Alpha,
       htarget, .refl rfl, hresult.shared⟩
   sharedBorrowOrigin := by
@@ -523,7 +524,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     obtain ⟨source, hsource, hb, hv⟩ :=
       hbindingSource p hp
     rw [hv]
-    exact (Value.endHardShrBorrows_result hΓ' hdead
+    exact (Value.endHardShrBorrows_result hinv.2.2.2.2.2.1.declsWf hΓ' hdead
       (hinv.2.2.2.2.2.1.bindingsWf source hsource)).wellFormed
   have hvalid :
       Env.AllValidLifetimes Γ
@@ -541,7 +542,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       hbindingSource p hp
     rw [hb, hv]
     exact (hinv.2.2.1 source hsource).endHardShrBorrows
-      hΓ' hdead
+      hinv.2.2.2.2.2.1.declsWf hΓ' hdead
       (hinv.2.2.2.2.2.1.bindingsWf source hsource)
   have hdrop :
       Env.AnonDroppable D Δ Γ'
@@ -561,8 +562,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.bindingsWf
         (sourceBinder, sourceValue) hsource
     have hresult :=
-      Value.endHardShrBorrows_result hΓ' hdead hsourceWf
-    exact transportForgettableBackward
+      Value.endHardShrBorrows_result hinv.2.2.2.2.2.1.declsWf hΓ' hdead hsourceWf
+    exact transportForgettableBackward hinv.2.2.2.2.2.1.declsWf
       hresult.wellFormed (ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'))
       (hresult.subtypeBack.forgettable_left hsourceDrop.toBC)
   have hshared :=

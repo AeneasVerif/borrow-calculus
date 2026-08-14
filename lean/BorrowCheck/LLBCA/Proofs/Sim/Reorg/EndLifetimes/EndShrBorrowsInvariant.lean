@@ -160,6 +160,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
 
 theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α)) :
     ∀ {v : Value}, v.WellFormed D Δ Γ →
@@ -261,7 +262,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hforget :
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
-              transportForgettableBackward
+              transportForgettableBackward hD
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))
@@ -294,7 +295,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hforget :
             Forgettable D Δ Γ true
               (inner.endHardShrBorrows Alpha) :=
-          transportForgettableBackward
+          transportForgettableBackward hD
             hinner.wellFormed
               (ToBC.total (v := _)
                 (Value.WellFormed.consIndexed _ hinner.wellFormed))
@@ -366,7 +367,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hforget :
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
-              transportForgettableBackward
+              transportForgettableBackward hD
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))
@@ -401,7 +402,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hforget :
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
-              transportForgettableBackward
+              transportForgettableBackward hD
                 hinner.wellFormed
                   (ToBC.total (v := _)
                     (Value.WellFormed.consIndexed _ hinner.wellFormed))

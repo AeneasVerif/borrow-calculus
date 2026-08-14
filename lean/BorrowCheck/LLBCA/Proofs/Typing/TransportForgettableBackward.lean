@@ -9,6 +9,7 @@ open BorrowCheck.BC (LftCtx)
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {inside : Bool}
     {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ)
     (hto : ToBC v τ)
     (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :

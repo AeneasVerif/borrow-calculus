@@ -1600,6 +1600,7 @@ private theorem SharedEndCtx.terminal
 
 private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {inside : Bool}
@@ -1619,12 +1620,13 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
   have hvalid' :=
     hvalid.endLifetimes hnone hend
   have hresult :=
-    Forgettable.of_toBC hwf' (ToBC.total (v := v') (by
+    Forgettable.of_toBC hD hwf' (ToBC.total (v := v') (by
         consindexed)) hbcForget
   exact hresult
 
 theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (htyFrozen : ∀ {name : String} {τ : BC.Value},
@@ -1741,7 +1743,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             have hcompat :=
               hwf.2.2.1.endLifetimes hcurrent hbc
             have hforget :=
-              Forgettable.endLifetimesTerminal
+              Forgettable.endLifetimesTerminal hD
                 hΓ hgroup hvalid.2.2.2 hcurrentWf
                 hnone.2 hwf.2.2.2.1 hcurrent
             exact ⟨hwf.1.endLifetimes hp hc, hdead',
@@ -1774,7 +1776,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             simpa [BC.LftMem] using hnone.1
           simpa [BC.endLifetime, BC.LftMem, hα₀] using htype
         have hforget :=
-          Forgettable.endLifetimesTerminal
+          Forgettable.endLifetimesTerminal hD
             hΓ hgroup hvalid.2.2.1 hcurrentWf
             hnone.2.2 hwf.2.2.2.2 hcurrent
         exact ⟨hcurrentWf, hle', htype',
@@ -1834,7 +1836,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             have hcompat :=
               hwf.2.1.endLifetimes hcurrent hbc
             have hforget :=
-              Forgettable.endLifetimesTerminal
+              Forgettable.endLifetimesTerminal hD
                 hΓ hgroup hvalid.2.2 hcurrentWf
                 hnone.2 hwf.2.2.1 hcurrent
             exact ⟨hdead', hcompat, hforget, hcurrentWf⟩
@@ -1852,7 +1854,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hcurrentWf :=
           ih hwf.2.2 hvalid hnone
         have hforget :=
-          Forgettable.endLifetimesTerminal
+          Forgettable.endLifetimesTerminal hD
             (v := current) (v' := current')
             hΓ hgroup hvalid hcurrentWf hnone
             hwf.1 hcurrent
@@ -1869,26 +1871,48 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             BC.Compat.ofShape hshape⟩
         exact ⟨hforget, hcompat, hcurrentWf⟩
 
-    | adt =>
-        -- BLOCKER (not mechanical).  `Value.WellFormed` on an ADT carries the
-        -- declared-arity, shared-view-subtyping and field-typing clauses at the
-        -- value's *current* arguments.  `End-Adt` rewrites those arguments with
-        -- `BC.endLftArgs` and rewrites every type argument with
-        -- `BC.Value.EndLifetimes`, so re-establishing well-formedness needs
-        --   `T_d.fieldTypes n (BC.endLftArgs Alpha βs) ρs' = some τf'`
-        -- together with `τf[k].EndLifetimes D Alpha τf'[k]`, i.e. that
-        -- instantiation of the declared field types *commutes* with ending
-        -- lifetimes.  That is the same `substDecl`/`fieldTypes` commutation
-        -- infrastructure that is still missing (see the `substDecl` blockers in
-        -- `Sim/Reorg/Substitution.lean`); without it the `CompatType`/`HasType`
-        -- clauses of `Value.WellFormed` cannot be transported.
-        --
-        -- The shared-view clause itself *is* available:
-        -- `BC.Subtype.endLifetimesCtx hctx …` transports
-        -- `T⟨αs, τs⟩ ≤ T⟨βs, τs'⟩` to the ended arguments, and the fields
-        -- follow from the induction hypothesis; only the declared-field-type
-        -- clauses are blocked.
-        sorry
+    | @adt v v' T n? cons αs βs τs τs' ρs ρs' υs υs'
+        hsource htarget hlenτ hends hlenτ' hends' hlenυ hendυ ih =>
+        -- `End-Adt` rewrites the lifetime arguments with `BC.endLftArgs` and the
+        -- type arguments with `BC.Value.EndLifetimes`.  Every clause of
+        -- `Value.WellFormed` transports: the arities are preserved because
+        -- `endLftArgs` is a `map` and the type-argument lists keep their length;
+        -- the shared view transports by `BC.Subtype.endLifetimesCtx`; and the
+        -- declared field types transport by `TypeDecl.fieldTypes_endLifetimes`,
+        -- i.e. instantiating the declared field types commutes with ending.
+        subst_vars
+        obtain ⟨⟨hmem, hlenβ, hlenτs', hconsSome, hview, hmatch⟩, hwfυs⟩ := hwf
+        simp only [Value.AllValidLifetimes] at hvalid
+        simp only [Value.noLifetimeFor] at hnone
+        have hfieldsWf : Values.WellFormed D Δ (Γ.endLifetimes Alpha) υs' :=
+          Values.WellFormed.of_get fun k hk => by
+            have hk' : k < υs.length := by omega
+            exact ih k hk' (Values.WellFormed.get hwfυs k hk')
+              (Values.AllValidLifetimes.get hvalid.2.2.2.2 k hk')
+              (hnone υs[k] (List.getElem_mem hk'))
+        refine ⟨⟨hmem, by simpa only [BC.endLftArgs, List.length_map] using hlenβ,
+          by omega, hconsSome,
+          BC.Subtype.endLifetimesCtx hctx hview (.adt rfl rfl hlenτ hends)
+            (.adt rfl rfl hlenτ' hends'), ?_⟩, hfieldsWf⟩
+        cases hn? : n? with
+        | none => rw [hn?] at hmatch; exact hmatch
+        | some n =>
+            rw [hn?] at hmatch
+            obtain ⟨hn, hfields⟩ := hmatch
+            refine ⟨hn, ?_⟩
+            rintro τf' rfl
+            obtain ⟨hlenf, hendf⟩ :=
+              BC.TypeDecl.fieldTypes_endLifetimes (D := D) (T_d := D.lookup T)
+                (n := n) (αs := βs) hlenτ' hends' rfl
+            obtain ⟨hlenυf, hcompat, hhas⟩ := hfields _ rfl
+            refine ⟨by omega, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
+            · exact CompatType.endLifetimes
+                (hcompat k (by omega) (by omega))
+                (hendυ k (by omega)) (hendf k (by omega))
+            · exact HasType.endLifetimesCtx hctx
+                (hhas hcons k (by omega) (by omega))
+                (hnone υs[k] (List.getElem_mem (by omega)))
+                (hendυ k (by omega)) (hendf k (by omega))
 private theorem Value.EndLifetimes.mutLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {α₀ α : Lifetime}
@@ -2113,6 +2137,7 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
     (hend : Env.EndLifetimes D Alpha Ω Ω') :
     ∀ p ∈ Ω'.bindings,
       p.2.WellFormed D Δ (Γ.endLifetimes Alpha) := by
+  have hDwf := hwf.declsWf
   have hwfb := hwf.bindingsWf
   have htyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ →
@@ -2142,7 +2167,7 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
       | @cons p p' ps ps' hhead htail ih =>
           simp only [List.mem_cons] at hp'
           rcases hp' with rfl | hp'
-          · exact Value.WellFormed.endLifetimes
+          · exact Value.WellFormed.endLifetimes hDwf
               hΓ hgroup htyFrozen
               (hwfb p (by simp))
               (hvalid p (by simp))
@@ -2614,6 +2639,7 @@ theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
     (hwf' : Env.WellFormed D Δ
       (Γ.endLifetimes Alpha) Ω') :
     Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' := by
+  have hDwf := hwf'.declsWf
   have hwfb' := hwf'.bindingsWf
   intro b' v' hmem hb'
   cases Ω with
@@ -2658,7 +2684,7 @@ theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
               hnone (b, v) (by simp)
             have htargetWf :=
               hwfb' (b', v') (by simp)
-            exact Forgettable.endLifetimesTerminal
+            exact Forgettable.endLifetimesTerminal hDwf
               hΓ hgroup hsourceValid htargetWf
               hsourceNone
               hsourceForget hhead.2.2

@@ -99,13 +99,14 @@ theorem SubtypeSteps.wellFormed {Δ : TyVarCtx}
 
 theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value} {τ : BC.Value}
+    (hD : D.WellFormed)
     (h : SubtypeSteps D Δ Γ v v')
     (hwf : v.WellFormed D Δ Γ)
     (hshared : SharedSubtypeVT D Δ Γ v τ) :
     SharedSubtypeVT D Δ Γ v' τ := by
   induction h with
   | refl => exact hshared
-  | step hsub => exact hshared.subtype hwf hsub
+  | step hsub => exact hshared.subtype hD hwf hsub
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       exact ih₁₂ (h₀₁.wellFormed hwf)
         (ih₀₁ hwf hshared)
