@@ -39,6 +39,16 @@ theorem Variance.eq_invariant_of_le {p : Variance}
   · exact absurd h (by simp [LE.le, Variance.Le])
   · rfl
 
+/-- Covariance and contravariance are incomparable. -/
+theorem Variance.contravariant_not_le_covariant :
+    ¬ ((Variance.contravariant : Variance) ≤ Variance.covariant) := by
+  simp [LE.le, Variance.Le]
+
+/-- Covariance and contravariance are incomparable. -/
+theorem Variance.covariant_not_le_contravariant :
+    ¬ ((Variance.covariant : Variance) ≤ Variance.contravariant) := by
+  simp [LE.le, Variance.Le]
+
 /-- Variance-indexed shared subtyping is preserved by context weakening. -/
 theorem SharedSubtypeV.mono {Γ Γ' : LftCtx} {p : Variance} {a b : Value}
     (hΓ : Ctx.Le Γ Γ') (h : SharedSubtypeV D Δ Γ p a b) :

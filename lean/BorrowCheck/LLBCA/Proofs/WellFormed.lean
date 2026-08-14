@@ -4,6 +4,7 @@ import BorrowCheck.LLBCA.Typing
 import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Subtyping
+import BorrowCheck.BC.Proofs.Transitivity
 
 namespace BorrowCheck.LLBCA
 

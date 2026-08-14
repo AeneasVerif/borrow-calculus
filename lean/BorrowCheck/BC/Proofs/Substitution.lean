@@ -2,6 +2,7 @@ import BorrowCheck.BC.DeclWellFormed
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Variance
+import BorrowCheck.BC.Proofs.Transitivity
 
 /-!
 # Substitution lemmas for declared field types

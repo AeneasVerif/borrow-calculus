@@ -433,6 +433,93 @@ theorem SubstHdr.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
       (T_d.lftArg αs' (T_d.lifetimes[i]).name) :=
   LftComp.of_le hq ((hdr.lft i hi).mono hΓ)
 
+/-- The list of shapes is determined by any list of variance-indexed
+    comparisons: each `SharedSubtypeV` implies `Compat`, hence equal shapes. -/
+theorem SharedSubtypeV.map_shape {Γ : LftCtx} {ps : Nat → Variance}
+    {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length), SharedSubtypeV D Δ Γ (ps j) τs[j] (τs'[j]'(by omega))) :
+    τs.map Value.shape = τs'.map Value.shape := by
+  refine List.ext_getElem (by simp [hlen]) (fun i h₀ h₁ => ?_)
+  simp only [List.length_map] at h₀ h₁
+  simp only [List.getElem_map]
+  exact (hτ i h₀).toShape
+
+/-- **Building a `SubstHdr` from the *positional* premises of `SharedSubtype-Adt`.**
+
+The subtyping rules compare the argument lists positionally, while `SubstHdr`
+reads them by binder name; `TypeDecl.lftArg_bridge` and `TypeDecl.tyArg_getElem`
+mediate.  A binder whose position is out of range of the supplied arguments
+receives `.var` on both sides, where all four transports are the identity. -/
+theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
+    (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
+    (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hpost : ∀ j (hj : j < τs.length),
+      Variance.covariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        SharedSubtype D Δ Γ' w τs[j] → SharedSubtype D Δ Γ' w (τs'[j]'(by omega)))
+    (hpostRev : ∀ j (hj : j < τs.length),
+      Variance.contravariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        SharedSubtype D Δ Γ' w (τs'[j]'(by omega)) → SharedSubtype D Δ Γ' w τs[j])
+    (hpre : ∀ j (hj : j < τs.length),
+      Variance.covariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w → SharedSubtype D Δ Γ' τs[j] w)
+    (hpreRev : ∀ j (hj : j < τs.length),
+      Variance.contravariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        SharedSubtype D Δ Γ' τs[j] w → SharedSubtype D Δ Γ' (τs'[j]'(by omega)) w) :
+    SubstHdr D Δ Γ T_d αs αs' τs τs' := by
+  have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
+      tyD T_d τs j hj = τs[j] ∧ tyD T_d τs' j hj = τs'[j]'(by omega) := by
+    intro j hj hlt
+    constructor
+    · simp only [tyD, TypeDecl.tyArg_getElem hndt hj, List.getElem?_eq_getElem hlt,
+        Option.getD_some]
+    · simp only [tyD, TypeDecl.tyArg_getElem hndt hj,
+        List.getElem?_eq_getElem (show j < τs'.length by omega), Option.getD_some]
+  have hout : ∀ j (hj : j < T_d.typeVars.length), ¬ j < τs.length →
+      tyD T_d τs j hj = tyD T_d τs' j hj := by
+    intro j hj hlt
+    have h₁ : τs[j]? = none := List.getElem?_eq_none (by omega)
+    have h₂ : τs'[j]? = none := List.getElem?_eq_none (by omega)
+    simp only [tyD, TypeDecl.tyArg_getElem hndt hj, h₁, h₂]
+  have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
+      (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
+    fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
+  refine ⟨?_, TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_⟩
+  · exact SharedSubtypeV.map_shape hlenτ hτ
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).2]
+      rw [(hin j hj hlt).1] at h
+      exact hpost j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [← hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).1]
+      rw [(hin j hj hlt).2] at h
+      exact hpostRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).1]
+      rw [(hin j hj hlt).2] at h
+      exact hpre j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).2]
+      rw [(hin j hj hlt).1] at h
+      exact hpreRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [← hout j hj hlt]; exact h
+
 /-- **The `f = .var a` case of `substDeclTrans`.**  It needs no recursion at all:
     the composed header hypotheses are exactly the four statements, and the
     `WfVariance-Var` premise `p ≤ variance` upgrades the polarity side condition
