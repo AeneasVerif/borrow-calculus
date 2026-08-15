@@ -482,11 +482,28 @@ A loan is forgettable when it is
 inside a mutable borrow or its lifetime is dead. Subtyping and forgettability
 are mutually recursive.
 
+`Forgettable-Subtype` closes forgettability downwards under subtyping: a type that
+can be weakened to a forgettable type is itself forgettable. It is stated as a
+rule rather than derived because the derivation would be circular --- proving it
+requires transitivity of subtyping, whose `Subtype-Bot`,
+`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right` and
+`Subtype-MutableLoan-Right` cases each need exactly this property at a
+derivation that is not a sub-derivation of the one being analysed. Making it
+primitive also lets several other definitions drop the weakening they had to
+build in by hand; `adt_lft_entailed` below is one such case.
+
 #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-Subtype],
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)
+        quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau'$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$, $#kw("inside")'$)
@@ -598,17 +615,13 @@ are mutually recursive.
 )
 
 where $#box[#raw("adt_lft_entailed")]$ checks that the ambient lifetime context
-entails every lifetime constraint declared by the ADT --- not necessarily at the
-instantiated lifetime arguments themselves, but at arguments they may first be
-weakened to along the declared variances (essentially we allow leveraging this:
-$tau <= bot <-> exists tau', tau <= tau' and tau' <= bot$):
+entails, at the instantiated lifetime arguments, every lifetime constraint
+declared by the ADT:
 $
 &#padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
-&quad exists #ov($alpha'^?$). thin #ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length") and\
-&quad quad (forall i. thin #vlftcomp($Gamma$, dlftvariance(dlookup($cal(D)$, $Tau$), $i$), $alpha^?_i$, $alpha'^?_i$)) and \
-&quad quad #kw("let") thin sigma' = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i} thin #kw("in") \
+&quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
 &quad quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
-  thin Gamma tack.r sigma'(beta) <= sigma'(gamma)
+  thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
 
 #info[Subtyping is transitive]

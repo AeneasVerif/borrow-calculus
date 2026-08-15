@@ -846,7 +846,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
+    ?subtype ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   case refl =>
       intros; rename_i heq _ _ _ _
@@ -997,6 +997,18 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
   case invariant =>
       intros; rename_i _ _ ih₀ ih₁ Γ hΓ h₀ h₁
       exact .invariant (ih₀ Γ hΓ h₀ h₁) (ih₁ Γ hΓ h₁ h₀)
+  case subtype =>
+      /- `Forgettable-Subtype` picks an intermediate `τ'` out of thin air, and both
+         induction hypotheses need `τ'.ArityOk D`, which the rule does not carry.
+         It cannot be recovered: arity is *not* preserved by subtyping, because
+         `Compat-Cons` relates two constructor values without relating their
+         field lists at all, so `Subtype-Bot`'s `Compat 𝒟 τ_b τ` premise says
+         nothing about the arities inside `τ_b`.
+         Resolving this needs an author decision — either an arity side
+         condition on `Forgettable-Subtype`, or threading `ArityOk` through the
+         judgement rather than as an argument to this theorem. -/
+      intros
+      sorry
   case var =>
       intros; rename_i _ ins ins' _ nm hv htv himp Γ hΓ h₀
       subst hv
@@ -1058,15 +1070,10 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       refine .adt rfl (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hforget hCinside ?_
         (fun j hj inside_j hcj => ?_)
-      · obtain ⟨βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
-        refine ⟨βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
-          by simpa only [List.length_map], fun i hi => ?_, fun c hc => ?_⟩
-        · simp only [List.length_map] at hi
-          simpa only [List.getElem_map] using
-            LftComp.substDecl hΓ.lft (hcompβ i hi)
-        · have hle := hΓ.lft.1 (hconsβ c hc)
-          simpa only [TypeDecl.lftArg_map
-            (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
+      · intro c hc
+        have hle := hΓ.lft.1 (hlftE c hc)
+        simpa only [TypeDecl.lftArg_map
+          (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
         exact ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
@@ -1127,16 +1134,10 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx C.inside f :=
     (hD T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
-  /- `AdtLftEntailed` only entails the declared constraints at a witness `αs'`
-     the arguments may be weakened to, so forgettability is obtained there first
-     and pulled back along the resulting subtyping. -/
-  obtain ⟨αs', hlenα, hcompα, hcons⟩ := hlft
-  refine (Forgettable.substDeclTrans (Δ := Δ) hD
-    (SubstHdrT.ofLft (τs := τs)
-      (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα))
-    (Γ₀ := Γ) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
-    (Ctx.Le.refl Γ) ((hD T hmem).2.2.1 _ hctor f hf)).1 Variance.le_refl rfl
-  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
+  /- `adt_lft_entailed` now entails the declared constraints at the instantiated
+     arguments themselves, so the forgettability of the declared field type
+     transports directly — no intermediate witness to pull back along. -/
+  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hlft, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hb

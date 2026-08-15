@@ -903,7 +903,7 @@ private theorem endForget {D : DeclCtx} {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft

@@ -633,8 +633,9 @@ theorem Subtype.toCompat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
+  case fSubtype => intros; trivial
   case refl => intros; rename_i heq; subst heq; exact Compat.refl
   case mutBorrow =>
       intros; rename_i he0 he1 _ _ _ ihp ihc
@@ -851,34 +852,26 @@ theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
 theorem AdtLftEntailed.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
     {αs : List (Option Lifetime)}
     (h : AdtLftEntailed D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
-    AdtLftEntailed D Γ' T αs := by
-  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
-  exact ⟨αs', hlen, fun i hi => (hcomp i hi).mono hΓ, fun c hc => hΓ.lftLe (hcons c hc)⟩
+    AdtLftEntailed D Γ' T αs :=
+  fun c hc => hΓ.lftLe (h c hc)
 
-/-- The direct reading — the constraints hold at the instantiated arguments
-    themselves — is the special case where the witness is the argument list. -/
+/-- `AdtLftEntailed` *is* the direct reading: the constraints hold at the
+    instantiated arguments themselves.  Kept as a named lemma because it used to
+    be the non-trivial `∃`-introduction and many call sites still name it. -/
 theorem AdtLftEntailed.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
     {αs : List (Option Lifetime)}
     (h : ∀ c ∈ (D.lookup T).lifetimeConstraints,
       LftLe Γ ((D.lookup T).lftArg αs c.shorter)
         ((D.lookup T).lftArg αs c.longer)) :
     AdtLftEntailed D Γ T αs :=
-  ⟨αs, rfl, fun _ _ => LftComp.refl_self, h⟩
+  h
 
-/-- **`AdtLftEntailed` is stable under subtyping of the ADT header.** Since
-    `LftComp` is transitive at each variance, an entailment at the target
-    arguments transports to the source ones by composing with the header's
-    comparisons — the witness is reused unchanged. This is what makes
-    `Forgettable-Adt` closed under left-subtyping. -/
-theorem AdtLftEntailed.ofComp {D : DeclCtx} {Γ : LftCtx} {T : String}
-    {αs αs' : List (Option Lifetime)}
-    (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length),
-      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega)))
-    (h : AdtLftEntailed D Γ T αs') :
-    AdtLftEntailed D Γ T αs := by
-  obtain ⟨αs'', hlen, hcomp, hcons⟩ := h
-  exact ⟨αs'', by omega, fun i hi => (hα i hi).trans (hcomp i (by omega)), hcons⟩
+/- `AdtLftEntailed.ofComp` — "entailment at `ᾱ'?` transports to `ᾱ?` along the
+   header's `LftComp` premises" — is **deliberately gone**.  It was exactly the
+   content of the existential that `adt_lft_entailed` used to carry, and with the
+   simplified definition it is no longer true.  Its former call sites weaken the
+   whole `Forgettable` judgement with `Forgettable-Subtype` instead, which is the
+   rule that now subsumes it. -/
 theorem Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
     (hΓΓ' : Ctx.Le Γ Γ') (hΓ'Γ'' : Ctx.Le Γ' Γ'') :
     Ctx.Le Γ Γ'' := by
@@ -1021,7 +1014,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; rename_i heq _ _; exact .refl heq
   case mutBorrow =>
@@ -1089,6 +1082,9 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
   case invariant =>
       intros; rename_i _ _ ih ih' _ hΓ
       exact .invariant (ih _ hΓ) (ih' _ hΓ)
+  case fSubtype =>
+      intros; rename_i _ _ ihsub ihf _ hΓ
+      exact .subtype (ihsub _ hΓ) (ihf _ hΓ)
   case fVar => intros; rename_i hv hconstraint hmono _ _; exact .var hv hconstraint hmono
   case fBox => intros; rename_i hv _ ih _ hΓ; exact .box hv (ih _ hΓ)
   case fTuple =>
@@ -1138,7 +1134,7 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl => intros; rename_i heq; exact .refl heq
   case mutBorrow =>
@@ -1201,6 +1197,7 @@ theorem Subtype.toShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ 
   case covariant => intros; rename_i _ ih; exact .covariant ih
   case contravariant => intros; rename_i _ ih; exact .contravariant ih
   case invariant => intros; rename_i _ _ ih ih'; exact .invariant ih ih'
+  case fSubtype => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
   case fTuple => intros; trivial
@@ -1237,7 +1234,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; trivial
   case mutBorrow => intros; trivial
@@ -1261,6 +1258,9 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
+  case fSubtype =>
+      intros; rename_i hsub _ _ ihf _ hΓ
+      exact .subtype (hsub.mono hΓ) (ihf _ hΓ)
   case fVar => intros; rename_i hv hconstraint hmono _ _; exact .var hv hconstraint hmono
   case fBox => intros; rename_i hv _ ih _ hΓ; exact .box hv (ih _ hΓ)
   case fTuple =>
@@ -1330,13 +1330,16 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot rfl
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
+  case fSubtype =>
+      intros; rename_i hsub _ _ ihf hins
+      exact .subtype hsub (ihf hins)
   case fVar =>
       intros; rename_i hv hconstraint _ _
       exact .var hv hconstraint (fun _ => rfl)

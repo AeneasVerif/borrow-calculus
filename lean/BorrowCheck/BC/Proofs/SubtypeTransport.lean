@@ -740,7 +740,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
   case refl =>
@@ -2328,6 +2328,11 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
         fun hp₁ hp₂ he₁ he₂ =>
           .invariant (((ih₀ hΓ hf).2 (ih₀ hΓ hf).1 hf₂ (ih₀ hΓ hf₂).1).2 (hco hp₁) (hco hp₂) he₁ he₂)
             (((ih₁ hΓ hf₂).2 (ih₁ hΓ hf₂).1 hf (ih₁ hΓ hf).1).2 (hco hp₂) (hco hp₁) he₂ he₁)⟩
+  case fsubtype =>
+      intro Γ' ins v τ' hsub hforget _ _ hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .subtype hsub hforget
+      exact ⟨fun hp he => .subtype (((hdr.transport hΓ hf).of_le hp).out_cov) (he ▸ d),
+             fun hp he => .subtype (((hdr.transport hΓ hf).of_le hp).out_contra) (he ▸ d)⟩
   case fvar =>
       intro Γ' ins ins' v name he htv hins hΓ p f hf
       have d : Forgettable D Δ Γ' ins v := .var he htv hins
@@ -2518,47 +2523,11 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | adt U' cs gs =>
           obtain ⟨_, hcl, hglen, hgl⟩ := hf.adt_inv
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            refine .adt rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
-              intro i hi
-              simp only [List.length_map] at hi
-              simp only [List.getElem_map]
-              obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
-              rw [hcli]
-              exact hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp) hle)
-            · intro j hj insj hvj
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
-                (hgl j hj)).1
-                (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hforget (by omega) hvj) hp)
-                (by simp only [List.getElem_map])
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            refine .adt rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
-              intro i hi
-              simp only [List.length_map] at hi
-              simp only [List.getElem_map]
-              obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
-              rw [hcli]
-              exact LftComp.of_reverse
-                (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp) hle))
-            · intro j hj insj hvj
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
-                (hgl j hj)).2
-                (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hforget (by omega) hvj) hp)
-                (by simp only [List.getElem_map])
+          · -- `Forgettable-Subtype`: the header already transports the subtyping
+            -- between the two instantiations, and forgettability descends along it
+            exact .subtype (((hdr.transport hΓ hf).of_le hp).out_cov) (he ▸ d)
+          · -- `Forgettable-Subtype`, contravariant polarity
+            exact .subtype (((hdr.transport hΓ hf).of_le hp).out_contra) (he ▸ d)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
@@ -2669,366 +2638,15 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
          Forgettable D Δ Γ₀ ins₀ (f.substDecl T_d αs τs)) ∧
       (Variance.contravariant ≤ p → g₀ = f.substDecl T_d αs τs →
          Forgettable D Δ Γ₀ ins₀ (f.substDecl T_d αs' τs')) := by
-  refine Forgettable.rec
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun Γ' ins g _ =>
-      Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfVariance D false p T_d f →
-        (Variance.covariant ≤ p → g = f.substDecl T_d αs' τs' →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
-        (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
-    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
-    d
-  case refl => intros; trivial
-  case mutBorrow => intros; trivial
-  case shrBorrow => intros; trivial
-  case mutLoan => intros; trivial
-  case shrLoan => intros; trivial
-  case box => intros; trivial
-  case tuple => intros; trivial
-  case bot => intros; trivial
-  case mutBorrowDeadRight => intros; trivial
-  case shrBorrowDeadRight => intros; trivial
-  case mutLoanDeadLeft => intros; trivial
-  case shrLoanDeadLeft => intros; trivial
-  case mutLoanRight => intros; trivial
-  case mutLoanSame => intros; trivial
-  case shrLoanRight => intros; trivial
-  case adt => intros; trivial
-  case cons => intros; trivial
-  case consAdt => intros; trivial
-  case adtStruct => intros; trivial
-  case covariant => intros; trivial
-  case contravariant => intros; trivial
-  case invariant => intros; trivial
-  case fvar =>
-      intro Γ' ins ins' v name he htv hins hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .var he htv hins
-      subst he
-      cases f with
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fbox =>
-      intro Γ' ins v τ he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .box he hfg
-      subst he
-      cases f with
-      | box g =>
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with heg
-            exact .box rfl ((ih hΓ hf.box_inv).1 hp heg)
-          · simp only [Value.substDecl] at he ⊢
-            injection he with heg
-            exact .box rfl ((ih hΓ hf.box_inv).2 hp heg)
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case ftuple =>
-      intro Γ' ins v σs he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .tuple he hfg
-      subst he
-      cases f with
-      | tuple gs =>
-          have hg := hf.tuple_inv
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hts
-            subst hts
-            refine .tuple rfl ?_
-            intro i hi
-            simp only [List.length_map] at hi
-            simp only [List.getElem_map]
-            exact (ih i (by simp only [List.length_map]; omega) hΓ (hg i hi)).1 hp
-              (by simp only [List.getElem_map])
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hts
-            subst hts
-            refine .tuple rfl ?_
-            intro i hi
-            simp only [List.length_map] at hi
-            simp only [List.getElem_map]
-            exact (ih i (by simp only [List.length_map]; omega) hΓ (hg i hi)).2 hp
-              (by simp only [List.getElem_map])
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case flit =>
-      intro Γ' ins v tl he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .lit he
-      subst he
-      cases f with
-      | lit l =>
-          refine ⟨fun _ _ => ?_, fun _ _ => ?_⟩
-          · simp only [Value.substDecl]; exact .lit rfl
-          · simp only [Value.substDecl]; exact .lit rfl
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fmutBorrow =>
-      intro Γ' ins v β τp τc he hsub hfc _ ihfc hΓ p f hf
-      have ihsub := Subtype.substDeclTrans hD hdr hsub
-      have d : Forgettable D Δ Γ' ins v := .mutBorrow he hsub hfc
-      subst he
-      have hkill : Ctx.Le Γ (Γ'.kill β) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' β)
-      cases f with
-      | mutBorrow γ gp gc =>
-          obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
-          have hgp := hf.mutBorrow_inv_promise
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hep hec
-            subst hβ
-            exact .mutBorrow rfl
-              ((((ihsub hkill hgc).2 (ihsub hkill hgc).1 hgp (ihsub hkill hgp).1).1
-                hp (Variance.reverse_le_reverse hp) hec hep).mono
-                  (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
-              ((ihfc hΓ hgc).1 hp hec)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hep hec
-            subst hβ
-            exact .mutBorrow rfl
-              ((((ihsub hkill hgc).2 (ihsub hkill hgc).1 hgp (ihsub hkill hgp).1).2
-                hp (Variance.reverse_le_reverse hp) hec hep).mono
-                  (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
-              ((ihfc hΓ hgc).2 hp hec)
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fmutBorrowEndable =>
-      intro Γ' ins v β τp τc he hsub _ hΓ p f hf
-      have ihsub := Subtype.substDeclTrans hD hdr hsub
-      have d : Forgettable D Δ Γ' ins v := .mutBorrowEndable he hsub
-      subst he
-      cases f with
-      | mutBorrow γ gp gc =>
-          obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
-          have hgp := hf.mutBorrow_inv_promise
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).1
-                hp (Variance.reverse_le_reverse hp) hec hep)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).2
-                hp (Variance.reverse_le_reverse hp) hec hep)
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fshrBorrow =>
-      intro Γ' ins v β τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrBorrow he
-      subst he
-      cases f with
-      | shrBorrow γ g =>
-          refine ⟨fun _ _ => ?_, fun _ _ => ?_⟩
-          · simp only [Value.substDecl]; exact .shrBorrow rfl
-          · simp only [Value.substDecl]; exact .shrBorrow rfl
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fmutLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .mutLoan he hfg hcond
-      subst he
-      cases f with
-      | mutLoan γ g =>
-          obtain ⟨i, hi, rfl, hq, hg⟩ := hf.mutLoan_inv
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hτ
-            subst hβ
-            refine .mutLoan rfl ((ih hΓ hg).1 hp hτ) ?_
-            rcases hcond with h | h
-            · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hτ
-            subst hβ
-            refine .mutLoan rfl ((ih hΓ hg).2 hp hτ) ?_
-            rcases hcond with h | h
-            · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fshrLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrLoan he hfg hcond
-      subst he
-      cases f with
-      | shrLoan γ g =>
-          obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hτ
-            subst hβ
-            refine .shrLoan rfl ((ih hΓ hg).1 hp hτ) ?_
-            rcases hcond with h | h
-            · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with hβ hτ
-            subst hβ
-            refine .shrLoan rfl ((ih hΓ hg).2 hp hτ) ?_
-            rcases hcond with h | h
-            · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fadt =>
-      intro Γ' ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .adt he hlenα hlenτ hforget hinside hent hfg
-      subst he
-      cases f with
-      | adt U' cs gs =>
-          obtain ⟨_, hcl, hglen, hgl⟩ := hf.adt_inv
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            refine .adt rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
-              intro i hi
-              simp only [List.length_map] at hi
-              simp only [List.getElem_map]
-              obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
-              rw [hcli]
-              exact hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp) hle)
-            · intro j hj insj hvj
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
-                (hgl j hj)).1
-                (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hforget (by omega) hvj) hp)
-                (by simp only [List.getElem_map])
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            refine .adt rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
-              intro i hi
-              simp only [List.length_map] at hi
-              simp only [List.getElem_map]
-              obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
-              rw [hcli]
-              exact LftComp.of_reverse
-                (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp) hle))
-            · intro j hj insj hvj
-              simp only [List.length_map] at hj
-              simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
-                (hgl j hj)).2
-                (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hforget (by omega) hvj) hp)
-                (by simp only [List.getElem_map])
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fcons =>
-      intro Γ' ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .cons he hlenα hlenτ hn hlenυ hfg
-      subst he
-      cases f with
-      | cons U' m' cs gs ws =>
-          obtain ⟨_, hfw⟩ := hf.cons_inv
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hm hb hg hw
-            subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hn
-              (by simpa only [List.length_map] using hlenυ) ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (ih k (by simp only [List.length_map]; omega) hΓ (hfw k hk)).1 hp
-              (by simp only [List.getElem_map])
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hm hb hg hw
-            subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hn
-              (by simpa only [List.length_map] using hlenυ) ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (ih k (by simp only [List.length_map]; omega) hΓ (hfw k hk)).2 hp
-              (by simp only [List.getElem_map])
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fstruct =>
-      intro Γ' ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .struct he hlenα hlenτ hone htf hfg
-      subst he
-      cases f with
-      | adt U' cs gs =>
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-            have htfl := congrArg List.length htf
-            simp only [List.length_map] at htfl
-            refine .struct rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hone
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (ih k (by omega) hΓ (WfVariance.fieldType_wf_false hD hf hk)).1 hp
-              (by simp only [← htf, List.getElem_map])
-          · simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-            have htfl := congrArg List.length htf
-            simp only [List.length_map] at htfl
-            refine .struct rfl (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hone
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            exact (ih k (by omega) hΓ (WfVariance.fieldType_wf_false hD hf hk)).2 hp
-              (by simp only [← htf, List.getElem_map])
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fbot =>
-      intro Γ' ins v τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .bot he
-      subst he
-      cases f with
-      | bot g =>
-          refine ⟨fun _ _ => ?_, fun _ _ => ?_⟩
-          · simp only [Value.substDecl]; exact .bot rfl
-          · simp only [Value.substDecl]; exact .bot rfl
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-
+  intro hΓ p f hf
+  -- `Forgettable-Subtype` does all the work: the header already transports the
+  -- *subtyping* between the two instantiations, and forgettability is closed
+  -- downwards along it.
+  have htr : SubtypeV D Δ Γ₀ p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
+    hdr.transport hΓ hf
+  refine ⟨fun hp he => ?_, fun hp he => ?_⟩
+  · exact .subtype ((htr.of_le hp).out_cov) (he ▸ d)
+  · exact .subtype ((htr.of_le hp).out_contra) (he ▸ d)
 
 /-- **Assembling a header from `Subtype-Adt`'s own premises.**
 
