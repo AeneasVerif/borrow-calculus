@@ -1149,7 +1149,13 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Adt],
-      $not (n^? != emptyset and #kw("cons")) arrow.r.double
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($beta^?$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau'$).#kw("length")$,
+      $n^? = #psome($m$) quad
+        m < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") quad
+        #ov($upsilon$).#kw("length") =
+          #dcons(dlookup($cal(D)$, $Tau$), $m$).#kw("fields").#kw("length")$,
+      $not #kw("cons") arrow.r.double
         #jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$]$)$,
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,

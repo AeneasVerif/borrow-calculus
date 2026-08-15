@@ -559,6 +559,8 @@ are mutually recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Adt],
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
         quad #kw("inside")_Tau arrow.r.double #kw("inside")
         quad #padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
@@ -571,6 +573,10 @@ are mutually recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Cons],
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $n$).#kw("fields").#kw("length")$,
       $forall k. quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)$,
@@ -578,6 +584,8 @@ are mutually recursive.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Struct],
+      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $#dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") = 1$,
       $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
         #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,

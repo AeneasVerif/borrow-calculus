@@ -453,8 +453,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (Value.adt T n? true αs τs βs τs' υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview,
-            hmatch⟩, hwfυs⟩ := hwf
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, hmatch⟩, hwfυs⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -463,28 +462,26 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
-          refine ⟨⟨hmem, hlenβ, hlenτs, hconsSome, hview, ?_⟩,
+          refine ⟨⟨hmem, hlenβ, hlenτs, hview, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf'⟩
-          cases n? with
-          | none => exact ⟨hmatch.1, by rw [hmatch.2]; simp⟩
-          | some n =>
-              refine ⟨hmatch.1, fun τf hτf => ?_⟩
-              obtain ⟨hlenυ, hcompat, _⟩ := hmatch.2 τf hτf
-              refine ⟨by simpa using hlenυ, ?_, by simp⟩
-              intro k hk hk'
-              by_cases hkf : k = f
-              · subst hkf
-                obtain ⟨μ, hμ, hμc⟩ :=
-                  hcompat k (by simpa using hk) hk'
-                rw [hget] at hμ
-                rw [List.getElem_set_self]
-                refine ⟨υ'.toBC, ToBC.total
-                  (Value.WellFormed.consIndexed _ hwf'), ?_⟩
-                rw [← hμ.toBC_eq] at hμc
-                exact BC.Compat.trans
-                  (BC.Compat.ofShape hinnerShape) hμc
-              · rw [List.getElem_set_ne (Ne.symm hkf)]
-                exact hcompat k (by simpa using hk) hk'
+          obtain ⟨n, hn, hnlt, hrest⟩ := hmatch
+          refine ⟨n, hn, hnlt, fun τf hτf => ?_⟩
+          obtain ⟨hlenυ, hcompat, _⟩ := hrest τf hτf
+          refine ⟨by simpa using hlenυ, ?_, by simp⟩
+          intro k hk hk'
+          by_cases hkf : k = f
+          · subst hkf
+            obtain ⟨μ, hμ, hμc⟩ :=
+              hcompat k (by simpa using hk) hk'
+            rw [hget] at hμ
+            rw [List.getElem_set_self]
+            refine ⟨υ'.toBC, ToBC.total
+              (Value.WellFormed.consIndexed _ hwf'), ?_⟩
+            rw [← hμ.toBC_eq] at hμc
+            exact BC.Compat.trans
+              (BC.Compat.ofShape hinnerShape) hμc
+          · rw [List.getElem_set_ne (Ne.symm hkf)]
+            exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
 
 theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}

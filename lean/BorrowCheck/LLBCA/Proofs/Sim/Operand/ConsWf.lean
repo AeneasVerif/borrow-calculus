@@ -224,8 +224,8 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   have hvalueWf :
       (Value.adt T (some n) true αs τargs αs τargs vs).WellFormed D Δ Γ := by
     simp only [Value.WellFormed]
-    refine ⟨⟨hlookup, hlenα.symm, hlenτ.symm, fun _ => rfl,
-      .refl rfl, ⟨hn, fun τf' hτf' => ?_⟩⟩, hvsWf⟩
+    refine ⟨⟨hlookup, hlenα.symm, hlenτ.symm,
+      .refl rfl, ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf⟩
     have hτfEq : τf' = τf := by
       rw [hfieldTypes] at hτf'
       exact hτf'.symm

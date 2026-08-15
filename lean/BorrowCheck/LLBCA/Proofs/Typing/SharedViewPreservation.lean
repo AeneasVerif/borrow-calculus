@@ -211,7 +211,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
     subst v
     subst v'
-    obtain ⟨⟨hlookup', hlenβ, hlenτ', _, hshared, hctor⟩, hvsWf⟩ := hwf
+    obtain ⟨⟨hlookup', hlenβ, hlenτ', hshared, n, hn, hnlt, hctor⟩, hvsWf⟩ := hwf
     have hbcsub' := hbcsub.mono hΓΓ'
     -- the target arity is recovered from `hbcsub`: transitivity is a derived
     -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
@@ -229,41 +229,33 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     simp only [Value.WellFormed]
     refine ⟨⟨hlookup', hlenββ'.symm.trans hlenβ,
       hlenτττ''.symm.trans hlenτ',
-      hconsSome, BC.Subtype.trans hD hshared hbcsub', ?_⟩, hvs'Wf⟩
-    cases hn : n? with
-    | none =>
-        simp only [hn] at hctor
-        refine ⟨hctor.1, ?_⟩
-        have hzero : vs'.length = 0 := by rw [← hlen, hctor.2]; simp
-        simpa using hzero
-    | some n =>
-        simp only [hn] at hctor
-        refine ⟨hctor.1, fun τf' hτf' => ?_⟩
-        -- the declared field types at the source arguments have the same shapes
-        -- as those at the target arguments
-        set τf := (D.lookup T).fieldTypes n βs τs' with hτfDef
-        have hshapesf :=
-          BC.TypeDecl.fieldTypes_shape (T_d := D.lookup T) (n := n)
-            (αs := βs) hshapes hτf'
-        obtain ⟨hlenvs, hcompat, _⟩ := hctor.2 τf hτfDef.symm
-        have hlenf : τf.length = τf'.length :=
-          BC.Values.shape_map_length hshapesf
-        refine ⟨by omega, fun k hk hk' => ?_, fun hconsFalse k hk hk' => ?_⟩
-        · -- `CompatType` only constrains shapes, and both steps preserve them
-          have hkSource : k < vs.length := by omega
-          have hkf : k < τf.length := by omega
-          have hcompatSource : CompatType D vs[k] τf[k] :=
-            hcompat k hkSource hkf
-          have hcompatTarget : CompatType D vs'[k] τf[k] :=
-            hcompatSource.subtype hD (hfieldsub k hkSource)
-              (Value.WellFormed.consIndexedDeep _
-                (Values.WellFormed.get hvsWf k hkSource))
-          exact hcompatTarget.compat
-            (BC.Compat.ofShape
-              (BC.Values.shape_map_getElem hshapesf k hkf hk'))
-        · obtain ⟨μ, hto, hsub⟩ :=
-            hfieldTypes n hconsFalse hn hctor.1 τf' hτf' k hk hk'
-          exact ⟨μ, hto, hsub.mono hΓΓ'⟩
+      BC.Subtype.trans hD hshared hbcsub', ?_⟩, hvs'Wf⟩
+    refine ⟨n, hn, hnlt, fun τf' hτf' => ?_⟩
+    -- the declared field types at the source arguments have the same shapes
+    -- as those at the target arguments
+    set τf := (D.lookup T).fieldTypes n βs τs' with hτfDef
+    have hshapesf :=
+      BC.TypeDecl.fieldTypes_shape (T_d := D.lookup T) (n := n)
+        (αs := βs) hshapes hτf'
+    obtain ⟨hlenvs, hcompat, _⟩ := hctor τf hτfDef.symm
+    have hlenf : τf.length = τf'.length :=
+      BC.Values.shape_map_length hshapesf
+    refine ⟨by omega, fun k hk hk' => ?_, fun hconsFalse k hk hk' => ?_⟩
+    · -- `CompatType` only constrains shapes, and both steps preserve them
+      have hkSource : k < vs.length := by omega
+      have hkf : k < τf.length := by omega
+      have hcompatSource : CompatType D vs[k] τf[k] :=
+        hcompat k hkSource hkf
+      have hcompatTarget : CompatType D vs'[k] τf[k] :=
+        hcompatSource.subtype hD (hfieldsub k hkSource)
+          (Value.WellFormed.consIndexedDeep _
+            (Values.WellFormed.get hvsWf k hkSource))
+      exact hcompatTarget.compat
+        (BC.Compat.ofShape
+          (BC.Values.shape_map_getElem hshapesf k hkf hk'))
+    · obtain ⟨μ, hto, hsub⟩ :=
+        hfieldTypes n hconsFalse hn hnlt τf' hτf' k hk hk'
+      exact ⟨μ, hto, hsub.mono hΓΓ'⟩
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial

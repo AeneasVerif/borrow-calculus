@@ -433,43 +433,39 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs βs τs'
               (vs.map (Value.endHardShrBorrows Alpha))).WellFormed
               D Δ Γ := by
-          obtain ⟨⟨hmemT, hlenβ, hlenτ', hconsSome, hshared,
-            hctor⟩, _⟩ := hwf
+          obtain ⟨⟨hmemT, hlenβ, hlenτ', hshared,
+            nn, hnn, hnnlt, hctor⟩, _⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨hmemT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+          refine ⟨⟨hmemT, hlenβ, hlenτ', hshared, nn, hnn, hnnlt, ?_⟩,
             hfieldsWf⟩
-          cases n? with
-          | none => simpa using hctor
-          | some n =>
-              simp only at hctor
-              refine ⟨hctor.1, fun τf hτf => ?_⟩
-              obtain ⟨hlenvs, hcompat, htyped⟩ := hctor.2 τf hτf
-              refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
-                fun hconsFalse k hk hk' => ?_⟩
-              · have hkSource : k < vs.length := by simpa using hk
-                have hset :
-                    (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
-                      vs[k].endHardShrBorrows Alpha := by
-                  simp only [List.getElem_map]
-                rw [hset]
-                exact (hresults k hkSource).shared.compatType
-                  (hcompat k hkSource hk')
-              · have hkSource : k < vs.length := by simpa using hk
-                obtain ⟨τ_v, hto_v, hsub_v⟩ :=
-                  htyped hconsFalse k hkSource hk'
-                have hset :
-                    (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
-                      vs[k].endHardShrBorrows Alpha := by
-                  simp only [List.getElem_map]
-                rw [hset]
-                refine ⟨_,
-                  ToBC.total (v := _) (by
-                    have h' := Value.WellFormed.consIndexed _
-                      (hresults k hkSource).wellFormed
-                    exact h'), ?_⟩
-                have hback := (hresults k hkSource).subtypeBack
-                rw [hto_v.toBC_eq] at hback
-                exact BC.Subtype.trans hD hback hsub_v
+          · intro τf hτf
+            obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
+            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
+              fun hconsFalse k hk hk' => ?_⟩
+            · have hkSource : k < vs.length := by simpa using hk
+              have hset :
+                  (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
+                    vs[k].endHardShrBorrows Alpha := by
+                simp only [List.getElem_map]
+              rw [hset]
+              exact (hresults k hkSource).shared.compatType
+                (hcompat k hkSource hk')
+            · have hkSource : k < vs.length := by simpa using hk
+              obtain ⟨τ_v, hto_v, hsub_v⟩ :=
+                htyped hconsFalse k hkSource hk'
+              have hset :
+                  (vs.map (Value.endHardShrBorrows Alpha))[k]'hk =
+                    vs[k].endHardShrBorrows Alpha := by
+                simp only [List.getElem_map]
+              rw [hset]
+              refine ⟨_,
+                ToBC.total (v := _) (by
+                  have h' := Value.WellFormed.consIndexed _
+                    (hresults k hkSource).wellFormed
+                  exact h'), ?_⟩
+              have hback := (hresults k hkSource).subtypeBack
+              rw [hto_v.toBC_eq] at hback
+              exact BC.Subtype.trans hD hback hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

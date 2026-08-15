@@ -81,7 +81,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | bot v τ =>
             exact .botBot rfl (by simp only [Value.toBC]) BC.Compat.refl
         | adt T n? cons αs τs βs τs' vs =>
-            obtain ⟨⟨hlookup, _, _, _, hsub, _⟩, hvs⟩ := hwf
+            obtain ⟨⟨hlookup, _, _, hsub, _⟩, hvs⟩ := hwf
             have hfields : ∀ k (hk : k < vs.length),
                 SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
               intro k hk

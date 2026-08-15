@@ -431,7 +431,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       -- the value converts to a BC value shaped `BC.Shape.adt` over its *current*
       -- type arguments; well-formedness relates those to the *shared* arguments,
       -- which `SharedSubtype-Adt` relates to the target's
-      obtain ⟨⟨_, _, _, _, hcur, _⟩, _⟩ := hwf
+      obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
         (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
@@ -440,7 +440,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       -- same as the `adt` case: `BC.Value.shape` gives a constructor application
       -- the shape of its ADT, so the target being `BC.Value.cons` changes nothing
-      obtain ⟨⟨_, _, _, _, hcur, _⟩, _⟩ := hwf
+      obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
         (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)

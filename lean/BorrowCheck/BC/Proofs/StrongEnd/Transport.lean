@@ -823,28 +823,32 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
         (hallow.imp_right hctx.lftDead)
   case adt_1 =>
       intros
-      rename_i hv hforget hCinside hlft hvars ih _ _ _ hctx hend heq
+      rename_i hv hlenα hlenτ hforget hCinside hlft hvars ih _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
         Value.EndLifetimes.adt_inv hend
       subst hout
-      exact .adt rfl hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+      exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτ.trans hlen)
+        hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
         (fun j hj i_j hC =>
           ih j (by omega) i_j hC hctx (hends j (by omega)) rfl)
   case cons_1 =>
       intros
-      rename_i hv hfields ih _ _ _ hctx hend heq
+      rename_i hv hlenα hlenτd hn hlenυd hfields ih _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
         Value.EndLifetimes.cons_inv hend
       subst hout
-      exact .cons rfl (fun k hk =>
+      exact .cons rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτd.trans hlenτ) hn
+        (by rw [← hlenυ]; exact hlenυd) (fun k hk =>
         ih k (by omega) hctx (hendυ k (by omega)) rfl)
   case struct_1 =>
       intros
-      rename_i τf hv hone hτf _ ih _ _ _ hctx hend heq
+      rename_i τf hv hlenα hlenτ hone hτf _ ih _ _ _ hctx hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
@@ -852,7 +856,8 @@ private theorem Subtype.endTransport {D : DeclCtx} {Δ : TyVarCtx}
       subst hout
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (D := D) hlen hends hτf
-      exact .struct rfl hone rfl (fun k hk =>
+      exact .struct rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτ.trans hlen) hone rfl (fun k hk =>
         ih k (by omega) hctx (hendf k (by omega)) rfl)
   case bot_1 =>
       intros
@@ -964,27 +969,33 @@ private theorem endForget {D : DeclCtx} {Δ : TyVarCtx}
       exact .shrLoan rfl (ih hctx houtInner)
         (hallow.imp_right hctx.lftDead)
   case fAdt =>
-      intros; rename_i hv hforget hCinside hlft _ ih _ _ hctx hend
+      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ _ hctx hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
-      exact .adt rfl hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+      exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτ.trans hlen)
+        hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
         (fun j hj i_j hC => ih j (by omega) i_j hC hctx (hends j (by omega)))
   case fCons =>
-      intros; rename_i hv _ ih _ _ hctx hend
+      intros; rename_i hv hlenα hlenτd hn hlenυd _ ih _ _ hctx hend
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
         Value.EndLifetimes.cons_inv hend
       subst hout
-      exact .cons rfl (fun k hk => ih k (by omega) hctx (hendυ k (by omega)))
+      exact .cons rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτd.trans hlenτ) hn
+        (by rw [← hlenυ]; exact hlenυd)
+        (fun k hk => ih k (by omega) hctx (hendυ k (by omega)))
   case fStruct =>
-      intros; rename_i τf hv hone hτf _ ih _ _ hctx hend
+      intros; rename_i τf hv hlenα hlenτ hone hτf _ ih _ _ hctx hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (D := D) hlen hends hτf
-      exact .struct rfl hone rfl
+      exact .struct rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+        (hlenτ.trans hlen) hone rfl
         (fun k hk => ih k (by omega) hctx (hendf k (by omega)))
   case fBot =>
       intros; rename_i hv _ _ _ hend

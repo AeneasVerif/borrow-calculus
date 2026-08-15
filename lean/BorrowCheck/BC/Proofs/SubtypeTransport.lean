@@ -2511,8 +2511,8 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fadt =>
-      intro Γ' ins v U C bs σs he hforget hinside hent hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .adt he hforget hinside hent hfg
+      intro Γ' ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .adt he hlenα hlenτ hforget hinside hent hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2521,7 +2521,8 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            refine .adt rfl hforget hinside ?_ ?_
+            refine .adt rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
             · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
@@ -2540,7 +2541,8 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            refine .adt rfl hforget hinside ?_ ?_
+            refine .adt rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
             · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
@@ -2561,8 +2563,8 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fcons =>
-      intro Γ' ins v U m bs σs us he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .cons he hfg
+      intro Γ' ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .cons he hlenα hlenτ hn hlenυ hfg
       subst he
       cases f with
       | cons U' m' cs gs ws =>
@@ -2571,7 +2573,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hm hb hg hw
             subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl ?_
+            refine .cons rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hn
+              (by simpa only [List.length_map] using hlenυ) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2580,7 +2584,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hm hb hg hw
             subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl ?_
+            refine .cons rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hn
+              (by simpa only [List.length_map] using hlenυ) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2590,8 +2596,8 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fstruct =>
-      intro Γ' ins v U bs σs tf he hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .struct he hone htf hfg
+      intro Γ' ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .struct he hlenα hlenτ hone htf hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2603,7 +2609,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
             rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
-            refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
+            refine .struct rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hone
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2616,7 +2624,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
             rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
-            refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
+            refine .struct rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hone
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2882,8 +2892,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fadt =>
-      intro Γ' ins v U C bs σs he hforget hinside hent hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .adt he hforget hinside hent hfg
+      intro Γ' ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .adt he hlenα hlenτ hforget hinside hent hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2892,7 +2902,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            refine .adt rfl hforget hinside ?_ ?_
+            refine .adt rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
             · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
@@ -2911,7 +2922,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            refine .adt rfl hforget hinside ?_ ?_
+            refine .adt rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
             · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
@@ -2932,8 +2944,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fcons =>
-      intro Γ' ins v U m bs σs us he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .cons he hfg
+      intro Γ' ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .cons he hlenα hlenτ hn hlenυ hfg
       subst he
       cases f with
       | cons U' m' cs gs ws =>
@@ -2942,7 +2954,9 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hm hb hg hw
             subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl ?_
+            refine .cons rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hn
+              (by simpa only [List.length_map] using hlenυ) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2951,7 +2965,9 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hm hb hg hw
             subst hU; subst hm; subst hb; subst hg; subst hw
-            refine .cons rfl ?_
+            refine .cons rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hn
+              (by simpa only [List.length_map] using hlenυ) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2961,8 +2977,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fstruct =>
-      intro Γ' ins v U bs σs tf he hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .struct he hone htf hfg
+      intro Γ' ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' ins v := .struct he hlenα hlenτ hone htf hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2974,7 +2990,9 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
-            refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
+            refine .struct rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hone
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -2987,7 +3005,9 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
             have htfl := congrArg List.length htf
             simp only [List.length_map] at htfl
-            refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
+            refine .struct rfl (by simpa only [List.length_map] using hlenα)
+              (by simpa only [List.length_map] using hlenτ) hone
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
@@ -3008,5 +3028,118 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
+
+
+/-- **Assembling a header from `Subtype-Adt`'s own premises.**
+
+`Subtype.trans`'s `adt` case has to manufacture a transport on the side the
+recursion is *not* descending on, and this is the only place that needs one.  The
+lifetime and type-argument premises come straight from the rule; the four
+subtyping transports and the two forgettability ones come from the induction
+hypotheses at the type-argument premises (the `SubtypeV.Comp` package).
+
+The *shared* sub-header needs no extra input: a `Subtype` is a `SharedSubtype`
+(`Subtype.toShared`), and shared subtyping is already known to be transitive. -/
+theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl}
+    (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
+    (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
+    (hpost : ∀ j (hj : j < τs.length),
+      Variance.covariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' w τs[j] → Subtype D Δ Γ' w (τs'[j]'(by omega)))
+    (hpostRev : ∀ j (hj : j < τs.length),
+      Variance.contravariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' w (τs'[j]'(by omega)) → Subtype D Δ Γ' w τs[j])
+    (hpre : ∀ j (hj : j < τs.length),
+      Variance.covariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' (τs'[j]'(by omega)) w → Subtype D Δ Γ' τs[j] w)
+    (hpreRev : ∀ j (hj : j < τs.length),
+      Variance.contravariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' τs[j] w → Subtype D Δ Γ' (τs'[j]'(by omega)) w)
+    (hforget : ∀ j (hj : j < τs.length),
+      Variance.covariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' ins (τs'[j]'(by omega)) → Forgettable D Δ Γ' ins τs[j])
+    (hforgetRev : ∀ j (hj : j < τs.length),
+      Variance.contravariant ≤ T_d.tyVarVariance j →
+      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' ins τs[j] → Forgettable D Δ Γ' ins (τs'[j]'(by omega))) :
+    SubstHdrT D Δ Γ T_d αs αs' τs τs' := by
+  have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
+      tyDT T_d τs j hj = τs[j] ∧ tyDT T_d τs' j hj = τs'[j]'(by omega) := by
+    intro j hj hlt
+    constructor
+    · simp only [tyDT, TypeDecl.tyArg_getElem hndt hj, List.getElem?_eq_getElem hlt,
+        Option.getD_some]
+    · simp only [tyDT, TypeDecl.tyArg_getElem hndt hj,
+        List.getElem?_eq_getElem (show j < τs'.length by omega), Option.getD_some]
+  have hout : ∀ j (hj : j < T_d.typeVars.length), ¬ j < τs.length →
+      tyDT T_d τs j hj = tyDT T_d τs' j hj := by
+    intro j hj hlt
+    have h₁ : τs[j]? = none := List.getElem?_eq_none (by omega)
+    have h₂ : τs'[j]? = none := List.getElem?_eq_none (by omega)
+    simp only [tyDT, TypeDecl.tyArg_getElem hndt hj, h₁, h₂]
+  have hvar : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
+      (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
+    fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
+  refine ⟨?_, SharedSubtypeV.map_shape hlenτ (fun j hj => (hτ j hj).toShared),
+    TypeDecl.lftArg_bridge hndl hlenα hα, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · -- the shared sub-header
+    refine SubstHdr.ofPositional hndl hndt hlenα hα hlenτ
+      (fun j hj => (hτ j hj).toShared) ?_ ?_ ?_ ?_
+    · exact fun j hj hp _ _ hΓ h =>
+        SharedSubtype.trans hD h ((((hτ j hj).of_le hp).out_cov.toShared).mono hΓ)
+    · exact fun j hj hp _ _ hΓ h =>
+        SharedSubtype.trans hD h ((((hτ j hj).of_le hp).out_contra.toShared).mono hΓ)
+    · exact fun j hj hp _ _ hΓ h =>
+        SharedSubtype.trans hD ((((hτ j hj).of_le hp).out_cov.toShared).mono hΓ) h
+    · exact fun j hj hp _ _ hΓ h =>
+        SharedSubtype.trans hD ((((hτ j hj).of_le hp).out_contra.toShared).mono hΓ) h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).2]
+      rw [(hin j hj hlt).1] at h
+      exact hpost j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [← hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).1]
+      rw [(hin j hj hlt).2] at h
+      exact hpostRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).1]
+      rw [(hin j hj hlt).2] at h
+      exact hpre j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [hout j hj hlt]; exact h
+  · intro j hj hp Γ' w hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).2]
+      rw [(hin j hj hlt).1] at h
+      exact hpreRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [← hout j hj hlt]; exact h
+  · intro j hj hp Γ' ins hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).1]
+      rw [(hin j hj hlt).2] at h
+      exact hforget j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [hout j hj hlt]; exact h
+  · intro j hj hp Γ' ins hΓ h
+    by_cases hlt : j < τs.length
+    · rw [(hin j hj hlt).2]
+      rw [(hin j hj hlt).1] at h
+      exact hforgetRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
+    · rw [← hout j hj hlt]; exact h
+
 
 end BorrowCheck.BC

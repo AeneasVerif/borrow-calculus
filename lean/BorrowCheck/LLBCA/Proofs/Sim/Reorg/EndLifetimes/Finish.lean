@@ -1881,7 +1881,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         -- declared field types transport by `TypeDecl.fieldTypes_endLifetimes`,
         -- i.e. instantiating the declared field types commutes with ending.
         subst_vars
-        obtain ⟨⟨hmem, hlenβ, hlenτs', hconsSome, hview, hmatch⟩, hwfυs⟩ := hwf
+        obtain ⟨⟨hmem, hlenβ, hlenτs', hview, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwf
         simp only [Value.AllValidLifetimes] at hvalid
         simp only [Value.noLifetimeFor] at hnone
         have hfieldsWf : Values.WellFormed D Δ (Γ.endLifetimes Alpha) υs' :=
@@ -1891,32 +1891,22 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (Values.AllValidLifetimes.get hvalid.2.2.2.2 k hk')
               (hnone υs[k] (List.getElem_mem hk'))
         refine ⟨⟨hmem, by simpa only [BC.endLftArgs, List.length_map] using hlenβ,
-          by omega, hconsSome,
+          by omega,
           BC.Subtype.endLifetimesCtx hctx hview (.adt rfl rfl hlenτ hends)
-            (.adt rfl rfl hlenτ' hends'), ?_⟩, hfieldsWf⟩
-        cases hn? : n? with
-        | none =>
-            rw [hn?] at hmatch
-            refine ⟨hmatch.1, ?_⟩
-            have hzero : υs'.length = 0 := by rw [← hlenυ, hmatch.2]; simp
-            simpa using hzero
-        | some n =>
-            rw [hn?] at hmatch
-            obtain ⟨hn, hfields⟩ := hmatch
-            refine ⟨hn, ?_⟩
-            rintro τf' rfl
-            obtain ⟨hlenf, hendf⟩ :=
-              BC.TypeDecl.fieldTypes_endLifetimes (D := D) (T_d := D.lookup T)
-                (n := n) (αs := βs) hlenτ' hends' rfl
-            obtain ⟨hlenυf, hcompat, hhas⟩ := hfields _ rfl
-            refine ⟨by omega, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
-            · exact CompatType.endLifetimes
-                (hcompat k (by omega) (by omega))
-                (hendυ k (by omega)) (hendf k (by omega))
-            · exact HasType.endLifetimesCtx hctx
-                (hhas hcons k (by omega) (by omega))
-                (hnone υs[k] (List.getElem_mem (by omega)))
-                (hendυ k (by omega)) (hendf k (by omega))
+            (.adt rfl rfl hlenτ' hends'), nn, hnn, hnnlt, ?_⟩, hfieldsWf⟩
+        · rintro τf' rfl
+          obtain ⟨hlenf, hendf⟩ :=
+            BC.TypeDecl.fieldTypes_endLifetimes (D := D) (T_d := D.lookup T)
+              (n := nn) (αs := βs) hlenτ' hends' rfl
+          obtain ⟨hlenυf, hcompat, hhas⟩ := hmatch _ rfl
+          refine ⟨by omega, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
+          · exact CompatType.endLifetimes
+              (hcompat k (by omega) (by omega))
+              (hendυ k (by omega)) (hendf k (by omega))
+          · exact HasType.endLifetimesCtx hctx
+              (hhas hcons k (by omega) (by omega))
+              (hnone υs[k] (List.getElem_mem (by omega)))
+              (hendυ k (by omega)) (hendf k (by omega))
 private theorem Value.EndLifetimes.mutLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {α₀ α : Lifetime}

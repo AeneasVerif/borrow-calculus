@@ -1109,15 +1109,15 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
       intros; rename_i hv _ hallow ih _ hΓ
       exact .shrLoan hv (ih _ hΓ) (hallow.imp_right hΓ.lftDead)
   case fAdt =>
-      intros; rename_i hv hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hforget hCinside (hlft.mono hΓ)
+      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hlenα hlenτ hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv _ ih _ hΓ
-      exact .cons hv (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih _ hΓ
+      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
   case fStruct =>
-      intros; rename_i hv hone hτf _ ih _ hΓ
-      exact .struct hv hone hτf (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hlenα hlenτ hone hτf _ ih _ hΓ
+      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 
@@ -1281,15 +1281,15 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       intros; rename_i hv _ hallow ih _ hΓ
       exact .shrLoan hv (ih _ hΓ) (hallow.imp_right hΓ.lftDead)
   case fAdt =>
-      intros; rename_i hv hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hforget hCinside (hlft.mono hΓ)
+      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hlenα hlenτ hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv _ ih _ hΓ
-      exact .cons hv (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih _ hΓ
+      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
   case fStruct =>
-      intros; rename_i hv hone hτf _ ih _ hΓ
-      exact .struct hv hone hτf (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hlenα hlenτ hone hτf _ ih _ hΓ
+      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1365,14 +1365,14 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fAdt =>
       -- the clause premises are at the absolute `inside_j`, so they too are
       -- reused unchanged
-      intros; rename_i hv hforget _ hlft hfields _ _
-      exact .adt hv hforget (fun _ => rfl) hlft hfields
+      intros; rename_i hv hlenα hlenτ hforget _ hlft hfields _ _
+      exact .adt hv hlenα hlenτ hforget (fun _ => rfl) hlft hfields
   case fCons =>
-      intros; rename_i hv _ ih hins
-      exact .cons hv (fun k hk => ih k hk hins)
+      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih hins
+      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk hins)
   case fStruct =>
-      intros; rename_i hv hone hτf _ ih hins
-      exact .struct hv hone hτf (fun k hk => ih k hk hins)
+      intros; rename_i hv hlenα hlenτ hone hτf _ ih hins
+      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk hins)
   case fBot => intros; rename_i hv _; exact .bot hv
 
 theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

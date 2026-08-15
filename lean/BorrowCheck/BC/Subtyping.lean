@@ -495,6 +495,12 @@ inductive Forgettable :
       {v : Value} {T : String} {C : ForgetClause}
       {αs : List (Option Lifetime)} {τs : List Value},
       v = .adt T αs τs →
+      /- The value is applied at the declared arity.  Substitution into a
+         declared field type is positional, so without this the clause premise
+         below would say nothing about the type variables left unsubstituted,
+         and both `Subtype.trans` and `Subtype.forgettable_left` would fail. -/
+      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
+      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
       (D.lookup T).forget = some C →
       (C.inside = true → inside = true) →
       AdtLftEntailed D Γ T αs →
@@ -507,6 +513,10 @@ inductive Forgettable :
       {v : Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs υs : List Value},
       v = .cons T n αs τs υs →
+      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
+      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
+      (hn : n < (D.lookup T).constructors.length) →
+      (hlenυ : υs.length = ((D.lookup T).ctor n).fields.length) →
       (∀ k (hk : k < υs.length), Forgettable D Δ Γ inside υs[k]) →
       Forgettable D Δ Γ inside v
   /-- Forgettable-Struct -/
@@ -514,6 +524,8 @@ inductive Forgettable :
       {v : Value} {T : String}
       {αs : List (Option Lifetime)} {τs τf : List Value},
       v = .adt T αs τs →
+      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
+      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
       (D.lookup T).constructors.length = 1 →
       (D.lookup T).fieldTypes 0 αs τs = τf →
       (∀ k (hk : k < τf.length), Forgettable D Δ Γ inside τf[k]) →

@@ -302,7 +302,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | box hv _ htarget => simp at htarget
           | adt hv htarget => simp at htarget
           | cons hv _ _ htarget => simp at htarget
-      | adt hτ hforget hCinside hlft hvars =>
+      | adt hτ hlenαB hlenτB hforget hCinside hlft hvars =>
           subst hτ
           cases hto with
           | adt hv htarget =>
@@ -310,7 +310,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `LLBCα.Forgettable-Adt` piggy-backs on the BC judgement for the
               -- converted type, which is exactly the hypothesis here
               rename_i _ nq _ _ _ _ vs
-              refine .adt rfl (fun _ => htarget ▸ .adt rfl hforget hCinside hlft hvars)
+              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
+                (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
+                      using (hrest _ rfl).1)
+                (fun _ => htarget ▸ .adt rfl hlenαB hlenτB hforget hCinside hlft hvars)
                 (fun k hk => ?_)
               injection htarget with hT hβ hτ
               subst hT; subst hβ; subst hτ
@@ -326,26 +330,16 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     cases inside with
                     | false => exact hw
                     | true => exact hw.inside_true
-              cases hn : nq with
-              | none =>
-                  -- an ADT with no constructor index has no constructor, hence
-                  -- no fields
-                  rw [hn] at hctor
-                  rw [hctor.2] at hk
-                  simp at hk
-              | some m =>
-                  rw [hn] at hctor
-                  obtain ⟨_, hfields⟩ := hctor
-                  obtain ⟨hlenf, _, hty⟩ := hfields _ rfl
-                  obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
-                  refine ih (sizeOf vs[k]) ?_
-                    (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
-                  · have hcomponent := Values.getElem_sizeOf_lt vs k hk
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega
-                  · exact hsub'.forgettable_left hD (hlift hCinside
-                      (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ
-                        hlft hvars m (List.getElem_mem (hlenf ▸ hk))))
+              obtain ⟨hlenf, _, hty⟩ := hrest _ rfl
+              obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
+              refine ih (sizeOf vs[k]) ?_
+                (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+              · have hcomponent := Values.getElem_sizeOf_lt vs k hk
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              · exact hsub'.forgettable_left hD (hlift hCinside
+                  (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ'
+                    hlft hvars mq (List.getElem_mem (hlenf ▸ hk))))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
@@ -360,36 +354,31 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
           | cons hv _ _ htarget => simp at htarget
-      | struct hτ hone hτf hfields =>
+      | struct hτ hlenαB hlenτB hone hτf hfields =>
           subst hτ; subst hτf
           cases hto with
           | adt hv htarget =>
               subst hv
               rename_i _ nq _ _ _ _ vs
-              refine .adt rfl (fun _ => htarget ▸ .struct rfl hone rfl hfields)
+              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
+                (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
+                      using (hrest _ rfl).1)
+                (fun _ => htarget ▸ .struct rfl hlenαB hlenτB hone rfl hfields)
                 (fun k hk => ?_)
               injection htarget with hT hβ hτ
               subst hT; subst hβ; subst hτ
-              obtain ⟨_, _, _, _, _, hctor⟩ := hwf.1
-              cases hn : nq with
-              | none =>
-                  rw [hn] at hctor
-                  rw [hctor.2] at hk
-                  simp at hk
-              | some m =>
-                  rw [hn] at hctor
-                  obtain ⟨hmlt, hfieldsWf⟩ := hctor
-                  -- a single-constructor declaration only has index `0`
-                  have hm : m = 0 := by omega
-                  subst hm
-                  obtain ⟨hlenf, _, hty⟩ := hfieldsWf _ rfl
-                  obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
-                  refine ih (sizeOf vs[k]) ?_
-                    (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
-                  · have hcomponent := Values.getElem_sizeOf_lt vs k hk
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega
-                  · exact hsub'.forgettable_left hD (hfields k (hlenf ▸ hk))
+              -- a single-constructor declaration only has index `0`
+              have hm0 : mq = 0 := by omega
+              subst hm0
+              obtain ⟨hlenf, _, hty⟩ := hrest _ rfl
+              obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
+              refine ih (sizeOf vs[k]) ?_
+                (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+              · have hcomponent := Values.getElem_sizeOf_lt vs k hk
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              · exact hsub'.forgettable_left hD (hfields k (hlenf ▸ hk))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
@@ -404,7 +393,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | box hv _ htarget => simp at htarget
           | bot hv htarget => simp at htarget
           | cons hv _ _ htarget => simp at htarget
-      | cons hτ hfields =>
+      | cons hτ hlenαB hlenτB hnB hlenυB hfields =>
           subst hτ
           cases hto with
           | cons hv hlen htos htarget =>
@@ -414,8 +403,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `¬ cons`, which is exactly the branch `ToBc-Cons` rules out, so the
               -- premise is discharged vacuously here — matching `BC.Forgettable-Cons`,
               -- which omits it because the fields can be inspected directly
-              refine .adt rfl (by simp) (fun k hk => ?_)
-              obtain ⟨_, _, _, _, _⟩ := hwf.1
+              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
+                (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
+                      using (hrest _ rfl).1)
+                (by simp) (fun k hk => ?_)
               refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2 k hk)
                 (htos k hk) ?_ rfl
               · have := Values.getElem_sizeOf_lt _ k hk

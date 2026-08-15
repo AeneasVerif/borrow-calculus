@@ -255,7 +255,9 @@
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
 #let bandalso(a, b) = $#a and #b$
-#let oissome(x) = $exists y. #x = #kw("some") y$
+#let oissome(x) = $#x != emptyset$
+#let ogetd(x, d) = $#x.#kw("getD") thin #d$
+#let iffprop(a, b) = $#a arrow.l.r.double #b$
 
 /// Variance of an indexed binder of a type declaration: T_d.field[i].variance
 #let dvariance(decl, name, i) = $#dat(decl, name, i).#kw("variance")$

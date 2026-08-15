@@ -588,8 +588,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨⟨hlookupT, hlenβ, hlenτ', hconsSome, hshared,
-        hctor⟩, hfieldsWf⟩ := hsourceWf
+      obtain ⟨⟨hlookupT, hlenβ, hlenτ', hshared,
+        nn, hnn, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf index hi
       have hend_i :=
@@ -610,46 +610,42 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           (Value.adt T n? cons αs τs βs τs'
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) := by
         simp only [Value.WellFormed]
-        refine ⟨⟨hlookupT, hlenβ, hlenτ', hconsSome, hshared, ?_⟩,
+        refine ⟨⟨hlookupT, hlenβ, hlenτ', hshared, nn, hnn, hnnlt, ?_⟩,
           hfieldsWf'⟩
-        cases n? with
-        | none => simpa using hctor
-        | some n =>
-            simp only at hctor
-            refine ⟨hctor.1, fun τf hτf => ?_⟩
-            obtain ⟨hlenvs, hcompat, htyped⟩ := hctor.2 τf hτf
-            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
-              fun hconsFalse k hk hk' => ?_⟩
-            · by_cases hki : k = index
-              · subst k
-                obtain ⟨τ_v, hto_v, hcompat_v⟩ :=
-                  hcompat index (by simpa using hi) hk'
-                rw [hget] at hto_v
-                have hshape :
-                    out.toBC.shape = τf[index].shape :=
-                  hpres.subtype.toCompat.toShape.trans
-                    ((congrArg BC.Value.shape hto_v.toBC_eq).trans
-                      hcompat_v.toShape)
-                rw [hsetIndex]
-                exact ⟨out.toBC, houtToBC, BC.Compat.ofShape hshape⟩
-              · simpa [List.getElem_set_ne
-                  (fun h => hki h.symm)] using
-                  hcompat k (by simpa using hk) hk'
-            · by_cases hki : k = index
-              · subst k
-                obtain ⟨τ_v, hto_v, hsub_v⟩ :=
-                  htyped hconsFalse index (by simpa using hi) hk'
-                rw [hget] at hto_v
-                have hback :
-                    BC.Subtype D Δ.toBC (Γ.killSet Alpha)
-                      out.toBC τ_v := by
-                  simpa [hto_v.toBC_eq] using hpres.subtype
-                rw [hsetIndex]
-                exact ⟨out.toBC, houtToBC,
-                  BC.Subtype.trans hD hback hsub_v⟩
-              · simpa [List.getElem_set_ne
-                  (fun h => hki h.symm)] using
-                  htyped hconsFalse k (by simpa using hk) hk'
+        · intro τf hτf
+          obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
+          refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
+            fun hconsFalse k hk hk' => ?_⟩
+          · by_cases hki : k = index
+            · subst k
+              obtain ⟨τ_v, hto_v, hcompat_v⟩ :=
+                hcompat index (by simpa using hi) hk'
+              rw [hget] at hto_v
+              have hshape :
+                  out.toBC.shape = τf[index].shape :=
+                hpres.subtype.toCompat.toShape.trans
+                  ((congrArg BC.Value.shape hto_v.toBC_eq).trans
+                    hcompat_v.toShape)
+              rw [hsetIndex]
+              exact ⟨out.toBC, houtToBC, BC.Compat.ofShape hshape⟩
+            · simpa [List.getElem_set_ne
+                (fun h => hki h.symm)] using
+                hcompat k (by simpa using hk) hk'
+          · by_cases hki : k = index
+            · subst k
+              obtain ⟨τ_v, hto_v, hsub_v⟩ :=
+                htyped hconsFalse index (by simpa using hi) hk'
+              rw [hget] at hto_v
+              have hback :
+                  BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+                    out.toBC τ_v := by
+                simpa [hto_v.toBC_eq] using hpres.subtype
+              rw [hsetIndex]
+              exact ⟨out.toBC, houtToBC,
+                BC.Subtype.trans hD hback hsub_v⟩
+            · simpa [List.getElem_set_ne
+                (fun h => hki h.symm)] using
+                htyped hconsFalse k (by simpa using hk) hk'
       refine ⟨hwfTarget,
         by
           simpa only [Value.Endable] using

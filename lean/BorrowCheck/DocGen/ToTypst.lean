@@ -173,11 +173,15 @@ partial def ppTypst (e : Expr) : TypstM String := do
   match e with
   | .fvar fid =>
     let decl ← fid.getDecl
-    let name := translateName decl.userName
     let ty ← whnf (← inferType e)
     if ty.isAppOf ``Option then
-      return s!"{name}^?"
-    return name
+      -- Optional values carry a `?` decoration in the reference.  A binder that
+      -- is *already* spelled with a trailing `?` (such as `n?`) must not gain a
+      -- second one: strip it and let the decoration supply it.
+      let uname := decl.userName.eraseMacroScopes.toString
+      let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
+      return s!"{translateName (Name.mkSimple base)}^?"
+    return translateName decl.userName
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
   | _ =>
@@ -190,20 +194,29 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if e.isArrow then
       return s!"{← ppTypst e.bindingDomain!} arrow.r.double {← ppTypst e.bindingBody!}"
     if e.isForall then
-      return ← forallTelescopeReducing e fun xs body => do
+      -- `∀ x (hx : x < n), P` and `∀ x (hx : x ∈ s), P` have idiomatic renderings
+      let bounded? ← forallBoundedTelescope e (some 2) fun xs body => do
         if xs.size == 2 then
           let constraintTy ← inferType xs[1]!
           let (constraintFn, constraintArgs) := constraintTy.getAppFnArgs
           let name := translateName (← xs[0]!.fvarId!.getDecl).userName
           if constraintFn == ``LT.lt then
             let upper := constraintArgs[constraintArgs.size - 1]!
-            return s!"forall {name} < {← ppTypst upper}, {← ppTypst body}"
+            return some s!"forall {name} < {← ppTypst upper}, {← ppTypst body}"
           if constraintFn == ``Membership.mem then
             let collection := constraintArgs[constraintArgs.size - 2]!
-            return s!"forall {name} in {← ppTypst collection}, {← ppTypst body}"
-        let names ← xs.mapM fun x => do
-          return translateName (← x.fvarId!.getDecl).userName
-        return s!"forall {String.intercalate " " names.toList}, {← ppTypst body}"
+            return some s!"forall {name} in {← ppTypst collection}, {← ppTypst body}"
+        return none
+      if let some rendered := bounded? then
+        return rendered
+      /- Otherwise peel a *single* binder and recurse.  Taking the whole
+         telescope at once would swallow the non-dependent binders further along
+         and print them as anonymous quantifiers (`∀ n a a a, …`), silently
+         dropping the hypotheses they stand for; recursing lets each of those be
+         picked up by the `isArrow` case above and rendered as an implication. -/
+      return ← forallBoundedTelescope e (some 1) fun xs body => do
+        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        return s!"forall {name}, {← ppTypst body}"
     let appFn := e.getAppFn
     if let .fvar _ := appFn then
       let fnName ← ppTypst appFn

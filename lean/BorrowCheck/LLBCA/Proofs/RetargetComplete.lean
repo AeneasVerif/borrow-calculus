@@ -925,7 +925,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           have hmutLoan :
               Value.MutLoanLinked D Δ Γ (.adt T n? false sas sts as ts υs) :=
             hwt.mutLoanLinked
-          obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview, hmatch⟩, hwfυs⟩ := hwt
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwt
           have hbcsub : BC.Subtype D Δ.toBC Γ (.adt T as ts) (.adt T as' ts') :=
             .adt rfl rfl hlenα hlft hlenτ hargs
           -- reading into the retargeted value is reading into the original one:
@@ -962,9 +962,8 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (hk' : k < ((D.lookup T).fieldTypes n as' ts').length),
                 HasType D Δ Γ υs[k] ((D.lookup T).fieldTypes n as' ts')[k] := by
             intro n hn k hk hk'
-            rw [hn] at hmatch
-            obtain ⟨_, hfields⟩ := hmatch
-            obtain ⟨hlenυf, _, hhas⟩ := hfields _ rfl
+            obtain rfl : n = nn := Option.some.inj (hn.symm.trans hnn)
+            obtain ⟨hlenυf, _, hhas⟩ := hmatch _ rfl
             obtain ⟨μ, hμ, hsubμ⟩ := hhas rfl k hk (by omega)
             exact ⟨μ, hμ, BC.Subtype.trans hD hsubμ (hfsub n k (by omega))⟩
           refine ⟨.adt T n? false sas sts as' ts' υs,
@@ -999,22 +998,15 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           case _ =>
               exact ⟨hal.1, hal.2.1, hal'.1, hallts', hal.2.2.2.2⟩
           case _ =>
-              refine ⟨⟨hmem, by omega, by omega, by simp,
-                BC.Subtype.trans hD hview hbcsub, ?_⟩, hwfυs⟩
-              cases hn : n? with
-              | none => rw [hn] at hmatch; exact hmatch
-              | some n =>
-                  have hmatch' := hmatch
-                  rw [hn] at hmatch'
-                  obtain ⟨hn', hfields⟩ := hmatch'
-                  refine ⟨hn', ?_⟩
-                  rintro τf rfl
-                  obtain ⟨hlenυf, hcompat, _⟩ := hfields _ rfl
-                  refine ⟨by rw [hlenυf]; exact hlenf n, fun k hk hk' => ?_,
-                    fun _ k hk hk' => hhasType n hn k hk hk'⟩
-                  obtain ⟨μ, hμ, hcμ⟩ := hcompat k hk (by omega)
-                  exact ⟨μ, hμ, BC.Compat.trans hcμ
-                    (hfsub n k (by omega)).toCompat⟩
+              refine ⟨⟨hmem, by omega, by omega,
+                BC.Subtype.trans hD hview hbcsub, nn, hnn, hnnlt, ?_⟩, hwfυs⟩
+              rintro τf rfl
+              obtain ⟨hlenυf, hcompat, _⟩ := hmatch _ rfl
+              refine ⟨by rw [hlenυf]; exact hlenf nn, fun k hk hk' => ?_,
+                fun _ k hk hk' => hhasType nn hnn k hk hk'⟩
+              obtain ⟨μ, hμ, hcμ⟩ := hcompat k hk (by omega)
+              exact ⟨μ, hμ, BC.Compat.trans hcμ
+                (hfsub nn k (by omega)).toCompat⟩
           case _ =>
               intro Q ℓ α₀ α τ_f τs hr
               rcases hreadConv hr with hr' | hr'
@@ -1043,8 +1035,10 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hvv
           rename_i sas sts υs
           classical
-          obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview, hmatch⟩, hwfυs⟩ := hwt
-          obtain ⟨hn', hfieldsMatch⟩ := hmatch
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain rfl : n = nn := Option.some.inj hnn
+          have hn' := hnnlt
+          have hfieldsMatch := hmatch
           obtain ⟨_, hlenα', hlenτ'⟩ := hargs.adt_arity
           obtain ⟨hlenαv, hlenτv, hlft, hargsV⟩ := hargs.adt_inv
           have hfsub : ∀ (m : Nat) k
@@ -1198,8 +1192,8 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               Values.AllValidLifetimes.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
             ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨hmem, by omega, by omega, by simp,
-              BC.Subtype.trans hD hview hargs, hn', ?_⟩,
+          · refine ⟨⟨hmem, by omega, by omega,
+              BC.Subtype.trans hD hview hargs, _, hnn, hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1)⟩
             rintro τf rfl
@@ -1253,8 +1247,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           have hmutLoan :
               Value.MutLoanLinked D Δ Γ (.adt T (some n) true sas sts as ts υs) :=
             hwt.mutLoanLinked
-          obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview, hmatch⟩, hwfυs⟩ := hwt
-          obtain ⟨hn', _⟩ := hmatch
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain rfl : n = nn := Option.some.inj hnn
+          have hn' := hnnlt
           have hreadConv : ∀ {Q : BC.PathElems} {r : Value},
               Read (.adt T (some n) false sas sts as' ts' υs) Q r →
               Read (.adt T (some n) true sas sts as ts υs) Q r ∨
@@ -1284,8 +1279,8 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 exact hhas k hk hk') (by simp),
             .adt rfl rfl,
             ⟨hal.1, hal.2.1, hal'.1, hallts', hal.2.2.2.2⟩, ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨hmem, by omega, by omega, by simp,
-              BC.Subtype.trans hD hview hargs, hn', ?_⟩, hwfυs⟩
+          · refine ⟨⟨hmem, by omega, by omega,
+              BC.Subtype.trans hD hview hargs, _, hnn, hn', ?_⟩, hwfυs⟩
             rintro τf rfl
             refine ⟨by omega, fun k hk hk' => ?_,
               fun _ k hk hk' => hhas k hk hk'⟩
@@ -1319,17 +1314,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hT; subst hα; subst hτ
           subst hvv
           classical
-          obtain ⟨⟨hmem, hlenβ, hlenτs, _, hview, hmatch⟩, hwfυs⟩ := hwt
-          obtain ⟨rfl⟩ : ∃ _ : n? = some 0, True := by
-            cases hn? : n? with
-            | none => rw [hn?] at hmatch; omega
-            | some m =>
-                rw [hn?] at hmatch
-                have : m = 0 := by omega
-                subst this
-                exact ⟨rfl, trivial⟩
-          obtain ⟨hn', hfieldsMatch⟩ := hmatch
-          obtain ⟨hlenυf, hcompatυs, hhasυs⟩ := hfieldsMatch _ rfl
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain rfl : nn = 0 := by omega
+          subst hnn
+          have hn' := hnnlt
+          obtain ⟨hlenυf, hcompatυs, hhasυs⟩ := hmatch _ rfl
           obtain ⟨_, hlenα', hlenτ'⟩ := hargs.adt_arity
           obtain ⟨hlenαv, hlenτv, hlft, hargsV⟩ := hargs.adt_inv
           have hfsub : ∀ (m : Nat) k
@@ -1493,8 +1482,8 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               Values.AllValidLifetimes.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
             ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨hmem, by omega, by omega, by simp,
-              BC.Subtype.trans hD hview hargs, hn', ?_⟩,
+          · refine ⟨⟨hmem, by omega, by omega,
+              BC.Subtype.trans hD hview hargs, 0, rfl, hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1)⟩
             rintro τf' rfl

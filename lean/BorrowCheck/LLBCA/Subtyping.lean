@@ -579,16 +579,26 @@ inductive Forgettable :
       Forgettable D Δ Γ inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
-      {v : Value} {T : String} {n? : Option Nat} {cons : Bool}
+      {v : Value} {T : String} {n? : Option Nat} {m : Nat} {cons : Bool}
       {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
       {vs : List Value},
       v = .adt T n? cons αs τs βs τs' vs →
-      -- guarded to match `Value.toBC` exactly: a value converts to
-      -- `BC.Value.cons` precisely when it carries a constructor index *and* is
-      -- seen as a constructor application, in which case `BC.Forgettable-Cons`
-      -- only inspects the fields; in every other case it converts to the folded
-      -- `BC.Value.adt` and must satisfy `BC.Forgettable-Adt`
-      ((n?.isSome && cons) = false →
+      /- The current arguments carry the declared arity, the value names its
+         constructor, and the fields have the declared layout -- the same facts
+         `Value.WellFormed` records for an ADT value.  Whichever of
+         `BC.Forgettable-Adt` and `BC.Forgettable-Cons` the converted value
+         meets, these are the premises it needs. -/
+      (hlenβ : (D.lookup T).lifetimes.length = βs.length) →
+      (hlenτ' : (D.lookup T).typeVars.length = τs'.length) →
+      (hidx : n? = some m) →
+      (hm : m < (D.lookup T).constructors.length) →
+      (hlenvs : vs.length = ((D.lookup T).ctor m).fields.length) →
+      -- guarded to match `Value.toBC` exactly: since the value names its
+      -- constructor it converts to `BC.Value.cons` precisely when it is seen as
+      -- a constructor application, in which case `BC.Forgettable-Cons` applies
+      -- and its remaining premises are the ones above; otherwise it converts to
+      -- the folded `BC.Value.adt` and must satisfy `BC.Forgettable-Adt` outright
+      (cons = false →
         BC.Forgettable D Δ.toBC Γ inside (.adt T βs τs')) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ inside vs[k]) →
       Forgettable D Δ Γ inside v
@@ -620,6 +630,8 @@ def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Subtype.refl
 attribute [typst "oissome" [true] false] Option.isSome
+attribute [typst "ogetd" [true, true] false] Option.getD
+attribute [typst "iffprop" [true, true] false] Iff
 
 attribute [docRule "Trans"] Subtype.transRule
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow

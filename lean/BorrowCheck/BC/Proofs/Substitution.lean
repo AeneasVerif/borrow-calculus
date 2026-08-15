@@ -1052,10 +1052,12 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
       exact .shrLoan rfl (ih Γ hΓ h₀) (hcond.imp id (fun hd => hΓ.lft.2 hd))
   case adt_1 =>
-      intros; rename_i hv hforget hCinside hlftE _ ih Γ hΓ h₀
+      intros; rename_i hv hlenα hlenτ hforget hCinside hlftE _ ih Γ hΓ h₀
       subst hv
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-      refine .adt rfl hforget hCinside ?_ (fun j hj inside_j hcj => ?_)
+      refine .adt rfl (by simpa only [List.length_map] using hlenα)
+        (by simpa only [List.length_map] using hlenτ) hforget hCinside ?_
+        (fun j hj inside_j hcj => ?_)
       · obtain ⟨βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
         refine ⟨βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
           by simpa only [List.length_map], fun i hi => ?_, fun c hc => ?_⟩
@@ -1069,18 +1071,22 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         simp only [List.getElem_map]
         exact ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
   case cons_1 =>
-      intros; rename_i hv _ ih Γ hΓ h₀
+      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih Γ hΓ h₀
       subst hv
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-      refine .cons rfl (fun k hk => ?_)
+      refine .cons rfl (by simpa only [List.length_map] using hlenα)
+        (by simpa only [List.length_map] using hlenτ) hn
+        (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact ih k hk Γ hΓ (h₀.2.2.get k hk)
   case struct_1 =>
-      intros; rename_i τf hv hone hτf _ ih Γ hΓ h₀
+      intros; rename_i τf hv hlenα hlenτ hone hτf _ ih Γ hΓ h₀
       subst hv; subst hτf
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-      refine .struct rfl hone (TypeDecl.fieldTypes_substDecl hD h₀.1).symm
+      refine .struct rfl (by simpa only [List.length_map] using hlenα)
+        (by simpa only [List.length_map] using hlenτ) hone
+        (TypeDecl.fieldTypes_substDecl hD h₀.1).symm
         (fun k hk => ?_)
       simp only [List.length_map] at hk
       simp only [List.getElem_map]

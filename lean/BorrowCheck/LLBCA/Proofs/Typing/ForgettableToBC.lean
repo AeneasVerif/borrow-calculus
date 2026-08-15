@@ -118,21 +118,20 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
   case adt =>
       intros
-      rename_i inside v T n? cons αs βs τs τs' vs
-        hv hclause hfields ih
+      rename_i inside v T n? m cons αs βs τs τs' vs
+        hv hlenβ hlenτ' hidx hm hlenvs hclause hfields ih
       subst hv
-      match hn : n?, hc : cons with
-      | some n, true =>
-          subst hn; subst hc
+      subst hidx
+      -- the value names its constructor, so it converts to `BC.Value.cons`
+      -- exactly when it is seen as a constructor application
+      cases hc : cons with
+      | true =>
+          subst hc
           simp only [Value.toBC]
-          exact .cons rfl (fun k hk => by
+          exact .cons rfl hlenβ hlenτ' hm (by simpa using hlenvs) (fun k hk => by
             simpa only [List.getElem_map] using ih k (by simpa using hk))
-      | some n, false =>
-          subst hn; subst hc
-          simp only [Value.toBC]
-          exact hclause rfl
-      | none, _ =>
-          subst hn
+      | false =>
+          subst hc
           -- a folded ADT converts to `BC.Value.adt` and `LLBCα.Forgettable-Adt`
           -- carries the BC judgement for exactly that type
           simp only [Value.toBC]
