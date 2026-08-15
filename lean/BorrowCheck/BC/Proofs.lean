@@ -7,6 +7,8 @@ import BorrowCheck.BC.Proofs.Reorganization
 import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.BC.Proofs.VarianceTransport
+import BorrowCheck.BC.Proofs.SharedTransitivity
+import BorrowCheck.BC.Proofs.SubtypeTransport
 import BorrowCheck.BC.Proofs.Transitivity
 import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 import BorrowCheck.BC.Proofs.StrongEnd.Transport

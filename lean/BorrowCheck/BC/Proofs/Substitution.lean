@@ -2,7 +2,7 @@ import BorrowCheck.BC.DeclWellFormed
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Variance
-import BorrowCheck.BC.Proofs.Transitivity
+import BorrowCheck.BC.Proofs.SubtypeTransport
 
 /-!
 # Substitution lemmas for declared field types
@@ -1125,11 +1125,11 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
   obtain ⟨αs', hlenα, hcompα, hcons⟩ := hlft
-  refine Subtype.forgettable_left hD
-    ((((hD T hmem).2.2.1 _ hctor f hf).substDecl rfl
-      (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα)
-      (TypeDecl.tyArg_bridge (hD T hmem).1.2.2.2.2.1 rfl
-        (fun _ _ => SubtypeV.refl_self)) rfl).out_cov) ?_
+  refine (Forgettable.substDeclTrans (Δ := Δ) hD
+    (SubstHdrT.ofLft (τs := τs)
+      (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα))
+    (Γ₀ := Γ) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
+    (Ctx.Le.refl Γ) ((hD T hmem).2.2.1 _ hctor f hf)).1 Variance.le_refl rfl
   refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb
