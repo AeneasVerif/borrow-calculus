@@ -82,7 +82,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                 subst_vars
                 exact .deadMutBorrow rfl rfl (BC.LftLe.trans hα hα₀)
                   (BC.Compat.trans hpromise₀ hpromise)
-                  (BC.SharedSubtype.trans hD hinner hcurrent)
+                  (BC.SharedSubtype.trans hD (deadMutBorrow_wf_inv hwf).2.2
+                    hinner hcurrent)
             | deadMutBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadMutBorrowSkip rfl
@@ -142,12 +143,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrow hv hτ hα₀ hinner => simp_all
             | deadShrBorrow hv hτ hα₀ hinner => simp_all
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner
                     (.mutBorrow rfl rfl hα hpromise hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp_all
             | shrLoan hv hτ hinner => simp_all
@@ -169,12 +176,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                 injection hτ
                 subst_vars
                 exact .shrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.SharedSubtype.trans hD hinner hcurrent)
+                  (BC.SharedSubtype.trans hD hwf.2.2.1 hinner hcurrent)
             | deadShrBorrow hv hτ hα₀ hinner =>
                 injection hτ
                 subst_vars
                 exact .deadShrBorrow rfl rfl (BC.LftLe.trans hα hα₀)
-                  (BC.SharedSubtype.trans hD hinner hcurrent)
+                  (BC.SharedSubtype.trans hD (deadShrBorrow_wf_inv hwf)
+                    hinner hcurrent)
             | deadMutBorrowSkip hv hinner =>
                 subst_vars
                 exact .deadMutBorrowSkip rfl
@@ -234,12 +242,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrow hv hτ hα₀ hpromise hinner => simp_all
             | deadMutBorrow hv hτ hα₀ hpromise hinner => simp_all
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner
                     (.shrBorrow rfl rfl hα hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner
                     (.shrBorrow rfl rfl hα hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp_all
             | shrLoan hv hτ hinner => simp_all
@@ -258,12 +272,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             cases h with
             | var hv hτ hcontains => simp at hτ
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner
                     (.mutLoan rfl rfl hα hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner
                     (.mutLoan rfl rfl hα hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner =>
                 injection hτ
@@ -424,12 +444,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrow hv hτ hα₀ hinner => simp_all
             | deadShrBorrow hv hτ hα₀ hinner => simp_all
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner
                     (.shrLoan rfl rfl hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner
                     (.shrLoan rfl rfl hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp_all
             | box hv hτ hinner => simp_all
@@ -506,11 +532,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrow hv hτ hα₀ hinner => simp_all
             | deadShrBorrow hv hτ hα₀ hinner => simp_all
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.box rfl rfl hcurrent))
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner (.box rfl rfl hcurrent))
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.box rfl rfl hcurrent))
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner (.box rfl rfl hcurrent))
             | fakeMutLoan hv hτ hα₀ hinner => simp_all
             | shrLoan hv hτ hinner => simp_all
             | botBot hv hτ hcompat => simp_all
@@ -591,11 +623,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrow hv hτ hα₀ hinner => simp_all
             | deadShrBorrow hv hτ hα₀ hinner => simp_all
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) htuple)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner htuple)
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) htuple)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner htuple)
             | fakeMutLoan hv hτ hα₀ hinner => simp_all
             | shrLoan hv hτ hinner => simp_all
             | box hv hτ hinner => simp_all
@@ -617,11 +655,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             cases h with
             | var hv hτ hcontains => simp at hτ
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) houter)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner houter)
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) houter)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner houter)
             | fakeMutLoan hv hτ hα₀ hinner =>
                 injection hτ
                 subst_vars
@@ -721,12 +765,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             cases h with
             | var hv hτ hcontains => simp at hτ
             | mutLoan hv hα₀ hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .mutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner
                     houter)
             | virtualMutLoan hv hα₀ hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption)
+                subst hv
+                exact .virtualMutLoan rfl hα₀ hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner
                     houter)
             | shrLoan hv hτ hinner =>
                 injection hτ
@@ -855,11 +905,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                       simp_all [Value.bot.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.adt rfl rfl hlenα hlft hlenτ hargs))
+                subst hv
+                exact .mutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner (.adt rfl rfl hlenα hlft hlenτ hargs))
             | virtualMutLoan hv ha0 hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.adt rfl rfl hlenα hlft hlenτ hargs))
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner (.adt rfl rfl hlenα hlft hlenτ hargs))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp_all [BC.Literal.Val.toType]
             | tuple hv hτ hlen hcomponents => simp_all
@@ -937,11 +993,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                       simp_all [Value.bot.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.cons rfl rfl hargs hlenυ hfields))
+                subst hv
+                exact .mutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner (.cons rfl rfl hargs hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.cons rfl rfl hargs hlenυ hfields))
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner (.cons rfl rfl hargs hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp_all [BC.Literal.Val.toType]
             | tuple hv hτ hlen hcomponents => simp_all
@@ -1012,11 +1074,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                       simp_all [Value.bot.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.consAdt rfl rfl hargs hnidx hfieldTypes hlenυ hfields))
+                subst hv
+                exact .mutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner (.consAdt rfl rfl hargs hnidx hfieldTypes hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.consAdt rfl rfl hargs hnidx hfieldTypes hlenυ hfields))
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner (.consAdt rfl rfl hargs hnidx hfieldTypes hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp_all [BC.Literal.Val.toType]
             | tuple hv hτ hlen hcomponents => simp_all
@@ -1094,11 +1162,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                       simp_all [Value.bot.sizeOf_spec]
                       omega))
             | mutLoan hv ha0 hmem hinner =>
-                exact .mutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.adtStruct rfl rfl hone hargs hfieldTypes hlenυ hfields))
+                subst hv
+                exact .mutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (mutLoan_wf_view hwf hmem))
+                    hinner (.adtStruct rfl rfl hone hargs hfieldTypes hlenυ hfields))
             | virtualMutLoan hv ha0 hmem hinner =>
-                exact .virtualMutLoan (by assumption) (by assumption) (by assumption)
-                  (BC.SharedSubtype.trans hD (by assumption) (.adtStruct rfl rfl hone hargs hfieldTypes hlenυ hfields))
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (virtualMutLoan_wf_view hwf hmem))
+                    hinner (.adtStruct rfl rfl hone hargs hfieldTypes hlenυ hfields))
             | var hv hτ hcontains => simp at hτ
             | lit hv hτ => simp_all [BC.Literal.Val.toType]
             | tuple hv hτ hlen hcomponents => simp_all

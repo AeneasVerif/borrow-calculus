@@ -589,7 +589,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h hfresh h₀ h₁
   case refl =>
       intros
@@ -877,7 +877,7 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h hfresh hτ
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft

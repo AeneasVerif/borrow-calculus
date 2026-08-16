@@ -758,7 +758,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
   case refl =>
@@ -2344,11 +2344,6 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
         fun hp₁ hp₂ he₁ he₂ =>
           .invariant (((ih₀ hΓ hf).2 (ih₀ hΓ hf).1 hf₂ (ih₀ hΓ hf₂).1).2 (hco hp₁) (hco hp₂) he₁ he₂)
             (((ih₁ hΓ hf₂).2 (ih₁ hΓ hf₂).1 hf (ih₁ hΓ hf).1).2 (hco hp₂) (hco hp₁) he₂ he₁)⟩
-  case fsubtype =>
-      intro Γ' ins v τ' hsub hforget _ _ hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .subtype hsub hforget
-      exact ⟨fun hp he => .subtype (((hdr.transport hΓ hf).of_le hp).out_cov) (he ▸ d),
-             fun hp he => .subtype (((hdr.transport hΓ hf).of_le hp).out_contra) (he ▸ d)⟩
   case fvar =>
       intro Γ' ins ins' v name he htv hins hΓ p f hf
       have d : Forgettable D Δ Γ' ins v := .var he htv hins
@@ -2541,9 +2536,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           refine ⟨fun hp he => ?_, fun hp he => ?_⟩
           · -- `Forgettable-Subtype`: the header already transports the subtyping
             -- between the two instantiations, and forgettability descends along it
-            exact .subtype (((hdr.transport hΓ hf).of_le hp).out_cov) (he ▸ d)
+            exact Forgettable.of_subtype (((hdr.transport hΓ hf).of_le hp).out_cov) (he ▸ d)
           · -- `Forgettable-Subtype`, contravariant polarity
-            exact .subtype (((hdr.transport hΓ hf).of_le hp).out_contra) (he ▸ d)
+            exact Forgettable.of_subtype (((hdr.transport hΓ hf).of_le hp).out_contra) (he ▸ d)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
@@ -2660,8 +2655,8 @@ theorem Forgettable.substDeclTrans {Γ : LftCtx} {T_d : TypeDecl}
   have htr : SubtypeV D Δ Γ₀ p (f.substDecl T_d αs τs) (f.substDecl T_d αs' τs') :=
     hdr.transport hΓ hf
   refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-  · exact .subtype ((htr.of_le hp).out_cov) (he ▸ d)
-  · exact .subtype ((htr.of_le hp).out_contra) (he ▸ d)
+  · exact Forgettable.of_subtype ((htr.of_le hp).out_cov) (he ▸ d)
+  · exact Forgettable.of_subtype ((htr.of_le hp).out_contra) (he ▸ d)
 
 /-- **Assembling a header from `Subtype-Adt`'s own premises.**
 

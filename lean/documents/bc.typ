@@ -378,11 +378,6 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Forgettable-Subtype],
-      $#jsubtype($D$, $Delta$, $Gamma$, $v$, $tau'$) quad #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $tau'$)$,
-      $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $v$)$,
-    ) $,
-    $ #nrule(
       name: [Forgettable-Box],
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $tau$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tbox($tau$)$)$,
@@ -1729,11 +1724,6 @@
       name: [Forgettable-Literal],
       $$,
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avlit($"lv"$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Forgettable-Subtype],
-      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $v$, $v'$) quad #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $v'$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $v$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-Var],

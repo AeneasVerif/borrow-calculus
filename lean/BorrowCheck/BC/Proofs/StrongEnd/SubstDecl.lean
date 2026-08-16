@@ -27,8 +27,13 @@ theorem AdtLftEntailed.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
     (h : AdtLftEntailed D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
     AdtLftEntailed D Γ' T (endLftArgs Alpha αs) := by
-  intro c hc
-  simpa only [← TypeDecl.lftArg_endLftArgs] using hctx.lftLe (h c hc)
+  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
+  refine ⟨endLftArgs Alpha αs', by simpa only [endLftArgs_eq_map, List.length_map],
+    fun i hi => ?_, fun c hc => ?_⟩
+  · simp only [endLftArgs_eq_map, List.getElem_map]
+    simp only [endLftArgs_eq_map, List.length_map] at hi
+    exact hctx.lftComp (hcomp i hi)
+  · simpa only [← TypeDecl.lftArg_endLftArgs] using hctx.lftLe (hcons c hc)
 
 /-- Instantiating a *declared* type commutes with ending `Alpha`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the

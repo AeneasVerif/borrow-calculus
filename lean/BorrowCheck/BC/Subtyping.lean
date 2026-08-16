@@ -32,21 +32,26 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
   | .contravariant, α, β => LftLe Γ α β
   | .invariant, α, β => LftEq Γ α β
 
-/-- `adt_lft_entailed(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails, at the
-    instantiated lifetime arguments, every lifetime constraint declared by `T`.
+/-- `adt_lft_entailed(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails every
+    lifetime constraint declared by `T` — not necessarily at the instantiated
+    arguments themselves, but at arguments `α'?⃗` they may first be weakened to
+    along the declared variances.
 
-    Earlier versions quantified existentially over arguments `α'?⃗` that `α?⃗` may
-    first be weakened to along the declared variances. That existential existed
-    solely to make `Forgettable-Adt` stable under subtyping of the ADT header,
-    and it is subsumed by `Forgettable-Subtype`: weakening the header is a subtyping
-    step, so `T⟨α?⃗⟩⟨τ⃗⟩ ≤ T⟨α'?⃗⟩⟨τ⃗⟩` composed with forgettability at `α'?⃗`
-    gives forgettability at `α?⃗` directly. -/
+    The existential is what makes `Forgettable-Adt` stable under subtyping of the
+    ADT header: since `LftComp` is transitive at each variance, an entailment at
+    the target arguments transports to the source ones by composing with the
+    header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
+    (`AdtLftEntailed.of_direct`). -/
 @[typst "padtlftentailed" [true, true, true, true] false]
 def AdtLftEntailed (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
-  ∀ c ∈ (D.lookup T).lifetimeConstraints,
-    LftLe Γ ((D.lookup T).lftArg αs c.shorter)
-      ((D.lookup T).lftArg αs c.longer)
+  ∃ αs' : List (Option Lifetime),
+    ∃ _ : αs.length = αs'.length,
+    (∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega))) ∧
+    ∀ c ∈ (D.lookup T).lifetimeConstraints,
+      LftLe Γ ((D.lookup T).lftArg αs' c.shorter)
+        ((D.lookup T).lftArg αs' c.longer)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It only depends on `Compat`, not on `Subtype`. Note that
@@ -424,12 +429,6 @@ inductive SubtypeV :
 @[rules "Forgettable rules", "Forgettable", typst "jforgetbc" [true, true, true, true, true]]
 inductive Forgettable :
     DeclCtx → TyVarCtx → LftCtx → Bool → Value → Prop where
-  /-- Forgettable-Subtype -/
-  | subtype : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {inside : Bool} {v τ' : Value},
-      Subtype D Δ Γ v τ' →
-      Forgettable D Δ Γ inside τ' →
-      Forgettable D Δ Γ inside v
   /-- Forgettable-Var -/
   | var : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {inside inside' : Bool} {v : Value} {name : String},
@@ -613,7 +612,6 @@ attribute [docRule "Adt-Struct"] Subtype.adtStruct
 attribute [docRule "Covariant"] SubtypeV.covariant
 attribute [docRule "Contravariant"] SubtypeV.contravariant
 attribute [docRule "Invariant"] SubtypeV.invariant
-attribute [docRule "Subtype"] Forgettable.subtype
 attribute [docRule "Box"] Forgettable.box
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple

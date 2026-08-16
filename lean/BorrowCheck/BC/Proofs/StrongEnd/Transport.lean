@@ -605,14 +605,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.WellFormed D Δ →
         τ.EndLifetimes D Alpha σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' inside σ₁)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant ?fsubtype ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
-  case fsubtype =>
-      intros
-      rename_i hsub _ ihsub ihf _ _ _ hctx hw hend heq
-      subst heq
-      obtain ⟨σ', hend'⟩ := Value.exists_endLifetimes (D := D) Alpha _
-      exact .subtype (ihsub hctx hw hend hend')
-        (ihf hctx ((hsub.wellFormed_iff hD).mp hw) hend' rfl)
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   case refl =>
       intros
       rename_i heq _ _ _ _ hw h₀ h₁
@@ -1073,18 +1066,13 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
   case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
-  case fSubtype =>
-      intros; rename_i hsub _ _ ihf _ _ hctx hw hend
-      obtain ⟨σ', hend'⟩ := Value.exists_endLifetimes (D := D) Alpha _
-      exact .subtype (Subtype.endTransport hD hsub hctx hw hend hend')
-        (ihf hctx ((hsub.wellFormed_iff hD).mp hw) hend')
   case fVar =>
       intros; rename_i hv hconstraint hmono _ _ _ hw hend
       subst hv

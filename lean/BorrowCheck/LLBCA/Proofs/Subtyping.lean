@@ -181,7 +181,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       htyped hcons
   case lit => intros; trivial
   case var => intros; trivial
-  case subtype => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case mutBorrowEndable => intros; trivial

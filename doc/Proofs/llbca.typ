@@ -1050,13 +1050,6 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Forgettable-Subtype],
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$, $v$, $v'$)
-        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $v'$)$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $v$)$,
-    ) $),
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$, $#kw("inside")'$)

@@ -121,7 +121,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (ih (sizeOf _) (by
                     simp only [Value.mutBorrow.sizeOf_spec]
                     omega)
-                  hwf.2.2 htoInner hforgetInner rfl)
+                  hwf.2.2.1 htoInner hforgetInner rfl)
           | deadMutBorrow hv htarget =>
               injection htarget
               subst_vars
@@ -204,7 +204,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               | true =>
                   have hinnerForget :
                       Forgettable D Δ Γ true v_inner :=
-                    hwf.2.2.2.2
+                    hwf.2.2.2.2.1
                   exact .virtualMutLoan rfl hforgetWhole hinnerForget
               | false =>
                   have hcurrentDead :
@@ -216,13 +216,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     .leDead hcurrentDead hwf.2.1
                   have hforgetBase :
                       BC.Forgettable D Δ.toBC Γ false τ_f :=
-                    ((hwf.2.2.2.1.baseToLatest (hD := hD)).forgettable_left hD)
+                    (hwf.2.2.2.1.baseToLatest hD hwf.2.2.2.2.2.1).forgettable_left
                       hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀))
                         false τ_v :=
-                    hbase.forgettable_left hD
+                    hbase.forgettable_left
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
@@ -333,12 +333,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨hlenf, _, hty⟩ := hrest _ rfl
               obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
               refine ih (sizeOf vs[k]) ?_
-                (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+                (Values.WellFormed.get hwf.2.1 k hk) hto' ?_ rfl
               · have hcomponent := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
-              · exact hsub'.forgettable_left hD (hlift hCinside
+              · exact hsub'.forgettable_left (hlift hCinside
                   (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ'
+                    (BC.Value.WellFormed.adt_iff.mp hwf.2.2.2).2
                     hlft hvars mq (List.getElem_mem (hlenf ▸ hk))))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
@@ -374,11 +375,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               obtain ⟨hlenf, _, hty⟩ := hrest _ rfl
               obtain ⟨τ', hto', hsub'⟩ := hty rfl k hk (hlenf ▸ hk)
               refine ih (sizeOf vs[k]) ?_
-                (Values.WellFormed.get hwf.2 k hk) hto' ?_ rfl
+                (Values.WellFormed.get hwf.2.1 k hk) hto' ?_ rfl
               · have hcomponent := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
-              · exact hsub'.forgettable_left hD (hfields k (hlenf ▸ hk))
+              · exact hsub'.forgettable_left (hfields k (hlenf ▸ hk))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
@@ -408,7 +409,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
                       using (hrest _ rfl).1)
                 (by simp) (fun k hk => ?_)
-              refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2 k hk)
+              refine ih (sizeOf _) ?_ (Values.WellFormed.get hwf.2.1 k hk)
                 (htos k hk) ?_ rfl
               · have := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
