@@ -808,7 +808,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
   obtain ⟨αs', hlenα, hcompα, hcons⟩ := hlft
-  refine (Forgettable.substDeclTrans (Δ := Δ)
+  refine (Forgettable.substDeclTrans (Δ := Δ) hD
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
       (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα))

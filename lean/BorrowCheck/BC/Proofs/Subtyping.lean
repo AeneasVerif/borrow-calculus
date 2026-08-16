@@ -1245,6 +1245,19 @@ theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | false => exact h
   | true => exact h.inside_true
 
+/-- Forgettability at a *smaller* `inside` flag implies forgettability at a
+larger one: `Forgettable-Adt`'s clause records the level at which the declared
+fields are forgettable, and the rule only requires the ambient level to be at
+least that. -/
+theorem Forgettable.mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {inside inside' : Bool} {v : Value}
+    (h : Forgettable D Δ Γ inside v)
+    (hle : inside = true → inside' = true) :
+    Forgettable D Δ Γ inside' v := by
+  cases inside with
+  | false => exact h.change_indices
+  | true => rw [hle rfl]; exact h
+
 theorem loanAllowed_of_dead {Γ : LftCtx}
     {β : Option Lifetime} (inside : Bool)
     (hdead : LftDead Γ β) :
@@ -1742,26 +1755,5 @@ theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
 
 -/
-
-/-- Forgettability is preserved backward through subtyping: a type that can be
-weakened to a forgettable type is itself forgettable.
-
-Until recently this was the primitive rule `Forgettable-Subtype`.  That rule was
-removed: it had only been introduced because this statement could no longer be
-proved after ADTs were added, the obstruction being the absence of a termination
-measure --- `Subtype-Adt-Struct` grows a term covariantly by unfolding a
-structure, and `Subtype-Cons-Adt` grows it contravariantly by introducing a
-constructor, so neither side of the derivation decreases.
-
-It is to be re-established on the *core* rules, i.e. the rules obtained by
-splitting subtyping into a structure-unfolding phase and a core phase that
-applies `Subtype-Cons-Adt` in one direction only, together with the theorem that
-ordinary subtyping is unfolding followed by core subtyping. -/
-theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {inside : Bool} {τ τ' : Value}
-    (hsub : Subtype D Δ Γ τ τ')
-    (hforget : Forgettable D Δ Γ inside τ') :
-    Forgettable D Δ Γ inside τ := by
-  sorry
 
 end BorrowCheck.BC

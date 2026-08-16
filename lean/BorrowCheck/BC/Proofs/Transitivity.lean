@@ -10,12 +10,24 @@
 
   Transitivity of *shared* subtyping is proved upstream, in
   `BC.Proofs.SharedTransitivity`.
+
+  ⚠ **The termination measures below are placeholders.**  `Subtype.trans` and
+  `Forgettable.of_subtype` are mutually recursive, and no measure is yet known
+  that decreases at every recursive call: `Subtype-Adt-Struct` grows a term
+  covariantly by unfolding a structure and `Subtype-Cons-Adt` grows it
+  contravariantly by introducing a constructor, so neither side of a derivation
+  shrinks.  Both declarations therefore use the size of the compared values as a
+  dummy `termination_by` and discharge every obligation with `sorry` in
+  `decreasing_by`.  What *is* established here is that each rule case goes
+  through, i.e. that the recursion scheme is the only thing missing.
 -/
 import BorrowCheck.BC.Proofs.Substitution
 
 namespace BorrowCheck.BC
 
 set_option maxHeartbeats 2000000 in
+mutual
+
 /-- Subtyping is transitive. The proof simultaneously establishes that
 forgettability is preserved backward through subtyping. -/
 theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
@@ -38,7 +50,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
             Compat D b (.mutBorrow α τ_p τ_c)
         · obtain ⟨α, τ_p, τ_c, rfl, hdead, hforget, hpc, hc⟩ := hmb
           exact .mutBorrowDeadRight rfl hdead
-            (Forgettable.of_subtype hab hforget)
+            (Forgettable.of_subtype hD hwa hab hforget)
             hpc
             (Compat.trans (hab.toCompat hD hwa) hc)
         by_cases hsb : ∃ α τ,
@@ -47,7 +59,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
             Compat D b (.shrBorrow α τ)
         · obtain ⟨α, τ, rfl, hdead, hforget, hc⟩ := hsb
           exact .shrBorrowDeadRight rfl hdead
-            (Forgettable.of_subtype hab hforget)
+            (Forgettable.of_subtype hD hwa hab hforget)
             (Compat.trans (hab.toCompat hD hwa) hc)
         cases hab with
         | refl he =>
@@ -95,7 +107,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc' hinner =>
                 subst hb; subst hc'
                 exact .mutLoanSame rfl rfl
@@ -128,7 +140,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc' hinner =>
                 subst hb; subst hc'
                 exact .mutLoanSame rfl rfl
@@ -159,7 +171,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner hforget' =>
                 subst hb
@@ -168,7 +180,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner =>
                 subst hb
                 subst hc
@@ -198,7 +210,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner hforget' =>
                 subst hb
@@ -207,7 +219,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner =>
                 subst hb
                 subst hc
@@ -241,7 +253,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -250,7 +262,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -284,7 +296,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -293,7 +305,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -321,7 +333,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -330,7 +342,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -370,7 +382,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner hforget' =>
                 subst hb
@@ -379,7 +391,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner =>
                 subst hb
                 subst hc
@@ -411,7 +423,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner =>
                 subst hb
                 subst hc
@@ -450,7 +462,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -459,7 +471,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -492,7 +504,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -501,7 +513,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -534,7 +546,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                 subst hb
                 subst hc
                 exact .bot rfl rfl
-                  (Forgettable.of_subtype hbase hforget)
+                  (Forgettable.of_subtype hD hwa hbase hforget)
                   (Compat.trans hcompat (Compat.symm (hbase.toCompat hD hwa)))
             | mutLoanRight hb hc hinner' hforget' =>
                 subst hb
@@ -543,7 +555,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
                   (ih
                     (hbase.mono (Ctx.Le.kill_self Γ _))
                     hinner' hwa (by simp_all; omega))
-                  (Forgettable.of_subtype hbase hforget')
+                  (Forgettable.of_subtype hD hwa hbase hforget')
             | mutLoanSame hb hc hinner' =>
                 subst hb
                 subst hc
@@ -596,17 +608,320 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
         -- monotone in the declared variances), which is deferred by agreement.
         sorry
   exact key (sizeOf v₀ + sizeOf v₁ + sizeOf v₂ + 1) h₀ h₁ hw₀ (Nat.lt_succ_self _)
+/- Placeholder measure: see the module header. -/
+termination_by sizeOf v₀ + sizeOf v₁ + sizeOf v₂
+decreasing_by all_goals sorry
 
 /-- **Forgettability is preserved backwards along subtyping.**
 
-Directional alias of `Forgettable.of_subtype`, which carries the statement and
-the explanation of why it is currently unproved. -/
+`Subtype-Bot`, `Subtype-MutableBorrow-Dead-Right`,
+`Subtype-SharedBorrow-Dead-Right` and `Subtype-MutableLoan-Right` each carry a
+`Forgettable` premise on their *source*, which is what makes `Subtype.trans`
+depend on this statement.  Conversely `Forgettable-MutableBorrow` and
+`-MutableBorrow-Endable` carry a subtyping premise between the borrow's current
+and promise types, which has to be composed with the two sides of
+`Subtype-MutableBorrow` — so this statement depends on transitivity.  The two are
+therefore proved together. -/
+theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {inside : Bool} {a b : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (h : Subtype D Δ Γ a b)
+    (hb : Forgettable D Δ Γ inside b) :
+    Forgettable D Δ Γ inside a := by
+  have hwb : b.WellFormed D Δ := (h.wellFormed_iff hD).mp hwa
+  cases h with
+  | refl he =>
+      subst he
+      exact hb
+  | mutBorrowDeadRight _ _ hsource _ _ => exact hsource.change_indices
+  | shrBorrowDeadRight _ _ hsource _ => exact hsource.change_indices
+  | bot ha _ hforget _ =>
+      subst ha
+      exact hforget.change_indices
+  | mutBorrow ha hb' hle hp hc =>
+      rename_i α₀ _ _ _ _ _
+      subst ha
+      subst hb'
+      obtain ⟨_, _, hwc⟩ := Value.WellFormed.mutBorrow_iff.mp hwa
+      cases hb with
+      | mutBorrow hb' hpc hcurrent =>
+          injection hb'
+          subst_vars
+          have hc' := hc.mono (Ctx.Le.kill_self Γ α₀)
+          have hpc' := hpc.mono (Ctx.Le.kill_le hle)
+          have hp' := hp.mono (Ctx.Le.kill_self Γ α₀)
+          exact .mutBorrow rfl
+            (Subtype.trans hD hwc (Subtype.trans hD hwc hc' hpc') hp')
+            (Forgettable.of_subtype hD hwc hc hcurrent)
+      | mutBorrowEndable hb' hpc =>
+          injection hb'
+          subst_vars
+          exact .mutBorrowEndable rfl
+            (Subtype.trans hD hwc (Subtype.trans hD hwc hc hpc) hp)
+      | _ => simp_all
+  | shrBorrow ha hb' hle hshared =>
+      subst ha
+      subst hb'
+      cases hb with
+      | shrBorrow hb' =>
+          injection hb'
+          exact .shrBorrow rfl
+      | _ => simp_all
+  | mutLoan ha hb' hle hinner =>
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.mutLoan_iff.mp hwa
+      cases hb with
+      | mutLoan hb' hforget hallow =>
+          injection hb'
+          subst_vars
+          exact .mutLoan rfl
+            (Forgettable.of_subtype hD hwi hinner hforget)
+            (hallow.imp_right fun hdead => LftDead.leDead hdead hle)
+      | _ => simp_all
+  | shrLoan ha hb' hle hinner =>
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.shrLoan_iff.mp hwa
+      cases hb with
+      | shrLoan hb' hforget hallow =>
+          injection hb'
+          subst_vars
+          exact .shrLoan rfl
+            (Forgettable.of_subtype hD hwi hinner hforget)
+            (hallow.imp_right fun hdead => LftDead.leDead hdead hle)
+      | _ => simp_all
+  | box ha hb' hinner =>
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.box_iff.mp hwa
+      cases hb with
+      | box hb' hforget =>
+          injection hb'
+          subst_vars
+          exact .box rfl (Forgettable.of_subtype hD hwi hinner hforget)
+      | _ => simp_all
+  | tuple ha hb' hlen htail =>
+      rename_i as bs
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.tuple_iff.mp hwa
+      cases hb with
+      | tuple hb' hforget =>
+          injection hb' with hlist
+          subst hlist
+          exact .tuple rfl (fun i hi =>
+            Forgettable.of_subtype hD (hwi as[i] (List.getElem_mem hi))
+              (htail i hi) (hforget i (by grind)))
+      | _ => simp_all
+  | mutLoanDeadLeft ha hb' hdead hinner =>
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.mutLoan_iff.mp hwa
+      exact .mutLoan rfl
+        (Forgettable.of_subtype hD hwi hinner hb)
+        (loanAllowed_of_dead inside hdead)
+  | shrLoanDeadLeft ha hb' hdead hinner =>
+      subst ha
+      subst hb'
+      have hwi := Value.WellFormed.shrLoan_iff.mp hwa
+      exact .shrLoan rfl
+        (Forgettable.of_subtype hD hwi hinner hb)
+        (loanAllowed_of_dead inside hdead)
+  | mutLoanRight ha hb' hinner hsource =>
+      subst ha
+      subst hb'
+      cases hb with
+      | mutLoan hb' hforget hallow =>
+          injection hb'
+          subst_vars
+          rcases hallow with rfl | hdead
+          · exact hsource
+          · exact Forgettable.of_subtype hD hwa
+              (hinner.mono (Ctx.Le.kill_dead hdead)) hforget
+      | _ => simp_all
+  | mutLoanSame ha hb' hinner =>
+      subst ha
+      subst hb'
+      cases hb with
+      | mutLoan hb' hforget _ =>
+          injection hb'
+          subst_vars
+          exact Forgettable.of_subtype hD hwa hinner hforget
+      | _ => simp_all
+  | shrLoanRight ha hb' hinner =>
+      subst ha
+      subst hb'
+      cases hb with
+      | shrLoan hb' hforget _ =>
+          injection hb'
+          subst_vars
+          exact Forgettable.of_subtype hD hwa hinner hforget
+      | _ => simp_all
+  | adt ha hb' hlenα hα hlenτ hτ =>
+      rename_i T αs αs' τs τs'
+      subst ha
+      subst hb'
+      obtain ⟨hndl, hndt⟩ := hD.lookup_nodup T
+      obtain ⟨⟨_, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormed.adt_iff.mp hwa
+      obtain ⟨⟨_, _, hlenτd'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      cases hb with
+      | adt hb2 _ _ hforget hinside hent hfg =>
+          injection hb2 with hT hα2 hτ2
+          subst hT
+          subst hα2
+          subst hτ2
+          refine .adt rfl hlenαd hlenτd hforget hinside
+            (AdtLftEntailed.ofComp hlenα hα hent) ?_
+          intro j hj insj hvj
+          /- `TypeDecl.WfForgettable` forbids contravariant forget-selected
+             parameters, so the header premise at `j` can be read covariantly. -/
+          have hcov : Variance.covariant ≤ (D.lookup T).tyVarVariance j := by
+            have hne := hD.forget_var_ne_contravariant hforget (by omega) hvj
+            cases hv : (D.lookup T).tyVarVariance j with
+            | covariant => exact Variance.le_refl
+            | contravariant => exact absurd hv hne
+            | invariant => exact Variance.le_invariant
+          exact Forgettable.of_subtype hD (hwτs _ (List.getElem_mem hj))
+            ((hτ j hj).of_le hcov).out_cov (hfg j (by omega) insj hvj)
+      | struct hb2 _ _ hone hτf2 hfg =>
+          injection hb2 with hT hα2 hτ2
+          subst hT
+          subst hα2
+          subst hτ2
+          subst hτf2
+          /- The target is forgettable through its *unfolded* fields, so the
+             source's own unfolding has to be compared against it.  Both come
+             from the same declared field types, at the two instantiations the
+             `Subtype-Adt` header relates: `Forgettable.substDeclTrans` moves
+             forgettability across that header. -/
+          have hsubwf : SubstWfOk D (D.lookup T) Δ τs τs' :=
+            ⟨hD, hlenτd, hlenτd', hwτs, hwτs',
+              List.ext_getElem (by simp [hlenτ]) (fun i h₀ h₁ => by
+                simp only [List.length_map] at h₀ h₁
+                simp only [List.getElem_map]
+                exact (hτ i h₀).toShape)⟩
+          have hdr : SubstHdrT D Δ Γ (D.lookup T) αs αs' τs τs' :=
+            SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
+              (fun j hj hp _ _ hΓ' hs =>
+                Subtype.trans hD ((hs.wellFormed_iff hD).mpr
+                    (hwτs _ (List.getElem_mem hj)))
+                  hs (((hτ j hj).of_le hp).out_cov.mono hΓ'))
+              (fun j hj hp _ _ hΓ' hs =>
+                Subtype.trans hD ((hs.wellFormed_iff hD).mpr
+                    (hwτs' _ (List.getElem_mem (by omega))))
+                  hs (((hτ j hj).of_le hp).out_contra.mono hΓ'))
+              (fun j hj hp _ _ hΓ' hs =>
+                Subtype.trans hD (hwτs _ (List.getElem_mem hj))
+                  (((hτ j hj).of_le hp).out_cov.mono hΓ') hs)
+              (fun j hj hp _ _ hΓ' hs =>
+                Subtype.trans hD (hwτs' _ (List.getElem_mem (by omega)))
+                  (((hτ j hj).of_le hp).out_contra.mono hΓ') hs)
+              (fun j hj hp _ _ hΓ' hf =>
+                Forgettable.of_subtype hD (hwτs _ (List.getElem_mem hj))
+                  (((hτ j hj).of_le hp).out_cov.mono hΓ') hf)
+              (fun j hj hp _ _ hΓ' hf =>
+                Forgettable.of_subtype hD (hwτs' _ (List.getElem_mem (by omega)))
+                  (((hτ j hj).of_le hp).out_contra.mono hΓ') hf)
+          refine .struct rfl hlenαd hlenτd hone rfl ?_
+          intro k hk
+          have hk' : k < ((D.lookup T).ctor 0).fields.length := by
+            simpa only [TypeDecl.fieldTypes, List.length_map] using hk
+          have hf : WfDeclTy D false .covariant (D.lookup T)
+              ((D.lookup T).ctor 0).fields[k] :=
+            ⟨hD.ctor_wfVariance T 0 (List.getElem_mem hk'),
+              hD.ctor_wellFormed T 0 (List.getElem_mem hk')⟩
+          have hd := hfg k (by
+            simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
+          simp only [TypeDecl.fieldTypes, List.getElem_map]
+          refine (Forgettable.substDeclTrans hD hdr hd (Ctx.Le.refl Γ) hf).1
+            Variance.le_refl ?_
+          simp only [TypeDecl.fieldTypes, List.getElem_map]
+      | _ => simp_all
+  | cons ha hb' hhdr hlenυ hfields =>
+      subst ha
+      subst hb'
+      obtain ⟨hwadt, _, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
+      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
+      cases hb with
+      | cons hb2 _ _ hn hlenυ' hfg =>
+          injection hb2 with hT hn2 _ _ hυ
+          subst hT
+          subst hn2
+          subst hυ
+          exact .cons rfl hlenα hlenτ hn (by omega) (fun k hk =>
+            Forgettable.of_subtype hD (hwυ _ (List.getElem_mem hk))
+              (hfields k hk) (hfg k (by omega)))
+      | _ => simp_all
+  | consAdt ha hb' hhdr hn hτf hlenυ hfields =>
+      rename_i T n αs αs' τs τs' υs _
+      subst ha
+      subst hb'
+      subst hτf
+      obtain ⟨hwadt, ⟨_, hlenf, _⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
+      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
+      obtain ⟨⟨hmem', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      /- The target's forgettability hands down to the *declared* field types
+         instantiated at the target's arguments; the source's fields are below
+         those by `Subtype-Cons-Adt`'s premise. -/
+      have hff : ∀ τ ∈ (D.lookup T).fieldTypes n αs' τs',
+          Forgettable D Δ Γ inside τ := by
+        cases hb with
+        | adt hb2 _ _ hforget hinside hent hfg =>
+            injection hb2 with hT hα hτ
+            subst hT
+            subst hα
+            subst hτ
+            intro τ hτmem
+            exact (TypeDecl.fieldTypes_forgettable hD hmem' hforget hlenτ'.symm
+              hwτs' hent hfg n hτmem).mono_inside hinside
+        | struct hb2 _ _ hone hτf2 hfg =>
+            injection hb2 with hT hα hτ
+            subst hT
+            subst hα
+            subst hτ
+            subst hτf2
+            have hn0 : n = 0 := by omega
+            subst hn0
+            intro τ hτmem
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτmem
+            exact hfg k hk
+        | _ => simp_all
+      refine .cons rfl hlenα hlenτ hn
+        (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
+      intro k hk
+      exact Forgettable.of_subtype hD (hwυ _ (List.getElem_mem hk))
+        (hfields k hk) (hff _ (List.getElem_mem (by omega)))
+  | adtStruct ha hb' hone hhdr hτf hlenυ hfields =>
+      subst ha
+      subst hb'
+      subst hτf
+      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwa
+      cases hb with
+      | cons hb2 _ _ _ _ hfg =>
+          injection hb2 with hT _ _ _ hυ
+          subst hT
+          subst hυ
+          exact .struct rfl hlenα hlenτ hone rfl (fun k hk =>
+            Forgettable.of_subtype hD (TypeDecl.fieldTypes_wellFormed hD hwa k hk)
+              (hfields k hk) (hfg k (by omega)))
+      | _ => simp_all
+/- Placeholder measure: see the module header. -/
+termination_by sizeOf a + sizeOf b
+decreasing_by all_goals sorry
+
+end
+
+/-- **Forgettability is preserved backwards along subtyping.**
+
+Directional alias of `Forgettable.of_subtype`. -/
 theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {a b : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h : Subtype D Δ Γ a b)
     (hb : Forgettable D Δ Γ inside b) :
     Forgettable D Δ Γ inside a :=
-  Forgettable.of_subtype h hb
+  Forgettable.of_subtype hD hwa h hb
 
 /-
   suffices key : ∀ m : Nat,

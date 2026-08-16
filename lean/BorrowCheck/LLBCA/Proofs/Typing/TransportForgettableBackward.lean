@@ -217,12 +217,13 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   have hforgetBase :
                       BC.Forgettable D Δ.toBC Γ false τ_f :=
                     (hwf.2.2.2.1.baseToLatest hD hwf.2.2.2.2.2.1).forgettable_left
-                      hforgetInner
+                      hD hwf.2.2.2.2.2.1 hforgetInner
                   obtain ⟨τ_v, htoInner, hbase⟩ := hwf.2.2.1
                   have hforgetKill :
                       BC.Forgettable D Δ.toBC (Γ.kill (some α₀))
                         false τ_v :=
-                    hbase.forgettable_left
+                    hbase.forgettable_left hD
+                      (htoInner.toBC_eq ▸ hwf.1.toBC)
                       (hforgetBase.mono
                         (BC.Ctx.Le.kill_self Γ (some α₀)))
                   have hforgetExact :
@@ -337,7 +338,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               · have hcomponent := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
-              · exact hsub'.forgettable_left (hlift hCinside
+              · exact hsub'.forgettable_left hD
+                  (hto'.toBC_eq ▸ (Values.WellFormed.get hwf.2.1 k hk).toBC)
+                  (hlift hCinside
                   (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ'
                     (BC.Value.WellFormed.adt_iff.mp hwf.2.2.2).2
                     hlft hvars mq (List.getElem_mem (hlenf ▸ hk))))
@@ -379,7 +382,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               · have hcomponent := Values.getElem_sizeOf_lt vs k hk
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
-              · exact hsub'.forgettable_left (hfields k (hlenf ▸ hk))
+              · exact hsub'.forgettable_left hD
+                  (hto'.toBC_eq ▸ (Values.WellFormed.get hwf.2.1 k hk).toBC)
+                  (hfields k (hlenf ▸ hk))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
