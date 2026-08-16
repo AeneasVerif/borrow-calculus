@@ -87,68 +87,6 @@ theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
   case empty => exact LftDead.empty
   case leDead => intros; rename_i ihdead ihle; exact LftDead.leDead ihdead ihle
 
-/-- Compatibility is preserved by instantiating a declaration's binders. -/
-theorem Compat.substDecl {D : DeclCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    {τ τ' : Value} (h : Compat D τ τ') :
-    Compat D (τ.substDecl T_d αs τs) (τ'.substDecl T_d αs τs) := by
-  induction h with
-  | refl => exact .refl
-  | var hv₀ hv₁ => subst hv₀; subst hv₁; exact .refl
-  | symm _ ih => exact .symm ih
-  | tuple hv₀ hv₁ hlen _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .tuple rfl rfl (by simpa using hlen)
-        (fun i hi => by
-          simp only [List.getElem_map]
-          exact ih i (by simpa using hi))
-  | mutBorrow hv₀ hv₁ _ _ ihp ihc =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .mutBorrow rfl rfl ihp ihc
-  | shrBorrow hv₀ hv₁ _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .shrBorrow rfl rfl ih
-  | box hv₀ hv₁ _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .box rfl rfl ih
-  | mutLoan hv₀ _ ih =>
-      subst hv₀
-      simp only [Value.substDecl]
-      exact .mutLoan rfl ih
-  | shrLoan hv₀ _ ih =>
-      subst hv₀
-      simp only [Value.substDecl]
-      exact .shrLoan rfl ih
-  | adt hv₀ hv₁ hlen _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .adt rfl rfl (by simpa using hlen)
-        (fun j hj => by
-          simp only [List.getElem_map]
-          exact ih j (by simpa using hj))
-  | cons hv₀ hv₁ hlen _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .cons rfl rfl (by simpa using hlen)
-        (fun j hj => by
-          simp only [List.getElem_map]
-          exact ih j (by simpa using hj))
-  | consAdt hv₀ hv₁ hlen _ ih =>
-      subst hv₀; subst hv₁
-      simp only [Value.substDecl]
-      exact .consAdt rfl rfl (by simpa using hlen)
-        (fun j hj => by
-          simp only [List.getElem_map]
-          exact ih j (by simpa using hj))
-  | bot hv₀ _ ih =>
-      subst hv₀
-      simp only [Value.substDecl]
-      exact .bot rfl ih
-
 /-- The lifetime side of an instantiation: the ambient context `Γ` simulates the
 declaration-level context `Γ_d` along the substitution of `T_d`'s binders.
 
@@ -353,268 +291,6 @@ theorem Values.isMoveableSel_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : Type
 end
 
 
-/-! ### Well-typedness survives instantiation
-
-The substitution lemma for subtyping has to know the *arity* of every ADT node
-it meets: `Subtype-Cons-Adt` and `Subtype-Adt-Struct` compare their fields
-against the declared field types, and `Value.substDecl_substDecl` only composes
-when enough type arguments were supplied. `WellTyped` records exactly that, so
-it is the invariant carried alongside the two subjects. -/
-
-/-- Inversion for `WellTyped` at a folded ADT. -/
-theorem WellTyped.adt_inv {D : DeclCtx} {T : String}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (h : WellTyped D (.adt T αs τs)) :
-    D.Mem T ∧ (D.lookup T).lifetimes.length = αs.length ∧
-      (D.lookup T).typeVars.length = τs.length ∧
-      ∀ j (hj : j < τs.length), WellTyped D τs[j] := by
-  cases h with
-  | adt hv hmem hα hτ hfields =>
-      injection hv with hT hαs hτs
-      subst hT; subst hαs; subst hτs
-      exact ⟨hmem, hα, hτ, hfields⟩
-  | lit hv => simp at hv
-  | var hv => simp at hv
-  | tuple hv _ => simp at hv
-  | mutBorrow hv _ _ => simp at hv
-  | shrBorrow hv _ => simp at hv
-  | mutLoan hv _ => simp at hv
-  | shrLoan hv _ => simp at hv
-  | box hv _ => simp at hv
-  | bot hv _ => simp at hv
-  | cons hv _ _ _ _ _ => simp at hv
-
-theorem WellTyped.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (hargs : ∀ τ ∈ τs, WellTyped D τ) :
-    ∀ {τ : Value}, WellTyped D τ → WellTyped D (τ.substDecl T_d αs τs) := by
-  intro τ h
-  induction h with
-  | lit hv => subst hv; simp only [Value.substDecl]; exact .lit rfl
-  | var hv =>
-      subst hv
-      simp only [Value.substDecl, TypeDecl.tyArg]
-      split
-      · rename_i j _
-        cases hj : τs[j]? with
-        | none => simpa using WellTyped.var (D := D) rfl
-        | some τ' => simpa using hargs τ' (List.mem_of_getElem? hj)
-      · exact .var rfl
-  | tuple hv _ ih =>
-      subst hv
-      simp only [Value.substDecl]
-      exact .tuple rfl (fun i hi => by
-        simp only [List.getElem_map]
-        exact ih i (by simpa using hi))
-  | mutBorrow hv _ _ ihp ihc =>
-      subst hv; simp only [Value.substDecl]; exact .mutBorrow rfl ihp ihc
-  | shrBorrow hv _ ih =>
-      subst hv; simp only [Value.substDecl]; exact .shrBorrow rfl ih
-  | mutLoan hv _ ih =>
-      subst hv; simp only [Value.substDecl]; exact .mutLoan rfl ih
-  | shrLoan hv _ ih =>
-      subst hv; simp only [Value.substDecl]; exact .shrLoan rfl ih
-  | box hv _ ih => subst hv; simp only [Value.substDecl]; exact .box rfl ih
-  | bot hv _ ih => subst hv; simp only [Value.substDecl]; exact .bot rfl ih
-  | adt hv hmem hlenα hlenτ _ ih =>
-      subst hv
-      simp only [Value.substDecl]
-      exact .adt rfl hmem (by simpa using hlenα) (by simpa using hlenτ)
-        (fun j hj => by
-          simp only [List.getElem_map]
-          exact ih j (by simpa using hj))
-  | @cons _ T n as ts υs τf hv hadt hn hf hlen hcompat _ ihadt ihf =>
-      subst hv
-      simp only [Value.substDecl]
-      -- the arity needed to compose the two instantiations comes from the
-      -- `-Adt` premise
-      have hlenτ : (D.lookup T).typeVars.length ≤ ts.length :=
-        le_of_eq hadt.adt_inv.2.2.1
-      subst hf
-      refine .cons (τf := ((D.lookup T).fieldTypes n as ts).map
-          (Value.substDecl T_d αs τs)) rfl
-        (by simpa only [Value.substDecl] using ihadt) hn ?_ ?_ ?_ ?_
-      · exact (TypeDecl.fieldTypes_substDecl hD (T_d := T_d) (αs := αs)
-          (τs := τs) (n := n) (βs := as) hlenτ).symm
-      · simpa using hlen
-      · intro k hk
-        simp only [List.getElem_map]
-        exact Compat.substDecl (hcompat k (by simpa using hk))
-      · intro k hk
-        simp only [List.getElem_map]
-        exact ihf k (by simpa using hk)
-
-
-/-! ### The arity invariant carried by the substitution lemma
-
-`Subtype-Cons-Adt` and `Subtype-Adt-Struct` compare their fields against
-`fieldTypes`, and `Value.substDecl_substDecl` only composes when enough type
-arguments were supplied.  `WellTyped` records that, but it also records the
-field *layout*, which the subtyping induction would then have to re-establish.
-`ArityOk` keeps only what is needed, and is consequently closed under
-instantiation with no side conditions. -/
-
-mutual
-/-- Every ADT node is applied to at least its declared number of type
-    arguments. -/
-def Value.ArityOk (D : DeclCtx) : Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => Values.ArityOk D τs
-  | .mutBorrow _ τ_p τ_c => τ_p.ArityOk D ∧ τ_c.ArityOk D
-  | .shrBorrow _ τ => τ.ArityOk D
-  | .mutLoan _ τ => τ.ArityOk D
-  | .shrLoan _ τ => τ.ArityOk D
-  | .box τ => τ.ArityOk D
-  | .adt T _ τs =>
-      (D.lookup T).typeVars.length ≤ τs.length ∧ Values.ArityOk D τs
-  | .cons T _ _ τs υs =>
-      (D.lookup T).typeVars.length ≤ τs.length ∧
-        Values.ArityOk D τs ∧ Values.ArityOk D υs
-  | .bot τ => τ.ArityOk D
-
-def Values.ArityOk (D : DeclCtx) : List Value → Prop
-  | [] => True
-  | τ :: τs => τ.ArityOk D ∧ Values.ArityOk D τs
-end
-
-theorem Values.ArityOk.get {D : DeclCtx} {τs : List Value}
-    (h : Values.ArityOk D τs) (i : Nat) (hi : i < τs.length) :
-    τs[i].ArityOk D := by
-  induction τs generalizing i with
-  | nil => simp at hi
-  | cons τ τs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
-
-theorem Values.ArityOk.of_forall {D : DeclCtx} {τs : List Value}
-    (h : ∀ τ ∈ τs, τ.ArityOk D) : Values.ArityOk D τs := by
-  induction τs with
-  | nil => trivial
-  | cons τ τs ih =>
-      exact ⟨h τ (by simp), ih (fun w hw => h w (by simp [hw]))⟩
-
-theorem Values.ArityOk.mem {D : DeclCtx} {τs : List Value}
-    (h : Values.ArityOk D τs) {τ : Value} (hτ : τ ∈ τs) : τ.ArityOk D := by
-  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-  exact h.get i hi
-
-mutual
-/-- Well-typed values satisfy the arity invariant. -/
-theorem WellTyped.arityOk {D : DeclCtx} :
-    ∀ {τ : Value}, WellTyped D τ → τ.ArityOk D := by
-  intro τ h
-  induction h with
-  | lit hv => subst hv; trivial
-  | var hv => subst hv; trivial
-  | tuple hv _ ih =>
-      subst hv
-      exact Values.ArityOk.of_forall (fun w hw => by
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact ih i hi)
-  | mutBorrow hv _ _ ihp ihc => subst hv; exact ⟨ihp, ihc⟩
-  | shrBorrow hv _ ih => subst hv; exact ih
-  | mutLoan hv _ ih => subst hv; exact ih
-  | shrLoan hv _ ih => subst hv; exact ih
-  | box hv _ ih => subst hv; exact ih
-  | bot hv _ ih => subst hv; exact ih
-  | adt hv _ _ hlenτ _ ih =>
-      subst hv
-      exact ⟨le_of_eq hlenτ, Values.ArityOk.of_forall (fun w hw => by
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact ih i hi)⟩
-  | cons hv hadt _ _ _ _ _ ihadt ihf =>
-      subst hv
-      exact ⟨ihadt.1, ihadt.2, Values.ArityOk.of_forall (fun w hw => by
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact ihf i hi)⟩
-end
-
-/-- The arity invariant is closed under instantiation. -/
-theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (hargs : Values.ArityOk D τs) :
-    ∀ τ : Value, τ.ArityOk D → (τ.substDecl T_d αs τs).ArityOk D := by
-  have hmap : ∀ vs : List Value,
-      (∀ v ∈ vs, v.ArityOk D → (v.substDecl T_d αs τs).ArityOk D) →
-      Values.ArityOk D vs →
-      Values.ArityOk D (vs.map (Value.substDecl T_d αs τs)) := by
-    intro vs ih h
-    refine Values.ArityOk.of_forall (fun w hw => ?_)
-    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
-    exact ih v hv (h.mem hv)
-  refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
-  case cLit => intro _ _; simp only [Value.substDecl, Value.ArityOk]
-  case cVar =>
-      intro a _
-      simp only [Value.substDecl, TypeDecl.tyArg]
-      split
-      · rename_i j _
-        cases hj : τs[j]? with
-        | none => simp only [Option.getD_none, Value.ArityOk]
-        | some τ' =>
-            simp only [Option.getD_some]
-            exact hargs.mem (List.mem_of_getElem? hj)
-      · trivial
-  case cTuple =>
-      intro vs ih h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact hmap vs ih h
-  case cMutBorrow =>
-      intro _ τ_p τ_c ihp ihc h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact ⟨ihp h.1, ihc h.2⟩
-  case cShrBorrow | cMutLoan | cShrLoan =>
-      intro _ τ ih h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact ih h
-  case cBox | cBot =>
-      intro τ ih h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact ih h
-  case cAdt =>
-      intro T as vs ih h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact ⟨by simpa using h.1, hmap vs ih h.2⟩
-  case cCons =>
-      intro T n as vs υs ihτ ihυ h
-      simp only [Value.substDecl, Value.ArityOk] at h ⊢
-      exact ⟨by simpa using h.1, hmap vs ihτ h.2.1, hmap υs ihυ h.2.2⟩
-
-/-- Every declared field type of every constructor satisfies the arity
-    invariant.  Undeclared types are covered: the default declaration has no
-    constructors. -/
-theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
-    (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
-    τ.ArityOk D := by
-  by_cases hmem : D.Mem U
-  · refine WellTyped.arityOk ((hD U hmem).2.1 ((D.lookup U).ctor n) ?_ τ hτ)
-    simp only [TypeDecl.ctor] at hτ ⊢
-    cases hn : (D.lookup U).constructors[n]? with
-    | none => rw [hn] at hτ; simp at hτ
-    | some C => simpa using List.mem_of_getElem? hn
-  · exfalso
-    have hdef : D.lookup U = TypeDecl.default := by
-      simp only [DeclCtx.lookup]
-      cases hU : D.types U with
-      | none => rfl
-      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
-    rw [hdef] at hτ
-    simp [TypeDecl.ctor, TypeDecl.default] at hτ
-
-/-- The instantiated field types of a constructor satisfy the arity
-    invariant. -/
-theorem TypeDecl.fieldTypes_arityOk {D : DeclCtx} (hD : D.WellFormed)
-    {U : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List Value}
-    (hargs : Values.ArityOk D τs) :
-    Values.ArityOk D ((D.lookup U).fieldTypes n αs τs) := by
-  refine Values.ArityOk.of_forall (fun w hw => ?_)
-  simp only [TypeDecl.fieldTypes] at hw
-  obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
-  exact Value.ArityOk.substDecl hargs τ (hD.ctor_arityOk U n hτ)
-
 /-! ### Substitution for shared subtyping
 
 `SharedSubtype` does not mention the type-variable context at all, so the only
@@ -664,7 +340,7 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
       intros; rename_i hv₀ hv₁ hge hcp _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-      exact .mutBorrow rfl rfl (hΓ.1 hge) (Compat.substDecl hcp)
+      exact .mutBorrow rfl rfl (hΓ.1 hge) (Compat.substDecl hD hcp h₀.1)
         (ih Δ' Γ hΓ h₀.2 h₁.2)
   case shrBorrow =>
       intros; rename_i hv₀ hv₁ hge _ ih Δ' Γ hΓ h₀ h₁
@@ -698,19 +374,19 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
       intros; rename_i hv₀ hv₁ hcp Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl]
-      exact .bot rfl rfl (Compat.substDecl hcp)
+      exact .bot rfl rfl (Compat.substDecl hD hcp h₀)
   case mutBorrowDeadRight =>
       intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
       subst hv₁
       simp only [Value.substDecl]
       exact .mutBorrowDeadRight rfl (hΓ.2 hdead)
-        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
   case shrBorrowDeadRight =>
       intros; rename_i hv₁ hdead hcp Δ' Γ hΓ h₀ h₁
       subst hv₁
       simp only [Value.substDecl]
       exact .shrBorrowDeadRight rfl (hΓ.2 hdead)
-        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
   case mutLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ hdead _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
@@ -766,11 +442,11 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
       simp only [Value.substDecl] at hadt
       refine .consAdt rfl rfl hadt hn rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf]
         simpa using hlenυ
       · intro k hk
         simp only [List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
         exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
   case adtStruct =>
       intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
@@ -783,12 +459,12 @@ theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
       simp only [Value.substDecl] at hadt
       refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
         simpa using hlenυ
       · intro k hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf,
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
           List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
         exact ih k hk Δ' Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case covariant =>
       intros; rename_i _ ih Δ' Γ hΓ h₀ h₁
@@ -890,20 +566,20 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       intros; rename_i hv₀ hv₁ _ hcp ihf Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl]
-      exact .bot rfl rfl (ihf Γ hΓ h₀) (Compat.substDecl hcp)
+      exact .bot rfl rfl (ihf Γ hΓ h₀) (Compat.substDecl hD hcp h₁)
   case mutBorrowDeadRight =>
       intros; rename_i hv₁ hdead _ hcpc hcp ihf Γ hΓ h₀ h₁
       subst hv₁
       simp only [Value.substDecl]
       exact .mutBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
-        (Compat.substDecl hcpc)
-        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+        (Compat.substDecl hD hcpc h₁.1)
+        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
   case shrBorrowDeadRight =>
       intros; rename_i hv₁ hdead _ hcp ihf Γ hΓ h₀ h₁
       subst hv₁
       simp only [Value.substDecl]
       exact .shrBorrowDeadRight rfl (hΓ.lft.2 hdead) (ihf Γ hΓ h₀)
-        (by simpa only [Value.substDecl] using Compat.substDecl hcp)
+        (by simpa only [Value.substDecl] using Compat.substDecl hD hcp h₀)
   case mutLoanDeadLeft =>
       intros; rename_i hv₀ hv₁ hdead _ ih Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
@@ -964,11 +640,11 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
       simp only [Value.substDecl] at hadt
       refine .consAdt rfl rfl hadt hn rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf]
         simpa using hlenυ
       · intro k hk
         simp only [List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₁.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
         exact ih k hk Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
   case adtStruct =>
       intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
@@ -981,12 +657,12 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
       simp only [Value.substDecl] at hadt
       refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf]
+      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
         simpa using hlenυ
       · intro k hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf,
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
           List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD h₀.1, hτf, List.getElem_map]
+        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
         exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
   case covariant =>
       intros; rename_i _ ih Γ hΓ h₀ h₁
@@ -998,17 +674,14 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       intros; rename_i _ _ ih₀ ih₁ Γ hΓ h₀ h₁
       exact .invariant (ih₀ Γ hΓ h₀ h₁) (ih₁ Γ hΓ h₁ h₀)
   case subtype =>
-      /- `Forgettable-Subtype` picks an intermediate `τ'` out of thin air, and both
-         induction hypotheses need `τ'.ArityOk D`, which the rule does not carry.
-         It cannot be recovered: arity is *not* preserved by subtyping, because
-         `Compat-Cons` relates two constructor values without relating their
-         field lists at all, so `Subtype-Bot`'s `Compat 𝒟 τ_b τ` premise says
-         nothing about the arities inside `τ_b`.
-         Resolving this needs an author decision — either an arity side
-         condition on `Forgettable-Subtype`, or threading `ArityOk` through the
-         judgement rather than as an argument to this theorem. -/
-      intros
-      sorry
+      /- `Forgettable-Subtype` picks an intermediate `τ'` out of thin air, and
+         both induction hypotheses need `τ'.ArityOk D`, which the rule does not
+         carry.  It is recovered from `Subtype.arityOk_iff`: every rule that
+         relates two constructor applications relates their type-argument lists
+         pointwise, so the arity invariant travels along a derivation. -/
+      intros; rename_i hsub _ ihsub ihf Γ hΓ h₀
+      have h₁ := (Subtype.arityOk_iff hD hsub).mp h₀
+      exact .subtype (ihsub Γ hΓ h₀ h₁) (ihf Γ hΓ h₁)
   case var =>
       intros; rename_i _ ins ins' _ nm hv htv himp Γ hΓ h₀
       subst hv
@@ -1093,7 +766,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
       refine .struct rfl (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
-        (TypeDecl.fieldTypes_substDecl hD h₀.1).symm
+        (TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1)).symm
         (fun k hk => ?_)
       simp only [List.length_map] at hk
       simp only [List.getElem_map]

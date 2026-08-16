@@ -360,14 +360,18 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           injection hP' with _ hrest
           subst hrest
-          have hwfInner := ih hwf.2.2 hreadInner hnt hshape
+          have hwfInner := ih hwf.2.2.1 hreadInner hnt hshape
             (by simpa using hnoBot) (hpath.tail rfl)
           have hshapeCurrent :=
             hinner.toBC_shape hreadInner.toRead hshape
           obtain ⟨τ_c, hto_c, hcompat⟩ := hwf.2.1
-          refine ⟨hwf.1, ?_, hwfInner⟩
+          have hwfc : BC.Value.WellFormed D Δ.toBC τ_c := by
+            rw [← hto_c.toBC_eq]
+            exact hwf.2.2.1.toBC
+          refine ⟨hwf.1, ?_, hwfInner, hwf.2.2.2⟩
           refine ⟨_, ToBC.total (Value.WellFormed.consIndexed _ hwfInner),
-            BC.Compat.trans (BC.Compat.ofShape ?_) hcompat⟩
+            BC.Compat.trans
+              (BC.Compat.ofShape hwfInner.toBC hwfc ?_) hcompat⟩
           rw [← hto_c.toBC_eq]
           exact hshapeCurrent
       | _ => simp_all
@@ -453,7 +457,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (Value.adt T n? true αs τs βs τs' υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, hmatch⟩, hwfυs⟩ := hwf
+          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, hmatch⟩, hwfυs, hwfa, hwfa'⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -463,7 +467,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
           refine ⟨⟨hmem, hlenβ, hlenτs, hview, ?_⟩,
-            Values.WellFormed.set hwfυs hf hwf'⟩
+            Values.WellFormed.set hwfυs hf hwf', hwfa, hwfa'⟩
           obtain ⟨n, hn, hnlt, hrest⟩ := hmatch
           refine ⟨n, hn, hnlt, fun τf hτf => ?_⟩
           obtain ⟨hlenυ, hcompat, _⟩ := hrest τf hτf
@@ -479,7 +483,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (Value.WellFormed.consIndexed _ hwf'), ?_⟩
             rw [← hμ.toBC_eq] at hμc
             exact BC.Compat.trans
-              (BC.Compat.ofShape hinnerShape) hμc
+              (BC.Compat.ofShape hwf'.toBC hwf_f.toBC hinnerShape) hμc
           · rw [List.getElem_set_ne (Ne.symm hkf)]
             exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
@@ -493,7 +497,9 @@ theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
     (hnoBot : PathElem.bot ∉ P)
     (hpath : w.UnfoldedPath P) :
     w'.WellFormed D Δ Γ :=
-  hwf.write_pres hwrite hread (by trivial) (by
+  hwf.write_pres hwrite hread (by
+    rw [← hto.toBC_eq]
+    exact (hwf.read hread.toRead).toBC) (by
     rw [hto.toBC_eq]
     simp [Value.toBC, BC.Value.shape]) hnoBot hpath
 

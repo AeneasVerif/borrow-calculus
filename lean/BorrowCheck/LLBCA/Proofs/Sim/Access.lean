@@ -176,7 +176,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
       · obtain ⟨v', hpe, hto', hup⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
-            hwf.2.2 hal.2.2.2 hto_cur
+            hwf.2.2.1 hal.2.2.2 hto_cur
         refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup⟩
         simpa [List.append_assoc] using
           PlaceEval.derefMutBorrow (Ω := Ω) (π := pre)
@@ -184,7 +184,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             rfl rfl (Or.inl rfl) hpe
       · cases v_inner with
         | none =>
-            exact (hΓ.not_live_of_dead hwf.2 hal.1).elim
+            exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
         | some v_inner =>
             exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
@@ -250,7 +250,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       simp only [Value.AllValidLifetimes] at hal
       obtain ⟨v', hpe, hto', hup⟩ :=
         ih hk vs[component] (pre ++ [PathElem.field component])
-          (Values.WellFormed.get hwf.2 component hiVs)
+          (Values.WellFormed.get hwf.2.1 component hiVs)
           (Values.AllValidLifetimes.get hal.2.2.2.2 component hiVs)
           htoComponent
       refine ⟨v', ?_, hto',

@@ -16,15 +16,18 @@ namespace BorrowCheck.BC
     are a dead lifetime and a compatibility, and compatibility composes.  So they
     are dispatched once, up front, instead of appearing in all 21 partner case
     analyses of `SharedSubtype.trans`. -/
-theorem SharedSubtype.deadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a b z : Value}
+theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ : LftCtx} {a b z : Value} (ha : a.WellFormed D Δ)
     (hbase : SharedSubtype D Δ Γ a b) (h : SharedSubtype D Δ Γ b z)
     (hz : (∃ α τ_p τ_c, z = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
           (∃ α τ, z = .shrBorrow α τ ∧ LftDead Γ α)) :
     SharedSubtype D Δ Γ a z := by
+  have hb : b.WellFormed D Δ := (hbase.wellFormed_iff hD).mp ha
   rcases hz with ⟨α, τ_p, τ_c, rfl, hdead⟩ | ⟨α, τ, rfl, hdead⟩
-  · exact .mutBorrowDeadRight rfl hdead (Compat.trans hbase.toCompat h.toCompat)
-  · exact .shrBorrowDeadRight rfl hdead (Compat.trans hbase.toCompat h.toCompat)
+  · exact .mutBorrowDeadRight rfl hdead
+      (Compat.trans (hbase.toCompat hD ha) (h.toCompat hD hb))
+  · exact .shrBorrowDeadRight rfl hdead
+      (Compat.trans (hbase.toCompat hD ha) (h.toCompat hD hb))
 
 /-- Unfolding an ADT header to a constructor value strictly increases the value
     size.  This is what lets the `-Cons-Adt`/`-Adt-Struct` partner analyses of
@@ -103,35 +106,39 @@ recursion is not descending on.  That is `SharedSubtype.substDeclTrans`, whose
 header premises are supplied here from the `M`/`N` induction hypotheses at this
 rule's own type-argument premises. -/
 theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
     (h₀ : SharedSubtype D Δ Γ v₀ v₁) (h₁ : SharedSubtype D Δ Γ v₁ v₂) :
     SharedSubtype D Δ Γ v₀ v₂ := by
   have key : ∀ {Γ₀ : LftCtx} {x y : Value}, SharedSubtype D Δ Γ₀ x y →
+      x.WellFormed D Δ →
       (∀ (n : Nat) {Γ' : LftCtx} {z : Value}, Ctx.Le Γ₀ Γ' → sizeOf z < n →
          SharedSubtype D Δ Γ' y z → SharedSubtype D Δ Γ' x z) ∧
       (∀ (n : Nat) {Γ' : LftCtx} {w : Value}, Ctx.Le Γ₀ Γ' → sizeOf w < n →
          SharedSubtype D Δ Γ' w x → SharedSubtype D Δ Γ' w y) := by
     intro Γ₀ x y d
     refine SharedSubtype.rec
-      (motive_1 := fun Γ' a b _ =>
+      (motive_1 := fun Γ' a b _ => a.WellFormed D Δ →
         (∀ (n : Nat) {Γ'' : LftCtx} {z : Value}, Ctx.Le Γ' Γ'' → sizeOf z < n →
            SharedSubtype D Δ Γ'' b z → SharedSubtype D Δ Γ'' a z) ∧
         (∀ (n : Nat) {Γ'' : LftCtx} {w : Value}, Ctx.Le Γ' Γ'' → sizeOf w < n →
            SharedSubtype D Δ Γ'' w a → SharedSubtype D Δ Γ'' w b))
-      (motive_2 := fun Γ' q a b _ => SharedSubtypeV.Comp D Δ Γ' q a b)
+      (motive_2 := fun Γ' q a b _ => a.WellFormed D Δ →
+        SharedSubtypeV.Comp D Δ Γ' q a b)
       ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
       ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
       ?covariant ?contravariant ?invariant d
     case refl =>
-        intro _ a b heq
+        intro _ a b heq hwf
         subst heq
         exact ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩
     case mutBorrow =>
-        intro Γ₁ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hlft hp hcur ih
+        intro Γ₁ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hlft hp hcur ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
           .mutBorrow rfl rfl hlft hp hcur
+        have hwfd := Value.WellFormed.mutBorrow_iff.mp hwf
+        have ih := ih hwfd.2.2
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -147,11 +154,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (Compat.trans hp hp') (ih.1 _ hΓ (Nat.lt_succ_self _) hcur')
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -186,7 +193,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   injection he' with eα eτp eτc
                   subst eα; subst eτp; subst eτc
                   exact .mutBorrowDeadRight rfl (LftDead.leDead hdead (hΓ.lftLe hlft))
-                    (Compat.trans hc hbase.toCompat)
+                    (Compat.trans hc (hbase.toCompat hD hwf))
               | mutLoanDeadLeft he he' hdead hs =>
                   subst he; subst he'
                   refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs)
@@ -209,10 +216,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case shrBorrow =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft hs ih
+        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.shrBorrow α τ) (.shrBorrow β τ') :=
           .shrBorrow rfl rfl hlft hs
+        have ih := ih (Value.WellFormed.shrBorrow_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -228,11 +236,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -267,7 +275,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   injection he' with eα eτ
                   subst eα; subst eτ
                   exact .shrBorrowDeadRight rfl (LftDead.leDead hdead (hΓ.lftLe hlft))
-                    (Compat.trans hc hbase.toCompat)
+                    (Compat.trans hc (hbase.toCompat hD hwf))
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
                   refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
@@ -290,10 +298,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case mutLoan =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft hs ih
+        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.mutLoan α τ) (.mutLoan β τ') :=
           .mutLoan rfl rfl hlft hs
+        have ih := ih (Value.WellFormed.mutLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -314,11 +323,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -376,9 +385,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case shrLoan =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hs ih
+        intro Γ₁ _ _ α β τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.shrLoan α τ) (.shrLoan β τ') := .shrLoan rfl rfl hs
+        have ih := ih (Value.WellFormed.shrLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -397,11 +407,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   exact .shrLoanLeft rfl rfl (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -456,9 +466,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case box =>
-        intro Γ₁ _ _ τ τ' he₀ he₁ hs ih
+        intro Γ₁ _ _ τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.box τ) (.box τ') := .box rfl rfl hs
+        have ih := ih (Value.WellFormed.box_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -473,11 +484,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   exact .box rfl rfl (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -528,9 +539,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case tuple =>
-        intro Γ₁ _ _ τs τs' he₀ he₁ hlen hsub ih
+        intro Γ₁ _ _ τs τs' he₀ he₁ hlen hsub ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.tuple τs) (.tuple τs') := .tuple rfl rfl hlen hsub
+        have ih := fun i (hi : i < τs.length) =>
+          ih i hi (Value.WellFormed.tuple_iff.mp hwf τs[i] (List.getElem_mem hi))
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -546,11 +559,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (fun i hi => (ih i hi).1 _ hΓ (Nat.lt_succ_self _) (hsub' i (by omega)))
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -603,7 +616,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case bot =>
-        intro Γ₁ x₀ _ τ τ_p he₀ he₁ hc
+        intro Γ₁ x₀ _ τ τ_p he₀ he₁ hc hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ x₀ (.bot τ_p) := .bot rfl rfl hc
         refine ⟨?_, ?_⟩
@@ -616,11 +629,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | refl he => subst he; exact hbase.mono hΓ
               | bot he he' hc' =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc')
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc')
               | mutBorrowDeadRight he' hdead hc' =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc')
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc')
               | shrBorrowDeadRight he' hdead hc' =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc')
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc')
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -640,9 +653,9 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
         · intro _ Γ' w _ _ g
-          exact .bot rfl rfl (Compat.trans g.toCompat hc)
+          exact .bot rfl rfl (Compat.trans (g.toCompat_target hD hwf) hc)
     case mutBorrowDeadRight =>
-        intro Γ₁ x₀ _ α τ_p τ_c he₁ hdead hc
+        intro Γ₁ x₀ _ α τ_p τ_c he₁ hdead hc hwf
         subst he₁
         have hbase : SharedSubtype D Δ Γ₁ x₀ (.mutBorrow α τ_p τ_c) :=
           .mutBorrowDeadRight rfl hdead hc
@@ -652,7 +665,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
           | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
               intro Γ' z hΓ hsz g
-              have hgc := g.toCompat
+              have hgc := g.toCompat hD ((hbase.wellFormed_iff hD).mp hwf)
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
               | mutBorrow he he' hlft' _ _ =>
@@ -686,9 +699,9 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
         · intro _ Γ' w hΓ _ g
-          exact .mutBorrowDeadRight rfl (hΓ.lftDead hdead) (Compat.trans g.toCompat hc)
+          exact .mutBorrowDeadRight rfl (hΓ.lftDead hdead) (Compat.trans (g.toCompat_target hD hwf) hc)
     case shrBorrowDeadRight =>
-        intro Γ₁ x₀ _ α τ he₁ hdead hc
+        intro Γ₁ x₀ _ α τ he₁ hdead hc hwf
         subst he₁
         have hbase : SharedSubtype D Δ Γ₁ x₀ (.shrBorrow α τ) :=
           .shrBorrowDeadRight rfl hdead hc
@@ -698,7 +711,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
           | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
               intro Γ' z hΓ hsz g
-              have hgc := g.toCompat
+              have hgc := g.toCompat hD ((hbase.wellFormed_iff hD).mp hwf)
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
               | shrBorrow he he' hlft' _ =>
@@ -732,11 +745,12 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
         · intro _ Γ' w hΓ _ g
-          exact .shrBorrowDeadRight rfl (hΓ.lftDead hdead) (Compat.trans g.toCompat hc)
+          exact .shrBorrowDeadRight rfl (hΓ.lftDead hdead) (Compat.trans (g.toCompat_target hD hwf) hc)
     case mutLoanDeadLeft =>
-        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih
+        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.mutLoan α τ) y₁ := .mutLoanDeadLeft rfl rfl hdead hs
+        have ih := ih (Value.WellFormed.mutLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n Γ' z hΓ hsz g
           exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hdead) (ih.1 n hΓ hsz g)
@@ -778,9 +792,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case shrLoanLeft =>
-        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hs ih
+        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.shrLoan α τ) y₁ := .shrLoanLeft rfl rfl hs
+        have ih := ih (Value.WellFormed.shrLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n Γ' z hΓ hsz g
           exact .shrLoanLeft rfl rfl (ih.1 n hΓ hsz g)
@@ -820,9 +835,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case mutLoanRight =>
-        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih
+        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ x₀ (.mutLoan α τ') := .mutLoanRight rfl rfl hs
+        have ih := ih hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -844,11 +860,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (Nat.lt_succ_self _) hs'
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -871,9 +887,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
           exact .mutLoanRight rfl rfl
             (ih.2 _ (hΓ.kill α) (Nat.lt_succ_self _) (g.mono (Ctx.Le.kill_self Γ' α)))
     case shrLoanRight =>
-        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih
+        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ x₀ (.shrLoan α τ') := .shrLoanRight rfl rfl hs
+        have ih := ih hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -892,11 +909,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   exact ih.1 _ hΓ (Nat.lt_succ_self _) hs'
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -918,16 +935,23 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
         · intro _ Γ' w hΓ _ g
           exact .shrLoanRight rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) g)
     case adt =>
-        intro Γ₁ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ih
+        intro Γ₁ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.adt T αs τs) (.adt T αs' τs') :=
           .adt rfl rfl hlenα hα hlenτ hτ
         obtain ⟨hndl, hndt⟩ := hD.lookup_nodup T
+        have hwfa := Value.WellFormed.adt_iff.mp hwf
+        have hwfa' := Value.WellFormed.adt_iff.mp ((hbase.wellFormed_iff hD).mp hwf)
+        have ih := fun j (hj : j < τs.length) =>
+          ih j hj (hwfa.2 τs[j] (List.getElem_mem hj))
+        have hsubwf : SubstWfOk D (D.lookup T) Δ τs τs' :=
+          ⟨hD, hwfa.1.2.2, hwfa'.1.2.2, hwfa.2, hwfa'.2,
+            SharedSubtypeV.map_shape hlenτ hτ⟩
         /- the header package the two ADT-unfolding compositions need: it is the
            *only* place where a transport must be manufactured on the side the
            recursion is not descending on -/
         have hdr : SubstHdr D Δ Γ₁ (D.lookup T) αs αs' τs τs' :=
-          SubstHdr.ofPositional hndl hndt hlenα hα hlenτ hτ
+          SubstHdr.ofPositional hndl hndt hsubwf hlenα hα hlenτ
             (fun j hj hp _ _ hΓ' h => (ih j hj).2.1 hp hΓ' h)
             (fun j hj hp _ _ hΓ' h => (ih j hj).2.2.2 hp hΓ' h)
             (fun j hj hp _ _ hΓ' h => (ih j hj).1 hp hΓ' h)
@@ -956,7 +980,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   · intro k hk
                     have hk' : k < ((D.lookup T).ctor 0).fields.length := by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-                    have hf := (hD.ctor_wfVariance T 0 (List.getElem_mem hk')).shared_mono
+                    have hf := hD.ctor_wfDeclTy T 0 (List.getElem_mem hk')
                     have hd := hυ' k (by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -965,11 +989,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -1009,7 +1033,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     have hl := hlenυ'
                     simp only [TypeDecl.fieldTypes, List.length_map] at hl
                     have hk' := hl ▸ hk
-                    have hf := (hD.ctor_wfVariance T _ (List.getElem_mem hk')).shared_mono
+                    have hf := hD.ctor_wfDeclTy T _ (List.getElem_mem hk')
                     have hd := hυ' k hk
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
                     refine (SharedSubtype.substDeclTrans hD hdr hd hΓ hf).1
@@ -1035,10 +1059,14 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | adtStruct _ he _ _ _ _ _ =>
                   exact nomatch he
     case cons =>
-        intro Γ₁ _ _ T m αs αs' τs τs' υs υs' he₀ he₁ hadt hlenυ hυ ihadt ihυ
+        intro Γ₁ _ _ T m αs αs' τs τs' υs υs' he₀ he₁ hadt hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.cons T m αs τs υs) (.cons T m αs' τs' υs') :=
           .cons rfl rfl hadt hlenυ hυ
+        have hwfc := Value.WellFormed.cons_iff.mp hwf
+        have ihadt := ihadt hwfc.1
+        have ihυ := fun k (hk : k < υs.length) =>
+          ihυ k hk (hwfc.2.2 υs[k] (List.getElem_mem hk))
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -1060,11 +1088,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -1123,10 +1151,14 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ =>
                   exact nomatch he
     case consAdt =>
-        intro Γ₁ _ _ T m αs αs' τs τs' υs τf he₀ he₁ hadt hm hfields hlenυ hυ ihadt ihυ
+        intro Γ₁ _ _ T m αs αs' τs τs' υs τf he₀ he₁ hadt hm hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.cons T m αs τs υs) (.adt T αs' τs') :=
           .consAdt rfl rfl hadt hm hfields hlenυ hυ
+        have hwfc := Value.WellFormed.cons_iff.mp hwf
+        have ihadt := ihadt hwfc.1
+        have ihυ := fun k (hk : k < υs.length) =>
+          ihυ k hk (hwfc.2.2 υs[k] (List.getElem_mem hk))
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -1143,9 +1175,18 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     hm rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ
                   · intro k hk
+                    have hgadt : SharedSubtype D Δ Γ' _ _ :=
+                      SharedSubtype.adt rfl rfl hlenα' hα' hlenτ' hτ'
+                    have hwfm := (hadt.wellFormed_iff hD).mp hwfc.1
+                    have hwf1 := Value.WellFormed.adt_iff.mp hwfm
+                    have hwf2 := Value.WellFormed.adt_iff.mp
+                      ((hgadt.wellFormed_iff hD).mp hwfm)
                     exact (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _)
                       (TypeDecl.fieldTypes_sharedSubtype (hD.consistent T)
-                        (hD.wfVarianceCond T) hlenα' hα' hlenτ' hτ' k (hlenυ ▸ hk))
+                        (hD.wfVarianceCond T) (hD.wellFormedCtors T)
+                        ⟨hD, hwf1.1.2.2, hwf2.1.2.2, hwf1.2, hwf2.2,
+                          SharedSubtypeV.map_shape hlenτ' hτ'⟩
+                        hlenα' hα' hlenτ' hτ' k (hlenυ ▸ hk))
               | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'
@@ -1157,11 +1198,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -1217,10 +1258,15 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ =>
                   exact nomatch he
     case adtStruct =>
-        intro Γ₁ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone hadt hfields hlenυ hυ ihadt ihυ
+        intro Γ₁ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone hadt hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.adt T αs τs) (.cons T 0 αs' τs' υs) :=
           .adtStruct rfl rfl hone hadt hfields hlenυ hυ
+        have ihadt := ihadt hwf
+        have hτfwf : ∀ k (hk : k < τf.length), τf[k].WellFormed D Δ := by
+          subst hfields
+          exact TypeDecl.fieldTypes_wellFormed hD hwf
+        have ihυ := fun k (hk : k < τf.length) => ihυ k hk (hτfwf k hk)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
@@ -1241,11 +1287,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   exact ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt'
               | bot he he' hc =>
                   subst he; subst he'
-                  exact .bot rfl rfl (Compat.trans hbase.toCompat hc)
+                  exact .bot rfl rfl (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutBorrowDeadRight he' hdead hc =>
-                  exact .mutBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .mutBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | shrBorrowDeadRight he' hdead hc =>
-                  exact .shrBorrowDeadRight he' hdead (Compat.trans hbase.toCompat hc)
+                  exact .shrBorrowDeadRight he' hdead (Compat.trans (hbase.toCompat hD hwf) hc)
               | mutLoanRight he he' hr =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
@@ -1282,8 +1328,16 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                     refine (ihυ k (by
                         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)).2 _ hΓ
                       (Nat.lt_succ_self _) ?_
+                    have hgadt : SharedSubtype D Δ Γ' _ _ :=
+                      SharedSubtype.adt rfl rfl hlenα' hα' hlenτ' hτ'
+                    have hwf1 := Value.WellFormed.adt_iff.mp hwf
+                    have hwf2 := Value.WellFormed.adt_iff.mp
+                      ((hgadt.wellFormed_iff hD).mpr hwf)
                     exact TypeDecl.fieldTypes_sharedSubtype (hD.consistent T)
-                      (hD.wfVarianceCond T) hlenα' hα' hlenτ' hτ' k hk
+                      (hD.wfVarianceCond T) (hD.wellFormedCtors T)
+                      ⟨hD, hwf2.1.2.2, hwf1.1.2.2, hwf2.2, hwf1.2,
+                        SharedSubtypeV.map_shape hlenτ' hτ'⟩
+                      hlenα' hα' hlenτ' hτ' k hk
               | consAdt he he' hadt' hm hfields' hlenυ' hυ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he
@@ -1315,33 +1369,37 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   exact nomatch he
     case covariant =>
         /- at `covariant` only the two forward transports are available -/
-        intro _ a b _ ih
+        intro _ a b _ ih hwf
+        have ih := ih hwf
         exact ⟨fun _ _ _ hΓ h => ih.1 _ hΓ (Nat.lt_succ_self _) h,
           fun _ _ _ hΓ h => ih.2 _ hΓ (Nat.lt_succ_self _) h,
           fun hp => absurd hp Variance.contravariant_not_le_covariant,
           fun hp => absurd hp Variance.contravariant_not_le_covariant⟩
     case contravariant =>
         /- the underlying derivation runs backwards, so the two motives swap -/
-        intro _ a b _ ih
+        intro _ a b hsub ih hwf
+        have ih := ih ((hsub.wellFormed_iff hD).mpr hwf)
         exact ⟨fun hp => absurd hp Variance.covariant_not_le_contravariant,
           fun hp => absurd hp Variance.covariant_not_le_contravariant,
           fun _ _ _ hΓ h => ih.1 _ hΓ (Nat.lt_succ_self _) h,
           fun _ _ _ hΓ h => ih.2 _ hΓ (Nat.lt_succ_self _) h⟩
     case invariant =>
-        intro _ a b _ _ ih₀ ih₁
+        intro _ a b hsub _ ih₀ ih₁ hwf
+        have ih₁ := ih₁ ((hsub.wellFormed_iff hD).mp hwf)
+        have ih₀ := ih₀ hwf
         exact ⟨fun _ _ _ hΓ h => ih₀.1 _ hΓ (Nat.lt_succ_self _) h,
           fun _ _ _ hΓ h => ih₀.2 _ hΓ (Nat.lt_succ_self _) h,
           fun _ _ _ hΓ h => ih₁.1 _ hΓ (Nat.lt_succ_self _) h,
           fun _ _ _ hΓ h => ih₁.2 _ hΓ (Nat.lt_succ_self _) h⟩
-  exact (key h₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) (Nat.lt_succ_self _) h₁
+  exact (key h₀ hw₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) (Nat.lt_succ_self _) h₁
 
 theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ_b τ' : Value}
-    (hD : D.WellFormed)
+    (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
     (hleft : Subtype D Δ Γ τ (.bot τ_b))
     (hright : SharedSubtype D Δ Γ (.bot τ_b) τ') :
     SharedSubtype D Δ Γ τ τ' :=
-  SharedSubtype.trans hD
-    (.bot rfl rfl hleft.toCompat.bot_right)
+  SharedSubtype.trans hD hw
+    (.bot rfl rfl (hleft.toCompat hD hw).bot_right)
     hright
 
 end BorrowCheck.BC

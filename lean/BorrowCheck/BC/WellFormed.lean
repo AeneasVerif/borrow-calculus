@@ -1,0 +1,65 @@
+/-
+  BorrowCheck.BC.WellFormed — Well-formedness of BC values
+
+  See `doc/BC/13-well-formed.typ` for the canonical definition.
+-/
+import BorrowCheck.BC.Compatibility
+import BorrowCheck.BC.Env
+import BorrowCheck.DocGen.Attr
+
+namespace BorrowCheck.BC
+
+/-- `well_formed(𝒟, Δ, τ)`: every type variable mentioned by `τ` is bound by `Δ`,
+    the promised and current types of every mutable borrow are compatible, every
+    ADT type (folded or unfolded) refers to a declared type with the arity
+    declared for it, and every constructor application selects a declared
+    constructor whose fields are compatible with the field types that constructor
+    declares (at the constructor's own arguments). The predicate recursively
+    checks both sides of mutable borrows, the type recorded by a bottom
+    annotation, and all other type payloads. -/
+@[typst "pwellformed" [true, true, true] false]
+def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
+  | .lit _ => True
+  | .var a => a ∈ Δ.names
+  | .tuple τs => ∀ τ ∈ τs, τ.WellFormed D Δ
+  | .mutBorrow _ τ_p τ_c =>
+      Compat D τ_p τ_c ∧ τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ
+  | .shrBorrow _ τ => τ.WellFormed D Δ
+  | .mutLoan _ τ => τ.WellFormed D Δ
+  | .shrLoan _ τ => τ.WellFormed D Δ
+  | .box τ => τ.WellFormed D Δ
+  | .adt T αs τs =>
+      (D.Mem T ∧
+        (D.lookup T).lifetimes.length = αs.length ∧
+        (D.lookup T).typeVars.length = τs.length) ∧
+      ∀ τ ∈ τs, τ.WellFormed D Δ
+  | .cons T n αs τs υs =>
+      (Value.adt T αs τs).WellFormed D Δ ∧
+      (n < (D.lookup T).constructors.length ∧
+        ((D.lookup T).fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < ((D.lookup T).fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D ((D.lookup T).fieldTypes n αs τs)[k] υs[k]) ∧
+      (∀ υ ∈ υs, υ.WellFormed D Δ)
+  | .bot τ => τ.WellFormed D Δ
+  termination_by τ => sizeOf τ
+  decreasing_by
+    all_goals
+      simp only [Value.tuple.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
+        Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+        Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
+        Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec]
+    all_goals
+      first
+        | omega
+        | (have := List.sizeOf_lt_of_mem ‹_ ∈ _›; omega)
+        | (have : 0 < sizeOf υs := by cases υs <;> simp +arith
+           omega)
+
+abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop :=
+  ∀ τ ∈ τs, τ.WellFormed D Δ
+
+/-- Well-formedness lifted pointwise to environments. -/
+def Env.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop :=
+  Ω.bindings.Forall (fun p => p.2.WellFormed D Δ)
+
+end BorrowCheck.BC

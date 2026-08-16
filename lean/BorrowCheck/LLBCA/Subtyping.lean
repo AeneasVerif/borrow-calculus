@@ -485,6 +485,12 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
 @[rules "LLBCα forgettability rules", "Forgettable", typst "jforgetv" [true, true, true, true]]
 inductive Forgettable :
     BC.DeclCtx → TyVarCtx → LftCtx → Bool → Value → Prop where
+  /-- Forgettable-Subtype -/
+  | subtype : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+      {inside : Bool} {v v' : Value},
+      Subtype D Δ Γ Λ v v' →
+      Forgettable D Δ Γ inside v' →
+      Forgettable D Δ Γ inside v
   /-- Forgettable-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {inside inside' : Bool} {v v_inner : Value} {name : String},
@@ -656,6 +662,7 @@ attribute [docRule "VirtualMutableLoan-Right"] Subtype.virtualMutLoanRight
 attribute [docRule "FakeMutableLoan-Right"] Subtype.fakeMutLoanRight
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Literal"] Forgettable.lit
+attribute [docRule "Subtype"] Forgettable.subtype
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow

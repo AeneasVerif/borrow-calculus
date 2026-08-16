@@ -208,6 +208,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
 
     $ #nrule(
       name: [SharedSubtype-Tuple],
+      $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad cal(D), Delta, Gamma tack.r tau_i ssubtype tau'_i$,
       $cal(D), Delta, Gamma tack.r (#ov($tau_i$)) ssubtype (#ov($tau'_i$))$,
     ) $,
@@ -384,6 +385,7 @@ p1 = &**p0;
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Tuple],
+      $#ov($tau_i$).#kw("length") = #ov($tau'_i$).#kw("length")$,
       $forall i. quad cal(D), Delta, Gamma tack.r tau_i <= tau'_i$,
       $cal(D), Delta, Gamma tack.r (#ov($tau_i$)) <= (#ov($tau'_i$))$,
     ) $),

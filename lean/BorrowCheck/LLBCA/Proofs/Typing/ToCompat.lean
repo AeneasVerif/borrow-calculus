@@ -47,25 +47,25 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
     exact congrArg₂ BC.Shape.mutBorrow
-      (BC.Subtype.toCompat (by assumption)).toShape.symm
+      (BC.Subtype.toShape (by assumption)).symm
       (by assumption)
   case deadMutBorrow =>
     intros
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
     exact congrArg₂ BC.Shape.mutBorrow
-      (BC.Subtype.toCompat (by assumption)).toShape.symm
-      (BC.Subtype.toCompat (by assumption)).toShape
+      (BC.Subtype.toShape (by assumption)).symm
+      (BC.Subtype.toShape (by assumption))
   case shrBorrow =>
     intros
     subst_vars
     simpa [Value.toBC, BC.Value.shape] using
-      BC.SharedSubtype.toCompat (by assumption) |>.toShape
+      BC.SharedSubtype.toShape (by assumption)
   case deadShrBorrow =>
     intros
     subst_vars
     simpa [Value.toBC, BC.Value.shape] using
-      BC.SharedSubtype.toCompat (by assumption) |>.toShape
+      BC.SharedSubtype.toShape (by assumption)
   case mutBorrowDeadRight =>
     intros
     subst_vars
@@ -82,14 +82,14 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     intros
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
-    exact (subtypeSequence.prefixLatest hD
-      (by assumption) (by assumption)).toCompat.toShape
+    exact subtypeSequence.prefixLatest_shape
+      (by assumption) (by assumption)
   case virtualMutLoan =>
     intros
     subst_vars
     simp only [Value.toBC, BC.Value.shape]
-    exact (subtypeSequence.prefixLatest hD
-      (by assumption) (by assumption)).toCompat.toShape
+    exact subtypeSequence.prefixLatest_shape
+      (by assumption) (by assumption)
   case fakeMutLoan =>
     intros
     subst_vars
@@ -169,8 +169,8 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     have hseq := (by assumption : subtypeSequence _ _ _ _ _)
     exact (by assumption : _ = _).trans
       ((congrArg BC.Value.shape hto.toBC_eq).trans
-        (hbase.toCompat.toShape.trans
-          (hseq.baseToLatest (hD := hD)).toCompat.toShape))
+        (hbase.toShape.trans
+          (hseq.latestFuture_shape).symm))
   case fakeMutLoanRight =>
     intros
     subst_vars
@@ -187,7 +187,7 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
     -- current type arguments, and `Subtype-Adt` relates those directly
     rw [Value.adt_toBC_shape, Value.adt_toBC_shape]
-    simpa only [BC.Value.shape] using hsub.toCompat.toShape
+    simpa only [BC.Value.shape] using hsub.toShape
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -229,17 +229,22 @@ macro "consindexed" : tactic => `(tactic| first
      first | assumption | tauto))
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
-theorem CompatType.subtype {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+theorem CompatType.subtype {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId}
     (hD : D.WellFormed)
     {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
     (hsub : Subtype D Δ Γ Λ v v')
+    (hwf : v.WellFormed D Δ Γwf) (hwf' : v'.WellFormed D Δ Γwf)
     (hv : v.ConsIndexedDeep) :
     CompatType D v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
+  have hwfτ : BC.Value.WellFormed D Δ.toBC τ := by
+    refine (BC.Compat.wellFormed_iff hD hcompat).mp ?_
+    rw [← hto.toBC_eq]
+    exact hwf.toBC
   refine ⟨v'.toBC,
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (hsub.consIndexedDeep hv)),
-    BC.Compat.ofShape ?_⟩
+    BC.Compat.ofShape hwf'.toBC hwfτ ?_⟩
   exact (hsub.toBC_shape (hD := hD)).symm.trans
     (hto.toBC_eq ▸ hcompat.toShape)
 
@@ -262,7 +267,7 @@ private theorem subtypeSequence.mem_shape {Δ : TyVarCtx} {Γ : LftCtx}
   | cons τ₁ τs ih =>
       rcases List.mem_cons.mp hτ with rfl | hτ
       · rfl
-      · exact hseq.1.toCompat.toShape.trans (ih hseq.2 hτ)
+      · exact hseq.1.toShape.trans (ih hseq.2 hτ)
 
 private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     {v : Value} {τ : BC.Value}
@@ -292,13 +297,13 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
-        (ih hwf.2.2)
+        (ih hwf.2.2.1)
   | deadMutBorrow hv hτ hα hpromise hcurrent =>
       intro hwf
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
-        hcurrent.toCompat.toShape
+        hcurrent.toShape
   | deadMutBorrowSkip hv hinner ih =>
       rename_i Γ₀ v₀ τ₀ α τ_p τ_c v_inner
       intro hwf
@@ -309,16 +314,16 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             (BC.Value.mutBorrow α τ_p τ_c).shape :=
         (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
       simpa only [Value.toBC] using
-        hinnerShape.symm.trans (ih hwf.2.2.2.2)
+        hinnerShape.symm.trans (ih hwf.2.2.2.2.1)
   | shrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
       simpa [Value.toBC, BC.Value.shape] using
-        hwf.2.toCompat.toShape.symm.trans hshared.toCompat.toShape
+        hwf.2.1.toShape.symm.trans hshared.toShape
   | deadShrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
-      simpa [Value.toBC, BC.Value.shape] using hshared.toCompat.toShape
+      simpa [Value.toBC, BC.Value.shape] using hshared.toShape
   | deadShrBorrowSkip hv hinner ih =>
       rename_i Γ₀ v₀ τ₀ α τ_b v_inner
       intro hwf
@@ -328,18 +333,18 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
           v_inner.toBC.shape = (BC.Value.shrBorrow α τ_b).shape :=
         (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
       simpa only [Value.toBC] using
-        hinnerShape.symm.trans (ih hwf.2.2.2)
+        hinnerShape.symm.trans (ih hwf.2.2.2.1)
   | mutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
       intro hwf
       subst_vars
       have hlatest :
           (latestFuture τ_f τ_seq).shape = τ_view.shape :=
-        (subtypeSequence.mem_shape hwf.2
+        (subtypeSequence.mem_shape hwf.2.1
           (latestFuture_mem τ_f τ_seq)).symm.trans
-          (subtypeSequence.mem_shape hwf.2 hmem)
+          (subtypeSequence.mem_shape hwf.2.1 hmem)
       have htarget : τ_view.shape = τ₀.shape := by
-        simpa only [BC.Value.shape] using hshared.toCompat.toShape
+        simpa only [BC.Value.shape] using hshared.toShape
       simpa [Value.toBC, BC.Value.shape] using
         hlatest.trans htarget
   | virtualMutLoan hv hα hmem hshared =>
@@ -352,7 +357,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
           (latestFuture_mem τ_f τ_seq)).symm.trans
           (subtypeSequence.mem_shape hwf.2.2.2.1 hmem)
       have htarget : τ_view.shape = τ₀.shape := by
-        simpa only [BC.Value.shape] using hshared.toCompat.toShape
+        simpa only [BC.Value.shape] using hshared.toShape
       simpa [Value.toBC, BC.Value.shape] using
         hlatest.trans htarget
   | fakeMutLoan hv hτ hα hinner ih =>
@@ -366,7 +371,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       obtain ⟨τ_v, hto, hbase⟩ := hwf.2.2.1
       have hinnerBase :
           v_inner.toBC.shape = τ_f.shape :=
-        (congrArg BC.Value.shape hto.toBC_eq).trans hbase.toCompat.toShape
+        (congrArg BC.Value.shape hto.toBC_eq).trans hbase.toShape
       have hbaseLatest :
           τ_f.shape = (latestFuture τ_f τ_seq).shape :=
         subtypeSequence.mem_shape hwf.2.2.2.1
@@ -397,7 +402,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       have hinnerShape : v_inner.toBC.shape = τ_b.shape :=
         (congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape
       simpa [Value.toBC, BC.Value.shape] using
-        hinnerShape.symm.trans (ih hwf.2.2)
+        hinnerShape.symm.trans (ih hwf.2.2.1)
   | bot hτ hcompat =>
       intro hwf
       subst_vars
@@ -434,7 +439,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
-        (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
+        (hcur.toShape.symm.trans hshared.toShape)
   | cons hv hτ hshared hlen hfields ih =>
       intro hwf
       subst_vars
@@ -443,31 +448,211 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
       rw [Value.adt_toBC_shape]
       simpa only [BC.Value.shape] using
-        (hcur.toCompat.toShape.symm.trans hshared.toCompat.toShape)
+        (hcur.toShape.symm.trans hshared.toShape)
+
+/-- Every shared BC view of a well-formed LLBCα value is itself a well-formed BC
+type.  Together with `Value.WellFormed.toBC` this discharges both sides of the
+`BC.Compat.ofShape` obligation in `SharedSubtypeVT.toCompat`. -/
+theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
+    (hD : D.WellFormed) {v : Value} {τ : BC.Value}
+    (hwf : v.WellFormed D Δ Γwf) (h : SharedSubtypeVT D Δ Γ v τ) :
+    BC.Value.WellFormed D Δ.toBC τ := by
+  revert hwf
+  induction h generalizing Γwf with
+  | lit hv hτ =>
+      intro _
+      subst_vars
+      simp [BC.Literal.Val.toType]
+  | var hv hτ hcontains =>
+      intro _
+      subst_vars
+      simpa only [BC.Value.WellFormed.var_iff, TyVarCtx.toBC, Set.mem_setOf_eq]
+        using hcontains
+  | tuple hv hτ hlen hsubs ih =>
+      intro hwf
+      subst_vars
+      refine BC.Value.WellFormed.tuple_iff.mpr (fun μ hμ => ?_)
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hμ
+      exact ih i (by omega) (Values.WellFormed.get hwf _ (by omega))
+  | mutBorrow hv hτ hα hpromise hcurrent ih =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hvc⟩ := hwf.2.1
+      have hwfp := (BC.Compat.wellFormed_iff hD hpromise).mp hwf.2.2.2
+      have hwfc := ih hwf.2.2.1
+      refine BC.Value.WellFormed.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShape hwfp hwfc ?_, hwfp, hwfc⟩
+      exact hpromise.toShape.symm.trans
+        (hvc.toShape.symm.trans
+          ((congrArg BC.Value.shape hto.toBC_eq).symm.trans
+            (hcurrent.toBC_shape hwf.2.2.1)))
+  | deadMutBorrow hv hτ hα hpromise hcurrent =>
+      intro hwf
+      subst_vars
+      obtain ⟨hpc, hwfp, hwfc⟩ := deadMutBorrow_wf_inv hwf
+      exact BC.Value.WellFormed.mutBorrow_iff.mpr
+        ⟨BC.Compat.trans hpromise.symm
+          (BC.Compat.trans hpc (hcurrent.toCompat hD hwfc)),
+         (BC.Compat.wellFormed_iff hD hpromise).mp hwfp,
+         (hcurrent.wellFormed_iff hD).mp hwfc⟩
+  | deadMutBorrowSkip hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf.2.2.2.2.1
+  | shrBorrow hv hτ hα hshared =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.shrBorrow_iff.mpr
+        ((hshared.wellFormed_iff hD).mp hwf.2.2.1)
+  | deadShrBorrow hv hτ hα hshared =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.shrBorrow_iff.mpr
+        ((hshared.wellFormed_iff hD).mp (deadShrBorrow_wf_inv hwf))
+  | deadShrBorrowSkip hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf.2.2.2.1
+  | mutLoan hv hα hmem hshared =>
+      intro hwf
+      subst_vars
+      refine (hshared.wellFormed_iff hD).mp
+        (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
+      rcases List.mem_cons.mp hmem with heq | hmem'
+      · rw [heq]; exact hwf.2.2.1
+      · exact hwf.2.2.2 _ hmem'
+  | virtualMutLoan hv hα hmem hshared =>
+      intro hwf
+      subst_vars
+      refine (hshared.wellFormed_iff hD).mp
+        (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
+      rcases List.mem_cons.mp hmem with heq | hmem'
+      · rw [heq]; exact hwf.2.2.2.2.2.1
+      · exact hwf.2.2.2.2.2.2 _ hmem'
+  | fakeMutLoan hv hτ hα hinner ih =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.mutLoan_iff.mpr (ih hwf)
+  | virtualMutLoanSkip hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf.1
+  | fakeMutLoanSkip hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf
+  | shrLoan hv hτ hinner ih =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.shrLoan_iff.mpr (ih hwf)
+  | box hv hτ hinner ih =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.box_iff.mpr (ih hwf)
+  | botBot hv hτ hcompat =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.bot_iff.mpr
+        ((BC.Compat.wellFormed_iff hD hcompat).mp (bot_wf_inv hwf))
+  | botEnter hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf.2.2.1
+  | adt hv hτ hshared =>
+      intro hwf
+      subst_vars
+      exact (hshared.wellFormed_iff hD).mp hwf.2.2.1
+  | cons hv hτ hshared hlen hfields ih =>
+      intro hwf
+      subst_vars
+      obtain ⟨⟨_, _, _, hcur, m, hm, hmlt, hrest⟩, hvs, hwfa, hwfa'⟩ := hwf
+      injection hm with hm
+      subst hm
+      obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
+      have hwft := (hshared.wellFormed_iff hD).mp hwfa
+      have h₁ := BC.SharedSubtype.toShape hshared
+      have h₂ := BC.Subtype.toShape hcur
+      simp only [BC.Value.shape, BC.Shape.adt.injEq] at h₁ h₂
+      have hshape := h₁.2.symm.trans h₂.2
+      refine BC.Value.WellFormed.cons_iff.mpr ⟨hwft, ⟨hmlt, ?_, ?_⟩, ?_⟩
+      · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
+        omega
+      · intro k hk hk'
+        have hkvs := lt_of_lt_of_eq hk' hlen.symm
+        have hkf := lt_of_lt_of_eq hkvs hlenf
+        refine BC.Compat.ofShape
+          (BC.TypeDecl.fieldTypes_wellFormed hD hwft k hk)
+          (ih k hkvs (Values.WellFormed.get hvs _ hkvs)) ?_
+        obtain ⟨τ_v, hto, hc⟩ := hcompatf k hkvs hkf
+        refine ((BC.TypeDecl.fieldTypes_compat hD hwft hwfa' hshape
+          k hk hkf).toShape).trans (hc.toShape.symm.trans ?_)
+        rw [← hto.toBC_eq]
+        exact (hfields k hkvs).toBC_shape (Values.WellFormed.get hvs _ hkvs)
+      · intro υ hυ
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        exact ih k (by omega) (Values.WellFormed.get hvs _ (by omega))
+  | bot hτ hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hc⟩ := hcompat
+      refine BC.Value.WellFormed.bot_iff.mpr
+        ((BC.Compat.wellFormed_iff hD hc).mp ?_)
+      rw [← hto.toBC_eq]
+      exact hwf.toBC
+  | shrLoanLeft hv hinner ih =>
+      intro hwf
+      subst_vars
+      exact ih hwf
+  | mutLoanRight hτ hinner ih =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.mutLoan_iff.mpr (ih hwf)
+  | shrLoanRight hτ hinner ih =>
+      intro hwf
+      subst_vars
+      exact BC.Value.WellFormed.shrLoan_iff.mpr (ih hwf)
+  | mutBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hc⟩ := hcompat
+      refine (BC.Compat.wellFormed_iff hD hc).mp ?_
+      rw [← hto.toBC_eq]
+      exact hwf.toBC
+  | shrBorrowDeadRight hτ hdead hcompat =>
+      intro hwf
+      subst_vars
+      obtain ⟨τ_v, hto, hc⟩ := hcompat
+      refine (BC.Compat.wellFormed_iff hD hc).mp ?_
+      rw [← hto.toBC_eq]
+      exact hwf.toBC
 
 /-- A well-formed LLBCα value is compatible with each of its shared BC views. -/
 theorem SharedSubtypeVT.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx}
-    {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) {v : Value} {τ : BC.Value}
     (hwf : v.WellFormed D Δ Γwf) (h : SharedSubtypeVT D Δ Γ v τ) :
     CompatType D v τ :=
   ⟨v.toBC, ToBC.total (Value.WellFormed.consIndexed _ hwf),
-    BC.Compat.ofShape (h.toBC_shape hwf)⟩
+    BC.Compat.ofShape hwf.toBC (h.wellFormed hD hwf) (h.toBC_shape hwf)⟩
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
-theorem HasType.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf)
     (h : HasType D Δ Γ v τ) :
     CompatType D v τ := by
   obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v, hto, hsub.toCompat⟩
+  refine ⟨τ_v, hto, hsub.toCompat hD ?_⟩
+  rw [← hto.toBC_eq]
+  exact hwf.toBC
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
-theorem Subtype.toCompat {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+theorem Subtype.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γwf) (hwf' : v'.WellFormed D Δ Γwf)
     (h : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexedDeep) :
     Compat D v v' :=
   ⟨v.toBC, v'.toBC,
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ hv),
     ToBC.total (Value.ConsIndexedDeep.toConsIndexed _ (h.consIndexedDeep hv)),
-    BC.Compat.ofShape (h.toBC_shape (hD := hD))⟩
+    BC.Compat.ofShape hwf.toBC hwf'.toBC (h.toBC_shape (hD := hD))⟩
 
 end BorrowCheck.LLBCA

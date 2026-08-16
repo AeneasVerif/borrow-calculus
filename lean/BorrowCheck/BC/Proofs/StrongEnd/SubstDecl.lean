@@ -33,13 +33,16 @@ theorem AdtLftEntailed.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
 /-- Instantiating a *declared* type commutes with ending `Alpha`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
     hypothesis. -/
-theorem Value.substDecl_endLifetimes {T_d : TypeDecl} {Alpha : Finset Lifetime}
+theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
+    {Alpha : Finset Lifetime}
     {αs : List (Option Lifetime)} {τs τs' : List Value}
+    (hok : SubstWfOk D T_d Δ τs τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
       Value.EndLifetimes D Alpha τs[j] (τs'[j]'(by omega))) :
-    ∀ τ : Value, Value.EndLifetimes D Alpha (τ.substDecl T_d αs τs)
-      (τ.substDecl T_d (endLftArgs Alpha αs) τs') := by
+    ∀ τ : Value, τ.WellFormed D T_d.boundTyVarCtx →
+      Value.EndLifetimes D Alpha (τ.substDecl T_d αs τs)
+        (τ.substDecl T_d (endLftArgs Alpha αs) τs') := by
   have hopt : ∀ {a : Option Lifetime},
       a.bind (T_d.lftArg (endLftArgs Alpha αs)) =
         endLifetime Alpha (a.bind (T_d.lftArg αs)) := by
@@ -48,15 +51,18 @@ theorem Value.substDecl_endLifetimes {T_d : TypeDecl} {Alpha : Finset Lifetime}
     | none => simp [endLifetime, LftMem]
     | some β => exact TypeDecl.lftArg_endLftArgs.symm
   have hlist : ∀ vs : List Value,
-      (∀ v ∈ vs, Value.EndLifetimes D Alpha (v.substDecl T_d αs τs)
+      (∀ v ∈ vs, v.WellFormed D T_d.boundTyVarCtx →
+        Value.EndLifetimes D Alpha (v.substDecl T_d αs τs)
         (v.substDecl T_d (endLftArgs Alpha αs) τs')) →
+      (∀ v ∈ vs, v.WellFormed D T_d.boundTyVarCtx) →
       (∀ i (hi : i < (vs.map (Value.substDecl T_d αs τs)).length),
         Value.EndLifetimes D Alpha (vs.map (Value.substDecl T_d αs τs))[i]
           ((vs.map (Value.substDecl T_d (endLftArgs Alpha αs) τs'))[i]'(by
             simpa using hi))) := by
-    intro vs ih i hi
+    intro vs ih hwf i hi
     simp only [List.getElem_map]
     exact ih _ (List.getElem_mem (by simpa using hi))
+      (hwf _ (List.getElem_mem (by simpa using hi)))
   have hτ : τs.map Value.shape = τs'.map Value.shape := by
     refine List.ext_getElem (by simpa using hlen) ?_
     intro j hj _
@@ -65,17 +71,19 @@ theorem Value.substDecl_endLifetimes {T_d : TypeDecl} {Alpha : Finset Lifetime}
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
     ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
   case cLit =>
-      intro _
+      intro _ _
       simp only [Value.substDecl]
       exact .lit rfl rfl
   case cBot =>
-      -- `End-Bottom` accepts any compatible annotation, and instantiation only
-      -- renames lifetimes, so both annotations have the same shape
-      intro τ_b _
+      -- `End-Bottom` accepts any compatible annotation, and the two
+      -- instantiations of a well-formed declared type are compatible
+      intro τ_b _ hwf
       simp only [Value.substDecl]
-      exact .bot rfl rfl (Compat.ofShape (Value.shape_substDecl hτ τ_b))
+      exact .bot rfl rfl (Value.compat_substDecl hok
+        (Value.WellFormed.bot_iff.mp hwf)
+        (Value.WellFormed.arityOk (Value.WellFormed.bot_iff.mp hwf)))
   case cVar =>
-      intro a
+      intro a _
       simp only [Value.substDecl, TypeDecl.tyArg]
       split
       · rename_i j _
@@ -89,60 +97,65 @@ theorem Value.substDecl_endLifetimes {T_d : TypeDecl} {Alpha : Finset Lifetime}
           exact .var rfl rfl
       · exact .var rfl rfl
   case cTuple =>
-      intro vs ih
+      intro vs ih hwf
       simp only [Value.substDecl]
       exact .tuple rfl rfl (by simp)
-        (hlist vs ih)
+        (hlist vs ih (Value.WellFormed.tuple_iff.mp hwf))
   case cMutBorrow =>
-      intro a τ_p τ_c ihp ihc
+      intro a τ_p τ_c ihp ihc hwf
+      have hw := Value.WellFormed.mutBorrow_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
       by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
       · exact .mutBorrowDead rfl (by rw [endLifetime, if_pos hmem]) hmem
-          ihp ihc
+          (ihp hw.2.1) (ihc hw.2.2)
       · exact .mutBorrowLive rfl (by rw [endLifetime, if_neg hmem]) hmem
-          ihp ihc
+          (ihp hw.2.1) (ihc hw.2.2)
   case cShrBorrow =>
-      intro a τ ih
+      intro a τ ih hwf
+      have hw := Value.WellFormed.shrBorrow_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
       by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
-      · exact .shrBorrowDead rfl (by rw [endLifetime, if_pos hmem]) hmem ih
-      · exact .shrBorrowLive rfl (by rw [endLifetime, if_neg hmem]) hmem ih
+      · exact .shrBorrowDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
+      · exact .shrBorrowLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
   case cMutLoan =>
-      intro a τ ih
+      intro a τ ih hwf
+      have hw := Value.WellFormed.mutLoan_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
       by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
-      · exact .mutLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem ih
-      · exact .mutLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem ih
+      · exact .mutLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
+      · exact .mutLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
   case cShrLoan =>
-      intro a τ ih
+      intro a τ ih hwf
+      have hw := Value.WellFormed.shrLoan_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
       by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
-      · exact .shrLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem ih
-      · exact .shrLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem ih
+      · exact .shrLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
+      · exact .shrLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
   case cBox =>
-      intro τ ih
+      intro τ ih hwf
       simp only [Value.substDecl]
-      exact .box rfl rfl ih
+      exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwf))
   case cAdt =>
-      intro T as vs ih
+      intro T as vs ih hwf
       simp only [Value.substDecl]
       refine .adt rfl ?_ (by simp)
-        (hlist vs ih)
+        (hlist vs ih (Value.WellFormed.adt_iff.mp hwf).2)
       simp only [endLftArgs, List.map_map, Value.adt.injEq, true_and,
         and_true]
       apply List.map_congr_left
       intro a _
       simpa only [Function.comp_apply, endLifetime, endLftArgs] using hopt
   case cCons =>
-      intro T n as vs υs ihτ ihυ
+      intro T n as vs υs ihτ ihυ hwf
+      have hw := Value.WellFormed.cons_iff.mp hwf
       simp only [Value.substDecl]
       refine .cons rfl ?_ (by simp)
-        (hlist vs ihτ) (by simp)
-        (hlist υs ihυ)
+        (hlist vs ihτ (Value.WellFormed.adt_iff.mp hw.1).2) (by simp)
+        (hlist υs ihυ hw.2.2)
       simp only [endLftArgs, List.map_map, Value.cons.injEq, true_and,
         and_true]
       apply List.map_congr_left
@@ -151,9 +164,10 @@ theorem Value.substDecl_endLifetimes {T_d : TypeDecl} {Alpha : Finset Lifetime}
 
 /-- The instantiated field types of a constructor commute with lifetime
     ending. -/
-theorem TypeDecl.fieldTypes_endLifetimes {T_d : TypeDecl}
+theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     {Alpha : Finset Lifetime} {n : Nat}
     {αs : List (Option Lifetime)} {τs τs' τf : List Value}
+    (hctors : T_d.WellFormedCtors D) (hok : SubstWfOk D T_d Δ τs τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
       Value.EndLifetimes D Alpha τs[j] (τs'[j]'(by omega)))
@@ -165,7 +179,13 @@ theorem TypeDecl.fieldTypes_endLifetimes {T_d : TypeDecl}
   subst h
   simp only [TypeDecl.fieldTypes]
   refine ⟨by simp, fun k hk => ?_⟩
+  have hk' : k < (T_d.ctor n).fields.length := by simpa using hk
+  have hmemC : T_d.ctor n ∈ T_d.constructors := by
+    simp only [TypeDecl.ctor] at hk' ⊢
+    cases hn : T_d.constructors[n]? with
+    | none => rw [hn] at hk'; simp at hk'
+    | some C => simpa using List.mem_of_getElem? hn
   simp only [List.getElem_map]
-  exact Value.substDecl_endLifetimes hlen hends _
+  exact Value.substDecl_endLifetimes hok hlen hends _ (hctors _ hmemC k hk')
 
 end BorrowCheck.BC

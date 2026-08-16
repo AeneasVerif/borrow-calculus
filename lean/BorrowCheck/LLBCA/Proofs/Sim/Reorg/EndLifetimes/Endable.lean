@@ -227,7 +227,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             simp only [Value.Endable]
             intro v hmem
             obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
-            refine ih ?_ (Values.WellFormed.get hwf.2 i hi)
+            refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
               (Values.Frozen.get hfrozen.2.2.2.2 i hi)
             have hchild := Values.getElem_sizeOf_lt vs i hi
             simp only [Value.adt.sizeOf_spec] at hsize
@@ -258,7 +258,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                   · simp at hnone
                   · exact hgroup.2.1 α hmem hfrozen.2.1
             simp only [Value.Endable, hpending]
-            exact ih (by simp_all; omega) hwf.2.2 hfrozen.2.2.2
+            exact ih (by simp_all; omega) hwf.2.2.1 hfrozen.2.2.2
         | deadMutBorrow _ _ _ inner =>
             cases inner with
             | none => simp only [Value.Endable]
@@ -335,7 +335,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       intro hwf
       rename_i name inner
       subst_vars
-      obtain ⟨_, _, hwfInner, _, hfrozen⟩ := hwf
+      obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
       simp only [Value.Endable]
       exact Value.Endable.of_wellFormed_frozen
         hFrozenSubset hwfInner hfrozen hgroup
@@ -356,7 +356,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       intro w hmem
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
       exact Value.Endable.of_wellFormed_frozen hFrozenSubset
-        (Values.WellFormed.get hwf.2 i hi)
+        (Values.WellFormed.get hwf.2.1 i hi)
         (by
           -- The field values of a well-formed ADT need not be frozen, so we
           -- cannot appeal to `of_wellFormed_frozen` here.
@@ -369,7 +369,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       simp only [BC.Value.Endable] at hend
       simp only [Value.WellFormed] at hwf
       refine Values.Endable.of_get (fun i hi => ?_)
-      refine ih i hi ?_ (Values.WellFormed.get hwf.2 i hi)
+      refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
       exact BC.Values.Endable.get hend i (by omega)
   | mutLoan hv hτ =>
       intro hwf
@@ -387,7 +387,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
         exact ⟨τ_c, htoInner, hend⟩
       · simp [BC.Value.Endable, Value.Endable,
           hpending] at hend ⊢
-        exact ih hend hwf.2.2
+        exact ih hend hwf.2.2.1
   | deadMutBorrow hv hτ =>
       intro hwf
       subst_vars

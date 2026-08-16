@@ -1,8 +1,9 @@
 /-
   BorrowCheck.BC.DeclWellFormed — Well-formedness of type declarations
 
-  See `doc/BC/13-adt.typ` for the canonical definitions.
+  See `doc/BC/14-adt.typ` for the canonical definitions.
 -/
+import BorrowCheck.BC.WellFormed
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.DocGen.Attr
@@ -94,71 +95,6 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
   (∀ C, T_d.forget = some C → C.vars.length = T_d.typeVars.length) ∧
   T_d.«end».length = T_d.typeVars.length
-
-/-! ### Well-typed constructors -/
-
-/-- `well_typed(𝒟, τ)`: the ADTs and constructor applications inside `τ` are
-    applied to the right number of arguments and their fields have the declared
-    (instantiated) layout. -/
-inductive WellTyped : DeclCtx → Value → Prop where
-  /-- WellTyped-Lit -/
-  | lit : ∀ {D : DeclCtx} {τ : Value} {l : Literal.Ty},
-      τ = .lit l → WellTyped D τ
-  /-- WellTyped-Var -/
-  | var : ∀ {D : DeclCtx} {τ : Value} {a : String},
-      τ = .var a → WellTyped D τ
-  /-- WellTyped-Tuple -/
-  | tuple : ∀ {D : DeclCtx} {τ : Value} {τs : List Value},
-      τ = .tuple τs →
-      (∀ i (hi : i < τs.length), WellTyped D τs[i]) →
-      WellTyped D τ
-  /-- WellTyped-MutableBorrow -/
-  | mutBorrow : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime}
-      {τ_p τ_c : Value},
-      τ = .mutBorrow α τ_p τ_c →
-      WellTyped D τ_p → WellTyped D τ_c → WellTyped D τ
-  /-- WellTyped-SharedBorrow -/
-  | shrBorrow : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrBorrow α τ₀ → WellTyped D τ₀ → WellTyped D τ
-  /-- WellTyped-MutableLoan -/
-  | mutLoan : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .mutLoan α τ₀ → WellTyped D τ₀ → WellTyped D τ
-  /-- WellTyped-SharedLoan -/
-  | shrLoan : ∀ {D : DeclCtx} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrLoan α τ₀ → WellTyped D τ₀ → WellTyped D τ
-  /-- WellTyped-Box -/
-  | box : ∀ {D : DeclCtx} {τ τ₀ : Value},
-      τ = .box τ₀ → WellTyped D τ₀ → WellTyped D τ
-  /-- WellTyped-Bottom -/
-  | bot : ∀ {D : DeclCtx} {τ τ₀ : Value},
-      τ = .bot τ₀ → WellTyped D τ₀ → WellTyped D τ
-  /-- WellTyped-Adt -/
-  | adt : ∀ {D : DeclCtx} {τ : Value} {T : String}
-      {αs : List (Option Lifetime)} {τs : List Value},
-      τ = .adt T αs τs →
-      -- well-typedness is one of the judgements that *establishes* declaredness
-      D.Mem T →
-      (D.lookup T).lifetimes.length = αs.length →
-      (D.lookup T).typeVars.length = τs.length →
-      (∀ j (hj : j < τs.length), WellTyped D τs[j]) →
-      WellTyped D τ
-  /-- WellTyped-Cons -/
-  | cons : ∀ {D : DeclCtx} {τ : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs τf : List Value},
-      τ = .cons T n αs τs υs →
-      -- `T ∈ 𝒟` is not restated: the `-Adt` premise below already implies it
-      WellTyped D (.adt T αs τs) →
-      n < (D.lookup T).constructors.length →
-      (D.lookup T).fieldTypes n αs τs = τf →
-      (hlen : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), Compat D τf[k] υs[k]) →
-      (∀ k (hk : k < υs.length), WellTyped D υs[k]) →
-      WellTyped D τ
-
-/-- A declaration has *well-typed constructors* when every declared field type of
-    every constructor is well typed at the declaration's own binders. -/
-def TypeDecl.WellTypedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields, WellTyped D τ
 
 /-! ### Well-formed variance conditions -/
 
@@ -352,7 +288,7 @@ def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
 
     As for `Values.isMoveableSel`, the two lists are walked in lockstep and
     surplus type parameters impose no condition; `TypeDecl.Consistent` and
-    `WellTyped` rule that case out in the well-formed regime. -/
+    `Value.WellFormed` rule that case out in the well-formed regime. -/
 def WfEndablesSel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     List Value → List Bool → Prop
   | [], _ => True
@@ -368,6 +304,23 @@ def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
     WfEndable D T_d.tyVarCtx T_d.lftCtx τ
 
+/-! ### Well-formed constructors -/
+
+/-- The bare type-variable context of a declaration: only the type variables it
+    binds, with no constraint.  `Value.WellFormed` only ever looks at the names,
+    so the moveability and forgettability clauses that `TypeDecl.tyVarCtx` adds
+    are not needed here. -/
+def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=
+  { names := { a | a ∈ T_d.boundTypeVars }, constraints := ∅ }
+
+/-- A declaration has *well-formed constructors* when every declared field of
+    every constructor is well formed at the binders of the declaration.  This
+    replaces the former `WellTyped` judgement: the conditions it checked are
+    exactly those of `Value.WellFormed`. -/
+def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+  ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
+    C.fields[i].WellFormed D T_d.boundTyVarCtx
+
 /-! ### Well-formed type declaration -/
 
 /-- A type declaration is *well formed* when it satisfies all the conditions
@@ -375,7 +328,7 @@ def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 @[typst "pwfdecl" [true, true] false]
 def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.Consistent ∧
-  T_d.WellTypedCtors D ∧
+  T_d.WellFormedCtors D ∧
   T_d.WfVarianceCond D ∧
   T_d.WfMoveable D ∧
   T_d.WfForgettable D ∧

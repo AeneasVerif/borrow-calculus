@@ -654,10 +654,11 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
 
 theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {τ_v τ : BC.Value}
+    (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ τ_v τ) :
     HasType D Δ Γ (.bot none τ_v) (.bot τ) := by
   refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
   exact BC.Subtype.bot rfl rfl (.bot rfl)
-    (BC.Compat.symm (BC.Compat.bot rfl hsub.toCompat))
+    (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))
 
 end BorrowCheck.LLBCA

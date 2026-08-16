@@ -1,52 +1,89 @@
 /-
-  BorrowCheck.BC.Proofs.WellFormed — Well-formedness of BC values
+  BorrowCheck.BC.Proofs.WellFormed — Lemmas about well-formedness of BC values
 
-  See `doc/BC/15-well-formed.typ` for the canonical definition.
+  See `doc/BC/13-well-formed.typ` for the canonical definition; the predicate
+  itself lives in `BorrowCheck.BC.WellFormed`.
 -/
+import BorrowCheck.BC.WellFormed
 import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.Env
 import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-/-- `well_formed(𝒟, τ)`: the promised and current types of every mutable borrow
-    are compatible, and every ADT type (folded or unfolded) refers to a declared
-    type with the arity declared for it. The predicate recursively checks both
-    sides of mutable borrows and all other type payloads; bottom annotations are
-    ignored. -/
-@[typst "pwellformed" [true, true] false]
-def Value.WellFormed (D : DeclCtx) : Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.WellFormed D
-  | .mutBorrow _ τ_p τ_c =>
-      Compat D τ_p τ_c ∧ τ_p.WellFormed D ∧ τ_c.WellFormed D
-  | .shrBorrow _ τ => τ.WellFormed D
-  | .mutLoan _ τ => τ.WellFormed D
-  | .shrLoan _ τ => τ.WellFormed D
-  | .box τ => τ.WellFormed D
-  | .adt T αs τs =>
+/-! ### Unfolding lemmas
+
+`Value.WellFormed` is defined by well-founded recursion (its constructor case
+mentions the folded ADT, which is not a subterm), so it does not unfold
+definitionally.  These lemmas expose each equation. -/
+
+@[simp] theorem Value.WellFormed.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
+    (Value.tuple τs).WellFormed D Δ ↔ ∀ τ ∈ τs, τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime}
+    {τ_p τ_c : Value} :
+    (Value.mutBorrow α τ_p τ_c).WellFormed D Δ ↔
+      Compat D τ_p τ_c ∧ τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.shrBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime} {τ : Value} :
+    (Value.shrBorrow α τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.mutLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime} {τ : Value} :
+    (Value.mutLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.shrLoan_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option Lifetime} {τ : Value} :
+    (Value.shrLoan α τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.box_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
+    (Value.box τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
+    (Value.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.lit_iff {D : DeclCtx} {Δ : TyVarCtx} {l : Literal.Ty} :
+    (Value.lit l).WellFormed D Δ ↔ True := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.var_iff {D : DeclCtx} {Δ : TyVarCtx} {a : String} :
+    (Value.var a).WellFormed D Δ ↔ a ∈ Δ.names := by
+  rw [Value.WellFormed]
+
+theorem Value.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {αs : List (Option Lifetime)} {τs : List Value} :
+    (Value.adt T αs τs).WellFormed D Δ ↔
       (D.Mem T ∧
         (D.lookup T).lifetimes.length = αs.length ∧
         (D.lookup T).typeVars.length = τs.length) ∧
-      ∀ τ ∈ τs, τ.WellFormed D
-  | .cons T _ αs τs υs =>
-      (D.Mem T ∧
-        (D.lookup T).lifetimes.length = αs.length ∧
-        (D.lookup T).typeVars.length = τs.length) ∧
-      (∀ τ ∈ τs, τ.WellFormed D) ∧ (∀ υ ∈ υs, υ.WellFormed D)
-  | .bot _ => True
+      ∀ τ ∈ τs, τ.WellFormed D Δ := by
+  rw [Value.WellFormed]
 
-abbrev Values.WellFormed (D : DeclCtx) (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.WellFormed D
+theorem Value.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs υs : List Value} :
+    (Value.cons T n αs τs υs).WellFormed D Δ ↔
+      (Value.adt T αs τs).WellFormed D Δ ∧
+      (n < (D.lookup T).constructors.length ∧
+        ((D.lookup T).fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < ((D.lookup T).fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D ((D.lookup T).fieldTypes n αs τs)[k] υs[k]) ∧
+      (∀ υ ∈ υs, υ.WellFormed D Δ) := by
+  conv_lhs => rw [Value.WellFormed]
 
-/-- Well-formedness lifted pointwise to environments. -/
-def Env.WellFormed (D : DeclCtx) (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.WellFormed D)
+/-- The folded ADT of a well-formed constructor application is well formed. -/
+theorem Value.WellFormed.ofCons {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs υs : List Value}
+    (h : (Value.cons T n αs τs υs).WellFormed D Δ) :
+    (Value.adt T αs τs).WellFormed D Δ :=
+  (Value.WellFormed.cons_iff.mp h).1
 
-theorem Values.WellFormed.get {D : DeclCtx} {τs : List Value}
-    (h : Values.WellFormed D τs) (i : Nat) (hi : i < τs.length) :
-    τs[i].WellFormed D :=
+theorem Values.WellFormed.get {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
+    (h : Values.WellFormed D Δ τs) (i : Nat) (hi : i < τs.length) :
+    τs[i].WellFormed D Δ :=
   h τs[i] (List.getElem_mem hi)
 
 end BorrowCheck.BC

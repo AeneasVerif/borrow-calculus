@@ -27,57 +27,16 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   length equal to the number of type parameters (recall that we model these clauses
   as lists).
 
-=== Well-typed constructors
+=== Well-formed constructors
 
-The use of ADTs and constructors must be consistent in terms of parameters. We
-define the well-typedness predicate $#pwelltyped($cal(D)$, $tau$)$ below. The only
-interesting cases are the ones about ADTs and constructor applications: all the
-other cases simply recurse structurally into the sub-types.
-
-#figure(
-  grid(
-    columns: 1,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [WellTyped-Lit],
-      $$,
-      $#pwelltyped($cal(D)$, $tau_"lit"$)$,
-    ) $,
-    $ #nrule(
-      name: [WellTyped-Var],
-      $$,
-      $#pwelltyped($cal(D)$, $a$)$,
-    ) $,
-    $ #nrule(
-      name: [WellTyped-Adt],
-      $#dmem($cal(D)$, $Tau$)
-        quad #dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")$,
-      $#dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")
-        quad forall j. quad #pwelltyped($cal(D)$, $tau_j$)$,
-      $#pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-    ) $,
-    $ #nrule(
-      name: [WellTyped-Cons],
-      $#pwelltyped($cal(D)$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
-      $#dfield(dcons(dlookup($cal(D)$, $Tau$), $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length")$,
-      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
-          #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad jcompat(cal(D), #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$)), upsilon_k)
-        quad forall k. quad #pwelltyped($cal(D)$, $upsilon_k$)$,
-      $#pwelltyped($cal(D)$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$))$,
-    ) $,
-  ),
-  caption: [Well-typedness rules (ADT and constructor cases)],
-)
-
-A type declaration $T_d$ has *well-typed constructors* if for every constructor
-$#dcons($T_d$, $n$)$ we have
-$#pwelltyped($cal(D)$,
-  tcons($Tau$, $n$, $#ov($alpha$)$, $#ov($a$)$, $#ov($tau$)$))$, where $#ov($alpha$)$
-and $#ov($a$)$ are the lifetimes and type variables bound by $T_d$ and $#ov($tau$)$
-are the declared fields of $#dcons($T_d$, $n$)$.
+A type declaration $T_d$ has *well-formed constructors* if every declared field
+of every constructor is well formed at the binders of $T_d$:
+$
+forall #dcons($T_d$, $n$), thin forall i, quad
+  #pwellformed($cal(D)$, $#dtyvarctx($T_d$)$,
+    $#dconsfield($T_d$, $n$, $i$)$),
+$
+where $#dtyvarctx($T_d$)$ is the type-variable context initialized with the variables bound by $T_d$.
 
 === Well-formed variance conditions
 
@@ -316,7 +275,7 @@ $
 
 Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
-consistency, well-typed constructors, well-formed variance conditions, well-formed
+consistency, well-formed constructors, well-formed variance conditions, well-formed
 moveability conditions, well-formed forgettability conditions and well-formed type
 lifetime constraints.
 

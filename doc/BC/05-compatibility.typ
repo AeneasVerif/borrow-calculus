@@ -10,8 +10,9 @@ necessary in the proof that models the heap (as long as we don't talk about the 
 value sizes, there is no need for the compatibility predicate).]
 
 Compatibility ($jcompat(cal(D), tau_1, tau_2)$) checks that two types have the same memory layout, ignoring lifetimes.
-This is a symmetric relation. We need this to assess whether we're allowing to write a value to a place
-(we must not be able to change a place from, e.g., a bool into a u32). There is one subtlety: a constructor is compatible with an ADT if the ADT can expand to that constructor.
+This is an equivalence relation: it is reflexive (`Compat-Refl`), symmetric (`Compat-Symm`) and
+transitive (`Compat-Trans`). We need this to assess, for instance, whether we're allowing to write
+a value to a place (we must not be able to change a place from, e.g., a bool into a u32).
 
 *Example:* writing to a bottom value.
 
@@ -49,14 +50,20 @@ end(x);
       $jcompat(cal(D), tau, tau)$,
     ) $,
     $ #nrule(
-      name: [Compat-Var],
-      $$,
-      $jcompat(cal(D), a, a)$,
-    ) $,
-    $ #nrule(
       name: [Compat-Symm],
       $jcompat(cal(D), tau', tau)$,
       $jcompat(cal(D), tau, tau')$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Trans],
+      $jcompat(cal(D), tau, tau'') quad jcompat(cal(D), tau'', tau')$,
+      $jcompat(cal(D), tau, tau')$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Tuple],
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $forall i. quad jcompat(cal(D), tau_i, tau'_i)$,
+      $jcompat(cal(D), (#ov($tau$)), (#ov($tau'$)))$,
     ) $,
     $ #nrule(
       name: [Compat-MutableBorrow],
@@ -89,30 +96,29 @@ end(x);
       $jcompat(cal(D), tau, tau')$,
       $jcompat(cal(D), #tbot($tau$), tau')$,
     ) $,
-    $ #nrule(
-      name: [Compat-Tuple],
-      $forall i. quad jcompat(cal(D), tau_i, tau'_i)$,
-      $jcompat(cal(D), (#ov($tau$)), (#ov($tau'$)))$,
-    ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Adt],
+      $#ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length")
+        quad #ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
       $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$], #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
-    ) $,
-    $ #nrule(
-      name: [Compat-Cons],
-      $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
-      $jcompat(cal(D),
-        #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
-        #tcons($Tau$, $m$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Cons-Adt],
-      $forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
+      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$],
+        #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+      $n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $n$).#kw("fields").#kw("length")$,
+      $forall k. quad jcompat(cal(D), upsilon_k,
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$)))$,
       $jcompat(cal(D),
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
-    ) $,
+    ) $),
     ),
   caption: [Compatibility rules],
 )

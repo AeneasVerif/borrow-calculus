@@ -1,3 +1,4 @@
+import BorrowCheck.BC.WellFormed
 import BorrowCheck.BC.Rvalue
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.DocGen.Attr
@@ -164,8 +165,8 @@ def Values.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : List Value → Prop
     The two lists are walked in lockstep. Surplus type parameters (when the value
     carries more arguments than the clause has entries) impose no condition: this
     can only happen outside the well-formed regime, since `TypeDecl.Consistent`
-    forces the clause to have one entry per type parameter and `WellTyped` forces
-    the arguments to have the declared arity. -/
+    forces the clause to have one entry per type parameter and `Value.WellFormed`
+    forces the arguments to have the declared arity. -/
 def Values.isMoveableSel (D : DeclCtx) (Δ : TyVarCtx) :
     List Value → List Bool → Prop
   | [], _ => True
@@ -275,6 +276,10 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       -- and they only mention live lifetimes, as for the borrow rules
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τargs, Value.AllLive Γ τ) →
+      -- and they are well formed: nothing else in this rule constrains a type
+      -- argument that the selected constructor never mentions, so without this
+      -- premise the value built here need not be well formed
+      (∀ τ ∈ τargs, Value.WellFormed D Δ τ) →
       (henvs : Ωs.length = ops.length + 1) →
       Ωs[0] = Ω →
       Ωs[ops.length] = Ω' →

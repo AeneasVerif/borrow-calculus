@@ -212,7 +212,7 @@ If
 $
 #pwellformedlftctx($Gamma$) quad
 #pisendlftgroup($Gamma$, $Alpha$) quad
-#pwellformed($cal(D)$, $Omega$) quad
+#pwellformed($cal(D)$, $Delta$, $Omega$) quad
 #pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) \
 #jend($cal(D)$, $Alpha$, $Omega$, $Omega'$) quad
 #jstrongend($cal(D)$, $Alpha$, $Omega$, $Omega''$),

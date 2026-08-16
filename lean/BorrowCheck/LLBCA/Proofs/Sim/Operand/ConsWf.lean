@@ -197,7 +197,8 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
     (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
-    (hτargs : ∀ τ ∈ τargs, BCValueAllLive Γ τ) :
+    (hτargs : ∀ τ ∈ τargs, BCValueAllLive Γ τ)
+    (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon
         (.adt T (some n) true αs τargs αs τargs vs) Ω) := by
@@ -223,9 +224,12 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       exact List.getElem_mem hi)
   have hvalueWf :
       (Value.adt T (some n) true αs τargs αs τargs vs).WellFormed D Δ Γ := by
+    have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
+      BC.Value.WellFormed.adt_iff.mpr
+        ⟨⟨hlookup, hlenα, hlenτ⟩, hτargsWf⟩
     simp only [Value.WellFormed]
     refine ⟨⟨hlookup, hlenα.symm, hlenτ.symm,
-      .refl rfl, ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf⟩
+      .refl rfl, ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf, hadtWf, hadtWf⟩
     have hτfEq : τf' = τf := by
       rw [hfieldTypes] at hτf'
       exact hτf'.symm

@@ -137,7 +137,7 @@ instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
     premise — and hence lets the theorems about them avoid assuming, and their
     proofs avoid re-establishing, the well-formedness of every type they
     manipulate. The rules that are responsible for *establishing* declaredness
-    (`Op-Cons`, `WellTyped-Adt`, the well-formedness predicates) instead require
+    (`Op-Cons` and the well-formedness predicates) instead require
     `DeclCtx.Mem`. See `doc/BC/01-grammar.typ`. -/
 @[typst "dlookup" [true, true] false]
 def DeclCtx.lookup (D : DeclCtx) (T : String) : TypeDecl :=

@@ -187,6 +187,10 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       -- and they only mention live lifetimes, as for the borrow rules
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τargs, BC.Value.AllLive Γ τ) →
+      -- and they are well formed: nothing else in this rule constrains a type
+      -- argument that the selected constructor never mentions, so without this
+      -- premise the value built here need not be well formed
+      (∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) →
       (henvs : Ωs.length = ops.length + 1) →
       Ωs[0] = Ω →
       Ωs[ops.length] = Ω' →

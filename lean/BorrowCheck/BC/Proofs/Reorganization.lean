@@ -15,7 +15,7 @@ reasons recorded in the header of `BC/Proofs/Subtyping.lean`:
   which come from `𝒟` and are unrelated to the size of either compared value;
 * transporting those premises along `End-Adt`/`StrongEnd-Adt` (which rewrite the
   lifetime arguments through `endLftArgs`) requires the soundness of the declared
-  variances (`WfVariance`, doc/BC/13-adt.typ), which these statements do not
+  variances (`WfVariance`, doc/BC/14-adt.typ), which these statements do not
   assume.
 
 `Value.EndLifetimes.refl_of_noLifetime` is blocked for a third, independent
@@ -64,7 +64,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime
         (fun k hk => ihυ υs[k] (List.getElem_mem hk)
           (hnone.2.2 υs[k] (List.getElem_mem hk)))
       rw [endLftArgs_eq_self hnone.1]
-  | bot τ => exact .bot rfl rfl Compat.refl
+  | bot τ => exact .bot rfl rfl (Compat.refl rfl)
 
 theorem Value.EndLifetimes.noLifetimeFor_right
     {Alpha : Finset Lifetime} :
@@ -631,12 +631,309 @@ theorem Value.EndLifetimes.cons_inv {Alpha : Finset Lifetime}
       exact ⟨_, _, rfl, hlenτ, hlenυ, hargs, hfields⟩
   | _ => simp_all
 
-theorem Compat.endLifetimes {Alpha : Finset Lifetime}
-    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Compat D τ₀ τ₁)
+/-- The `End-Adt` step of `Value.EndLifetimes.wellFormed_compat`, factored out so
+    that `End-Cons` can reuse it on its header without a non-structural
+    recursive call. -/
+private theorem adtEnd_wellFormed_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
+    {τs τs' : List Value} (hlen : τs.length = τs'.length)
+    (ih : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ ↔ τs'[j].WellFormed D Δ) :
+    (Value.adt T αs τs).WellFormed D Δ ↔
+      (Value.adt T (endLftArgs Alpha αs) τs').WellFormed D Δ := by
+  simp only [Value.WellFormed.adt_iff, endLftArgs, List.length_map]
+  constructor
+  · refine fun hw => ⟨⟨hw.1.1, hw.1.2.1, by omega⟩, fun w hw' => ?_⟩
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
+    exact (ih j (by omega)).mp (hw.2 τs[j] (List.getElem_mem (by omega)))
+  · refine fun hw => ⟨⟨hw.1.1, hw.1.2.1, by omega⟩, fun w hw' => ?_⟩
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
+    exact (ih j hj).mpr (hw.2 τs'[j] (List.getElem_mem (by omega)))
+
+/-- **Lifetime ending preserves well-formedness, and relates the two sides by
+compatibility.**
+
+`End-Bottom` may replace a bottom's annotation by any compatible type, and
+`End-Cons` keeps the constructor index while ending the type arguments, so the
+constructor's field compatibility has to be re-established at the ended
+arguments — which needs `TypeDecl.fieldTypes_compat`, hence the declaration
+context.  Preservation and compatibility are proved by a single induction
+because `End-Cons`'s field compatibility needs the compatibility of the fields
+at a strict sub-derivation. -/
+theorem Value.EndLifetimes.wellFormed_compat (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime} {τ τ' : Value} (h : τ.EndLifetimes D Alpha τ') :
+    (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
+      (τ.WellFormed D Δ → Compat D τ τ') := by
+  induction h with
+  | lit he he' => subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | var he he' => subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | @tuple _ _ τs τs' he he' hlen _ ih =>
+      subst he; subst he'
+      refine ⟨?_, fun hw => .tuple rfl rfl hlen (fun i hi =>
+        (ih i hi).2 (Value.WellFormed.tuple_iff.mp hw τs[i] (List.getElem_mem hi)))⟩
+      simp only [Value.WellFormed.tuple_iff]
+      constructor
+      · intro hw w hw'
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ih i (by omega)).1.mp (hw τs[i] (List.getElem_mem (by omega)))
+      · intro hw w hw'
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ih i hi).1.mpr (hw τs'[i] (List.getElem_mem (by omega)))
+  | @adt _ _ T αs τs τs' he he' hlen _ ih =>
+      subst he; subst he'
+      exact ⟨adtEnd_wellFormed_iff hlen (fun j hj => (ih j hj).1),
+        fun hw => .adt rfl rfl (by simp [endLftArgs]) hlen (fun j hj =>
+          (ih j hj).2 ((Value.WellFormed.adt_iff.mp hw).2 τs[j]
+            (List.getElem_mem hj)))⟩
+  | @cons _ _ T n αs τs τs' υs υs' he he' hlenτ hτ hlenυ _ ihτ ihυ =>
+      subst he; subst he'
+      have hadtIff : (Value.adt T αs τs).WellFormed D Δ ↔
+          (Value.adt T (endLftArgs Alpha αs) τs').WellFormed D Δ :=
+        adtEnd_wellFormed_iff hlenτ (fun j hj => (ihτ j hj).1)
+      have hshape : τs.map Value.shape = τs'.map Value.shape := by
+        refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
+        simp only [List.getElem_map]
+        exact ((hτ j (by simpa using hj)).shape).symm
+      have hlenf : ((D.lookup T).fieldTypes n αs τs).length
+          = ((D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs').length := by
+        simp only [TypeDecl.fieldTypes, List.length_map]
+      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
+          (Value.cons T n (endLftArgs Alpha αs) τs' υs').WellFormed D Δ := by
+        intro hw
+        obtain ⟨hadt, ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+        have hadt' := hadtIff.mp hadt
+        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' hshape
+        rw [Value.WellFormed.cons_iff]
+        refine ⟨hadt', ⟨hn, by omega, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        · exact (hc1 k (by omega) hk).symm.trans
+            ((hfields k (by omega) (by omega)).trans
+              ((ihυ k (by omega)).2 (hυ υs[k] (List.getElem_mem (by omega)))))
+        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+          exact (ihυ k (by omega)).1.mp (hυ υs[k] (List.getElem_mem (by omega)))
+      have bwd : (Value.cons T n (endLftArgs Alpha αs) τs' υs').WellFormed D Δ →
+          (Value.cons T n αs τs υs).WellFormed D Δ := by
+        intro hw
+        obtain ⟨hadt', ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+        have hadt := hadtIff.mpr hadt'
+        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' hshape
+        rw [Value.WellFormed.cons_iff]
+        refine ⟨hadt, ⟨hn, by omega, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        · have hwk : υs[k].WellFormed D Δ :=
+            (ihυ k (by omega)).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
+          exact (hc1 k hk (by omega)).trans
+            ((hfields k (by omega) (by omega)).trans
+              ((ihυ k (by omega)).2 hwk).symm)
+        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+          exact (ihυ k hk).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
+      refine ⟨⟨fwd, bwd⟩, fun hw => ?_⟩
+      obtain ⟨hadt, ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨hadt', ⟨hn', hlf', hfields'⟩, hυ'⟩ := Value.WellFormed.cons_iff.mp (fwd hw)
+      have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' hshape
+      refine Compat.trans (Compat.consAdt
+        (τf := (D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs')
+        rfl rfl (Compat.adt rfl rfl (by simp [endLftArgs]) hlenτ (fun j hj =>
+          (ihτ j hj).2 ((Value.WellFormed.adt_iff.mp hadt).2 τs[j]
+            (List.getElem_mem hj)))) hn rfl (by omega)
+        (fun k hk => ?_))
+        (Compat.symm (Compat.consAdt
+          (τf := (D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs')
+          rfl rfl (.refl rfl) hn rfl (by omega) (fun k hk => ?_)))
+      · exact ((hfields k (by omega) (by omega)).symm).trans (hc1 k (by omega) (by omega))
+      · exact (hfields' k (by omega) (by omega)).symm
+  | mutBorrowDead he he' _ _ _ ihp ihc | mutBorrowLive he he' _ _ _ ihp ihc =>
+      subst he; subst he'
+      refine ⟨?_, fun hw => ?_⟩
+      · simp only [Value.WellFormed.mutBorrow_iff]
+        constructor
+        · exact fun hw => ⟨(ihp.2 hw.2.1).symm.trans (hw.1.trans (ihc.2 hw.2.2)),
+            ihp.1.mp hw.2.1, ihc.1.mp hw.2.2⟩
+        · exact fun hw => ⟨(ihp.2 (ihp.1.mpr hw.2.1)).trans
+            (hw.1.trans (ihc.2 (ihc.1.mpr hw.2.2)).symm),
+            ihp.1.mpr hw.2.1, ihc.1.mpr hw.2.2⟩
+      · rw [Value.WellFormed.mutBorrow_iff] at hw
+        exact .mutBorrow rfl rfl (ihp.2 hw.2.1) (ihc.2 hw.2.2)
+  | shrBorrowDead he he' _ _ ih | shrBorrowLive he he' _ _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.shrBorrow_iff] using ih.1,
+        fun hw => .shrBorrow rfl rfl (ih.2 (Value.WellFormed.shrBorrow_iff.mp hw))⟩
+  | mutLoanDead he he' _ _ ih | mutLoanLive he he' _ _ ih =>
+      subst he; subst he'
+      refine ⟨by simpa only [Value.WellFormed.mutLoan_iff] using ih.1, fun hw => ?_⟩
+      exact .mutLoan rfl ((ih.2 (Value.WellFormed.mutLoan_iff.mp hw)).trans
+        (Compat.mutLoan rfl (.refl rfl)).symm)
+  | shrLoanDead he he' _ _ ih | shrLoanLive he he' _ _ ih =>
+      subst he; subst he'
+      refine ⟨by simpa only [Value.WellFormed.shrLoan_iff] using ih.1, fun hw => ?_⟩
+      exact .shrLoan rfl ((ih.2 (Value.WellFormed.shrLoan_iff.mp hw)).trans
+        (Compat.shrLoan rfl (.refl rfl)).symm)
+  | box he he' _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.box_iff] using ih.1,
+        fun hw => .box rfl rfl (ih.2 (Value.WellFormed.box_iff.mp hw))⟩
+  | bot he he' hc =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.bot_iff] using Compat.wellFormed_iff hD hc,
+        fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm⟩
+
+/-- Well-formedness is preserved by lifetime ending. -/
+theorem Value.EndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime} {τ τ' : Value} (h : τ.EndLifetimes D Alpha τ') :
+    τ.WellFormed D Δ ↔ τ'.WellFormed D Δ :=
+  (h.wellFormed_compat hD).1
+
+/-- **Strong lifetime ending preserves well-formedness, and relates the two
+sides by compatibility.**  Same shape as `Value.EndLifetimes.wellFormed_compat`;
+the dead-borrow rules replace the borrow by a bottom whose annotation the rule
+already requires to be compatible with it. -/
+theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Alpha : Finset Lifetime} {τ τ' : Value}
+    (h : τ.StrongEndLifetimes D Alpha τ') :
+    (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
+      (τ.WellFormed D Δ → Compat D τ τ') := by
+  induction h with
+  | lit he he' => subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | var he he' => subst he; subst he'; exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  | @tuple _ _ τs τs' he he' hlen _ ih =>
+      subst he; subst he'
+      refine ⟨?_, fun hw => .tuple rfl rfl hlen (fun i hi =>
+        (ih i hi).2 (Value.WellFormed.tuple_iff.mp hw τs[i] (List.getElem_mem hi)))⟩
+      simp only [Value.WellFormed.tuple_iff]
+      constructor
+      · intro hw w hw'
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ih i (by omega)).1.mp (hw τs[i] (List.getElem_mem (by omega)))
+      · intro hw w hw'
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ih i hi).1.mpr (hw τs'[i] (List.getElem_mem (by omega)))
+  | box he he' _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.box_iff] using ih.1,
+        fun hw => .box rfl rfl (ih.2 (Value.WellFormed.box_iff.mp hw))⟩
+  | @adt _ _ T αs τs τs' he he' hlen _ ih =>
+      subst he; subst he'
+      exact ⟨adtEnd_wellFormed_iff hlen (fun j hj => (ih j hj).1),
+        fun hw => .adt rfl rfl (by simp [endLftArgs]) hlen (fun j hj =>
+          (ih j hj).2 ((Value.WellFormed.adt_iff.mp hw).2 τs[j]
+            (List.getElem_mem hj)))⟩
+  | @cons _ _ T n αs τs τs' υs υs' he he' hlenτ hτ hlenυ _ ihτ ihυ =>
+      subst he; subst he'
+      have hadtIff : (Value.adt T αs τs).WellFormed D Δ ↔
+          (Value.adt T (endLftArgs Alpha αs) τs').WellFormed D Δ :=
+        adtEnd_wellFormed_iff hlenτ (fun j hj => (ihτ j hj).1)
+      have hshape : (Value.adt T αs τs).WellFormed D Δ →
+          τs.map Value.shape = τs'.map Value.shape := fun hadt =>
+        List.ext_getElem (by simpa using hlenτ) fun j hj _ => by
+          simp only [List.getElem_map]
+          exact ((ihτ j (by simpa using hj)).2
+            ((Value.WellFormed.adt_iff.mp hadt).2 _
+              (List.getElem_mem (by simpa using hj)))).toShape
+      have hlenf : ((D.lookup T).fieldTypes n αs τs).length
+          = ((D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs').length := by
+        simp only [TypeDecl.fieldTypes, List.length_map]
+      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
+          (Value.cons T n (endLftArgs Alpha αs) τs' υs').WellFormed D Δ := by
+        intro hw
+        obtain ⟨hadt, ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+        have hadt' := hadtIff.mp hadt
+        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' (hshape hadt)
+        rw [Value.WellFormed.cons_iff]
+        refine ⟨hadt', ⟨hn, by omega, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        · exact (hc1 k (by omega) hk).symm.trans
+            ((hfields k (by omega) (by omega)).trans
+              ((ihυ k (by omega)).2 (hυ υs[k] (List.getElem_mem (by omega)))))
+        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+          exact (ihυ k (by omega)).1.mp (hυ υs[k] (List.getElem_mem (by omega)))
+      have bwd : (Value.cons T n (endLftArgs Alpha αs) τs' υs').WellFormed D Δ →
+          (Value.cons T n αs τs υs).WellFormed D Δ := by
+        intro hw
+        obtain ⟨hadt', ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+        have hadt := hadtIff.mpr hadt'
+        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' (hshape hadt)
+        rw [Value.WellFormed.cons_iff]
+        refine ⟨hadt, ⟨hn, by omega, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        · have hwk : υs[k].WellFormed D Δ :=
+            (ihυ k (by omega)).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
+          exact (hc1 k hk (by omega)).trans
+            ((hfields k (by omega) (by omega)).trans
+              ((ihυ k (by omega)).2 hwk).symm)
+        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+          exact (ihυ k hk).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
+      refine ⟨⟨fwd, bwd⟩, fun hw => ?_⟩
+      obtain ⟨hadt, ⟨hn, hlf, hfields⟩, hυ⟩ := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨hadt', ⟨hn', hlf', hfields'⟩, hυ'⟩ := Value.WellFormed.cons_iff.mp (fwd hw)
+      have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hadt hadt' (hshape hadt)
+      refine Compat.trans (Compat.consAdt
+        (τf := (D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs')
+        rfl rfl (Compat.adt rfl rfl (by simp [endLftArgs]) hlenτ (fun j hj =>
+          (ihτ j hj).2 ((Value.WellFormed.adt_iff.mp hadt).2 τs[j]
+            (List.getElem_mem hj)))) hn rfl (by omega) (fun k hk => ?_))
+        (Compat.symm (Compat.consAdt
+          (τf := (D.lookup T).fieldTypes n (endLftArgs Alpha αs) τs')
+          rfl rfl (.refl rfl) hn rfl (by omega) (fun k hk => ?_)))
+      · exact ((hfields k (by omega) (by omega)).symm).trans (hc1 k (by omega) (by omega))
+      · exact (hfields' k (by omega) (by omega)).symm
+  | mutBorrowDead he he' _ hc =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.bot_iff]
+          using (Compat.wellFormed_iff hD hc).symm,
+        fun _ => (Compat.bot rfl hc).symm⟩
+  | shrBorrowDead he he' _ hc =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.bot_iff]
+          using (Compat.wellFormed_iff hD hc).symm,
+        fun _ => (Compat.bot rfl hc).symm⟩
+  | mutBorrowLive he he' _ _ _ _ ihp ihc =>
+      subst he; subst he'
+      refine ⟨?_, fun hw => ?_⟩
+      · simp only [Value.WellFormed.mutBorrow_iff]
+        constructor
+        · exact fun hw => ⟨(ihp.2 hw.2.1).symm.trans (hw.1.trans (ihc.2 hw.2.2)),
+            ihp.1.mp hw.2.1, ihc.1.mp hw.2.2⟩
+        · exact fun hw => ⟨(ihp.2 (ihp.1.mpr hw.2.1)).trans
+            (hw.1.trans (ihc.2 (ihc.1.mpr hw.2.2)).symm),
+            ihp.1.mpr hw.2.1, ihc.1.mpr hw.2.2⟩
+      · rw [Value.WellFormed.mutBorrow_iff] at hw
+        exact .mutBorrow rfl rfl (ihp.2 hw.2.1) (ihc.2 hw.2.2)
+  | shrBorrowLive he he' _ _ _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.shrBorrow_iff] using ih.1,
+        fun hw => .shrBorrow rfl rfl (ih.2 (Value.WellFormed.shrBorrow_iff.mp hw))⟩
+  | mutLoanDead he he' _ _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.mutLoan_iff] using ih.1,
+        fun hw => .mutLoan rfl (ih.2 (Value.WellFormed.mutLoan_iff.mp hw))⟩
+  | shrLoanDead he he' _ _ ih =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.shrLoan_iff] using ih.1,
+        fun hw => .shrLoan rfl (ih.2 (Value.WellFormed.shrLoan_iff.mp hw))⟩
+  | mutLoanLive he he' _ _ _ ih =>
+      subst he; subst he'
+      refine ⟨by simpa only [Value.WellFormed.mutLoan_iff] using ih.1, fun hw => ?_⟩
+      exact .mutLoan rfl ((ih.2 (Value.WellFormed.mutLoan_iff.mp hw)).trans
+        (Compat.mutLoan rfl (.refl rfl)).symm)
+  | shrLoanLive he he' _ _ _ ih =>
+      subst he; subst he'
+      refine ⟨by simpa only [Value.WellFormed.shrLoan_iff] using ih.1, fun hw => ?_⟩
+      exact .shrLoan rfl ((ih.2 (Value.WellFormed.shrLoan_iff.mp hw)).trans
+        (Compat.shrLoan rfl (.refl rfl)).symm)
+  | bot he he' hc =>
+      subst he; subst he'
+      exact ⟨by simpa only [Value.WellFormed.bot_iff] using Compat.wellFormed_iff hD hc,
+        fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm⟩
+
+/-- Well-formedness is preserved by strong lifetime ending. -/
+theorem Value.StrongEndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime} {τ τ' : Value} (h : τ.StrongEndLifetimes D Alpha τ') :
+    τ.WellFormed D Δ ↔ τ'.WellFormed D Δ :=
+  (h.wellFormed_compat hD).1
+
+theorem Compat.endLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime}
+    {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Compat D τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
     (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
     (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
     Compat D τ'₀ τ'₁ :=
-  Compat.ofShape (h₀.shape.trans (h.toShape.trans h₁.shape.symm))
+  Compat.trans ((h₀.wellFormed_compat hD (Δ := Δ)).2 hw).symm
+    (h.trans ((h₁.wellFormed_compat hD (Δ := Δ)).2 ((Compat.wellFormed_iff hD h).mp hw)))
 
 namespace Reorg
 

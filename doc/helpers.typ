@@ -272,8 +272,8 @@
 #let ddlftvariance(dctx, adt, i) = $#ddat(dctx, adt, "lifetimes", i).#kw("variance")$
 #let ddtyvariance(dctx, adt, j) = $#ddat(dctx, adt, "typeVars", j).#kw("variance")$
 
-/// well_typed(𝒟, τ)
-#let pwelltyped(dctx, t) = $#box[#raw("well_typed")$(#dctx, #t)$]$
+/// Δ_{T_d}: the type-variable context bound by a declaration
+#let dtyvarctx(decl) = $Delta_#decl$
 
 /// wf_variance(𝒟, shared, polarity, T_d, τ)
 #let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
@@ -483,8 +483,10 @@
 /// well_formed_lft_ctx(Γ): every stored constraint relates live lifetimes
 #let pwellformedlftctx(gamma) = $#box[#raw("well_formed_lft_ctx")$(#gamma)$]$
 
-/// well_formed(x): mutable-borrow promises and currents are recursively compatible
-#let pwellformed(dctx, x) = $#box[#raw("well_formed")$(#dctx, #x)$]$
+/// well_formed(𝒟, Δ, τ): mutable-borrow promises and currents are recursively
+/// compatible, ADTs and constructors have their declared layout, and every type
+/// variable is bound by Δ
+#let pwellformed(dctx, dvarctx, x) = $#box[#raw("well_formed")$(#dctx, #dvarctx, #x)$]$
 
 /// endable(𝒟, Δ, Γ, A, Ω): every borrow for a lifetime of A can be ended
 #let pendable(dctx, delta, gamma, a, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #a, #omega)$]$

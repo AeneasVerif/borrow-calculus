@@ -1050,6 +1050,13 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-Subtype],
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$, $v$, $v'$)
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $v'$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $v$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $a$, $#kw("inside")'$)
@@ -1360,8 +1367,9 @@ $
         quad n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
       $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
         quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
-      $forall i. quad #jlftlive($Gamma$, $alpha_i$)
-        quad forall j. quad #jalllive($Gamma$, $tau_j$)$,
+      $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
+      $forall j. quad #jalllive($Gamma$, $tau_j$)$,
+      $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
         #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r upsilon_k ~

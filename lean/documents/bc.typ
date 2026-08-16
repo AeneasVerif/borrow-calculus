@@ -90,13 +90,13 @@
       $#jcompat($D$, $tau$, $tau$)$,
     ) $,
     $ #nrule(
-      name: [Compat-Var],
-      $$,
-      $#jcompat($D$, $#tvar($"name"$)$, $#tvar($"name"$)$)$,
-    ) $,
-    $ #nrule(
       name: [Compat-Symm],
       $#jcompat($D$, $tau'$, $tau$)$,
+      $#jcompat($D$, $tau$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Compat-Trans],
+      $#jcompat($D$, $tau$, $tau''$) quad #jcompat($D$, $tau''$, $tau'$)$,
       $#jcompat($D$, $tau$, $tau'$)$,
     ) $,
     $ #nrule(
@@ -130,34 +130,22 @@
       $#jcompat($D$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
+      name: [Compat-Bot],
+      $#jcompat($D$, $tau$, $tau'$)$,
+      $#jcompat($D$, $#tbot($tau$)$, $tau'$)$,
+    ) $,
+    $ #nrule(
       name: [Compat-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(alpha s\) = #kw("len")\(alpha s'\)$, $#kw("len")\(tau s\) = #kw("len")\(tau s'\)$, $forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$),
       $#jcompat($D$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Compat-Cons],
-      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$,
-      $#jcompat($D$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tcons($T$, $m$, $alpha s'$, $tau s'$, $upsilon s'$)$)$,
-    ) $)
-  #v(1.4em)
-  #align(center, $ #nrule(
       name: [Compat-Cons-Adt],
-      $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
       $#jcompat($D$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
-  #v(1.4em)
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
-    $ #nrule(
-      name: [Compat-Bot],
-      $#jcompat($D$, $tau$, $tau'$)$,
-      $#jcompat($D$, $#tbot($tau$)$, $tau'$)$,
-    ) $,
-  )
 ],
   caption: [Compatibility rules],
 )
@@ -390,7 +378,7 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Forgettable-Sub],
+      name: [Forgettable-Subtype],
       $#jsubtype($D$, $Delta$, $Gamma$, $v$, $tau'$) quad #jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $tau'$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $v$)$,
     ) $,
@@ -771,7 +759,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dmem($D$, $T$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) quad #kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\)$, $#kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau "args"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #jalllive($Gamma$, $tau$)$, $#kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $Omega s_(k)$, $"ops"_(k)$, $upsilon s_(k)$, $Omega s_((k + 1))$) quad #dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s$, $tau "args"$) = tau f$, $#kw("len")\(upsilon s\) = #kw("len")\(tau f\) quad forall k < #kw("len")\(upsilon s\), #jcompat($D$, $tau f_(k)$, $upsilon s_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dmem($D$, $T$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) quad #kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\)$, $#kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau "args"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #jalllive($Gamma$, $tau$)$, $forall tau in tau "args", #pwellformed($D$, $Delta$, $tau$) quad #kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega'$, $#kw("len")\(upsilon s\) = #kw("len")\("ops"\) quad forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $Omega s_(k)$, $"ops"_(k)$, $upsilon s_(k)$, $Omega s_((k + 1))$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $tau f_(k)$, $upsilon s_(k)$)$),
       $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#tcons($T$, $n$, $alpha s$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
     ) $)
 ],
@@ -1743,6 +1731,11 @@
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avlit($"lv"$)$)$,
     ) $,
     $ #nrule(
+      name: [Forgettable-Subtype],
+      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $v$, $v'$) quad #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $v'$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $v$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-Var],
       $#jtyforget($Delta$, $"name"$, $"inside"'$) quad "inside"' arrow.r.double "inside"$,
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $(#avvar($"name"$, $v_("inner")$))$)$,
@@ -1927,7 +1920,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dmem($D$, $T$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) quad #kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\)$, $#kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau "args"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #jalllive($Gamma$, $tau$)$, $#kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega' quad #kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_(k)\)$, $"ops"_(k)$, $upsilon s_(k)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_((k + 1))\)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dmem($D$, $T$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) quad #kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\)$, $#kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau "args"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #jalllive($Gamma$, $tau$)$, $forall tau in tau "args", #pwellformed($D$, $#tyvartobc($Delta$)$, $tau$) quad #kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega'$, $#kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_(k)\)$, $"ops"_(k)$, $upsilon s_(k)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_((k + 1))\)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
       $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#avadt($T$, $n$, $#lltrue$, $alpha s$, $tau "args"$, $alpha s$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
     ) $))
 ],

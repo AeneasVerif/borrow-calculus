@@ -106,7 +106,7 @@ theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (h : v.WellFormed D Δ Γ) :
     v.MutLoanLinked D Δ Γ := by
   intro Q ℓ α₀ α τ_f τs hread
-  exact h.read hread
+  exact ⟨(h.read hread).1, (h.read hread).2.1⟩
 
 theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}

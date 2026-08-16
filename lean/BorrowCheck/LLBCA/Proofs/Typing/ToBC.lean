@@ -5,17 +5,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem latestFuture_mem (τ_f : BC.Value) (τs : List BC.Value) :
-    latestFuture τ_f τs ∈ τ_f :: τs := by
-  induction τs generalizing τ_f with
-  | nil => simp [latestFuture]
-  | cons τ τs ih =>
-      simp only [latestFuture]
-      exact List.mem_cons_of_mem τ_f (ih τ)
-
 /-- A well-formed value admits its deterministic BC conversion as a shared view. -/
 theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
-    (hwf : v.WellFormed D Δ Γ) :
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ) :
     SharedSubtypeVT D Δ Γ v v.toBC := by
   have key : ∀ n, ∀ {v : Value}, v.WellFormed D Δ Γ →
       sizeOf v < n → SharedSubtypeVT D Δ Γ v v.toBC := by
@@ -46,12 +38,12 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 (by simp only [Value.toBC]))
         | mutBorrow ℓ α₀ α τ_p v =>
             exact .mutBorrow rfl (by simp only [Value.toBC])
-              hwf.1 BC.Compat.refl
-              (ih hwf.2.2 (by simp_all; omega))
+              hwf.1 (BC.Compat.refl rfl)
+              (ih hwf.2.2.1 (by simp_all; omega))
         | deadMutBorrow α τ_p τ_c v_inner =>
             exact .deadMutBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
-              BC.Compat.refl (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
+              (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
         | virtualMutLoan α₀ α v τ_f τs =>
             exact .virtualMutLoan rfl hwf.2.1
               (latestFuture_mem τ_f τs)
@@ -69,7 +61,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 simp only [Value.shrLoan.sizeOf_spec] at hsize
                 omega))
         | shrBorrow ℓ P α₀ τ₀ α τ =>
-            exact .shrBorrow rfl (by simp only [Value.toBC]) hwf.1 hwf.2
+            exact .shrBorrow rfl (by simp only [Value.toBC]) hwf.1 hwf.2.1
         | deadShrBorrow α τ v_inner =>
             exact .deadShrBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
@@ -79,9 +71,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               simp only [Value.box.sizeOf_spec] at hsize
               omega))
         | bot v τ =>
-            exact .botBot rfl (by simp only [Value.toBC]) BC.Compat.refl
+            exact .botBot rfl (by simp only [Value.toBC]) (BC.Compat.refl rfl)
         | adt T n? cons αs τs βs τs' vs =>
-            obtain ⟨⟨hlookup, _, _, hsub, _⟩, hvs⟩ := hwf
+            obtain ⟨⟨hlookup, _, _, hsub, _⟩, hvs, hwfa, hwfa'⟩ := hwf
             have hfields : ∀ k (hk : k < vs.length),
                 SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
               intro k hk
@@ -94,16 +86,16 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 subst hn
                 subst hc
                 refine .cons (αs' := βs) (τs'' := τs') (μs := vs.map Value.toBC)
-                  rfl (by simp only [Value.toBC]) hsub.toShared
+                  rfl (by simp only [Value.toBC]) (hsub.toShared hD hwfa)
                   (by simp) (fun k hk => ?_)
                 simpa only [List.getElem_map] using hfields k hk
             | some n, false =>
                 subst hn
                 subst hc
-                exact .adt rfl (by simp only [Value.toBC]) hsub.toShared
+                exact .adt rfl (by simp only [Value.toBC]) (hsub.toShared hD hwfa)
             | none, _ =>
                 subst hn
-                exact .adt rfl (by simp only [Value.toBC]) hsub.toShared
+                exact .adt rfl (by simp only [Value.toBC]) (hsub.toShared hD hwfa)
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA
