@@ -1109,19 +1109,55 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             subst htarget
             cases h with
             | adt hv hτ hshared =>
-                -- BLOCKER (folded-ADT gap, dual of the case above).  The target
-                -- of `SharedSubtype-Adt-Struct` is a constructor application
-                -- `T.C_0⟨ᾱ₃?, τ̄₃⟩(ῡ)`, so the only LLBCα rule that can conclude
-                -- is `SharedSubtype-Cons`, which demands (a) that the source
-                -- value carry the constructor index `some 0` and (b) a
-                -- *pointwise* shared view of its field values against `ῡ`.
-                -- Here the source view was derived by `SharedSubtype-Adt`,
-                -- which says nothing at all about the field values `ṿ` (and
-                -- leaves `n?` unconstrained), while `ῡ` is only related to the
-                -- *declared* field types `τ̄_f = fieldTypes 0 ᾱ₃? τ̄₃`.  Bridging
-                -- the two needs the field values to be typed at the declared
-                -- field types, i.e. `ᴰ`-well-formedness plus the missing
-                -- `TypeDecl.fieldTypes` substitution lemma.
+                /- **BLOCKER — not provable from the current premises, and
+                   apparently false as stated.**
+
+                   `h` was derived by `SharedSubtype-Adt`, whose only premise is
+                   `adt T ᾱ τ̄ ≤ˢ adt T ᾱ₃ τ̄₃` on the value's *stored shared
+                   view* `(ᾱ, τ̄)`; it says nothing about the field values `ṿ`.
+                   The BC step then unfolds the target with
+                   `SharedSubtype-Adt-Struct`, so the goal is a shared view at a
+                   *constructor application*, and the only LLBCα rule that can
+                   conclude it is `SharedSubtype-Cons`, which demands a
+                   *pointwise* `ṿ[k] ≤ˢ ῡ[k]`.
+
+                   That pointwise fact is not derivable.  `Value.WellFormed`
+                   relates the field values only to the field types of the
+                   *current* arguments, `fieldTypes n β̄ τ̄'`, whereas `ῡ` sits
+                   above the field types of `τ`'s own arguments,
+                   `fieldTypes n ᾱ₃ τ̄₃`.  Note three distinct argument tuples
+                   are in play: the value's stored shared view `(ᾱ, τ̄)`, its
+                   current view `(β̄, τ̄')` — where `ṿ` lives — and `τ`'s
+                   arguments, which `SharedSubtype-Adt` only places *above* the
+                   stored shared view, not equal to it.  The sole connection is
+                   `Subtype (adt T ᾱ τ̄) (adt T β̄ τ̄')` (well-formedness), i.e.
+                   the stored shared view is a *subtype* of the current one, so
+                   `ṿ` and `τ`'s field types are both above a common lower
+                   bound — which relates neither to the other.  Note this is a
+                   gap in the premises, not a missing lemma: variance
+                   monotonicity of `fieldTypes` already exists
+                   (`TypeDecl.fieldTypes_subtype` / `_sharedSubtype`,
+                   `BC.Proofs.Variance`) and only ever transports along that
+                   same direction, so it does not bridge it.
+
+                   Counterexample sketch (single-constructor, covariant
+                   `struct S<X> { f : X }`).  Take `A = shrBorrow α_A σ` and
+                   `B = shrBorrow α_B σ` with `α_B < α_A` strictly in `Γ`, so
+                   `A ≤ B` by `Subtype-SharedBorrow` but *not* `B ≤ˢ A`.  Let
+                   `v = adt S (some 0) false [] [A] [] [B] [w]` with `w` of
+                   current view `B`: `v` is well formed (`A ≤ B` is exactly the
+                   shared-below-current clause, and `w` is typed at
+                   `fieldTypes 0 [] [B] = [B]`), and `v ≤ˢ adt S [] [A]` holds
+                   by `SharedSubtype-Adt`.  BC then gives
+                   `adt S [] [A] ≤ˢ cons S 0 [] [A] [A]`, but the conclusion
+                   would require `w ≤ˢ A`, i.e. essentially `B ≤ˢ A`, which
+                   fails.
+
+                   Closing this needs a *rule or invariant* change, which is out
+                   of scope here — either strengthen `Value.WellFormed` so an
+                   ADT's field values are also related to its shared-view field
+                   types, or restrict `SharedSubtype-Adt` so a stored shared
+                   view cannot be a strict subtype of the current type. -/
                 sorry
             | deadMutBorrowSkip hv hinner =>
                 subst_vars

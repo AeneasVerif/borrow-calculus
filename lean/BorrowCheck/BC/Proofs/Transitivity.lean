@@ -18,8 +18,12 @@
   contravariantly by introducing a constructor, so neither side of a derivation
   shrinks.  Both declarations therefore use the size of the compared values as a
   dummy `termination_by` and discharge every obligation with `sorry` in
-  `decreasing_by`.  What *is* established here is that each rule case goes
-  through, i.e. that the recursion scheme is the only thing missing.
+  `decreasing_by`.
+
+  Every rule case of `Forgettable.of_subtype` goes through, so there the
+  recursion scheme really is the only thing missing.  `Subtype.trans`
+  additionally leaves its four ADT alternatives open; see the comment at that
+  `sorry`.
 -/
 import BorrowCheck.BC.Proofs.Substitution
 
@@ -604,8 +608,15 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
         -- `key` block, and the same for `Subtype.trans` and
         -- `SharedSubtype.botTrans` below.
         --
-        -- The ADT cases additionally need variance soundness (`fieldTypes` is
-        -- monotone in the declared variances), which is deferred by agreement.
+        -- Variance soundness itself is *not* missing any more: `fieldTypes` is
+        -- monotone in the declared variances by `TypeDecl.fieldTypes_subtype`
+        -- and `TypeDecl.fieldTypes_sharedSubtype` (`BC.Proofs.Variance`), both
+        -- proved and in scope here through `BC.Proofs.Substitution`.  What
+        -- these cases still lack is the recursion scheme above: `adt ∘ adt`
+        -- composes the variance premises at strictly smaller arguments and so
+        -- fits the `sizeOf` fuel, but `adt ∘ adt-struct` and `cons-adt ∘ _`
+        -- recurse on declared field types coming from `𝒟`, which the fuel does
+        -- not bound.
         sorry
   exact key (sizeOf v₀ + sizeOf v₁ + sizeOf v₂ + 1) h₀ h₁ hw₀ (Nat.lt_succ_self _)
 /- Placeholder measure: see the module header. -/

@@ -909,16 +909,35 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
             BC.Values.Endable.get hend k (by omega),
             BC.Values.AllLive.get hlive.2.2 k (by omega)⟩
       case consAdt =>
-          -- BLOCKER (not mechanical).  `Subtype-Cons-Adt` relates an unfolded
-          -- source `T.C_n⟨αs, τs⟩(υs)` to a *folded* target `T⟨αs', τs'⟩`.  The
-          -- goal asks for an endable source for every field `υs[k]`, and the
-          -- premises supply `υs[k] ≤ τf[k]` for the declared field types `τf`,
-          -- but the target's endability (`BC.Value.Endable` on a folded ADT)
-          -- only mentions the *type arguments* `τs'`, never `τf`.  Recovering
-          -- `Endable τf[k]` from `Endable τs'[i]` is exactly the
-          -- substitution/variance lemma that is still missing (`τf` is
-          -- `T_d.fieldTypes n αs' τs'`, i.e. the declared field types
-          -- instantiated at the arguments), so this case is left open.
+          /- **BLOCKER — needs two substitution lemmas that do not exist yet.**
+             `Subtype-Cons-Adt` relates an unfolded source `T.C_n⟨αs, τs⟩(υs)`
+             to a *folded* target `T⟨αs', τs'⟩`.  The induction hypothesis
+             discharges each field `υs[k]` from `Endable τf[k]` and
+             `AllLive τf[k]`, where `τf = T_d.fieldTypes n αs' τs'`, but the
+             target's `BC.Value.Endable` / `BC.Value.AllLive` only mention the
+             *type arguments* `τs'`, never their instantiation into the declared
+             field types.  What is missing is therefore:
+
+               * `TypeDecl.fieldTypes_endable`: `Endable (adt T αs' τs')` implies
+                 `Endable (T_d.fieldTypes n αs' τs')[k]`.  The declaration-level
+                 input is `TypeDecl.WfLftConstraints` (`BC/DeclWellFormed.lean`),
+                 which records `WfEndable` for every declared field, so this
+                 needs a `WfEndable`-through-`substDecl` transport.  There is
+                 currently *no* lemma about `WfEndable` anywhere; the template to
+                 follow is `Forgettable.substDecl` / `TypeDecl.fieldTypes_forgettable`
+                 (`BC/Proofs/Substitution.lean`), which do exactly this for the
+                 forgettability clause.
+               * `TypeDecl.fieldTypes_allLive`: same for `BC.Value.AllLive`.  A
+                 declared field type mentions only the declaration's bound
+                 lifetimes, so its instantiation only mentions lifetimes coming
+                 from `αs'` or from `τs'`; `Value.mem_substDecl_lifetimes`
+                 (`BC/Proofs/SubstDecl.lean`) should give this fairly directly.
+
+             Note this is *not* the variance-monotonicity lemma: that one exists
+             (`TypeDecl.fieldTypes_subtype`, `BC/Proofs/Variance.lean`) and
+             relates two *different* instantiations, whereas what is needed here
+             propagates a unary predicate from the arguments of a *single*
+             instantiation into its field types. -/
           intros
           sorry
       case adtStruct => intros; subst_vars; trivial
@@ -1264,8 +1283,11 @@ private def EndableTargetFact
 
     The alternative is the declaration route: recover the declared field types
     `T_d.fieldTypes n βs τs'` and transport endability from the type arguments
-    to the instantiated field types (the substitution lemma for `WfEndable` that
-    `BCValueEndableSource_childSources` also wants for `Subtype-Cons-Adt`). -/
+    to the instantiated field types.  That is `TypeDecl.fieldTypes_endable`,
+    described in full at the `consAdt` blocker of
+    `BCValueEndableSource_childSources` above; it does not exist yet, and needs
+    a `WfEndable`-through-`substDecl` transport modelled on
+    `Forgettable.substDecl` (`BC/Proofs/Substitution.lean`). -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {βs : List (Option Lifetime)} {τs' : List BC.Value}
