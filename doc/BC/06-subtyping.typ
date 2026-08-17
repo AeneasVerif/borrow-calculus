@@ -565,7 +565,7 @@ are mutually recursive.
         quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $#dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
         quad #kw("inside")_Tau arrow.r.double #kw("inside")
-        quad #padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
+        quad #padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
       $forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$,
           $#kw("inside")_j$, $tau_j$)$,
@@ -599,13 +599,13 @@ are mutually recursive.
   caption: [Forgettable rules (definition)],
 )
 
-where $#box[#raw("adt_lft_entailed")]$ checks that the ambient lifetime context
+where $#box[#raw("adt_lft_forgettable")]$ checks that the ambient lifetime context
 entails every lifetime constraint declared by the ADT --- not necessarily at the
 instantiated lifetime arguments themselves, but at arguments they may first be
 weakened to along the declared variances (essentially we allow leveraging this:
 $tau <= bot <-> exists tau', tau <= tau' and tau' <= bot$):
 $
-&#padtlftentailed($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
+&#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$) ::= \
 &quad exists #ov($alpha'^?$). thin #ov($alpha^?$).#kw("length") = #ov($alpha'^?$).#kw("length") and\
 &quad quad (forall i. thin #vlftcomp($Gamma$, dlftvariance(dlookup($cal(D)$, $Tau$), $i$), $alpha^?_i$, $alpha'^?_i$)) and \
 &quad quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i} thin #kw("in") \

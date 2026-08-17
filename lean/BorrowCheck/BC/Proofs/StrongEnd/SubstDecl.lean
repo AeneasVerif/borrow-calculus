@@ -23,10 +23,10 @@ theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Alpha : Finset Lifetime}
 
 /-- Entailment of an ADT's declared lifetime constraints survives ending a
     group of lifetimes. -/
-theorem AdtLftEntailed.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
+theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
-    (h : AdtLftEntailed D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
-    AdtLftEntailed D Γ' T (endLftArgs Alpha αs) := by
+    (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
+    AdtLftForgettable D Γ' T (endLftArgs Alpha αs) := by
   obtain ⟨αs', hlen, hcomp, hcons⟩ := h
   refine ⟨endLftArgs Alpha αs', by simpa only [endLftArgs_eq_map, List.length_map],
     fun i hi => ?_, fun c hc => ?_⟩

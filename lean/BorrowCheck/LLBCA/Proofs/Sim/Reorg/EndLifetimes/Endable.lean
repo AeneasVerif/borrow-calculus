@@ -32,14 +32,6 @@ private theorem Values.Frozen.get
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-private theorem BC.Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {τs : List BC.Value} (h : BC.Values.Endable D Δ.toBC Γ Alpha τs)
-    (i : Nat) (hi : i < τs.length) :
-    τs[i].Endable D Δ.toBC Γ Alpha := by
-  simp only [BC.Values.Endable] at h
-  exact h τs[i] (List.getElem_mem hi)
-
 private theorem latestFuture_allFrozenDeep
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
     (hbase : BCValueAllFrozenDeep Γ τ_f)
@@ -72,15 +64,17 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
   | tuple τs ihs =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable]
-      intro τ hmem
-      exact ihs τ hmem (hfrozen τ hmem)
+      exact BC.Values.EndableAll.of_mem (fun τ hmem => ihs τ hmem (hfrozen τ hmem))
   | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable, hnotPending hfrozen.1]
       exact ihc hfrozen.2.2
   | shrBorrow =>
       simp only [BC.Value.Endable]
-  | mutLoan α τ ih
+  | mutLoan α τ ih =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.Endable]
+      exact ih hfrozen.2
   | shrLoan α τ ih =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable]
@@ -92,19 +86,24 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
   | bot =>
       simp only [BC.Value.Endable]
   | adt T αs τs ihs =>
-      -- `AdtLftOk` is now a *total* condition: it no longer requires a
-      -- declaration for `T` (the lookup `𝒟[T]` is total).  Its only real
-      -- content is about *pending* lifetime arguments, and a frozen lifetime is
-      -- never pending, so it holds vacuously here.
+      -- `AdtLftOk` only constrains a declared constraint whose *longer*
+      -- lifetime is pending.  Every lifetime argument of a frozen ADT is
+      -- frozen, hence never pending, so the condition holds vacuously.
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable, BC.AdtLftOk]
-      refine ⟨fun i hi hpending _ _ => ?_, fun τ hmem => ihs τ hmem (hfrozen.2 τ hmem)⟩
-      exact absurd hpending (hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)))
+      -- no lifetime argument of a frozen ADT is pending
+      have hnoPending : ¬ BC.AdtLftPending Alpha αs := by
+        rintro ⟨i, hi, hpending⟩
+        exact hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)) hpending
+      exact ⟨fun hpending => absurd hpending hnoPending,
+        BC.Values.EndableSel.of_mem (fun τ hmem =>
+          ihs τ hmem (hfrozen.2 τ hmem)),
+        fun hpending => absurd hpending hnoPending⟩
   | cons T n αs τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable]
-      intro υ hmem
-      exact ihυ υ hmem (hfrozen.2.2 υ hmem)
+      exact BC.Values.EndableAll.of_mem (fun υ hmem =>
+        ihυ υ hmem (hfrozen.2.2 υ hmem))
 
 theorem Value.Endable.hidden {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
@@ -345,7 +344,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       simp only [Value.Endable]
       simp only [BC.Value.Endable] at hend
       exact Values.Endable.of_get (fun i hi =>
-        ih i hi (BC.Values.Endable.get hend i (by grind))
+        ih i hi (BC.Values.EndableAll.get hend i (by grind))
           (Values.WellFormed.get hwf i hi))
   | adt hv hτ =>
       intro hwf
@@ -358,8 +357,34 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       exact Value.Endable.of_wellFormed_frozen hFrozenSubset
         (Values.WellFormed.get hwf.2.1 i hi)
         (by
-          -- The field values of a well-formed ADT need not be frozen, so we
-          -- cannot appeal to `of_wellFormed_frozen` here.
+          /- **REMAINING WORK.**  `ToBC-Adt` converts a *folded* ADT, so there
+             is no induction hypothesis for the field values here, and the field
+             values of a well-formed ADT need not be frozen — so
+             `of_wellFormed_frozen` cannot supply this premise.
+
+             The route that would work goes through the declared field types:
+             `cons = false` here, so well-formedness gives
+             `HasType D Δ Γwf vs[k] τf[k]` for `τf = fieldTypes n βs τs'`, and it
+             would suffice to know `Endable τf[k]` and transport endability
+             backwards along `HasType`.
+
+             The first step is now available: `TypeDecl.fieldTypes_endable`
+             (`BC/Proofs/EndableSubst.lean`) is proved, and all three of its
+             non-trivial premises are exactly the three conjuncts of
+             `BC.Value.Endable`'s ADT case, so a use site that knows the folded
+             ADT is endable can supply them (as the `consAdt` case of
+             `BCValueEndableSource_childSources` in
+             `Sim/Reorg/EndLifetimes/Schedule.lean` now does).
+
+             What blocks this position is the *shape of the goal*: it is
+             `BC.Value.AllFrozen`, not `BC.Value.Endable`, because the
+             surrounding proof reaches the field through
+             `Value.Endable.of_wellFormed_frozen`.  Endability of `τf[k]` does
+             not discharge frozenness of `vs[k]`.  Closing it means
+             restructuring this branch to consume endability of the declared
+             field type directly, and then transporting it backwards along the
+             `HasType` that well-formedness provides — that backwards transport
+             does not exist yet. -/
           sorry)
         hgroup
   | cons hv hlen htos hτ ih =>
@@ -370,7 +395,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       simp only [Value.WellFormed] at hwf
       refine Values.Endable.of_get (fun i hi => ?_)
       refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
-      exact BC.Values.Endable.get hend i (by omega)
+      exact BC.Values.EndableAll.get hend i (by omega)
   | mutLoan hv hτ =>
       intro hwf
       subst_vars

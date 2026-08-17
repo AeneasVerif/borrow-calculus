@@ -258,43 +258,101 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     strong enough to end all the borrows it holds. -/
 mutual
 
-/-- `wf_endable(𝒟, Δ, Γ, τ)`. -/
-def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
+/-- `wf_endable(𝒟, Δ, Γ, T_d, τ)`.
+
+    `T_d` is the *enclosing* declaration whose field type is being checked.  It
+    stays fixed through the recursion — every type reached is written in `T_d`'s
+    scope — and is consulted at a type-variable leaf. -/
+def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
+    Value → Prop
   | .lit _ => True
-  | .var _ => True
-  | .tuple τs => WfEndables D Δ Γ τs
+  -- Reaching a type variable in a position that ending has to explore is only
+  -- legitimate when `T_d` declares that parameter endable.  This is what makes
+  -- `Value.Endable`'s ADT case sound in ignoring the arguments a declaration's
+  -- `end` clause does not select: no declared field can put a non-selected
+  -- parameter where ending would have to look.
+  | .var a => T_d.tyVarEndable a
+  | .tuple τs => WfEndables D Δ Γ T_d τs
   | .shrBorrow _ _ => True
   | .mutBorrow α τ_p τ_c =>
-      Subtype D Δ (Γ.kill α) τ_c τ_p ∧ WfEndable D Δ Γ τ_c
-  | .box τ => WfEndable D Δ Γ τ
-  | .mutLoan _ τ => WfEndable D Δ Γ τ
-  | .shrLoan _ τ => WfEndable D Δ Γ τ
+      Subtype D Δ (Γ.kill α) τ_c τ_p ∧ WfEndable D Δ Γ T_d τ_c
+  | .box τ => WfEndable D Δ Γ T_d τ
+  | .mutLoan _ τ => WfEndable D Δ Γ T_d τ
+  | .shrLoan _ τ => WfEndable D Δ Γ T_d τ
   | .bot _ => True
-  -- The nested ADT must be declared; we then only explore the type parameters
-  -- selected by its endability clause.
-  | .adt U _ τs =>
-      D.Mem U ∧ WfEndablesSel D Δ Γ τs (D.lookup U).«end»
+  -- The nested ADT must be declared, its declared lifetime constraints must be
+  -- entailed by the enclosing declaration's own lifetime context, and we then
+  -- only explore the type parameters selected by *its* endability clause.
+  --
+  -- Two clauses are in play and must not be confused: `(D.lookup U).end`
+  -- selects which of the nested ADT's arguments to explore, while `T_d.end`
+  -- (consulted at the `.var` leaf above) says whether a parameter we land on is
+  -- endable.
+  --
+  -- The constraint-entailment conjunct is what makes endability stable under
+  -- unfolding a declaration: `Value.Endable` at an ADT node requires
+  -- `AdtLftOk`, i.e. exactly that the *instantiated* declared constraints hold
+  -- in the ambient context.  Without it, a declaration could hold a field whose
+  -- type is an ADT imposing constraints that the enclosing declaration never
+  -- promises, and the field type of an endable ADT would not be endable.  See
+  -- `BorrowCheck/BC/Proofs/Counterexamples.lean`.
+  --
+  -- This is the entailment of `AdtLftForgettable` (`BC/Subtyping.lean`), but
+  -- required *directly at the arguments the field is applied to*: unlike the
+  -- subtyping rules, which may pick any variance-compatible `αs'`, a
+  -- declaration must promise exactly what its own fields need.
+  | .adt U αs τs =>
+      (D.Mem U ∧ WfEndablesSel D Δ Γ T_d τs (D.lookup U).«end») ∧
+      (∀ c ∈ (D.lookup U).lifetimeConstraints,
+        LftLe Γ ((D.lookup U).lftArg αs c.shorter)
+          ((D.lookup U).lftArg αs c.longer)) ∧
+      /- The declaration-level image of `Value.Endable`'s own forgettability
+         conjunct.  `Forgettable-Adt` requires the forget-constrained type
+         arguments of an ADT to be forgettable; endability of a *use* of `U`
+         therefore requires it too, and instantiating this field type has to
+         reproduce it (`WfEndable.substDecl`).  Like the entailment above it is
+         unguarded here — the guard belongs at the use site, while a declaration
+         must promise exactly what its own fields need. -/
+      ∀ C, (D.lookup U).forget = some C →
+        ∀ j (hj : j < τs.length) (inside_j : Bool),
+          C.vars[j]? = some (some inside_j) →
+          Forgettable D Δ Γ inside_j τs[j]
   -- as in the reference, the constructor case delegates the declaration checks
   -- to the ADT case (inlined here, so that the recursion stays structural)
-  | .cons U _ _ τs υs =>
-      (D.Mem U ∧ WfEndablesSel D Δ Γ τs (D.lookup U).«end») ∧
-        WfEndables D Δ Γ υs
+  | .cons U _ αs τs υs =>
+      ((D.Mem U ∧ WfEndablesSel D Δ Γ T_d τs (D.lookup U).«end») ∧
+      (∀ c ∈ (D.lookup U).lifetimeConstraints,
+        LftLe Γ ((D.lookup U).lftArg αs c.shorter)
+          ((D.lookup U).lftArg αs c.longer)) ∧
+      /- The declaration-level image of `Value.Endable`'s own forgettability
+         conjunct.  `Forgettable-Adt` requires the forget-constrained type
+         arguments of an ADT to be forgettable; endability of a *use* of `U`
+         therefore requires it too, and instantiating this field type has to
+         reproduce it (`WfEndable.substDecl`).  Like the entailment above it is
+         unguarded here — the guard belongs at the use site, while a declaration
+         must promise exactly what its own fields need. -/
+      ∀ C, (D.lookup U).forget = some C →
+        ∀ j (hj : j < τs.length) (inside_j : Bool),
+          C.vars[j]? = some (some inside_j) →
+          Forgettable D Δ Γ inside_j τs[j]) ∧
+        WfEndables D Δ Γ T_d υs
 
-def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop
+def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
+    List Value → Prop
   | [] => True
-  | τ :: τs => WfEndable D Δ Γ τ ∧ WfEndables D Δ Γ τs
+  | τ :: τs => WfEndable D Δ Γ T_d τ ∧ WfEndables D Δ Γ T_d τs
 
 /-- `wf_endable` for the type parameters selected by an endability clause.
 
     As for `Values.isMoveableSel`, the two lists are walked in lockstep and
     surplus type parameters impose no condition; `TypeDecl.Consistent` and
     `Value.WellFormed` rule that case out in the well-formed regime. -/
-def WfEndablesSel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+def WfEndablesSel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
     List Value → List Bool → Prop
   | [], _ => True
   | _ :: _, [] => True
   | τ :: τs, b :: bs =>
-      (b = true → WfEndable D Δ Γ τ) ∧ WfEndablesSel D Δ Γ τs bs
+      (b = true → WfEndable D Δ Γ T_d τ) ∧ WfEndablesSel D Δ Γ T_d τs bs
 
 end
 
@@ -302,7 +360,7 @@ end
     contexts. -/
 def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
-    WfEndable D T_d.tyVarCtx T_d.lftCtx τ
+    WfEndable D T_d.tyVarCtx T_d.lftCtx T_d τ
 
 /-! ### Well-formed constructors -/
 

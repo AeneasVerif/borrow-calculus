@@ -39,6 +39,17 @@ theorem TypeDecl.findIdx?_of_mem_boundLifetimes {T_d : TypeDecl} {α : Lifetime}
   obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hsome
   exact ⟨i, hi, (List.findIdx?_eq_some_iff_findIdx_eq.mp hi).1⟩
 
+/-- A bound lifetime's argument is one of the supplied arguments, provided the
+    argument list has the declared arity. -/
+theorem TypeDecl.lftArg_mem {T_d : TypeDecl} {α : Lifetime}
+    {αs : List (Option Lifetime)}
+    (h : α ∈ T_d.boundLifetimes) (hlen : T_d.lifetimes.length = αs.length) :
+    T_d.lftArg αs α ∈ αs := by
+  obtain ⟨i, hi, hlt⟩ := TypeDecl.findIdx?_of_mem_boundLifetimes h
+  simp only [TypeDecl.lftArg, hi]
+  rw [List.getElem?_eq_getElem (by omega)]
+  exact List.getElem_mem _
+
 /-- The lifetime-argument lookup commutes with a renaming, *unconditionally*.
 
     Both of `lftArg`'s total-lookup defaults (an undeclared lifetime, and a
@@ -193,7 +204,7 @@ theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
 /-! ### Instantiation only introduces the lifetimes it is given -/
 
 /-- Membership in a `foldl`-shaped union of `Value.lifetimes`. -/
-private theorem Values.mem_foldl_lifetimes_iff {α : Lifetime} {τs : List Value}
+theorem Values.mem_foldl_lifetimes_iff {α : Lifetime} {τs : List Value}
     {acc : Finset Lifetime} :
     α ∈ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc ↔
       α ∈ acc ∨ ∃ τ ∈ τs, α ∈ τ.lifetimes := by

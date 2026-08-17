@@ -32,7 +32,7 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
   | .contravariant, α, β => LftLe Γ α β
   | .invariant, α, β => LftEq Γ α β
 
-/-- `adt_lft_entailed(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails every
+/-- `adt_lft_forgettable(𝒟, Γ, T, α?⃗)`: the ambient lifetime context entails every
     lifetime constraint declared by `T` — not necessarily at the instantiated
     arguments themselves, but at arguments `α'?⃗` they may first be weakened to
     along the declared variances.
@@ -41,9 +41,15 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
     ADT header: since `LftComp` is transitive at each variance, an entailment at
     the target arguments transports to the source ones by composing with the
     header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
-    (`AdtLftEntailed.of_direct`). -/
-@[typst "padtlftentailed" [true, true, true, true] false]
-def AdtLftEntailed (D : DeclCtx) (Γ : LftCtx) (T : String)
+    (`AdtLftForgettable.of_direct`).
+
+    That weakening makes it *unsuitable for endability*: every lifetime argument
+    may be weakened to `∅`, which is dead and so below everything, collapsing
+    the instantiated constraints to `∅ ≤ ∅`.  `AdtLftOk`
+    (`BC/Reorganization.lean`) therefore states its entailment directly at the
+    arguments; see `BorrowCheck/BC/Proofs/Counterexamples.lean`. -/
+@[typst "padtlftforgettable" [true, true, true, true] false]
+def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
   ∃ αs' : List (Option Lifetime),
     ∃ _ : αs.length = αs'.length,
@@ -503,7 +509,7 @@ inductive Forgettable :
       (hlenτ : (D.lookup T).typeVars.length = τs.length) →
       (D.lookup T).forget = some C →
       (C.inside = true → inside = true) →
-      AdtLftEntailed D Γ T αs →
+      AdtLftForgettable D Γ T αs →
       (∀ j (hj : j < τs.length) (inside_j : Bool),
         C.vars[j]? = some (some inside_j) →
         Forgettable D Δ Γ inside_j τs[j]) →

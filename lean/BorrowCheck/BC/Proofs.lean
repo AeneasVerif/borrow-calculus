@@ -12,3 +12,5 @@ import BorrowCheck.BC.Proofs.SubtypeTransport
 import BorrowCheck.BC.Proofs.Transitivity
 import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 import BorrowCheck.BC.Proofs.StrongEnd.Transport
+import BorrowCheck.BC.Proofs.EndableSubst
+import BorrowCheck.BC.Proofs.Counterexamples

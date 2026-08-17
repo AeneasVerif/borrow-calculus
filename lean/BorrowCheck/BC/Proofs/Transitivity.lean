@@ -783,7 +783,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hα2
           subst hτ2
           refine .adt rfl hlenαd hlenτd hforget hinside
-            (AdtLftEntailed.ofComp hlenα hα hent) ?_
+            (AdtLftForgettable.ofComp hlenα hα hent) ?_
           intro j hj insj hvj
           /- `TypeDecl.WfForgettable` forbids contravariant forget-selected
              parameters, so the header premise at `j` can be read covariantly. -/

@@ -190,6 +190,17 @@ def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
   | some j => τs[j]?
   | none => none
 
+/-- `T_d.end` selects the type parameter named `a`: reaching `a` in a position
+    that lifetime-ending has to explore is only legitimate when the declaration
+    promises the parameter is endable.
+
+    An unbound name is *not* endable; `TypeDecl.Consistent` rules that case out
+    for the declared field types, where this is used. -/
+def TypeDecl.tyVarEndable (T_d : TypeDecl) (a : String) : Prop :=
+  match T_d.typeVars.findIdx? (fun b => b.name = a) with
+  | some i => T_d.«end»[i]? = some true
+  | none => False
+
 /-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type. -/
 @[typst "tsubst" [true, true] false]
 def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))

@@ -224,36 +224,46 @@ but we prefer not to, especially as we should never need a contravariant type to
 
 === Well-formed type lifetime constraints
 
-The predicate $#pwfendable($cal(D)$, $Delta$, $Gamma$, $tau$)$ checks that the
+The predicate $#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$)$ checks that the
 lifetime constraints declared by an ADT are strong enough to end all the borrows it
 holds:
 $
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$) &::= #kw("true") \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $a$) &::= #kw("true") \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau_i$))$) &::=
-  forall i. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_i$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$) &::= #kw("true") \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_"lit"$) &::= #kw("true") \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $a$) &::=
+  exists i < #dat($T_d$, "typeVars", $i$).#kw("length"), thin #dat($T_d$, "typeVars", $i$) = a and #dat($T_d$, "end", $i$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $(#ov($tau_i$))$) &::=
+  forall i. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_i$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tshrb($alpha^?$, $tau$)$) &::= #kw("true") \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
   (cal(D), Delta, #lkill($Gamma$, $alpha^?$) tack.r tau_c <= tau_p) and \
-  & quad #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_c$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$) &::=
-  #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$) &::= #kw("true") \
-#pwfendable($cal(D)$, $Delta$, $Gamma$,
+  & quad #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_c$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tbox($tau$)$) &::=
+  #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tbot($tau$)$) &::= #kw("true") \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
   $#tadt[$Upsilon$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
   #dmem($cal(D)$, $Upsilon$) and \
+  & quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+  & quad (forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Upsilon$), "lifetimeConstraints"),
+    thin Gamma tack.r sigma(beta) <= sigma(gamma)) and \
+  & quad (forall (#kw("inside")_Upsilon, C_f).
+    #dfield(dlookup($cal(D)$, $Upsilon$), "forget") = #psome($(#kw("inside")_Upsilon, C_f)$)
+    arrow.r.double \
+  & quad quad forall j < #ov($tau$).#kw("length"). thin forall #kw("inside")_j. thin
+    C_f [j] = #psome($#kw("inside")_j$) arrow.r.double \
+  & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")_j$, $tau_j$)) and \
   & quad #kw("let") thin C = #dfield(dlookup($cal(D)$, $Upsilon$), "end") thin #kw("in") \
   & quad forall j. thin C[j] arrow.r.double
-    #pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_j$) \
-#pwfendable($cal(D)$, $Delta$, $Gamma$,
+    #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_j$) \
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
   tcons($Upsilon$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) &::=
-  #pwfendable($cal(D)$, $Delta$, $Gamma$,
+  #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
     $#tadt[$Upsilon$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
-  & quad forall k. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)
+  & quad forall k. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $upsilon_k$)
 $
 
 For mutable borrows we check that the borrow can be ended (its current type must
@@ -268,7 +278,7 @@ $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
 $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
 $
-#pwfendable($cal(D)$, $Delta$, $Gamma$, $tau_k$).
+#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_k$).
 $
 
 === Well-formed type declaration

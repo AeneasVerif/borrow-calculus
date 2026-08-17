@@ -1,3 +1,4 @@
+import BorrowCheck.BC.Proofs.EndableSubst
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
 import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
@@ -516,15 +517,6 @@ private def BCValueEndableSource
   ∃ inside,
     BC.Forgettable D Δ.toBC (Γ.killSet Alpha) inside τ
 
-private theorem BC.Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {τs : List BC.Value}
-    (h : BC.Values.Endable D Δ.toBC Γ Alpha τs)
-    (i : Nat) (hi : i < τs.length) :
-    τs[i].Endable D Δ.toBC Γ Alpha := by
-  simp only [BC.Values.Endable] at h
-  exact h τs[i] (List.getElem_mem hi)
-
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
@@ -733,7 +725,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
               simp only [BC.Value.Endable] at hend
               intro i hi
               exact Or.inl ⟨τs[i], .refl rfl,
-                BC.Values.Endable.get hend i hi,
+                BC.Values.EndableAll.get hend i hi,
                 BC.Values.AllLive.get hlive i hi⟩
           | mutBorrow α τ_p τ_c =>
               simp only [BC.Value.Endable] at hend
@@ -764,7 +756,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
               simp only [BC.Value.Endable] at hend
               intro k hk
               exact Or.inl ⟨υs[k], .refl rfl,
-                BC.Values.Endable.get hend k hk,
+                BC.Values.EndableAll.get hend k hk,
                 BC.Values.AllLive.get hlive.2.2 k hk⟩
       case mutBorrow =>
           intro Γ₀ source target α β τ_p τ'_p τ_c τ'_c
@@ -829,7 +821,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
           intro i hi
           have hiTarget : i < τs'.length := by omega
           exact Or.inl ⟨τs'[i], hcomponents i hi,
-            BC.Values.Endable.get hend i hiTarget,
+            BC.Values.EndableAll.get hend i hiTarget,
             BC.Values.AllLive.get hlive i hiTarget⟩
       case bot =>
           intro Γ₀ source target τ τ_b hsource htarget
@@ -906,40 +898,29 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
           simp only [BC.Value.Endable] at hend
           intro k hk
           exact Or.inl ⟨υs'[k], hcomponents k hk,
-            BC.Values.Endable.get hend k (by omega),
+            BC.Values.EndableAll.get hend k (by omega),
             BC.Values.AllLive.get hlive.2.2 k (by omega)⟩
       case consAdt =>
-          /- **BLOCKER — needs two substitution lemmas that do not exist yet.**
-             `Subtype-Cons-Adt` relates an unfolded source `T.C_n⟨αs, τs⟩(υs)`
-             to a *folded* target `T⟨αs', τs'⟩`.  The induction hypothesis
-             discharges each field `υs[k]` from `Endable τf[k]` and
-             `AllLive τf[k]`, where `τf = T_d.fieldTypes n αs' τs'`, but the
-             target's `BC.Value.Endable` / `BC.Value.AllLive` only mention the
-             *type arguments* `τs'`, never their instantiation into the declared
-             field types.  What is missing is therefore:
-
-               * `TypeDecl.fieldTypes_endable`: `Endable (adt T αs' τs')` implies
-                 `Endable (T_d.fieldTypes n αs' τs')[k]`.  The declaration-level
-                 input is `TypeDecl.WfLftConstraints` (`BC/DeclWellFormed.lean`),
-                 which records `WfEndable` for every declared field, so this
-                 needs a `WfEndable`-through-`substDecl` transport.  There is
-                 currently *no* lemma about `WfEndable` anywhere; the template to
-                 follow is `Forgettable.substDecl` / `TypeDecl.fieldTypes_forgettable`
-                 (`BC/Proofs/Substitution.lean`), which do exactly this for the
-                 forgettability clause.
-               * `TypeDecl.fieldTypes_allLive`: same for `BC.Value.AllLive`.  A
-                 declared field type mentions only the declaration's bound
-                 lifetimes, so its instantiation only mentions lifetimes coming
-                 from `αs'` or from `τs'`; `Value.mem_substDecl_lifetimes`
-                 (`BC/Proofs/SubstDecl.lean`) should give this fairly directly.
-
-             Note this is *not* the variance-monotonicity lemma: that one exists
-             (`TypeDecl.fieldTypes_subtype`, `BC/Proofs/Variance.lean`) and
-             relates two *different* instantiations, whereas what is needed here
-             propagates a unary predicate from the arguments of a *single*
-             instantiation into its field types. -/
-          intros
-          sorry
+          intro Γ₀ source target T n αs αs' τs τs' υs τf
+            hsource htarget hview hn hτf hlenυ hcomponents ihView ihComponents
+            hctx hend hlive hwfS
+          subst_vars
+          simp only [BC.Value.Endable] at hend
+          have hwfTarget : BC.Value.WellFormed D Δ.toBC (.adt T αs' τs') :=
+            (hview.wellFormed_iff hD).mp
+              (BC.Value.WellFormed.cons_iff.mp hwfS).1
+          obtain ⟨⟨hmemT, hlenα, hlenτ⟩, _⟩ :=
+            BC.Value.WellFormed.adt_iff.mp hwfTarget
+          intro k hk
+          refine Or.inl ⟨((D.lookup T).fieldTypes n αs' τs')[k]'(by omega),
+            hcomponents k hk, ?_, ?_⟩
+          · exact BC.TypeDecl.fieldTypes_endable hD hmemT hlenα hend.1
+              (fun hg _ _ => BC.TyVarForget.tyArg (hD T hmemT).1.2.2.2.2.1 hlenτ
+                (hend.2.2 hg))
+              (fun _ => BC.Values.EndableSel.tyArg hend.2.1) n
+              (List.getElem_mem _)
+          · exact BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
+              (List.getElem_mem _)
       case adtStruct => intros; subst_vars; trivial
       case adt => intros; trivial
       case cons => intros; trivial
@@ -1281,13 +1262,14 @@ private def EndableTargetFact
     operationally, since loans are only created through place evaluation, but
     not currently recorded anywhere.
 
-    The alternative is the declaration route: recover the declared field types
-    `T_d.fieldTypes n βs τs'` and transport endability from the type arguments
-    to the instantiated field types.  That is `TypeDecl.fieldTypes_endable`,
-    described in full at the `consAdt` blocker of
-    `BCValueEndableSource_childSources` above; it does not exist yet, and needs
-    a `WfEndable`-through-`substDecl` transport modelled on
-    `Forgettable.substDecl` (`BC/Proofs/Substitution.lean`). -/
+    THE DECLARATION ROUTE DOES NOT CLOSE IT EITHER.  It would recover the
+    declared field types `T_d.fieldTypes n βs τs'` and transport endability from
+    the type arguments to the instantiated field types — that is
+    `TypeDecl.fieldTypes_endable` (`BC/Proofs/EndableSubst.lean`), which is now
+    proved.  But it only yields `BC.Value.Endable` of the *declared field type*,
+    whereas the goal is about the LLBCα field value `vs[i]`, and it is exactly
+    the missing `vs[i].toBC` ↔ `τf[i]` relation described above that would let
+    the two be connected. -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {βs : List (Option Lifetime)} {τs' : List BC.Value}

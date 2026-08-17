@@ -279,7 +279,7 @@
 #let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
 
 /// wf_endable(𝒟, Δ, Γ, τ)
-#let pwfendable(dctx, delta, gamma, t) = $#box[#raw("wf_endable")$(#dctx, #delta, #gamma, #t)$]$
+#let pwfendable(dctx, delta, gamma, decl, t) = $#box[#raw("wf_endable")$(#dctx, #delta, #gamma, #decl, #t)$]$
 
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
@@ -469,13 +469,18 @@
 /// is_borrow_for(A, τ): τ is a borrow whose lifetime is in the set A
 #let pisborrowfor(a, t) = $#box[#raw("is_borrow_for")$(#a, #t)$]$
 
+/// adt_lft_pending(A, α⃗?): at least one of the lifetime arguments an ADT is applied
+/// to has to end.  Shared guard of adt_lft_ok and of the forgettability conjunct of
+/// the endable predicate.
+#let padtlftpending(a, l) = $#box[#raw("adt_lft_pending")$(#a, #l)$]$
+
 /// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT lifetime arguments that belong to A
 /// is compatible with the lifetime constraints declared by the ADT.
 #let padtlftok(dctx, gamma, a, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #a, #tadt(adt, l, t))$]$
 
-/// adt_lft_entailed(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
+/// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
 /// lifetime constraint declared by T, read at the instantiated arguments.
-#let padtlftentailed(dctx, gamma, adt, l) = $#box[#raw("adt_lft_entailed")$(#dctx, #gamma, #adt, #l)$]$
+#let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
 /// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
 #let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$

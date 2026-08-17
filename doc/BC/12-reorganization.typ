@@ -198,24 +198,60 @@ $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
   [$E(#tbot($tau$))$], [$::=$], [$#kw("true")$],
   [$E(#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$])$], [$::=$],
     [$#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
-      and forall j, E(tau_j)$],
+      and (#kw("let") thin C = #dfield(dlookup($cal(D)$, $Tau$), "end") thin #kw("in") thin
+      forall j, C[j] arrow.r.double E(tau_j))$
+      #linebreak()
+      $and thin (#padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double$
+      #linebreak()
+      #box[
+        $quad forall (#kw("inside")_Tau, C).
+          #dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
+          arrow.r.double$
+      ]
+      #linebreak()
+      #box[
+        $quad quad forall j < #ov($tau$).#kw("length"). thin
+          forall #kw("inside")_j. thin C[j] = #psome($#kw("inside")_j$) arrow.r.double$
+      ]
+      #linebreak()
+      #box[
+        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$,
+          $#kw("inside")_j$, $tau_j$))$
+      ]],
   [$E(#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$))$], [$::=$],
     [$forall k, E(upsilon_k)$],
 )
 
-where $#box[#raw("adt_lft_ok")]$ checks that ending the lifetime arguments of the ADT that
-belong to $Alpha$ is compatible with the lifetime constraints declared by the ADT: every
-lifetime that the declaration requires to end before $alpha^?_i$ must also be required to
-end before $alpha^?_i$ by $Gamma$ (which, when $Alpha$ is an endable lifetime group,
-implies that this lifetime is dead or belongs to $Alpha$).
+The ADT case requires that:
+- if any any lifetime used in the ADT is superseded by $Alpha$ (is $emptyset$ or
+  belongs to $Alpha$) then the lifetime constraints declared by the ADT are
+  implied by the lifetime context
+- all types parameters declared as needing endability are endable (these
+  type parameters are those that do not appear behind shared borrow indirections -
+  type behind shared borrows have no endability constraints)
+- if any any lifetime used in the ADT is superseded by $Alpha$, then all type
+  parameters marked as needing forgettability are forgettable
+
+The constraints might seem a bit strong: for instance one might wonder why we require
+all the lifetime constraints to be implied by the current lifetime context.
+The reason is mutable borrows: if you look at the well-formedness conditions
+about the ADTs, we require that when ending a mutable borrow, the current type
+is a subtype of the promised type under the assumption that the _lifetime constraints
+declared by the ADT hold_.
+
+The ADT case relies on the following auxiliary predicates:
+$
+#padtlftpending($Alpha$, $#ov($alpha^?$)$) ::=
+  exists i < #ov($alpha^?$).#kw("length"). thin
+  alpha^?_i = emptyset or alpha^?_i in Alpha
+$
+
 $
 &#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
 &quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad #kw("let") thin Gamma' = #lsubst($sigma$, $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes")$) union
-  #lsubst($sigma$, $#dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints")$) thin #kw("in") \
-&quad forall i. thin (alpha^?_i = emptyset or alpha^?_i in Alpha) arrow.r.double \
-&quad quad forall beta. thin (Gamma' tack.r beta <= alpha^?_i)
-  arrow.r.double (Gamma tack.r beta <= alpha^?_i)
+&quad #padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double \
+&quad quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
+  thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
 
 We lift endability pointwise to environments:

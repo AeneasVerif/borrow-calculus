@@ -305,7 +305,7 @@ theorem BC.LftComp.addLive_of_ne {Γ : BC.LftCtx}
 
 /-! ### Erasing a freshly revived lifetime from an existential witness
 
-`AdtLftEntailed` quantifies existentially over lifetime arguments, and its
+`AdtLftForgettable` quantifies existentially over lifetime arguments, and its
 witness may legitimately mention `α` while `α` is still dead — `LftComp Γ
 covariant β α` holds for any `β` by `Lft-Dead`. Reviving `α` breaks that. The
 repair is to *normalise* the witness first, replacing `α` by the empty lifetime
@@ -353,11 +353,11 @@ private theorem BC.LftComp.addLive_erase {Γ : BC.LftCtx}
   | invariant =>
       exact ⟨BC.LftLe.addLive_erase hfresh h.1, BC.LftLe.addLive_erase hfresh h.2⟩
 
-private theorem BC.AdtLftEntailed.addLive {Γ : BC.LftCtx} {α : Lifetime}
+private theorem BC.AdtLftForgettable.addLive {Γ : BC.LftCtx} {α : Lifetime}
     {T : String} {αs : List (Option Lifetime)}
     (hfresh : Γ.fresh α) (hα : ∀ β ∈ αs, β ≠ some α)
-    (h : BC.AdtLftEntailed D Γ T αs) :
-    BC.AdtLftEntailed D (Γ.addLive α) T αs := by
+    (h : BC.AdtLftForgettable D Γ T αs) :
+    BC.AdtLftForgettable D (Γ.addLive α) T αs := by
   obtain ⟨αs', hlen, hcomp, hcons⟩ := h
   have hmap : ∀ x, (D.lookup T).lftArg (αs'.map (BC.eraseLft α)) x =
       BC.eraseLft α ((D.lookup T).lftArg αs' x) :=
@@ -833,7 +833,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
       exact .adt rfl hlenα hlenτ hforget hCinside
-        (BC.AdtLftEntailed.addLive hfresh hα hlft)
+        (BC.AdtLftForgettable.addLive hfresh hα hlft)
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros
@@ -949,7 +949,7 @@ theorem BC.Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst_vars
       obtain ⟨hα, hτs⟩ := BC.Value.not_mem_adt_lifetimes_get hτ
       exact .adt rfl hlenα hlenτ hforget hCinside
-        (BC.AdtLftEntailed.addLive hfresh hα hlft)
+        (BC.AdtLftForgettable.addLive hfresh hα hlft)
         (fun j hj inside_j hC => ih j hj inside_j hC hfresh (hτs j hj))
   case fcons =>
       intros

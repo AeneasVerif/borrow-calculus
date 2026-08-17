@@ -643,11 +643,11 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
     The recursor is applied positionally (rather than through `induction … with`)
     because `Subtype` and `Forgettable` share constructor names, which `with`
     rejects as duplicate alternatives. -/
-theorem BC.AdtLftEntailed.substLifetimes
+theorem BC.AdtLftForgettable.substLifetimes
     (σ : Lifetime → Lifetime) (hinjective : Function.Injective σ)
     {Γ : BC.LftCtx} {T : String} {αs : List (Option Lifetime)}
-    (h : BC.AdtLftEntailed D Γ T αs) :
-    BC.AdtLftEntailed D (BC.LftCtx.substLifetimes σ Γ) T
+    (h : BC.AdtLftForgettable D Γ T αs) :
+    BC.AdtLftForgettable D (BC.LftCtx.substLifetimes σ Γ) T
       (αs.map (fun α => α.map σ)) := by
   obtain ⟨αs', hlen, hcomp, hcons⟩ := h
   refine ⟨αs'.map (fun α => α.map σ), by simpa only [List.length_map],
@@ -922,7 +922,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       refine .adt rfl (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hforget hCinside
-        (BC.AdtLftEntailed.substLifetimes σ hinjective hlft)
+        (BC.AdtLftForgettable.substLifetimes σ hinjective hlft)
         (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg
@@ -1051,7 +1051,7 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       simp only [BC.Value.substLifetimes]
       refine .adt rfl (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hforget hCinside
-        (BC.AdtLftEntailed.substLifetimes σ hinjective hlft)
+        (BC.AdtLftForgettable.substLifetimes σ hinjective hlft)
         (fun j hj inside_j hC => ?_)
       have harg := ih j (by simpa using hj) inside_j hC
       simpa only [List.getElem_map] using harg

@@ -4,22 +4,83 @@ import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.BC
 
-/-! ### Blocker: composing ADT rules with the lifetime-ending judgements
+/-! ### Endability of lists of type arguments -/
 
-Several proofs below leave `sorry`s on their ADT alternatives, for the two
-reasons recorded in the header of `BC/Proofs/Subtyping.lean`:
+theorem Values.EndableAll.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {τs : List Value}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha) :
+    Values.EndableAll D Δ Γ Alpha τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
 
-* `Subtype-Cons-Adt` and `SharedSubtype-Cons-Adt` compare the field values
-  against the *instantiated declared* field types
-  `subst({T_d.lifetimes[i] ↦ α'?_i, T_d.typeVars[j] ↦ τ'_j}, T_d.C_n.fields)`,
-  which come from `𝒟` and are unrelated to the size of either compared value;
-* transporting those premises along `End-Adt`/`StrongEnd-Adt` (which rewrite the
-  lifetime arguments through `endLftArgs`) requires the soundness of the declared
-  variances (`WfVariance`, doc/BC/14-adt.typ), which these statements do not
-  assume.
+theorem Values.EndableAll.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {τs : List Value}
+    (h : Values.EndableAll D Δ Γ Alpha τs) :
+    ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha := by
+  induction τs with
+  | nil => intro τ hτ; simp at hτ
+  | cons σ τs ih =>
+      intro τ hτ
+      rcases List.mem_cons.mp hτ with rfl | hmem
+      · exact h.1
+      · exact ih h.2 τ hmem
 
-`Value.EndLifetimes.refl_of_noLifetime` is blocked for a third, independent
-reason, documented at its `sorry`. -/
+theorem Values.EndableAll.get {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {τs : List Value}
+    (h : Values.EndableAll D Δ Γ Alpha τs)
+    (i : Nat) (hi : i < τs.length) :
+    τs[i].Endable D Δ Γ Alpha :=
+  h.mem _ (List.getElem_mem hi)
+
+theorem Values.EndableSel.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {τs : List Value} {bs : List Bool}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha) :
+    Values.EndableSel D Δ Γ Alpha τs bs := by
+  induction τs generalizing bs with
+  | nil => trivial
+  | cons τ τs ih =>
+      cases bs with
+      | nil => trivial
+      | cons b bs =>
+          exact ⟨fun _ => h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
+
+/-- The selected entries of an `EndableSel` list, by index. -/
+theorem Values.EndableSel.get {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Alpha : Finset Lifetime} {τs : List Value} {bs : List Bool}
+    (h : Values.EndableSel D Δ Γ Alpha τs bs)
+    (i : Nat) (hi : i < τs.length) (hb : bs[i]? = some true) :
+    τs[i].Endable D Δ Γ Alpha := by
+  induction τs generalizing bs i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases bs with
+      | nil => simp at hb
+      | cons b bs =>
+          cases i with
+          | zero =>
+              simp only [List.getElem?_cons_zero, Option.some.injEq] at hb
+              exact h.1 hb
+          | succ i =>
+              simp only [List.getElem?_cons_succ] at hb
+              exact ih h.2 i (by simpa using hi) hb
+
+/-! ### Composing ADT rules with the lifetime-ending judgements
+
+The delicate point for the results below is that `Subtype-Cons-Adt` and
+`SharedSubtype-Cons-Adt` compare the field values against the *instantiated
+declared* field types
+`subst({T_d.lifetimes[i] ↦ α'?_i, T_d.typeVars[j] ↦ τ'_j}, T_d.C_n.fields)`,
+which come from `𝒟` and are unrelated to the size of either compared value, and
+that transporting those premises along `End-Adt`/`StrongEnd-Adt` (which rewrite
+the lifetime arguments through `endLftArgs`) needs the soundness of the declared
+variances (`WfVariance`, doc/BC/14-adt.typ).  See the header of
+`BC/Proofs/Subtyping.lean`.
+
+`Value.EndLifetimes.refl_of_noLifetime` avoids both: `noLifetimeFor` lists an
+ADT's lifetime arguments, so on a value it holds of, `endLftArgs` is the
+identity (`endLftArgs_eq_self`) and no variance reasoning is needed. -/
 
 theorem Value.EndLifetimes.refl_of_noLifetime
     {Alpha : Finset Lifetime} :

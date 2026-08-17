@@ -605,7 +605,7 @@ theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
     both sides every type-argument transport — subtyping and forgettability
     alike — is the identity, so only the lifetime comparisons have to be
     supplied.  This is the shape `TypeDecl.fieldTypes_forgettable` needs, where
-    `AdtLftEntailed`'s witness differs from the actual arguments in its
+    `AdtLftForgettable`'s witness differs from the actual arguments in its
     lifetimes only. -/
 theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs : List Value}
@@ -2539,7 +2539,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hb; subst hg
             refine .adt rfl (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
+            · refine AdtLftForgettable.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
               simp only [List.getElem_map]
@@ -2559,7 +2559,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hb; subst hg
             refine .adt rfl (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
+            · refine AdtLftForgettable.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
               simp only [List.getElem_map]
@@ -2920,7 +2920,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hb; subst hg
             refine .adt rfl (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
+            · refine AdtLftForgettable.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
               simp only [List.getElem_map]
@@ -2940,7 +2940,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hb; subst hg
             refine .adt rfl (by simpa only [List.length_map] using hlenα)
               (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
-            · refine AdtLftEntailed.ofComp (by simp only [List.length_map]) ?_ hent
+            · refine AdtLftForgettable.ofComp (by simp only [List.length_map]) ?_ hent
               intro i hi
               simp only [List.length_map] at hi
               simp only [List.getElem_map]

@@ -362,17 +362,54 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env
       p.1 = p'.1 ∧ Value.StrongEndLifetimes D Alpha p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+/-- `adt_lft_pending(Alpha, α?⃗)`: at least one of the lifetime arguments an ADT
+    is applied to has to end.  This is the guard shared by `AdtLftOk` and by the
+    forgettability conjunct of `Value.Endable`'s ADT case: an ADT with nothing to
+    end promises nothing.
+
+    The bound `i < α?⃗.length` is load-bearing: an out-of-range lookup defaults
+    to `∅`, so an unbounded existential would be satisfied by every ADT. -/
+@[typst "padtlftpending" [true, true] false]
+def AdtLftPending (Alpha : Finset Lifetime)
+    (αs : List (Option Lifetime)) : Prop :=
+  ∃ i, ∃ _ : i < αs.length, αs[i] = none ∨ LftMem αs[i] Alpha
+
 /-- `adt_lft_ok(𝒟, Γ, A, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
     that belong to `A` is compatible with the lifetime constraints declared by
-    the ADT — every lifetime that the declaration requires to end before `α?_i`
-    must also be required to end before `α?_i` by `Γ`. -/
+    the ADT.
+
+    As soon as *some* lifetime argument has to end, `Γ` must entail every
+    declared constraint, instantiated at the arguments the ADT is applied to.
+    That is the point at which ending has to replay the declaration's own
+    reasoning at `Γ` — it is literally the hypothesis `LftSubstOk.of_entailed`
+    consumes, hence what lets a declaration's field types be instantiated.
+
+    Two things are deliberate.
+
+    *The guard.*  Without it a frozen ADT would stop being endable: frozen
+    lifetimes need not be related in `Γ`, yet none of them is pending, so
+    nothing has to be replayed.  See `BCValueAllFrozenDeep.endable`.
+
+    *The direct reading.*  The entailment is required at `α?⃗` itself, not at
+    some variance-compatible witness as in `AdtLftForgettable`.  The witness form
+    is too weak here: every lifetime argument may be weakened to `∅`, which is
+    dead and so below everything, making the instantiated constraints collapse
+    to `∅ ≤ ∅`.  `BorrowCheck/BC/Proofs/Counterexamples.lean` proves that
+    `AdtLftForgettable` holds at an instantiation this condition rejects.
+
+    This subsumes the earlier, weaker reading — "if a constraint's longer
+    lifetime must end then `Γ` knows the shorter one is below it" — because
+    `σ(c.longer)` is always one of the `α?⃗`, so a pending `σ(c.longer)` fires
+    the guard.  Transitive chains are covered a second way too:
+    `IsEndableLftGroup` forces anything below a pending lifetime to be dead or
+    pending in turn. -/
 @[typst "padtlftok" [true, true, true, true, true, true] false]
 def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
-  ∀ i (hi : i < αs.length),
-    (αs[i] = none ∨ LftMem αs[i] Alpha) →
-    ∀ β : Lifetime,
-      LftLe ((D.lookup T).instLftCtx αs) (some β) αs[i] → LftLe Γ (some β) αs[i]
+  AdtLftPending Alpha αs →
+    ∀ c ∈ (D.lookup T).lifetimeConstraints,
+      LftLe Γ ((D.lookup T).lftArg αs c.shorter)
+        ((D.lookup T).lftArg αs c.longer)
 
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
@@ -446,6 +483,8 @@ def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
 
+mutual
+
 /-- Recursive endability of a BC value. Pending mutable borrows are checked
     directly; other mutable borrows recurse into their current type. -/
 @[typst "pendable" [true, true, true, true, true] false]
@@ -454,7 +493,7 @@ def Value.Endable
     Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha
+  | .tuple τs => Values.EndableAll D Δ Γ Alpha τs
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         Subtype D Δ (Γ.killSet Alpha) τ_c τ_p
@@ -464,10 +503,49 @@ def Value.Endable
   | .mutLoan _ τ => τ.Endable D Δ Γ Alpha
   | .shrLoan _ τ => τ.Endable D Δ Γ Alpha
   | .box τ => τ.Endable D Δ Γ Alpha
+  -- Only the type parameters that the declaration's endability clause selects
+  -- have to be endable.  `wf_endable` guarantees this is enough: no declared
+  -- field of `T` can reach a non-selected parameter in a position that ending
+  -- has to explore (see `WfEndable`'s `.var` case).
   | .adt T αs τs =>
-      AdtLftOk D Γ Alpha T αs τs ∧ ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha
-  | .cons _ _ _ _ υs => ∀ υ ∈ υs, υ.Endable D Δ Γ Alpha
+      AdtLftOk D Γ Alpha T αs τs ∧
+        Values.EndableSel D Δ Γ Alpha τs (D.lookup T).«end» ∧
+        -- The type arguments that `T`'s forget clause constrains must be
+        -- forgettable, exactly as `Forgettable-Adt` requires them to be.
+        -- Instantiating a declared field type of `T` goes through `SubstOk`,
+        -- whose type-variable component is precisely this; without it the field
+        -- types of an endable ADT are not endable
+        -- (`TypeDecl.fieldTypes_endable`).  It is stated in the *killed*
+        -- context, which is where ending has to reason, and it is guarded like
+        -- `AdtLftOk` so that a frozen ADT stays endable
+        -- (`BCValueAllFrozenDeep.endable`).
+        (AdtLftPending Alpha αs →
+          ∀ C, (D.lookup T).forget = some C →
+            ∀ j (hj : j < τs.length) (inside_j : Bool),
+              C.vars[j]? = some (some inside_j) →
+              Forgettable D Δ (Γ.killSet Alpha) inside_j τs[j])
+  | .cons _ _ _ _ υs => Values.EndableAll D Δ Γ Alpha υs
   | .bot _ => True
+
+def Values.EndableAll
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    List Value → Prop
+  | [] => True
+  | τ :: τs => τ.Endable D Δ Γ Alpha ∧ Values.EndableAll D Δ Γ Alpha τs
+
+/-- Endability of the type parameters selected by an endability clause.  The two
+    lists are walked in lockstep; surplus type parameters impose no condition,
+    as for `Values.isMoveableSel`. -/
+def Values.EndableSel
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    List Value → List Bool → Prop
+  | [], _ => True
+  | _ :: _, [] => True
+  | τ :: τs, b :: bs =>
+      (b = true → τ.Endable D Δ Γ Alpha) ∧
+        Values.EndableSel D Δ Γ Alpha τs bs
+
+end
 
 abbrev Values.Endable
     (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)

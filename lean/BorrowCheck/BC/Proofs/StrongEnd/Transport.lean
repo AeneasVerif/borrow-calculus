@@ -978,7 +978,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       subst hout
       exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
-        hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+        hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
         (fun j hj i_j hC =>
           ih j (by omega) i_j hC hctx
             ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
@@ -1141,7 +1141,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hout
       exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
-        hforget hCinside (AdtLftEntailed.endLifetimes hlft hctx)
+        hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
         (fun j hj i_j hC => ih j (by omega) i_j hC hctx
           ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
           (hends j (by omega)))
