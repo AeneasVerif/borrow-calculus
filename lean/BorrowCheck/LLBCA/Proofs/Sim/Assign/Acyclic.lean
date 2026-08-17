@@ -587,7 +587,8 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       · subst hτ
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
-  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
+  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
+      hfirst hlast
       htypes hsteps hfieldTypes hlenf hcompatBC ih =>
       intro held Ω hinv hΩ
       subst hop
@@ -771,12 +772,12 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
-          hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
+          hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
       · refine ⟨?_, ?_⟩
         · exact ⟨by
-            simpa [Env.consAnonList] using hwfCons,
+            simpa [Env.consAnonList] using hwfCons hτargsWf,
             hanon⟩
         · simpa [Env.consAnonList] using hacycCons
       · simp [hlast] at hcurBC
@@ -1283,8 +1284,11 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_l τ_l := by
       rw [← hto_l.toBC_eq]
-      exact hwf_l.shared_toBC
+      exact hwf_l.shared_toBC hD
     exact SharedSubtypeVT.trans hD hwf_l hrefl hss
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    (BC.SharedSubtype.wellFormed_compat hD hss).1.mp
+      (hto_l.toBC_eq ▸ hwf_l.toBC)
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -1315,7 +1319,7 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
+    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -1381,8 +1385,17 @@ theorem rvShrBorrowBorrow_sim_acyclic {Δ : TyVarCtx}
   obtain ⟨τ_a₀, Pi₀, hproj₀, hτ_a₀τ_a⟩ :=
     hstored.access_deref_backward hwf.lftWf
       halBorrow.2.1 halAccess.2 hproj
+  have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
+    hproj.wellFormed
+      (BC.Value.WellFormed.shrBorrow_iff.mp
+        (hrel₀.wellFormed hwf.declsWf
+          (hwf.wellFormed_of_envRead hread₀)))
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    (BC.SharedSubtype.wellFormed_compat hwf.declsWf hss).1.mp hwfτa
   have hss₀ : BC.SharedSubtype D Δ.toBC Γ τ_a₀ τ_c :=
-    BC.SharedSubtype.trans hwf.declsWf hτ_a₀τ_a hss
+    BC.SharedSubtype.trans hwf.declsWf
+      ((BC.SharedSubtype.wellFormed_compat hwf.declsWf hτ_a₀τ_a).1.mpr
+        hwfτa) hτ_a₀τ_a hss
   have hα₀β : BC.LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :
@@ -1412,7 +1425,7 @@ theorem rvShrBorrowBorrow_sim_acyclic {Δ : TyVarCtx}
     Value.shrBorrow ℓ (P_b ++ P) β τ_c
       (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
+    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -1470,7 +1483,7 @@ theorem rvShrBorrowLoan_sim_acyclic {Δ : TyVarCtx}
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
     rw [← hto_l.toBC_eq]
-    exact (hwf.wellFormed_of_envRead hread_l).shared_toBC
+    exact (hwf.wellFormed_of_envRead hread_l).shared_toBC hwf.declsWf
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
     placeEval_shared_subtype hwf hproj
       (.deref β rfl rfl) v_l hrel_l
@@ -1483,12 +1496,16 @@ theorem rvShrBorrowLoan_sim_acyclic {Δ : TyVarCtx}
       (hwf.wellFormed_of_envRead
         (hpe.envRead_output hread_l).choose_spec)
       hrel_out hss
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    hrel_c.wellFormed hwf.declsWf
+      (hwf.wellFormed_of_envRead
+        (hpe.envRead_output hread_l).choose_spec)
   obtain ⟨π_eval, hpe_eval⟩ :=
     hpe.rebase ((⟨i_l, Pi_p⟩ : BC.Path) ++ [BC.PathElem.loan])
   let target :=
     Value.shrBorrow ℓ P β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
+    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -1712,7 +1729,7 @@ theorem DirectBorrowDep.rank_le {Δ : TyVarCtx}
       subst_vars
       have hwfOuter := hwf.wellFormed_of_envRead houter
       have hle :=
-        hinner.assignmentShape_size_le hwfOuter.2.2
+        hinner.assignmentShape_size_le hwfOuter.2.2.1
           hwf.tyVarsConcrete
       have htarget :=
         houter.append (Read.derefMutBorrow rfl rfl hinner)
@@ -1734,7 +1751,7 @@ theorem DirectBorrowDep.rank_le {Δ : TyVarCtx}
       subst_vars
       have hwfOuter := hwf.wellFormed_of_envRead houter
       have hle :=
-        hinner.assignmentShape_size_le hwfOuter.2.2
+        hinner.assignmentShape_size_le hwfOuter.2.2.1
           hwf.tyVarsConcrete
       have hloan :=
         houter.append (Read.derefMutBorrow rfl rfl hinner)
@@ -1747,11 +1764,11 @@ theorem DirectBorrowDep.rank_le {Δ : TyVarCtx}
         (CompatType.toBC_shape hwfBorrow.2.1)
       have hpromiseFutureShape := congrArg
         (BC.Shape.assignmentShape Δ)
-        hrelated.2.toCompat.toShape
-      have hwfLoan := hwfOuter.2.2.read hinner
+        (BC.Subtype.toShape hrelated.2)
+      have hwfLoan := hwfOuter.2.2.1.read hinner
       have hfutureShape := congrArg
         (BC.Shape.assignmentShape Δ)
-        (subtypeSequence.latestFuture_shape hwfLoan.2)
+        (subtypeSequence.latestFuture_shape hwfLoan.2.1)
       unfold Value.assignmentShape at hle
       simp only [Value.toBC, BC.Value.shape] at hle
       rw [hfutureShape, ← hpromiseFutureShape,
@@ -2241,7 +2258,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
                 τ'_f.assignmentShape Δ := by
             unfold BC.Value.assignmentShape
             exact congrArg (BC.Shape.assignmentShape Δ)
-              hrelated.2.toCompat.toShape
+              (BC.Subtype.toShape hrelated.2)
           have hwfLoan :=
             hwfMoved.wellFormed_of_envRead hloan_m
           have hlatestShape :
@@ -2249,7 +2266,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
                 τ'_f.assignmentShape Δ := by
             unfold BC.Value.assignmentShape
             exact congrArg (BC.Shape.assignmentShape Δ)
-              (subtypeSequence.latestFuture_shape hwfLoan.2)
+              (subtypeSequence.latestFuture_shape hwfLoan.2.1)
           rw [hn, hn', houterShape, htargetShape,
             hpromiseFutureShape, ← hlatestShape]
           omega

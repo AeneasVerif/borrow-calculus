@@ -25,6 +25,7 @@ private theorem Read.tuple_root_or_field
 private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf : (Value.tuple (vs.set i target)).WellFormed D Δ Γ) :
@@ -60,7 +61,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         (by
           have h' := Value.WellFormed.consIndexed _ htargetWf
           exact h'),
-      BC.Compat.trans hback.toCompat (by
+      BC.Compat.trans (hback.toCompat hD htargetWf.toBC) (by
         rw [hto.toBC_eq]
         exact hc)⟩
   cases hview with
@@ -81,11 +82,11 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
-        (h.tuple_sharedView hlookup htargetWf
+        (h.tuple_sharedView hD hlookup htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
-        (h.tuple_sharedView hlookup htargetWf hΓΓ' hinner)
+        (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hc =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hc)
   | shrBorrowDeadRight hτ hdead hc =>
@@ -133,6 +134,7 @@ private theorem List.set_lookup_cases
 theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {vs : List Value} {i : Nat}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.tuple vs).loanSet ⊆ Λ)
@@ -159,7 +161,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           simpa [List.getElem_set, hi, hget] using h.subtypeBack
         · exact .refl (by
             simp [List.getElem_set_ne (fun heq => hji heq.symm)]))
-    sharedView := h.tuple_sharedView hlookup htargetWf
+    sharedView := h.tuple_sharedView hD hlookup htargetWf
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -178,7 +180,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         exact ⟨.tuple (vs.set i target), π, .base hP rfl,
           fun _ => ⟨htargetWf,
             fun hview =>
-              h.tuple_sharedView hlookup htargetWf
+              h.tuple_sharedView hD hlookup htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
     | @fieldTuple _ _ _ component _ values j _ Q _
         hroot hcomponentLookup hP hinner =>
@@ -567,6 +569,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {T : String} {n? : Option Nat} {cons : Bool}
     {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
     {vs : List Value} {i : Nat}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf :
@@ -596,7 +599,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
         (by
           have h' := Value.WellFormed.consIndexed _ htargetWf
           exact h'),
-      BC.Compat.trans hback.toCompat (by
+      BC.Compat.trans (hback.toCompat hD htargetWf.toBC) (by
         rw [hto.toBC_eq]
         exact hc)⟩
   cases hview with
@@ -623,11 +626,11 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | bot hτ hc => exact .bot hτ (hcompatTarget hc)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
-        (h.adt_sharedView hlookup htargetWf
+        (h.adt_sharedView hD hlookup htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
-        (h.adt_sharedView hlookup htargetWf hΓΓ' hinner)
+        (h.adt_sharedView hD hlookup htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hc =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hc)
   | shrBorrowDeadRight hτ hdead hc =>
@@ -658,6 +661,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {T : String} {n? : Option Nat} {cons : Bool}
     {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
     {vs : List Value} {i : Nat}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (hsourceLoans : (Value.adt T n? cons αs τs βs τs' vs).loanSet ⊆ Λ)
@@ -681,7 +685,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     targetWf := htargetWf
     subtypeBack :=
       Value.EndTransform.adt_subtypeBack h hlookup (BC.Ctx.Le.refl Γ)
-    sharedView := h.adt_sharedView hlookup htargetWf
+    sharedView := h.adt_sharedView hD hlookup htargetWf
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -701,7 +705,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           .base hP rfl,
           fun _ => ⟨htargetWf,
             fun hview =>
-              h.adt_sharedView hlookup htargetWf
+              h.adt_sharedView hD hlookup htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
     | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values j _ Q _
         hroot hcomponentLookup hP hinner =>

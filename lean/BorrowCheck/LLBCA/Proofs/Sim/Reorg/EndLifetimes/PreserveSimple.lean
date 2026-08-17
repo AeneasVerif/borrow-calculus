@@ -74,7 +74,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hwriteValue hnewWf hnewEndable hnewFrozen hback).wellFormed
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform
-      hinv.2.2.2.2.2.1 hread
+      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1 hread
       hlocalTransform htargetRootWf
   have hwf' :=
     hroot.wellFormed hinv.2.2.2.2.2.1.declsWf
@@ -116,14 +116,23 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (Value.deadMutBorrow none τ_p τ_c inner).WellFormed
             D Δ (Γ.killSet Alpha) := by
         cases inner with
-        | none => exact ⟨holdWf.1, .empty⟩
+        | none =>
+            exact ⟨holdWf.1, .empty, holdWf.2.2.1, holdWf.2.2.2⟩
         | some v =>
             have hcompat :
                 CompatType D v (.mutBorrow none τ_p τ_c) :=
               holdWf.2.2.1.compat
-                (BC.Compat.ofShape (by simp [BC.Value.shape]))
+                (BC.Compat.ofShape
+                  (BC.Value.WellFormed.mutBorrow_iff.mpr
+                    ⟨holdWf.1, holdWf.2.2.2.2.2.1,
+                      holdWf.2.2.2.2.2.2⟩)
+                  (BC.Value.WellFormed.mutBorrow_iff.mpr
+                    ⟨holdWf.1, holdWf.2.2.2.2.2.1,
+                      holdWf.2.2.2.2.2.2⟩)
+                  (by simp [BC.Value.shape]))
             exact ⟨holdWf.1, .empty, hcompat,
-              holdWf.2.2.2.1, holdWf.2.2.2.2⟩
+              holdWf.2.2.2.1, holdWf.2.2.2.2.1,
+              holdWf.2.2.2.2.2.1, holdWf.2.2.2.2.2.2⟩
       have hnewEnd : ∀ hidden',
           (Value.deadMutBorrow α τ_p τ_c inner).Endable
             D Δ Γ Alpha hidden' →
@@ -143,7 +152,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (.refl rfl) (.refl rfl)
       have hdead : BC.LftDead (Γ.killSet Alpha) α := by
         cases inner with
-        | none => exact holdWf.2
+        | none => exact holdWf.2.1
         | some v => exact holdWf.2.1
       have hnewFrozen :
           (Value.deadMutBorrow α τ_p τ_c inner).Frozen
@@ -176,14 +185,19 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (Value.deadShrBorrow none τ inner).WellFormed
             D Δ (Γ.killSet Alpha) := by
         cases inner with
-        | none => exact .empty
+        | none => exact ⟨.empty, holdWf.2⟩
         | some v =>
             have hcompat :
                 CompatType D v (.shrBorrow none τ) :=
               holdWf.2.1.compat
-                (BC.Compat.ofShape (by simp [BC.Value.shape]))
+                (BC.Compat.ofShape
+                  (BC.Value.WellFormed.shrBorrow_iff.mpr
+                    holdWf.2.2.2.2)
+                  (BC.Value.WellFormed.shrBorrow_iff.mpr
+                    holdWf.2.2.2.2)
+                  (by simp [BC.Value.shape]))
             exact ⟨.empty, hcompat,
-              holdWf.2.2.1, holdWf.2.2.2⟩
+              holdWf.2.2.1, holdWf.2.2.2.1, holdWf.2.2.2.2⟩
       have hnewEnd : ∀ hidden',
           (Value.deadShrBorrow α τ inner).Endable
             D Δ Γ Alpha hidden' →
@@ -203,7 +217,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (.refl rfl)
       have hdead : BC.LftDead (Γ.killSet Alpha) α := by
         cases inner with
-        | none => exact holdWf
+        | none => exact holdWf.1
         | some v => exact holdWf.1
       have hnewFrozen :
           (Value.deadShrBorrow α τ inner).Frozen

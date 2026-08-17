@@ -66,7 +66,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
   have hdeadWf :
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
         D Δ (Γ.killSet Alpha) :=
-    ⟨hpromiseCompat, .empty⟩
+    ⟨hpromiseCompat, .empty, hborrowWf.2.2.2,
+      htoCurrent.toBC_eq ▸ hborrowWf.2.2.1.toBC⟩
   have hdeadEnd : ∀ hidden,
       (Value.deadMutBorrow none τ_p τ_c none).Endable
         D Δ Γ Alpha hidden := by
@@ -201,14 +202,15 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     have hpromiseCompat : BC.Compat D τ_p τ_c := by
       rw [← htoCurrent.toBC_eq]
       exact hcurrentCompat.symm
-    exact ⟨hpromiseCompat, .empty⟩
+    exact ⟨hpromiseCompat, .empty, hsourceWf.2.2.2,
+      htoCurrent.toBC_eq ▸ hsourceWf.2.2.1.toBC⟩
   have hborrowShared :=
     Value.SharedTransform.returnMutBorrow hinv.2.2.2.2.2.1.declsWf hkillWf
       (BC.LftCtx.dead_killSet hα₀)
       htoCurrent hsourceWf hdeadWf
   have hloanShared :=
     Value.SharedTransform.returnMutLoan (β := α'_l) hinv.2.2.2.2.2.1.declsWf hkillWf
-      hloanWf hsourceWf.2.2 hrestoredWf
+      hloanWf hsourceWf.2.2.1 hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →

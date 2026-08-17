@@ -208,14 +208,14 @@ theorem Value.EndLifetimes.exists
     | bot inner τ =>
         cases inner with
         | none =>
-            exact ⟨.bot none τ, .botNone rfl rfl BC.Compat.refl⟩
+            exact ⟨.bot none τ, .botNone rfl rfl (BC.Compat.refl rfl)⟩
         | some current =>
             obtain ⟨current', hcurrent⟩ :=
               ih (sizeOf current) (by
                 simp at hsize ⊢
                 omega) (v := current) rfl
             exact ⟨.bot (some current') τ,
-              .botSome rfl rfl hcurrent BC.Compat.refl⟩
+              .botSome rfl rfl hcurrent (BC.Compat.refl rfl)⟩
 
 private theorem Values.noLifetimeFor_get
     {Alpha : Finset Lifetime} {vs : List Value}

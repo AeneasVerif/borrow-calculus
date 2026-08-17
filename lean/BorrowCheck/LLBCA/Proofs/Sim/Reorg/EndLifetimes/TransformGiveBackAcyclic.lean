@@ -164,7 +164,8 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
                 hwrite_l.read_written.fakeMutLoan_inner_read houter
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutLoan houterLocal hinner
-              cases hlinks.borrowEdgeOrigin hD hsourceUnique hedge with
+              cases hlinks.borrowEdgeOrigin hD
+                (hwf.readValue hborrow).2.2.1 hsourceUnique hedge with
               | @mutLoan A B η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single
@@ -247,7 +248,8 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
                 hwrite_l.read_written.fakeMutLoan_inner_read houter
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutBorrow houterLocal hinner
-              cases hlinks.borrowEdgeOrigin hD hsourceUnique hedge with
+              cases hlinks.borrowEdgeOrigin hD
+                (hwf.readValue hborrow).2.2.1 hsourceUnique hedge with
               | @mutLoan A B η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single

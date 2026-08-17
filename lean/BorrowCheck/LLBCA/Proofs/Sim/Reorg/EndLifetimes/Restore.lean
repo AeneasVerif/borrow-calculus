@@ -64,21 +64,40 @@ private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)
+    (hwf : source.WellFormed D Δ Γ)
     (hseq : subtypedValSequence D Δ Γ Λ source τs target) :
     SequenceLinks D Δ Γ Λ source target := by
   obtain ⟨vl, hlen, hfirst, hlast, hsubs, htos⟩ :=
     subtypedValSequence.exists_chain hseq
+  have hwfChain : ∀ i (hi : i < vl.length),
+      vl[i].WellFormed D Δ Γ := by
+    intro i
+    induction i with
+    | zero => intro _; rw [hfirst]; exact hwf
+    | succ i ihi =>
+        intro hi
+        exact Value.WellFormed.subtype hD (ihi (by omega))
+          (hsubs i (by omega))
+  have hwfGetD : ∀ i, i < τs.length →
+      (vl[i]?.getD default).WellFormed D Δ Γ := by
+    intro i hi
+    have hiv : i < vl.length := by omega
+    simpa only [List.getElem?_eq_getElem hiv, Option.getD_some]
+      using hwfChain i hiv
   obtain ⟨hfirst', hlast', hsubs'⟩ :=
     listChain_getD hlen hfirst hlast (fun i hi =>
       (hsubs i hi).narrowLoans
         (subset_accumulatedLoanSet Λ vl i))
   exact {
-    mutLoanTargets := Value.MutLoanTargets.chain hD
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanTargets hD)
-    mutLoanOrigins := Value.MutLoanOrigins.chain hD
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutLoanOrigins hD)
-    mutBorrowTargets := Value.MutBorrowTargets.chain hD
-      hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowTargets hD)
+    mutLoanTargets := Value.MutLoanTargets.chain hD hwf
+      hfirst' hlast' (fun i hi =>
+        (hsubs' i hi).mutLoanTargets hD (hwfGetD i hi))
+    mutLoanOrigins := Value.MutLoanOrigins.chain hD hwf
+      hfirst' hlast' (fun i hi =>
+        (hsubs' i hi).mutLoanOrigins hD (hwfGetD i hi))
+    mutBorrowTargets := Value.MutBorrowTargets.chain hD hwf
+      hfirst' hlast' (fun i hi =>
+        (hsubs' i hi).mutBorrowTargets hD (hwfGetD i hi))
     mutBorrowOrigins := Value.MutBorrowOrigins.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowOrigins)
     sharedLoanTargets := Value.SharedLoanTargets.chain
@@ -88,8 +107,9 @@ private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
       Value.SharedLoanOriginsOrFresh.chain
         hfirst' hlast'
           (fun i hi => (hsubs' i hi).sharedLoanOriginsOrFresh)
-    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain hD
-      hfirst' hlast' (fun i hi => (hsubs' i hi).sharedBorrowOrigins hD)
+    sharedBorrowOrigins := Value.SharedBorrowOrigins.chain hD hwf
+      hfirst' hlast' (fun i hi =>
+        (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
   }
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -337,9 +357,9 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
       subtypeSequence D Δ (Γ.killSet Alpha)
         τ_c (τ_f :: τs) :=
     ⟨hcurrent,
-      (hinv.2.2.2.2.2.1.wellFormed_read hloan).2⟩
+      (hinv.2.2.2.2.2.1.wellFormed_read hloan).2.1⟩
   have hvalueWf :=
-    (hinv.2.2.2.2.2.1.wellFormed_read hborrow).2.2
+    (hinv.2.2.2.2.2.1.wellFormed_read hborrow).2.2.1
   have hvalueValid :=
     (hinv.2.2.2.1.read hborrow).2.2.2
   have hroot :=
@@ -372,7 +392,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hml_f, hvalidOut, hcleanOut,
-      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf, by
+      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf, by
         simp only [bcListWork] at hwork ⊢
         omega⟩⟩
 
@@ -429,7 +449,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hml_f, hvalidOut, hcleanOut,
-    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf, by
+    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hwf.1, by
       simp only [bcListWork] at hwork ⊢
       omega⟩
 

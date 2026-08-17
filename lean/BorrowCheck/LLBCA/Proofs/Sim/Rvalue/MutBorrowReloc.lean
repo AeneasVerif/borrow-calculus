@@ -920,9 +920,12 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             hwfOld.read hreadV.toRead
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllLive.read halOld hreadV.toRead
+          have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
+            (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
+              (hto.toBC_eq ▸ hwfCurrent.toBC)
           have hwfLoan :
               (Value.mutLoan ℓ α α τ_p []).WellFormed D Δ Γ := by
-            exact ⟨BC.LftLe.refl rfl, by trivial⟩
+            exact ⟨BC.LftLe.refl rfl, by trivial, hwfτp, by simp⟩
           have halLoan :
               Value.AllValidLifetimes Γ
                 (.mutLoan ℓ α α τ_p []) := by
@@ -944,7 +947,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
               ⟨τ_c, hto, BC.Compat.symm hcompat⟩,
-              hwfCurrent⟩
+              hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes Γ
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by

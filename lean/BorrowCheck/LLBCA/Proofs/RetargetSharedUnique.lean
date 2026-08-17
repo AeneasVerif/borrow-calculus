@@ -272,6 +272,7 @@ theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
 
 theorem Value.SharedBorrowOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+    (hwf : v₀.WellFormed D Δ Γ)
     (h₀₁ : v₀.SharedBorrowOrigins D Δ Γ v₁)
     (h₁₂ : v₁.SharedBorrowOrigins D Δ Γ v₂) :
     v₀.SharedBorrowOrigins D Δ Γ v₂ := by
@@ -285,11 +286,13 @@ theorem Value.SharedBorrowOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     h₀₁.read hread₁
   exact ⟨Q₀, α, τ, hread₀,
     hbranches₀₁.trans hbranches₁₂,
-    .trans hγβ hβα, BC.SharedSubtype.trans hD hsub₀₁ hsub₁₂⟩
+    .trans hγβ hβα,
+    BC.SharedSubtype.trans hD (hwf.read hread₀).2.2.2 hsub₀₁ hsub₁₂⟩
 
 theorem Value.SharedBorrowOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
+    (hwf : source.WellFormed D Δ Γ)
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
@@ -312,7 +315,7 @@ theorem Value.SharedBorrowOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
     | succ i ih =>
         have hi' : i ≤ n := Nat.le_trans (Nat.le_succ i) hi
         have hlt : i < n := Nat.lt_of_succ_le hi
-        exact Value.SharedBorrowOrigins.trans hD
+        exact Value.SharedBorrowOrigins.trans hD hwf
           (ih hi') (hsteps i hlt)
   have hresult := hprefix n (Nat.le_refl n)
   rw [hend] at hresult
@@ -376,24 +379,28 @@ theorem Value.SharedLoanTargets.chain {Δ : TyVarCtx}
 
 theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+    (hwf : v.WellFormed D Δ Γ)
     (hsub : Subtype D Δ Γ Λ v v') :
     v.SharedBorrowOrigins D Δ Γ v' := by
+  revert hwf
   apply Subtype.rec (t := hsub)
     (motive_1 := fun _ source target _ =>
-      source.SharedBorrowOrigins D Δ Γ target)
+      source.WellFormed D Δ Γ → source.SharedBorrowOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ => True)
   case refl =>
-    intro Λ source target heq
+    intro Λ source target heq hwfS
     subst target
     exact Value.SharedBorrowOrigins.refl
   case transRule =>
-    intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂
-    exact ih₀₁.trans hD ih₁₂
+    intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hwfS
+    exact (ih₀₁ hwfS).trans hD hwfS
+      (ih₁₂ (Value.WellFormed.subtype hD hwfS h₀₁))
   case mutBorrow =>
     intro Λ source target ℓ α₀ α β τ_p τ'_p
-      v_c v'_c hsource htarget hle hp hcur ih
+      v_c v'_c hsource htarget hle hp hcur ih hwfS
     subst source
     subst target
+    have ih := ih hwfS.2.2.1
     constructor
     intro Q k P γ₀ τ₀ δ τ hread
     cases Q with
@@ -419,7 +426,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case deadMutBorrow =>
     intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
-      hsource htarget hle hp hc
+      hsource htarget hle hp hc hwfS
     subst source
     subst target
     constructor
@@ -448,7 +455,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case shrBorrow =>
     intro Λ source target ℓ P α₀ τ₀ α β τ τ'
-      hsource htarget hle hshared
+      hsource htarget hle hshared hwfS
     subst source
     subst target
     constructor
@@ -471,7 +478,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case deadShrBorrow =>
     intro Λ source target α β τ τ' inner
-      hsource htarget hle hshared
+      hsource htarget hle hshared hwfS
     subst source
     subst target
     constructor
@@ -500,7 +507,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case mutLoan =>
     intro Λ source target ℓ α₀ α β τ_f τs τs'
-      hsource htarget hle hprefix hseq
+      hsource htarget hle hprefix hseq hwfS
     subst source
     subst target
     constructor
@@ -521,9 +528,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   case virtualMutLoan =>
     intro Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
-      hseq hto hbase hforget ih _
+      hseq hto hbase hforget ih _ hwfS
     subst source
     subst target
+    have ih := ih hwfS.1
     constructor
     intro Q ℓ P γ₀ τ₀ γ τ hread
     cases Q with
@@ -550,9 +558,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoan =>
     intro Λ source target inner inner' α β
-      hsource htarget hle hinner ih
+      hsource htarget hle hinner ih hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P γ₀ τ₀ γ τ hread
     cases Q with
@@ -579,8 +588,18 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanDeadLeft =>
     intro Λ source target inner α₀ α τ_f τs vl
-      hsource hdead hlen hfirst hlast hsubs htos ih
+      hsource hdead hlen hfirst hlast hsubs htos ih hwfS
     subst source
+    have hwfChain : ∀ i (hi : i < vl.length),
+        vl[i].WellFormed D Δ Γ := by
+      intro i
+      induction i with
+      | zero => intro _; rw [hfirst]; exact hwfS.1
+      | succ i ihi =>
+          intro hi
+          exact Value.WellFormed.subtype hD (ihi (by omega))
+            (hsubs i (by omega))
+    have ih := fun i hi => ih i hi (hwfChain i (by omega))
     constructor
     intro Q ℓ P γ₀ τ₀ γ τ hread
     obtain ⟨hfirst', hlast', ih'⟩ :=
@@ -589,7 +608,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
           a.SharedBorrowOrigins D Δ Γ b)
         hlen hfirst hlast ih
     have hchain : inner.SharedBorrowOrigins D Δ Γ target :=
-      Value.SharedBorrowOrigins.chain hD hfirst' hlast' ih'
+      Value.SharedBorrowOrigins.chain hD hwfS.1 hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σ, hread₀, hbranches,
         hγδ, hsub⟩ :=
       hchain.read hread
@@ -597,8 +616,9 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       Read.virtualMutLoan rfl rfl hread₀,
       hbranches, hγδ, hsub⟩
   case fakeMutLoanDeadLeft =>
-    intro Λ source target inner α hsource hdead hinner ih
+    intro Λ source target inner α hsource hdead hinner ih hwfS
     subst source
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     obtain ⟨Q₀, δ, σ, hread₀, hbranches,
@@ -609,9 +629,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranches, hγδ, hsub⟩
   case shrLoan =>
     intro Λ source target inner inner' k α β
-      hsource htarget hle hinner ih
+      hsource htarget hle hinner ih hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     cases Q with
@@ -638,8 +659,9 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case shrLoanDeadLeft =>
     intro Λ source target inner k α
-      hsource hdead hinner ih
+      hsource hdead hinner ih hwfS
     subst source
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     obtain ⟨Q₀, δ, σ, hread₀, hbranches,
@@ -650,9 +672,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranches, hγδ, hsub⟩
   case box =>
     intro Λ source target inner inner'
-      hsource htarget hinner ih
+      hsource htarget hinner ih hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     cases Q with
@@ -679,9 +702,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case tuple =>
     intro Λ source target vs vs' hsource htarget hlen
-      hcomponents ih
+      hcomponents ih hwfS
     subst source
     subst target
+    have ih := fun i hi => ih i hi (Values.WellFormed.get hwfS i (by omega))
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     cases Q with
@@ -711,9 +735,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsub⟩
   case adt =>
     intro Λ source target T n? cns cns' αs τs_a βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih
+      hsource htarget hargs hlen hcomponents hfields hcons ih hwfS
     subst source
     subst target
+    have ih := fun i hi => ih i hi (Values.WellFormed.get hwfS.2.1 i (by omega))
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
     cases Q with
@@ -743,9 +768,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsub⟩
   case bot =>
     intro Λ source target inner inner' τ
-      hsource htarget hinner hforget hcompat ih _
+      hsource htarget hinner hforget hcompat ih _ hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ σ hread
     cases Q with
@@ -767,7 +793,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case botBotEmpty =>
     intro Λ source target τ τ'
-      hsource htarget hcompat
+      hsource htarget hcompat hwfS
     subst source
     subst target
     constructor
@@ -787,9 +813,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case botBotValue =>
     intro Λ source target inner inner' τ τ'
-      hsource htarget hcompat hinner hforget htype ih _
+      hsource htarget hcompat hinner hforget htype ih _ hwfS
     subst source
     subst target
+    have ih := ih hwfS.2.2.1
     constructor
     intro Q ℓ P α₀ τ₀ γ σ hread
     cases Q with
@@ -816,7 +843,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case mutBorrowDeadRight =>
     intro Λ source target α τ_p τ_c
-      htarget hdead hforget hcompat htype _
+      htarget hdead hforget hcompat htype _ hwfS
     subst target
     constructor
     intro Q ℓ P α₀ τ₀ γ τ hread
@@ -840,7 +867,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case shrBorrowDeadRight =>
     intro Λ source target α τ
-      htarget hdead hforget htype _
+      htarget hdead hforget htype _ hwfS
     subst target
     constructor
     intro Q ℓ P α₀ τ₀ γ σ hread
@@ -864,9 +891,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case virtualMutLoanRight =>
     intro Λ source target inner inner' α τ_f τ_v τs
-      hsource htarget hlive hinner hforget hto hbase hseq ih _
+      hsource htarget hlive hinner hforget hto hbase hseq ih _ hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ σ hread
     cases Q with
@@ -888,9 +916,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case fakeMutLoanRight =>
     intro Λ source target inner inner' α
-      hsource htarget hinner ih
+      hsource htarget hinner ih hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q ℓ P α₀ τ₀ γ σ hread
     cases Q with
@@ -912,9 +941,10 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
         | field _ => simp [Value.childAt] at hchild
   case shrLoanRight =>
     intro Λ source target inner inner' ℓ α
-      hsource htarget hfresh hfreshSource hinner ih
+      hsource htarget hfresh hfreshSource hinner ih hwfS
     subst source
     subst target
+    have ih := ih hwfS
     constructor
     intro Q k P α₀ τ₀ γ σ hread
     cases Q with
@@ -952,6 +982,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
 
 theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+    (hwf : v.WellFormed D Δ Γ)
     (hsub : Subtype D Δ Γ Λ v v')
     {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -962,7 +993,7 @@ theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ' :=
-  (hsub.sharedBorrowOrigins hD).read hread
+  (hsub.sharedBorrowOrigins hD hwf).read hread
 
 private theorem Read.sharedLoan_mem_loanSet
     {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
@@ -2216,6 +2247,7 @@ theorem SubtypeSteps.placeEval_sameEnv {Δ : TyVarCtx}
 theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v')
+    (hwfv : v.WellFormed D Δ Γ)
     {Q : BC.PathElems} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value}
@@ -2229,12 +2261,12 @@ theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
   | step hsub =>
       obtain ⟨Q₀, β, σs, hsource, hbranches,
           hle, hfuture⟩ :=
-        hsub.mutLoanOrigin hD hread
+        hsub.mutLoanOrigin hD hwfv hread
       exact ⟨Q₀, α₀, β, τ_f, σs, hsource⟩
   | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
       obtain ⟨Q₁, β₀, β, σ_f, σs, hread₁⟩ :=
-        ih₁₂ hread
-      exact ih₀₁ hread₁
+        ih₁₂ (h₀₁.wellFormed hD hwfv) hread
+      exact ih₀₁ hwfv hread₁
 
 theorem SubtypeSteps.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}

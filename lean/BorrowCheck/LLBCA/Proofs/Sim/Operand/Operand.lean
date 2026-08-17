@@ -120,7 +120,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     envWrite_toBC hpl hacc_full hwl hwr_full (ToBC.bot rfl rfl)
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v hto .refl hwl, ?_, ?_, hto⟩
+    EvalOp.move rfl hpl hmv_v hto (.refl rfl) hwl, ?_, ?_, hto⟩
   · exact ⟨wf_move_relocate hwf hpl hto hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup) hacc.bot_not_mem,
       hanon.write_place hpl_base hwl_base⟩
@@ -721,7 +721,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           have hwrapWf :=
             hwf.wellFormed_of_envRead hread
           obtain ⟨τ_c, hlookup, hwfInner, htype,
-              hfrozen⟩ := hwrapWf
+              hfrozen, hwfτc⟩ := hwrapWf
           obtain ⟨τ_v, htoInner, hsub⟩ := htype
           obtain ⟨τ_c', hlookup', hcopyable⟩ :=
             hwf.tyVarsCopy hconstraint
@@ -761,11 +761,12 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 (consAnon_lookup_zero _ _)
                 (Read.base rfl rfl))
           have htargetType : HasType D Δ Γ targetInner τ_c :=
-            ⟨τ_v', htoTarget, BC.Subtype.trans hD hback hsub⟩
+            ⟨τ_v', htoTarget, BC.Subtype.trans hD
+              (htoTarget.toBC_eq ▸ htargetInnerWf.toBC) hback hsub⟩
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ :=
             ⟨τ_c, hlookup, htargetInnerWf,
-              htargetType, htargetFrozen hfrozen⟩
+              htargetType, htargetFrozen hfrozen, hwfτc⟩
           exact ⟨.var name targetInner,
             .var hsourceEq rfl hconstraint hcopyInner,
             .var rfl rfl,
@@ -806,9 +807,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           Value.shrBorrow ℓ P α τ (some α) τ
         have hcopy : Copy Δ Γ
             v copied :=
-          .shrBorrow hvalue rfl hwt.2 hwt.1
+          .shrBorrow hvalue rfl hwt.2.1 hwt.1
         have hwtCopied : copied.WellFormed D Δ Γ :=
-          ⟨.refl rfl, .refl rfl⟩
+          ⟨.refl rfl, .refl rfl, hwt.2.2.2, hwt.2.2.2⟩
         have halCopied : copied.AllValidLifetimes Γ :=
           ⟨hal.2.2.1, hal.2.2.2,
             by simpa using hal.2.2.1, hal.2.2.2⟩
@@ -819,7 +820,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
         have hwfOut :=
           hwf.wellFormed_of_envRead hreadOut
         have hsharedCopied : SharedSubtypeVT D Δ Γ v' τ :=
-          SharedSubtypeVT.trans hwf.declsWf hwfOut hshared hwt.2
+          SharedSubtypeVT.trans hwf.declsWf hwfOut hshared hwt.2.1
         exact ⟨copied, hcopy, .shrBorrow rfl rfl,
             fun hfrozen => by
               rw [hvalue] at hfrozen
@@ -1177,8 +1178,12 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           have hcopy : Copy Δ Γ'
               (.shrBorrow ℓ P α₀ τ₀ α τ_b) copied :=
             .shrBorrow rfl rfl hshared hge
+          have hwfτb :
+              BC.Value.WellFormed D Δ.toBC τ := by
+            have h := (hwf.wellFormed_of_envRead hread).2.2.1
+            exact (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp h
           have hwtCopied : copied.WellFormed D Δ Γ' :=
-            ⟨.refl rfl, .refl rfl⟩
+            ⟨.refl rfl, .refl rfl, hwfτb, hwfτb⟩
           have halCopied : copied.AllValidLifetimes Γ' :=
             ⟨by
                 have h := halτ.1
@@ -1582,8 +1587,8 @@ theorem operand_core_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       · subst hτ
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
-  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
-      htypes hsteps hfieldTypes hlenf hcompatBC ih =>
+  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
+      hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
       intro held Ω hinv hΩ
       subst hop
       rename_i T n αs τargs ops υs τf Ωs
@@ -1758,11 +1763,11 @@ theorem operand_core_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
-          hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
+          hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
       · refine ⟨?_, hanon⟩
-        simpa [Env.consAnonList] using hwfCons
+        simpa [Env.consAnonList] using hwfCons hτargsWf
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ

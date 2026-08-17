@@ -38,6 +38,7 @@ theorem Env.SharedTransform.refl {Δ : TyVarCtx}
 
 theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
+    (hwf₀ : Env.WellFormed D Δ Γ Ω₀)
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
     (h₁₂ : Env.SharedTransform D Δ Γ Ω₁ Ω₂) :
     Env.SharedTransform D Δ Γ Ω₀ Ω₂ := {
@@ -58,7 +59,8 @@ theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
       h₀₁.sharedBorrowOrigin hread₁
     exact ⟨π₀, α, τ₀', hread₀,
       .trans hγβ hβα,
-      BC.SharedSubtype.trans hD hτ₀₁ hτ₁₂⟩
+      BC.SharedSubtype.trans hD
+        (hwf₀.readValue hread₀).2.2.2 hτ₀₁ hτ₁₂⟩
 }
 
 theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
@@ -78,6 +80,7 @@ theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
 theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p q : BC.Path} {old new : Value}
+    (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (hchanged : EnvRead Ω p old)
     (hwrite : EnvWrite Ω p new Ω')
@@ -163,7 +166,7 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                     exact ⟨targetInner,
                       EnvRead.base htargetLook
                         (Write.readback hwriteOuter),
-                      Value.sharedTransform_write
+                      Value.sharedTransform_write hD
                         hsourceInnerWf htargetInnerWf
                         hinnerRead hinnerWrite hlocal⟩
                 | var hsource hP htarget hinner => cases hsource
@@ -253,7 +256,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         hle, hsteps.toSharedTransform hwf.declsWf hinnerWf⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside
-          hwf.bindingsWf hborrow hborrowTransform
+          hwf.declsWf hwf.bindingsWf hborrow hborrowTransform
           htargetRootWf_b hread hprefix
       have hloan₁ :=
         (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
@@ -265,7 +268,7 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
         simp at hvalue
       obtain ⟨inner₂, hread₂, ht₁₂⟩ :=
         hwrite_l.sharedLoanTarget_outside
-          hwf₁ hloan₁ hloanTransform
+          hwf.declsWf hwf₁ hloan₁ hloanTransform
           htargetRootWf_l hread₁ hnotInside
       exact ⟨π, α, inner₂, hread₂,
         .refl rfl, ht₀₁.trans ht₁₂⟩

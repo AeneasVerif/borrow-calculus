@@ -60,7 +60,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       htransform.subtypeBack).wellFormed
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform
-      hinv.2.2.2.2.2.1 hread
+      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1 hread
       htransform htargetRootWf
   have hwf' :=
     hroot.wellFormed hinv.2.2.2.2.2.1.declsWf

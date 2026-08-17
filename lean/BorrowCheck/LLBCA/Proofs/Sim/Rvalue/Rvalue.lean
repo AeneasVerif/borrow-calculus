@@ -195,8 +195,11 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_l τ_l := by
       rw [← hto_l.toBC_eq]
-      exact hwf_l.shared_toBC
+      exact hwf_l.shared_toBC hD
     exact SharedSubtypeVT.trans hD hwf_l hrefl hss
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    (BC.SharedSubtype.wellFormed_compat hD hss).1.mp
+      (hto_l.toBC_eq ▸ hwf_l.toBC)
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_l.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -219,7 +222,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
+    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -278,8 +281,17 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   obtain ⟨τ_a₀, Pi₀, hproj₀, hτ_a₀τ_a⟩ :=
     hstored.access_deref_backward hwf.lftWf
       halBorrow.2.1 halAccess.2 hproj
+  have hwfτl : BC.Value.WellFormed D Δ.toBC τ_l :=
+    BC.Value.WellFormed.shrBorrow_iff.mp
+      (hrel₀.wellFormed hwf.declsWf
+        (hwf.wellFormed_of_envRead hread₀))
+  have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
+    hproj.wellFormed hwfτl
+  have hwfτa₀ : BC.Value.WellFormed D Δ.toBC τ_a₀ :=
+    (BC.SharedSubtype.wellFormed_compat hwf.declsWf hτ_a₀τ_a).1.mpr
+      hwfτa
   have hss₀ : BC.SharedSubtype D Δ.toBC Γ τ_a₀ τ_c :=
-    BC.SharedSubtype.trans hwf.declsWf hτ_a₀τ_a hss
+    BC.SharedSubtype.trans hwf.declsWf hwfτa₀ hτ_a₀τ_a hss
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :
@@ -308,8 +320,10 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   let target :=
     Value.shrBorrow ℓ (P_b ++ P) β τ_c
       (some β) τ_c
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    (BC.SharedSubtype.wellFormed_compat hwf.declsWf hss).1.mp hwfτa
   have hwfTarget : target.WellFormed D Δ Γ :=
-    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl⟩
+    ⟨BC.LftLe.refl rfl, BC.SharedSubtype.refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ,
       hal_c⟩
@@ -355,7 +369,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
     rw [← hto_l.toBC_eq]
-    exact (hwf.wellFormed_of_envRead hread_l).shared_toBC
+    exact (hwf.wellFormed_of_envRead hread_l).shared_toBC hwf.declsWf
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
     placeEval_shared_subtype hwf hproj
       (.deref β rfl rfl) v_l hrel_l
@@ -372,8 +386,12 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     hpe.rebase ((⟨i_l, Pi_p⟩ : BC.Path) ++ [BC.PathElem.loan])
   let target :=
     Value.shrBorrow ℓ P β τ_c (some β) τ_c
+  have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
+    hrel_c.wellFormed hwf.declsWf
+      (hwf.wellFormed_of_envRead
+        (hpe.envRead_output hread_l).choose_spec)
   have hwtTarget : target.WellFormed D Δ Γ :=
-    ⟨.refl rfl, .refl rfl⟩
+    ⟨.refl rfl, .refl rfl, hwfτc, hwfτc⟩
   have halTarget : target.AllValidLifetimes Γ :=
     ⟨hβ, hal_c, by simpa [BC.LftLiveOpt] using hβ, hal_c⟩
   have hwfTarget :

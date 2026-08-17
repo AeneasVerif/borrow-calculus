@@ -371,6 +371,39 @@ decreasing_by
     simp
     omega
 
+/-- Projecting into a well-formed BC type yields a well-formed BC type: every
+    `Access` step descends into a component the predicate already constrains. -/
+theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {τ τ' : BC.Value} {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
+    (hacc : BC.Access Γ τ P k τ' Pi)
+    (hwf : BC.Value.WellFormed D Δ τ) :
+    BC.Value.WellFormed D Δ τ' := by
+  induction hacc with
+  | base _ hout _ => subst hout; exact hwf
+  | derefBox hv _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.box_iff.mp hwf)
+  | derefMutBorrow hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.mutBorrow_iff.mp hwf).2.2
+  | derefSharedBorrow hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.shrBorrow_iff.mp hwf)
+  | enterMutableLoan hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.mutLoan_iff.mp hwf)
+  | enterSharedLoan hv _ _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.shrLoan_iff.mp hwf)
+  | fieldTuple hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih (BC.Value.WellFormed.tuple_iff.mp hwf _
+        (List.mem_of_getElem? hlookup))
+  | fieldCons hv hlookup _ _ _ ih =>
+      subst hv
+      exact ih ((BC.Value.WellFormed.cons_iff.mp hwf).2.2 _
+        (List.mem_of_getElem? hlookup))
+
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_deref_backward {Δ : TyVarCtx}
     {Γ : LftCtx} {source target out : BC.Value}
     {P : BC.Projs} {δ : Lifetime} {Pi : BC.PathElems}
@@ -897,7 +930,7 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
       have hroot := hwf.bindingsWf p
         (List.mem_of_getElem? hp)
       rw [hvalue] at hroot
-      exact (hroot.read hinner).shared_toBC
+      exact (hroot.read hinner).shared_toBC hwf.declsWf
 
 set_option maxHeartbeats 3000000 in
 theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

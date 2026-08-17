@@ -327,6 +327,23 @@ theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {τ_f : BC.Value}
   | cons τ τs ih =>
       exact ⟨h.1.mono hΓΓ', ih h.2⟩
 
+/-- Every future view in a well-formed sequence is a well-formed BC type:
+    subtyping preserves BC well-formedness along the chain. -/
+theorem subtypeSequence.wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {τ_f : BC.Value} {τs : List BC.Value}
+    (hseq : subtypeSequence D Δ Γ τ_f τs)
+    (hwf : BC.Value.WellFormed D Δ.toBC τ_f) :
+    ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ := by
+  induction τs generalizing τ_f with
+  | nil => intro τ hτ; simp at hτ
+  | cons τ₀ τs ih =>
+      intro τ hτ
+      have hwf₀ : BC.Value.WellFormed D Δ.toBC τ₀ :=
+        (BC.Subtype.wellFormed_compat hD hseq.1).1.mp hwf
+      rcases List.mem_cons.mp hτ with rfl | hmem
+      · exact hwf₀
+      · exact ih hseq.2 hwf₀ τ hmem
+
 /-- LLBCα typing is preserved by lifetime-context weakening. -/
 theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (h : HasType D Δ Γ v τ) :
@@ -1259,6 +1276,15 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 
+/-- The BC type a well-formed LLBCα value is compatible with is itself well
+    formed: the value's conversion is well formed and `Compat` preserves that. -/
+theorem CompatType.wellFormed_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} {τ : BC.Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ) (hcompat : CompatType D v τ) :
+    BC.Value.WellFormed D Δ.toBC τ := by
+  obtain ⟨τ_v, hto, hc⟩ := hcompat
+  exact (BC.Compat.wellFormed_iff hD hc).mp (hto.toBC_eq ▸ hwf.toBC)
+
 /-! ### Inversion of `Value.WellFormed` at the value shapes carrying an optional
 hidden value, where the predicate branches on that option. -/
 
@@ -1309,5 +1335,317 @@ theorem virtualMutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx}
   rcases List.mem_cons.mp hmem with heq | hmem'
   · rw [heq]; exact h.2.2.2.2.2.1
   · exact h.2.2.2.2.2.2 _ hmem'
+
+/-! ### The lifetime-context-independent part of `Value.WellFormed`
+
+`Value.WellFormed` records, at every node, that the BC types the value carries
+are well formed in BC.  Those conjuncts do not mention the lifetime context,
+whereas the surrounding definition does (through `BC.LftLe`, `BC.LftDead` and
+the shared view's `BC.Subtype`).  The `EndLifetimes` transport lemmas recurse
+through rules such as `SharedSubtype-MutableLoan-Right` that *shrink* the
+lifetime context, so they cannot carry `Value.WellFormed` itself; they carry
+this projection instead. -/
+
+mutual
+
+/-- Every BC type embedded in an LLBCα value is well formed. -/
+def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
+  | .lit _ => True
+  | .var name v =>
+      (∃ τ, Δ.types name = some τ ∧ BC.Value.WellFormed D Δ.toBC τ) ∧
+      v.BCWellFormed D Δ
+  | .tuple vs => Values.BCWellFormed D Δ vs
+  | .mutLoan _ _ _ τ_f τs =>
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .mutBorrow _ _ _ τ_p v =>
+      CompatType D v τ_p ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ v.BCWellFormed D Δ
+  | .deadMutBorrow _ τ_p τ_c none =>
+      BC.Compat D τ_p τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+  | .deadMutBorrow _ τ_p τ_c (some v) =>
+      BC.Compat D τ_p τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c ∧
+      v.BCWellFormed D Δ
+  | .virtualMutLoan _ _ v τ_f τs =>
+      v.BCWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .fakeMutLoan _ v => v.BCWellFormed D Δ
+  | .shrLoan _ _ v => v.BCWellFormed D Δ
+  | .shrBorrow _ _ _ τ₀ _ τ =>
+      BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
+  | .deadShrBorrow _ τ none => BC.Value.WellFormed D Δ.toBC τ
+  | .deadShrBorrow _ τ (some v) =>
+      BC.Value.WellFormed D Δ.toBC τ ∧ v.BCWellFormed D Δ
+  | .box v => v.BCWellFormed D Δ
+  | .adt T n? _ αs τs βs τs' vs =>
+      (∃ n, n? = some n ∧
+        n < (D.lookup T).constructors.length ∧
+        ∀ τf, (D.lookup T).fieldTypes n βs τs' = τf →
+          vs.length = τf.length ∧
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+      BC.Value.WellFormed D Δ.toBC (.adt T αs τs) ∧
+      BC.Value.WellFormed D Δ.toBC (.adt T βs τs') ∧
+      Values.BCWellFormed D Δ vs
+  | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
+  | .bot (some v) τ =>
+      BC.Value.WellFormed D Δ.toBC τ ∧ v.BCWellFormed D Δ
+
+def Values.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : List Value → Prop
+  | [] => True
+  | v :: vs => v.BCWellFormed D Δ ∧ Values.BCWellFormed D Δ vs
+end
+
+theorem Values.BCWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
+    (h : Values.BCWellFormed D Δ vs) (i : Nat) (hi : i < vs.length) :
+    vs[i].BCWellFormed D Δ := by
+  induction vs generalizing i with
+  | nil => simp at hi
+  | cons w ws ih =>
+      cases i with
+      | zero => exact h.1
+      | succ i => exact ih h.2 i (by simpa using hi)
+
+/-- `Value.WellFormed` implies its lifetime-context-independent part. -/
+theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} (hwf : v.WellFormed D Δ Γ) :
+    v.BCWellFormed D Δ := by
+  have key : ∀ n, ∀ {v : Value}, v.WellFormed D Δ Γ →
+      sizeOf v < n → v.BCWellFormed D Δ := by
+    intro n
+    induction n with
+    | zero => intro v _ hsize; omega
+    | succ n ih =>
+        intro v hwf hsize
+        have listKey : ∀ vs : List Value,
+            Values.WellFormed D Δ Γ vs →
+            sizeOf vs < n + 1 →
+            Values.BCWellFormed D Δ vs := by
+          intro vs
+          induction vs with
+          | nil => intro _ _; trivial
+          | cons w ws ihTail =>
+              intro hws hsz
+              exact ⟨ih hws.1 (by simp at hsz; omega),
+                ihTail hws.2 (by simp at hsz; omega)⟩
+        cases v with
+        | lit lv => simp only [Value.BCWellFormed]
+        | var name w =>
+            obtain ⟨τ, hlookup, hw, _, _, hwfτ⟩ := hwf
+            simp only [Value.BCWellFormed]
+            exact ⟨⟨τ, hlookup, hwfτ⟩, ih hw (by
+              simp only [Value.var.sizeOf_spec] at hsize; omega)⟩
+        | tuple vs =>
+            simp only [Value.BCWellFormed]
+            exact listKey vs hwf (by
+              simp only [Value.tuple.sizeOf_spec] at hsize; omega)
+        | mutLoan ℓ α₀ α τ_f τs =>
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.2.1, hwf.2.2.2⟩
+        | mutBorrow ℓ α₀ α τ_p w =>
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.1, hwf.2.2.2, ih hwf.2.2.1 (by
+              simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
+        | deadMutBorrow α τ_p τ_c inner =>
+            cases inner with
+            | none =>
+                simp only [Value.BCWellFormed]
+                exact ⟨hwf.1, hwf.2.2.1, hwf.2.2.2⟩
+            | some w =>
+                simp only [Value.BCWellFormed]
+                exact ⟨hwf.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2,
+                  ih hwf.2.2.2.2.1 (by
+                    simp only [Value.deadMutBorrow.sizeOf_spec,
+                      Option.some.sizeOf_spec] at hsize
+                    omega)⟩
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.BCWellFormed]
+            exact ⟨ih hwf.1 (by
+                simp only [Value.virtualMutLoan.sizeOf_spec] at hsize; omega),
+              hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
+        | fakeMutLoan α w =>
+            change w.WellFormed D Δ Γ at hwf
+            simp only [Value.BCWellFormed]
+            exact ih hwf (by
+              simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
+        | shrLoan ℓ α w =>
+            change w.WellFormed D Δ Γ at hwf
+            simp only [Value.BCWellFormed]
+            exact ih hwf (by
+              simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
+        | shrBorrow ℓ P α₀ τ₀ α τ =>
+            simp only [Value.BCWellFormed]
+            exact ⟨hwf.2.2.1, hwf.2.2.2⟩
+        | deadShrBorrow α τ inner =>
+            cases inner with
+            | none => simp only [Value.BCWellFormed]; exact hwf.2
+            | some w =>
+                simp only [Value.BCWellFormed]
+                exact ⟨hwf.2.2.2.2, ih hwf.2.2.2.1 (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec,
+                    Option.some.sizeOf_spec] at hsize
+                  omega)⟩
+        | box w =>
+            change w.WellFormed D Δ Γ at hwf
+            simp only [Value.BCWellFormed]
+            exact ih hwf (by
+              simp only [Value.box.sizeOf_spec] at hsize; omega)
+        | adt T n? cns αs τs βs τs' vs =>
+            obtain ⟨⟨_, _, _, _, n, hn, hnlt, hrest⟩, hvs, hwfa, hwfa'⟩ := hwf
+            simp only [Value.BCWellFormed]
+            refine ⟨⟨n, hn, hnlt, fun τf hτf =>
+                ⟨(hrest τf hτf).1, (hrest τf hτf).2.1⟩⟩, hwfa, hwfa',
+              listKey vs hvs (by
+                simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
+        | bot inner τ =>
+            cases inner with
+            | none => simp only [Value.BCWellFormed]; exact hwf
+            | some w =>
+                simp only [Value.BCWellFormed]
+                exact ⟨hwf.2.2.2, ih hwf.2.2.1 (by
+                  simp only [Value.bot.sizeOf_spec,
+                    Option.some.sizeOf_spec] at hsize
+                  omega)⟩
+  exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
+
+/-- **The BC conversion of a value whose embedded BC types are well formed is a
+well-formed BC type.**  This is `Value.WellFormed.toBC` weakened to the
+lifetime-context-independent hypothesis: the conversion never looks at the
+lifetime context, so the proof only ever consults the conjuncts recorded by
+`Value.BCWellFormed`. -/
+theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {v : Value} (hwf : v.BCWellFormed D Δ) :
+    BC.Value.WellFormed D Δ.toBC v.toBC := by
+  have key : ∀ n, ∀ {v : Value}, v.BCWellFormed D Δ →
+      sizeOf v < n → BC.Value.WellFormed D Δ.toBC v.toBC := by
+    intro n
+    induction n with
+    | zero => intro v _ hsize; omega
+    | succ n ih =>
+        intro v hwf hsize
+        cases v with
+        | lit lv =>
+            simp only [Value.toBC, BC.Literal.Val.toType,
+              BC.Value.WellFormed.lit_iff]
+        | var name w =>
+            obtain ⟨⟨τ, hlookup, _⟩, _⟩ := hwf
+            simpa only [Value.toBC, BC.Value.WellFormed.var_iff,
+              TyVarCtx.toBC] using ⟨τ, hlookup⟩
+        | tuple vs =>
+            have listKey : ∀ vs : List Value,
+                Values.BCWellFormed D Δ vs →
+                sizeOf vs < n + 1 →
+                ∀ w ∈ vs, BC.Value.WellFormed D Δ.toBC w.toBC := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ w hw; simp at hw
+              | cons w ws ihTail =>
+                  intro hws hsz u hu
+                  rcases List.mem_cons.mp hu with rfl | hmem
+                  · exact ih hws.1 (by simp at hsz; omega)
+                  · exact ihTail hws.2 (by simp at hsz; omega) u hmem
+            simp only [Value.toBC, BC.Value.WellFormed.tuple_iff]
+            intro τ hτ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+            exact listKey vs hwf (by
+              simp only [Value.tuple.sizeOf_spec] at hsize
+              omega) w hw
+        | mutLoan ℓ α₀ α τ_f τs =>
+            simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
+            rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+            · rw [heq]; exact hwf.1
+            · exact hwf.2 _ hmem
+        | mutBorrow ℓ α₀ α τ_p w =>
+            obtain ⟨τ_v, hto, hcompat⟩ := hwf.1
+            simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
+            refine ⟨?_, hwf.2.1, ih hwf.2.2 (by
+              simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
+            rw [hto.toBC_eq]
+            exact hcompat.symm
+        | deadMutBorrow α τ_p τ_c inner =>
+            cases inner with
+            | none =>
+                simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
+                exact ⟨hwf.1, hwf.2.1, hwf.2.2⟩
+            | some w =>
+                simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
+                exact ⟨hwf.1, hwf.2.1, hwf.2.2.1⟩
+        | virtualMutLoan α₀ α w τ_f τs =>
+            simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
+            rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+            · rw [heq]; exact hwf.2.1
+            · exact hwf.2.2 _ hmem
+        | fakeMutLoan α w =>
+            change w.BCWellFormed D Δ at hwf
+            simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
+            exact ih hwf (by
+              simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
+        | shrLoan ℓ α w =>
+            change w.BCWellFormed D Δ at hwf
+            simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff]
+            exact ih hwf (by
+              simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
+        | shrBorrow ℓ P α₀ τ₀ α τ =>
+            simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
+            exact hwf.2
+        | deadShrBorrow α τ inner =>
+            cases inner with
+            | none =>
+                simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
+                exact hwf
+            | some w =>
+                simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff]
+                exact hwf.1
+        | box w =>
+            change w.BCWellFormed D Δ at hwf
+            simp only [Value.toBC, BC.Value.WellFormed.box_iff]
+            exact ih hwf (by
+              simp only [Value.box.sizeOf_spec] at hsize; omega)
+        | bot inner τ =>
+            cases inner with
+            | none =>
+                simp only [Value.toBC, BC.Value.WellFormed.bot_iff]
+                exact hwf
+            | some w =>
+                simp only [Value.toBC, BC.Value.WellFormed.bot_iff]
+                exact hwf.1
+        | adt T n? cns αs τs βs τs' vs =>
+            obtain ⟨hmatch, _, hwfa', hvs⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                BC.Value.WellFormed D Δ.toBC vs[k].toBC := by
+              intro k hk
+              refine ih (Values.BCWellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            match hn : n?, hc : cns with
+            | some m, true =>
+                subst hn; subst hc
+                obtain ⟨m', hm', hmlt, hrest⟩ := hmatch
+                injection hm' with hm'
+                subst hm'
+                obtain ⟨hlenf, hcompat⟩ := hrest _ rfl
+                simp only [Value.toBC]
+                refine BC.Value.WellFormed.cons_iff.mpr
+                  ⟨hwfa', ⟨hmlt, ?_, ?_⟩, ?_⟩
+                · simpa using hlenf.symm
+                · intro k hk hk'
+                  simp only [List.length_map] at hk'
+                  obtain ⟨τ_v, hto, hc⟩ := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map, hto.toBC_eq] using hc.symm
+                · intro υ hυ
+                  obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+                  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+                  exact hfields k hk
+            | some m, false =>
+                subst hn; subst hc
+                simpa only [Value.toBC] using hwfa'
+            | none, _ =>
+                subst hn
+                simpa only [Value.toBC] using hwfa'
+  exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

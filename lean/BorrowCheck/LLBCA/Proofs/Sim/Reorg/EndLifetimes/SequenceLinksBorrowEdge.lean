@@ -6,6 +6,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (hlinks : SequenceLinks D Δ Γ Λ source target)
+    (hwfSource : source.WellFormed D Δ Γ)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :
@@ -48,7 +49,8 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       injection hvalue
       subst_vars
       obtain ⟨R₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
-        hsteps.mutLoanOrigin hD hinner
+        hsteps.mutLoanOrigin hD
+          (hwfSource.read hsource).2.2.1 hinner
       exact .mutLoan hsource hsourceInner
   | @mutBorrow Q R α₀ β₀ α β τ_p τ'_p
       current inner houter hinner =>

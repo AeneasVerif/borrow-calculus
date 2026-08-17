@@ -112,6 +112,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
     (hvalid : v.loanSet ⊆ Λ)
     (hal' : BC.Value.AllLive Γ targetTy) :
     Value.Retargets D Δ Γ Ω Λ v targetTy := by
+  /- Both BC types are well formed: the source because it is the conversion of
+     the well-formed value, the target because subtyping preserves it. -/
+  have hwfτ : BC.Value.WellFormed D Δ.toBC τ := hto.toBC_eq ▸ hwt.toBC
+  have hwfT : BC.Value.WellFormed D Δ.toBC targetTy :=
+    (BC.Subtype.wellFormed_compat hD hsub).1.mp hwfτ
   cases hsub with
   | refl heq =>
       subst heq
@@ -452,7 +457,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             (Λ := insert ℓ Λ)
             hwf (hread.append
               (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
-            hto_cur hal.2.2.2 hwt.2.2
+            hto_cur hal.2.2.2 hwt.2.2.1
             (by
               intro Q k α₀' α' τ_p' v_c hr
               exact hmutb (Read.derefMutBorrow rfl rfl hr))
@@ -476,7 +481,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
                 hloan, hrel⟩ := hmutb (Read.base rfl rfl)
               exact ⟨π_l, α_l₀, α_l, τ_f, τs, hloan,
-                ⟨hrel.1, BC.Subtype.trans hD hpromise hrel.2⟩⟩
+                ⟨hrel.1, BC.Subtype.trans hD
+                  (BC.Value.WellFormed.mutBorrow_iff.mp hwfT).2.1
+                  hpromise hrel.2⟩⟩
           | derefMutBorrow hv _ hr =>
               injection hv with _ _ _ _ hv
               subst hv
@@ -543,7 +550,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       have hsub_out : Subtype D Δ Γ Λ v (.bot (some v) _) :=
         .bot rfl rfl (.refl rfl) hforget' hcompat
       have hwt_out : Value.WellFormed D Δ Γ (.bot (some v) _) :=
-        ⟨hforget', hcompat, hwt⟩
+        ⟨hforget', hcompat, hwt, BC.Value.WellFormed.bot_iff.mp hwfT⟩
       exact ⟨.bot (some v) _, hsub_out, .bot rfl rfl,
         hal, hwt_out, hwt_out.mutLoanLinked, (by
           intro Q k α₀ α τ_p v_c hr
@@ -603,7 +610,8 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               hforget' hto hinner trivial
           have hwt_out : Value.WellFormed D Δ Γ
               (.virtualMutLoan α α v τ' []) :=
-            ⟨hwt, .refl rfl, ⟨_, hto, hinner⟩, trivial, hforget'⟩
+            ⟨hwt, .refl rfl, ⟨_, hto, hinner⟩, trivial, hforget',
+              BC.Value.WellFormed.mutLoan_iff.mp hwfT, by simp⟩
           exact ⟨.virtualMutLoan α α v τ' [], hsub_out,
             .virtualMutLoan rfl rfl,
             ⟨hal'.1, hal'.1, hal, hal'.2, by simp⟩,
@@ -700,7 +708,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         | none =>
             exact (hΓ.not_le_none hal.2.1 hle).elim
         | some β =>
-            have hseq := subtypeSequence.append_one hwt.2
+            have hseq := subtypeSequence.append_one hwt.2.1
               (hlatest ▸ hinner)
             have hsub_out : Subtype D Δ Γ Λ
                 (.mutLoan ℓ α₀ α' τ_f τs)
@@ -733,7 +741,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (.virtualMutLoan α₀ α' v_inner τ_f τs)
                 (.virtualMutLoan α₀ β v_inner τ_f (τs ++ [τ'])) :=
               .virtualMutLoan rfl rfl hle ⟨[τ'], rfl⟩
-                (.refl rfl) hseq hto_v hbase hwt.2.2.2.2
+                (.refl rfl) hseq hto_v hbase hwt.2.2.2.2.1
             have hwt_out := hwt.subtype hD hsub_out
             exact ⟨.virtualMutLoan α₀ β v_inner τ_f (τs ++ [τ']),
               hsub_out, .virtualMutLoan rfl (by
@@ -948,11 +956,24 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (((D.lookup T).fieldTypes m as' ts')[k]'(by
                   simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) :=
             fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent T)
-              (hD.wfVarianceCond T) hlenα hlft hlenτ hargs
+              (hD.wfVarianceCond T) (hD.wellFormedCtors T)
+              (⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτ,
+                (BC.Value.WellFormed.adt_iff.mp hwfτ).2,
+                (BC.Value.WellFormed.adt_iff.mp hwfT).2,
+                List.ext_getElem (by simp [hlenτ]) (fun i h₀ h₁ => by
+                  simp only [List.length_map] at h₀ h₁
+                  simp only [List.getElem_map]
+                  exact (hargs i h₀).toShape)⟩)
+              hlenα hlft hlenτ hargs
           have hlenf : ∀ m : Nat,
               ((D.lookup T).fieldTypes m as ts).length =
                 ((D.lookup T).fieldTypes m as' ts').length := by
             intro m; simp [BC.TypeDecl.fieldTypes]
+          have hwff : ∀ (m : Nat) k
+              (hk : k < ((D.lookup T).fieldTypes m as ts).length),
+              BC.Value.WellFormed D Δ.toBC
+                ((D.lookup T).fieldTypes m as ts)[k] :=
+            fun m => BC.TypeDecl.fieldTypes_wellFormed hD hwfτ
           have hallts' : ∀ τ ∈ ts', BCValueAllLive Γ τ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
@@ -965,7 +986,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             obtain rfl : n = nn := Option.some.inj (hn.symm.trans hnn)
             obtain ⟨hlenυf, _, hhas⟩ := hmatch _ rfl
             obtain ⟨μ, hμ, hsubμ⟩ := hhas rfl k hk (by omega)
-            exact ⟨μ, hμ, BC.Subtype.trans hD hsubμ (hfsub n k (by omega))⟩
+            exact ⟨μ, hμ, BC.Subtype.trans hD
+              (hμ.toBC_eq ▸ (Values.WellFormed.get hwfυs.1 k hk).toBC)
+              hsubμ (hfsub n k (by omega))⟩
           refine ⟨.adt T n? false sas sts as' ts' υs,
             .adt rfl rfl hbcsub rfl (fun k _ => .refl rfl) ?_ (by simp),
             .adt rfl rfl, ?_, ?_, ?_, ?_, ?_⟩
@@ -999,14 +1022,17 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               exact ⟨hal.1, hal.2.1, hal'.1, hallts', hal.2.2.2.2⟩
           case _ =>
               refine ⟨⟨hmem, by omega, by omega,
-                BC.Subtype.trans hD hview hbcsub, nn, hnn, hnnlt, ?_⟩, hwfυs⟩
+                BC.Subtype.trans hD hwfυs.2.1 hview hbcsub,
+                nn, hnn, hnnlt, ?_⟩,
+                hwfυs.1, hwfυs.2.1, hwfT⟩
               rintro τf rfl
               obtain ⟨hlenυf, hcompat, _⟩ := hmatch _ rfl
               refine ⟨by rw [hlenυf]; exact hlenf nn, fun k hk hk' => ?_,
                 fun _ k hk hk' => hhasType nn hnn k hk hk'⟩
               obtain ⟨μ, hμ, hcμ⟩ := hcompat k hk (by omega)
               exact ⟨μ, hμ, BC.Compat.trans hcμ
-                (hfsub nn k (by omega)).toCompat⟩
+                ((hfsub nn k (by omega)).toCompat hD
+                  (hwff nn k (by omega)))⟩
           case _ =>
               intro Q ℓ α₀ α τ_f τs hr
               rcases hreadConv hr with hr' | hr'
@@ -1048,7 +1074,17 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                   simpa only [BC.TypeDecl.fieldTypes,
                     List.length_map] using hk)) :=
             fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent T)
-              (hD.wfVarianceCond T) hlenαv
+              (hD.wfVarianceCond T) (hD.wellFormedCtors T)
+              (⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτv,
+                (BC.Value.WellFormed.adt_iff.mp
+                  (BC.Value.WellFormed.cons_iff.mp hwfτ).1).2,
+                (BC.Value.WellFormed.adt_iff.mp
+                  (BC.Value.WellFormed.cons_iff.mp hwfT).1).2,
+                List.ext_getElem (by simp [hlenτv]) (fun i h₀ h₁ => by
+                  simp only [List.length_map] at h₀ h₁
+                  simp only [List.getElem_map]
+                  exact (hargsV i h₀ (by omega)).toShape)⟩)
+              hlenαv
               (fun i hi => hlft i hi (by omega)) hlenτv
               (fun j hj => hargsV j hj (by omega))
           have hlenf : ∀ m : Nat,
@@ -1118,7 +1154,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.base rfl rfl)))
                     (htos i hiSource)
                     (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
-                    (Values.WellFormed.get hwfυs i hiSource)
+                    (Values.WellFormed.get hwfυs.1 i hiSource)
                     (by
                       intro Q ℓ α₀ α τ_p v_c hr
                       exact hmutb
@@ -1177,10 +1213,15 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             refine ⟨outs[k].toBC, ToBC.total
               (Value.WellFormed.consIndexed _ hgood_k.2.2.2.1), ?_⟩
             have hshapeOut : outs[k].toBC.shape = υs[k].toBC.shape :=
-              (hgood_k.1.toBC_shape (hD := hD)).symm
-            exact BC.Compat.trans (BC.Compat.ofShape hshapeOut)
+              (hgood_k.1.toBC_shape).symm
+            exact BC.Compat.trans
+              (BC.Compat.ofShape hgood_k.2.2.2.1.toBC
+                (Values.WellFormed.get hwfυs.1 k hkv).toBC hshapeOut)
               (BC.Compat.trans hμc
-                ((hfsub n k (by rw [hlenf n]; exact hk')).toCompat))
+                ((hfsub n k (by rw [hlenf n]; exact hk')).toCompat hD
+                  (BC.TypeDecl.fieldTypes_wellFormed hD
+                    (BC.Value.WellFormed.cons_iff.mp hwfτ).1 k
+                    (by rw [hlenf n]; exact hk'))))
           refine ⟨.adt T (some n) true sas sts as' ts' outs,
             .adt rfl rfl hargs (by omega)
               (fun k hk => (hgood k hk hk (by omega) (by omega)).1)
@@ -1193,9 +1234,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
             ?_, ?_, ?_, ?_⟩
           · refine ⟨⟨hmem, by omega, by omega,
-              BC.Subtype.trans hD hview hargs, _, hnn, hn', ?_⟩,
+              BC.Subtype.trans hD hwfυs.2.1 hview hargs,
+              _, hnn, hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
-                (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1)⟩
+                (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1),
+              hwfυs.2.1, (BC.Value.WellFormed.cons_iff.mp hwfT).1⟩
             rintro τf rfl
             exact ⟨by rw [hlenOut, hlenυf, hlenf n], hcompatOut, by simp⟩
           · intro Q ℓ α₀ α τ_f τs hr
@@ -1280,12 +1323,16 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             .adt rfl rfl,
             ⟨hal.1, hal.2.1, hal'.1, hallts', hal.2.2.2.2⟩, ?_, ?_, ?_, ?_⟩
           · refine ⟨⟨hmem, by omega, by omega,
-              BC.Subtype.trans hD hview hargs, _, hnn, hn', ?_⟩, hwfυs⟩
+              BC.Subtype.trans hD hwfυs.2.1 hview hargs,
+              _, hnn, hn', ?_⟩,
+              hwfυs.1, hwfυs.2.1, hwfT⟩
             rintro τf rfl
             refine ⟨by omega, fun k hk hk' => ?_,
               fun _ k hk hk' => hhas k hk hk'⟩
             exact ⟨υbcs[k]'(by omega), htos k hk,
-              (hfields k (by omega)).toCompat⟩
+              ((hfields k (by omega)).toCompat hD
+                ((htos k (by omega)).toBC_eq ▸
+                  (Values.WellFormed.get hwfυs.1 k (by omega)).toBC))⟩
           · intro Q ℓ α₀ α τ_f τs hr
             rcases hreadConv hr with hr' | hr'
             · exact hmutLoan hr'
@@ -1328,7 +1375,16 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                   simpa only [BC.TypeDecl.fieldTypes,
                     List.length_map] using hk)) :=
             fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent T)
-              (hD.wfVarianceCond T) hlenαv
+              (hD.wfVarianceCond T) (hD.wellFormedCtors T)
+              (⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτv,
+                (BC.Value.WellFormed.adt_iff.mp hwfτ).2,
+                (BC.Value.WellFormed.adt_iff.mp
+                  (BC.Value.WellFormed.cons_iff.mp hwfT).1).2,
+                List.ext_getElem (by simp [hlenτv]) (fun i h₀ h₁ => by
+                  simp only [List.length_map] at h₀ h₁
+                  simp only [List.getElem_map]
+                  exact (hargsV i h₀ (by omega)).toShape)⟩)
+              hlenαv
               (fun i hi => hlft i hi (by omega)) hlenτv
               (fun j hj => hargsV j hj (by omega))
           have hlenf : ∀ m : Nat,
@@ -1344,7 +1400,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             obtain ⟨σ, hσ, hσsub⟩ := hhasυs rfl k hk (by omega)
             -- the field premise is now at the *source* arguments, which is
             -- what the value's well-formedness supplies
-            exact ⟨σ, hσ, BC.Subtype.trans hD hσsub (hfields k (by omega))⟩
+            exact ⟨σ, hσ, BC.Subtype.trans hD
+              (hσ.toBC_eq ▸ (Values.WellFormed.get hwfυs.1 k hk).toBC)
+              hσsub (hfields k (by omega))⟩
           let Good := fun (outs : List Value) (i : Nat)
               (hi : i < υs.length) (hiTarget : i < υbcs.length)
               (hiOut : i < outs.length) =>
@@ -1408,7 +1466,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.base rfl rfl)))
                     hσ
                     (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
-                    (Values.WellFormed.get hwfυs i hiSource)
+                    (Values.WellFormed.get hwfυs.1 i hiSource)
                     (by
                       intro Q ℓ α₀ α τ_p v_c hr
                       exact hmutb
@@ -1467,10 +1525,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             refine ⟨outs[k].toBC, ToBC.total
               (Value.WellFormed.consIndexed _ hgood_k.2.2.2.1), ?_⟩
             have hshapeOut : outs[k].toBC.shape = υs[k].toBC.shape :=
-              (hgood_k.1.toBC_shape (hD := hD)).symm
-            exact BC.Compat.trans (BC.Compat.ofShape hshapeOut)
+              (hgood_k.1.toBC_shape).symm
+            exact BC.Compat.trans
+              (BC.Compat.ofShape hgood_k.2.2.2.1.toBC
+                (Values.WellFormed.get hwfυs.1 k hkv).toBC hshapeOut)
               (BC.Compat.trans hμc
-                ((hfsub 0 k (by rw [hlenf 0]; exact hk')).toCompat))
+                ((hfsub 0 k (by rw [hlenf 0]; exact hk')).toCompat hD
+                  (BC.TypeDecl.fieldTypes_wellFormed hD hwfτ k
+                    (by rw [hlenf 0]; exact hk'))))
           refine ⟨.adt T (some 0) true sas sts as' ts' outs,
             .adt rfl rfl hargs (by omega)
               (fun k hk => (hgood k hk hk (by omega) (by omega)).1)
@@ -1483,9 +1545,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
             ?_, ?_, ?_, ?_⟩
           · refine ⟨⟨hmem, by omega, by omega,
-              BC.Subtype.trans hD hview hargs, 0, rfl, hn', ?_⟩,
+              BC.Subtype.trans hD hwfυs.2.1 hview hargs,
+              0, rfl, hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
-                (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1)⟩
+                (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1),
+              hwfυs.2.1, (BC.Value.WellFormed.cons_iff.mp hwfT).1⟩
             rintro τf' rfl
             exact ⟨by rw [hlenOut, hlenυf, hlenf 0], hcompatOut, by simp⟩
           · intro Q ℓ α₀ α τ_f τs hr

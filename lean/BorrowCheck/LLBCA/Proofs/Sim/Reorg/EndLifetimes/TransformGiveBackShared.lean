@@ -26,11 +26,12 @@ structure Value.SharedTransform
 theorem Value.EndTransform.toSharedTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target) :
     Value.SharedTransform D Δ Γ source target := {
   sourceWf := h.sourceWf
   targetWf := h.targetWf
-  shape := h.subtypeBack.toCompat.toShape
+  shape := (h.subtypeBack.toCompat hD h.targetWf.toBC).toShape
   sharedView := h.sharedView
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
@@ -74,17 +75,20 @@ theorem Value.SharedTransform.trans {Δ : TyVarCtx}
 }
 
 theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {source target : Value}
+    {Γ : BC.LftCtx} {source target : Value} (hD : D.WellFormed)
     (h : Value.SharedTransform D Δ Γ source target)
     {τ : BC.Value} (hcompat : CompatType D source τ) :
     CompatType D target τ := by
+  have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
+    CompatType.wellFormed_target hD h.sourceWf hcompat
   obtain ⟨σ, hto, hc⟩ := hcompat
   have hsourceShape : source.toBC.shape = τ.shape :=
     (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
   exact ⟨target.toBC,
     ToBC.total (v := target)
       (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-    BC.Compat.ofShape (h.shape.trans hsourceShape)⟩
+    BC.Compat.ofShape h.targetWf.toBC hwfτ
+      (h.shape.trans hsourceShape)⟩
 
 theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -96,7 +100,7 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     clear hsourceWf
     induction hsteps with
     | refl => rfl
-    | step hsub => exact (hsub.toBC_shape (hD := hD)).symm
+    | step hsub => exact (hsub.toBC_shape).symm
     | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
         exact ih₁₂.trans ih₀₁
   exact {
@@ -147,6 +151,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.deadMutBorrow none τ_p τ_c none) σ := by
     intro σ hcompat
+    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
+      CompatType.wellFormed_target hD hsourceWf hcompat
     obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p current).toBC.shape =
@@ -154,7 +160,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
         consindexed),
-      BC.Compat.ofShape (hshape.trans hsourceShape)⟩
+      BC.Compat.ofShape htargetWf.toBC hwfσ
+        (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutBorrow hsource hτ hle hpromise hinner =>
@@ -165,7 +172,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       exact .mutBorrowDeadRight rfl hdead
         (hcompatTarget
           (SharedSubtypeVT.toCompat
-            (Γ := Γ') (Γwf := Γ) hsourceWf
+            (Γ := Γ') (Γwf := Γ) hD hsourceWf
             (.mutBorrow rfl rfl hle hpromise hinner)))
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
@@ -293,13 +300,23 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.fakeMutLoan β target) σ := by
     intro σ hcompat
     obtain ⟨σ_v, htoSource, hc⟩ := hcompat
+    have hwfσ : BC.Value.WellFormed D Δ.toBC σ := by
+      refine (BC.Compat.wellFormed_iff hD hc).mp ?_
+      rw [← htoSource.toBC_eq]
+      simp only [Value.toBC]
+      exact BC.Value.WellFormed.mutLoan_iff.mpr
+        (hto.toBC_eq ▸ htargetWf.toBC)
     have hsourceShape :
         (Value.mutLoan ℓ α₀ α τ_f τs).toBC.shape =
           σ.shape :=
       (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
         consindexed),
-      BC.Compat.ofShape (hshape.trans hsourceShape)⟩
+      BC.Compat.ofShape
+        (by
+          simp only [Value.toBC]
+          exact BC.Value.WellFormed.mutLoan_iff.mpr htargetWf.toBC)
+        hwfσ (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutLoan hsource hle hmem hshared =>
@@ -315,7 +332,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hcurrentWf hmem
           (fun hwf htoView => by
-            have hexact := hwf.shared_toBC
+            have hexact := hwf.shared_toBC hD
             rw [htoView.toBC_eq] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
@@ -419,6 +436,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hfixed : BC.LftDead Γ (some α₀))
     (hsourceWf :
@@ -440,6 +458,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       CompatType D (Value.shrBorrow ℓ P α₀ τ₀ α τ_b) σ →
       CompatType D (Value.deadShrBorrow none τ_b none) σ := by
     intro σ hcompat
+    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
+      CompatType.wellFormed_target hD hsourceWf hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hsourceShape :
         (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).toBC.shape =
@@ -447,7 +467,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
         consindexed),
-      BC.Compat.ofShape (hshape.trans hsourceShape)⟩
+      BC.Compat.ofShape htargetWf.toBC hwfσ
+        (hshape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | shrBorrow hsource hτ hle hshared =>
@@ -458,19 +479,19 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl hdead
         (hcompatTarget
           (SharedSubtypeVT.toCompat
-            (Γ := Γ') (Γwf := Γ) hsourceWf
+            (Γ := Γ') (Γwf := Γ) hD hsourceWf
             (.shrBorrow rfl rfl hle hshared)))
   | bot hτ hcompat =>
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.killShrBorrow_sharedView
-          hΓ hfixed hsourceWf htargetWf
+          hD hΓ hfixed hsourceWf htargetWf
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.killShrBorrow_sharedView
-          hΓ hfixed hsourceWf htargetWf hΓΓ' hinner)
+          hD hΓ hfixed hsourceWf htargetWf hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
@@ -502,6 +523,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ_b : BC.Value}
+    (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
     (hfixed : BC.LftDead Γ (some α₀))
     (hsourceWf :
@@ -516,7 +538,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   shape := by simp [Value.toBC, BC.Value.shape]
   sharedView :=
     Value.killShrBorrow_sharedView
-      hΓ hfixed hsourceWf htargetWf
+      hD hΓ hfixed hsourceWf htargetWf
   placeDeref := by
     intro Ω π π_out P' δ out hlive hpe
     cases hpe with
@@ -525,7 +547,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
         exact ⟨.deadShrBorrow none τ_b none,
           π, .base hP rfl, fun hwf => ⟨htargetWf,
             fun hview => Value.killShrBorrow_sharedView
-              hΓ hfixed hsourceWf htargetWf
+              hD hΓ hfixed hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefShrBorrow hsource hloan hPk hallow hinner =>
         injection hsource

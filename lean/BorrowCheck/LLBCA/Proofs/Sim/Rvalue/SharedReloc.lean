@@ -267,7 +267,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         ⟨inner, rfl⟩
       · obtain ⟨out, hpe, htoOut, hup⟩ :=
           ih hcapa current (pre ++ [PathElem.deref])
-            hwf.2.2 hal.2.2.2 htoCurrent
+            hwf.2.2.1 hal.2.2.2 htoCurrent
         refine ⟨out, ?_, htoOut, .step rfl rfl (by simp) hup⟩
         simpa [List.append_assoc] using
           PlaceEval.derefMutBorrow
@@ -356,7 +356,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       rw [hget] at htoComponent
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa ws[f] (pre ++ [PathElem.field f])
-          (Values.WellFormed.get hwf.2 f hiWs)
+          (Values.WellFormed.get hwf.2.1 f hiWs)
           (Values.AllValidLifetimes.get hal.2.2.2.2 f hiWs)
           htoComponent
       exact ⟨out, by

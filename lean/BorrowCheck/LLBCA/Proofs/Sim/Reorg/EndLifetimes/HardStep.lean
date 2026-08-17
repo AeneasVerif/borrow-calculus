@@ -505,7 +505,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         (Or.inr ⟨BC.LftCtx.dead_killSet hα_l, rfl⟩)
         (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h')) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
@@ -526,7 +526,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         ⟨trivial, hold.2.2.1,
           toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h'))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
@@ -597,7 +597,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         hborrow hloan hdisj hα₀ hαPending
         (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h')) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
@@ -630,7 +630,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         (Or.inl ⟨hα_l_live, rfl⟩)
         (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h')) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
@@ -650,7 +650,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         ⟨trivial, hold.2.2.1,
           toBC_allLive hold.2.2.2 (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h'))⟩
       exact hwrite_b.allValid hinv.2.2.2.1 hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
@@ -714,7 +714,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         hborrow hloan hdisj hα₀ hαPending
         (ToBC.total (v := v) (by
           have h' := Value.WellFormed.consIndexed _
-            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2
+            (Env.WellFormed.readValue hinv.2.2.2.2.2.1 hborrow).2.2.1
           exact h')) hwrite_b hsequence hto_r
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l

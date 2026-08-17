@@ -26,6 +26,7 @@ private theorem Read.shrLoan_root_or_inner
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
@@ -53,7 +54,11 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
     exact ⟨_,
       ToBC.total (v := _)
         (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-      BC.Compat.trans hsub.toCompat hc'⟩
+      BC.Compat.trans
+        (hsub.toCompat hD (by
+          simpa only [Value.toBC] using
+            BC.Value.WellFormed.shrLoan_iff.mpr h.targetWf.toBC))
+        hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hinner =>
@@ -68,11 +73,11 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
-        (h.shrLoan_sharedView ℓ α
+        (h.shrLoan_sharedView hD ℓ α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
-        (h.shrLoan_sharedView ℓ α hΓΓ' hinner)
+        (h.shrLoan_sharedView hD ℓ α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | shrBorrowDeadRight hτ hdead hcompat =>
@@ -99,6 +104,7 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
+    (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (ℓ : LoanId) (α : Option Lifetime)
     (hℓ : ℓ ∈ Λ)
@@ -112,7 +118,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     subtypeBack := by
       simpa only [Value.toBC] using
         BC.Subtype.shrLoan rfl rfl (.refl rfl) h.subtypeBack
-    sharedView := h.shrLoan_sharedView ℓ α
+    sharedView := h.shrLoan_sharedView hD ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -130,7 +136,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         subst out
         exact ⟨.shrLoan ℓ α target, π, .base hP rfl,
           fun hwf => ⟨htargetWf,
-            fun hview => h.shrLoan_sharedView ℓ α
+            fun hview => h.shrLoan_sharedView hD ℓ α
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>
         injection hv

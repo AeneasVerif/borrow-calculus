@@ -649,7 +649,7 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
       | some v =>
           exact .deadMutBorrowSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2.2.2 hwf.2.2.2.1 hal.2.2.2)
+              hΓ hwf.2.2.2.2.1 hwf.2.2.2.1 hal.2.2.2)
   | mutLoan hv hforgetBC =>
       subst hv
       cases hforgetBC with
@@ -692,7 +692,7 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
       | some v =>
           exact .deadShrBorrowSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2.2 hwf.2.2.1 hal.2.2)
+              hΓ hwf.2.2.2.1 hwf.2.2.1 hal.2.2)
   | box hv _ =>
       subst hv
       exact .box
@@ -705,12 +705,12 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
       | some v =>
           exact .botSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2 hwf.1 hal)
+              hΓ hwf.2.2.1 hwf.1 hal)
   | adt hv _ _ _ _ _ _ hfields =>
       subst hv
       exact .adt (fun _ i hi =>
         Value.assignmentSafe_of_forgettable hΓ
-          (Values.WellFormed.get hwf.2 i hi)
+          (Values.WellFormed.get hwf.2.1 i hi)
           (hfields i hi)
           (Values.AllValidLifetimes.get hal.2.2.2.2 i hi))
 termination_by sizeOf v
@@ -755,7 +755,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
       | some v =>
           exact .deadMutBorrowSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2.2.2 hwf.2.2.2.1 hal.2.2.2)
+              hΓ hwf.2.2.2.2.1 hwf.2.2.2.1 hal.2.2.2)
   | virtualMutLoan =>
       simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
   | fakeMutLoan =>
@@ -776,7 +776,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
       | some v =>
           exact .deadShrBorrowSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2.2 hwf.2.2.1 hal.2.2)
+              hΓ hwf.2.2.2.1 hwf.2.2.1 hal.2.2)
   | box =>
       exact .box
   | bot v_inner τ =>
@@ -786,7 +786,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
       | some v =>
           exact .botSome
             (Value.assignmentSafe_of_forgettable
-              hΓ hwf.2.2 hwf.1 hal)
+              hΓ hwf.2.2.1 hwf.1 hal)
   | adt T n? cons αs τs βs τs' vs =>
       obtain ⟨⟨_, _, _, _, nn, hnn, _, _⟩, hfieldsWf⟩ := hwf
       refine .adt (fun hcons i hi => ?_)
@@ -795,7 +795,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
       subst hcons
       simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
       exact Value.assignmentSafe_of_wellFormed hΓ
-        (Values.WellFormed.get hfieldsWf i hi)
+        (Values.WellFormed.get hfieldsWf.1 i hi)
         (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
         (hmove vs[i].toBC
           (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩))
@@ -846,13 +846,13 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       omega
   | derefMutBorrow hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2
+      have hle := ih hwf.2.2.1
       simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
         BC.Shape.assignmentShape] at hle ⊢
       omega
   | deadMutBorrow hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2.2.2
+      have hle := ih hwf.2.2.2.2.1
       have hshape := congrArg (BC.Shape.assignmentShape Δ)
         (CompatType.toBC_shape hwf.2.2.1)
       unfold Value.assignmentShape at hle
@@ -861,7 +861,7 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Shape.assignmentShape] using hle
   | deadShrBorrow hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2.2
+      have hle := ih hwf.2.2.2.1
       have hshape := congrArg (BC.Shape.assignmentShape Δ)
         (CompatType.toBC_shape hwf.2.1)
       unfold Value.assignmentShape at hle
@@ -885,7 +885,7 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       simpa [Value.assignmentShape, Value.toBC, BC.Value.shape] using hle
   | bot hv hP _ ih =>
       subst hv
-      have hle := ih hwf.2.2
+      have hle := ih hwf.2.2.1
       have hshape := congrArg (BC.Shape.assignmentShape Δ)
         (CompatType.toBC_shape hwf.2.1)
       unfold Value.assignmentShape at hle
@@ -1012,7 +1012,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       omega
   | derefMutBorrow hv hQ hinner ih =>
       subst hv
-      have hle := hinner.assignmentShape_size_le hwf.2.2 hconcrete
+      have hle := hinner.assignmentShape_size_le hwf.2.2.1 hconcrete
       unfold Value.assignmentShape at hle
       rw [hr] at hle
       simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
@@ -1022,7 +1022,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       subst hv
       cases hsafe with
       | deadMutBorrowSome hsafeInner =>
-          have hlt := ih hsafeInner hwf.2.2.2.2 hr
+          have hlt := ih hsafeInner hwf.2.2.2.2.1 hr
           have hshape := congrArg (BC.Shape.assignmentShape Δ)
             (CompatType.toBC_shape hwf.2.2.1)
           unfold Value.assignmentShape at hlt
@@ -1033,7 +1033,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       subst hv
       cases hsafe with
       | deadShrBorrowSome hsafeInner =>
-          have hlt := ih hsafeInner hwf.2.2.2 hr
+          have hlt := ih hsafeInner hwf.2.2.2.1 hr
           have hshape := congrArg (BC.Shape.assignmentShape Δ)
             (CompatType.toBC_shape hwf.2.1)
           unfold Value.assignmentShape at hlt
@@ -1054,7 +1054,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       subst hv
       cases hsafe with
       | botSome hsafeInner =>
-          have hlt := ih hsafeInner hwf.2.2 hr
+          have hlt := ih hsafeInner hwf.2.2.1 hr
           have hshape := congrArg (BC.Shape.assignmentShape Δ)
             (CompatType.toBC_shape hwf.2.1)
           unfold Value.assignmentShape at hlt
@@ -1415,9 +1415,9 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                   hsafe.mutLoan_shape_lt hloan_v hwf_v hconcrete
                 have hwfLoan := hwf_v.read hloan_v
                 have hfutureShape :=
-                  subtypeSequence.latestFuture_shape hwfLoan.2
+                  subtypeSequence.latestFuture_shape hwfLoan.2.1
                 have hpromiseFutureShape :=
-                  hrelated.2.toCompat.toShape
+                  BC.Subtype.toShape hrelated.2
                 have hcurShape' := congrArg
                   (BC.Shape.assignmentShape Δ) hcurShape
                 have hpromiseFutureShape' := congrArg
@@ -2322,8 +2322,8 @@ theorem _root_.BorrowCheck.BC.EvalOp.result_assignmentSafe
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i (by omega)
-  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive henvs hfirst hlast
-      htypes hcomponents hfields hlenf hcompat ih =>
+  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
+      hfirst hlast htypes hcomponents hfields hlenf hcompat ih =>
       subst hop
       subst hτ
       simp only [BC.Value.AssignmentSafe]

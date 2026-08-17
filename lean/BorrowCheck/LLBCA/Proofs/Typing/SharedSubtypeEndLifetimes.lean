@@ -189,27 +189,256 @@ private theorem Value.EndLifetimes.toBCShape
           simp only [Value.toBC, BC.Value.shape]
           rw [hτ']
 
-theorem CompatType.endLifetimes
+/-- The BC-level companion of `latestFuture_shape_end`: the selected future of
+the ended sequence is an ending of the selected future of the source. -/
+private theorem latestFuture_end
+    {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
+    {τs τs' : List BC.Value}
+    (hf : τ_f.EndLifetimes D Alpha τ'_f)
+    (hlen : τs.length = τs'.length)
+    (hs : ∀ i (hi : i < τs.length),
+      BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) :
+    (latestFuture τ_f τs).EndLifetimes D Alpha (latestFuture τ'_f τs') := by
+  induction τs generalizing τs' τ_f τ'_f with
+  | nil =>
+      cases τs' with
+      | nil => exact hf
+      | cons τ τs => simp at hlen
+  | cons τ τs ih =>
+      cases τs' with
+      | nil => simp at hlen
+      | cons τ' τs' =>
+          simp only [List.length_cons, Nat.succ.injEq] at hlen
+          apply ih (hs 0 (by simp)) hlen
+          intro i hi
+          have h := hs (Nat.succ i) (by simp; omega)
+          change BC.Value.EndLifetimes D Alpha τs[i] τs'[i] at h
+          exact h
+
+/-- **Ending a lifetime group preserves well-formedness of the BC conversion.**
+
+`Value.WellFormed.toBC` says the conversion of a well-formed LLBCα value is a
+well-formed BC type; this says that property survives `EndValue`.  Together they
+let the `CompatType` transport lemmas below assume only that the *source* LLBCα
+value is well formed, rather than taking BC well-formedness of the ended value
+and the ended type as extra hypotheses. -/
+theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime} :
+    ∀ {v v' : Value}, v.EndLifetimes D Alpha v' →
+      BC.Value.WellFormed D Δ.toBC v.toBC →
+      BC.Value.WellFormed D Δ.toBC v'.toBC := by
+  intro v v' h
+  induction h with
+  | lit hsource hout => subst_vars; exact fun hwf => hwf
+  | var hsource hout hinner ih =>
+      subst_vars
+      intro hwf
+      simpa only [Value.toBC] using hwf
+  | tuple hsource hout hlen hends ih =>
+      rename_i vs vs'
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.tuple_iff] at hwf ⊢
+      intro τ hτ
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact ih i (by omega) (hwf _ (List.mem_map.mpr
+        ⟨vs[i], List.getElem_mem (by omega), rfl⟩))
+  | mutLoan hsource hout hf hlen hs =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff] at hwf ⊢
+      exact ((latestFuture_end hf hlen hs).wellFormed_compat hD).1.mp hwf
+  | mutBorrow hsource hout hp hc ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff] at hwf ⊢
+      obtain ⟨hcompat, hwfp, hwfc⟩ := hwf
+      have hwfp' := (hp.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfp
+      have hwfc' := ih hwfc
+      exact ⟨BC.Compat.ofShape hwfp' hwfc'
+          (hp.shape.trans (hcompat.toShape.trans (Value.EndLifetimes.toBCShape hc))),
+        hwfp', hwfc'⟩
+  | deadMutBorrowNone hsource hout hp hc =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff] at hwf ⊢
+      obtain ⟨hcompat, hwfp, hwfc⟩ := hwf
+      have hwfp' := (hp.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfp
+      have hwfc' := (hc.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfc
+      exact ⟨BC.Compat.ofShape hwfp' hwfc'
+          (hp.shape.trans (hcompat.toShape.trans hc.shape.symm)),
+        hwfp', hwfc'⟩
+  | deadMutBorrowSome hsource hout hp hc hinner ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff] at hwf ⊢
+      obtain ⟨hcompat, hwfp, hwfc⟩ := hwf
+      have hwfp' := (hp.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfp
+      have hwfc' := (hc.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfc
+      exact ⟨BC.Compat.ofShape hwfp' hwfc'
+          (hp.shape.trans (hcompat.toShape.trans hc.shape.symm)),
+        hwfp', hwfc'⟩
+  | virtualMutLoan hsource hout hinner hf hlen hs ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff] at hwf ⊢
+      exact ((latestFuture_end hf hlen hs).wellFormed_compat hD).1.mp hwf
+  | fakeMutLoan hsource hout hinner ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff] at hwf ⊢
+      exact ih hwf
+  | shrLoan hsource hout hinner ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff] at hwf ⊢
+      exact ih hwf
+  | shrBorrow hsource hout h₀ hb =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff] at hwf ⊢
+      exact (hb.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
+  | deadShrBorrowNone hsource hout hb =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff] at hwf ⊢
+      exact (hb.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
+  | deadShrBorrowSome hsource hout hb hinner ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.shrBorrow_iff] at hwf ⊢
+      exact (hb.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
+  | box hsource hout hinner ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.box_iff] at hwf ⊢
+      exact ih hwf
+  | botNone hsource hout hc =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.bot_iff] at hwf ⊢
+      exact (BC.Compat.wellFormed_iff hD hc).mp hwf
+  | botSome hsource hout hinner hc ih =>
+      subst_vars
+      intro hwf
+      simp only [Value.toBC, BC.Value.WellFormed.bot_iff] at hwf ⊢
+      exact (BC.Compat.wellFormed_iff hD hc).mp hwf
+  | adt hsource hout hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
+      rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
+      subst_vars
+      intro hwf
+      /- The folded ADT at the *current* arguments is what both branches of
+         `Value.toBC` read; `End-Adt` ends those arguments pointwise. -/
+      have hadtEnd : (BC.Value.adt T βs τs').EndLifetimes D Alpha
+          (.adt T (BC.endLftArgs Alpha βs) ρs') :=
+        .adt rfl rfl hlenτ' hendsτ'
+      match hn : n?, hc : cons with
+      | some n, true =>
+          subst hn; subst hc
+          simp only [Value.toBC, BC.Value.WellFormed.cons_iff] at hwf ⊢
+          obtain ⟨hwfAdt, ⟨hn', hlenf, hcompatf⟩, hwfυs⟩ := hwf
+          have hwfAdt' := (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfAdt
+          obtain ⟨⟨hmem, hlenβ, hlenT⟩, hwfτs'⟩ :=
+            BC.Value.WellFormed.adt_iff.mp hwfAdt
+          obtain ⟨⟨_, hlenβ', hlenT'⟩, hwfρs'⟩ :=
+            BC.Value.WellFormed.adt_iff.mp hwfAdt'
+          -- the declared field types are ended alongside the arguments
+          obtain ⟨hlenFields, hendsFields⟩ :=
+            BC.TypeDecl.fieldTypes_endLifetimes (Δ := Δ.toBC)
+              (T_d := D.lookup T) (n := n) (αs := βs)
+              (hD.wellFormedCtors T)
+              ⟨hD, hlenT, hlenT'.trans hlenτ'.symm ▸ hlenT', hwfτs', hwfρs',
+                by
+                  refine List.ext_getElem (by simpa using hlenτ') ?_
+                  intro j hj hj'
+                  simp only [List.length_map] at hj hj'
+                  simpa only [List.getElem_map] using (hendsτ' j hj).shape.symm⟩
+              hlenτ' hendsτ' rfl
+          refine ⟨hwfAdt', ⟨hn', ?_, ?_⟩, ?_⟩
+          · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
+            omega
+          · intro k hk hk'
+            simp only [List.getElem_map]
+            simp only [BC.TypeDecl.fieldTypes, List.length_map] at hk
+            have hkυ : k < υs.length := by
+              simp only [List.length_map] at hk'; omega
+            have hsrc := hcompatf k (by
+                simp only [BC.TypeDecl.fieldTypes, List.length_map]; omega)
+              (by simp only [List.length_map]; omega)
+            simp only [List.getElem_map] at hsrc
+            have hwfSrcField :=
+              BC.TypeDecl.fieldTypes_wellFormed hD (Δ := Δ.toBC) hwfAdt
+                (n := n) k (by
+                  simp only [BC.TypeDecl.fieldTypes, List.length_map]; omega)
+            have hwfTgtField :=
+              BC.TypeDecl.fieldTypes_wellFormed hD (Δ := Δ.toBC) hwfAdt'
+                (n := n) k (by
+                  simp only [BC.TypeDecl.fieldTypes, List.length_map]; omega)
+            refine BC.Compat.ofShape hwfTgtField
+              (ih k hkυ (hwfυs _ (List.mem_map.mpr
+                ⟨υs[k], List.getElem_mem hkυ, rfl⟩))) ?_
+            refine Eq.trans ?_ (hsrc.toShape.trans
+              (Value.EndLifetimes.toBCShape (hendsυ k hkυ)))
+            exact (hendsFields k (by
+              simp only [BC.TypeDecl.fieldTypes, List.length_map]; omega)).shape
+          · intro υ hυ
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+            exact ih k (by omega) (hwfυs _ (List.mem_map.mpr
+              ⟨υs[k], List.getElem_mem (by omega), rfl⟩))
+      | some n, false =>
+          subst hn; subst hc
+          simp only [Value.toBC] at hwf ⊢
+          exact (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
+      | none, _ =>
+          subst hn
+          simp only [Value.toBC] at hwf ⊢
+          exact (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
+
+theorem CompatType.endLifetimes {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Alpha : Finset Lifetime} {v v' : Value} {τ τ' : BC.Value}
     (hcompat : CompatType D v τ)
+    (hwfv : v.BCWellFormed D Δ)
     (hendv : v.EndLifetimes D Alpha v')
     (hend : τ.EndLifetimes D Alpha τ') :
     CompatType D v' τ' := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
+  /- Everything is derived from well-formedness of the source: `Value.toBC`
+     preserves it, `Compat` transports it to `τ`, and both endings preserve
+     it — on the LLBCα side by `Value.EndLifetimes.toBC_wellFormed` and on the
+     BC side by `BC.Value.EndLifetimes.wellFormed_compat`. -/
+  have hwfsrc : BC.Value.WellFormed D Δ.toBC v.toBC :=
+    Value.BCWellFormed.toBC hwfv
+  have hwfv' : BC.Value.WellFormed D Δ.toBC v'.toBC :=
+    Value.EndLifetimes.toBC_wellFormed hD hendv hwfsrc
+  have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
+    (BC.Compat.wellFormed_iff hD hcompat).mp (hto.toBC_eq ▸ hwfsrc)
+  have hwfτ' : BC.Value.WellFormed D Δ.toBC τ' :=
+    (hend.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfτ
   refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
-    BC.Compat.ofShape ?_⟩
+    BC.Compat.ofShape hwfv' hwfτ' ?_⟩
   exact hendv.toBCShape.symm.trans
     ((congrArg BC.Value.shape hto.toBC_eq).trans
       (hcompat.toShape.trans hend.shape.symm))
 
-private theorem CompatType.endValue
+private theorem CompatType.endValue {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Alpha : Finset Lifetime} {v v' : Value} {τ : BC.Value}
     (hcompat : CompatType D v τ)
+    (hwfv : v.BCWellFormed D Δ)
     (hendv : v.EndLifetimes D Alpha v') :
     CompatType D v' τ := by
   rcases hcompat with ⟨τ_v, hto, hcompat⟩
+  have hwfsrc : BC.Value.WellFormed D Δ.toBC v.toBC :=
+    Value.BCWellFormed.toBC hwfv
+  have hwfv' : BC.Value.WellFormed D Δ.toBC v'.toBC :=
+    Value.EndLifetimes.toBC_wellFormed hD hendv hwfsrc
+  have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
+    (BC.Compat.wellFormed_iff hD hcompat).mp (hto.toBC_eq ▸ hwfsrc)
   refine ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
-    BC.Compat.ofShape ?_⟩
+    BC.Compat.ofShape hwfv' hwfτ ?_⟩
   exact hendv.toBCShape.symm.trans
     ((congrArg BC.Value.shape hto.toBC_eq).trans hcompat.toShape)
 
@@ -395,10 +624,12 @@ private theorem Value.EndLifetimes.botSome_inv
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
     in the observed BC type. -/
 theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
+    (hD : D.WellFormed)
     {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
     (hctx : SharedEndCtx Γ Γ' Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
+    (hwfv : v.BCWellFormed D Δ)
     (hendv : v.EndLifetimes D Alpha v')
     (hend : τ.EndLifetimes D Alpha τ') :
     SharedSubtypeVT D Δ Γ' v' τ' := by
@@ -451,6 +682,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             (hlenV.symm.trans (hlenType.trans hlenT))
             (fun i hi =>
               ih i (by grind) hctx
+                (Values.BCWellFormed.get hwfv i (by grind))
                 (hendsV i (by grind)) (hendsT i (by grind)))
         | _ => simp_all
       | _ => simp_all
@@ -467,8 +699,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         rw [houtT]
         exact .mutBorrow rfl rfl
           (hctx.lftLeLeft hα)
-          (hpromise.endLifetimes hendp hendp')
-          (ih hctx hendc hendc')
+          (hpromise.endLifetimes hD hwfv.2.1 hendp hendp')
+          (ih hctx hwfv.2.2 hendc hendc')
       | _ => simp_all
   | @deadMutBorrow Γ₀ v₀ τ₀ α β τ_p τ'_p τ_c τ'_c
       v_inner hv hτ hα hpromise hcurrent =>
@@ -483,21 +715,21 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             hendv.deadMutBorrowNone_inv
           exact .deadMutBorrow rfl rfl
             (hctx.lftLeLeft hα)
-            (hpromise.endLifetimes hendp hendp')
-            (hcurrent.endLifetimes hctx.endCtx hendc hendc')
+            (hpromise.endLifetimes hD hwfv.2.1 hendp hendp')
+            (hcurrent.endLifetimes hD hctx.endCtx hwfv.2.2 hendc hendc')
       | some v_inner =>
           obtain ⟨τ''_p, τ''_c, v'_inner, rfl,
             hendp, hendc, hendInner⟩ := hendv.deadMutBorrowSome_inv
           exact .deadMutBorrow rfl rfl
             (hctx.lftLeLeft hα)
-            (hpromise.endLifetimes hendp hendp')
-            (hcurrent.endLifetimes hctx.endCtx hendc hendc')
+            (hpromise.endLifetimes hD hwfv.2.1 hendp hendp')
+            (hcurrent.endLifetimes hD hctx.endCtx hwfv.2.2.1 hendc hendc')
   | deadMutBorrowSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨τ'_p, τ'_c, v'_inner, rfl,
         hendp, hendc, hendInner⟩ := hendv.deadMutBorrowSome_inv
-      exact .deadMutBorrowSkip rfl (ih hctx hendInner hend)
+      exact .deadMutBorrowSkip rfl (ih hctx hwfv.2.2.2 hendInner hend)
   | shrBorrow hv hτ hα hshared =>
       intro v' τ' hendv hend
       subst hv
@@ -507,7 +739,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrBorrow_inv
       exact .shrBorrow rfl rfl
         (hctx.lftLeLeft hα)
-        (hshared.endLifetimes hctx.endCtx hend₀ hend')
+        (hshared.endLifetimes hD hctx.endCtx hwfv.1 hend₀ hend')
   | @deadShrBorrow Γ₀ v₀ τ₀ α β τ_b τ_inner
       v_inner hv hτ hα hshared =>
       intro v' τ' hendv hend
@@ -520,19 +752,19 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             hendv.deadShrBorrowNone_inv
           exact .deadShrBorrow rfl rfl
             (hctx.lftLeLeft hα)
-            (hshared.endLifetimes hctx.endCtx hendb hend')
+            (hshared.endLifetimes hD hctx.endCtx hwfv hendb hend')
       | some v_inner =>
           obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ :=
             hendv.deadShrBorrowSome_inv
           exact .deadShrBorrow rfl rfl
             (hctx.lftLeLeft hα)
-            (hshared.endLifetimes hctx.endCtx hendb hend')
+            (hshared.endLifetimes hD hctx.endCtx hwfv.1 hendb hend')
   | deadShrBorrowSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ :=
         hendv.deadShrBorrowSome_inv
-      exact .deadShrBorrowSkip rfl (ih hctx hendInner hend)
+      exact .deadShrBorrowSkip rfl (ih hctx hwfv.2 hendInner hend)
   | @mutLoan Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
       hv hα hmem hshared =>
       intro v' τ' hendv hend
@@ -560,9 +792,14 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         · simpa [BC.endLifetime, hβ] using
             (BC.Value.EndLifetimes.mutLoanLive
               (Alpha := Alpha) rfl rfl hβ hendview)
+      have hwfview : BC.Value.WellFormed D Δ.toBC τ_view := by
+        rcases List.mem_cons.mp hmem with rfl | hmem'
+        · exact hwfv.1
+        · exact hwfv.2 _ hmem'
       exact .mutLoan rfl
         (hctx.lftLeRight hα) hmem'
-        (hshared.endLifetimes hctx.endCtx hsource hend)
+        (hshared.endLifetimes hD hctx.endCtx
+          (BC.Value.WellFormed.mutLoan_iff.mpr hwfview) hsource hend)
   | @virtualMutLoan Γ₀ v₀ τ₀ α₀ α β v_inner
       τ_f τ_view τ_seq hv hα hmem hshared =>
       intro v' τ' hendv hend
@@ -591,9 +828,14 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         · simpa [BC.endLifetime, hβ] using
             (BC.Value.EndLifetimes.mutLoanLive
               (Alpha := Alpha) rfl rfl hβ hendview)
+      have hwfview : BC.Value.WellFormed D Δ.toBC τ_view := by
+        rcases List.mem_cons.mp hmem with rfl | hmem'
+        · exact hwfv.2.1
+        · exact hwfv.2.2 _ hmem'
       exact .virtualMutLoan rfl
         (hctx.lftLeRight hα) hmem'
-        (hshared.endLifetimes hctx.endCtx hsource hend)
+        (hshared.endLifetimes hD hctx.endCtx
+          (BC.Value.WellFormed.mutLoan_iff.mpr hwfview) hsource hend)
   | fakeMutLoan hv hτ hα hinner ih =>
       intro v' τ' hendv hend
       subst hv
@@ -602,19 +844,19 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨τ'', rfl, hend'⟩ := hend.mutLoan_inv
       exact .fakeMutLoan rfl rfl
         (hctx.lftLeRight hα)
-        (ih hctx hendInner hend')
+        (ih hctx hwfv hendInner hend')
   | virtualMutLoanSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨v'_inner, τ'_f, τ'_seq, rfl,
         hendInner, hendf, hlen, hendseq⟩ :=
         hendv.virtualMutLoan_inv
-      exact .virtualMutLoanSkip rfl (ih hctx hendInner hend)
+      exact .virtualMutLoanSkip rfl (ih hctx hwfv.1 hendInner hend)
   | fakeMutLoanSkip hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.fakeMutLoan_inv
-      exact .fakeMutLoanSkip rfl (ih hctx hendInner hend)
+      exact .fakeMutLoanSkip rfl (ih hctx hwfv hendInner hend)
   | shrLoan hv hτ hinner ih =>
       intro v' τ' hendv hend
       subst hv
@@ -622,7 +864,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrLoan_inv
       exact .shrLoan rfl rfl
-        (ih hctx hendInner hend')
+        (ih hctx hwfv hendInner hend')
   | box hv hτ hinner ih =>
       intro v' τ' hendv hend
       subst hv
@@ -632,7 +874,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       | box hsource hout hend' =>
         injection hsource
         subst_vars
-        exact .box rfl rfl (ih hctx hendInner hend')
+        exact .box rfl rfl (ih hctx hwfv hendInner hend')
       | _ => simp_all
   | @botBot Γ₀ v₀ τ₀ v_inner τ_stored τ_b hv hτ hcompat =>
       intro v' τ' hendv hend
@@ -643,23 +885,31 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         injection hsource with hsource
         subst hsource
         subst hout
+        /- The stored annotation is well formed, and both `End-Bottom` and the
+           rule's own `Compat` premise transport that along. -/
         cases v_inner with
         | none =>
             obtain ⟨τ'_s, rfl, hcs⟩ := hendv.botNone_inv
             exact .botBot rfl rfl
               (BC.Compat.ofShape
+                ((BC.Compat.wellFormed_iff hD hcs).mp hwfv)
+                ((BC.Compat.wellFormed_iff hD hcb).mp
+                  ((BC.Compat.wellFormed_iff hD hcompat).mp hwfv))
                 (hcs.toShape.symm.trans (hcompat.toShape.trans hcb.toShape)))
         | some v_inner =>
             obtain ⟨v'_inner, τ'_s, rfl, hendInner, hcs⟩ := hendv.botSome_inv
             exact .botBot rfl rfl
               (BC.Compat.ofShape
+                ((BC.Compat.wellFormed_iff hD hcs).mp hwfv.1)
+                ((BC.Compat.wellFormed_iff hD hcb).mp
+                  ((BC.Compat.wellFormed_iff hD hcompat).mp hwfv.1))
                 (hcs.toShape.symm.trans (hcompat.toShape.trans hcb.toShape)))
       | _ => simp_all
   | botEnter hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨v'_inner, _, rfl, hendInner, _⟩ := hendv.botSome_inv
-      exact .botEnter rfl (ih hctx hendInner hend)
+      exact .botEnter rfl (ih hctx hwfv.2 hendInner hend)
   | bot hτ hcompat =>
       intro v' τ' hendv hend
       subst hτ
@@ -668,26 +918,35 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         injection hsource with hsource
         subst hsource
         subst hout
-        obtain ⟨μ, hto, hc⟩ := hcompat.endValue hendv
-        exact .bot rfl ⟨μ, hto, BC.Compat.ofShape (hc.toShape.trans hcb.toShape)⟩
+        /- `End-Bottom` relates the stored annotations by `Compat` rather than
+           by `EndLifetimes`, so we end the value and then compose with `hcb`. -/
+        obtain ⟨μ, hto, hc⟩ := hcompat.endValue hD hwfv hendv
+        have hwfμ : BC.Value.WellFormed D Δ.toBC μ :=
+          hto.toBC_eq ▸ Value.EndLifetimes.toBC_wellFormed hD hendv
+            (Value.BCWellFormed.toBC hwfv)
+        exact .bot rfl ⟨μ, hto,
+          BC.Compat.ofShape hwfμ
+            ((BC.Compat.wellFormed_iff hD hcb).mp
+              ((BC.Compat.wellFormed_iff hD hc).mp hwfμ))
+            (hc.toShape.trans hcb.toShape)⟩
       | _ => simp_all
   | shrLoanLeft hv hinner ih =>
       intro v' τ' hendv hend
       subst hv
       obtain ⟨v'_inner, rfl, hendInner⟩ := hendv.shrLoan_inv
-      exact .shrLoanLeft rfl (ih hctx hendInner hend)
+      exact .shrLoanLeft rfl (ih hctx hwfv hendInner hend)
   | @mutLoanRight Γ₀ v₀ τ₀ α τ_inner hτ hinner ih =>
       intro v' τ' hendv hend
       subst hτ
       obtain ⟨τ'', rfl, hend'⟩ := hend.mutLoan_inv
       exact .mutLoanRight rfl
-        (ih (hctx.kill α) hendv hend')
+        (ih (hctx.kill α) hwfv hendv hend')
   | shrLoanRight hτ hinner ih =>
       intro v' τ' hendv hend
       subst hτ
       obtain ⟨τ'', rfl, hend'⟩ := hend.shrLoan_inv
       exact .shrLoanRight rfl
-        (ih hctx hendv hend')
+        (ih hctx hwfv hendv hend')
   | mutBorrowDeadRight hτ hdead hcompat =>
       intro v' τ' hendv hend
       subst hτ
@@ -695,14 +954,14 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         hend.mutBorrow_inv
       exact .mutBorrowDeadRight rfl
         (hctx.endCtx.lftDead hdead)
-        (hcompat.endLifetimes hendv hend)
+        (hcompat.endLifetimes hD hwfv hendv hend)
   | shrBorrowDeadRight hτ hdead hcompat =>
       intro v' τ' hendv hend
       subst hτ
       obtain ⟨τ'_b, rfl, hendb⟩ := hend.shrBorrow_inv
       exact .shrBorrowDeadRight rfl
         (hctx.endCtx.lftDead hdead)
-        (hcompat.endLifetimes hendv hend)
+        (hcompat.endLifetimes hD hwfv hendv hend)
   | adt hv hτ hshared =>
       intro v' τ' hendv hend
       subst hv
@@ -716,7 +975,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           injection hsourceBC
           subst_vars
           exact .adt rfl rfl
-            (hshared.endLifetimes hctx.endCtx
+            (hshared.endLifetimes hD hctx.endCtx hwfv.2.1
               (.adt rfl rfl hlenτ hendsτ) (.adt rfl rfl hlenBC hendsBC))
         | _ => simp_all
       | _ => simp_all
@@ -733,22 +992,26 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           injection hsourceBC
           subst_vars
           exact .cons rfl rfl
-            (hshared.endLifetimes hctx.endCtx
+            (hshared.endLifetimes hD hctx.endCtx hwfv.2.1
               (.adt rfl rfl hlenτ hendsτ) (.adt rfl rfl hlenBC hendsBC))
             (hlenυ.symm.trans (hlen.trans hlenμ))
             (fun k hk =>
-              ih k (by grind) hctx (hendsυ k (by grind)) (hendsμ k (by grind)))
+              ih k (by grind) hctx
+                (Values.BCWellFormed.get hwfv.2.2.2 k (by grind))
+                (hendsυ k (by grind)) (hendsμ k (by grind)))
         | _ => simp_all
       | _ => simp_all
 
 theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed)
     {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : SharedSubtypeVT D Δ Γ v τ)
+    (hwfv : v.BCWellFormed D Δ)
     (hendv : v.EndLifetimes D Alpha v')
     (hend : τ.EndLifetimes D Alpha τ') :
     SharedSubtypeVT D Δ (Γ.killSet Alpha) v' τ' :=
-  hty.endLifetimesCtx (SharedEndCtx.ofGroup hgroup) hendv hend
+  hty.endLifetimesCtx hD (SharedEndCtx.ofGroup hgroup) hwfv hendv hend
 
 end BorrowCheck.LLBCA

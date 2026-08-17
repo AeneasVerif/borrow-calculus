@@ -66,9 +66,17 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
         _ = σ_v.shape :=
           congrArg BC.Value.shape htoSource.toBC_eq
         _ = σ.shape := hc.toShape
+    have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
+      CompatType.wellFormed_target hD hsourceWf
+        ⟨σ_v, htoSource, hc⟩
     exact ⟨_, ToBC.total (v := _) (by
         consindexed),
-      BC.Compat.ofShape hshape⟩
+      BC.Compat.ofShape
+        (by
+          simp only [Value.toBC]
+          exact BC.Value.WellFormed.mutLoan_iff.mpr
+            htargetInnerWf.toBC)
+        hwfσ hshape⟩
   cases hview with
   | var hv hτ hcontains => cases hv
   | virtualMutLoan hsource hle hmem hview =>
@@ -84,7 +92,7 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
               hΓΓ' hwf (hsubs i hi))
           (BC.Ctx.Le.refl Γ) hsourceWf.1 hmem
           (fun hwf hto => by
-            have hexact := hwf.shared_toBC
+            have hexact := hwf.shared_toBC hD
             rw [hto.toBC_eq] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
@@ -249,6 +257,6 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     exact congrArg (fun S => .loan :: S)
       (htargetInnerUnique hinner hinner')
   · intro huniq ℓ ℓ' hedge
-    exact hwholeLinks.borrowEdgeOrigin hD huniq hedge
+    exact hwholeLinks.borrowEdgeOrigin hD hsourceWf huniq hedge
 
 end BorrowCheck.LLBCA

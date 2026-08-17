@@ -99,7 +99,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         have hendCurrent' :=
           ih (sizeOf current) (by
             simp at hsize ⊢
-            omega) hvalid.2.2.2 hwf.2.2 hendCurrent rfl
+            omega) hvalid.2.2.2 hwf.2.2.1 hendCurrent rfl
         by_cases hα : BC.LftMem α Alpha
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
@@ -253,7 +253,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                     exact ih (sizeOf vs[k]) (hsmaller k hkSource)
                       (Values.AllValidLifetimes.get hvalid.2.2.2.2 k
                         hkSource)
-                      (Values.WellFormed.get hwf.2 k hkSource)
+                      (Values.WellFormed.get hwf.2.1 k hkSource)
                       hcomponent rfl
                 | _ => simp_all [Value.toBC]
 
