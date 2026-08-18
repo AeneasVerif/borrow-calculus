@@ -274,24 +274,15 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
     exact h
   obtain ⟨ℓ, P_b, α₀, τ₀, currentα, τ_b,
       π_b', ρ_b, π_l, π_a, γ, v_l, v_a,
-      hpl, hstored, hα₀α, hread_b, hloan,
+      hpl, _, hα₀α, hread_b, hloan,
       hγα, hpePrefix, hrel_a⟩ :=
     hpl₀.normalize_sharedBorrow hwf hrel₀ hal₀ hαlive
-  have halBorrow := hwf.allLive_read hread_b
-  obtain ⟨τ_a₀, Pi₀, hproj₀, hτ_a₀τ_a⟩ :=
-    hstored.access_deref_backward hwf.lftWf
-      halBorrow.2.1 halAccess.2 hproj
   have hwfτl : BC.Value.WellFormed D Δ.toBC τ_l :=
     BC.Value.WellFormed.shrBorrow_iff.mp
       (hrel₀.wellFormed hwf.declsWf
         (hwf.wellFormed_of_envRead hread₀))
   have hwfτa : BC.Value.WellFormed D Δ.toBC τ_a :=
     hproj.wellFormed hwfτl
-  have hwfτa₀ : BC.Value.WellFormed D Δ.toBC τ_a₀ :=
-    (BC.SharedSubtype.wellFormed_compat hwf.declsWf hτ_a₀τ_a).1.mpr
-      hwfτa
-  have hss₀ : BC.SharedSubtype D Δ.toBC Γ τ_a₀ τ_c :=
-    BC.SharedSubtype.trans hwf.declsWf hwfτa₀ hτ_a₀τ_a hss
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :
@@ -335,8 +326,8 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
       ⟨π_l, π', γ, v_l, v_out,
         hloan, hγβ, hpeFull, hrel_c⟩
   refine ⟨Ω, target,
-    EvalRv.shrBorrowBorrow rfl hpl hproj₀
-      hα₀β hss₀ rfl,
+    EvalRv.shrBorrowBorrow rfl hpl hloan hβ hα₀β
+      hpeFull hrel_c hal_c rfl,
     ?_, rfl, ToBC.shrBorrow rfl rfl⟩
   exact ⟨by
     simpa [Env.consAnonList, target] using hwfResult,

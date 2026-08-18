@@ -1944,8 +1944,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $π_(b)$) quad #jplacetyg($Gamma$, $tau_(0)$, $P$, $#kderef($beta$)$, $tau_(c)$, $Pi$) quad #jlftge($Gamma$, $alpha_(0)$, $beta$)$, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(c)$, $tau'_(c)$)$),
-      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double (#pderef :: P))$)$, $#avsb($ell$, $(P_(b) plus.double P)$, $beta$, $tau'_(c)$, $beta$, $tau'_(c)$)$, $Omega$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $π_(b)$) quad #jenvread($Omega$, $π_(l)$, $#avsl($ell$, $alpha_(l)^?$, $v_(l)$)$) quad #jlftlive($Gamma$, $beta$)$, $#jlftge($Gamma$, $alpha_(0)$, $beta$) quad #jplaceval($Gamma$, $Omega$, $π_(l) plus.double [#ploan]$, $v_(l)$, $P_(b) plus.double P$, $#kderef($beta$)$, $v_(a)$, $π'$) quad #jshared_type($D$, $Delta$, $Gamma$, $v_(a)$, $tau_(c)$)$, $#jalllive($Gamma$, $tau_(c)$)$),
+      $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $#rshrbrw($(p plus.double (#pderef :: P))$)$, $#avsb($ell$, $(P_(b) plus.double P)$, $beta$, $tau_(c)$, $beta$, $tau_(c)$)$, $Omega$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(

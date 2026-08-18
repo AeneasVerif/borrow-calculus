@@ -256,15 +256,22 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EnvWrite Ω π (.shrLoan ℓ (some α) v_l) Ω' →
       v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/
-  | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p τ₀ τ τ_c τ'_c π_b Pi ℓ P_b P}
-      {α₀ β : Lifetime} {α : Option Lifetime},
+  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`.  The
+      borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
+      ADT, so the rule looks up the shared loan `ℓ` the borrow points to and projects the
+      shared value it holds, prefixing the borrow's own projections `P_b`. -/
+  | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
+      {Γ Ω rv v p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P}
+      {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
       Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ α τ) π_b →
-      BC.Access Γ τ₀ P (.deref β) τ_c Pi →
+      EnvRead Ω π_l (.shrLoan ℓ α_l v_l) →
+      LftLive Γ β →
       LftGe Γ α₀ β →
-      BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
-      v = .shrBorrow ℓ (P_b ++ P) β τ'_c (some β) τ'_c →
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ P) (.deref β) v_a π' →
+      SharedSubtypeVT D Δ Γ v_a τ_c →
+      BC.Value.AllLive Γ τ_c →
+      v = .shrBorrow ℓ (P_b ++ P) β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
