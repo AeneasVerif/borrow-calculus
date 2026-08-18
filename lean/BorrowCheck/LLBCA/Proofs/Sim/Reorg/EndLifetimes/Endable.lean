@@ -127,12 +127,27 @@ theorem Value.Endable.hidden {Δ : TyVarCtx}
               have hlt := Value.getElem_size_lt vs i hi
               omega) rfl)
       | adt T n? cons αs τs βs τs' vs =>
-          simp only [Value.Endable]
-          exact Values.Endable.of_get (fun i hi =>
-            ih (sizeOf vs[i]) (by
-              have hlt := Values.getElem_sizeOf_lt vs i hi
-              simp only [Value.adt.sizeOf_spec] at hsize
-              omega) rfl)
+          cases cons with
+          | false =>
+              simp only [Value.Endable]
+              constructor
+              · rintro ⟨hhidden, _⟩
+                simp at hhidden
+              · exact Values.Endable.of_get (fun i hi =>
+                  ih (sizeOf vs[i]) (by
+                    have hlt := Values.getElem_sizeOf_lt vs i hi
+                    simp only [Value.adt.sizeOf_spec] at hsize
+                    omega) rfl)
+          | true =>
+              simp only [Value.Endable]
+              constructor
+              · rintro ⟨hhidden, _⟩
+                simp at hhidden
+              · exact Values.Endable.of_get (fun i hi =>
+                  ih (sizeOf vs[i]) (by
+                    have hlt := Values.getElem_sizeOf_lt vs i hi
+                    simp only [Value.adt.sizeOf_spec] at hsize
+                    omega) rfl)
       | mutLoan =>
           simp [Value.Endable]
       | mutBorrow =>
@@ -223,14 +238,27 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
         | adt T n? cons αs τs βs τs' vs =>
             simp only [Value.WellFormed] at hwf
             simp only [Value.Frozen] at hfrozen
-            simp only [Value.Endable]
-            intro v hmem
-            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
-            refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
-              (Values.Frozen.get hfrozen.2.2.2.2 i hi)
-            have hchild := Values.getElem_sizeOf_lt vs i hi
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega
+            cases cons with
+            | false =>
+                simp only [Value.Endable]
+                constructor
+                · intro _
+                  apply BCValueAllFrozenDeep.endable hgroup
+                  simp only [BCValueAllFrozenDeep]
+                  exact ⟨hfrozen.2.2.1, hfrozen.2.2.2.1⟩
+                · exact fun _ _ => Value.Endable.hidden
+            | true =>
+                simp only [Value.Endable]
+                constructor
+                · rintro ⟨_, hcons⟩
+                  simp at hcons
+                · intro v hmem
+                  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+                  refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
+                    (Values.Frozen.get hfrozen.2.2.2.2 i hi)
+                  have hchild := Values.getElem_sizeOf_lt vs i hi
+                  simp only [Value.adt.sizeOf_spec] at hsize
+                  omega
         | tuple vs =>
             simp only [Value.Endable]
             intro v hmem
@@ -350,52 +378,19 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       intro hwf
       subst_vars
       simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      simp only [Value.WellFormed] at hwf
-      intro w hmem
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
-      exact Value.Endable.of_wellFormed_frozen hFrozenSubset
-        (Values.WellFormed.get hwf.2.1 i hi)
-        (by
-          /- **REMAINING WORK.**  `ToBC-Adt` converts a *folded* ADT, so there
-             is no induction hypothesis for the field values here, and the field
-             values of a well-formed ADT need not be frozen — so
-             `of_wellFormed_frozen` cannot supply this premise.
-
-             The route that would work goes through the declared field types:
-             `cons = false` here, so well-formedness gives
-             `HasType D Δ Γwf vs[k] τf[k]` for `τf = fieldTypes n βs τs'`, and it
-             would suffice to know `Endable τf[k]` and transport endability
-             backwards along `HasType`.
-
-             The first step is now available: `TypeDecl.fieldTypes_endable`
-             (`BC/Proofs/EndableSubst.lean`) is proved, and all three of its
-             non-trivial premises are exactly the three conjuncts of
-             `BC.Value.Endable`'s ADT case, so a use site that knows the folded
-             ADT is endable can supply them (as the `consAdt` case of
-             `BCValueEndableSource_childSources` in
-             `Sim/Reorg/EndLifetimes/Schedule.lean` now does).
-
-             What blocks this position is the *shape of the goal*: it is
-             `BC.Value.AllFrozen`, not `BC.Value.Endable`, because the
-             surrounding proof reaches the field through
-             `Value.Endable.of_wellFormed_frozen`.  Endability of `τf[k]` does
-             not discharge frozenness of `vs[k]`.  Closing it means
-             restructuring this branch to consume endability of the declared
-             field type directly, and then transporting it backwards along the
-             `HasType` that well-formedness provides — that backwards transport
-             does not exist yet. -/
-          sorry)
-        hgroup
+      exact ⟨fun _ => hend, fun _ _ => Value.Endable.hidden⟩
   | cons hv hlen htos hτ ih =>
       intro hwf
       subst_vars
       simp only [Value.Endable]
       simp only [BC.Value.Endable] at hend
       simp only [Value.WellFormed] at hwf
-      refine Values.Endable.of_get (fun i hi => ?_)
-      refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
-      exact BC.Values.EndableAll.get hend i (by omega)
+      constructor
+      · rintro ⟨_, hcons⟩
+        simp at hcons
+      · refine Values.Endable.of_get (fun i hi => ?_)
+        refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
+        exact BC.Values.EndableAll.get hend i (by omega)
   | mutLoan hv hτ =>
       intro hwf
       subst_vars
@@ -540,7 +535,7 @@ theorem Value.Endable.read {Δ : TyVarCtx}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       apply ih
       rw [← hget]
-      exact Values.Endable.get hend _ hi
+      exact Values.Endable.get hend.2 _ hi
 
 theorem Endable.read {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

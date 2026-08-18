@@ -283,8 +283,12 @@ def Value.Endable
   | .deadShrBorrow _ _ (some v) =>
       v.Endable D Δ Γ Alpha true
   | .box v => v.Endable D Δ Γ Alpha hidden
-  -- An LLBCα ADT is endable when all its field values are.
-  | .adt _ _ _ _ _ _ _ vs => ∀ v ∈ vs, v.Endable D Δ Γ Alpha hidden
+  -- Folded ADT fields are omitted from BC and are therefore hidden. A visible
+  -- folded ADT retains BC endability for its declared field types.
+  | .adt T _ cons _ _ βs τs' vs =>
+      (hidden = false ∧ cons = false →
+        (BC.Value.adt T βs τs').Endable D Δ.toBC Γ Alpha) ∧
+      ∀ v ∈ vs, v.Endable D Δ Γ Alpha (if cons then hidden else true)
   | .bot none _ => True
   | .bot (some v) _ => v.Endable D Δ Γ Alpha true
 

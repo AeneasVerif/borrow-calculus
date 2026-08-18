@@ -517,6 +517,14 @@ private def BCValueEndableSource
   ∃ inside,
     BC.Forgettable D Δ.toBC (Γ.killSet Alpha) inside τ
 
+private theorem BC.Values.AllLive.of_forall {Γ : BC.LftCtx}
+    {τs : List BC.Value} (h : ∀ τ ∈ τs, BCValueAllLive Γ τ) :
+    BC.Values.AllLive Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
+
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
     {vs : List Value}
@@ -1607,11 +1615,51 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   D Δ Γ Alpha false :=
               heq.symm ▸ hend
             simp only [Value.Endable] at hendAdt
-            exact .endable rfl
-              (by
-                have hcomponent :=
-                  hendAdt values[index] (List.getElem_mem hi)
-                rwa [hget] at hcomponent)
+            cases consFlag with
+            | false =>
+                obtain ⟨⟨hmemT, _, _, _, n, hn, _, hfields⟩,
+                    _, _, hwfAdt⟩ := hwf
+                have hfieldData := hfields
+                  ((D.lookup T).fieldTypes n βs τs') rfl
+                have hiField :
+                    index < ((D.lookup T).fieldTypes n βs τs').length := by
+                  rw [← hfieldData.1]
+                  exact hi
+                have htype :=
+                  hfieldData.2.2 rfl index hi hiField
+                rw [hget] at htype
+                obtain ⟨⟨_, hlenβ, hlenτ⟩, _⟩ :=
+                  BC.Value.WellFormed.adt_iff.mp hwfAdt
+                have hendBC :
+                    (BC.Value.adt T βs τs').Endable
+                      D Δ.toBC Γ Alpha :=
+                  hendAdt.1 ⟨trivial, rfl⟩
+                simp only [BC.Value.Endable] at hendBC
+                have hendField :=
+                  BC.TypeDecl.fieldTypes_endable
+                    hinv.2.2.2.2.2.1.declsWf hmemT hlenβ
+                    hendBC.1
+                    (fun hg _ _ =>
+                      BC.TyVarForget.tyArg
+                        (hinv.2.2.2.2.2.1.declsWf T hmemT).1.2.2.2.2.1
+                        hlenτ (hendBC.2.2 hg))
+                    (fun _ => BC.Values.EndableSel.tyArg hendBC.2.1)
+                    n (List.getElem_mem hiField)
+                have hliveField :=
+                  BC.TypeDecl.fieldTypes_allLive
+                    hvalid.2.2.1
+                    (BC.Values.AllLive.of_forall hvalid.2.2.2.1) n
+                    (List.getElem_mem hiField)
+                exact Value.EndableEvidence.of_hasType
+                  hinv.2.2.2.2.2.1.declsWf hwfComponent htype
+                  (.refl rfl)
+                  (Or.inl ⟨_, .refl rfl, hendField, hliveField⟩)
+            | true =>
+                exact .endable rfl
+                  (by
+                    have hcomponent :=
+                      hendAdt.2 values[index] (List.getElem_mem hi)
+                    rwa [hget] at hcomponent)
         | forgettable heq hforget =>
             have hforgetAdt := heq.symm ▸ hforget
             have hcomponent :=

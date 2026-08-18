@@ -454,6 +454,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
         simp only [Value.Endable] at hend ⊢
+        refine ⟨hend.1, ?_⟩
         intro w hw
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
         have hiSource : i < vs.length := by simpa using hi
@@ -463,7 +464,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
             simp at hsize
             omega)
             (Values.WellFormed.get hwf.2.1 i hiSource)
-            (hend vs[i] (List.getElem_mem hiSource))
+            (hend.2 vs[i] (List.getElem_mem hiSource))
             rfl
 
 theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}

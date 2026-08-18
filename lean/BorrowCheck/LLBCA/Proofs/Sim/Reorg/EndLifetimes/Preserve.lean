@@ -608,7 +608,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
       have hend_i :=
-        Values.Endable.get hsourceEndable index hi
+        Values.Endable.get hsourceEndable.2 index hi
       rw [hget] at hwf_i hend_i
       have hpres := ih hwf_i hend_i
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
@@ -670,7 +670,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       refine ⟨hwfTarget,
         by
           simpa only [Value.Endable] using
-            Values.Endable.set hsourceEndable hi hpres.endable,
+            ⟨hsourceEndable.1,
+              Values.Endable.set hsourceEndable.2 hi hpres.endable⟩,
         ?_⟩
       -- `ToBc-Adt` ignores the fields, so only the constructor-application
       -- conversion has anything to check.

@@ -1838,8 +1838,19 @@ $E_h (v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $h$, $v$)$.
   [$E_h (#avrb($ell$))$], [$::=$], [$#kw("true")$],
   [$E_h (#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
     $#ov($beta^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$))$], [$::=$],
-    [$forall upsilon_k in (#ov($upsilon$)), E_h (upsilon_k)$],
+    [
+      $(not h and not #kw("cons") arrow.r.double
+          E(#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$]))
+        and forall upsilon_k in (#ov($upsilon$)),
+          E_(#kw("if") thin #kw("cons") thin #kw("then") thin h
+            thin #kw("else true")) (upsilon_k)$
+    ],
 )
+
+When an ADT is folded ($#kw("cons") = #kw("false")$), its fields are absent
+from the corresponding BC type and are therefore checked as hidden values.
+When the folded ADT itself is visible, that BC type must remain endable so
+endability can be transferred to its declared field types.
 
 For an #llbca environment, named bindings start visible and anonymous
 bindings start hidden:
