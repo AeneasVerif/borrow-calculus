@@ -630,18 +630,29 @@ private def BCValueChildSources
       BCValueEndableSource D Δ Γ Alpha τ
   | .box τ =>
       BCValueEndableSource D Δ Γ Alpha τ
-  -- Mirrors what `BC.Value.Endable` traverses: a folded ADT's type arguments
-  -- are never reached by a `Read` (BC has no projection into a folded ADT), and
-  -- a constructor application only exposes its fields.
-  | .adt _ _ _ => True
+  /- A folded ADT exposes no BC child directly: `BC.Access` never descends into
+     one.  What a `Read` does reach are the *declared* field types at the ADT's
+     current arguments, which is what an LLBCα field value is typed against. -/
+  | .adt T βs τs' =>
+      ∀ (n k : Nat) (hk : k < ((D.lookup T).fieldTypes n βs τs').length),
+        BCValueEndableSource D Δ Γ Alpha ((D.lookup T).fieldTypes n βs τs')[k]
   | .cons _ _ _ _ υs =>
       ∀ k (hk : k < υs.length),
         BCValueEndableSource D Δ Γ Alpha υs[k]
   | .bot _ => True
 
+private theorem fieldTypes_eq_nil {T_d : BC.TypeDecl} {n : Nat}
+    (hn : T_d.constructors.length ≤ n)
+    {αs : List (Option Lifetime)} {τs : List BC.Value} :
+    T_d.fieldTypes n αs τs = [] := by
+  simp [BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor,
+    List.getElem?_eq_none hn]
+
 private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {inside : Bool} {τ : BC.Value}
+    (hD : D.WellFormed)
+    (hwfτ : BC.Value.WellFormed D Δ.toBC τ)
     (hforget :
       BC.Forgettable D Δ.toBC (Γ.killSet Alpha) inside τ) :
     BCValueChildSources D Δ Γ Alpha τ := by
@@ -679,12 +690,21 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
   | bot htarget =>
       subst_vars
       trivial
-  | adt htarget _ hcomponents =>
+  | adt htarget _ hlenτ hclause _ hlft hvars =>
       subst_vars
-      trivial
-  | struct htarget _ _ _ =>
+      obtain ⟨⟨hmemT, _, _⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwfτ
+      intro n k hk
+      exact BCValueEndableSource_of_forgettable
+        (BC.TypeDecl.fieldTypes_forgettable hD hmemT hclause hlenτ.symm hargs
+          hlft hvars n (List.getElem_mem hk))
+  | struct htarget _ _ hone hτf hfields =>
       subst_vars
-      trivial
+      intro n k hk
+      match n with
+      | 0 => exact BCValueEndableSource_of_forgettable (hfields k hk)
+      | m + 1 =>
+          rw [fieldTypes_eq_nil (by omega)] at hk
+          simp at hk
   | cons htarget _ _ _ _ hfields =>
       subst_vars
       intro k hk
@@ -758,8 +778,19 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
               exact Or.inl ⟨τ, .refl rfl, hend, hlive⟩
           | bot =>
               trivial
-          | adt =>
-              trivial
+          | adt T αs τs =>
+              simp only [BC.Value.Endable] at hend
+              obtain ⟨⟨hmemT, hlenα, hlenτ⟩, _⟩ :=
+                BC.Value.WellFormed.adt_iff.mp hwfS
+              intro n k hk
+              exact Or.inl ⟨_, .refl rfl,
+                BC.TypeDecl.fieldTypes_endable hD hmemT hlenα hend.1
+                  (fun hg _ _ => BC.TyVarForget.tyArg
+                    (hD T hmemT).1.2.2.2.2.1 hlenτ (hend.2.2 hg))
+                  (fun _ => BC.Values.EndableSel.tyArg hend.2.1) n
+                  (List.getElem_mem hk),
+                BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
+                  (List.getElem_mem hk)⟩
           | cons T n αs τs υs =>
               simp only [BC.Value.Endable] at hend
               intro k hk
@@ -836,18 +867,18 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
             hforget hcompat ihForget hctx hend hlive hwfS
           subst Γ₀
           subst source
-          exact BCValueChildSources_of_forgettable hforget
+          exact BCValueChildSources_of_forgettable hD hwfS hforget
       case mutBorrowDeadRight =>
           intro Γ₀ source target α τ_p τ_c htarget hdead
             hforget hcompatPromise hcompat ihForget
             hctx hend hlive hwfS
           subst Γ₀
-          exact BCValueChildSources_of_forgettable hforget
+          exact BCValueChildSources_of_forgettable hD hwfS hforget
       case shrBorrowDeadRight =>
           intro Γ₀ source target α τ htarget hdead
             hforget hcompat ihForget hctx hend hlive hwfS
           subst Γ₀
-          exact BCValueChildSources_of_forgettable hforget
+          exact BCValueChildSources_of_forgettable hD hwfS hforget
       case mutLoanDeadLeft =>
           intro Γ₀ source target α τ τ'
             hsource htarget hdead hinner ih hctx hend hlive hwfS
@@ -868,7 +899,7 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
             hctx hend hlive hwfS
           subst Γ₀
           subst source
-          exact BCValueChildSources_of_forgettable hforget
+          exact BCValueChildSources_of_forgettable hD hwfS hforget
       case mutLoanSame =>
           intro Γ₀ source target α τ τ'
             hsource htarget hinner ih hctx hend hlive hwfS
@@ -897,7 +928,39 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
       case covariant => intros; trivial
       case contravariant => intros; trivial
       case invariant => intros; trivial
-      case adt => intros; subst_vars; trivial
+      case adt =>
+          intro Γ₀ source target T αs αs' τs τs'
+            hsource htarget hlenα hlft hlenτ hargs ihArgs
+            hctx hend hlive hwfS
+          subst_vars
+          simp only [BC.Value.Endable] at hend
+          have hview : BC.Subtype D Δ.toBC Γ' (.adt T αs τs) (.adt T αs' τs') :=
+            .adt rfl rfl hlenα hlft hlenτ hargs
+          have hwfTarget : BC.Value.WellFormed D Δ.toBC (.adt T αs' τs') :=
+            (hview.wellFormed_iff hD).mp hwfS
+          obtain ⟨⟨hmemT, _, hlenτd⟩, hargsWf⟩ :=
+            BC.Value.WellFormed.adt_iff.mp hwfS
+          obtain ⟨⟨_, hlenαd', hlenτd'⟩, hargsWf'⟩ :=
+            BC.Value.WellFormed.adt_iff.mp hwfTarget
+          have hok : BC.SubstWfOk D (D.lookup T) Δ.toBC τs τs' :=
+            ⟨hD, hlenτd, hlenτd', hargsWf, hargsWf',
+              List.ext_getElem (by simpa using hlenτ) (fun j h₀ h₁ => by
+                simp only [List.length_map] at h₀ h₁
+                simp only [List.getElem_map]
+                exact (hargs j h₀).toShape)⟩
+          intro n k hk
+          have hk' : k < ((D.lookup T).fieldTypes n αs' τs').length := by
+            simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
+          refine Or.inl ⟨((D.lookup T).fieldTypes n αs' τs')[k], ?_, ?_, ?_⟩
+          · exact BC.TypeDecl.fieldTypes_subtype (hD T hmemT).1 (hD T hmemT).2.2.1
+              (hD T hmemT).2.1 hok hlenα hlft hlenτ hargs k hk
+          · exact BC.TypeDecl.fieldTypes_endable hD hmemT hlenαd' hend.1
+              (fun hg _ _ => BC.TyVarForget.tyArg (hD T hmemT).1.2.2.2.2.1 hlenτd'
+                (hend.2.2 hg))
+              (fun _ => BC.Values.EndableSel.tyArg hend.2.1) n
+              (List.getElem_mem hk')
+          · exact BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
+              (List.getElem_mem hk')
       case cons =>
           intro Γ₀ source target T n αs αs' τs τs' υs υs'
             hsource htarget hview hlen hcomponents ihView ihComponents
@@ -929,13 +992,27 @@ private theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
               (List.getElem_mem _)
           · exact BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
               (List.getElem_mem _)
-      case adtStruct => intros; subst_vars; trivial
+      case adtStruct =>
+          intro Γ₀ source target T αs αs' τs τs' υs τf
+            hsource htarget hone hview hτf hlenυ hcomponents ihView ihComponents
+            hctx hend hlive hwfS
+          subst_vars
+          simp only [BC.Value.Endable] at hend
+          intro n k hk
+          match n with
+          | 0 =>
+              exact Or.inl ⟨υs[k], hcomponents k hk,
+                BC.Values.EndableAll.get hend k (by omega),
+                BC.Values.AllLive.get hlive.2.2 k (by omega)⟩
+          | m + 1 =>
+              rw [fieldTypes_eq_nil (by omega)] at hk
+              simp at hk
       case adt => intros; trivial
       case cons => intros; trivial
       case struct => intros; trivial
       case a => rfl
     exact key hsub hend hlive hwfτ
-  · exact BCValueChildSources_of_forgettable hforget
+  · exact BCValueChildSources_of_forgettable hD hwfτ hforget
 private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -1253,38 +1330,33 @@ private def EndableTargetFact
     target = .mutLoan ℓ α₀ α τ_f τs ∧
     BCValueEndableSource D Δ Γ Alpha τ_f
 
-/-- BLOCKER.  When an LLBCα value is a *folded* ADT, BC sees only `T⟨βs, τs'⟩`,
-    whose endable-source evidence talks about the type arguments `τs'`, never
-    about the LLBCα field values `vs`.  BC has no projection into a folded ADT
-    (`BC.Access` only descends into a `.cons`), so nothing relates `vs[i].toBC`
-    to `τs'`.
+/-- **A field of a folded ADT inherits the ADT's endable-source evidence.**
 
-    THE SIDE-CONDITION FIX USED ELSEWHERE DOES NOT APPLY HERE.  The write-path
-    instances of this gap are closed with `Value.UnfoldedPath`
-    (LLBCα/Proofs/Path.lean), discharged from the BC access that the LLBCα
-    place evaluation mirrors.  Here the path is an arbitrary environment
-    `Read` reaching a loan or a borrow (`Env.ReorgInvariant.read_endableTarget`),
-    not a place-evaluation path, so there is no BC access to read the condition
-    off.  Discharging it would need an environment invariant stating that no
-    loan or borrow ever lives inside a field of a folded ADT — true
-    operationally, since loans are only created through place evaluation, but
-    not currently recorded anywhere.
-
-    THE DECLARATION ROUTE DOES NOT CLOSE IT EITHER.  It would recover the
-    declared field types `T_d.fieldTypes n βs τs'` and transport endability from
-    the type arguments to the instantiated field types — that is
-    `TypeDecl.fieldTypes_endable` (`BC/Proofs/EndableSubst.lean`), which is now
-    proved.  But it only yields `BC.Value.Endable` of the *declared field type*,
-    whereas the goal is about the LLBCα field value `vs[i]`, and it is exactly
-    the missing `vs[i].toBC` ↔ `τf[i]` relation described above that would let
-    the two be connected. -/
+    BC sees a folded LLBCα ADT as `T⟨βs, τs'⟩` and has no projection into it, so
+    the link between the ADT and its LLBCα field values goes through the
+    *declared* field types: `Value.WellFormed` types `vs[i]` against
+    `(D.lookup T).fieldTypes n βs τs'` whenever the value is not seen as a
+    constructor application, and `BCValueChildSources` carries the endable-source
+    evidence of the folded ADT down to those same field types. -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {T : String} {βs : List (Option Lifetime)} {τs' : List BC.Value}
-    {vs : List Value} {i : Nat} (hi : i < vs.length)
+    {T : String} {n? : Option Nat} {cons : Bool}
+    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {vs : List Value} {i : Nat}
+    (hD : D.WellFormed)
+    (hwf : Value.WellFormed D Δ (Γ.killSet Alpha)
+      (.adt T n? cons αs τs βs τs' vs))
+    (hcons : cons = false) (hi : i < vs.length)
     (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T βs τs')) :
     BCValueEndableSource D Δ Γ Alpha vs[i].toBC := by
-  sorry
+  obtain ⟨⟨_, _, _, _, n, _, _, hfields⟩, hwfvs, _, hwfAdt⟩ := hwf
+  obtain ⟨hlenf, _, hhas⟩ := hfields _ rfl
+  have hiField : i < ((D.lookup T).fieldTypes n βs τs').length := by
+    rw [← hlenf]; exact hi
+  obtain ⟨τ₀, hto, hsub⟩ := hhas hcons i hi hiField
+  refine BCValueEndableSource_mono hD
+    (Values.WellFormed.get hwfvs i hi).toBC (hto.toBC_eq ▸ hsub) ?_
+  exact BCValueEndableSource_childSources hD hwfAdt hsource n i hiField
 
 private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1691,17 +1763,14 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 hcomponentSource
             cases n? with
             | none =>
-                simp only [Value.toBC] at hsourceAdt
-                simpa only [hget] using
-                  BCValueEndableSource_foldedAdt_field
-                    (vs := values) (i := index) hi hsourceAdt
+                exact absurd hwf.1.2.2.2.2 (by simp)
             | some n =>
                 cases consFlag with
                 | false =>
                     simp only [Value.toBC] at hsourceAdt
                     simpa only [hget] using
                       BCValueEndableSource_foldedAdt_field
-                        (vs := values) (i := index) hi hsourceAdt
+                        hinv.2.2.2.2.2.1.declsWf hwf rfl hi hsourceAdt
                 | true => exact hunfold n rfl rfl
 
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
