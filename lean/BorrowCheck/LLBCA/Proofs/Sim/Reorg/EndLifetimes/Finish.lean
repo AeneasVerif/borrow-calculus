@@ -1669,7 +1669,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     | var hsource htarget hinner ih =>
         rename_i source target vInner vInner' name
         subst_vars
-        obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ⟩ := hwf
+        obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := hwf
         have hfrozen' : vInner'.Frozen (Γ.killSet Alpha) :=
           Value.Frozen.endLifetimes
             (fun α hmem hAlpha => by
@@ -1692,7 +1692,10 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           hfrozen'.mono (fun α hmem => by
             change α ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
             change α ∈ Γ.frozen \ (Alpha : Set Lifetime)
-            exact hmem), hwfτ⟩
+            exact hmem), hwfτ,
+          fun inside hinside =>
+            Forgettable.endLifetimesTerminal hD hΓ hgroup hvalid hwfInner'
+              hwfInner.bcWellFormed hnone (hforget inside hinside) hinner⟩
     | tuple hsource htarget hlen hcomponents ih =>
         rename_i vs vs'
         subst_vars

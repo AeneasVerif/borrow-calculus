@@ -24,7 +24,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
   | .var name v =>
       ∃ τ, Δ.types name = some τ ∧
         v.WellFormed D Δ Γ ∧ HasType D Δ Γ v τ ∧ v.Frozen Γ ∧
-        BC.Value.WellFormed D Δ.toBC τ
+        BC.Value.WellFormed D Δ.toBC τ ∧
+        -- BC only ever sees the opaque `a`, so the forget constraints declared for
+        -- the type variable are the sole link to the concrete value it stands for:
+        -- record here that the concrete value satisfies them.
+        (∀ inside, TyVarForget Δ name inside → Forgettable D Δ Γ inside v)
   | .tuple vs => Values.WellFormed D Δ Γ vs
   | .mutLoan _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
@@ -628,10 +632,12 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
         cases v with
         | lit _ => trivial
         | var name v =>
-            obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ⟩ := hwf
+            obtain ⟨τ, hlookup, hwfInner, htype, hvalueFrozen, hwfτ,
+              hforget⟩ := hwf
             exact ⟨τ, hlookup,
               ih hwfInner (by simp_all; omega),
-              htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ⟩
+              htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
+              fun inside hinside => (hforget inside hinside).mono hΓΓ'⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ vs →
@@ -1434,7 +1440,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         cases v with
         | lit lv => simp only [Value.BCWellFormed]
         | var name w =>
-            obtain ⟨τ, hlookup, hw, _, _, hwfτ⟩ := hwf
+            obtain ⟨τ, hlookup, hw, _, _, hwfτ, _⟩ := hwf
             simp only [Value.BCWellFormed]
             exact ⟨⟨τ, hlookup, hwfτ⟩, ih hw (by
               simp only [Value.var.sizeOf_spec] at hsize; omega)⟩

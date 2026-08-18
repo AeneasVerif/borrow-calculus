@@ -1264,6 +1264,12 @@ may instead be skipped when that hidden value is copyable.
 An #llbca value is *moveable* (i.e., we can evaluate $#move v$) if all
 loans appear behind a pointer indirection (a borrow _or_ a box).
 
+Note that on a type variable value $#avvar($a$, $v$)$ we look at the concrete
+value $v$ rather than at the constraint $#jtymove($Delta$, $a$)$: an #llbca
+variable always carries the value it stands for, so moveability is a purely
+structural property of #llbca values (unlike in BC, where a type variable is
+opaque and the constraint is the only available information).
+
 *Definition ($#box[#raw("is_loan")]$):*
 $
 &#pisloan($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
@@ -1293,7 +1299,7 @@ $
 $
 &#pmoveable($cal(D)$, $Delta$, $v_"lit"$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#avvar($a$, $v$)$) =
-  #jtymove($Delta$, $a$) \
+  #pmoveable($cal(D)$, $Delta$, $v$) \
 &#pmoveable($cal(D)$, $Delta$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$,
@@ -1307,8 +1313,10 @@ $
 &quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
 &#pmoveable($cal(D)$, $Delta$, $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($cal(D)$, $Delta$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#pmoveable($cal(D)$, $Delta$, $#avfml($alpha^?$, $v$)$) = #kw("false") \
-&#pmoveable($cal(D)$, $Delta$, $#avsl($ell$, $alpha^?$, $v$)$) = #kw("false")
+&#pmoveable($cal(D)$, $Delta$, $#avfml($alpha^?$, $v$)$) =
+  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $v$) \
+&#pmoveable($cal(D)$, $Delta$, $#avsl($ell$, $alpha^?$, $v$)$) =
+  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $v$)
 $
 
 == Operand evaluation rules

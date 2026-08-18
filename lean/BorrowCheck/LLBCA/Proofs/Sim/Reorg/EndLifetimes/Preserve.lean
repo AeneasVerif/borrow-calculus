@@ -264,7 +264,16 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have houtFrozen :
           out.Frozen (Γ.killSet Alpha) :=
         Value.Frozen.write hfrozen hreadInner hinner hnewFrozen
-      exact ⟨⟨τ, hlookup, hpres.wellFormed, houtType, houtFrozen, hwfτ⟩,
+      have houtForget : ∀ inside : Bool, TyVarForget Δ name inside →
+          Forgettable D Δ (Γ.killSet Alpha) inside out := by
+        intro inside hinside
+        exact Forgettable.of_toBC hD hpres.wellFormed
+          (ToBC.total (v := out)
+            (Value.WellFormed.consIndexed _ hpres.wellFormed))
+          (BC.Subtype.forgettable_left hD hpres.wellFormed.toBC hpres.subtype
+            ((hwfτ.2 inside hinside).toBC))
+      exact ⟨⟨τ, hlookup, hpres.wellFormed, houtType, houtFrozen, hwfτ.1,
+          houtForget⟩,
         by simpa only [Value.Endable] using hpres.endable,
         .refl (by simp only [Value.toBC])⟩
   | @derefBox source new target inner out P Q

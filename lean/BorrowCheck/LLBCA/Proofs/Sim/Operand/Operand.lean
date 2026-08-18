@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Contracts
 import BorrowCheck.LLBCA.Proofs.Sim.Access
 import BorrowCheck.LLBCA.Proofs.Sim.Write
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+import BorrowCheck.LLBCA.Proofs.Sim.Moveable
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
@@ -103,7 +104,9 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   obtain ⟨v, i_l, hpl_base, hto, hal, hup⟩ :=
     access_toBC_mut_held hwf hacc
   have hpl := place_mut_lift (held := held) hpl_base
-  have hmv_v : v.isMoveable Δ := toBC_isMoveable Δ hto hmv
+  have hmv_v : v.isMoveable Δ :=
+    toBC_isMoveable hwf.declsWf hwf.lftWf hwf.tyVarsMove
+      (place_wellFormed hwf.bindingsWf hpl) hal hto hmv
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
   obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl
@@ -763,10 +766,18 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           have htargetType : HasType D Δ Γ targetInner τ_c :=
             ⟨τ_v', htoTarget, BC.Subtype.trans hD
               (htoTarget.toBC_eq ▸ htargetInnerWf.toBC) hback hsub⟩
+          have htargetForget : ∀ inside : Bool, TyVarForget Δ name inside →
+              Forgettable D Δ Γ inside targetInner := by
+            intro inside hinside
+            have hbcSrc := (hwfτc.2 inside hinside).toBC
+            rw [htoInner.toBC_eq] at hbcSrc
+            exact Forgettable.of_toBC hD htargetInnerWf htoTarget
+              (BC.Subtype.forgettable_left hD
+                (htoTarget.toBC_eq ▸ htargetInnerWf.toBC) hback hbcSrc)
           have htargetWf :
               (Value.var name targetInner).WellFormed D Δ Γ :=
             ⟨τ_c, hlookup, htargetInnerWf,
-              htargetType, htargetFrozen hfrozen, hwfτc⟩
+              htargetType, htargetFrozen hfrozen, hwfτc.1, htargetForget⟩
           exact ⟨.var name targetInner,
             .var hsourceEq rfl hconstraint hcopyInner,
             .var rfl rfl,

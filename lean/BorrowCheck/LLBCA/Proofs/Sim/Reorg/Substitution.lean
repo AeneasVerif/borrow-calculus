@@ -1857,7 +1857,7 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
         | lit =>
             simp only [Value.substLifetimes, Value.WellFormed]
         | var name inner =>
-            obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ⟩ := h
+            obtain ⟨τ, hlookup, hwfInner, htype, hfrozen, hwfτ, hforget⟩ := h
             have hfrozenSub :=
               Value.Frozen.substLifetimes hfixes hfrozen
             simp only [Value.substLifetimes]
@@ -1885,7 +1885,9 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
               hfrozenSub.mono (fun α hα => by
                 change α ∈ σ '' Γ.frozen
                 exact ⟨α, hα, hfixes α hα⟩)
-            exact ⟨τ, hlookup, hwfInner', htype', hfrozen', hwfτ⟩
+            exact ⟨τ, hlookup, hwfInner', htype', hfrozen', hwfτ,
+              fun inside hinside =>
+                Forgettable.substLifetimes σ hinjective (hforget inside hinside)⟩
         | tuple vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             have listKey : ∀ vs : List Value,

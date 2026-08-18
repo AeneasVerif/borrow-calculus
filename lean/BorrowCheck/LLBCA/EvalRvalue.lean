@@ -33,13 +33,17 @@ def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
 
 /-! ### Structural value predicates
 
-`moveable` inspects the shape of a value. It mirrors BC's `Value.isMoveable`, but on LLBC^α
-values. -/
+`moveable` inspects the shape of a value: it holds exactly when every loan sits behind a
+borrow or a box, or carries the empty lifetime. It is the LLBC^α counterpart of BC's
+`Value.isMoveable`, but it reads a type variable value through the concrete value it
+carries rather than through the `Move` constraint, which BC has no access to. -/
 
 @[typst "vmoveable" [true, true]]
 def Value.isMoveable (Δ : TyVarCtx) : Value → Prop
   | .lit _ => True
-  | .var name _ => TyVarMove Δ name
+  -- An LLBCα type variable value carries the concrete value it stands for, so
+  -- moveability looks at that value rather than at the `Move` constraint.
+  | .var _ v => v.isMoveable Δ
   | .tuple vs => ∀ v ∈ vs, v.isMoveable Δ
   | .mutBorrow .. => True
   | .deadMutBorrow .. => True

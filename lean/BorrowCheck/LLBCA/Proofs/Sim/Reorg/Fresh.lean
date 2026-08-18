@@ -1817,7 +1817,9 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               hfrozenInner.mono (by
                 intro β hβ
                 exact hβ),
-              hwfτ⟩
+              hwfτ.1,
+              fun inside hinside =>
+                Forgettable.addLive hfresh hal (hwfτ.2 inside hinside)⟩
             exact BC.Subtype.addLive hfresh
               (BC.Value.AllLive.not_mem_lifetimes hfresh
                 (toBC_allLive hal hto))
