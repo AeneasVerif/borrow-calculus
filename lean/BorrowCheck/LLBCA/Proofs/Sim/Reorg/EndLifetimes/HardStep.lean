@@ -224,24 +224,19 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
   obtain ⟨v_r, hsequence, hto_r, hwf_r, hml_r,
       hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
     hinv.restore_virtualMutLoan hread hα₀ hhard hmlive
-  have hendable_r : ∀ hidden,
+  have hendable_r :
       (Value.virtualMutLoan α₀ α v τ_f τs).Endable
-        D Δ Γ Alpha hidden →
+        D Δ Γ Alpha →
       (Value.fakeMutLoan none v_r).Endable
-        D Δ Γ Alpha hidden := by
-    intro hidden hold
-    cases hidden with
-    | true =>
-        exact Value.Endable.hidden
-    | false =>
-        have hv : v_r.Endable D Δ Γ Alpha false :=
-          Value.Endable.of_toBC hto_r
-            (fun γ hmem => by
-              change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
-              exact hmem.1) hwf_r hinv.2.1 (by
-            simp only [Value.Endable] at hold
-            exact hold.2 trivial)
-        simpa only [Value.Endable] using hv
+        D Δ Γ Alpha := by
+    intro hold
+    have hv : v_r.Endable D Δ Γ Alpha :=
+      Value.Endable.of_toBC hto_r
+        (fun γ hmem => by
+          change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+          exact hmem.1) hwf_r hinv.2.1 (by
+        simpa only [Value.Endable] using hold)
+    simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   obtain ⟨Ω_r, hto, hend⟩ :=
@@ -388,9 +383,9 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
         (BC.LftLe.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
       hinv.preserve_end_write hnosb hread hwrite
-        hlocalTransform (fun hidden hold => by
+        hlocalTransform (fun hold => by
           simpa only [Value.Endable] using
-            hendable_r hidden hold) (by
+            hendable_r hold) (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
           exact (hfrozen.1.2 hα₀).elim) hvalid₁ htarget₁
@@ -446,21 +441,16 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       v_r, hsequence, hto_r, hwf_r, hml_r,
       hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
     hinv.restore_mutBorrow hborrow hfuture hhard hmlive
-  have hendable_r : ∀ hidden,
+  have hendable_r :
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha hidden →
-      v_r.Endable D Δ Γ Alpha hidden := by
-    intro hidden hold
-    cases hidden with
-    | true =>
-        exact Value.Endable.hidden
-    | false =>
-        simp only [Value.Endable] at hold
-        exact Value.Endable.of_toBC hto_r
-          (fun γ hmem => by
-            change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
-            exact hmem.1) hwf_r hinv.2.1
-          (hold trivial)
+        D Δ Γ Alpha →
+      v_r.Endable D Δ Γ Alpha := by
+    intro hold
+    simp only [Value.Endable] at hold
+    exact Value.Endable.of_toBC hto_r
+      (fun γ hmem => by
+        change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+        exact hmem.1) hwf_r hinv.2.1 hold
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
     Value.simpleEndRun hvalid_r hhard_r
   let τ_c := v.toBC

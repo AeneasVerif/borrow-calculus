@@ -34,10 +34,10 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       ToBC restored (latestFuture τ_f τs))
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha))
-    (hrestoredEndable : ∀ hidden,
+    (hrestoredEndable :
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha hidden →
-      restored.Endable D Δ Γ Alpha hidden)
+        D Δ Γ Alpha →
+      restored.Endable D Δ Γ Alpha)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (.fakeMutLoan α'_l restored) Ω₂) :
@@ -68,10 +68,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
         D Δ (Γ.killSet Alpha) :=
     ⟨hpromiseCompat, .empty, hborrowWf.2.2.2,
       htoCurrent.toBC_eq ▸ hborrowWf.2.2.1.toBC⟩
-  have hdeadEnd : ∀ hidden,
+  have hdeadEnd :
       (Value.deadMutBorrow none τ_p τ_c none).Endable
-        D Δ Γ Alpha hidden := by
-    intro hidden
+        D Δ Γ Alpha := by
     simp [Value.Endable]
   have hborrowBack :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha)
@@ -87,7 +86,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       hinv.2.2.1
       hinv.2.2.2.2.2.2.1
       hborrow hdeadWf
-      (fun hidden _ => hdeadEnd hidden)
+      (fun _ => hdeadEnd)
       (by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
@@ -111,14 +110,14 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       (Value.fakeMutLoan α'_l restored).WellFormed
         D Δ (Γ.killSet Alpha) :=
     hrestoredWf
-  have hfakeEnd : ∀ hidden,
+  have hfakeEnd :
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha hidden →
+        D Δ Γ Alpha →
       (Value.fakeMutLoan α'_l restored).Endable
-        D Δ Γ Alpha hidden := by
-    intro hidden hold
+        D Δ Γ Alpha := by
+    intro hold
     simpa only [Value.Endable] using
-      hrestoredEndable hidden hold
+      hrestoredEndable hold
   have hloanBack :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha)
         (Value.fakeMutLoan α'_l restored).toBC
@@ -166,10 +165,10 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       ToBC restored (latestFuture τ_f τs))
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha))
-    (hrestoredEndable : ∀ hidden,
+    (hrestoredEndable :
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha hidden →
-      restored.Endable D Δ Γ Alpha hidden)
+        D Δ Γ Alpha →
+      restored.Endable D Δ Γ Alpha)
     (hlinks : SequenceLinks D Δ
       (Γ.killSet Alpha) Ω.loanSet current restored)
     (hα_l :

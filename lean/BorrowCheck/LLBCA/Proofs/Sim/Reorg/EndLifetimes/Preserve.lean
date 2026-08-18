@@ -13,24 +13,24 @@ structure Value.EndWritePreserves
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (hidden : Bool) (source target : Value) : Prop where
   wellFormed : target.WellFormed D Δ (Γ.killSet Alpha)
-  endable : target.Endable D Δ Γ Alpha hidden
+  endable : hidden = false → target.Endable D Δ Γ Alpha
   subtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) target.toBC source.toBC
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
-    {vs : List Value} (h : Values.Endable D Δ Γ Alpha hidden vs)
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {vs : List Value} (h : Values.Endable D Δ Γ Alpha vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha hidden := by
+    vs[i].Endable D Δ Γ Alpha := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.set {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value} {i : Nat} {v : Value}
-    (h : Values.Endable D Δ Γ Alpha hidden vs)
+    (h : Values.Endable D Δ Γ Alpha vs)
     (hi : i < vs.length)
-    (hv : v.Endable D Δ Γ Alpha hidden) :
-    Values.Endable D Δ Γ Alpha hidden (vs.set i v) := by
+    (hv : v.Endable D Δ Γ Alpha) :
+    Values.Endable D Δ Γ Alpha (vs.set i v) := by
   simp only [Values.Endable] at h ⊢
   intro component hcomponent
   obtain ⟨j, hj, hget⟩ :=
@@ -208,13 +208,13 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha))
     (hsourceEndable :
-      source.Endable D Δ Γ Alpha hidden)
+      hidden = false → source.Endable D Δ Γ Alpha)
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha))
-    (hnewEndable : ∀ hidden,
-      old.Endable D Δ Γ Alpha hidden →
-      new.Endable D Δ Γ Alpha hidden)
+    (hnewEndable :
+      old.Endable D Δ Γ Alpha →
+      new.Endable D Δ Γ Alpha)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -232,7 +232,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         Read.det hread (.base rfl rfl)
       subst old
       exact ⟨hnewWf,
-        hnewEndable hidden hsourceEndable,
+        fun hvisible => hnewEndable (hsourceEndable hvisible),
         hnewSubtype⟩
   | @var source new target inner out name P Q
       hsource hP htarget hinner ih =>
@@ -296,8 +296,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         Read.cons_iff.mp hread
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
-      have hpres := ih hsourceWf.2.2.1
-        Value.Endable.hidden
+      have hpres := ih (hidden := true) hsourceWf.2.2.1
+        (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       have hsub :
           BC.Subtype D Δ.toBC (Γ.killSet Alpha)
@@ -316,18 +316,21 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
           BC.Compat.ofShape hpres.wellFormed.toBC hsourceWf.2.2.2 hshape⟩
       have houtEndable :
-          (Value.mutBorrow ℓ α₀ α τ_p out).Endable
-            D Δ Γ Alpha hidden := by
+          hidden = false →
+            (Value.mutBorrow ℓ α₀ α τ_p out).Endable
+              D Δ Γ Alpha := by
         cases hidden with
         | true =>
-            exact Value.Endable.hidden
+            intro hhidden
+            simp at hhidden
         | false =>
+            intro _
             by_cases hpending :
                 α = none ∨ BC.LftMem α Alpha
             · have hsourceTyped :
                   HasType D Δ (Γ.killSet Alpha) current τ_p := by
                 simpa [Value.Endable, hpending] using
-                  hsourceEndable
+                  hsourceEndable rfl
               obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
               have hback :
                   BC.Subtype D Δ.toBC (Γ.killSet Alpha)
@@ -341,14 +344,14 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                     hback hcurrent⟩
               simpa [Value.Endable, hpending] using houtTyped
             · have hcurrentEndable :
-                  current.Endable D Δ Γ Alpha false := by
+                  current.Endable D Δ Γ Alpha := by
                 simpa [Value.Endable, hpending] using
-                  hsourceEndable
-              have hpresEndable := ih hsourceWf.2.2.1
-                hcurrentEndable hreadInner hnewWf
+                  hsourceEndable rfl
+              have hpresEndable := ih (hidden := false) hsourceWf.2.2.1
+                (fun _ => hcurrentEndable) hreadInner hnewWf
                 hnewEndable hnewFrozen hnewSubtype
               simpa [Value.Endable, hpending] using
-                hpresEndable.endable
+                hpresEndable.endable rfl
       exact
         ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
           houtEndable, by simpa only [Value.toBC] using hsub⟩
@@ -364,8 +367,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simp only [Value.Endable] at hsourceEndable
-      have hpres := ih hsourceWf.2.2.2.2.1
-        hsourceEndable
+      have hpres := ih (hidden := true) hsourceWf.2.2.2.2.1
+        (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.2.1
       have hshape :
@@ -394,7 +397,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         ⟨⟨hsourceWf.1, hsourceWf.2.1, houtCompat,
             houtForget, hpres.wellFormed,
             hsourceWf.2.2.2.2.2.1, hsourceWf.2.2.2.2.2.2⟩,
-          by simpa only [Value.Endable] using hpres.endable,
+          fun _ => by simp only [Value.Endable],
           .refl (by simp [Value.toBC])⟩
   | @deadShrBorrow source new target inner out α τ
       P Q hsource hP htarget hinner ih =>
@@ -408,8 +411,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simp only [Value.Endable] at hsourceEndable
-      have hpres := ih hsourceWf.2.2.2.1
-        hsourceEndable
+      have hpres := ih (hidden := true) hsourceWf.2.2.2.1
+        (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.1
       have hshape :
@@ -434,7 +437,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       exact
         ⟨⟨hsourceWf.1, houtCompat, houtForget,
             hpres.wellFormed, hsourceWf.2.2.2.2⟩,
-          by simpa only [Value.Endable] using hpres.endable,
+          fun _ => by simp only [Value.Endable],
           .refl (by simp [Value.toBC])⟩
   | @virtualMutLoan source new target inner out α₀ α
       τ_f τs P Q hsource hP htarget hinner ih =>
@@ -448,8 +451,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simp only [Value.Endable] at hsourceEndable
-      have hpres := ih hsourceWf.1
-        hsourceEndable.1
+      have hpres := ih (hidden := true) hsourceWf.1
+        (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       obtain ⟨τ_v, hto_v, htyped⟩ := hsourceWf.2.2.1
       rw [← hto_v.toBC_eq] at htyped
@@ -474,9 +477,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         ⟨⟨hpres.wellFormed, hsourceWf.2.1, houtTyped,
             hsourceWf.2.2.2.1, houtForget,
             hsourceWf.2.2.2.2.2.1, hsourceWf.2.2.2.2.2.2⟩,
-          by
-            simp only [Value.Endable]
-            exact ⟨hpres.endable, hsourceEndable.2⟩,
+          fun hvisible => by
+            simpa only [Value.Endable] using hsourceEndable hvisible,
           .refl (by simp [Value.toBC])⟩
   | @fakeMutLoan source new target inner out α
       P Q hsource hP htarget hinner ih =>
@@ -508,8 +510,8 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.childAt, Option.some.injEq] at hchild
       subst child
       simp only [Value.Endable] at hsourceEndable
-      have hpres := ih hsourceWf.2.2.1
-        hsourceEndable
+      have hpres := ih (hidden := true) hsourceWf.2.2.1
+        (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.1
       have hshape : out.toBC.shape = τ.shape :=
@@ -529,7 +531,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             hsourceWf.1.toBC)
       exact
         ⟨⟨houtForget, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
-          by simpa only [Value.Endable] using hpres.endable,
+          fun _ => by simp only [Value.Endable],
           .refl (by simp [Value.toBC])⟩
   | @shrLoan source new target inner out ℓ α
       P Q hsource hP htarget hinner ih =>
@@ -567,16 +569,17 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hsourceWf index hi
       have hend_i :=
-        Values.Endable.get hsourceEndable index hi
+        fun hvisible =>
+          Values.Endable.get (hsourceEndable hvisible) index hi
       rw [hget] at hwf_i hend_i
       have hpres := ih hwf_i hend_i
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
       exact
         ⟨Values.WellFormed.set hsourceWf hi hpres.wellFormed,
-          by
+          fun hvisible => by
             simpa only [Value.Endable] using
-              Values.Endable.set hsourceEndable hi
-                hpres.endable,
+              Values.Endable.set (hsourceEndable hvisible) hi
+                (hpres.endable hvisible),
           by
             simp only [Value.toBC]
             exact .tuple rfl rfl (by simp) (fun j hj => by
@@ -607,8 +610,18 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         nn, hnn, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
-      have hend_i :=
-        Values.Endable.get hsourceEndable.2 index hi
+      let childHidden := if cons then hidden else true
+      have hend_i :
+          childHidden = false →
+            vs[index].Endable D Δ Γ Alpha := by
+        intro hchildVisible
+        cases cons with
+        | false =>
+            simp [childHidden] at hchildVisible
+        | true =>
+            have hrootEndable := hsourceEndable (by
+              simpa [childHidden] using hchildVisible)
+            exact Values.Endable.get hrootEndable index hi
       rw [hget] at hwf_i hend_i
       have hpres := ih hwf_i hend_i
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
@@ -668,10 +681,14 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                 (fun h => hki h.symm)] using
                 htyped hconsFalse k (by simpa using hk) hk'
       refine ⟨hwfTarget,
-        by
-          simpa only [Value.Endable] using
-            ⟨hsourceEndable.1,
-              Values.Endable.set hsourceEndable.2 hi hpres.endable⟩,
+        fun hvisible => by
+          cases cons with
+          | false =>
+              simpa [Value.Endable] using hsourceEndable hvisible
+          | true =>
+              simpa [Value.Endable] using
+                Values.Endable.set (hsourceEndable hvisible) hi
+                  (hpres.endable hvisible),
         ?_⟩
       -- `ToBc-Adt` ignores the fields, so only the constructor-application
       -- conversion has anything to check.
@@ -712,9 +729,9 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha))
-    (hnewEndable : ∀ hidden,
-      old.Endable D Δ Γ Alpha hidden →
-      new.Endable D Δ Γ Alpha hidden)
+    (hnewEndable :
+      old.Endable D Δ Γ Alpha →
+      new.Endable D Δ Γ Alpha)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -741,8 +758,15 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
             hbindingsWf (b, root)
               (List.mem_of_getElem? hget)
           have hsourceEndable :
-              root.Endable D Δ Γ Alpha hidden :=
-            hall (b, root) (List.mem_of_getElem? hget)
+              hidden = false → root.Endable D Δ Γ Alpha := by
+            cases hb : b.binder with
+            | anon =>
+                intro hhidden
+                simp [hidden, hb] at hhidden
+            | named x =>
+                intro _
+                have hend := hall (b, root) (List.mem_of_getElem? hget)
+                simpa [hb] using hend
           have hpres :=
             Value.endWrite_preserves hD
               hsourceWf hsourceEndable hreadValue
@@ -759,7 +783,10 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
             rw [hget] at hp
             rcases List.mem_or_eq_of_mem_set hp with hp | rfl
             · exact hall p hp
-            · exact hpres.endable
+            · cases hb : b.binder with
+              | anon => trivial
+              | named x =>
+                  exact hpres.endable (by simp [hidden, hb])
           · intro b' v' hp hb'
             unfold Env.update at hp
             rw [hget] at hp

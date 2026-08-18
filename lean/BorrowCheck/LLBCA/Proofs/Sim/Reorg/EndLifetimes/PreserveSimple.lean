@@ -25,9 +25,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (hstep : DirectSimpleEnd
       (Γ.killSet Alpha) Alpha Ω Ω')
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha))
-    (hnewEndable : ∀ hidden,
-      old.Endable D Δ Γ Alpha hidden →
-      new.Endable D Δ Γ Alpha hidden)
+    (hnewEndable :
+      old.Endable D Δ Γ Alpha →
+      new.Endable D Δ Γ Alpha)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -58,12 +58,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.wellFormed_read
         (EnvRead.base (π := ⟨π.pos, []⟩)
           hlook (.base rfl rfl))
-    obtain ⟨hidden, hrootEndable⟩ :=
-      hinv.2.2.1.read
-        (EnvRead.base (π := ⟨π.pos, []⟩)
-          hlook (.base rfl rfl))
-    exact (Value.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
-      hrootWf hrootEndable
+    exact (Value.endWrite_preserves (hidden := true)
+      hinv.2.2.2.2.2.1.declsWf
+      hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
         | base hlook' hreadValue =>
@@ -133,17 +130,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             exact ⟨holdWf.1, .empty, hcompat,
               holdWf.2.2.2.1, holdWf.2.2.2.2.1,
               holdWf.2.2.2.2.2.1, holdWf.2.2.2.2.2.2⟩
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.deadMutBorrow α τ_p τ_c inner).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.deadMutBorrow none τ_p τ_c inner).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' holdEnd
+            D Δ Γ Alpha := by
+        intro _
         cases inner with
-        | none =>
-            simp [Value.Endable]
-        | some v =>
-            simpa only [Value.Endable] using holdEnd
+        | none => simp only [Value.Endable]
+        | some _ => simp only [Value.Endable]
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
             (.deadMutBorrow α τ_p τ_c inner)
@@ -198,17 +193,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
                   (by simp [BC.Value.shape]))
             exact ⟨.empty, hcompat,
               holdWf.2.2.1, holdWf.2.2.2.1, holdWf.2.2.2.2⟩
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.deadShrBorrow α τ inner).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.deadShrBorrow none τ inner).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' holdEnd
+            D Δ Γ Alpha := by
+        intro _
         cases inner with
-        | none =>
-            simp [Value.Endable]
-        | some v =>
-            simpa only [Value.Endable] using holdEnd
+        | none => simp only [Value.Endable]
+        | some _ => simp only [Value.Endable]
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
             (.deadShrBorrow α τ inner)
@@ -249,12 +242,12 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (Value.shrBorrow ℓ P α₀ τ₀ none τ).WellFormed
             D Δ (Γ.killSet Alpha) :=
         ⟨.deadLe .empty, holdWf.2⟩
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.shrBorrow ℓ P α₀ τ₀ α τ).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.shrBorrow ℓ P α₀ τ₀ none τ).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' _
+            D Δ Γ Alpha := by
+        intro _
         simp [Value.Endable]
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
@@ -286,12 +279,12 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       have hnewWf :
           (Value.shrLoan ℓ none inner).WellFormed
             D Δ (Γ.killSet Alpha) := holdWf
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.shrLoan ℓ α inner).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.shrLoan ℓ none inner).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' holdEnd
+            D Δ Γ Alpha := by
+        intro holdEnd
         simpa only [Value.Endable] using holdEnd
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
@@ -321,17 +314,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (Value.mutBorrow ℓ α₀ none τ_p current).WellFormed
             D Δ (Γ.killSet Alpha) :=
         ⟨.deadLe .empty, holdWf.2⟩
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.mutBorrow ℓ α₀ α τ_p current).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.mutBorrow ℓ α₀ none τ_p current).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' holdEnd
-        cases hidden' with
-        | true =>
-            exact Value.Endable.hidden
-        | false =>
-            simpa [Value.Endable, hmem] using holdEnd
+            D Δ Γ Alpha := by
+        intro holdEnd
+        simpa [Value.Endable, hmem] using holdEnd
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
             (.mutBorrow ℓ α₀ α τ_p current)
@@ -363,12 +352,12 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       have hnewWf :
           (Value.fakeMutLoan none inner).WellFormed
             D Δ (Γ.killSet Alpha) := holdWf
-      have hnewEnd : ∀ hidden',
+      have hnewEnd :
           (Value.fakeMutLoan α inner).Endable
-            D Δ Γ Alpha hidden' →
+            D Δ Γ Alpha →
           (Value.fakeMutLoan none inner).Endable
-            D Δ Γ Alpha hidden' := by
-        intro hidden' holdEnd
+            D Δ Γ Alpha := by
+        intro holdEnd
         simpa only [Value.Endable] using holdEnd
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet

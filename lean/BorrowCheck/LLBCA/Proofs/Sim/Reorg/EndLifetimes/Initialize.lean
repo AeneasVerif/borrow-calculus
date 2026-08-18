@@ -49,7 +49,7 @@ theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
                 (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
                 Set.Subset.rfl hvalueWf hgroup hvalueEnd
           | anon =>
-              exact Value.Endable.hidden
+              trivial
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω : Env}

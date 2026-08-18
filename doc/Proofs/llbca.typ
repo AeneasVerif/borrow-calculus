@@ -1777,26 +1777,24 @@ the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
 
 *Definition (#llbca $#box[#raw("endable")]$):*
-The boolean $h$ records whether the current value is hidden. The recursive
-component of a mutable borrow is its current value, not its promise. Write
+The recursive component of a mutable borrow is its current value, not its
+promise. Subvalues hidden from BC are not traversed. Write
 $E(tau) = #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $tau$)$ and
-$E_h (v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $h$, $v$)$.
+$E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
   row-gutter: 0.5em,
-  [$E_h (v_"lit")$], [$::=$], [$#kw("true")$],
-  [$E_h (x)$], [$::=$], [$#kw("true")$],
-  [$E_h (#avvar($a$, $v$))$], [$::=$], [$E_h (v)$],
-  [$E_h (#ov($v$))$], [$::=$],
-    [$forall v_i in (#ov($v$)), E_h (v_i)$],
-  [$E_h (#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
+  [$E(v_"lit")$], [$::=$], [$#kw("true")$],
+  [$E(x)$], [$::=$], [$#kw("true")$],
+  [$E(#avvar($a$, $v$))$], [$::=$], [$E(v)$],
+  [$E(#ov($v$))$], [$::=$],
+    [$forall v_i in (#ov($v$)), E(v_i)$],
+  [$E(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
     [$::=$],
     [
-      $#kw("if") thin h thin #kw("then true")$
-      #linebreak()
-      $#kw("else if") thin
+      $#kw("if") thin
         (alpha^? = emptyset or alpha^? in Alpha)
         thin #kw("then")$
       #linebreak()
@@ -1807,60 +1805,55 @@ $E_h (v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $h$, $v$)$.
         )
       ]
       #linebreak()
-      $#kw("else") thin E_h (v_c)$
+      $#kw("else") thin E(v_c)$
     ],
-  [$E_h (#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
+  [$E(#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$],
-    [$not h arrow.r.double
-      E(#platest($tau_f$, $tau_s$))$],
-  [$E_h (#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
+    [$E(#platest($tau_f$, $tau_s$))$],
+  [$E(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
     [$::=$],
-    [$E_(#kw("true")) (v)
-      and (not h arrow.r.double
-        E(#platest($tau_f$, $tau_s$)))$],
-  [$E_h (#avfml($alpha^?$, $v$))$], [$::=$], [$E_h (v)$],
-  [$E_h (#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$E_h (v)$],
-  [$E_h (#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
+    [$E(#platest($tau_f$, $tau_s$))$],
+  [$E(#avfml($alpha^?$, $v$))$], [$::=$], [$E(v)$],
+  [$E(#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$E(v)$],
+  [$E(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
     [$::=$], [$#kw("true")$],
-  [$E_h (#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))$],
+  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))$],
     [$::=$], [$#kw("true")$],
-  [$E_h (#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$],
-    [$::=$], [$E_(#kw("true")) (v)$],
-  [$E_h (#avdsb($alpha^?$, $tau$, $#pnone$))$],
+  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$],
     [$::=$], [$#kw("true")$],
-  [$E_h (#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],
-    [$::=$], [$E_(#kw("true")) (v)$],
-  [$E_h (#avbox($v$))$], [$::=$], [$E_h (v)$],
-  [$E_h (#avbot($#pnone$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$E_h (#avbot($#psome($v$)$, $tau$))$],
-    [$::=$], [$E_(#kw("true")) (v)$],
-  [$E_h (#avrl($ell$, $v$))$], [$::=$], [$E_h (v)$],
-  [$E_h (#avrb($ell$))$], [$::=$], [$#kw("true")$],
-  [$E_h (#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
+  [$E(#avdsb($alpha^?$, $tau$, $#pnone$))$],
+    [$::=$], [$#kw("true")$],
+  [$E(#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],
+    [$::=$], [$#kw("true")$],
+  [$E(#avbox($v$))$], [$::=$], [$E(v)$],
+  [$E(#avbot($#pnone$, $tau$))$], [$::=$], [$#kw("true")$],
+  [$E(#avbot($#psome($v$)$, $tau$))$],
+    [$::=$], [$#kw("true")$],
+  [$E(#avrl($ell$, $v$))$], [$::=$], [$E(v)$],
+  [$E(#avrb($ell$))$], [$::=$], [$#kw("true")$],
+  [$E(#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$,
     $#ov($beta^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$))$], [$::=$],
     [
-      $(not h and not #kw("cons") arrow.r.double
-          E(#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$]))
-        and forall upsilon_k in (#ov($upsilon$)),
-          E_(#kw("if") thin #kw("cons") thin #kw("then") thin h
-            thin #kw("else true")) (upsilon_k)$
+      $#kw("if") thin #kw("cons") thin #kw("then")
+        thin (forall upsilon_k in (#ov($upsilon$)), E(upsilon_k))
+        thin #kw("else")
+        thin E(#tadt[$Tau$][$#ov($beta^?$)$][$#ov($tau'$)$])$
     ],
 )
 
 When an ADT is folded ($#kw("cons") = #kw("false")$), its fields are absent
-from the corresponding BC type and are therefore checked as hidden values.
-When the folded ADT itself is visible, that BC type must remain endable so
-endability can be transferred to its declared field types.
+from the corresponding BC type and are not traversed. Instead, that folded BC
+type must remain endable so endability can be transferred to its declared
+field types.
 
-For an #llbca environment, named bindings start visible and anonymous
-bindings start hidden:
+For an #llbca environment, only named bindings are checked:
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
   [#pendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)], [$::=$],
   [$forall (b, v) in Omega.#kw("bindings"),
-    E_(b #kw("is anonymous")) (v)$],
+    b #kw("is named") arrow.r.double E(v)$],
 )
 
 The main reorganization rules are:

@@ -249,64 +249,57 @@ def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset
     BC.Value.EndLifetimes D Alpha τ τ' ∧
     BC.Subtype D Δ.toBC Γ τ'_v τ'
 
-/-- Recursive endability for LLBCα values. `hidden` is true inside values
-    omitted from the current BC environment. -/
+/-- Recursive endability for LLBCα values. Subvalues omitted from BC are not
+    traversed. -/
 def Value.Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
-    (hidden : Bool) : Value → Prop
+    : Value → Prop
   | .lit _ => True
-  | .var _ v => v.Endable D Δ Γ Alpha hidden
-  | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ Alpha hidden
+  | .var _ v => v.Endable D Δ Γ Alpha
+  | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ Alpha
   | .mutLoan _ _ _ τ_f τs =>
-      hidden = false →
       (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
   | .mutBorrow _ _ α τ_p v_c =>
-      if hidden then
-        True
-      else if α = none ∨ BC.LftMem α Alpha then
+      if α = none ∨ BC.LftMem α Alpha then
         HasType D Δ (Γ.killSet Alpha) v_c τ_p
       else
-        v_c.Endable D Δ Γ Alpha hidden
+        v_c.Endable D Δ Γ Alpha
   | .deadMutBorrow _ _ _ none => True
-  | .deadMutBorrow _ _ _ (some v) =>
-      v.Endable D Δ Γ Alpha true
-  | .virtualMutLoan _ _ v τ_f τs =>
-      v.Endable D Δ Γ Alpha true ∧
-      (hidden = false →
-        (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha)
+  | .deadMutBorrow _ _ _ (some _) => True
+  | .virtualMutLoan _ _ _ τ_f τs =>
+      (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
   | .fakeMutLoan _ v =>
-      v.Endable D Δ Γ Alpha hidden
+      v.Endable D Δ Γ Alpha
   | .shrLoan _ _ v =>
-      v.Endable D Δ Γ Alpha hidden
+      v.Endable D Δ Γ Alpha
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ none => True
-  | .deadShrBorrow _ _ (some v) =>
-      v.Endable D Δ Γ Alpha true
-  | .box v => v.Endable D Δ Γ Alpha hidden
-  -- Folded ADT fields are omitted from BC and are therefore hidden. A visible
-  -- folded ADT retains BC endability for its declared field types.
+  | .deadShrBorrow _ _ (some _) => True
+  | .box v => v.Endable D Δ Γ Alpha
+  -- Folded ADT fields are omitted from BC and are not traversed. Their folded
+  -- BC type remains endable for its declared field types.
   | .adt T _ cons _ _ βs τs' vs =>
-      (hidden = false ∧ cons = false →
-        (BC.Value.adt T βs τs').Endable D Δ.toBC Γ Alpha) ∧
-      ∀ v ∈ vs, v.Endable D Δ Γ Alpha (if cons then hidden else true)
+      if cons then
+        ∀ v ∈ vs, v.Endable D Δ Γ Alpha
+      else
+        (BC.Value.adt T βs τs').Endable D Δ.toBC Γ Alpha
   | .bot none _ => True
-  | .bot (some v) _ => v.Endable D Δ Γ Alpha true
+  | .bot (some _) _ => True
 
 abbrev Values.Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
-    (hidden : Bool) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.Endable D Δ Γ Alpha hidden
+    (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.Endable D Δ Γ Alpha
 
-/-- Recursive endability of an LLBCα environment. Named bindings are visible
-    to BC; anonymous bindings are hidden. -/
+/-- Recursive endability of an LLBCα environment. Only named bindings are
+    represented in BC and therefore checked. -/
 def Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings,
-    p.2.Endable D Δ Γ Alpha
-      (match p.1.binder with
-       | .anon => true
-       | .named _ => false)
+    match p.1.binder with
+    | .anon => True
+    | .named _ => p.2.Endable D Δ Γ Alpha
 
 inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)

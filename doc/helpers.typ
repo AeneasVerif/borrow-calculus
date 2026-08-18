@@ -747,7 +747,7 @@
 
 #let jreorgend(dctx, delta, gamma, a, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
 
-#let pendablev(dctx, delta, gamma, a, hidden, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #hidden, #v)$
+#let pendablev(dctx, delta, gamma, a, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #v)$
 
 #let pendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #omega)$
 

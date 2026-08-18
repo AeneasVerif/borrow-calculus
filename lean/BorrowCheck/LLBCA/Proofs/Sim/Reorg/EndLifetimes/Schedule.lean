@@ -526,11 +526,11 @@ private theorem BC.Values.AllLive.of_forall {Γ : BC.LftCtx}
       exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {hidden : Bool}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value}
-    (h : Values.Endable D Δ Γ Alpha hidden vs)
+    (h : Values.Endable D Δ Γ Alpha vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha hidden := by
+    vs[i].Endable D Δ Γ Alpha := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -1207,7 +1207,7 @@ private inductive Value.EndableEvidence
     (v : Value) : Prop where
   | endable : ∀ {source : Value},
       v = source →
-      source.Endable D Δ Γ Alpha false →
+      source.Endable D Δ Γ Alpha →
       EndableEvidence D Δ Γ Alpha v
   | forgettable : ∀ {source : Value}
       {inside : Bool},
@@ -1354,7 +1354,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               simp only [Value.Endable] at hend
               exact Or.inl
                 ⟨latestFuture τ_f τs, .refl rfl,
-                  hend trivial,
+                  hend,
                   BC.Value.AllLive.latestFuture
                     hvalid.2.2.1 hvalid.2.2.2⟩
           | forgettable heq hforget =>
@@ -1567,7 +1567,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | endable heq hend =>
             have hendTuple :
                 (Value.tuple values).Endable
-                  D Δ Γ Alpha false :=
+                  D Δ Γ Alpha :=
               heq.symm ▸ hend
             simp only [Value.Endable] at hendTuple
             exact .endable rfl
@@ -1612,11 +1612,11 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | endable heq hend =>
             have hendAdt :
                 (Value.adt T n? consFlag αs τs βs τs' values).Endable
-                  D Δ Γ Alpha false :=
+                  D Δ Γ Alpha :=
               heq.symm ▸ hend
-            simp only [Value.Endable] at hendAdt
             cases consFlag with
             | false =>
+                simp only [Value.Endable] at hendAdt
                 obtain ⟨⟨hmemT, _, _, _, n, hn, _, hfields⟩,
                     _, _, hwfAdt⟩ := hwf
                 have hfieldData := hfields
@@ -1633,7 +1633,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 have hendBC :
                     (BC.Value.adt T βs τs').Endable
                       D Δ.toBC Γ Alpha :=
-                  hendAdt.1 ⟨trivial, rfl⟩
+                  hendAdt
                 simp only [BC.Value.Endable] at hendBC
                 have hendField :=
                   BC.TypeDecl.fieldTypes_endable
@@ -1655,10 +1655,11 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   (.refl rfl)
                   (Or.inl ⟨_, .refl rfl, hendField, hliveField⟩)
             | true =>
+                simp only [Value.Endable] at hendAdt
                 exact .endable rfl
                   (by
                     have hcomponent :=
-                      hendAdt.2 values[index] (List.getElem_mem hi)
+                      hendAdt values[index] (List.getElem_mem hi)
                     rwa [hget] at hcomponent)
         | forgettable heq hforget =>
             have hforgetAdt := heq.symm ▸ hforget

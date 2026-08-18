@@ -13,9 +13,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (htransform :
       Value.EndTransform D Δ (Γ.killSet Alpha)
         Ω.loanSet old new)
-    (hnewEndable : ∀ hidden,
-      old.Endable D Δ Γ Alpha hidden →
-      new.Endable D Δ Γ Alpha hidden)
+    (hnewEndable :
+      old.Endable D Δ Γ Alpha →
+      new.Endable D Δ Γ Alpha)
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -41,12 +41,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.wellFormed_read
         (EnvRead.base (π := ⟨π.pos, []⟩)
           hlook (.base rfl rfl))
-    obtain ⟨hidden, hrootEndable⟩ :=
-      hinv.2.2.1.read
-        (EnvRead.base (π := ⟨π.pos, []⟩)
-          hlook (.base rfl rfl))
-    exact (Value.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
-      hrootWf hrootEndable
+    exact (Value.endWrite_preserves (hidden := true)
+      hinv.2.2.2.2.2.1.declsWf
+      hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
         | base hlook' hreadValue =>
