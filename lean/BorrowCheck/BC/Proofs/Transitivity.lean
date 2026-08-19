@@ -26,6 +26,25 @@
   `sorry`.
 -/
 import BorrowCheck.BC.Proofs.Substitution
+/- The transitivity construction: the `Type`-valued mirrors of the judgements,
+   the termination measure, and the composition that uses it.  `Subtype.trans`
+   below is the theorem they exist to prove, so it imports the whole group. -/
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeT
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTVariance
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGen
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTMeasure
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
+import BorrowCheck.BC.Proofs.Transitivity.Step.Normalise
+import BorrowCheck.BC.Proofs.Transitivity.Step.Shapes
+import BorrowCheck.BC.Proofs.Transitivity.Step.Forget
+import BorrowCheck.BC.Proofs.Transitivity.Step.Adt
+import BorrowCheck.BC.Proofs.Transitivity.Step.Loans
+import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRooted
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTTrans
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTCompose
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTWitness
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGhost
 
 namespace BorrowCheck.BC
 
