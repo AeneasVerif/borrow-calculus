@@ -33,7 +33,9 @@ import BorrowCheck.BC.Proofs.Transitivity.SubtypeT
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTVariance
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGen
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTMeasure
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
+import BorrowCheck.BC.Proofs.Transitivity.GenNodes
 import BorrowCheck.BC.Proofs.Transitivity.Step.Normalise
 import BorrowCheck.BC.Proofs.Transitivity.Step.Shapes
 import BorrowCheck.BC.Proofs.Transitivity.Step.Forget
