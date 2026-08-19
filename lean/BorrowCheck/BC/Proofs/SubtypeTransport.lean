@@ -16,9 +16,10 @@
   already-composed, Γ-generalized form (`SubstHdrT`).  That is what lets
   `TypeDecl.fieldTypes_forgettable` be proved here rather than downstream of
   `Subtype.forgettable_left`, which is what breaks the cycle blocking
-  `Subtype.trans`.
+  `Forgettable.of_subtype`.
 -/
 import BorrowCheck.BC.Proofs.SharedTransitivity
+import BorrowCheck.BC.Proofs.ToShared
 
 namespace BorrowCheck.BC
 
@@ -210,6 +211,20 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     (D.lookup U).tyVarVariance j ≠ Variance.contravariant := by
   by_cases hm : D.Mem U
   · have h := (hD U hm).2.2.2.2.1.2 C hC j hj inside_j hvj
+    simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
+      Option.getD_some] using h
+  · rw [DeclCtx.lookup_of_not_mem hm] at hC
+    simp [TypeDecl.default] at hC
+
+/-- A type parameter selected by a declaration's move clause is never declared
+    contravariant. -/
+theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD : D.WellFormed)
+    {U : String} {C : List Bool} (hC : (D.lookup U).move = some C)
+    {j : Nat} (hj : j < (D.lookup U).typeVars.length)
+    (hvj : C[j]? = some true) :
+    (D.lookup U).tyVarVariance j ≠ Variance.contravariant := by
+  by_cases hm : D.Mem U
+  · have h := (hD U hm).2.2.2.1.2 C hC j hj hvj
     simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
       Option.getD_some] using h
   · rw [DeclCtx.lookup_of_not_mem hm] at hC
@@ -754,16 +769,29 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
         (.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
-  case refl =>
-      intro Γ' v w heq hΓ p f hf
-      subst heq
+  case transRule =>
+      /- The transported halves compose with the *untransported* other half:
+         only one endpoint of each premise has to be an instantiation. -/
+      intro Γ' _ _ _ d₀ d₁ ih₀ ih₁ hΓ p f hf
+      refine ⟨⟨fun hp he => .transRule d₀ ((ih₁ hΓ hf).1.1 hp he),
+          fun hp he => .transRule d₀ ((ih₁ hΓ hf).1.2.1 hp he),
+          fun hp he => .transRule ((ih₀ hΓ hf).1.2.2.1 hp he) d₁,
+          fun hp he => .transRule ((ih₀ hΓ hf).1.2.2.2 hp he) d₁⟩, ?_⟩
+      intro _ p₂ f₂ hf₂ _
+      exact ⟨fun hp hp₂ he₀ he₁ =>
+          .transRule ((ih₀ hΓ hf).1.2.2.1 hp he₀) ((ih₁ hΓ hf₂).1.2.1 hp₂ he₁),
+        fun hp hp₂ he₀ he₁ =>
+          .transRule ((ih₀ hΓ hf).1.2.2.2 hp he₀) ((ih₁ hΓ hf₂).1.1 hp₂ he₁)⟩
+  case lit | var =>
+      intro Γ' v w _ he₀ he₁ hΓ p f hf
+      subst he₀; subst he₁
       refine ⟨?_, ?_⟩
       exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
         fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra,
@@ -2142,166 +2170,6 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
                   (by simp only [← htf, List.getElem_map])
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
-  case adtStruct =>
-      intro Γ' v w U bs bs' σs σs' us tf he0 he1 hone hadtp htf hlenu hus ihadt ihus hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .adtStruct he0 he1 hone hadtp htf hlenu hus
-      subst he0; subst he1
-      refine ⟨?_, ?_⟩
-      refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
-      · cases f with
-        | cons U' n' cs gs ws =>
-            obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
-            injection he with hU hn' hb hg hw
-            subst hU; subst hn'; subst hb; subst hg; subst hw
-            have hadt' := (ihadt hΓ hfa).1.1 hp (by simp only [Value.substDecl])
-            simp only [Value.substDecl] at hadt'
-            refine .adtStruct rfl rfl hone hadt' htf
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
-            intro k hk
-            simp only [List.getElem_map]
-            exact (ihus k hk hΓ (hfw k (by
-              simp only [List.length_map] at hlenu; omega))).1.1 hp
-              (by simp only [List.getElem_map])
-        | var a => exact (hdr.varTrans hΓ hf d).1 hp he
-        | _ => simp [Value.substDecl] at he
-      · cases f with
-        | cons U' n' cs gs ws =>
-            obtain ⟨hfa, hfw⟩ := hf.cons_inv
-            simp only [Value.substDecl] at he ⊢
-            injection he with hU hn' hb hg hw
-            subst hU; subst hn'; subst hb; subst hg; subst hw
-            have hadt' := (ihadt hΓ hfa).1.2.1 hp (by simp only [Value.substDecl])
-            simp only [Value.substDecl] at hadt'
-            refine .adtStruct rfl rfl hone hadt' htf
-              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
-            intro k hk
-            simp only [List.getElem_map]
-            exact (ihus k hk hΓ (hfw k (by
-              simp only [List.length_map] at hlenu; omega))).1.2.1 hp
-              (by simp only [List.getElem_map])
-        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
-        | _ => simp [Value.substDecl] at he
-      · cases f with
-        | adt U' cs gs =>
-            simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-            have hadt' := (ihadt hΓ hf).1.2.2.1 hp (by simp only [Value.substDecl])
-            simp only [Value.substDecl] at hadt'
-            have hlenf : ((D.lookup U).fieldTypes 0 cs gs).length = us.length := by
-              rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hone hadt'
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
-              (by simp only [List.length_map]; omega) ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-              (WfDeclTy.fieldType_false hD hf hk)).1.2.2.1 hp ?_
-            simp only [← htf, List.getElem_map]
-        | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he
-        | _ => simp [Value.substDecl] at he
-      · cases f with
-        | adt U' cs gs =>
-            simp only [Value.substDecl] at he ⊢
-            injection he with hU hb hg
-            subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-            have hadt' := (ihadt hΓ hf).1.2.2.2 hp (by simp only [Value.substDecl])
-            simp only [Value.substDecl] at hadt'
-            have hlenf : ((D.lookup U).fieldTypes 0 cs gs).length = us.length := by
-              rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hone hadt'
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
-              (by simp only [List.length_map]; omega) ?_
-            intro k hk
-            simp only [List.length_map] at hk
-            simp only [List.getElem_map]
-            refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-              (WfDeclTy.fieldType_false hD hf hk)).1.2.2.2 hp ?_
-            simp only [← htf, List.getElem_map]
-        | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
-        | _ => simp [Value.substDecl] at he
-      intro honeS p₂ f₂ hf₂ honeS₂
-      refine ⟨fun hp₁ hp₂ he₁ he₂ => ?_, fun hp₁ hp₂ he₁ he₂ => ?_⟩
-      · cases f with
-        | var a => exact (hdr.varTrans hΓ hf (honeS₂.2.1 hp₂ he₂)).2.2.1 hp₁ he₁
-        | adt U' cs gs =>
-            cases f₂ with
-            | var b => exact (hdr.varTrans hΓ hf₂ (honeS.2.2.1 hp₁ he₁)).2.1 hp₂ he₂
-            | cons U'' n'' cs₂ gs₂ ws₂ =>
-                obtain ⟨hfa₂, hfw₂⟩ := hf₂.cons_inv
-                simp only [Value.substDecl] at he₁ he₂ ⊢
-                injection he₁ with hU hb hg
-                injection he₂ with hU2 hn'' hb2 hg2 hw2
-                subst hU; subst hb; subst hg
-                subst hU2; subst hn''; subst hb2; subst hg2; subst hw2
-                have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
-                rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-                have htfl := congrArg List.length htf
-                simp only [List.length_map] at htfl hlenu
-                have hadt' := ((ihadt hΓ hf).2 (ihadt hΓ hf).1 hfa₂ (ihadt hΓ hfa₂).1).1
-                  hp₁ hp₂ (by simp only [Value.substDecl]) (by simp only [Value.substDecl])
-                simp only [Value.substDecl] at hadt'
-                refine .adtStruct rfl rfl hone hadt'
-                  (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
-                  (by simp only [List.length_map]; omega) ?_
-                intro k hk
-                simp only [List.length_map] at hk
-                simp only [List.getElem_map]
-                exact ((ihus k (by omega) hΓ
-                      (WfDeclTy.fieldType_false hD hf hk)).2
-                    (ihus k (by omega) hΓ
-                      (WfDeclTy.fieldType_false hD hf hk)).1
-                    (hfw₂ k (by omega))
-                    (ihus k (by omega) hΓ
-                      (hfw₂ k (by omega))).1).1
-                  hp₁ hp₂ (by simp only [← htf, List.getElem_map])
-                  (by simp only [List.getElem_map])
-            | _ => simp [Value.substDecl] at he₂
-        | _ => simp [Value.substDecl] at he₁
-      · cases f with
-        | var a => exact (hdr.varTrans hΓ hf (honeS₂.1 hp₂ he₂)).2.2.2 hp₁ he₁
-        | adt U' cs gs =>
-            cases f₂ with
-            | var b => exact (hdr.varTrans hΓ hf₂ (honeS.2.2.2 hp₁ he₁)).1 hp₂ he₂
-            | cons U'' n'' cs₂ gs₂ ws₂ =>
-                obtain ⟨hfa₂, hfw₂⟩ := hf₂.cons_inv
-                simp only [Value.substDecl] at he₁ he₂ ⊢
-                injection he₁ with hU hb hg
-                injection he₂ with hU2 hn'' hb2 hg2 hw2
-                subst hU; subst hb; subst hg
-                subst hU2; subst hn''; subst hb2; subst hg2; subst hw2
-                have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
-                rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
-                have htfl := congrArg List.length htf
-                simp only [List.length_map] at htfl hlenu
-                have hadt' := ((ihadt hΓ hf).2 (ihadt hΓ hf).1 hfa₂ (ihadt hΓ hfa₂).1).2
-                  hp₁ hp₂ (by simp only [Value.substDecl]) (by simp only [Value.substDecl])
-                simp only [Value.substDecl] at hadt'
-                refine .adtStruct rfl rfl hone hadt'
-                  (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
-                  (by simp only [List.length_map]; omega) ?_
-                intro k hk
-                simp only [List.length_map] at hk
-                simp only [List.getElem_map]
-                exact ((ihus k (by omega) hΓ
-                      (WfDeclTy.fieldType_false hD hf hk)).2
-                    (ihus k (by omega) hΓ
-                      (WfDeclTy.fieldType_false hD hf hk)).1
-                    (hfw₂ k (by omega))
-                    (ihus k (by omega) hΓ
-                      (hfw₂ k (by omega))).1).2
-                  hp₁ hp₂ (by simp only [← htf, List.getElem_map])
-                  (by simp only [List.getElem_map])
-            | _ => simp [Value.substDecl] at he₂
-        | _ => simp [Value.substDecl] at he₁
   case covariant =>
       intro Γ' a b _ ih hΓ p f hf
       refine ⟨?_, ?_⟩
@@ -2694,14 +2562,16 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
-  case refl => intros; trivial
+  case lit => intros; trivial
+  case var => intros; trivial
+  case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case shrBorrow => intros; trivial
   case mutLoan => intros; trivial
@@ -2719,7 +2589,6 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case adt => intros; trivial
   case cons => intros; trivial
   case consAdt => intros; trivial
-  case adtStruct => intros; trivial
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -3047,11 +2916,11 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
 
 /-- **Assembling a header from `Subtype-Adt`'s own premises.**
 
-`Subtype.trans`'s `adt` case has to manufacture a transport on the side the
-recursion is *not* descending on, and this is the only place that needs one.  The
-lifetime and type-argument premises come straight from the rule; the four
+`Forgettable.of_subtype`'s `adt` case has to manufacture a transport on the side
+the recursion is *not* descending on, and this is the only place that needs one.
+The lifetime and type-argument premises come straight from the rule; the four
 subtyping transports and the two forgettability ones come from the induction
-hypotheses at the type-argument premises (the `SubtypeV.Comp` package).
+hypotheses at the type-argument premises (the `SubtypeV.ForgetComp` package).
 
 The *shared* sub-header needs no extra input: a `Subtype` is a `SharedSubtype`
 (`Subtype.toShared`), and shared subtyping is already known to be transitive. -/

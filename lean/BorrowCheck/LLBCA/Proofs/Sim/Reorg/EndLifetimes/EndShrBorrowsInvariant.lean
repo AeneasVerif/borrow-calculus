@@ -289,7 +289,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (inner.endHardShrBorrows Alpha) τ_f :=
           ⟨_, ToBC.total (v := _)
               (Value.WellFormed.consIndexed _ hinner.wellFormed),
-            BC.Subtype.trans hD hinner.wellFormed.toBC
+            BC.Subtype.trans
               (hinner.subtypeBack.mono
                 (BC.Ctx.Le.kill_self Γ _))
               htyped⟩
@@ -469,8 +469,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                   exact h'), ?_⟩
               have hback := (hresults k hkSource).subtypeBack
               rw [hto_v.toBC_eq] at hback
-              exact BC.Subtype.trans hD
-                (hresults k hkSource).wellFormed.toBC hback hsub_v
+              exact BC.Subtype.trans hback hsub_v
         refine {
           wellFormed := by
             simpa only [Value.endHardShrBorrows,

@@ -247,10 +247,23 @@ mutual
 
 @[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true]]
 inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop where
-  /-- Subtype-Refl -/
-  | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value},
-      v₀ = τ →
-      Subtype D Δ Γ v₀ τ
+  /-- Subtype-Literal -/
+  | lit : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+      {τ_lit : Literal.Ty},
+      v₀ = .lit τ_lit →
+      v₁ = .lit τ_lit →
+      Subtype D Δ Γ v₀ v₁
+  /-- Subtype-Var -/
+  | var : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+      {a : String},
+      v₀ = .var a →
+      v₁ = .var a →
+      Subtype D Δ Γ v₀ v₁
+  /-- Subtype-Trans -/
+  | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value},
+      Subtype D Δ Γ v₀ v₁ →
+      Subtype D Δ Γ v₁ v₂ →
+      Subtype D Δ Γ v₀ v₂
   /-- Subtype-MutableBorrow -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
@@ -399,19 +412,6 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ υs[k] τf[k]) →
       Subtype D Δ Γ v₀ v₁
-  /-- Subtype-Adt-Struct -/
-  | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .adt T αs τs →
-      v₁ = .cons T 0 αs' τs' υs →
-      (D.lookup T).constructors.length = 1 →
-      Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
-      -- the source is unfolded at its *own* arguments
-      (D.lookup T).fieldTypes 0 αs τs = τf →
-      (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), Subtype D Δ Γ τf[k] υs[k]) →
-      Subtype D Δ Γ v₀ v₁
 
 /-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
     Invariance is type *equivalence*. -/
@@ -504,7 +504,7 @@ inductive Forgettable :
       /- The value is applied at the declared arity.  Substitution into a
          declared field type is positional, so without this the clause premise
          below would say nothing about the type variables left unsubstituted,
-         and both `Subtype.trans` and `Subtype.forgettable_left` would fail. -/
+         and `Subtype.forgettable_left` would fail. -/
       (hlenα : (D.lookup T).lifetimes.length = αs.length) →
       (hlenτ : (D.lookup T).typeVars.length = τs.length) →
       (D.lookup T).forget = some C →
@@ -546,6 +546,8 @@ end
 
 def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) : Prop :=
   Subtype D Δ Γ τ₁ τ₂ ∧ Subtype D Δ Γ τ₂ τ₁
+
+
 
 mutual
 /-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
@@ -596,7 +598,9 @@ attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
 attribute [docRule "Covariant"] SharedSubtypeV.covariant
 attribute [docRule "Contravariant"] SharedSubtypeV.contravariant
 attribute [docRule "Invariant"] SharedSubtypeV.invariant
-attribute [docRule "Refl"] Subtype.refl
+attribute [docRule "Literal"] Subtype.lit
+attribute [docRule "Var"] Subtype.var
+attribute [docRule "Trans"] Subtype.transRule
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "SharedBorrow"] Subtype.shrBorrow
 attribute [docRule "MutableLoan"] Subtype.mutLoan
@@ -614,7 +618,6 @@ attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Cons"] Subtype.cons
 attribute [docRule "Cons-Adt"] Subtype.consAdt
-attribute [docRule "Adt-Struct"] Subtype.adtStruct
 attribute [docRule "Covariant"] SubtypeV.covariant
 attribute [docRule "Contravariant"] SubtypeV.contravariant
 attribute [docRule "Invariant"] SubtypeV.invariant

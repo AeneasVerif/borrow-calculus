@@ -753,7 +753,7 @@ theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Va
   induction τs generalizing τ_f with
   | nil => exact .refl rfl
   | cons τ τs ih =>
-      exact BC.Subtype.trans hD hwf h.1
+      exact BC.Subtype.trans h.1
         (ih ((h.1.wellFormed_iff hD).mp hwf) h.2)
 
 theorem subtypeSequence.ofAppend {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}

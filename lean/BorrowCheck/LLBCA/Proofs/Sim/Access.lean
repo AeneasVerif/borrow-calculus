@@ -2,6 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Environment
 import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 import BorrowCheck.LLBCA.Proofs.Sim.Place
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
+import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 

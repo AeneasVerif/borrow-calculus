@@ -511,9 +511,14 @@ local syntax "substDeclCases" : tactic
 set_option hygiene false in
 macro_rules
   | `(tactic| substDeclCases) => `(tactic| (
-      case refl =>
-          intros; rename_i heq _ _ _ _
-          exact .refl (by rw [heq])
+      case subLit | subVar =>
+          intros; rename_i he₀ he₁ _ _ _ _
+          exact .refl (by rw [he₀, he₁])
+      case transRule =>
+          /- The middle value's arity invariant comes from the first premise. -/
+          intros; rename_i hs₀ _ ih₀ ih₁ Γ hΓ h₀ h₂
+          exact .transRule (ih₀ Γ hΓ h₀ ((hs₀.arityOk_iff hD).mp h₀))
+            (ih₁ Γ hΓ ((hs₀.arityOk_iff hD).mp h₀) h₂)
       case mutBorrow =>
           intros; rename_i hv₀ hv₁ hge _ _ ihp ihc Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -633,24 +638,6 @@ macro_rules
             simp only [List.length_map] at hk
             simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
             exact ih k hk Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
-      case adtStruct =>
-          intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
-          subst hv₀; subst hv₁
-          simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-          have harity : Values.ArityOk D τf := by
-            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
-          have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
-            (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
-          simp only [Value.substDecl] at hadt
-          refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-          · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
-            simpa using hlenυ
-          · intro k hk
-            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
-              List.length_map] at hk
-            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
-            exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
       case covariant =>
           intros; rename_i _ ih Γ hΓ h₀ h₁
           exact .covariant (ih Γ hΓ h₀ h₁)
@@ -784,9 +771,9 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     (motive_3 := fun Γ_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
@@ -812,9 +799,9 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     (motive_3 := fun Γ_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1

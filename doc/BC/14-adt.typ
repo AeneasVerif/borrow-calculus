@@ -171,6 +171,26 @@ $
 (all the fields of all the constructors are moveable, assuming that the variables
 declared as requiring moveability are moveable).
 
+We additionally require that every type parameter selected by the move clause
+be declared covariant or invariant --- never contravariant:
+$
+forall j. quad C[j] = #kw("true") arrow.r.double
+  #dtyvariance($T_d$, $j$) != vcontra
+$
+
+#info[
+This condition plays, for moveability, exactly the role that the analogous
+condition on the forget clause plays for forgettability (see the next section):
+it is what lets moveability travel *backwards* along subtyping through
+`Subtype-Adt`. At a contravariant selected parameter the clause premise
+$#pmoveable($cal(D)$, $Delta$, $tau_j$)$ would have to travel the wrong way,
+since `Subtype-Adt` compares a contravariant argument as $tau'_j <= tau_j$.
+
+As for the forget clause, this is not a real restriction: a definition is
+contravariant in a type parameter when that parameter is used in a promised
+type, and we should never need a promised type to be moveable.
+]
+
 === Well-formed forgettability conditions
 
 If the type declaration $T_d$ has a forget clause
@@ -211,8 +231,7 @@ cal(D), Delta, Gamma tack.r tau <= tau' quad and quad
   #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau$)
 $
 (if we may forget a supertype, we may forget the type itself), which is a good
-property to have, and which the proofs need --- it is also what makes subtyping
-transitive, through `Subtype-Bot`.
+property to have, and which the proofs need.
 
 Otherwise we can do something like this: $#kw("Contra<")T^−#kw(">") := C_0() | C_1()$ (contravariant in $T^-$).
 We can then do: $#tadt[#kw("Contra"))][][#tmutl($alpha$, $#kw("u32")$)] <= #tadt[#kw("Contra")][][$#kw("u32")$]$.

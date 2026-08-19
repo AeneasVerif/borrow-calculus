@@ -231,11 +231,22 @@ def TypeDecl.lftCtx (T_d : TypeDecl) : LftCtx :=
 /-! ### Well-formed moveability, forgettability and endability conditions -/
 
 /-- If the declaration has a move clause, all its declared field types must be
-    moveable under the clause. -/
+    moveable under the clause, and every type parameter the clause selects must
+    be declared covariant or invariant.
+
+    The variance condition is the moveability counterpart of the one in
+    `TypeDecl.WfForgettable`, and is there for the same reason: it is what lets
+    moveability travel backwards along `Subtype-Adt`.  At a contravariant
+    selected parameter the clause premise would have to travel the *wrong* way,
+    since `Subtype-Adt` compares a contravariant argument the other way round. -/
 def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  ∀ C, T_d.move = some C →
+  (∀ C, T_d.move = some C →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      τ.isMoveable D T_d.tyVarCtx
+      τ.isMoveable D T_d.tyVarCtx) ∧
+  (∀ C, T_d.move = some C →
+    ∀ j (hj : j < T_d.typeVars.length),
+      C[j]? = some true →
+      (T_d.typeVars[j]).variance ≠ .contravariant)
 
 /-- If the declaration has a forget clause, all its declared field types must be
     forgettable at the declaration-level indirection level, and every type

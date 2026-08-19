@@ -259,7 +259,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
         ⟨out.toBC,
           ToBC.total (v := out)
             (Value.WellFormed.consIndexed _ hpres.wellFormed),
-          BC.Subtype.trans hD hpres.wellFormed.toBC
+          BC.Subtype.trans
             hpres.subtype hsubInner'⟩
       have houtFrozen :
           out.Frozen (Γ.killSet Alpha) :=
@@ -349,7 +349,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                   HasType D Δ (Γ.killSet Alpha) out τ_p :=
                 ⟨out.toBC, ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-                  BC.Subtype.trans hD hpres.wellFormed.toBC
+                  BC.Subtype.trans
                     hback hcurrent⟩
               simpa [Value.Endable, hpending] using houtTyped
             · have hcurrentEndable :
@@ -470,7 +470,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             out τ_f :=
         ⟨out.toBC, ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Subtype.trans hD hpres.wellFormed.toBC
+          BC.Subtype.trans
             (hpres.subtype.mono
               (BC.Ctx.Le.kill_self
                 (Γ.killSet Alpha) (some α₀)))
@@ -685,7 +685,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                 simpa [hto_v.toBC_eq] using hpres.subtype
               rw [hsetIndex]
               exact ⟨out.toBC, houtToBC,
-                BC.Subtype.trans hD hpres.wellFormed.toBC hback hsub_v⟩
+                BC.Subtype.trans hback hsub_v⟩
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
                 htyped hconsFalse k (by simpa using hk) hk'
@@ -2095,7 +2095,7 @@ theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
   exact EnvRead.mutBorrow_paths_eq_of_trace
     hread hread' htargetPos htargetTrace
 
-theorem Env.RootEndTransform.mlToMb (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2130,12 +2130,10 @@ theorem Env.RootEndTransform.mlToMb (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranchesLoan.symm hbranchesBorrow
   exact ⟨π_b', α_b₀, α_b', τ_p', v_c', hborrow',
     hdisjoint', hrelated.1,
-    BC.Subtype.trans hD
-      ((BC.Subtype.wellFormed_compat hD hpromise).1.mpr
-        (hwf.readValue hborrow).2.2.2)
+    BC.Subtype.trans
       hpromise hrelated.2⟩
 
-theorem Env.RootEndTransform.mbToMl (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2178,9 +2176,7 @@ theorem Env.RootEndTransform.mbToMl (hD : D.WellFormed) {Δ : TyVarCtx}
       hbranchesLoan hbranchesBorrow.symm
   exact ⟨π_l', α_l₀, α_l', τ_f, τs', hloan',
     hdisjoint', hrelated.1,
-    BC.Subtype.trans hD
-      ((BC.Subtype.wellFormed_compat hD hpromise).1.mpr
-        (hwf.readValue hborrow).2.2.2)
+    BC.Subtype.trans
       hpromise hrelated.2⟩
 
 

@@ -1279,7 +1279,7 @@ theorem rvShrBorrowFresh_sim_acyclic {Δ : TyVarCtx}
   obtain ⟨v_l, hsub_l, hto_l, hal_v_l, hwf_l,
       hmutLoan_l, hmut_l, hshared_l⟩ :=
     BC.Subtype.retargetValue hwf.lftWf hsub
-      hwf hread_a hto_a hal_a hwf_a hmut_a hshared_a
+      hwf hto_a hal_a hwf_a hmut_a hshared_a
       hread_a.loanSet_subset hal_l hD
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_l τ_l := by

@@ -222,7 +222,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     (hinv.2.2.2.1.read hread).2.2.1
       |>.mutLoansLive_killSet_of_noHard hhard
   obtain ⟨v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
+      hvalid_r, hhard_r, hlinks_r⟩ :=
     hinv.restore_virtualMutLoan hread hα₀ hhard hmlive
   have hendable_r :
       (Value.virtualMutLoan α₀ α v τ_f τs).Endable
@@ -439,7 +439,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       |>.mutLoansLive_killSet_of_noHard hhard
   obtain ⟨π_l, α_l, τ_f, τs, hloan, hdisj,
       v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hlinks_r, hwork_r⟩ :=
+      hvalid_r, hhard_r, hlinks_r⟩ :=
     hinv.restore_mutBorrow hborrow hfuture hhard hmlive
   have hendable_r :
       (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable

@@ -89,13 +89,13 @@ private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
       (hsubs i hi).narrowLoans
         (subset_accumulatedLoanSet Λ vl i))
   exact {
-    mutLoanTargets := Value.MutLoanTargets.chain hD hwf
+    mutLoanTargets := Value.MutLoanTargets.chain
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).mutLoanTargets hD (hwfGetD i hi))
-    mutLoanOrigins := Value.MutLoanOrigins.chain hD hwf
+    mutLoanOrigins := Value.MutLoanOrigins.chain
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).mutLoanOrigins hD (hwfGetD i hi))
-    mutBorrowTargets := Value.MutBorrowTargets.chain hD hwf
+    mutBorrowTargets := Value.MutBorrowTargets.chain
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).mutBorrowTargets hD (hwfGetD i hi))
     mutBorrowOrigins := Value.MutBorrowOrigins.chain
@@ -326,10 +326,7 @@ def RestoredSequence
     value.MutLoansLive Γ ∧
     value.AllValidLifetimes Γ' ∧
     value.NoHardPending Alpha ∧
-    SequenceLinks D Δ Γ Ω.loanSet source value ∧
-    value.transportWork ≤
-      source.transportWork +
-        bcValueWork τ_f + bcListWork τs
+    SequenceLinks D Δ Γ Ω.loanSet source value
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -365,26 +362,28 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
   have hroot :=
     hborrow.append
       (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f, hwork,
-      hvalid_f, hclean_f⟩ :=
+  have hloanValid :=
+    hinv.2.2.2.1.read hloan
+  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f,
+      hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.2.2.2.2.2.1.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hmlive hvalueWf hto_c hseq
+      hmlive hvalueWf hto_c
+      (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
+      (fun _ hx => hx.1) hvalueValid
+      (by
+        intro t ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hloanValid.2.2.1
+        · exact hloanValid.2.2.2 t ht)
+      hseq
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
       hinv.2.1 hinv.1
-  have hloanValid :=
-    hinv.2.2.2.1.read hloan
-  have hvalidOut : v_f.AllValidLifetimes Γ :=
-    hvalid_f hvalueValid (by
-      intro t ht
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact hloanValid.2.2.1
-      · exact hloanValid.2.2.2 t ht)
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
@@ -392,9 +391,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hml_f, hvalidOut, hcleanOut,
-      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf, by
-        simp only [bcListWork] at hwork ⊢
-        omega⟩⟩
+      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf⟩⟩
 
 theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -425,32 +422,32 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   have hroot :=
     hread.append
       (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f, hwork,
-      hvalid_f, hclean_f⟩ :=
+  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f,
+      hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.2.2.2.2.2.1.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hmlive hwf.1 hto_v hseq
+      hmlive hwf.1 hto_v
+      (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
+      (fun _ hx => hx.1) hvalid.2.2.1
+      (by
+        intro t ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hvalid.2.2.2.1
+        · exact hvalid.2.2.2.2 t ht)
+      hseq
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
       hinv.2.1 hinv.1
-  have hvalidOut : v_f.AllValidLifetimes Γ :=
-    hvalid_f hvalid.2.2.1 (by
-      intro t ht
-      rcases List.mem_cons.mp ht with rfl | ht
-      · exact hvalid.2.2.2.1
-      · exact hvalid.2.2.2.2 t ht)
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hml_f, hvalidOut, hcleanOut,
-    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hwf.1, by
-      simp only [bcListWork] at hwork ⊢
-      omega⟩
+    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hwf.1⟩
 
 end BorrowCheck.LLBCA

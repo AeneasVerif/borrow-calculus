@@ -8,8 +8,13 @@ import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.BC.Proofs.VarianceTransport
 import BorrowCheck.BC.Proofs.SharedTransitivity
+import BorrowCheck.BC.Proofs.ToShared
 import BorrowCheck.BC.Proofs.SubtypeTransport
 import BorrowCheck.BC.Proofs.Transitivity
+import BorrowCheck.BC.Proofs.SubtypeH
+import BorrowCheck.BC.Proofs.KillLifetimes
+import BorrowCheck.BC.Proofs.MoveTransport
+import BorrowCheck.BC.Proofs.CopyTransport
 import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 import BorrowCheck.BC.Proofs.StrongEnd.Transport
 import BorrowCheck.BC.Proofs.EndableSubst

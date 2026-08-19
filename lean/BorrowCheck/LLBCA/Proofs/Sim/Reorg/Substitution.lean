@@ -673,17 +673,29 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         inside (τ.substLifetimes σ))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
-  case refl =>
+  case subLit =>
       intros
-      rename_i heq
-      subst heq
-      exact .refl rfl
+      rename_i h₀ h₁
+      subst h₀; subst h₁
+      simp only [BC.Value.substLifetimes]
+      exact .lit rfl rfl
+  case subVar =>
+      intros
+      rename_i h₀ h₁
+      subst h₀; subst h₁
+      simp only [BC.Value.substLifetimes]
+      exact .var rfl rfl
+  case transRule =>
+      intros
+      rename_i ih₀ ih₁
+      exact .transRule ih₀ ih₁
   case mutBorrow =>
       intros
       rename_i h₀ h₁ hle _ _ ihp ihc
@@ -832,18 +844,6 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  case adtStruct =>
-      intros
-      rename_i h₀ h₁ hone _ hfields hlenυ _ ihadt ihυ
-      subst h₀
-      subst h₁
-      simp only [BC.Value.substLifetimes]
-      refine .adtStruct rfl rfl hone ?_
-        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
-        (by simpa) (fun k hk => ?_)
-      · simpa only [BC.Value.substLifetimes] using ihadt
-      · have hfield := ihυ k (by simpa using hk)
-        simpa only [List.getElem_map] using hfield
   case covariant =>
       intros
       rename_i ih
@@ -972,16 +972,18 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         inside (τ.substLifetimes σ))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
-  case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
+  case subLit | subVar | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
+  | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
   | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
-  | adt | cons | consAdt | adtStruct
+  | adt | cons | consAdt
   | covariant | contravariant | invariant => intros; trivial
   case fvar =>
       intros
@@ -1875,8 +1877,7 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
             have htype' :
                 HasType D Δ (BC.LftCtx.substLifetimes σ Γ)
                   (inner.substLifetimes σ) τ :=
-              ⟨τ_v, hto_v, BC.Subtype.trans hD
-                (hto_v.toBC_eq ▸ hwfInner'.toBC) hsub_v
+              ⟨τ_v, hto_v, BC.Subtype.trans hsub_v
                 (BC.Value.AllFrozen.substEquiv hD hfixes
                   (htyFrozen hlookup) hwfτ).1⟩
             have hfrozen' :

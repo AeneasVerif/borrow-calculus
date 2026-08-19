@@ -791,7 +791,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
-                  hwf.lftWf hsub hwf hread
+                  hwf.lftWf hsub hwf
                   (ToBC.total (v := v) (by
         consindexed)) hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
@@ -1498,9 +1498,7 @@ theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
   exact ⟨π_b', α_b₀, α_b', τ_p', v_c', hborrow',
     hdisjoint',
     hrelated.1,
-    BC.Subtype.trans hD
-      ((BC.Subtype.wellFormed_compat hD hpromise).1.mpr
-        (hwf.wellFormed_of_envRead hborrow).2.2.2)
+    BC.Subtype.trans
       hpromise hrelated.2⟩
 
 theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}

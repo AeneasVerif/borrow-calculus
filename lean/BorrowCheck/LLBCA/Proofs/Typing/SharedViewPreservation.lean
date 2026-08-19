@@ -269,7 +269,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     simp only [Value.WellFormed]
     refine ⟨⟨hlookup', hlenββ'.symm.trans hlenβ,
       hlenτττ''.symm.trans hlenτ',
-      BC.Subtype.trans hD hvsWf.2.1 hshared hbcsub', ?_⟩,
+      BC.Subtype.trans hshared hbcsub', ?_⟩,
       hvs'Wf, hvsWf.2.1, hwfAdt'⟩
     refine ⟨n, hn, hnlt, fun τf' hτf' => ?_⟩
     -- the declared field types at the source arguments have the same shapes

@@ -605,11 +605,18 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.WellFormed D Δ →
         τ.EndLifetimes D Alpha σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' inside σ₁)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
-  case refl =>
+    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+  case transRule =>
+      /- The middle value of a `Subtype-Trans` step needs an ending of its own:
+         `Value.EndLifetimes` is total, so one can simply be picked. -/
+      intro _ _ _ _ hs₀ _ ih₀ ih₁ _ _ _ hctx hw h₀ h₂
+      obtain ⟨σ₁, h₁⟩ := Value.exists_endLifetimes (D := D) Alpha _
+      exact .transRule (ih₀ hctx hw h₀ h₁)
+        (ih₁ hctx ((hs₀.wellFormed_iff hD).mp hw) h₁ h₂)
+  case subLit | subVar =>
       intros
-      rename_i heq _ _ _ _ hw h₀ h₁
-      subst heq
+      rename_i he₀ he₁ _ _ _ _ hw h₀ h₁
+      subst he₀; subst he₁
       -- `End-Bottom` is non-deterministic, so the two endings need not be
       -- equal; they are however related by subtyping
       exact (h₀.related hD hw h₁).1
@@ -841,36 +848,6 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
           (.adt rfl rfl hlen₁ hend₁)
       · exact ihυ k (by omega) hctx (hwc.2.2 _ (List.getElem_mem (by omega)))
           (hendυ₀ k (by omega)) (hendf k (by omega))
-  case adtStruct =>
-      intros
-      rename_i he₀ he₁ hone hadt hf hlenυ hfields ihadt ihυ _ _ _ hctx hw h₀ h₁
-      subst he₀
-      subst he₁
-      obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
-        Value.EndLifetimes.adt_inv h₀
-      obtain ⟨τe₁, υe₁, hout₁, hlenτ₁, hlenυ₁, hendτ₁, hendυ₁⟩ :=
-        Value.EndLifetimes.cons_inv h₁
-      subst hout₀
-      subst hout₁
-      have hwa := Value.WellFormed.adt_iff.mp hw
-      have hτfwf := hf ▸ TypeDecl.fieldTypes_wellFormed hD hw
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen₀, hwa.2,
-          (fun v hv => by
-            obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
-            exact ((hend₀ j (by omega)).wellFormed_iff hD).mp
-              (hwa.2 _ (List.getElem_mem (by omega)))),
-          List.ext_getElem (by simpa using hlen₀) (fun j hj _ => by
-            simp only [List.getElem_map]
-            exact ((hend₀ j (by simpa using hj)).shape).symm)⟩
-      obtain ⟨hlenf, hendf⟩ :=
-        TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen₀ hend₀ hf
-      refine .adtStruct rfl rfl hone ?_ rfl (by omega) (fun k hk => ?_)
-      · exact ihadt hctx hw (.adt rfl rfl hlen₀ hend₀)
-          (.adt rfl rfl hlenτ₁ hendτ₁)
-      · exact ihυ k (by omega) hctx (hτfwf k (by omega))
-          (hendf k (by omega)) (hendυ₁ k (by omega))
   case covariant =>
       intros
       rename_i hsub ih _ _ _ hctx hw h₀ h₁
@@ -1062,16 +1039,17 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Alpha → τ.WellFormed D Δ →
         τ.EndLifetimes D Alpha τ' → Forgettable D Δ Γ' inside τ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
-  case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
+  case lit | var | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
+    | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
-    | consAdt | adtStruct | covariant | contravariant | invariant =>
+    | consAdt | covariant | contravariant | invariant =>
       intros; trivial
   case fVar =>
       intros; rename_i hv hconstraint hmono _ _ _ hw hend

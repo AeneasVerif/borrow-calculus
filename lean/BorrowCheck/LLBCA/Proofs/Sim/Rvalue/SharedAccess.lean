@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Access
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.Copy
 import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 import BorrowCheck.LLBCA.Proofs.Typing.ToCompat

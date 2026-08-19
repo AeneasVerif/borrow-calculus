@@ -1375,9 +1375,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx}
   exact ⟨targetBorrow, δ₀, δ', σ'_p, targetCurrent,
     htargetBorrow, htargetDisjoint,
     hrelated.1,
-    BC.Subtype.trans hwf.declsWf
-      ((BC.Subtype.wellFormed_compat hwf.declsWf hpromise).1.mpr
-        (hwf.readValue hsourceBorrow).2.2.2)
+    BC.Subtype.trans
       hpromise hrelated.2⟩
 
 theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
@@ -1502,9 +1500,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx}
   exact ⟨targetLoan, ε₀, ε', σ_f, σs',
     htargetLoan, htargetDisjoint,
     hrelated.1.trans hfixedBorrow,
-    BC.Subtype.trans hwf.declsWf
-      ((BC.Subtype.wellFormed_compat hwf.declsWf hpromise).1.mpr
-        (hwf.readValue hsourceBorrow).2.2.2)
+    BC.Subtype.trans
       hpromise hrelated.2⟩
 
 theorem Env.giveBack_no_read_at_moved_source

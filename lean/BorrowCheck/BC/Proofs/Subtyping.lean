@@ -9,7 +9,9 @@ This file proves the "warming up" properties of the BC subtyping judgement:
 
 * `Subtype.toCompat` — subtyping implies compatibility;
 * `Subtype.refl'` — subtyping is reflexive;
-* `Subtype.trans` — subtyping is transitive.
+* `Subtype.adt_arity` and `Subtype.box_right_peel` — inverting a derivation
+  whose target has a known shape, which `Subtype-Trans` no longer lets a single
+  rule decide.
 -/
 
 namespace BorrowCheck.BC
@@ -82,6 +84,77 @@ theorem Value.induct {motive : Value → Prop}
           exact ihHead
       | inr htail =>
           exact ihTail τ htail)
+
+/-! ### Reflexivity
+
+`Subtype` has no reflexivity *rule*: the only reflexive axioms are
+`Subtype-Literal` and `Subtype-Var`, at the leaves.  General reflexivity is
+recovered here as a theorem, by induction on the type, so the 'refl' spelling
+stays available to every downstream proof.
+
+Confining reflexivity to the leaves is what makes derivation *size* a usable
+measure.  A general reflexivity axiom would derive `τ ≤ τ` in one step however
+large `τ` is, so two derivations differing only in the types stored inside a
+`⊥` could have wildly different sizes.  With the axioms at the leaves, any such
+pair is structurally identical node for node — `Subtype-Bot` never inspects the
+stored type beyond `Compat`, which is shape-based. -/
+
+/-- Reflexivity of the variance-indexed judgement, given the underlying one. -/
+theorem SubtypeV.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {q : Variance} {v : Value} (h : Subtype D Δ Γ v v) :
+    SubtypeV D Δ Γ q v v := by
+  cases q with
+  | covariant => exact .covariant h
+  | contravariant => exact .contravariant h
+  | invariant => exact .invariant h h
+
+/-- Lifetime comparison is reflexive at every variance. -/
+theorem LftComp.refl' (Γ : LftCtx) (q : Variance) (a : Option Lifetime) :
+    LftComp Γ q a a := by
+  cases q with
+  | covariant => exact LftLe.refl rfl
+  | contravariant => exact LftLe.refl rfl
+  | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
+
+/-- **Subtyping is reflexive.**  Admissible rather than primitive; see the note
+    above. -/
+theorem Subtype.refl' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ v : Value, Subtype D Δ Γ v v := by
+  intro v
+  induction v using Value.induct with
+  | lit _ => exact .lit rfl rfl
+  | var _ => exact .var rfl rfl
+  | tuple τs ih =>
+      exact .tuple rfl rfl rfl (fun i hi => ih τs[i] (List.getElem_mem hi))
+  | mutBorrow _ _ _ ihp ihc =>
+      exact .mutBorrow rfl rfl (LftLe.refl rfl) ihp ihc
+  | shrBorrow _ _ _ => exact .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)
+  | mutLoan _ _ ih => exact .mutLoan rfl rfl (LftLe.refl rfl) ih
+  | shrLoan _ _ ih => exact .shrLoan rfl rfl (LftLe.refl rfl) ih
+  | box _ ih => exact .box rfl rfl ih
+  | adt _ αs τs ih =>
+      exact .adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl
+        (fun j hj => SubtypeV.of_refl (ih τs[j] (List.getElem_mem hj)))
+  | cons _ _ αs τs υs ihτ ihυ =>
+      /- The ADT header premise is built inline rather than by recursing on
+         `.adt T αs τs`, which is not a subterm of the constructor
+         application. -/
+      exact .cons rfl rfl
+        (.adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl
+          (fun j hj => SubtypeV.of_refl (ihτ τs[j] (List.getElem_mem hj))))
+        rfl (fun k hk => ihυ υs[k] (List.getElem_mem hk))
+  | bot _ _ =>
+      /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
+         `Compat`, so this step is independent of it. -/
+      exact .bot rfl rfl (.bot rfl)
+        (Compat.symm (Compat.bot rfl (Compat.refl rfl)))
+
+/-- The 'refl' spelling used throughout the development: it was a constructor
+    before reflexivity was confined to the leaves, and is kept as a theorem so
+    that call sites are unaffected. -/
+theorem Subtype.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value}
+    (h : v₀ = τ) : Subtype D Δ Γ v₀ τ :=
+  h ▸ Subtype.refl' v₀
 
 /-- Every element of a value list is structurally smaller than the list itself. -/
 theorem Values.getElem_sizeOf_lt (τs : List Value) (i : Nat)
@@ -232,27 +305,143 @@ theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
   intro τ _
   exact Value.shape_substDecl hτ τ
 
-/-- Inverting an ADT-to-ADT subtyping step.  Transitivity is a derived theorem
-    rather than a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
-    conclude such a judgement, and both fix the argument arities.  This is what
-    lets a well-formedness proof transport the declared arity from the source of
-    a subtyping step to its target. -/
+/-- The ADT identity of a value, seen through loan wrappers: the type name
+together with the lifetime- and type-argument arities.
+
+`Subtype-Trans` lets an ADT-to-ADT comparison run through an arbitrary
+intermediate value, so the arities can no longer be read off a single rule.
+This is the invariant that survives the whole derivation instead: whenever the
+*target* of a subtyping step has an ADT identity, so does its source, and they
+agree (`Subtype.adtArity_target`). -/
+def Value.adtArity : Value → Option (String × Nat × Nat)
+  | .adt T αs τs => some (T, αs.length, τs.length)
+  | .cons T _ αs τs _ => some (T, αs.length, τs.length)
+  | .mutLoan _ τ => τ.adtArity
+  | .shrLoan _ τ => τ.adtArity
+  | _ => none
+
+/-- The ADT identity of the target of a subtyping step is inherited by its
+source.  Every rule either keeps both sides' identities equal, or gives the
+target no identity at all — no rule can *create* one, which is what makes the
+`Subtype-Trans` case go through. -/
+theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) {x : String × Nat × Nat}
+    (hx : v₁.adtArity = some x) : v₀.adtArity = some x := by
+  refine Subtype.rec
+    (motive_1 := fun _ v₀ v₁ _ =>
+      ∀ x, v₁.adtArity = some x → v₀.adtArity = some x)
+    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ => True)
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?covariant ?contravariant ?invariant
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h x hx
+  case lit | var =>
+      intro _ _ _ _ he₀ he₁
+      subst he₀; subst he₁
+      exact fun _ hx => hx
+  case transRule =>
+      intro _ _ _ _ _ _ ih₀ ih₁ x hx
+      exact ih₀ x (ih₁ x hx)
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case shrBorrow =>
+      intro _ _ _ _ _ _ _ _ he₁ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx ⊢
+      exact ih x hx
+  case shrLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx ⊢
+      exact ih x hx
+  case box =>
+      intro _ _ _ _ _ _ he₁ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case tuple =>
+      intro _ _ _ _ _ _ he₁ _ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case bot =>
+      intro _ _ _ _ _ _ he₁ _ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ he₁ _ _ _ _ x hx
+      subst he₁
+      simp [Value.adtArity] at hx
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ _ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity]
+      exact ih x hx
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ _ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity]
+      exact ih x hx
+  case mutLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ _ ih _ x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx
+      exact ih x hx
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx
+      exact ih x hx
+  case shrLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx
+      exact ih x hx
+  case adt =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlenα _ hlenτ _ _ x hx
+      subst he₀; subst he₁
+      simp only [Value.adtArity] at hx ⊢
+      rw [hlenα, hlenτ]
+      exact hx
+  case cons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ihhdr _ x hx
+      subst he₀; subst he₁
+      exact ihhdr x hx
+  case consAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ x hx
+      subst he₀; subst he₁
+      exact ihhdr x hx
+  case covariant | contravariant | invariant => intros; trivial
+  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+    | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
+      intros; trivial
+
+/-- Inverting an ADT-to-ADT subtyping step: the type name and both argument
+    arities are preserved.  With `Subtype-Trans` in the judgement the derivation
+    may run through arbitrary intermediate values, so this reads the arities off
+    the invariant of `Subtype.adtArity_target` instead of off a single rule.
+    This is what lets a well-formedness proof transport the declared arity from
+    the source of a subtyping step to its target. -/
 theorem Subtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T T' : String} {αs αs' : List (Option Lifetime)}
     {τs τs' : List Value}
     (h : Subtype D Δ Γ (.adt T αs τs) (.adt T' αs' τs')) :
     T = T' ∧ αs.length = αs'.length ∧ τs.length = τs'.length := by
-  cases h with
-  | refl heq =>
-      injection heq with hT hα hτ
-      subst hT; subst hα; subst hτ
-      exact ⟨rfl, rfl, rfl⟩
-  | adt hv hv' hlenα hlft hlenτ hargs =>
-      injection hv with hT hα hτ
-      injection hv' with hT' hα' hτ'
-      subst_vars
-      exact ⟨rfl, hlenα, hlenτ⟩
-  | _ => simp_all
+  have hx := h.adtArity_target (x := (T', αs'.length, τs'.length))
+    (by simp only [Value.adtArity])
+  simp only [Value.adtArity, Option.some.injEq, Prod.mk.injEq] at hx
+  exact ⟨hx.1, hx.2.1, hx.2.2⟩
 
 /-- The `SharedSubtype` analogue of `Subtype.adt_arity`. -/
 theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -593,13 +782,17 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
     (motive_1 := fun _ v₀ v₁ _ => v₀.shape = v₁.shape)
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
     (motive_3 := fun _ _ _ _ => True)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case refl => intros; rename_i heq; subst heq; rfl
+  case lit | var =>
+      intros; rename_i he₀ he₁; subst he₀; subst he₁; rfl
+  case transRule =>
+      intros; rename_i ih₀ ih₁
+      exact ih₀.trans ih₁
   case mutBorrow =>
       intros; rename_i he0 he1 _ _ _ ihp ihc
       subst he0; subst he1
@@ -674,10 +867,6 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
       intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
-  case adtStruct =>
-      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
-      subst he0; subst he1
-      simpa only [Value.shape] using ihadt
   case covariant => intros; rename_i ih; exact ih
   case contravariant => intros; rename_i ih; exact ih.symm
   case invariant => intros; rename_i ih _; exact ih
@@ -695,9 +884,6 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
   case fStruct => intros; trivial
   case fBot => intros; trivial
 
-/-- Subtyping is reflexive. -/
-theorem Subtype.refl' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (v : Value) : Subtype D Δ Γ v v :=
-  Subtype.refl rfl
 
 /-! ### Lifetime context lemmas (infrastructure for transitivity) -/
 
@@ -981,13 +1167,17 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
     (motive_2 := fun Γ p τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeV D Δ Γ' p τ τ')
     (motive_3 := fun Γ inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' inside v)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
-  case refl => intros; rename_i heq _ _; exact .refl heq
+  case lit => intros; rename_i he₀ he₁ _ _; exact .lit he₀ he₁
+  case var => intros; rename_i he₀ he₁ _ _; exact .var he₀ he₁
+  case transRule =>
+      intros; rename_i ih₀ ih₁ _ hΓ
+      exact .transRule (ih₀ _ hΓ) (ih₁ _ hΓ)
   case mutBorrow =>
       intros; rename_i he0 he1 hle _ _ ihp ihc _ hΓ
       exact .mutBorrow he0 he1 (hΓ.lftLe hle) (ihp _ hΓ) (ihc _ hΓ)
@@ -1043,11 +1233,6 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
       intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ _ hΓ
       exact .consAdt he0 he1 (ihadt _ hΓ) hn hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
-  case adtStruct =>
-      intros
-      rename_i he0 he1 hone _ hfields hlenυ _ ihadt ihυ _ hΓ
-      exact .adtStruct he0 he1 hone (ihadt _ hΓ) hfields hlenυ
-        (fun k hk => ihυ k hk _ hΓ)
   case covariant => intros; rename_i _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intros; rename_i _ ih _ hΓ; exact .contravariant (ih _ hΓ)
   case invariant =>
@@ -1095,13 +1280,15 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' inside v)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
-  case refl => intros; trivial
+  case lit => intros; trivial
+  case var => intros; trivial
+  case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case shrBorrow => intros; trivial
   case mutLoan => intros; trivial
@@ -1119,7 +1306,6 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   case adt => intros; trivial
   case cons => intros; trivial
   case consAdt => intros; trivial
-  case adtStruct => intros; trivial
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -1188,16 +1374,17 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ inside v _ =>
       inside = false → Forgettable D Δ Γ true v)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot rfl
-  case refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot
+  case lit | var | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
+    | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
-    | consAdt | adtStruct | covariant | contravariant | invariant =>
+    | consAdt | covariant | contravariant | invariant =>
       intros; trivial
   case fVar =>
       intros; rename_i hv hconstraint _ _
@@ -1596,116 +1783,6 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
 
 -/
 
-/-- Retarget the inner (ghost) type of a bottom on the right of a subtyping. The bottom's
-inner type only appears in the compatibility premise of the bot rules, so it can be swapped
-for any compatible type. The size premise `sizeOf a ≤ sizeOf b` makes the reflexive case
-(`a = .bot b`) impossible, which is what lets the swap go through. -/
-theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
-    (h : Subtype D Δ Γ a (.bot b)) (hcompat : Compat D a c) (hsz : sizeOf a ≤ sizeOf b) :
-    Subtype D Δ Γ a (.bot c) := by
-  have key : ∀ n, ∀ {Γ : LftCtx} {a b c : Value},
-      Subtype D Δ Γ a (.bot b) → Compat D a c → sizeOf a ≤ sizeOf b →
-      sizeOf a < n → Subtype D Δ Γ a (.bot c) := by
-    intro n
-    induction n with
-    | zero => intro _ _ _ _ _ _ hlt; omega
-    | succ n ih =>
-      intro Γ a b c h hcompat hsz hlt
-      cases h with
-      | refl heq =>
-          rw [heq] at hsz
-          simp only [Value.bot.sizeOf_spec] at hsz
-          omega
-      | bot he0 he1 hforget _ =>
-          subst he0
-          injection he1 with hb
-          subst hb
-          exact Subtype.bot rfl rfl hforget (Compat.symm hcompat)
-      | mutLoanDeadLeft he0 he1 hdead hinner =>
-          subst he0; subst he1
-          have hc : Compat D _ c := Compat.mutLoan_left hcompat
-          exact .mutLoanDeadLeft rfl rfl hdead
-            (ih hinner hc (by simp_all; omega) (by simp_all; omega))
-      | shrLoanDeadLeft he0 he1 hdead hinner =>
-          subst he0; subst he1
-          have hc : Compat D _ c := Compat.shrLoan_left hcompat
-          exact .shrLoanDeadLeft rfl rfl hdead
-            (ih hinner hc (by simp_all; omega) (by simp_all; omega))
-      | mutBorrow _ he1 _ _ _ => simp at he1
-      | shrBorrow _ he1 _ _ => simp at he1
-      | mutLoan _ he1 _ _ => simp at he1
-      | shrLoan _ he1 _ _ => simp at he1
-      | box _ he1 _ => simp at he1
-      | tuple _ he1 _ _ => simp at he1
-      | mutBorrowDeadRight he1 _ _ _ => simp at he1
-      | shrBorrowDeadRight he1 _ _ _ => simp at he1
-      | mutLoanRight _ he1 _ => simp at he1
-      | mutLoanSame _ he1 _ => simp at he1
-      | shrLoanRight _ he1 _ => simp at he1
-      | adt _ he1 _ _ _ _ => simp at he1
-      | cons _ he1 _ _ _ => simp at he1
-      | consAdt _ he1 _ _ _ _ => simp at he1
-      | adtStruct _ he1 _ _ _ _ _ => simp at he1
-  exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
-
-theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Value}
-    (h : Subtype D Δ Γ a (.bot a)) :
-    Forgettable D Δ Γ false a := by
-  have key : ∀ n, ∀ {Γ : LftCtx} {a : Value},
-      Subtype D Δ Γ a (.bot a) → sizeOf a < n →
-      Forgettable D Δ Γ false a := by
-    intro n
-    induction n with
-    | zero => intro Γ a h hsize; omega
-    | succ n ih =>
-      intro Γ a h hsize
-      cases h with
-      | bot hv ht hforget hc =>
-          subst hv
-          exact hforget
-      | mutLoanDeadLeft hv ht hdead hinner =>
-          subst hv
-          rw [← ht] at hinner
-          have hinner' : Subtype D Δ Γ _ (.bot _) :=
-            hinner.retarget (BC.Compat.refl rfl) (by
-              simp only [Value.mutLoan.sizeOf_spec]
-              omega)
-          exact .mutLoan rfl
-            (ih hinner' (by
-              simp only [Value.mutLoan.sizeOf_spec] at hsize
-              omega)) (Or.inr hdead)
-      | shrLoanDeadLeft hv ht hdead hinner =>
-          subst hv
-          rw [← ht] at hinner
-          have hinner' : Subtype D Δ Γ _ (.bot _) :=
-            hinner.retarget (BC.Compat.refl rfl) (by
-              simp only [Value.shrLoan.sizeOf_spec]
-              omega)
-          exact .shrLoan rfl
-            (ih hinner' (by
-              simp only [Value.shrLoan.sizeOf_spec] at hsize
-              omega)) (Or.inr hdead)
-      | refl he =>
-          have hs := congrArg sizeOf he
-          simp only [Value.bot.sizeOf_spec] at hs
-          omega
-      | mutBorrow _ ht _ _ _ => simp at ht
-      | shrBorrow _ ht _ _ => simp at ht
-      | mutLoan _ ht _ _ => simp at ht
-      | shrLoan _ ht _ _ => simp at ht
-      | box _ ht _ => simp at ht
-      | tuple _ ht _ _ => simp at ht
-      | mutBorrowDeadRight ht _ _ _ => simp at ht
-      | shrBorrowDeadRight ht _ _ _ => simp at ht
-      | mutLoanRight _ ht _ => simp at ht
-      | mutLoanSame _ ht _ => simp at ht
-      | shrLoanRight _ ht _ => simp at ht
-      | adt _ ht _ _ _ _ => simp at ht
-      | cons _ ht _ _ _ => simp at ht
-      | consAdt _ ht _ _ _ _ => simp at ht
-      | adtStruct _ ht _ _ _ _ _ => simp at ht
-  exact key (sizeOf a + 1) h (Nat.lt_succ_self _)
-
 /-
   have key : ∀ n : Nat, ∀ {Γ : LftCtx} {a b c : Value},
       Subtype D Δ Γ a (.bot b) → Compat D a c → sizeOf a ≤ sizeOf b → sizeOf a < n →
@@ -1755,5 +1832,174 @@ theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   exact key (sizeOf a + 1) h hcompat hsz (Nat.lt_succ_self _)
 
 -/
+
+/-! ### Inverting subtyping through dead loans
+
+`Subtype-Trans` lets a derivation run through arbitrary intermediate values, so a
+target of a given shape no longer pins down the shape of the source by a single
+rule.  What survives is: the source reduces to that shape after *peeling dead
+loans*.  `DeadLoanPeel` names that reduction and `Subtype.box_right_peel` is the
+resulting inversion principle for a boxed target — the transitivity-stable
+replacement for a bare `cases` on the derivation.  It has no consumer inside BC;
+it is the shape the LLBCα inversions in `LLBCA.Proofs.Sim.TypeInversion` have to
+be rebuilt on. -/
+
+/-- `DeadLoanPeel Γ v w`: `w` is `v` with some prefix of mutable and shared loan
+    wrappers removed, all of whose lifetimes are dead in `Γ`. -/
+inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
+  | refl : ∀ {v w : Value}, v = w → DeadLoanPeel Γ v w
+  | mutLoan : ∀ {v u w : Value} {α : Option Lifetime},
+      v = .mutLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
+  | shrLoan : ∀ {v u w : Value} {α : Option Lifetime},
+      v = .shrLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
+
+/-- A value that is not a loan peels only to itself. -/
+theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
+    (h : DeadLoanPeel Γ v w)
+    (hm : ∀ α u, v ≠ .mutLoan α u) (hs : ∀ α u, v ≠ .shrLoan α u) : v = w := by
+  cases h with
+  | refl he => exact he
+  | mutLoan he _ _ => exact absurd he (hm _ _)
+  | shrLoan he _ _ => exact absurd he (hs _ _)
+
+/-- **Inverting a subtyping step whose target peels to a box.**
+
+The source peels to a box too, and the two contents are related.  The statement
+is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
+whose premise lives at `Γ.kill α`, can re-enter at the ambient context. -/
+theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
+    ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → ∀ {τ : Value}, DeadLoanPeel Γ' v₁ (.box τ) →
+      ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' σ τ := by
+  refine Subtype.rec
+    (motive_1 := fun Γ v₀ v₁ _ =>
+      ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → ∀ {τ : Value}, DeadLoanPeel Γ' v₁ (.box τ) →
+        ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' σ τ)
+    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ => True)
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?covariant ?contravariant ?invariant
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
+  case lit | var =>
+      intro _ _ _ _ he₀ he₁ _ _ _ hpeel
+      subst he₀; subst he₁
+      exact ⟨_, hpeel, .refl rfl⟩
+  case transRule =>
+      intro _ _ _ _ _ _ ih₀ ih₁ _ hΓ _ hpeel
+      obtain ⟨σ₁, hpeel₁, hs₁⟩ := ih₁ hΓ hpeel
+      obtain ⟨σ₀, hpeel₀, hs₀⟩ := ih₀ hΓ hpeel₁
+      exact ⟨σ₀, hpeel₀, .transRule hs₀ hs₁⟩
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case shrBorrow =>
+      intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      cases hpeel with
+      | refl he => simp at he
+      | shrLoan he _ _ => simp at he
+      | mutLoan he hdead hrest =>
+          injection he with hlft hu
+          subst hlft; subst hu
+          obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hrest
+          exact ⟨σ, .mutLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hpeel₀, hs⟩
+  case shrLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      cases hpeel with
+      | refl he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he hdead hrest =>
+          injection he with hlft hu
+          subst hlft; subst hu
+          obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hrest
+          exact ⟨σ, .shrLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hpeel₀, hs⟩
+  case box =>
+      intro _ _ _ _ _ he₀ he₁ hs ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      have he := hpeel.eq_of_not_loan (by simp) (by simp)
+      injection he with hτ
+      subst hτ
+      exact ⟨_, .refl rfl, hs.mono hΓ⟩
+  case tuple =>
+      intro _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case bot =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ he₁ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hpeel
+      exact ⟨σ, .mutLoan rfl (hΓ.lftDead hdead) hpeel₀, hs⟩
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      obtain ⟨σ, hpeel₀, hs⟩ := ih hΓ hpeel
+      exact ⟨σ, .shrLoan rfl (hΓ.lftDead hdead) hpeel₀, hs⟩
+  case mutLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ _ ih _ _ hΓ _ hpeel
+      subst he₀; subst he₁
+      cases hpeel with
+      | refl he => simp at he
+      | shrLoan he _ _ => simp at he
+      | mutLoan he hdead hrest =>
+          injection he with hlft hu
+          subst hlft; subst hu
+          exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hrest
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      cases hpeel with
+      | refl he => simp at he
+      | shrLoan he _ _ => simp at he
+      | mutLoan he _ hrest =>
+          injection he with hlft hu
+          subst hlft; subst hu
+          exact ih hΓ hrest
+  case shrLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ hpeel
+      subst he₀; subst he₁
+      cases hpeel with
+      | refl he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ hrest =>
+          injection he with hlft hu
+          subst hlft; subst hu
+          exact ih hΓ hrest
+  case adt =>
+      intro _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case cons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case consAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
+  case covariant | contravariant | invariant => intros; trivial
+  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+    | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
+      intros; trivial
 
 end BorrowCheck.BC

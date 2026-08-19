@@ -5,10 +5,11 @@
   that instantiating a *declared* type is monotone in the declared variances:
   comparing the lifetime and type arguments at the variance declared for the
   corresponding binder is enough to compare the instantiated types.
-  `TypeDecl.fieldTypes_subtype` and `TypeDecl.fieldTypes_sharedSubtype`
-  specialise them to the field types of a constructor, which is what
-  `Subtype-Cons-Adt` and `Subtype-Adt-Struct` (and their shared counterparts)
-  compare against.
+  `TypeDecl.fieldTypes_sharedSubtype` specialises them to the field types of a
+  constructor, which is what `SharedSubtype-Cons-Adt` and
+  `SharedSubtype-Adt-Struct` compare against; its plain-subtyping counterpart
+  `TypeDecl.fieldTypes_subtype` lives in `BC.Proofs.ToShared`, because it needs
+  the shared bridge.
 -/
 import BorrowCheck.BC.DeclWellFormed
 import BorrowCheck.BC.Proofs.Subtyping
@@ -875,11 +876,315 @@ This is the form the ADT subtyping rules need: `Subtype-Cons-Adt` and
 `𝒟[Υ].fieldTypes n ᾱ? τ̄`, and the argument comparisons they have available are
 exactly the premises of `Subtype-Adt`. -/
 
+/-- The ADT header a value exposes through *dead* loan wrappers: `AdtHdr Γ T αs τs v`
+    says that `v` is `Υ⟨ᾱ?, τ̄⟩` or one of its constructor applications, possibly
+    buried under mutable and shared loans whose lifetimes are all dead in `Γ`.
+
+    This is the shape that both sides of an ADT comparison can take once
+    `Subtype-Trans` is a rule of the judgement: the intermediate value of a
+    transitivity step need not be a bare ADT, but the loans it may carry are the
+    ones `Subtype-MutableLoan-Dead-Left` and friends can strip again. -/
+inductive AdtHdr (Γ : LftCtx) (T : String) (αs : List (Option Lifetime))
+    (τs : List Value) : Value → Prop where
+  | adt : ∀ {v : Value},
+      v = .adt T αs τs →
+      AdtHdr Γ T αs τs v
+  | cons : ∀ {v : Value} {n : Nat} {υs : List Value},
+      v = .cons T n αs τs υs →
+      AdtHdr Γ T αs τs v
+  | mutLoan : ∀ {v w : Value} {α : Option Lifetime},
+      v = .mutLoan α w →
+      LftDead Γ α →
+      AdtHdr Γ T αs τs w →
+      AdtHdr Γ T αs τs v
+  | shrLoan : ∀ {v w : Value} {α : Option Lifetime},
+      v = .shrLoan α w →
+      LftDead Γ α →
+      AdtHdr Γ T αs τs w →
+      AdtHdr Γ T αs τs v
+
+/-- An ADT header is preserved by context weakening: weakening only kills more
+    lifetimes, and the wrappers' lifetimes are already dead. -/
+theorem AdtHdr.mono {Γ Γ' : LftCtx} {T : String} {αs : List (Option Lifetime)}
+    {τs : List Value} {v : Value} (hΓ : Ctx.Le Γ Γ') (h : AdtHdr Γ T αs τs v) :
+    AdtHdr Γ' T αs τs v := by
+  induction h with
+  | adt he => exact .adt he
+  | cons he => exact .cons he
+  | mutLoan he hdead _ ih => exact .mutLoan he (hΓ.lftDead hdead) ih
+  | shrLoan he hdead _ ih => exact .shrLoan he (hΓ.lftDead hdead) ih
+
+/-- Reading an ADT header off a bare ADT value pins down its arguments. -/
+theorem AdtHdr.adt_inv {Γ : LftCtx} {T T' : String}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (h : AdtHdr Γ T αs τs (.adt T' αs' τs')) :
+    T = T' ∧ αs = αs' ∧ τs = τs' := by
+  cases h with
+  | adt he => injection he with hT hα hτ; exact ⟨hT.symm, hα.symm, hτ.symm⟩
+  | cons he => simp at he
+  | mutLoan he _ _ => simp at he
+  | shrLoan he _ _ => simp at he
+
+/-- Variance-indexed subtyping is transitive: at each polarity it is built out of
+    `Subtype`, which `Subtype-Trans` composes. -/
+theorem SubtypeV.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b c : Value} (h : SubtypeV D Δ Γ p a b) (h' : SubtypeV D Δ Γ p b c) :
+    SubtypeV D Δ Γ p a c := by
+  cases h with
+  | covariant h₀ =>
+      cases h' with
+      | covariant h₁ => exact .covariant (.transRule h₀ h₁)
+  | contravariant h₀ =>
+      cases h' with
+      | contravariant h₁ => exact .contravariant (.transRule h₁ h₀)
+  | invariant h₀ h'₀ =>
+      cases h' with
+      | invariant h₁ h'₁ =>
+          exact .invariant (.transRule h₀ h₁) (.transRule h'₁ h'₀)
+
+/-- The premises of `Subtype-Adt`, packaged so that they can be composed along a
+    `Subtype-Trans` step. -/
+def AdtRel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T : String)
+    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop :=
+  ∃ _ : αs.length = αs'.length, ∃ _ : τs.length = τs'.length,
+    (∀ i (hi : i < αs.length) (hi' : i < αs'.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) ∧
+    (∀ j (hj : j < τs.length) (hj' : j < τs'.length),
+      SubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+
+theorem AdtRel.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+    {αs : List (Option Lifetime)} {τs : List Value} :
+    AdtRel D Δ Γ T αs αs τs τs :=
+  ⟨rfl, rfl, (fun _ _ _ => LftComp.refl_self), (fun _ _ _ => SubtypeV.refl_self)⟩
+
+theorem AdtRel.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+    {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' : List Value}
+    (h : AdtRel D Δ Γ T αs αs' τs τs') (h' : AdtRel D Δ Γ T αs' αs'' τs' τs'') :
+    AdtRel D Δ Γ T αs αs'' τs τs'' := by
+  obtain ⟨hlenα, hlenτ, hα, hτ⟩ := h
+  obtain ⟨hlenα', hlenτ', hα', hτ'⟩ := h'
+  refine ⟨hlenα.trans hlenα', hlenτ.trans hlenτ', ?_, ?_⟩
+  · exact fun i hi hi' =>
+      (hα i hi (by omega)).trans (hα' i (by omega) hi')
+  · exact fun j hj hj' =>
+      ((hτ j hj (by omega)).trans (hτ' j (by omega) hj'))
+
+theorem AdtRel.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T : String}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hΓ : Ctx.Le Γ Γ') (h : AdtRel D Δ Γ T αs αs' τs τs') :
+    AdtRel D Δ Γ' T αs αs' τs τs' := by
+  obtain ⟨hlenα, hlenτ, hα, hτ⟩ := h
+  exact ⟨hlenα, hlenτ, (fun i hi hi' => LftComp.mono hΓ (hα i hi hi')),
+    (fun j hj hj' => (hτ j hj hj').mono hΓ)⟩
+
+/-- **Inverting a subtyping step at an ADT header.**
+
+`Subtype-Trans` lets a derivation between two ADTs run through arbitrary
+intermediate values, so the variance premises can no longer be read off a single
+rule.  They are recovered from this invariant instead: whenever the *target* of a
+derivation exposes an ADT header, so does its source, and the two headers are
+related by the premises of `Subtype-Adt`.
+
+The statement is generalized over a weakening `Ctx.Le Γ Γ'` so that
+`Subtype-MutableLoan-Right`, whose premise lives at `Γ.kill α`, can re-enter at
+the ambient context: the header hypothesis supplies exactly the deadness of `α`
+that makes `Γ.kill α` a weakening of `Γ'`. -/
+theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
+    ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
+      ∀ {T : String} {αs' : List (Option Lifetime)} {τs' : List Value},
+        AdtHdr Γ' T αs' τs' v₁ →
+        ∃ αs τs, AdtHdr Γ' T αs τs v₀ ∧ AdtRel D Δ Γ' T αs αs' τs τs' := by
+  refine Subtype.rec
+    (motive_1 := fun Γ v₀ v₁ _ =>
+      ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
+        ∀ {T : String} {αs' : List (Option Lifetime)} {τs' : List Value},
+          AdtHdr Γ' T αs' τs' v₁ →
+          ∃ αs τs, AdtHdr Γ' T αs τs v₀ ∧ AdtRel D Δ Γ' T αs αs' τs τs')
+    (motive_2 := fun _ _ _ _ _ => True)
+    (motive_3 := fun _ _ _ _ => True)
+    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?covariant ?contravariant ?invariant
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
+  case lit | var =>
+      intro _ _ _ _ he₀ he₁ _ _ _ _ _ hhdr
+      subst he₀; subst he₁
+      exact ⟨_, _, hhdr, AdtRel.refl⟩
+  case transRule =>
+      intro _ _ _ _ _ _ ih₀ ih₁ _ hΓ _ _ _ hhdr
+      obtain ⟨αs₁, τs₁, hhdr₁, hrel₁⟩ := ih₁ hΓ hhdr
+      obtain ⟨αs₀, τs₀, hhdr₀, hrel₀⟩ := ih₀ hΓ hhdr₁
+      exact ⟨αs₀, τs₀, hhdr₀, hrel₀.trans hrel₁⟩
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case shrBorrow =>
+      intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case box =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case tuple =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case bot =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hhdr
+      subst he₁
+      cases hhdr with
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | mutLoan he hdead hinner =>
+          injection he with hlft hw
+          subst hlft; subst hw
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hinner
+          exact ⟨αs, τs,
+            .mutLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hhdr₀, hrel⟩
+      | adt he => simp at he
+      | cons he => simp at he
+      | shrLoan he _ _ => simp at he
+  case shrLoan =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | shrLoan he hdead hinner =>
+          injection he with hlft hw
+          subst hlft; subst hw
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hinner
+          exact ⟨αs, τs,
+            .shrLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hhdr₀, hrel⟩
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hhdr
+      exact ⟨αs, τs, .mutLoan rfl (hΓ.lftDead hdead) hhdr₀, hrel⟩
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hhdr
+      exact ⟨αs, τs, .shrLoan rfl (hΓ.lftDead hdead) hhdr₀, hrel⟩
+  case mutLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ _ ih _ _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | mutLoan he hdead hinner =>
+          injection he with hlft hw
+          subst hlft; subst hw
+          /- The header hypothesis makes `α` dead in `Γ'`, so the premise's
+             context `Γ.kill α` is itself a weakening of `Γ'`. -/
+          exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hinner
+      | adt he => simp at he
+      | cons he => simp at he
+      | shrLoan he _ _ => simp at he
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | mutLoan he _ hinner =>
+          injection he with hlft hw
+          subst hlft; subst hw
+          exact ih hΓ hinner
+      | adt he => simp at he
+      | cons he => simp at he
+      | shrLoan he _ _ => simp at he
+  case shrLoanRight =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | shrLoan he _ hinner =>
+          injection he with hlft hw
+          subst hlft; subst hw
+          exact ih hΓ hinner
+      | adt he => simp at he
+      | cons he => simp at he
+      | mutLoan he _ _ => simp at he
+  case adt =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ hτ _ _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      obtain ⟨hT, hα', hτ'⟩ := hhdr.adt_inv
+      subst hT; subst hα'; subst hτ'
+      exact ⟨_, _, .adt rfl,
+        AdtRel.mono hΓ ⟨hlenα, hlenτ, (fun i hi _ => hα i hi),
+          (fun j hj _ => hτ j hj)⟩⟩
+  case cons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | cons he =>
+          injection he with hT _ hα hτ _
+          subst hT; subst hα; subst hτ
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+          obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
+          subst hα'; subst hτ'
+          exact ⟨_, _, .cons rfl, hrel⟩
+      | adt he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
+  case consAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      obtain ⟨hT, hα, hτ⟩ := hhdr.adt_inv
+      subst hT; subst hα; subst hτ
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+      obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
+      subst hα'; subst hτ'
+      exact ⟨_, _, .cons rfl, hrel⟩
+  case covariant | contravariant | invariant => intros; trivial
+  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+    | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
+      intros; trivial
+
 /-- Inverting an ADT-to-ADT subtyping step into the variance premises of
-    `Subtype-Adt`.  As for `Subtype.adt_arity`, transitivity is a derived
-    theorem rather than a constructor, so only `Subtype-Refl` and `Subtype-Adt`
-    can conclude such a judgement, and `Subtype-Refl` supplies the premises
-    reflexively. -/
+    `Subtype-Adt`.  With `Subtype-Trans` in the judgement the derivation may run
+    through arbitrary intermediate values, so this is read off
+    `Subtype.adtHdr_inv` rather than off a single rule. -/
 theorem Subtype.adt_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (h : Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs')) :
@@ -888,60 +1193,10 @@ theorem Subtype.adt_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) ∧
       (∀ j (hj : j < τs.length) (hj' : j < τs'.length),
         SubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) := by
-  cases h with
-  | refl heq =>
-      injection heq with hT hα hτ
-      subst hα; subst hτ
-      exact ⟨rfl, rfl, (fun _ _ _ => LftComp.refl_self),
-        (fun _ _ _ => SubtypeV.refl_self)⟩
-  | adt hv hv' hlenα hlft hlenτ hargs =>
-      injection hv with hT hα hτ
-      injection hv' with hT' hα' hτ'
-      subst_vars
-      exact ⟨hlenα, hlenτ, (fun i hi _ => hlft i hi),
-        (fun j hj _ => hargs j hj)⟩
-  | _ => simp_all
-
-theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
-    (hctors : T_d.WellFormedCtors D)
-    {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (hok : SubstWfOk D T_d Δ τs τs')
-    (hlenα : αs.length = αs'.length)
-    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
-    (hlenτ : τs.length = τs'.length)
-    (hτ : ∀ j (hj : j < τs.length),
-      SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
-    ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      Subtype D Δ Γ (T_d.fieldTypes n αs τs)[k]
-        ((T_d.fieldTypes n αs' τs')[k]'(by
-          simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
-  have hshape : τs.map Value.shape = τs'.map Value.shape := by
-    refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
-    simp only [List.getElem_map]
-    exact (hτ j (by simpa using hj)).toShape
-  intro k hk
-  simp only [TypeDecl.fieldTypes, List.length_map] at hk
-  simp only [TypeDecl.fieldTypes, List.getElem_map]
-  have hn : n < T_d.constructors.length := by
-    by_contra hn
-    have hempty : T_d.ctor n = ⟨[]⟩ := by
-      simp only [TypeDecl.ctor,
-        List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
-        Option.getD_none]
-    rw [hempty] at hk
-    simp at hk
-  have hwf : WfVariance D false .covariant T_d ((T_d.ctor n).fields[k]'hk) :=
-    hvar _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk)
-  have hwff : ((T_d.ctor n).fields[k]'hk).WellFormed D T_d.boundTyVarCtx :=
-    hctors _ (TypeDecl.ctor_mem hn) k hk
-  exact (hwf.substDecl hshape
-    (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
-    (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
-    (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
-      (hτ j hj).toShared hok.decls (hok.args _ (List.getElem_mem hj))))
-    rfl hok hwff
-    (Value.WellFormed.arityOk hwff)).out_cov
+  obtain ⟨αs₀, τs₀, hhdr, hrel⟩ := h.adtHdr_inv (Ctx.Le.refl Γ) (.adt rfl)
+  obtain ⟨_, hα, hτ⟩ := hhdr.adt_inv
+  subst hα; subst hτ
+  exact hrel
 
 theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)

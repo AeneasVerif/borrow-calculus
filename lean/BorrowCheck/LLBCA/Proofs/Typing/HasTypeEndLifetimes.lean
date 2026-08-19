@@ -436,7 +436,7 @@ theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alp
     (hsubv.wellFormed_iff hD).mpr
       ((BC.Value.EndLifetimes.wellFormed_compat hD hendSource).1.mp hwf)
   exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
-    BC.Subtype.trans hD hwf' hsubv
+    BC.Subtype.trans hsubv
       (hsub.endLifetimes hD hgroup (hto.toBC_eq ▸ hwf) hendτ_v hend)⟩
 
 end BorrowCheck.LLBCA

@@ -80,9 +80,8 @@ theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.MutLoanTargets.trans {Δ : TyVarCtx} (hD : D.WellFormed)
+theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (hwf : v₀.WellFormed D Δ Γ)
     (h₀₁ : v₀.MutLoanTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanTargets D Δ Γ v₂) :
     v₀.MutLoanTargets D Δ Γ v₂ := by
@@ -95,12 +94,11 @@ theorem Value.MutLoanTargets.trans {Δ : TyVarCtx} (hD : D.WellFormed)
   exact ⟨Q₂, γ, τs₂, hread₂,
     hbranches₁₂.trans hbranches₀₁,
     .trans hαβ hβγ,
-    BC.Subtype.trans hD (wf_latestFuture hwf hread) hτ₀₁ hτ₁₂⟩
+    BC.Subtype.trans hτ₀₁ hτ₁₂⟩
 
-theorem Value.MutLoanTargets.chain {Δ : TyVarCtx} (hD : D.WellFormed)
+theorem Value.MutLoanTargets.chain {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
-    (hwf : source.WellFormed D Δ Γ)
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
@@ -139,7 +137,7 @@ theorem Value.MutLoanTargets.chain {Δ : TyVarCtx} (hD : D.WellFormed)
         exact ⟨Q', γ, τs', hread',
           hbranches'.trans hbranchesᵢ,
           .trans hαβ hβγ,
-          BC.Subtype.trans hD (wf_latestFuture hwf hread) hsubᵢ hsub'⟩
+          BC.Subtype.trans hsubᵢ hsub'⟩
   obtain ⟨Q', β, τs', hread', hbranches, hαβ, hsub'⟩ :=
     hprefix n (Nat.le_refl n)
   rw [hend] at hread'
@@ -162,7 +160,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
     exact Value.MutLoanTargets.refl
   case transRule =>
     intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hwfS
-    exact (ih₀₁ hwfS).trans hD hwfS
+    exact (ih₀₁ hwfS).trans
       (ih₁₂ (Value.WellFormed.subtype hD hwfS h₀₁))
   case mutBorrow =>
     intro Λ source target ℓ α₀ α β τ_p τ'_p
@@ -388,7 +386,7 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
             obtain ⟨hfirst', hlast', ih'⟩ :=
               listChain_getD hlen hfirst hlast ih
             have hchain : inner.MutLoanTargets D Δ Γ target :=
-              Value.MutLoanTargets.chain hD hwfS.1 hfirst' hlast' ih'
+              Value.MutLoanTargets.chain  hfirst' hlast' ih'
             obtain ⟨Q', δ, σs', hread',
                 hbranches, hγδ, hsub'⟩ :=
               hchain.read hread
@@ -753,9 +751,8 @@ theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
   intro Q ℓ α₀ α τ_f τs hread
   exact ⟨Q, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.MutLoanOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (hwf : v₀.WellFormed D Δ Γ)
     (h₀₁ : v₀.MutLoanOrigins D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanOrigins D Δ Γ v₂) :
     v₀.MutLoanOrigins D Δ Γ v₂ := by
@@ -767,12 +764,11 @@ theorem Value.MutLoanOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     h₀₁.read hread₁
   exact ⟨Q₀, α, τs₀, hread₀, hbranches₀₁.trans hbranches₁₂,
     .trans hαβ hβγ,
-    BC.Subtype.trans hD (wf_latestFuture hwf hread₀) hτ₀₁ hτ₁₂⟩
+    BC.Subtype.trans hτ₀₁ hτ₁₂⟩
 
-theorem Value.MutLoanOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Value.MutLoanOrigins.chain {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
-    (hwf : source.WellFormed D Δ Γ)
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
@@ -794,8 +790,7 @@ theorem Value.MutLoanOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
     | succ i ih =>
         have hi' : i ≤ n := Nat.le_trans (Nat.le_succ i) hi
         have hlt : i < n := Nat.lt_of_succ_le hi
-        exact Value.MutLoanOrigins.trans hD hwf
-          (ih hi') (hsteps i hlt)
+        exact Value.MutLoanOrigins.trans (ih hi') (hsteps i hlt)
   have hresult := hprefix n (Nat.le_refl n)
   rw [hend] at hresult
   exact hresult
@@ -816,7 +811,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     exact Value.MutLoanOrigins.refl
   case transRule =>
     intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hwfS
-    exact (ih₀₁ hwfS).trans hD hwfS
+    exact (ih₀₁ hwfS).trans
       (ih₁₂ (Value.WellFormed.subtype hD hwfS h₀₁))
   case mutBorrow =>
     intro Λ source target ℓ α₀ α β τ_p τ'_p
@@ -1025,7 +1020,7 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     obtain ⟨hfirst', hlast', ih'⟩ :=
       listChain_getD hlen hfirst hlast ih
     have hchain : inner.MutLoanOrigins D Δ Γ target :=
-      Value.MutLoanOrigins.chain hD hwfS.1 hfirst' hlast' ih'
+      Value.MutLoanOrigins.chain  hfirst' hlast' ih'
     obtain ⟨Q₀, δ, σs₀, hread₀, hbranches, hδγ, hsub₀⟩ :=
       hchain.read hread
     exact ⟨.loan :: Q₀, δ, σs₀,
@@ -1435,9 +1430,8 @@ theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
   exact ⟨Q, α, τ_p, v_c, hread, rfl,
     .refl rfl, .refl rfl, .refl⟩
 
-theorem Value.MutBorrowTargets.trans (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (hwf : v₀.WellFormed D Δ Γ)
     (h₀₁ : v₀.MutBorrowTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutBorrowTargets D Δ Γ v₂) :
     v₀.MutBorrowTargets D Δ Γ v₂ := by
@@ -1452,17 +1446,13 @@ theorem Value.MutBorrowTargets.trans (hD : D.WellFormed) {Δ : TyVarCtx}
   exact ⟨Q₂, γ, τ₂, v₂, hread₂,
     hbranches₁₂.trans hbranches₀₁,
     .trans hβγ hαβ,
-    BC.Subtype.trans hD
-      ((BC.Subtype.wellFormed_compat hD hτ₂).1.mpr
-        ((BC.Subtype.wellFormed_compat hD hτ₁).1.mpr
-          (hwf.read hread).2.2.2))
+    BC.Subtype.trans
       hτ₂ hτ₁,
     .trans hsteps₀₁ hsteps₁₂⟩
 
-theorem Value.MutBorrowTargets.chain (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem Value.MutBorrowTargets.chain {Δ : TyVarCtx}
     {Γ : LftCtx} {vl : List Value} {n : Nat}
     {source target : Value}
-    (hwf : source.WellFormed D Δ Γ)
     (hfirst : vl[0]? = some source)
     (hlast : vl[n]? = some target)
     (hsteps : ∀ i, i < n →
@@ -1484,8 +1474,7 @@ theorem Value.MutBorrowTargets.chain (hD : D.WellFormed) {Δ : TyVarCtx}
     | succ i ih =>
         have hi' : i ≤ n := Nat.le_trans (Nat.le_succ i) hi
         have hlt : i < n := Nat.lt_of_succ_le hi
-        exact Value.MutBorrowTargets.trans hD hwf
-          (ih hi') (hsteps i hlt)
+        exact Value.MutBorrowTargets.trans (ih hi') (hsteps i hlt)
   have hresult := hprefix n (Nat.le_refl n)
   rw [hend] at hresult
   exact hresult
@@ -1506,7 +1495,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
     exact Value.MutBorrowTargets.refl
   case transRule =>
     intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hwfS
-    exact (ih₀₁ hwfS).trans hD hwfS
+    exact (ih₀₁ hwfS).trans
       (ih₁₂ (Value.WellFormed.subtype hD hwfS h₀₁))
   case mutBorrow =>
     intro Λ source target ℓ α₀ α β τ_p τ'_p
@@ -1726,7 +1715,7 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
             obtain ⟨hfirst', hlast', ih'⟩ :=
               listChain_getD hlen hfirst hlast ih
             have hchain : inner.MutBorrowTargets D Δ Γ target :=
-              Value.MutBorrowTargets.chain hD hwfS.1 hfirst' hlast' ih'
+              Value.MutBorrowTargets.chain  hfirst' hlast' ih'
             obtain ⟨Q', δ, τ', w', hread',
                 hbranches, hγδ, hsub'⟩ :=
               hchain.read hread

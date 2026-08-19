@@ -361,7 +361,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
               HasType D Δ (Γ.killSet Alpha)
                 (current.endHardShrBorrows Alpha) τ_p :=
             ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
-              BC.Subtype.trans hD hresult.wellFormed.toBC
+              BC.Subtype.trans
                 hback hcurrent⟩
           simpa [Value.Endable, hpending] using htyped
         · have hcurrentEndable :
