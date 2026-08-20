@@ -119,7 +119,7 @@ def SubtypeT.adtHeader? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
           refine Roots.Covers.child
             (Roots.Covers.refl (List.mem_singleton_self _)) ?_
           simp [Root.children]⟩
-  | .consAdt hv hv' hadt hn hft hlenυ hf =>
+  | .consAdt _ hv hv' hadt hn hft hlenυ hf =>
       some ⟨_, _, _, _, _, Or.inr ⟨_, _, hv⟩, Or.inl hv', hadt,
         by simp only [SubtypeT.npromo]; omega,
         by simp only [SubtypeT.size]; omega,
@@ -127,7 +127,7 @@ def SubtypeT.adtHeader? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
           refine Roots.Covers.child
             (Roots.Covers.refl (List.mem_singleton_self _)) ?_
           simp [Root.children]⟩
-  | .adtStruct hv hv' hone hadt hft hlenυ hf =>
+  | .adtStruct _ hv hv' hone hadt hft hlenυ hf =>
       some ⟨_, _, _, _, _, Or.inl hv, Or.inr ⟨_, _, hv'⟩, hadt,
         by simp only [SubtypeT.npromo]; omega,
         by simp only [SubtypeT.size]; omega,
@@ -983,28 +983,30 @@ theorem Gen.castVariance_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (Gen.castVariance h g).1.nodes = g.nodes := by
   subst h; rfl
 
-/-- **Merging two directions into an invariant element adds no node.** -/
+/-- **Merging two directions into an invariant element adds no node.**  Stated
+    over `List.Subperm`, not `List.Sublist`: the contravariant clause builds
+    `.both (Gen.flip g') (Gen.flip g)`, whose nodes are `g'.nodes ++ g.nodes`
+    against the bound `g.nodes ++ g'.nodes` — the two blocks are **swapped**.
+    `Subperm` is the strongest relation true of all three clauses, and it still
+    transports `List.Nodup` downward, which `⊆` cannot. -/
 theorem Gen.toInvariant_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Variance} {x y : Value} {s₁ t₁ s₂ t₂ : Nat}
     (g : Gen D Δ Γ v x y) (g' : Gen D Δ Γ v y x)
     (h₁ : Descends (0, g.declSize, g.mass) (0, s₁, t₁))
     (h₂ : Descends (0, g'.declSize, g'.mass) (0, s₂, t₂)) :
-    (Gen.toInvariant g g' h₁ h₂).1.nodes ⊆ g.nodes ++ g'.nodes := by
+    (Gen.toInvariant g g' h₁ h₂).1.nodes.Subperm (g.nodes ++ g'.nodes) := by
   cases v with
   | covariant =>
-      show (Gen.both g g').nodes ⊆ _
+      show (Gen.both g g').nodes.Subperm _
       simp only [Gen.nodes]
-      exact List.Subset.refl _
+      exact (List.Sublist.refl _).subperm
   | contravariant =>
-      show (Gen.both (Gen.flip g') (Gen.flip g)).nodes ⊆ _
+      show (Gen.both (Gen.flip g') (Gen.flip g)).nodes.Subperm _
       simp only [Gen.nodes]
-      intro z hz
-      rcases List.mem_append.mp hz with hz | hz
-      · exact List.mem_append_right _ hz
-      · exact List.mem_append_left _ hz
+      exact List.perm_append_comm.subperm
   | invariant =>
-      show g.nodes ⊆ _
-      exact List.subset_append_left _ _
+      show g.nodes.Subperm _
+      exact (List.sublist_append_left _ _).subperm
 
 /-- **The `SubtypeVT` ADT descent never raises the charge.**  (Homed here rather
     than in `GenNodes.lean` because the node-subset fact carried inside
@@ -1015,24 +1017,24 @@ theorem SubtypeVT.descAdt_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {τs τs' : List Value}
     (h : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
     (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
-    (h.descAdt.2.2.2.1 j hj hj').nodes ⊆ h.nodes := by
+    (h.descAdt.2.2.2.1 j hj hj').nodes.Subperm h.nodes := by
   cases h with
   | covariant h₀ =>
-      show ((h₀.descAdt).2.2.2.1 j hj hj').nodes ⊆ _
+      show ((h₀.descAdt).2.2.2.1 j hj hj').nodes.Subperm _
       rw [SubtypeVT.nodes_covariant]
-      exact SubtypeT.descAdt_nodes_subset h₀ j hj hj'
+      exact (SubtypeT.descAdt_nodes_subset h₀ j hj hj').subperm
   | contravariant h₀ =>
-      show ((h₀.descAdt).2.2.2.1 j hj' hj).reverseVariance.nodes ⊆ _
+      show ((h₀.descAdt).2.2.2.1 j hj' hj).reverseVariance.nodes.Subperm _
       rw [SubtypeVT.nodes_contravariant]
-      exact List.Subset.trans (SubtypeVT.reverseVariance_nodes_subset _)
-        (SubtypeT.descAdt_nodes_subset h₀ j hj' hj)
+      exact List.Subperm.trans (SubtypeVT.reverseVariance_nodes_subperm _)
+        (SubtypeT.descAdt_nodes_subset h₀ j hj' hj).subperm
   | invariant h₀ h₁ =>
       show (SubtypeVT.bothToInvariant ((h₀.descAdt).2.2.2.1 j hj hj')
-              ((h₁.descAdt).2.2.2.1 j hj' hj)).nodes ⊆ _
+              ((h₁.descAdt).2.2.2.1 j hj' hj)).nodes.Subperm _
       rw [SubtypeVT.nodes_invariant]
-      exact List.Subset.trans (SubtypeVT.bothToInvariant_nodes_subset _ _)
-        (append_subset_append (SubtypeT.descAdt_nodes_subset h₀ j hj hj')
-          (SubtypeT.descAdt_nodes_subset h₁ j hj' hj))
+      exact List.Subperm.trans (SubtypeVT.bothToInvariant_nodes_subperm _ _)
+        (append_subperm_append (SubtypeT.descAdt_nodes_subset h₀ j hj hj').subperm
+          (SubtypeT.descAdt_nodes_subset h₁ j hj' hj).subperm)
 
 /-- **The type-argument elements an ADT header element yields.**
 
@@ -1057,7 +1059,7 @@ structure AdtArgsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
       element's `Gen.nodes`.  This is what carries the `comp₁` (`= DerivSkel.card`)
       subset fact through `Gen.asAdtArg?` without unfolding it. -/
   hnodes : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
-    (args j hj hj').nodes ⊆ ns
+    (args j hj hj').nodes.Subperm ns
 
 /-- **Descending a real element into an ADT's type arguments**, with the two
     shapes supplied as hypotheses so that they can be substituted away. -/
@@ -1105,7 +1107,7 @@ noncomputable def AdtArgsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact w.hroots j hj' hj r hr
   hnodes := fun j hj hj' => by
     show (Gen.castVariance (Variance.reverse_compose _ _)
-      (Gen.flip (w.args j hj' hj))).1.nodes ⊆ _
+      (Gen.flip (w.args j hj' hj))).1.nodes.Subperm _
     rw [Gen.castVariance_nodes]
     simp only [Gen.nodes]
     exact w.hnodes j hj' hj
@@ -1145,9 +1147,9 @@ noncomputable def AdtArgsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (fun x hx => List.mem_append_right _ hx)
   hnodes := fun j hj hj' => by
     show (Gen.toInvariant (w.args j hj hj') (v.args j hj' hj)
-      (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes ⊆ _
-    exact List.Subset.trans (Gen.toInvariant_nodes_subset _ _ _ _)
-      (append_subset_append (w.hnodes j hj hj') (v.hnodes j hj' hj))
+      (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes.Subperm _
+    exact List.Subperm.trans (Gen.toInvariant_nodes_subset _ _ _ _)
+      (append_subperm_append (w.hnodes j hj hj') (v.hnodes j hj' hj))
 
 /-- **One type argument of a substitution block**, as a block over the declared
     argument.  Packaged with the three facts the view needs, so that the
@@ -1280,11 +1282,12 @@ theorem Gen.substArg_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))))
     (j : Nat) (hj : j < (σs.map (Value.substDecl T_d αs τs)).length)
     (hj' : j < (σs.map (Value.substDecl T_d αs' τs')).length) :
-    (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1.nodes ⊆
-      (Gen.subst T_d (.adt U βs σs) αs αs' τs τs' hv hwf har hα hτsh hok ps).nodes := by
+    (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1.nodes.Subperm
+      (Gen.subst T_d (.adt U βs σs) αs αs' τs τs' hv hwf har hα hτsh hok
+        ps).nodes := by
   rw [Gen.substArg_nodes]
   simp only [Gen.nodes]
-  exact List.Subset.refl _
+  exact (List.Sublist.refl _).subperm
 
 /-- A `declSub` type-argument view holds no node. -/
 theorem Gen.declSubArg_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1357,7 +1360,7 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               hdesc := fun j hj hj' => ?_
               hroots := fun j hj hj' => ?_
               hnodes := fun j hj hj' => by
-                rw [Gen.declSubArg_nodes]; exact List.nil_subset _ }⟩
+                rw [Gen.declSubArg_nodes]; exact List.nil_subperm }⟩
           · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
             have hsz₁ := List.sizeOf_lt_of_mem
               (List.getElem_mem (show j < σs₁.length by simpa using hj))
@@ -1403,9 +1406,10 @@ theorem Gen.baseAdtArgs_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τs τs' : List Value} (h : SubtypeVT D Δ Γ p a b) (ha : a = .adt T αs τs)
     (hb : b = .adt T αs' τs') (hnr : h.isReflB = false)
     (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
-    ((Gen.baseAdtArgs h ha hb hnr).args j hj hj').nodes ⊆ (Gen.base h).nodes := by
+    ((Gen.baseAdtArgs h ha hb hnr).args j hj hj').nodes.Subperm
+      (Gen.base h).nodes := by
   subst ha; subst hb
-  show (Gen.base (h.descAdt.2.2.2.1 j hj hj')).nodes ⊆ _
+  show (Gen.base (h.descAdt.2.2.2.1 j hj hj')).nodes.Subperm _
   simp only [Gen.nodes]
   exact SubtypeVT.descAdt_nodes_subset h j hj hj'
 
@@ -1438,10 +1442,10 @@ theorem AdtArgsG.both_args_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (w : AdtArgsG D Δ Γ .covariant T τs τs' rs₁ ns₁ s₁ t₁)
     (v : AdtArgsG D Δ Γ .covariant T τs' τs rs₂ ns₂ s₂ t₂)
     (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
-    ((AdtArgsG.both w v).args j hj hj').nodes ⊆
-      (w.args j hj hj').nodes ++ (v.args j hj' hj).nodes := by
+    ((AdtArgsG.both w v).args j hj hj').nodes.Subperm
+      ((w.args j hj hj').nodes ++ (v.args j hj' hj).nodes) := by
   show (Gen.toInvariant (w.args j hj hj') (v.args j hj' hj)
-    (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes ⊆ _
+    (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes.Subperm _
   exact Gen.toInvariant_nodes_subset _ _ _ _
 
 /-- **The `comp₁` gate at the element level: `Gen.asAdtArg?` never raises the
@@ -1451,7 +1455,7 @@ theorem AdtArgsG.both_args_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 theorem Gen.asAdtArg?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
     ∀ w ∈ g.asAdtArg?, ∀ j hj hj',
-      (w.2.2.2.2.2.2.2.args j hj hj').nodes ⊆ g.nodes := by
+      (w.2.2.2.2.2.2.2.args j hj hj').nodes.Subperm g.nodes := by
   intro w _ j hj hj'
   exact w.2.2.2.2.2.2.2.hnodes j hj hj'
 
@@ -1494,7 +1498,7 @@ structure AdtArgsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance
   /-- **The node-set analogue of `hroots`** at the chain level: each argument
       chain's ADT-unfolding nodes are among `ns` (the parent chain's `nodes`). -/
   hnodes : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
-    (args j hj hj').nodes ⊆ ns
+    (args j hj hj').nodes.Subperm ns
 
 /-- Moving a type-argument chain view along equations of its left-hand
     arguments — what identifies two adjacent elements' views of the value
@@ -1534,7 +1538,8 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 hdesc := fun j hj hj' => w.2.2.2.2.2.2.2.hdesc j hj hj'
                 hroots := fun j hj hj' => w.2.2.2.2.2.2.2.hroots j hj hj'
                 hnodes := fun j hj hj' => by
-                  show (GenChain.single (w.2.2.2.2.2.2.2.args j hj hj')).nodes ⊆ _
+                  show (GenChain.single
+                    (w.2.2.2.2.2.2.2.args j hj hj')).nodes.Subperm _
                   simp only [GenChain.nodes]
                   exact w.2.2.2.2.2.2.2.hnodes j hj hj' }⟩
   | _, _, .cons g c => by
@@ -1563,9 +1568,9 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 hroots := fun j hj hj' => ?_
                 hnodes := fun j hj hj' => by
                   show (GenChain.cons (w.2.2.2.2.2.2.2.args j hj (by omega))
-                    (v'.args j (by omega) hj')).nodes ⊆ _
+                    (v'.args j (by omega) hj')).nodes.Subperm _
                   simp only [GenChain.nodes]
-                  exact append_subset_append
+                  exact append_subperm_append
                     (w.2.2.2.2.2.2.2.hnodes j hj
                       (show j < w.2.2.2.2.1.length by omega))
                     (v'.hnodes j (show j < w.2.2.2.2.1.length by omega) hj') }⟩
@@ -1586,7 +1591,7 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem GenChain.asAdtArg?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
     ∀ w ∈ c.asAdtArg?, ∀ j hj hj',
-      (w.2.2.2.2.2.2.2.args j hj hj').nodes ⊆ c.nodes := by
+      (w.2.2.2.2.2.2.2.args j hj hj').nodes.Subperm c.nodes := by
   intro w _ j hj hj'
   exact w.2.2.2.2.2.2.2.hnodes j hj hj'
 

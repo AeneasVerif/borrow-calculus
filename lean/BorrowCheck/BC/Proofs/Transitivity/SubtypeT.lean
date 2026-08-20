@@ -166,10 +166,13 @@ inductive SubtypeT : DeclCtx → TyVarCtx → LftCtx → Value → Value → Typ
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] υs'[k]) →
       SubtypeT D Δ Γ v₀ v₁
-  /-- Subtype-Cons-Adt -/
+  /-- Subtype-Cons-Adt.  `s` is the node's **birth stamp**: carried data,
+      assigned once by the entry stamping, copied verbatim by every extraction
+      and by `mono`, and never recomputed. -/
   | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      (s : Nat) →
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
       SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
@@ -178,10 +181,11 @@ inductive SubtypeT : DeclCtx → TyVarCtx → LftCtx → Value → Value → Typ
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k]) →
       SubtypeT D Δ Γ v₀ v₁
-  /-- Subtype-Adt-Struct -/
+  /-- Subtype-Adt-Struct.  `s` is the node's **birth stamp**; see `consAdt`. -/
   | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      (s : Nat) →
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
       (D.lookup T).constructors.length = 1 →
@@ -347,9 +351,9 @@ theorem SubtypeT.toProp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
       .adt h₀ h₁ hlenα hα hlenτ fun j hj => (hτ j hj).toProp
   | .cons h₀ h₁ hadt hlenυ hf =>
       .cons h₀ h₁ hadt.toProp hlenυ fun k hk => (hf k hk).toProp
-  | .consAdt h₀ h₁ hadt hn hft hlenυ hf =>
+  | .consAdt _ h₀ h₁ hadt hn hft hlenυ hf =>
       .consAdt h₀ h₁ hadt.toProp hn hft hlenυ fun k hk => (hf k hk).toProp
-  | .adtStruct h₀ h₁ hone hadt hft hlenυ hf =>
+  | .adtStruct _ h₀ h₁ hone hadt hft hlenυ hf =>
       .adtStruct h₀ h₁ hone hadt.toProp hft hlenυ fun k hk => (hf k hk).toProp
 
 /-- A `SubtypeVT` derivation is in particular a `SubtypeV` derivation. -/
@@ -417,10 +421,10 @@ theorem Subtype.nonemptyT {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Val
   | .cons h₀ h₁ hadt hlenυ hf =>
       ⟨.cons h₀ h₁ hadt.nonemptyT.some hlenυ fun k hk => (hf k hk).nonemptyT.some⟩
   | .consAdt h₀ h₁ hadt hn hft hlenυ hf =>
-      ⟨.consAdt h₀ h₁ hadt.nonemptyT.some hn hft hlenυ
+      ⟨.consAdt 0 h₀ h₁ hadt.nonemptyT.some hn hft hlenυ
         fun k hk => (hf k hk).nonemptyT.some⟩
   | .adtStruct h₀ h₁ hone hadt hft hlenυ hf =>
-      ⟨.adtStruct h₀ h₁ hone hadt.nonemptyT.some hft hlenυ
+      ⟨.adtStruct 0 h₀ h₁ hone hadt.nonemptyT.some hft hlenυ
         fun k hk => (hf k hk).nonemptyT.some⟩
 
 /-- Every `SubtypeV` derivation is mirrored by some `SubtypeVT` derivation. -/
@@ -540,9 +544,9 @@ def SubtypeT.height {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value} :
   | .adt (τs := τs) _ _ _ _ _ hτ => 1 + maxUpTo τs.length fun j hj => (hτ j hj).height
   | .cons (υs := υs) _ _ hadt _ hf =>
       1 + max hadt.height (maxUpTo υs.length fun k hk => (hf k hk).height)
-  | .consAdt (υs := υs) _ _ hadt _ _ _ hf =>
+  | .consAdt (υs := υs) _ _ _ hadt _ _ _ hf =>
       1 + max hadt.height (maxUpTo υs.length fun k hk => (hf k hk).height)
-  | .adtStruct (τf := τf) _ _ _ hadt _ _ hf =>
+  | .adtStruct (τf := τf) _ _ _ _ hadt _ _ hf =>
       1 + max hadt.height (maxUpTo τf.length fun k hk => (hf k hk).height)
 
 /-- The height of a `SubtypeVT` derivation. -/
@@ -613,10 +617,10 @@ def SubtypeT.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {a b : Value}
         fun j hj => (hτ j hj).mono hΓ
   | .cons h₀ h₁ hadt hlenυ hf =>
       .cons h₀ h₁ (hadt.mono hΓ) hlenυ fun k hk => (hf k hk).mono hΓ
-  | .consAdt h₀ h₁ hadt hn hft hlenυ hf =>
-      .consAdt h₀ h₁ (hadt.mono hΓ) hn hft hlenυ fun k hk => (hf k hk).mono hΓ
-  | .adtStruct h₀ h₁ hone hadt hft hlenυ hf =>
-      .adtStruct h₀ h₁ hone (hadt.mono hΓ) hft hlenυ fun k hk => (hf k hk).mono hΓ
+  | .consAdt s h₀ h₁ hadt hn hft hlenυ hf =>
+      .consAdt s h₀ h₁ (hadt.mono hΓ) hn hft hlenυ fun k hk => (hf k hk).mono hΓ
+  | .adtStruct s h₀ h₁ hone hadt hft hlenυ hf =>
+      .adtStruct s h₀ h₁ hone (hadt.mono hΓ) hft hlenυ fun k hk => (hf k hk).mono hΓ
 
 /-- `SubtypeVT` is preserved by context weakening. -/
 def SubtypeVT.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {p : Variance}
@@ -693,10 +697,10 @@ theorem SubtypeT.height_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {a 
   | .cons _ _ hadt _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.height, hadt.height_mono hΓ,
         maxUpTo_congr fun k hk => (hf k hk).height_mono hΓ]
-  | .consAdt _ _ hadt _ _ _ hf, hΓ => by
+  | .consAdt _ _ _ hadt _ _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.height, hadt.height_mono hΓ,
         maxUpTo_congr fun k hk => (hf k hk).height_mono hΓ]
-  | .adtStruct _ _ _ hadt _ _ hf, hΓ => by
+  | .adtStruct _ _ _ _ hadt _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.height, hadt.height_mono hΓ,
         maxUpTo_congr fun k hk => (hf k hk).height_mono hΓ]
 

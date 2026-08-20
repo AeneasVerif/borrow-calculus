@@ -176,18 +176,18 @@ itself is consumed, so `comp₁` strictly drops — by exactly one. -/
     defined so that the two sides differ by exactly the node itself. -/
 theorem Roots.split_adtStruct {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
-    {τs τs' υs τf : List Value} {h₀ h₁ hone hft hlenυ}
+    {τs τs' υs τf : List Value} {s : Nat} {h₀ h₁ hone hft hlenυ}
     {hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs')}
     {hf : ∀ k (hk : k < τf.length), SubtypeT D Δ Γ τf[k] υs[k]} :
     Roots.npromo (Root.sub hadt ::
         Roots.ofFam τf.length fun k hk => Root.sub (hf k hk)) <
       (Root.sub (SubtypeT.adtStruct (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀)
         (v₁ := v₁) (T := T) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-        (υs := υs) (τf := τf) h₀ h₁ hone hadt hft hlenυ hf)).npromo := by
+        (υs := υs) (τf := τf) s h₀ h₁ hone hadt hft hlenυ hf)).npromo := by
   rw [Roots.npromo_cons, Roots.npromo_ofFam]
   have hlt := SubtypeT.npromo_adtStruct_lt (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀)
     (v₁ := v₁) (T := T) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-    (υs := υs) (τf := τf) (h₀ := h₀) (h₁ := h₁) (hone := hone) (hft := hft)
+    (υs := υs) (τf := τf) (s := s) (h₀ := h₀) (h₁ := h₁) (hone := hone) (hft := hft)
     (hlenυ := hlenυ) (hadt := hadt) (hf := hf)
   simp only [Root.npromo] at hlt ⊢
   omega
@@ -195,18 +195,18 @@ theorem Roots.split_adtStruct {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- **`Subtype-Cons-Adt` pays for one on the other side**, likewise. -/
 theorem Roots.split_consAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
-    {τs τs' υs τf : List Value} {h₀ h₁ hn hft hlenυ}
+    {τs τs' υs τf : List Value} {s : Nat} {h₀ h₁ hn hft hlenυ}
     {hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs')}
     {hf : ∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k]} :
     Roots.npromo (Root.sub hadt ::
         Roots.ofFam υs.length fun k hk => Root.sub (hf k hk)) <
       (Root.sub (SubtypeT.consAdt (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀)
         (v₁ := v₁) (T := T) (n := n) (αs := αs) (αs' := αs') (τs := τs)
-        (τs' := τs') (υs := υs) (τf := τf) h₀ h₁ hadt hn hft hlenυ hf)).npromo := by
+        (τs' := τs') (υs := υs) (τf := τf) s h₀ h₁ hadt hn hft hlenυ hf)).npromo := by
   rw [Roots.npromo_cons, Roots.npromo_ofFam]
   have hlt := SubtypeT.npromo_consAdt_lt (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀)
     (v₁ := v₁) (T := T) (n := n) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-    (υs := υs) (τf := τf) (h₀ := h₀) (h₁ := h₁) (hn := hn) (hft := hft)
+    (υs := υs) (τf := τf) (s := s) (h₀ := h₀) (h₁ := h₁) (hn := hn) (hft := hft)
     (hlenυ := hlenυ) (hadt := hadt) (hf := hf)
   simp only [Root.npromo] at hlt ⊢
   omega
@@ -284,8 +284,8 @@ theorem Roots.subset_ofFamL {D : DeclCtx} {Δ : TyVarCtx} :
 /-- **The two rules that hold an ADT-unfolding node.**  Splitting one of these is
     what buys a substitution block. -/
 def Root.isUnfold {D : DeclCtx} {Δ : TyVarCtx} : Root D Δ → Bool
-  | .sub (.consAdt _ _ _ _ _ _ _) => true
-  | .sub (.adtStruct _ _ _ _ _ _ _) => true
+  | .sub (.consAdt _ _ _ _ _ _ _ _) => true
+  | .sub (.adtStruct _ _ _ _ _ _ _ _) => true
   | _ => false
 
 /-- **The premises of a root, as roots.** -/
@@ -310,9 +310,9 @@ def Root.children {D : DeclCtx} {Δ : TyVarCtx} : Root D Δ → List (Root D Δ)
       Roots.ofFamL τs.length fun j hj => Root.ofV (hτ j hj)
   | .sub (.cons (υs := υs) _ _ hadt _ hf) =>
       .sub hadt :: Roots.ofFam υs.length fun k hk => .sub (hf k hk)
-  | .sub (.consAdt (υs := υs) _ _ hadt _ _ _ hf) =>
+  | .sub (.consAdt (υs := υs) _ _ _ hadt _ _ _ hf) =>
       .sub hadt :: Roots.ofFam υs.length fun k hk => .sub (hf k hk)
-  | .sub (.adtStruct (τf := τf) _ _ _ hadt _ _ hf) =>
+  | .sub (.adtStruct (τf := τf) _ _ _ _ hadt _ _ hf) =>
       .sub hadt :: Roots.ofFam τf.length fun k hk => .sub (hf k hk)
   | .forget (.var _ _ _) => []
   | .forget (.lit _) => []
@@ -384,11 +384,11 @@ theorem Roots.npromo_children_le {D : DeclCtx} {Δ : TyVarCtx}
           simp only [Root.children, Root.npromo, SubtypeT.npromo,
             Roots.npromo_cons, Roots.npromo_ofFam]
           omega
-      | consAdt _ _ hadt _ _ _ hf =>
+      | consAdt _ _ _ hadt _ _ _ hf =>
           simp only [Root.children, Root.npromo, SubtypeT.npromo,
             Roots.npromo_cons, Roots.npromo_ofFam]
           omega
-      | adtStruct _ _ _ hadt _ _ hf =>
+      | adtStruct _ _ _ _ hadt _ _ hf =>
           simp only [Root.children, Root.npromo, SubtypeT.npromo,
             Roots.npromo_cons, Roots.npromo_ofFam]
           omega
@@ -456,11 +456,11 @@ theorem Roots.npromo_children_lt {D : DeclCtx} {Δ : TyVarCtx}
   match r with
   | .sub h =>
       cases h with
-      | consAdt _ _ hadt _ _ _ hf =>
+      | consAdt _ _ _ hadt _ _ _ hf =>
           simp only [Root.children, Root.npromo, SubtypeT.npromo,
             Roots.npromo_cons, Roots.npromo_ofFam]
           omega
-      | adtStruct _ _ _ hadt _ _ hf =>
+      | adtStruct _ _ _ _ hadt _ _ hf =>
           simp only [Root.children, Root.npromo, SubtypeT.npromo,
             Roots.npromo_cons, Roots.npromo_ofFam]
           omega
@@ -886,7 +886,7 @@ theorem Root.children_mono_sub {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         refine Roots.covers_mono_sub hΓ ?_
         simp only [Root.children, List.mem_cons]
         exact Or.inr (Roots.mem_ofFam _ _ k hk)
-  | consAdt _ _ hadt _ _ _ hf =>
+  | consAdt _ _ _ hadt _ _ _ hf =>
       intro x hx
       simp only [SubtypeT.mono, Root.children, List.mem_cons] at hx
       rcases hx with hx | hx
@@ -897,7 +897,7 @@ theorem Root.children_mono_sub {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         refine Roots.covers_mono_sub hΓ ?_
         simp only [Root.children, List.mem_cons]
         exact Or.inr (Roots.mem_ofFam _ _ k hk)
-  | adtStruct _ _ _ hadt _ _ hf =>
+  | adtStruct _ _ _ _ hadt _ _ hf =>
       intro x hx
       simp only [SubtypeT.mono, Root.children, List.mem_cons] at hx
       rcases hx with hx | hx

@@ -78,9 +78,9 @@ def SubtypeT.size {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value} :
   | .adt (τs := τs) _ _ _ _ _ hτ => 1 + sumUpTo τs.length fun j hj => (hτ j hj).size
   | .cons (υs := υs) _ _ hadt _ hf =>
       1 + hadt.size + sumUpTo υs.length fun k hk => (hf k hk).size
-  | .consAdt (υs := υs) _ _ hadt _ _ _ hf =>
+  | .consAdt (υs := υs) _ _ _ hadt _ _ _ hf =>
       1 + hadt.size + sumUpTo υs.length fun k hk => (hf k hk).size
-  | .adtStruct (τf := τf) _ _ _ hadt _ _ hf =>
+  | .adtStruct (τf := τf) _ _ _ _ hadt _ _ hf =>
       1 + hadt.size + sumUpTo τf.length fun k hk => (hf k hk).size
 
 /-- The number of rule applications of a `SubtypeVT` derivation. -/
@@ -159,9 +159,9 @@ def SubtypeT.npromo {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value} :
   | .adt (τs := τs) _ _ _ _ _ hτ => sumUpTo τs.length fun j hj => (hτ j hj).npromo
   | .cons (υs := υs) _ _ hadt _ hf =>
       hadt.npromo + sumUpTo υs.length fun k hk => (hf k hk).npromo
-  | .consAdt (υs := υs) _ _ hadt _ _ _ hf =>
+  | .consAdt (υs := υs) _ _ _ hadt _ _ _ hf =>
       1 + hadt.npromo + sumUpTo υs.length fun k hk => (hf k hk).npromo
-  | .adtStruct (τf := τf) _ _ _ hadt _ _ hf =>
+  | .adtStruct (τf := τf) _ _ _ _ hadt _ _ hf =>
       1 + hadt.npromo + sumUpTo τf.length fun k hk => (hf k hk).npromo
 
 /-- The number of ADT-unfolding nodes of a `SubtypeVT` derivation. -/
@@ -194,6 +194,134 @@ def ForgettableT.npromo {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bo
   | .cons (υs := υs) _ _ _ _ _ hs => sumUpTo υs.length fun k hk => (hs k hk).npromo
   | .struct (τf := τf) _ _ _ _ _ hs => sumUpTo τf.length fun k hk => (hs k hk).npromo
   | .bot _ => 0
+
+end
+
+/-! ## The birth stamp: the entry stamping
+
+`SubtypeT.consAdt` and `.adtStruct` carry a `Nat` — the node's **birth stamp**
+(`SubtypeT.lean:169`, `:181`).  It is copied by `mono` and by every extraction,
+and is never recomputed; the only place it is *written* is here, once, on the
+way into the construction.
+
+`stampAt h n` hands out consecutive numbers from `n`, in the order
+`SubtypeT.nodes` collects nodes: a node first, then its premises left to right,
+with indexed premise families in `listUpTo` order (index `len - 1` down to `0`).
+So a derivation stamped from `n` occupies exactly the block
+`[n, n + h.npromo)`, and two derivations stamped from `0` and from
+`h₀.npromo` occupy **disjoint** blocks — which is what separates the two
+occurrences the machine-checked counterexample collides
+(`Scratch/FieldCounterexample.lean`, §6).
+
+`Subtype.nonemptyT` is deliberately **not** changed: it writes `0` everywhere,
+and the stamping is applied to its output.  See
+`Scratch/StampedFreshness.lean` §3, which established that a separate
+re-stamping function suffices. -/
+
+/-- `sumAbove N f i`: the sum of `f j` over the indices `j` with `i < j < N` —
+    i.e. over the premises that precede index `i` in `listUpTo` order, which is
+    the order `DerivSkel.nodes` collects a family in. -/
+def sumAbove : (N : Nat) → ((j : Nat) → j < N → Nat) → Nat → Nat
+  | 0, _, _ => 0
+  | N + 1, f, i =>
+      if i < N then
+        f N (Nat.lt_succ_self N)
+          + sumAbove N (fun j hj => f j (Nat.lt_succ_of_lt hj)) i
+      else 0
+
+mutual
+
+/-- **The entry stamping for `SubtypeT`.**  Writes consecutive birth stamps from
+    `n` onto the ADT-unfolding nodes, in `nodes` order.  Every other constructor
+    is rebuilt verbatim. -/
+def SubtypeT.stampAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value} :
+    SubtypeT D Δ Γ a b → Nat → SubtypeT D Δ Γ a b
+  | .refl he, _ => .refl he
+  | .mutBorrow h₀ h₁ hle hp hc, n =>
+      .mutBorrow h₀ h₁ hle (hp.stampAt n) (hc.stampAt (n + hp.npromo))
+  | .shrBorrow h₀ h₁ hle hs, _ => .shrBorrow h₀ h₁ hle hs
+  | .mutLoan h₀ h₁ hle h, n => .mutLoan h₀ h₁ hle (h.stampAt n)
+  | .shrLoan h₀ h₁ hle h, n => .shrLoan h₀ h₁ hle (h.stampAt n)
+  | .box h₀ h₁ h, n => .box h₀ h₁ (h.stampAt n)
+  | .tuple (τs := τs) h₀ h₁ hlen hs, n =>
+      .tuple h₀ h₁ hlen fun i hi =>
+        (hs i hi).stampAt
+          (n + sumAbove τs.length (fun j hj => (hs j hj).npromo) i)
+  | .bot h₀ h₁ hf hc, n => .bot h₀ h₁ (hf.stampAt n) hc
+  | .mutBorrowDeadRight h₁ hdead hf hpc hc, n =>
+      .mutBorrowDeadRight h₁ hdead (hf.stampAt n) hpc hc
+  | .shrBorrowDeadRight h₁ hdead hf hc, n =>
+      .shrBorrowDeadRight h₁ hdead (hf.stampAt n) hc
+  | .mutLoanDeadLeft h₀ h₁ hdead h, n =>
+      .mutLoanDeadLeft h₀ h₁ hdead (h.stampAt n)
+  | .shrLoanDeadLeft h₀ h₁ hdead h, n =>
+      .shrLoanDeadLeft h₀ h₁ hdead (h.stampAt n)
+  | .mutLoanRight h₀ h₁ h hf, n =>
+      .mutLoanRight h₀ h₁ (h.stampAt n) (hf.stampAt (n + h.npromo))
+  | .mutLoanSame h₀ h₁ h, n => .mutLoanSame h₀ h₁ (h.stampAt n)
+  | .shrLoanRight h₀ h₁ h, n => .shrLoanRight h₀ h₁ (h.stampAt n)
+  | .adt (τs := τs) h₀ h₁ hlenα hα hlenτ hτ, n =>
+      .adt h₀ h₁ hlenα hα hlenτ fun j hj =>
+        (hτ j hj).stampAt
+          (n + sumAbove τs.length (fun i hi => (hτ i hi).npromo) j)
+  | .cons (υs := υs) h₀ h₁ hadt hlenυ hf, n =>
+      .cons h₀ h₁ (hadt.stampAt n) hlenυ fun k hk =>
+        (hf k hk).stampAt
+          (n + hadt.npromo
+            + sumAbove υs.length (fun j hj => (hf j hj).npromo) k)
+  | .consAdt (υs := υs) _ h₀ h₁ hadt hn hft hlenυ hf, n =>
+      .consAdt n h₀ h₁ (hadt.stampAt (n + 1)) hn hft hlenυ fun k hk =>
+        (hf k hk).stampAt
+          (n + 1 + hadt.npromo
+            + sumAbove υs.length (fun j hj => (hf j hj).npromo) k)
+  | .adtStruct (τf := τf) _ h₀ h₁ hone hadt hft hlenυ hf, n =>
+      .adtStruct n h₀ h₁ hone (hadt.stampAt (n + 1)) hft hlenυ fun k hk =>
+        (hf k hk).stampAt
+          (n + 1 + hadt.npromo
+            + sumAbove τf.length (fun j hj => (hf j hj).npromo) k)
+
+/-- The entry stamping for `SubtypeVT`. -/
+def SubtypeVT.stampAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : SubtypeVT D Δ Γ p a b → Nat → SubtypeVT D Δ Γ p a b
+  | .covariant h, n => .covariant (h.stampAt n)
+  | .contravariant h, n => .contravariant (h.stampAt n)
+  | .invariant h h', n => .invariant (h.stampAt n) (h'.stampAt (n + h.npromo))
+
+/-- The entry stamping for `ForgettableT`.  A forgettability derivation carries
+    subtyping derivations at its mutable borrows, so it can hold unfolding
+    nodes. -/
+def ForgettableT.stampAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {inside : Bool} {v : Value} :
+    ForgettableT D Δ Γ inside v → Nat → ForgettableT D Δ Γ inside v
+  | .var h ht himp, _ => .var h ht himp
+  | .box h hf, n => .box h (hf.stampAt n)
+  | .tuple (τs := τs) h hs, n =>
+      .tuple h fun i hi =>
+        (hs i hi).stampAt
+          (n + sumAbove τs.length (fun j hj => (hs j hj).npromo) i)
+  | .lit h, _ => .lit h
+  | .mutBorrow h hsub hf, n =>
+      .mutBorrow h (hsub.stampAt n) (hf.stampAt (n + hsub.npromo))
+  | .mutBorrowEndable h hsub, n => .mutBorrowEndable h (hsub.stampAt n)
+  | .shrBorrow h, _ => .shrBorrow h
+  | .mutLoan h hf hor, n => .mutLoan h (hf.stampAt n) hor
+  | .shrLoan h hf hor, n => .shrLoan h (hf.stampAt n) hor
+  | .adt (τs := τs) (C := C) h hlenα hlenτ hforget hins hlft hs, n =>
+      .adt h hlenα hlenτ hforget hins hlft fun j hj ins_j hc =>
+        (hs j hj ins_j hc).stampAt
+          (n + sumAbove τs.length (fun i hi =>
+            match hc' : C.vars[i]? with
+            | some (some ins_i) => (hs i hi ins_i hc').npromo
+            | _ => 0) j)
+  | .cons (υs := υs) h hlenα hlenτ hn hlenυ hs, n =>
+      .cons h hlenα hlenτ hn hlenυ fun k hk =>
+        (hs k hk).stampAt
+          (n + sumAbove υs.length (fun j hj => (hs j hj).npromo) k)
+  | .struct (τf := τf) h hlenα hlenτ hone hft hs, n =>
+      .struct h hlenα hlenτ hone hft fun k hk =>
+        (hs k hk).stampAt
+          (n + sumAbove τf.length (fun j hj => (hs j hj).npromo) k)
+  | .bot h, _ => .bot h
 
 end
 
@@ -238,10 +366,10 @@ theorem SubtypeT.size_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {a b 
   | .cons _ _ hadt _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.size, hadt.size_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).size_mono hΓ]
-  | .consAdt _ _ hadt _ _ _ hf, hΓ => by
+  | .consAdt _ _ _ hadt _ _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.size, hadt.size_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).size_mono hΓ]
-  | .adtStruct _ _ _ hadt _ _ hf, hΓ => by
+  | .adtStruct _ _ _ _ hadt _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.size, hadt.size_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).size_mono hΓ]
 
@@ -338,10 +466,10 @@ theorem SubtypeT.npromo_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | .cons _ _ hadt _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.npromo, hadt.npromo_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).npromo_mono hΓ]
-  | .consAdt _ _ hadt _ _ _ hf, hΓ => by
+  | .consAdt _ _ _ hadt _ _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.npromo, hadt.npromo_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).npromo_mono hΓ]
-  | .adtStruct _ _ _ hadt _ _ hf, hΓ => by
+  | .adtStruct _ _ _ _ hadt _ _ hf, hΓ => by
       simp only [SubtypeT.mono, SubtypeT.npromo, hadt.npromo_mono hΓ,
         sumUpTo_congr fun k hk => (hf k hk).npromo_mono hΓ]
 
@@ -457,22 +585,22 @@ Since `npromo` counts the node itself, both are strict by definition. -/
     consumed. -/
 theorem SubtypeT.npromo_adtStruct_lt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
-    {τs τs' υs τf : List Value} {h₀ h₁ hone hft hlenυ} {hadt hf} :
+    {τs τs' υs τf : List Value} {s : Nat} {h₀ h₁ hone hft hlenυ} {hadt hf} :
     (hadt.npromo + sumUpTo τf.length fun k hk => (hf k hk).npromo) <
       (SubtypeT.adtStruct (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀) (v₁ := v₁)
         (T := T) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs') (υs := υs)
-        (τf := τf) h₀ h₁ hone hadt hft hlenυ hf).npromo := by
+        (τf := τf) s h₀ h₁ hone hadt hft hlenυ hf).npromo := by
   simp only [SubtypeT.npromo]
   omega
 
 /-- **`Subtype-Cons-Adt` pays for entering a block**, on the other side. -/
 theorem SubtypeT.npromo_consAdt_lt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
-    {τs τs' υs τf : List Value} {h₀ h₁ hn hft hlenυ} {hadt hf} :
+    {τs τs' υs τf : List Value} {s : Nat} {h₀ h₁ hn hft hlenυ} {hadt hf} :
     (hadt.npromo + sumUpTo υs.length fun k hk => (hf k hk).npromo) <
       (SubtypeT.consAdt (D := D) (Δ := Δ) (Γ := Γ) (v₀ := v₀) (v₁ := v₁)
         (T := T) (n := n) (αs := αs) (αs' := αs') (τs := τs) (τs' := τs')
-        (υs := υs) (τf := τf) h₀ h₁ hadt hn hft hlenυ hf).npromo := by
+        (υs := υs) (τf := τf) s h₀ h₁ hadt hn hft hlenυ hf).npromo := by
   simp only [SubtypeT.npromo]
   omega
 
@@ -875,20 +1003,13 @@ noncomputable def Gen.measure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (g.measure.1 + t.measure.1, g.measure.2.1 + t.measure.2.1,
         g.measure.2.2 + t.measure.2.2) := rfl
 
-/-- **The measure of a forgettability state.**  `forgetBack` transports a
-    `ForgettableT` of a chain's right end backwards along the chain, so its state
-    is the pair, and the three components are the chain's plus the derivation's:
-    it holds ADT-unfolding nodes (`ForgettableT.npromo`, through the subtyping
-    derivations at its mutable borrows) and it has a size, but it carries no
-    declared type.
+/-! ### The forgettability state's measure
 
-    Mutually recursive functions have to be ordered by *one* measure, so this has
-    the same type as `GenChain.measure` and the two are compared directly.  It is
-    the `F` case of `measure_pol` in `reports/genchain_model.py`. -/
-noncomputable def ForgetState.measure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
-    (hf : ForgettableT D Δ Γ ins b) : Nat × Nat × Nat :=
-  (c.npromoAt + hf.npromo, c.decl, c.mass + hf.size)
+`ForgetState.measure` used to live here, with `c.npromoAt + hf.npromo` as its
+first component.  Since the stamped-measure migration reached the `F` side it is
+the **card of the node set** the state can still reach, so it is defined in
+`BC.Proofs.SubtypeTNodes` alongside `GenChain.comp₁` — `DerivSkel` is not in
+scope in this module. -/
 
 /-- Building the lexicographic comparison `termination_by` needs, from the
     three-way case analysis every recursive call performs: either `comp₁` drops,

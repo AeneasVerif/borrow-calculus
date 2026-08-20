@@ -141,7 +141,7 @@ def Gen.handOutVar {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
         ((Value.var x).substDecl T_d αs' τs') //
       h.npromo = (ps i hi).npromoAt p ∧
         Root.ofV h ⊆ Root.ofV (ps i hi) ∧
-        h.nodes ⊆ (ps i hi).nodes } := by
+        h.nodes.Sublist (ps i hi).nodes } := by
   subst hname
   rw [Value.substDecl, Value.substDecl]
   exact ⟨SubtypeVT.of_le hlev (ps i hi), SubtypeVT.npromo_of_le hlev (ps i hi),
@@ -188,7 +188,7 @@ noncomputable def Gen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
     Option { g' : Gen D Δ Γ p a b //
       g'.npromoAt ≤ g.npromoAt ∧ g'.declSize < g.declSize ∧
-      (∀ s ∈ g'.roots, Roots.Covers g.roots s) ∧ g'.nodes ⊆ g.nodes } :=
+      (∀ s ∈ g'.roots, Roots.Covers g.roots s) ∧ g'.nodes.Sublist g.nodes } :=
   match g with
   | .subst T_d (.var x) αs αs' _ _ hv _ _ _ _ _ ps => by
       have hinv := hv.var_inv
@@ -204,8 +204,8 @@ noncomputable def Gen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         refine Roots.Covers.refl ?_
         exact Roots.subset_ofFamL _ _ _ hinv.choose_spec.1 (h.2.2.1 hs)
       · simp only [Gen.nodes]
-        exact List.Subset.trans h.2.2.2
-          (subset_flatMapUpTo (fun i hi => (ps i hi).nodes) _ hinv.choose_spec.1)
+        exact List.Sublist.trans h.2.2.2
+          (sublist_flatMapUpTo (fun i hi => (ps i hi).nodes) _ hinv.choose_spec.1)
   | .subst T_d (.lit l) αs αs' τs τs' _ _ _ _ _ _ _ => by
       have h := Gen.litRefl (D := D) (Δ := Δ) (Γ := Γ) (p := p) (T_d := T_d)
         (αs := αs) (αs' := αs') (τs := τs) (τs' := τs') l
@@ -216,7 +216,7 @@ noncomputable def Gen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         omega
       · simpa only [Gen.roots] using Roots.covers_ofV_of_npromo_zero h.2.1 _
       · simp only [Gen.nodes, h.2.2]
-        exact List.nil_subset _
+        exact List.nil_sublist _
   | .subst _ (.bot _) αs αs' _ _ _ hwf har _ _ hok _ => by
       have h := Gen.botTrivial (Γ := Γ) (p := p) (αs := αs) (αs' := αs') hwf har hok
       refine some ⟨.base h.1, ?_, ?_, ?_, ?_⟩
@@ -226,7 +226,7 @@ noncomputable def Gen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         omega
       · simpa only [Gen.roots] using Roots.covers_ofV_of_npromo_zero h.2.1 _
       · simp only [Gen.nodes, h.2.2]
-        exact List.nil_subset _
+        exact List.nil_sublist _
   | _ => none
 
 /-! ## Handing out along a chain
@@ -255,7 +255,7 @@ def GenChain.Normal {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
 noncomputable def GenChain.handOut {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
     { c' : GenChain D Δ Γ p a b // c'.npromoAt ≤ c.npromoAt ∧ c'.decl < c.decl ∧
-      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes } ⊕'
+      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Sublist c.nodes } ⊕'
       PLift c.Normal
   | _, _, .single g =>
       match hg : g.handOut? with
@@ -274,7 +274,7 @@ noncomputable def GenChain.handOut {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             omega
           · exact GenChain.covers_cons g.covers_self v.2.2.2.1
           · simp only [GenChain.nodes]
-            exact append_subset_append (List.Subset.refl _) v.2.2.2.2
+            exact append_sublist_append (List.Sublist.refl _) v.2.2.2.2
       | some w, .inr _ => by
           refine .inl ⟨.cons w.1 c, ?_, ?_, ?_, ?_⟩
           · have := w.2.1
@@ -285,7 +285,7 @@ noncomputable def GenChain.handOut {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             omega
           · exact GenChain.covers_cons w.2.2.2.1 c.covers_self
           · simp only [GenChain.nodes]
-            exact append_subset_append w.2.2.2.2 (List.Subset.refl _)
+            exact append_sublist_append w.2.2.2.2 (List.Sublist.refl _)
       | some w, .inl v => by
           refine .inl ⟨.cons w.1 v.1, ?_, ?_, ?_, ?_⟩
           · have := w.2.1
@@ -298,7 +298,7 @@ noncomputable def GenChain.handOut {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             omega
           · exact GenChain.covers_cons w.2.2.2.1 v.2.2.2.1
           · simp only [GenChain.nodes]
-            exact append_subset_append w.2.2.2.2 v.2.2.2.2
+            exact append_sublist_append w.2.2.2.2 v.2.2.2.2
 
 /-! ## Dropping a reflexivity element
 
@@ -409,7 +409,7 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       c'.decl + c'.mass < (GenChain.cons g c).decl + (GenChain.cons g c).mass ∧
       c'.Normal ∧
       (∀ s ∈ c'.roots, Roots.Covers (GenChain.cons g c).roots s) ∧
-      c'.nodes ⊆ (GenChain.cons g c).nodes } ⊕'
+      c'.nodes.Sublist (GenChain.cons g c).nodes } ⊕'
       PLift (GenChain.cons g c).NoRefl
   | _, _, _, g, c, hnorm =>
       match hg : g.isRefl? with
@@ -427,7 +427,7 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             simp only [GenChain.roots, List.mem_append]
             exact Or.inr hx
           · simp only [GenChain.nodes]
-            exact List.subset_append_right _ _
+            exact List.sublist_append_right _ _
       | none => by
           exact match c, hnorm with
           | .single g', hnorm =>
@@ -446,7 +446,7 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     simp only [GenChain.roots, List.mem_append]
                     exact Or.inl hx
                   · simp only [GenChain.nodes]
-                    exact List.subset_append_left _ _
+                    exact List.sublist_append_left _ _
               | none => .inr ⟨hg, hg'⟩
           | .cons g' c', hnorm =>
               match GenChain.dropReflCons g' c' hnorm.2 with
@@ -466,7 +466,7 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   · simp only [GenChain.decl, GenChain.mass]; omega
                   · exact GenChain.covers_cons g.covers_self w.2.2.2.2.2.2.1
                   · simp only [GenChain.nodes]
-                    exact append_subset_append (List.Subset.refl _)
+                    exact append_sublist_append (List.Sublist.refl _)
                       w.2.2.2.2.2.2.2
 
 /-- **Dropping reflexivity elements to a fixpoint.**  Ordered by `comp₂ + comp₃`:
@@ -480,27 +480,29 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 noncomputable def GenChain.dropRefls {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : (n : Nat) → {a b : Value} → (c : GenChain D Δ Γ p a b) →
     c.Normal → c.decl + c.mass < n →
-    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure } ⊕'
+    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure ∧
+      (GenChain.single g).nodes.Sublist c.nodes } ⊕'
     { c' : GenChain D Δ Γ p a b //
       MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
-      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
+      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Sublist c.nodes }
   | 0, _, _, _, _, h => absurd h (by omega)
   | n + 1, _, _, c, hnorm, h => by
       exact match c, hnorm, h with
-        | .single g, _, _ => .inl ⟨g, MLe.rfl _⟩
+        | .single g, _, _ => .inl ⟨g, MLe.rfl _, List.Sublist.refl _⟩
         | .cons g c', hnorm, h =>
             match GenChain.dropReflCons g c' hnorm with
             | .inr hnr => .inr ⟨.cons g c', MLe.rfl _, hnorm, hnr.down,
-                (GenChain.cons g c').covers_self, List.Subset.refl _⟩
+                (GenChain.cons g c').covers_self, List.Sublist.refl _⟩
             | .inl w => by
                 have hf := w.2.2.2.2.1
                 have hstep : MLe w.1.measure (GenChain.cons g c').measure :=
                   MLe.of_le w.2.1 w.2.2.1 w.2.2.2.1
                 exact match GenChain.dropRefls n w.1 w.2.2.2.2.2.1 (by omega) with
-                  | .inl r => .inl ⟨r.1, MLe.trans r.2 hstep⟩
+                  | .inl r => .inl ⟨r.1, MLe.trans r.2.1 hstep,
+                      List.Sublist.trans r.2.2 w.2.2.2.2.2.2.2⟩
                   | .inr r => .inr ⟨r.1, MLe.trans r.2.1 hstep, r.2.2.1, r.2.2.2.1,
                       GenChain.covers_trans r.2.2.2.2.1 w.2.2.2.2.2.2.1,
-                      List.Subset.trans r.2.2.2.2.2 w.2.2.2.2.2.2.2⟩
+                      List.Sublist.trans r.2.2.2.2.2 w.2.2.2.2.2.2.2⟩
 
 /-! ## Normalisation as a loop
 
@@ -542,20 +544,22 @@ noncomputable def GenChain.normalize {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 noncomputable def GenChain.normaliseFull {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} :
     (n : Nat) → {a b : Value} → (c : GenChain D Δ Γ p a b) → c.decl < n →
-    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure } ⊕'
+    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure ∧
+      (GenChain.single g).nodes.Sublist c.nodes } ⊕'
     { c' : GenChain D Δ Γ p a b //
       MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
-      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
+      (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Sublist c.nodes }
   | 0, _, _, _, h => absurd h (by omega)
   | n + 1, _, _, c, h =>
       match GenChain.handOut c with
       | .inl w =>
           match GenChain.normaliseFull n w.1 (by have := w.2.2.1; omega) with
-          | .inl r => .inl ⟨r.1, MLe.trans r.2 (MLe.of_lt₂ w.2.1 w.2.2.1)⟩
+          | .inl r => .inl ⟨r.1, MLe.trans r.2.1 (MLe.of_lt₂ w.2.1 w.2.2.1),
+              List.Sublist.trans r.2.2 w.2.2.2.2⟩
           | .inr r =>
               .inr ⟨r.1, MLe.trans r.2.1 (MLe.of_lt₂ w.2.1 w.2.2.1), r.2.2.1,
                 r.2.2.2.1, GenChain.covers_trans r.2.2.2.2.1 w.2.2.2.1,
-                List.Subset.trans r.2.2.2.2.2 w.2.2.2.2⟩
+                List.Sublist.trans r.2.2.2.2.2 w.2.2.2.2⟩
       | .inr hnorm =>
           GenChain.dropRefls (c.decl + c.mass + 1) c hnorm.down
             (Nat.lt_succ_self _)

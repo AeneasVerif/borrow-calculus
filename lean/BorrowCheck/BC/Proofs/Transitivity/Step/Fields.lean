@@ -127,7 +127,7 @@ def SubtypeT.adtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
           refine hs.child ?_
           simp only [Root.children]
           exact List.mem_cons_of_mem _ (Roots.mem_ofFam _ _ k hk)⟩
-  | .consAdt hv hv' hadt hn hft hlenυ hf =>
+  | .consAdt st hv hv' hadt hn hft hlenυ hf =>
       some ⟨_, _, _, _, _, _, _, _, hv ▸ Value.HasAdtFields.cons,
         Or.inl ⟨hv', hft.symm⟩, hlenυ, fun k hk _ => hf k hk,
         fun k hk _ => by
@@ -140,13 +140,13 @@ def SubtypeT.adtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
           omega,
         fun k hk _ => by
           have hs : Roots.Covers
-              [Root.sub (SubtypeT.consAdt hv hv' hadt hn hft hlenυ hf)]
-              (Root.sub (SubtypeT.consAdt hv hv' hadt hn hft hlenυ hf)) :=
+              [Root.sub (SubtypeT.consAdt st hv hv' hadt hn hft hlenυ hf)]
+              (Root.sub (SubtypeT.consAdt st hv hv' hadt hn hft hlenυ hf)) :=
             Roots.Covers.refl (by simp)
           refine hs.child ?_
           simp only [Root.children]
           exact List.mem_cons_of_mem _ (Roots.mem_ofFam _ _ k hk)⟩
-  | .adtStruct hv hv' hone hadt hft hlenυ hf =>
+  | .adtStruct st hv hv' hone hadt hft hlenυ hf =>
       some ⟨_, _, _, _, _, 0, _, _, Or.inl ⟨hv, hft.symm⟩,
         hv' ▸ Value.HasAdtFields.cons, hlenυ, fun k hk _ => hf k hk,
         fun k hk _ => by
@@ -159,8 +159,8 @@ def SubtypeT.adtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value
           omega,
         fun k hk _ => by
           have hs : Roots.Covers
-              [Root.sub (SubtypeT.adtStruct hv hv' hone hadt hft hlenυ hf)]
-              (Root.sub (SubtypeT.adtStruct hv hv' hone hadt hft hlenυ hf)) :=
+              [Root.sub (SubtypeT.adtStruct st hv hv' hone hadt hft hlenυ hf)]
+              (Root.sub (SubtypeT.adtStruct st hv hv' hone hadt hft hlenυ hf)) :=
             Roots.Covers.refl (by simp)
           refine hs.child ?_
           simp only [Root.children]
@@ -243,7 +243,7 @@ once. -/
     forgettable, `Forgettable-Struct` the fields of the unique constructor. -/
 inductive ForgettableT.AdtView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (ins : Bool) (T : String) (αs : List (Option Lifetime)) (τs : List Value)
-    (n s : Nat) : Type where
+    (n s : Nat) (ns : List DerivSkel) : Type where
   | adt (C : ForgetClause)
       (hlenα : (D.lookup T).lifetimes.length = αs.length)
       (hlenτ : (D.lookup T).typeVars.length = τs.length)
@@ -255,8 +255,11 @@ inductive ForgettableT.AdtView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (hn : ∀ j (hj : j < τs.length) (ij : Bool)
         (hij : C.vars[j]? = some (some ij)), (qs j hj ij hij).npromo ≤ n)
       (hsz : ∀ j (hj : j < τs.length) (ij : Bool)
-        (hij : C.vars[j]? = some (some ij)), (qs j hj ij hij).size < s) :
-      AdtView D Δ Γ ins T αs τs n s
+        (hij : C.vars[j]? = some (some ij)), (qs j hj ij hij).size < s)
+      (hnd : ∀ j (hj : j < τs.length) (ij : Bool)
+        (hij : C.vars[j]? = some (some ij)),
+        (qs j hj ij hij).nodes.Sublist ns) :
+      AdtView D Δ Γ ins T αs τs n s ns
   | struct (τf : List Value)
       (hlenα : (D.lookup T).lifetimes.length = αs.length)
       (hlenτ : (D.lookup T).typeVars.length = τs.length)
@@ -264,20 +267,21 @@ inductive ForgettableT.AdtView (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (hft : (D.lookup T).fieldTypes 0 αs τs = τf)
       (fs : ∀ k (hk : k < τf.length), ForgettableT D Δ Γ ins τf[k])
       (hn : ∀ k (hk : k < τf.length), (fs k hk).npromo ≤ n)
-      (hsz : ∀ k (hk : k < τf.length), (fs k hk).size < s) :
-      AdtView D Δ Γ ins T αs τs n s
+      (hsz : ∀ k (hk : k < τf.length), (fs k hk).size < s)
+      (hnd : ∀ k (hk : k < τf.length), (fs k hk).nodes.Sublist ns) :
+      AdtView D Δ Γ ins T αs τs n s ns
 
 /-- The ADT forgettability analysis is total. -/
 def ForgettableT.adtView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool}
     {T : String} {αs : List (Option Lifetime)} {τs : List Value}
     (h : ForgettableT D Δ Γ ins (.adt T αs τs)) :
-    ForgettableT.AdtView D Δ Γ ins T αs τs h.npromo h.size := by
+    ForgettableT.AdtView D Δ Γ ins T αs τs h.npromo h.size h.nodes := by
   cases h with
   | adt hv hlenα hlenτ hC hins hlft hs =>
       injection hv with hT hα hτ
       subst hT; subst hα; subst hτ
       refine .adt _ hlenα hlenτ hC hins hlft hs (fun j hj ij hij => ?_)
-        (fun j hj ij hij => ?_)
+        (fun j hj ij hij => ?_) (fun j hj ij hij => ?_)
       · simp only [ForgettableT.npromo]
         refine le_trans ?_ (le_sumUpTo _ j hj)
         split
@@ -307,15 +311,33 @@ def ForgettableT.adtView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool
           exact Nat.le_refl _
         · rename_i hno
           exact absurd hij (hno ij)
+      · simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+          map_listUpTo]
+        refine List.Sublist.trans ?_ (sublist_flatten_listUpTo _ j hj)
+        split
+        · rename_i i heq
+          have hii : i = ij := by
+            rw [hij] at heq
+            injection heq with h₁
+            injection h₁ with h₂
+            exact h₂.symm
+          subst hii
+          exact List.Sublist.refl _
+        · rename_i hno
+          exact absurd hij (hno ij)
   | struct hv hlenα hlenτ hone hft fs =>
       injection hv with hT hα hτ
       subst hT; subst hα; subst hτ
       refine .struct _ hlenα hlenτ hone hft fs (fun k hk => ?_) (fun k hk => ?_)
+        (fun k hk => ?_)
       · simp only [ForgettableT.npromo]
         exact le_sumUpTo (fun j hj => (fs j hj).npromo) k hk
       · have := le_sumUpTo (fun j hj => (fs j hj).size) k hk
         simp only [ForgettableT.size]
         omega
+      · simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+          map_listUpTo]
+        exact sublist_flatten_listUpTo (fun j hj => (fs j hj).skel.nodes) k hk
   | _ => exfalso; simp_all
 
 /-- Swapping the two argument lists of a substitution's well-formedness. -/
@@ -710,18 +732,22 @@ def FGen.litTrivial {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
     (l : Literal.Ty) :
     { f : FGen D Δ Γ ins ((Value.lit l).substDecl T_d αs τs) //
-      f.npromo = 0 ∧ f.declSize = 0 } := by
+      f.npromo = 0 ∧ f.declSize = 0 ∧ f.nodes = [] } := by
   rw [Value.substDecl]
-  exact ⟨.base (.lit rfl), rfl, rfl⟩
+  refine ⟨.base (.lit rfl), rfl, rfl, ?_⟩
+  simp only [FGen.nodes, ForgettableT.nodes, ForgettableT.skel,
+    DerivSkel.nodes, List.map_nil, List.flatten_nil]
 
 /-- **A forgettability block over `⊥` is `Forgettable-Bot`.** -/
 def FGen.botTrivial {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
     (σ₀ : Value) :
     { f : FGen D Δ Γ ins ((Value.bot σ₀).substDecl T_d αs τs) //
-      f.npromo = 0 ∧ f.declSize = 0 } := by
+      f.npromo = 0 ∧ f.declSize = 0 ∧ f.nodes = [] } := by
   rw [Value.substDecl]
-  exact ⟨.base (.bot rfl), rfl, rfl⟩
+  refine ⟨.base (.bot rfl), rfl, rfl, ?_⟩
+  simp only [FGen.nodes, ForgettableT.nodes, ForgettableT.skel,
+    DerivSkel.nodes, List.map_nil, List.flatten_nil]
 
 /-! ### Weakening the `inside` flag
 
@@ -918,20 +944,35 @@ def FGen.handOutVar {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ((T_d.tyArg τs (T_d.typeVars[i]).name).getD
           (.var (T_d.typeVars[i]).name))) :
     { f : ForgettableT D Δ Γ ins ((Value.var x).substDecl T_d αs τs) //
-      f.npromo = (qs i hi ins' hij).npromo } := by
+      f.npromo = (qs i hi ins' hij).npromo ∧
+        f.nodes = (qs i hi ins' hij).nodes } := by
   subst hname
   rw [Value.substDecl]
   exact ⟨(qs i hi ins' hij).mono_inside himp,
-    ForgettableT.npromo_mono_inside _ himp⟩
+    ForgettableT.npromo_mono_inside _ himp,
+    ForgettableT.nodes_mono_inside _ himp⟩
 
 /-- **Normalising a forgettability block.**  The `FGen` counterpart of
     `Gen.handOut?`: a block over a type variable *is* a clause premise, and one
     over a literal or `⊥` is premise-free.  `comp₁` does not rise and `comp₂`
-    strictly drops. -/
+    strictly drops.
+
+    ⚠ The **`nodes` clause** is the one §99.4 of
+    `reports/report-main-subtype-trans-height-bound.md` recorded as missing, and
+    it is what an `F`-side node invariant needs: `npromo ≤` is a bound on a
+    *count*, which does not transport `Nodup`, whereas `Sublist` does.  The
+    `.var` arm is the only one that moves anything, and it moves the clause
+    premise out of the family, so `sublist_flatMapUpTo` supplies it; the
+    `.lit` / `.bot` arms are premise-free on both sides.
+
+    ⚠ Note the **two matchers over one discriminant**: `FGen.nodes` and
+    `FGen.npromo` each match on `C.vars[i]?`, so the two obligations each need
+    their own `split`. -/
 noncomputable def FGen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {v : Value} (f : FGen D Δ Γ ins v) :
     Option { f' : FGen D Δ Γ ins v //
-      f'.npromo ≤ f.npromo ∧ f'.declSize < f.declSize } :=
+      f'.npromo ≤ f.npromo ∧ f'.declSize < f.declSize ∧
+        f'.nodes.Sublist f.nodes } :=
   match f with
   | .subst T_d (.var x) _ αs τs C _ hC hf _ qs _ => by
       have hv := hf.var_inv
@@ -939,8 +980,8 @@ noncomputable def FGen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have w := FGen.handOutVar (αs := αs) (τs := τs) (C := C) hti.choose
         hti.choose_spec.choose x hti.choose_spec.choose_spec.1
         hti.choose_spec.choose_spec.2 hv.choose_spec.2 qs
-      refine some ⟨.base w.1, ?_, ?_⟩
-      · simp only [FGen.npromo, w.2]
+      refine some ⟨.base w.1, ?_, ?_, ?_⟩
+      · simp only [FGen.npromo, w.2.1]
         refine le_trans ?_ (le_sumUpTo _ _ hti.choose_spec.choose)
         split
         · rename_i b heq
@@ -955,24 +996,42 @@ noncomputable def FGen.handOut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact absurd hti.choose_spec.choose_spec.2 (hno hv.choose)
       · simp only [FGen.declSize, Value.var.sizeOf_spec]
         omega
+      · simp only [FGen.nodes, w.2.2]
+        refine List.Sublist.trans ?_
+          (sublist_flatMapUpTo _ _ hti.choose_spec.choose)
+        split
+        · rename_i b heq
+          have hb : b = hv.choose := by
+            rw [hti.choose_spec.choose_spec.2] at heq
+            injection heq with h₁
+            injection h₁ with h₂
+            exact h₂.symm
+          subst hb
+          exact List.Sublist.refl _
+        · rename_i hno
+          exact absurd hti.choose_spec.choose_spec.2 (hno hv.choose)
   | .subst T_d (.lit l) _ αs αs' _ _ _ _ _ _ _ => by
       have w := FGen.litTrivial (D := D) (Δ := Δ) (Γ := Γ) (ins := ins)
         (T_d := T_d) (αs := αs) (τs := αs') l
-      refine some ⟨w.1, ?_, ?_⟩
+      refine some ⟨w.1, ?_, ?_, ?_⟩
       · rw [w.2.1]
         exact Nat.zero_le _
-      · rw [w.2.2]
+      · rw [w.2.2.1]
         simp only [FGen.declSize, Value.lit.sizeOf_spec]
         omega
+      · rw [w.2.2.2]
+        exact List.nil_sublist _
   | .subst T_d (.bot σ₀) _ αs τs _ _ _ _ _ _ _ => by
       have w := FGen.botTrivial (D := D) (Δ := Δ) (Γ := Γ) (ins := ins)
         (T_d := T_d) (αs := αs) (τs := τs) σ₀
-      refine some ⟨w.1, ?_, ?_⟩
+      refine some ⟨w.1, ?_, ?_, ?_⟩
       · rw [w.2.1]
         exact Nat.zero_le _
-      · rw [w.2.2]
+      · rw [w.2.2.1]
         simp only [FGen.declSize, Value.bot.sizeOf_spec]
         omega
+      · rw [w.2.2.2]
+        exact List.nil_sublist _
   | _ => none
 
 /-- Moving a derivation's endpoints along equations, keeping its measure. -/
@@ -1247,35 +1306,35 @@ determine it (constructor values, and the unfolding rules) check it and answer
     field view. -/
 theorem SubtypeT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {a b : Value} (h : SubtypeT D Δ Γ a b) w,
-      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes ⊆ h.nodes
+      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes.Sublist h.nodes
   | _, _, .cons hv hv' hadt hlenυ hf, w, hw => by
       simp only [SubtypeT.adtFields?] at hw
       rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
       intro k hk _
-      show (hf k hk).nodes ⊆ _
+      show (hf k hk).nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel, DerivSkel.nodes_ordinary .cons rfl]
-      exact subset_flatten_map_nodes_of_mem
+      exact sublist_flatten_map_nodes_of_mem
         (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk))
-  | _, _, .consAdt hv hv' hadt hn hft hlenυ hf, w, hw => by
+  | _, _, .consAdt st hv hv' hadt hn hft hlenυ hf, w, hw => by
       simp only [SubtypeT.adtFields?] at hw
       rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
       intro k hk _
-      show (hf k hk).nodes ⊆ _
+      show (hf k hk).nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel,
         DerivSkel.nodes_unfold .consAdt rfl]
-      exact List.Subset.trans (subset_flatten_map_nodes_of_mem
+      exact List.Sublist.trans (sublist_flatten_map_nodes_of_mem
         (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk)))
-        (List.subset_cons_self _ _)
-  | _, _, .adtStruct hv hv' hone hadt hft hlenυ hf, w, hw => by
+        (List.sublist_cons_self _ _)
+  | _, _, .adtStruct st hv hv' hone hadt hft hlenυ hf, w, hw => by
       simp only [SubtypeT.adtFields?] at hw
       rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
       intro k hk _
-      show (hf k hk).nodes ⊆ _
+      show (hf k hk).nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel,
         DerivSkel.nodes_unfold .adtStruct rfl]
-      exact List.Subset.trans (subset_flatten_map_nodes_of_mem
+      exact List.Sublist.trans (sublist_flatten_map_nodes_of_mem
         (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk)))
-        (List.subset_cons_self _ _)
+        (List.sublist_cons_self _ _)
   | _, _, .refl _, w, hw => by simp [SubtypeT.adtFields?] at hw
   | _, _, .mutBorrow _ _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
   | _, _, .shrBorrow _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
@@ -1304,7 +1363,7 @@ theorem SubtypeT.castEnds_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SubtypeVT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} :
     ∀ {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) w,
-      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes ⊆ h.nodes
+      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes.Sublist h.nodes
   | _, _, _, .covariant h₀, w, hw => by
       simp only [SubtypeVT.adtFields?] at hw
       split at hw
@@ -1312,7 +1371,7 @@ theorem SubtypeVT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
       case _ v hv =>
           rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
           intro k hk hk'
-          show (SubtypeVT.covariant (v.fs k hk hk')).nodes ⊆ _
+          show (SubtypeVT.covariant (v.fs k hk hk')).nodes.Sublist _
           rw [SubtypeVT.nodes_covariant, SubtypeVT.nodes_covariant]
           exact SubtypeT.adtFields?_nodes_subset h₀ v
             (by rw [Option.mem_def]; exact hv) k hk hk'
@@ -1323,7 +1382,7 @@ theorem SubtypeVT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
       case _ v hv =>
           rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
           intro k hk hk'
-          show (SubtypeVT.contravariant (v.fs k hk' hk)).nodes ⊆ _
+          show (SubtypeVT.contravariant (v.fs k hk' hk)).nodes.Sublist _
           rw [SubtypeVT.nodes_contravariant, SubtypeVT.nodes_contravariant]
           exact SubtypeT.adtFields?_nodes_subset h₀ v
             (by rw [Option.mem_def]; exact hv) k hk' hk
@@ -1336,10 +1395,10 @@ theorem SubtypeVT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
               rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
               intro k hk hk'
               show (SubtypeVT.invariant (wv.fs k hk hk')
-                (SubtypeT.castEnds _ _ (vv.fs k _ _)).1).nodes ⊆ _
+                (SubtypeT.castEnds _ _ (vv.fs k _ _)).1).nodes.Sublist _
               rw [SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant,
                 SubtypeT.castEnds_nodes]
-              exact append_subset_append
+              exact append_sublist_append
                 (SubtypeT.adtFields?_nodes_subset h₀ wv
                   (by rw [Option.mem_def]; exact hwv) k hk hk')
                 (SubtypeT.adtFields?_nodes_subset h₁ vv
@@ -1381,11 +1440,11 @@ structure AdtFieldsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
   /-- **The node-set analogue of `hroots`**: each field element's ADT-unfolding
       nodes are among `ns` (the parent's `Gen.nodes`).  At the two block branches
       (`consAdtFields`/`adtAdtFields`) the field block carries only the premise
-      family, so `ns` is that family and the `⊆` is an equality; the consumed
+      family, so `ns` is that family and the `Sublist` is an equality; the consumed
       `Subtype-Cons-Adt`/`Subtype-Adt-Struct` node is a *chain*-level drop, not
       captured here. -/
   hnodes : ∀ k (hk : k < left.length) (hk' : k < right.length),
-    (fs k hk hk').nodes ⊆ ns
+    (fs k hk hk').nodes.Sublist ns
 
 /-- **The field elements a *real* chain element contributes.**  Its own field
     premises, wrapped as `base` elements: `comp₂` stays `0` and `comp₃` strictly
@@ -1464,9 +1523,9 @@ noncomputable def Gen.consAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact Roots.Covers.refl hx
   hnodes := fun k hk _ => by
     rw [Gen.castParts_nodes]
-    show (Gen.fieldCurrent hv hwf hα hτsh hok ps k (by simpa using hk)).1.nodes ⊆ _
+    show (Gen.fieldCurrent hv hwf hα hτsh hok ps k (by simpa using hk)).1.nodes.Sublist _
     simp only [Gen.fieldCurrent, Gen.nodes]
-    exact List.Subset.refl _
+    exact List.Sublist.refl _
 
 /-- **The field elements a block over a *folded* ADT contributes** — promotion.
     `comp₁` is unchanged (the same premise family passes through); `comp₂` and
@@ -1546,9 +1605,9 @@ noncomputable def Gen.adtAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hk₀ : k < ((D.lookup U).fieldTypes ctor βs σs).length := by
       simpa [TypeDecl.fieldTypes] using hk
     rw [Gen.castParts_nodes]
-    show (Gen.fieldPromote hD hv hwf hα hτsh hok ps ctor k hk₀).1.nodes ⊆ _
+    show (Gen.fieldPromote hD hv hwf hα hτsh hok ps ctor k hk₀).1.nodes.Sublist _
     simp only [Gen.fieldPromote, Gen.nodes]
-    exact List.Subset.refl _
+    exact List.Sublist.refl _
 
 /-- **Instantiating a declaration's binders preserves the field presentation.**
     The field analogue of `Value.HasAdtArgs.substDecl`; the folded case is exactly
@@ -1680,7 +1739,7 @@ noncomputable def Gen.declSubAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   (fun j hj => hp.arityOk hD hwfp j hj) k
                   (by simpa using hk) (by simpa using hk')).2.2.2] at hx
               exact absurd hx (by simp)
-            · apply List.subset_nil.mpr
+            · apply List.sublist_nil.mpr
               rw [Gen.castParts_nodes]
               simp only [Gen.fieldDeclSub, Gen.nodes]
           else none
@@ -1705,7 +1764,7 @@ def AdtFieldsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
   hnpromo := fun k hk hk' => w.hnpromo k hk' hk
   hroots := fun k hk hk' x hx => w.hroots k hk' hk x hx
   hnodes := fun k hk hk' => by
-    show (Gen.flip (w.fs k hk' hk)).nodes ⊆ _
+    show (Gen.flip (w.fs k hk' hk)).nodes.Sublist _
     simp only [Gen.nodes]
     exact w.hnodes k hk' hk
 
@@ -1760,10 +1819,10 @@ noncomputable def AdtFieldsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (List.subset_append_right _ _)
   hnodes := fun k hk hk' => by
     show (Gen.both (w.fs k hk hk')
-      (Gen.castParts _ _ (v.fs k _ _)).1).nodes ⊆ _
+      (Gen.castParts _ _ (v.fs k _ _)).1).nodes.Sublist _
     simp only [Gen.nodes]
     rw [Gen.castParts_nodes]
-    exact append_subset_append (w.hnodes k hk hk') (v.hnodes k _ _)
+    exact append_sublist_append (w.hnodes k hk hk') (v.hnodes k _ _)
 
 /-- **The field elements a chain element contributes**, dispatching the five kinds.
     `none` when the element is not an ADT element at this constructor index — a
@@ -1796,7 +1855,7 @@ theorem Gen.asAdtField?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
     (g : Gen D Δ Γ p a b) :
     ∀ w ∈ g.asAdtField? hD ctor, ∀ k hk hk',
-      (w.fs k hk hk').nodes ⊆ g.nodes := by
+      (w.fs k hk hk').nodes.Sublist g.nodes := by
   intro w _ k hk hk'
   exact w.hnodes k hk hk'
 
@@ -1831,7 +1890,7 @@ structure AdtFieldsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∀ x ∈ (fs k hk hk').roots, Roots.Covers rs x
   /-- **The node-set analogue of `hroots`** at the chain level. -/
   hnodes : ∀ k (hk : k < left.length) (hk' : k < right.length),
-    (fs k hk hk').nodes ⊆ ns
+    (fs k hk hk').nodes.Sublist ns
 
 /-- **The field chains.**  One per field, glued exactly as the header chain is:
     the value between two elements presents its fields in one way only
@@ -1855,7 +1914,7 @@ noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
               simp only [GenChain.roots]
               exact w.hroots k hk hk' x hx,
             fun k hk hk' => by
-              show (GenChain.single (w.fs k hk hk')).nodes ⊆ _
+              show (GenChain.single (w.fs k hk hk')).nodes.Sublist _
               simp only [GenChain.nodes]
               exact w.hnodes k hk hk'⟩
   | _, _, .cons g c => by
@@ -1893,7 +1952,7 @@ noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
                   (List.subset_append_right _ _)
             · simp only [GenChain.nodes]
               rw [GenChain.castEnds_nodes]
-              exact append_subset_append (w.hnodes k hk (by omega))
+              exact append_sublist_append (w.hnodes k hk (by omega))
                 (v.hnodes k (by rw [← hmid]; omega) hk')
         | _, _ => none
 
@@ -1903,7 +1962,7 @@ theorem GenChain.asAdtField?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
     (c : GenChain D Δ Γ p a b) :
     ∀ w ∈ c.asAdtField? hD ctor, ∀ k hk hk',
-      (w.fs k hk hk').nodes ⊆ c.nodes := by
+      (w.fs k hk hk').nodes.Sublist c.nodes := by
   intro w _ k hk hk'
   exact w.hnodes k hk hk'
 

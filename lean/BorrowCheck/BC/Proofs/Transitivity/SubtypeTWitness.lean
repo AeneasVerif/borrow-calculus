@@ -143,7 +143,7 @@ def adtT0 : Value := .adt "T0" [] []
 
 /-- `Subtype-Cons-Adt` from `T0()` to `T0`: one ADT-unfolding node. -/
 def unfold {Δ : TyVarCtx} {Γ : LftCtx} : SubtypeT D Δ Γ consT0 adtT0 :=
-  .consAdt rfl rfl (.adt rfl rfl rfl (by intro i hi; simp at hi) rfl
+  .consAdt 0 rfl rfl (.adt rfl rfl rfl (by intro i hi; simp at hi) rfl
       (by intro j hj; simp at hj))
     (by simp [t0Decl]) rfl (by simp [TypeDecl.fieldTypes, t0Decl, TypeDecl.ctor])
     (by intro k hk; simp at hk)

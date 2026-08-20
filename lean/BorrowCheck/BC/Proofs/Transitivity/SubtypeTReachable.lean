@@ -15,6 +15,7 @@
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
+import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
 
 namespace BorrowCheck.BC
 
@@ -25,7 +26,17 @@ abbrev Normalised {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (c : GenChain D Δ Γ p a b) : Type :=
   { c' : GenChain D Δ Γ p a b //
     MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
-    (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
+    (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Sublist c.nodes }
+
+/-- **Normalisation preserves INV-F.**  It only ever *drops* elements (a `refl`
+    element holds no node) and *merges* two into one (which moves no occurrence),
+    so the normalised chain's occurrences are a `Sublist` of the state's — the
+    carried last field.  Every case runs on `w.1`, so this is the first step of
+    every descent's freshness discharge. -/
+theorem Normalised.fresh {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {c : GenChain D Δ Γ p a b} (w : Normalised c)
+    (hf : c.Fresh) : w.1.Fresh :=
+  GenChain.Fresh.of_sublist w.2.2.2.2.2 hf
 
 /-- **Reachable chains.**  `c.Reachable` holds exactly for the chains
     `composeFuel` recurses into, starting from the compose entry.  `D`, `Δ` are
@@ -120,6 +131,14 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
   | shrLoanDeadLeft {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asShrLoanDeadLeft?) :
+      GenChain.Reachable v.2.2.2.2.1
+  /-- **The killed-context mutable-loan-introduction descent**
+      (`composeMutLoanRight`, via `GenChain.asMutLoanRight?`).  The only descent
+      that changes the lifetime context: `Subtype-MutableLoan-Right` states its
+      subtyping premise at `Γ.kill α`, so the child chain lives there. -/
+  | mutLoanRight {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
 
 /-! ## INV-C′ — the model-validated field-case invariant (rust-model §24)

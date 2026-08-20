@@ -52,16 +52,24 @@ no `Forgettable-Refl`, so every descent strictly shrinks and no `isReflB`
 hypothesis is needed. -/
 
 /-- **Descending forgettability of a box.**  `Forgettable-Box` is the only rule
-    that concludes forgettability of a box. -/
+    that concludes forgettability of a box.
+
+    The `nodes` clause is what the migrated `F` measure reads: `ForgetState`'s
+    first component is the *card* of the state's node set, so every descent has
+    to report that the derivation half's occurrences survive as a `Sublist`. -/
 def ForgettableT.descBox {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool}
     {τ : Value} (h : ForgettableT D Δ Γ ins (.box τ)) :
     { h' : ForgettableT D Δ Γ ins τ //
-      h'.npromo ≤ h.npromo ∧ h'.size < h.size } := by
+      h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes.Sublist h.nodes } := by
   cases h with
   | box hv h' =>
       injection hv with hτ
       subst hτ
-      exact ⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega⟩
+      refine ⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega, ?_⟩
+      simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+        List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+        List.append_nil]
+      exact List.Sublist.refl _
   | _ => exfalso; simp_all
 
 /-- **Descending forgettability of a tuple.** -/
@@ -69,17 +77,21 @@ def ForgettableT.descTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bo
     {σs : List Value} (h : ForgettableT D Δ Γ ins (.tuple σs)) :
     { hs : ∀ i (hi : i < σs.length), ForgettableT D Δ Γ ins σs[i] //
       ∀ i (hi : i < σs.length),
-        (hs i hi).npromo ≤ h.npromo ∧ (hs i hi).size < h.size } := by
+        (hs i hi).npromo ≤ h.npromo ∧ (hs i hi).size < h.size ∧
+          (hs i hi).nodes.Sublist h.nodes } := by
   cases h with
   | tuple hv hs =>
       injection hv with hσ
       subst hσ
-      refine ⟨fun i hi => hs i hi, fun i hi => ⟨?_, ?_⟩⟩
+      refine ⟨fun i hi => hs i hi, fun i hi => ⟨?_, ?_, ?_⟩⟩
       · simp only [ForgettableT.npromo]
         exact le_sumUpTo (fun j hj => (hs j hj).npromo) i hi
       · have := le_sumUpTo (fun j hj => (hs j hj).size) i hi
         simp only [ForgettableT.size]
         omega
+      · simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+          map_listUpTo]
+        exact sublist_flatten_listUpTo (fun j hj => (hs j hj).skel.nodes) i hi
   | _ => exfalso; simp_all
 
 /-- **Descending forgettability of a mutable loan.** -/
@@ -87,13 +99,18 @@ def ForgettableT.descMutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {β : Option Lifetime} {τ : Value}
     (h : ForgettableT D Δ Γ ins (.mutLoan β τ)) :
     { h' : ForgettableT D Δ Γ ins τ //
-      h'.npromo ≤ h.npromo ∧ h'.size < h.size } ×'
+      h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes.Sublist h.nodes } ×'
     PLift (ins = true ∨ LftDead Γ β) := by
   cases h with
   | mutLoan hv h' hor =>
       injection hv with hβ hτ
       subst hβ; subst hτ
-      exact ⟨⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega⟩, ⟨hor⟩⟩
+      refine ⟨⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega, ?_⟩,
+        ⟨hor⟩⟩
+      simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+        List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+        List.append_nil]
+      exact List.Sublist.refl _
   | _ => exfalso; simp_all
 
 /-- **Descending forgettability of a shared loan.** -/
@@ -101,13 +118,18 @@ def ForgettableT.descShrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {β : Option Lifetime} {τ : Value}
     (h : ForgettableT D Δ Γ ins (.shrLoan β τ)) :
     { h' : ForgettableT D Δ Γ ins τ //
-      h'.npromo ≤ h.npromo ∧ h'.size < h.size } ×'
+      h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes.Sublist h.nodes } ×'
     PLift (ins = true ∨ LftDead Γ β) := by
   cases h with
   | shrLoan hv h' hor =>
       injection hv with hβ hτ
       subst hβ; subst hτ
-      exact ⟨⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega⟩, ⟨hor⟩⟩
+      refine ⟨⟨h', Nat.le_refl _, by simp only [ForgettableT.size]; omega, ?_⟩,
+        ⟨hor⟩⟩
+      simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+        List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+        List.append_nil]
+      exact List.Sublist.refl _
   | _ => exfalso; simp_all
 
 /-- **Descending forgettability of a constructor value.** -/
@@ -116,17 +138,21 @@ def ForgettableT.descCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Boo
     (h : ForgettableT D Δ Γ ins (.cons T n αs τs υs)) :
     { hs : ∀ k (hk : k < υs.length), ForgettableT D Δ Γ ins υs[k] //
       ∀ k (hk : k < υs.length),
-        (hs k hk).npromo ≤ h.npromo ∧ (hs k hk).size < h.size } := by
+        (hs k hk).npromo ≤ h.npromo ∧ (hs k hk).size < h.size ∧
+          (hs k hk).nodes.Sublist h.nodes } := by
   cases h with
   | cons hv _ _ _ _ hs =>
       injection hv with hT hn hα hτ hυ
       subst hT; subst hn; subst hα; subst hτ; subst hυ
-      refine ⟨fun k hk => hs k hk, fun k hk => ⟨?_, ?_⟩⟩
+      refine ⟨fun k hk => hs k hk, fun k hk => ⟨?_, ?_, ?_⟩⟩
       · simp only [ForgettableT.npromo]
         exact le_sumUpTo (fun j hj => (hs j hj).npromo) k hk
       · have := le_sumUpTo (fun j hj => (hs j hj).size) k hk
         simp only [ForgettableT.size]
         omega
+      · simp only [ForgettableT.nodes, ForgettableT.skel, DerivSkel.nodes,
+          map_listUpTo]
+        exact sublist_flatten_listUpTo (fun j hj => (hs j hj).skel.nodes) k hk
   | _ => exfalso; simp_all
 
 /-- **Descending forgettability of a mutable borrow.**  Two rules conclude it:

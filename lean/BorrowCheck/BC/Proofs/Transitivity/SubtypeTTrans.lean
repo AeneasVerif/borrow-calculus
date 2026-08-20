@@ -50,7 +50,7 @@ forgettability transport that the same recursion provides. -/
 abbrev ComposeChain : Type :=
   ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value},
     D.WellFormed → a.WellFormed D Δ → b.WellFormed D Δ →
-    (c : GenChain D Δ Γ p a b) → c.Reachable → SubtypeVT D Δ Γ p a b
+    (c : GenChain D Δ Γ p a b) → c.Reachable → c.Fresh → SubtypeVT D Δ Γ p a b
 
 /-- **What the construction has to provide, for forgettability.**  Transporting
     forgettability backwards along a chain. -/
@@ -78,10 +78,13 @@ theorem Subtype.trans_of_compose (compose : ComposeChain)
     (h₁.wellFormed_iff hD).mp ((h₀.wellFormed_iff hD).mp hwa)
   have h : SubtypeV D Δ Γ .covariant a c :=
     (compose hD hwa hwc
-      (.cons (.base (.covariant h₀.nonemptyT.some))
-        (.single (.base (.covariant h₁.nonemptyT.some))))
-      (.entry (.covariant h₀.nonemptyT.some)
-        (.covariant h₁.nonemptyT.some))).toProp
+      (.cons (.base (.covariant (h₀.nonemptyT.some.stampAt 0)))
+        (.single (.base (.covariant
+          (h₁.nonemptyT.some.stampAt h₀.nonemptyT.some.npromo)))))
+      (.entry (.covariant (h₀.nonemptyT.some.stampAt 0))
+        (.covariant
+          (h₁.nonemptyT.some.stampAt h₀.nonemptyT.some.npromo)))
+      (GenChain.entry_fresh h₀.nonemptyT.some h₁.nonemptyT.some)).toProp
   cases h with
   | covariant h => exact h
 
@@ -92,7 +95,8 @@ theorem Forgettable.of_subtype_of_forgetBack (forgetBack : ForgetBackChain)
     (h : Subtype D Δ Γ a b) (hf : Forgettable D Δ Γ inside b) :
     Forgettable D Δ Γ inside a :=
   (forgetBack hD hwa ((h.wellFormed_iff hD).mp hwa)
-    (.single (.base (.covariant h.nonemptyT.some))) hf.nonemptyT.some).toProp
+    (.single (.base (.covariant (h.nonemptyT.some.stampAt 0))))
+    (hf.nonemptyT.some.stampAt h.nonemptyT.some.npromo)).toProp
 
 /-! ## The fuel form
 
@@ -121,7 +125,7 @@ proof gives the contract with nothing left over. -/
 abbrev ComposeFuel : Type :=
   ∀ (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value}, D.WellFormed → a.WellFormed D Δ → b.WellFormed D Δ →
-    (c : GenChain D Δ Γ p a b) → c.Reachable →
+    (c : GenChain D Δ Γ p a b) → c.Reachable → c.Fresh →
     c.comp₁ ≤ n₁ → c.decl ≤ n₂ → c.mass ≤ n₃ →
     SubtypeVT D Δ Γ p a b
 
@@ -137,8 +141,8 @@ abbrev ForgetBackFuel : Type :=
 /-- **A fuel-form construction gives the contract.**  Nothing is lost: the fuel
     is supplied from the chain's own measure. -/
 noncomputable def ComposeChain.ofFuel (f : ComposeFuel) : ComposeChain :=
-  fun hD hwa hwb c hr =>
-    f c.comp₁ c.decl c.mass hD hwa hwb c hr
+  fun hD hwa hwb c hr hfr =>
+    f c.comp₁ c.decl c.mass hD hwa hwb c hr hfr
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- The same, for forgettability. -/

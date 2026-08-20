@@ -529,7 +529,7 @@ noncomputable def Gen.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (τ' : Value) ×' PLift (a = .mutLoan α τ) ×' PLift (b = .mutLoan β τ') ×'
       PLift (LftComp Γ p.reverse α β) ×'
       { g' : Gen D Δ Γ p τ τ' //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descMutLoan? with
@@ -542,7 +542,7 @@ noncomputable def Gen.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 hnp]
               exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
             · simp only [Gen.nodes]
-              exact fun x hx => hnd ▸ hx⟩
+              exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -558,7 +558,7 @@ noncomputable def GenChain.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (τ' : Value) ×' PLift (a = .mutLoan α τ) ×' PLift (b = .mutLoan β τ') ×'
       PLift (LftComp Γ p.reverse α β) ×'
       { c' : GenChain D Δ Γ p τ τ' //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes })
   | _, _, .single g =>
       match g.asMutLoan? with
       | none => none
@@ -579,7 +579,7 @@ noncomputable def GenChain.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             · simp only [GenChain.measure_cons]
               exact Descends.add hgd hcd
             · simp only [GenChain.nodes]
-              exact append_subset_append hgn hcn
+              exact append_sublist_append hgn hcn
         | _, _ => none
 
 
@@ -639,7 +639,7 @@ noncomputable def Gen.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (τ' : Value) ×' PLift (a = .shrLoan α τ) ×' PLift (b = .shrLoan β τ') ×'
       PLift (LftComp Γ p.reverse α β) ×'
       { g' : Gen D Δ Γ p τ τ' //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descShrLoan? with
@@ -652,7 +652,7 @@ noncomputable def Gen.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 hnp]
               exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
             · simp only [Gen.nodes]
-              exact fun x hx => hnd ▸ hx⟩
+              exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -668,7 +668,7 @@ noncomputable def GenChain.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (τ' : Value) ×' PLift (a = .shrLoan α τ) ×' PLift (b = .shrLoan β τ') ×'
       PLift (LftComp Γ p.reverse α β) ×'
       { c' : GenChain D Δ Γ p τ τ' //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes })
   | _, _, .single g =>
       match g.asShrLoan? with
       | none => none
@@ -689,7 +689,7 @@ noncomputable def GenChain.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
             · simp only [GenChain.measure_cons]
               exact Descends.add hgd hcd
             · simp only [GenChain.nodes]
-              exact append_subset_append hgn hcn
+              exact append_sublist_append hgn hcn
         | _, _ => none
 
 
@@ -718,9 +718,10 @@ def SubtypeVT.descMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
       PLift (LftComp Γ p α β) ×'
       { hp' : SubtypeVT D Δ Γ p.reverse τ_p τ'_p //
-        hp'.npromo ≤ h.npromo ∧ hp'.size < h.size ∧ hp'.nodes ⊆ h.nodes } ×'
+        hp'.npromo ≤ h.npromo ∧ hp'.size < h.size ∧
+          hp'.nodes.Subperm h.nodes } ×'
       { hc' : SubtypeVT D Δ Γ p τ_c τ'_c //
-        hc'.npromo ≤ h.npromo ∧ hc'.size < h.size ∧ hc'.nodes ⊆ h.nodes }) := by
+        hc'.npromo ≤ h.npromo ∧ hc'.size < h.size ∧ hc'.nodes.Sublist h.nodes }) := by
   cases h with
   | covariant h₀ =>
       cases h₀ with
@@ -733,13 +734,13 @@ def SubtypeVT.descMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
               DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
               List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-            exact List.subset_append_left _ _
+            exact (List.sublist_append_left _ _).subperm
           · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
           · simp only [SubtypeVT.size, SubtypeT.size]; omega
           · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
               DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
               List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-            exact List.subset_append_right _ _
+            exact List.sublist_append_right _ _
       | _ => exact none
   | contravariant h₀ =>
       cases h₀ with
@@ -752,13 +753,13 @@ def SubtypeVT.descMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
               DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
               List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-            exact List.subset_append_left _ _
+            exact (List.sublist_append_left _ _).subperm
           · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
           · simp only [SubtypeVT.size, SubtypeT.size]; omega
           · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
               DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
               List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
-            exact List.subset_append_right _ _
+            exact List.sublist_append_right _ _
       | _ => exact none
   | invariant h₀ h₁ =>
       cases h₀ with
@@ -778,20 +779,23 @@ def SubtypeVT.descMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel, DerivSkel.nodes,
                   DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons, List.map_nil,
                   List.flatten_cons, List.flatten_nil, List.append_nil]
-                intro x hx; simp only [List.mem_append] at hx ⊢; tauto
+                exact ⟨hp0.skel.nodes ++ hp1.skel.nodes, List.perm_append_comm,
+                  (List.sublist_append_left _ _).append
+                    (List.sublist_append_left _ _)⟩
               · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
               · simp only [SubtypeVT.size, SubtypeT.size]; omega
               · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel, DerivSkel.nodes,
                   DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons, List.map_nil,
                   List.flatten_cons, List.flatten_nil, List.append_nil]
-                intro x hx; simp only [List.mem_append] at hx ⊢; tauto
+                exact (List.sublist_append_right _ _).append
+                  (List.sublist_append_right _ _)
           | _ => exact none
       | _ => exact none
 
 /-- **A chain element that descends into a mutable borrow.**  `none` unless the
     element is a `base` structural `Subtype-MutableBorrow`; the promise element at
     `p.reverse` and the current element at `p`, each with its own `Descends` and
-    `nodes ⊆`. -/
+    `nodes` `Sublist`. -/
 noncomputable def Gen.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
     Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
@@ -799,9 +803,9 @@ noncomputable def Gen.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
       PLift (LftComp Γ p α β) ×'
       { gp : Gen D Δ Γ p.reverse τ_p τ'_p //
-        Descends gp.measure g.measure ∧ gp.nodes ⊆ g.nodes } ×'
+        Descends gp.measure g.measure ∧ gp.nodes.Subperm g.nodes } ×'
       { gc : Gen D Δ Γ p τ_c τ'_c //
-        Descends gc.measure g.measure ∧ gc.nodes ⊆ g.nodes }) := by
+        Descends gc.measure g.measure ∧ gc.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descMutBorrow? with
@@ -829,7 +833,7 @@ noncomputable def Gen.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     is not a structural `Subtype-MutableBorrow`; otherwise the promise chain (at
     `p.reverse`) and the current chain (at `p`), the composed lifetime constraint,
     and — for *each* chain independently — the `Descends` against the parent and
-    the `nodes ⊆`. -/
+    the `nodes` `Sublist`. -/
 noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
     Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
@@ -837,9 +841,9 @@ noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
       PLift (LftComp Γ p α β) ×'
       { pc : GenChain D Δ Γ p.reverse τ_p τ'_p //
-        Descends pc.measure c.measure ∧ pc.nodes ⊆ c.nodes } ×'
+        Descends pc.measure c.measure ∧ pc.nodes.Subperm c.nodes } ×'
       { cc : GenChain D Δ Γ p τ_c τ'_c //
-        Descends cc.measure c.measure ∧ cc.nodes ⊆ c.nodes })
+        Descends cc.measure c.measure ∧ cc.nodes.Sublist c.nodes })
   | _, _, .single g => by
       exact match g.asMutBorrow? with
         | none => none
@@ -862,9 +866,9 @@ noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               ⟨LftComp.trans hlg.down hlc.down⟩,
               ⟨.cons gp cp, ?_, ?_⟩, ⟨.cons gc cc, ?_, ?_⟩⟩
             · simp only [GenChain.measure_cons]; exact Descends.add gpd cpd
-            · simp only [GenChain.nodes]; exact append_subset_append gpn cpn
+            · simp only [GenChain.nodes]; exact append_subperm_append gpn cpn
             · simp only [GenChain.measure_cons]; exact Descends.add gcd ccd
-            · simp only [GenChain.nodes]; exact append_subset_append gcn ccn
+            · simp only [GenChain.nodes]; exact append_sublist_append gcn ccn
         | _, _ => none
 
 
@@ -1161,7 +1165,7 @@ noncomputable def Gen.asMutLoanSameLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
       PLift (b = .mutLoan α τ') ×'
       { g' : Gen D Δ Γ p a τ' //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descMutLoanSame? with
@@ -1172,7 +1176,7 @@ noncomputable def Gen.asMutLoanSameLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             refine ⟨?_, ?_⟩
             · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
               exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
-            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+            · simp only [Gen.nodes]; exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -1185,7 +1189,7 @@ noncomputable def Gen.asShrLoanRightLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
       PLift (b = .shrLoan α τ') ×'
       { g' : Gen D Δ Γ p a τ' //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descShrLoanRight? with
@@ -1196,7 +1200,7 @@ noncomputable def Gen.asShrLoanRightLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
             refine ⟨?_, ?_⟩
             · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
               exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
-            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+            · simp only [Gen.nodes]; exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -1212,7 +1216,7 @@ noncomputable def GenChain.asMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
       PLift (b = .mutLoan α τ') ×'
       { c' : GenChain D Δ Γ p a τ' //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes })
   | _, _, .single g =>
       match g.asMutLoanSameLast? with
       | none => none
@@ -1227,7 +1231,7 @@ noncomputable def GenChain.asMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
           exact some ⟨α, τ', build, hb, .cons g c',
             Descends.consChain g hdesc,
             by simp only [GenChain.nodes]
-               exact append_subset_append (List.Subset.refl _) hnodes⟩
+               exact append_sublist_append (List.Sublist.refl _) hnodes⟩
 
 /-- **The whole chain ends in a shared-loan introduction.**  Mirror of
     `asMutLoanSame?` over `Subtype-SharedLoan-Right`. -/
@@ -1237,7 +1241,7 @@ noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
       ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
       PLift (b = .shrLoan α τ') ×'
       { c' : GenChain D Δ Γ p a τ' //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes })
   | _, _, .single g =>
       match g.asShrLoanRightLast? with
       | none => none
@@ -1252,7 +1256,7 @@ noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
           exact some ⟨α, τ', build, hb, .cons g c',
             Descends.consChain g hdesc,
             by simp only [GenChain.nodes]
-               exact append_subset_append (List.Subset.refl _) hnodes⟩
+               exact append_sublist_append (List.Sublist.refl _) hnodes⟩
 
 
 /-! ## The first-element loan-elimination cases — `Subtype-MutableLoan-Dead-Left`
@@ -1417,7 +1421,7 @@ noncomputable def Gen.asMutLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
       ({x : Value} → SubtypeVT D Δ Γ p τ x → SubtypeVT D Δ Γ p a x) ×'
       PLift (a = .mutLoan α τ) ×'
       { g' : Gen D Δ Γ p τ b //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descMutLoanDeadLeft? with
@@ -1428,7 +1432,7 @@ noncomputable def Gen.asMutLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
             refine ⟨?_, ?_⟩
             · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
               exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
-            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+            · simp only [Gen.nodes]; exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -1441,7 +1445,7 @@ noncomputable def Gen.asShrLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
       ({x : Value} → SubtypeVT D Δ Γ p τ x → SubtypeVT D Δ Γ p a x) ×'
       PLift (a = .shrLoan α τ) ×'
       { g' : Gen D Δ Γ p τ b //
-        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+        Descends g'.measure g.measure ∧ g'.nodes.Sublist g.nodes }) := by
   cases g with
   | base h =>
       cases hh : h.descShrLoanDeadLeft? with
@@ -1452,7 +1456,7 @@ noncomputable def Gen.asShrLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
             refine ⟨?_, ?_⟩
             · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
               exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
-            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+            · simp only [Gen.nodes]; exact hnd ▸ List.Sublist.refl _⟩
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
@@ -1467,7 +1471,7 @@ noncomputable def GenChain.asMutLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
       ({x : Value} → SubtypeVT D Δ Γ p τ x → SubtypeVT D Δ Γ p a x) ×'
       PLift (a = .mutLoan α τ) ×'
       { c' : GenChain D Δ Γ p τ b //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes }) :=
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes }) :=
   match c with
   | .single g =>
       match g.asMutLoanDeadLeftFirst? with
@@ -1483,7 +1487,7 @@ noncomputable def GenChain.asMutLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
           exact some ⟨α, τ, build, ha, .cons g' rest,
             Descends.consHead rest hdesc,
             by simp only [GenChain.nodes]
-               exact append_subset_append hnodes (List.Subset.refl _)⟩
+               exact append_sublist_append hnodes (List.Sublist.refl _)⟩
 
 /-- **The whole chain begins with a dead shared-loan elimination.**  Mirror of
     `asMutLoanDeadLeft?`. -/
@@ -1493,7 +1497,7 @@ noncomputable def GenChain.asShrLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
       ({x : Value} → SubtypeVT D Δ Γ p τ x → SubtypeVT D Δ Γ p a x) ×'
       PLift (a = .shrLoan α τ) ×'
       { c' : GenChain D Δ Γ p τ b //
-        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes }) :=
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes }) :=
   match c with
   | .single g =>
       match g.asShrLoanDeadLeftFirst? with
@@ -1509,7 +1513,7 @@ noncomputable def GenChain.asShrLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
           exact some ⟨α, τ, build, ha, .cons g' rest,
             Descends.consHead rest hdesc,
             by simp only [GenChain.nodes]
-               exact append_subset_append hnodes (List.Subset.refl _)⟩
+               exact append_sublist_append hnodes (List.Sublist.refl _)⟩
 
 
 end BorrowCheck.BC

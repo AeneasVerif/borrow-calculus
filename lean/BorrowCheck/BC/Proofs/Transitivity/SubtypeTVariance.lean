@@ -207,10 +207,19 @@ def SubtypeVT.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     same field pair reads `adt ≤ cons`, which for a struct is `Subtype-Adt-Struct`
     (§20.1); `invariant` needs both.  The per-field premises `SubtypeVT p υs[k]
     τf[k]` and the header `SubtypeVT p (.adt …) (.adt …)` are projected by variance,
-    exactly as in `consV`. -/
+    exactly as in `consV`.
+
+    ⚠ **Two stamps, not one** (§51.7).  `SubtypeVT.nodes (.invariant h h')` is
+    `h.nodes ++ h'.nodes`, so the `invariant` branch writes **two** ADT-unfolding
+    nodes; giving both the same `Nat` would be the only place in the tree that
+    invents a stamp collision, and INV-F (`GenChain.Fresh`) would be unprovable
+    for any chain holding the result.  `s` stamps the `Subtype-Cons-Adt` half and
+    `s'` the `Subtype-Adt-Struct` half — exactly the disjoint-block discipline
+    `SubtypeVT.stampAt` follows.  See `SubtypeVT.stamps_consAdtV_invariant`. -/
 def SubtypeVT.consAdtV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {τs τs' υs τf : List Value}
+    (s s' : Nat)
     (hadt : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
     (hstruct : (D.lookup T).constructors.length = 1)
     (hn : n < (D.lookup T).constructors.length)
@@ -222,23 +231,27 @@ def SubtypeVT.consAdtV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance
   subst hn0
   cases p
   · exact .covariant
-      (.consAdt rfl rfl hadt.out_cov hn hf hlen fun k hk => (h k hk).out_cov)
+      (.consAdt s rfl rfl hadt.out_cov hn hf hlen fun k hk => (h k hk).out_cov)
   · exact .contravariant
-      (.adtStruct rfl rfl hstruct hadt.out_contra hf hlen.symm
+      (.adtStruct s rfl rfl hstruct hadt.out_contra hf hlen.symm
         fun k hk => (h k (by omega)).out_contra)
   · exact .invariant
-      (.consAdt rfl rfl hadt.out_inv.1 hn hf hlen fun k hk => (h k hk).out_inv.1)
-      (.adtStruct rfl rfl hstruct hadt.out_inv.2 hf hlen.symm
+      (.consAdt s rfl rfl hadt.out_inv.1 hn hf hlen fun k hk => (h k hk).out_inv.1)
+      (.adtStruct s' rfl rfl hstruct hadt.out_inv.2 hf hlen.symm
         fun k hk => (h k (by omega)).out_inv.2)
 
 /-- **`Subtype-Adt-Struct` / `Subtype-Cons-Adt` at any variance**, the mirror of
     `consAdtV`: the left endpoint is the folded ADT, the right is the constructor
     value, for a single-constructor type.  `covariant` emits `Subtype-Adt-Struct`,
     `contravariant` emits `Subtype-Cons-Adt`, `invariant` both.  The field types
-    are computed from the *adt* (left) arguments `αs τs`. -/
+    are computed from the *adt* (left) arguments `αs τs`.
+
+    ⚠ Two stamps, for the reason given on `consAdtV`: `s` stamps the
+    `Subtype-Adt-Struct` half and `s'` the `Subtype-Cons-Adt` half. -/
 def SubtypeVT.adtStructV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {τs τs' υs τf : List Value}
+    (s s' : Nat)
     (hadt : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
     (hstruct : (D.lookup T).constructors.length = 1)
     (hn : n < (D.lookup T).constructors.length)
@@ -250,13 +263,14 @@ def SubtypeVT.adtStructV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varian
   subst hn0
   cases p
   · exact .covariant
-      (.adtStruct rfl rfl hstruct hadt.out_cov hf hlen fun k hk => (h k hk).out_cov)
+      (.adtStruct s rfl rfl hstruct hadt.out_cov hf hlen fun k hk => (h k hk).out_cov)
   · exact .contravariant
-      (.consAdt rfl rfl hadt.out_contra hn hf hlen.symm
+      (.consAdt s rfl rfl hadt.out_contra hn hf hlen.symm
         fun k hk => (h k (by omega)).out_contra)
   · exact .invariant
-      (.adtStruct rfl rfl hstruct hadt.out_inv.1 hf hlen fun k hk => (h k hk).out_inv.1)
-      (.consAdt rfl rfl hadt.out_inv.2 hn hf hlen.symm
+      (.adtStruct s rfl rfl hstruct hadt.out_inv.1 hf hlen
+        fun k hk => (h k hk).out_inv.1)
+      (.consAdt s' rfl rfl hadt.out_inv.2 hn hf hlen.symm
         fun k hk => (h k (by omega)).out_inv.2)
 
 /-! ## Variance soundness, in `Type`

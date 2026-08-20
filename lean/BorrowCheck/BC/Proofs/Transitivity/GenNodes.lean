@@ -196,7 +196,7 @@ the trivial case of `⊆`, and equal node sets give an equal `comp₁`, which is
 exactly right for a descent that consumes nothing.
 
 The three descents below are the ones §32.2 named.  Each gives
-`result.nodes ⊆ input.nodes`, hence `comp₁` never rises across it, by
+`result.nodes.Sublist input.nodes`, hence `comp₁` never rises across it, by
 `DerivSkel.card_le_card_of_subset`. -/
 
 /-! ### `Gen.substArg`
@@ -219,7 +219,7 @@ theorem SubtypeT.nodes_box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     which holds none. -/
 theorem SubtypeT.descBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {τ τ' : Value} (h : SubtypeT D Δ Γ (.box τ) (.box τ')) :
-    h.descBox.1.nodes ⊆ h.nodes := by
+    h.descBox.1.nodes.Sublist h.nodes := by
   cases h with
   | refl heq =>
       injection heq with hτ
@@ -228,7 +228,7 @@ theorem SubtypeT.descBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           = SubtypeT.refl (D := D) (Δ := Δ) (Γ := Γ) (v₀ := τ) (τ := τ) rfl := rfl
       rw [hd]
       simp only [SubtypeT.nodes_refl]
-      exact List.Subset.refl _
+      exact List.Sublist.refl _
   | box hv hv' h' =>
       injection hv with hτ
       injection hv' with hτ'
@@ -236,12 +236,11 @@ theorem SubtypeT.descBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       subst hτ'
       have hd : (SubtypeT.descBox (SubtypeT.box hv hv' h')).1 = h' := rfl
       rw [hd, SubtypeT.nodes_box]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 theorem SubtypeVT.descBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value} (h : SubtypeVT D Δ Γ p (.box τ) (.box τ')) :
-    h.descBox.1.nodes ⊆ h.nodes := by
+    h.descBox.1.nodes.Sublist h.nodes := by
   cases h with
   | covariant h₀ =>
       have hd : (SubtypeVT.descBox (SubtypeVT.covariant h₀)).1
@@ -257,14 +256,14 @@ theorem SubtypeVT.descBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       have hd : (SubtypeVT.descBox (SubtypeVT.invariant h₀ h₁)).1
           = SubtypeVT.invariant h₀.descBox.1 h₁.descBox.1 := rfl
       rw [hd, SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant]
-      exact append_subset_append h₀.descBox_nodes_subset h₁.descBox_nodes_subset
+      exact append_sublist_append h₀.descBox_nodes_subset h₁.descBox_nodes_subset
 
 /-- Descending a real chain element into a box keeps only nodes it already
     held. -/
 theorem Gen.baseBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b τ τ' : Value} (h : SubtypeVT D Δ Γ p a b)
     (ha : a = .box τ) (hb : b = .box τ') (hnr : h.isReflB = false) :
-    (Gen.baseBox h ha hb hnr).1.nodes ⊆ (Gen.base h).nodes := by
+    (Gen.baseBox h ha hb hnr).1.nodes.Sublist (Gen.base h).nodes := by
   subst ha
   subst hb
   have hd : (Gen.baseBox h rfl rfl hnr).1 = Gen.base h.descBox.1 := rfl
@@ -275,7 +274,7 @@ theorem Gen.baseBox_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- **`Gen.asBox?` never raises the charge.** -/
 theorem Gen.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
-    ∀ w ∈ g.asBox? hnr, w.2.2.2.2.1.nodes ⊆ g.nodes := by
+    ∀ w ∈ g.asBox? hnr, w.2.2.2.2.1.nodes.Sublist g.nodes := by
   intro w hw
   cases g with
   | base h =>
@@ -298,7 +297,7 @@ theorem Gen.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hw with hw'
           subst hw'
           simp only [Gen.nodes]
-          exact List.Subset.refl _
+          exact List.Sublist.refl _
       | _ => simp [Gen.asBox?] at hw
   | declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp =>
       cases σ_c with
@@ -310,7 +309,7 @@ theorem Gen.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               injection hw with hw'
               subst hw'
               simp only [Gen.nodes]
-              exact List.Subset.refl _
+              exact List.Sublist.refl _
           | _ => simp [Gen.asBox?] at hw
       | _ => simp [Gen.asBox?] at hw
   | flip g₀ => simp [Gen.asBox?] at hw
@@ -328,7 +327,7 @@ theorem GenChain.castStart_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem GenChain.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} :
     ∀ {a b : Value} (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl) w,
-      w ∈ c.asBox? hnr → w.2.2.2.2.1.nodes ⊆ c.nodes
+      w ∈ c.asBox? hnr → w.2.2.2.2.1.nodes.Sublist c.nodes
   | _, _, .single g, hnr, w, hw => by
       simp only [GenChain.asBox?] at hw
       split at hw
@@ -349,7 +348,7 @@ theorem GenChain.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hw with hw'
           subst hw'
           simp only [GenChain.nodes, GenChain.castStart_nodes]
-          exact append_subset_append
+          exact append_sublist_append
             (Gen.asBox?_nodes_subset g hnr.1 u (by rw [Option.mem_def]; exact hu))
             (GenChain.asBox?_nodes_subset c hnr.2 v
               (by rw [Option.mem_def]; exact hv))
@@ -364,16 +363,16 @@ theorem SubtypeT.nodes_tuple_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h₁ : v₁ = .tuple τs') (hlen : τs.length = τs'.length)
     (hs : ∀ i (hi : i < τs.length), SubtypeT D Δ Γ τs[i] τs'[i])
     (i : Nat) (hi : i < τs.length) :
-    (hs i hi).nodes ⊆ (SubtypeT.tuple h₀ h₁ hlen hs).nodes := by
+    (hs i hi).nodes.Sublist (SubtypeT.tuple h₀ h₁ hlen hs).nodes := by
   simp only [SubtypeT.nodes, SubtypeT.skel,
     DerivSkel.nodes_ordinary .tuple rfl]
-  exact subset_flatten_map_nodes_listUpTo (fun j hj => (hs j hj).skel) i hi
+  exact sublist_flatten_map_nodes_listUpTo (fun j hj => (hs j hj).skel) i hi
 
 /-- Descending a tuple keeps only nodes that were already there. -/
 theorem SubtypeT.descTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {σs σs' : List Value} (h : SubtypeT D Δ Γ (.tuple σs) (.tuple σs'))
     (i : Nat) (hi : i < σs.length) (hi' : i < σs'.length) :
-    (h.descTuple.2.1 i hi hi').nodes ⊆ h.nodes := by
+    (h.descTuple.2.1 i hi hi').nodes.Sublist h.nodes := by
   cases h with
   | refl heq =>
       injection heq with hσ
@@ -382,7 +381,7 @@ theorem SubtypeT.descTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           = SubtypeT.refl (D := D) (Δ := Δ) (Γ := Γ) (v₀ := σs[i]) (τ := σs[i])
               rfl := rfl
       rw [hd, SubtypeT.nodes_refl]
-      exact List.nil_subset _
+      exact List.nil_sublist _
   | tuple hv hv' hlen hs =>
       injection hv with hσ
       injection hv' with hσ'
@@ -399,7 +398,7 @@ theorem SubtypeVT.descTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {σs σs' : List Value}
     (h : SubtypeVT D Δ Γ p (.tuple σs) (.tuple σs'))
     (i : Nat) (hi : i < σs.length) (hi' : i < σs'.length) :
-    (h.descTuple.2.1 i hi hi').nodes ⊆ h.nodes := by
+    (h.descTuple.2.1 i hi hi').nodes.Sublist h.nodes := by
   cases h with
   | covariant h₀ =>
       have hd : (SubtypeVT.descTuple (SubtypeVT.covariant h₀)).2.1 i hi hi'
@@ -416,7 +415,7 @@ theorem SubtypeVT.descTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           = SubtypeVT.invariant (h₀.descTuple.2.1 i hi hi')
               (h₁.descTuple.2.1 i hi' hi) := rfl
       rw [hd, SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant]
-      exact append_subset_append (h₀.descTuple_nodes_subset i hi hi')
+      exact append_sublist_append (h₀.descTuple_nodes_subset i hi hi')
         (h₁.descTuple_nodes_subset i hi' hi)
 
 /-- Descending a real chain element into a tuple keeps only nodes it already
@@ -426,7 +425,7 @@ theorem Gen.baseTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : SubtypeVT D Δ Γ p a b) (ha : a = .tuple σs) (hb : b = .tuple σs')
     (hnr : h.isReflB = false) (i : Nat) (hi : i < σs.length)
     (hi' : i < σs'.length) :
-    ((Gen.baseTuple h ha hb hnr).2.1 i hi hi').nodes ⊆ (Gen.base h).nodes := by
+    ((Gen.baseTuple h ha hb hnr).2.1 i hi hi').nodes.Sublist (Gen.base h).nodes := by
   subst ha
   subst hb
   have hd : ((Gen.baseTuple h rfl rfl hnr).2.1 i hi hi')
@@ -439,7 +438,7 @@ theorem Gen.baseTuple_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Gen.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
     ∀ w ∈ g.asTuple? hnr, ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
-      (w.2.2.2.2.2.1 i hi hi').nodes ⊆ g.nodes := by
+      (w.2.2.2.2.2.1 i hi hi').nodes.Sublist g.nodes := by
   intro w hw i hi hi'
   cases g with
   | base h =>
@@ -463,7 +462,7 @@ theorem Gen.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hw'
           rw [Gen.cast_nodes]
           simp only [Gen.nodes]
-          exact List.Subset.refl _
+          exact List.Sublist.refl _
       | _ => simp [Gen.asTuple?] at hw
   | declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp =>
       cases σ_c with
@@ -476,7 +475,7 @@ theorem Gen.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               subst hw'
               rw [Gen.cast_nodes]
               simp only [Gen.nodes]
-              exact List.Subset.refl _
+              exact List.Sublist.refl _
           | _ => simp [Gen.asTuple?] at hw
       | _ => simp [Gen.asTuple?] at hw
   | flip g₀ => simp [Gen.asTuple?] at hw
@@ -512,7 +511,7 @@ theorem GenChain.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {p : Variance} :
     ∀ {a b : Value} (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl) w,
       w ∈ c.asTuple? hnr → ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
-        (w.2.2.2.2.2.1 i hi hi').nodes ⊆ c.nodes
+        (w.2.2.2.2.2.1 i hi hi').nodes.Sublist c.nodes
   | _, _, .single g, hnr, w, hw, i, hi, hi' => by
       simp only [GenChain.asTuple?] at hw
       split at hw
@@ -542,7 +541,7 @@ theorem GenChain.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             omega
           rw [GenChain.consTupleAux_nodes (hm := hm) (hm' := hm')]
           simp only [GenChain.nodes]
-          exact append_subset_append
+          exact append_sublist_append
             (Gen.asTuple?_nodes_subset g hnr.1 u
               (by rw [Option.mem_def]; exact hu) i hi hm)
             (GenChain.asTuple?_nodes_subset c hnr.2 v
@@ -562,7 +561,7 @@ theorem GenChain.asBox?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ∀ w ∈ c.asBox? hnr, w.2.2.2.2.1.comp₁ ≤ c.comp₁ := by
   intro w hw
   exact DerivSkel.card_le_card_of_subset
-    (GenChain.asBox?_nodes_subset c hnr w hw)
+    (GenChain.asBox?_nodes_subset c hnr w hw).subset
 
 /-- The tuple descent does not raise `comp₁`, componentwise. -/
 theorem GenChain.asTuple?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -571,7 +570,7 @@ theorem GenChain.asTuple?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (w.2.2.2.2.2.1 i hi hi').comp₁ ≤ c.comp₁ := by
   intro w hw i hi hi'
   exact DerivSkel.card_le_card_of_subset
-    (GenChain.asTuple?_nodes_subset c hnr w hw i hi hi')
+    (GenChain.asTuple?_nodes_subset c hnr w hw i hi hi').subset
 
 /-- The ADT type-argument descent does not raise `comp₁`, componentwise.  With
     `GenChain.asAdtArg?_nodes_subset` a projection of the carried `hnodes`, this
@@ -583,7 +582,7 @@ theorem GenChain.asAdtArg?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (w.2.2.2.2.2.2.2.args j hj hj').comp₁ ≤ c.comp₁ := by
   intro w hw j hj hj'
   exact DerivSkel.card_le_card_of_subset
-    (GenChain.asAdtArg?_nodes_subset c w hw j hj hj')
+    (GenChain.asAdtArg?_nodes_subset c w hw j hj hj').subset
 
 /-- The ADT field descent does not raise `comp₁`, componentwise.  With
     `GenChain.asAdtField?_nodes_subset` a projection of the carried `hnodes`, the
@@ -596,32 +595,37 @@ theorem GenChain.asAdtField?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       (w.fs k hk hk').comp₁ ≤ c.comp₁ := by
   intro w hw k hk hk'
   exact DerivSkel.card_le_card_of_subset
-    (GenChain.asAdtField?_nodes_subset hD ctor c w hw k hk hk')
+    (GenChain.asAdtField?_nodes_subset hD ctor c w hw k hk hk').subset
 
-/-- **The field descent's strict `comp₁` drop.**  This is the one place `comp₁`
-    pays: entering the field block consumes the header's ADT-unfolding node, so
-    the field chain's charge is strictly below the parent chain's.
+/-- **The field descent's strict `comp₁` drop — the stamped form.**  This is the
+    one place `comp₁` pays: entering the field block consumes the header's
+    ADT-unfolding node, so the field chain's charge is strictly below the parent
+    chain's.
 
-    Per §68.2 of `reports/report-main-subtype-trans-height-bound.md` the witness
-    is **not** hardwired to the consumed node — a recursive ADT can leave a
-    structural twin of it in a sibling element's field derivation, in which case
-    that node survives.  The witness is supplied *extremally*: a node `x` of the
-    parent's node set strictly larger than every node the field chain reaches.
-    Such an `x` exists at every load-bearing field transition (`H2_WITNESS_MISSING
-    = 0` over 366 737 transitions, §68.2 / §16 of
-    `reports/report-nodes-gate-agent.md`); it is the maximal consumed
-    unfolding node, and its own children — the surviving field derivations — are
-    strict subterms of it.  See §16 for why this hypothesis cannot be discharged
-    inside `AdtFieldsChain` itself (it is false at the block sites, which consume
-    nothing) and must be provided at the field-case call site. -/
-theorem GenChain.asAdtField?_comp₁_lt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
-    (c : GenChain D Δ Γ p a b) (w) (hw : w ∈ c.asAdtField? hD ctor)
-    {x : DerivSkel} (hx : x ∈ c.nodes) (k hk hk')
-    (hdom : ∀ y ∈ (w.fs k hk hk').nodes, sizeOf y < sizeOf x) :
+    §72's *extremal* witness is **retired** (`SubtypeTNodes.lean`, §50 of
+    `reports/report-nodes-gate-agent.md`).  Its motivation — §68.2's observation
+    that a recursive ADT can leave a structural *twin* of the consumed node in a
+    sibling element, so the consumed node itself might survive — is void under
+    the birth stamp: a twin is a different *occurrence*, occurrences carry
+    distinct stamps, and INV-F says the stamps do not repeat.  So the witness is
+    the consumed node again, and the whole drop is one `Subperm` fact:
+    `GenChain.comp₁_lt_of_fresh`.
+
+    What this leaves for the field case (phase 4) is exactly the *split*: the
+    parent's occurrences as `l₁ ++ x :: l₂` with `x` the consumed unfolding node,
+    and the child's as a `Subperm` of `l₁ ++ l₂`.  Like the extremal hypothesis
+    before it, that cannot be discharged inside `AdtFieldsChain` — it is false at
+    the block branches, which consume nothing (`Step/Fields.lean:1380–1387`) —
+    and must come from the dispatch fact at the field-case call site. -/
+theorem GenChain.asAdtField?_comp₁_lt_of_fresh {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} {c : GenChain D Δ Γ p a b}
+    {ctor : Nat} {n : Nat} {rs : List (Root D Δ)} {ns : List DerivSkel}
+    (w : AdtFieldsChain D Δ Γ p a b ctor n rs ns) (k) (hk) (hk')
+    (hf : c.Fresh) {l₁ l₂ : List DerivSkel} {x : DerivSkel}
+    (hsplit : c.nodes = l₁ ++ x :: l₂)
+    (hsub : (w.fs k hk hk').nodes.Subperm (l₁ ++ l₂)) :
     (w.fs k hk hk').comp₁ < c.comp₁ :=
-  DerivSkel.card_lt_of_forall_sizeOf_lt
-    (GenChain.asAdtField?_nodes_subset hD ctor c w hw k hk hk') hx hdom
+  GenChain.comp₁_lt_of_fresh hf hsplit hsub
 
 /-! ## Loans, borrows and `⊥`: the right-end views
 
@@ -772,34 +776,29 @@ noncomputable def SubtypeT.MutLoanRightView.premNodes {D : DeclCtx}
 theorem SubtypeT.mutLoanRightView_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {α : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.mutLoan α τ')) :
-    h.mutLoanRightView.premNodes ⊆ h.nodes := by
+    h.mutLoanRightView.premNodes.Sublist h.nodes := by
   cases h with
-  | refl heq => exact List.nil_subset _
+  | refl heq => exact List.nil_sublist _
   | mutLoan hv hv' hle h₀ =>
       injection hv' with hα hτ; subst hα; subst hτ
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoan]
-      exact List.Subset.refl _
   | mutLoanRight hv hv' h₀ hf =>
       injection hv' with hα hτ; subst hα; subst hτ; subst hv
-      show h₀.nodes ++ hf.nodes ⊆ _
+      show (h₀.nodes ++ hf.nodes).Sublist _
       rw [SubtypeT.nodes_mutLoanRight]
-      exact List.Subset.refl _
   | mutLoanSame hv hv' h₀ =>
       injection hv' with hα hτ; subst hα; subst hτ; subst hv
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanSame]
-      exact List.Subset.refl _
   | mutLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | shrLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 /-- The mutable-loan view does not raise the charge. -/
@@ -807,7 +806,7 @@ theorem SubtypeT.mutLoanRightView_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {α : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.mutLoan α τ')) :
     DerivSkel.card h.mutLoanRightView.premNodes ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset h.mutLoanRightView_nodes_subset
+  DerivSkel.card_le_card_of_subset h.mutLoanRightView_nodes_subset.subset
 
 /-! ### The `⊥` right-end view -/
 
@@ -823,31 +822,28 @@ noncomputable def SubtypeT.BotRightView.premNodes {D : DeclCtx} {Δ : TyVarCtx}
 /-- **The `⊥` view never raises the charge.** -/
 theorem SubtypeT.botRightView_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a τ_b : Value} (h : SubtypeT D Δ Γ a (.bot τ_b)) :
-    h.botRightView.premNodes ⊆ h.nodes := by
+    h.botRightView.premNodes.Sublist h.nodes := by
   cases h with
-  | refl heq => exact List.nil_subset _
+  | refl heq => exact List.nil_sublist _
   | bot hv hv' hf hc =>
       injection hv' with hb; subst hb; subst hv
-      show hf.nodes ⊆ _
+      show hf.nodes.Sublist _
       rw [SubtypeT.nodes_bot]
-      exact List.Subset.refl _
   | mutLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | shrLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 /-- The `⊥` view does not raise the charge. -/
 theorem SubtypeT.botRightView_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a τ_b : Value} (h : SubtypeT D Δ Γ a (.bot τ_b)) :
     DerivSkel.card h.botRightView.premNodes ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset h.botRightView_nodes_subset
+  DerivSkel.card_le_card_of_subset h.botRightView_nodes_subset.subset
 
 /-! ### The shared-loan right-end view -/
 
@@ -865,29 +861,25 @@ noncomputable def SubtypeT.ShrLoanRightView.premNodes {D : DeclCtx}
 theorem SubtypeT.shrLoanRightView_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {α : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.shrLoan α τ')) :
-    h.shrLoanRightView.premNodes ⊆ h.nodes := by
+    h.shrLoanRightView.premNodes.Sublist h.nodes := by
   cases h with
-  | refl heq => exact List.nil_subset _
+  | refl heq => exact List.nil_sublist _
   | shrLoan hv hv' hle h₀ =>
       injection hv' with hα hτ; subst hα; subst hτ
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoan]
-      exact List.Subset.refl _
   | shrLoanRight hv hv' h₀ =>
       injection hv' with hα hτ; subst hα; subst hτ; subst hv
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanRight]
-      exact List.Subset.refl _
   | mutLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | shrLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 /-- The shared-loan view does not raise the charge. -/
@@ -895,7 +887,7 @@ theorem SubtypeT.shrLoanRightView_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {α : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.shrLoan α τ')) :
     DerivSkel.card h.shrLoanRightView.premNodes ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset h.shrLoanRightView_nodes_subset
+  DerivSkel.card_le_card_of_subset h.shrLoanRightView_nodes_subset.subset
 
 /-! ### The mutable-borrow right-end view — the sandwich
 
@@ -922,29 +914,25 @@ noncomputable def SubtypeT.MutBorrowRightView.premNodes {D : DeclCtx}
 theorem SubtypeT.mutBorrowRightView_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {β : Option Lifetime} {τ'_p τ'_c : Value}
     (h : SubtypeT D Δ Γ a (.mutBorrow β τ'_p τ'_c)) :
-    h.mutBorrowRightView.premNodes ⊆ h.nodes := by
+    h.mutBorrowRightView.premNodes.Sublist h.nodes := by
   cases h with
-  | refl heq => exact List.nil_subset _
+  | refl heq => exact List.nil_sublist _
   | mutBorrow hv hv' hge hp hc =>
       injection hv' with hβ hp' hc'; subst hβ; subst hp'; subst hc'
-      show hp.nodes ++ hc.nodes ⊆ _
+      show (hp.nodes ++ hc.nodes).Sublist _
       rw [SubtypeT.nodes_mutBorrow]
-      exact List.Subset.refl _
   | mutBorrowDeadRight hv' hdead hf hpc hc =>
       injection hv' with hβ hp' hc'; subst hβ; subst hp'; subst hc'
-      show hf.nodes ⊆ _
+      show hf.nodes.Sublist _
       rw [SubtypeT.nodes_mutBorrowDeadRight]
-      exact List.Subset.refl _
   | mutLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | shrLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 /-- The mutable-borrow view does not raise the charge. -/
@@ -952,7 +940,7 @@ theorem SubtypeT.mutBorrowRightView_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {β : Option Lifetime} {τ'_p τ'_c : Value}
     (h : SubtypeT D Δ Γ a (.mutBorrow β τ'_p τ'_c)) :
     DerivSkel.card h.mutBorrowRightView.premNodes ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset h.mutBorrowRightView_nodes_subset
+  DerivSkel.card_le_card_of_subset h.mutBorrowRightView_nodes_subset.subset
 
 /-! ### The shared-borrow right-end view
 
@@ -974,27 +962,24 @@ noncomputable def SubtypeT.ShrBorrowRightView.premNodes {D : DeclCtx}
 theorem SubtypeT.shrBorrowRightView_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {β : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.shrBorrow β τ')) :
-    h.shrBorrowRightView.premNodes ⊆ h.nodes := by
+    h.shrBorrowRightView.premNodes.Sublist h.nodes := by
   cases h with
-  | refl heq => exact List.nil_subset _
+  | refl heq => exact List.nil_sublist _
   | shrBorrow hv hv' hge hss =>
       injection hv' with hβ hτ; subst hβ; subst hτ
-      exact List.nil_subset _
+      exact List.nil_sublist _
   | shrBorrowDeadRight hv' hdead hf hc =>
       injection hv' with hβ hτ; subst hβ; subst hτ
-      show hf.nodes ⊆ _
+      show hf.nodes.Sublist _
       rw [SubtypeT.nodes_shrBorrowDeadRight]
-      exact List.Subset.refl _
   | mutLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | shrLoanDeadLeft hv hv' hdead h₀ =>
       subst hv'
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all
 
 /-- The shared-borrow view does not raise the charge. -/
@@ -1002,7 +987,7 @@ theorem SubtypeT.shrBorrowRightView_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a : Value} {β : Option Lifetime} {τ' : Value}
     (h : SubtypeT D Δ Γ a (.shrBorrow β τ')) :
     DerivSkel.card h.shrBorrowRightView.premNodes ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset h.shrBorrowRightView_nodes_subset
+  DerivSkel.card_le_card_of_subset h.shrBorrowRightView_nodes_subset.subset
 
 /-! ### The left peels
 
@@ -1014,14 +999,13 @@ single sub-derivation they expose is the rule's own premise, whose nodes are
 theorem SubtypeT.mutLoanLeftPeel_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ v₁ : Value} (hv : v₁.peelable = true)
     (h : SubtypeT D Δ Γ (.mutLoan β τ) v₁) :
-    (h.mutLoanLeftPeel hv).2.1.nodes ⊆ h.nodes := by
+    (h.mutLoanLeftPeel hv).2.1.nodes.Sublist h.nodes := by
   cases h with
   | refl heq => exact absurd hv (by rw [← heq]; simp [Value.peelable])
   | mutLoanDeadLeft hv₀ hv₁ hdead h₀ =>
       injection hv₀ with hβ hτ; subst hβ; subst hτ; subst hv₁
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_mutLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all [Value.peelable]
 
 /-- The mutable-loan left-peel does not raise the charge. -/
@@ -1029,20 +1013,19 @@ theorem SubtypeT.mutLoanLeftPeel_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ v₁ : Value} (hv : v₁.peelable = true)
     (h : SubtypeT D Δ Γ (.mutLoan β τ) v₁) :
     (h.mutLoanLeftPeel hv).2.1.comp₁ ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset (SubtypeT.mutLoanLeftPeel_nodes_subset hv h)
+  DerivSkel.card_le_card_of_subset (SubtypeT.mutLoanLeftPeel_nodes_subset hv h).subset
 
 /-- **The shared-loan left-peel never raises the charge.** -/
 theorem SubtypeT.shrLoanLeftPeel_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ v₁ : Value} (hv : v₁.peelable = true)
     (h : SubtypeT D Δ Γ (.shrLoan β τ) v₁) :
-    (h.shrLoanLeftPeel hv).2.1.nodes ⊆ h.nodes := by
+    (h.shrLoanLeftPeel hv).2.1.nodes.Sublist h.nodes := by
   cases h with
   | refl heq => exact absurd hv (by rw [← heq]; simp [Value.peelable])
   | shrLoanDeadLeft hv₀ hv₁ hdead h₀ =>
       injection hv₀ with hβ hτ; subst hβ; subst hτ; subst hv₁
-      show h₀.nodes ⊆ _
+      show h₀.nodes.Sublist _
       rw [SubtypeT.nodes_shrLoanDeadLeft]
-      exact List.Subset.refl _
   | _ => exfalso; simp_all [Value.peelable]
 
 /-- The shared-loan left-peel does not raise the charge. -/
@@ -1050,7 +1033,7 @@ theorem SubtypeT.shrLoanLeftPeel_comp₁_le {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ v₁ : Value} (hv : v₁.peelable = true)
     (h : SubtypeT D Δ Γ (.shrLoan β τ) v₁) :
     (h.shrLoanLeftPeel hv).2.1.comp₁ ≤ h.comp₁ :=
-  DerivSkel.card_le_card_of_subset (SubtypeT.shrLoanLeftPeel_nodes_subset hv h)
+  DerivSkel.card_le_card_of_subset (SubtypeT.shrLoanLeftPeel_nodes_subset hv h).subset
 
 /-! ## The ADT type-argument descent (category A, foundations)
 
@@ -1199,40 +1182,39 @@ theorem SubtypeT.castBoth_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 theorem SubtypeT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {a b : Value} (h : SubtypeT D Δ Γ a b) w,
-      w ∈ h.adtHeader? → w.hdr.nodes ⊆ h.nodes
+      w ∈ h.adtHeader? → w.hdr.nodes.Sublist h.nodes
   | _, _, .adt hv hv' hlenα hα hlenτ hτ, w, hw => by
       simp only [SubtypeT.adtHeader?] at hw
       rw [Option.mem_def] at hw
       injection hw with hw'
       subst hw'
       show (SubtypeT.castBoth hv hv'
-        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)).1.nodes ⊆ _
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)).1.nodes.Sublist _
       rw [SubtypeT.castBoth_nodes]
-      exact List.Subset.refl _
   | _, _, .cons hv hv' hadt hlenυ hf, w, hw => by
       simp only [SubtypeT.adtHeader?] at hw
       rw [Option.mem_def] at hw
       injection hw with hw'
       subst hw'
-      show hadt.nodes ⊆ _
+      show hadt.nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel]
-      exact head_subset_sub_nodes _ _ _ _ _
-  | _, _, .consAdt hv hv' hadt hn hft hlenυ hf, w, hw => by
+      exact head_subset_sub_nodes _ _ _ _ _ _
+  | _, _, .consAdt st hv hv' hadt hn hft hlenυ hf, w, hw => by
       simp only [SubtypeT.adtHeader?] at hw
       rw [Option.mem_def] at hw
       injection hw with hw'
       subst hw'
-      show hadt.nodes ⊆ _
+      show hadt.nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel]
-      exact head_subset_sub_nodes _ _ _ _ _
-  | _, _, .adtStruct hv hv' hone hadt hft hlenυ hf, w, hw => by
+      exact head_subset_sub_nodes _ _ _ _ _ _
+  | _, _, .adtStruct st hv hv' hone hadt hft hlenυ hf, w, hw => by
       simp only [SubtypeT.adtHeader?] at hw
       rw [Option.mem_def] at hw
       injection hw with hw'
       subst hw'
-      show hadt.nodes ⊆ _
+      show hadt.nodes.Sublist _
       simp only [SubtypeT.nodes, SubtypeT.skel]
-      exact head_subset_sub_nodes _ _ _ _ _
+      exact head_subset_sub_nodes _ _ _ _ _ _
   | _, _, .refl _, w, hw => by simp [SubtypeT.adtHeader?] at hw
   | _, _, .mutBorrow _ _ _ _ _, w, hw => by simp [SubtypeT.adtHeader?] at hw
   | _, _, .shrBorrow _ _ _ _, w, hw => by simp [SubtypeT.adtHeader?] at hw
@@ -1264,7 +1246,7 @@ theorem SubtypeT.castAdt_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem SubtypeVT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} :
     ∀ {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) w,
-      w ∈ h.adtHeader? → w.hdr.nodes ⊆ h.nodes
+      w ∈ h.adtHeader? → w.hdr.nodes.Sublist h.nodes
   | _, _, _, .covariant h₀, w, hw => by
       simp only [SubtypeVT.adtHeader?] at hw
       split at hw
@@ -1273,7 +1255,7 @@ theorem SubtypeVT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (SubtypeVT.covariant v.hdr).nodes ⊆ _
+          show (SubtypeVT.covariant v.hdr).nodes.Sublist _
           rw [SubtypeVT.nodes_covariant, SubtypeVT.nodes_covariant]
           exact SubtypeT.adtHeader?_nodes_subset h₀ v
             (by rw [Option.mem_def]; exact hv)
@@ -1285,7 +1267,7 @@ theorem SubtypeVT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (SubtypeVT.contravariant v.hdr).nodes ⊆ _
+          show (SubtypeVT.contravariant v.hdr).nodes.Sublist _
           rw [SubtypeVT.nodes_contravariant, SubtypeVT.nodes_contravariant]
           exact SubtypeT.adtHeader?_nodes_subset h₀ v
             (by rw [Option.mem_def]; exact hv)
@@ -1298,7 +1280,7 @@ theorem SubtypeVT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           subst hw'
           rw [SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant,
             SubtypeT.castAdt_nodes]
-          exact append_subset_append
+          exact append_sublist_append
             (SubtypeT.adtHeader?_nodes_subset h₀ wv
               (by rw [Option.mem_def]; exact hwv))
             (SubtypeT.adtHeader?_nodes_subset h₁ vv
@@ -1308,7 +1290,7 @@ theorem SubtypeVT.adtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
 /-- **The ADT header descent never raises the charge**, at the element level. -/
 theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) w,
-      w ∈ g.asAdtHeader? → w.hdr.nodes ⊆ g.nodes
+      w ∈ g.asAdtHeader? → w.hdr.nodes.Sublist g.nodes
   | _, _, _, .base h, w, hw => by
       simp only [Gen.asAdtHeader?] at hw
       split at hw
@@ -1317,7 +1299,7 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (Gen.base v.hdr).nodes ⊆ _
+          show (Gen.base v.hdr).nodes.Sublist _
           simp only [Gen.nodes]
           exact SubtypeVT.adtHeader?_nodes_subset h v
             (by rw [Option.mem_def]; exact hv)
@@ -1331,7 +1313,7 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           subst hw'
           rw [Gen.castParts_nodes]
           simp only [Gen.nodes]
-          exact List.Subset.refl _
+          exact List.Sublist.refl _
   | _, _, _, .declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp, w,
       hw => by
       simp only [Gen.asAdtHeader?] at hw
@@ -1344,7 +1326,7 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
               subst hw'
               rw [Gen.castParts_nodes]
               simp only [Gen.nodes]
-              exact List.nil_subset _
+              exact List.nil_sublist _
           case isFalse =>
               rw [Option.mem_def] at hw
               exact absurd hw (by simp)
@@ -1357,7 +1339,7 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (Gen.flip v.hdr).nodes ⊆ _
+          show (Gen.flip v.hdr).nodes.Sublist _
           simp only [Gen.nodes]
           exact Gen.asAdtHeader?_nodes_subset g₀ v
             (by rw [Option.mem_def]; exact hv)
@@ -1368,10 +1350,10 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (Gen.both wv.hdr _).nodes ⊆ _
+          show (Gen.both wv.hdr _).nodes.Sublist _
           simp only [Gen.nodes]
           rw [Gen.castParts_nodes]
-          exact append_subset_append
+          exact append_sublist_append
             (Gen.asAdtHeader?_nodes_subset g wv
               (by rw [Option.mem_def]; exact hwv))
             (Gen.asAdtHeader?_nodes_subset g' vv
@@ -1381,7 +1363,7 @@ theorem Gen.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 theorem GenChain.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} :
     ∀ {a b : Value} (c : GenChain D Δ Γ p a b) w,
-      w ∈ c.asAdtHeader? → w.hdr.nodes ⊆ c.nodes
+      w ∈ c.asAdtHeader? → w.hdr.nodes.Sublist c.nodes
   | _, _, .single g, w, hw => by
       simp only [GenChain.asAdtHeader?] at hw
       split at hw
@@ -1390,7 +1372,7 @@ theorem GenChain.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (GenChain.single v.hdr).nodes ⊆ _
+          show (GenChain.single v.hdr).nodes.Sublist _
           simp only [GenChain.nodes]
           exact Gen.asAdtHeader?_nodes_subset g v
             (by rw [Option.mem_def]; exact hv)
@@ -1401,10 +1383,10 @@ theorem GenChain.asAdtHeader?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
           rw [Option.mem_def] at hw
           injection hw with hw'
           subst hw'
-          show (GenChain.cons wv.hdr _).nodes ⊆ _
+          show (GenChain.cons wv.hdr _).nodes.Sublist _
           simp only [GenChain.nodes]
           rw [GenChain.castEnds_nodes]
-          exact append_subset_append
+          exact append_sublist_append
             (Gen.asAdtHeader?_nodes_subset g wv
               (by rw [Option.mem_def]; exact hwv))
             (GenChain.asAdtHeader?_nodes_subset c vv
@@ -1417,7 +1399,7 @@ theorem GenChain.asAdtHeader?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ∀ w ∈ c.asAdtHeader?, w.hdr.comp₁ ≤ c.comp₁ := by
   intro w hw
   exact DerivSkel.card_le_card_of_subset
-    (GenChain.asAdtHeader?_nodes_subset c w hw)
+    (GenChain.asAdtHeader?_nodes_subset c w hw).subset
 
 /-! ## Normalisation does not raise `comp₁`
 
@@ -1425,7 +1407,7 @@ theorem GenChain.asAdtHeader?_comp₁_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
 and `⊥` (each replacing a block by a sub-derivation, or by a node-free real
 derivation) and drops reflexivity elements.  None of these can add an
 ADT-unfolding node, so the node set only shrinks.  The bound itself is *carried*
-as a field of `normaliseFull`'s `.inr` result (`c'.nodes ⊆ c.nodes`, discharged
+as a field of `normaliseFull`'s `.inr` result (`c'.nodes.Sublist c.nodes`, discharged
 inside `Step/Normalise.lean` where each leaf is still syntactically
 `of_le`/`refl_self`/`botV`); this corollary turns that node subset into the
 `comp₁` bound the rewired construction composes a descent against. -/
@@ -1435,8 +1417,8 @@ inside `Step/Normalise.lean` where each leaf is still syntactically
     descent against the state it was *given* rather than the normalised one. -/
 theorem GenChain.comp₁_le_of_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} {c c' : GenChain D Δ Γ p a b}
-    (h : c'.nodes ⊆ c.nodes) : c'.comp₁ ≤ c.comp₁ :=
-  DerivSkel.card_le_card_of_subset h
+    (h : c'.nodes.Sublist c.nodes) : c'.comp₁ ≤ c.comp₁ :=
+  DerivSkel.card_le_card_of_subset h.subset
 
 /-- `nodes` depends only on the derivation's skeleton, so it is transported by a
     heterogeneous equality between derivations at (definitionally) equal endpoints. -/

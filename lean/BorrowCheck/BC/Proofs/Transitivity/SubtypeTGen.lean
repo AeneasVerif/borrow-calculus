@@ -324,4 +324,49 @@ def GenChain.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | .single g => .single (g.mono hΓ)
   | .cons g c => .cons (g.mono hΓ) (c.mono hΓ)
 
+/-! ### Reading a chain backwards
+
+A `p`-indexed comparison of `x` and `y` *is* a `p.reverse`-indexed comparison of
+`y` and `x` — that is what `Gen.flip` says at the element level.  Lifting it to a
+chain means reversing the element order as well, which is done with an
+accumulator so that no `snoc` is needed (there is none, and a `GenChain` has no
+empty case for one to recurse into).
+
+This is what lets the *covariant* forget-back machinery serve a **contravariant**
+chain: `c.reverse` runs from `b` to `a` at `covariant`, which is the shape
+`forgetBack` and `GenChain.compat` are written for. -/
+
+/-- Reversal with an accumulator: `reverseAux t acc` reverses `t` in front of
+    `acc`, which already holds the reversal of everything to `t`'s left. -/
+def GenChain.reverseAux {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {d : Value} : {m b : Value} → GenChain D Δ Γ p m b →
+    GenChain D Δ Γ p.reverse m d → GenChain D Δ Γ p.reverse b d
+  | _, _, .single g, acc => .cons g.flip acc
+  | _, _, .cons g t, acc => GenChain.reverseAux t (.cons g.flip acc)
+
+/-- **A chain read backwards**, at the reverse polarity. -/
+def GenChain.reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
+    {a b : Value} → GenChain D Δ Γ p a b → GenChain D Δ Γ p.reverse b a
+  | _, _, .single g => .single g.flip
+  | _, _, .cons g t => GenChain.reverseAux t (.single g.flip)
+
+/-- **The covariant half of an invariant chain.**  An invariant element carries
+    both directions (`SubtypeVT.out_inv`), so each one projects to a covariant
+    `base` element.  Together with `GenChain.reverse` this gives *both* halves of
+    an invariant chain as covariant chains — `c.covHalf : a → b` and
+    `c.reverse.covHalf : b → a` — which is what lets the covariant-only
+    forget-back machinery serve an invariant chain.
+
+    ⚠ The projection goes through `Gen.denote`, so a substitution block is
+    *materialised* into a `base` element.  That is sound and total, and it costs
+    nothing here because the consumers (`forgetBack`, `GenChain.compat`) make no
+    recursive `composeFuel` call and so impose no measure obligation.  Do **not**
+    use it on a chain that is about to be `rec`'d: `Gen.denote` is not measure
+    preserving. -/
+noncomputable def GenChain.covHalf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    {a b : Value} → GenChain D Δ Γ .invariant a b →
+    GenChain D Δ Γ .covariant a b
+  | _, _, .single g => .single (.base (.covariant g.denote.out_inv.1))
+  | _, _, .cons g t => .cons (.base (.covariant g.denote.out_inv.1)) t.covHalf
+
 end BorrowCheck.BC
