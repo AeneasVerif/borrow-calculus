@@ -198,6 +198,67 @@ def SubtypeVT.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
       (.cons rfl rfl hadt.out_inv.1 hlen fun k hk => (h k hk).out_inv.1)
       (.cons rfl rfl hadt.out_inv.2 hlen.symm fun k hk => (h k (by omega)).out_inv.2)
 
+/-- **`Subtype-Cons-Adt` / `Subtype-Adt-Struct` at any variance**, for a
+    single-constructor type (`constructors.length = 1`, so `n = 0`).  Measure-free
+    — the reconstruction term the ADT-field case builds when the left endpoint is
+    a constructor value and the right is its folded ADT.
+
+    At `covariant` a `cons ≤ adt` is `Subtype-Cons-Adt`; at `contravariant` the
+    same field pair reads `adt ≤ cons`, which for a struct is `Subtype-Adt-Struct`
+    (§20.1); `invariant` needs both.  The per-field premises `SubtypeVT p υs[k]
+    τf[k]` and the header `SubtypeVT p (.adt …) (.adt …)` are projected by variance,
+    exactly as in `consV`. -/
+def SubtypeVT.consAdtV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+    {τs τs' υs τf : List Value}
+    (hadt : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
+    (hstruct : (D.lookup T).constructors.length = 1)
+    (hn : n < (D.lookup T).constructors.length)
+    (hf : (D.lookup T).fieldTypes n αs' τs' = τf)
+    (hlen : υs.length = τf.length)
+    (h : ∀ k (hk : k < υs.length), SubtypeVT D Δ Γ p υs[k] τf[k]) :
+    SubtypeVT D Δ Γ p (.cons T n αs τs υs) (.adt T αs' τs') := by
+  have hn0 : n = 0 := by omega
+  subst hn0
+  cases p
+  · exact .covariant
+      (.consAdt rfl rfl hadt.out_cov hn hf hlen fun k hk => (h k hk).out_cov)
+  · exact .contravariant
+      (.adtStruct rfl rfl hstruct hadt.out_contra hf hlen.symm
+        fun k hk => (h k (by omega)).out_contra)
+  · exact .invariant
+      (.consAdt rfl rfl hadt.out_inv.1 hn hf hlen fun k hk => (h k hk).out_inv.1)
+      (.adtStruct rfl rfl hstruct hadt.out_inv.2 hf hlen.symm
+        fun k hk => (h k (by omega)).out_inv.2)
+
+/-- **`Subtype-Adt-Struct` / `Subtype-Cons-Adt` at any variance**, the mirror of
+    `consAdtV`: the left endpoint is the folded ADT, the right is the constructor
+    value, for a single-constructor type.  `covariant` emits `Subtype-Adt-Struct`,
+    `contravariant` emits `Subtype-Cons-Adt`, `invariant` both.  The field types
+    are computed from the *adt* (left) arguments `αs τs`. -/
+def SubtypeVT.adtStructV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+    {τs τs' υs τf : List Value}
+    (hadt : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
+    (hstruct : (D.lookup T).constructors.length = 1)
+    (hn : n < (D.lookup T).constructors.length)
+    (hf : (D.lookup T).fieldTypes n αs τs = τf)
+    (hlen : τf.length = υs.length)
+    (h : ∀ k (hk : k < τf.length), SubtypeVT D Δ Γ p τf[k] υs[k]) :
+    SubtypeVT D Δ Γ p (.adt T αs τs) (.cons T n αs' τs' υs) := by
+  have hn0 : n = 0 := by omega
+  subst hn0
+  cases p
+  · exact .covariant
+      (.adtStruct rfl rfl hstruct hadt.out_cov hf hlen fun k hk => (h k hk).out_cov)
+  · exact .contravariant
+      (.consAdt rfl rfl hadt.out_contra hn hf hlen.symm
+        fun k hk => (h k (by omega)).out_contra)
+  · exact .invariant
+      (.adtStruct rfl rfl hstruct hadt.out_inv.1 hf hlen fun k hk => (h k hk).out_inv.1)
+      (.consAdt rfl rfl hadt.out_inv.2 hn hf hlen.symm
+        fun k hk => (h k (by omega)).out_inv.2)
+
 /-! ## Variance soundness, in `Type`
 
 `Value.substDeclT` is `WfVariance.substDecl` with a `SubtypeVT` conclusion.  The

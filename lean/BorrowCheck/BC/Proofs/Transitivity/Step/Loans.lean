@@ -842,4 +842,459 @@ noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         | _, _ => none
 
 
+/-! ## Structural descent of a shared-borrow chain — the `SharedSubtype` fold
+
+`Subtype-SharedBorrow`'s premise is a **`SharedSubtype`**, whose transitivity is
+proved standalone (`BC/Proofs/SharedTransitivity.lean`), so a shared-borrow chain
+needs **no** recursion into `compose`.  Its content holds no ADT-unfolding node
+(`SubtypeT.nodes_shrBorrow = []`), so the measure never moves — the whole task is
+to **fold `SharedSubtype.trans` across the chain**.  That fold needs
+`D.WellFormed` and the well-formedness of every *intermediate* value, so the
+chain view carries a **closure** `D.WellFormed → τ_a.WellFormed → SharedSubtypeV`
+that threads the intermediate well-formedness by `SharedSubtypeV.wellFormed_iff`
+at each step, deferring the two facts to the one call site that has them. -/
+
+/-- Compose two variance-indexed shared subtypings, given `D` well-formed and the
+    left value well-formed (which is all `SharedSubtype.trans` needs; the
+    intermediate and right values' well-formedness follow by
+    `SharedSubtypeV.wellFormed_iff`). -/
+theorem SharedSubtypeV.transV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ₀ τ₁ τ₂ : Value} (hD : D.WellFormed)
+    (hw : τ₀.WellFormed D Δ) (h₀ : SharedSubtypeV D Δ Γ p τ₀ τ₁)
+    (h₁ : SharedSubtypeV D Δ Γ p τ₁ τ₂) : SharedSubtypeV D Δ Γ p τ₀ τ₂ := by
+  cases h₀ with
+  | covariant s₀ =>
+      cases h₁ with
+      | covariant s₁ => exact .covariant (SharedSubtype.trans hD hw s₀ s₁)
+  | contravariant s₀ =>
+      cases h₁ with
+      | contravariant s₁ =>
+          have hw₂ : τ₂.WellFormed D Δ :=
+            (s₁.wellFormed_iff hD).mpr ((s₀.wellFormed_iff hD).mpr hw)
+          exact .contravariant (SharedSubtype.trans hD hw₂ s₁ s₀)
+  | invariant s₀ s₀' =>
+      cases h₁ with
+      | invariant s₁ s₁' =>
+          have hw₂ : τ₂.WellFormed D Δ :=
+            (s₁.wellFormed_iff hD).mp ((s₀.wellFormed_iff hD).mp hw)
+          exact .invariant (SharedSubtype.trans hD hw s₀ s₁)
+            (SharedSubtype.trans hD hw₂ s₁' s₀')
+
+/-- **A single element that is a structural shared borrow at both ends.**  `some`
+    only for `Subtype-SharedBorrow`; the content `SharedSubtypeV` and the composed
+    lifetime constraint at the running variance.  No measure fact: a shared borrow
+    holds no node and its premise recurses in `SharedSubtype.trans`, not here. -/
+def SubtypeVT.descShrBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ_a : Value) ×' (β : Option Lifetime) ×'
+      (τ_b : Value) ×' PLift (a = .shrBorrow α τ_a) ×' PLift (b = .shrBorrow β τ_b) ×'
+      PLift (LftComp Γ p α β) ×' PLift (SharedSubtypeV D Δ Γ p τ_a τ_b)) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | shrBorrow hv hv' hge hss =>
+          exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hge⟩, ⟨.covariant hss⟩⟩
+      | _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | shrBorrow hv hv' hge hss =>
+          exact some ⟨_, _, _, _, ⟨hv'⟩, ⟨hv⟩, ⟨hge⟩, ⟨.contravariant hss⟩⟩
+      | _ => exact none
+  | invariant h₀ h₁ =>
+      cases h₀ with
+      | shrBorrow hv hv' hge hss =>
+          cases h₁ with
+          | shrBorrow hw hw' hge' hss' =>
+              rw [hv] at hw'; rw [hv'] at hw
+              injection hw' with hαa hτa
+              injection hw with hβb hτb
+              subst hαa; subst hτa; subst hβb; subst hτb
+              exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hge', hge⟩,
+                ⟨.invariant hss hss'⟩⟩
+          | _ => exact none
+      | _ => exact none
+
+/-- **A chain element that descends into a shared borrow.**  `none` unless the
+    element is a `base` structural `Subtype-SharedBorrow`. -/
+noncomputable def Gen.asShrBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ_a : Value) ×' (β : Option Lifetime) ×'
+      (τ_b : Value) ×' PLift (a = .shrBorrow α τ_a) ×' PLift (b = .shrBorrow β τ_b) ×'
+      PLift (LftComp Γ p α β) ×' PLift (SharedSubtypeV D Δ Γ p τ_a τ_b)) := by
+  cases g with
+  | base h => exact h.descShrBorrow?
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **Descending a chain of structural shared borrows.**  `none` when any element
+    is not a structural `Subtype-SharedBorrow`; otherwise the endpoint shapes, the
+    composed lifetime, and a **closure** that, given `D` and the left value
+    well-formed, folds `SharedSubtype.trans` across the chain to the endpoint
+    `SharedSubtypeV`.  No measure fact — the shared-borrow content never recurses
+    into `compose`. -/
+noncomputable def GenChain.asShrBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ_a : Value) ×' (β : Option Lifetime) ×'
+      (τ_b : Value) ×' PLift (a = .shrBorrow α τ_a) ×' PLift (b = .shrBorrow β τ_b) ×'
+      PLift (LftComp Γ p α β) ×'
+      (D.WellFormed → τ_a.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ_a τ_b))
+  | _, _, .single g => by
+      exact match g.asShrBorrow? with
+        | none => none
+        | some w => by
+            obtain ⟨α, τa, β, τb, ha, hb, hlft, hss⟩ := w
+            exact some ⟨α, τa, β, τb, ha, hb, hlft, fun _ _ => hss.down⟩
+  | _, _, .cons g c => by
+      exact match g.asShrBorrow?, c.asShrBorrow? with
+        | some w, some v => by
+            obtain ⟨αg, τag, βg, τm, hag, hbg, hlg, hssg⟩ := w
+            obtain ⟨αc, τm', βc, τb, hac, hbc, hlc, fc⟩ := v
+            have hmid := hbg.down.symm.trans hac.down
+            injection hmid with hβ hτ
+            subst hτ; subst hβ
+            exact some ⟨αg, τag, βc, τb, hag, hbc,
+              ⟨LftComp.trans hlg.down hlc.down⟩,
+              fun hD hw =>
+                SharedSubtypeV.transV hD hw hssg.down
+                  (fc hD ((hssg.down.wellFormed_iff hD).mp hw))⟩
+        | _, _ => none
+
+
+/-! ## The last-element loan-introduction cases — `Subtype-MutableLoan-Same`
+    and `Subtype-SharedLoan-Right`
+
+    Unlike the structural descents above (which peel a loan off *every* element),
+    these reach the chain's **last** element only — the one that *introduces* a
+    loan on the right — and rebuild the front of the chain unchanged.  They are
+    written as a `cons`-recursion (`.single` handles the last element, `.cons g t`
+    recurses into `t` and cons `g` back on) so **no `snoc` is needed**: the
+    front elements are naturally re-prepended as the recursion unwinds.
+
+    Covariant only.  The loan is introduced on the right, so a covariant chain
+    reads the last element as a plain `Subtype-…-Same`/`-Right`; at
+    `contravariant`/`invariant` the last element reclassifies to an elimination
+    (a different rule, sometimes forget-back-gated), which these views answer
+    with `none`. -/
+
+/-- Extending a chain's front by `cons g` preserves a `Descends` on the tail. -/
+theorem Descends.consChain {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b b' : Value} (g : Gen D Δ Γ p a m)
+    {c' : GenChain D Δ Γ p m b'} {t : GenChain D Δ Γ p m b}
+    (h : Descends c'.measure t.measure) :
+    Descends (GenChain.cons g c').measure (GenChain.cons g t).measure := by
+  simp only [GenChain.measure_cons]
+  simp only [Descends, GenChain.measure] at h ⊢
+  omega
+
+/-- **The element introduces a mutable loan on the right
+    (`Subtype-MutableLoan-Same`).**  Covariant only; `none` on every other rule
+    and every other variance. -/
+def SubtypeVT.descMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { h' : SubtypeVT D Δ Γ p a τ' //
+        h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | mutLoanSame hv hv' hin =>
+          subst hv
+          exact some ⟨_, _, ⟨rfl⟩, ⟨hv'⟩,
+            ⟨.covariant hin,
+              Nat.le_of_eq (by simp only [SubtypeVT.npromo, SubtypeT.npromo]),
+              by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .mutLoanSame rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant _ => exact none
+  | invariant _ _ => exact none
+
+/-- **The element introduces a shared loan on the right
+    (`Subtype-SharedLoan-Right`).**  Covariant only. -/
+def SubtypeVT.descShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { h' : SubtypeVT D Δ Γ p a τ' //
+        h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | shrLoanRight hv hv' hin =>
+          subst hv
+          exact some ⟨_, _, ⟨rfl⟩, ⟨hv'⟩,
+            ⟨.covariant hin,
+              Nat.le_of_eq (by simp only [SubtypeVT.npromo, SubtypeT.npromo]),
+              by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .shrLoanRight rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant _ => exact none
+  | invariant _ _ => exact none
+
+/-- The last element of a chain, viewed as a mutable-loan introduction. -/
+noncomputable def Gen.asMutLoanSameLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { g' : Gen D Δ Γ p a τ' //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descMutLoanSame? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ', hp, hb, hin, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ', hp, hb, .base hin, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+              exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- The last element of a chain, viewed as a shared-loan introduction. -/
+noncomputable def Gen.asShrLoanRightLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { g' : Gen D Δ Γ p a τ' //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descShrLoanRight? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ', hp, hb, hin, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ', hp, hb, .base hin, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+              exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **The whole chain ends in a mutable-loan introduction.**  Reaches the last
+    element via a `cons`-recursion, keeping the front unchanged; returns the
+    content chain `a → τ'`, the covariance witness, `b = mutLoan α τ'`, and the
+    measure/nodes bounds that order the recursion. -/
+noncomputable def GenChain.asMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { c' : GenChain D Δ Γ p a τ' //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+  | _, _, .single g =>
+      match g.asMutLoanSameLast? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .single w.2.2.2.2.1,
+            w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
+  | _, _, .cons g t =>
+      match t.asMutLoanSame? with
+      | none => none
+      | some w => by
+          obtain ⟨α, τ', hp, hb, c', hdesc, hnodes⟩ := w
+          exact some ⟨α, τ', hp, hb, .cons g c',
+            Descends.consChain g hdesc,
+            by simp only [GenChain.nodes]
+               exact append_subset_append (List.Subset.refl _) hnodes⟩
+
+/-- **The whole chain ends in a shared-loan introduction.**  Mirror of
+    `asMutLoanSame?` over `Subtype-SharedLoan-Right`. -/
+noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×' PLift (p = .covariant) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { c' : GenChain D Δ Γ p a τ' //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+  | _, _, .single g =>
+      match g.asShrLoanRightLast? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .single w.2.2.2.2.1,
+            w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
+  | _, _, .cons g t =>
+      match t.asShrLoanRight? with
+      | none => none
+      | some w => by
+          obtain ⟨α, τ', hp, hb, c', hdesc, hnodes⟩ := w
+          exact some ⟨α, τ', hp, hb, .cons g c',
+            Descends.consChain g hdesc,
+            by simp only [GenChain.nodes]
+               exact append_subset_append (List.Subset.refl _) hnodes⟩
+
+
+/-! ## The first-element loan-elimination cases — `Subtype-MutableLoan-Dead-Left`
+    and `Subtype-SharedLoan-Dead-Left`
+
+    These peel a *dead* loan off the chain's **left** end.  The affected element
+    is the **first**, reached by a direct head-match (`.single g` / `.cons g rest`)
+    — no recursion, no `snoc`, no `unsnoc`.  Covariant only; at other variances
+    a left-loan reclassifies (§27.3(2)). -/
+
+/-- Extending a chain's tail by a common `rest` preserves a head `Descends`. -/
+theorem Descends.consHead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a a' m b : Value} {g' : Gen D Δ Γ p a' m} {g : Gen D Δ Γ p a m}
+    (rest : GenChain D Δ Γ p m b) (h : Descends g'.measure g.measure) :
+    Descends (GenChain.cons g' rest).measure (GenChain.cons g rest).measure := by
+  simp only [GenChain.measure_cons]
+  simp only [Descends, Gen.measure] at h ⊢
+  omega
+
+/-- **The element eliminates a dead mutable loan on the left
+    (`Subtype-MutableLoan-Dead-Left`).**  Covariant only. -/
+def SubtypeVT.descMutLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .mutLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { h' : SubtypeVT D Δ Γ p τ b //
+        h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | mutLoanDeadLeft hv hv' hdead hin =>
+          subst hv'
+          exact some ⟨_, _, ⟨rfl⟩, ⟨hv⟩, ⟨hdead⟩,
+            ⟨.covariant hin,
+              Nat.le_of_eq (by simp only [SubtypeVT.npromo, SubtypeT.npromo]),
+              by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .mutLoanDeadLeft rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant _ => exact none
+  | invariant _ _ => exact none
+
+/-- **The element eliminates a dead shared loan on the left
+    (`Subtype-SharedLoan-Dead-Left`).**  Covariant only. -/
+def SubtypeVT.descShrLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .shrLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { h' : SubtypeVT D Δ Γ p τ b //
+        h'.npromo ≤ h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | shrLoanDeadLeft hv hv' hdead hin =>
+          subst hv'
+          exact some ⟨_, _, ⟨rfl⟩, ⟨hv⟩, ⟨hdead⟩,
+            ⟨.covariant hin,
+              Nat.le_of_eq (by simp only [SubtypeVT.npromo, SubtypeT.npromo]),
+              by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .shrLoanDeadLeft rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant _ => exact none
+  | invariant _ _ => exact none
+
+/-- The first element of a chain, viewed as a mutable dead-loan elimination. -/
+noncomputable def Gen.asMutLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .mutLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { g' : Gen D Δ Γ p τ b //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descMutLoanDeadLeft? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ, hp, ha, hdead, hin, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ, hp, ha, hdead, .base hin, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+              exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- The first element of a chain, viewed as a shared dead-loan elimination. -/
+noncomputable def Gen.asShrLoanDeadLeftFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .shrLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { g' : Gen D Δ Γ p τ b //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descShrLoanDeadLeft? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ, hp, ha, hdead, hin, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ, hp, ha, hdead, .base hin, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+              exact ⟨hnp, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]; exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **The whole chain begins with a dead mutable-loan elimination.**  Head-match
+    on the first element; the content chain `τ → b` keeps the rest of the chain
+    unchanged. -/
+noncomputable def GenChain.asMutLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .mutLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { c' : GenChain D Δ Γ p τ b //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes }) :=
+  match c with
+  | .single g =>
+      match g.asMutLoanDeadLeftFirst? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, .single w.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2⟩
+  | .cons g rest =>
+      match g.asMutLoanDeadLeftFirst? with
+      | none => none
+      | some w => by
+          obtain ⟨α, τ, hp, ha, hdead, g', hdesc, hnodes⟩ := w
+          exact some ⟨α, τ, hp, ha, hdead, .cons g' rest,
+            Descends.consHead rest hdesc,
+            by simp only [GenChain.nodes]
+               exact append_subset_append hnodes (List.Subset.refl _)⟩
+
+/-- **The whole chain begins with a dead shared-loan elimination.**  Mirror of
+    `asMutLoanDeadLeft?`. -/
+noncomputable def GenChain.asShrLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' PLift (p = .covariant) ×'
+      PLift (a = .shrLoan α τ) ×' PLift (LftDead Γ α) ×'
+      { c' : GenChain D Δ Γ p τ b //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes }) :=
+  match c with
+  | .single g =>
+      match g.asShrLoanDeadLeftFirst? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, .single w.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2⟩
+  | .cons g rest =>
+      match g.asShrLoanDeadLeftFirst? with
+      | none => none
+      | some w => by
+          obtain ⟨α, τ, hp, ha, hdead, g', hdesc, hnodes⟩ := w
+          exact some ⟨α, τ, hp, ha, hdead, .cons g' rest,
+            Descends.consHead rest hdesc,
+            by simp only [GenChain.nodes]
+               exact append_subset_append hnodes (List.Subset.refl _)⟩
+
+
 end BorrowCheck.BC

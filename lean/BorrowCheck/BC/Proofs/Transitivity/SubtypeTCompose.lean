@@ -67,6 +67,35 @@ def SubtypeVT.mkTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
       (.tuple rfl rfl hlen fun i hi => (cs i hi (by omega)).out_inv.1)
       (.tuple rfl rfl hlen.symm fun i hi => (cs i (by omega) hi).out_inv.2)
 
+/-- `Subtype-MutableLoan-Same`, at `covariant` only.  Isolates the covariance
+    subst so the caller need not rewrite `p` globally. -/
+def SubtypeVT.mkMutLoanSame {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a : Value} {α : Option Lifetime} {τ' : Value}
+    (hp : p = .covariant) (h : SubtypeVT D Δ Γ p a τ') :
+    SubtypeVT D Δ Γ p a (.mutLoan α τ') := by
+  subst hp; exact .covariant (.mutLoanSame rfl rfl h.out_cov)
+
+/-- `Subtype-SharedLoan-Right`, at `covariant` only. -/
+def SubtypeVT.mkShrLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a : Value} {α : Option Lifetime} {τ' : Value}
+    (hp : p = .covariant) (h : SubtypeVT D Δ Γ p a τ') :
+    SubtypeVT D Δ Γ p a (.shrLoan α τ') := by
+  subst hp; exact .covariant (.shrLoanRight rfl rfl h.out_cov)
+
+/-- `Subtype-MutableLoan-Dead-Left`, at `covariant` only. -/
+def SubtypeVT.mkMutLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {b : Value} {α : Option Lifetime} {τ : Value}
+    (hp : p = .covariant) (hdead : LftDead Γ α) (h : SubtypeVT D Δ Γ p τ b) :
+    SubtypeVT D Δ Γ p (.mutLoan α τ) b := by
+  subst hp; exact .covariant (.mutLoanDeadLeft rfl rfl hdead h.out_cov)
+
+/-- `Subtype-SharedLoan-Dead-Left`, at `covariant` only. -/
+def SubtypeVT.mkShrLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {b : Value} {α : Option Lifetime} {τ : Value}
+    (hp : p = .covariant) (hdead : LftDead Γ α) (h : SubtypeVT D Δ Γ p τ b) :
+    SubtypeVT D Δ Γ p (.shrLoan α τ) b := by
+  subst hp; exact .covariant (.shrLoanDeadLeft rfl rfl hdead h.out_cov)
+
 /-! ## Ordering the recursion
 
 The fuel is the measure's own triple, bounded from above; a recursive call is
@@ -334,6 +363,124 @@ noncomputable def composeMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
               ccd w.2.1)))).1
 
+/-- **The shared-borrow case.**  `Subtype-SharedBorrow`'s premise is a
+    `SharedSubtype`, whose transitivity is standalone, so this needs **no**
+    recursion into `compose`: `GenChain.asShrBorrow?` returns a closure that folds
+    `SharedSubtype.trans` across the chain once `D` and the left value are known
+    well-formed, and `SubtypeVT.shrBorrowV` wraps the result.  Threads `hD`
+    (unused by the other cases). -/
+noncomputable def composeShrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (c : GenChain D Δ Γ p a b) (w : Normalised c) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asShrBorrow? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τa, β, τb, ha, hb, hlft, fss⟩ := v
+      exact some (SubtypeVT.castEnds ha.down.symm hb.down.symm
+        (SubtypeVT.shrBorrowV hlft.down
+          (fss hD (Value.WellFormed.shrBorrow_iff.mp (ha.down ▸ hwa))))).1
+
+/-- **The mutable-loan-introduction case (`Subtype-MutableLoan-Same`).**  When the
+    chain's **last** element introduces a mutable loan on the right at
+    `covariant`, `asMutLoanSame?` peels it to the content chain `a → τ'` (front
+    unchanged), one recursive call rebuilds `a ≤ τ'`, and `Subtype-MutableLoan-Same`
+    reintroduces the loan.  The introduced layer holds no ADT-unfolding node, so
+    the content chain's `comp₁` is bounded by the state's, and the tail pays
+    (`Descends`) because dropping the introduced loan strictly shrinks the mass.
+    `none` at other variances (the last element reclassifies) or when the last
+    element is not a `-Same` introduction. -/
+noncomputable def composeMutLoanSame {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asMutLoanSame? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τ', hp, hb, c', hdesc, hnodes⟩ := v
+      exact some (SubtypeVT.castEnds rfl hb.down.symm
+        (SubtypeVT.mkMutLoanSame hp.down
+          (rec c' hwa
+            (Value.WellFormed.mutLoan_iff.mp (hb.down ▸ hwb))
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset hnodes)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              hdesc w.2.1)))).1
+
+/-- **The shared-loan-introduction case (`Subtype-SharedLoan-Right`).**  The exact
+    mirror of `composeMutLoanSame` over `Subtype-SharedLoan-Right`. -/
+noncomputable def composeShrLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asShrLoanRight? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τ', hp, hb, c', hdesc, hnodes⟩ := v
+      exact some (SubtypeVT.castEnds rfl hb.down.symm
+        (SubtypeVT.mkShrLoanRight hp.down
+          (rec c' hwa
+            (Value.WellFormed.shrLoan_iff.mp (hb.down ▸ hwb))
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset hnodes)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              hdesc w.2.1)))).1
+
+/-- **The mutable dead-loan-elimination case (`Subtype-MutableLoan-Dead-Left`).**
+    When the chain's **first** element peels a dead mutable loan off the left at
+    `covariant`, `asMutLoanDeadLeft?` drops it to the content chain `τ → b` (the
+    rest of the chain unchanged), one recursive call rebuilds `τ ≤ b`, and
+    `Subtype-MutableLoan-Dead-Left` re-attaches the dead loan.  The peeled layer
+    holds no ADT-unfolding node, so the content chain's `comp₁` is bounded by the
+    state's, and the tail pays (`Descends`) because dropping the loan strictly
+    shrinks the mass.  `none` at other variances or when the first element is not
+    a `-Dead-Left` elimination. -/
+noncomputable def composeMutLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asMutLoanDeadLeft? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τ, hp, ha, hdead, c', hdesc, hnodes⟩ := v
+      exact some (SubtypeVT.castEnds ha.down.symm rfl
+        (SubtypeVT.mkMutLoanDeadLeft hp.down hdead.down
+          (rec c'
+            (Value.WellFormed.mutLoan_iff.mp (ha.down ▸ hwa))
+            hwb
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset hnodes)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              hdesc w.2.1)))).1
+
+/-- **The shared dead-loan-elimination case (`Subtype-SharedLoan-Dead-Left`).**
+    The exact mirror of `composeMutLoanDeadLeft`. -/
+noncomputable def composeShrLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asShrLoanDeadLeft? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τ, hp, ha, hdead, c', hdesc, hnodes⟩ := v
+      exact some (SubtypeVT.castEnds ha.down.symm rfl
+        (SubtypeVT.mkShrLoanDeadLeft hp.down hdead.down
+          (rec c'
+            (Value.WellFormed.shrLoan_iff.mp (ha.down ▸ hwa))
+            hwb
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset hnodes)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              hdesc w.2.1)))).1
+
 /-- **Composing a chain of symbolic derivations**, in fuel form.
 
     The state is a plain `GenChain` and `comp₁` is `DerivSkel.card c.nodes` — the
@@ -392,9 +539,40 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
             composeFuel c'.comp₁ c'.decl c'.mass
               hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
+      | none =>
+      match composeShrBorrow hD hwa c w with
+      | some r => r
+      | none =>
+      match composeMutLoanSame hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeShrLoanRight hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeMutLoanDeadLeft hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeShrLoanDeadLeft hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
