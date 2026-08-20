@@ -140,6 +140,16 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
+  /-- **The loan-cancellation descent** (`composeLoanCancel`, via
+      `GenChain.asLoanCancel?`, §61.4).  The only descent that reads the *middle*
+      of the chain rather than an end: an adjacent pair that introduces a loan
+      and then eliminates it is replaced by the pair's two premises.  Same
+      endpoints, same context, so this is the one descent whose child chain has
+      the parent's own telescope. -/
+  | loanCancel {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asLoanCancel?) :
+      GenChain.Reachable v.1
 
 /-! ## INV-C′ — the model-validated field-case invariant (rust-model §24)
 

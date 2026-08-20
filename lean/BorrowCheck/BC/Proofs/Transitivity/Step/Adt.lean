@@ -1654,6 +1654,19 @@ def SubtypeVT.castEnds {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Variance
       h'.npromo = h.npromo ∧ h'.size = h.size } := by
   subst hx; subst hy; exact ⟨h, rfl, rfl⟩
 
+/-- `SubtypeVT.castEnds` with the two components a *block birth* needs as well:
+    the node list and the root list.  Both are read off the derivation alone, so
+    moving the endpoints along equations leaves them literally unchanged; the
+    separate declaration exists only so that `SubtypeVT.castEnds`'s own
+    projections keep their indices at the sites that already use them. -/
+def SubtypeVT.castEndsFull {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Variance} {x x' y y' : Value} (hx : x = x') (hy : y = y')
+    (h : SubtypeVT D Δ Γ v x y) :
+    { h' : SubtypeVT D Δ Γ v x' y' //
+      h'.npromo = h.npromo ∧ h'.size = h.size ∧ h'.nodes = h.nodes ∧
+        Root.ofV h' = Root.ofV h } := by
+  subst hx; subst hy; exact ⟨h, rfl, rfl, rfl, rfl⟩
+
 /-- **Reading an ADT node's premises in the form a block expects.**
     `Subtype-Adt` states its type-argument premises *positionally* (`τs[j]`),
     while `Value.substDeclT` and `Gen.subst` read them *by binder name*.  Under
@@ -1671,7 +1684,9 @@ noncomputable def TypeDecl.premiseByName {D : DeclCtx} {Δ : TyVarCtx}
     { h : SubtypeVT D Δ Γ (T_d.tyVarVariance i)
         ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
         ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))) //
-      h.npromo = (hτ i (by omega) (by omega)).npromo } := by
+      h.npromo = (hτ i (by omega) (by omega)).npromo ∧
+        h.nodes = (hτ i (by omega) (by omega)).nodes ∧
+        Root.ofV h = Root.ofV (hτ i (by omega) (by omega)) } := by
   have hname : T_d.tyVarName i = (T_d.typeVars[i]).name := by
     simp only [TypeDecl.tyVarName, List.getElem?_eq_getElem hi, Option.map_some,
       Option.getD_some]
@@ -1683,10 +1698,10 @@ noncomputable def TypeDecl.premiseByName {D : DeclCtx} {Δ : TyVarCtx}
       (T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)) := by
     rw [hname, TypeDecl.tyArg_getElem hnd hi,
       List.getElem?_eq_getElem (show i < τs'.length by omega), Option.getD_some]
-  have w := SubtypeVT.castEnds e₀ e₁ (hτ i (by omega) (by omega))
-  exact ⟨w.1, w.2.1⟩
+  have w := SubtypeVT.castEndsFull e₀ e₁ (hτ i (by omega) (by omega))
+  exact ⟨w.1, w.2.1, w.2.2.2⟩
 
-/-- The whole family, with the charges unchanged. -/
+/-- The whole family, with the charges, node lists and root lists unchanged. -/
 noncomputable def TypeDecl.premisesByName {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {T_d : TypeDecl} {τs τs' : List Value}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
@@ -1699,7 +1714,9 @@ noncomputable def TypeDecl.premisesByName {D : DeclCtx} {Δ : TyVarCtx}
           ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
           ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))) //
       ∀ i (hi : i < T_d.typeVars.length),
-        (ps i hi).npromo = (hτ i (by omega) (by omega)).npromo } :=
+        (ps i hi).npromo = (hτ i (by omega) (by omega)).npromo ∧
+          (ps i hi).nodes = (hτ i (by omega) (by omega)).nodes ∧
+          Root.ofV (ps i hi) = Root.ofV (hτ i (by omega) (by omega)) } :=
   ⟨fun i hi => (TypeDecl.premiseByName hnd hlen hlen' hτ i hi).1,
     fun i hi => (TypeDecl.premiseByName hnd hlen hlen' hτ i hi).2⟩
 
@@ -1717,5 +1734,61 @@ theorem Gen.fieldBlock_npromoAt_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (sumUpTo T_d.typeVars.length fun i hi => (ps i hi).npromoAt .covariant) ≤
       sumUpTo T_d.typeVars.length fun i hi => (ps i hi).npromo :=
   sumUpTo_le fun i hi => (ps i hi).npromoAt_le .covariant
+
+/-- **The newborn block holds exactly the premise family's roots.**  A block is a
+    `Gen.subst`, and `Gen.roots` reads a `subst` off its `ps` — the family is
+    handed through unchanged, which is the whole content of "a block is born
+    free". -/
+theorem Gen.fieldBlock_roots {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hvar : T_d.WfVarianceCond D) (hctors : T_d.WellFormedCtors D)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)))
+    (hok : SubstWfOk D T_d Δ τs τs')
+    (ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))))
+    (n k : Nat) (hn : n < T_d.constructors.length)
+    (hk : k < (T_d.ctor n).fields.length) :
+    (Gen.fieldBlock hvar hctors hα hτsh hok ps n k hn hk).1.roots =
+      Roots.ofFamL T_d.typeVars.length fun i hi => Root.ofV (ps i hi) := rfl
+
+/-- …and exactly the premise family's ADT-unfolding nodes, for the same
+    reason. -/
+theorem Gen.fieldBlock_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T_d : TypeDecl} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hvar : T_d.WfVarianceCond D) (hctors : T_d.WellFormedCtors D)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)))
+    (hok : SubstWfOk D T_d Δ τs τs')
+    (ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))))
+    (n k : Nat) (hn : n < T_d.constructors.length)
+    (hk : k < (T_d.ctor n).fields.length) :
+    (Gen.fieldBlock hvar hctors hα hτsh hok ps n k hn hk).1.nodes =
+      flatMapUpTo T_d.typeVars.length fun i hi => (ps i hi).nodes := rfl
+
+/-- Reading the `k`-th instantiated declared field type as a substitution. -/
+theorem TypeDecl.fieldTypes_getElem (T_d : TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List Value) (k : Nat)
+    (hk : k < (T_d.ctor n).fields.length) :
+    (T_d.fieldTypes n αs τs)[k]'(by simpa [TypeDecl.fieldTypes] using hk) =
+      ((T_d.ctor n).fields[k]).substDecl T_d αs τs := by
+  simp [TypeDecl.fieldTypes]
 
 end BorrowCheck.BC

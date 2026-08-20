@@ -1446,15 +1446,395 @@ structure AdtFieldsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
   hnodes : ∀ k (hk : k < left.length) (hk' : k < right.length),
     (fs k hk hk').nodes.Sublist ns
 
+/-! ### Block birth at a `Subtype-Adt` element
+
+`Subtype-Adt` compares two *folded* ADTs, so it has no field premises and
+`SubtypeT.adtFields?` answers `none` on it — and, before this arm,
+`Gen.baseAdtFields?` did too.  That `none` is precisely the shape
+`composeFuel`'s fallback was still holding (§56.3, §113.3).
+
+What such an element *does* have is the type-argument premise family
+`τ⃗ ≤ τ⃗'`, and that is exactly what a **substitution block** over the `k`-th
+declared field type needs (`Gen.fieldBlock`): the two field types being compared
+are one declared type at two instantiations.  So the arm below turns a
+`Subtype-Adt` `base` element into the same block family `Gen.adtAdtFields`
+already produces for a `subst` element over a folded ADT.
+
+The side conditions a block needs — the declaration is well formed, both
+argument lists are well formed at the ambient context and carry the declared
+arity, and the constructor index is in range — are **not** recoverable from
+`SubtypeT.adt` alone: `SubtypeT` carries no well-formedness, and the field views
+are not threaded any.  They are taken here as a `Classical.propDecidable` guard,
+exactly as `composeField` takes its split (§51.3).  When they hold the arm
+fires; when they do not the view answers `none`, as it did before.  **The change
+is therefore monotone: `none` can only become `some`.** -/
+
+/-- Transporting a family concatenation along an equality of its length. -/
+theorem flatMapUpTo_eq_of_len {α : Type} {n m : Nat} (hnm : n = m)
+    (f : (i : Nat) → i < n → List α) (g : (i : Nat) → i < m → List α)
+    (hfg : ∀ i (hi : i < n) (hi' : i < m), f i hi = g i hi') :
+    flatMapUpTo n f = flatMapUpTo m g := by
+  subst hnm; exact flatMapUpTo_congr fun i hi => hfg i hi hi
+
+/-- Transporting a family sum along an equality of its length. -/
+theorem sumUpTo_eq_of_len {n m : Nat} (hnm : n = m)
+    (f : (i : Nat) → i < n → Nat) (g : (i : Nat) → i < m → Nat)
+    (hfg : ∀ i (hi : i < n) (hi' : i < m), f i hi = g i hi') :
+    sumUpTo n f = sumUpTo m g := by
+  subst hnm; exact sumUpTo_congr fun i hi => hfg i hi hi
+
+theorem Roots.ofFamL_congr {D : DeclCtx} {Δ : TyVarCtx} :
+    ∀ {n : Nat} {f g : (i : Nat) → i < n → List (Root D Δ)},
+      (∀ i (hi : i < n), f i hi = g i hi) →
+      Roots.ofFamL n f = Roots.ofFamL n g := by
+  intro n
+  induction n with
+  | zero => intro _ _ _; rfl
+  | succ n ih =>
+      intro f g h
+      simp only [Roots.ofFamL, h n (Nat.lt_succ_self n),
+        ih (f := fun i hi => f i (Nat.lt_succ_of_lt hi))
+           (g := fun i hi => g i (Nat.lt_succ_of_lt hi))
+          fun i hi => h i (Nat.lt_succ_of_lt hi)]
+
+/-- Transporting a family root list along an equality of its length. -/
+theorem Roots.ofFamL_eq_of_len {D : DeclCtx} {Δ : TyVarCtx} {n m : Nat}
+    (hnm : n = m) (f : (i : Nat) → i < n → List (Root D Δ))
+    (g : (i : Nat) → i < m → List (Root D Δ))
+    (hfg : ∀ i (hi : i < n) (hi' : i < m), f i hi = g i hi') :
+    Roots.ofFamL n f = Roots.ofFamL m g := by
+  subst hnm; exact Roots.ofFamL_congr fun i hi => hfg i hi hi
+
+/-- **The side conditions a `Subtype-Adt` element needs in order to give birth to
+    field blocks.**  Everything a `Gen.subst` element carries as constructor data
+    and a `SubtypeT.adt` node does not. -/
+structure AdtBlockOk (D : DeclCtx) (Δ : TyVarCtx) (T : String)
+    (αs αs' : List (Option Lifetime)) (τs τs' : List Value) (ctor : Nat) :
+    Prop where
+  /-- the declarations are well formed -/
+  decls : D.WellFormed
+  /-- the left endpoint is well formed at the ambient context -/
+  wfa : (Value.adt T αs τs).WellFormed D Δ
+  /-- … and so is the right one -/
+  wfb : (Value.adt T αs' τs').WellFormed D Δ
+  /-- the dispatched constructor index exists -/
+  ctorLt : ctor < (D.lookup T).constructors.length
+
+namespace AdtBlockOk
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+  {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {ctor : Nat}
+
+theorem declWf (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (D.lookup T).WellFormed D :=
+  h.decls _ (Value.WellFormed.adt_iff.mp h.wfa).1.1
+
+theorem nodupLft (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    ((D.lookup T).lifetimes.map LftBinder.name).Nodup :=
+  h.declWf.1.2.2.2.1
+
+theorem nodupTy (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    ((D.lookup T).typeVars.map TyVarBinder.name).Nodup :=
+  h.declWf.1.2.2.2.2.1
+
+theorem lenτ (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (D.lookup T).typeVars.length = τs.length :=
+  (Value.WellFormed.adt_iff.mp h.wfa).1.2.2
+
+theorem lenτ' (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (D.lookup T).typeVars.length = τs'.length :=
+  (Value.WellFormed.adt_iff.mp h.wfb).1.2.2
+
+theorem lenα (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (D.lookup T).lifetimes.length = αs.length :=
+  (Value.WellFormed.adt_iff.mp h.wfa).1.2.1
+
+theorem argsWf (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    ∀ v ∈ τs, v.WellFormed D Δ :=
+  (Value.WellFormed.adt_iff.mp h.wfa).2
+
+theorem argsWf' (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    ∀ v ∈ τs', v.WellFormed D Δ :=
+  (Value.WellFormed.adt_iff.mp h.wfb).2
+
+/-- The `SubstWfOk` a block over `T`'s declared field types needs.  The one
+    component that is not read off the two endpoints is the shape agreement, and
+    that comes from the element's own premise family: subtyping preserves shape
+    (`SubtypeV.toShape`). -/
+theorem substWfOk {Γ : LftCtx} (h : AdtBlockOk D Δ T αs αs' τs τs' ctor)
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
+    SubstWfOk D (D.lookup T) Δ τs τs' where
+  decls := h.decls
+  len := h.lenτ
+  len' := h.lenτ'
+  args := h.argsWf
+  args' := h.argsWf'
+  shape := by
+    refine List.ext_getElem (by simp [hlenτ]) (fun i h₀ h₁ => ?_)
+    simp only [List.length_map] at h₀ h₁
+    simp only [List.getElem_map]
+    exact (hτ i h₀).toProp.toShape
+
+end AdtBlockOk
+
+/-- **`Subtype-Adt`'s type-argument premises, as a block's `hτsh`.**  Every
+    subtyping premise is in particular a shared-subtyping one
+    (`SubtypeV.toShared`, which needs only the source's well-formedness), and the
+    positional reading agrees with the by-name reading under distinct binder
+    names. -/
+theorem AdtBlockOk.hτshByName {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {ctor : Nat} (h : AdtBlockOk D Δ T αs αs' τs τs' ctor)
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] (τs'[j]'(by omega))) :
+    ∀ j (hj : j < (D.lookup T).typeVars.length),
+      SharedSubtypeV D Δ Γ ((D.lookup T).typeVars[j]).variance
+        (((D.lookup T).tyArg τs ((D.lookup T).typeVars[j]).name).getD
+          (.var ((D.lookup T).typeVars[j]).name))
+        (((D.lookup T).tyArg τs' ((D.lookup T).typeVars[j]).name).getD
+          (.var ((D.lookup T).typeVars[j]).name)) := by
+  intro j hj
+  have hjτ : j < τs.length := by rw [← h.lenτ]; exact hj
+  have hjτ' : j < τs'.length := by rw [← h.lenτ']; exact hj
+  have e₀ : ((D.lookup T).tyArg τs ((D.lookup T).typeVars[j]).name).getD
+      (.var ((D.lookup T).typeVars[j]).name) = τs[j] := by
+    rw [TypeDecl.tyArg_getElem h.nodupTy hj, List.getElem?_eq_getElem hjτ,
+      Option.getD_some]
+  have e₁ : ((D.lookup T).tyArg τs' ((D.lookup T).typeVars[j]).name).getD
+      (.var ((D.lookup T).typeVars[j]).name) = τs'[j] := by
+    rw [TypeDecl.tyArg_getElem h.nodupTy hj, List.getElem?_eq_getElem hjτ',
+      Option.getD_some]
+  rw [e₀, e₁, ← TypeDecl.tyVarVariance_getElem hj]
+  exact SubtypeV.toShared h.decls (hτ j hjτ).toProp
+    (h.argsWf _ (List.getElem_mem hjτ))
+
+/-- **Block birth from a `Subtype-Adt` node.**  The `k`-th field comparison the
+    node yields, as a substitution block over `T`'s `k`-th declared field type,
+    with the node's own type-argument premises — and with the three measure
+    components the field view has to report.
+
+    `comp₁` does not rise (`Gen.fieldBlock_npromoAt_le`); the root list and the
+    node list are *literally* the node's premise family's, since the block hands
+    the family through unchanged (`TypeDecl.premisesByName`). -/
+noncomputable def Gen.adtBlockField {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    {ctor : Nat} (hb : AdtBlockOk D Δ T αs αs' τs τs' ctor)
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega)))
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] (τs'[j]'(by omega)))
+    (k : Nat) (hk : k < ((D.lookup T).ctor ctor).fields.length) :
+    { g : Gen D Δ Γ .covariant
+        ((((D.lookup T).ctor ctor).fields[k]).substDecl (D.lookup T) αs τs)
+        ((((D.lookup T).ctor ctor).fields[k]).substDecl (D.lookup T) αs' τs') //
+      g.npromoAt ≤ (sumUpTo τs.length fun j hj => (hτ j hj).npromo) ∧
+        g.roots = Roots.ofFamL τs.length (fun j hj => Root.ofV (hτ j hj)) ∧
+        g.nodes = flatMapUpTo τs.length fun j hj => (hτ j hj).nodes } := by
+  refine ⟨(Gen.fieldBlock hb.declWf.2.2.1 hb.declWf.2.1
+      (TypeDecl.lftArg_bridge hb.nodupLft hlenα hα)
+      (hb.hτshByName hlenτ hτ) (hb.substWfOk hlenτ hτ)
+      (TypeDecl.premisesByName hb.nodupTy hb.lenτ hb.lenτ'
+        (fun j hj _ => hτ j hj)).1
+      ctor k hb.ctorLt hk).1, ?_, ?_, ?_⟩
+  · rw [(Gen.fieldBlock hb.declWf.2.2.1 hb.declWf.2.1
+      (TypeDecl.lftArg_bridge hb.nodupLft hlenα hα)
+      (hb.hτshByName hlenτ hτ) (hb.substWfOk hlenτ hτ)
+      (TypeDecl.premisesByName hb.nodupTy hb.lenτ hb.lenτ'
+        (fun j hj _ => hτ j hj)).1 ctor k hb.ctorLt hk).2]
+    refine Nat.le_trans (Gen.fieldBlock_npromoAt_le _) (Nat.le_of_eq ?_)
+    exact sumUpTo_eq_of_len hb.lenτ _ _ fun i hi _ =>
+      (((TypeDecl.premisesByName hb.nodupTy hb.lenτ hb.lenτ'
+        (fun j hj _ => hτ j hj)).2 i hi)).1
+  · rw [Gen.fieldBlock_roots]
+    exact Roots.ofFamL_eq_of_len hb.lenτ _ _ fun i hi _ =>
+      (((TypeDecl.premisesByName hb.nodupTy hb.lenτ hb.lenτ'
+        (fun j hj _ => hτ j hj)).2 i hi)).2.2
+  · rw [Gen.fieldBlock_nodes]
+    exact flatMapUpTo_eq_of_len hb.lenτ _ _ fun i hi _ =>
+      (((TypeDecl.premisesByName hb.nodupTy hb.lenτ hb.lenτ'
+        (fun j hj _ => hτ j hj)).2 i hi)).2.1
+
+/-- The contravariant reading of `Gen.adtBlockField`: the same block, built at
+    `covariant` with the two instantiations swapped and read back with
+    `Gen.flip`, which changes neither the charge, nor the roots, nor the
+    nodes. -/
+noncomputable def Gen.adtBlockFieldContra {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} {ctor : Nat}
+    (hb : AdtBlockOk D Δ T αs αs' τs τs' ctor)
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega)))
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] (τs'[j]'(by omega)))
+    (k : Nat) (hk : k < ((D.lookup T).ctor ctor).fields.length) :
+    { g : Gen D Δ Γ .contravariant
+        ((((D.lookup T).ctor ctor).fields[k]).substDecl (D.lookup T) αs' τs')
+        ((((D.lookup T).ctor ctor).fields[k]).substDecl (D.lookup T) αs τs) //
+      g.npromoAt ≤ (sumUpTo τs.length fun j hj => (hτ j hj).npromo) ∧
+        g.roots = Roots.ofFamL τs.length (fun j hj => Root.ofV (hτ j hj)) ∧
+        g.nodes = flatMapUpTo τs.length fun j hj => (hτ j hj).nodes } :=
+  let w := Gen.adtBlockField hb hlenα hα hlenτ hτ k hk
+  ⟨.flip w.1, w.2.1, w.2.2.1, w.2.2.2⟩
+
+/-- The `k`-th field of a `Subtype-Adt` node, as a block, with its endpoints
+    displayed as members of the instantiated declared field list. -/
+theorem flatten_listUpTo {α : Type} :
+    ∀ {n : Nat} (f : (i : Nat) → i < n → List α),
+      (listUpTo n f).flatten = flatMapUpTo n f := by
+  intro n
+  induction n with
+  | zero => intro _; rfl
+  | succ n ih =>
+      intro f
+      simp only [listUpTo, flatMapUpTo, List.flatten_cons,
+        ih fun i hi => f i (Nat.lt_succ_of_lt hi)]
+
+/-- **A `Subtype-Adt` node holds exactly its type arguments' nodes.**  Its tag is
+    not an unfolding, so it contributes none of its own. -/
+theorem SubtypeT.nodes_adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} (h₀ : v₀ = .adt T αs τs) (h₁ : v₁ = .adt T αs' τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) :
+    (SubtypeT.adt h₀ h₁ hlenα hα hlenτ hτ).nodes
+      = flatMapUpTo τs.length fun j hj => (hτ j hj).nodes := by
+  simp only [SubtypeT.nodes, SubtypeT.skel, DerivSkel.nodes_ordinary .adt rfl,
+    map_listUpTo]
+  exact flatten_listUpTo _
+
+/-- **The field elements a `Subtype-Adt` `base` element contributes** — the arm
+    §114.3 asks for.  `none` at `invariant`, and `none` whenever the block's side
+    conditions cannot be certified. -/
+noncomputable def Gen.adtBlockFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} (ctor : Nat) :
+    {a b : Value} → (h : SubtypeVT D Δ Γ p a b) →
+    Option { _w : AdtFieldsG D Δ Γ p a b ctor (Gen.base h).npromoAt
+        (Gen.base h).roots (Gen.base h).nodes //
+      (∃ T βs σs, a = .adt T βs σs) ∧ (∃ T βs σs, b = .adt T βs σs) }
+  | _, _, .covariant (.adt (T := T) (αs := αs) (τs := τs) (αs' := αs')
+      (τs' := τs') hv hv' hlenα hα hlenτ hτ) =>
+      @dite _ (AdtBlockOk D Δ T αs αs' τs τs' ctor) (Classical.propDecidable _)
+        (fun hb => by
+          refine some ⟨⟨T, αs, τs, αs', τs',
+            (D.lookup T).fieldTypes ctor αs τs,
+            (D.lookup T).fieldTypes ctor αs' τs',
+            hv ▸ Value.HasAdtFields.adt, hv' ▸ Value.HasAdtFields.adt,
+            by simp [TypeDecl.fieldTypes],
+            fun k hk _ =>
+              (Gen.castParts
+                (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).symm
+                (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).symm
+                (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).1).1,
+            fun k hk _ => ?_, fun k hk _ x hx => ?_, fun k hk _ => ?_⟩,
+            ⟨⟨T, αs, τs, hv⟩, ⟨T, αs', τs', hv'⟩⟩⟩
+          · rw [(Gen.castParts
+              (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).1).2.1]
+            exact (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+              (by simpa [TypeDecl.fieldTypes] using hk)).2.1
+          · rw [(Gen.castParts
+              (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).1).2.2.2.2,
+              (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).2.2.1] at hx
+            have hcov : Roots.Covers
+                (Gen.base (SubtypeVT.covariant
+                  (SubtypeT.adt hv hv' hlenα hα hlenτ hτ))).roots
+                (Root.sub (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)) :=
+              Roots.Covers.refl (by simp [Gen.roots, Root.ofV])
+            exact hcov.child hx
+          · rw [Gen.castParts_nodes,
+              (Gen.adtBlockField hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).2.2.2]
+            show List.Sublist _ (SubtypeVT.covariant _).nodes
+            rw [SubtypeVT.nodes_covariant, SubtypeT.nodes_adt])
+        (fun _ => none)
+  | _, _, .contravariant (.adt (T := T) (αs := αs) (τs := τs) (αs' := αs')
+      (τs' := τs') hv hv' hlenα hα hlenτ hτ) =>
+      @dite _ (AdtBlockOk D Δ T αs αs' τs τs' ctor) (Classical.propDecidable _)
+        (fun hb => by
+          refine some ⟨⟨T, αs', τs', αs, τs,
+            (D.lookup T).fieldTypes ctor αs' τs',
+            (D.lookup T).fieldTypes ctor αs τs,
+            hv' ▸ Value.HasAdtFields.adt, hv ▸ Value.HasAdtFields.adt,
+            by simp [TypeDecl.fieldTypes],
+            fun k hk _ =>
+              (Gen.castParts
+                (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).symm
+                (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).symm
+                (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+                  (by simpa [TypeDecl.fieldTypes] using hk)).1).1,
+            fun k hk _ => ?_, fun k hk _ x hx => ?_, fun k hk _ => ?_⟩,
+            ⟨⟨T, αs', τs', hv'⟩, ⟨T, αs, τs, hv⟩⟩⟩
+          · rw [(Gen.castParts
+              (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).1).2.1]
+            exact (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+              (by simpa [TypeDecl.fieldTypes] using hk)).2.1
+          · rw [(Gen.castParts
+              (TypeDecl.fieldTypes_getElem _ _ αs' τs' k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (TypeDecl.fieldTypes_getElem _ _ αs τs k
+                (by simpa [TypeDecl.fieldTypes] using hk)).symm
+              (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).1).2.2.2.2,
+              (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).2.2.1] at hx
+            have hcov : Roots.Covers
+                (Gen.base (SubtypeVT.contravariant
+                  (SubtypeT.adt hv hv' hlenα hα hlenτ hτ))).roots
+                (Root.sub (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)) :=
+              Roots.Covers.refl (by simp [Gen.roots, Root.ofV])
+            exact hcov.child hx
+          · rw [Gen.castParts_nodes,
+              (Gen.adtBlockFieldContra hb hlenα hα hlenτ hτ k
+                (by simpa [TypeDecl.fieldTypes] using hk)).2.2.2]
+            show List.Sublist _ (SubtypeVT.contravariant _).nodes
+            rw [SubtypeVT.nodes_contravariant, SubtypeT.nodes_adt])
+        (fun _ => none)
+  | _, _, _ => none
+
 /-- **The field elements a *real* chain element contributes.**  Its own field
     premises, wrapped as `base` elements: `comp₂` stays `0` and `comp₃` strictly
-    drops. -/
+    drops.
+
+    …unless the element is a `Subtype-Adt`, which has no field premises at all;
+    there the arm above supplies a block family instead, when it can certify the
+    side conditions a block needs. -/
 noncomputable def Gen.baseAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (ctor : Nat) (h : SubtypeVT D Δ Γ p a b) :
     Option (AdtFieldsG D Δ Γ p a b ctor (Gen.base h).npromoAt
       (Gen.base h).roots (Gen.base h).nodes) :=
   match hw : h.adtFields? with
-  | none => none
+  | none => (Gen.adtBlockFields? ctor h).map (·.1)
   | some w => by
       exact
         if hc : w.ctor = ctor then by
@@ -1965,5 +2345,89 @@ theorem GenChain.asAdtField?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
       (w.fs k hk hk').nodes.Sublist c.nodes := by
   intro w _ k hk hk'
   exact w.hnodes k hk hk'
+
+/-! ### The arm fires
+
+The wiring is only *monotone* if the new arm really turns a `none` into a
+`some`; the two statements below check exactly that, in general rather than on
+an instance.  Together with `GenChain.asAdtField?_isSome_of_allFieldable` they
+say: a chain every one of whose elements is `asAdtField?`-able has a field view,
+and a `Subtype-Adt` `base` element is now among the `asAdtField?`-able ones. -/
+
+/-- **A `Subtype-Adt` `base` element now HAS a field view.**  Before the arm this
+    was `none` at every constructor index — `Scratch/FieldBlockWall.lean`'s
+    `h₁_asAdtField_none` / `hId_asAdtField_none`, both by `rfl`.  It is `some`
+    exactly when the block's side conditions hold. -/
+theorem Gen.asAdtField?_isSome_of_adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} {ctor : Nat} (hD : D.WellFormed)
+    (hv : v₀ = .adt T αs τs) (hv' : v₁ = .adt T αs' τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+    (hb : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (Gen.asAdtField? hD ctor
+      (Gen.base (SubtypeVT.covariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).isSome = true := by
+  show ((Gen.adtBlockFields? (D := D) (Δ := Δ) (Γ := Γ) ctor
+    (SubtypeVT.covariant
+      (SubtypeT.adt hv hv' hlenα hα hlenτ hτ))).map (·.1)).isSome = true
+  simp only [Gen.adtBlockFields?, dif_pos hb, Option.map_some, Option.isSome_some]
+
+/-- The contravariant reading of the same fact. -/
+theorem Gen.asAdtField?_isSome_of_adt_contra {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} {ctor : Nat} (hD : D.WellFormed)
+    (hv : v₁ = .adt T αs τs) (hv' : v₀ = .adt T αs' τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+    (hb : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
+    (Gen.asAdtField? hD ctor
+      (Gen.base (SubtypeVT.contravariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).isSome = true := by
+  show ((Gen.adtBlockFields? (D := D) (Δ := Δ) (Γ := Γ) ctor
+    (SubtypeVT.contravariant
+      (SubtypeT.adt hv hv' hlenα hα hlenτ hτ))).map (·.1)).isSome = true
+  simp only [Gen.adtBlockFields?, dif_pos hb, Option.map_some, Option.isSome_some]
+
+/-- **Every element of the chain has a field view at this constructor index.** -/
+def GenChain.AllFieldable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
+    {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => (g.asAdtField? hD ctor).isSome = true
+  | _, _, .cons g c =>
+      (g.asAdtField? hD ctor).isSome = true ∧ GenChain.AllFieldable hD ctor c
+
+/-- **…and then so does the chain.**  The gluing of `GenChain.asAdtField?` is
+    total on the element views: adjacent elements agree on the value between
+    them, hence on its field presentation (`Value.HasAdtFields.eq`), so the only
+    way the chain view can fail is for an element view to. -/
+theorem GenChain.asAdtField?_isSome_of_allFieldable {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    GenChain.AllFieldable hD ctor c → (c.asAdtField? hD ctor).isSome = true
+  | _, _, .single g, hf => by
+      have hf' : (g.asAdtField? hD ctor).isSome = true := hf
+      simp only [GenChain.asAdtField?]
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hf'; exact absurd hf' (by simp)
+      | some v => rfl
+  | _, _, .cons g c, hf => by
+      have hf₁ : (g.asAdtField? hD ctor).isSome = true := hf.1
+      have hf₂ := GenChain.asAdtField?_isSome_of_allFieldable hD ctor c hf.2
+      simp only [GenChain.asAdtField?]
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hf₁; exact absurd hf₁ (by simp)
+      | some wg =>
+          cases hc : GenChain.asAdtField? hD ctor c with
+          | none => rw [hc] at hf₂; exact absurd hf₂ (by simp)
+          | some v => rfl
 
 end BorrowCheck.BC

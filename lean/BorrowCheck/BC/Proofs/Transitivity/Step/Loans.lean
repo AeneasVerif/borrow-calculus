@@ -1516,4 +1516,163 @@ noncomputable def GenChain.asShrLoanDeadLeft? {D : DeclCtx} {Δ : TyVarCtx} {Γ 
                exact append_sublist_append hnodes (List.Sublist.refl _)⟩
 
 
+/-! ## The loan-cancellation case — a loan born and killed in the MIDDLE
+
+Every view above reads an **end** of the chain: `asMutLoanSame?` / `asShrLoanRight?`
+walk to the *last* element and ask it to introduce a loan on the chain's right
+endpoint; `asMutLoanDeadLeft?` / `asShrLoanDeadLeft?` head-match the *first*
+element and ask it to eliminate one off the chain's left endpoint;
+`asMutLoan?` / `asShrLoan?` ask **every** element to be a loan-to-loan
+comparison.
+
+That leaves a shape none of them sees, and it is not exotic — it is the compose
+entry.  `Scratch/LoanGap.lean` exhibits it machine-checked: the chain
+`i32 ≤ &mut^∅ i32 ≤ i32`, whose first element is `Subtype-MutableLoan-Same` and
+whose second is `Subtype-MutableLoan-Dead-Left`.  The loan is introduced in the
+middle and eliminated in the middle; **neither endpoint is a loan**, so no
+end-reading view applies, and before §61.4 the chain fell through to
+`composeFuel`'s fallback.
+
+The cancellation is exact and needs no new measure theory.  The introducing
+element `g : a → m` carries a premise `a → τ` and the eliminating element
+`h : m → b` carries a premise `τ → b` — the *same* `τ`, because both name `m` as
+`.mutLoan α τ` and `Value.mutLoan` is injective.  Replacing the pair by the two
+premises keeps the endpoints, strictly shrinks **both** elements' mass, and can
+only shrink the node list.  So the descent is a `Descends` on the nose. -/
+
+/-- **A cancelling adjacent pair, cancelled.**  `left`/`right` are the two
+    elements' premises around the shared content value `τ`, with the bounds the
+    descent needs stated against the two originals' measures and node lists. -/
+structure CancelPair (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
+    (a b : Value) (mg mh : Nat × Nat × Nat) (ng nh : List DerivSkel) : Type where
+  /-- the content value the two elements share -/
+  τ : Value
+  /-- the introducing element's premise -/
+  left : Gen D Δ Γ p a τ
+  /-- the eliminating element's premise -/
+  right : Gen D Δ Γ p τ b
+  hleft : Descends left.measure mg
+  hright : Descends right.measure mh
+  nleft : left.nodes.Sublist ng
+  nright : right.nodes.Sublist nh
+
+/-- **A mutable loan introduced by `g` and eliminated by `h`.**  Both element
+    views are the ones the end-reading cases already use, so all three variances
+    are served exactly as they are there. -/
+noncomputable def Gen.cancelMut? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b) :
+    Option (CancelPair D Δ Γ p a b g.measure h.measure g.nodes h.nodes) := by
+  exact match g.asMutLoanSameLast?, h.asMutLoanDeadLeftFirst? with
+    | some wg, some wh => by
+        obtain ⟨α, τ', _, hb, g', hgd, hgn⟩ := wg
+        obtain ⟨β, τ, _, ha, h', hhd, hhn⟩ := wh
+        have hmid := hb.down.symm.trans ha.down
+        injection hmid with hαβ hττ
+        subst hττ
+        exact some ⟨τ', g', h', hgd, hhd, hgn, hhn⟩
+    | _, _ => none
+
+/-- **A shared loan introduced by `g` and eliminated by `h`.**  Mirror of
+    `Gen.cancelMut?`. -/
+noncomputable def Gen.cancelShr? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b) :
+    Option (CancelPair D Δ Γ p a b g.measure h.measure g.nodes h.nodes) := by
+  exact match g.asShrLoanRightLast?, h.asShrLoanDeadLeftFirst? with
+    | some wg, some wh => by
+        obtain ⟨α, τ', _, hb, g', hgd, hgn⟩ := wg
+        obtain ⟨β, τ, _, ha, h', hhd, hhn⟩ := wh
+        have hmid := hb.down.symm.trans ha.down
+        injection hmid with hαβ hττ
+        subst hττ
+        exact some ⟨τ', g', h', hgd, hhd, hgn, hhn⟩
+    | _, _ => none
+
+/-- Either kind of loan. -/
+noncomputable def Gen.cancel? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b) :
+    Option (CancelPair D Δ Γ p a b g.measure h.measure g.nodes h.nodes) :=
+  match g.cancelMut? h with
+  | some r => some r
+  | none => g.cancelShr? h
+
+/-- **The chain holds a cancelling adjacent pair.**  Scans left to right for the
+    first one and replaces it by the two premises, keeping the rest of the chain
+    unchanged; `none` when no adjacent pair cancels.
+
+    A `cons`-recursion, like `asMutLoanSame?`, so the front is re-prepended as
+    the recursion unwinds and no `snoc` is needed.  A one-element chain has no
+    adjacent pair, hence `none`. -/
+noncomputable def GenChain.asLoanCancel? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option { c' : GenChain D Δ Γ p a b //
+      Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes }
+  | _, _, .single _ => none
+  | _, _, .cons g (.single h) =>
+      match g.cancel? h with
+      | none => none
+      | some r =>
+          some ⟨.cons r.left (.single r.right), by
+            simp only [GenChain.measure_cons, GenChain.measure_single]
+            exact Descends.add r.hleft r.hright, by
+            simp only [GenChain.nodes]
+            exact append_sublist_append r.nleft r.nright⟩
+  | _, _, .cons g (.cons h t) =>
+      match g.cancel? h with
+      | some r =>
+          some ⟨.cons r.left (.cons r.right t), by
+            simp only [GenChain.measure_cons]
+            have h₁ := r.hleft
+            have h₂ := r.hright
+            simp only [Descends, Gen.measure] at h₁ h₂ ⊢
+            omega, by
+            simp only [GenChain.nodes]
+            exact append_sublist_append r.nleft
+              (append_sublist_append r.nright (List.Sublist.refl _))⟩
+      | none =>
+          match GenChain.asLoanCancel? (GenChain.cons h t) with
+          | none => none
+          | some v =>
+              some ⟨.cons g v.1, Descends.consChain g v.2.1, by
+                simp only [GenChain.nodes]
+                exact append_sublist_append (List.Sublist.refl _) v.2.2⟩
+
+/-- **The chain view fires whenever the chain's first two elements cancel.**
+    Stated because the *element* views (`Gen.asMutLoanSameLast?` and friends) do
+    not reduce on a `some` answer — their `some` branch destructures a subtype
+    whose property is a conjunction — so coverage has to be read off the chain
+    level, exactly as `GenChain.asAdtField?_isSome_of_allFieldable` reads the
+    field view's. -/
+theorem GenChain.asLoanCancel?_isSome_of_cancel_single {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hgh : (g.cancel? h).isSome = true) :
+    (GenChain.asLoanCancel? (GenChain.cons g (GenChain.single h))).isSome
+      = true := by
+  simp only [GenChain.asLoanCancel?]
+  cases hc : g.cancel? h with
+  | none => rw [hc] at hgh; exact absurd hgh (by simp)
+  | some r => rfl
+
+/-- The same on a longer chain. -/
+theorem GenChain.asLoanCancel?_isSome_of_cancel_cons {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m m' b : Value}
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m m') (t : GenChain D Δ Γ p m' b)
+    (hgh : (g.cancel? h).isSome = true) :
+    (GenChain.asLoanCancel? (GenChain.cons g (GenChain.cons h t))).isSome
+      = true := by
+  simp only [GenChain.asLoanCancel?]
+  cases hc : g.cancel? h with
+  | none => rw [hc] at hgh; exact absurd hgh (by simp)
+  | some r => rfl
+
+/-- **A cancelling pair really is one**: if the introducing element's view and
+    the eliminating element's view both answer `some`, so does `Gen.cancel?`. -/
+theorem Gen.cancel?_isSome_of_mut {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hg : (g.cancelMut? h).isSome = true) : (g.cancel? h).isSome = true := by
+  simp only [Gen.cancel?]
+  cases hc : g.cancelMut? h with
+  | none => rw [hc] at hg; exact absurd hg (by simp)
+  | some r => rfl
+
 end BorrowCheck.BC

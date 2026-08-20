@@ -117,6 +117,18 @@ theorem MLt.of_card_le_of_descends_normalised
   simp only [MLt]
   omega
 
+/-- **The `comp₂`-only variant.**  When the descent's own `comp₂` strictly drops
+    there is no need for a bound on `comp₃`: `MLe` never lets `comp₂` fall across
+    normalisation, so `dd < nd ≤ gd` already orders the step.  This is what the
+    cons-shaped field route reports. -/
+theorem MLt.of_card_le_of_decl_lt_normalised
+    {c₁ n₁ dd dm y nd nm z gd gm : Nat} (hc1 : c₁ ≤ n₁) (hd : dd < nd)
+    (hn : MLe (y, nd, nm) (z, gd, gm)) :
+    MLt (c₁, dd, dm) (n₁, gd, gm) := by
+  simp only [MLe] at hn
+  simp only [MLt]
+  omega
+
 /-! ## The construction, one declaration per case
 
 `compose` normalises, then dispatches on the shape the chain's two endpoints
@@ -200,76 +212,6 @@ noncomputable def composeTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
               (v.2.2.2.2.2.2 i hi hi').1 w.2.1))).1
 
-/-- **The ADT header case**: both endpoints are *folded* ADTs, so `Subtype-Adt`
-    is rebuilt from one recursive call per type argument.
-
-    The two descents compose: `GenChain.asAdtHeader?` gives the `adt ≤ adt` chain
-    with componentwise `≤` on all three components and a covering clause, and
-    `GenChain.asAdtArg?` descends *that* into the type arguments, reporting the
-    `comp₂`/`comp₃` half of `Descends` — never a `Descends` on `npromoAt`, which
-    is false (`SubtypeTWitness.comp₁_rises`) — plus its own covering clause.
-    `descends_of_header` glues the two.
-
-    `none` when the chain is not an ADT chain, when some element of the header
-    chain is not an `adt ≤ adt` comparison, or when either endpoint is a
-    *constructor* value — that last case is the field case, which is blocked on
-    §21 of `reports/report-trans-proof-agent.md`. -/
-noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
-    (hf : c.Fresh) (w : Normalised c)
-    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
-    Option (SubtypeVT D Δ Γ p a b) :=
-  match hhdr : GenChain.asAdtHeader? w.1 with
-  | none => none
-  | some hd =>
-  match harg : GenChain.asAdtArg? hd.hdr with
-  | none => none
-  | some ar =>
-      @dite _ (a = Value.adt ar.1 ar.2.1 ar.2.2.1 ∧
-          b = Value.adt ar.1 ar.2.2.2.1 ar.2.2.2.2.1)
-        (Classical.propDecidable _)
-        (fun hab =>
-          some (SubtypeVT.castEnds hab.1.symm hab.2.symm
-            (SubtypeVT.adtV ar.2.2.2.2.2.2.2.hlenα
-              (fun i hi =>
-                ar.2.2.2.2.2.2.2.hα i hi (ar.2.2.2.2.2.2.2.hlenα ▸ hi))
-              ar.2.2.2.2.2.2.2.hlenτ
-              (fun j hj =>
-                rec (ar.2.2.2.2.2.2.2.args j hj
-                      (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                  (GenChain.Reachable.adtArg hd.hdr
-                    (.adtHeader w.1 (.normalise c hr w) hd
-                      (Option.mem_def.mpr hhdr))
-                    ar (Option.mem_def.mpr harg) j hj
-                    (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                  (GenChain.Fresh.of_subperm
-                    (List.Subperm.trans
-                      (GenChain.asAdtArg?_nodes_subset hd.hdr ar
-                        (Option.mem_def.mpr harg) j hj
-                        (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                      (GenChain.asAdtHeader?_nodes_subset w.1 hd
-                        (Option.mem_def.mpr hhdr)).subperm)
-                    (Normalised.fresh w hf))
-                  ((Value.WellFormed.adt_iff.mp (hab.1 ▸ hwa)).2 _
-                    (List.getElem_mem hj))
-                  ((Value.WellFormed.adt_iff.mp (hab.2 ▸ hwb)).2 _
-                    (List.getElem_mem (ar.2.2.2.2.2.2.2.hlenτ ▸ hj)))
-                  (MLt.of_card_le_of_descends_normalised
-                    (Nat.le_trans
-                      (Nat.le_trans
-                        (GenChain.asAdtArg?_comp₁_le hd.hdr ar
-                          (Option.mem_def.mpr harg) j hj
-                          (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                        (GenChain.asAdtHeader?_comp₁_le w.1 hd
-                          (Option.mem_def.mpr hhdr)))
-                      (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-                    (descends_of_header
-                      (ar.2.2.2.2.2.2.2.hdesc j hj
-                        (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                      hd.hdecl hd.hmass)
-                    w.2.1)))).1)
-        (fun _ => none)
 
 /-! ## The ADT field case
 
@@ -434,6 +376,42 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     (ac.hdesc j hj (ac.hlenτ ▸ hj))
                     hd.hdecl hd.hmass)
                   w.2.1)) }
+
+/-- **The ADT header case**: both endpoints are *folded* ADTs, so `Subtype-Adt`
+    is rebuilt from one recursive call per type argument.
+
+    Since §61.1 this is `composeHeader` plus the endpoint test, rather than a
+    second copy of `composeHeader`'s term.  The two used to differ in exactly one
+    respect — `composeHeader` **normalises the header chain** before descending
+    it (§110.1) and `composeAdt` did not — and that difference was a residual
+    shape in `composeFuel`'s fallback: a chain of two folded ADTs, one of whose
+    elements states its `adt ≤ adt` premise by `Subtype-Refl`, made
+    `GenChain.asAdtArg?` answer `none` even though `GenChain.asAdtHeader?` had
+    succeeded, so `composeAdt` declined, `composeField` declined too (neither
+    endpoint is a constructor value), and the chain fell through.  Routing
+    through `composeHeader` gives that shape the `.inl` branch — the normalised
+    header is a single element, whose `Gen.denote` *is* the premise — and costs
+    nothing, since `composeHeader` is `composeAdt`'s own term with the endpoint
+    `dite` removed.
+
+    `none` when the chain is not an ADT chain, when the normalised header chain
+    still has an element that is not an `adt ≤ adt` comparison, or when either
+    endpoint is not *folded* — that last case is the field case. -/
+noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
+    (hf : c.Fresh) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match composeHeader hwa hwb c hr hf w rec with
+  | none => none
+  | some hdo =>
+      @dite _ (a = Value.adt hdo.T hdo.αs hdo.τs ∧
+          b = Value.adt hdo.T hdo.αs' hdo.τs')
+        (Classical.propDecidable _)
+        (fun hab =>
+          some (SubtypeVT.castEnds hab.1.symm hab.2.symm hdo.hdr).1)
+        (fun _ => none)
 
 /-- Reading the header derivation at the *field* view's arguments.  The two
     views describe the same two endpoints, so `Value.HasAdtArgs.args_eq`
@@ -670,22 +648,83 @@ theorem GenChain.castEnds_allBase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (GenChain.castEnds hx hy c).1.AllBase := by
   subst hx; subst hy; exact h
 
+/-! ### The refinement the `Gen.fieldBlock` wiring forces
+
+Since a `Subtype-Adt` `base` element gives birth to **blocks**
+(`Gen.adtBlockFields?`), `Gen.IsBase` is no longer strong enough to make the
+field descent tail-strict: the two theorems below were *false* of a `base` at
+`Subtype-Adt`, whose field children are `subst` elements over a declared field
+type, not `base` elements over a premise.
+
+They remain true on the strictly smaller antecedent §114.3 names: a `base`
+whose rule is one `SubtypeT.adtFields?` accepts — equivalently, a `base` that is
+**not** a `Subtype-Adt`, since `adtFields?` answers `some` exactly on
+`Subtype-Cons`, `Subtype-Cons-Adt` and `Subtype-Adt-Struct`.  `Gen.IsBase` and
+`GenChain.AllBase` are kept unchanged above, because `GenChain.entry_allBase`
+and `GenChain.Normal.of_allBase` are still true of them and are still the facts
+they state; what moves to the refined predicate is exactly the field-descent
+family and `composeField`'s guard. -/
+
+/-- **A `base` element whose rule the field view accepts** — i.e. a `base` that
+    is not a `Subtype-Adt`.  The three rules `SubtypeT.adtFields?` accepts are
+    `Subtype-Cons`, `Subtype-Cons-Adt` and `Subtype-Adt-Struct`, and all three
+    state their fields as premises, so the field children are again `base`. -/
+def Gen.IsBaseUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .base h => (h.adtFields?).isSome = true
+  | _ => False
+
+/-- Every element of the chain is such a `base`. -/
+def GenChain.AllBaseUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => g.IsBaseUnfold
+  | _, _, .cons g c => g.IsBaseUnfold ∧ GenChain.AllBaseUnfold c
+
+/-- The refined predicate is a refinement: it still forces every element to be a
+    `base`. -/
+theorem Gen.IsBase.of_isBaseUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} : (g : Gen D Δ Γ p a b) →
+    g.IsBaseUnfold → g.IsBase
+  | .base _, _ => trivial
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _, h => absurd h (by simp [Gen.IsBaseUnfold])
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, h =>
+      absurd h (by simp [Gen.IsBaseUnfold])
+  | .flip _, h => absurd h (by simp [Gen.IsBaseUnfold])
+  | .both _ _, h => absurd h (by simp [Gen.IsBaseUnfold])
+
+theorem GenChain.AllBase.of_allBaseUnfold {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    c.AllBaseUnfold → c.AllBase
+  | _, _, .single g, h => Gen.IsBase.of_isBaseUnfold g h
+  | _, _, .cons g c, h =>
+      ⟨Gen.IsBase.of_isBaseUnfold g h.1, GenChain.AllBase.of_allBaseUnfold c h.2⟩
+
+/-- Casting a chain's endpoints keeps every element as it was. -/
+theorem GenChain.castEnds_allBaseUnfold {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {x x' y y' : Value} (hx : x = x') (hy : y = y')
+    (c : GenChain D Δ Γ p x y) (h : c.AllBaseUnfold) :
+    (GenChain.castEnds hx hy c).1.AllBaseUnfold := by
+  subst hx; subst hy; exact h
+
 /-- **The field descent of a `base` element yields `base` elements.** -/
 theorem Gen.asAdtField?_isBase_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
-    (g : Gen D Δ Γ p a b) (hb : g.IsBase) :
+    (g : Gen D Δ Γ p a b) (hb : g.IsBaseUnfold) :
     ∀ w ∈ g.asAdtField? hD ctor,
       ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
         (w.fs k hk hk').IsBase := by
   cases g with
   | base h =>
       intro w hw
+      have hs : (h.adtFields?).isSome = true := hb
       have hbase : Gen.asAdtField? hD ctor (Gen.base h) =
           Gen.baseAdtFields? ctor h := rfl
       rw [hbase] at hw
       simp only [Gen.baseAdtFields?] at hw
       split at hw
-      · simp at hw
+      · rename_i hh
+        rw [hh] at hs
+        exact absurd hs (by simp)
       · rename_i v hh
         split at hw
         · rename_i hcc
@@ -697,10 +736,12 @@ theorem Gen.asAdtField?_isBase_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
           show (Gen.base (v.fs k hk hk')).IsBase
           trivial
         · simp at hw
-  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hb (by simp [Gen.IsBase])
-  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hb (by simp [Gen.IsBase])
-  | flip _ => exact absurd hb (by simp [Gen.IsBase])
-  | both _ _ => exact absurd hb (by simp [Gen.IsBase])
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | flip _ => exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | both _ _ => exact absurd hb (by simp [Gen.IsBaseUnfold])
 
 /-- **All-`base` is CLOSED under the field descent.**  So the second route is not
     a one-shot: once a chain is all-`base`, every field child is too, and the
@@ -709,7 +750,7 @@ theorem Gen.asAdtField?_isBase_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
     entry downwards. -/
 theorem GenChain.asAdtField?_allBase_of_allBase {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
-    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllBase →
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllBaseUnfold →
     ∀ w ∈ c.asAdtField? hD ctor,
       ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
         (w.fs k hk hk').AllBase
@@ -760,19 +801,22 @@ theorem GenChain.asAdtField?_allBase_of_allBase {D : DeclCtx} {Δ : TyVarCtx}
     `Gen.baseAdtFields?`'s `match`/`dite` are opened with `split at`. -/
 theorem Gen.asAdtField?_descends_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
-    (g : Gen D Δ Γ p a b) (hb : g.IsBase) :
+    (g : Gen D Δ Γ p a b) (hb : g.IsBaseUnfold) :
     ∀ w ∈ g.asAdtField? hD ctor,
       ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
         (w.fs k hk hk').declSize = 0 ∧ (w.fs k hk hk').mass < g.mass := by
   cases g with
   | base h =>
       intro w hw
+      have hs : (h.adtFields?).isSome = true := hb
       have hbase : Gen.asAdtField? hD ctor (Gen.base h) =
           Gen.baseAdtFields? ctor h := rfl
       rw [hbase] at hw
       simp only [Gen.baseAdtFields?] at hw
       split at hw
-      · simp at hw
+      · rename_i hh
+        rw [hh] at hs
+        exact absurd hs (by simp)
       · rename_i v hh
         split at hw
         · rename_i hcc
@@ -788,10 +832,12 @@ theorem Gen.asAdtField?_descends_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
             simp only [Gen.mass]
             exact v.hsize k hk hk'
         · simp at hw
-  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hb (by simp [Gen.IsBase])
-  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hb (by simp [Gen.IsBase])
-  | flip _ => exact absurd hb (by simp [Gen.IsBase])
-  | both _ _ => exact absurd hb (by simp [Gen.IsBase])
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | flip _ => exact absurd hb (by simp [Gen.IsBaseUnfold])
+  | both _ _ => exact absurd hb (by simp [Gen.IsBaseUnfold])
 
 /-- **The tail bound at the chain level.**  `comp₂` is `0` on the field child and
     `comp₃` strictly drops, for every field, on an all-`base` chain.
@@ -801,7 +847,7 @@ theorem Gen.asAdtField?_descends_of_isBase {D : DeclCtx} {Δ : TyVarCtx}
     reports that it preserves `decl` and `mass`. -/
 theorem GenChain.asAdtField?_descends_of_allBase {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
-    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllBase →
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllBaseUnfold →
     ∀ w ∈ c.asAdtField? hD ctor,
       ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
         (w.fs k hk hk').decl = 0 ∧ (w.fs k hk hk').mass < c.mass
@@ -865,6 +911,307 @@ theorem GenChain.asAdtField?_descends_of_allBase {D : DeclCtx} {Δ : TyVarCtx}
                 simp only [GenChain.mass]
                 omega
 
+/-! ### The cons-shaped route: `fieldCurrent_declSize_lt`, lifted to chains
+
+`Scratch/FieldBlockWall.lean` proves — in general, not on an instance — that
+descending a block over a **constructor-valued** declared type into its `k`-th
+field replaces that declared type by `υs[k]`, a strict subterm, so `comp₂`
+strictly drops.  What the field case needs is that fact at the *chain* level,
+and paired with the two other rows a `.cons`-ended non-consuming chain can hold:
+a `base` at a rule the field view accepts, whose child is again a `base`
+(`declSize = 0` on both sides), and a further cons-shaped block.
+
+Together they give the third route into `composeField`: `comp₁` does not rise
+(`AdtFieldsChain`'s carried `hnodes`), `comp₂` strictly drops, and `MLt.of_lt₂`
+discharges the step. -/
+
+/-- **A block over a constructor-valued declared type.**  The one row of the
+    element table whose field descent strictly *shrinks* the declared type. -/
+def Gen.IsConsBlock {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .subst _ σ _ _ _ _ _ _ _ _ _ _ _ => σ.IsCons
+  | _ => False
+
+/-- **An element whose field descent does not raise `comp₂`.**  Either a `base`
+    at a rule `SubtypeT.adtFields?` accepts — its children are `base`s, so
+    `declSize` stays `0` — or a cons-shaped block. -/
+def Gen.DeclNonRaising {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .base h => (h.adtFields?).isSome = true
+  | .subst _ σ _ _ _ _ _ _ _ _ _ _ _ => σ.IsCons
+  | _ => False
+
+theorem Gen.DeclNonRaising.of_isConsBlock {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.IsConsBlock → g.DeclNonRaising
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _, h => h
+  | .base _, h => absurd h (by simp [Gen.IsConsBlock])
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, h => absurd h (by simp [Gen.IsConsBlock])
+  | .flip _, h => absurd h (by simp [Gen.IsConsBlock])
+  | .both _ _, h => absurd h (by simp [Gen.IsConsBlock])
+
+/-- **The element-level lift.**  `Gen.consAdtFields` hands out `Gen.fieldCurrent`
+    at each field, whose declared type is `υs[k]` — a strict subterm of the
+    element's own `.cons U m β⃗ σ⃗ υ⃗`. -/
+theorem Gen.subst_cons_asAdtField?_declSize_lt {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {T_d : TypeDecl} {U : String} {m : Nat}
+    {βs : List (Option Lifetime)} {σs υs : List Value}
+    {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hD : D.WellFormed) (ctor : Nat)
+    (hv : WfVariance D false p T_d (.cons U m βs σs υs))
+    (hwf : (Value.cons U m βs σs υs).WellFormed D T_d.boundTyVarCtx)
+    (har : (Value.cons U m βs σs υs).ArityOk D)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)))
+    (hok : SubstWfOk D T_d Δ τs τs')
+    (ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))) :
+    ∀ w ∈ (Gen.subst T_d (.cons U m βs σs υs) αs αs' τs τs' hv hwf har hα hτsh
+      hok ps).asAdtField? hD ctor,
+      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
+        (w.fs k hk hk').declSize <
+          (Gen.subst T_d (.cons U m βs σs υs) αs αs' τs τs' hv hwf har hα hτsh
+            hok ps).declSize := by
+  intro w hw
+  have he : (Gen.subst T_d (.cons U m βs σs υs) αs αs' τs τs' hv hwf har hα
+      hτsh hok ps).asAdtField? hD ctor =
+      if h : m = ctor then some (h ▸ Gen.consAdtFields hv hwf hα hτsh hok ps)
+      else none := rfl
+  rw [he] at hw
+  split at hw
+  · rename_i hm
+    subst hm
+    rw [Option.mem_def] at hw
+    injection hw with hw'
+    subst hw'
+    intro k hk hk'
+    have hk₀ : k < (Gen.consAdtFields hv hwf hα hτsh hok ps).left.length := hk
+    have hkυ : k < υs.length := by simpa [Gen.consAdtFields] using hk₀
+    show (Gen.castParts _ _
+      (Gen.fieldCurrent hv hwf hα hτsh hok ps k hkυ).1).1.declSize < _
+    refine Nat.lt_of_le_of_lt (Nat.le_of_eq (Gen.castParts _ _ _).2.2.1) ?_
+    show sizeOf (υs[k]) < sizeOf (Value.cons U m βs σs υs)
+    have h := List.sizeOf_lt_of_mem (List.getElem_mem hkυ)
+    simp only [Value.cons.sizeOf_spec]
+    omega
+  · simp at hw
+
+/-- **The element-level bound, by row.**  Strict at a cons-shaped block. -/
+theorem Gen.asAdtField?_declSize_lt_of_isConsBlock {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
+    {a b : Value} → (g : Gen D Δ Γ p a b) → g.IsConsBlock →
+    ∀ w ∈ g.asAdtField? hD ctor,
+      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
+        (w.fs k hk hk').declSize < g.declSize := by
+  intro a b g hcb
+  cases g with
+  | base _ => exact absurd hcb (by simp [Gen.IsConsBlock])
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hcb (by simp [Gen.IsConsBlock])
+  | flip _ => exact absurd hcb (by simp [Gen.IsConsBlock])
+  | both _ _ => exact absurd hcb (by simp [Gen.IsConsBlock])
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | cons U m βs σs υs =>
+          exact Gen.subst_cons_asAdtField?_declSize_lt hD ctor hv hwf har hα
+            hτsh hok ps
+      | lit _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | var _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | tuple _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | mutBorrow _ _ _ =>
+          exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | shrBorrow _ _ =>
+          exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | mutLoan _ _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | shrLoan _ _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | box _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | adt _ _ _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+      | bot _ => exact absurd hcb (by simp [Gen.IsConsBlock, Value.IsCons])
+
+/-- …and non-raising at a `base` the field view accepts, whose children are again
+    `base`s. -/
+theorem Gen.asAdtField?_declSize_le_of_declNonRaising {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
+    {a b : Value} → (g : Gen D Δ Γ p a b) → g.DeclNonRaising →
+    ∀ w ∈ g.asAdtField? hD ctor,
+      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
+        (w.fs k hk hk').declSize ≤ g.declSize := by
+  intro a b g hnr
+  cases g with
+  | base h =>
+      intro w hw k hk hk'
+      exact Nat.le_of_eq
+        ((Gen.asAdtField?_descends_of_isBase hD ctor (Gen.base h) hnr w hw
+          k hk hk').1)
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd hnr (by simp [Gen.DeclNonRaising])
+  | flip _ => exact absurd hnr (by simp [Gen.DeclNonRaising])
+  | both _ _ => exact absurd hnr (by simp [Gen.DeclNonRaising])
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | cons U m βs σs υs =>
+          intro w hw k hk hk'
+          exact Nat.le_of_lt
+            (Gen.subst_cons_asAdtField?_declSize_lt hD ctor hv hwf har hα hτsh
+              hok ps w hw k hk hk')
+      | lit _ => exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | var _ => exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | tuple _ => exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | mutBorrow _ _ _ =>
+          exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | shrBorrow _ _ =>
+          exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | mutLoan _ _ =>
+          exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | shrLoan _ _ =>
+          exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | box _ => exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | adt _ _ _ =>
+          exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+      | bot _ => exact absurd hnr (by simp [Gen.DeclNonRaising, Value.IsCons])
+
+/-- Every element of the chain leaves `comp₂` alone or lowers it. -/
+def GenChain.AllDeclNonRaising {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => g.DeclNonRaising
+  | _, _, .cons g c => g.DeclNonRaising ∧ GenChain.AllDeclNonRaising c
+
+/-- Some element of the chain is a cons-shaped block, so `comp₂` strictly
+    drops. -/
+def GenChain.HasConsBlock {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => g.IsConsBlock
+  | _, _, .cons g c => g.IsConsBlock ∨ GenChain.HasConsBlock c
+
+/-- **The chain-level lift, non-strict half.** -/
+theorem GenChain.asAdtField?_decl_le_of_allDeclNonRaising {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} (hD : D.WellFormed)
+    (ctor : Nat) :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllDeclNonRaising →
+    ∀ w ∈ c.asAdtField? hD ctor,
+      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
+        (w.fs k hk hk').decl ≤ c.decl
+  | _, _, .single g, hnr, w, hw => by
+      simp only [GenChain.asAdtField?] at hw
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hw; simp at hw
+      | some v =>
+          rw [hg] at hw
+          rw [Option.mem_def] at hw
+          injection hw with hw'
+          subst hw'
+          intro k hk hk'
+          show (GenChain.single (v.fs k hk hk')).decl ≤ (GenChain.single g).decl
+          simp only [GenChain.decl]
+          exact Gen.asAdtField?_declSize_le_of_declNonRaising hD ctor g hnr v
+            (Option.mem_def.mpr hg) k hk hk'
+  | _, _, .cons g c, hnr, w, hw => by
+      simp only [GenChain.asAdtField?] at hw
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hw; simp at hw
+      | some wg =>
+          cases hc : GenChain.asAdtField? hD ctor c with
+          | none => rw [hg, hc] at hw; simp at hw
+          | some v =>
+              rw [hg, hc] at hw
+              rw [Option.mem_def] at hw
+              injection hw with hw'
+              subst hw'
+              intro k hk hk'
+              have hk₁ : k < wg.left.length := hk
+              have hk₂ : k < v.right.length := hk'
+              have hwl : wg.left.length = wg.right.length := wg.hlen
+              have hvl : v.left.length = v.right.length := v.hlen
+              have hml : wg.right.length = v.left.length := by
+                rw [(wg.hb.eq v.ha rfl).2.2.2]
+              have h₁ := Gen.asAdtField?_declSize_le_of_declNonRaising hD ctor g
+                hnr.1 wg (Option.mem_def.mpr hg) k hk (by omega)
+              have h₂ := GenChain.asAdtField?_decl_le_of_allDeclNonRaising hD
+                ctor c hnr.2 v (Option.mem_def.mpr hc) k (by omega) hk'
+              have hcd := (GenChain.castEnds (x' := wg.right[k]'(by omega))
+                (by simp only [(wg.hb.eq v.ha rfl).2.2.2]) rfl
+                (v.fs k (by omega) hk')).2.2.1
+              show (GenChain.cons (wg.fs k hk _)
+                (GenChain.castEnds _ _ (v.fs k _ hk')).1).decl ≤
+                  (GenChain.cons g c).decl
+              simp only [GenChain.decl]
+              omega
+
+/-- **The chain-level lift, strict half.**  One cons-shaped block anywhere in an
+    otherwise non-raising chain makes `comp₂` strictly drop — the analogue of
+    `GenChain.asAdtField?_split` for the tail rather than for `comp₁`. -/
+theorem GenChain.asAdtField?_decl_lt_of_hasConsBlock {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} (hD : D.WellFormed)
+    (ctor : Nat) :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllDeclNonRaising →
+    c.HasConsBlock →
+    ∀ w ∈ c.asAdtField? hD ctor,
+      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
+        (w.fs k hk hk').decl < c.decl
+  | _, _, .single g, _, hcb, w, hw => by
+      simp only [GenChain.asAdtField?] at hw
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hw; simp at hw
+      | some v =>
+          rw [hg] at hw
+          rw [Option.mem_def] at hw
+          injection hw with hw'
+          subst hw'
+          intro k hk hk'
+          show (GenChain.single (v.fs k hk hk')).decl < (GenChain.single g).decl
+          simp only [GenChain.decl]
+          exact Gen.asAdtField?_declSize_lt_of_isConsBlock hD ctor g hcb v
+            (Option.mem_def.mpr hg) k hk hk'
+  | _, _, .cons g c, hnr, hcb, w, hw => by
+      simp only [GenChain.asAdtField?] at hw
+      cases hg : g.asAdtField? hD ctor with
+      | none => rw [hg] at hw; simp at hw
+      | some wg =>
+          cases hc : GenChain.asAdtField? hD ctor c with
+          | none => rw [hg, hc] at hw; simp at hw
+          | some v =>
+              rw [hg, hc] at hw
+              rw [Option.mem_def] at hw
+              injection hw with hw'
+              subst hw'
+              intro k hk hk'
+              have hk₁ : k < wg.left.length := hk
+              have hk₂ : k < v.right.length := hk'
+              have hwl : wg.left.length = wg.right.length := wg.hlen
+              have hvl : v.left.length = v.right.length := v.hlen
+              have hml : wg.right.length = v.left.length := by
+                rw [(wg.hb.eq v.ha rfl).2.2.2]
+              have hcd := (GenChain.castEnds (x' := wg.right[k]'(by omega))
+                (by simp only [(wg.hb.eq v.ha rfl).2.2.2]) rfl
+                (v.fs k (by omega) hk')).2.2.1
+              have hgoal : (Gen.declSize (wg.fs k hk (by omega)) +
+                  GenChain.decl (v.fs k (by omega) hk')) <
+                    g.declSize + c.decl := by
+                rcases hcb with hcbg | hcbc
+                · have h₁ := Gen.asAdtField?_declSize_lt_of_isConsBlock hD ctor g
+                    hcbg wg (Option.mem_def.mpr hg) k hk (by omega)
+                  have h₂ := GenChain.asAdtField?_decl_le_of_allDeclNonRaising hD
+                    ctor c hnr.2 v (Option.mem_def.mpr hc) k (by omega) hk'
+                  omega
+                · have h₁ := Gen.asAdtField?_declSize_le_of_declNonRaising hD
+                    ctor g hnr.1 wg (Option.mem_def.mpr hg) k hk (by omega)
+                  have h₂ := GenChain.asAdtField?_decl_lt_of_hasConsBlock hD ctor
+                    c hnr.2 hcbc v (Option.mem_def.mpr hc) k (by omega) hk'
+                  omega
+              show (GenChain.cons (wg.fs k hk _)
+                (GenChain.castEnds _ _ (v.fs k _ hk')).1).decl <
+                  (GenChain.cons g c).decl
+              simp only [GenChain.decl]
+              omega
+
 /-- **The field recursion's decrease, from *either* route.**  Left disjunct: the
     descent consumes an occurrence, so `comp₁` is strictly below the normalised
     chain's and hence below the state's (§52).  Right disjunct: the chain is
@@ -882,15 +1229,26 @@ theorem composeField_mlt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hv : v ∈ GenChain.asAdtField? hD ctor w.1)
     (hg : (∃ l₁ x l₂, (w.1).nodes = l₁ ++ x :: l₂ ∧
             ∀ k (hk : k < v.left.length) (hk' : k < v.right.length),
-              (v.fs k hk hk').nodes.Subperm (l₁ ++ l₂)) ∨ (w.1).AllBase)
+              (v.fs k hk hk').nodes.Subperm (l₁ ++ l₂)) ∨ (w.1).AllBaseUnfold ∨
+            ((w.1).AllDeclNonRaising ∧ (w.1).HasConsBlock))
     (k : Nat) (hk : k < v.left.length) (hk' : k < v.right.length) :
     MLt ((v.fs k hk hk').comp₁, (v.fs k hk hk').decl, (v.fs k hk hk').mass)
       (c.comp₁, c.decl, c.mass) := by
-  rcases hg with hsp | hab
+  rcases hg with hsp | hab | hcb
   · obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hsp
     exact MLt.of_lt₁ (Nat.lt_of_lt_of_le
       (GenChain.field_descent (Normalised.fresh w hf) hsplit (hsub k hk hk')).2
       (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+  case inr.inr =>
+    have hlt := GenChain.asAdtField?_decl_lt_of_hasConsBlock hD ctor w.1 hcb.1
+      hcb.2 v hv k hk hk'
+    have hmle : MLe ((w.1).npromoAt, (w.1).decl, (w.1).mass)
+        (c.npromoAt, c.decl, c.mass) := w.2.1
+    have hcard : (v.fs k hk hk').comp₁ ≤ (w.1).comp₁ :=
+      DerivSkel.card_le_card_of_subset (v.hnodes k hk hk').subset
+    exact MLt.of_card_le_of_decl_lt_normalised
+      (Nat.le_trans hcard (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+      hlt hmle
   · obtain ⟨hd, hm⟩ :=
       GenChain.asAdtField?_descends_of_allBase hD ctor w.1 hab v hv k hk hk'
     have hdes : Descends
@@ -932,7 +1290,8 @@ noncomputable def composeField {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | some v =>
       @dite _ ((∃ l₁ x l₂, (w.1).nodes = l₁ ++ x :: l₂ ∧
           ∀ k (hk : k < v.left.length) (hk' : k < v.right.length),
-            (v.fs k hk hk').nodes.Subperm (l₁ ++ l₂)) ∨ (w.1).AllBase)
+            (v.fs k hk hk').nodes.Subperm (l₁ ++ l₂)) ∨ (w.1).AllBaseUnfold ∨
+          ((w.1).AllDeclNonRaising ∧ (w.1).HasConsBlock))
         (Classical.propDecidable _)
         (fun hsp =>
           SubtypeVT.mkAdtFields hwa hwb v.ha v.hb v.hlen
@@ -1314,8 +1673,44 @@ noncomputable def composeForgetGateInv {D : DeclCtx} {Δ : TyVarCtx}
               (v'.1 v'.2 (Compat.refl rfl)).out_cov)
         | _, _ => none
 
-/-- **Composing a chain of symbolic derivations**, in fuel form.
+/-- **The loan-cancellation case (§61.4).**  Every other loan case reads an *end*
+    of the chain; this one reads the **middle**.  When an adjacent pair
+    introduces a loan on its right and the next element eliminates that same
+    loan off its left, the pair is replaced by its two premises
+    (`GenChain.asLoanCancel?`) and the whole chain is recomposed.
 
+    The shape is not exotic — it is the compose entry.  `Scratch/LoanGap.lean`
+    exhibits `i32 ≤ &mut^∅ i32 ≤ i32`, whose first element is
+    `Subtype-MutableLoan-Same` and whose second is
+    `Subtype-MutableLoan-Dead-Left`: neither *endpoint* is a loan, so
+    `asMutLoanSame?` (reads the last element), `asMutLoanDeadLeft?` (reads the
+    first) and `asMutLoan?` (reads all of them) each answer `none`, and before
+    this case the chain reached `composeFuel`'s fallback.
+
+    Exactly one recursive call, on a chain with the **same endpoints and the same
+    context** — the only descent of which that is true.  It is ordered because
+    cancelling shrinks both elements' mass strictly and can only shrink the node
+    list, so `GenChain.asLoanCancel?` reports a plain `Descends`. -/
+noncomputable def composeLoanCancel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
+    (hf : c.Fresh) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match hlc : GenChain.asLoanCancel? w.1 with
+  | none => none
+  | some v =>
+      some (rec v.1
+        (GenChain.Reachable.loanCancel w.1 (.normalise c hr w) v
+          (Option.mem_def.mpr hlc))
+        (GenChain.Fresh.of_sublist v.2.2 (Normalised.fresh w hf)) hwa hwb
+        (MLt.of_card_le_of_descends_normalised
+          (Nat.le_trans (m := (w.1).comp₁)
+            (DerivSkel.card_le_card_of_subset v.2.2.subset)
+            (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+          v.2.1 w.2.1))
+
+/-- **Composing a chain of symbolic derivations**, in fuel form.
     The state is a plain `GenChain` and `comp₁` is `DerivSkel.card c.nodes` — the
     number of *distinct* ADT-unfolding nodes the chain can still reach (§17/§18 of
     `reports/report-nodes-gate-agent.md`).  An ordinary descent never adds such a
@@ -1333,15 +1728,24 @@ noncomputable def composeForgetGateInv {D : DeclCtx} {Δ : TyVarCtx}
     any of the three variances (`composeMutLoanRight`, `composeForgetGate`,
     `composeForgetGateContra`, `composeForgetGateInv`), as long as `forgetBack`
     can carry the premise across the chain.
+    Since §60 a **`Subtype-Adt` `base` element also has a field view**
+    (`Gen.adtBlockFields?`): it gives birth to blocks over the declared field
+    types, exactly as `Gen.adtAdtFields` does for a `subst` over a folded ADT.
+    So the shape §56.3 recorded — a field chain holding a `Subtype-Adt` element,
+    whose view was `none` — now reaches `composeField`'s guard rather than this
+    fallback, and closes there whenever some element consumes, whenever the
+    chain is all-`base`-at-an-accepted-rule, or whenever it is cons-shaped with a
+    block over a constructor-valued declared type.
+
     What is left in it is: a chain whose normalised form matches none of the
     fifteen views at all; a field-descendable chain that consumes nothing **and**
-    holds a *block* (`Gen.consAdtFields` / `Gen.adtAdtFields` /
-    `Gen.declSubAdtFields?`), where `comp₁` provably does not move and the tail
-    is unbounded — a shape the construction never builds, since the only sites
-    that create a block (`Gen.fieldBlock`, `Gen.fieldBlockContra`,
-    `Gen.fieldBlockInv`) have no call site; a **field chain holding a
-    `Subtype-Adt` element**, whose field view is `none` because `Subtype-Adt` is
-    folded on both sides and has no field premises (§56.3); and a gated rule
+    holds a *promotion* block (`Gen.adtAdtFields`, or the new `Subtype-Adt` arm),
+    where `comp₁` provably does not move and the tail rises — §78's wall,
+    machine-checked in `Scratch/FieldBlockWall.lean`, and unreachable through
+    `composeField` because such a chain has folded ADT endpoints on both sides
+    and so belongs to `composeAdt`, which is tried first; a field chain whose
+    block side conditions (`AdtBlockOk`) cannot be certified, since the field
+    views are threaded no well-formedness; and a gated rule
     whose `forgetBack` transport cannot cross some element of the chain (a
     mutable borrow, a constructor value, a type variable, a dead-left loan peel,
     or a folded ADT that `forgetAdt` declines — `Forgettable-Struct` or an
@@ -1453,9 +1857,17 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
       | none =>
       match composeForgetGateInv hD hwa hwb c w with
       | some r => r
+      | none =>
+      match composeLoanCancel hwa hwb c hr hf w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
@@ -1715,7 +2127,8 @@ theorem GenChain.asAdtField?_split {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     false, and this is where it matters. -/
 theorem Gen.consumesUnfold_base {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
-    (h : SubtypeVT D Δ Γ p a b) (hc : h.ConsumesUnfold) :
+    (h : SubtypeVT D Δ Γ p a b) (hs : (h.adtFields?).isSome = true)
+    (hc : h.ConsumesUnfold) :
     (Gen.base h).ConsumesUnfold hD ctor := by
   intro w hw
   have hbase : Gen.asAdtField? hD ctor (Gen.base h) = Gen.baseAdtFields? ctor h :=
@@ -1723,7 +2136,9 @@ theorem Gen.consumesUnfold_base {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   rw [hbase] at hw
   simp only [Gen.baseAdtFields?] at hw
   split at hw
-  · simp at hw
+  · rename_i hh
+    rw [hh] at hs
+    exact absurd hs (by simp)
   · rename_i v hh
     split at hw
     · rename_i hcc
@@ -1738,5 +2153,380 @@ theorem Gen.consumesUnfold_base {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         show (Gen.base (v.fs k hk hk')).nodes.Subperm _
         simpa only [Gen.nodes] using hsub k hk hk'
     · simp at hw
+
+/-! ## The three facts §6 of `reports/report-fieldblock-assessment.md` left argued
+
+The `Gen.fieldBlock` wiring rests on three claims that report records as
+*argued, not machine-checked*:
+
+1. **element-table completeness** — every non-consuming `asAdtField?`-able
+   element has the same value shape on both sides;
+2. **the gluing induction** — a `.cons`-ended non-consuming chain is all
+   cons-shaped;
+3. **`Gen.declSub`'s uninhabitedness** — the only shape-bridging row has no
+   creation site.
+
+They are proved below, in the form Lean can state.  (1) is
+`Gen.asAdtField?_shape_eq_or_bridging`, (2) is
+`GenChain.asAdtField?_allConsEnds_of_noBridging`, and (3) is
+`GenChain.asAdtField?_noDeclSub` together with `GenChain.entry_noDeclSub`: Lean
+cannot quantify over "the source tree", but it *can* say that the entry holds no
+`declSub` and that the field descent never creates one, which is the whole
+content of the grep. -/
+
+/-- **The two *unfolding* rules** — the two that consume, and the only two
+    `SubtypeT` rules whose two endpoints have different shapes while still
+    presenting fields. -/
+def SubtypeT.IsUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value} :
+    SubtypeT D Δ Γ a b → Prop
+  | .consAdt _ _ _ _ _ _ _ _ => True
+  | .adtStruct _ _ _ _ _ _ _ _ => True
+  | _ => False
+
+/-- The same, at a variance. -/
+def SubtypeVT.IsUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : SubtypeVT D Δ Γ p a b → Prop
+  | .covariant h => h.IsUnfold
+  | .contravariant h => h.IsUnfold
+  | .invariant h h' => h.IsUnfold ∨ h'.IsUnfold
+
+/-- **A *bridging* element**: one that may relate a constructor value to a folded
+    ADT.  Exactly the last row of §3's table (`Gen.declSub`) plus the two
+    unfolding `base` rows — and the latter two *consume*, which is what
+    `composeField`'s left disjunct pays with. -/
+def Gen.Bridging {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .base h => h.IsUnfold
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => False
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => True
+  | .flip g => g.Bridging
+  | .both g g' => g.Bridging ∨ g'.Bridging
+
+/-- **Fact 1, at the `SubtypeT` level.**  `SubtypeT.adtFields?` accepts exactly
+    `Subtype-Cons`, `Subtype-Cons-Adt` and `Subtype-Adt-Struct`; the first has a
+    constructor value on both sides and the other two are the unfolding rules. -/
+theorem SubtypeT.adtFields?_shape_eq_or_isUnfold {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a b : Value} (h : SubtypeT D Δ Γ a b)
+    (hs : (h.adtFields?).isSome = true) : (a.IsCons ↔ b.IsCons) ∨ h.IsUnfold := by
+  cases h with
+  | cons hv hv' _ _ _ =>
+      refine Or.inl ?_
+      subst hv; subst hv'
+      simp [Value.IsCons]
+  | consAdt _ _ _ _ _ _ _ _ => exact Or.inr trivial
+  | adtStruct _ _ _ _ _ _ _ _ => exact Or.inr trivial
+  | adt hv hv' _ _ _ _ =>
+      refine Or.inl ?_
+      subst hv; subst hv'
+      simp [Value.IsCons]
+  | refl _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutBorrow _ _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | shrBorrow _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutLoan _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | shrLoan _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | box _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | tuple _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | bot _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutBorrowDeadRight _ _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | shrBorrowDeadRight _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutLoanDeadLeft _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | shrLoanDeadLeft _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutLoanRight _ _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | mutLoanSame _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+  | shrLoanRight _ _ _ => exact absurd hs (by simp [SubtypeT.adtFields?])
+
+/-- **Fact 1, at a variance.** -/
+theorem SubtypeVT.adtFields?_shape_eq_or_isUnfold {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b)
+    (hs : (h.adtFields?).isSome = true) :
+    (a.IsCons ↔ b.IsCons) ∨ h.IsUnfold := by
+  cases h with
+  | covariant h₀ =>
+      have hs₀ : (h₀.adtFields?).isSome = true := by
+        cases hh : h₀.adtFields? with
+        | none => rw [show SubtypeVT.adtFields? (SubtypeVT.covariant h₀) = none by
+              simp only [SubtypeVT.adtFields?, hh]] at hs; simp at hs
+        | some _ => rfl
+      exact SubtypeT.adtFields?_shape_eq_or_isUnfold h₀ hs₀
+  | contravariant h₀ =>
+      have hs₀ : (h₀.adtFields?).isSome = true := by
+        cases hh : h₀.adtFields? with
+        | none =>
+            rw [show SubtypeVT.adtFields? (SubtypeVT.contravariant h₀) = none by
+              simp only [SubtypeVT.adtFields?, hh]] at hs; simp at hs
+        | some _ => rfl
+      rcases SubtypeT.adtFields?_shape_eq_or_isUnfold h₀ hs₀ with h | h
+      · exact Or.inl h.symm
+      · exact Or.inr h
+  | invariant h₀ h₁ =>
+      have hs₀ : (h₀.adtFields?).isSome = true := by
+        cases hh : h₀.adtFields? with
+        | none =>
+            rw [show SubtypeVT.adtFields? (SubtypeVT.invariant h₀ h₁) = none by
+              simp only [SubtypeVT.adtFields?, hh]] at hs; simp at hs
+        | some _ => rfl
+      rcases SubtypeT.adtFields?_shape_eq_or_isUnfold h₀ hs₀ with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+
+/-- **Fact 1, at the block arm.**  The new `Subtype-Adt` row has a *folded* ADT on
+    both sides, so it does not bridge.  The two `.adt` facts are **carried** by
+    `Gen.adtBlockFields?` rather than recovered from it: the element-level
+    dispatch has no equation lemmas, and this is the fifth place in the
+    development where carrying beats unfolding. -/
+theorem Gen.adtBlockFields?_shape_eq {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (ctor : Nat) (h : SubtypeVT D Δ Γ p a b)
+    (hs : ((Gen.adtBlockFields? ctor h).map (·.1)).isSome = true) :
+    a.IsCons ↔ b.IsCons := by
+  cases hh : Gen.adtBlockFields? ctor h with
+  | none => rw [hh] at hs; simp at hs
+  | some v =>
+      obtain ⟨⟨T, βs, σs, ha⟩, ⟨T', βs', σs', hb⟩⟩ := v.2
+      subst ha; subst hb
+      simp [Value.IsCons]
+
+/-- A block over a **constructor-valued** declared type has `.cons` endpoints. -/
+theorem Value.substDecl_cons_isCons (T_d : TypeDecl) (U : String) (m : Nat)
+    (βs : List (Option Lifetime)) (σs υs : List Value)
+    (αs : List (Option Lifetime)) (τs : List Value) :
+    ((Value.cons U m βs σs υs).substDecl T_d αs τs).IsCons := by
+  rw [Value.substDecl]; exact True.intro
+
+/-- A block over a **folded** declared type never has a `.cons` endpoint. -/
+theorem Value.substDecl_adt_not_isCons (T_d : TypeDecl) (U : String)
+    (βs : List (Option Lifetime)) (σs : List Value)
+    (αs : List (Option Lifetime)) (τs : List Value) :
+    ¬ ((Value.adt U βs σs).substDecl T_d αs τs).IsCons := by
+  rw [Value.substDecl]; exact id
+
+/-- **Fact 1 — element-table completeness.**  Every element with a field view
+    either has the same `.cons`-ness on both sides, or is a bridging element: a
+    `base` at one of the two unfolding rules (which *consume*, so
+    `composeField`'s left disjunct pays), or one holding a `Gen.declSub`.
+
+    This is §3's table, stated and proved rather than read off the dispatch. -/
+theorem Gen.asAdtField?_shape_eq_or_bridging {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} (hD : D.WellFormed) (ctor : Nat) {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hs : (g.asAdtField? hD ctor).isSome = true) :
+    (a.IsCons ↔ b.IsCons) ∨ g.Bridging := by
+  induction g with
+  | base h =>
+      have hbase : Gen.asAdtField? hD ctor (Gen.base h) =
+          Gen.baseAdtFields? ctor h := rfl
+      rw [hbase] at hs
+      simp only [Gen.baseAdtFields?] at hs
+      split at hs
+      · exact Or.inl (Gen.adtBlockFields?_shape_eq ctor h hs)
+
+      · rename_i v hh
+        have hs₀ : (h.adtFields?).isSome = true := by rw [hh]; rfl
+        exact SubtypeVT.adtFields?_shape_eq_or_isUnfold h hs₀
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | cons U m βs σs υs =>
+          exact Or.inl (iff_of_true (Value.substDecl_cons_isCons _ _ _ _ _ _ _ _)
+            (Value.substDecl_cons_isCons _ _ _ _ _ _ _ _))
+      | adt U βs σs =>
+          exact Or.inl (iff_of_false
+            (Value.substDecl_adt_not_isCons _ _ _ _ _ _)
+            (Value.substDecl_adt_not_isCons _ _ _ _ _ _))
+      | lit l =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.lit l) αs αs' τs τs' hv hwf har hα hτsh hok ps)
+              = none from rfl] at hs
+          simp at hs
+      | var n =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.var n) αs αs' τs τs' hv hwf har hα hτsh hok ps)
+              = none from rfl] at hs
+          simp at hs
+      | tuple σs =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.tuple σs) αs αs' τs τs' hv hwf har hα hτsh hok ps)
+              = none from rfl] at hs
+          simp at hs
+      | mutBorrow α σp σc =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.mutBorrow α σp σc) αs αs' τs τs' hv hwf har hα hτsh
+              hok ps) = none from rfl] at hs
+          simp at hs
+      | shrBorrow α σ₀ =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.shrBorrow α σ₀) αs αs' τs τs' hv hwf har hα hτsh
+              hok ps) = none from rfl] at hs
+          simp at hs
+      | mutLoan α σ₀ =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.mutLoan α σ₀) αs αs' τs τs' hv hwf har hα hτsh
+              hok ps) = none from rfl] at hs
+          simp at hs
+      | shrLoan α σ₀ =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.shrLoan α σ₀) αs αs' τs τs' hv hwf har hα hτsh
+              hok ps) = none from rfl] at hs
+          simp at hs
+      | box σ₀ =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.box σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps)
+              = none from rfl] at hs
+          simp at hs
+      | bot σ₀ =>
+          rw [show Gen.asAdtField? hD ctor
+            (Gen.subst T_d (.bot σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps)
+              = none from rfl] at hs
+          simp at hs
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact Or.inr trivial
+  | flip g ih =>
+      have he : Gen.asAdtField? hD ctor (Gen.flip g) =
+          (Gen.asAdtField? hD ctor g).map AdtFieldsG.flip := rfl
+      rw [he] at hs
+      have hg : (Gen.asAdtField? hD ctor g).isSome = true := by
+        cases hh : Gen.asAdtField? hD ctor g with
+        | none =>
+            rw [hh, Option.map_none] at hs
+            exact Bool.noConfusion hs
+        | some _ => rfl
+      rcases ih hg with h | h
+      · exact Or.inl h.symm
+      · exact Or.inr h
+  | both g g' ih ih' =>
+      have he : Gen.asAdtField? hD ctor (Gen.both g g') =
+          match Gen.asAdtField? hD ctor g, Gen.asAdtField? hD ctor g' with
+          | some w, some v => some (AdtFieldsG.both w v)
+          | _, _ => none := rfl
+      rw [he] at hs
+      have hg : (Gen.asAdtField? hD ctor g).isSome = true := by
+        cases hh : Gen.asAdtField? hD ctor g with
+        | none => rw [hh] at hs; simp at hs
+        | some _ => rfl
+      rcases ih hg with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+
+/-- **No element of the chain bridges the two shapes.** -/
+def GenChain.NoBridging {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => ¬ g.Bridging
+  | _, _, .cons g c => ¬ g.Bridging ∧ GenChain.NoBridging c
+
+/-- **Every element of the chain has constructor values at both ends.** -/
+def GenChain.AllConsEnds {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | a, b, .single _ => a.IsCons ∧ b.IsCons
+  | a, _, .cons _ c => a.IsCons ∧ GenChain.AllConsEnds c
+
+/-- **Fact 2 — the gluing induction.**  Adjacent elements share the value between
+    them, so shape-homogeneity of each row (Fact 1) forces homogeneity of the
+    whole chain: a field-descendable chain with no bridging element and a `.cons`
+    left endpoint is **all cons-shaped**.
+
+    This is the step §6 of the assessment calls "straightforward structural
+    induction on `GenChain`; not written". -/
+theorem GenChain.asAdtField?_allConsEnds_of_noBridging {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) (ctor : Nat)
+    {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.NoBridging →
+    (c.asAdtField? hD ctor).isSome = true → a.IsCons → c.AllConsEnds
+  | a, b, .single g, hnb, hs, ha => by
+      have hg : (g.asAdtField? hD ctor).isSome = true := by
+        cases hh : g.asAdtField? hD ctor with
+        | none =>
+            rw [show GenChain.asAdtField? hD ctor (GenChain.single g) = none by
+              simp only [GenChain.asAdtField?, hh]] at hs
+            exact Bool.noConfusion hs
+        | some _ => rfl
+      rcases Gen.asAdtField?_shape_eq_or_bridging hD ctor g hg with hiff | hbr
+      · exact ⟨ha, hiff.mp ha⟩
+      · exact absurd hbr hnb
+  | a, b, .cons g c, hnb, hs, ha => by
+      have hg : (g.asAdtField? hD ctor).isSome = true := by
+        cases hh : g.asAdtField? hD ctor with
+        | none =>
+            rw [show GenChain.asAdtField? hD ctor (GenChain.cons g c) = none by
+              simp only [GenChain.asAdtField?, hh]] at hs
+            exact Bool.noConfusion hs
+        | some _ => rfl
+      have hc : (GenChain.asAdtField? hD ctor c).isSome = true := by
+        cases hh : GenChain.asAdtField? hD ctor c with
+        | none =>
+            cases hh' : g.asAdtField? hD ctor with
+            | none => rw [hh'] at hg; exact Bool.noConfusion hg
+            | some wg =>
+                rw [show GenChain.asAdtField? hD ctor (GenChain.cons g c) = none by
+                  simp only [GenChain.asAdtField?, hh, hh']] at hs
+                exact Bool.noConfusion hs
+        | some _ => rfl
+      rcases Gen.asAdtField?_shape_eq_or_bridging hD ctor g hg with hiff | hbr
+      · exact ⟨ha, GenChain.asAdtField?_allConsEnds_of_noBridging hD ctor c
+          hnb.2 hc (hiff.mp ha)⟩
+      · exact absurd hbr hnb.1
+
+/-! ### Fact 3 — `Gen.declSub`
+
+Lean cannot state "the constructor has no creation site": that is a property of
+the *source tree*, not of the theory.  What it can state is the two halves that
+carry the argument.
+
+The first is already above: `Gen.Bridging` is *defined* as "a `base` at one of
+the two unfolding rules, or an element holding a `Gen.declSub`", and Fact 1
+proves that every other row has the same shape on both sides.  So `declSub` is
+machine-checked to be the **only** non-consuming bridging row — the content of
+§3's last table row.
+
+The second is that the compose entry holds none, below.  The remaining half — no
+call site anywhere creates one from nothing — stays a (re-run) exhaustive grep:
+eight occurrences of the constructor, at `SubtypeTGen.lean:217` (`mono`),
+`Step/Shapes.lean:277/678/688/697` (box/tuple), `Step/Adt.lean:421/1230`
+(header/args) and `Step/Fields.lean` (`Gen.fieldDeclSub`), every one of which
+*descends* an existing `declSub`. -/
+
+/-- An element that holds no `Gen.declSub`. -/
+def Gen.NoDeclSub {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .base _ => True
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => True
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => False
+  | .flip g => g.NoDeclSub
+  | .both g g' => g.NoDeclSub ∧ g'.NoDeclSub
+
+/-- A chain that holds no `Gen.declSub`. -/
+def GenChain.NoDeclSub {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => g.NoDeclSub
+  | _, _, .cons g c => g.NoDeclSub ∧ GenChain.NoDeclSub c
+
+/-- **The compose entry holds no `declSub`** — it is two `base` elements. -/
+theorem GenChain.entry_noDeclSub {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b c : Value} (h₀ : SubtypeVT D Δ Γ .covariant a b)
+    (h₁ : SubtypeVT D Δ Γ .covariant b c) :
+    (GenChain.cons (Gen.base h₀) (.single (Gen.base h₁))).NoDeclSub :=
+  ⟨trivial, trivial⟩
+
+/-- An element that holds a `base` at one of the two *unfolding* rules — the two
+    that consume. -/
+def Gen.HasUnfoldBase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} : Gen D Δ Γ p a b → Prop
+  | .base h => h.IsUnfold
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => False
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => False
+  | .flip g => g.HasUnfoldBase
+  | .both g g' => g.HasUnfoldBase ∨ g'.HasUnfoldBase
+
+/-- **A `declSub`-free element bridges only through an unfolding rule** — i.e.
+    only when it *consumes*, which is what `composeField`'s left disjunct pays
+    with.  Together with Fact 1 this is the precise sense in which the bridge is
+    closed: `Gen.declSub` is the only row that could relate a constructor value
+    to a folded ADT without paying, and a chain that holds none cannot. -/
+theorem Gen.hasUnfoldBase_of_bridging_of_noDeclSub {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.NoDeclSub → g.Bridging → g.HasUnfoldBase
+  | .base _, _, h => h
+  | .subst _ _ _ _ _ _ _ _ _ _ _ _ _, _, h => h
+  | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, hnd, _ => absurd hnd id
+  | .flip g, hnd, h => Gen.hasUnfoldBase_of_bridging_of_noDeclSub g hnd h
+  | .both g g', hnd, h => by
+      rcases h with h | h
+      · exact Or.inl (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g hnd.1 h)
+      · exact Or.inr (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g' hnd.2 h)
 
 end BorrowCheck.BC
