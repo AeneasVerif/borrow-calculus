@@ -25,6 +25,7 @@
 -/
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTReachable
 
 namespace BorrowCheck.BC
 
@@ -49,7 +50,7 @@ forgettability transport that the same recursion provides. -/
 abbrev ComposeChain : Type :=
   ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value},
     D.WellFormed → a.WellFormed D Δ → b.WellFormed D Δ →
-    GenChain D Δ Γ p a b → SubtypeVT D Δ Γ p a b
+    (c : GenChain D Δ Γ p a b) → c.Reachable → SubtypeVT D Δ Γ p a b
 
 /-- **What the construction has to provide, for forgettability.**  Transporting
     forgettability backwards along a chain. -/
@@ -75,10 +76,12 @@ theorem Subtype.trans_of_compose (compose : ComposeChain)
     (h₀ : Subtype D Δ Γ a b) (h₁ : Subtype D Δ Γ b c) : Subtype D Δ Γ a c := by
   have hwc : c.WellFormed D Δ :=
     (h₁.wellFormed_iff hD).mp ((h₀.wellFormed_iff hD).mp hwa)
-  have g₀ : Gen D Δ Γ .covariant a b := .base (.covariant h₀.nonemptyT.some)
-  have g₁ : Gen D Δ Γ .covariant b c := .base (.covariant h₁.nonemptyT.some)
   have h : SubtypeV D Δ Γ .covariant a c :=
-    (compose hD hwa hwc (.cons g₀ (.single g₁))).toProp
+    (compose hD hwa hwc
+      (.cons (.base (.covariant h₀.nonemptyT.some))
+        (.single (.base (.covariant h₁.nonemptyT.some))))
+      (.entry (.covariant h₀.nonemptyT.some)
+        (.covariant h₁.nonemptyT.some))).toProp
   cases h with
   | covariant h => exact h
 
@@ -118,7 +121,7 @@ proof gives the contract with nothing left over. -/
 abbrev ComposeFuel : Type :=
   ∀ (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value}, D.WellFormed → a.WellFormed D Δ → b.WellFormed D Δ →
-    (c : GenChain D Δ Γ p a b) →
+    (c : GenChain D Δ Γ p a b) → c.Reachable →
     c.comp₁ ≤ n₁ → c.decl ≤ n₂ → c.mass ≤ n₃ →
     SubtypeVT D Δ Γ p a b
 
@@ -134,8 +137,8 @@ abbrev ForgetBackFuel : Type :=
 /-- **A fuel-form construction gives the contract.**  Nothing is lost: the fuel
     is supplied from the chain's own measure. -/
 noncomputable def ComposeChain.ofFuel (f : ComposeFuel) : ComposeChain :=
-  fun hD hwa hwb c =>
-    f c.comp₁ c.decl c.mass hD hwa hwb c
+  fun hD hwa hwb c hr =>
+    f c.comp₁ c.decl c.mass hD hwa hwb c hr
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- The same, for forgettability. -/

@@ -480,14 +480,14 @@ noncomputable def GenChain.dropReflCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
 noncomputable def GenChain.dropRefls {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : (n : Nat) → {a b : Value} → (c : GenChain D Δ Γ p a b) →
     c.Normal → c.decl + c.mass < n →
-    { g : Gen D Δ Γ p a b // g.npromoAt ≤ c.npromoAt } ⊕'
+    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure } ⊕'
     { c' : GenChain D Δ Γ p a b //
       MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
       (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
   | 0, _, _, _, _, h => absurd h (by omega)
   | n + 1, _, _, c, hnorm, h => by
       exact match c, hnorm, h with
-        | .single g, _, _ => .inl ⟨g, Nat.le_refl _⟩
+        | .single g, _, _ => .inl ⟨g, MLe.rfl _⟩
         | .cons g c', hnorm, h =>
             match GenChain.dropReflCons g c' hnorm with
             | .inr hnr => .inr ⟨.cons g c', MLe.rfl _, hnorm, hnr.down,
@@ -497,7 +497,7 @@ noncomputable def GenChain.dropRefls {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 have hstep : MLe w.1.measure (GenChain.cons g c').measure :=
                   MLe.of_le w.2.1 w.2.2.1 w.2.2.2.1
                 exact match GenChain.dropRefls n w.1 w.2.2.2.2.2.1 (by omega) with
-                  | .inl r => .inl ⟨r.1, Nat.le_trans r.2 w.2.1⟩
+                  | .inl r => .inl ⟨r.1, MLe.trans r.2 hstep⟩
                   | .inr r => .inr ⟨r.1, MLe.trans r.2.1 hstep, r.2.2.1, r.2.2.2.1,
                       GenChain.covers_trans r.2.2.2.2.1 w.2.2.2.2.2.2.1,
                       List.Subset.trans r.2.2.2.2.2 w.2.2.2.2.2.2.2⟩
@@ -542,7 +542,7 @@ noncomputable def GenChain.normalize {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 noncomputable def GenChain.normaliseFull {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} :
     (n : Nat) → {a b : Value} → (c : GenChain D Δ Γ p a b) → c.decl < n →
-    { g : Gen D Δ Γ p a b // g.npromoAt ≤ c.npromoAt } ⊕'
+    { g : Gen D Δ Γ p a b // MLe (GenChain.single g).measure c.measure } ⊕'
     { c' : GenChain D Δ Γ p a b //
       MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
       (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
@@ -551,7 +551,7 @@ noncomputable def GenChain.normaliseFull {D : DeclCtx} {Δ : TyVarCtx}
       match GenChain.handOut c with
       | .inl w =>
           match GenChain.normaliseFull n w.1 (by have := w.2.2.1; omega) with
-          | .inl r => .inl ⟨r.1, Nat.le_trans r.2 w.2.1⟩
+          | .inl r => .inl ⟨r.1, MLe.trans r.2 (MLe.of_lt₂ w.2.1 w.2.2.1)⟩
           | .inr r =>
               .inr ⟨r.1, MLe.trans r.2.1 (MLe.of_lt₂ w.2.1 w.2.2.1), r.2.2.1,
                 r.2.2.2.1, GenChain.covers_trans r.2.2.2.2.1 w.2.2.2.1,
