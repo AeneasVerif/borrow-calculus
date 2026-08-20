@@ -32,6 +32,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Step.Loans
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRooted
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTTrans
+import BorrowCheck.BC.Proofs.Transitivity.GenNodes
 
 namespace BorrowCheck.BC
 
@@ -98,6 +99,23 @@ theorem descends_of_header {n d₂ m₂ d₁ m₁ d₀ m₀ : Nat}
   simp only [Descends] at h ⊢
   omega
 
+/-- **The decrease a rewired recursive call exhibits.**  With `comp₁` now the
+    *card* of the ADT-unfolding node set, an ordinary descent's `comp₁` is bounded
+    by the state's own (`hc1`, from the descent's `…_comp₁_le` composed with the
+    normalisation's node subset), while the descent's `Descends` and the
+    normalisation's `MLe` — read on the `npromoAt` measure, whose first component
+    this lemma discards entirely — supply the `comp₂`/`comp₃` strictness.  One
+    `omega`. -/
+theorem MLt.of_card_le_of_descends_normalised
+    {c₁ n₁ x dd dm y nd nm z gd gm : Nat} (hc1 : c₁ ≤ n₁)
+    (hd : Descends (x, dd, dm) (y, nd, nm))
+    (hn : MLe (y, nd, nm) (z, gd, gm)) :
+    MLt (c₁, dd, dm) (n₁, gd, gm) := by
+  simp only [Descends] at hd
+  simp only [MLe] at hn
+  simp only [MLt]
+  omega
+
 /-! ## The construction, one declaration per case
 
 `compose` normalises, then dispatches on the shape the chain's two endpoints
@@ -120,51 +138,58 @@ abbrev Normalised {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (c : GenChain D Δ Γ p a b) : Type :=
   { c' : GenChain D Δ Γ p a b //
     MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
-    ∀ s ∈ c'.roots, Roots.Covers c.roots s }
+    (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes ⊆ c.nodes }
 
 /-- **The recursive call, as a parameter.**  A case may call it on any state
     whose measure is `MLt`-below the one it was given; the fuel arithmetic is
     `composeFuel`'s business and no case sees it. -/
 abbrev ComposeRec (D : DeclCtx) (Δ : TyVarCtx) (m : Nat × Nat × Nat) : Type :=
   ∀ {Γ' : LftCtx} {p' : Variance} {a' b' : Value}
-    (st' : RootedChain D Δ Γ' p' a' b'), a'.WellFormed D Δ →
-    b'.WellFormed D Δ → MLt st'.measure m → SubtypeVT D Δ Γ' p' a' b'
+    (c' : GenChain D Δ Γ' p' a' b'), a'.WellFormed D Δ →
+    b'.WellFormed D Δ → MLt (c'.comp₁, c'.decl, c'.mass) m →
+    SubtypeVT D Δ Γ' p' a' b'
 
 /-- **The box case.**  `none` when the chain is not a chain of boxes. -/
 noncomputable def composeBox {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (st : RootedChain D Δ Γ p a b)
-    (w : Normalised st.chain) (rec : ComposeRec D Δ st.measure) :
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) :=
-  match GenChain.asBox? w.1 w.2.2.2.1 with
+  match hbox : GenChain.asBox? w.1 w.2.2.2.1 with
   | none => none
   | some v =>
       some (SubtypeVT.castEnds (v.2.2.1.down).symm (v.2.2.2.1.down).symm
         (SubtypeVT.mkBox
-          (rec (st.descend v.2.2.2.2.1
-                (GenChain.covers_trans v.2.2.2.2.2.2 w.2.2.2.2))
+          (rec v.2.2.2.2.1
             (Value.WellFormed.box_iff.mp (v.2.2.1.down ▸ hwa))
             (Value.WellFormed.box_iff.mp (v.2.2.2.1.down ▸ hwb))
-            (RootedChain.mlt_of_descends_normalised v.2.2.2.2.2.1 w.2.1)))).1
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans
+                (GenChain.asBox?_comp₁_le w.1 w.2.2.2.1 v (Option.mem_def.mpr hbox))
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              v.2.2.2.2.2.1 w.2.1)))).1
 
 /-- **The tuple case**, one recursive call per component. -/
 noncomputable def composeTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (st : RootedChain D Δ Γ p a b)
-    (w : Normalised st.chain) (rec : ComposeRec D Δ st.measure) :
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) :=
-  match GenChain.asTuple? w.1 w.2.2.2.1 with
+  match htup : GenChain.asTuple? w.1 w.2.2.2.1 with
   | none => none
   | some v =>
       some (SubtypeVT.castEnds (v.2.2.1.down).symm (v.2.2.2.1.down).symm
         (SubtypeVT.mkTuple v.2.2.2.2.1 fun i hi hi' =>
-          rec (st.descend (v.2.2.2.2.2.1 i hi hi')
-                (GenChain.covers_trans (v.2.2.2.2.2.2 i hi hi').2 w.2.2.2.2))
+          rec (v.2.2.2.2.2.1 i hi hi')
             (Value.WellFormed.tuple_iff.mp (v.2.2.1.down ▸ hwa) _
               (List.getElem_mem hi))
             (Value.WellFormed.tuple_iff.mp (v.2.2.2.1.down ▸ hwb) _
               (List.getElem_mem hi'))
-            (RootedChain.mlt_of_descends_normalised
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans
+                (GenChain.asTuple?_comp₁_le w.1 w.2.2.2.1 v
+                  (Option.mem_def.mpr htup) i hi hi')
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
               (v.2.2.2.2.2.2 i hi hi').1 w.2.1))).1
 
 /-- **The ADT header case**: both endpoints are *folded* ADTs, so `Subtype-Adt`
@@ -183,13 +208,13 @@ noncomputable def composeTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     §21 of `reports/report-trans-proof-agent.md`. -/
 noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (st : RootedChain D Δ Γ p a b)
-    (w : Normalised st.chain) (rec : ComposeRec D Δ st.measure) :
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) :=
-  match GenChain.asAdtHeader? w.1 with
+  match hhdr : GenChain.asAdtHeader? w.1 with
   | none => none
   | some hd =>
-  match GenChain.asAdtArg? hd.hdr with
+  match harg : GenChain.asAdtArg? hd.hdr with
   | none => none
   | some ar =>
       @dite _ (a = Value.adt ar.1 ar.2.1 ar.2.2.1 ∧
@@ -202,20 +227,21 @@ noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 ar.2.2.2.2.2.2.2.hα i hi (ar.2.2.2.2.2.2.2.hlenα ▸ hi))
               ar.2.2.2.2.2.2.2.hlenτ
               (fun j hj =>
-                rec (st.descend
-                      (ar.2.2.2.2.2.2.2.args j hj
-                        (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                      (GenChain.covers_trans
-                        (GenChain.covers_trans
-                          (ar.2.2.2.2.2.2.2.hroots j hj
-                            (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
-                          hd.hroots)
-                        w.2.2.2.2))
+                rec (ar.2.2.2.2.2.2.2.args j hj
+                      (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
                   ((Value.WellFormed.adt_iff.mp (hf.1 ▸ hwa)).2 _
                     (List.getElem_mem hj))
                   ((Value.WellFormed.adt_iff.mp (hf.2 ▸ hwb)).2 _
                     (List.getElem_mem (ar.2.2.2.2.2.2.2.hlenτ ▸ hj)))
-                  (RootedChain.mlt_of_descends_normalised
+                  (MLt.of_card_le_of_descends_normalised
+                    (Nat.le_trans
+                      (Nat.le_trans
+                        (GenChain.asAdtArg?_comp₁_le hd.hdr ar
+                          (Option.mem_def.mpr harg) j hj
+                          (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
+                        (GenChain.asAdtHeader?_comp₁_le w.1 hd
+                          (Option.mem_def.mpr hhdr)))
+                      (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
                     (descends_of_header
                       (ar.2.2.2.2.2.2.2.hdesc j hj
                         (ar.2.2.2.2.2.2.2.hlenτ ▸ hj))
@@ -223,15 +249,100 @@ noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     w.2.1)))).1)
         (fun _ => none)
 
+/-- **The mutable-loan case.**  When every element of the normalised chain is a
+    structural `Subtype-MutableLoan`, the whole chain descends into the loan
+    contents, the per-element lifetime constraints compose by `LftComp.trans`,
+    and `Subtype-MutableLoan` is rebuilt at the running variance by
+    `SubtypeVT.mutLoanV`.  A loan layer holds no ADT-unfolding node of its own,
+    so the content chain's `comp₁` is bounded by the state's exactly as in the
+    box case, and the tail pays (`Descends`) because peeling a loan strictly
+    shrinks the derivation.  `none` when some element is not a structural loan —
+    that is the introduction / elimination / `⊥` cases, handled elsewhere. -/
+noncomputable def composeMutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asMutLoan? w.1 with
+  | none => none
+  | some v =>
+      some (SubtypeVT.castEnds (v.2.2.2.2.1.down).symm (v.2.2.2.2.2.1.down).symm
+        (SubtypeVT.mutLoanV v.2.2.2.2.2.2.1.down
+          (rec v.2.2.2.2.2.2.2.1
+            (Value.WellFormed.mutLoan_iff.mp (v.2.2.2.2.1.down ▸ hwa))
+            (Value.WellFormed.mutLoan_iff.mp (v.2.2.2.2.2.1.down ▸ hwb))
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.2.2.2)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              v.2.2.2.2.2.2.2.2.1 w.2.1)))).1
+
+/-- **The shared-loan case.**  The exact mirror of `composeMutLoan`, over
+    `Subtype-SharedLoan`. -/
+noncomputable def composeShrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asShrLoan? w.1 with
+  | none => none
+  | some v =>
+      some (SubtypeVT.castEnds (v.2.2.2.2.1.down).symm (v.2.2.2.2.2.1.down).symm
+        (SubtypeVT.shrLoanV v.2.2.2.2.2.2.1.down
+          (rec v.2.2.2.2.2.2.2.1
+            (Value.WellFormed.shrLoan_iff.mp (v.2.2.2.2.1.down ▸ hwa))
+            (Value.WellFormed.shrLoan_iff.mp (v.2.2.2.2.2.1.down ▸ hwb))
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.2.2.2)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              v.2.2.2.2.2.2.2.2.1 w.2.1)))).1
+
+/-- **The mutable-borrow case — the sandwich.**  When every element of the
+    normalised chain is a structural `Subtype-MutableBorrow`, the chain descends
+    into **two** content chains — the promise chain at `p.reverse` and the current
+    chain at `p` — and `SubtypeVT.mutBorrowV` reassembles them.  The two recursions
+    are ordered **independently**, each on its own `Descends` against the same
+    parent measure; `SubtypeT.nodes_mutBorrow` guarantees the parent's nodes are
+    exactly `hp.nodes ++ hc.nodes`, so neither side's `comp₁` can double the
+    charge.  `none` when some element is not a structural borrow (or is invariant,
+    which `descMutBorrow?` answers `none`). -/
+noncomputable def composeMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) :=
+  match GenChain.asMutBorrow? w.1 with
+  | none => none
+  | some v => by
+      obtain ⟨α, τp, τc, β, τ'p, τ'c, ha, hb, hlft,
+        ⟨pc, pcd, pcn⟩, ⟨cc, ccd, ccn⟩⟩ := v
+      have hwa' := Value.WellFormed.mutBorrow_iff.mp (ha.down ▸ hwa)
+      have hwb' := Value.WellFormed.mutBorrow_iff.mp (hb.down ▸ hwb)
+      exact some (SubtypeVT.castEnds ha.down.symm hb.down.symm
+        (SubtypeVT.mutBorrowV hlft.down
+          (rec pc hwa'.2.1 hwb'.2.1
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset pcn)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              pcd w.2.1))
+          (rec cc hwa'.2.2 hwb'.2.2
+            (MLt.of_card_le_of_descends_normalised
+              (Nat.le_trans (m := (w.1).comp₁)
+                (DerivSkel.card_le_card_of_subset ccn)
+                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+              ccd w.2.1)))).1
+
 /-- **Composing a chain of symbolic derivations**, in fuel form.
 
-    The state is a `RootedChain`: the chain plus the roots that cover it, with
-    `comp₁` read off the *roots* rather than off the chain (§55 of
-    `reports/report-main-subtype-trans-height-bound.md`).  An ordinary descent
-    keeps the root list, so `RootedChain.descend` is the only state transition
-    used here and `comp₁` is literally the same number on both sides — which is
-    what `RootedChain.mlt_of_descends_normalised` exploits.  Only block birth,
-    in the ADT *field* case, will move `comp₁`, and it moves it *down*.
+    The state is a plain `GenChain` and `comp₁` is `DerivSkel.card c.nodes` — the
+    number of *distinct* ADT-unfolding nodes the chain can still reach (§17/§18 of
+    `reports/report-nodes-gate-agent.md`).  An ordinary descent never adds such a
+    node, and normalisation only removes them, so `comp₁` does not rise across a
+    recursive call; `MLt.of_card_le_of_descends_normalised` composes that card
+    bound with the descent's `Descends` and the normalisation's `MLe`.  Only
+    block birth, in the ADT *field* case, moves `comp₁`, and it moves it *down*.
 
     The body is now pure dispatch: normalise, then try each case in turn.  The
     single remaining `sorry` is the loans / borrows / `⊥` shapes and the
@@ -239,33 +350,54 @@ noncomputable def composeAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
-    (st : RootedChain D Δ Γ p a b)
-    (h₁ : Roots.npromo st.roots ≤ n₁) (h₂ : st.chain.decl ≤ n₂)
-    (h₃ : st.chain.mass ≤ n₃) :
+    (c : GenChain D Δ Γ p a b)
+    (h₁ : c.comp₁ ≤ n₁) (h₂ : c.decl ≤ n₂)
+    (h₃ : c.mass ≤ n₃) :
     SubtypeVT D Δ Γ p a b :=
-  match GenChain.normaliseFull (st.chain.decl + 1) st.chain (Nat.lt_succ_self _) with
+  match GenChain.normaliseFull (c.decl + 1) c (Nat.lt_succ_self _) with
   | .inl g => g.1.denote
   | .inr w =>
-      match composeBox hwa hwb st w
-          (fun st' hwa' hwb' hlt =>
-            composeFuel (Roots.npromo st'.roots) st'.chain.decl st'.chain.mass
-              hD hwa' hwb' st' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      match composeBox hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
-      match composeTuple hwa hwb st w
-          (fun st' hwa' hwb' hlt =>
-            composeFuel (Roots.npromo st'.roots) st'.chain.decl st'.chain.mass
-              hD hwa' hwb' st' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      match composeTuple hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
-      match composeAdt hwa hwb st w
-          (fun st' hwa' hwb' hlt =>
-            composeFuel (Roots.npromo st'.roots) st'.chain.decl st'.chain.mass
-              hD hwa' hwb' st' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      match composeAdt hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeMutLoan hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeShrLoan hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
+      match composeMutBorrow hwa hwb c w
+          (fun c' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃

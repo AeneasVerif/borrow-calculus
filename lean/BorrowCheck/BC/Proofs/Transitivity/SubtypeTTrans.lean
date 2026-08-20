@@ -24,6 +24,7 @@
   `BC.Proofs.Transitivity`.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
+import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 
 namespace BorrowCheck.BC
 
@@ -117,8 +118,8 @@ proof gives the contract with nothing left over. -/
 abbrev ComposeFuel : Type :=
   ∀ (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value}, D.WellFormed → a.WellFormed D Δ → b.WellFormed D Δ →
-    (s : RootedChain D Δ Γ p a b) →
-    Roots.npromo s.roots ≤ n₁ → s.chain.decl ≤ n₂ → s.chain.mass ≤ n₃ →
+    (c : GenChain D Δ Γ p a b) →
+    c.comp₁ ≤ n₁ → c.decl ≤ n₂ → c.mass ≤ n₃ →
     SubtypeVT D Δ Γ p a b
 
 /-- The fuel form of `ForgetBackChain`. -/
@@ -134,8 +135,8 @@ abbrev ForgetBackFuel : Type :=
     is supplied from the chain's own measure. -/
 noncomputable def ComposeChain.ofFuel (f : ComposeFuel) : ComposeChain :=
   fun hD hwa hwb c =>
-    f (Roots.npromo (RootedChain.ofChain c).roots) c.decl c.mass hD hwa hwb
-      (RootedChain.ofChain c) (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
+    f c.comp₁ c.decl c.mass hD hwa hwb c
+      (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- The same, for forgettability. -/
 noncomputable def ForgetBackChain.ofFuel (f : ForgetBackFuel) : ForgetBackChain :=

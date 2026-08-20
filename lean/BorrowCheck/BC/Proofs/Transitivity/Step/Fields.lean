@@ -819,6 +819,69 @@ theorem ForgettableT.size_mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
         ForgettableT.size_mono_inside (hs k hk) hle)
   | .bot _, _ => rfl
 
+/-- **Weakening a forgettability derivation's `inside` flag leaves its node set
+    unchanged.**  Proved **directly by structural recursion**, not via `skel`:
+    `mono_inside` flips the `inside` flag, so `(h.mono_inside hle).skel ≠ h.skel`
+    in general, but `DerivSkel.nodes` ignores the flag (and the tag and value —
+    it recurses only into children), so the node lists still agree. -/
+theorem ForgettableT.nodes_mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ins ins' : Bool} {v : Value} :
+    ∀ (h : ForgettableT D Δ Γ ins v) (hle : ins = true → ins' = true),
+      (h.mono_inside hle).nodes = h.nodes
+  | .var _ _ _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_nil, List.flatten_nil]
+  | .box _ hf, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+      exact ForgettableT.nodes_mono_inside hf hle
+  | .tuple _ hs, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes]
+      exact flatten_map_nodes_listUpTo_congr fun i hi =>
+        ForgettableT.nodes_mono_inside (hs i hi) hle
+  | .lit _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_nil, List.flatten_nil]
+  | .mutBorrow _ _ _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+  | .mutBorrowEndable _ _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+  | .shrBorrow _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_nil, List.flatten_nil]
+  | .mutLoan _ hf _, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+      exact ForgettableT.nodes_mono_inside hf hle
+  | .shrLoan _ hf _, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+      exact ForgettableT.nodes_mono_inside hf hle
+  | .adt _ _ _ _ _ _ _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes]
+  | .cons _ _ _ _ _ hs, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes]
+      exact flatten_map_nodes_listUpTo_congr fun k hk =>
+        ForgettableT.nodes_mono_inside (hs k hk) hle
+  | .struct _ _ _ _ _ hs, hle => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes]
+      exact flatten_map_nodes_listUpTo_congr fun k hk =>
+        ForgettableT.nodes_mono_inside (hs k hk) hle
+  | .bot _, _ => by
+      simp only [ForgettableT.mono_inside, ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_nil, List.flatten_nil]
+
 /-- **Inverting `Forgettable-Var`.** -/
 theorem Forgettable.var_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {x : String} (h : Forgettable D Δ Γ ins (.var x)) :
@@ -1177,6 +1240,113 @@ fixed by wherever the chain unfolds, and has to be supplied.  Elements that *do*
 determine it (constructor values, and the unfolding rules) check it and answer
 `none` on a mismatch. -/
 
+/-- **The field premises an `adtFields?` view exposes never raise the charge.**
+    `Subtype-Cons` hands over its fields (a tuple-like subset); `Subtype-Cons-Adt`
+    and `Subtype-Adt-Struct` hand over theirs under a dropped unfold node (a
+    strict subset — the consumed node is the slack).  Every other rule has no
+    field view. -/
+theorem SubtypeT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ {a b : Value} (h : SubtypeT D Δ Γ a b) w,
+      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes ⊆ h.nodes
+  | _, _, .cons hv hv' hadt hlenυ hf, w, hw => by
+      simp only [SubtypeT.adtFields?] at hw
+      rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+      intro k hk _
+      show (hf k hk).nodes ⊆ _
+      simp only [SubtypeT.nodes, SubtypeT.skel, DerivSkel.nodes_ordinary .cons rfl]
+      exact subset_flatten_map_nodes_of_mem
+        (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk))
+  | _, _, .consAdt hv hv' hadt hn hft hlenυ hf, w, hw => by
+      simp only [SubtypeT.adtFields?] at hw
+      rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+      intro k hk _
+      show (hf k hk).nodes ⊆ _
+      simp only [SubtypeT.nodes, SubtypeT.skel,
+        DerivSkel.nodes_unfold .consAdt rfl]
+      exact List.Subset.trans (subset_flatten_map_nodes_of_mem
+        (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk)))
+        (List.subset_cons_self _ _)
+  | _, _, .adtStruct hv hv' hone hadt hft hlenυ hf, w, hw => by
+      simp only [SubtypeT.adtFields?] at hw
+      rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+      intro k hk _
+      show (hf k hk).nodes ⊆ _
+      simp only [SubtypeT.nodes, SubtypeT.skel,
+        DerivSkel.nodes_unfold .adtStruct rfl]
+      exact List.Subset.trans (subset_flatten_map_nodes_of_mem
+        (List.mem_cons_of_mem _ (mem_listUpTo (fun k hk => (hf k hk).skel) k hk)))
+        (List.subset_cons_self _ _)
+  | _, _, .refl _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutBorrow _ _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .shrBorrow _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutLoan _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .shrLoan _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .box _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .tuple _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .adt _ _ _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .bot _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutBorrowDeadRight _ _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .shrBorrowDeadRight _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutLoanDeadLeft _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .shrLoanDeadLeft _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutLoanRight _ _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .mutLoanSame _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+  | _, _, .shrLoanRight _ _ _, w, hw => by simp [SubtypeT.adtFields?] at hw
+
+/-- Casting a field premise's endpoints keeps its nodes. -/
+theorem SubtypeT.castEnds_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {x x' y y' : Value} (hx : x = x') (hy : y = y') (h : SubtypeT D Δ Γ x y) :
+    (SubtypeT.castEnds hx hy h).1.nodes = h.nodes := by
+  subst hx; subst hy; rfl
+
+/-- **The field premises a `SubtypeVT` `adtFields?` view exposes never raise the
+    charge**, threading through variance. -/
+theorem SubtypeVT.adtFields?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} :
+    ∀ {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) w,
+      w ∈ h.adtFields? → ∀ k hk hk', (w.fs k hk hk').nodes ⊆ h.nodes
+  | _, _, _, .covariant h₀, w, hw => by
+      simp only [SubtypeVT.adtFields?] at hw
+      split at hw
+      case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+      case _ v hv =>
+          rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+          intro k hk hk'
+          show (SubtypeVT.covariant (v.fs k hk hk')).nodes ⊆ _
+          rw [SubtypeVT.nodes_covariant, SubtypeVT.nodes_covariant]
+          exact SubtypeT.adtFields?_nodes_subset h₀ v
+            (by rw [Option.mem_def]; exact hv) k hk hk'
+  | _, _, _, .contravariant h₀, w, hw => by
+      simp only [SubtypeVT.adtFields?] at hw
+      split at hw
+      case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+      case _ v hv =>
+          rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+          intro k hk hk'
+          show (SubtypeVT.contravariant (v.fs k hk' hk)).nodes ⊆ _
+          rw [SubtypeVT.nodes_contravariant, SubtypeVT.nodes_contravariant]
+          exact SubtypeT.adtFields?_nodes_subset h₀ v
+            (by rw [Option.mem_def]; exact hv) k hk' hk
+  | _, _, _, .invariant h₀ h₁, w, hw => by
+      simp only [SubtypeVT.adtFields?] at hw
+      split at hw
+      case _ wv vv hwv hvv =>
+          split at hw
+          case isTrue hc =>
+              rw [Option.mem_def] at hw; injection hw with hw'; subst hw'
+              intro k hk hk'
+              show (SubtypeVT.invariant (wv.fs k hk hk')
+                (SubtypeT.castEnds _ _ (vv.fs k _ _)).1).nodes ⊆ _
+              rw [SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant,
+                SubtypeT.castEnds_nodes]
+              exact append_subset_append
+                (SubtypeT.adtFields?_nodes_subset h₀ wv
+                  (by rw [Option.mem_def]; exact hwv) k hk hk')
+                (SubtypeT.adtFields?_nodes_subset h₁ vv
+                  (by rw [Option.mem_def]; exact hvv) k _ _)
+          case isFalse => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+      case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+
 /-- The `Gen`-level field view, at a given constructor index.
 
     **Only `comp₁` is bounded.**  `comp₂` and `comp₃` may *grow* here: block birth
@@ -1186,7 +1356,8 @@ determine it (constructor values, and the unfolding rules) check it and answer
     `comp₁` strictly drops because the chain consumes the `Subtype-Adt-Struct` or
     `Subtype-Cons-Adt` node that unfolded the ADT. -/
 structure AdtFieldsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
-    (a b : Value) (ctor n : Nat) (rs : List (Root D Δ)) : Type where
+    (a b : Value) (ctor n : Nat) (rs : List (Root D Δ))
+    (ns : List DerivSkel) : Type where
   T : String
   αs : List (Option Lifetime)
   τs : List Value
@@ -1207,6 +1378,14 @@ structure AdtFieldsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
       unchanged (`Roots.Covers.refl`); a `declSub` holds nothing. -/
   hroots : ∀ k (hk : k < left.length) (hk' : k < right.length),
     ∀ x ∈ (fs k hk hk').roots, Roots.Covers rs x
+  /-- **The node-set analogue of `hroots`**: each field element's ADT-unfolding
+      nodes are among `ns` (the parent's `Gen.nodes`).  At the two block branches
+      (`consAdtFields`/`adtAdtFields`) the field block carries only the premise
+      family, so `ns` is that family and the `⊆` is an equality; the consumed
+      `Subtype-Cons-Adt`/`Subtype-Adt-Struct` node is a *chain*-level drop, not
+      captured here. -/
+  hnodes : ∀ k (hk : k < left.length) (hk' : k < right.length),
+    (fs k hk hk').nodes ⊆ ns
 
 /-- **The field elements a *real* chain element contributes.**  Its own field
     premises, wrapped as `base` elements: `comp₂` stays `0` and `comp₃` strictly
@@ -1214,8 +1393,8 @@ structure AdtFieldsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
 noncomputable def Gen.baseAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (ctor : Nat) (h : SubtypeVT D Δ Γ p a b) :
     Option (AdtFieldsG D Δ Γ p a b ctor (Gen.base h).npromoAt
-      (Gen.base h).roots) :=
-  match h.adtFields? with
+      (Gen.base h).roots (Gen.base h).nodes) :=
+  match hw : h.adtFields? with
   | none => none
   | some w => by
       exact
@@ -1226,7 +1405,11 @@ noncomputable def Gen.baseAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             fun k hk hk' => w.hnpromo k hk hk',
             fun k hk hk' x hx => by
               simp only [Gen.roots] at hx ⊢
-              exact w.hroots k hk hk' x hx⟩
+              exact w.hroots k hk hk' x hx,
+            fun k hk hk' => by
+              simp only [Gen.nodes]
+              exact SubtypeVT.adtFields?_nodes_subset h w
+                (Option.mem_def.mpr hw) k hk hk'⟩
         else none
 
 /-- **The field elements a block over a constructor-valued declared type
@@ -1255,7 +1438,8 @@ noncomputable def Gen.consAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     AdtFieldsG D Δ Γ p ((Value.cons U m βs σs υs).substDecl T_d αs τs)
       ((Value.cons U m βs σs υs).substDecl T_d αs' τs') m
       (sumUpTo T_d.typeVars.length fun i hi => (ps i hi).npromoAt p)
-      (Roots.ofFamL T_d.typeVars.length fun i hi => Root.ofV (ps i hi)) where
+      (Roots.ofFamL T_d.typeVars.length fun i hi => Root.ofV (ps i hi))
+      (flatMapUpTo T_d.typeVars.length fun i hi => (ps i hi).nodes) where
   T := U
   αs := βs.map (fun β => β.bind (T_d.lftArg αs))
   τs := σs.map (Value.substDecl T_d αs τs)
@@ -1278,6 +1462,11 @@ noncomputable def Gen.consAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (Gen.fieldCurrent hv hwf hα hτsh hok ps k (by simpa using hk)).1).2.2.2.2,
       (Gen.fieldCurrent hv hwf hα hτsh hok ps k (by simpa using hk)).2.2] at hx
     exact Roots.Covers.refl hx
+  hnodes := fun k hk _ => by
+    rw [Gen.castParts_nodes]
+    show (Gen.fieldCurrent hv hwf hα hτsh hok ps k (by simpa using hk)).1.nodes ⊆ _
+    simp only [Gen.fieldCurrent, Gen.nodes]
+    exact List.Subset.refl _
 
 /-- **The field elements a block over a *folded* ADT contributes** — promotion.
     `comp₁` is unchanged (the same premise family passes through); `comp₂` and
@@ -1306,7 +1495,8 @@ noncomputable def Gen.adtAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     AdtFieldsG D Δ Γ p ((Value.adt U βs σs).substDecl T_d αs τs)
       ((Value.adt U βs σs).substDecl T_d αs' τs') ctor
       (sumUpTo T_d.typeVars.length fun i hi => (ps i hi).npromoAt p)
-      (Roots.ofFamL T_d.typeVars.length fun i hi => Root.ofV (ps i hi)) where
+      (Roots.ofFamL T_d.typeVars.length fun i hi => Root.ofV (ps i hi))
+      (flatMapUpTo T_d.typeVars.length fun i hi => (ps i hi).nodes) where
   T := U
   αs := βs.map (fun β => β.bind (T_d.lftArg αs))
   τs := σs.map (Value.substDecl T_d αs τs)
@@ -1350,6 +1540,15 @@ noncomputable def Gen.adtAdtFields {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (Gen.fieldPromote hD hv hwf hα hτsh hok ps ctor k hk₀).1).2.2.2.2,
       (Gen.fieldPromote hD hv hwf hα hτsh hok ps ctor k hk₀).2.2] at hx
     exact Roots.Covers.refl hx
+  hnodes := fun k hk _ => by
+    have hυ : (D.lookup U).typeVars.length ≤ σs.length :=
+      Nat.le_of_eq (Value.WellFormed.adt_iff.mp hwf).1.2.2
+    have hk₀ : k < ((D.lookup U).fieldTypes ctor βs σs).length := by
+      simpa [TypeDecl.fieldTypes] using hk
+    rw [Gen.castParts_nodes]
+    show (Gen.fieldPromote hD hv hwf hα hτsh hok ps ctor k hk₀).1.nodes ⊆ _
+    simp only [Gen.fieldPromote, Gen.nodes]
+    exact List.Subset.refl _
 
 /-- **Instantiating a declaration's binders preserves the field presentation.**
     The field analogue of `Value.HasAdtArgs.substDecl`; the folded case is exactly
@@ -1436,7 +1635,7 @@ noncomputable def Gen.declSubAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hwfc : σ_c.WellFormed D T_d.tyVarCtx)
     (hwfp : σ_p.WellFormed D T_d.tyVarCtx) (ctor : Nat) :
     Option (AdtFieldsG D Δ Γ p (σ_c.substDecl T_d αs τs)
-      (σ_p.substDecl T_d αs τs) ctor 0 []) := by
+      (σ_p.substDecl T_d αs τs) ctor 0 [] []) := by
   exact match Value.adtFieldsAt? D ctor σ_c, Value.adtFieldsAt? D ctor σ_p with
     | some wc, some wp => by
         exact
@@ -1458,7 +1657,8 @@ noncomputable def Gen.declSubAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     (fun j hj => hc.arityOk hD hwfc j hj)
                     (fun j hj => hp.arityOk hD hwfp j hj) k
                     (by simpa using hk) (by simpa using hk')).1).1,
-              fun k hk hk' => ?_, fun k hk hk' x hx => ?_⟩
+              fun k hk hk' => ?_, fun k hk hk' x hx => ?_,
+              fun k hk hk' => ?_⟩
             · rw [(Gen.castParts (List.getElem_map _).symm
                 (List.getElem_map _).symm
                 (Gen.fieldDeclSub hD hsub hok hc hp hwfc hwfp
@@ -1480,14 +1680,17 @@ noncomputable def Gen.declSubAdtFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                   (fun j hj => hp.arityOk hD hwfp j hj) k
                   (by simpa using hk) (by simpa using hk')).2.2.2] at hx
               exact absurd hx (by simp)
+            · apply List.subset_nil.mpr
+              rw [Gen.castParts_nodes]
+              simp only [Gen.fieldDeclSub, Gen.nodes]
           else none
     | _, _ => none
 
 /-- Reading a field view at the reverse polarity, with the two ends swapped. -/
 def AdtFieldsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {a b : Value} {ctor n : Nat} {rs : List (Root D Δ)}
-    (w : AdtFieldsG D Δ Γ p a b ctor n rs) :
-    AdtFieldsG D Δ Γ p.reverse b a ctor n rs where
+    {a b : Value} {ctor n : Nat} {rs : List (Root D Δ)} {ns : List DerivSkel}
+    (w : AdtFieldsG D Δ Γ p a b ctor n rs ns) :
+    AdtFieldsG D Δ Γ p.reverse b a ctor n rs ns where
   T := w.T
   αs := w.αs'
   τs := w.τs'
@@ -1501,6 +1704,10 @@ def AdtFieldsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
   fs := fun k hk hk' => .flip (w.fs k hk' hk)
   hnpromo := fun k hk hk' => w.hnpromo k hk' hk
   hroots := fun k hk hk' x hx => w.hroots k hk' hk x hx
+  hnodes := fun k hk hk' => by
+    show (Gen.flip (w.fs k hk' hk)).nodes ⊆ _
+    simp only [Gen.nodes]
+    exact w.hnodes k hk' hk
 
 /-- Combining the field views of the two directions of an invariant element.
     The two field lists are identified by `Value.HasAdtFields.eq` — the
@@ -1508,9 +1715,10 @@ def AdtFieldsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     needed. -/
 noncomputable def AdtFieldsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a b : Value} {ctor n m : Nat} {rs rs' : List (Root D Δ)}
-    (w : AdtFieldsG D Δ Γ .covariant a b ctor n rs)
-    (v : AdtFieldsG D Δ Γ .covariant b a ctor m rs') :
-    AdtFieldsG D Δ Γ .invariant a b ctor (n + m) (rs ++ rs') where
+    {ns ns' : List DerivSkel}
+    (w : AdtFieldsG D Δ Γ .covariant a b ctor n rs ns)
+    (v : AdtFieldsG D Δ Γ .covariant b a ctor m rs' ns') :
+    AdtFieldsG D Δ Γ .invariant a b ctor (n + m) (rs ++ rs') (ns ++ ns') where
   T := w.T
   αs := w.αs
   τs := w.τs
@@ -1550,6 +1758,12 @@ noncomputable def AdtFieldsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact (v.hroots k (by rw [← (w.hb.eq v.ha rfl).2.2.2]; exact hk')
         (by rw [← (w.ha.eq v.hb rfl).2.2.2]; exact hk) x hx).mono
         (List.subset_append_right _ _)
+  hnodes := fun k hk hk' => by
+    show (Gen.both (w.fs k hk hk')
+      (Gen.castParts _ _ (v.fs k _ _)).1).nodes ⊆ _
+    simp only [Gen.nodes]
+    rw [Gen.castParts_nodes]
+    exact append_subset_append (w.hnodes k hk hk') (v.hnodes k _ _)
 
 /-- **The field elements a chain element contributes**, dispatching the five kinds.
     `none` when the element is not an ADT element at this constructor index — a
@@ -1557,7 +1771,7 @@ noncomputable def AdtFieldsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 noncomputable def Gen.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
     {a b : Value} → (g : Gen D Δ Γ p a b) →
-    Option (AdtFieldsG D Δ Γ p a b ctor g.npromoAt g.roots)
+    Option (AdtFieldsG D Δ Γ p a b ctor g.npromoAt g.roots g.nodes)
   | _, _, .base h => Gen.baseAdtFields? ctor h
   | _, _, .subst _ (.cons _ m _ _ _) _ _ _ _ hv hwf _ hα hτsh hok ps =>
       if h : m = ctor then
@@ -1574,9 +1788,29 @@ noncomputable def Gen.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | _, _ => none
   | _, _, .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => none
 
+/-- **The `comp₁` gate at the element level: `Gen.asAdtField?` never raises the
+    charge.**  A pure projection of the carried `hnodes` field — as with
+    `asAdtArg?`, the result `AdtFieldsG`'s node bound is `g.nodes` by its type,
+    so no case analysis on the un-unfoldable `Gen.asAdtField?` is needed. -/
+theorem Gen.asAdtField?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
+    (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asAdtField? hD ctor, ∀ k hk hk',
+      (w.fs k hk hk').nodes ⊆ g.nodes := by
+  intro w _ k hk hk'
+  exact w.hnodes k hk hk'
+
+/-- Casting a field chain's endpoints keeps its nodes. -/
+theorem GenChain.castEnds_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {x x' y y' : Value} (hx : x = x') (hy : y = y')
+    (c : GenChain D Δ Γ p x y) :
+    (GenChain.castEnds hx hy c).1.nodes = c.nodes := by
+  subst hx; subst hy; rfl
+
 /-- The field chains an ADT chain yields, at a given constructor index. -/
 structure AdtFieldsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (p : Variance) (a b : Value) (ctor n : Nat) (rs : List (Root D Δ)) :
+    (p : Variance) (a b : Value) (ctor n : Nat) (rs : List (Root D Δ))
+    (ns : List DerivSkel) :
     Type where
   T : String
   αs : List (Option Lifetime)
@@ -1595,6 +1829,9 @@ structure AdtFieldsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- **The roots obligation**, at the chain level. -/
   hroots : ∀ k (hk : k < left.length) (hk' : k < right.length),
     ∀ x ∈ (fs k hk hk').roots, Roots.Covers rs x
+  /-- **The node-set analogue of `hroots`** at the chain level. -/
+  hnodes : ∀ k (hk : k < left.length) (hk' : k < right.length),
+    (fs k hk hk').nodes ⊆ ns
 
 /-- **The field chains.**  One per field, glued exactly as the header chain is:
     the value between two elements presents its fields in one way only
@@ -1605,7 +1842,7 @@ structure AdtFieldsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
     {a b : Value} → (c : GenChain D Δ Γ p a b) →
-    Option (AdtFieldsChain D Δ Γ p a b ctor c.npromoAt c.roots)
+    Option (AdtFieldsChain D Δ Γ p a b ctor c.npromoAt c.roots c.nodes)
   | _, _, .single g =>
       match g.asAdtField? hD ctor with
       | none => none
@@ -1616,7 +1853,11 @@ noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             fun k hk hk' x hx => by
               simp only [GenChain.roots] at hx
               simp only [GenChain.roots]
-              exact w.hroots k hk hk' x hx⟩
+              exact w.hroots k hk hk' x hx,
+            fun k hk hk' => by
+              show (GenChain.single (w.fs k hk hk')).nodes ⊆ _
+              simp only [GenChain.nodes]
+              exact w.hnodes k hk hk'⟩
   | _, _, .cons g c => by
       exact match g.asAdtField? hD ctor, GenChain.asAdtField? hD ctor c with
         | some w, some v => by
@@ -1630,7 +1871,8 @@ noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
                 .cons (w.fs k hk (by omega))
                   (GenChain.castEnds (by simp only [hmid]) rfl
                     (v.fs k (by rw [← hmid]; omega) hk')).1,
-              fun k hk hk' => ?_, fun k hk hk' x hx => ?_⟩
+              fun k hk hk' => ?_, fun k hk hk' x hx => ?_,
+              fun k hk hk' => ?_⟩
             · have h₁ := w.hnpromo k hk (by omega)
               have h₂ := v.hnpromo k (by rw [← hmid]; omega) hk'
               have h₃ := (GenChain.castEnds (x' := w.right[k]'(by omega))
@@ -1649,6 +1891,20 @@ noncomputable def GenChain.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
               · rw [h₃] at hx
                 exact (v.hroots k (by rw [← hmid]; omega) hk' x hx).mono
                   (List.subset_append_right _ _)
+            · simp only [GenChain.nodes]
+              rw [GenChain.castEnds_nodes]
+              exact append_subset_append (w.hnodes k hk (by omega))
+                (v.hnodes k (by rw [← hmid]; omega) hk')
         | _, _ => none
+
+/-- **The `comp₁` gate at the chain level: `GenChain.asAdtField?` never raises the
+    charge.**  A pure projection of `AdtFieldsChain`'s carried `hnodes`. -/
+theorem GenChain.asAdtField?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
+    (c : GenChain D Δ Γ p a b) :
+    ∀ w ∈ c.asAdtField? hD ctor, ∀ k hk hk',
+      (w.fs k hk hk').nodes ⊆ c.nodes := by
+  intro w _ k hk hk'
+  exact w.hnodes k hk hk'
 
 end BorrowCheck.BC

@@ -456,4 +456,390 @@ def SubtypeT.shrBorrowRightView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (by simp only [SubtypeT.size]; omega)
   | _ => exfalso; simp_all
 
+/-! ## Structural descent of a mutable-loan chain
+
+Unlike `Subtype-Box`, the rules relating two mutable loans are **not** a single
+structural case: a loan can be introduced (`Subtype-MutableLoan-Right`,
+`…-Same`), eliminated (`…-Dead-Left`) or reflexive as well as passed through
+structurally.  So the structural descent is a *partial* view: it answers `some`
+only when the element is the structural `Subtype-MutableLoan` at both ends, and
+`none` on every other rule (which the unsnoc / right-end views handle instead).
+
+That is exactly the `heads ⊆ {mutLoan}` branch of `children_GC`
+(`reports/genchain_model.py`): when **every** element is a structural loan, the
+whole chain descends into the loan contents, and the lifetime side conditions
+compose by `LftComp.trans`.  It needs no forget-back, so it lands independently
+of the `⊥` / introduction cases. -/
+
+/-- **A single element that is a structural mutable loan at both ends.**  `some`
+    only for `Subtype-MutableLoan`; the content comparison, the composed lifetime
+    constraint at the running variance, the fact that the content is strictly
+    smaller, and that it holds exactly the same ADT-unfolding nodes (a loan layer
+    holds none of its own). -/
+def SubtypeVT.descMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .mutLoan α τ) ×' PLift (b = .mutLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { h' : SubtypeVT D Δ Γ p τ τ' //
+        h'.npromo = h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | mutLoan hv hv' hle c =>
+          exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hle⟩,
+            ⟨.covariant c, rfl, by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .mutLoan rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | mutLoan hv hv' hle c =>
+          exact some ⟨_, _, _, _, ⟨hv'⟩, ⟨hv⟩, ⟨hle⟩,
+            ⟨.contravariant c, rfl, by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_contravariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .mutLoan rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | invariant h₀ h₁ =>
+      cases h₀ with
+      | mutLoan hv hv' hle c =>
+          cases h₁ with
+          | mutLoan hw hw' hle' c' =>
+              rw [hv] at hw'; rw [hv'] at hw
+              injection hw' with hαa hτa
+              injection hw with hβb hτb
+              subst hαa; subst hτa; subst hβb; subst hτb
+              exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hle, hle'⟩,
+                ⟨.invariant c c', by simp only [SubtypeVT.npromo, SubtypeT.npromo],
+                  by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+                  by simp only [SubtypeVT.nodes_invariant, SubtypeT.nodes, SubtypeT.skel,
+                  DerivSkel.nodes_ordinary .mutLoan rfl, List.map_cons, List.map_nil,
+                  List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+          | _ => exact none
+      | _ => exact none
+
+/-- **A chain element that descends into a mutable loan.**  `none` unless the
+    element is a `base` structural `Subtype-MutableLoan`; `subst` / `declSub` are
+    not loans, and `flip` / `both` are handled by falling through. -/
+noncomputable def Gen.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .mutLoan α τ) ×' PLift (b = .mutLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { g' : Gen D Δ Γ p τ τ' //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descMutLoan? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ, β, τ', ha, hb, hlft, hc, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ, β, τ', ha, hb, hlft, .base hc, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends,
+                hnp]
+              exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]
+              exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **Descending a chain of structural mutable loans.**  `none` when any element
+    is not a structural `Subtype-MutableLoan`; otherwise the content chain, the
+    composed lifetime constraint, the `Descends` that orders the recursion, and
+    that the content chain holds only nodes the parent held. -/
+noncomputable def GenChain.asMutLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .mutLoan α τ) ×' PLift (b = .mutLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { c' : GenChain D Δ Γ p τ τ' //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+  | _, _, .single g =>
+      match g.asMutLoan? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.1, .single w.2.2.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.2⟩
+  | _, _, .cons g c => by
+      exact match g.asMutLoan?, c.asMutLoan? with
+        | some w, some v => by
+            obtain ⟨αg, τg, βg, τm, hag, hbg, hlg, gc, hgd, hgn⟩ := w
+            obtain ⟨αc, τm', βc, τc', hac, hbc, hlc, cc, hcd, hcn⟩ := v
+            have hmid := hbg.down.symm.trans hac.down
+            injection hmid with hβ hτ
+            subst hτ; subst hβ
+            refine some ⟨αg, τg, βc, τc', hag, hbc,
+              ⟨LftComp.trans hlg.down hlc.down⟩, .cons gc cc, ?_, ?_⟩
+            · simp only [GenChain.measure_cons]
+              exact Descends.add hgd hcd
+            · simp only [GenChain.nodes]
+              exact append_subset_append hgn hcn
+        | _, _ => none
+
+
+/-! ## Structural descent of a shared-loan chain — the exact mirror of the
+    mutable-loan case, over `Subtype-SharedLoan`. -/
+
+def SubtypeVT.descShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .shrLoan α τ) ×' PLift (b = .shrLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { h' : SubtypeVT D Δ Γ p τ τ' //
+        h'.npromo = h.npromo ∧ h'.size < h.size ∧ h'.nodes = h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | shrLoan hv hv' hle c =>
+          exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hle⟩,
+            ⟨.covariant c, rfl, by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_covariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .shrLoan rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | shrLoan hv hv' hle c =>
+          exact some ⟨_, _, _, _, ⟨hv'⟩, ⟨hv⟩, ⟨hle⟩,
+            ⟨.contravariant c, rfl, by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+              by simp only [SubtypeVT.nodes_contravariant, SubtypeT.nodes, SubtypeT.skel,
+                DerivSkel.nodes_ordinary .shrLoan rfl, List.map_cons, List.map_nil,
+                List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+      | _ => exact none
+  | invariant h₀ h₁ =>
+      cases h₀ with
+      | shrLoan hv hv' hle c =>
+          cases h₁ with
+          | shrLoan hw hw' hle' c' =>
+              rw [hv] at hw'; rw [hv'] at hw
+              injection hw' with hαa hτa
+              injection hw with hβb hτb
+              subst hαa; subst hτa; subst hβb; subst hτb
+              exact some ⟨_, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hle, hle'⟩,
+                ⟨.invariant c c', by simp only [SubtypeVT.npromo, SubtypeT.npromo],
+                  by simp only [SubtypeVT.size, SubtypeT.size]; omega,
+                  by simp only [SubtypeVT.nodes_invariant, SubtypeT.nodes, SubtypeT.skel,
+                  DerivSkel.nodes_ordinary .shrLoan rfl, List.map_cons, List.map_nil,
+                  List.flatten_cons, List.flatten_nil, List.append_nil]⟩⟩
+          | _ => exact none
+      | _ => exact none
+
+/-- **A chain element that descends into a shared loan.**  `none` unless the
+    element is a `base` structural `Subtype-MutableLoan`; `subst` / `declSub` are
+    not loans, and `flip` / `both` are handled by falling through. -/
+noncomputable def Gen.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .shrLoan α τ) ×' PLift (b = .shrLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { g' : Gen D Δ Γ p τ τ' //
+        Descends g'.measure g.measure ∧ g'.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descShrLoan? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ, β, τ', ha, hb, hlft, hc, hnp, hsz, hnd⟩ := w
+          exact some ⟨α, τ, β, τ', ha, hb, hlft, .base hc, by
+            refine ⟨?_, ?_⟩
+            · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends,
+                hnp]
+              exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_of_lt hsz, Or.inr hsz⟩
+            · simp only [Gen.nodes]
+              exact fun x hx => hnd ▸ hx⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **Descending a chain of structural shared loans.**  `none` when any element
+    is not a structural `Subtype-MutableLoan`; otherwise the content chain, the
+    composed lifetime constraint, the `Descends` that orders the recursion, and
+    that the content chain holds only nodes the parent held. -/
+noncomputable def GenChain.asShrLoan? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ : Value) ×' (β : Option Lifetime) ×'
+      (τ' : Value) ×' PLift (a = .shrLoan α τ) ×' PLift (b = .shrLoan β τ') ×'
+      PLift (LftComp Γ p.reverse α β) ×'
+      { c' : GenChain D Δ Γ p τ τ' //
+        Descends c'.measure c.measure ∧ c'.nodes ⊆ c.nodes })
+  | _, _, .single g =>
+      match g.asShrLoan? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.1, .single w.2.2.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.2⟩
+  | _, _, .cons g c => by
+      exact match g.asShrLoan?, c.asShrLoan? with
+        | some w, some v => by
+            obtain ⟨αg, τg, βg, τm, hag, hbg, hlg, gc, hgd, hgn⟩ := w
+            obtain ⟨αc, τm', βc, τc', hac, hbc, hlc, cc, hcd, hcn⟩ := v
+            have hmid := hbg.down.symm.trans hac.down
+            injection hmid with hβ hτ
+            subst hτ; subst hβ
+            refine some ⟨αg, τg, βc, τc', hag, hbc,
+              ⟨LftComp.trans hlg.down hlc.down⟩, .cons gc cc, ?_, ?_⟩
+            · simp only [GenChain.measure_cons]
+              exact Descends.add hgd hcd
+            · simp only [GenChain.nodes]
+              exact append_subset_append hgn hcn
+        | _, _ => none
+
+
+/-! ## Structural descent of a mutable-borrow chain — the sandwich
+
+`Subtype-MutableBorrow` carries **two** sub-derivations: the promise side
+`hp : SubtypeT τ'_p τ_p` (checked at the *reverse* polarity) and the current side
+`hc : SubtypeT τ_c τ'_c` (forward).  Descending a whole chain of structural
+borrows therefore produces **two** chains — the promise chain at `p.reverse` and
+the current chain at `p` — and `SubtypeVT.mutBorrowV` reassembles them.
+
+`comp₁` cannot double here: `SubtypeT.nodes_mutBorrow` proves the parent's nodes
+are *exactly* `hp.nodes ++ hc.nodes`, so each side's nodes are a **subset** of the
+parent's and each recursion is ordered on its own `Descends` against the *same*
+parent measure.  Invariant borrows are answered `none` (rare; their node
+bookkeeping is not needed for the common cases). -/
+
+/-- **A single element that is a structural mutable borrow at both ends.**  `some`
+    only for `Subtype-MutableBorrow` at `covariant` / `contravariant`; exposes the
+    promise comparison at `p.reverse` and the current comparison at `p`, each
+    strictly smaller than the element and holding only nodes it held. -/
+def SubtypeVT.descMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+      (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+      PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+      PLift (LftComp Γ p α β) ×'
+      { hp' : SubtypeVT D Δ Γ p.reverse τ_p τ'_p //
+        hp'.npromo ≤ h.npromo ∧ hp'.size < h.size ∧ hp'.nodes ⊆ h.nodes } ×'
+      { hc' : SubtypeVT D Δ Γ p τ_c τ'_c //
+        hc'.npromo ≤ h.npromo ∧ hc'.size < h.size ∧ hc'.nodes ⊆ h.nodes }) := by
+  cases h with
+  | covariant h₀ =>
+      cases h₀ with
+      | mutBorrow hv hv' hlft hp hc =>
+          refine some ⟨_, _, _, _, _, _, ⟨hv⟩, ⟨hv'⟩, ⟨hlft⟩,
+            ⟨SubtypeVT.contravariant hp, ?_, ?_, ?_⟩,
+            ⟨SubtypeVT.covariant hc, ?_, ?_, ?_⟩⟩
+          · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
+          · simp only [SubtypeVT.size, SubtypeT.size]; omega
+          · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
+              DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
+              List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
+            exact List.subset_append_left _ _
+          · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
+          · simp only [SubtypeVT.size, SubtypeT.size]; omega
+          · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
+              DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
+              List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
+            exact List.subset_append_right _ _
+      | _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | mutBorrow hv hv' hlft hp hc =>
+          refine some ⟨_, _, _, _, _, _, ⟨hv'⟩, ⟨hv⟩, ⟨hlft⟩,
+            ⟨SubtypeVT.covariant hp, ?_, ?_, ?_⟩,
+            ⟨SubtypeVT.contravariant hc, ?_, ?_, ?_⟩⟩
+          · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
+          · simp only [SubtypeVT.size, SubtypeT.size]; omega
+          · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
+              DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
+              List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
+            exact List.subset_append_left _ _
+          · simp only [SubtypeVT.npromo, SubtypeT.npromo]; omega
+          · simp only [SubtypeVT.size, SubtypeT.size]; omega
+          · simp only [SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel,
+              DerivSkel.nodes, DerivSkel.nodes_ordinary .mutBorrow rfl, List.map_cons,
+              List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
+            exact List.subset_append_right _ _
+      | _ => exact none
+  | invariant h₀ h₁ => exact none
+
+/-- **A chain element that descends into a mutable borrow.**  `none` unless the
+    element is a `base` structural `Subtype-MutableBorrow`; the promise element at
+    `p.reverse` and the current element at `p`, each with its own `Descends` and
+    `nodes ⊆`. -/
+noncomputable def Gen.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+      (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+      PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+      PLift (LftComp Γ p α β) ×'
+      { gp : Gen D Δ Γ p.reverse τ_p τ'_p //
+        Descends gp.measure g.measure ∧ gp.nodes ⊆ g.nodes } ×'
+      { gc : Gen D Δ Γ p τ_c τ'_c //
+        Descends gc.measure g.measure ∧ gc.nodes ⊆ g.nodes }) := by
+  cases g with
+  | base h =>
+      cases hh : h.descMutBorrow? with
+      | none => exact none
+      | some w =>
+          obtain ⟨α, τ_p, τ_c, β, τ'_p, τ'_c, ha, hb, hlft,
+            ⟨hpv, hpnp, hpsz, hpnd⟩, ⟨hcv, hcnp, hcsz, hcnd⟩⟩ := w
+          exact some ⟨α, τ_p, τ_c, β, τ'_p, τ'_c, ha, hb, hlft,
+            ⟨.base hpv, by
+              refine ⟨?_, ?_⟩
+              · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+                exact ⟨hpnp, Nat.le_refl _, Nat.le_of_lt hpsz, Or.inr hpsz⟩
+              · simp only [Gen.nodes]; exact hpnd⟩,
+            ⟨.base hcv, by
+              refine ⟨?_, ?_⟩
+              · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass, Descends]
+                exact ⟨hcnp, Nat.le_refl _, Nat.le_of_lt hcsz, Or.inr hcsz⟩
+              · simp only [Gen.nodes]; exact hcnd⟩⟩
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- **Descending a chain of structural mutable borrows.**  `none` when any element
+    is not a structural `Subtype-MutableBorrow`; otherwise the promise chain (at
+    `p.reverse`) and the current chain (at `p`), the composed lifetime constraint,
+    and — for *each* chain independently — the `Descends` against the parent and
+    the `nodes ⊆`. -/
+noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+      (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+      PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+      PLift (LftComp Γ p α β) ×'
+      { pc : GenChain D Δ Γ p.reverse τ_p τ'_p //
+        Descends pc.measure c.measure ∧ pc.nodes ⊆ c.nodes } ×'
+      { cc : GenChain D Δ Γ p τ_c τ'_c //
+        Descends cc.measure c.measure ∧ cc.nodes ⊆ c.nodes })
+  | _, _, .single g => by
+      exact match g.asMutBorrow? with
+        | none => none
+        | some w => by
+            obtain ⟨α, τpg, τcg, β, τpb, τcb, ha, hb, hlft,
+              ⟨gp, gpd, gpn⟩, ⟨gc, gcd, gcn⟩⟩ := w
+            exact some ⟨α, τpg, τcg, β, τpb, τcb, ha, hb, hlft,
+              ⟨.single gp, gpd, gpn⟩, ⟨.single gc, gcd, gcn⟩⟩
+  | _, _, .cons g c => by
+      exact match g.asMutBorrow?, c.asMutBorrow? with
+        | some w, some v => by
+            obtain ⟨αg, τpg, τcg, βg, τpm, τcm, hag, hbg, hlg,
+              ⟨gp, gpd, gpn⟩, ⟨gc, gcd, gcn⟩⟩ := w
+            obtain ⟨αc, τpm', τcm', βc, τpc', τcc', hac, hbc, hlc,
+              ⟨cp, cpd, cpn⟩, ⟨cc, ccd, ccn⟩⟩ := v
+            have hmid := hbg.down.symm.trans hac.down
+            injection hmid with hβ hτp hτc
+            subst hτp; subst hτc; subst hβ
+            refine some ⟨αg, τpg, τcg, βc, τpc', τcc', hag, hbc,
+              ⟨LftComp.trans hlg.down hlc.down⟩,
+              ⟨.cons gp cp, ?_, ?_⟩, ⟨.cons gc cc, ?_, ?_⟩⟩
+            · simp only [GenChain.measure_cons]; exact Descends.add gpd cpd
+            · simp only [GenChain.nodes]; exact append_subset_append gpn cpn
+            · simp only [GenChain.measure_cons]; exact Descends.add gcd ccd
+            · simp only [GenChain.nodes]; exact append_subset_append gcn ccn
+        | _, _ => none
+
+
 end BorrowCheck.BC

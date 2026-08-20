@@ -6,6 +6,7 @@
   **block birth** — the step the whole termination measure exists to pay for.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Step.Forget
+import BorrowCheck.BC.Proofs.Transitivity.GenNodesBase
 
 namespace BorrowCheck.BC
 
@@ -958,13 +959,89 @@ noncomputable def Gen.toInvariant {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [List.mem_append]
         exact Or.inl hz
 
+/-- Casting a chain element's endpoints does not touch what it holds. -/
+theorem Gen.cast_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {x x' y y' : Value} (hx : x = x') (hy : y = y') (g : Gen D Δ Γ p x y) :
+    (Gen.cast hx hy g).1.nodes = g.nodes := by
+  subst hx; subst hy; rfl
+
+/-- The same for `Gen.castRoots`. -/
+theorem Gen.castRoots_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {x x' y y' : Value} (hx : x = x') (hy : y = y')
+    (g : Gen D Δ Γ p x y) : (Gen.castRoots hx hy g).1.nodes = g.nodes := by
+  subst hx; subst hy; rfl
+
+/-- The `castRoots` endpoint cast, again (kept under its historical name). -/
+theorem Gen.castRoots_nodes' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {x x' y y' : Value} (hx : x = x') (hy : y = y')
+    (g : Gen D Δ Γ p x y) : (Gen.castRoots hx hy g).1.nodes = g.nodes := by
+  subst hx; subst hy; rfl
+
+/-- Casting an element's variance does not touch its nodes. -/
+theorem Gen.castVariance_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Variance} {a b : Value} (h : v = v') (g : Gen D Δ Γ v a b) :
+    (Gen.castVariance h g).1.nodes = g.nodes := by
+  subst h; rfl
+
+/-- **Merging two directions into an invariant element adds no node.** -/
+theorem Gen.toInvariant_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Variance} {x y : Value} {s₁ t₁ s₂ t₂ : Nat}
+    (g : Gen D Δ Γ v x y) (g' : Gen D Δ Γ v y x)
+    (h₁ : Descends (0, g.declSize, g.mass) (0, s₁, t₁))
+    (h₂ : Descends (0, g'.declSize, g'.mass) (0, s₂, t₂)) :
+    (Gen.toInvariant g g' h₁ h₂).1.nodes ⊆ g.nodes ++ g'.nodes := by
+  cases v with
+  | covariant =>
+      show (Gen.both g g').nodes ⊆ _
+      simp only [Gen.nodes]
+      exact List.Subset.refl _
+  | contravariant =>
+      show (Gen.both (Gen.flip g') (Gen.flip g)).nodes ⊆ _
+      simp only [Gen.nodes]
+      intro z hz
+      rcases List.mem_append.mp hz with hz | hz
+      · exact List.mem_append_right _ hz
+      · exact List.mem_append_left _ hz
+  | invariant =>
+      show g.nodes ⊆ _
+      exact List.subset_append_left _ _
+
+/-- **The `SubtypeVT` ADT descent never raises the charge.**  (Homed here rather
+    than in `GenNodes.lean` because the node-subset fact carried inside
+    `AdtArgsG` needs it upstream; the `SubtypeT` companion and the `SubtypeVT`
+    node equalities live in `GenNodesBase.lean`.) -/
+theorem SubtypeVT.descAdt_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value}
+    (h : SubtypeVT D Δ Γ p (.adt T αs τs) (.adt T αs' τs'))
+    (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
+    (h.descAdt.2.2.2.1 j hj hj').nodes ⊆ h.nodes := by
+  cases h with
+  | covariant h₀ =>
+      show ((h₀.descAdt).2.2.2.1 j hj hj').nodes ⊆ _
+      rw [SubtypeVT.nodes_covariant]
+      exact SubtypeT.descAdt_nodes_subset h₀ j hj hj'
+  | contravariant h₀ =>
+      show ((h₀.descAdt).2.2.2.1 j hj' hj).reverseVariance.nodes ⊆ _
+      rw [SubtypeVT.nodes_contravariant]
+      exact List.Subset.trans (SubtypeVT.reverseVariance_nodes_subset _)
+        (SubtypeT.descAdt_nodes_subset h₀ j hj' hj)
+  | invariant h₀ h₁ =>
+      show (SubtypeVT.bothToInvariant ((h₀.descAdt).2.2.2.1 j hj hj')
+              ((h₁.descAdt).2.2.2.1 j hj' hj)).nodes ⊆ _
+      rw [SubtypeVT.nodes_invariant]
+      exact List.Subset.trans (SubtypeVT.bothToInvariant_nodes_subset _ _)
+        (append_subset_append (SubtypeT.descAdt_nodes_subset h₀ j hj hj')
+          (SubtypeT.descAdt_nodes_subset h₁ j hj' hj))
+
 /-- **The type-argument elements an ADT header element yields.**
 
     Only `comp₂` and `comp₃` are bounded, and only lexicographically — see the
     section header for why `comp₁` may not appear.  The covering clause is what
     replaces it. -/
 structure AdtArgsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
-    (T : String) (τs τs' : List Value) (rs : List (Root D Δ)) (s t : Nat) :
+    (T : String) (τs τs' : List Value) (rs : List (Root D Δ))
+    (ns : List DerivSkel) (s t : Nat) :
     Type where
   /-- One element per type argument, at the composed variance. -/
   args : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
@@ -975,6 +1052,12 @@ structure AdtArgsG (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
   /-- …and what stands in for the first component. -/
   hroots : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
     ∀ r ∈ (args j hj hj').roots, Roots.Covers rs r
+  /-- **The node-set analogue of `hroots`**: each argument element's ADT-unfolding
+      nodes are among `ns`, which is instantiated at every use with the parent
+      element's `Gen.nodes`.  This is what carries the `comp₁` (`= DerivSkel.card`)
+      subset fact through `Gen.asAdtArg?` without unfolding it. -/
+  hnodes : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
+    (args j hj hj').nodes ⊆ ns
 
 /-- **Descending a real element into an ADT's type arguments**, with the two
     shapes supplied as hypotheses so that they can be substituted away. -/
@@ -983,8 +1066,8 @@ noncomputable def Gen.baseAdtArgs {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (h : SubtypeVT D Δ Γ p a b) (ha : a = .adt T αs τs) (hb : b = .adt T αs' τs')
     (hnr : h.isReflB = false) :
-    AdtArgsG D Δ Γ p T τs τs' (Gen.base h).roots (Gen.base h).declSize
-      (Gen.base h).mass := by
+    AdtArgsG D Δ Γ p T τs τs' (Gen.base h).roots (Gen.base h).nodes
+      (Gen.base h).declSize (Gen.base h).mass := by
   subst ha; subst hb
   exact
     { args := fun j hj hj' => .base (h.descAdt.2.2.2.1 j hj hj')
@@ -993,14 +1076,17 @@ noncomputable def Gen.baseAdtArgs {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [Descends, Gen.declSize, Gen.mass]
         omega
       hroots := fun j hj hj' => by
-        simpa only [Gen.roots] using h.descAdt_covered j hj hj' }
+        simpa only [Gen.roots] using h.descAdt_covered j hj hj'
+      hnodes := fun j hj hj' => by
+        simp only [Gen.nodes]
+        exact SubtypeVT.descAdt_nodes_subset h j hj hj' }
 
 /-- Reading a type-argument view at the reverse variance, with the two ends
     swapped. -/
 noncomputable def AdtArgsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {T : String} {τs τs' : List Value} {rs : List (Root D Δ)}
-    {s t : Nat} (w : AdtArgsG D Δ Γ p T τs τs' rs s t) :
-    AdtArgsG D Δ Γ p.reverse T τs' τs rs s t where
+    {ns : List DerivSkel} {s t : Nat} (w : AdtArgsG D Δ Γ p T τs τs' rs ns s t) :
+    AdtArgsG D Δ Γ p.reverse T τs' τs rs ns s t where
   args := fun j hj hj' =>
     (Gen.castVariance (Variance.reverse_compose _ _)
       (Gen.flip (w.args j hj' hj))).1
@@ -1017,23 +1103,30 @@ noncomputable def AdtArgsG.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     rw [hc.2.2] at hr
     simp only [Gen.roots] at hr
     exact w.hroots j hj' hj r hr
+  hnodes := fun j hj hj' => by
+    show (Gen.castVariance (Variance.reverse_compose _ _)
+      (Gen.flip (w.args j hj' hj))).1.nodes ⊆ _
+    rw [Gen.castVariance_nodes]
+    simp only [Gen.nodes]
+    exact w.hnodes j hj' hj
 
 /-- Moving a type-argument view along equations of the discovered arguments —
     what identifies the two directions' independent views of the same value. -/
 def AdtArgsG.cast {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {T T₂ : String} {τs τs₂ τs' τs'₂ : List Value} {rs : List (Root D Δ)}
-    {s t : Nat} (hT : T = T₂) (h₁ : τs = τs₂) (h₂ : τs' = τs'₂)
-    (w : AdtArgsG D Δ Γ p T τs τs' rs s t) :
-    AdtArgsG D Δ Γ p T₂ τs₂ τs'₂ rs s t := by
+    {ns : List DerivSkel} {s t : Nat} (hT : T = T₂) (h₁ : τs = τs₂)
+    (h₂ : τs' = τs'₂) (w : AdtArgsG D Δ Γ p T τs τs' rs ns s t) :
+    AdtArgsG D Δ Γ p T₂ τs₂ τs'₂ rs ns s t := by
   subst hT; subst h₁; subst h₂; exact w
 
 /-- Combining the two directions of an invariant element. -/
 noncomputable def AdtArgsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {τs τs' : List Value} {rs₁ rs₂ : List (Root D Δ)}
-    {s₁ t₁ s₂ t₂ : Nat}
-    (w : AdtArgsG D Δ Γ .covariant T τs τs' rs₁ s₁ t₁)
-    (v : AdtArgsG D Δ Γ .covariant T τs' τs rs₂ s₂ t₂) :
-    AdtArgsG D Δ Γ .invariant T τs τs' (rs₁ ++ rs₂) (s₁ + s₂) (t₁ + t₂) where
+    {ns₁ ns₂ : List DerivSkel} {s₁ t₁ s₂ t₂ : Nat}
+    (w : AdtArgsG D Δ Γ .covariant T τs τs' rs₁ ns₁ s₁ t₁)
+    (v : AdtArgsG D Δ Γ .covariant T τs' τs rs₂ ns₂ s₂ t₂) :
+    AdtArgsG D Δ Γ .invariant T τs τs' (rs₁ ++ rs₂) (ns₁ ++ ns₂)
+      (s₁ + s₂) (t₁ + t₂) where
   args := fun j hj hj' =>
     (Gen.toInvariant (w.args j hj hj') (v.args j hj' hj)
       (w.hdesc j hj hj') (v.hdesc j hj' hj)).1
@@ -1050,6 +1143,11 @@ noncomputable def AdtArgsG.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (fun x hx => List.mem_append_left _ hx)
     · exact (v.hroots j hj' hj r hsub).mono
         (fun x hx => List.mem_append_right _ hx)
+  hnodes := fun j hj hj' => by
+    show (Gen.toInvariant (w.args j hj hj') (v.args j hj' hj)
+      (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes ⊆ _
+    exact List.Subset.trans (Gen.toInvariant_nodes_subset _ _ _ _)
+      (append_subset_append (w.hnodes j hj hj') (v.hnodes j hj' hj))
 
 /-- **One type argument of a substitution block**, as a block over the declared
     argument.  Packaged with the three facts the view needs, so that the
@@ -1133,6 +1231,75 @@ noncomputable def Gen.declSubArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       hwcj hwpj)
   exact ⟨r.1, r.2.1, r.2.2.1, r.2.2.2⟩
 
+/-- Descending into a type argument of a substitution block keeps the premise
+    family, hence the node list, exactly. -/
+theorem Gen.substArg_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T_d : TypeDecl} {U : String} {βs : List (Option Lifetime)}
+    {σs : List Value} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hv : WfVariance D false p T_d (.adt U βs σs))
+    (hwf : (Value.adt U βs σs).WellFormed D T_d.boundTyVarCtx)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)))
+    (hok : SubstWfOk D T_d Δ τs τs')
+    (ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))))
+    (j : Nat) (hj : j < (σs.map (Value.substDecl T_d αs τs)).length)
+    (hj' : j < (σs.map (Value.substDecl T_d αs' τs')).length) :
+    (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1.nodes =
+      flatMapUpTo T_d.typeVars.length fun i hi => (ps i hi).nodes := by
+  simp only [Gen.substArg, Gen.castRoots_nodes, Gen.nodes]
+
+/-- **`Gen.substArg` never raises the charge.**  The argument element's nodes are
+    those of the block it came from. -/
+theorem Gen.substArg_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T_d : TypeDecl} {U : String} {βs : List (Option Lifetime)}
+    {σs : List Value} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (hv : WfVariance D false p T_d (.adt U βs σs))
+    (hwf : (Value.adt U βs σs).WellFormed D T_d.boundTyVarCtx)
+    (har : (Value.adt U βs σs).ArityOk D)
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name))
+    (hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)))
+    (hok : SubstWfOk D T_d Δ τs τs')
+    (ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i))))
+    (j : Nat) (hj : j < (σs.map (Value.substDecl T_d αs τs)).length)
+    (hj' : j < (σs.map (Value.substDecl T_d αs' τs')).length) :
+    (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1.nodes ⊆
+      (Gen.subst T_d (.adt U βs σs) αs αs' τs τs' hv hwf har hα hτsh hok ps).nodes := by
+  rw [Gen.substArg_nodes]
+  simp only [Gen.nodes]
+  exact List.Subset.refl _
+
+/-- A `declSub` type-argument view holds no node. -/
+theorem Gen.declSubArg_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T_d : TypeDecl} {U : String}
+    {βs₁ βs₂ : List (Option Lifetime)} {σs₁ σs₂ : List Value} {Γ_d : LftCtx}
+    {αs : List (Option Lifetime)} {τs : List Value} (hD : D.WellFormed)
+    (hsub : SubtypeV D T_d.tyVarCtx Γ_d p (.adt U βs₁ σs₁) (.adt U βs₂ σs₂))
+    (hok : SubstOk D Δ T_d.tyVarCtx T_d αs τs Γ_d Γ)
+    (hwc : (Value.adt U βs₁ σs₁).WellFormed D T_d.tyVarCtx)
+    (hwp : (Value.adt U βs₂ σs₂).WellFormed D T_d.tyVarCtx)
+    (j : Nat) (hj : j < (σs₁.map (Value.substDecl T_d αs τs)).length)
+    (hj' : j < (σs₂.map (Value.substDecl T_d αs τs)).length) :
+    (Gen.declSubArg hD hsub hok hwc hwp j hj hj').1.nodes = [] := by
+  simp only [Gen.declSubArg, Gen.castRoots_nodes, Gen.nodes]
+
 /-- **The type-argument elements a chain element contributes.**  `none` when the
     element is not a comparison of two folded ADTs — a case the chain-level
     descent has to recognise, not an error. -/
@@ -1141,7 +1308,7 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     Option ((T : String) ×' (αs : List (Option Lifetime)) ×' (τs : List Value) ×'
       (αs' : List (Option Lifetime)) ×' (τs' : List Value) ×'
       PLift (a = .adt T αs τs) ×' PLift (b = .adt T αs' τs') ×'
-      AdtArgsG D Δ Γ p T τs τs' g.roots g.declSize g.mass)
+      AdtArgsG D Δ Γ p T τs τs' g.roots g.nodes g.declSize g.mass)
   | _, _, _, .base h =>
       match SubtypeVT.asAdt? h with
       | none => none
@@ -1159,7 +1326,9 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         { args := fun j hj hj' =>
             (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1
           hdesc := fun j hj hj' => ?_
-          hroots := fun j hj hj' => ?_ }⟩
+          hroots := fun j hj hj' => ?_
+          hnodes := fun j hj hj' =>
+            Gen.substArg_nodes_subset hv hwf har hα hτsh hok ps j hj hj' }⟩
       · have hc := (Gen.substArg hv hwf hα hτsh hok ps j hj hj').2
         have hsz := List.sizeOf_lt_of_mem
           (List.getElem_mem (show j < σs.length by simpa using hj))
@@ -1186,7 +1355,9 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             { args := fun j hj hj' =>
                 (Gen.declSubArg hD hsub hok hwc hwp j hj hj').1
               hdesc := fun j hj hj' => ?_
-              hroots := fun j hj hj' => ?_ }⟩
+              hroots := fun j hj hj' => ?_
+              hnodes := fun j hj hj' => by
+                rw [Gen.declSubArg_nodes]; exact List.nil_subset _ }⟩
           · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
             have hsz₁ := List.sizeOf_lt_of_mem
               (List.getElem_mem (show j < σs₁.length by simpa using hj))
@@ -1225,6 +1396,65 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         | _, _ => none
   | _, _, _, _ => none
 
+/-- **Descending a real element into an ADT's type arguments never raises the
+    charge.** -/
+theorem Gen.baseAdtArgs_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} (h : SubtypeVT D Δ Γ p a b) (ha : a = .adt T αs τs)
+    (hb : b = .adt T αs' τs') (hnr : h.isReflB = false)
+    (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
+    ((Gen.baseAdtArgs h ha hb hnr).args j hj hj').nodes ⊆ (Gen.base h).nodes := by
+  subst ha; subst hb
+  show (Gen.base (h.descAdt.2.2.2.1 j hj hj')).nodes ⊆ _
+  simp only [Gen.nodes]
+  exact SubtypeVT.descAdt_nodes_subset h j hj hj'
+
+/-- Reading a type-argument view at the reverse variance only swaps indices. -/
+theorem AdtArgsG.flip_args_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T : String} {τs τs' : List Value} {rs : List (Root D Δ)}
+    {ns : List DerivSkel} {s t : Nat} (w : AdtArgsG D Δ Γ p T τs τs' rs ns s t)
+    (j : Nat) (hj : j < τs'.length) (hj' : j < τs.length) :
+    ((AdtArgsG.flip w).args j hj hj').nodes = (w.args j hj' hj).nodes := by
+  show (Gen.castVariance (Variance.reverse_compose _ _)
+    (Gen.flip (w.args j hj' hj))).1.nodes = _
+  rw [Gen.castVariance_nodes]
+  simp only [Gen.nodes]
+
+/-- Moving a type-argument view along equations of the arguments keeps its
+    nodes. -/
+theorem AdtArgsG.cast_args_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {T T₂ : String} {τs τs₂ τs' τs'₂ : List Value}
+    {rs : List (Root D Δ)} {ns : List DerivSkel} {s t : Nat} (hT : T = T₂)
+    (h₁ : τs = τs₂) (h₂ : τs' = τs'₂) (w : AdtArgsG D Δ Γ p T τs τs' rs ns s t)
+    (j : Nat) (hj : j < τs₂.length) (hj' : j < τs'₂.length) :
+    ((AdtArgsG.cast hT h₁ h₂ w).args j hj hj').nodes
+      = (w.args j (h₁ ▸ hj) (h₂ ▸ hj')).nodes := by
+  subst hT; subst h₁; subst h₂; rfl
+
+/-- **Combining two directions of an invariant element adds no node.** -/
+theorem AdtArgsG.both_args_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {τs τs' : List Value} {rs₁ rs₂ : List (Root D Δ)}
+    {ns₁ ns₂ : List DerivSkel} {s₁ t₁ s₂ t₂ : Nat}
+    (w : AdtArgsG D Δ Γ .covariant T τs τs' rs₁ ns₁ s₁ t₁)
+    (v : AdtArgsG D Δ Γ .covariant T τs' τs rs₂ ns₂ s₂ t₂)
+    (j : Nat) (hj : j < τs.length) (hj' : j < τs'.length) :
+    ((AdtArgsG.both w v).args j hj hj').nodes ⊆
+      (w.args j hj hj').nodes ++ (v.args j hj' hj).nodes := by
+  show (Gen.toInvariant (w.args j hj hj') (v.args j hj' hj)
+    (w.hdesc j hj hj') (v.hdesc j hj' hj)).1.nodes ⊆ _
+  exact Gen.toInvariant_nodes_subset _ _ _ _
+
+/-- **The `comp₁` gate at the element level: `Gen.asAdtArg?` never raises the
+    charge.**  A pure projection of the carried `hnodes` field — the result
+    `AdtArgsG`'s node bound is, by its type, exactly `g.nodes`, so no case
+    analysis on (and no unfolding of) `Gen.asAdtArg?` is needed. -/
+theorem Gen.asAdtArg?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asAdtArg?, ∀ j hj hj',
+      (w.2.2.2.2.2.2.2.args j hj hj').nodes ⊆ g.nodes := by
+  intro w _ j hj hj'
+  exact w.2.2.2.2.2.2.2.hnodes j hj hj'
+
 /-- **The lengths and lifetime premises an ADT element carries**, read off its
     denotation.  `LftComp` and the two length equalities are `Prop`s, so
     materialising the element here costs the measure nothing — which is what
@@ -1244,7 +1474,7 @@ theorem Gen.adtLengthsLft {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     lifetime premises `Subtype-Adt` needs to be rebuilt. -/
 structure AdtArgsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     (T : String) (αs αs' : List (Option Lifetime)) (τs τs' : List Value)
-    (rs : List (Root D Δ)) (s t : Nat) : Type where
+    (rs : List (Root D Δ)) (ns : List DerivSkel) (s t : Nat) : Type where
   /-- The lifetime lists keep their length along the chain. -/
   hlenα : αs.length = αs'.length
   /-- …and so do the type-argument lists. -/
@@ -1261,16 +1491,20 @@ structure AdtArgsChain (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance
   /-- …and what stands in for the first component. -/
   hroots : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
     ∀ r ∈ (args j hj hj').roots, Roots.Covers rs r
+  /-- **The node-set analogue of `hroots`** at the chain level: each argument
+      chain's ADT-unfolding nodes are among `ns` (the parent chain's `nodes`). -/
+  hnodes : ∀ j (hj : j < τs.length) (hj' : j < τs'.length),
+    (args j hj hj').nodes ⊆ ns
 
 /-- Moving a type-argument chain view along equations of its left-hand
     arguments — what identifies two adjacent elements' views of the value
     between them. -/
 def AdtArgsChain.cast {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {T T₂ : String} {αs αs₂ αs' : List (Option Lifetime)}
-    {τs τs₂ τs' : List Value} {rs : List (Root D Δ)} {s t : Nat}
-    (hT : T = T₂) (hα : αs = αs₂) (hτ : τs = τs₂)
-    (w : AdtArgsChain D Δ Γ p T αs αs' τs τs' rs s t) :
-    AdtArgsChain D Δ Γ p T₂ αs₂ αs' τs₂ τs' rs s t := by
+    {τs τs₂ τs' : List Value} {rs : List (Root D Δ)} {ns : List DerivSkel}
+    {s t : Nat} (hT : T = T₂) (hα : αs = αs₂) (hτ : τs = τs₂)
+    (w : AdtArgsChain D Δ Γ p T αs αs' τs τs' rs ns s t) :
+    AdtArgsChain D Δ Γ p T₂ αs₂ αs' τs₂ τs' rs ns s t := by
   subst hT; subst hα; subst hτ; exact w
 
 /-- **The type-argument chains.**  One per type argument, glued exactly as the
@@ -1283,7 +1517,7 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     Option ((T : String) ×' (αs : List (Option Lifetime)) ×' (τs : List Value) ×'
       (αs' : List (Option Lifetime)) ×' (τs' : List Value) ×'
       PLift (a = .adt T αs τs) ×' PLift (b = .adt T αs' τs') ×'
-      AdtArgsChain D Δ Γ p T αs αs' τs τs' c.roots c.decl c.mass)
+      AdtArgsChain D Δ Γ p T αs αs' τs τs' c.roots c.nodes c.decl c.mass)
   | _, _, .single g => by
       exact match g.asAdtArg? with
         | none => none
@@ -1298,7 +1532,11 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   w.2.2.2.2.2.2.1.down).2.2
                 args := fun j hj hj' => .single (w.2.2.2.2.2.2.2.args j hj hj')
                 hdesc := fun j hj hj' => w.2.2.2.2.2.2.2.hdesc j hj hj'
-                hroots := fun j hj hj' => w.2.2.2.2.2.2.2.hroots j hj hj' }⟩
+                hroots := fun j hj hj' => w.2.2.2.2.2.2.2.hroots j hj hj'
+                hnodes := fun j hj hj' => by
+                  show (GenChain.single (w.2.2.2.2.2.2.2.args j hj hj')).nodes ⊆ _
+                  simp only [GenChain.nodes]
+                  exact w.2.2.2.2.2.2.2.hnodes j hj hj' }⟩
   | _, _, .cons g c => by
       exact match g.asAdtArg?, GenChain.asAdtArg? c with
         | some w, some v => by
@@ -1322,7 +1560,15 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   .cons (w.2.2.2.2.2.2.2.args j hj (by omega))
                     (v'.args j (by omega) hj')
                 hdesc := fun j hj hj' => ?_
-                hroots := fun j hj hj' => ?_ }⟩
+                hroots := fun j hj hj' => ?_
+                hnodes := fun j hj hj' => by
+                  show (GenChain.cons (w.2.2.2.2.2.2.2.args j hj (by omega))
+                    (v'.args j (by omega) hj')).nodes ⊆ _
+                  simp only [GenChain.nodes]
+                  exact append_subset_append
+                    (w.2.2.2.2.2.2.2.hnodes j hj
+                      (show j < w.2.2.2.2.1.length by omega))
+                    (v'.hnodes j (show j < w.2.2.2.2.1.length by omega) hj') }⟩
             · have h₁ := w.2.2.2.2.2.2.2.hdesc j hj
                 (show j < w.2.2.2.2.1.length by omega)
               have h₂ := v'.hdesc j (show j < w.2.2.2.2.1.length by omega) hj'
@@ -1333,6 +1579,16 @@ noncomputable def GenChain.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   (show j < w.2.2.2.2.1.length by omega)
               · exact v'.hroots j (show j < w.2.2.2.2.1.length by omega) hj'
         | _, _ => none
+
+/-- **The `comp₁` gate at the chain level: `GenChain.asAdtArg?` never raises the
+    charge.**  As at the element level, a pure projection of `AdtArgsChain`'s
+    carried `hnodes`, whose node bound is by construction `c.nodes`. -/
+theorem GenChain.asAdtArg?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
+    ∀ w ∈ c.asAdtArg?, ∀ j hj hj',
+      (w.2.2.2.2.2.2.2.args j hj hj').nodes ⊆ c.nodes := by
+  intro w _ j hj hj'
+  exact w.2.2.2.2.2.2.2.hnodes j hj hj'
 
 /-! ## Block birth
 
