@@ -158,29 +158,54 @@ def ForgettableT.descCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {ins : Boo
 /-- **Descending forgettability of a mutable borrow.**  Two rules conclude it:
     `Forgettable-MutableBorrow`, which also asks the current type to be
     forgettable *inside*, and `Forgettable-MutableBorrow-Endable`, which asks
-    only for the subtyping and at the unkilled context. -/
+    only for the subtyping and at the unkilled context.
+
+    ⚠ §78 adds the **`nodes` clause** to each component, exactly as `descBox`
+    and `descMutLoan` carry one: `forgetMutBorrow` (`ForgetBack.lean`) descends
+    the current half with `ForgettableT.descMutBorrow`'s second component and so
+    has to report that the derivation half's ADT-unfolding occurrences survive
+    as a `Sublist`, which is what the migrated `F` measure's first component
+    reads.  Both clauses are immediate: a `Forgettable-MutableBorrow` skeleton's
+    children are `[hsub.skel, hf.skel]`, so one half is a prefix of the nodes and
+    the other a suffix. -/
 def ForgettableT.descMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {β : Option Lifetime} {τ_p τ_c : Value}
     (h : ForgettableT D Δ Γ ins (.mutBorrow β τ_p τ_c)) :
     ({ hsub : SubtypeT D Δ (Γ.kill β) τ_c τ_p //
-        hsub.npromo ≤ h.npromo ∧ hsub.size < h.size } ×'
+        hsub.npromo ≤ h.npromo ∧ hsub.size < h.size ∧
+          hsub.nodes.Sublist h.nodes } ×'
       { hf : ForgettableT D Δ Γ true τ_c //
-        hf.npromo ≤ h.npromo ∧ hf.size < h.size }) ⊕'
+        hf.npromo ≤ h.npromo ∧ hf.size < h.size ∧
+          hf.nodes.Sublist h.nodes }) ⊕'
     { hsub : SubtypeT D Δ Γ τ_c τ_p //
-        hsub.npromo ≤ h.npromo ∧ hsub.size < h.size } := by
+        hsub.npromo ≤ h.npromo ∧ hsub.size < h.size ∧
+          hsub.nodes.Sublist h.nodes } := by
   cases h with
   | mutBorrow hv hsub hf =>
       injection hv with hβ hp hc
       subst hβ; subst hp; subst hc
-      refine .inl ⟨⟨hsub, ?_, ?_⟩, ⟨hf, ?_, ?_⟩⟩
+      refine .inl ⟨⟨hsub, ?_, ?_, ?_⟩, ⟨hf, ?_, ?_, ?_⟩⟩
       · simp only [ForgettableT.npromo]; omega
       · simp only [ForgettableT.size]; omega
+      · simp only [ForgettableT.nodes, ForgettableT.skel, SubtypeT.nodes,
+          DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+          List.flatten_nil, List.append_nil]
+        exact List.sublist_append_left _ _
       · simp only [ForgettableT.npromo]; omega
       · simp only [ForgettableT.size]; omega
+      · simp only [ForgettableT.nodes, ForgettableT.skel,
+          DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+          List.flatten_nil, List.append_nil]
+        exact List.sublist_append_right _ _
   | mutBorrowEndable hv hsub =>
       injection hv with hβ hp hc
       subst hβ; subst hp; subst hc
-      exact .inr ⟨hsub, Nat.le_refl _, by simp only [ForgettableT.size]; omega⟩
+      refine .inr ⟨hsub, Nat.le_refl _, by simp only [ForgettableT.size]; omega,
+        ?_⟩
+      simp only [ForgettableT.nodes, ForgettableT.skel,
+        DerivSkel.nodes, List.map_cons, List.map_nil, List.flatten_cons,
+        List.flatten_nil, List.append_nil]
+      exact List.Sublist.refl _
   | _ => exfalso; simp_all
 
 /-- A comparison in both directions is an invariant comparison — needed when an

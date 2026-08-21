@@ -138,21 +138,13 @@ what makes that legitimate, and it is why `GenChain.normaliseFull` has to report
 an `MLe` rather than a componentwise bound.
 
 **Each case is its own declaration**, taking the recursive call as a parameter
-(`ComposeRec`) whose argument is the `MLt` the step exhibits.  That keeps every
-case independently elaborable — `composeFuel` with three cases inlined already
+(`ComposeRec`, stated in `ForgetBack` since §78 so that `forgetBack` can name it)
+whose argument is the `MLt` the step exhibits.  That keeps every case
+independently elaborable — `composeFuel` with three cases inlined already
 took 53 s — and it collapses `decreasing_by` to *one goal per case*, always
 `exact fuelLt hlt h₁ h₂ h₃`, instead of the unpredictable
 one-per-occurrence-after-the-matcher count of §47.3. -/
 
-
-/-- **The recursive call, as a parameter.**  A case may call it on any state
-    whose measure is `MLt`-below the one it was given; the fuel arithmetic is
-    `composeFuel`'s business and no case sees it. -/
-abbrev ComposeRec (D : DeclCtx) (Δ : TyVarCtx) (m : Nat × Nat × Nat) : Type :=
-  ∀ {Γ' : LftCtx} {p' : Variance} {a' b' : Value}
-    (c' : GenChain D Δ Γ' p' a' b'), c'.Reachable → c'.Fresh → a'.WellFormed D Δ →
-    b'.WellFormed D Δ → MLt (c'.comp₁, c'.decl, c'.mass) m →
-    SubtypeVT D Δ Γ' p' a' b'
 
 
 /-- **The box case.**  `none` when the chain is not a chain of boxes. -/
@@ -1577,7 +1569,8 @@ noncomputable def composeMutLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant =>
-      exact match GenChain.mutLoanRightForget? w.1 with
+      exact match GenChain.mutLoanRightForget?
+          ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
         | none => none
         | some hfa =>
           match hmlr : GenChain.asMutLoanRight? w.1 with
@@ -1628,7 +1621,8 @@ noncomputable def composeMutLoanRightContra {D : DeclCtx} {Δ : TyVarCtx}
   cases p with
   | covariant => exact none
   | contravariant =>
-      exact match GenChain.mutLoanRightForgetFront? w.1 with
+      exact match GenChain.mutLoanRightForgetFront?
+          ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
         | none => none
         | some hfb =>
           match hmlr : GenChain.asMutLoanRightFirst? w.1 with
@@ -1666,11 +1660,13 @@ noncomputable def composeMutLoanRightContra {D : DeclCtx} {Δ : TyVarCtx}
     derivation, a different (and disjoint) analysis. -/
 noncomputable def composeForgetGate {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (c : GenChain D Δ Γ p a b) (w : Normalised c) :
+    (c : GenChain D Δ Γ p a b) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant =>
-      exact match GenChain.forgetGateBack? hD w.1 hwa with
+      exact match GenChain.forgetGateBack? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+          w.1 hwa with
         | none => none
         | some v => some (v.1 v.2 (Compat.refl rfl))
   | contravariant => exact none
@@ -1689,12 +1685,14 @@ noncomputable def composeForgetGate {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     it adds no `decreasing_by` goal. -/
 noncomputable def composeForgetGateContra {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed)
-    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (w : Normalised c) :
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant => exact none
   | contravariant =>
-      exact match GenChain.forgetGateFront? hD w.1 hwb with
+      exact match GenChain.forgetGateFront? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+          w.1 hwb with
         | none => none
         | some v => some (v.1 v.2 (Compat.refl rfl))
   | invariant => exact none
@@ -1714,14 +1712,18 @@ noncomputable def composeForgetGateContra {D : DeclCtx} {Δ : TyVarCtx}
 noncomputable def composeForgetGateInv {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
-    (c : GenChain D Δ Γ p a b) (w : Normalised c) :
+    (c : GenChain D Δ Γ p a b) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant => exact none
   | contravariant => exact none
   | invariant =>
-      exact match GenChain.forgetGateBack? hD w.1.covHalf hwa,
-          GenChain.forgetGateBack? hD w.1.reverse.covHalf hwb with
+      exact match
+          GenChain.forgetGateBack? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+            w.1.covHalf hwa,
+          GenChain.forgetGateBack? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+            w.1.reverse.covHalf hwb with
         | some v, some v' =>
             some (.invariant (v.1 v.2 (Compat.refl rfl)).out_cov
               (v'.1 v'.2 (Compat.refl rfl)).out_cov)
@@ -1955,13 +1957,25 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
               (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
-      match composeForgetGate hD hwa c w with
+      match composeForgetGate hD hwa c w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
-      match composeForgetGateContra hD hwb c w with
+      match composeForgetGateContra hD hwb c w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
-      match composeForgetGateInv hD hwa hwb c w with
+      match composeForgetGateInv hD hwa hwb c w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
       match composeLoanCancel hwa hwb c hr hf w
@@ -1973,6 +1987,9 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃

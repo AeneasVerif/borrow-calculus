@@ -242,6 +242,63 @@ noncomputable def Gen.asForgetGate? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | flip _ => exact none
   | both _ _ => exact none
 
+/-! ## §78 — the PHASE GRADING, and the `GC` recursion frozen at gate entry
+
+`Subtype-MutableBorrow` is the one forgettability rule whose premise is a
+**subtyping** derivation (`ForgettableT.mutBorrow`, `SubtypeT.lean:244`), so
+carrying it backwards needs the `GC` recursion — the `F → GC` splice of §25.4.
+Until §78 that was thought to require a `mutual` block between `forgetBackFuel`
+and `composeFuel`, and §76.3 recorded a three-way conflict about where
+`ForgettableT.size` may sit in a measure the two phases *share*.
+
+§77.4's resolution is a **grading**: the two phases do not share slots at all.
+
+    Ψ(GC c)        = (c.comp₁, c.decl, c.mass, 1, 0,       0,      0     )
+    Ψ(F X (c,hf))  = (X₁,      X₂,     X₃,     0, hf.size, c.decl, c.mass)
+
+with `X` the `GC` triple **frozen** when the `F` phase is entered.  §76.3's two
+refutations are refutations of comparisons that the grading never performs.
+
+⚠ **And in this construction the grading needs no `mutual` block.**  Because
+`X` is frozen, the whole `F` recursion runs at a *constant* prefix, so its
+termination is exactly the four-component one it already had — untouched.  The
+grading is realised by threading the frozen triple together with the `GC`
+recursive call itself, in precisely the higher-order style `ComposeRec` already
+uses.  Concretely:
+
+* `GC → F` is **free**: `forgetBack` is not a recursive call of `composeFuel`,
+  it is an ordinary call taking `composeFuel`'s own `rec` as an argument, so it
+  contributes no `decreasing_by` goal at all — which is the grading's
+  `gateStep_free`;
+* `F → F` is unchanged, so `forgetStructFront`'s block birth and the other
+  eleven arms keep their existing payments — the grading's `blockBirth`,
+  `shrink` and `peel`;
+* `F → GC`, the splice, must exhibit `MLt (k.comp₁, k.decl, k.mass) X` for the
+  chain `k` it hands back — the grading's `splice_iff`, and the whole residue.
+
+`ComposeRec` is stated **here** rather than in `SubtypeTCompose` (where it used
+to live) only so that `forgetBack` can name it; its definition is unchanged, so
+every use site downstream is byte-identical. -/
+
+/-- **The `GC` recursive call, as a parameter.**  A case may call it on any state
+    whose measure is `MLt`-below the one it was given; the fuel arithmetic is
+    `composeFuel`'s business and no case sees it. -/
+abbrev ComposeRec (D : DeclCtx) (Δ : TyVarCtx) (m : Nat × Nat × Nat) : Type :=
+  ∀ {Γ' : LftCtx} {p' : Variance} {a' b' : Value}
+    (c' : GenChain D Δ Γ' p' a' b'), c'.Reachable → c'.Fresh → a'.WellFormed D Δ →
+    b'.WellFormed D Δ → MLt (c'.comp₁, c'.decl, c'.mass) m →
+    SubtypeVT D Δ Γ' p' a' b'
+
+/-- **The `GC` phase, frozen at the moment the `F` phase is entered** — `X` and
+    the recursion that may be called strictly below it.  This is the grading's
+    `X`, carried unchanged through every `F → F` step, and the only thing the
+    `F → GC` splice may spend. -/
+structure FrozenGC (D : DeclCtx) (Δ : TyVarCtx) : Type where
+  /-- The `GC` triple at gate entry — `(c.comp₁, c.decl, c.mass)`. -/
+  X : Nat × Nat × Nat
+  /-- The `GC` recursion, callable strictly below `X`. -/
+  gcRec : ComposeRec D Δ X
+
 /-! ## The recursive call, as a parameter
 
 Exactly `ComposeRec`'s discipline: each case is its own declaration taking the
@@ -1132,6 +1189,153 @@ noncomputable def forgetMutLoanRightFront {D : DeclCtx} {Δ : TyVarCtx}
           | none => none
           | some r => some r
 
+/-! ## §78 — `Subtype-MutableBorrow`, the `F → GC` splice
+
+The nineteenth rule, and the one that has had no arm since §25.4.
+`Forgettable-MutableBorrow`'s first premise is a **subtyping** derivation
+`SubtypeT D Δ (Γ.kill β) τ_c τ_p`, so transporting it backwards along a chain of
+mutable borrows means *composing* three derivations —
+
+    τ_c  ≤  τ'_c        the chain's current half, at `Γ`
+    τ'_c ≤  τ'_p        the carried derivation's own premise, at `Γ.kill β`
+    τ'_p ≤  τ_p         the chain's promise half, read backwards, at `Γ`
+
+— all first weakened to `Γ.kill α` (`Ctx.Le.kill_self` for the two chain halves,
+`Ctx.Le.kill_le` for the middle, which is what `LftComp Γ .covariant α β` is
+*for*).  `Forgettable.ofSubtypeTStep` (`Proofs/Transitivity.lean:180`) performs
+exactly this composition at a single element, and it is allowed to call
+`Subtype.trans` because it is defined *after* it.  Here the composition is the
+three-piece chain and the call is `gc.gcRec` — the `GC` recursion frozen at gate
+entry.
+
+⚠ **This is the only `F → GC` edge, and it is the only place the grading is not
+free** (§77.5).  The splice must exhibit `MLt (k.comp₁, k.decl, k.mass) gc.X`
+for the composed chain `k`, together with the ordinary `Reachable`/`Fresh`/
+well-formedness side conditions `ComposeRec` asks of every caller.  None of
+those is derivable from the `F` state alone, so the arm **decides them
+classically and answers `none` when they fail** — precisely the `Option`
+discipline every other arm in this file already follows, and the reason adding
+it can take no coverage away.
+
+`k.decl = 0` whenever the three pieces are `base` elements, so the inequality is
+`MLt (k.comp₁, 0, k.mass) gc.X` and is discharged outright as soon as the chain
+that entered the gate held a block (`gc.X.2.1 > 0`) and `k.comp₁ ≤ gc.X.1`.
+That free case is `forgetMutBorrow_fires_of_decl_pos` below. -/
+
+/-- **Concatenating two chains.**  `Subtype-MutableBorrow`'s splice composes the
+    current half, the carried premise and the reversed promise half into one
+    chain, which is what `ComposeRec` consumes. -/
+def GenChain.append {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
+    {a b d : Value} → GenChain D Δ Γ p a b → GenChain D Δ Γ p b d →
+    GenChain D Δ Γ p a d
+  | _, _, _, .single g, t => .cons g t
+  | _, _, _, .cons g s, t => .cons g (GenChain.append s t)
+
+/-- **The splice itself.**  Hands a composed chain back to the frozen `GC`
+    recursion, `none` unless the chain meets every side condition `ComposeRec`
+    asks of a caller — including the grading's `MLt … gc.X`, which is the whole
+    residue of §77.5. -/
+noncomputable def FrozenGC.splice? {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
+    {x y : Value} (gc : FrozenGC D Δ) (k : GenChain D Δ Γ' .covariant x y) :
+    Option (SubtypeT D Δ Γ' x y) :=
+  @dite _
+    (k.Reachable ∧ k.Fresh ∧ x.WellFormed D Δ ∧ y.WellFormed D Δ ∧
+      MLt (k.comp₁, k.decl, k.mass) gc.X)
+    (Classical.propDecidable _)
+    (fun hok =>
+      some (gc.gcRec k hok.1 hok.2.1 hok.2.2.1 hok.2.2.2.1 hok.2.2.2.2).out_cov)
+    (fun _ => none)
+
+/-- **The mutable-borrow case — the `F → GC` splice.**  `none` when the chain is
+    not a chain of structural mutable borrows, when the current half's transport
+    fails, or when the spliced chain does not meet `ComposeRec`'s side
+    conditions (§78).
+
+    Both readings of the carried derivation are served:
+    `Forgettable-MutableBorrow-Endable` needs no forgettability of the current
+    type and so makes **no** recursive `forgetBack` call at all, while
+    `Forgettable-MutableBorrow` descends the current half exactly as `forgetBox`
+    does — the derivation's own strict size drop, `ForgetState.comp₁` bounded by
+    the two `Sublist`s. -/
+noncomputable def forgetMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
+    (nc : GenChain D Δ Γ .covariant a b)
+    (hf : ForgettableT D Δ Γ ins b) (hle : MLe nc.measure c.measure)
+    (hnd : nc.nodes.Sublist c.nodes) (gc : FrozenGC D Δ)
+    (rec : ForgetRec D Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
+    Option (ForgettableT D Δ Γ ins a) :=
+  match GenChain.asMutBorrow? nc with
+  | none => none
+  | some v => by
+      obtain ⟨α, τ_p, τ_c, β, τ'_p, τ'_c, ⟨ha⟩, ⟨hb⟩, ⟨hlc⟩, pcw, ccw⟩ := v
+      subst hb
+      have hkα : Ctx.Le Γ (Γ.kill α) := Ctx.Le.kill_self Γ α
+      have hkβ : Ctx.Le (Γ.kill β) (Γ.kill α) :=
+        Ctx.Le.kill_le (show LftLe Γ β α from hlc)
+      have hpr : GenChain D Δ (Γ.kill α) .covariant τ'_p τ_p :=
+        (pcw.1.reverse).mono hkα
+      have hcr : GenChain D Δ (Γ.kill α) .covariant τ_c τ'_c := ccw.1.mono hkα
+      exact match hf.descMutBorrow with
+        | .inr hend =>
+            match gc.splice?
+                (ccw.1.append (.cons (Gen.base (.covariant hend.1))
+                  pcw.1.reverse)) with
+            | none => none
+            | some hsub => some (ForgettableT.mutBorrowEndable ha hsub)
+        | .inl hmb =>
+            match rec ccw.1 hmb.2.1
+                (MLt.forget_step_card
+                  (ForgetState.comp₁_le (ccw.2.2.trans hnd).subperm
+                    hmb.2.2.2.2.subperm)
+                  ccw.2.1 hle hmb.2.2.2.1) with
+            | none => none
+            | some hcur =>
+                match gc.splice?
+                    (hcr.append (.cons (Gen.base (.covariant (hmb.1.1.mono hkβ)))
+                      hpr)) with
+                | none => none
+                | some hsub => some (ForgettableT.mutBorrow ha hsub hcur)
+
+/-! ### §78.2 — the splice's free case, and that the arm is not vacuous
+
+§77.5 identifies the whole residue of the grading as one inequality,
+`MLt (k.comp₁, k.decl, k.mass) gc.X`, and names its free case: the spliced chain
+is `MLt`-below the frozen entry triple **outright** as soon as the entry chain
+held a block, i.e. as soon as `gc.X.2.1` — the entry chain's `GenChain.decl` —
+strictly exceeds the spliced chain's own.  That is not a hypothesis about the
+`F` phase at all; it is a statement about the chain that entered the gate, and
+it is arithmetic once `comp₁` is bounded. -/
+
+/-- **The splice's free case.**  `MLt` is lexicographic, so a `comp₁` bound plus
+    a strict `decl` drop is the whole inequality — no `mass` comparison, and
+    hence nothing about how far `forgetStructFront` grew the `F` chain.  When
+    the three spliced pieces are `Gen.base` elements the left `decl` is `0`, and
+    the hypothesis is exactly "the chain that entered the gate held a block". -/
+theorem FrozenGC.splice_free_of_decl_lt {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ' : LftCtx} {x y : Value} (gc : FrozenGC D Δ)
+    (k : GenChain D Δ Γ' .covariant x y) (hc : k.comp₁ ≤ gc.X.1)
+    (hd : k.decl < gc.X.2.1) : MLt (k.comp₁, k.decl, k.mass) gc.X := by
+  simp only [MLt]
+  omega
+
+/-- **The splice fires exactly when its side conditions hold** — so the arm is
+    not vacuous, and the classical guard hides nothing. -/
+theorem FrozenGC.splice?_isSome {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
+    {x y : Value} (gc : FrozenGC D Δ) (k : GenChain D Δ Γ' .covariant x y)
+    (hok : k.Reachable ∧ k.Fresh ∧ x.WellFormed D Δ ∧ y.WellFormed D Δ ∧
+      MLt (k.comp₁, k.decl, k.mass) gc.X) : (gc.splice? k).isSome = true := by
+  simp only [FrozenGC.splice?]
+  rw [dif_pos hok]
+  rfl
+
+/-- …and declines exactly when they fail. -/
+theorem FrozenGC.splice?_eq_none {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
+    {x y : Value} (gc : FrozenGC D Δ) (k : GenChain D Δ Γ' .covariant x y)
+    (hno : ¬ (k.Reachable ∧ k.Fresh ∧ x.WellFormed D Δ ∧ y.WellFormed D Δ ∧
+      MLt (k.comp₁, k.decl, k.mass) gc.X)) : gc.splice? k = none := by
+  simp only [FrozenGC.splice?]
+  rw [dif_neg hno]
+
 /-- **The front-gate case (§65.1).**  The chain's **first** element is itself one
     of the three bare-forgettability rules — `Subtype-Bot`,
     `-MutableBorrow-Dead-Right` or `-SharedBorrow-Dead-Right`.
@@ -1163,7 +1367,7 @@ noncomputable def forgetDispatch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
     (nc : GenChain D Δ Γ .covariant a b) (hnr : nc.NoRefl)
     (hf : ForgettableT D Δ Γ ins b) (hle : MLe nc.measure c.measure)
-    (hnd : nc.nodes.Sublist c.nodes)
+    (hnd : nc.nodes.Sublist c.nodes) (gc : FrozenGC D Δ)
     (rec : ForgetRec D Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
     Option (ForgettableT D Δ Γ ins a) :=
   match forgetFront (ins := ins) nc with
@@ -1185,6 +1389,9 @@ noncomputable def forgetDispatch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | some r => some r
   | none =>
   match forgetShrLoanRight c nc hf hle hnd rec with
+  | some r => some r
+  | none =>
+  match forgetMutBorrow c nc hf hle hnd gc rec with
   | some r => some r
   | none =>
   match forgetMutLoanDeadLeft c nc hf hle hnd rec with
@@ -1225,10 +1432,10 @@ theorem forgetDispatch_isSome_of_front {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
     (nc : GenChain D Δ Γ .covariant a b) (hnr : nc.NoRefl)
     (hf : ForgettableT D Δ Γ ins b) (hle : MLe nc.measure c.measure)
-    (hnd : nc.nodes.Sublist c.nodes)
+    (hnd : nc.nodes.Sublist c.nodes) (gc : FrozenGC D Δ)
     (rec : ForgetRec D Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass))
     (hfr : (forgetFront (ins := ins) nc).isSome = true) :
-    (forgetDispatch c nc hnr hf hle hnd rec).isSome = true := by
+    (forgetDispatch c nc hnr hf hle hnd gc rec).isSome = true := by
   simp only [forgetDispatch]
   cases hc : forgetFront (ins := ins) nc with
   | none => rw [hc] at hfr; exact absurd hfr (by simp)
@@ -1252,6 +1459,7 @@ set_option linter.unusedVariables false in
 noncomputable def forgetBackFuel (n₁ n₂ n₃ n₄ : Nat) {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {ins : Bool} {a b : Value}
     (c : GenChain D Δ Γ .covariant a b) (hf : ForgettableT D Δ Γ ins b)
+    (gc : FrozenGC D Δ)
     (h₁ : ForgetState.comp₁ c hf ≤ n₁) (h₂ : hf.size ≤ n₂) (h₃ : c.decl ≤ n₃)
     (h₄ : c.mass ≤ n₄) :
     Option (ForgettableT D Δ Γ ins a) :=
@@ -1263,17 +1471,17 @@ noncomputable def forgetBackFuel (n₁ n₂ n₃ n₄ : Nat) {D : DeclCtx} {Δ :
           match hg : g.1.isRefl? with
           | some hab => some (hab.down ▸ hf)
           | none =>
-              forgetDispatch c (GenChain.single g.1) hg hf g.2.1 g.2.2
+              forgetDispatch c (GenChain.single g.1) hg hf g.2.1 g.2.2 gc
                 (fun c' hf' hlt =>
                   forgetBackFuel (ForgetState.comp₁ c' hf') hf'.size c'.decl
-                    c'.mass c' hf'
+                    c'.mass c' hf' gc
                     (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
                     (Nat.le_refl _))
       | .inr w =>
-          forgetDispatch c w.1 w.2.2.2.1 hf w.2.1 w.2.2.2.2.2.1
+          forgetDispatch c w.1 w.2.2.2.1 hf w.2.1 w.2.2.2.2.2.1 gc
             (fun c' hf' hlt =>
               forgetBackFuel (ForgetState.comp₁ c' hf') hf'.size c'.decl
-                c'.mass c' hf'
+                c'.mass c' hf' gc
                 (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
                 (Nat.le_refl _))
 termination_by (n₁, n₂, n₃, n₄)
@@ -1285,8 +1493,9 @@ decreasing_by
     state's own measure, so nothing is lost. -/
 noncomputable def forgetBack {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
-    (hf : ForgettableT D Δ Γ ins b) : Option (ForgettableT D Δ Γ ins a) :=
-  forgetBackFuel (ForgetState.comp₁ c hf) hf.size c.decl c.mass c hf
+    (hf : ForgettableT D Δ Γ ins b) (gc : FrozenGC D Δ) :
+    Option (ForgettableT D Δ Γ ins a) :=
+  forgetBackFuel (ForgetState.comp₁ c hf) hf.size c.decl c.mass c hf gc
     (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
 
@@ -1296,17 +1505,17 @@ noncomputable def forgetBack {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     step moves the forgettability by `forgetBack` and re-aims the builder's
     compatibility argument through `GenChain.compat` on that one element. -/
 noncomputable def GenChain.forgetGateBack? {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} (hD : D.WellFormed) :
+    {Γ : LftCtx} (hD : D.WellFormed) (gc : FrozenGC D Δ) :
     {a b : Value} → (c : GenChain D Δ Γ .covariant a b) → a.WellFormed D Δ →
     Option ((({x : Value} → ForgettableT D Δ Γ false x → Compat D x a →
         SubtypeVT D Δ Γ .covariant x b)) ×' ForgettableT D Δ Γ false a)
   | _, _, .single g, _ => g.asForgetGate?
   | _, _, .cons g t, hwa =>
-      match GenChain.forgetGateBack? hD t
+      match GenChain.forgetGateBack? hD gc t
           ((Subtype.wellFormed_compat hD g.denote.out_cov.toProp).1.mp hwa) with
       | none => none
       | some v =>
-          match forgetBack (GenChain.single g) v.2 with
+          match forgetBack (GenChain.single g) v.2 gc with
           | none => none
           | some hfa =>
               some ⟨fun {_} hfx hcx =>
@@ -1336,15 +1545,16 @@ and the two halves meet only in `composeMutLoanRight`. -/
     *after* the gate are irrelevant to forgettability, so the trailing
     `Subtype-MutableLoan` comparisons the row-3 view absorbs cost nothing here. -/
 noncomputable def GenChain.mutLoanRightForget? {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} : {a b : Value} → (c : GenChain D Δ Γ .covariant a b) →
+    {Γ : LftCtx} (gc : FrozenGC D Δ) :
+    {a b : Value} → (c : GenChain D Δ Γ .covariant a b) →
     Option (ForgettableT D Δ Γ true a)
   | _, _, .single g =>
       match g.asMutLoanRightLast? with
       | none => none
       | some w => some w.2.2.2.2.1
   | _, _, .cons g t =>
-      match GenChain.mutLoanRightForget? t with
-      | some hfm => forgetBack (GenChain.single g) hfm
+      match GenChain.mutLoanRightForget? gc t with
+      | some hfm => forgetBack (GenChain.single g) hfm gc
       | none =>
           match g.asMutLoanRightLast? with
           | none => none
@@ -1419,7 +1629,7 @@ noncomputable def Gen.asForgetGateFirst? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
 /-- **The whole contravariant chain begins with a forget-back-gated rule.**  One
     head match, then one `forgetBack` over the reversed tail. -/
 noncomputable def GenChain.forgetGateFront? {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} (hD : D.WellFormed) :
+    {Γ : LftCtx} (hD : D.WellFormed) (gc : FrozenGC D Δ) :
     {a b : Value} → (c : GenChain D Δ Γ .contravariant a b) → b.WellFormed D Δ →
     Option ((({x : Value} → ForgettableT D Δ Γ false x → Compat D x b →
         SubtypeVT D Δ Γ .contravariant a x)) ×' ForgettableT D Δ Γ false b)
@@ -1428,7 +1638,7 @@ noncomputable def GenChain.forgetGateFront? {D : DeclCtx} {Δ : TyVarCtx}
       match g.asForgetGateFirst? with
       | none => none
       | some v =>
-          match forgetBack t.reverse v.2 with
+          match forgetBack t.reverse v.2 gc with
           | none => none
           | some hfb =>
               some ⟨fun {_} hfx hcx =>
@@ -1444,7 +1654,8 @@ noncomputable def GenChain.forgetGateFront? {D : DeclCtx} {Δ : TyVarCtx}
     `m → b` at `contravariant`, so `t.reverse` is the covariant chain `b → m`
     that `forgetBack` takes.  **Not recursive** — the gate is at the head. -/
 noncomputable def GenChain.mutLoanRightForgetFront? {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} : {a b : Value} → (c : GenChain D Δ Γ .contravariant a b) →
+    {Γ : LftCtx} (gc : FrozenGC D Δ) :
+    {a b : Value} → (c : GenChain D Δ Γ .contravariant a b) →
     Option (ForgettableT D Δ Γ true b)
   | _, _, .single g =>
       match g.asMutLoanRightFirst? with
@@ -1453,7 +1664,7 @@ noncomputable def GenChain.mutLoanRightForgetFront? {D : DeclCtx} {Δ : TyVarCtx
   | _, _, .cons g t =>
       match g.asMutLoanRightFirst? with
       | none => none
-      | some w => forgetBack t.reverse w.2.2.2.2.1
+      | some w => forgetBack t.reverse w.2.2.2.2.1 gc
 
 /-! ## §64 — Row 2, part two: **a `Subtype-Bot` contributes no obstruction**
 
@@ -1583,8 +1794,8 @@ theorem GenChain.asMutLoanRight?_isSome_gateThenCompare {D : DeclCtx}
 theorem GenChain.mutLoanRightForget?_isSome_gateThenCompare {D : DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {a τ' τ'' : Value} {α β : Option Lifetime}
     (hsub : SubtypeT D Δ (Γ.kill α) a τ') (hfrg : ForgettableT D Δ Γ true a)
-    (hle : LftLe Γ α β) (hin : SubtypeT D Δ Γ τ' τ'') :
-    (GenChain.mutLoanRightForget? (D := D) (Δ := Δ) (Γ := Γ)
+    (hle : LftLe Γ α β) (hin : SubtypeT D Δ Γ τ' τ'') (gc : FrozenGC D Δ) :
+    (GenChain.mutLoanRightForget? (D := D) (Δ := Δ) (Γ := Γ) gc
       (.cons (Gen.base (.covariant
           (SubtypeT.mutLoanRight (v₀ := a) (v₁ := .mutLoan α τ') rfl rfl hsub
             hfrg)))
