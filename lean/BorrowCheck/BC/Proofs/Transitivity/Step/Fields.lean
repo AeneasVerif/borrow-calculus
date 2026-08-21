@@ -1557,6 +1557,18 @@ theorem argsWf' (h : AdtBlockOk D Δ T αs αs' τs τs' ctor) :
     ∀ v ∈ τs', v.WellFormed D Δ :=
   (Value.WellFormed.adt_iff.mp h.wfb).2
 
+/-- **`AdtBlockOk` is exactly endpoint well-formedness plus an in-range
+    constructor index.**  Nothing else is in the structure, so §62.7's fallback
+    row "a field chain whose `AdtBlockOk` cannot be certified" is *only* the
+    absence of `hwa`/`hwb` at the element — which `Gen.wellFormed_iff` now
+    supplies from the chain's own endpoints. -/
+theorem of_wellFormed (hD : D.WellFormed)
+    (hwa : (Value.adt T αs τs).WellFormed D Δ)
+    (hwb : (Value.adt T αs' τs').WellFormed D Δ)
+    (hctor : ctor < (D.lookup T).constructors.length) :
+    AdtBlockOk D Δ T αs αs' τs τs' ctor :=
+  ⟨hD, hwa, hwb, hctor⟩
+
 /-- The `SubstWfOk` a block over `T`'s declared field types needs.  The one
     component that is not read off the two endpoints is the shape agreement, and
     that comes from the element's own premise family: subtyping preserves shape
@@ -2212,12 +2224,15 @@ noncomputable def Gen.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a b : Value} → (g : Gen D Δ Γ p a b) →
     Option (AdtFieldsG D Δ Γ p a b ctor g.npromoAt g.roots g.nodes)
   | _, _, .base h => Gen.baseAdtFields? ctor h
-  | _, _, .subst _ (.cons _ m _ _ _) _ _ _ _ hv hwf _ hα hτsh hok ps =>
-      if h : m = ctor then
-        some (h ▸ Gen.consAdtFields hv hwf hα hτsh hok ps)
-      else none
-  | _, _, .subst _ (.adt _ _ _) _ _ _ _ hv hwf _ hα hτsh hok ps =>
-      some (Gen.adtAdtFields hD hv hwf hα hτsh hok ps ctor)
+  | _, _, .subst _ σ₀ _ _ _ _ hv hwf har hα hτsh hok ps =>
+      match σ₀, hv, hwf, har with
+      | .cons _ m _ _ _, hv, hwf, _ =>
+          if h : m = ctor then
+            some (h ▸ Gen.consAdtFields hv hwf hα hτsh hok ps)
+          else none
+      | .adt _ _ _, hv, hwf, _ =>
+          some (Gen.adtAdtFields hD hv hwf hα hτsh hok ps ctor)
+      | _, _, _, _ => none
   | _, _, .declSub _ _ _ _ _ _ _ hsub hok _ _ hwc hwp =>
       Gen.declSubAdtFields? hD hsub hok hwc hwp ctor
   | _, _, .flip g => (Gen.asAdtField? hD ctor g).map AdtFieldsG.flip
@@ -2225,7 +2240,6 @@ noncomputable def Gen.asAdtField? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       match Gen.asAdtField? hD ctor g, Gen.asAdtField? hD ctor g' with
       | some w, some v => some (AdtFieldsG.both w v)
       | _, _ => none
-  | _, _, .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => none
 
 /-- **The `comp₁` gate at the element level: `Gen.asAdtField?` never raises the
     charge.**  A pure projection of the carried `hnodes` field — as with
@@ -2396,6 +2410,82 @@ theorem Gen.asAdtField?_isSome_of_adt_contra {D : DeclCtx} {Δ : TyVarCtx}
     (SubtypeVT.contravariant
       (SubtypeT.adt hv hv' hlenα hα hlenτ hτ))).map (·.1)).isSome = true
   simp only [Gen.adtBlockFields?, dif_pos hb, Option.map_some, Option.isSome_some]
+
+/-! ### The block side conditions, from well-formedness alone
+
+§62.7 listed "a field chain whose `AdtBlockOk` cannot be certified" as a
+fallback row, and §62.9 item 2 briefed threading `hwa`/`hwb` through
+`GenChain.asAdtField?` to remove it — a signature change reaching
+`GenChain.Reachable.adtField`.
+
+It is not needed.  `AdtBlockOk` is *definitionally* `D.WellFormed`, the two
+endpoints' well-formedness and an in-range constructor index
+(`AdtBlockOk.of_wellFormed`), and well-formedness already travels along a chain
+for free (`Gen.wellFormed_iff` / `GenChain.wellFormed_iff`, `SubtypeTGen.lean`).
+So the two statements below need **no** new argument on any view: they read the
+element's own endpoint well-formedness off the chain's, and the constructor
+bound off the `.cons` endpoint that chose the index in the first place. -/
+
+/-- **A `Subtype-Adt` `base` element has a field view as soon as its left
+    endpoint is well formed**, at any in-range constructor index.  The right
+    endpoint's well-formedness is *derived*, not assumed: the element denotes a
+    subtyping derivation, and subtyping preserves well-formedness. -/
+theorem Gen.asAdtField?_isSome_of_adt_wf {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} {ctor : Nat} (hD : D.WellFormed)
+    (hv : v₀ = .adt T αs τs) (hv' : v₁ = .adt T αs' τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+    (hw₀ : v₀.WellFormed D Δ)
+    (hctor : ctor < (D.lookup T).constructors.length) :
+    (Gen.asAdtField? hD ctor
+      (Gen.base (SubtypeVT.covariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).isSome = true := by
+  have hw₁ : v₁.WellFormed D Δ :=
+    (Gen.wellFormed_iff hD
+      (Gen.base (SubtypeVT.covariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).mp hw₀
+  exact Gen.asAdtField?_isSome_of_adt hD hv hv' hlenα hα hlenτ hτ
+    (AdtBlockOk.of_wellFormed hD (hv ▸ hw₀) (hv' ▸ hw₁) hctor)
+
+/-- The contravariant reading of `Gen.asAdtField?_isSome_of_adt_wf`.  Here the
+    element runs `v₁ ≤ v₀`, so the assumed endpoint is `v₁`. -/
+theorem Gen.asAdtField?_isSome_of_adt_contra_wf {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {αs αs' : List (Option Lifetime)}
+    {τs τs' : List Value} {ctor : Nat} (hD : D.WellFormed)
+    (hv : v₁ = .adt T αs τs) (hv' : v₀ = .adt T αs' τs')
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+    (hw₁ : v₁.WellFormed D Δ)
+    (hctor : ctor < (D.lookup T).constructors.length) :
+    (Gen.asAdtField? hD ctor
+      (Gen.base (SubtypeVT.contravariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).isSome = true := by
+  have hw₀ : v₀.WellFormed D Δ :=
+    (Gen.wellFormed_iff hD
+      (Gen.base (SubtypeVT.contravariant
+        (SubtypeT.adt hv hv' hlenα hα hlenτ hτ)))).mpr hw₁
+  exact Gen.asAdtField?_isSome_of_adt_contra hD hv hv' hlenα hα hlenτ hτ
+    (AdtBlockOk.of_wellFormed hD (hv ▸ hw₁) (hv' ▸ hw₀) hctor)
+
+/-- **The constructor index `composeField` dispatches on is in range**, whenever
+    the endpoint that supplied it is well formed.  `Value.fieldCtor` reads the
+    index off a `.cons` endpoint, and `Value.WellFormed` of a `.cons` carries
+    exactly that bound. -/
+theorem Value.WellFormed.cons_ctorLt {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {n : Nat} {αs : List (Option Lifetime)} {τs υs : List Value}
+    (h : (Value.cons T n αs τs υs).WellFormed D Δ) :
+    n < (D.lookup T).constructors.length := by
+  simp only [Value.WellFormed] at h
+  exact h.2.1.1
 
 /-- **Every element of the chain has a field view at this constructor index.** -/
 def GenChain.AllFieldable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

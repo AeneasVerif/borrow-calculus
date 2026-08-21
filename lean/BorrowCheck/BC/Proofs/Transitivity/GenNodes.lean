@@ -315,6 +315,143 @@ theorem Gen.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | flip g₀ => simp [Gen.asBox?] at hw
   | both g₀ g₁ => simp [Gen.asBox?] at hw
 
+/-- **`Gen.asBoxF?` never raises the charge either.**  On every element but a
+    `flip` it *is* `Gen.asBox?`; on a `flip` the descended element is the `flip`
+    of the one underneath, and `Gen.nodes` is transparent to `flip`, so the
+    clause is literally the one underneath (§70, `Step/Shapes.lean`). -/
+theorem Gen.asBoxF?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
+    ∀ w ∈ g.asBoxF? hnr, w.2.2.2.2.1.nodes.Sublist g.nodes := by
+  intro w hw
+  cases g with
+  | base h => exact Gen.asBox?_nodes_subset _ hnr w hw
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact Gen.asBox?_nodes_subset _ hnr w hw
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asBox?_nodes_subset _ hnr w hw
+  | both _ _ => exact Gen.asBox?_nodes_subset _ hnr w hw
+  | flip g₀ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asBoxF?] at hw
+      cases hv : g₀.asBox? (Gen.isRefl?_of_flip_eq_none hnr) with
+      | none => rw [hv] at hw; exact absurd hw (by simp)
+      | some v =>
+          rw [hv] at hw
+          injection hw with hw'
+          subst hw'
+          simp only [Gen.nodes]
+          exact Gen.asBox?_nodes_subset g₀ _ v (by rw [Option.mem_def]; exact hv)
+
+/-- The non-strict box descent of a real element holds no more than the element
+    (§71). -/
+theorem Gen.baseBoxLe_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b τ τ' : Value} (h : SubtypeVT D Δ Γ p a b)
+    (ha : a = .box τ) (hb : b = .box τ') :
+    (Gen.baseBoxLe h ha hb).1.nodes.Sublist (Gen.base h).nodes := by
+  subst ha
+  subst hb
+  have hd : (Gen.baseBoxLe h rfl rfl).1 = Gen.base h.descBox.1 := rfl
+  rw [hd]
+  simp only [Gen.nodes]
+  exact h.descBox_nodes_subset
+
+/-- **`Gen.asBoxLe?` never raises the charge** — the same three arms as
+    `Gen.asBox?` (§71). -/
+theorem Gen.asBoxLe?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asBoxLe?, w.2.2.2.2.1.nodes.Sublist g.nodes := by
+  intro w hw
+  cases g with
+  | base h =>
+      simp only [Gen.asBoxLe?] at hw
+      split at hw
+      case _ =>
+          rw [Option.mem_def] at hw
+          exact absurd hw (by simp)
+      case _ v hv =>
+          rw [Option.mem_def] at hw
+          injection hw with hw'
+          subst hw'
+          exact Gen.baseBoxLe_nodes_subset h v.2.2.1.down v.2.2.2.down
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | box σ₀ =>
+          rw [Option.mem_def] at hw
+          simp only [Gen.asBoxLe?] at hw
+          injection hw with hw'
+          subst hw'
+          simp only [Gen.nodes]
+          exact List.Sublist.refl _
+      | _ => simp [Gen.asBoxLe?] at hw
+  | declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp =>
+      cases σ_c with
+      | box c₀ =>
+          cases σ_p with
+          | box p₀ =>
+              rw [Option.mem_def] at hw
+              simp only [Gen.asBoxLe?] at hw
+              injection hw with hw'
+              subst hw'
+              simp only [Gen.nodes]
+              exact List.Sublist.refl _
+          | _ => simp [Gen.asBoxLe?] at hw
+      | _ => simp [Gen.asBoxLe?] at hw
+  | flip g₀ => simp [Gen.asBoxLe?] at hw
+  | both g₀ g₁ => simp [Gen.asBoxLe?] at hw
+
+/-- **`Gen.asBoxLeF?` never raises the charge** (§71). -/
+theorem Gen.asBoxLeF?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asBoxLeF?, w.2.2.2.2.1.nodes.Sublist g.nodes := by
+  intro w hw
+  cases g with
+  | base h => exact Gen.asBoxLe?_nodes_subset _ w hw
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact Gen.asBoxLe?_nodes_subset _ w hw
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact Gen.asBoxLe?_nodes_subset _ w hw
+  | both _ _ => exact Gen.asBoxLe?_nodes_subset _ w hw
+  | flip g₀ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asBoxLeF?] at hw
+      cases hv : g₀.asBoxLe? with
+      | none => rw [hv] at hw; exact absurd hw (by simp)
+      | some v =>
+          rw [hv] at hw
+          injection hw with hw'
+          subst hw'
+          simp only [Gen.nodes]
+          exact Gen.asBoxLe?_nodes_subset g₀ v (by rw [Option.mem_def]; exact hv)
+
+/-- **`Gen.asBoxB?` never raises the charge either** (§71).  On a `both` the
+    descended element is the `both` of the two descended halves, and `Gen.nodes`
+    of a `both` is the append of the two, so the clause is the append of the two
+    underneath. -/
+theorem Gen.asBoxB?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
+    ∀ w ∈ g.asBoxB? hnr, w.2.2.2.2.1.nodes.Sublist g.nodes := by
+  intro w hw
+  cases g with
+  | base h => exact Gen.asBoxF?_nodes_subset _ hnr w hw
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact Gen.asBoxF?_nodes_subset _ hnr w hw
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asBoxF?_nodes_subset _ hnr w hw
+  | flip _ => exact Gen.asBoxF?_nodes_subset _ hnr w hw
+  | both g₀ g₁ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asBoxB?] at hw
+      cases hu : g₀.asBoxF? (Gen.isRefl?_of_both_eq_none hnr) with
+      | none => rw [hu] at hw; exact absurd hw (by simp)
+      | some u =>
+          cases hv : g₁.asBoxLeF? with
+          | none => rw [hu, hv] at hw; exact absurd hw (by simp)
+          | some v =>
+              rw [hu, hv] at hw
+              injection hw with hw'
+              subst hw'
+              simp only [Gen.nodes,
+                (Gen.castEnds (x' := u.2.1) (y' := u.1) _ _ v.2.2.2.2.1).2.2.2.1]
+              exact append_sublist_append
+                (Gen.asBoxF?_nodes_subset g₀ _ u (by rw [Option.mem_def]; exact hu))
+                (Gen.asBoxLeF?_nodes_subset g₁ v (by rw [Option.mem_def]; exact hv))
+
 /-- Moving a chain's left endpoint along an equation does not touch what it
     holds. -/
 theorem GenChain.castStart_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -339,7 +476,7 @@ theorem GenChain.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hw with hw'
           subst hw'
           simp only [GenChain.nodes]
-          exact Gen.asBox?_nodes_subset g hnr v (by rw [Option.mem_def]; exact hv)
+          exact Gen.asBoxB?_nodes_subset g hnr v (by rw [Option.mem_def]; exact hv)
   | _, _, .cons g c, hnr, w, hw => by
       simp only [GenChain.asBox?] at hw
       split at hw
@@ -349,7 +486,7 @@ theorem GenChain.asBox?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hw'
           simp only [GenChain.nodes, GenChain.castStart_nodes]
           exact append_sublist_append
-            (Gen.asBox?_nodes_subset g hnr.1 u (by rw [Option.mem_def]; exact hu))
+            (Gen.asBoxB?_nodes_subset g hnr.1 u (by rw [Option.mem_def]; exact hu))
             (GenChain.asBox?_nodes_subset c hnr.2 v
               (by rw [Option.mem_def]; exact hv))
       case _ =>
@@ -481,6 +618,165 @@ theorem Gen.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | flip g₀ => simp [Gen.asTuple?] at hw
   | both g₀ g₁ => simp [Gen.asTuple?] at hw
 
+/-- **`Gen.asTupleF?` never raises the charge either** (§70). -/
+theorem Gen.asTupleF?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
+    ∀ w ∈ g.asTupleF? hnr, ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
+      (w.2.2.2.2.2.1 i hi hi').nodes.Sublist g.nodes := by
+  intro w hw i hi hi'
+  cases g with
+  | base h => exact Gen.asTuple?_nodes_subset _ hnr w hw i hi hi'
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTuple?_nodes_subset _ hnr w hw i hi hi'
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTuple?_nodes_subset _ hnr w hw i hi hi'
+  | both _ _ => exact Gen.asTuple?_nodes_subset _ hnr w hw i hi hi'
+  | flip g₀ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asTupleF?] at hw
+      cases hv : g₀.asTuple? (Gen.isRefl?_of_flip_eq_none hnr) with
+      | none => rw [hv] at hw; exact absurd hw (by simp)
+      | some v =>
+          rw [hv] at hw
+          injection hw with hw'
+          subst hw'
+          simp only [Gen.nodes]
+          exact Gen.asTuple?_nodes_subset g₀ _ v
+            (by rw [Option.mem_def]; exact hv) i hi' hi
+
+/-- The non-strict tuple descent of a real element holds no more than the
+    element (§71). -/
+theorem Gen.baseTupleLe_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {σs σs' : List Value}
+    (h : SubtypeVT D Δ Γ p a b) (ha : a = .tuple σs) (hb : b = .tuple σs')
+    (i : Nat) (hi : i < σs.length) (hi' : i < σs'.length) :
+    ((Gen.baseTupleLe h ha hb).2.1 i hi hi').nodes.Sublist (Gen.base h).nodes := by
+  subst ha
+  subst hb
+  have hd : ((Gen.baseTupleLe h rfl rfl).2.1 i hi hi')
+      = Gen.base (h.descTuple.2.1 i hi hi') := rfl
+  rw [hd]
+  simp only [Gen.nodes]
+  exact h.descTuple_nodes_subset i hi hi'
+
+/-- **`Gen.asTupleLe?` never raises the charge** (§71). -/
+theorem Gen.asTupleLe?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asTupleLe?, ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
+      (w.2.2.2.2.2.1 i hi hi').nodes.Sublist g.nodes := by
+  intro w hw i hi hi'
+  cases g with
+  | base h =>
+      simp only [Gen.asTupleLe?] at hw
+      split at hw
+      case _ =>
+          rw [Option.mem_def] at hw
+          exact absurd hw (by simp)
+      case _ v hv =>
+          rw [Option.mem_def] at hw
+          injection hw with hw'
+          subst hw'
+          exact Gen.baseTupleLe_nodes_subset h v.2.2.1.down v.2.2.2.down i hi hi'
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | tuple σs₀ =>
+          rw [Option.mem_def] at hw
+          simp only [Gen.asTupleLe?] at hw
+          injection hw with hw'
+          subst hw'
+          rw [Gen.cast_nodes]
+          simp only [Gen.nodes]
+          exact List.Sublist.refl _
+      | _ => simp [Gen.asTupleLe?] at hw
+  | declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp =>
+      cases σ_c with
+      | tuple cs =>
+          cases σ_p with
+          | tuple qs =>
+              rw [Option.mem_def] at hw
+              simp only [Gen.asTupleLe?] at hw
+              injection hw with hw'
+              subst hw'
+              rw [Gen.cast_nodes]
+              simp only [Gen.nodes]
+              exact List.Sublist.refl _
+          | _ => simp [Gen.asTupleLe?] at hw
+      | _ => simp [Gen.asTupleLe?] at hw
+  | flip g₀ => simp [Gen.asTupleLe?] at hw
+  | both g₀ g₁ => simp [Gen.asTupleLe?] at hw
+
+/-- **`Gen.asTupleLeF?` never raises the charge** (§71). -/
+theorem Gen.asTupleLeF?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    ∀ w ∈ g.asTupleLeF?, ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
+      (w.2.2.2.2.2.1 i hi hi').nodes.Sublist g.nodes := by
+  intro w hw i hi hi'
+  cases g with
+  | base h => exact Gen.asTupleLe?_nodes_subset _ w hw i hi hi'
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTupleLe?_nodes_subset _ w hw i hi hi'
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTupleLe?_nodes_subset _ w hw i hi hi'
+  | both _ _ => exact Gen.asTupleLe?_nodes_subset _ w hw i hi hi'
+  | flip g₀ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asTupleLeF?] at hw
+      cases hv : g₀.asTupleLe? with
+      | none => rw [hv] at hw; exact absurd hw (by simp)
+      | some v =>
+          rw [hv] at hw
+          injection hw with hw'
+          subst hw'
+          simp only [Gen.nodes]
+          exact Gen.asTupleLe?_nodes_subset g₀ v
+            (by rw [Option.mem_def]; exact hv) i hi' hi
+
+/-- **`Gen.asTupleB?` never raises the charge either** (§71). -/
+theorem Gen.asTupleB?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
+    ∀ w ∈ g.asTupleB? hnr, ∀ i (hi : i < w.1.length) (hi' : i < w.2.1.length),
+      (w.2.2.2.2.2.1 i hi hi').nodes.Sublist g.nodes := by
+  intro w hw i hi hi'
+  cases g with
+  | base h => exact Gen.asTupleF?_nodes_subset _ hnr w hw i hi hi'
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTupleF?_nodes_subset _ hnr w hw i hi hi'
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact Gen.asTupleF?_nodes_subset _ hnr w hw i hi hi'
+  | flip _ => exact Gen.asTupleF?_nodes_subset _ hnr w hw i hi hi'
+  | both g₀ g₁ =>
+      rw [Option.mem_def] at hw
+      simp only [Gen.asTupleB?] at hw
+      cases hu : g₀.asTupleF? (Gen.isRefl?_of_both_eq_none hnr) with
+      | none => rw [hu] at hw; exact absurd hw (by simp)
+      | some u =>
+          cases hv : g₁.asTupleLeF? with
+          | none => rw [hu, hv] at hw; exact absurd hw (by simp)
+          | some v =>
+              rw [hu, hv] at hw
+              injection hw with hw'
+              subst hw'
+              have hx : i < v.1.length := by
+                rw [(by
+                  have h := (v.2.2.1.down).symm.trans u.2.2.2.1.down
+                  rw [Value.tuple.injEq] at h
+                  exact h : v.1 = u.2.1)]
+                exact hi'
+              have hy : i < v.2.1.length := by
+                rw [(by
+                  have h := (v.2.2.2.1.down).symm.trans u.2.2.1.down
+                  rw [Value.tuple.injEq] at h
+                  exact h : v.2.1 = u.1)]
+                exact hi
+              simp only [Gen.nodes,
+                (Gen.castFam (xs := v.1) (ys := v.2.1) _ _ v.2.2.2.2.2.1).2
+                  i hi' hi hx hy |>.2.2]
+              exact List.Sublist.append
+                (Gen.asTupleF?_nodes_subset g₀ _ u
+                  (by rw [Option.mem_def]; exact hu) i hi hi')
+                (Gen.asTupleLeF?_nodes_subset g₁ v
+                  (by rw [Option.mem_def]; exact hv) i hx hy)
+
 /-- Consing a tuple descent: the component chain of `cons g c` is the component
     element of `g` followed by the component chain of `c`. -/
 theorem GenChain.consTupleAux_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -523,7 +819,7 @@ theorem GenChain.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           injection hw with hw'
           subst hw'
           simp only [GenChain.nodes]
-          exact Gen.asTuple?_nodes_subset g hnr v
+          exact Gen.asTupleB?_nodes_subset g hnr v
             (by rw [Option.mem_def]; exact hv) i hi hi'
   | _, _, .cons g c, hnr, w, hw, i, hi, hi' => by
       simp only [GenChain.asTuple?] at hw
@@ -542,7 +838,7 @@ theorem GenChain.asTuple?_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           rw [GenChain.consTupleAux_nodes (hm := hm) (hm' := hm')]
           simp only [GenChain.nodes]
           exact append_sublist_append
-            (Gen.asTuple?_nodes_subset g hnr.1 u
+            (Gen.asTupleB?_nodes_subset g hnr.1 u
               (by rw [Option.mem_def]; exact hu) i hi hm)
             (GenChain.asTuple?_nodes_subset c hnr.2 v
               (by rw [Option.mem_def]; exact hv) i hm' hi')
@@ -1418,6 +1714,15 @@ inside `Step/Normalise.lean` where each leaf is still syntactically
 theorem GenChain.comp₁_le_of_nodes_subset {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} {c c' : GenChain D Δ Γ p a b}
     (h : c'.nodes.Sublist c.nodes) : c'.comp₁ ≤ c.comp₁ :=
+  DerivSkel.card_le_card_of_subset h.subset
+
+/-- The `Subperm` form.  Since §69 the fourth normalisation pass
+    (`GenChain.pushFlips`) reports its node clause as a `Subperm` — pushing a
+    `flip` into an invariant `base` element *reorders* the two halves — and
+    `comp₁` only ever reads the node list through `⊆`. -/
+theorem GenChain.comp₁_le_of_nodes_subperm {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} {c c' : GenChain D Δ Γ p a b}
+    (h : c'.nodes.Subperm c.nodes) : c'.comp₁ ≤ c.comp₁ :=
   DerivSkel.card_le_card_of_subset h.subset
 
 /-- `nodes` depends only on the derivation's skeleton, so it is transported by a

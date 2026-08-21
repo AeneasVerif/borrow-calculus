@@ -179,7 +179,7 @@ noncomputable def composeBox {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (MLt.of_card_le_of_descends_normalised
               (Nat.le_trans
                 (GenChain.asBox?_comp₁_le w.1 w.2.2.2.1 v (Option.mem_def.mpr hbox))
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
               v.2.2.2.2.2.1 w.2.1)))).1
 
 /-- **The tuple case**, one recursive call per component. -/
@@ -209,7 +209,7 @@ noncomputable def composeTuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               (Nat.le_trans
                 (GenChain.asTuple?_comp₁_le w.1 w.2.2.2.1 v
                   (Option.mem_def.mpr htup) i hi hi')
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
               (v.2.2.2.2.2.2 i hi hi').1 w.2.1))).1
 
 
@@ -371,7 +371,7 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                         (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
                       (GenChain.asAdtHeader?_comp₁_le w.1 hd
                         (Option.mem_def.mpr hhdr)))
-                    (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                    (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
                   (descends_of_header
                     (ac.hdesc j hj (ac.hlenτ ▸ hj))
                     hd.hdecl hd.hmass)
@@ -1238,7 +1238,7 @@ theorem composeField_mlt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hsp
     exact MLt.of_lt₁ (Nat.lt_of_lt_of_le
       (GenChain.field_descent (Normalised.fresh w hf) hsplit (hsub k hk hk')).2
-      (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+      (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
   case inr.inr =>
     have hlt := GenChain.asAdtField?_decl_lt_of_hasConsBlock hD ctor w.1 hcb.1
       hcb.2 v hv k hk hk'
@@ -1247,7 +1247,7 @@ theorem composeField_mlt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hcard : (v.fs k hk hk').comp₁ ≤ (w.1).comp₁ :=
       DerivSkel.card_le_card_of_subset (v.hnodes k hk hk').subset
     exact MLt.of_card_le_of_decl_lt_normalised
-      (Nat.le_trans hcard (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+      (Nat.le_trans hcard (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
       hlt hmle
   · obtain ⟨hd, hm⟩ :=
       GenChain.asAdtField?_descends_of_allBase hD ctor w.1 hab v hv k hk hk'
@@ -1262,7 +1262,7 @@ theorem composeField_mlt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hcard : (v.fs k hk hk').comp₁ ≤ (w.1).comp₁ :=
       DerivSkel.card_le_card_of_subset (v.hnodes k hk hk').subset
     exact MLt.of_card_le_of_descends_normalised
-      (Nat.le_trans hcard (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+      (Nat.le_trans hcard (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
       hdes hmle
 
 /-- **The ADT field case.**  The chain unfolds an ADT and recurses on its
@@ -1338,7 +1338,7 @@ noncomputable def composeMutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (MLt.of_card_le_of_descends_normalised
               (Nat.le_trans (m := (w.1).comp₁)
                 (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.2.2.2.subset)
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
               v.2.2.2.2.2.2.2.2.1 w.2.1)))).1
 
 /-- **The shared-loan case.**  The exact mirror of `composeMutLoan`, over
@@ -1364,7 +1364,7 @@ noncomputable def composeShrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             (MLt.of_card_le_of_descends_normalised
               (Nat.le_trans (m := (w.1).comp₁)
                 (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.2.2.2.subset)
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
               v.2.2.2.2.2.2.2.2.1 w.2.1)))).1
 
 /-- **The mutable-borrow case — the sandwich.**  When every element of the
@@ -1384,33 +1384,40 @@ noncomputable def composeMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     Option (SubtypeVT D Δ Γ p a b) :=
   match hmb : GenChain.asMutBorrow? w.1 with
   | none => none
-  | some v => by
-      have hrpc : (v.2.2.2.2.2.2.2.2.2.1.1).Reachable :=
-        GenChain.Reachable.mutBorrowPromise w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hmb)
-      have hrcc : (v.2.2.2.2.2.2.2.2.2.2.1).Reachable :=
-        GenChain.Reachable.mutBorrowCurrent w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hmb)
-      obtain ⟨α, τp, τc, β, τ'p, τ'c, ha, hb, hlft,
-        ⟨pc, pcd, pcn⟩, ⟨cc, ccd, ccn⟩⟩ := v
-      have hwa' := Value.WellFormed.mutBorrow_iff.mp (ha.down ▸ hwa)
-      have hwb' := Value.WellFormed.mutBorrow_iff.mp (hb.down ▸ hwb)
-      exact some (SubtypeVT.castEnds ha.down.symm hb.down.symm
-        (SubtypeVT.mutBorrowV hlft.down
-          (rec pc hrpc (GenChain.Fresh.of_subperm pcn (Normalised.fresh w hf))
-            hwa'.2.1 hwb'.2.1
+  | some v =>
+      some (SubtypeVT.castEnds v.2.2.2.2.2.2.1.down.symm
+        v.2.2.2.2.2.2.2.1.down.symm
+        (SubtypeVT.mutBorrowV v.2.2.2.2.2.2.2.2.1.down
+          (rec v.2.2.2.2.2.2.2.2.2.1.1
+            (GenChain.Reachable.mutBorrowPromise w.1 (.normalise c hr w) v
+              (Option.mem_def.mpr hmb))
+            (GenChain.Fresh.of_subperm v.2.2.2.2.2.2.2.2.2.1.2.2
+              (Normalised.fresh w hf))
+            (Value.WellFormed.mutBorrow_iff.mp
+              (v.2.2.2.2.2.2.1.down ▸ hwa)).2.1
+            (Value.WellFormed.mutBorrow_iff.mp
+              (v.2.2.2.2.2.2.2.1.down ▸ hwb)).2.1
             (MLt.of_card_le_of_descends_normalised
               (Nat.le_trans (m := (w.1).comp₁)
-                (DerivSkel.card_le_card_of_subset pcn.subset)
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-              pcd w.2.1))
-          (rec cc hrcc (GenChain.Fresh.of_sublist ccn (Normalised.fresh w hf))
-            hwa'.2.2 hwb'.2.2
+                (DerivSkel.card_le_card_of_subset
+                  v.2.2.2.2.2.2.2.2.2.1.2.2.subset)
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+              v.2.2.2.2.2.2.2.2.2.1.2.1 w.2.1))
+          (rec v.2.2.2.2.2.2.2.2.2.2.1
+            (GenChain.Reachable.mutBorrowCurrent w.1 (.normalise c hr w) v
+              (Option.mem_def.mpr hmb))
+            (GenChain.Fresh.of_sublist v.2.2.2.2.2.2.2.2.2.2.2.2
+              (Normalised.fresh w hf))
+            (Value.WellFormed.mutBorrow_iff.mp
+              (v.2.2.2.2.2.2.1.down ▸ hwa)).2.2
+            (Value.WellFormed.mutBorrow_iff.mp
+              (v.2.2.2.2.2.2.2.1.down ▸ hwb)).2.2
             (MLt.of_card_le_of_descends_normalised
               (Nat.le_trans (m := (w.1).comp₁)
-                (DerivSkel.card_le_card_of_subset ccn.subset)
-                (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-              ccd w.2.1)))).1
+                (DerivSkel.card_le_card_of_subset
+                  v.2.2.2.2.2.2.2.2.2.2.2.2.subset)
+                (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+              v.2.2.2.2.2.2.2.2.2.2.2.1 w.2.1)))).1
 
 /-- **The shared-borrow case.**  `Subtype-SharedBorrow`'s premise is a
     `SharedSubtype`, whose transitivity is standalone, so this needs **no**
@@ -1451,19 +1458,18 @@ noncomputable def composeMutLoanSame {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     Option (SubtypeVT D Δ Γ p a b) :=
   match hmls : GenChain.asMutLoanSame? w.1 with
   | none => none
-  | some v => by
-      have hrc' : (v.2.2.2.2.1).Reachable :=
-        GenChain.Reachable.mutLoanSame w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hmls)
-      obtain ⟨α, τ', build, hb, c', hdesc, hnodes⟩ := v
-      exact some (build
-        (rec c' hrc' (GenChain.Fresh.of_sublist hnodes (Normalised.fresh w hf)) hwa
-          (Value.WellFormed.mutLoan_iff.mp (hb.down ▸ hwb))
+  | some v =>
+      some (v.2.2.1
+        (rec v.2.2.2.2.1
+          (GenChain.Reachable.mutLoanSame w.1 (.normalise c hr w) v
+            (Option.mem_def.mpr hmls))
+          (GenChain.Fresh.of_sublist v.2.2.2.2.2.2 (Normalised.fresh w hf)) hwa
+          (Value.WellFormed.mutLoan_iff.mp (v.2.2.2.1.down ▸ hwb))
           (MLt.of_card_le_of_descends_normalised
             (Nat.le_trans (m := (w.1).comp₁)
-              (DerivSkel.card_le_card_of_subset hnodes.subset)
-              (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-            hdesc w.2.1)))
+              (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.subset)
+              (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+            v.2.2.2.2.2.1 w.2.1)))
 
 /-- **The shared-loan-introduction case (`Subtype-SharedLoan-Right`).**  The exact
     mirror of `composeMutLoanSame` over `Subtype-SharedLoan-Right`. -/
@@ -1475,19 +1481,18 @@ noncomputable def composeShrLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     Option (SubtypeVT D Δ Γ p a b) :=
   match hslr : GenChain.asShrLoanRight? w.1 with
   | none => none
-  | some v => by
-      have hrc' : (v.2.2.2.2.1).Reachable :=
-        GenChain.Reachable.shrLoanRight w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hslr)
-      obtain ⟨α, τ', build, hb, c', hdesc, hnodes⟩ := v
-      exact some (build
-        (rec c' hrc' (GenChain.Fresh.of_sublist hnodes (Normalised.fresh w hf)) hwa
-          (Value.WellFormed.shrLoan_iff.mp (hb.down ▸ hwb))
+  | some v =>
+      some (v.2.2.1
+        (rec v.2.2.2.2.1
+          (GenChain.Reachable.shrLoanRight w.1 (.normalise c hr w) v
+            (Option.mem_def.mpr hslr))
+          (GenChain.Fresh.of_sublist v.2.2.2.2.2.2 (Normalised.fresh w hf)) hwa
+          (Value.WellFormed.shrLoan_iff.mp (v.2.2.2.1.down ▸ hwb))
           (MLt.of_card_le_of_descends_normalised
             (Nat.le_trans (m := (w.1).comp₁)
-              (DerivSkel.card_le_card_of_subset hnodes.subset)
-              (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-            hdesc w.2.1)))
+              (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.subset)
+              (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+            v.2.2.2.2.2.1 w.2.1)))
 
 /-- **The mutable dead-loan-elimination case (`Subtype-MutableLoan-Dead-Left`).**
     When the chain's **first** element peels a mutable loan off the left,
@@ -1507,20 +1512,19 @@ noncomputable def composeMutLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     Option (SubtypeVT D Δ Γ p a b) :=
   match hmldl : GenChain.asMutLoanDeadLeft? w.1 with
   | none => none
-  | some v => by
-      have hrc' : (v.2.2.2.2.1).Reachable :=
-        GenChain.Reachable.mutLoanDeadLeft w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hmldl)
-      obtain ⟨α, τ, build, ha, c', hdesc, hnodes⟩ := v
-      exact some (build
-        (rec c' hrc' (GenChain.Fresh.of_sublist hnodes (Normalised.fresh w hf))
-          (Value.WellFormed.mutLoan_iff.mp (ha.down ▸ hwa))
+  | some v =>
+      some (v.2.2.1
+        (rec v.2.2.2.2.1
+          (GenChain.Reachable.mutLoanDeadLeft w.1 (.normalise c hr w) v
+            (Option.mem_def.mpr hmldl))
+          (GenChain.Fresh.of_sublist v.2.2.2.2.2.2 (Normalised.fresh w hf))
+          (Value.WellFormed.mutLoan_iff.mp (v.2.2.2.1.down ▸ hwa))
           hwb
           (MLt.of_card_le_of_descends_normalised
             (Nat.le_trans (m := (w.1).comp₁)
-              (DerivSkel.card_le_card_of_subset hnodes.subset)
-              (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-            hdesc w.2.1)))
+              (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.subset)
+              (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+            v.2.2.2.2.2.1 w.2.1)))
 
 /-- **The shared dead-loan-elimination case (`Subtype-SharedLoan-Dead-Left`).**
     The exact mirror of `composeMutLoanDeadLeft`; shared loans have no
@@ -1533,20 +1537,19 @@ noncomputable def composeShrLoanDeadLeft {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     Option (SubtypeVT D Δ Γ p a b) :=
   match hsldl : GenChain.asShrLoanDeadLeft? w.1 with
   | none => none
-  | some v => by
-      have hrc' : (v.2.2.2.2.1).Reachable :=
-        GenChain.Reachable.shrLoanDeadLeft w.1 (.normalise c hr w) v
-          (Option.mem_def.mpr hsldl)
-      obtain ⟨α, τ, build, ha, c', hdesc, hnodes⟩ := v
-      exact some (build
-        (rec c' hrc' (GenChain.Fresh.of_sublist hnodes (Normalised.fresh w hf))
-          (Value.WellFormed.shrLoan_iff.mp (ha.down ▸ hwa))
+  | some v =>
+      some (v.2.2.1
+        (rec v.2.2.2.2.1
+          (GenChain.Reachable.shrLoanDeadLeft w.1 (.normalise c hr w) v
+            (Option.mem_def.mpr hsldl))
+          (GenChain.Fresh.of_sublist v.2.2.2.2.2.2 (Normalised.fresh w hf))
+          (Value.WellFormed.shrLoan_iff.mp (v.2.2.2.1.down ▸ hwa))
           hwb
           (MLt.of_card_le_of_descends_normalised
             (Nat.le_trans (m := (w.1).comp₁)
-              (DerivSkel.card_le_card_of_subset hnodes.subset)
-              (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
-            hdesc w.2.1)))
+              (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.subset)
+              (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+            v.2.2.2.2.2.1 w.2.1)))
 
 /-- **The fourth forget-back-gated case (`Subtype-MutableLoan-Right`).**  The
     chain's last element introduces a mutable loan on the right whose comparison
@@ -1591,10 +1594,61 @@ noncomputable def composeMutLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
                   (MLt.of_card_le_of_descends_normalised
                     (Nat.le_trans (m := (w.1).comp₁)
                       (DerivSkel.card_le_card_of_subset hnodes.subset)
-                      (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+                      (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
                     hdesc w.2.1))
                 hfa)
   | contravariant => exact none
+  | invariant => exact none
+
+/-- **`Subtype-MutableLoan-Right` at `contravariant`** (§69.6 — residue R1).
+
+    A contravariant chain `a → b` denotes `b ≤ a`, so the rule that concludes the
+    composite is the one the chain's **first** element applies and
+    `a = &mut^α τ'`.  `GenChain.asMutLoanRightFirst?` reads it there and returns
+    the child chain **already reversed and already transported to `Γ.kill α`**:
+    the tail runs `m → b` at `contravariant`, i.e. denotes `b ≤ … ≤ m`, and
+    `GenChain.reverseAux` folds it in front of the rule's own premise `m → τ'` to
+    give a *covariant* chain `b → τ'`.  That accumulator reversal is the `snoc`
+    the development does not have, and it is why no new chain constructor was
+    needed.
+
+    `GenChain.mutLoanRightForgetFront?` moves the rule's `ForgettableT` premise
+    from `m` to `b` through `forgetBack` on `t.reverse` — the same covariant `F`
+    machinery `composeForgetGateContra` reuses.
+
+    Like `composeMutLoanRight` this **does** recurse, so it carries a `Reachable`
+    obligation (`GenChain.Reachable.mutLoanRightFront`) and a `decreasing_by`
+    goal.  `contravariant` only. -/
+noncomputable def composeMutLoanRightContra {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
+    (hf : c.Fresh) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) := by
+  cases p with
+  | covariant => exact none
+  | contravariant =>
+      exact match GenChain.mutLoanRightForgetFront? w.1 with
+        | none => none
+        | some hfb =>
+          match hmlr : GenChain.asMutLoanRightFirst? w.1 with
+          | none => none
+          | some v => by
+              have hrc' : (v.2.2.2.2.1).Reachable :=
+                GenChain.Reachable.mutLoanRightFront w.1 (.normalise c hr w) v
+                  (Option.mem_def.mpr hmlr)
+              obtain ⟨α, τ', build, ha, c', hdesc, hnodes⟩ := v
+              exact some (build
+                (rec c' hrc'
+                  (GenChain.Fresh.of_subperm hnodes (Normalised.fresh w hf))
+                  hwb
+                  (Value.WellFormed.mutLoan_iff.mp (ha.down ▸ hwa))
+                  (MLt.of_card_le_of_descends_normalised
+                    (Nat.le_trans (m := (w.1).comp₁)
+                      (DerivSkel.card_le_card_of_subset hnodes.subset)
+                      (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+                    hdesc w.2.1))
+                hfb)
   | invariant => exact none
 
 /-- **The forget-back-gated cases (`Subtype-Bot`,
@@ -1673,24 +1727,37 @@ noncomputable def composeForgetGateInv {D : DeclCtx} {Δ : TyVarCtx}
               (v'.1 v'.2 (Compat.refl rfl)).out_cov)
         | _, _ => none
 
-/-- **The loan-cancellation case (§61.4).**  Every other loan case reads an *end*
-    of the chain; this one reads the **middle**.  When an adjacent pair
-    introduces a loan on its right and the next element eliminates that same
-    loan off its left, the pair is replaced by its two premises
-    (`GenChain.asLoanCancel?`) and the whole chain is recomposed.
+/-- **The segment-scanning local-rewrite case (§61.4, generalised in §62).**
+    Every other loan case reads an *end* of the chain; this one **scans** it, and
+    fires on the first adjacent pair that admits a local rewrite — a pair of
+    derivations with the same endpoints, no more unfolding nodes and strictly
+    smaller total size (`Gen.pairStep?` / `GenChain.asLoanCancel?`).
 
-    The shape is not exotic — it is the compose entry.  `Scratch/LoanGap.lean`
-    exhibits `i32 ≤ &mut^∅ i32 ≤ i32`, whose first element is
-    `Subtype-MutableLoan-Same` and whose second is
-    `Subtype-MutableLoan-Dead-Left`: neither *endpoint* is a loan, so
-    `asMutLoanSame?` (reads the last element), `asMutLoanDeadLeft?` (reads the
-    first) and `asMutLoan?` (reads all of them) each answer `none`, and before
-    this case the chain reached `composeFuel`'s fallback.
+    Four rewrites, plus the three shared-loan mirrors of the first three
+    (`Step/Loans.lean`):
+
+    * an introduction followed by the matching elimination — the §61.4
+      *cancellation*, which is replaced by the two premises;
+    * an introduction followed by a loan-to-loan **comparison** — the
+      introduction commutes one place to the right;
+    * a comparison followed by an elimination — the elimination commutes one
+      place to the left, at the outer lifetime, which `LftDead.leDead` supplies;
+    * `Subtype-MutableLoan-Right` followed by the matching elimination — the
+      gated premise comes back from `Γ.kill α` to `Γ` by `Ctx.Le.kill_dead`, and
+      the forgettability premise is discarded.
+
+    The last three are commuting conversions, and iterating them is what closes
+    the **family** rather than one member of it: an introduction is driven to the
+    chain's last element, where `asMutLoanSame?` fires; an elimination to its
+    first, where `asMutLoanDeadLeft?` fires; and the cancellation fires when the
+    two meet.  `Scratch/LoanGap.lean` machine-checks both ends of that story:
+    `the_gap` (the cancellation shape) and `the_second_gap` (the commuting shape
+    §61.5 left open), on each of which every *other* view answers `none`.
 
     Exactly one recursive call, on a chain with the **same endpoints and the same
-    context** — the only descent of which that is true.  It is ordered because
-    cancelling shrinks both elements' mass strictly and can only shrink the node
-    list, so `GenChain.asLoanCancel?` reports a plain `Descends`. -/
+    context** — the only descent of which that is true.  It is ordered because a
+    local rewrite shrinks the pair's total mass strictly and can only shrink the
+    node list, so `GenChain.asLoanCancel?` reports a plain `Descends`. -/
 noncomputable def composeLoanCancel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
     (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
@@ -1707,7 +1774,7 @@ noncomputable def composeLoanCancel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (MLt.of_card_le_of_descends_normalised
           (Nat.le_trans (m := (w.1).comp₁)
             (DerivSkel.card_le_card_of_subset v.2.2.subset)
-            (GenChain.comp₁_le_of_nodes_subset w.2.2.2.2.2))
+            (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
           v.2.1 w.2.1))
 
 /-- **Composing a chain of symbolic derivations**, in fuel form.
@@ -1737,21 +1804,53 @@ noncomputable def composeLoanCancel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     chain is all-`base`-at-an-accepted-rule, or whenever it is cons-shaped with a
     block over a constructor-valued declared type.
 
+    Since §62 the **sixteenth** case is a *segment scan* rather than a single
+    middle-pair view (`composeLoanCancel` / `GenChain.asLoanCancel?`): it fires on
+    the first adjacent pair admitting a local rewrite, and its two commuting
+    conversions drive a loan introduction to the chain's last element and a loan
+    elimination to its first, where the end-reading views already fire.  That
+    closes the **whole** mutable- and shared-loan middle-rule family, of which
+    §61.4 had closed one member; `Scratch/LoanGap.lean` machine-checks the two
+    smallest instances.  It also absorbs one forget-back-gated shape without
+    calling `forgetBack`: `Subtype-MutableLoan-Right` immediately followed by the
+    elimination of the loan it created.
+
     What is left in it is: a chain whose normalised form matches none of the
-    fifteen views at all; a field-descendable chain that consumes nothing **and**
-    holds a *promotion* block (`Gen.adtAdtFields`, or the new `Subtype-Adt` arm),
+    sixteen views at all; a field-descendable chain that consumes nothing **and**
+    holds a *promotion* block (`Gen.adtAdtFields`, or the `Subtype-Adt` arm),
     where `comp₁` provably does not move and the tail rises — §78's wall,
     machine-checked in `Scratch/FieldBlockWall.lean`, and unreachable through
     `composeField` because such a chain has folded ADT endpoints on both sides
-    and so belongs to `composeAdt`, which is tried first; a field chain whose
-    block side conditions (`AdtBlockOk`) cannot be certified, since the field
-    views are threaded no well-formedness; and a gated rule
-    whose `forgetBack` transport cannot cross some element of the chain (a
+    and so belongs to `composeAdt`, which is tried first;
+    `Subtype-MutableLoan-Right` in the middle followed by anything other than the
+    matching elimination, whose premise lives at `Γ.kill α` and cannot be brought
+    back; the **`invariant`** instance of the borrow mirror (§63.4); and a gated
+    rule whose `forgetBack` transport cannot cross some element of the chain (a
     mutable borrow, a constructor value, a type variable, a dead-left loan peel,
     or a folded ADT that `forgetAdt` declines — `Forgettable-Struct` or an
     invariant selected type argument; since the `F` measure's own migration to
     `ForgetState.comp₁` it no longer declines an argument chain for raising
-    `npromoAt`). -/
+    `npromoAt`).
+
+    Since §63 **two** rows came out.  The **borrow mirror** of the loan family —
+    `Subtype-MutableBorrow-Dead-Right` or `-SharedBorrow-Dead-Right` in the
+    middle, followed by the matching congruence — is absorbed by
+    `composeLoanCancel`, at `covariant` and `contravariant`: it is a
+    *contraction* (`Gen.pairContract?`), collapsing the pair to one element, not
+    a rewrite, because the composite gate carries the same forgettability premise
+    and so the pair's total `size` cannot drop under any replacement *pair*.  And
+    a field chain whose `AdtBlockOk` cannot be certified is no longer a case at
+    all: `AdtBlockOk` **is** endpoint well-formedness plus an in-range
+    constructor index, and `Gen.wellFormed_iff` / `GenChain.wellFormed_iff`
+    recover the former from `hwa` alone — nothing needed threading.
+
+    ⚠ On the **mutable-loan fragment** the fallback is now provably unreachable:
+    `GenChain.mutLoanFragment_covered` (`Step/Loans.lean`) shows that on a chain
+    every element of which is a covariant `base` at `Subtype-MutableLoan`,
+    `-MutableLoan-Same` or `-MutableLoan-Dead-Left`, one of `composeMutLoan`,
+    `composeMutLoanSame`, `composeMutLoanDeadLeft`, `composeLoanCancel` fires.
+    That is the development's first coverage theorem; see §63.10 of
+    `reports/report-nodes-gate-agent.md` for what a *global* one still needs. -/
 noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
@@ -1759,7 +1858,7 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
     (h₁ : c.comp₁ ≤ n₁) (h₂ : c.decl ≤ n₂)
     (h₃ : c.mass ≤ n₃) :
     SubtypeVT D Δ Γ p a b :=
-  match GenChain.normaliseFull (c.decl + 1) c (Nat.lt_succ_self _) with
+  match GenChain.normaliseFullFlip (c.decl + 1) c (Nat.lt_succ_self _) with
   | .inl g => g.1.denote
   | .inr w =>
       match composeBox hwa hwb c hr hf w
@@ -1849,6 +1948,13 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
               (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
+      match composeMutLoanRightContra hwa hwb c hr hf w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
       match composeForgetGate hD hwa c w with
       | some r => r
       | none =>
@@ -1867,6 +1973,7 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃

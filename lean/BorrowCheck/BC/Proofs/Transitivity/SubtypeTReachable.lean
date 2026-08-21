@@ -16,17 +16,36 @@ import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
+import BorrowCheck.BC.Proofs.Transitivity.PushFlip
 
 namespace BorrowCheck.BC
 
-/-- What `GenChain.normaliseFull` hands a dispatch case: the same endpoints, a
-    lexicographic `≤` on the last two components, `Normal`, `NoRefl`, and a
-    covering clause back to the state's own chain. -/
+/-- What `GenChain.normaliseFullFlip` hands a dispatch case: the same endpoints,
+    a lexicographic `≤` on the last two components, `Normal`, `NoRefl`, a
+    covering clause back to the state's own chain, the node clause, and — since
+    §69 — `FlipFree`, the fourth normalisation certificate.
+
+    ⚠ The node clause is a `Subperm`, not a `Sublist`: the fourth pass pushes a
+    `flip` into a `base` element, and at `invariant` that *reorders* the two
+    halves' node occurrences (`SubtypeVT.reverseVariance_nodes_perm`).  Its two
+    consumers — `Normalised.fresh` and `GenChain.comp₁_le_of_nodes_subperm` —
+    read the node list only through `⊆`, so nothing is lost.
+
+    ⚠ **§72 — the seventh clause, and the reason it exists.**  Until §71 this
+    predicate said *nothing about element constructors*, which is precisely why
+    `Reachable → DeclSubFree` (§71.4) and `Reachable → AllBase` (main report
+    §108.3) were both unprovable: `GenChain.Reachable.normalise` quantifies over
+    an **arbitrary** `Normalised` witness, so the induction's normalisation case
+    had no handle.  Every pass in fact only ever *drops* an element, *replaces*
+    one by a `base`, or *rebuilds* a `flip`/`both` around a normalised child — so
+    it preserves **every** constructor-set invariant at once
+    (`Gen.Uses`, `GenChain.AllUses`, `SubtypeTGen.lean`). -/
 abbrev Normalised {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (c : GenChain D Δ Γ p a b) : Type :=
   { c' : GenChain D Δ Γ p a b //
     MLe c'.measure c.measure ∧ c'.Normal ∧ c'.NoRefl ∧
-    (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Sublist c.nodes }
+    (∀ s ∈ c'.roots, Roots.Covers c.roots s) ∧ c'.nodes.Subperm c.nodes ∧
+    c'.FlipFree ∧ ∀ S : GenKinds, c.AllUses S → c'.AllUses S }
 
 /-- **Normalisation preserves INV-F.**  It only ever *drops* elements (a `refl`
     element holds no node) and *merges* two into one (which moves no occurrence),
@@ -36,7 +55,7 @@ abbrev Normalised {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
 theorem Normalised.fresh {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} {c : GenChain D Δ Γ p a b} (w : Normalised c)
     (hf : c.Fresh) : w.1.Fresh :=
-  GenChain.Fresh.of_sublist w.2.2.2.2.2 hf
+  GenChain.Fresh.of_subperm w.2.2.2.2.2.1 hf
 
 /-- **Reachable chains.**  `c.Reachable` holds exactly for the chains
     `composeFuel` recurses into, starting from the compose entry.  `D`, `Δ` are
@@ -140,12 +159,25 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
-  /-- **The loan-cancellation descent** (`composeLoanCancel`, via
-      `GenChain.asLoanCancel?`, §61.4).  The only descent that reads the *middle*
-      of the chain rather than an end: an adjacent pair that introduces a loan
-      and then eliminates it is replaced by the pair's two premises.  Same
-      endpoints, same context, so this is the one descent whose child chain has
-      the parent's own telescope. -/
+  /-- **The killed-context mutable-loan-introduction descent at `contravariant`**
+      (`composeMutLoanRightContra`, via `GenChain.asMutLoanRightFirst?`, §69.6).
+      A contravariant chain's conclusion is the rule its **first** element
+      applies, so the child is the tail *read backwards* in front of the rule's
+      own premise, at `Γ.kill α` — `GenChain.reverseAux`, the accumulator lift of
+      `Gen.flip`.  Its polarity is `p.reverse`, the only descent of which that is
+      true. -/
+  | mutLoanRightFront {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutLoanRightFirst?) :
+      GenChain.Reachable v.2.2.2.2.1
+  /-- **The local-rewrite descent** (`composeLoanCancel`, via
+      `GenChain.asLoanCancel?`, §61.4, generalised in §62).  The only descent that
+      reads the *middle* of the chain rather than an end: the view scans for the
+      first adjacent pair admitting a local rewrite — a cancellation, or one of
+      the commuting conversions that walk a loan introduction rightwards and a
+      loan elimination leftwards — and replaces that pair.  Same endpoints, same
+      context, so this is the one descent whose child chain has the parent's own
+      telescope. -/
   | loanCancel {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asLoanCancel?) :

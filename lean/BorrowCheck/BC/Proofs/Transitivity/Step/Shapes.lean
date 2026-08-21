@@ -302,6 +302,280 @@ def GenChain.castStart {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance
     { c' : GenChain D Δ Γ p x b // c'.measure = c.measure ∧ c'.roots = c.roots } := by
   subst h; exact ⟨c, rfl, rfl⟩
 
+/-! ### §70 — reading a box **under a `flip`** (residue row R6)
+
+§69.2's fourth normalisation pass pushes `Gen.flip` into a `base` element, so a
+`FlipFree` chain holds no `.flip (.base …)`.  What it *cannot* remove is
+`.flip (.subst …)` and `.flip (.declSub …)`: pushing a `flip` into a block would
+need `WfVariance D false p.reverse T_d σ`, and the block only carries it at `p`.
+`Gen.fieldBlockContra` builds exactly that shape inside every contravariant field
+chain (§69.1), so it is reachable, and §69.4 recorded it as residue **R6**.
+
+⚠ §69.8 tried to close it by adding a `.flip g₀` branch to `Gen.asBox?` itself.
+That made `Gen.asBox?` **recursive**, Lean stopped generating its equational
+theorems, and `GenNodes.lean` broke in 101 places.  The attempt was reverted.
+
+The route below avoids both problems at once, and it is more general than the one
+§69.8 proposed (which was to spell out `.flip (.subst _ (.box σ₀) …)` shape by
+shape).  **The flip of a box descent is a box descent** — no case analysis on
+what is underneath is needed at all:
+
+* `.flip g₀` compares `b₀` with `a₀`, so the two shapes come back **swapped**;
+* the descended element is `.flip` of the descended element underneath;
+* `Gen.npromoAt`, `Gen.declSize`, `Gen.mass`, `Gen.roots` and `Gen.nodes` are
+  **all** transparent to `flip`, so the `Descends`, roots and node clauses are
+  literally the ones underneath.
+
+So the wrapper peels one `flip`, calls the *unchanged* `Gen.asBox?`, and re-flips
+— non-recursive, and `Gen.asBox?` keeps its equation lemmas and every recorded
+fact about it (`Coverage.flip_blind` included).
+
+⚠ Two limitations, both deliberate and both recorded rather than hidden:
+`.flip (.flip …)` is **not** peeled twice (the wrapper is non-recursive by
+design), and `Gen.both` is **not** handled — §69.8's second obstruction is real
+and unchanged: `Gen.isRefl?` on `.both g₀ g₁` reads only `g₀`, so a `NoRefl`
+chain says nothing about `g₁`, while `Gen.asBox? g₁` demands exactly that. -/
+
+/-- **A chain element that descends into a box, seeing through one `flip`.** -/
+noncomputable def Gen.asBoxF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.isRefl? = none →
+    Option ((τ : Value) ×' (τ' : Value) ×' PLift (a = .box τ) ×' PLift (b = .box τ') ×'
+      { g' : Gen D Δ Γ p τ τ' // Descends g'.measure g.measure ∧
+        ∀ s ∈ g'.roots, Roots.Covers g.roots s })
+  | .flip g₀, hnr =>
+      match g₀.asBox? (Gen.isRefl?_of_flip_eq_none hnr) with
+      | none => none
+      | some w =>
+          some ⟨w.2.1, w.1, w.2.2.2.1, w.2.2.1,
+            .flip w.2.2.2.2.1, w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
+  | g, hnr => g.asBox? hnr
+
+/-- `asBoxF?` claims whatever `asBox?` claims. -/
+theorem Gen.asBoxF?_isSome_of_asBox? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hnr : g.isRefl? = none) (h : (g.asBox? hnr).isSome = true) :
+    (g.asBoxF? hnr).isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | flip _ => exact absurd h (by simp [Gen.asBox?])
+  | both _ _ => exact absurd h (by simp [Gen.asBox?])
+
+/-! ### §71 — reading a shape **under a `Gen.both`** (residue row R7's `both` row)
+
+§69.8 and §70.6 both recorded the same obstruction, and both accepted it:
+
+> `Gen.isRefl?` on `.both g₀ g₁` reads **only `g₀`** (`Step/Normalise.lean:489`),
+> so a `NoRefl` chain says nothing about `g₁`, while the narrow view
+> `Gen.asBox?` demands `g₁.isRefl? = none` exactly.
+
+**That reading of the obstruction is right and its conclusion is wrong**, and the
+reduction is one line of arithmetic:
+
+> `Gen.asBox?` asks for `isRefl? = none` for **one reason only** — to prove the
+> *strict* disjunct of `Descends` in its `base` arm (`Gen.baseBox` uses `hnr`
+> only at `h.descBox.2.2.2 hnr`).  A `.both` descends **two** elements and
+> `Descends` is strict in **one** component of a *sum*.  So the second half never
+> needs to be strict: `Descends m₀ m₀' → Weakens m₁ m₁' → Descends (m₀+m₁) (m₀'+m₁')`.
+
+So the `both` wrapper calls the strict `Gen.asBox?` on `g₀`, for which the
+chain's `NoRefl` **does** supply the hypothesis, and a new *non-strict* view
+`Gen.asBoxLe?` on `g₁`, which needs no hypothesis at all.  `Gen.asBoxLe?` is
+`Gen.asBox?` with `Descends` weakened to `Weakens` and the `isRefl?` argument
+deleted — `SubtypeVT.descBox` already hands back the unconditional `≤`
+(`h'.size ≤ h.size`) next to the conditional `<`, so nothing new is proved about
+derivations.
+
+Non-recursive, exactly as §70.6's `flip` wrappers, so every narrow view keeps its
+equation lemmas and every recorded negative fact about them stays literally true
+(`Coverage.both_blind` included). -/
+
+/-- **A componentwise `≤` on the three-component measure** — what a descent that
+    does not have to pay for itself delivers.  `Descends` is this plus a strict
+    disjunct on the last two components. -/
+def Weakens (m m' : Nat × Nat × Nat) : Prop :=
+  m.1 ≤ m'.1 ∧ m.2.1 ≤ m'.2.1 ∧ m.2.2 ≤ m'.2.2
+
+theorem Descends.weakens {m m' : Nat × Nat × Nat} (h : Descends m m') :
+    Weakens m m' := ⟨h.1, h.2.1, h.2.2.1⟩
+
+/-- **The reduction that kills the `both` row**: a descent that is strict on one
+    summand and merely non-increasing on the other is a descent of the sum. -/
+theorem Descends.add_weakens {m₁ m₁' m₂ m₂' : Nat × Nat × Nat}
+    (h₁ : Descends m₁ m₁') (h₂ : Weakens m₂ m₂') :
+    Descends (m₁.1 + m₂.1, m₁.2.1 + m₂.2.1, m₁.2.2 + m₂.2.2)
+      (m₁'.1 + m₂'.1, m₁'.2.1 + m₂'.2.1, m₁'.2.2 + m₂'.2.2) := by
+  simp only [Descends, Weakens] at h₁ h₂ ⊢
+  omega
+
+/-- `Gen.measure` of a `both` is the componentwise sum. -/
+theorem Gen.measure_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} (g : Gen D Δ Γ .covariant a b) (g' : Gen D Δ Γ .covariant b a) :
+    (Gen.both g g').measure =
+      (g.measure.1 + g'.measure.1, g.measure.2.1 + g'.measure.2.1,
+        g.measure.2.2 + g'.measure.2.2) := rfl
+
+/-- `Gen.measure` is transparent to `flip`. -/
+theorem Gen.measure_flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    (Gen.flip g).measure = g.measure := rfl
+
+/-- **Moving both endpoints of an element along equations**, keeping everything
+    the descent clauses read.  The element-level companion of
+    `GenChain.castStart`; the two values are bound variables here, so `subst`
+    goes through where it does not for the projections out of a view. -/
+def Gen.castEnds {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {x x' y y' : Value} (hx : x = x') (hy : y = y') (g : Gen D Δ Γ p x y) :
+    { g' : Gen D Δ Γ p x' y' //
+      g'.measure = g.measure ∧ g'.roots = g.roots ∧ g'.nodes = g.nodes ∧
+        g'.npromoAt = g.npromoAt ∧ g'.declSize = g.declSize ∧
+        g'.mass = g.mass } := by
+  subst hx; subst hy; exact ⟨g, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The non-strict box descent of a real element.**  `Gen.baseBox` without the
+    `isReflB = false` hypothesis, and therefore without the strict disjunct. -/
+noncomputable def Gen.baseBoxLe {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b τ τ' : Value} (h : SubtypeVT D Δ Γ p a b)
+    (ha : a = .box τ) (hb : b = .box τ') :
+    { g' : Gen D Δ Γ p τ τ' // Weakens g'.measure (Gen.base h).measure ∧
+      ∀ s ∈ g'.roots, Roots.Covers (Gen.base h).roots s } := by
+  subst ha; subst hb
+  refine ⟨.base h.descBox.1, ⟨?_, ?_, ?_⟩, ?_⟩
+  · have := h.descBox.2.1
+    simp only [Gen.measure, Gen.npromoAt]
+    omega
+  · exact Nat.le_refl _
+  · have := h.descBox.2.2.1
+    simp only [Gen.measure, Gen.mass]
+    omega
+  · simpa only [Gen.roots] using h.descBox_covered
+
+/-- **A chain element that descends into a box, without having to pay for the
+    step.**  Same arms as `Gen.asBox?`, `Descends` weakened to `Weakens`, and no
+    `isRefl?` hypothesis — which is exactly what the second half of a `both`
+    can supply. -/
+noncomputable def Gen.asBoxLe? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) →
+    Option ((τ : Value) ×' (τ' : Value) ×' PLift (a = .box τ) ×' PLift (b = .box τ') ×'
+      { g' : Gen D Δ Γ p τ τ' // Weakens g'.measure g.measure ∧
+        ∀ s ∈ g'.roots, Roots.Covers g.roots s })
+  | .base h =>
+      match SubtypeVT.asBox? h with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2,
+            Gen.baseBoxLe h w.2.2.1.down w.2.2.2.down⟩
+  | .subst T_d (.box σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps => by
+      refine some ⟨σ₀.substDecl T_d αs τs, σ₀.substDecl T_d αs' τs',
+        ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
+        .subst T_d σ₀ αs αs' τs τs' hv.box_inv (Value.WellFormed.box_iff.mp hwf)
+          har hα hτsh hok ps, ⟨?_, ?_, ?_⟩, ?_⟩
+      · exact Nat.le_refl _
+      · simp only [Gen.measure, Gen.declSize, Value.box.sizeOf_spec]
+        omega
+      · exact Nat.le_refl _
+      · intro s hs
+        simp only [Gen.roots] at hs ⊢
+        exact Roots.Covers.refl hs
+  | .declSub T_d (.box c₀) (.box p₀) Γ_d αs τs hD hsub hok har_c har_p hwc hwp => by
+      refine some ⟨c₀.substDecl T_d αs τs, p₀.substDecl T_d αs τs,
+        ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
+        .declSub T_d c₀ p₀ Γ_d αs τs hD hsub.box_inv hok har_c har_p
+          (Value.WellFormed.box_iff.mp hwc) (Value.WellFormed.box_iff.mp hwp),
+        ⟨?_, ?_, ?_⟩, ?_⟩
+      · exact Nat.le_refl _
+      · simp only [Gen.measure, Gen.declSize, Value.box.sizeOf_spec]
+        omega
+      · exact Nat.le_refl _
+      · intro s hs
+        simp only [Gen.roots, List.not_mem_nil] at hs
+  | _ => none
+
+/-- **The non-strict box descent, seeing through one `flip`** (§71).  The
+    non-strict mirror of `Gen.asBoxF?`, so that the *second* half of a `both` may
+    itself be a `flip` over a block — which is what the loan `B?` wrappers get
+    for free by calling their `…F?` level on each half. -/
+noncomputable def Gen.asBoxLeF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) →
+    Option ((τ : Value) ×' (τ' : Value) ×' PLift (a = .box τ) ×' PLift (b = .box τ') ×'
+      { g' : Gen D Δ Γ p τ τ' // Weakens g'.measure g.measure ∧
+        ∀ s ∈ g'.roots, Roots.Covers g.roots s })
+  | .flip g₀ =>
+      match g₀.asBoxLe? with
+      | none => none
+      | some w =>
+          some ⟨w.2.1, w.1, w.2.2.2.1, w.2.2.1,
+            .flip w.2.2.2.2.1, w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
+  | g => g.asBoxLe?
+
+/-- `asBoxLeF?` claims whatever `asBoxLe?` claims. -/
+theorem Gen.asBoxLeF?_isSome_of_asBoxLe? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (h : g.asBoxLe?.isSome = true) : g.asBoxLeF?.isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | both _ _ => exact h
+  | flip _ => exact absurd h (by simp [Gen.asBoxLe?])
+
+/-- **A chain element that descends into a box, seeing through one `flip` *or*
+    one `Gen.both`.**  On a `both` the strict half is `g₀` — the one the chain's
+    `NoRefl` speaks about — and the second half rides along non-strictly. -/
+noncomputable def Gen.asBoxB? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.isRefl? = none →
+    Option ((τ : Value) ×' (τ' : Value) ×' PLift (a = .box τ) ×' PLift (b = .box τ') ×'
+      { g' : Gen D Δ Γ p τ τ' // Descends g'.measure g.measure ∧
+        ∀ s ∈ g'.roots, Roots.Covers g.roots s })
+  | .both g₀ g₁, hnr =>
+      match g₀.asBoxF? (Gen.isRefl?_of_both_eq_none hnr), g₁.asBoxLeF? with
+      | some w, some v => by
+          refine some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1,
+            .both w.2.2.2.2.1
+              (Gen.castEnds (x' := w.2.1) (y' := w.1)
+                (by
+                  have h := (w.2.2.2.1.down).symm.trans v.2.2.1.down
+                  injection h with h; exact h.symm)
+                (Value.box.inj ((v.2.2.2.1.down).symm.trans w.2.2.1.down))
+                v.2.2.2.2.1).1,
+            ?_, ?_⟩
+          · simp only [Gen.measure_both,
+              (Gen.castEnds (x' := w.2.1) (y' := w.1) _ _ v.2.2.2.2.1).2.1]
+            exact Descends.add_weakens w.2.2.2.2.2.1 v.2.2.2.2.2.1
+          · intro s hs
+            simp only [Gen.roots,
+              (Gen.castEnds (x' := w.2.1) (y' := w.1) _ _ v.2.2.2.2.1).2.2.1,
+              List.mem_append] at hs
+            simp only [Gen.roots]
+            rcases hs with hs | hs
+            · refine (w.2.2.2.2.2.2 s hs).mono ?_
+              intro x hx
+              simp only [List.mem_append]
+              exact Or.inl hx
+            · refine (v.2.2.2.2.2.2 s hs).mono ?_
+              intro x hx
+              simp only [List.mem_append]
+              exact Or.inr hx
+      | _, _ => none
+  | g, hnr => g.asBoxF? hnr
+
+/-- `asBoxB?` claims whatever `asBoxF?` claims. -/
+theorem Gen.asBoxB?_isSome_of_asBoxF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hnr : g.isRefl? = none) (h : (g.asBoxF? hnr).isSome = true) :
+    (g.asBoxB? hnr).isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | flip _ => exact h
+  | both _ _ => exact absurd h (by simp [Gen.asBoxF?, Gen.asBox?])
+
 /-- **Descending a chain of boxes.**  `none` when some element is not a box at
     both ends — which is a case the construction still has to handle, not an
     error: a loan can appear strictly inside a chain whose endpoints are boxes. -/
@@ -311,13 +585,13 @@ noncomputable def GenChain.asBox? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       { c' : GenChain D Δ Γ p τ τ' // Descends c'.measure c.measure ∧
         ∀ s ∈ c'.roots, Roots.Covers c.roots s })
   | _, _, .single g, hnr =>
-      match g.asBox? hnr with
+      match g.asBoxB? hnr with
       | none => none
       | some w =>
           some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1,
             .single w.2.2.2.2.1, w.2.2.2.2.2⟩
   | _, _, .cons g c, hnr => by
-      exact match g.asBox? hnr.1, c.asBox? hnr.2 with
+      exact match g.asBoxB? hnr.1, c.asBox? hnr.2 with
         | some w, some v => by
             have hmm : w.2.1 = v.1 := by
               have h := (w.2.2.2.1.down).symm.trans v.2.2.1.down
@@ -715,6 +989,42 @@ noncomputable def Gen.asTuple? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [Gen.roots, List.not_mem_nil] at hs
   | _, _ => none
 
+/-- **A chain element that descends into a tuple, seeing through one `flip`.**
+    The tuple mirror of `Gen.asBoxF?` (§70).  The two component lists come back
+    swapped, so the `i`-th component of the flipped reading is the `flip` of the
+    `i`-th component underneath *with its two index proofs exchanged*. -/
+noncomputable def Gen.asTupleF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.isRefl? = none →
+    Option ((σs : List Value) ×' (σs' : List Value) ×'
+      PLift (a = .tuple σs) ×' PLift (b = .tuple σs') ×'
+      (_ : σs.length = σs'.length) ×'
+      { gs : ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Gen D Δ Γ p σs[i] σs'[i] //
+        ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Descends (gs i hi hi').measure g.measure ∧
+            ∀ s ∈ (gs i hi hi').roots, Roots.Covers g.roots s })
+  | .flip g₀, hnr =>
+      match g₀.asTuple? (Gen.isRefl?_of_flip_eq_none hnr) with
+      | none => none
+      | some w =>
+          some ⟨w.2.1, w.1, w.2.2.2.1, w.2.2.1, w.2.2.2.2.1.symm,
+            fun i hi hi' => .flip (w.2.2.2.2.2.1 i hi' hi),
+            fun i hi hi' => w.2.2.2.2.2.2 i hi' hi⟩
+  | g, hnr => g.asTuple? hnr
+
+/-- `asTupleF?` claims whatever `asTuple?` claims. -/
+theorem Gen.asTupleF?_isSome_of_asTuple? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hnr : g.isRefl? = none) (h : (g.asTuple? hnr).isSome = true) :
+    (g.asTupleF? hnr).isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | flip _ => exact absurd h (by simp [Gen.asTuple?])
+  | both _ _ => exact absurd h (by simp [Gen.asTuple?])
+
 /-- Chaining the component descents of two adjacent elements.  The middle tuple
     is discovered twice, once from each side; `σm` and `σm'` are bound variables
     here, so `subst` identifies them — which it cannot do for the projections
@@ -755,6 +1065,244 @@ noncomputable def GenChain.consTupleAux {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       simp only [GenChain.roots, List.mem_append]
       exact Or.inr hx
 
+/-! ### §71 — reading a tuple under a `Gen.both`
+
+The tuple mirror of the box wrapper, with one extra ingredient: the descended
+object is a **family** indexed by the component position, so the second half's
+family has to be transported along the two list equations.  `Gen.castFam` does
+that, and it is stated with the source index proofs quantified separately from
+the target ones — Lean's definitional proof irrelevance then lets the use site
+supply whichever proof it has to hand. -/
+
+/-- **Moving a descended component family along two list equations.** -/
+def Gen.castFam {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {xs xs' ys ys' : List Value} (hx : xs = xs') (hy : ys = ys')
+    (gs : ∀ i (hi : i < xs.length) (hi' : i < ys.length), Gen D Δ Γ p xs[i] ys[i]) :
+    { gs' : ∀ i (hi : i < xs'.length) (hi' : i < ys'.length),
+        Gen D Δ Γ p xs'[i] ys'[i] //
+      ∀ i (hi : i < xs'.length) (hi' : i < ys'.length)
+        (h : i < xs.length) (h' : i < ys.length),
+        (gs' i hi hi').measure = (gs i h h').measure ∧
+          (gs' i hi hi').roots = (gs i h h').roots ∧
+          (gs' i hi hi').nodes = (gs i h h').nodes } := by
+  subst hx; subst hy
+  exact ⟨gs, fun _ _ _ _ _ => ⟨rfl, rfl, rfl⟩⟩
+
+/-- **The non-strict tuple descent of a real element** — `Gen.baseTuple` without
+    the `isReflB = false` hypothesis, and therefore without the strict
+    disjunct. -/
+noncomputable def Gen.baseTupleLe {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {σs σs' : List Value}
+    (h : SubtypeVT D Δ Γ p a b) (ha : a = .tuple σs) (hb : b = .tuple σs') :
+    (_ : σs.length = σs'.length) ×'
+    { gs : ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+        Gen D Δ Γ p σs[i] σs'[i] //
+      ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+        Weakens (gs i hi hi').measure (Gen.base h).measure ∧
+          ∀ s ∈ (gs i hi hi').roots, Roots.Covers (Gen.base h).roots s } := by
+  subst ha; subst hb
+  refine ⟨h.descTuple.1, fun i hi hi' => .base (h.descTuple.2.1 i hi hi'),
+    fun i hi hi' => ⟨⟨?_, Nat.le_refl _, ?_⟩, ?_⟩⟩
+  · have := (h.descTuple.2.2 i hi hi').1
+    simp only [Gen.measure, Gen.npromoAt]
+    omega
+  · have := (h.descTuple.2.2 i hi hi').2.1
+    simp only [Gen.measure, Gen.mass]
+    omega
+  · simpa only [Gen.roots] using h.descTuple_covered i hi hi'
+
+/-- **A chain element that descends into a tuple without paying for the step.** -/
+noncomputable def Gen.asTupleLe? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) →
+    Option ((σs : List Value) ×' (σs' : List Value) ×'
+      PLift (a = .tuple σs) ×' PLift (b = .tuple σs') ×'
+      (_ : σs.length = σs'.length) ×'
+      { gs : ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Gen D Δ Γ p σs[i] σs'[i] //
+        ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Weakens (gs i hi hi').measure g.measure ∧
+            ∀ s ∈ (gs i hi hi').roots, Roots.Covers g.roots s })
+  | .base h =>
+      match SubtypeVT.asTuple? h with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2,
+            Gen.baseTupleLe h w.2.2.1.down w.2.2.2.down⟩
+  | .subst T_d (.tuple σs₀) αs αs' τs τs' hv hwf har hα hτsh hok ps => by
+      rw [Value.WellFormed.tuple_iff] at hwf
+      simp only [Value.ArityOk] at har
+      refine some ⟨σs₀.map (Value.substDecl T_d αs τs),
+        σs₀.map (Value.substDecl T_d αs' τs'),
+        ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩, by simp,
+        fun i hi hi' =>
+          (Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+            (.subst T_d (σs₀[i]'(by simpa using hi)) αs αs' τs τs'
+              (hv.tuple_inv i (by simpa using hi))
+              (hwf _ (List.getElem_mem (by simpa using hi)))
+              (har.get i (by simpa using hi)) hα hτsh hok ps)).1,
+        fun i hi hi' => ?_⟩
+      simp only [(Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+        (Gen.subst T_d (σs₀[i]'(by simpa using hi)) αs αs' τs τs'
+          (hv.tuple_inv i (by simpa using hi))
+          (hwf _ (List.getElem_mem (by simpa using hi)))
+          (har.get i (by simpa using hi)) hα hτsh hok ps)).2.1,
+        (Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+        (Gen.subst T_d (σs₀[i]'(by simpa using hi)) αs αs' τs τs'
+          (hv.tuple_inv i (by simpa using hi))
+          (hwf _ (List.getElem_mem (by simpa using hi)))
+          (har.get i (by simpa using hi)) hα hτsh hok ps)).2.2]
+      refine ⟨⟨Nat.le_refl _, ?_, ?_⟩, ?_⟩
+      · have := Value.sizeOf_getElem_tuple_lt (σs := σs₀) (i := i) (by simpa using hi)
+        simp only [Gen.measure, Gen.declSize]
+        omega
+      · have := Values.declOccW_getElem_le T_d
+          (fun j => if hj : j < T_d.typeVars.length then (ps j hj).size else 0)
+          σs₀ i (by simpa using hi)
+        simp only [Gen.measure, Gen.mass, Value.declOccW]
+        omega
+      · intro s hs
+        simp only [Gen.roots] at hs ⊢
+        exact Roots.Covers.refl hs
+  | .declSub T_d (.tuple cs) (.tuple qs) Γ_d αs τs hD hsub hok har_c har_q hwc hwp => by
+      simp only [Value.ArityOk] at har_c har_q
+      refine some ⟨cs.map (Value.substDecl T_d αs τs), qs.map (Value.substDecl T_d αs τs),
+        ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩, by simp [hsub.tuple_inv.1],
+        fun i hi hi' =>
+          (Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+            (.declSub T_d (cs[i]'(by simpa using hi)) (qs[i]'(by simpa using hi'))
+              Γ_d αs τs hD
+              (hsub.tuple_inv.2 i (by simpa using hi) (by simpa using hi'))
+              hok (har_c.get i (by simpa using hi)) (har_q.get i (by simpa using hi'))
+              ((Value.WellFormed.tuple_iff.mp hwc) _
+                (List.getElem_mem (by simpa using hi)))
+              ((Value.WellFormed.tuple_iff.mp hwp) _
+                (List.getElem_mem (by simpa using hi'))))).1,
+        fun i hi hi' => ?_⟩
+      simp only [(Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+        (Gen.declSub T_d (cs[i]'(by simpa using hi)) (qs[i]'(by simpa using hi'))
+          Γ_d αs τs hD
+          (hsub.tuple_inv.2 i (by simpa using hi) (by simpa using hi'))
+          hok (har_c.get i (by simpa using hi)) (har_q.get i (by simpa using hi'))
+          ((Value.WellFormed.tuple_iff.mp hwc) _
+            (List.getElem_mem (by simpa using hi)))
+          ((Value.WellFormed.tuple_iff.mp hwp) _
+            (List.getElem_mem (by simpa using hi'))))).2.1,
+        (Gen.cast (List.getElem_map _).symm (List.getElem_map _).symm
+        (Gen.declSub T_d (cs[i]'(by simpa using hi)) (qs[i]'(by simpa using hi'))
+          Γ_d αs τs hD
+          (hsub.tuple_inv.2 i (by simpa using hi) (by simpa using hi'))
+          hok (har_c.get i (by simpa using hi)) (har_q.get i (by simpa using hi'))
+          ((Value.WellFormed.tuple_iff.mp hwc) _
+            (List.getElem_mem (by simpa using hi)))
+          ((Value.WellFormed.tuple_iff.mp hwp) _
+            (List.getElem_mem (by simpa using hi'))))).2.2]
+      refine ⟨⟨Nat.le_refl _, ?_, Nat.le_refl _⟩, ?_⟩
+      · have h₁ := Value.sizeOf_getElem_tuple_lt (σs := cs) (i := i) (by simpa using hi)
+        have h₂ := Value.sizeOf_getElem_tuple_lt (σs := qs) (i := i) (by simpa using hi')
+        simp only [Gen.measure, Gen.declSize]
+        omega
+      · intro s hs
+        simp only [Gen.roots, List.not_mem_nil] at hs
+  | _ => none
+
+/-- **The non-strict tuple descent, seeing through one `flip`** (§71). -/
+noncomputable def Gen.asTupleLeF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) →
+    Option ((σs : List Value) ×' (σs' : List Value) ×'
+      PLift (a = .tuple σs) ×' PLift (b = .tuple σs') ×'
+      (_ : σs.length = σs'.length) ×'
+      { gs : ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Gen D Δ Γ p σs[i] σs'[i] //
+        ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Weakens (gs i hi hi').measure g.measure ∧
+            ∀ s ∈ (gs i hi hi').roots, Roots.Covers g.roots s })
+  | .flip g₀ =>
+      match g₀.asTupleLe? with
+      | none => none
+      | some w =>
+          some ⟨w.2.1, w.1, w.2.2.2.1, w.2.2.1, w.2.2.2.2.1.symm,
+            fun i hi hi' => .flip (w.2.2.2.2.2.1 i hi' hi),
+            fun i hi hi' => w.2.2.2.2.2.2 i hi' hi⟩
+  | g => g.asTupleLe?
+
+/-- `asTupleLeF?` claims whatever `asTupleLe?` claims. -/
+theorem Gen.asTupleLeF?_isSome_of_asTupleLe? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (h : g.asTupleLe?.isSome = true) : g.asTupleLeF?.isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | both _ _ => exact h
+  | flip _ => exact absurd h (by simp [Gen.asTupleLe?])
+
+/-- **A chain element that descends into a tuple, seeing through one `flip` *or*
+    one `Gen.both`.** -/
+noncomputable def Gen.asTupleB? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) → g.isRefl? = none →
+    Option ((σs : List Value) ×' (σs' : List Value) ×'
+      PLift (a = .tuple σs) ×' PLift (b = .tuple σs') ×'
+      (_ : σs.length = σs'.length) ×'
+      { gs : ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Gen D Δ Γ p σs[i] σs'[i] //
+        ∀ i (hi : i < σs.length) (hi' : i < σs'.length),
+          Descends (gs i hi hi').measure g.measure ∧
+            ∀ s ∈ (gs i hi hi').roots, Roots.Covers g.roots s })
+  | .both g₀ g₁, hnr =>
+      match g₀.asTupleF? (Gen.isRefl?_of_both_eq_none hnr), g₁.asTupleLeF? with
+      | some w, some v => by
+          have hσ : v.1 = w.2.1 := by
+            have h := (v.2.2.1.down).symm.trans w.2.2.2.1.down
+            rw [Value.tuple.injEq] at h
+            exact h
+          have hσ' : v.2.1 = w.1 := by
+            have h := (v.2.2.2.1.down).symm.trans w.2.2.1.down
+            rw [Value.tuple.injEq] at h
+            exact h
+          refine some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1,
+            fun i hi hi' => .both (w.2.2.2.2.2.1 i hi hi')
+              ((Gen.castFam hσ hσ' v.2.2.2.2.2.1).1 i hi' hi),
+            fun i hi hi' => ⟨?_, ?_⟩⟩
+          · have hv : i < v.1.length := by rw [hσ]; exact hi'
+            have hv' : i < v.2.1.length := by rw [hσ']; exact hi
+            simp only [Gen.measure_both,
+              (Gen.castFam hσ hσ' v.2.2.2.2.2.1).2 i hi' hi hv hv'|>.1]
+            exact Descends.add_weakens (w.2.2.2.2.2.2 i hi hi').1
+              (v.2.2.2.2.2.2 i hv hv').1
+          · intro s hs
+            have hv : i < v.1.length := by rw [hσ]; exact hi'
+            have hv' : i < v.2.1.length := by rw [hσ']; exact hi
+            simp only [Gen.roots,
+              (Gen.castFam hσ hσ' v.2.2.2.2.2.1).2 i hi' hi hv hv'|>.2.1,
+              List.mem_append] at hs
+            simp only [Gen.roots]
+            rcases hs with hs | hs
+            · refine ((w.2.2.2.2.2.2 i hi hi').2 s hs).mono ?_
+              intro x hx
+              simp only [List.mem_append]
+              exact Or.inl hx
+            · refine ((v.2.2.2.2.2.2 i hv hv').2 s hs).mono ?_
+              intro x hx
+              simp only [List.mem_append]
+              exact Or.inr hx
+      | _, _ => none
+  | g, hnr => g.asTupleF? hnr
+
+/-- `asTupleB?` claims whatever `asTupleF?` claims. -/
+theorem Gen.asTupleB?_isSome_of_asTupleF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hnr : g.isRefl? = none) (h : (g.asTupleF? hnr).isSome = true) :
+    (g.asTupleB? hnr).isSome = true := by
+  cases g with
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | flip _ => exact h
+  | both _ _ => exact absurd h (by simp [Gen.asTupleF?, Gen.asTuple?])
+
 /-- **Descending a chain of tuples.**  One chain per component; each is ordered
     against the whole chain separately, not by a sum. -/
 noncomputable def GenChain.asTuple? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -768,14 +1316,14 @@ noncomputable def GenChain.asTuple? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           Descends (cs i hi hi').measure c.measure ∧
             ∀ s ∈ (cs i hi hi').roots, Roots.Covers c.roots s })
   | _, _, .single g, hnr =>
-      match g.asTuple? hnr with
+      match g.asTupleB? hnr with
       | none => none
       | some w =>
           some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1,
             fun i hi hi' => .single (w.2.2.2.2.2.1 i hi hi'),
             fun i hi hi' => w.2.2.2.2.2.2 i hi hi'⟩
   | _, _, .cons g c, hnr => by
-      exact match g.asTuple? hnr.1, c.asTuple? hnr.2 with
+      exact match g.asTupleB? hnr.1, c.asTuple? hnr.2 with
         | some w, some v => by
             have hmm : w.2.1 = v.1 := by
               have h := (w.2.2.2.1.down).symm.trans v.2.2.1.down

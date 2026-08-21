@@ -324,6 +324,96 @@ def GenChain.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | .single g => .single (g.mono hΓ)
   | .cons g c => .cons (g.mono hΓ) (c.mono hΓ)
 
+/-! ### Element-constructor invariants
+
+⚠ §72.  `Normalised` (`SubtypeTReachable.lean`) used to constrain only the
+measure, `Normal`, `NoRefl`, roots, nodes and `FlipFree` — **nothing about
+element constructors**.  That is exactly why `Reachable → DeclSubFree` (§71.4)
+and `Reachable → AllBase` (main report §108.3) were *both* unprovable:
+`GenChain.Reachable.normalise` quantifies over an **arbitrary** `Normalised`
+witness, so the induction's normalisation case had nothing to go on.
+
+Every normalisation pass does in fact know what it produces.  Each one either
+**drops** an element, or **replaces** one by a `base` element (handing out a
+premise over a type variable, a literal or `⊥`; pushing a `flip` into a `base`;
+merging two covariant `base`s into an invariant one), or **rebuilds** a
+`flip`/`both` around a recursively-normalised child.  No pass ever introduces a
+`subst` or a `declSub`, and no pass ever introduces a `flip` or a `both` where
+there was none.
+
+So rather than pick one predicate, the passes carry the *generic* fact: for
+**every** constructor-set `S`, the output uses only the constructors the input
+used.  `Gen.DeclSubFree`-style and `AllBase`-style predicates are then
+instantiations, not separate obligations. -/
+
+/-- **Which element constructors a `Gen` may use.**  `Gen.base` is always
+    allowed — every normalisation pass may produce one — so it has no field. -/
+structure GenKinds : Type where
+  /-- A `Gen.subst` block is allowed. -/
+  subst : Prop
+  /-- A `Gen.declSub` block is allowed. -/
+  declSub : Prop
+  /-- A `Gen.flip` wrapper is allowed. -/
+  flip : Prop
+  /-- A `Gen.both` pair is allowed. -/
+  both : Prop
+
+/-- **Everything but `declSub`** — the constructor set whose chain-level
+    invariant is §71.4's `DeclSubFree`. -/
+def GenKinds.noDeclSub : GenKinds := ⟨True, False, True, True⟩
+
+/-- **Nothing but `base`** — the constructor set whose chain-level invariant is
+    §108.3's `AllBase`. -/
+def GenKinds.allBase : GenKinds := ⟨False, False, False, False⟩
+
+/-- **No symbolic block at all**, but `flip`/`both` still allowed. -/
+def GenKinds.noBlock : GenKinds := ⟨False, False, True, True⟩
+
+/-- **An element uses only the constructors `S` allows.**  `flip` and `both`
+    recurse; `subst`'s premise family is a family of `SubtypeVT`s, not of
+    `Gen`s, so it does not. -/
+def Gen.Uses {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    {p : Variance} → {a b : Value} → Gen D Δ Γ p a b → GenKinds → Prop
+  | _, _, _, .base _, _ => True
+  | _, _, _, .subst _ _ _ _ _ _ _ _ _ _ _ _ _, S => S.subst
+  | _, _, _, .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, S => S.declSub
+  | _, _, _, .flip g, S => S.flip ∧ g.Uses S
+  | _, _, _, .both g g', S => S.both ∧ g.Uses S ∧ g'.Uses S
+
+/-- A `base` element satisfies every constructor-set invariant. -/
+@[simp] theorem Gen.Uses.base {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) (S : GenKinds) :
+    (Gen.base h).Uses S := trivial
+
+/-- Under a `flip`, the invariant passes to the wrapped element. -/
+theorem Gen.Uses.of_flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {g : Gen D Δ Γ p a b} {S : GenKinds}
+    (h : (Gen.flip g).Uses S) : g.Uses S := h.2
+
+/-- …and back, given the `flip` permission the hypothesis already carried. -/
+theorem Gen.Uses.flip {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} {g g' : Gen D Δ Γ p a b} {S : GenKinds}
+    (h : (Gen.flip g).Uses S) (h' : g'.Uses S) : (Gen.flip g').Uses S :=
+  ⟨h.1, h'⟩
+
+/-- Under a `both`, the invariant passes to each half. -/
+theorem Gen.Uses.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} {g : Gen D Δ Γ .covariant a b} {g' : Gen D Δ Γ .covariant b a}
+    {S : GenKinds} (h : (Gen.both g g').Uses S) : g.Uses S ∧ g'.Uses S := h.2
+
+/-- …and back, given the `both` permission the hypothesis already carried. -/
+theorem Gen.Uses.both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a b : Value} {g w : Gen D Δ Γ .covariant a b}
+    {g' w' : Gen D Δ Γ .covariant b a} {S : GenKinds}
+    (h : (Gen.both g g').Uses S) (hw : w.Uses S) (hw' : w'.Uses S) :
+    (Gen.both w w').Uses S := ⟨h.1, hw, hw'⟩
+
+/-- **Every element of the chain uses only the constructors `S` allows.** -/
+def GenChain.AllUses {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
+    {a b : Value} → GenChain D Δ Γ p a b → GenKinds → Prop
+  | _, _, .single g, S => g.Uses S
+  | _, _, .cons g c, S => g.Uses S ∧ c.AllUses S
+
 /-! ### Reading a chain backwards
 
 A `p`-indexed comparison of `x` and `y` *is* a `p.reverse`-indexed comparison of
@@ -368,5 +458,51 @@ noncomputable def GenChain.covHalf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     GenChain D Δ Γ .covariant a b
   | _, _, .single g => .single (.base (.covariant g.denote.out_inv.1))
   | _, _, .cons g t => .cons (.base (.covariant g.denote.out_inv.1)) t.covHalf
+
+/-! ### Endpoint well-formedness travels along a chain
+
+§62.7 recorded that two fallback rows — the `AdtBlockOk` side conditions of a
+field block, and the borrow mirror of the loan middle-rule family — have the
+*same* cause: **the chain views are threaded no endpoint well-formedness**,
+although `composeFuel` holds `hwa` and `hwb`.  §62.9 item 2 briefed threading
+`hwa`/`hwb` through `GenChain.asAdtField?`, changing its signature and hence
+`GenChain.Reachable.adtField`.
+
+**That is not necessary, and the reason is the reduction of this phase.**  A
+`Gen` *denotes* a `SubtypeVT` (`Gen.denote`), a `SubtypeVT` is a `SubtypeV`
+(`SubtypeVT.toProp`), and subtyping **preserves well-formedness** in both
+directions (`SubtypeV.wellFormed_iff`, `BC/Proofs/SubstDecl.lean`).  So the
+well-formedness of *every* value occurring anywhere in a chain is already a
+consequence of the well-formedness of *one* endpoint plus `D.WellFormed` — both
+of which `composeFuel` holds.  Nothing has to be threaded: the two lemmas below
+recover it, and no signature, no `Reachable` constructor and no view changes.
+
+⚠ `Gen.denote` is *not* measure preserving (see `GenChain.covHalf`), but these
+are `Prop`-valued and impose no measure obligation, so using it is free here. -/
+
+/-- **Well-formedness crosses a single symbolic element.**  Either endpoint's
+    well-formedness gives the other's; `Gen.subst` and `Gen.declSub` are covered
+    because they denote real derivations. -/
+theorem Gen.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    a.WellFormed D Δ ↔ b.WellFormed D Δ :=
+  SubtypeV.wellFormed_iff hD g.denote.toProp
+
+/-- **…and hence along a whole chain**, by composing the element steps. -/
+theorem GenChain.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (a.WellFormed D Δ ↔ b.WellFormed D Δ)
+  | _, _, .single g => g.wellFormed_iff hD
+  | _, _, .cons g t => (g.wellFormed_iff hD).trans (GenChain.wellFormed_iff hD t)
+
+/-- **The head of a chain sees a well-formed right endpoint**, given the chain's
+    left one.  This is the form the field and borrow views want: they scan a
+    `.cons g t` and need well-formedness at the value *between* `g` and `t`. -/
+theorem GenChain.wellFormed_mid {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (_t : GenChain D Δ Γ p m b) (hwa : a.WellFormed D Δ) :
+    m.WellFormed D Δ :=
+  (g.wellFormed_iff hD).mp hwa
 
 end BorrowCheck.BC

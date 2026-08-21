@@ -1320,60 +1320,65 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
             w.2.2.2.2.2.2.1,
             Gen.baseAdtArgs h w.2.2.2.2.2.1.down w.2.2.2.2.2.2.1.down
               w.2.2.2.2.2.2.2.down⟩
-  | _, _, _, .subst T_d (.adt U βs σs) αs αs' τs τs' hv hwf har hα hτsh hok ps => by
-      refine some ⟨U, βs.map (fun β => β.bind (T_d.lftArg αs)),
-        σs.map (Value.substDecl T_d αs τs),
-        βs.map (fun β => β.bind (T_d.lftArg αs')),
-        σs.map (Value.substDecl T_d αs' τs'),
-        ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
-        { args := fun j hj hj' =>
-            (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1
-          hdesc := fun j hj hj' => ?_
-          hroots := fun j hj hj' => ?_
-          hnodes := fun j hj hj' =>
-            Gen.substArg_nodes_subset hv hwf har hα hτsh hok ps j hj hj' }⟩
-      · have hc := (Gen.substArg hv hwf hα hτsh hok ps j hj hj').2
-        have hsz := List.sizeOf_lt_of_mem
-          (List.getElem_mem (show j < σs.length by simpa using hj))
-        have hmass := Values.declOccW_getElem_le T_d
-          (fun i => if hi : i < T_d.typeVars.length then (ps i hi).size else 0)
-          σs j (by simpa using hj)
-        simp only [Descends, hc.1, hc.2.1, Gen.declSize, Gen.mass,
-          Value.declOccW, Value.adt.sizeOf_spec]
-        omega
-      · have hc := (Gen.substArg hv hwf hα hτsh hok ps j hj hj').2
-        intro r hr
-        rw [hc.2.2] at hr
-        exact Roots.Covers.refl hr
-  | _, _, _, .declSub T_d (.adt U₁ βs₁ σs₁) (.adt U₂ βs₂ σs₂) Γ_d αs τs hD hsub
-      hok har_c har_p hwc hwp => by
-      exact
-        if hU : U₁ = U₂ then by
-          subst hU
-          refine some ⟨U₁, βs₁.map (fun β => β.bind (T_d.lftArg αs)),
-            σs₁.map (Value.substDecl T_d αs τs),
-            βs₂.map (fun β => β.bind (T_d.lftArg αs)),
-            σs₂.map (Value.substDecl T_d αs τs),
+  | _, _, _, .subst T_d σ₀ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      match σ₀, hv, hwf, har with
+      | .adt U βs σs, hv, hwf, har => by
+          refine some ⟨U, βs.map (fun β => β.bind (T_d.lftArg αs)),
+            σs.map (Value.substDecl T_d αs τs),
+            βs.map (fun β => β.bind (T_d.lftArg αs')),
+            σs.map (Value.substDecl T_d αs' τs'),
             ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
             { args := fun j hj hj' =>
-                (Gen.declSubArg hD hsub hok hwc hwp j hj hj').1
+                (Gen.substArg hv hwf hα hτsh hok ps j hj hj').1
               hdesc := fun j hj hj' => ?_
               hroots := fun j hj hj' => ?_
-              hnodes := fun j hj hj' => by
-                rw [Gen.declSubArg_nodes]; exact List.nil_subperm }⟩
-          · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
-            have hsz₁ := List.sizeOf_lt_of_mem
-              (List.getElem_mem (show j < σs₁.length by simpa using hj))
-            have hsz₂ := List.sizeOf_lt_of_mem
-              (List.getElem_mem (show j < σs₂.length by simpa using hj'))
+              hnodes := fun j hj hj' =>
+                Gen.substArg_nodes_subset hv hwf har hα hτsh hok ps j hj hj' }⟩
+          · have hc := (Gen.substArg hv hwf hα hτsh hok ps j hj hj').2
+            have hsz := List.sizeOf_lt_of_mem
+              (List.getElem_mem (show j < σs.length by simpa using hj))
+            have hmass := Values.declOccW_getElem_le T_d
+              (fun i => if hi : i < T_d.typeVars.length then (ps i hi).size else 0)
+              σs j (by simpa using hj)
             simp only [Descends, hc.1, hc.2.1, Gen.declSize, Gen.mass,
-              Value.adt.sizeOf_spec]
+              Value.declOccW, Value.adt.sizeOf_spec]
             omega
-          · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
+          · have hc := (Gen.substArg hv hwf hα hτsh hok ps j hj hj').2
             intro r hr
             rw [hc.2.2] at hr
-            simp only [List.not_mem_nil] at hr
-        else none
+            exact Roots.Covers.refl hr
+      | _, _, _, _ => none
+  | _, _, _, .declSub T_d σ_c σ_p Γ_d αs τs hD hsub hok har_c har_p hwc hwp =>
+      match σ_c, σ_p, hsub, har_c, har_p, hwc, hwp with
+      | .adt U₁ βs₁ σs₁, .adt U₂ βs₂ σs₂, hsub, har_c, har_p, hwc, hwp => by
+          exact
+            if hU : U₁ = U₂ then by
+              subst hU
+              refine some ⟨U₁, βs₁.map (fun β => β.bind (T_d.lftArg αs)),
+                σs₁.map (Value.substDecl T_d αs τs),
+                βs₂.map (fun β => β.bind (T_d.lftArg αs)),
+                σs₂.map (Value.substDecl T_d αs τs),
+                ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
+                { args := fun j hj hj' =>
+                    (Gen.declSubArg hD hsub hok hwc hwp j hj hj').1
+                  hdesc := fun j hj hj' => ?_
+                  hroots := fun j hj hj' => ?_
+                  hnodes := fun j hj hj' => by
+                    rw [Gen.declSubArg_nodes]; exact List.nil_subperm }⟩
+              · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
+                have hsz₁ := List.sizeOf_lt_of_mem
+                  (List.getElem_mem (show j < σs₁.length by simpa using hj))
+                have hsz₂ := List.sizeOf_lt_of_mem
+                  (List.getElem_mem (show j < σs₂.length by simpa using hj'))
+                simp only [Descends, hc.1, hc.2.1, Gen.declSize, Gen.mass,
+                  Value.adt.sizeOf_spec]
+                omega
+              · have hc := (Gen.declSubArg hD hsub hok hwc hwp j hj hj').2
+                intro r hr
+                rw [hc.2.2] at hr
+                simp only [List.not_mem_nil] at hr
+            else none
+      | _, _, _, _, _, _, _ => none
   | _, _, _, .flip g => by
       exact match g.asAdtArg? with
         | none => none
@@ -1397,7 +1402,6 @@ noncomputable def Gen.asAdtArg? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
               AdtArgsG.both w.2.2.2.2.2.2.2
                 (AdtArgsG.cast hT hτ₁'.symm hτ₂ v.2.2.2.2.2.2.2)⟩
         | _, _ => none
-  | _, _, _, _ => none
 
 /-- **Descending a real element into an ADT's type arguments never raises the
     charge.** -/
