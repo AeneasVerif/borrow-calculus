@@ -182,6 +182,43 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asLoanCancel?) :
       GenChain.Reachable v.1
+  /-- **The mutable-borrow splice** (`forgetMutBorrow`, via
+      `GenChain.asMutBorrowBlkF?`).  The only constructor whose conclusion is a
+      chain the caller **builds** rather than a sub-chain a view hands back:
+      `Subtype-MutableBorrow`'s `F → GC` splice concatenates the current half, a
+      `base` carrying the rule's own premise, and the **reversed** promise half,
+      then hands the result to `FrozenGC.splice?` — which calls `gcRec`, i.e.
+      `composeFuel`'s own recursion.  So this *is* a chain `composeFuel` recurses
+      into, and the inductive was incomplete relative to its own stated meaning
+      without it (§114).
+
+      Premised on a reachable parent and that parent's view payload, exactly as
+      the sixteen descents are, so it cannot be instantiated at an arbitrary
+      chain — which the general "both halves reachable" form provably could
+      (`Coverage.consBase_trivialises`, §113). -/
+  | mutBorrowSplice {Γ Γ' : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .covariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkF?)
+      (hk : Ctx.Le Γ Γ')
+      (h : SubtypeT D Δ Γ' v.2.2.2.2.2.1 v.2.2.2.2.1) :
+      GenChain.Reachable
+        ((v.2.2.2.2.2.2.2.2.2.2.1.mono hk).append
+          (GenChain.cons (Gen.base (SubtypeVT.covariant h))
+            (v.2.2.2.2.2.2.2.2.2.1.reverse.mono hk)))
+  /-- **The same splice, `Forgettable-MutableBorrow-Endable` branch.**
+      `ForgettableT.descMutBorrow` is a `⊕'` and `forgetMutBorrow` splices in
+      **both** arms; the endable one states its premise at `Γ` itself and so
+      splices the **un-weakened** chains.  `GenChain.mono` at a reflexive
+      `Ctx.Le` is not syntactically the identity, so the constructor above does
+      not cover it. -/
+  | mutBorrowSpliceEnd {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .covariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkF?)
+      (h : SubtypeT D Δ Γ v.2.2.2.2.2.1 v.2.2.2.2.1) :
+      GenChain.Reachable
+        (v.2.2.2.2.2.2.2.2.2.2.1.append
+          (GenChain.cons (Gen.base (SubtypeVT.covariant h))
+            v.2.2.2.2.2.2.2.2.2.1.reverse))
 
 /-! ## INV-C′ — the model-validated field-case invariant (rust-model §24)
 

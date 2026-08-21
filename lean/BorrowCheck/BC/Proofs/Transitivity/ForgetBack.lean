@@ -1327,14 +1327,9 @@ it can take no coverage away.
 that entered the gate held a block (`gc.X.2.1 > 0`) and `k.comp₁ ≤ gc.X.1`.
 That free case is `forgetMutBorrow_fires_of_decl_pos` below. -/
 
-/-- **Concatenating two chains.**  `Subtype-MutableBorrow`'s splice composes the
-    current half, the carried premise and the reversed promise half into one
-    chain, which is what `ComposeRec` consumes. -/
-def GenChain.append {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
-    {a b d : Value} → GenChain D Δ Γ p a b → GenChain D Δ Γ p b d →
-    GenChain D Δ Γ p a d
-  | _, _, _, .single g, t => .cons g t
-  | _, _, _, .cons g s, t => .cons g (GenChain.append s t)
+/-! `GenChain.append` lives in `SubtypeTGen.lean` (§114.6): the
+`GenChain.Reachable.mutBorrowSplice` constructor names it, and `Reachable` is
+upstream of this file. -/
 
 /-- **The splice itself.**  Hands a composed chain back to the frozen `GC`
     recursion, `none` unless the chain meets every side condition `ComposeRec`

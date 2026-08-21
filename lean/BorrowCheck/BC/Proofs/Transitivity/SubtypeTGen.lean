@@ -434,6 +434,15 @@ def GenChain.reverseAux {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varianc
   | _, _, .single g, acc => .cons g.flip acc
   | _, _, .cons g t, acc => GenChain.reverseAux t (.cons g.flip acc)
 
+/-- **Concatenating two chains.**  `Subtype-MutableBorrow`'s splice composes the
+    current half, the carried premise and the reversed promise half into one
+    chain, which is what `ComposeRec` consumes. -/
+def GenChain.append {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
+    {a b d : Value} → GenChain D Δ Γ p a b → GenChain D Δ Γ p b d →
+    GenChain D Δ Γ p a d
+  | _, _, _, .single g, t => .cons g t
+  | _, _, _, .cons g s, t => .cons g (GenChain.append s t)
+
 /-- **A chain read backwards**, at the reverse polarity. -/
 def GenChain.reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
     {a b : Value} → GenChain D Δ Γ p a b → GenChain D Δ Γ p.reverse b a
