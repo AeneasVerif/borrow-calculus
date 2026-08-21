@@ -1491,6 +1491,159 @@ noncomputable def GenChain.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       | _, _ => none
 
 
+/-! ## §85 — the `F`-side mutable-borrow view, blocks included
+
+`Gen.asMutBorrowB?` has arms for `base` and `both` and **no `subst` arm**: a
+block over a `.mutBorrow` declared type is read by nothing.  §70.3 recorded that
+as a *measure* obstruction — its promise child comes back at the **reversed**
+polarity, `Descends`'s first component is `Gen.npromoAt`, and `SubtypeVT.npromoAt`
+charges disjoint halves by polarity, so `Descends` asks `h.npromo ≤ 0`.
+
+That is correct, and it binds only the consumers that **read** the `Descends`.
+There are two, and they differ:
+
+* `composeMutBorrow` (`SubtypeTCompose.lean:1377`) reads it — both descents end
+  in `MLt.of_card_le_of_descends_normalised`, whose `hd`/`hn` are consumed.
+* `forgetMutBorrow` (`ForgetBack.lean:1260`) does **not** — its ordering goes
+  through `MLt.forget_step_card`, whose `_hd`/`_hn` are unused, and its
+  `.inr hend` branch touches only the two chains.
+
+So the `F` side needs the promise child **bare** and the current child with a
+**node bound**, and nothing else.  That is what the views below promise, and
+dropping the unread `Descends` is exactly what lets them carry the `subst` arm
+`Gen.asMutBorrowB?` cannot.  ⚠ `Gen.asMutBorrowB?` is deliberately left as it is;
+the `GC` side needs its full payload. -/
+
+/-- The content of a `.mutBorrow` declared type is well-varianced at the **same**
+    polarity.  The non-`∃` companion of `WfVariance.mutBorrow_inv`, in
+    `WfVariance.mutLoan_inv_content`'s style — needed because `Gen.subst` is
+    *data* and `mutBorrow_inv` is an `∃` in `Prop`. -/
+theorem WfVariance.mutBorrow_inv_content {D : DeclCtx} {shared : Bool}
+    {p : Variance} {T_d : TypeDecl} {α₀ : Option Lifetime} {σp σc : Value}
+    (hv : WfVariance D shared p T_d (.mutBorrow α₀ σp σc)) :
+    WfVariance D shared p T_d σc := by
+  cases hv with
+  | mutBorrow _ heq _ _ _ h =>
+      injection heq with _ _ hc
+      exact hc ▸ h
+  | _ => simp_all
+
+/-- The lifetime side condition a substituted `.mutBorrow` declared type
+    satisfies.  `WfVariance.mutLoan_substDecl_lftComp`'s mirror, at `p` rather
+    than `p.reverse` because `WfVariance-MutableBorrow` reads `p ≤ variance`. -/
+theorem WfVariance.mutBorrow_substDecl_lftComp {D : DeclCtx} {p : Variance}
+    {T_d : TypeDecl} {α₀ : Option Lifetime} {σp σc : Value} {Γ : LftCtx}
+    {αs αs' : List (Option Lifetime)}
+    (hv : WfVariance D false p T_d (.mutBorrow α₀ σp σc))
+    (hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name)) :
+    LftComp Γ p (α₀.bind (T_d.lftArg αs)) (α₀.bind (T_d.lftArg αs')) := by
+  obtain ⟨i, hi, hname, hle, _⟩ := hv.mutBorrow_inv
+  subst hname
+  exact LftComp.of_le hle (hα i hi)
+
+/-- **The `F`-side mutable-borrow payload at an element** — the promise child
+    bare, the current child with a node bound, and nothing else. -/
+abbrev MutBorrowBlkF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
+    (a b : Value) (ns : List DerivSkel) : Type :=
+  (α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+    (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+    PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+    PLift (LftComp Γ p α β) ×'
+    Gen D Δ Γ p.reverse τ_p τ'_p ×'
+    { gc : Gen D Δ Γ p τ_c τ'_c // gc.nodes.Sublist ns }
+
+/-- **A chain element that descends into a mutable borrow, blocks included.**
+    Agrees with `Gen.asMutBorrowB?` on `base` and `both` up to forgetting the
+    obligations the `F` side does not read; the `subst` arm is §70.3's row. -/
+noncomputable def Gen.asMutBorrowBlkF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option (MutBorrowBlkF D Δ Γ p a b g.nodes) := by
+  cases g with
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | mutBorrow β₀ σp σc =>
+          refine some ⟨β₀.bind (T_d.lftArg αs), σp.substDecl T_d αs τs,
+            σc.substDecl T_d αs τs, β₀.bind (T_d.lftArg αs'),
+            σp.substDecl T_d αs' τs', σc.substDecl T_d αs' τs',
+            ⟨by rw [Value.substDecl]⟩, ⟨by rw [Value.substDecl]⟩,
+            ⟨hv.mutBorrow_substDecl_lftComp hα⟩,
+            .subst T_d σp αs αs' τs τs' hv.mutBorrow_inv_promise
+              (Value.WellFormed.mutBorrow_iff.mp hwf).2.1 har.1 hα hτsh hok ps,
+            ⟨.subst T_d σc αs αs' τs τs' hv.mutBorrow_inv_content
+              (Value.WellFormed.mutBorrow_iff.mp hwf).2.2 har.2 hα hτsh hok ps,
+              ?_⟩⟩
+          exact List.Sublist.refl _
+      | lit _ => exact none
+      | var _ => exact none
+      | tuple _ => exact none
+      | mutLoan _ _ => exact none
+      | shrBorrow _ _ => exact none
+      | shrLoan _ _ => exact none
+      | box _ => exact none
+      | adt _ _ _ => exact none
+      | cons _ _ _ _ _ => exact none
+      | bot _ => exact none
+  | base h =>
+      exact ((Gen.base h).asMutBorrowB?).map fun w =>
+        ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1,
+          w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.1,
+          w.2.2.2.2.2.2.2.2.2.1.1,
+          ⟨w.2.2.2.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+  | both g₀ g₁ =>
+      exact ((Gen.both g₀ g₁).asMutBorrowB?).map fun w =>
+        ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1,
+          w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.1,
+          w.2.2.2.2.2.2.2.2.2.1.1,
+          ⟨w.2.2.2.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+
+/-- **The `F`-side mutable-borrow payload at a chain.** -/
+abbrev MutBorrowChainBlkF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (p : Variance) (a b : Value) (ns : List DerivSkel) : Type :=
+  (α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+    (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+    PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+    PLift (LftComp Γ p α β) ×'
+    GenChain D Δ Γ p.reverse τ_p τ'_p ×'
+    { cc : GenChain D Δ Γ p τ_c τ'_c // cc.nodes.Sublist ns }
+
+set_option maxHeartbeats 4000000 in
+/-- **A chain of mutable-borrow comparisons, blocks included**, promising only
+    what `forgetMutBorrow` reads.  `cons` composes exactly as
+    `GenChain.asMutBorrow?` does — minus the two `Descends` compositions, which
+    is the whole saving. -/
+noncomputable def GenChain.asMutBorrowBlkF? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option (MutBorrowChainBlkF D Δ Γ p a b c.nodes)
+  | _, _, .single g =>
+      (Gen.asMutBorrowBlkF? g).map fun w =>
+        ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1,
+          w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.1,
+          .single w.2.2.2.2.2.2.2.2.2.1,
+          ⟨.single w.2.2.2.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+  | _, _, .cons g c =>
+      match Gen.asMutBorrowBlkF? g, GenChain.asMutBorrowBlkF? c with
+      | some w, some v => by
+          have hm := Value.mutBorrow_inj3
+            (w.2.2.2.2.2.2.2.1.down.symm.trans v.2.2.2.2.2.2.1.down)
+          exact some ⟨w.1, w.2.1, w.2.2.1, v.2.2.2.1, v.2.2.2.2.1,
+            v.2.2.2.2.2.1, w.2.2.2.2.2.2.1, v.2.2.2.2.2.2.2.1,
+            ⟨LftComp.trans_of_eq hm.1 w.2.2.2.2.2.2.2.2.1.down
+              v.2.2.2.2.2.2.2.2.1.down⟩,
+            .cons w.2.2.2.2.2.2.2.2.2.1
+              (GenChain.castLeft hm.2.1.symm v.2.2.2.2.2.2.2.2.2.1).1,
+            ⟨.cons w.2.2.2.2.2.2.2.2.2.2.1
+              (GenChain.castLeft hm.2.2.symm v.2.2.2.2.2.2.2.2.2.2.1).1,
+              GenChain.cons_castLeft_sublist g c hm.2.2.symm
+                w.2.2.2.2.2.2.2.2.2.2.1 v.2.2.2.2.2.2.2.2.2.2.1
+                w.2.2.2.2.2.2.2.2.2.2.2 v.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+      | _, _ => none
+
 /-! ## Structural descent of a shared-borrow chain — the `SharedSubtype` fold
 
 `Subtype-SharedBorrow`'s premise is a **`SharedSubtype`**, whose transitivity is

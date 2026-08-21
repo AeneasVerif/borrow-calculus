@@ -136,6 +136,16 @@ theorem MLt.forget_step_card {m m' m'' : Nat × Nat × Nat} {k k' fs gs : Nat}
   simp only [FLt, MLt]
   omega
 
+/-- **The same decrease, without the two arguments `forget_step_card` ignores.**
+    §85: `_hd` and `_hn` are unused there, so a caller that has no `Descends` to
+    offer — which is every caller reading the `F`-side views of §85 — can order
+    its step from the node bound and the derivation's strict shrink alone.  All
+    four components are explicit `Nat`s so that nothing is left to unify. -/
+theorem MLt.forget_step_card_nodes {k k' fs gs d d' m m' : Nat}
+    (hk : k ≤ k') (hfs : fs < gs) : FLt (k, fs, d, m) (k', gs, d', m') := by
+  simp only [FLt, MLt]
+  omega
+
 /-- **The decrease a forget descent that leaves the carried derivation alone
     exhibits.**  `MLt.forget_step_card` with `<` on the derivation's size relaxed
     to `≤`: the two dead-loan peels (`Subtype-MutableLoan-Dead-Left`,
@@ -921,13 +931,108 @@ noncomputable def Gen.asUnfoldFields? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | flip _ => exact none
   | both _ _ => exact none
 
+/-! ### §97 — the same, for a **block** over a `.cons` declared type
+
+`Gen.asUnfoldFields?` is blind to every `Gen.subst`, so a block over a
+constructor-valued declared type was read by nothing (§95).  The row is real:
+`WfVariance` has a `cons` arm, so a declaration body may mention `T.C⟨…⟩`.
+
+The reading is the one `Gen.asBox?` makes for `.box σ₀`: the block's **fields**
+are themselves blocks, over the field types.  Its three premises come from
+`WfVariance.cons`'s third, `Value.WellFormed`'s `.cons` arm and
+`Value.ArityOk`'s; the endpoints go through `Gen.castRoots`, as `Gen.substArg`
+does. -/
+
+/-- The field types of a `.cons` declared type are themselves well-varianced. -/
+theorem WfVariance.cons_inv_fields {D : DeclCtx} {shared : Bool} {p : Variance}
+    {T_d : TypeDecl} {U : String} {n : Nat} {βs : List (Option Lifetime)}
+    {σs υs : List Value}
+    (hv : WfVariance D shared p T_d (.cons U n βs σs υs)) :
+    ∀ k (hk : k < υs.length), WfVariance D shared p T_d υs[k] := by
+  cases hv with
+  | cons he _ h =>
+      injection he with h₁ h₂ h₃ h₄ h₅
+      subst h₁; subst h₂; subst h₃; subst h₄; subst h₅
+      exact h
+  | _ => contradiction
+
+/-- Substituting into a constructor value keeps it one, with all three lists
+    mapped. -/
+theorem Value.substDecl_cons {T_d : TypeDecl} {U : String} {n : Nat}
+    {βs : List (Option Lifetime)} {σs υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} :
+    Value.substDecl T_d αs τs (.cons U n βs σs υs)
+      = .cons U n (βs.map (fun β => β.bind (T_d.lftArg αs)))
+          (σs.map (Value.substDecl T_d αs τs))
+          (υs.map (Value.substDecl T_d αs τs)) := by
+  rw [Value.substDecl]
+
+/-- …and such a value `HasAdtFields` with the mapped field list, via the second
+    disjunct. -/
+theorem Value.hasAdtFields_substDecl_cons {D : DeclCtx} {T_d : TypeDecl}
+    {U : String} {n : Nat} {βs : List (Option Lifetime)} {σs υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} :
+    (Value.substDecl T_d αs τs (.cons U n βs σs υs)).HasAdtFields D U
+      (βs.map (fun β => β.bind (T_d.lftArg αs)))
+      (σs.map (Value.substDecl T_d αs τs)) n
+      (υs.map (Value.substDecl T_d αs τs)) :=
+  Or.inr ⟨_, Value.substDecl_cons, rfl⟩
+
+/-- **The element-level reading, blocks included.**  Agrees with
+    `Gen.asUnfoldFields?` on `base` — it delegates verbatim — and additionally
+    reads a `subst` over a `.cons` declared type. -/
+noncomputable def Gen.asUnfoldFieldsBlk? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option (AdtUnfoldFieldsG D Δ Γ p a b g.nodes) := by
+  cases g with
+  | subst T_d σ αs αs' τs τs' hv hwf har hα hτsh hok ps =>
+      cases σ with
+      | cons U n βs σs υs =>
+          have hfw : ∀ k (hk : k < υs.length),
+              Value.WellFormed D T_d.boundTyVarCtx υs[k] := by
+            rw [Value.WellFormed] at hwf
+            exact fun k hk => hwf.2.2 _ (List.getElem_mem hk)
+          have hfa : ∀ k (hk : k < υs.length), Value.ArityOk D υs[k] := by
+            rw [Value.ArityOk] at har
+            exact fun k hk => Values.ArityOk.mem har.2.2 (List.getElem_mem hk)
+          let F : ∀ k (hk : k < υs.length),
+              Gen D Δ Γ p (Value.substDecl T_d αs τs υs[k])
+                (Value.substDecl T_d αs' τs' υs[k]) :=
+            fun k hk => Gen.subst T_d υs[k] αs αs' τs τs'
+              (WfVariance.cons_inv_fields hv k hk) (hfw k hk) (hfa k hk)
+              hα hτsh hok ps
+          refine some
+            { T := U
+              αs := βs.map (fun β => β.bind (T_d.lftArg αs))
+              τs := σs.map (Value.substDecl T_d αs τs)
+              αs' := βs.map (fun β => β.bind (T_d.lftArg αs'))
+              τs' := σs.map (Value.substDecl T_d αs' τs')
+              ctor := n
+              left := υs.map (Value.substDecl T_d αs τs)
+              right := υs.map (Value.substDecl T_d αs' τs')
+              ha := Value.hasAdtFields_substDecl_cons
+              hb := Value.hasAdtFields_substDecl_cons
+              hlen := by simp
+              fs := fun k hk hk' =>
+                (Gen.castRoots (by simp) (by simp)
+                  (F k (by simpa using hk))).1
+              hnodes := fun k hk hk' => ?_ }
+          rw [Gen.castRoots_nodes]
+          simp only [F, Gen.nodes]
+          exact List.Sublist.refl _
+      | _ => exact none
+  | base h => exact (Gen.base h).asUnfoldFields?
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
 /-- A **one-element** chain whose element is an ADT unfolding, read as its field
     premises. -/
 noncomputable def GenChain.asUnfoldFront? {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
     Option (AdtUnfoldFieldsG D Δ Γ p a b c.nodes) :=
   match c with
-  | .single g => g.asUnfoldFields?
+  | .single g => g.asUnfoldFieldsBlk?
   | .cons _ _ => none
 
 /-- **The three ADT unfolding rules** (§75.7).  Descend into the field premises
@@ -1264,30 +1369,30 @@ noncomputable def forgetMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hnd : nc.nodes.Sublist c.nodes) (gc : FrozenGC D Δ)
     (rec : ForgetRec D Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
     Option (ForgettableT D Δ Γ ins a) :=
-  match GenChain.asMutBorrow? nc with
+  match GenChain.asMutBorrowBlkF? nc with
   | none => none
   | some v => by
-      obtain ⟨α, τ_p, τ_c, β, τ'_p, τ'_c, ⟨ha⟩, ⟨hb⟩, ⟨hlc⟩, pcw, ccw⟩ := v
+      obtain ⟨α, τ_p, τ_c, β, τ'_p, τ'_c, ⟨ha⟩, ⟨hb⟩, ⟨hlc⟩, pc, ccw⟩ := v
       subst hb
       have hkα : Ctx.Le Γ (Γ.kill α) := Ctx.Le.kill_self Γ α
       have hkβ : Ctx.Le (Γ.kill β) (Γ.kill α) :=
         Ctx.Le.kill_le (show LftLe Γ β α from hlc)
       have hpr : GenChain D Δ (Γ.kill α) .covariant τ'_p τ_p :=
-        (pcw.1.reverse).mono hkα
+        (pc.reverse).mono hkα
       have hcr : GenChain D Δ (Γ.kill α) .covariant τ_c τ'_c := ccw.1.mono hkα
       exact match hf.descMutBorrow with
         | .inr hend =>
             match gc.splice?
                 (ccw.1.append (.cons (Gen.base (.covariant hend.1))
-                  pcw.1.reverse)) with
+                  pc.reverse)) with
             | none => none
             | some hsub => some (ForgettableT.mutBorrowEndable ha hsub)
         | .inl hmb =>
             match rec ccw.1 hmb.2.1
-                (MLt.forget_step_card
-                  (ForgetState.comp₁_le (ccw.2.2.trans hnd).subperm
+                (MLt.forget_step_card_nodes
+                  (ForgetState.comp₁_le (ccw.2.trans hnd).subperm
                     hmb.2.2.2.2.subperm)
-                  ccw.2.1 hle hmb.2.2.2.1) with
+                  hmb.2.2.2.1) with
             | none => none
             | some hcur =>
                 match gc.splice?
