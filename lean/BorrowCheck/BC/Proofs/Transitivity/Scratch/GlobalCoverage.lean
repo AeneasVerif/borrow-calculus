@@ -71,6 +71,69 @@ only ever used to exclude `declSub`, which
 `AllUses` *is* elementwise.  The result is **strictly more general**; a caller
 holding `Reachable` converts in one step.
 
+### D13. ⛔⛔⛔ THE RULING — the DISPATCH is incomplete; `ViewFires` is not repairable
+
+**Q1, in one paragraph.**  A repair of `ViewFires` would need a disjunct that
+(a) holds on `[base_contra(mutLoan), base_contra(mutLoanRight)]` and (b) is
+bridgeable to an arm that fires on it.  ⚠ (a) is trivial — I could write the
+disjunct in a line.  ⛔ **(b) is impossible: every one of the eighteen arms
+declines on that chain**, disjuncts 14 and 15 machine-checked and the rest
+inferred.  So any disjunct I added would be my **third** unbridgeable disjunct,
+and I refuse it on exactly the grounds I refused the other two — *a disjunct no
+arm serves is strictly worse than the gap, because it converts a visible
+obstruction into an unprovable bridge.*  ⚠⚠ **`GenChain.viewFires` is a faithful
+SPECIFICATION of the dispatch, and it is correctly reporting that the dispatch
+does not cover its own domain.  A coverage theorem cannot be made true by
+restating it when the thing it describes is incomplete.**  The theorem is not
+the defect; it is the instrument that found one.
+
+### D13.1 ⚠ Q2 — the minimal change, and why it is NOT "row 3's mirror"
+
+`Gen.mutLoanRightShift?`'s covariant arm builds
+`.covariant (.mutLoanRight rfl rfl hx.out_cov hfx)` — it applies the
+`Subtype-MutableLoan-Right` **rule in the covariant direction**
+(`MutLoanRight.lean:191-194`).  At `contravariant`, `SubtypeVT.contravariant h`
+demands `h : SubtypeT D Δ Γ b x` — **the opposite direction** — so the same rule
+cannot be applied and the arm is `none` for a **structural** reason, not an
+oversight.
+
+⚠⚠ **So "extend `mutLoanRightShift?` to contravariant" is not the fix: there is
+nothing to extend.**  The contravariant reading of *"introduce a loan on the
+right"* is *"eliminate a loan on the left"* — i.e. **`Subtype-MutableLoan-Dead-Left`**
+— which is exactly the swap already documented for the intro/elim readers
+(`descMutLoanSame?` ↔ `descMutLoanDeadLeft?` at contravariant).
+
+**Candidate minimal change [I], stated as a hypothesis:** the contravariant gate
+arms need a **back-read alternative whose shift is built from the DUAL rule**,
+not from `mutLoanRight`.  ⚠ And the same question must then be asked of the
+other three gate rules (`bot`, `mutBorrowDeadRight`, `shrBorrowDeadRight`),
+because the front/back asymmetry is shared: **covariant has both ends (end-read
+plus §64's row-3 head alternative); contravariant has only the front.**
+
+### D13.2 ⛔ Q3 — yes, `composeFuel` must claim it, and I see no route around a coverage theorem
+
+The chain is **`Reachable`**, and `hr : c.Reachable` is a *hypothesis* of
+`composeFuel`, so the construction must handle it.  It is `Normal`, `NoRefl` and
+`FlipFree` (both elements are `base`, neither reflexive), so normalisation does
+not remove it.  ⚠ And the fall-through must **produce** a
+`SubtypeVT D Δ Γ p a b`: composing the two elements' denotations is transitivity,
+which is the theorem being proved.  ⛔ **So there is no discharge that avoids
+decomposing the chain, and decomposition is exactly what an arm does.**
+
+### D13.3 ✅ What I would put to the user
+
+Two independent obstructions now both demand dispatch changes:
+
+| | obstruction | blocked by |
+|---|---|---|
+| **§A** | `AllElemView` unsuppliable for `flip(subst at mutBorrow)` | a **measure** obstruction — `Descends` asks `Σ h.npromo ≤ 0` at the reversed polarity (D12) |
+| **§B-11** | no arm reads a **contravariant gate at the tail** | the contravariant arms are front-read only; the dual-rule shift does not exist |
+
+⚠ **Neither is a proof problem and neither is a statement problem.**  ✅ **The
+honest framing for the decision is: the eighteen-arm dispatch does not cover its
+own domain, and closing the `sorry` requires extending it — the coverage theorem
+is what makes that precise, and it has now done so twice.**
+
 ### D12. ⛔ §A IS NOT REACHABLE BY ANY ELEMENT-VIEW WIDENING — a hard result
 
 **Item 1, checked and not inferred.**  ⛔ `Gen.asMutBorrowBlkF?` does **not**

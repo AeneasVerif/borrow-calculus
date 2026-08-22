@@ -17,6 +17,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecideScaling
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DropReflsCons
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhChain
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhVerdict
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhViewsDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FlipFrontGap
