@@ -137,7 +137,22 @@ def classifyEqn (f : Name) (eqn : Name) (withRhs := true) : MetaM (Option Clause
   let some ci := env.find? eqn | return none
   forallTelescope ci.type fun _ body => do
     let some (_, lhs, rhs) := body.eq? | return none
-    let some scrut := lhs.getAppArgs.back? | return none
+    -- ⚠ NOT simply `lhs.getAppArgs.back?`: several views carry a proof argument
+    -- *after* the `Gen`/`GenChain` they match on (`Gen.asBoxF? g hnr`), and
+    -- reading the last slot then finds `hnr` and reports "no `flip` clause".
+    -- Take the last argument that is a `Gen`/`GenChain` **constructor**
+    -- application; fall back to the old behaviour when there is none, so the
+    -- measure tables this also feeds cannot move.
+    let isGenCtor (e : Expr) : Bool :=
+      match e.getAppFn.constName? with
+      | some c =>
+          let s := c.toString
+          (s.startsWith "BorrowCheck.BC.Gen." || s.startsWith "BorrowCheck.BC.GenChain.")
+            && (env.find? c matches some (.ctorInfo _))
+      | none => false
+    let args := lhs.getAppArgs
+    let some scrut := (args.filter isGenCtor).back?.orElse fun _ => args.back?
+      | return none
     let some ctor := scrut.getAppFn.constName? | return none
     let rec_ := countConst f rhs
     let head := rhs.getAppFn.constName?
@@ -568,7 +583,278 @@ def flipFns : List Name :=
     ``BC.Gen.asAdtArg?, ``BC.Gen.asAdtField?, ``BC.Gen.asAdtHeader?,
     ``BC.Gen.asBoxLeF?, ``BC.Gen.asMutLoanF?, ``BC.Gen.asShrBorrowF?,
     ``BC.Gen.asShrLoanF?, ``BC.Gen.asTupleLeF?,
+    -- ⚠⚠ M9: the *chain*-level families route
+    -- `GenChain.asX? → Gen.asXB? → Gen.asXF?`, and only the `…F?` step sees
+    -- through a `Gen.flip`. `Gen.asMutBorrow?` is the one family member with
+    -- **no** `…F?` step, so its `flip` clause is `none` — the asymmetry the
+    -- model has to reproduce, and now the generator states it.
+    ``BC.Gen.asBoxF?,
     ``BC.Gen.denote, ``BC.Gen.flipCount, ``BC.Gen.isRefl?, ``BC.Gen.mono ]
+
+/-- Every application of a `…?`-named constant occurring in `e` — i.e. every
+    *view* call, as opposed to the chain-rebuilding calls (`Gen.mono`,
+    `GenChain.reverseAux`, `GenChain.castLeft`, …) that also mention the
+    binders. -/
+partial def collectViewApps (e : Expr) (acc : Array Expr := #[]) : Array Expr :=
+  let acc :=
+    if e.isApp then
+      match e.getAppFn.constName? with
+      | some c => if c.toString.endsWith "?" then acc.push e else acc
+      | none => acc
+    else acc
+  match e with
+  | .app a b => collectViewApps b (collectViewApps a acc)
+  | .lam _ t b _ => collectViewApps b (collectViewApps t acc)
+  | .forallE _ t b _ => collectViewApps b (collectViewApps t acc)
+  | .letE _ t v b _ => collectViewApps b (collectViewApps v (collectViewApps t acc))
+  | .mdata _ b => collectViewApps b acc
+  | .proj _ _ b => collectViewApps b acc
+  | _ => acc
+
+/-- The `GenChain` binders a `cons` pattern destructures, outermost first,
+    together with whether the pattern is **open** — i.e. whether its last binder
+    is a tail *variable* (`.cons g t`) rather than a closed sub-pattern
+    (`.cons g (.single h)`).
+
+    ⚠ A closed clause constrains a fixed number of leading elements and says
+    nothing about a tail, which is a different shape of fact from "reads the
+    last element". Distinguishing the two is the point of the window axis. -/
+partial def consBinders (e : Expr) : Array FVarId × Bool :=
+  match e.getAppFn.constName? with
+  | some c =>
+      let args := e.getAppArgs
+      if c == ``BC.GenChain.cons && args.size ≥ 2 then
+        match args[args.size - 2]! with
+        | .fvar g =>
+            match args[args.size - 1]! with
+            | .fvar t => (#[g, t], true)
+            | rest => let r := consBinders rest; (#[g] ++ r.1, r.2)
+        | _ => (#[], true)
+      else if c == ``BC.GenChain.single && args.size ≥ 1 then
+        match args[args.size - 1]! with
+        | .fvar h => (#[h], false)
+        | _ => (#[], false)
+      else (#[], true)
+  | none => (#[], true)
+
+/-- **⚠⚠ Which chain *ends* a `GenChain` view can constrain**, read off the
+    `cons` equation's **body** — not off the view's name.
+
+    ⚠⚠ The name is not a reliable guide and once was used as one. Verified
+    against Lean, a `…First?`/`…Last?` suffix rule misclassifies **5 of 14**
+    views: `asMutLoanSame?`/`asShrLoanRight?` read the TAIL and
+    `asMutLoanDeadLeft?`/`asShrLoanDeadLeft?` the HEAD, because their bodies
+    *delegate* to `…First?`/`…Last?` views — the information is one level down,
+    in the body, not in the name. And `GenChain.asMutLoanRight?` reads **both**
+    ends (tail recursion, then §64's row 3 gating at the head) while its name
+    implies neither, so a suffix rule tags it `SCAN` and any "no arm reads both
+    ends" invariant passes vacuously on the one arm that violates it.
+
+    The rule here is structural: bind every variable the `cons` pattern
+    destructures, then look at every application in `rhs` of a constant whose
+    name ends in `?`. Mentioning the **first** binder ⇒ constrains the HEAD;
+    mentioning an **open tail variable** ⇒ constrains the TAIL.
+
+    ⚠ A closed clause such as `asLoanCancel?`'s `| .cons g (.single h)` reads
+    `h`, which is *not* a tail variable — it is the second slot of a fixed
+    window. That is reported on `CHAIN_VIEW_WINDOW`, not here.
+
+    A uniform structural walk such as `GenChain.asMutLoan?` comes out `BOTH`,
+    which is correct for the purpose this serves: it constrains both ends, so a
+    model that tests only one of them is wrong for it too. -/
+def viewReads (n : Name) : MetaM String := do
+  let env ← getEnv
+  -- ⚠ **Containment, not equality.**  `asLoanCancel?` recurses as
+  -- `GenChain.asLoanCancelBlk? (GenChain.cons h t)` — the tail variable is
+  -- *inside* a rebuilt chain, not the argument itself.  An equality test misses
+  -- it and reports the view as HEAD-only, which is exactly the kind of
+  -- one-end-too-few reading this whole axis exists to prevent.
+  let isF (id : FVarId) (a : Expr) : Bool := a.containsFVar id
+  let mut readsHead := false
+  let mut readsTail := false
+  let mut saw := false
+  for e in ← eqnNames n do
+    let some ci := env.find? e | continue
+    let r ← forallTelescope ci.type fun _ body => do
+      let some (_, lhs, rhs) := body.eq? | return none
+      -- ⚠ NOT `lhs.getAppArgs.back?`: several views take arguments *after* the
+      -- chain (`GenChain.forgetGateFront? hD gc c hwb`), so the scrutinee is
+      -- not the last one.
+      let some scrut := lhs.getAppArgs.find? (fun a =>
+        a.getAppFn.constName? == some ``BC.GenChain.cons) | return none
+      let bs := consBinders scrut
+      if bs.1.isEmpty then return none
+      let mut h := false
+      let mut t := false
+      for app in collectViewApps rhs do
+        let args := app.getAppArgs
+        if args.any (isF bs.1[0]!) then h := true
+        if bs.2 && args.any (isF bs.1[bs.1.size - 1]!) then t := true
+      return some (h, t)
+    match r with
+    | none => continue
+    | some (h, t) =>
+        saw := true
+        readsHead := readsHead || h
+        readsTail := readsTail || t
+  if !saw then
+    throwError "RustGen: {n} has no usable `GenChain.cons` equation; the `chainViews` table is stale or `#forceEqns` is missing for it"
+  return match readsHead, readsTail with
+    | true,  true  => "BOTH"
+    | true,  false => "HEAD"
+    | false, true  => "TAIL"
+    | false, false => "NONE"
+
+/-- **How many LEADING elements a `GenChain` view destructures**, and whether it
+    is length-restricted.
+
+    ⚠⚠ This axis exists because the end axis cannot express it. `asLoanCancel?`
+    and `asLoanCancelBlk?` match `| .cons g (.single h)` **and**
+    `| .cons g (.cons h t)`: they constrain the **first two** elements and
+    accept any length ≥ 2. A model that offers them a one-element chain, or that
+    tests a pair other than the leading one, is wrong in a way no HEAD/TAIL tag
+    can state.
+
+    ⚠ Note this also **refutes** a claim made in review, that `asLoanCancel?`
+    "matches `| .cons g (.single h)` — a chain of length exactly 2". It has a
+    second, open clause; it is pairwise, not length-restricted. The generator
+    says which, rather than leaving it to a reading.
+
+    `WINDOW<k>` is the widest fixed prefix any clause destructures; `-CLOSED` is
+    appended only when **every** clause is closed. -/
+def viewWindow (n : Name) : MetaM String := do
+  let env ← getEnv
+  let mut width := 0
+  let mut anyOpen := false
+  for e in ← eqnNames n do
+    let some ci := env.find? e | continue
+    let r ← forallTelescope ci.type fun _ body => do
+      let some (_, lhs, _) := body.eq? | return none
+      let some scrut := lhs.getAppArgs.find? (fun a =>
+        a.getAppFn.constName? == some ``BC.GenChain.cons) | return none
+      let bs := consBinders scrut
+      if bs.1.isEmpty then return none
+      return some (if bs.2 then bs.1.size - 1 else bs.1.size, bs.2)
+    match r with
+    | none => continue
+    | some (w, o) =>
+        width := max width w
+        anyOpen := anyOpen || o
+  return s!"WINDOW{width}" ++ (if anyOpen then "" else "-CLOSED")
+
+
+/-- **What each `Gen.as…B?` view delegates to**, enumerated from the
+    environment.
+
+    ⚠⚠ This is the fact defect M9 turns on, and it is a *routing* fact, not a
+    naming one. The chain-level shape/loan/borrow families all go
+    `GenChain.asX? → Gen.asXB? → ‹something›`, and only a `…F?` step sees
+    through a `Gen.flip` (`| .flip g₀ => … g₀.asX? …`).
+
+    * `asBoxB?`, `asTupleB?`, `asMutLoanB?`, `asShrLoanB?` and `asShrBorrowB?`
+      delegate to their `…F?` view, so those five **do** see through one flip.
+    * `asMutBorrowB?` delegates to `Gen.asMutBorrow?` — *not* to
+      `Gen.asMutBorrowBlkF?`, which exists but is used elsewhere — and
+      `Gen.asMutBorrow?`'s `flip` arm is a bare `none`.
+
+    So mutable borrows are the one family that does not see through a flip. A
+    model treating all six alike is wrong for five of them, which is M9; and the
+    naming would have misled — `asMutBorrowBlkF?` exists, so an absence-of-name
+    argument would have been false. -/
+def genBDelegates : MetaM (Array (String × Array String)) := do
+  let env ← getEnv
+  let mut names : Array Name := #[]
+  for (n, ci) in env.constants.toList do
+    let s := n.toString
+    if s.startsWith "BorrowCheck.BC.Gen.as" && s.endsWith "B?"
+        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
+        && (s.splitOn "_proof").length == 1
+        && (ci matches .defnInfo _ | .opaqueInfo _) then
+      names := names.push n
+  let mut out : Array (String × Array String) := #[]
+  for n in names.qsort (·.toString < ·.toString) do
+    let some v ← bodyOf n | continue
+    let used := (v.getUsedConstants.filter fun u =>
+      let s := u.toString
+      s.startsWith "BorrowCheck.BC.Gen.as" && u != n
+        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
+        && (s.splitOn "_proof").length == 1).map fun u =>
+          u.toString.replace "BorrowCheck.BC." ""
+    out := out.push (n.toString.replace "BorrowCheck.BC." "", used.qsort (· < ·))
+  return out
+
+/-- The first `C.casesOn` application inside `e`, for a given inductive `C`. -/
+partial def findCasesApp (C : Name) (e : Expr) : Option Expr :=
+  if e.isApp && e.getAppFn.constName? == some (C ++ `casesOn) then some e
+  else match e with
+    | .app a b => (findCasesApp C a).orElse fun _ => findCasesApp C b
+    | .lam _ t b _ => (findCasesApp C t).orElse fun _ => findCasesApp C b
+    | .forallE _ t b _ => (findCasesApp C t).orElse fun _ => findCasesApp C b
+    | .letE _ t v b _ =>
+        ((findCasesApp C t).orElse fun _ => findCasesApp C v).orElse fun _ =>
+          findCasesApp C b
+    | .mdata _ b => findCasesApp C b
+    | .proj _ _ b => findCasesApp C b
+    | _ => none
+
+/-- **⚠⚠ Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
+
+    `armPolarity` says *whether* an arm fires at a polarity. It does not say
+    *what it reads there*, and that is a separate fact: the four intro/elim
+    views fire at all three variances but match a **different** `SubtypeT`
+    constructor at each —
+
+    | view                   | covariant         | contravariant     |
+    |------------------------|-------------------|-------------------|
+    | `descMutLoanSame?`     | `mutLoanSame`     | `mutLoanDeadLeft` |
+    | `descMutLoanDeadLeft?` | `mutLoanDeadLeft` | `mutLoanSame`     |
+
+    — the intro/elim duality of chain reversal. A model that hard-codes the
+    covariant rule and gates the guard on `pol == COV` reports the `sorry`
+    fall-through on contravariant and invariant chains Lean claims, which is
+    defect M10. `COMPOSE_ARM_POLARITY` alone could not have caught it: it
+    records these arms as `"any"`, which is true and not enough.
+
+    Read off the body: the `SubtypeT` constructors each `Variance.casesOn`
+    branch mentions. A branch that mentions none is inactive. -/
+def descRules (n : Name) : MetaM (Array (String × Array String)) := do
+  let env ← getEnv
+  let some v ← bodyOf n | return #[]
+  -- ⚠ these views case on `SubtypeVT`, whose three constructors ARE the three
+  -- variances — not on `Variance`, so `findVarianceCases` finds nothing.
+  let some c := findCasesApp ``BC.SubtypeVT v | return #[]
+  -- `SubtypeVT` has no parameters: every one of its six arguments is an index.
+  -- Compute the alternative offset rather than assume it — reading from the end
+  -- is the trap `armPolarity` documents, since `cases` re-applies reverted
+  -- hypotheses after the alternatives.
+  let some (.inductInfo iv) := env.find? ``BC.SubtypeVT | return #[]
+  let nIdx ← forallTelescope iv.type fun xs _ => pure (xs.size - iv.numParams)
+  let off := iv.numParams + 1 + nIdx + 1
+  let args := c.getAppArgs
+  if args.size < off + 3 then return #[]
+  let labels := #["covariant", "contravariant", "invariant"]
+  let branches := #[args[off]!, args[off + 1]!, args[off + 2]!]
+  -- The rule is decided by the *inner* `SubtypeT.casesOn`: exactly the
+  -- alternatives that are not literally `none`.  ⚠ `getUsedConstants` on the
+  -- branch is far too coarse — the elaborated term mentions every `SubtypeT`
+  -- constructor, so that reading reports all nineteen and says nothing.
+  let some (.inductInfo sv) := env.find? ``BC.SubtypeT | return #[]
+  let nSIdx ← forallTelescope sv.type fun xs _ => pure (xs.size - sv.numParams)
+  let sOff := sv.numParams + 1 + nSIdx + 1
+  let ctors := (← ctorsOf ``BC.SubtypeT).map (·.name)
+  let mut out := #[]
+  for (l, b) in labels.zip branches do
+    let rules :=
+      if isNoneBranch b then #[] else
+        match findCasesApp ``BC.SubtypeT b with
+        | none => #[]
+        | some ic =>
+            let ia := ic.getAppArgs
+            if ia.size < sOff + ctors.size then #[] else
+              (ctors.zipIdx.filterMap fun (c, i) =>
+                if isNoneBranch ia[sOff + i]! then none else some c)
+    out := out.push (l, rules)
+  return out
 
 /-- Non-recursive definitions whose bodies are facts the model must agree with:
     what `comp₁` *is*, and what a forgettability state's node list *is*. -/
@@ -605,6 +891,10 @@ elab "#forceEqns " id:ident : command => do
 #forceEqns BC.Gen.asAdtField?
 #forceEqns BC.Gen.asAdtHeader?
 #forceEqns BC.Gen.asBoxLeF?
+#forceEqns BC.Gen.asBoxF?
+#forceEqns BC.Gen.asBoxB?
+#forceEqns BC.Gen.asMutBorrow?
+#forceEqns BC.Gen.pairStep?
 #forceEqns BC.Gen.asMutLoanF?
 #forceEqns BC.Gen.asShrBorrowF?
 #forceEqns BC.Gen.asShrLoanF?
@@ -613,6 +903,98 @@ elab "#forceEqns " id:ident : command => do
 #forceEqns BC.Gen.flipCount
 #forceEqns BC.Gen.isRefl?
 #forceEqns BC.Gen.mono
+
+/-! ### The chain views the dispatch guards on
+
+Their `cons` equations are what `viewReads` classifies. Forced here for the
+same reason as everything else above: the executable must never run the
+equation compiler. -/
+
+#forceEqns BC.GenChain.asMutLoanRight?
+#forceEqns BC.GenChain.asMutLoanRightFirst?
+#forceEqns BC.GenChain.asMutLoan?
+#forceEqns BC.GenChain.asShrLoan?
+#forceEqns BC.GenChain.asMutLoanSame?
+#forceEqns BC.GenChain.asShrLoanRight?
+#forceEqns BC.GenChain.asMutLoanDeadLeft?
+#forceEqns BC.GenChain.asShrLoanDeadLeft?
+#forceEqns BC.GenChain.asBox?
+#forceEqns BC.GenChain.asTuple?
+#forceEqns BC.GenChain.asMutBorrow?
+#forceEqns BC.GenChain.asShrBorrow?
+#forceEqns BC.GenChain.asAdtField?
+#forceEqns BC.GenChain.asAdtArg?
+#forceEqns BC.GenChain.asLoanCancel?
+#forceEqns BC.GenChain.asLoanCancelBlk?
+#forceEqns BC.GenChain.forgetGateFront?
+#forceEqns BC.GenChain.forgetGateBack?
+
+/-- The chain views whose end-reading is emitted as `CHAIN_VIEW_READS`. -/
+def chainViews : List Name :=
+  [ ``BC.GenChain.asMutLoanRight?, ``BC.GenChain.asMutLoanRightFirst?,
+    ``BC.GenChain.asMutLoan?, ``BC.GenChain.asShrLoan?,
+    ``BC.GenChain.asMutLoanSame?, ``BC.GenChain.asShrLoanRight?,
+    ``BC.GenChain.asMutLoanDeadLeft?, ``BC.GenChain.asShrLoanDeadLeft?,
+    ``BC.GenChain.asBox?, ``BC.GenChain.asTuple?,
+    ``BC.GenChain.asMutBorrow?, ``BC.GenChain.asShrBorrow?,
+    ``BC.GenChain.asAdtField?, ``BC.GenChain.asAdtArg?,
+    ``BC.GenChain.asLoanCancel?, ``BC.GenChain.asLoanCancelBlk?,
+    ``BC.GenChain.forgetGateFront?, ``BC.GenChain.forgetGateBack? ]
+
+/-- **⚠⚠ The narrow / wide / `…F?` triple, per CHAIN view.**
+
+    The project's most productive source of false conclusions is *confusing a
+    narrow view with the wide view the dispatch actually calls*: four
+    independent appearances, twice in Lean docstrings and twice in the model
+    (M1, M2, M3 here). A tag recording only *which end* a view reads cannot
+    catch any of them, because they are all about **which layer of the view
+    stack is being mirrored**.
+
+    So, for every `GenChain` view the dispatch guards on, this records the
+    element-level `Gen.*?` views it calls **and each delegate's `flip` clause
+    shape**. `Transparent`/`Rec1` mean the delegate reads *through* a
+    `Gen.flip`; `no-flip-clause` means it has no per-constructor `flip`
+    equation to classify (either it delegates onward through a catch-all, or it
+    is a single tactic block).
+
+    Read the chain view's row and you can answer, mechanically: *which* view
+    does the dispatch actually reach, and does it see through a flip? -/
+def chainViewDelegates : MetaM (Array (String × Array (String × String))) := do
+  let env ← getEnv
+  let mut out := #[]
+  for v in chainViews do
+    -- ⚠ NOT `bodyOf`: for a structurally recursive view the body is a `brecOn`
+    -- whose match arms live in a separate `.match_N` auxiliary, so the
+    -- delegates are invisible there and every recursive row came out EMPTY.
+    -- The equation lemmas are stated in terms of the view itself and do show
+    -- them.
+    let mut used : Array Name := #[]
+    for e in ← eqnNames v do
+      let some ci := env.find? e | continue
+      let r ← forallTelescope ci.type fun _ body => do
+        let some (_, _, rhs) := body.eq? | return #[]
+        return rhs.getUsedConstants
+      used := used ++ r
+    let dels := (used.filter fun u =>
+      let s := u.toString
+      s.startsWith "BorrowCheck.BC.Gen.as" && s.endsWith "?"
+        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
+        && (s.splitOn "_proof").length == 1
+        && (env.find? u matches some (.defnInfo _) | some (.opaqueInfo _)))
+    let mut rows := #[]
+    let mut seen : Array Name := #[]
+    for d in dels.qsort (·.toString < ·.toString) do
+      if seen.contains d then continue
+      seen := seen.push d
+      let shape ← try
+        match ← flipClauseOf d with
+        | some c => pure c.shape
+        | none => pure "no-flip-clause"
+      catch _ => pure "no-flip-clause"
+      rows := rows.push (d.toString.replace "BorrowCheck.BC." "", shape)
+    out := out.push (v.toString.replace "BorrowCheck.BC." "", rows)
+  return out
+
 
 /-- The tuple-valued measure keys. -/
 def keys : List (String × Name) :=
@@ -755,6 +1137,130 @@ def render : MetaM String := do
       /// at all, and without this table that is invisible.\n\
       pub const COMPOSE_ARM_POLARITY: &[(&'static str, &'static str, &'static [&'static str])] = &[\n    "
       ++ String.intercalate ",\n    " polRows.toList ++ "];\n")
+  -- ⚠⚠ which END of the chain each view constrains, read off the `cons` BODY
+  let mut readRows : Array String := #[]
+  let mut winRows : Array String := #[]
+  for v in chainViews do
+    let tag ← viewReads v
+    let win ← viewWindow v
+    let nm := v.toString.replace "BorrowCheck.BC." ""
+    readRows := readRows.push ("(\"" ++ nm ++ "\", \"" ++ tag ++ "\")")
+    winRows := winRows.push ("(\"" ++ nm ++ "\", \"" ++ win ++ "\")")
+  o := o.push
+    ("/// **Which END of the chain each `GenChain` view constrains**, derived\n\
+      /// from the view's `cons` EQUATION BODY — not from its name.\n\
+      ///\n\
+      /// ⚠⚠ The name is not a reliable guide, and a previous anti-drift check\n\
+      /// used it as one. `GenChain.asMutLoanRight?` reads **both** ends: its\n\
+      /// `cons` arm recurses into the tail and, on failure, falls to §64's\n\
+      /// \"row 3\", `match g.asMutLoanRightLast?, t.asMutLoan?`, which gates at\n\
+      /// the **head**. Its name implies neither end, so a suffix-based\n\
+      /// classifier calls it `SCAN` and any \"no arm reads both ends\"\n\
+      /// invariant passes vacuously — which is exactly how defect M5 survived.\n\
+      ///\n\
+      /// `BOTH` is also the honest answer for a uniform structural walk such\n\
+      /// as `GenChain.asMutLoan?`: it constrains both ends, so a model that\n\
+      /// tests only one of them is wrong for it too.\n\
+      pub const CHAIN_VIEW_READS: &[(&'static str, &'static str)] = &[\n    "
+      ++ String.intercalate ",\n    " readRows.toList ++ "];\n")
+  o := o.push
+    ("/// **How many LEADING elements each `GenChain` view destructures**, and\n\
+      /// whether it is length-restricted.\n\
+      ///\n\
+      /// ⚠⚠ A second axis, because the end axis cannot express this.\n\
+      /// `asLoanCancel?` / `asLoanCancelBlk?` match `| .cons g (.single h)`\n\
+      /// **and** `| .cons g (.cons h t)`: they constrain the **first two**\n\
+      /// elements and accept any length >= 2. A model that tests a pair other\n\
+      /// than the leading one is wrong in a way no HEAD/TAIL tag can state.\n\
+      ///\n\
+      /// ⚠ This also refutes a claim made in review, that `asLoanCancel?` is\n\
+      /// \"a chain of length exactly 2\". It has a second, open clause. The\n\
+      /// generator says which, rather than leaving it to a reading.\n\
+      ///\n\
+      /// `-CLOSED` appears only when EVERY clause is closed.\n\
+      pub const CHAIN_VIEW_WINDOW: &[(&'static str, &'static str)] = &[\n    "
+      ++ String.intercalate ",\n    " winRows.toList ++ "];\n")
+  -- ⚠⚠ the ROUTING fact that M9 turns on, enumerated from the environment
+  let bdel ← genBDelegates
+  let bdelRows := bdel.map fun (n, us) =>
+    "(\"" ++ n ++ "\", " ++ rustStrList us ++ ")"
+  o := o.push
+    ("/// **What each `Gen.as…B?` view delegates to**, enumerated from the Lean\n\
+      /// environment — not curated.\n\
+      ///\n\
+      /// ⚠⚠ Defect M9 turns on a *routing* fact, not a naming one. The\n\
+      /// chain-level shape/loan/borrow families all go `GenChain.asX? →\n\
+      /// Gen.asXB? → ‹something›`, and only a `…F?` step sees through a\n\
+      /// `Gen.flip` (`| .flip g₀ => … g₀.asX? …`).\n\
+      ///\n\
+      /// `asBoxB?`, `asTupleB?`, `asMutLoanB?`, `asShrLoanB?` and\n\
+      /// `asShrBorrowB?` delegate to their `…F?` view, so those five **do** see\n\
+      /// through one flip. `asMutBorrowB?` delegates to `Gen.asMutBorrow?` —\n\
+      /// *not* to `Gen.asMutBorrowBlkF?`, which exists but is used elsewhere —\n\
+      /// and `Gen.asMutBorrow?`'s `flip` arm is a bare `none`.\n\
+      ///\n\
+      /// ⚠ Note the naming would have misled: `Gen.asMutBorrowBlkF?` **does**\n\
+      /// exist, so an \"there is no F-view for mutBorrow\" argument would have\n\
+      /// been false. The routing is what decides.\n\
+      pub const GEN_B_DELEGATES: &[(&'static str, &'static [&'static str])] = &[\n    "
+      ++ String.intercalate ",\n    " bdelRows.toList ++ "];\n")
+  -- ⚠⚠ the narrow/wide/…F? triple, per chain view
+  let cvd ← chainViewDelegates
+  let cvdRows := cvd.map fun (n, ds) =>
+    "(\"" ++ n ++ "\", &[" ++ String.intercalate ", "
+      (ds.toList.map fun (d, sh) => "(\"" ++ d ++ "\", \"" ++ sh ++ "\")") ++ "])"
+  o := o.push
+    ("/// **⚠⚠ The narrow / wide / `…F?` triple, per CHAIN view.**\n\
+      ///\n\
+      /// The project's most productive source of false conclusions is\n\
+      /// *confusing a narrow view with the wide view the dispatch actually\n\
+      /// calls* — four independent appearances, twice in Lean docstrings and\n\
+      /// twice in this model. A tag recording only *which end* a view reads\n\
+      /// cannot catch any of them: they are about **which layer of the view\n\
+      /// stack is being mirrored**.\n\
+      ///\n\
+      /// Per `GenChain` view: the element-level `Gen.*?` views it calls, and\n\
+      /// **each delegate's `flip` clause shape**. `Transparent`/`Rec1` mean the\n\
+      /// delegate reads *through* a `Gen.flip`; `no-flip-clause` means it has\n\
+      /// no per-constructor `flip` equation to classify.\n\
+      ///\n\
+      /// ⚠ Whenever a view name appears, this table answers: which of the\n\
+      /// narrow / wide / `…F?` triple is it, and which does the dispatch reach?\n\
+      pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'static str)])] = &[\n    "
+      ++ String.intercalate ",\n    " cvdRows.toList ++ "];\n")
+  -- ⚠⚠ the polarity DUALITY that M10 turned on
+  let descViews : List Name :=
+    [ ``BC.SubtypeVT.descMutLoanSame?, ``BC.SubtypeVT.descShrLoanRight?,
+      ``BC.SubtypeVT.descMutLoanDeadLeft?, ``BC.SubtypeVT.descShrLoanDeadLeft?,
+      ``BC.SubtypeVT.descMutLoanRight?, ``BC.SubtypeVT.descMutLoanRightFirst? ]
+  let mut drRows : Array String := #[]
+  for d in descViews do
+    for (pol, rules) in ← descRules d do
+      drRows := drRows.push
+        ("(\"" ++ (d.toString.replace "BorrowCheck.BC.SubtypeVT." "") ++ "\", \""
+          ++ pol ++ "\", " ++ rustStrList rules ++ ")")
+  o := o.push
+    ("/// **Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**\n\
+      ///\n\
+      /// ⚠⚠ `COMPOSE_ARM_POLARITY` says *whether* an arm fires at a polarity.\n\
+      /// It does not say *what it reads there* — and the four intro/elim views\n\
+      /// fire at all three variances while matching a **different** rule at\n\
+      /// each, the intro/elim duality of chain reversal:\n\
+      ///\n\
+      /// ```text\n\
+      /// descMutLoanSame?     : cov mutLoanSame     con mutLoanDeadLeft\n\
+      /// descMutLoanDeadLeft? : cov mutLoanDeadLeft con mutLoanSame\n\
+      /// ```\n\
+      ///\n\
+      /// A model that hard-codes the covariant rule and gates on `pol == COV`\n\
+      /// reports the `sorry` fall-through on contravariant and invariant chains\n\
+      /// Lean claims. That is defect M10, and `COMPOSE_ARM_POLARITY` could not\n\
+      /// have caught it: it records these arms as `\"any\"`, which is true and\n\
+      /// not enough.\n\
+      ///\n\
+      /// An empty rule list means the branch is inactive (`none`).\n\
+      pub const DESC_POLARITY_RULES: &[(&'static str, &'static str, &'static [&'static str])] = &[\n    "
+      ++ String.intercalate ",\n    " drRows.toList ++ "];\n")
   -- premise families of the ADT-family rules
   let mut premRows : Array String := #[]
   for r in adtRules do

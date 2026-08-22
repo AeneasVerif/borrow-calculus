@@ -245,15 +245,32 @@ impl Ctx {
 
     /// Whether any element of the chain is a `declSub` — used by the coverage
     /// driver to confirm the shape was reached by search.
+    ///
+    /// ⚠⚠ **Reads through `Gen.flip`.** The Lean predicate this mirrors,
+    /// `Gen.NoDeclSub`, is `Transparent` in its `flip` clause (generated
+    /// `GEN_FLIP_CLAUSES`: `("Gen.NoDeclSub", "Transparent")`), so a
+    /// `flip(declSub)` **is** a `declSub` to Lean. The raw
+    /// `matches!(e, Elem::D(..))` said otherwise and under-reported the shape,
+    /// which is the same species as M1/M9 and was flagged as a latent defect
+    /// before it ever fired. `residue_probe` already unflipped here; this did
+    /// not, so the two disagreed.
     pub fn chain_has_declsub(&self, chain: &[Elem]) -> bool {
-        chain.iter().any(|e| matches!(e, Elem::D(_, _, _)))
+        chain
+            .iter()
+            .any(|e| matches!(crate::shapes::unflip(e), Elem::D(_, _, _)))
     }
 
     /// Whether the chain holds a base element whose rule is an unfold — the
     /// shape `demo_birth` consumes.
+    ///
+    /// ⚠ Same correction: `Ctx::erule` answers `None` on an `Elem::F`, so a
+    /// flipped unfold was invisible. `Gen.roots` and `Gen.NoDeclSub` are both
+    /// `Transparent`, and nothing about "does this chain contain an unfold"
+    /// depends on orientation.
     pub fn chain_has_unfold(&self, chain: &[Elem]) -> bool {
         chain.iter().any(|e| {
-            matches!(self.erule(e), Some(r) if r.is_unfold() || r == Rule::Adt)
+            matches!(self.erule(crate::shapes::unflip(e)),
+                Some(r) if r.is_unfold() || r == Rule::Adt)
         })
     }
 }

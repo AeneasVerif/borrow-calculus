@@ -221,7 +221,8 @@ impl Ctx {
         }
         if chain.len() > 1 || !keep_one {
             for i in 0..chain.len() {
-                if self.ehead(&chain[i]) == Head::R(Rule::Refl) {
+                let e = chain[i].clone();
+                if self.is_refl_deep(&e) {
                     let mut c: Vec<Elem> = chain[..i].to_vec();
                     c.extend_from_slice(&chain[i + 1..]);
                     return Ok(Some(c));
@@ -229,6 +230,48 @@ impl Ctx {
             }
         }
         Ok(None)
+    }
+
+    /// **`Gen.isRefl?` (`Step/Normalise.lean:486`), read through `flip` and
+    /// `both`.**
+    ///
+    /// ⚠⚠ **M2 (the refl half).** Lean's `isRefl?` has explicit
+    ///
+    /// ```lean
+    /// | .flip g     => match g.isRefl? with | none => none | some h => some ⟨h.down.symm⟩
+    /// | .both g g'  => match g.isRefl?, g'.isRefl? with
+    ///                  | some h, _ => some ⟨h.down⟩ | _, some h => some ⟨h.down.symm⟩
+    ///                  | _, _ => none
+    /// ```
+    ///
+    /// arms — so a `flip(refl)` **is** reflexivity to Lean, and a `both` is
+    /// reflexivity if **either** half is. The model's normalisation tested
+    /// `ehead(e) == Head::R(Rule::Refl)`, and `ehead` answers `Head::Flip` on a
+    /// flip and `Head::Both` on a `both`, so it called those chains
+    /// normalisation-**stable** and handed them to the dispatch — where they
+    /// were counted as fall-through. Every count taken from `lean_arm` without
+    /// this correction is inflated.
+    ///
+    /// ⚠⚠ **The evidence was in the model's own generated table**:
+    /// `GEN_FLIP_CLAUSES` records `("Gen.isRefl?", "Rec1")` — recursive under
+    /// `flip`. Two files away, and unread. That is the same failure as M3's
+    /// "evidence this function cannot supply".
+    ///
+    /// ⚠ Note the `both` arm is a **disjunction**, not a conjunction: matching
+    /// it with `&&` would under-normalise exactly where the `.both` rewrite of
+    /// `Gen.pushFlip?` puts things.
+    pub fn is_refl_deep(&mut self, e: &Elem) -> bool {
+        match e {
+            Elem::F(x) => {
+                let x = x.as_ref().clone();
+                self.is_refl_deep(&x)
+            }
+            Elem::O(x, y) => {
+                let (x, y) = (x.as_ref().clone(), y.as_ref().clone());
+                self.is_refl_deep(&x) || self.is_refl_deep(&y)
+            }
+            _ => self.ehead(e) == Head::R(Rule::Refl),
+        }
     }
 
     /// `_peel_middle_loan`: a loan strictly inside a chain (defect 6, §47.6).
@@ -239,6 +282,38 @@ impl Ctx {
         }
         for i in 0..chain.len() - 1 {
             let (e, f) = (&chain[i], &chain[i + 1]);
+            // ⚠⚠ **`Gen.pairContractBlk?` (`Step/BlockCancel.lean:125`).**
+            //
+            // `composeLoanCancel` was repointed from `GenChain.asLoanCancel?` to
+            // `GenChain.asLoanCancelBlk?` (generated `COMPOSE_ARM_POLARITY`),
+            // and `pairContractBlk? = pairContract? ∪ contractShrBlk?`.
+            // `Gen.contractShrBlk?` (`:62`) fires on
+            //
+            //     [ base(covariant Subtype-SharedBorrow-Dead-Right),
+            //       subst over a `.shrBorrow` declared type ]
+            //
+            // — a dead-right shared-borrow gate followed by a **block**. The
+            // shipped `Gen.pairContract?` is base-only in every arm (`subst`,
+            // `declSub`, `flip`, `both` all `exact none`), so this pair used to
+            // reach the fall-through and now does not.
+            //
+            // ⚠ The right element being a `Gen.subst` is the whole point: the
+            // model's pre-existing loop demanded `Elem::B` on *both* sides and
+            // so could not represent this pair at all.
+            if let (Elem::B(_), Elem::S(blk)) = (e, f) {
+                let sigma_is_shr = self.vals.tag(blk.sigma) == Tag::ShrB;
+                if sigma_is_shr
+                    && self.epol(e) == COV
+                    && self.erule(e) == Some(Rule::ShrBorrowDeadRight)
+                {
+                    // The contraction replaces the pair by a single re-applied
+                    // gate element, reusing the gate's own `ForgettableT`.
+                    let mut c: Vec<Elem> = chain[..i].to_vec();
+                    c.push(e.clone());
+                    c.extend_from_slice(&chain[i + 2..]);
+                    return Ok(Some(c));
+                }
+            }
             let (Elem::B(se), Elem::B(sf)) = (e, f) else {
                 continue;
             };

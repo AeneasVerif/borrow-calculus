@@ -596,7 +596,18 @@ fn lean_arm_can_name_every_compose_arm() {
         .find("\n    pub fn ")
         .map(|i| body_start + 1 + i)
         .unwrap_or(src.len());
-    let body = &src[body_start..body_end];
+    // ⚠ **Comments are stripped before the scan.**  This is a *text* test, so
+    // without this an arm name merely *mentioned* in a comment satisfies it.
+    // `make lean-rust-mutate` found exactly that: renaming the returned
+    // `"composeForgetGateContra"` left the name behind in the M8 note above the
+    // guard, and the mutant survived.  A test a comment can satisfy is not a
+    // test of the code.
+    let body: String = src[body_start..body_end]
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let body = body.as_str();
     let mut unnameable: Vec<&str> = Vec::new();
     for arm in COMPOSE_ARMS {
         // `composeField`/`composeAdt` are produced with a decoration prefix.
@@ -1011,5 +1022,507 @@ fn rule_endpoints_are_value_constructors() {
                 );
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 8. ⚠⚠ The ends assertion — which END of the chain each guard reads
+// ---------------------------------------------------------------------------
+
+// (see the module header) — this section is the anti-drift check for the
+// defect class that produced M1-M5, M8 and M9: *the model tests one end where
+// Lean reads the other, or both*.
+
+use subtype_trans::deriv::DId;
+use subtype_trans::value::{ENDS_HEAD, ENDS_TAIL};
+use subtype_trans::value::{CON, INV};
+
+fn view_reads(name: &str) -> &'static str {
+    CHAIN_VIEW_READS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .unwrap_or_else(|| panic!("no `Reads` entry for `{name}`; add it to `chainViews`"))
+        .1
+}
+
+/// A `base` element applying `rule` at polarity `pol`, with a mutable-loan
+/// right endpoint so the loan views have something to read.
+fn base_at(c: &mut Ctx, rule: Rule, pol: i8) -> Elem {
+    let inner = c.vals.intern(Val::Lit);
+    let ml = c.vals.intern(Val::MutL(inner));
+    let d: DId = c.mk_d(rule, Some(inner), Some(ml), vec![]);
+    let sv = match pol {
+        p if p == COV => c.mk_sv(COV, Some(d), None),
+        p if p == CON => c.mk_sv(CON, None, Some(d)),
+        _ => c.mk_sv(INV, Some(d), Some(d)),
+    }
+    .expect("mk_sv");
+    Elem::B(sv)
+}
+
+fn ends_of(c: &mut Ctx, chain: &[Elem]) -> (String, u8) {
+    let arm = c.lean_arm(chain).expect("lean_arm");
+    (arm, c.arm_ends)
+}
+
+/// **⚠⚠ The ends assertion.**
+///
+/// For each `composeFuel` arm, the set of chain ENDS `lean_arm` consults before
+/// answering must equal the set the arm's Lean view actually constrains, as
+/// recorded in the *generated* `CHAIN_VIEW_READS` — which is derived from the
+/// view's `cons` **equation body**, not from its name.
+///
+/// ⚠ Why the name is not good enough, stated once: `GenChain.asMutLoanRight?`
+/// reads **both** ends (tail recursion, then §64's row 3 gating at the head)
+/// while its name implies neither. A classifier keyed on the `…First?`/`…Last?`
+/// suffix calls it `SCAN`, a "no arm reads both ends" invariant then passes
+/// vacuously, and defect M5 — thirteen covariant chains reported as the `sorry`
+/// although Lean claims them — survives the check that was written to catch it.
+///
+/// Acceptance, both verified by introducing the defect and watching this fail:
+///
+/// * **M4**: testing `composeMutLoanRightContra` at `chain[len-1]` makes the
+///   observed ends `{TAIL}` where Lean's `asMutLoanRightFirst?` is `HEAD`.
+/// * **M5**: testing `composeMutLoanRight` at `chain[len-1]` only makes the
+///   observed ends `{TAIL}` where Lean's `asMutLoanRight?` is `BOTH`.
+#[test]
+fn arm_of_consults_the_ends_lean_reads() {
+    // (arm, its Lean chain view, chains that must make the arm fire)
+    let cases: &[(&str, &str, &[(Rule, i8, Rule, i8)])] = &[
+        (
+            "composeMutLoanRight",
+            "GenChain.asMutLoanRight?",
+            &[
+                // gate at the TAIL — the alternative that recurses
+                (Rule::MutLoan, COV, Rule::MutLoanRight, COV),
+                // ⚠ gate at the HEAD with a `mutLoan` tail — §64 row 3 (M5)
+                (Rule::MutLoanRight, COV, Rule::MutLoan, COV),
+            ],
+        ),
+        (
+            "composeMutLoanRightContra",
+            "GenChain.asMutLoanRightFirst?",
+            // ⚠ head only, and NOT recursive (M4)
+            &[(Rule::MutLoanRight, CON, Rule::MutLoan, CON)],
+        ),
+        (
+            "composeMutLoanDeadLeft",
+            "GenChain.asMutLoanDeadLeft?",
+            &[(Rule::MutLoanDeadLeft, COV, Rule::MutLoan, COV)],
+        ),
+        (
+            "composeMutLoanSame",
+            "GenChain.asMutLoanSame?",
+            &[(Rule::MutLoan, COV, Rule::MutLoanSame, COV)],
+        ),
+    ];
+    for (arm, view, chains) in cases {
+        let want = view_reads(view);
+        let mut seen: u8 = 0;
+        let mut fired = false;
+        for (r0, p0, r1, p1) in *chains {
+            let mut c = Ctx::new();
+            let e0 = base_at(&mut c, *r0, *p0);
+            let e1 = base_at(&mut c, *r1, *p1);
+            let (got, ends) = ends_of(&mut c, &[e0, e1]);
+            assert_eq!(
+                &got, arm,
+                "`{arm}` no longer claims a chain its Lean view \
+                 (`{view}`, Reads = {want}) does claim. This is the M4/M5/M8 \
+                 failure mode: re-check `shapes.rs::lean_arm`."
+            );
+            fired = true;
+            seen |= ends;
+        }
+        assert!(fired, "no chain exercised `{arm}`");
+        let got = match (seen & ENDS_HEAD != 0, seen & ENDS_TAIL != 0) {
+            (true, true) => "BOTH",
+            (true, false) => "HEAD",
+            (false, true) => "TAIL",
+            (false, false) => "NONE",
+        };
+        assert_eq!(
+            got, want,
+            "`{arm}` consults {got} of the chain, but its Lean view `{view}` \
+             constrains {want} (generated from the `cons` equation body). \
+             A guard that reads the wrong end does not merely mislabel — it \
+             reports the `sorry` fall-through on chains Lean claims."
+        );
+    }
+}
+
+/// **⚠⚠ M9 — exactly one shape/loan/borrow family does not see through a
+/// `Gen.flip`, and it is `mutBorrow`.**
+///
+/// Generated routing (`GEN_B_DELEGATES`), not a name: `Gen.asMutBorrowBlkF?`
+/// exists, so "there is no F-view for mutBorrow" would have been false. What
+/// decides is that `asMutBorrowB?` delegates to `Gen.asMutBorrow?`, whose
+/// `flip` arm is a bare `none`, while the other five delegate to a `…F?`.
+///
+/// The model treated all six alike with a raw `ehead` (which answers `"FLIP"`),
+/// so a chain of flipped boxes fell through to the `sorry` although
+/// `composeBox` claims it — the dominant term in the measured residue.
+#[test]
+fn exactly_mutborrow_lacks_a_flip_transparent_step() {
+    let delegates = |n: &str| -> &'static [&'static str] {
+        GEN_B_DELEGATES
+            .iter()
+            .find(|(m, _)| *m == n)
+            .unwrap_or_else(|| panic!("no `GEN_B_DELEGATES` row for `{n}`"))
+            .1
+    };
+    for n in [
+        "Gen.asBoxB?",
+        "Gen.asTupleB?",
+        "Gen.asMutLoanB?",
+        "Gen.asShrLoanB?",
+        "Gen.asShrBorrowB?",
+    ] {
+        assert!(
+            delegates(n).iter().any(|d| d.ends_with("F?")),
+            "`{n}` no longer delegates to a flip-transparent `…F?` view; \
+             `lean_arm`'s `fheads` must stop peeling a flip for this family"
+        );
+    }
+    assert!(
+        !delegates("Gen.asMutBorrowB?")
+            .iter()
+            .any(|d| d.ends_with("F?")),
+        "`Gen.asMutBorrowB?` now delegates to an `…F?` view — mutable borrows \
+         have become flip-transparent, and `lean_arm` must move `mutBorrow` \
+         from the raw `heads` to `fheads`"
+    );
+}
+
+/// **⚠⚠ M10 — the four intro/elim guards must read the rule Lean reads AT EACH
+/// POLARITY, not the covariant one everywhere.**
+///
+/// `COMPOSE_ARM_POLARITY` records these arms as `"any"`, which is true and not
+/// enough: the arm fires at all three variances, but the *rule it matches*
+/// moves. `DESC_POLARITY_RULES` is generated from the `SubtypeVT.desc…?`
+/// bodies — specifically from which alternatives of the inner `SubtypeT.casesOn`
+/// are not literally `none` — and states the intro/elim duality directly.
+///
+/// The model gated all four on `pol == COV` with the covariant rule hard-coded,
+/// so contravariant and invariant chains Lean claims were reported as the
+/// `sorry` fall-through. `shapes.rs::desc_fires` is the fix; this pins it.
+#[test]
+fn desc_views_swap_intro_and_elim_at_contravariant() {
+    let rules = |view: &str, pol: &str| -> &'static [&'static str] {
+        DESC_POLARITY_RULES
+            .iter()
+            .find(|(v, p, _)| *v == view && *p == pol)
+            .unwrap_or_else(|| panic!("no `DESC_POLARITY_RULES` row for {view}/{pol}"))
+            .2
+    };
+    // The duality, stated as the pairs `shapes.rs::lean_arm` passes to
+    // `desc_fires(elem, cov, con)`.
+    for (view, cov, con) in [
+        ("descMutLoanSame?", "mutLoanSame", "mutLoanDeadLeft"),
+        ("descShrLoanRight?", "shrLoanRight", "shrLoanDeadLeft"),
+        ("descMutLoanDeadLeft?", "mutLoanDeadLeft", "mutLoanSame"),
+        ("descShrLoanDeadLeft?", "shrLoanDeadLeft", "shrLoanRight"),
+    ] {
+        assert_eq!(
+            rules(view, "covariant"),
+            [cov],
+            "`{view}` no longer reads `{cov}` at covariant"
+        );
+        assert_eq!(
+            rules(view, "contravariant"),
+            [con],
+            "`{view}` no longer reads `{con}` at contravariant. The model's \
+             `desc_fires({cov}, {con})` pair in `lean_arm` is now wrong, and a \
+             wrong pair here does not mislabel — it reports the `sorry` \
+             fall-through on chains Lean claims (defect M10)."
+        );
+        assert_ne!(
+            cov, con,
+            "the intro/elim duality has collapsed for `{view}`; if covariant \
+             and contravariant now read the same rule, `desc_fires` should be \
+             simplified rather than left stating a distinction that is gone"
+        );
+    }
+    // ⚠ And the gate views are the contrast: genuinely one polarity each.
+    assert_eq!(rules("descMutLoanRight?", "covariant"), ["mutLoanRight"]);
+    assert!(rules("descMutLoanRight?", "contravariant").is_empty());
+    assert!(rules("descMutLoanRight?", "invariant").is_empty());
+    assert!(rules("descMutLoanRightFirst?", "covariant").is_empty());
+    assert_eq!(
+        rules("descMutLoanRightFirst?", "contravariant"),
+        ["mutLoanRight"]
+    );
+}
+
+/// **⚠⚠ The name-suffix heuristic is WRONG, and this test says so mechanically.**
+///
+/// An earlier anti-drift proposal derived a view's end-reading from its name:
+/// `…First?` ⇒ HEAD, `…Last?` ⇒ TAIL, else SCAN. Checked row-by-row against the
+/// generated `CHAIN_VIEW_READS` — which is derived from each view's `cons`
+/// **equation body** — that rule misclassifies **5 of the 14** views named in
+/// `COMPOSE_ARM_POLARITY`.
+///
+/// This test asserts the divergence *in the direction that matters*: for each
+/// known-misclassified view, the structural tag must NOT be what the name
+/// implies. If someone ever "simplifies" the generator back to the name rule,
+/// this fails.
+///
+/// ⚠ Two of the five are misclassified because the heuristic reads the wrong
+/// name: `asMutLoanDeadLeft?` / `asShrLoanDeadLeft?` have no suffix themselves,
+/// but their bodies *delegate* to `…First?` views. The information the rule
+/// wants is one level down, in the body.
+///
+/// ⚠⚠ And the worst row: `asMutLoanRight?` reads BOTH ends with no suffix at
+/// all, so the name rule calls it SCAN — making a "no arm may read both ends"
+/// invariant pass vacuously on the one arm that violates it. That is how M5
+/// survived a check written to catch it.
+#[test]
+fn the_name_suffix_heuristic_disagrees_with_the_lean_bodies() {
+    fn name_derived(view: &str) -> &'static str {
+        if view.ends_with("First?") {
+            "HEAD"
+        } else if view.ends_with("Last?") {
+            "TAIL"
+        } else {
+            "SCAN"
+        }
+    }
+    // (view, what the NAME implies, what the BODY says)
+    let misclassified = [
+        ("GenChain.asMutLoanSame?", "TAIL"),
+        ("GenChain.asShrLoanRight?", "TAIL"),
+        ("GenChain.asMutLoanDeadLeft?", "HEAD"),
+        ("GenChain.asShrLoanDeadLeft?", "HEAD"),
+        ("GenChain.asMutLoanRight?", "BOTH"),
+    ];
+    for (view, structural) in misclassified {
+        assert_eq!(
+            view_reads(view),
+            structural,
+            "`{view}`'s structural end-reading changed"
+        );
+        assert_ne!(
+            name_derived(view),
+            structural,
+            "`{view}` is no longer misclassified by the name-suffix rule. If the \
+             Lean definition genuinely changed, update this list — but do NOT \
+             conclude the name rule is safe: it is checked here precisely so \
+             that reverting the generator to it is a build failure."
+        );
+    }
+    // The one row the name rule gets right, kept as the non-vacuity control.
+    assert_eq!(view_reads("GenChain.asMutLoanRightFirst?"), "HEAD");
+    assert_eq!(name_derived("GenChain.asMutLoanRightFirst?"), "HEAD");
+}
+
+/// **⚠⚠ The window axis — a fact no HEAD/TAIL tag can express.**
+///
+/// `GenChain.asLoanCancel?` / `asLoanCancelBlk?` match `| .cons g (.single h)`
+/// **and** `| .cons g (.cons h t)`: they destructure the **first two** elements
+/// and accept any length ≥ 2. A model that tests a pair other than the leading
+/// one, or that offers them a single-element chain, is wrong in a way the end
+/// axis is blind to.
+///
+/// ⚠ This also refutes a claim made in review — that `asLoanCancel?` matches
+/// "a chain of length exactly 2". It has a second, **open** clause, so it is
+/// pairwise but not length-restricted, and the generator emits `WINDOW2`
+/// *without* `-CLOSED` to say exactly that.
+#[test]
+fn loan_cancel_is_pairwise_but_not_length_restricted() {
+    let window = |v: &str| -> &'static str {
+        CHAIN_VIEW_WINDOW
+            .iter()
+            .find(|(n, _)| *n == v)
+            .unwrap_or_else(|| panic!("no `CHAIN_VIEW_WINDOW` entry for `{v}`"))
+            .1
+    };
+    for v in ["GenChain.asLoanCancel?", "GenChain.asLoanCancelBlk?"] {
+        assert_eq!(
+            window(v),
+            "WINDOW2",
+            "`{v}` changed its leading-window width or became length-restricted; \
+             `step.rs::peel_middle_loan` scans ADJACENT PAIRS and must be \
+             re-derived if either moved"
+        );
+    }
+    // Every other view destructures one leading element and recurses.
+    for (v, w) in CHAIN_VIEW_WINDOW {
+        if v.contains("LoanCancel") {
+            continue;
+        }
+        assert_eq!(
+            *w, "WINDOW1",
+            "`{v}` now destructures a multi-element prefix; the model's \
+             single-element guards cannot be right for it"
+        );
+    }
+}
+
+/// **⚠⚠ `composeLoanCancel` was repointed to `GenChain.asLoanCancelBlk?`.**
+///
+/// `Step/BlockCancel.lean` landed and moved the arm's guard off
+/// `GenChain.asLoanCancel?`. The new view admits a pair Lean previously refused:
+/// a covariant `Subtype-SharedBorrow-Dead-Right` gate followed by a **block**
+/// over a `.shrBorrow` declared type (`Gen.contractShrBlk?`). The shipped
+/// `Gen.pairContract?` is base-only in every arm, so the model's
+/// `peel_middle_loan` — which demanded `Elem::B` on both sides — could not
+/// represent that pair at all and reported the `sorry` fall-through.
+///
+/// If the arm is ever repointed again, this fails rather than the model quietly
+/// mirroring a view Lean no longer uses.
+#[test]
+fn loan_cancel_guards_on_the_block_aware_view() {
+    let views = COMPOSE_ARM_POLARITY
+        .iter()
+        .find(|(n, _, _)| *n == "composeLoanCancel")
+        .expect("no polarity row for `composeLoanCancel`")
+        .2;
+    assert_eq!(
+        views,
+        &["GenChain.asLoanCancelBlk?"],
+        "`composeLoanCancel` no longer guards on `GenChain.asLoanCancelBlk?`. \
+         `step.rs::peel_middle_loan` mirrors `Gen.pairContractBlk?`, including \
+         its `contractShrBlk?` half; re-derive it against whatever the arm now \
+         reads."
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 9. ⚠⚠ The narrow / wide / `…F?` triple — the standing check, encoded
+// ---------------------------------------------------------------------------
+
+/// **⚠⚠ Which LAYER of the view stack does the dispatch actually reach?**
+///
+/// The project's most productive source of false conclusions is *confusing a
+/// narrow view with the wide view the dispatch actually calls* — four
+/// independent appearances, twice in Lean docstrings and twice in this model.
+/// An end-tag cannot catch any of them.
+///
+/// This walks the stack mechanically, over two generated tables:
+///
+/// ```text
+///   GenChain.asX?  --CHAIN_VIEW_DELEGATES-->  Gen.asXB?
+///   Gen.asXB?      --GEN_B_DELEGATES------->  Gen.asXF?   (flip-transparent)
+///                                          or Gen.asX?    (NOT transparent)
+/// ```
+///
+/// and asserts the answer the model's `lean_arm` depends on: five of the six
+/// shape/loan/borrow families reach a flip-transparent `…F?` step, and
+/// **`mutBorrow` does not**.
+///
+/// ⚠ A naming argument would be false here: `Gen.asMutBorrowBlkF?` exists. Only
+/// the routing decides, which is why both tables are generated.
+#[test]
+fn the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow() {
+    let chain_delegate = |cv: &str| -> &'static str {
+        let ds = CHAIN_VIEW_DELEGATES
+            .iter()
+            .find(|(n, _)| *n == cv)
+            .unwrap_or_else(|| panic!("no `CHAIN_VIEW_DELEGATES` row for `{cv}`"))
+            .1;
+        assert_eq!(
+            ds.len(),
+            1,
+            "`{cv}` now reaches {} element views, not one; the stack walk below \
+             assumes a single delegate and must be re-derived",
+            ds.len()
+        );
+        ds[0].0
+    };
+    let b_delegates = |b: &str| -> &'static [&'static str] {
+        GEN_B_DELEGATES
+            .iter()
+            .find(|(n, _)| *n == b)
+            .unwrap_or_else(|| panic!("no `GEN_B_DELEGATES` row for `{b}`"))
+            .1
+    };
+    for (chain_view, expect_transparent) in [
+        ("GenChain.asBox?", true),
+        ("GenChain.asTuple?", true),
+        ("GenChain.asMutLoan?", true),
+        ("GenChain.asShrLoan?", true),
+        ("GenChain.asShrBorrow?", true),
+        // ⚠⚠ the exception, and the two biggest residue shapes ride on it
+        ("GenChain.asMutBorrow?", false),
+    ] {
+        let wide = chain_delegate(chain_view);
+        assert!(
+            wide.ends_with("B?"),
+            "`{chain_view}` no longer delegates to a `…B?` wide view but to \
+             `{wide}`; the narrow/wide/F triple has changed shape"
+        );
+        let reaches_f = b_delegates(wide).iter().any(|d| d.ends_with("F?"));
+        assert_eq!(
+            reaches_f, expect_transparent,
+            "`{chain_view}` -> `{wide}` -> {:?}: flip-transparency is now {}, \
+             expected {}. `lean_arm` splits its head-set tests into `fheads` \
+             (one flip peeled) and raw `heads` on exactly this fact.",
+            b_delegates(wide), reaches_f, expect_transparent
+        );
+    }
+}
+
+/// **⚠⚠ M2 — normalisation is `flip`/`both`-transparent, and the model's is too.**
+///
+/// `Gen.isRefl?` has explicit `| .flip g` and `| .both g g'` arms
+/// (`Step/Normalise.lean:499`), and the generated `GEN_FLIP_CLAUSES` records it
+/// as `Rec1`. The model's normalisation tested `ehead(e) == Head::R(Rule::Refl)`
+/// — and `ehead` answers `Head::Flip` on a flip — so it called chains Lean
+/// normalises away normalisation-**stable** and handed them to the dispatch,
+/// where they were counted as fall-through.
+///
+/// ⚠ The `both` arm is a **disjunction**: reflexivity in *either* half suffices.
+#[test]
+fn normalisation_sees_through_flip_and_both() {
+    // The generated fact the fix rests on.
+    let shape = GEN_FLIP_CLAUSES
+        .iter()
+        .find(|(n, _)| *n == "Gen.isRefl?")
+        .expect("no flip clause recorded for `Gen.isRefl?`")
+        .1;
+    assert!(
+        shape == "Rec1" || shape == "Transparent",
+        "`Gen.isRefl?`'s flip clause is now `{shape}`; if reflexivity stopped \
+         being visible under a flip, `step.rs::is_refl_deep` must stop \
+         recursing"
+    );
+
+    let mut c = Ctx::new();
+    let v = c.vals.intern(Val::Lit);
+    let refl_d = c.mk_d(Rule::Refl, Some(v), Some(v), vec![]);
+    let refl_sv = c.mk_sv(COV, Some(refl_d), None).expect("mk_sv");
+    let refl = Elem::B(refl_sv);
+    let ml = c.vals.intern(Val::MutL(v));
+    let other_d = c.mk_d(Rule::MutLoan, Some(ml), Some(ml), vec![]);
+    let other_sv = c.mk_sv(COV, Some(other_d), None).expect("mk_sv");
+    let other = Elem::B(other_sv);
+
+    // bare, flipped, and inside each half of a `both`
+    for (label, e) in [
+        ("bare", refl.clone()),
+        ("flipped", subtype_trans::shapes::flipw(refl.clone())),
+        (
+            "both(refl, _)",
+            subtype_trans::shapes::bothw(refl.clone(), other.clone()),
+        ),
+        (
+            "both(_, refl)",
+            subtype_trans::shapes::bothw(other.clone(), refl.clone()),
+        ),
+    ] {
+        assert!(
+            c.is_refl_deep(&e),
+            "`is_refl_deep` does not see reflexivity through `{label}`; Lean's \
+             `Gen.isRefl?` does, so the model would hand this chain to the \
+             dispatch and count it as fall-through"
+        );
+        let chain = vec![e, other.clone()];
+        assert!(
+            c.normalise_push(&chain, true).expect("normalise").is_some(),
+            "the model's normalisation does not fire on a chain containing \
+             `{label}` reflexivity, but Lean's `normaliseFullFlip` does. Every \
+             fall-through count taken from `lean_arm` is inflated while this \
+             is true."
+        );
     }
 }

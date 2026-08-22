@@ -329,6 +329,128 @@ fn lean_both_nodes_concatenate() {
     });
 }
 
+/// **`Gen.handOut?` RECURSES through `flip` and `both`** — the opposite of
+/// `Gen.pushFlip?` above, and the distinction is load-bearing.
+/// `Step/Normalise.lean:244`, read at source:
+///
+/// ```text
+///   | .flip g₀    => (Gen.handOut? g₀).map fun w => ⟨.flip w.1, …⟩
+///   | .both g₀ g₁ => ((Gen.handOut? g₀).map (.both · g₁)).orElse
+///                      (fun _ => (Gen.handOut? g₁).map (.both g₀ ·))
+///   | _ => none
+/// ```
+///
+/// ⚠ The model matched the **raw** element, so a `.flip (.subst …)` was a
+/// premise-family reference no normalisation could ever discharge.  Since §40
+/// gave `promise_chain_rev` real flips, every `fg` chain carried a mirrored
+/// flipped block — the family's *last* reference could never be handed out, and
+/// the §32.5 `comp₁` rise was unreachable by model defect rather than by the
+/// calculus.  `Gen.handOut?` admits no equational theorems
+/// (`Step/Normalise.lean:284`), so it cannot join `GEN_FLIP_CLAUSES`; this test
+/// is what pins it instead.
+#[test]
+fn lean_handout_recurses_through_flip_and_both() {
+    with_big_stack(|| {
+        use subtype_trans::elem::Elem;
+        let mut c = Ctx::new();
+        let mut rng = subtype_trans::rng::Rng::py(1);
+        c.make_decls(&mut rng, 4, 2, false).unwrap();
+        let stx = c.place_bsplice_decl_x(&mut rng, 3).unwrap().unwrap();
+        let blk = stx
+            .chain()
+            .iter()
+            .find(|e| matches!(e, Elem::S(_)))
+            .expect("place_bsplice_decl_x must put a Gen.subst in the chain")
+            .clone();
+        // Re-aim the block at a type *variable* at a polarity the premise
+        // admits — the `.subst _ (.var x) …` arm is the one `handOut?` fires on.
+        // Searched rather than assumed, so the test cannot go vacuous.
+        let Elem::S(b) = &blk else { unreachable!() };
+        let names: Vec<_> = b.td.tyvars.clone();
+        let mut found = None;
+        'outer: for nm in names {
+            for cpol in [
+                subtype_trans::value::COV,
+                subtype_trans::value::CON,
+                subtype_trans::value::INV,
+            ] {
+                let sigma = c.var(nm);
+                let cand = subtype_trans::elem::block(
+                    sigma,
+                    b.pbar,
+                    b.pol,
+                    b.td.clone(),
+                    b.ts.clone(),
+                    b.ts2.clone(),
+                    Some(cpol),
+                );
+                if c.hand_out(&cand).unwrap().is_some() {
+                    found = Some(cand);
+                    break 'outer;
+                }
+            }
+        }
+        let blk = found.expect("no hand-out-able `Gen.subst` could be built");
+        // The block must be one `handOut?` accepts bare, or the test is vacuous.
+        let bare = c
+            .hand_out(&blk)
+            .unwrap()
+            .expect("handOut? must fire on this bare Gen.subst");
+        let fam_bare = c.last_handout_fam;
+        assert!(fam_bare.is_some(), "a var hand-out must record its family");
+
+        let fs = Elem::F(std::rc::Rc::new(blk.clone()));
+        let got = c
+            .hand_out(&fs)
+            .unwrap()
+            .expect("handOut? must RECURSE through Gen.flip (Step/Normalise.lean:244)");
+        assert!(
+            matches!(&got, Elem::F(w) if w.kind() == bare.kind()),
+            "the result must be re-wrapped as `.flip w`, got kind {}",
+            got.kind()
+        );
+        assert_eq!(
+            c.last_handout_fam, fam_bare,
+            "the family handed out under a flip must be the same one"
+        );
+
+        // `both` takes the LEFT side first, then falls back to the right.
+        let base = stx
+            .chain()
+            .iter()
+            .find(|e| matches!(e, Elem::B(_)))
+            .expect("the entry chain must hold a Gen.base")
+            .clone();
+        let left = subtype_trans::shapes::bothw(blk.clone(), base.clone());
+        let got = c
+            .hand_out(&left)
+            .unwrap()
+            .expect("handOut? must recurse into a `both`'s LEFT side");
+        assert!(
+            matches!(&got, Elem::O(g, gp) if g.kind() == bare.kind() && gp.kind() == 'b'),
+            "the left side must be replaced and the right side kept"
+        );
+        let right = subtype_trans::shapes::bothw(base.clone(), blk.clone());
+        let got = c
+            .hand_out(&right)
+            .unwrap()
+            .expect("handOut? must fall back to a `both`'s RIGHT side");
+        assert!(
+            matches!(&got, Elem::O(g, gp) if g.kind() == 'b' && gp.kind() == bare.kind()),
+            "the right side must be replaced and the left side kept"
+        );
+        // …and it still declines where Lean declines.
+        assert!(
+            c.hand_out(&base).unwrap().is_none(),
+            "handOut? must answer `none` on a Gen.base"
+        );
+        assert!(
+            c.hand_out(&Elem::F(std::rc::Rc::new(base))).unwrap().is_none(),
+            "handOut? under a flip must answer `none` when the payload declines"
+        );
+    });
+}
+
 /// §44.4 diagnostic (temporary): are `union`'s violations on flip-bearing chains?
 #[test]
 fn diag_union_violations() {

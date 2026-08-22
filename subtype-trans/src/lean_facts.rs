@@ -163,6 +163,7 @@ pub const GEN_FLIP_CLAUSES: &[(&'static str, &'static str)] = &[
     ("Gen.asShrBorrowF?", "Leaf"),
     ("Gen.asShrLoanF?", "Leaf"),
     ("Gen.asTupleLeF?", "Leaf"),
+    ("Gen.asBoxF?", "Leaf"),
     ("Gen.denote", "Rec1"),
     ("Gen.flipCount", "Accum"),
     ("Gen.isRefl?", "Rec1"),
@@ -227,7 +228,175 @@ pub const COMPOSE_ARM_POLARITY: &[(&'static str, &'static str, &'static [&'stati
     ("composeForgetGate", "covariant", &[]),
     ("composeForgetGateContra", "contravariant", &[]),
     ("composeForgetGateInv", "invariant", &[]),
-    ("composeLoanCancel", "any", &["GenChain.asLoanCancel?"])];
+    ("composeLoanCancel", "any", &["GenChain.asLoanCancelBlk?"])];
+
+/// **Which END of the chain each `GenChain` view constrains**, derived
+/// from the view's `cons` EQUATION BODY — not from its name.
+///
+/// ⚠⚠ The name is not a reliable guide, and a previous anti-drift check
+/// used it as one. `GenChain.asMutLoanRight?` reads **both** ends: its
+/// `cons` arm recurses into the tail and, on failure, falls to §64's
+/// "row 3", `match g.asMutLoanRightLast?, t.asMutLoan?`, which gates at
+/// the **head**. Its name implies neither end, so a suffix-based
+/// classifier calls it `SCAN` and any "no arm reads both ends"
+/// invariant passes vacuously — which is exactly how defect M5 survived.
+///
+/// `BOTH` is also the honest answer for a uniform structural walk such
+/// as `GenChain.asMutLoan?`: it constrains both ends, so a model that
+/// tests only one of them is wrong for it too.
+pub const CHAIN_VIEW_READS: &[(&'static str, &'static str)] = &[
+    ("GenChain.asMutLoanRight?", "BOTH"),
+    ("GenChain.asMutLoanRightFirst?", "HEAD"),
+    ("GenChain.asMutLoan?", "BOTH"),
+    ("GenChain.asShrLoan?", "BOTH"),
+    ("GenChain.asMutLoanSame?", "TAIL"),
+    ("GenChain.asShrLoanRight?", "TAIL"),
+    ("GenChain.asMutLoanDeadLeft?", "HEAD"),
+    ("GenChain.asShrLoanDeadLeft?", "HEAD"),
+    ("GenChain.asBox?", "BOTH"),
+    ("GenChain.asTuple?", "BOTH"),
+    ("GenChain.asMutBorrow?", "BOTH"),
+    ("GenChain.asShrBorrow?", "BOTH"),
+    ("GenChain.asAdtField?", "BOTH"),
+    ("GenChain.asAdtArg?", "BOTH"),
+    ("GenChain.asLoanCancel?", "BOTH"),
+    ("GenChain.asLoanCancelBlk?", "BOTH"),
+    ("GenChain.forgetGateFront?", "HEAD"),
+    ("GenChain.forgetGateBack?", "BOTH")];
+
+/// **How many LEADING elements each `GenChain` view destructures**, and
+/// whether it is length-restricted.
+///
+/// ⚠⚠ A second axis, because the end axis cannot express this.
+/// `asLoanCancel?` / `asLoanCancelBlk?` match `| .cons g (.single h)`
+/// **and** `| .cons g (.cons h t)`: they constrain the **first two**
+/// elements and accept any length >= 2. A model that tests a pair other
+/// than the leading one is wrong in a way no HEAD/TAIL tag can state.
+///
+/// ⚠ This also refutes a claim made in review, that `asLoanCancel?` is
+/// "a chain of length exactly 2". It has a second, open clause. The
+/// generator says which, rather than leaving it to a reading.
+///
+/// `-CLOSED` appears only when EVERY clause is closed.
+pub const CHAIN_VIEW_WINDOW: &[(&'static str, &'static str)] = &[
+    ("GenChain.asMutLoanRight?", "WINDOW1"),
+    ("GenChain.asMutLoanRightFirst?", "WINDOW1"),
+    ("GenChain.asMutLoan?", "WINDOW1"),
+    ("GenChain.asShrLoan?", "WINDOW1"),
+    ("GenChain.asMutLoanSame?", "WINDOW1"),
+    ("GenChain.asShrLoanRight?", "WINDOW1"),
+    ("GenChain.asMutLoanDeadLeft?", "WINDOW1"),
+    ("GenChain.asShrLoanDeadLeft?", "WINDOW1"),
+    ("GenChain.asBox?", "WINDOW1"),
+    ("GenChain.asTuple?", "WINDOW1"),
+    ("GenChain.asMutBorrow?", "WINDOW1"),
+    ("GenChain.asShrBorrow?", "WINDOW1"),
+    ("GenChain.asAdtField?", "WINDOW1"),
+    ("GenChain.asAdtArg?", "WINDOW1"),
+    ("GenChain.asLoanCancel?", "WINDOW2"),
+    ("GenChain.asLoanCancelBlk?", "WINDOW2"),
+    ("GenChain.forgetGateFront?", "WINDOW1"),
+    ("GenChain.forgetGateBack?", "WINDOW1")];
+
+/// **What each `Gen.as…B?` view delegates to**, enumerated from the Lean
+/// environment — not curated.
+///
+/// ⚠⚠ Defect M9 turns on a *routing* fact, not a naming one. The
+/// chain-level shape/loan/borrow families all go `GenChain.asX? →
+/// Gen.asXB? → ‹something›`, and only a `…F?` step sees through a
+/// `Gen.flip` (`| .flip g₀ => … g₀.asX? …`).
+///
+/// `asBoxB?`, `asTupleB?`, `asMutLoanB?`, `asShrLoanB?` and
+/// `asShrBorrowB?` delegate to their `…F?` view, so those five **do** see
+/// through one flip. `asMutBorrowB?` delegates to `Gen.asMutBorrow?` —
+/// *not* to `Gen.asMutBorrowBlkF?`, which exists but is used elsewhere —
+/// and `Gen.asMutBorrow?`'s `flip` arm is a bare `none`.
+///
+/// ⚠ Note the naming would have misled: `Gen.asMutBorrowBlkF?` **does**
+/// exist, so an "there is no F-view for mutBorrow" argument would have
+/// been false. The routing is what decides.
+pub const GEN_B_DELEGATES: &[(&'static str, &'static [&'static str])] = &[
+    ("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?"]),
+    ("Gen.asMutBorrowB?", &["Gen.asMutBorrow?"]),
+    ("Gen.asMutLoanB?", &["Gen.asMutLoanF?"]),
+    ("Gen.asShrBorrowB?", &["Gen.asShrBorrowF?"]),
+    ("Gen.asShrLoanB?", &["Gen.asShrLoanF?"]),
+    ("Gen.asTupleB?", &["Gen.asTupleF?", "Gen.asTupleLeF?"])];
+
+/// **⚠⚠ The narrow / wide / `…F?` triple, per CHAIN view.**
+///
+/// The project's most productive source of false conclusions is
+/// *confusing a narrow view with the wide view the dispatch actually
+/// calls* — four independent appearances, twice in Lean docstrings and
+/// twice in this model. A tag recording only *which end* a view reads
+/// cannot catch any of them: they are about **which layer of the view
+/// stack is being mirrored**.
+///
+/// Per `GenChain` view: the element-level `Gen.*?` views it calls, and
+/// **each delegate's `flip` clause shape**. `Transparent`/`Rec1` mean the
+/// delegate reads *through* a `Gen.flip`; `no-flip-clause` means it has
+/// no per-constructor `flip` equation to classify.
+///
+/// ⚠ Whenever a view name appears, this table answers: which of the
+/// narrow / wide / `…F?` triple is it, and which does the dispatch reach?
+pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'static str)])] = &[
+    ("GenChain.asMutLoanRight?", &[("Gen.asMutLoanRightLast?", "no-flip-clause")]),
+    ("GenChain.asMutLoanRightFirst?", &[("Gen.asMutLoanRightFirst?", "no-flip-clause")]),
+    ("GenChain.asMutLoan?", &[("Gen.asMutLoanB?", "no-flip-clause")]),
+    ("GenChain.asShrLoan?", &[("Gen.asShrLoanB?", "no-flip-clause")]),
+    ("GenChain.asMutLoanSame?", &[("Gen.asMutLoanSameLast?", "no-flip-clause")]),
+    ("GenChain.asShrLoanRight?", &[("Gen.asShrLoanRightLast?", "no-flip-clause")]),
+    ("GenChain.asMutLoanDeadLeft?", &[("Gen.asMutLoanDeadLeftFirst?", "no-flip-clause")]),
+    ("GenChain.asShrLoanDeadLeft?", &[("Gen.asShrLoanDeadLeftFirst?", "no-flip-clause")]),
+    ("GenChain.asBox?", &[("Gen.asBoxB?", "no-flip-clause")]),
+    ("GenChain.asTuple?", &[("Gen.asTupleB?", "no-flip-clause")]),
+    ("GenChain.asMutBorrow?", &[("Gen.asMutBorrowB?", "no-flip-clause")]),
+    ("GenChain.asShrBorrow?", &[("Gen.asShrBorrowB?", "no-flip-clause")]),
+    ("GenChain.asAdtField?", &[("Gen.asAdtField?", "Rec1")]),
+    ("GenChain.asAdtArg?", &[("Gen.asAdtArg?", "Rec1")]),
+    ("GenChain.asLoanCancel?", &[]),
+    ("GenChain.asLoanCancelBlk?", &[]),
+    ("GenChain.forgetGateFront?", &[("Gen.asForgetGateFirst?", "no-flip-clause")]),
+    ("GenChain.forgetGateBack?", &[("Gen.asForgetGate?", "no-flip-clause")])];
+
+/// **Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
+///
+/// ⚠⚠ `COMPOSE_ARM_POLARITY` says *whether* an arm fires at a polarity.
+/// It does not say *what it reads there* — and the four intro/elim views
+/// fire at all three variances while matching a **different** rule at
+/// each, the intro/elim duality of chain reversal:
+///
+/// ```text
+/// descMutLoanSame?     : cov mutLoanSame     con mutLoanDeadLeft
+/// descMutLoanDeadLeft? : cov mutLoanDeadLeft con mutLoanSame
+/// ```
+///
+/// A model that hard-codes the covariant rule and gates on `pol == COV`
+/// reports the `sorry` fall-through on contravariant and invariant chains
+/// Lean claims. That is defect M10, and `COMPOSE_ARM_POLARITY` could not
+/// have caught it: it records these arms as `"any"`, which is true and
+/// not enough.
+///
+/// An empty rule list means the branch is inactive (`none`).
+pub const DESC_POLARITY_RULES: &[(&'static str, &'static str, &'static [&'static str])] = &[
+    ("descMutLoanSame?", "covariant", &["mutLoanSame"]),
+    ("descMutLoanSame?", "contravariant", &["mutLoanDeadLeft"]),
+    ("descMutLoanSame?", "invariant", &["mutLoanSame"]),
+    ("descShrLoanRight?", "covariant", &["shrLoanRight"]),
+    ("descShrLoanRight?", "contravariant", &["shrLoanDeadLeft"]),
+    ("descShrLoanRight?", "invariant", &["shrLoanRight"]),
+    ("descMutLoanDeadLeft?", "covariant", &["mutLoanDeadLeft"]),
+    ("descMutLoanDeadLeft?", "contravariant", &["mutLoanSame"]),
+    ("descMutLoanDeadLeft?", "invariant", &["mutLoanDeadLeft"]),
+    ("descShrLoanDeadLeft?", "covariant", &["shrLoanDeadLeft"]),
+    ("descShrLoanDeadLeft?", "contravariant", &["shrLoanRight"]),
+    ("descShrLoanDeadLeft?", "invariant", &["shrLoanDeadLeft"]),
+    ("descMutLoanRight?", "covariant", &["mutLoanRight"]),
+    ("descMutLoanRight?", "contravariant", &[]),
+    ("descMutLoanRight?", "invariant", &[]),
+    ("descMutLoanRightFirst?", "covariant", &[]),
+    ("descMutLoanRightFirst?", "contravariant", &["mutLoanRight"]),
+    ("descMutLoanRightFirst?", "invariant", &[])];
 
 /// **Which premises each ADT-family rule admits.**
 ///

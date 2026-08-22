@@ -135,6 +135,10 @@ pub struct ShapeStats {
     pub armsx: Vec<String>,
     /// §50 — link 3: `Fresh` of the field chain (d) needs.
     pub dfield: BTreeMap<String, u64>,
+    /// **GLOBAL COVERAGE — the fall-through residue enumeration.**
+    /// Fixed key set (hard-capped at 400); `residuex` hard-capped at 8.
+    pub residue: BTreeMap<String, u64>,
+    pub residuex: Vec<String>,
     pub lever: BTreeMap<String, BTreeMap<String, u64>>,
     pub margin: BTreeMap<String, Vec<(i64, i64, u32)>>,
     pub driver: String,
@@ -324,7 +328,11 @@ impl Ctx {
     /// refutation of `lo` is that `GenChain.decl` goes `0 → sizeOf σ` because
     /// `Gen.declSize` charges a `base` element **nothing**.
     fn bdecl_of_base(&mut self, e: &Elem) -> u32 {
-        let Elem::B(s) = e else { return 0 };
+        // ⚠ `Gen.declSize` is flip-transparent (`| .flip g => g.declSize`,
+        // `GEN_FLIP_CLAUSES`), so a flipped base is charged exactly as the bare
+        // one.  The raw match charged it 0.  Found by `tests/flip_binding.rs`,
+        // not by reading — a sixth instance of the front/end-family class.
+        let Elem::B(s) = unflip(e) else { return 0 };
         for v in [self.sv_left(*s), self.sv_right(*s)] {
             let Some(v) = v else { continue };
             let (t, n) = match self.vals.get(v).clone() {
@@ -1421,6 +1429,136 @@ impl Ctx {
     /// The stamps a splice **duplicates** — the intersection of the two halves'
     /// stamp sets, which §206.5 showed is always inside a `Gen.subst` block's
     /// premise family.  Empty when the splice is `Fresh`.
+    ///
+    /// **⚠⚠ M10 — the four intro/elim views match a DIFFERENT rule at each
+    /// variance.** Read at source in `Step/Loans.lean`:
+    ///
+    /// | view (element level)      | covariant          | contravariant      |
+    /// |---------------------------|--------------------|--------------------|
+    /// | `descMutLoanSame?`        | `mutLoanSame`      | `mutLoanDeadLeft`  |
+    /// | `descShrLoanRight?`       | `shrLoanRight`     | `shrLoanDeadLeft`  |
+    /// | `descMutLoanDeadLeft?`    | `mutLoanDeadLeft`  | `mutLoanSame`      |
+    /// | `descShrLoanDeadLeft?`    | `shrLoanDeadLeft`  | `shrLoanRight`     |
+    ///
+    /// and at `invariant` each requires the **covariant** rule on the forward
+    /// half and the **contravariant** rule on the backward half
+    /// (`| invariant h₀ h₁ => cases h₀ with | ‹cov› … cases h₁ with | ‹con› …`).
+    ///
+    /// The model hard-coded the covariant rule and gated the whole test on
+    /// `pol == COV`, so it reported the `sorry` fall-through on contravariant
+    /// and invariant chains that Lean claims — the same species as M4/M8: a
+    /// guard written from one case of a Lean `cases`.
+    ///
+    /// ⚠ This is *why* `COMPOSE_ARM_POLARITY` records these four arms as
+    /// `"any"`. The arm really does fire at all three variances; it is the
+    /// *rule it reads* that moves.
+    fn desc_fires(&self, e: &Elem, cov: Rule, con: Rule) -> bool {
+        if !matches!(e, Elem::B(_)) {
+            return false;
+        }
+        match self.epol(e) {
+            COV => self.ehead(e) == Head::R(cov),
+            CON => self.ehead(e) == Head::R(con),
+            _ => {
+                let (f, b) = self.ehalf_rules(e);
+                f == Some(cov) && b == Some(con)
+            }
+        }
+    }
+
+    /// The chain's HEAD, recording that this call consulted it.
+    fn head_elem(&mut self, chain: &[Elem]) -> Elem {
+        self.arm_ends |= ENDS_HEAD;
+        chain[0].clone()
+    }
+
+    /// The chain's TAIL, recording that this call consulted it.
+    fn tail_elem(&mut self, chain: &[Elem]) -> Elem {
+        self.arm_ends |= ENDS_TAIL;
+        chain[chain.len() - 1].clone()
+    }
+
+    /// `Gen.asMutLoanRightLast?` (`MutLoanRight.lean:86`) — read at source, it
+    /// is `| base h => h.descMutLoanRight?` and `none` on every other
+    /// constructor, and `SubtypeVT.descMutLoanRight?` (`:53`) is `none` on every
+    /// rule but `Subtype-MutableLoan-Right` **and at every variance but
+    /// `covariant`**.
+    fn mlr_last_elem(&mut self, e: &Elem) -> bool {
+        matches!(e, Elem::B(_))
+            && self.epol(e) == COV
+            && self.ehead(e) == Head::R(Rule::MutLoanRight)
+    }
+
+    /// `Gen.asMutLoanRightFirst?` (`:598`) — the exact mirror, `none` at every
+    /// variance but **`contravariant`** (`SubtypeVT.descMutLoanRightFirst?`,
+    /// `:565`).
+    fn mlr_first_elem(&mut self, e: &Elem) -> bool {
+        matches!(e, Elem::B(_))
+            && self.epol(e) == CON
+            && self.ehead(e) == Head::R(Rule::MutLoanRight)
+    }
+
+    /// `GenChain.asMutLoan?` (`Step/Loans.lean:815`) — every element must be
+    /// readable as `Subtype-MutableLoan`. Kept deliberately identical to the
+    /// `sub(&heads, &["mutLoan"])` test that decides `composeMutLoan`, so the
+    /// two cannot drift apart.
+    fn mut_loan_chain(&mut self, chain: &[Elem]) -> bool {
+        chain.iter().all(|e| self.ehead(e).py() == "mutLoan")
+    }
+
+    /// **`GenChain.asMutLoanRight?`** (`MutLoanRight.lean:213`), ported
+    /// faithfully — including §64's "row 3", which the model did not have.
+    ///
+    /// ```text
+    /// | .single g => g.asMutLoanRightLast?
+    /// | .cons g t => match t.asMutLoanRight? with
+    ///                | some w => …                                -- TAIL
+    ///                | none   => match g.asMutLoanRightLast?,      -- ⚠ HEAD
+    ///                                  t.asMutLoan? with …
+    /// ```
+    ///
+    /// ⚠⚠ **This is defect M5.** The old model tested only `chain[len-1]`, so
+    /// every chain with the gate at the **head** and a structural `mutLoan`
+    /// tail was reported as the `sorry` fall-through although Lean claims it.
+    /// The second alternative is sound because `Gen.mutLoanRightShift?`
+    /// (`:183`) is *total* at covariant. Machine-checked in
+    /// `Scratch/Row3.lean`.
+    ///
+    /// ⚠ Note the recursion: the old test could not see a gate in the middle
+    /// either, e.g. `[x, mutLoanRight, mutLoan]`, which Lean claims through the
+    /// tail recursion reaching row 3 one step in.
+    pub fn as_mut_loan_right(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        if chain.len() == 1 {
+            let e = chain[0].clone();
+            self.arm_ends |= ENDS_HEAD | ENDS_TAIL;
+            return self.mlr_last_elem(&e);
+        }
+        if self.as_mut_loan_right(&chain[1..]) {
+            return true;
+        }
+        let g = self.head_elem(chain);
+        self.arm_ends |= ENDS_TAIL;
+        self.mlr_last_elem(&g) && self.mut_loan_chain(&chain[1..])
+    }
+
+    /// **`GenChain.asMutLoanRightFirst?`** (`:631`) — a pure HEAD read, and
+    /// **not recursive**: `| .cons g t => match g.asMutLoanRightFirst? with
+    /// | none => none | some w => …`. Its own docstring says so ("Not
+    /// recursive, unlike `GenChain.asMutLoanRight?`").
+    ///
+    /// ⚠⚠ **This is defect M4.** The model tested it at `chain[len-1]`.
+    pub fn as_mut_loan_right_first(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        let g = self.head_elem(chain);
+        self.mlr_first_elem(&g)
+    }
+
+
     /// **Which `composeFuel` arm claims this chain**, in *Lean's* order
     /// (`SubtypeTCompose.lean:1856`, read at source):
     ///
@@ -1445,24 +1583,50 @@ impl Ctx {
     /// `asMutLoan?` and friends carry a bare `| flip _ => none`.  Testing the
     /// ADT arms against `ehead` (which answers `"FLIP"`) made the model refuse
     /// where Lean accepts.
+    ///
+    /// ⚠ Records into `Ctx::arm_ends` which chain ENDS it consulted before
+    /// answering; `arm_of_consults_the_ends_lean_reads` compares that against
+    /// the generated `CHAIN_VIEW_READS`.
     pub fn lean_arm(&mut self, chain: &[Elem]) -> Res<String> {
+        self.arm_ends = 0;
         if chain.len() <= 1 {
             return Ok("single (Gen.denote)".into());
         }
         if self.normalise_push(chain, true)?.is_some() {
             return Ok("normaliseFullFlip".into());
         }
+        // ⚠ A scan over every element consults **both** ends by construction.
+        self.arm_ends |= ENDS_HEAD | ENDS_TAIL;
         let heads: std::collections::BTreeSet<&'static str> =
             chain.iter().map(|e| self.ehead(e).py()).collect();
+        // ⚠⚠ **M9 — one `Gen.flip` peeled, for the five families that see
+        // through one.** Read at source:
+        //
+        // * `GenChain.asBox?` → `Gen.asBoxB?` → `Gen.asBoxF?`, whose first
+        //   clause is `| .flip g₀ => match g₀.asBox? …` (`Step/Shapes.lean:346`).
+        //   `asTupleB? → asTupleF?`, `asMutLoanB? → asMutLoanF?`,
+        //   `asShrLoanB? → asShrLoanF?` and `asShrBorrowB? → asShrBorrowF?`
+        //   are the same shape.
+        // * ⚠ **`asMutBorrowB?` is the exception**: it falls to
+        //   `Gen.asMutBorrow?` directly (`Step/Loans.lean`), whose `flip` arm is
+        //   a bare `| flip _ => exact none`. So mutBorrow is the one family that
+        //   does **not** see through a flip, and it keeps the raw `heads`.
+        //
+        // The model used raw `ehead` for all six, and `ehead` answers `"FLIP"`
+        // on a flipped element — so a chain of flipped boxes was reported as
+        // the `sorry` fall-through although `composeBox` claims it. This was
+        // the dominant term in the measured residue.
+        let fheads: std::collections::BTreeSet<&'static str> =
+            chain.iter().map(|e| self.ehead(unflip1(e)).py()).collect();
         let aheads: std::collections::BTreeSet<&'static str> =
             chain.iter().map(|e| self.ehead(unflip(e)).py()).collect();
         let sub = |hs: &std::collections::BTreeSet<&'static str>, ok: &[&str]| {
             hs.iter().all(|h| ok.contains(h))
         };
-        if sub(&heads, &["box"]) {
+        if sub(&fheads, &["box"]) {
             return Ok("composeBox".into());
         }
-        if sub(&heads, &["tuple"]) {
+        if sub(&fheads, &["tuple"]) {
             return Ok("composeTuple".into());
         }
         if sub(&aheads, &["adt", "cons", "adtStruct", "consAdt"]) {
@@ -1474,79 +1638,126 @@ impl Ctx {
                 "composeAdt".into()
             });
         }
-        if sub(&heads, &["mutLoan"]) {
+        if sub(&fheads, &["mutLoan"]) {
             return Ok("composeMutLoan".into());
         }
-        if sub(&heads, &["shrLoan"]) {
+        if sub(&fheads, &["shrLoan"]) {
             return Ok("composeShrLoan".into());
         }
+        // ⚠ raw `heads`: `asMutBorrowB?` is the one family with no `…F?` step.
         if sub(&heads, &["mutBorrow", "mutBorrowDeadRight"]) {
             return Ok("composeMutBorrow".into());
         }
-        if sub(&heads, &["shrBorrow"]) {
+        if sub(&fheads, &["shrBorrow"]) {
             return Ok("composeShrBorrow".into());
         }
-        let last = &chain[chain.len() - 1];
-        if let Elem::B(_) = last {
-            let pol = self.epol(last);
-            if let Head::R(r) = self.ehead(last) {
-                let nm = r.py();
-                // `composeMutLoanSame` / `composeShrLoanRight` do not case on
-                // the polarity in Lean (`COMPOSE_ARM_POLARITY`: "any");
-                // `composeMutLoanRight` is covariant-only and
-                // `composeMutLoanRightContra` is its contravariant twin.
-                //
-                // ⚠ The covariant guard is kept on all three rather than
-                // loosened to match Lean's "any": loosening would change
-                // reported numbers on evidence this function cannot supply,
-                // whereas *adding* the contravariant twin only fills in states
-                // that were previously misreported as the fall-through.
-                if pol == COV && (nm == "mutLoanSame" || nm == "shrLoanRight" || nm == "mutLoanRight")
-                {
-                    let mut c = nm.chars();
-                    let up: String =
-                        c.next().unwrap().to_uppercase().collect::<String>() + c.as_str();
-                    return Ok(format!("compose{up}"));
-                }
-                if pol == CON && nm == "mutLoanRight" {
-                    return Ok("composeMutLoanRightContra".into());
-                }
-                // The three forget-gate arms are one arm per polarity in Lean.
-                //
-                // ⚠ Previously this whole branch sat inside `if pol == COV`, so
-                // a contravariant or invariant gated chain did not merely go
-                // *unnamed* — it fell through and was reported as
-                // `FALLBACK (the sorry)`, which is a different arm. Splitting
-                // by polarity fixes a misreport, not just a missing label.
-                if r.is_forget_right() {
-                    return Ok(match pol {
-                        COV => "composeForgetGate",
-                        CON => "composeForgetGateContra",
-                        _ => "composeForgetGateInv",
-                    }
-                    .into());
-                }
-            }
+        // ⚠ From here on the arms are keyed on a chain END, not on a scan.
+        // `arm_ends` is cleared **before each guard**, so on return it holds
+        // exactly the ends the *deciding* guard consulted — not the union over
+        // every guard tried on the way. That is what makes
+        // `arm_of_consults_the_ends_lean_reads` a statement about one arm.
+        self.arm_ends = 0;
+        let last = self.tail_elem(chain);
+        let last = &last;
+        // `composeMutLoanSame` / `composeShrLoanRight` are `"any"` polarity in
+        // `COMPOSE_ARM_POLARITY`, and `desc_fires` explains why: the arm fires
+        // at every variance, reading a *different rule* at each.
+        if self.desc_fires(last, Rule::MutLoanSame, Rule::MutLoanDeadLeft) {
+            return Ok("composeMutLoanSame".into());
         }
-        if let Elem::B(_) = &chain[0] {
-            if self.epol(&chain[0]) == COV {
-                if let Head::R(r) = self.ehead(&chain[0]) {
-                    // Lean has two distinct `…DeadLeft` arms, keyed by the rule
-                    // at the chain's left end, not one family.
-                    return Ok(match r {
-                        Rule::MutLoanDeadLeft => "composeMutLoanDeadLeft".into(),
-                        Rule::ShrLoanDeadLeft => "composeShrLoanDeadLeft".into(),
-                        _ => {
-                            if self.peel_middle_loan(chain)?.is_some() {
-                                "composeLoanCancel".into()
+        if self.desc_fires(last, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft) {
+            return Ok("composeShrLoanRight".into());
+        }
+        self.arm_ends = 0;
+        // ⚠⚠ **M4 and M5 — `composeMutLoanRight` / `composeMutLoanRightContra`.**
+        //
+        // Both used to be decided by a test on `chain[len-1]` alone. Read at
+        // source, neither Lean view is a last-element test:
+        //
+        // * `GenChain.asMutLoanRightFirst?` (`MutLoanRight.lean:631`) matches
+        //   `| .cons g t => match g.asMutLoanRightFirst?` — the **HEAD**, and
+        //   it does not recurse at all. Testing it at the last element (M4)
+        //   misreported every head-gated contravariant chain as fall-through.
+        // * `GenChain.asMutLoanRight?` (`:213`) reads **BOTH ends**: its `cons`
+        //   arm first recurses into the tail, and *on failure* falls to §64's
+        //   "row 3" — `match g.asMutLoanRightLast?, t.asMutLoan?` — which gates
+        //   at the **HEAD** with a structural `mutLoan` tail (M5). It is sound
+        //   because `Gen.mutLoanRightShift?` (`:183`) is total at covariant
+        //   (`| covariant => exact some ⟨⟨Ctx.Le.kill_le hlc⟩, …⟩`).
+        //
+        // Machine-checked in `Scratch/Row3.lean` (8 theorems, `sorryAx`-free).
+        //
+        // ⚠ The asymmetry runs the OPPOSITE way to the project's belief:
+        // **covariant** is the polarity already wired for a head-positioned
+        // gate; contravariant and invariant are not (`mutLoanRightShift?` is
+        // literally `none` there, `Row3.mutLoanRightShift?_none_contra/_inv`).
+        if self.as_mut_loan_right(chain) {
+            return Ok("composeMutLoanRight".into());
+        }
+        self.arm_ends = 0;
+        if self.as_mut_loan_right_first(chain) {
+            return Ok("composeMutLoanRightContra".into());
+        }
+        // The three forget-gate arms are one arm per polarity in Lean.
+        //
+        // ⚠ Previously this whole branch sat inside `if pol == COV`, so
+        // a contravariant or invariant gated chain did not merely go
+        // *unnamed* — it fell through and was reported as
+        // `FALLBACK (the sorry)`, which is a different arm. Splitting
+        // by polarity fixes a misreport, not just a missing label.
+        //
+        // ⚠⚠ **M8 — the contravariant twin reads the HEAD, not the last
+        // element.** `composeForgetGateContra` (`SubtypeTCompose.lean:1693`)
+        // calls `GenChain.forgetGateFrontWalk?`, whose chain view
+        // `GenChain.forgetGateFront?` (`ForgetBack.lean:1737`) is
+        // `| .cons g t => match g.asForgetGateFirst?` — the head, no recursion.
+        // This is M4's exact species at a different arm, and it was still live
+        // here. The covariant and invariant arms genuinely do read the last
+        // element (`GenChain.forgetGateBack?`, `:1730`/`:1732`).
+        {
+            self.arm_ends = 0;
+            let last = self.tail_elem(chain);
+            if let Elem::B(_) = last {
+                let pol = self.epol(&last);
+                if pol != CON {
+                    if let Head::R(r) = self.ehead(&last) {
+                        if r.is_forget_right() {
+                            return Ok(if pol == COV {
+                                "composeForgetGate"
                             } else {
-                                "FALLBACK (the `sorry`)".to_string()
+                                "composeForgetGateInv"
                             }
+                            .into());
                         }
-                    });
+                    }
+                }
+            }
+            self.arm_ends = 0;
+            let first = self.head_elem(chain);
+            if let Elem::B(_) = first {
+                if self.epol(&first) == CON {
+                    if let Head::R(r) = self.ehead(&first) {
+                        if r.is_forget_right() {
+                            return Ok("composeForgetGateContra".into());
+                        }
+                    }
                 }
             }
         }
+        self.arm_ends = 0;
+        let first = self.head_elem(chain);
+        // Lean has two distinct `…DeadLeft` arms, keyed by the rule at the
+        // chain's left end, not one family — and each, like the two above, reads
+        // a different rule at each variance (`desc_fires`).
+        if self.desc_fires(&first, Rule::MutLoanDeadLeft, Rule::MutLoanSame) {
+            return Ok("composeMutLoanDeadLeft".into());
+        }
+        if self.desc_fires(&first, Rule::ShrLoanDeadLeft, Rule::ShrLoanRight) {
+            return Ok("composeShrLoanDeadLeft".into());
+        }
+        // `GenChain.asLoanCancel?` is a PAIR view (`CHAIN_VIEW_READS`), keyed on
+        // neither end.
+        self.arm_ends = ENDS_HEAD | ENDS_TAIL;
         if self.peel_middle_loan(chain)?.is_some() {
             return Ok("composeLoanCancel".into());
         }
@@ -1598,6 +1809,301 @@ impl Ctx {
                 tv.truncate(3);
                 self.sh.armsx.push(format!("({}, {}, {:?})", ch.len(), nf, tv));
             }
+        }
+        Ok(())
+    }
+
+    /// **GLOBAL COVERAGE — the element classes of the coverage skeleton.**
+    ///
+    /// Mirrors `Scratch/GlobalCoverage.lean`: `Gen.IsIntro` (`:187`) is
+    /// `asMutLoanSameLast?` or `asShrLoanRightLast?` — an *end-read* rule;
+    /// `Gen.IsElim` (`:191`) is `asMutLoanDeadLeftFirst?` or
+    /// `asShrLoanDeadLeftFirst?` — a *first-read* rule.  ⚠ `MutLoanRight` is
+    /// deliberately **not** an introduction here: in Lean it is `Gen.IsGated`
+    /// (`:281`).
+    pub fn gc_is_intro(&mut self, e: &Elem) -> bool {
+        match self.ehead(unflip(e)) {
+            Head::R(r) => r == Rule::MutLoanSame || r == Rule::ShrLoanRight,
+            _ => false,
+        }
+    }
+
+    pub fn gc_is_elim(&mut self, e: &Elem) -> bool {
+        match self.ehead(unflip(e)) {
+            Head::R(r) => r == Rule::MutLoanDeadLeft || r == Rule::ShrLoanDeadLeft,
+            _ => false,
+        }
+    }
+
+    /// `Gen.PairMoves` (`:195`): `peel_middle_loan` on the two-element chain,
+    /// which is exactly `Gen.pairStep?`/`pairContract?`'s guard.
+    pub fn gc_pair_moves(&mut self, g: &Elem, h: &Elem) -> bool {
+        matches!(self.peel_middle_loan(&[g.clone(), h.clone()]), Ok(Some(_)))
+    }
+
+    /// `GenChain.NoStrandedIntro` (`:228`).
+    pub fn gc_no_stranded_intro(&mut self, chain: &[Elem]) -> bool {
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if self.gc_is_intro(&g) && !self.gc_is_intro(&h) && !self.gc_pair_moves(&g, &h) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// `GenChain.NoStrandedElim` (`:236`) — the mirror.
+    pub fn gc_no_stranded_elim(&mut self, chain: &[Elem]) -> bool {
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if self.gc_is_elim(&h) && !self.gc_is_elim(&g) && !self.gc_pair_moves(&g, &h) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// **⚠⚠ Lean's normalisation is `flip`/`both`-TRANSPARENT.**
+    ///
+    /// `Gen.handOut?` (`Step/Normalise.lean:244`) has explicit `| .flip g₀` and
+    /// `| .both g₀ g₁` arms, and `Gen.isRefl?` likewise. A chain Lean would
+    /// normalise is never dispatched on, so it is **not** residue; counting it
+    /// as residue inflates every fall-through number taken from `lean_arm`.
+    ///
+    /// ⚠ The model's own `hand_out` (`step.rs:96`) already recurses through
+    /// `flip`/`both`, so `handout_deep` only adds the recursion for the *refl*
+    /// half. Deliberately **instrumentation only**: it touches neither
+    /// `normalise` nor `children_gc`, so no historic number moves.
+    pub fn lean_norm_fires(&mut self, chain: &[Elem]) -> Res<bool> {
+        for e in chain {
+            if self.hand_out(&e.clone())?.is_some() {
+                return Ok(true);
+            }
+            // ⚠ Shared with `normalise` since M2 was fixed at source: the two
+            // must not be able to drift apart, which is what let the model's
+            // normalisation and this instrumentation disagree in the first
+            // place.
+            if self.is_refl_deep(&e.clone()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// `Gen.HasElemView` (`GlobalCoverage.lean:72`) — in the model an element is
+    /// readable exactly when `ehead` resolves it to a *rule*. `unflip1` supplies
+    /// the one-level `flip` transparency of the `…F?` views.
+    ///
+    /// ⚠⚠ **`Gen.both` used to be treated as unreadable "which is
+    /// conservative".** It is not conservative, it is wrong, and the evidence
+    /// was in the model's own generated table: every wide `…B?` view has a
+    /// `.both g₀ g₁` arm that reads BOTH halves and succeeds only on
+    /// `some w, some v` (`GEN_B_DELEGATES` names two delegates for
+    /// `Gen.asBoxB?` and `Gen.asTupleB?` precisely because there are two halves
+    /// to read). So a `both`
+    /// whose halves are **both** readable is readable, and calling it
+    /// unreadable made `AllElemView` fail, which *excluded* chains from the
+    /// coverage hypothesis rather than counting them.
+    ///
+    /// ⚠ Found by sweeping the model for comments claiming a deliberate
+    /// conservatism — the M3 lesson: a documented deliberate under-approximation
+    /// is still a defect once the evidence arrives, and here it had.
+    ///
+    /// ⚠ Conjunction, not disjunction: the `.both` arm needs `some w, some v`.
+    pub fn gc_has_elem_view(&mut self, e: &Elem) -> bool {
+        match e {
+            Elem::O(g0, g1) => {
+                let (g0, g1) = (g0.as_ref().clone(), g1.as_ref().clone());
+                self.gc_has_elem_view(&g0) && self.gc_has_elem_view(&g1)
+            }
+            _ => matches!(self.ehead(unflip1(e)), Head::R(_)),
+        }
+    }
+
+    /// ⚠ Routed through `gc_has_elem_view` rather than repeating its body: the
+    /// two had already drifted once (the element version peeled a flip, this
+    /// one duplicated the test), and the `both` fix would otherwise have landed
+    /// in only one of them.
+    pub fn gc_all_elem_view(&mut self, chain: &[Elem]) -> bool {
+        chain.iter().all(|e| {
+            let e = e.clone();
+            self.gc_has_elem_view(&e)
+        })
+    }
+
+    /// **GLOBAL COVERAGE — the residue probe** (ported from `bc-snap-cov`,
+    /// which is where the "30 → 14" figure came from; it is brought here so the
+    /// number is reproducible in the repository).
+    ///
+    /// For every `GC` chain the walk visits: does `lean_arm` claim it, and do
+    /// the coverage hypotheses hold? The 2×2 is the whole measurement.
+    ///
+    /// * `FALLBACK ∧ hypothesis holds` ⇒ **residue survives**.
+    /// * `FALLBACK ∧ hypothesis fails` ⇒ excluded, which is what we want.
+    /// * `arm fires ∧ hypothesis holds` ⇒ the **non-vacuity** control.
+    ///
+    /// ⚠ Streaming: fixed key set, `residuex` hard-capped at 8. No unbounded
+    /// collection — this model has twice exhausted the machine that way.
+    pub fn residue_probe(&mut self, st: &State) -> Res<()> {
+        let State::GC(chain) = st else { return Ok(()) };
+        let chain = chain.clone();
+        if chain.len() <= 1 {
+            return Ok(());
+        }
+        bump(&mut self.sh.residue, "A. GC chains classified");
+        // ⚠⚠ **The M2 decomposition.** `lean_norm_fires` is Lean's normalisation
+        // (flip/both-transparent throughout); `normalise_push` is the model's,
+        // and it is what `lean_arm` itself consults. Cross-tabulating the two
+        // is the only way to answer whether fixing the model's normalisation at
+        // source makes the instrumentation helper redundant, or whether they
+        // compose — so it is measured rather than assumed.
+        let lean_norm = self.lean_norm_fires(&chain)?;
+        let model_norm = self.normalise_push(&chain, true)?.is_some();
+        bump(
+            &mut self.sh.residue,
+            match (model_norm, lean_norm) {
+                (true, true) => "A2. norm: model AND Lean both normalise (agree)",
+                (false, false) => "A2. norm: neither normalises (agree)",
+                (false, true) => "A2. ⚠⚠ norm: LEAN normalises, model does NOT (M2 divergence)",
+                (true, false) => "A2. ⚠ norm: model normalises, Lean does NOT (over-normalising)",
+            },
+        );
+        // ⚠⚠ **Gate on the UNION, and on the model's own normalisation.**
+        //
+        // Since M2 was fixed at source, `normalise_push` (= `pushFlips` +
+        // flip/both-transparent `handOut?` + `isRefl?`) is the faithful mirror
+        // of `normaliseFullFlip`, and it is what `lean_arm` itself consults.
+        // `lean_norm_fires` models only the `handOut?`/`isRefl?` half — it has
+        // no `pushFlips` — so it is now strictly WEAKER, and the 159 chains in
+        // the "model normalises, Lean does not" bucket are exactly the ones it
+        // cannot see, not a model defect.
+        //
+        // The union is taken so that neither direction can silently hand a
+        // normalised chain to the dispatch, and the cross-tab above is kept as
+        // the regression check: the `LEAN normalises, model does NOT` bucket
+        // must stay empty.
+        if lean_norm || model_norm {
+            bump(
+                &mut self.sh.residue,
+                "A'. ... but normalisation fires before dispatch (NOT dispatched)",
+            );
+            return Ok(());
+        }
+        bump(
+            &mut self.sh.residue,
+            "A''. ... normalisation-stable in LEAN's sense",
+        );
+        let arm = self.lean_arm(&chain)?;
+        let fell = arm.starts_with("FALLBACK");
+        let nsi = self.gc_no_stranded_intro(&chain);
+        let nse = self.gc_no_stranded_elim(&chain);
+        let aev = self.gc_all_elem_view(&chain);
+        // ⚠ `composeFuel` takes `hr : c.Reachable`, and
+        // `NoDeclSub.reachable_allUses_noDeclSub_uncond` says a reachable chain
+        // holds no `Gen.declSub`. The walk has no `Reachable` filter, so this
+        // stands in for it, in its own bucket so its contribution is visible.
+        let nodeclsub = !chain.iter().any(|e| matches!(unflip(e), Elem::D(..)));
+        let hyp = nsi && nse && aev && nodeclsub;
+        bump(
+            &mut self.sh.residue,
+            if fell {
+                "B. ... FALLBACK (the `sorry`)"
+            } else {
+                "B'. ... claimed by a dispatch arm"
+            },
+        );
+        bump(
+            &mut self.sh.residue,
+            match (fell, hyp) {
+                (true, true) => "C. *** FALLBACK **and** hypothesis HOLDS — RESIDUE SURVIVES",
+                (true, false) => "C. FALLBACK and hypothesis FAILS — excluded (good)",
+                (false, true) => "C. arm fires and hypothesis holds — NON-VACUITY control",
+                (false, false) => "C. arm fires but hypothesis fails — over-restriction",
+            },
+        );
+        if fell {
+            bump(
+                &mut self.sh.residue,
+                if nsi {
+                    "D. FALLBACK with NoStrandedIntro HOLDING"
+                } else {
+                    "D. FALLBACK with NoStrandedIntro failing"
+                },
+            );
+            bump(
+                &mut self.sh.residue,
+                if nse {
+                    "E. FALLBACK with NoStrandedElim HOLDING"
+                } else {
+                    "E. FALLBACK with NoStrandedElim failing"
+                },
+            );
+            bump(
+                &mut self.sh.residue,
+                if aev {
+                    "E2. FALLBACK with AllElemView HOLDING"
+                } else {
+                    "E2. FALLBACK with AllElemView failing (excluded by hypothesis 1)"
+                },
+            );
+            bump(
+                &mut self.sh.residue,
+                if nodeclsub {
+                    "E3. FALLBACK with NO declSub (Reachable permits it)"
+                } else {
+                    "E3. FALLBACK holding a declSub (excluded by Reachable/NoDeclSub)"
+                },
+            );
+        }
+        // **Bounded breakdown of the surviving residue.** Key set capped at 400.
+        if fell && hyp && self.sh.residue.len() < 400 {
+            let kinds: Vec<&str> = chain.iter().map(|e| elem_kind(e)).collect();
+            bump(
+                &mut self.sh.residue,
+                format!("F. survivor kinds: {}", kinds.join("+")),
+            );
+            let hs: Vec<&str> = chain.iter().map(|e| self.ehead(unflip(e)).py()).collect();
+            bump(
+                &mut self.sh.residue,
+                format!("G. survivor rules (all flips peeled): {}", hs.join("+")),
+            );
+        }
+        // ⚠ **Where is the gated element?** `Gen.IsGated` is `MutLoanRight` or a
+        // forget gate (`GlobalCoverage.lean:281`).
+        if fell && hyp {
+            let first = chain[0].clone();
+            let last = chain[chain.len() - 1].clone();
+            let gf = match self.ehead(unflip1(&first)) {
+                Head::R(r) => r.is_forget_right() || r == Rule::MutLoanRight,
+                _ => false,
+            };
+            let gl = match self.ehead(unflip1(&last)) {
+                Head::R(r) => r.is_forget_right() || r == Rule::MutLoanRight,
+                _ => false,
+            };
+            bump(
+                &mut self.sh.residue,
+                match (gf, gl) {
+                    (true, false) => "H. survivor: GATED AT HEAD ONLY",
+                    (false, true) => "H. survivor: gated at tail only",
+                    (true, true) => "H. survivor: gated at both ends",
+                    (false, false) => "H. survivor: NOT gated at either end",
+                },
+            );
+            let pol = self.epol(&first);
+            bump(
+                &mut self.sh.residue,
+                format!("I. survivor polarity of head: {pol}"),
+            );
+        }
+        if fell && hyp && self.sh.residuex.len() < 8 {
+            let heads: Vec<&str> = chain.iter().map(|e| self.ehead(e).py()).collect();
+            let kinds: Vec<&str> = chain.iter().map(|e| elem_kind(e)).collect();
+            let pols: Vec<i8> = chain.iter().map(|e| self.epol(e)).collect();
+            self.sh.residuex.push(format!(
+                "len={} heads={heads:?} kinds={kinds:?} pols={pols:?}",
+                chain.len()
+            ));
         }
         Ok(())
     }
@@ -1933,6 +2439,11 @@ impl Ctx {
             };
             let t2r = t2.clone();
             let _ = self.arm_probe(&child, t2r.as_ref());
+            // GLOBAL COVERAGE — pure instrumentation, errors swallowed exactly
+            // as `arm_probe`'s are.
+            if self.residue_probe(&child).is_err() {
+                bump(&mut self.sh.residue, "probe raised (ignored)");
+            }
             let k = self.tkind(st, &child);
             // ⚠ **Pure instrumentation, and it must stay that way.**  The first
             // cut propagated `measure_ustruct`'s error out of the probe;
@@ -2674,9 +3185,36 @@ pub fn flipw(e: Elem) -> Elem {
     Elem::F(Rc::new(e))
 }
 
+/// **One** `Gen.flip` peeled — what `Gen.asBoxF?`, `asTupleF?`, `asMutLoanF?`,
+/// `asShrLoanF?`, `asMutBorrowBlkF?` and `asShrBorrowF?` see through (§70).
+///
+/// ⚠ Distinct from `unflip`, which strips *every* flip. The ADT family
+/// (`asAdtField?`, `asAdtArg?`) really is recursive in `flip` and so wants
+/// `unflip`; the six shape/loan/borrow families see through exactly one level,
+/// because `…F?`'s `.flip g₀` arm calls the **narrow** view on `g₀`.
+pub fn unflip1(e: &Elem) -> &Elem {
+    match e {
+        Elem::F(x) => x,
+        _ => e,
+    }
+}
+
+/// The `Gen` constructor an element is, as a label.
+pub fn elem_kind(e: &Elem) -> &'static str {
+    match e {
+        Elem::F(_) => "flip",
+        Elem::O(..) => "both",
+        _ => match unflip(e) {
+            Elem::B(_) => "base",
+            Elem::S(_) => "subst",
+            Elem::D(..) => "declSub",
+            _ => "?",
+        },
+    }
+}
+
 /// Strip `Gen.flip` wrappers.
-pub fn unflip(e: &Elem) -> &Elem {
-    let mut e = e;
+pub fn unflip(e: &Elem) -> &Elem {    let mut e = e;
     while let Elem::F(x) = e {
         e = x;
     }
@@ -2758,6 +3296,84 @@ impl Ctx {
         t
     }
 
+    /// **`GenChain.asAdtField?`** (`Step/Fields.lean:2297`), reproduced — the
+    /// **field**-view guard the model did not have.
+    ///
+    /// ```text
+    /// | .single g => g.asAdtField? hD ctor
+    /// | .cons g c => match g.asAdtField? hD ctor, c.asAdtField? hD ctor with …
+    /// ```
+    ///
+    /// A plain `cons`-recursion with **no length limit**, over
+    /// `Gen.asAdtField?` (`:2224`), which reads through `flip` recursively
+    /// (`| .flip g => (Gen.asAdtField? hD ctor g).map AdtFieldsG.flip`) and into
+    /// both halves of a `both`.
+    ///
+    /// ⚠⚠ **Why this is a different guard from `as_adt_arg`, not a synonym.**
+    /// `asAdtArg?` carries `PLift (a = .adt …) ×' PLift (b = .adt …)` per
+    /// element, so **both endpoints must be folded ADTs**. `asAdtField?` takes
+    /// its left endpoint through `Value.HasAdtFields` (`:36`), whose *second*
+    /// disjunct is `∃ υs, v = .cons T n αs τs υs` — an **unfolded** constructor
+    /// value is admissible. So a chain `as_adt_arg` refuses can still be
+    /// claimed here.
+    ///
+    /// ⚠ And it is distinct again from `asUnfoldFront?` / `asAdtStructFront?`,
+    /// whose `| .cons _ _ => none` matches the **`GenChain`** constructor and so
+    /// refuse every chain of length ≥ 2. `asAdtField?` has no such clause.
+    ///
+    /// This is what makes the newly-landed Lean entry point
+    /// `GenChain.forgetGateFrontBlockOr?` — which routes through
+    /// `GenChain.asAdtField?` — measurable at all. Without it the model has no
+    /// field-view guard and can only report "not claimed by `asAdtArg?`", which
+    /// is a much weaker statement than the one that was being printed.
+    pub fn as_adt_field(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        chain.iter().all(|e| {
+            let e = e.clone();
+            self.adt_field_elem(&e)
+        })
+    }
+
+    /// `Gen.asAdtField?` (`Step/Fields.lean:2224`) at the element level.
+    fn adt_field_elem(&mut self, e: &Elem) -> bool {
+        match e {
+            // `| .flip g => (Gen.asAdtField? hD ctor g).map AdtFieldsG.flip`
+            Elem::F(x) => {
+                let x = x.as_ref().clone();
+                self.adt_field_elem(&x)
+            }
+            // `| .both g g' => match … , … with | some w, some v => …`
+            Elem::O(x, y) => {
+                let (x, y) = (x.as_ref().clone(), y.as_ref().clone());
+                self.adt_field_elem(&x) && self.adt_field_elem(&y)
+            }
+            // `| .base h => Gen.baseAdtFields? ctor h`
+            Elem::B(_) => {
+                let ends_ok = [self.left_end(e), self.right_end(e)].iter().all(|v| {
+                    v.map(|v| matches!(self.vals.tag(v), Tag::Adt | Tag::Cons))
+                        .unwrap_or(false)
+                });
+                ends_ok
+                    && matches!(
+                        self.erule(e),
+                        Some(Rule::Adt)
+                            | Some(Rule::Cons)
+                            | Some(Rule::AdtStruct)
+                            | Some(Rule::ConsAdt)
+                    )
+            }
+            // `| .subst … => match σ₀ … | .cons _ m _ _ _ … | .adt _ _ _ …`
+            Elem::S(blk) => matches!(self.vals.tag(blk.sigma), Tag::Adt | Tag::Cons),
+            // `| .declSub … => Gen.declSubAdtFields? …`
+            Elem::D(sc, sp, _) => {
+                matches!(self.vals.tag(*sc), Tag::Adt | Tag::Cons)
+                    && matches!(self.vals.tag(*sp), Tag::Adt | Tag::Cons)
+            }
+        }
+    }
+
     /// **`GenChain.forgetGateFront?` (`ForgetBack.lean:1735`), reproduced.**
     ///
     /// A contravariant chain whose head is a forget-gate, whose tail is handed
@@ -2820,13 +3436,51 @@ impl Ctx {
         let ls = lft.map(|t| t.py().to_string()).unwrap_or("None".into());
         let rs = rgt.map(|t| t.py().to_string()).unwrap_or("None".into());
         bump(&mut self.sh.cgate, format!("  endpoints {ls} -> {rs}"));
-        let claimed = self.as_adt_arg(&chain).is_some();
+        // ⚠⚠ **Defect 7 — the label used to overstate what was checked.**
+        // This tested `as_adt_arg` alone and printed the result as "UNCLAIMED
+        // by every F-side guard". One guard is not every guard, and at the time
+        // `as_adt_arg` was the *only* chain-level ADT guard the model had — so
+        // the sentence could not have been true even in principle.
+        //
+        // Both guards are now run and reported separately. `as_adt_field`
+        // (`GenChain.asAdtField?`) is the one that makes the newly-landed
+        // `GenChain.forgetGateFrontBlockOr?` route measurable: it recurses over
+        // `.cons g t` with no length limit and takes its left endpoint through
+        // `Value.HasAdtFields`, whose second disjunct admits an **unfolded**
+        // `.cons T n αs τs υs` — where `asAdtArg?` needs both endpoints folded.
+        //
+        // ⚠ Still not "every F-side guard": `asUnfoldFront?` and
+        // `asAdtStructFront?` are deliberately absent, because their
+        // `| .cons _ _ => none` matches the **`GenChain`** constructor and so
+        // refuses every chain of length ≥ 2 — which is all of these. That is
+        // now said here rather than implied by a label.
+        let by_arg = self.as_adt_arg(&chain).is_some();
+        let by_field = self.as_adt_field(&chain);
+        bump(
+            &mut self.sh.cgate,
+            if by_arg {
+                "  CLAIMED by asAdtArg?"
+            } else {
+                "  not claimed by asAdtArg?"
+            },
+        );
+        bump(
+            &mut self.sh.cgate,
+            if by_field {
+                "  CLAIMED by asAdtField?"
+            } else {
+                "  not claimed by asAdtField?"
+            },
+        );
+        let claimed = by_arg || by_field;
         bump(
             &mut self.sh.cgate,
             if claimed {
-                "  CLAIMED by asAdtArg?"
+                "  claimed by asAdtArg? or asAdtField?"
             } else {
-                "  UNCLAIMED by every F-side guard"
+                "  UNCLAIMED by asAdtArg? and asAdtField? \
+                 (the two chain-level ADT guards the model has; the two \
+                 `…Front?` guards refuse every chain of length >= 2)"
             },
         );
         if chain.len() == 2 {
@@ -2873,6 +3527,15 @@ impl Ctx {
         for (k, v) in &self.sh.dfield {
             println!("  {k}: {v}");
         }
+        println!(
+            "--- GLOBAL COVERAGE: does NoStrandedIntro/Elim kill the fall-through residue? ---"
+        );
+        for (k, v) in &self.sh.residue {
+            println!("  {k}: {v}");
+        }
+        for e in &self.sh.residuex {
+            println!("  SURVIVING-RESIDUE WITNESS: {e}");
+        }
         println!("--- §40: does a spliced chain reach composeField? ---");
         for (k, v) in &self.sh.arms {
             println!("  {k}: {v}");
@@ -2882,9 +3545,32 @@ impl Ctx {
         }
     }
 
+    /// `subtype-trans residue [trials] [depth] [seeds]` — **the `composeFuel`
+    /// fall-through enumeration**, and nothing else.
+    ///
+    /// The same walk `consume` runs, reporting only the residue section, so the
+    /// headline number has a command line of its own rather than being buried
+    /// in another subcommand's output. Streaming and hard-capped throughout
+    /// (`residue_probe`): no `Vec` grows with the state space.
+    pub fn main_residue(&mut self, trials: usize, depth: i32, seeds: &[u64]) {
+        for which in [0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 10] {
+            self.drive_shapes(which, trials, depth, seeds, false);
+        }
+        println!(
+            "--- GLOBAL COVERAGE: does NoStrandedIntro/Elim kill the fall-through residue? ---"
+        );
+        for (k, v) in &self.sh.residue {
+            println!("  {k}: {v}");
+        }
+        for e in &self.sh.residuex {
+            println!("  SURVIVING-RESIDUE WITNESS: {e}");
+        }
+    }
+
     pub fn main_cgate(&mut self, trials: usize, depth: i32, seeds: &[u64]) {
         let (mut ok, mut bad, mut built) = (0u64, 0u64, 0u64);
         let (mut pushed_tot, mut pushed_claimed) = (0u64, 0u64);
+        let mut pushed_field = 0u64;
         for &seed in seeds {
             let mut rng = if self.use_pyrng {
                 Rng::py(seed)
@@ -2933,6 +3619,11 @@ impl Ctx {
                         if self.as_adt_arg(&pu).is_some() {
                             pushed_claimed += 1;
                         }
+                        // ⚠ Defect 7's twin: the line below used to report only
+                        // `asAdtArg?` and call the remainder "UNCLAIMED".
+                        if self.as_adt_field(&pu) {
+                            pushed_field += 1;
+                        }
                         match self.walk(&st, 0, None) {
                             Ok(()) => ok += 1,
                             Err(e) => {
@@ -2957,8 +3648,10 @@ impl Ctx {
             println!("  {k}: {v}");
         }
         println!(
-            "  same chains with flips PUSHED : {pushed_tot} built, CLAIMED by asAdtArg? = {pushed_claimed}, UNCLAIMED = {}",
-            pushed_tot - pushed_claimed
+            "  same chains with flips PUSHED : {pushed_tot} built, \
+             CLAIMED by asAdtArg? = {pushed_claimed}, by asAdtField? = {pushed_field}, \
+             claimed by NEITHER of the two chain-level ADT guards = {}",
+            pushed_tot - pushed_claimed.max(pushed_field)
         );
         if !self.stats.unhandled.is_empty() {
             println!("  dispatch refusals (top 5):");
