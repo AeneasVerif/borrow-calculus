@@ -1829,18 +1829,24 @@ impl Ctx {
     /// `asShrLoanDeadLeftFirst?` — a *first-read* rule.  ⚠ `MutLoanRight` is
     /// deliberately **not** an introduction here: in Lean it is `Gen.IsGated`
     /// (`:281`).
+    /// **`Gen.IsIntro`** (`GlobalCoverage.lean:187`) —
+    /// `asMutLoanSameLast?.isSome ∨ asShrLoanRightLast?.isSome`.
+    ///
+    /// ⚠⚠ **WITH the contravariant swap.** The old port tested the raw rule
+    /// name (`r == MutLoanSame || r == ShrLoanRight`), which is the *covariant*
+    /// reading only. At contravariant those views read `mutLoanDeadLeft` /
+    /// `shrLoanDeadLeft` (`DESC_POLARITY_RULES`), so a polarity-blind test
+    /// mis-scores `NoStrandedIntro` on every contravariant chain — and the
+    /// contravariant chains are the entire §B residue.
     pub fn gc_is_intro(&mut self, e: &Elem) -> bool {
-        match self.ehead(unflip(e)) {
-            Head::R(r) => r == Rule::MutLoanSame || r == Rule::ShrLoanRight,
-            _ => false,
-        }
+        self.desc_fires(e, Rule::MutLoanSame, Rule::MutLoanDeadLeft)
+            || self.desc_fires(e, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft)
     }
 
+    /// **`Gen.IsElim`** (`:191`) — the mirror, and it swaps the other way.
     pub fn gc_is_elim(&mut self, e: &Elem) -> bool {
-        match self.ehead(unflip(e)) {
-            Head::R(r) => r == Rule::MutLoanDeadLeft || r == Rule::ShrLoanDeadLeft,
-            _ => false,
-        }
+        self.desc_fires(e, Rule::MutLoanDeadLeft, Rule::MutLoanSame)
+            || self.desc_fires(e, Rule::ShrLoanDeadLeft, Rule::ShrLoanRight)
     }
 
     /// `Gen.PairMoves` (`:195`): `peel_middle_loan` on the two-element chain,
@@ -1898,40 +1904,80 @@ impl Ctx {
         Ok(false)
     }
 
-    /// `Gen.HasElemView` (`GlobalCoverage.lean:72`) — in the model an element is
-    /// readable exactly when `ehead` resolves it to a *rule*. `unflip1` supplies
-    /// the one-level `flip` transparency of the `…F?` views.
+    /// **`Gen.HasElemView`** (`Scratch/GlobalCoverage.lean:199`), ported
+    /// faithfully — **all fourteen element views**, each with its own flip
+    /// behaviour and its own polarity.
     ///
-    /// ⚠⚠ **`Gen.both` used to be treated as unreadable "which is
-    /// conservative".** It is not conservative, it is wrong, and the evidence
-    /// was in the model's own generated table: every wide `…B?` view has a
-    /// `.both g₀ g₁` arm that reads BOTH halves and succeeds only on
-    /// `some w, some v` (`GEN_B_DELEGATES` names two delegates for
-    /// `Gen.asBoxB?` and `Gen.asTupleB?` precisely because there are two halves
-    /// to read). So a `both`
-    /// whose halves are **both** readable is readable, and calling it
-    /// unreadable made `AllElemView` fail, which *excluded* chains from the
-    /// coverage hypothesis rather than counting them.
+    /// ⚠⚠ **The previous port was one line, `ehead(unflip1(e))` resolves to a
+    /// rule, and it was wrong in both directions.**
     ///
-    /// ⚠ Found by sweeping the model for comments claiming a deliberate
-    /// conservatism — the M3 lesson: a documented deliberate under-approximation
-    /// is still a defect once the evidence arrives, and here it had.
+    /// * It **over-claimed** on a flipped `mutBorrow`: `unflip1` peels the flip
+    ///   and finds `mutBorrow`, but `asMutBorrowB?` is the one family that does
+    ///   **not** read through a flip (M9/`GEN_B_DELEGATES`), and no other view
+    ///   reads a mutable borrow. Lean says such an element is read by nothing,
+    ///   so `AllElemView` **fails** — which is precisely the hypothesis the
+    ///   coverage theorem assumes. Those chains are not "residue the antecedent
+    ///   excludes"; they are **counterexamples to the antecedent**.
+    /// * It ignored the **polarity swap**: at contravariant a `mutLoanSame`
+    ///   element is not read by `asMutLoanSameLast?` — it is read by
+    ///   `asMutLoanDeadLeftFirst?` (`DESC_POLARITY_RULES`). Collapsing the two
+    ///   loses which view fires and mis-scores `IsIntro`/`IsElim`.
     ///
-    /// ⚠ Conjunction, not disjunction: the `.both` arm needs `some w, some v`.
+    /// The fourteen, in Lean's order:
     pub fn gc_has_elem_view(&mut self, e: &Elem) -> bool {
-        match e {
-            Elem::O(g0, g1) => {
-                let (g0, g1) = (g0.as_ref().clone(), g1.as_ref().clone());
-                self.gc_has_elem_view(&g0) && self.gc_has_elem_view(&g1)
-            }
-            _ => matches!(self.ehead(unflip1(e)), Head::R(_)),
+        // `Gen.both` is read when BOTH halves are (`| .both g₀ g₁ => match …,
+        // … | some w, some v => …`).
+        if let Elem::O(g0, g1) = e {
+            let (g0, g1) = (g0.as_ref().clone(), g1.as_ref().clone());
+            return self.gc_has_elem_view(&g0) && self.gc_has_elem_view(&g1);
         }
+        // 1-2, 4-5, 7: the five flip-transparent `…B?` families — one flip
+        // peeled, because `asXB?` falls through to a `…F?` view.
+        let one = self.ehead(unflip1(e)).py();
+        if matches!(one, "box" | "tuple" | "mutLoan" | "shrLoan" | "shrBorrow") {
+            return true;
+        }
+        // 6: ⚠ `asMutBorrowB?` routes to the NARROW `Gen.asMutBorrow?`, whose
+        // `flip` arm is a bare `none`. Read RAW — this is the whole of §A.
+        if self.ehead(e).py() == "mutBorrow" {
+            return true;
+        }
+        // 3: `asAdtHeader?` is `Rec1` (`GEN_FLIP_CLAUSES`) — recursive in
+        // `flip`, so every level is peeled.
+        if matches!(
+            self.ehead(unflip(e)).py(),
+            "adt" | "cons" | "adtStruct" | "consAdt"
+        ) {
+            return true;
+        }
+        // 8-11: the intro/elim views, WITH the contravariant swap.
+        if self.desc_fires(e, Rule::MutLoanSame, Rule::MutLoanDeadLeft)
+            || self.desc_fires(e, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft)
+            || self.desc_fires(e, Rule::MutLoanDeadLeft, Rule::MutLoanSame)
+            || self.desc_fires(e, Rule::ShrLoanDeadLeft, Rule::ShrLoanRight)
+        {
+            return true;
+        }
+        // 12: `asMutLoanRightLast?` — covariant-only.
+        if self.mlr_last_elem(e) {
+            return true;
+        }
+        // 13-14: `asForgetGate?` is covariant-only, `asForgetGateFirst?`
+        // contravariant-only. ⚠ So an INVARIANT forget-gate element is read by
+        // neither, and `AllElemView` fails on it.
+        if matches!(e, Elem::B(_)) {
+            let pol = self.epol(e);
+            if let Head::R(r) = self.ehead(e) {
+                if r.is_forget_right() && (pol == COV || pol == CON) {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     /// ⚠ Routed through `gc_has_elem_view` rather than repeating its body: the
-    /// two had already drifted once (the element version peeled a flip, this
-    /// one duplicated the test), and the `both` fix would otherwise have landed
-    /// in only one of them.
+    /// two had already drifted once.
     pub fn gc_all_elem_view(&mut self, chain: &[Elem]) -> bool {
         chain.iter().all(|e| {
             let e = e.clone();
@@ -2001,6 +2047,198 @@ impl Ctx {
             &mut self.sh.residue,
             "A''. ... normalisation-stable in LEAN's sense",
         );
+        // ⚠⚠⚠ **§4 — does `[introduction, block]` actually OCCUR?**
+        //
+        // `NoStrandedIntro (cons g (single h))` unfolds to
+        // `IsIntro g → IsIntro h ∨ PairMoves g h`. A block is invisible to both
+        // introduction views (`block_not_isIntro`, proved `rfl` in Lean), so
+        // `IsIntro h` is automatically false and a FAILURE witness needs only
+        // `IsIntro g ∧ ¬PairMoves g h`.
+        //
+        // ⚠ In Lean the combination is **not free**: `Gen.subst`'s conclusion is
+        // `Gen … (σ.substDecl T_d αs τs) (σ.substDecl T_d αs' τs')`
+        // (`SubtypeTGen.lean:155`), so a block to the right of an introduction
+        // FORCES that introduction's right endpoint to be a substituted declared
+        // type — and `mutLoanSame` introduces a `mutLoan`, so the declared type's
+        // substitution must itself be a `mutLoan`. `cases g` fails there, which
+        // is why this is expensive in Lean and cheap here.
+        //
+        // ⚠⚠ **Fidelity caveat, measured rather than assumed.** The model's
+        // block carries the endpoint constraint faithfully — `left_end` is
+        // `subst_decl(td, ts, sigma)` and `right_end` `subst_decl(td, ts2,
+        // sigma)`, i.e. one `σ`/`T_d` with two argument lists — BUT both are
+        // `Option`, and `check_composable` skips the equality when either side
+        // is `None`. A pair counted while unconstrained proves nothing about
+        // Lean, so the two are counted **separately**.
+        // ⚠⚠ **Non-vacuity controls.** A zero count means nothing unless the
+        // ingredients are present in the dispatched population: blocks must
+        // occur, introductions must occur, eliminations must occur, and pairs
+        // must be examined. Counted unconditionally so a vacuous zero is
+        // visible as a vacuous zero.
+        bump(&mut self.sh.residue, "P0. dispatched chains scanned for pairs");
+        let mut has_blk = false;
+        let mut has_intro = false;
+        let mut has_elim = false;
+        for e in &chain {
+            let e = e.clone();
+            if matches!(e, Elem::S(_)) {
+                has_blk = true;
+            }
+            if self.gc_is_intro(&e) {
+                has_intro = true;
+            }
+            if self.gc_is_elim(&e) {
+                has_elim = true;
+            }
+        }
+        if has_blk {
+            bump(&mut self.sh.residue, "P0a.   ... containing >=1 Gen.subst BLOCK");
+        }
+        if has_intro {
+            bump(&mut self.sh.residue, "P0b.   ... containing >=1 INTRODUCTION");
+        }
+        if has_elim {
+            bump(&mut self.sh.residue, "P0c.   ... containing >=1 ELIMINATION");
+        }
+        // ⚠⚠ **Is the model MORE permissive than Lean here?** If a block's
+        // endpoints are `None`, `check_composable` never pins them, so the
+        // generator could place a block beside anything. A zero count under a
+        // PERMISSIVE encoding is much stronger evidence than a zero count that
+        // merely reflects the model being unable to express the pair.
+        for e in &chain {
+            if let Elem::S(b) = e {
+                let e = e.clone();
+                // ⚠⚠⚠ **Can the generator express the witness at all?**
+                // `Value.substDecl` is head-preserving on every constructor
+                // except `.var` (`BC/Declarations.lean:206-228`), so a block's
+                // endpoint is a loan by either of TWO routes:
+                //   route 1: σ := .mutLoan …  — the head survives verbatim
+                //   route 2: σ := .var a      — the loan arrives through the
+                //                               INSTANTIATION τs, not the decl
+                // ⚠ Route 2 is the one an argument from "the declaration holds
+                // no loans" would miss, so both are counted, and the DECLARED
+                // type is counted separately from the SUBSTITUTED endpoint.
+                let sig = self.vals.tag(b.sigma).py();
+                bump(
+                    &mut self.sh.residue,
+                    format!("P0i. block DECLARED type sigma = {sig}"),
+                );
+                let le = self.left_end(&e);
+                let endt = le.map(|v| self.vals.tag(v).py()).unwrap_or("None");
+                bump(
+                    &mut self.sh.residue,
+                    format!("P0j. block SUBSTITUTED endpoint = {endt}"),
+                );
+                if endt == "mutl" || endt == "shrl" {
+                    bump(
+                        &mut self.sh.residue,
+                        format!(
+                            "P0k. ⚠ block endpoint IS A LOAN (witness-capable) via sigma={sig}"
+                        ),
+                    );
+                }
+                let pinned = self.left_end(&e).is_some() && self.right_end(&e).is_some();
+                bump(
+                    &mut self.sh.residue,
+                    if pinned {
+                        "P0g. blocks with BOTH endpoints pinned (model as strict as Lean)"
+                    } else {
+                        "P0h. blocks with an UNPINNED endpoint (model MORE permissive than Lean)"
+                    },
+                );
+            }
+        }
+        if has_blk && has_intro {
+            bump(&mut self.sh.residue, "P0d.   ... containing BOTH a block and an intro");
+        }
+        if has_blk && has_elim {
+            bump(&mut self.sh.residue, "P0e.   ... containing BOTH a block and an elim");
+        }
+        // ⚠⚠ **What does a block ever sit NEXT TO?** If route 1's endpoint is
+        // expressible (it is — blocks with `mutLoan` endpoints are abundant)
+        // yet `[introduction, block]` is still absent, the explanation is not
+        // the endpoint constraint. This census names the actual neighbours.
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if matches!(h, Elem::S(_)) {
+                let r = self.ehead(unflip(&g)).py();
+                bump(&mut self.sh.residue, format!("P0l. [X, block] with X = {r}"));
+            }
+            if matches!(g, Elem::S(_)) {
+                let r = self.ehead(unflip(&h)).py();
+                bump(&mut self.sh.residue, format!("P0m. [block, X] with X = {r}"));
+            }
+        }
+        // ⚠⚠ **Name the ACTUAL stranding neighbour.** W2a/W2b say 37+42
+        // chains fail `NoStranded*`, yet `[intro, block]` never occurs — so the
+        // stranding is by some other `X`. This says which, and it is what step 2
+        // must actually widen against.
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if self.gc_is_intro(&g) && !self.gc_is_intro(&h) && !self.gc_pair_moves(&g, &h) {
+                let r = self.ehead(unflip(&h)).py();
+                let k = elem_kind(&h);
+                bump(
+                    &mut self.sh.residue,
+                    format!("P3. STRANDED INTRO: right neighbour = {r} ({k})"),
+                );
+            }
+            if self.gc_is_elim(&h) && !self.gc_is_elim(&g) && !self.gc_pair_moves(&g, &h) {
+                let r = self.ehead(unflip(&g)).py();
+                let k = elem_kind(&g);
+                bump(
+                    &mut self.sh.residue,
+                    format!("P4. STRANDED ELIM: left neighbour = {r} ({k})"),
+                );
+            }
+        }
+        for i in 0..chain.len().saturating_sub(1) {
+            bump(&mut self.sh.residue, "P0f. adjacent pairs examined");
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            let g_intro = self.gc_is_intro(&g);
+            let h_elim = self.gc_is_elim(&h);
+            let g_blk = matches!(g, Elem::S(_));
+            let h_blk = matches!(h, Elem::S(_));
+            if !(g_intro && h_blk) && !(g_blk && h_elim) {
+                continue;
+            }
+            // Was the shared endpoint actually pinned on both sides?
+            let constrained = self.right_end(&g).is_some() && self.left_end(&h).is_some();
+            let moves = self.gc_pair_moves(&g, &h);
+            let kind = if g_intro && h_blk {
+                "P1. [introduction, block]"
+            } else {
+                "P2. [block, elimination]"
+            };
+            bump(&mut self.sh.residue, kind.to_string());
+            bump(
+                &mut self.sh.residue,
+                format!(
+                    "{kind} : endpoint {} , PairMoves {}",
+                    if constrained { "CONSTRAINED" } else { "unconstrained(None)" },
+                    if moves { "holds" } else { "FAILS" }
+                ),
+            );
+            // ⚠ The actual `NoStranded*` failure witness: constrained AND no move.
+            if constrained && !moves && self.sh.residue.len() < 400 {
+                let blk = if g_intro { &h } else { &g };
+                let ty = if let Elem::S(b) = blk {
+                    self.vals.tag(b.sigma).py()
+                } else {
+                    "?"
+                };
+                let pol = self.epol(&g);
+                let polname = match pol {
+                    p if p == COV => "cov",
+                    p if p == CON => "con",
+                    _ => "inv",
+                };
+                bump(
+                    &mut self.sh.residue,
+                    format!("{kind} ⛔ WITNESS: declared type {ty} @ {polname}"),
+                );
+            }
+        }
         let arm = self.lean_arm(&chain)?;
         let fell = arm.starts_with("FALLBACK");
         let nsi = self.gc_no_stranded_intro(&chain);
@@ -2029,6 +2267,55 @@ impl Ctx {
                 (false, false) => "C. arm fires but hypothesis fails — over-restriction",
             },
         );
+        // ⚠⚠⚠ **THE THREE-WAY SPLIT — the project's work queue.**
+        //
+        // `GenChain.globalCoverage` takes `hev : AllElemView`,
+        // `hsi : NoStrandedIntro`, `hse : NoStrandedElim`, and **nothing in the
+        // tree discharges them**. They are not lemmas awaiting proof, they are
+        // *completeness properties of the dispatch* — so a fall-through that
+        // violates one is not noise the antecedent excludes, it is a
+        // **counterexample to the antecedent**, and it names which layer owns
+        // the repair.
+        //
+        //   AllElemView fails            -> step 1, the ELEMENT-VIEW layer
+        //   a pair is stranded           -> step 2, the PAIR-STEP layer
+        //   all three hold, no arm fires -> ⛔ genuine counterexample (§319)
+        if fell {
+            bump(
+                &mut self.sh.residue,
+                if !aev {
+                    "W1. WORK QUEUE -> step 1 (element-view layer): AllElemView FAILS"
+                } else if !(nsi && nse) {
+                    "W2. WORK QUEUE -> step 2 (pair-step layer): a PAIR is stranded"
+                } else {
+                    "W3. ⛔ AllElemView AND NoStranded* BOTH HOLD, no arm fires — GENUINE COUNTEREXAMPLE"
+                },
+            );
+            // which stranding, so step 2 knows what it owns
+            if aev && !(nsi && nse) {
+                bump(
+                    &mut self.sh.residue,
+                    match (nsi, nse) {
+                        (false, true) => "W2a.   ... NoStrandedIntro fails ([introduction, block])",
+                        (true, false) => "W2b.   ... NoStrandedElim fails (the mirror)",
+                        _ => "W2c.   ... BOTH NoStranded* fail",
+                    },
+                );
+            }
+            if aev && nsi && nse {
+                let hs: Vec<&str> = chain.iter().map(|e| self.ehead(unflip(e)).py()).collect();
+                let pol = self.epol(&chain[0]);
+                let polname = match pol {
+                    p if p == COV => "cov",
+                    p if p == CON => "con",
+                    _ => "inv",
+                };
+                bump(
+                    &mut self.sh.residue,
+                    format!("W3a.   ⛔ counterexample shape: {} @ {polname}", hs.join("+")),
+                );
+            }
+        }
         if fell {
             bump(
                 &mut self.sh.residue,

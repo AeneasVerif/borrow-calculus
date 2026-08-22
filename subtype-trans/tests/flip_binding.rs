@@ -276,7 +276,6 @@ const UNCLASSIFIED_GEN_CITATIONS: &[&str] = &[
     // must be DELETED and the name added to `flipFns` instead.
     "Gen.asMutBorrowF?",
     "Gen.asBoxB?",
-    "Gen.asTupleB?",
     "Gen.asMutBorrow?",
     // ⚠ The pair views all take **two** `Gen`s, so "its `flip` clause" is not
     // well defined and `classifyEqn` reads one scrutinee. They arrived with the
@@ -319,6 +318,11 @@ const UNCOVERED_CHAIN_CITATIONS: &[&str] = &[
     "GenChain.NoStrandedIntro",
     "GenChain.NoStrandedElim",
     "GenChain.forgetGateFrontBlockOr?",
+    // ⚠⚠ The coverage theorem itself. Its three hypotheses — `AllElemView`,
+    // `NoStrandedIntro`, `NoStrandedElim` — are **completeness properties of
+    // the dispatch**, and nothing in the tree discharges them. The model's
+    // residue is their exact measure, which is why `residue_probe` cites it.
+    "GenChain.globalCoverage",
     "GenChain.forgetGateFrontWalk?",
     "GenChain.measure",
     "GenChain.mutLoanRightForget?",

@@ -2710,7 +2710,16 @@ theorem asMutBorrowB?_uses_promise {p : Variance} {a b : Value}
   | base _ => exact asMutBorrow?_uses_promise _ hd w hw
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact asMutBorrow?_uses_promise _ hd w hw
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hd id
-  | flip _ => exact asMutBorrow?_uses_promise _ hd w hw
+  | flip g₀ =>
+      -- ⚠ `asMutBorrowB?` on a `flip` now routes through `Gen.asMutBorrowF?`.
+      simp only [Gen.asMutBorrowB?, Gen.asMutBorrowF?] at hw
+      split at hw
+      case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+      case _ u hu =>
+          rw [Option.mem_def, Option.some.injEq] at hw
+          subst hw
+          exact ⟨trivial,
+            asMutBorrow?_uses_promise g₀ hd.2 u (Option.mem_def.mpr hu)⟩
 
 theorem asMutBorrowB?_uses_current {p : Variance} {a b : Value}
     (g : Gen D Δ Γ p a b) (hd : g.Uses NDS) :
@@ -2732,7 +2741,16 @@ theorem asMutBorrowB?_uses_current {p : Variance} {a b : Value}
   | base _ => exact asMutBorrow?_uses_current _ hd w hw
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact asMutBorrow?_uses_current _ hd w hw
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hd id
-  | flip _ => exact asMutBorrow?_uses_current _ hd w hw
+  | flip g₀ =>
+      -- ⚠ `asMutBorrowB?` on a `flip` now routes through `Gen.asMutBorrowF?`.
+      simp only [Gen.asMutBorrowB?, Gen.asMutBorrowF?] at hw
+      split at hw
+      case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
+      case _ u hu =>
+          rw [Option.mem_def, Option.some.injEq] at hw
+          subst hw
+          exact ⟨trivial,
+            asMutBorrow?_uses_current g₀ hd.2 u (Option.mem_def.mpr hu)⟩
 
 /-! ### The mutable-borrow chain lifts
 

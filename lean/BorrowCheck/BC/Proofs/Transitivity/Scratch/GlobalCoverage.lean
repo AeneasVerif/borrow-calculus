@@ -71,6 +71,61 @@ only ever used to exclude `declSub`, which
 `AllUses` *is* elementwise.  The result is **strictly more general**; a caller
 holding `Reachable` converts in one step.
 
+### D12. ⛔ §A IS NOT REACHABLE BY ANY ELEMENT-VIEW WIDENING — a hard result
+
+**Item 1, checked and not inferred.**  ⛔ `Gen.asMutBorrowBlkF?` does **not**
+fire on §A's shape.  Its arms are `subst` (`:1615`), `base` (`:1639`), `both`
+(`:1645`), `declSub` (`:1651`) and — decisively — **`| flip _ => exact none`
+(`:1652`)**.  §A's shape is `flip(subst at mutBorrow)`: the `subst` arm exists
+but sits **behind a flip**, and the flip arm declines.
+
+⚠ *"The arm exists"* and *"the arm fires on this shape"* are different facts —
+the exact confusion that produced last turn's retraction, which is why this was
+checked first.
+
+**Could a flip arm be added to `asMutBorrowBlkF?`?**  Plausibly yes: the F-side
+payload **drops the promise child's `Descends`**, which is precisely the
+obligation blocked at the reversed polarity.  ⛔ **But it would be
+unbridgeable**, and that decides it.
+
+### D12.1 ⛔ No arm can consume it — so I refuse the disjunct
+
+| | |
+|---|---|
+| the F-side view's consumer | `forgetMutBorrow` (`ForgetBack.lean:1260`) — **not** a `composeFuel` arm |
+| the only compose arm for this family | `composeMutBorrow`, which guards on `GenChain.asMutBorrow?` → `asMutBorrowB?` and **feeds the payload to `rec`** (`SubtypeTCompose.lean:1382`) |
+| what `rec` needs | the full `Descends` — ⛔ **blocked at the reversed polarity**, `Descends` asks `Σ h.npromo ≤ 0` |
+
+**So a `HasElemView` disjunct for `asMutBorrowBlkF?` would have no `ViewFires`
+target.**  ⚠ That is exactly the *"unbridgeable disjunct, strictly worse than
+the gap"* case I refused for the sixteenth disjunct, and I refuse it here on the
+same grounds.
+
+⚠ **And the `IsGated` trick does NOT transfer.**  `asMutLoanRightFirst?` had a
+target because `Gen.IsGated` feeds the **marker**, and the marker is served by
+the *gated arms*.  There is no gated arm for mutable borrows — `mutBorrow` is a
+**comparison** family, served only by `composeMutBorrow`, which is the blocked
+consumer.  **`mutBorrow` is genuinely different.**
+
+### D12.2 The hard result, stated plainly
+
+> ⛔ **`AllElemView` cannot be supplied for `flip(subst at mutBorrow)` chains by
+> any element-view widening.**  Every route ends at `composeMutBorrow`, and
+> `composeMutBorrow` needs a `Descends` that the reversed polarity forbids.
+
+⚠ **"~0 of 316" is therefore a ceiling for the whole approach, not just for my
+flip step.**  Step 1 cannot close §A.
+
+### D12.3 ✅ The one route left is UNREACHABILITY, and it is not mine
+
+`composeFuel` takes `hr : c.Reachable`, so a chain that is never `Reachable`
+needs no view and `AllElemView` never has to hold there.  ⚠ One §A chain has
+already been adjudicated category (a) from constructor shapes — **explicitly a
+candidate, not a result.**  ✅ **If §A is genuinely unreachable the ceiling stops
+mattering entirely; if it is reachable, step 1 has no route and the obstruction
+is real.**  That question belongs to the reachability owner, and it is now the
+deciding one.
+
 ### D11. ⛔⛔⛔ `hev`/`hsi`/`hse` HAVE NO SUPPLIER — and what they actually are
 
 **Q: where did I intend them to come from?  A: `hev` — nowhere.  The defect is
@@ -420,7 +475,14 @@ def _root_.BorrowCheck.BC.Gen.HasElemView (g : Gen D Δ Γ p a b) (hnr : g.isRef
   g.asMutLoanDeadLeftFirst?.isSome = true ∨
   g.asShrLoanDeadLeftFirst?.isSome = true ∨
   g.asMutLoanRightLast?.isSome = true ∨ g.asForgetGate?.isSome = true ∨
-  g.asForgetGateFirst?.isSome = true
+  g.asForgetGateFirst?.isSome = true ∨
+  -- ⚠⚠ **The contravariant front reader for `Subtype-MutableLoan-Right`.**
+  -- `descMutLoanRight?` is covariant-only, so `asMutLoanRightLast?` above is
+  -- `none` off covariant; `composeMutLoanRightContra` guards on **this** view
+  -- instead.  Its absence made a contravariant `mutLoanRight` element satisfy
+  -- **none** of the fourteen — machine-checked as
+  -- `SectionBAdjudication.contra_mutLoanRight_not_hasElemView`.
+  g.asMutLoanRightFirst?.isSome = true
 
 /-- **Every element of the chain is read by some element view.** -/
 def _root_.BorrowCheck.BC.GenChain.AllElemView : {a b : Value} → (c : GenChain D Δ Γ p a b) →
@@ -595,7 +657,13 @@ Stating the conclusion at the **view** level keeps the induction free of `rec`,
 /-- **The element is gated** — `Subtype-MutableLoan-Right` or a forget gate. -/
 def _root_.BorrowCheck.BC.Gen.IsGated (g : Gen D Δ Γ p a b) : Prop :=
   g.asMutLoanRightLast?.isSome = true ∨ g.asForgetGate?.isSome = true ∨
-  g.asForgetGateFirst?.isSome = true
+  g.asForgetGateFirst?.isSome = true ∨
+  -- ⚠⚠ Added **together with** the `HasElemView` disjunct, and that pairing is
+  -- the whole point: a new `HasElemView` disjunct with no `ViewFires` target is
+  -- exactly what made `HOLE 3` false.  Routing it through `IsGated` gives it a
+  -- target — the marker — **without** adding a sixteenth `ViewFires` disjunct
+  -- that no arm could serve.
+  g.asMutLoanRightFirst?.isSome = true
 
 /-- The chain's **first** element is gated. -/
 def _root_.BorrowCheck.BC.GenChain.headIsGated : {a b : Value} → GenChain D Δ Γ p a b → Prop
@@ -724,7 +792,8 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
     (hnr : (GenChain.single g).NoRefl) (hv : Gen.HasElemView g hnr) :
     (GenChain.single g).ViewFires hnr hD ctor := by
   have gated : (g.asForgetGate?.isSome = true ∨
-      g.asForgetGateFirst?.isSome = true) →
+      g.asForgetGateFirst?.isSome = true ∨
+      g.asMutLoanRightFirst?.isSome = true) →
       (GenChain.single g).ViewFires hnr hD ctor := by
     intro h
     refine Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
@@ -735,7 +804,7 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
     show GenChain.gatedAtClaimedEnd (GenChain.single g)
     unfold GenChain.gatedAtClaimedEnd
     cases p <;> exact (Or.inr h : Gen.IsGated g)
-  rcases hv with h|h|h|h|h|h|h|h|h|h|h|h|h|h
+  rcases hv with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
   · refine Or.inl ?_
     cases hx : Gen.asBoxB? g hnr with
     | none => rw [hx] at h; exact absurd h (by simp)
@@ -781,7 +850,9 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
     | none => rw [hx] at h; exact absurd h (by simp)
     | some v => simp only [GenChain.asMutLoanRight?, hx]; rfl
   · exact gated (Or.inl h)
-  · exact gated (Or.inr h)
+  · exact gated (Or.inr (Or.inl h))
+  -- ⚠ the new fifteenth: the contravariant front reader, routed to the marker
+  · exact gated (Or.inr (Or.inr h))
 
 /-- **HOLE 4 — an end-read view ignores the head.**
 

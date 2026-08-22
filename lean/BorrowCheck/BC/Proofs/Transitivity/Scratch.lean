@@ -8,12 +8,15 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.CascadeDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraCounterProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ComposeTable
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraRow
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Coverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecidableCoverageProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecideScaling
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DropReflsCons
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhChain
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhVerdict
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FlipFrontGap
@@ -43,6 +46,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowFlipProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PromiseReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PostSplitResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PairMovesBridge
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionBAdjudication
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Row3
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SizeIndexedHeader
@@ -53,6 +57,8 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceVsTransport
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceWellFormed
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SplitCheck
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampCollision
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StrandedBase
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StrandedWitness
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampedFreshness
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StructArmNodes
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch

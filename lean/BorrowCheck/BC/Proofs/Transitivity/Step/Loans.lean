@@ -1293,6 +1293,53 @@ noncomputable def Gen.asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | both _ _ => exact none
 
 /-- **A chain element that descends into a mutable borrow, seeing through one
+    `Gen.flip`.**  The mutable-borrow member of the `…F?` family (§70).
+
+    ⚠⚠ **This arm was MISSING**, and its absence — not any principle — is what
+    made mutable borrows the one family that did not read through a `Gen.flip`.
+    The sibling `Gen.asShrBorrowF?` (`:1829`) has had it all along, no note
+    anywhere explained the asymmetry, and `Gen.asMutBorrowBlkF?`'s `F` is a
+    **false friend**: it means *F-side* (forget phase), not *flip*.
+
+    ⚠ The objection that `mutBorrow` is special — it carries **two `Gen`
+    children at opposite variances**, where `asShrBorrowF?` transports only a
+    `Prop` — is real but costs nothing here: matching `.flip g₀` unifies
+    `p := q.reverse`, so the ambient `p.reverse` is already `q.reverse.reverse`
+    and **`Gen.flip` alone lands both children.**  ⚠ In particular
+    `Gen.castVariance` is **not** needed, and would have been **insufficient**:
+    it reports `declSize`, `mass` and `roots` but neither `npromoAt` nor
+    `nodes`, both of which this payload requires.
+
+    Built and checked first in `Scratch/MutBorrowFlipProbe.lean`. -/
+noncomputable def Gen.asMutBorrowF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} :
+    (g : Gen D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ_p : Value) ×' (τ_c : Value) ×'
+      (β : Option Lifetime) ×' (τ'_p : Value) ×' (τ'_c : Value) ×'
+      PLift (a = .mutBorrow α τ_p τ_c) ×' PLift (b = .mutBorrow β τ'_p τ'_c) ×'
+      PLift (LftComp Γ p α β) ×'
+      { gp : Gen D Δ Γ p.reverse τ_p τ'_p //
+        Descends gp.measure g.measure ∧ gp.nodes.Subperm g.nodes } ×'
+      { gc : Gen D Δ Γ p τ_c τ'_c //
+        Descends gc.measure g.measure ∧ gc.nodes.Sublist g.nodes })
+  | .flip g₀ =>
+      match g₀.asMutBorrow? with
+      | none => none
+      | some w =>
+          some ⟨w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1, w.1, w.2.1, w.2.2.1,
+            w.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.1,
+            ⟨LftComp.of_reverse (by
+              rw [Variance.reverse_reverse]
+              exact w.2.2.2.2.2.2.2.2.1.down)⟩,
+            ⟨Gen.flip w.2.2.2.2.2.2.2.2.2.1.1, by
+              simpa only [Gen.measure_flip] using w.2.2.2.2.2.2.2.2.2.1.2.1,
+              by simpa only [Gen.nodes] using w.2.2.2.2.2.2.2.2.2.1.2.2⟩,
+            ⟨Gen.flip w.2.2.2.2.2.2.2.2.2.2.1, by
+              simpa only [Gen.measure_flip] using w.2.2.2.2.2.2.2.2.2.2.2.1,
+              by simpa only [Gen.nodes] using w.2.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+  | g => g.asMutBorrow?
+
+/-- **A chain element that descends into a mutable borrow, seeing through one
     `Gen.both`** (§71).  ⚠ Unrelated to §70.3's *block* obstruction: that one is
     about a `subst` element, whose `comp₁` charge is polarity-split.  A `both`
     charges the **sum** of its two halves at every polarity
@@ -1359,7 +1406,7 @@ noncomputable def Gen.asMutBorrowB? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact List.Sublist.append w.2.2.2.2.2.2.2.2.2.2.2.2
               v.2.2.2.2.2.2.2.2.2.2.2.2
       | _, _ => none
-  | g => g.asMutBorrow?
+  | g => g.asMutBorrowF?
 
 /-- `asMutBorrowB?` claims whatever `asMutBorrow?` claims. -/
 theorem Gen.asMutBorrowB?_isSome_of_asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx}
@@ -1369,7 +1416,10 @@ theorem Gen.asMutBorrowB?_isSome_of_asMutBorrow? {D : DeclCtx} {Δ : TyVarCtx}
   | base _ => exact h
   | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
-  | flip _ => exact h
+  -- ⚠ Was `exact h`, when `asMutBorrowB?` on a `flip` was literally
+  -- `asMutBorrow?`.  It now routes through `Gen.asMutBorrowF?`, and the
+  -- hypothesis is **vacuous** here: `Gen.asMutBorrow?` has no `flip` arm.
+  | flip _ => exact absurd h (by simp [Gen.asMutBorrow?])
   | both _ _ => exact absurd h (by simp [Gen.asMutBorrow?])
 
 /-! ### Gluing lemmas for `GenChain.asMutBorrow?`'s `cons` case

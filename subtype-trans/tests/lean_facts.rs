@@ -1727,3 +1727,87 @@ fn the_mutborrow_flip_simulation_matches_shipped_lean() {
         c.simulate_mutborrow_flip
     );
 }
+
+// ---------------------------------------------------------------------------
+// 11. ⚠⚠ The contravariant swap, pinned BEHAVIOURALLY in the coverage predicates
+// ---------------------------------------------------------------------------
+
+/// **⚠⚠ `Gen.IsIntro` / `Gen.IsElim` must honour the contravariant swap.**
+///
+/// `desc_views_swap_intro_and_elim_at_contravariant` pins the generated *fact*.
+/// This pins that the model's **coverage predicates actually use it** — which
+/// they did not, and the omission invalidated a whole measurement.
+///
+/// ⛔ **The failure this prevents, stated because it happened:** `gc_is_intro`
+/// tested the raw rule name (`r == MutLoanSame || r == ShrLoanRight`) — the
+/// *covariant* reading only. `gc_has_elem_view` was `ehead(unflip1(e))` resolves
+/// to a rule — which both ignores the swap and over-claims on a flipped
+/// `mutBorrow`, the one family that does not read through a flip. Together they
+/// scored `AllElemView` and `NoStrandedElim` as HOLDING on 327 chains where
+/// Lean says they FAIL, and those chains were reported as candidate
+/// counterexamples to the coverage theorem. They are not: they are
+/// counterexamples to its **antecedent**, i.e. ordinary work queue.
+#[test]
+fn coverage_predicates_honour_the_contravariant_swap() {
+    let mut c = Ctx::new();
+    // `mutLoanSame` is an INTRODUCTION at covariant …
+    let same_cov = base_at(&mut c, Rule::MutLoanSame, COV);
+    assert!(c.gc_is_intro(&same_cov), "mutLoanSame @ cov must be IsIntro");
+    assert!(!c.gc_is_elim(&same_cov), "mutLoanSame @ cov must not be IsElim");
+    // … and an ELIMINATION at contravariant, because `descMutLoanDeadLeft?`
+    // reads `mutLoanSame` there.
+    let same_con = base_at(&mut c, Rule::MutLoanSame, CON);
+    assert!(
+        !c.gc_is_intro(&same_con),
+        "mutLoanSame @ con must NOT be IsIntro: `asMutLoanSameLast?` reads \
+         `mutLoanDeadLeft` at contravariant"
+    );
+    assert!(
+        c.gc_is_elim(&same_con),
+        "mutLoanSame @ con MUST be IsElim: `asMutLoanDeadLeftFirst?` reads \
+         `mutLoanSame` at contravariant. Missing this mis-scores \
+         `NoStrandedElim` on every contravariant chain."
+    );
+    // the mirror
+    let dl_con = base_at(&mut c, Rule::MutLoanDeadLeft, CON);
+    assert!(c.gc_is_intro(&dl_con), "mutLoanDeadLeft @ con must be IsIntro");
+    assert!(!c.gc_is_elim(&dl_con), "mutLoanDeadLeft @ con must not be IsElim");
+}
+
+/// **⚠⚠ `Gen.HasElemView` is a FOURTEEN-view disjunction, not "ehead resolves".**
+///
+/// The two readings that matter, and both were wrong before:
+///
+/// * a **flipped `mutBorrow`** is read by **nothing** — `asMutBorrowB?` routes
+///   to the narrow `Gen.asMutBorrow?` (`GEN_B_DELEGATES`), whose `flip` arm is
+///   `none`, and no other view reads a mutable borrow. So `AllElemView`
+///   **fails**, which is a counterexample to the coverage theorem's antecedent.
+/// * a **flipped `box`** *is* read, because `asBoxB?` falls through to the
+///   flip-transparent `asBoxF?`.
+///
+/// ⚠ That contrast is the whole of §A, and it is what routes 512 of the 592
+/// fall-throughs to the element-view layer rather than to the pair-step layer.
+#[test]
+fn has_elem_view_is_flip_transparent_per_family() {
+    let mut c = Ctx::new();
+    let mb = base_at(&mut c, Rule::MutBorrow, COV);
+    let bx = base_at(&mut c, Rule::Box, COV);
+    assert!(c.gc_has_elem_view(&mb), "a bare mutBorrow is read by asMutBorrowB?");
+    assert!(c.gc_has_elem_view(&bx), "a bare box is read by asBoxB?");
+
+    let mb_f = subtype_trans::shapes::flipw(mb);
+    let bx_f = subtype_trans::shapes::flipw(bx);
+    assert!(
+        !c.gc_has_elem_view(&mb_f),
+        "a FLIPPED mutBorrow must be read by NO view — `asMutBorrowB?` routes \
+         to the narrow `Gen.asMutBorrow?`, whose `flip` arm is `none`. Scoring \
+         it readable makes `AllElemView` hold where Lean says it fails, and \
+         turns antecedent-violations into apparent counterexamples."
+    );
+    assert!(
+        c.gc_has_elem_view(&bx_f),
+        "a FLIPPED box must still be read: `asBoxB?` falls through to the \
+         flip-transparent `asBoxF?`. If this fails, the per-family split in \
+         `gc_has_elem_view` has collapsed to a uniform rule."
+    );
+}

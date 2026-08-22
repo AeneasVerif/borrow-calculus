@@ -55,19 +55,23 @@ theorem head_not_gated {a m : Value} {α β : Option Lifetime} {τ τ' : Value}
     (hl : LftLe Γ α β) (h : SubtypeT D Δ Γ τ τ') :
     (e₁ hv hv' hl h).asMutLoanRightLast? = none ∧
       (e₁ hv hv' hl h).asForgetGate? = none ∧
-      (e₁ hv hv' hl h).asForgetGateFirst? = none :=
-  ⟨rfl, rfl, rfl⟩
+      (e₁ hv hv' hl h).asForgetGateFirst? = none ∧
+      -- ⚠ the contravariant front reader, added to `Gen.IsGated` in step 1's
+      -- second widening; it too declines a `mutLoan` element.
+      (e₁ hv hv' hl h).asMutLoanRightFirst? = none :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- …hence `Gen.IsGated` fails on the head outright. -/
 theorem head_not_isGated {a m : Value} {α β : Option Lifetime} {τ τ' : Value}
     (hv : m = .mutLoan α τ) (hv' : a = .mutLoan β τ')
     (hl : LftLe Γ α β) (h : SubtypeT D Δ Γ τ τ') :
     ¬ Gen.IsGated (e₁ hv hv' hl h) := by
-  obtain ⟨h1, h2, h3⟩ := head_not_gated hv hv' hl h
-  rintro (x | x | x)
+  obtain ⟨h1, h2, h3, h4⟩ := head_not_gated hv hv' hl h
+  rintro (x | x | x | x)
   · rw [h1] at x; exact absurd x (by simp)
   · rw [h2] at x; exact absurd x (by simp)
   · rw [h3] at x; exact absurd x (by simp)
+  · rw [h4] at x; exact absurd x (by simp)
 
 
 /-! ## ⚠⚠ STEP 3 — the rest of MY antecedent, checked honestly

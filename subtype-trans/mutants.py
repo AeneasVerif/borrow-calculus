@@ -184,6 +184,20 @@ MUTANTS = [
     ("the_mutborrow_flip_simulation_matches_shipped_lean", "src/ctx.rs",
      "            simulate_mutborrow_flip: false,",
      "            simulate_mutborrow_flip: true,"),
+    # ⚠⚠ The contravariant swap, removed from the coverage predicates — the
+    # exact defect that mis-scored AllElemView/NoStrandedElim on 327 chains and
+    # turned antecedent-violations into apparent counterexamples.
+    ("coverage_predicates_honour_the_contravariant_swap", SHAPES,
+     "        self.desc_fires(e, Rule::MutLoanSame, Rule::MutLoanDeadLeft)\n"
+     "            || self.desc_fires(e, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft)\n"
+     "    }",
+     "        self.desc_fires(e, Rule::MutLoanSame, Rule::MutLoanSame)\n"
+     "            || self.desc_fires(e, Rule::ShrLoanRight, Rule::ShrLoanRight)\n"
+     "    }"),
+    # ⚠⚠ `HasElemView`: make mutBorrow flip-transparent like the other five.
+    ("has_elem_view_is_flip_transparent_per_family", SHAPES,
+     '        if self.ehead(e).py() == "mutBorrow" {',
+     '        if self.ehead(unflip1(e)).py() == "mutBorrow" {'),
     # M9: stop peeling the one `Gen.flip` that `Gen.asBoxF?` sees through.
     ("exactly_mutborrow_lacks_a_flip_transparent_step", FACTS,
      '("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?"])',
