@@ -8,15 +8,25 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraRow
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Coverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecidableCoverageProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecideScaling
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DropReflsCons
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FloorDischarge
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FloorReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FloorReachWitness
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetDispatchR2
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FreshAppend
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FrontWalk
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedSurvivors
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleCompare
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGated
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleSegment
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleWalk
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvMirrorDispatch
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvSplitReachDeclSub
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanGap
@@ -33,6 +43,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampCollision
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampedFreshness
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StructArmNodes
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallReach
 import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
 
 /-!

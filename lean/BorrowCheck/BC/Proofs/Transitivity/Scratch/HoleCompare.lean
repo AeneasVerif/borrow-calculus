@@ -38,9 +38,12 @@
   No `sorry`, no `axiom`, no `native_decide`.
 -/
 import BorrowCheck.BC.Proofs.Transitivity
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 
 namespace BorrowCheck.BC
 namespace HoleCompare
+
+open BorrowCheck.BC.GlobalCoverage
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 variable {p : Variance} {a b m : Value}
@@ -145,6 +148,165 @@ theorem loanCancel_of_tail (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (GenChain.cons g t).asLoanCancel?.isSome = true :=
   GenChain.asLoanCancel?_isSome_cons g t ht
 
+/-! # §3 — ⚠⚠ THE STATEMENT GAP, and the generalisation that closes it
+
+`cmp_view_agree` (HOLE 6) and `uniform_cons` (HOLE 7) are each stated **only for
+the `asMutLoan?` member**, with "the other six are identical".  HOLE 12's
+uniform-walk sub-case needs **all seven of each**.
+
+**Judgement: generalise, do not write twelve statements.**  And the
+generalisation is the one HOLE 6's own docstring prescribes:
+
+> What is needed is the **head constructor** of `m`, read off each view's
+> endpoint `PLift` equation … which is strictly finer than `shape` and needs no
+> new machinery.
+
+Each of the seven uniform-walk views exposes `PLift (a = C …)` **and**
+`PLift (b = C …)` for its own `Value` constructor `C`.  So one tag function plus
+**7 + 7 = 14 one-line projections** yields **all 49** head/tail agreements —
+where writing `cmp_view_agree` seven times yields only 7.  Same number of
+declarations, each far simpler, and reusable. -/
+
+/-- The head constructor of a value, restricted to the seven uniform-walk
+    families. -/
+inductive HeadTag where
+  | box | tuple | adt | mutLoan | shrLoan | mutBorrow | shrBorrow
+  deriving DecidableEq
+
+def headTag : Value → Option HeadTag
+  | .box _ => some .box
+  | .tuple _ => some .tuple
+  | .adt _ _ _ => some .adt
+  | .mutLoan _ _ => some .mutLoan
+  | .shrLoan _ _ => some .shrLoan
+  | .mutBorrow _ _ _ => some .mutBorrow
+  | .shrBorrow _ _ => some .shrBorrow
+  | .cons _ _ _ _ _ => some .adt
+  | _ => none
+
+/-! ## §3.1 — the seven ELEMENT projections (the head's right endpoint) -/
+
+theorem tag_of_asMutLoanB {g : Gen D Δ Γ p a m}
+    (h : g.asMutLoanB?.isSome = true) : headTag m = some .mutLoan := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.2.1.down]; rfl
+
+theorem tag_of_asShrLoanB {g : Gen D Δ Γ p a m}
+    (h : g.asShrLoanB?.isSome = true) : headTag m = some .shrLoan := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.2.1.down]; rfl
+
+theorem tag_of_asMutBorrowB {g : Gen D Δ Γ p a m}
+    (h : g.asMutBorrowB?.isSome = true) : headTag m = some .mutBorrow := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.2.2.2.1.down]; rfl
+
+theorem tag_of_asShrBorrowB {g : Gen D Δ Γ p a m}
+    (h : g.asShrBorrowB?.isSome = true) : headTag m = some .shrBorrow := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.2.1.down]; rfl
+
+theorem tag_of_asBoxB {g : Gen D Δ Γ p a m} {hnr : g.isRefl? = none}
+    (h : (g.asBoxB? hnr).isSome = true) : headTag m = some .box := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.1.down]; rfl
+
+theorem tag_of_asTupleB {g : Gen D Δ Γ p a m} {hnr : g.isRefl? = none}
+    (h : (g.asTupleB? hnr).isSome = true) : headTag m = some .tuple := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.1.down]; rfl
+
+/-! ## §3.2 — the CHAIN projections (the tail's left endpoint) -/
+
+theorem tag_of_chain_asMutLoan {t : GenChain D Δ Γ p m b}
+    (h : t.asMutLoan?.isSome = true) : headTag m = some .mutLoan := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.1.down]; rfl
+
+theorem tag_of_chain_asShrLoan {t : GenChain D Δ Γ p m b}
+    (h : t.asShrLoan?.isSome = true) : headTag m = some .shrLoan := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  rw [w.2.2.2.2.1.down]; rfl
+
+/-! ## §3.3 — the seventh projection, and HOLE 6 / HOLE 7 discharged
+
+⚠ **A correction to HOLE 7's "existing work" note.**  It cites
+`GenChain.asMutLoan?_isSome_cons` (`Step/Loans.lean:3556`), but that lemma's
+hypothesis is the **narrow** `g.asMutLoan?.isSome`, while `uniform_cons` asks for
+the **wide** `g.asMutLoanB?.isSome`.  The two are bridged only by
+`Gen.asMutLoan?_isSome_of_blk`, which needs `g.IsMutLoanRule` — a *fragment*
+hypothesis not available here.  **So it is not a direct consequence; it is
+proved from the view's `cons` arm instead, which is just as short.** -/
+
+/-- ⚠⚠ **The ADT member is NOT "identical" to the other six.**  Its endpoint
+    fact is `Value.HasAdtArgs` (`Step/Adt.lean:27`) —
+    `v = .adt T αs τs ∨ ∃ n υs, v = .cons T n αs τs υs` — a **disjunction**, not
+    an equation: the header view identifies a *constructor value* with its folded
+    ADT.  So `headTag` must send **both** `.adt` and `.cons` to `HeadTag.adt`,
+    and the projection needs a case split.  Found by attempting the proof; the
+    "the other six are identical" note does not cover it. -/
+theorem tag_of_hasAdtArgs {v : Value} {T : String} {αs : List (Option Lifetime)}
+    {τs : List Value} (h : v.HasAdtArgs T αs τs) : headTag v = some .adt := by
+  rcases h with h | ⟨n, υs, h⟩ <;> rw [h] <;> rfl
+
+theorem tag_of_asAdtHeader {g : Gen D Δ Γ p a m}
+    (h : g.asAdtHeader?.isSome = true) : headTag m = some .adt := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
+  exact tag_of_hasAdtArgs w.hb
+
+/-- ✅✅ **HOLE 6 (`cmp_view_agree`) — CLOSED**, at its exact signature.
+    Seven lines, one per comparison family, each a tag disequality. -/
+theorem cmp_view_agree' (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hnr : g.isRefl? = none)
+    (hg : Gen.IsCmp g hnr) (ht : t.asMutLoan?.isSome = true) :
+    g.asMutLoanB?.isSome = true := by
+  have hm : headTag m = some HeadTag.mutLoan := tag_of_chain_asMutLoan ht
+  rcases hg with h | h | h | h | h | h | h
+  · exfalso; rw [tag_of_asBoxB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asTupleB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asAdtHeader h] at hm; simp at hm
+  · exact h
+  · exfalso; rw [tag_of_asShrLoanB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asMutBorrowB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asShrBorrowB h] at hm; simp at hm
+
+/-- ✅✅ **…and the SHARED-loan member, free.**  This is the first of the six
+    "identical" statements the docstring promises; it costs one line, because the
+    tag projections are already there. -/
+theorem cmp_view_agree_shrLoan (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hnr : g.isRefl? = none)
+    (hg : Gen.IsCmp g hnr) (ht : t.asShrLoan?.isSome = true) :
+    g.asShrLoanB?.isSome = true := by
+  have hm : headTag m = some HeadTag.shrLoan := tag_of_chain_asShrLoan ht
+  rcases hg with h | h | h | h | h | h | h
+  · exfalso; rw [tag_of_asBoxB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asTupleB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asAdtHeader h] at hm; simp at hm
+  · exfalso; rw [tag_of_asMutLoanB h] at hm; simp at hm
+  · exact h
+  · exfalso; rw [tag_of_asMutBorrowB h] at hm; simp at hm
+  · exfalso; rw [tag_of_asShrBorrowB h] at hm; simp at hm
+
+/-- ✅✅ **HOLE 7 (`uniform_cons`) — CLOSED**, at its exact signature, straight
+    from `GenChain.asMutLoan?`'s `cons` arm (`Step/Loans.lean:829`), which is
+    `some` exactly when both halves are. -/
+theorem uniform_cons' (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hg : g.asMutLoanB?.isSome = true) (ht : t.asMutLoan?.isSome = true) :
+    (GenChain.cons g t).asMutLoan?.isSome = true := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp ht
+  simp only [GenChain.asMutLoan?, hw, hv]
+  rfl
+
+/-- ✅ **…and the shared-loan member.** -/
+theorem uniform_cons_shrLoan (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hg : g.asShrLoanB?.isSome = true) (ht : t.asShrLoan?.isSome = true) :
+    (GenChain.cons g t).asShrLoan?.isSome = true := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp ht
+  simp only [GenChain.asShrLoan?, hw, hv]
+  rfl
+
 section Audit
 #print axioms BorrowCheck.BC.HoleCompare.noRefl_tail
 #print axioms BorrowCheck.BC.HoleCompare.normal_tail
@@ -156,6 +318,20 @@ section Audit
 #print axioms BorrowCheck.BC.HoleCompare.TailOk.of_reachable
 #print axioms BorrowCheck.BC.HoleCompare.loanCancel_of_headMoves
 #print axioms BorrowCheck.BC.HoleCompare.loanCancel_of_tail
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asMutLoanB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asShrLoanB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asMutBorrowB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asShrBorrowB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asBoxB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asTupleB
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_chain_asMutLoan
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_chain_asShrLoan
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_hasAdtArgs
+#print axioms BorrowCheck.BC.HoleCompare.tag_of_asAdtHeader
+#print axioms BorrowCheck.BC.HoleCompare.cmp_view_agree'
+#print axioms BorrowCheck.BC.HoleCompare.cmp_view_agree_shrLoan
+#print axioms BorrowCheck.BC.HoleCompare.uniform_cons'
+#print axioms BorrowCheck.BC.HoleCompare.uniform_cons_shrLoan
 end Audit
 
 end HoleCompare
