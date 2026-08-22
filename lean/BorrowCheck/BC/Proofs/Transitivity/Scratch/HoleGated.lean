@@ -138,31 +138,59 @@ theorem viewFires_of_mutLoanRight {a b : Value} {c : GenChain D Δ Γ p a b}
     (h : c.asMutLoanRight?.isSome = true) : c.ViewFires hnr hD ctor := by
   unfold GenChain.ViewFires; tauto
 
-/-- Introduce into `ViewFires` from the §HOLE-3 marker, position-independently. -/
-theorem viewFires_of_headIsGated {a b : Value} {c : GenChain D Δ Γ p a b}
+/-- Introduce into `ViewFires` from the D4 marker, position-independently. -/
+theorem viewFires_of_gatedAtClaimedEnd {a b : Value} {c : GenChain D Δ Γ p a b}
     (hnr : c.NoRefl) (hD : D.WellFormed) (ctor : Nat)
-    (h : c.headIsGated) : c.ViewFires hnr hD ctor := by
+    (h : c.gatedAtClaimedEnd) : c.ViewFires hnr hD ctor := by
   unfold GenChain.ViewFires; tauto
 
-/-! # §1.6 — ⚠⚠ HOLE 11 IS NOT A HOLE: the marker discharges it outright
+/-! # §1.6 — ⚠⚠ HOLE 11 AFTER D4: what `gated_cons` can and cannot deliver
 
-**[D]** `GenChain.headIsGated` (`GlobalCoverage.lean:259-261`) is
-`| _, _, .cons h _ => Gen.IsGated h` — definitionally the hypothesis
-`gated_cons` already carries.  Since the `HOLE 3` fix put
-`(c.headIsGated ∨ c.lastIsGated)` into `ViewFires`, the hole closes in one step.
+**[D]** `GenChain.gatedAtClaimedEnd` (`GlobalCoverage.lean:450-453`) is
 
-⚠ That is the *intended* consequence of the fix — its comment says it "turns it
-into a compose-level `isSome`", i.e. hands the real content to `HOLE 16`.  The
-statement `gated_cons` no longer carries any of it. -/
+```lean
+  match p with
+  | .contravariant => c.headIsGated
+  | _              => c.lastIsGated
+```
 
-/-- ✅✅ **HOLE 11, closed.**  Exactly the signature of
-    `GlobalCoverage.gated_cons`. -/
-theorem gated_cons {a m b : Value} (g : Gen D Δ Γ p a m)
-    (t : GenChain D Δ Γ p m b)
+and `gated_cons`'s hypothesis is `Gen.IsGated g` on the **head** of `cons g t`.
+
+* at **`contravariant`** the marker *is* `headIsGated`, which is that hypothesis
+  definitionally — **one line, below**;
+* at **`covariant` / `invariant`** the marker is `lastIsGated t`, about which a
+  gated *head* says **nothing**.
+
+> ⚠⚠ **So `gated_cons` as currently stated is not provable at covariant or
+> invariant, and should not be — the polarity-blind version is exactly what made
+> `HOLE 16` false.** What §2–§3 supply instead are the **real views** for the
+> covariant cases, via disjuncts 13 and 14, which need no marker at all. -/
+
+/-- ✅ **HOLE 11 at `contravariant`** — the marker reads the head there, so a
+    gated head discharges it directly. -/
+theorem gated_cons_contra {a m b : Value} (g : Gen D Δ Γ .contravariant a m)
+    (t : GenChain D Δ Γ .contravariant m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
     (hg : Gen.IsGated g) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  viewFires_of_headIsGated hnr hD ctor hg
+  viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
+
+/-- ✅ **The covariant / invariant counterpart, from the END the arm claims.**
+    This is the form the restated `HOLE 11` should take at those polarities: the
+    hypothesis is `lastIsGated`, not `IsGated` of the head. -/
+theorem gated_cons_lastGated_cov {a m b : Value} (g : Gen D Δ Γ .covariant a m)
+    (t : GenChain D Δ Γ .covariant m b)
+    (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hg : (GenChain.cons g t).lastIsGated) :
+    (GenChain.cons g t).ViewFires hnr hD ctor :=
+  viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
+
+theorem gated_cons_lastGated_inv {a m b : Value} (g : Gen D Δ Γ .invariant a m)
+    (t : GenChain D Δ Γ .invariant m b)
+    (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hg : (GenChain.cons g t).lastIsGated) :
+    (GenChain.cons g t).ViewFires hnr hD ctor :=
+  viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
 
 /-! # §2 — ⚠⚠ HOLE 11, the `gate + elimination` slice, CLOSED
 
@@ -304,8 +332,10 @@ end BorrowCheck.BC
 section Audit
 #print axioms BorrowCheck.BC.HoleGated.viewFires_of_loanCancel
 #print axioms BorrowCheck.BC.HoleGated.viewFires_of_mutLoanRight
-#print axioms BorrowCheck.BC.HoleGated.viewFires_of_headIsGated
-#print axioms BorrowCheck.BC.HoleGated.gated_cons
+#print axioms BorrowCheck.BC.HoleGated.viewFires_of_gatedAtClaimedEnd
+#print axioms BorrowCheck.BC.HoleGated.gated_cons_contra
+#print axioms BorrowCheck.BC.HoleGated.gated_cons_lastGated_cov
+#print axioms BorrowCheck.BC.HoleGated.gated_cons_lastGated_inv
 #print axioms BorrowCheck.BC.HoleGated.pairRewrite?_isSome_gate_elim
 #print axioms BorrowCheck.BC.HoleGated.subtypeVT_pairRewrite?_isSome_gate_elim
 #print axioms BorrowCheck.BC.HoleGated.pairRewriteStep?_isSome_gate_elim

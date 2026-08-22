@@ -868,5 +868,90 @@ theorem viewFires_single_corrected (g : Gen D Δ Γ p a b) (hD : D.WellFormed)
   · exact Or.inr (Or.inl h)
   · exact Or.inr (Or.inr h)
 
+/-! # §10 — ⚠ HOLE 12's uniform-walk sub-case, assembled
+
+`GenChain.viewFires`'s `cons` case (`GlobalCoverage.lean:864`) names this
+family explicitly:
+
+> *the tail fires a uniform walk ⇒ `cmp_view_agree` then `uniform_cons`*
+
+§8 makes that available for **all seven** walks, so the sub-case can be
+discharged in one step rather than seven.  `cmp_extends_uniform` below is that
+step: head a comparison, tail firing **any** of the seven uniform walks ⇒
+`cons g t` fires **the same** one.
+
+⚠ Note the hypothesis is `Gen.IsCmp g hnr.1` (written out — defeq, §2) and the
+conclusion is exactly the seven uniform-walk disjuncts of
+`GenChain.ViewFires`, in `ViewFires`'s own order, so it drops straight into the
+first `rcases` branch. -/
+
+/-- ✅ **HOLE 12, uniform-walk sub-case — all seven walks at once.** -/
+theorem cmp_extends_uniform (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hnr : (GenChain.cons g t).NoRefl)
+    (hg : (g.asBoxB? hnr.1).isSome = true ∨ (g.asTupleB? hnr.1).isSome = true ∨
+      g.asAdtHeader?.isSome = true ∨
+      g.asMutLoanB?.isSome = true ∨ g.asShrLoanB?.isSome = true ∨
+      g.asMutBorrowB?.isSome = true ∨ g.asShrBorrowB?.isSome = true)
+    (ht : (t.asBox? hnr.2).isSome = true ∨ (t.asTuple? hnr.2).isSome = true ∨
+      t.asAdtHeader?.isSome = true ∨ t.asMutLoan?.isSome = true ∨
+      t.asShrLoan?.isSome = true ∨ t.asMutBorrow?.isSome = true ∨
+      t.asShrBorrow?.isSome = true) :
+    ((GenChain.cons g t).asBox? hnr).isSome = true ∨
+    ((GenChain.cons g t).asTuple? hnr).isSome = true ∨
+    (GenChain.cons g t).asAdtHeader?.isSome = true ∨
+    (GenChain.cons g t).asMutLoan?.isSome = true ∨
+    (GenChain.cons g t).asShrLoan?.isSome = true ∨
+    (GenChain.cons g t).asMutBorrow?.isSome = true ∨
+    (GenChain.cons g t).asShrBorrow?.isSome = true := by
+  rcases ht with h | h | h | h | h | h | h
+  · exact Or.inl (uniform_cons_box g t hnr
+      (cmp_view_agree_box g t hnr.1 hnr.2 hg h) h)
+  · exact Or.inr (Or.inl (uniform_cons_tuple g t hnr
+      (cmp_view_agree_tuple g t hnr.1 hnr.2 hg h) h))
+  · exact Or.inr (Or.inr (Or.inl (uniform_cons_adtHeader g t
+      (cmp_view_agree_adtHeader g t hnr.1 hg h) h)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl (uniform_cons_mutLoan g t
+      (cmp_view_agree_mutLoan g t hnr.1 hg h) h))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl (uniform_cons_shrLoan g t
+      (cmp_view_agree_shrLoan g t hnr.1 hg h) h)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+      (uniform_cons_mutBorrow g t
+        (cmp_view_agree_mutBorrow g t hnr.1 hg h) h))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      (uniform_cons_shrBorrow g t
+        (cmp_view_agree_shrBorrow g t hnr.1 hg h) h))))))
+
+/-! # §11 — ⚠ the marker disjunct at a `cons`: one half is free, one is not
+
+Two one-line facts about `ViewFires`'s fifteenth disjunct
+(`c.headIsGated ∨ c.lastIsGated`).  ⚠ **Stated here as text, not as Lean**, on
+purpose: `GenChain.headIsGated` / `lastIsGated` / `Gen.IsGated` live in
+`GlobalCoverage.lean`, and this file is deliberately **independent of it** —
+`ViewFires` has changed shape three times in one day, and a `Scratch/` file that
+imports the skeleton becomes a thing the skeleton's owner can break.  Both facts
+are `Iff.rfl` and belong *in* `GlobalCoverage.lean`, where they cost one line
+each.
+
+* ✅ **`(cons g t).lastIsGated` is `t.lastIsGated`, definitionally**
+  (`lastIsGated`'s `cons` arm is `GenChain.lastIsGated t`).  So whenever the
+  induction hypothesis returns the tail's `lastIsGated`, the parent's marker is
+  the *same proposition* — free, and free in **all four** head classes of
+  `GenChain.viewFires`'s `cons` case, not just the comparison one.
+
+* ⚠⚠ **`(cons g t).headIsGated` is `Gen.IsGated g`, NOT `t.headIsGated`**
+  (`headIsGated`'s `cons` arm reads the head).  So a tail answering
+  `t.headIsGated` gives the parent **nothing**.
+
+  In `HOLE 12`'s comparison branch that leaves a real obligation the
+  docstring's three sub-cases do not cover: `g` is a comparison and `t`'s first
+  element is gated — a **comparison-then-gate pair**.  `HOLE 12` lists only
+  "uniform walk / end read / first read or `asLoanCancel?`" for the tail's
+  answer, and the marker is a fourth possibility.  ⚠ The same gap appears in
+  the introduction branch (`HOLE 13`).
+
+  Flagged, not closed: it is `HOLE 12`/`HOLE 13`'s, not mine.  ⚠ But it is
+  cheap to *state* and easy to miss, because `lastIsGated` passing through
+  makes the marker look uniformly free. -/
+
 end HoleWalk
 end BorrowCheck.BC

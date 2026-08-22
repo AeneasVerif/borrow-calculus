@@ -71,6 +71,186 @@ only ever used to exclude `declSub`, which
 `AllUses` *is* elementwise.  The result is **strictly more general**; a caller
 holding `Reachable` converts in one step.
 
+### D10. ✅ DISJUNCT ↔ ARM VARIANCE AUDIT — no unsound gap, one under-claim, one correction
+
+⚠ The concern: *if `ViewFires` can be satisfied by a disjunct whose arm then
+declines on variance, the theorem is true and the `sorry` still cannot be
+discharged.*  Audited every disjunct against its arm.
+
+| disjunct | arm | arm's polarity | view's polarity | match |
+|---|---|---|---|---|
+| 1–12, 14 | `composeBox` … `composeShrLoanDeadLeft`, `composeLoanCancel` | **any** | any | ✅ |
+| 13 `asMutLoanRight?` | `composeMutLoanRight` | **covariant** | ⚠ **also covariant-only** | ✅ |
+| 15 marker | the five gated arms | polarity-split | polarity-aware (D7) | ✅ |
+
+**⇒ No unsound gap.  Every disjunct is matched by an arm that fires at the
+polarity the disjunct establishes.**
+
+Row 13 is the one that had to be checked rather than assumed, and it matches for
+a reason worth recording: `GenChain.asMutLoanRight?` reads
+`Gen.asMutLoanRightLast?`, whose `subst`/`declSub`/`flip`/`both` arms are all
+`none` (`MutLoanRight.lean:104-107`) and whose `base` arm goes through
+`descMutLoanRight?`; and row 3 additionally needs `Gen.mutLoanRightShift?`,
+which is `some` **only** at covariant.  ⚠ `MutLoanRight.lean:178` states the
+same: *"at the other two variances `asMutLoanRightLast?` is `none` anyway"*.
+**So view and arm are covariant-only together.**
+
+⚠⚠ **CORRECTION to the brief.**  Disjunct **14** (`asLoanCancel?`) does **not**
+need polarity treatment: `composeLoanCancel` has no `cases p` — its body is
+`match hlc : GenChain.asLoanCancelBlk? w.1` (`SubtypeTCompose.lean:1776`) — and
+the generated `COMPOSE_ARM_POLARITY` records it as `"any"`.  **Only the
+`mutLoanRight` family carries the variance side-condition**, and there the view
+is already restricted in step with the arm.
+
+⚠ **One genuine UNDER-CLAIM found.**  `Gen.asMutLoanRightFirst?` — the
+contravariant *front* view that `composeMutLoanRightContra` guards on — appears
+in **neither** `Gen.HasElemView` nor `GenChain.ViewFires`.  Consequence: a
+contravariant chain with `Subtype-MutableLoan-Right` at its **front**
+
+* fails `HasElemView`, so `AllElemView` **excludes** it, yet
+* **is** claimed by `composeMutLoanRightContra`.
+
+✅ **Benign for the `sorry`** — a chain the dispatch claims never reaches the
+fall-through, so excluding it cannot cost coverage.  ⚠ But it makes the
+theorem's domain narrower than it needs to be, and it is a **genuine asymmetry**:
+the covariant *last* view is in both predicates while its contravariant *front*
+mirror is in neither.  **Fix: add `asMutLoanRightFirst?` to `HasElemView` and a
+matching disjunct to `ViewFires`** — but ⚠ **not before checking
+`viewFires_single` against it**, since adding a `HasElemView` disjunct without a
+`ViewFires` target is exactly what made `HOLE 3` false.
+
+### D8. ✅ THE (a)/(b) QUESTION — answered from the antecedent, not from expectation
+
+**Question: does this skeleton's antecedent EXCLUDE the §A residue shape (a
+mutable borrow under a `Gen.flip`)?**  ⚠ Answered by reading the hypotheses,
+with both sub-cases checked separately.
+
+| §A sub-case | excluded by | why |
+|---|---|---|
+| `flip (base …)` | ✅ **`NoRefl`**, ⚠ *not* `FlipFree` | ⚠⚠ **CORRECTED.**  `pushFlip?`'s `.flip (.base h)` arm is **guarded**: `match (Gen.base h.reverseVariance).isRefl? with \| some _ => none \| none => …` (`PushFlip.lean:107-109`).  On a **reflexive** base flip it returns `none` and `FlipFree` **permits** it.  The row survives through `NoRefl` instead, via `Gen.isRefl?_of_flip_eq_none` (`Normalise.lean:509`) and `Gen.base_reverseVariance_isRefl?_eq_none` (`Scratch/CovBaseResidue.lean:89`).  ⚠ **So §A row 1 depends on `NoRefl` staying in the antecedent — dropping it as "harmless" reopens §A.** |
+| `flip (subst …)` | ✅ **`AllElemView`** | `pushFlip?` declines a flip over a *block*, so `FlipFree` permits it — but **no element view reads it** (that is precisely §A), so `Gen.HasElemView` is **false** |
+| `flip (declSub …)` | ✅ **`AllUses NDS`** | `declSub` is forbidden outright |
+
+**⇒ The residue is category (a) for this theorem: excluded by the antecedent,
+coverage can still be TRUE, and no open hole here is threatened by it.**
+
+⚠⚠ **BUT — and this is conservation of difficulty applied to someone else's
+fix — approving `Gen.asMutBorrowF?` ENLARGES this theorem's domain.**  The moment
+that arm lands, `asMutBorrowB?` reads `flip (subst at mutBorrow)`, so
+`HasElemView` becomes **true** on those elements, `AllElemView` **admits** them,
+and they move from *"excluded by hypothesis"* to *"must be covered by
+`ViewFires`"*.
+
+✅ That is the **right** direction — those chains *are* dispatched by
+`composeFuel`, so an antecedent that excluded them was under-claiming.  And they
+will very likely be *claimed*, since `GenChain.asMutBorrow?` is a uniform walk
+over `asMutBorrowB?`.  ⚠ **But "likely" is doing work**: the uniform walk needs
+**every** element to carry the view, not just one.  A chain mixing a flipped
+mutable borrow with an unflipped element of another family still falls through.
+**That check belongs with the fix, and should be done as part of it.**
+
+### D9. ⛔ `ForgetBackTotalOn` IS A HOLE WEARING A NAME — do NOT close HOLE 16 through it
+
+I said HOLE 16 becomes "provable modulo `Coverage.ForgetBackTotalOn`".  ⚠ Audited
+before starting, per my own standing check:
+
+```
+def ForgetBackTotalOn (P) : Prop :=
+  ∀ {Γ'} {ins'} {a' b'} (c : GenChain D Δ Γ' .covariant a' b')
+    (hf : ForgettableT D Δ Γ' ins' b') (gc : FrozenGC D Δ),
+    P c → (forgetBack c hf gc).isSome = true
+```
+
+⚠⚠ **Every single occurrence of it in the tree is as a hypothesis `hT : …`.
+There is no proof, no instance, and no discharge anywhere** — it is the totality
+of a partial function on a domain, which is §63.10.3(4)'s "largest chunk".
+
+**⇒ Closing HOLE 16 that way would be HOLE 11 → HOLE 16 again**: the count drops
+from 10 to 9, the obstruction is untouched, and it acquires a name that reads
+like a citation.  ⛔ **I am not doing it.**  A hole count that falls while the
+obstruction survives is worse than an honest hole — that is exactly the trap I
+walked into with the polarity-blind marker.
+
+**What would make HOLE 16 genuinely closable:** a proof of `ForgetBackTotalOn`
+at some domain `P` that the gate walks actually meet — the nearest candidate
+being `fun c => c.AllUses GenKinds.allBase`, which is what
+`FrontWalk.lean`'s theorems instantiate it at.  ⚠ **That is a real, separately
+attackable obligation and it should be stated as its own hole, not absorbed into
+mine.**
+
+### D7. ⚠⚠⚠ HOLE 16 IS FALSE AS STATED — and the fifteenth disjunct is why
+
+**Found by attempting `HOLE 16`, which is the twelfth statement bug and the most
+consequential.**
+
+`HOLE 16` claims: `w.1.headIsGated ∨ w.1.lastIsGated` ⇒ one of the five gated
+arms fires.  **It does not**, and the reason is §13's front/end map, verified at
+source:
+
+| polarity | arm | reads | so a gate at the OTHER end is unclaimed |
+|---|---|---|---|
+| `covariant` | `composeForgetGate` → `forgetGateBackOr?` | ⚠ `GenChain.EndsInGate` — the **LAST** element (`FrontWalk.lean:186-201`; its `cons` case recurses into `t` carrying the *same* `EndsInGate`) | a covariant **head** gate |
+| `contravariant` | `composeForgetGateContra` → `forgetGateFrontWalk?` | the **FIRST** element | a contravariant **last** gate |
+| `covariant` | `composeMutLoanRight` | END, plus row 3 (head + all-`mutLoan` tail) | a covariant head gate that is *not* `mutLoanRight` |
+
+⚠⚠ **Both failure directions are actual residue rows**: the covariant
+head-gated class of §13, and the single surviving contravariant last-gated row.
+**The marker is polarity-blind; the arms are polarity- and end-specific.**
+
+⚠⚠⚠ **And this exposes a CONSERVATION OF DIFFICULTY I did not see when I chose
+the marker.**  `HOLE 11` closed in one line *because* the marker is permissive —
+it accepts a gated head at any polarity.  That same permissiveness is exactly
+what makes `HOLE 16` false.  **The marker did not remove the difficulty; it moved
+it from `HOLE 11` to `HOLE 16` and hid it behind an easy closure.**
+
+**The repair** is a polarity-aware fifteenth disjunct — `lastIsGated` at
+`covariant`/`invariant`, `headIsGated` at `contravariant` — matching the map.
+Consequences, stated before anyone adopts it:
+
+* ✅ `viewFires_single` **survives**: on a singleton head = last, so either form
+  holds whenever `Gen.IsGated` does.
+* ⚠ `HOLE 11` (`gated_cons`) must be **restated and re-opened** — its current
+  hypothesis is the head, which is the wrong end at covariant.  That is a
+  correction, not a regression: the obligation was always there.
+* ✅ `HOLE 16` becomes provable modulo `Coverage.ForgetBackTotalOn`, via
+  `forgetGateBackOr?_isSome` / `forgetGateFrontWalk?_isSome` /
+  `mutLoanRightForgetWalk?_isSome`.
+
+⚠ **I have NOT adopted it in this turn.**  D4's lesson is that a marker change
+must be *tested by attempting the affected proofs*, not reasoned about — and
+this one touches `ViewFires`, `viewFires_single`, `gated_cons` and `HOLE 17`
+simultaneously.  ⚠ It also interacts with **D4** (the other pending `ViewFires`
+change), and the two should be decided together rather than in sequence.
+
+### D6. ⚠⚠ SCHEDULING — the base-module factoring is now the BLOCKER, and I am moving it forward
+
+⚠ **I said last turn "wait until the bridges land".  That was wrong, and the
+assembly is what showed it.**
+
+Every remaining hole's discharge is being written **in a hole file**
+(`HoleGuards`, `HoleWalk`, `HoleCompare`, …), and D3 forbids `GlobalCoverage`
+from importing any of them.  ⚠ **So the bridges can be written but never
+consumed**, and `GenChain.globalCoverage` can never complete — no matter how
+many holes close elsewhere.  `HOLE 10` is the concrete instance: its collapse is
+proved, at arbitrary `p`, and I still cannot cite it.
+
+**Revised recommendation — a PARTIAL factoring, and it can happen now:**
+
+| move to the base module | leave here |
+|---|---|
+| `Gen.HasElemView`, `IsCmp`, `IsIntro`, `IsElim`, `IsGated`, `PairMoves` | ⚠ **`GenChain.ViewFires`** |
+| `GenChain.headIsGated`, `lastIsGated`, `headIsIntro`, `headIsElim`, `headMoves` | |
+| `GenChain.AllElemView`, `NoStrandedIntro`, `NoStrandedElim` | |
+
+⚠ **`ViewFires` stays put until D4 is settled**, because D4 may change it — and
+factoring a definition that is about to move is the expensive ordering.
+Everything in the left column is **stable**: none of it has changed in the last
+several turns, and the hole files already use all of it.
+
+That split unblocks consumption of every bridge that does not mention
+`ViewFires` — which is `HOLE 10`, `HOLE 1`, `HOLE 2`, `HOLE 6` and the nine
+`HOLE 14` members — while leaving the one genuinely unsettled definition alone.
+
 ### D5. ✅ COVARIANCE AUDIT — this skeleton's predicates are immune by construction
 
 ⚠ The reported defect is *restricted predicate vs polymorphic view*:
@@ -363,6 +543,23 @@ def _root_.BorrowCheck.BC.GenChain.lastIsGated : {a b : Value} → GenChain D Δ
   | _, _, .single h => Gen.IsGated h
   | _, _, .cons _ t => GenChain.lastIsGated t
 
+/-- ⚠⚠ **The end at which a gated element is actually CLAIMED, per polarity.**
+
+    §13's front/end map, verified at source and now *encoded* rather than
+    described:
+
+    * `covariant` / `invariant` — the gate arms read the chain's **LAST**
+      element (`composeForgetGate` → `forgetGateBackOr?` → `EndsInGate`);
+    * `contravariant` — they read the **FIRST** (`forgetGateFrontWalk?`).
+
+    ⚠ The old polarity-**blind** marker `(headIsGated ∨ lastIsGated)` is what
+    made `HOLE 11` close in one line and `HOLE 16` false — see D7. -/
+def _root_.BorrowCheck.BC.GenChain.gatedAtClaimedEnd
+    (c : GenChain D Δ Γ p a b) : Prop :=
+  match p with
+  | .contravariant => c.headIsGated
+  | _ => c.lastIsGated
+
 /-- **Some chain view fires.**  The `rec`-free, `hwa`/`hwb`-free core of dispatch
     completeness. -/
 def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl)
@@ -385,7 +582,7 @@ def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr :
   -- instead of the view; `HOLE 16` turns it into a compose-level `isSome`.
   -- ⚠ `asMutLoanRight?` needs no escape — it *is* a `rec`-free chain view and is
   -- already disjunct 13.
-  (c.headIsGated ∨ c.lastIsGated)
+  c.gatedAtClaimedEnd
 
 /-! # §5 — the element quadrichotomy
 
@@ -466,9 +663,14 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
       g.asForgetGateFirst?.isSome = true) →
       (GenChain.single g).ViewFires hnr hD ctor := by
     intro h
-    exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-      Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-        Or.inl (show Gen.IsGated g from Or.inr h)
+    refine Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+      Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| ?_
+    -- ⚠ On a SINGLETON head = last, so either arm of `gatedAtClaimedEnd`
+    -- reduces to `Gen.IsGated g`.  This is why the D7 change does **not**
+    -- disturb `viewFires_single` — tested, not assumed.
+    show GenChain.gatedAtClaimedEnd (GenChain.single g)
+    unfold GenChain.gatedAtClaimedEnd
+    cases p <;> exact (Or.inr h : Gen.IsGated g)
   rcases hv with h|h|h|h|h|h|h|h|h|h|h|h|h|h
   · refine Or.inl ?_
     cases hx : Gen.asBoxB? g hnr with
@@ -749,8 +951,33 @@ theorem loanCancel_of_headMoves (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p 
     **Difficulty: low-to-medium.  Existing work: nearly closed.**
     `Gen.pairStep?_isSome_of_elimRight` (`Step/Loans.lean`) is exactly this for
     the mutable-loan fragment, where "comparison" means `Subtype-MutableLoan`.
-    ⚠⚠ **STATUS (see D5): CLOSED at covariant from shipped material, OPEN at
-    contravariant and invariant, and NOT vacuous there** —
+    ⚠⚠ **THE GAP IS NOW LOCATED EXACTLY — it is ONE bridge, not the hole.**
+    `HoleGuards.cmpElim_collapse` collapses the 7 × 2 = **14** combinations to
+    **2**:
+
+    ```
+    (g.asMutLoanB?.isSome ∧ h.asMutLoanDeadLeftFirst?.isSome) ∨
+    (g.asShrLoanB?.isSome ∧ h.asShrLoanDeadLeftFirst?.isSome)
+    ```
+
+    ✅ ⚠ **and it is stated at arbitrary `p`, proved using ONLY endpoint `PLift`
+    extraction — no `cases p` anywhere** (I read the proof).  **So the collapse
+    holds at all three variances.**  The twelve impossible combinations die on
+    head-constructor mismatch alone.
+
+    ⚠⚠ **What remains is exactly this bridge**, and only it:
+
+    > `g.asMutLoanB?.isSome = true → SubtypeVT.IsMutLoanRule …`  (and the `shr`
+    > analogue)
+
+    because the shipped `pairStep?_isSome_of_elimRight` (`:3782`) and
+    `…_of_shrElimRight` (`:4390`) consume `IsMutLoanRule`, which is
+    `| .covariant h => … | _ => False` (`:3399`), while `asMutLoanB?` fires at
+    **all three** variances.  **That one implication is the whole covariance
+    gap.**
+
+    ⚠ **STATUS (see D5): CLOSED at covariant, OPEN at contravariant and
+    invariant, and NOT vacuous there** —
     `SubtypeVT.descMutLoan?` has all three variance arms, so `IsCmp` is not
     definitionally empty off-covariant.  The shipped bridges
     (`pairStep?_isSome_of_elimRight` `:3782`, `…_of_shrElimRight` `:4390`, with
@@ -799,14 +1026,37 @@ theorem gated_cons (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
     (hg : Gen.IsGated g) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  -- ✅✅ **CLOSED by the fifteenth disjunct.**  `GenChain.headIsGated (cons g t)`
-  -- **is** `Gen.IsGated g` definitionally, so the marker takes `hg` unchanged.
-  -- ⚠ Proved **inline rather than by importing `Scratch/HoleGated.lean`**: hole
-  -- files import `GlobalCoverage`, so `GlobalCoverage` must never import a hole
-  -- file — that is what produced the build cycle.
+  -- ⚠⚠⚠ **RE-OPENED by D7, and this is a CORRECTION, not a regression.**
+  --
+  -- It closed in one line against the polarity-**blind** marker, because
+  -- `headIsGated (cons g t)` is `Gen.IsGated g` definitionally.  That
+  -- permissiveness is exactly what made `HOLE 16` false — **the difficulty was
+  -- moved here, not removed.**
+  --
+  -- Against the polarity-**aware** marker it is **FALSE at `covariant` and
+  -- `invariant`**: there `gatedAtClaimedEnd` is `lastIsGated`, and a gated
+  -- *head* says nothing about the last element.  Those are precisely the
+  -- covariant head-gated residue rows of §13.
+  --
+  -- ✅ The contravariant half is `gated_cons_contra` below, and is proved.
+  sorry
+
+/-- ✅ **HOLE 11's contravariant half — PROVED.**
+
+    At `contravariant` the gate arms are FRONT-read
+    (`composeForgetGateContra` → `forgetGateFrontWalk?`,
+    `composeMutLoanRightContra` → `mutLoanRightForgetFrontWalk?`), so the
+    claimed end **is** the head and a gated head lands in the marker directly.
+
+    ⚠ This is the whole of what the old one-line closure actually established;
+    the covariant and invariant cases were never proved, only admitted by an
+    over-permissive marker. -/
+theorem gated_cons_contra (g : Gen D Δ Γ .contravariant a m)
+    (t : GenChain D Δ Γ .contravariant m b) (hD : D.WellFormed) (ctor : Nat)
+    (hnr : (GenChain.cons g t).NoRefl) (hg : Gen.IsGated g) :
+    (GenChain.cons g t).ViewFires hnr hD ctor :=
   Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-      Or.inl hg
+    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| hg
 
 /-- **HOLE 18 — ⚠⚠ `Subtype-Bot`, the class this skeleton originally MISSED.**
 
@@ -1093,6 +1343,14 @@ theorem composeAdt_isSome_of_view (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     statement's `p`-polymorphic generality (it `cases p` and is hard-`none` off
     polarity).  The statement below already carries all five; the repaired
     member is shipped as `composeMutLoanRightContra_isSome_of_view_of_walk`.
+
+    ⚠⚠⚠ **STATUS: FALSE AS STATED — see D7.**  The hypothesis is polarity-blind
+    while the arms are polarity- and end-specific: at `covariant` the gate arms
+    read the chain's **LAST** element (`GenChain.EndsInGate`), so a covariant
+    **head** gate satisfies `headIsGated` and no arm fires; symmetrically a
+    contravariant **last** gate.  Both directions are real residue rows.
+    **Fix the fifteenth disjunct first (D7), then this becomes provable modulo
+    `Coverage.ForgetBackTotalOn`.**
 
     **Difficulty: high for the `forgetBack` transport; the rest is assembly.**
     **Existing work: `mutLoanRightForgetWalk?_isSome`, `Row3.lean` (covariant),
@@ -1624,7 +1882,9 @@ theorem botSingleton_viewFires {v₀ v₁ τ τ_b : Value}
       (.covariant (SubtypeT.bot hv hv' hfg hc)))).ViewFires hnr hD ctor :=
   Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
     Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-      Or.inl (bot_isGated hv hv' hfg hc)
+      (by
+        unfold GenChain.gatedAtClaimedEnd
+        exact bot_isGated hv hv' hfg hc)
 
 
 /-! ## ⚠⚠ HOLE-COUNT AUDIT — the nominal count understates the real one

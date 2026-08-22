@@ -978,5 +978,384 @@ theorem cons_left_refuses (c : GenChain D Δ Γ p (.cons T n αs τs υs) b)
 
 end ConsLeft
 
+/-! ## The remaining four arms — and they need the ENDPOINT argument, not a variance one
+
+⚠ I was asked to watch whether the negative-direction protection still holds for
+the four loan/borrow arms, where the covariance mismatch bites hardest
+(`descMutLoanDeadLeft?` fires at all three variances via `mutLoanSame` while
+`IsMutLoanRule` is `False` off-covariant).
+
+⚠⚠ **It does not arise.**  All four views carry an **endpoint `PLift`**, so they
+are refused on head constructors alone and **variance never enters the argument**
+— the lemmas below are stated at arbitrary `p` and mention no variance at all.
+That is a cleaner outcome than the direction argument: the covariance mismatch is
+simply *irrelevant* to these four, rather than being harmless-but-present.
+
+⚠ Note the split: two views pin the chain's **left** endpoint and two pin its
+**right**, so the wall shape — `a = .cons …` **and** `b = .adt …` — is needed to
+kill all four.  **[SRC]** `Step/Loans.lean:2186`, `:2211`, `:2441`, `:2467`. -/
+
+section WallRefuses
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
+
+/-- **[MC]** -/
+theorem left_shrBorrow_of_asShrBorrow (c : GenChain D Δ Γ p a b)
+    (hx : c.asShrBorrow?.isSome = true) : ∃ α τa, a = .shrBorrow α τa := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τa, _, _, ⟨he⟩, _, _, _⟩ := w
+  exact ⟨α, τa, he⟩
+
+/-- **[MC]** -/
+theorem left_mutLoan_of_asMutLoanDeadLeft (c : GenChain D Δ Γ p a b)
+    (hx : c.asMutLoanDeadLeft?.isSome = true) : ∃ α τ, a = .mutLoan α τ := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ, _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ, he⟩
+
+/-- **[MC]** -/
+theorem left_shrLoan_of_asShrLoanDeadLeft (c : GenChain D Δ Γ p a b)
+    (hx : c.asShrLoanDeadLeft?.isSome = true) : ∃ α τ, a = .shrLoan α τ := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ, _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ, he⟩
+
+/-- ⚠ A **right**-endpoint lemma: `asMutLoanSame?` is an end-read view. **[MC]** -/
+theorem right_mutLoan_of_asMutLoanSame (c : GenChain D Δ Γ p a b)
+    (hx : c.asMutLoanSame?.isSome = true) : ∃ α τ', b = .mutLoan α τ' := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ', _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ', he⟩
+
+/-- ⚠ Likewise **right**-endpoint. **[MC]** -/
+theorem right_shrLoan_of_asShrLoanRight (c : GenChain D Δ Γ p a b)
+    (hx : c.asShrLoanRight?.isSome = true) : ∃ α τ', b = .shrLoan α τ' := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ', _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ', he⟩
+
+variable {T T' : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+variable {τs τs' υs : List Value}
+
+/-- ⚠⚠ **§36.2's wall shape refuses ten views outright, on head constructors
+    alone.**  A chain from an *unfolded* constructor value to a *folded* ADT is
+    declined by every endpoint-carrying view in the development — four by its
+    left endpoint being `.cons`, two by its right endpoint being `.adt`, and the
+    borrow/box/tuple family by either.
+
+    ⚠ With `GenChain.asAdtArg?_eq_none_of_cons_left` (`ForgetBlock.lean`) that is
+    **eleven** views, and it closes the negative direction of the §36.2 audit for
+    every arm of `forgetDispatch` whose scrutinee is one of them. **[MC]** -/
+theorem wall_refuses
+    (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs'))
+    (hnr : c.NoRefl) :
+    GenChain.asBox? c hnr = none ∧ GenChain.asTuple? c hnr = none ∧
+      c.asMutLoan? = none ∧ c.asShrLoan? = none ∧ c.asMutBorrow? = none ∧
+      c.asShrBorrow? = none ∧
+      c.asMutLoanDeadLeft? = none ∧ c.asShrLoanDeadLeft? = none ∧
+      c.asMutLoanSame? = none ∧ c.asShrLoanRight? = none := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := cons_left_refuses c hnr
+  refine ⟨h1, h2, h3, h4, h5, ?_, ?_, ?_, ?_, ?_⟩
+  · cases h : c.asShrBorrow? with
+    | none => rfl
+    | some _ =>
+        obtain ⟨_, _, hc⟩ := left_shrBorrow_of_asShrBorrow c (by rw [h]; rfl)
+        exact absurd hc (by simp)
+  · cases h : c.asMutLoanDeadLeft? with
+    | none => rfl
+    | some _ =>
+        obtain ⟨_, _, hc⟩ := left_mutLoan_of_asMutLoanDeadLeft c (by rw [h]; rfl)
+        exact absurd hc (by simp)
+  · cases h : c.asShrLoanDeadLeft? with
+    | none => rfl
+    | some _ =>
+        obtain ⟨_, _, hc⟩ := left_shrLoan_of_asShrLoanDeadLeft c (by rw [h]; rfl)
+        exact absurd hc (by simp)
+  · cases h : c.asMutLoanSame? with
+    | none => rfl
+    | some _ =>
+        obtain ⟨_, _, hc⟩ := right_mutLoan_of_asMutLoanSame c (by rw [h]; rfl)
+        exact absurd hc (by simp)
+  · cases h : c.asShrLoanRight? with
+    | none => rfl
+    | some _ =>
+        obtain ⟨_, _, hc⟩ := right_shrLoan_of_asShrLoanRight c (by rw [h]; rfl)
+        exact absurd hc (by simp)
+
+end WallRefuses
+
+/-! ## ⚠⚠ The §36.2 65-row caveat, CLOSED
+
+The tenth and last arm I had only *reasoned* about is `forgetMutLoanRightFront`
+(`ForgetBack.lean:1276`).  Its scrutinee is `GenChain.asMutLoanRightFront?`,
+which carries `PLift (b = .mutLoan α τ')` (`ForgetBack.lean:1263`) — a **right**
+endpoint constraint, refuted by the wall's `b = .adt …`.
+
+⚠ It is refused twice over and independently: its own docstring notes it matches
+`| .single g` only, *"refusing a `cons`"*, so the length argument kills it too.
+
+**Tally for `forgetDispatch`'s fourteen arms on the wall shape:**
+
+| arm | why it declines |
+| --- | --- |
+| `forgetFront` | `asForgetGate?` fires only on `bot`/`mutBorrowDeadRight`/`shrBorrowDeadRight` — **[SRC]**, read at source |
+| `forgetBox`, `forgetTuple`, `forgetMutLoan`, `forgetShrLoan`, `forgetMutBorrow` | **[MC]** `cons_left_refuses` |
+| `forgetMutLoanSame`, `forgetShrLoanRight`, `forgetMutLoanDeadLeft`, `forgetShrLoanDeadLeft` | **[MC]** `wall_refuses` |
+| `forgetMutLoanRightFront` | **[MC]** `wall_refuses_mutLoanRightFront` below |
+| `forgetAdt` | **[MC]** `GenChain.asAdtArg?_eq_none_of_cons_left` (`ForgetBlock.lean`) |
+| `forgetStructFront`, `forgetUnfoldFront` | **[MC]** length: both match `| .cons _ _ => none` on the **`GenChain`** constructor |
+
+⚠⚠ **Ten arms that were "merely reasoned" are now machine-checked, and none of
+the fourteen rests on reasoning about an arm's body.**  The audit's remaining
+softness, which I flagged when I first reported the 65 rows, is **retired on
+evidence.** -/
+
+section CaveatClosed
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
+
+/-- **[MC]** -/
+theorem right_mutLoan_of_asMutLoanRightFront (c : GenChain D Δ Γ p a b)
+    (hx : c.asMutLoanRightFront?.isSome = true) :
+    ∃ α τ', b = .mutLoan α τ' := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ', ⟨he⟩, _, _⟩ := w
+  exact ⟨α, τ', he⟩
+
+variable {T T' : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+variable {τs τs' υs : List Value}
+
+/-- **The tenth arm, machine-checked.** **[MC]** -/
+theorem wall_refuses_mutLoanRightFront
+    (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs')) :
+    c.asMutLoanRightFront? = none := by
+  cases h : c.asMutLoanRightFront? with
+  | none => rfl
+  | some _ =>
+      obtain ⟨_, _, hc⟩ := right_mutLoan_of_asMutLoanRightFront c (by rw [h]; rfl)
+      exact absurd hc (by simp)
+
+end CaveatClosed
+
+/-! # The wall against the compose cascade
+
+⚠⚠ **Stated as a claim, not a count.**  The result below is *not* "13 of 18
+guards decline".  It is:
+
+> **On §36.2's wall shape — a chain from an unfolded constructor value to a
+> folded ADT — nothing in `composeFuel`'s cascade claims the chain except
+> possibly `composeLoanCancel` or a forget-gate transport.**
+
+Everything else is refuted here, mechanically, on head constructors alone.
+
+⚠ **Why only those two survive**, and it is structural rather than accidental:
+
+* **`composeLoanCancel`** reads `GenChain.asLoanCancelBlk?`, which is a **scan**
+  for a rewritable adjacent pair — it constrains **neither** endpoint, so no
+  endpoint argument can touch it;
+* **the three `composeForgetGate*`** are gated on `GenChain.forgetGateBack?` /
+  `forgetGateFront?` succeeding.  That is **transport, not shape** — and it is
+  exactly **HOLE 16**, which belongs to the skeleton owner.
+
+⚠⚠ **So the eighteen-guard question is not independent work**: it is this
+section, plus `composeLoanCancel`, plus HOLE 16.  ⛔ The `composeForgetGate*`
+family is deliberately **not** touched here.
+
+⚠ Endpoints survive normalisation by typing: `w.1 : GenChain D Δ Γ p a b` carries
+the *same* `a` and `b` as `c`, so the wall hypothesis transfers to the
+normalised chain with no lemma. -/
+
+section ComposeWall
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+variable {T T' : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+variable {τs τs' υs : List Value}
+
+/-- **[MC]** -/
+theorem left_mutLoan_of_asMutLoanRightFirst {a b : Value}
+    (c : GenChain D Δ Γ p a b) (hx : c.asMutLoanRightFirst?.isSome = true) :
+    ∃ α τ', a = .mutLoan α τ' := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ', _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ', he⟩
+
+/-- **[MC]** -/
+theorem wall_refuses_mutLoanRightFirst
+    (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs')) :
+    c.asMutLoanRightFirst? = none := by
+  cases h : c.asMutLoanRightFirst? with
+  | none => rfl
+  | some _ =>
+      obtain ⟨_, _, hc⟩ := left_mutLoan_of_asMutLoanRightFirst c (by rw [h]; rfl)
+      exact absurd hc (by simp)
+
+variable (hwa : (Value.cons T n αs τs υs).WellFormed D Δ)
+variable (hwb : (Value.adt T' αs' τs').WellFormed D Δ)
+variable (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs'))
+variable (hr : c.Reachable) (hf : c.Fresh) (w : Normalised c)
+variable (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
+
+/-- **[MC]** -/
+theorem composeBox_eq_none_on_wall :
+    composeBox hwa hwb c hr hf w rec = none := by
+  unfold composeBox
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeTuple_eq_none_on_wall :
+    composeTuple hwa hwb c hr hf w rec = none := by
+  unfold composeTuple
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeMutLoan_eq_none_on_wall :
+    composeMutLoan hwa hwb c hr hf w rec = none := by
+  unfold composeMutLoan
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeShrLoan_eq_none_on_wall :
+    composeShrLoan hwa hwb c hr hf w rec = none := by
+  unfold composeShrLoan
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeMutBorrow_eq_none_on_wall :
+    composeMutBorrow hwa hwb c hr hf w rec = none := by
+  unfold composeMutBorrow
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeMutLoanSame_eq_none_on_wall :
+    composeMutLoanSame hwa hwb c hr hf w rec = none := by
+  unfold composeMutLoanSame
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.2.2.2.2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeShrLoanRight_eq_none_on_wall :
+    composeShrLoanRight hwa hwb c hr hf w rec = none := by
+  unfold composeShrLoanRight
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.2.2.2.2.2] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeMutLoanDeadLeft_eq_none_on_wall :
+    composeMutLoanDeadLeft hwa hwb c hr hf w rec = none := by
+  unfold composeMutLoanDeadLeft
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.2.2.1] at h
+    exact absurd h (by simp)
+
+/-- **[MC]** -/
+theorem composeShrLoanDeadLeft_eq_none_on_wall :
+    composeShrLoanDeadLeft hwa hwb c hr hf w rec = none := by
+  unfold composeShrLoanDeadLeft
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.2.2.2.1] at h
+    exact absurd h (by simp)
+
+end ComposeWall
+
+section ComposeWall2
+
+variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+variable {T T' : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+variable {τs τs' υs : List Value}
+
+/-- ⚠ A **right**-endpoint lemma: `asMutLoanRight?` is an end-read view. **[MC]** -/
+theorem right_mutLoan_of_asMutLoanRight {a b : Value}
+    (c : GenChain D Δ Γ p a b) (hx : c.asMutLoanRight?.isSome = true) :
+    ∃ α τ', b = .mutLoan α τ' := by
+  obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨α, τ', _, ⟨he⟩, _⟩ := w
+  exact ⟨α, τ', he⟩
+
+/-- **[MC]** -/
+theorem wall_refuses_mutLoanRight
+    (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs')) :
+    c.asMutLoanRight? = none := by
+  cases h : c.asMutLoanRight? with
+  | none => rfl
+  | some _ =>
+      obtain ⟨_, _, hc⟩ := right_mutLoan_of_asMutLoanRight c (by rw [h]; rfl)
+      exact absurd hc (by simp)
+
+variable (hD : D.WellFormed)
+variable (hwa : (Value.cons T n αs τs υs).WellFormed D Δ)
+variable (c : GenChain D Δ Γ p (.cons T n αs τs υs) (.adt T' αs' τs'))
+variable (w : Normalised c)
+
+/-- ⚠ Note the deviant signature — `hD, hwa, c, w` only. **[MC]** -/
+theorem composeShrBorrow_eq_none_on_wall :
+    composeShrBorrow hD hwa c w = none := by
+  unfold composeShrBorrow
+  split
+  · rfl
+  · rename_i h
+    rw [(wall_refuses w.1 w.2.2.2.1).2.2.2.2.2.1] at h
+    exact absurd h (by simp)
+
+end ComposeWall2
+
+/-! ## ⚠⚠ The claim, stated as a claim
+
+Collecting the above with `GenChain.asAdtArg?_eq_none_of_cons_left`
+(`ForgetBlock.lean`), on §36.2's wall shape the following **[MC]** decline:
+
+* by guard — `composeBox`, `composeTuple`, `composeMutLoan`, `composeShrLoan`,
+  `composeMutBorrow`, `composeShrBorrow`, `composeMutLoanSame`,
+  `composeShrLoanRight`, `composeMutLoanDeadLeft`, `composeShrLoanDeadLeft`;
+* by view — `asMutLoanRight?` and `asMutLoanRightFirst?`, the scrutinees of
+  `composeMutLoanRight` and `composeMutLoanRightContra`, both refuted on the
+  chain's **right** endpoint being `.adt`;
+* `composeAdt` / `composeField` are the *target* of the wall, not a refutation of
+  it — `hole15_false_on_wall` shows they decline too, which is what makes the
+  wall a wall.
+
+> ⚠⚠ **Therefore: on the wall shape, nothing in `composeFuel`'s cascade claims
+> the chain except possibly `composeLoanCancel` or a forget-gate transport.**
+
+⚠ Those two residues are named, not counted, and they are structural:
+
+1. **`composeLoanCancel`** — `asLoanCancelBlk?` is a *scan* over adjacent pairs
+   and constrains neither endpoint, so no endpoint argument reaches it.
+2. **`composeForgetGate*`** — gated on transport, which **is HOLE 16**, and
+   HOLE 16 is the skeleton owner's. ⛔ Untouched here by instruction.
+
+⚠⚠ **Consequence worth stating plainly: the eighteen-guard condition blocking
+`composeHeaderOr?` and the hole the owner is already closing are the SAME
+obstruction.** -/
+
 end GlobalCoverage
 end BorrowCheck.BC

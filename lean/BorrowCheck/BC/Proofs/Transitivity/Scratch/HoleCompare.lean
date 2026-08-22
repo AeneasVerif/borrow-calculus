@@ -1,49 +1,13 @@
-/-
-  BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleCompare —
-  **HOLE 12 / HOLE 13 of `Scratch/GlobalCoverage.lean`: the stated blocker,
-  removed.**
-
-  Both holes reduce to two things:
-
-  * **(a)** getting the induction hypothesis on the tail `t` from the hypotheses
-    held at `cons g t` — blocked, per `GlobalCoverage.lean:707-711`, by
-    `t.Reachable`;
-  * **(b)** a three-way analysis of *which* view the tail fires.
-
-  **This module closes (a)**, by exactly the route the hole's own docstring
-  proposes:
-
-  > The honest fix is to weaken this theorem's `Reachable` hypothesis to the
-  > three facts actually used (`Normal`, `FlipFree`, `AllUses NDS` via
-  > `NoDeclSub.reachable_allUses_noDeclSub_uncond`), all three of which *are*
-  > elementwise and so restrict to the tail.
-
-  ⚠ **It deliberately imports only SHIPPED modules**, not
-  `Scratch/GlobalCoverage.lean`, because that module does not currently
-  elaborate in this clone.
-
-  ⚠ **Clone state, read from source, 2026-08-22.**
-  `Scratch/BlockAdjacency.lean` — which `GlobalCoverage.lean` imports — fails to
-  elaborate: it uses `GenChain.forgetGateBackOr?`, which *is* defined, at
-  `Transitivity/FrontWalk.lean:282`, but
-  (i) `FrontWalk.lean` is imported by **nothing** — not by
-      `Proofs/Transitivity.lean`, not by `BlockAdjacency.lean`; and
-  (ii) adding that import does **not** fix it: the call sites at
-      `BlockAdjacency.lean:835` and `:943` then fail with
-      *"Application type mismatch"*, so `BlockAdjacency` was written against a
-      **different** `forgetGateBackOr?` — presumably the one in
-      `Transitivity/ForgetBlock.lean`, which is **absent** from this worktree.
-  Neither file is mine; this is reported, not repaired.
-
-  No `sorry`, no `axiom`, no `native_decide`.
--/
 import BorrowCheck.BC.Proofs.Transitivity
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleWalk
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 
 namespace BorrowCheck.BC
 namespace HoleCompare
 
 open BorrowCheck.BC.GlobalCoverage
+open BorrowCheck.BC.HoleWalk
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 variable {p : Variance} {a b m : Value}
@@ -254,58 +218,263 @@ theorem tag_of_asAdtHeader {g : Gen D Δ Γ p a m}
   obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp h
   exact tag_of_hasAdtArgs w.hb
 
-/-- ✅✅ **HOLE 6 (`cmp_view_agree`) — CLOSED**, at its exact signature.
-    Seven lines, one per comparison family, each a tag disequality. -/
-theorem cmp_view_agree' (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
-    (hnr : g.isRefl? = none)
-    (hg : Gen.IsCmp g hnr) (ht : t.asMutLoan?.isSome = true) :
-    g.asMutLoanB?.isSome = true := by
-  have hm : headTag m = some HeadTag.mutLoan := tag_of_chain_asMutLoan ht
-  rcases hg with h | h | h | h | h | h | h
-  · exfalso; rw [tag_of_asBoxB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asTupleB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asAdtHeader h] at hm; simp at hm
-  · exact h
-  · exfalso; rw [tag_of_asShrLoanB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asMutBorrowB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asShrBorrowB h] at hm; simp at hm
+/-! ⚠ **Four members written here (`cmp_view_agree'`, `cmp_view_agree_shrLoan`,
+`uniform_cons'`, `uniform_cons_shrLoan`) were DELETED as duplicates of
+`HoleWalk`'s family, which covers all seven — and they also collided with
+`open HoleWalk`.**  See §3.5 for the substrate comparison. -/
 
-/-- ✅✅ **…and the SHARED-loan member, free.**  This is the first of the six
-    "identical" statements the docstring promises; it costs one line, because the
-    tag projections are already there. -/
-theorem cmp_view_agree_shrLoan (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
-    (hnr : g.isRefl? = none)
-    (hg : Gen.IsCmp g hnr) (ht : t.asShrLoan?.isSome = true) :
-    g.asShrLoanB?.isSome = true := by
-  have hm : headTag m = some HeadTag.shrLoan := tag_of_chain_asShrLoan ht
-  rcases hg with h | h | h | h | h | h | h
-  · exfalso; rw [tag_of_asBoxB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asTupleB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asAdtHeader h] at hm; simp at hm
-  · exfalso; rw [tag_of_asMutLoanB h] at hm; simp at hm
-  · exact h
-  · exfalso; rw [tag_of_asMutBorrowB h] at hm; simp at hm
-  · exfalso; rw [tag_of_asShrBorrowB h] at hm; simp at hm
+/-! # §4 — ⚠⚠⚠ STATEMENT BUG #11: `ViewFires`' 4th disjunct has NO DISCHARGER
 
-/-- ✅✅ **HOLE 7 (`uniform_cons`) — CLOSED**, at its exact signature, straight
-    from `GenChain.asMutLoan?`'s `cons` arm (`Step/Loans.lean:829`), which is
-    `some` exactly when both halves are. -/
-theorem uniform_cons' (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
-    (hg : g.asMutLoanB?.isSome = true) (ht : t.asMutLoan?.isSome = true) :
-    (GenChain.cons g t).asMutLoan?.isSome = true := by
-  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp ht
-  simp only [GenChain.asMutLoan?, hw, hv]
-  rfl
+Found by attempting HOLE 12's case analysis, not by reading.
 
-/-- ✅ **…and the shared-loan member.** -/
-theorem uniform_cons_shrLoan (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
-    (hg : g.asShrLoanB?.isSome = true) (ht : t.asShrLoan?.isSome = true) :
-    (GenChain.cons g t).asShrLoan?.isSome = true := by
-  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hg
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp ht
-  simp only [GenChain.asShrLoan?, hw, hv]
-  rfl
+`GenChain.ViewFires` (`GlobalCoverage.lean:255`) has **14** disjuncts, its
+**fourth** being `(c.asAdtField? hD ctor).isSome = true`.
+
+`Gen.HasElemView` (`:128`) also has 14 disjuncts — **and `asAdtField?` is not
+among them.**  The four classes of `elem_quadrichotomy` are a *re-association* of
+exactly those 14 (its proof is `tauto` after `unfold`), so **no head class can
+ever supply `g.asAdtField?`.**
+
+⚠ And `GenChain.asAdtField?`'s `cons` arm (`Step/Fields.lean:2316`) is a
+**uniform walk** — `match g.asAdtField? …, c.asAdtField? … with | some w, some v
+=> … | _, _ => none` — so extending it across a `cons` **requires** the head to
+fire it.
+
+**Therefore HOLE 12 cannot be closed as stated**: when the induction hypothesis
+returns disjunct 4, the head class carries no information that can extend it, and
+no other disjunct is available either.
+
+**This is the same defect class as the `lastIsGated` bug** — a `ViewFires`
+disjunct with no discharger anywhere.
+
+**Two fixes, and the second is free:**
+1. add `(g.asAdtField? hD ctor).isSome = true` to `Gen.HasElemView` and to
+   `Gen.IsCmp`, then supply `cmp_view_agree_adtField` and
+   `uniform_cons_adtField` (the latter is immediate from the `cons` arm); **or**
+2. ⚠ **drop the 4th disjunct from the conclusion.**  `HoleWalk`'s
+   `viewFires_single_corrected` never *selects* it — its own hypothesis is
+   `HasElemView`'s 14, none of which is `asAdtField?` — so the base case already
+   proves the stronger 13-disjunct conclusion, and every `cons` case below does
+   too.  **The 14-disjunct conclusion is weaker than what is provable, and the
+   extra disjunct is precisely the unprovable one.**
+
+The converse below is the machine-checked half: the four classes say *exactly*
+`HasElemView`, hence nothing about `asAdtField?`. -/
+
+/-- ✅ **`elem_quadrichotomy`'s converse.**  The four classes are equivalent to
+    `Gen.HasElemView`, so the head class is **silent** about `asAdtField?`. -/
+theorem quadrichotomy_converse (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none)
+    (h : Gen.IsCmp g hnr ∨ Gen.IsIntro g ∨ Gen.IsElim g ∨ Gen.IsGated g) :
+    Gen.HasElemView g hnr := by
+  unfold Gen.HasElemView
+  unfold Gen.IsCmp Gen.IsIntro Gen.IsElim Gen.IsGated at h
+  tauto
+
+/-- ✅ **…and `HasElemView` never mentions `asAdtField?`.**  Stated as the
+    implication it is: `HasElemView` is *equivalent* to the 14-fold disjunction
+    that omits it, so no amount of head information yields disjunct 4. -/
+theorem hasElemView_iff (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
+    Gen.HasElemView g hnr ↔
+      ((g.asBoxB? hnr).isSome = true ∨ (g.asTupleB? hnr).isSome = true ∨
+        g.asAdtHeader?.isSome = true ∨
+        g.asMutLoanB?.isSome = true ∨ g.asShrLoanB?.isSome = true ∨
+        g.asMutBorrowB?.isSome = true ∨ g.asShrBorrowB?.isSome = true ∨
+        g.asMutLoanSameLast?.isSome = true ∨
+        g.asShrLoanRightLast?.isSome = true ∨
+        g.asMutLoanDeadLeftFirst?.isSome = true ∨
+        g.asShrLoanDeadLeftFirst?.isSome = true ∨
+        g.asMutLoanRightLast?.isSome = true ∨ g.asForgetGate?.isSome = true ∨
+        g.asForgetGateFirst?.isSome = true) := Iff.rfl
+
+/-! # §5 — HOLE 12 / HOLE 13, assembled; and the audit that priced them
+
+`ViewFires` has **15** disjuncts (14 views + `headIsGated ∨ lastIsGated`).  The
+`cons` step must discharge every one from the induction hypothesis on `t`.
+Twelve do.  **Three do not, and each is a distinct defect.** -/
+
+/-! ## §5.0 — position helpers, so the assembly is collision-localised
+
+⚠⚠ `tauto` over `ViewFires`' fifteen dependent disjuncts blows past 1 000 000
+heartbeats **when run in `hole12`'s full context** (a 15-way `rcases` with the
+head class unfolded).  In a helper the context is one hypothesis, so `tauto` is
+cheap — each of these elaborates in milliseconds.
+
+**So the helpers are `presence-not-position`** (`unfold …; tauto`), and
+`hole12`/`hole13` never mention the disjunction's shape at all: they are immune
+to the polarity-aware marker now being added to `ViewFires`. -/
+
+section VF
+variable {c : GenChain D Δ Γ p a b} {hnr : c.NoRefl} {hD : D.WellFormed}
+variable {ctor : Nat}
+
+theorem vf_box (h : (c.asBox? hnr).isSome = true) : c.ViewFires hnr hD ctor := by
+  unfold GenChain.ViewFires; tauto
+theorem vf_tuple (h : (c.asTuple? hnr).isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_adtHeader (h : c.asAdtHeader?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_mutLoan (h : c.asMutLoan?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_shrLoan (h : c.asShrLoan?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_mutBorrow (h : c.asMutBorrow?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_shrBorrow (h : c.asShrBorrow?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_mutLoanRight (h : c.asMutLoanRight?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_loanCancel (h : c.asLoanCancel?.isSome = true) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+theorem vf_gatedEnd (h : c.gatedAtClaimedEnd) :
+    c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
+end VF
+
+/-! ## §5.1 — the propagation facts that DO hold -/
+
+/-- ✅ `lastIsGated` propagates across `cons` — by `rfl`, since its `cons` arm
+    recurses into the tail. -/
+theorem lastIsGated_cons (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (h : t.lastIsGated) : (GenChain.cons g t).lastIsGated := h
+
+/-- ⚠⚠ **…and `headIsGated` does NOT.**  `(cons g t).headIsGated` is
+    definitionally `Gen.IsGated g` — a fact about the **head**, which
+    `t.headIsGated` says nothing about.  Stated as the implication it is. -/
+theorem headIsGated_cons_iff (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) :
+    (GenChain.cons g t).headIsGated ↔ Gen.IsGated g := Iff.rfl
+
+/-! ### ⚠⚠ The polarity-aware marker: BUG #12 refined, not removed
+
+`GenChain.gatedAtClaimedEnd` (`GlobalCoverage.lean:450`) is
+`contravariant ↦ headIsGated`, otherwise `lastIsGated`.  So the head/last
+asymmetry I reported as **BUG #12** has not gone away — **it has become
+polarity-indexed**:
+
+* at `covariant` and `invariant` the marker reads the **last** element, and
+  `lastIsGated`'s `cons` arm recurses into the tail, so the marker **propagates
+  across `cons`**;
+* at `contravariant` it reads the **first**, and `(cons g t)`'s first element is
+  `g`, so the tail's marker says **nothing** about the chain's.
+
+⚠ **Conservation of difficulty**: the marker made the asymmetry explicit and
+confined it to one polarity — it did not discharge it.  `hole12` below therefore
+carries its gate residual **only at `contravariant`**, which is strictly narrower
+than before. -/
+
+/-- ✅ **The marker propagates across `cons` — except at `contravariant`.**
+    Stated as an implication with the polarity side-condition explicit, not as a
+    `match`, so `cases p` selects the *definition's* match. -/
+theorem gatedAtClaimedEnd_cons (hp : p ≠ .contravariant)
+    (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (h : t.gatedAtClaimedEnd) : (GenChain.cons g t).gatedAtClaimedEnd := by
+  cases p with
+  | contravariant => exact absurd rfl hp
+  | covariant => exact h
+  | invariant => exact h
+
+/-- ⚠⚠ **…and at `contravariant` it provably does not**: the chain's marker is a
+    fact about the **head** `g` alone, so no hypothesis about `t` can supply it. -/
+theorem gatedAtClaimedEnd_contra_cons_iff (g : Gen D Δ Γ .contravariant a m)
+    (t : GenChain D Δ Γ .contravariant m b) :
+    (GenChain.cons g t).gatedAtClaimedEnd ↔ Gen.IsGated g := Iff.rfl
+
+/-- ✅ **First-read inversion**: `GenChain.asMutLoanDeadLeft?` reads only the
+    chain's *first* element (`Step/Loans.lean:2445, 2451`), so firing it makes
+    that element an elimination. -/
+theorem headIsElim_of_asMutLoanDeadLeft :
+    {m b : Value} → (t : GenChain D Δ Γ p m b) →
+    t.asMutLoanDeadLeft?.isSome = true → t.headIsElim
+  | _, _, .single g, h => by
+      refine Or.inl ?_
+      cases hg : g.asMutLoanDeadLeftFirst? with
+      | none => rw [GenChain.asMutLoanDeadLeft?, hg] at h; exact absurd h (by simp)
+      | some _ => rfl
+  | _, _, .cons g _, h => by
+      refine Or.inl ?_
+      cases hg : g.asMutLoanDeadLeftFirst? with
+      | none => rw [GenChain.asMutLoanDeadLeft?, hg] at h; exact absurd h (by simp)
+      | some _ => rfl
+
+/-- ✅ …and the shared mirror. -/
+theorem headIsElim_of_asShrLoanDeadLeft :
+    {m b : Value} → (t : GenChain D Δ Γ p m b) →
+    t.asShrLoanDeadLeft?.isSome = true → t.headIsElim
+  | _, _, .single g, h => by
+      refine Or.inr ?_
+      cases hg : g.asShrLoanDeadLeftFirst? with
+      | none => rw [GenChain.asShrLoanDeadLeft?, hg] at h; exact absurd h (by simp)
+      | some _ => rfl
+  | _, _, .cons g _, h => by
+      refine Or.inr ?_
+      cases hg : g.asShrLoanDeadLeftFirst? with
+      | none => rw [GenChain.asShrLoanDeadLeft?, hg] at h; exact absurd h (by simp)
+      | some _ => rfl
+
+/-! ## §5.2 — HOLE 12, assembled
+
+Twelve of the fifteen disjuncts are discharged outright.  The three residual
+hypotheses are **exactly** the three defects §5.3 names — none of them is
+"assembly". -/
+
+theorem hole12 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hc : Gen.IsCmp g hnr.1)
+    (hIH : t.ViewFires hnr.2 hD ctor)
+    -- ⚠ defect 1: `ViewFires`' 4th disjunct has no discharger (§5.3.1)
+    (Hfield : (t.asAdtField? hD ctor).isSome = true →
+      (GenChain.cons g t).ViewFires hnr hD ctor)
+    -- ⚠ defect 2, NARROWED by the polarity-aware marker: the gate residual
+    -- survives only at `contravariant`, where the marker reads the head.
+    (Hgated : p = .contravariant → t.gatedAtClaimedEnd →
+      (GenChain.cons g t).ViewFires hnr hD ctor)
+    -- ⚠ defect 3: the only `pairStep` producer is covariant-only (§5.3.3)
+    (Hpair : t.headIsElim → GenChain.headMoves g t) :
+    (GenChain.cons g t).ViewFires hnr hD ctor := by
+  unfold Gen.IsCmp at hc
+  unfold GenChain.ViewFires at hIH
+  rcases hIH with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
+  · have := uniform_cons_box g t hnr (cmp_view_agree_box g t hnr.1 hnr.2 hc h) h
+    exact vf_box this
+  · have := uniform_cons_tuple g t hnr (cmp_view_agree_tuple g t hnr.1 hnr.2 hc h) h
+    exact vf_tuple this
+  · have := uniform_cons_adtHeader g t (cmp_view_agree_adtHeader g t hnr.1 hc h) h
+    exact vf_adtHeader this
+  · exact Hfield h
+  · have := uniform_cons_mutLoan g t (cmp_view_agree_mutLoan g t hnr.1 hc h) h
+    exact vf_mutLoan this
+  · have := uniform_cons_shrLoan g t (cmp_view_agree_shrLoan g t hnr.1 hc h) h
+    exact vf_shrLoan this
+  · have := uniform_cons_mutBorrow g t (cmp_view_agree_mutBorrow g t hnr.1 hc h) h
+    exact vf_mutBorrow this
+  · have := uniform_cons_shrBorrow g t (cmp_view_agree_shrBorrow g t hnr.1 hc h) h
+    exact vf_shrBorrow this
+  · exact endRead_cons g t hD ctor hnr (Or.inl h)
+  · exact endRead_cons g t hD ctor hnr (Or.inr h)
+  · have := loanCancel_of_headMoves g t (Hpair (headIsElim_of_asMutLoanDeadLeft t h))
+    exact vf_loanCancel this
+  · have := loanCancel_of_headMoves g t (Hpair (headIsElim_of_asShrLoanDeadLeft t h))
+    exact vf_loanCancel this
+  · have := GenChain.asMutLoanRight?_isSome_cons g t h
+    exact vf_mutLoanRight this
+  · have := GenChain.asLoanCancel?_isSome_cons g t h
+    exact vf_loanCancel this
+  · -- the fifteenth disjunct: the polarity-aware gate marker
+    by_cases hp : p = .contravariant
+    · exact Hgated hp h
+    · exact vf_gatedEnd (gatedAtClaimedEnd_cons hp g t h)
+
+/-! ## §5.3 — HOLE 13, assembled -/
+
+theorem hole13 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hi : Gen.IsIntro g)
+    (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t)
+    -- the tail's own answer, restricted to the end-read shape an intro walks past
+    (hIntro : t.headIsIntro →
+      t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true) :
+    (GenChain.cons g t).ViewFires hnr hD ctor := by
+  rcases hsi hi with hh | hm
+  · exact endRead_cons g t hD ctor hnr (hIntro hh)
+  · exact vf_loanCancel (loanCancel_of_headMoves g t hm)
 
 section Audit
 #print axioms BorrowCheck.BC.HoleCompare.noRefl_tail
@@ -328,10 +497,6 @@ section Audit
 #print axioms BorrowCheck.BC.HoleCompare.tag_of_chain_asShrLoan
 #print axioms BorrowCheck.BC.HoleCompare.tag_of_hasAdtArgs
 #print axioms BorrowCheck.BC.HoleCompare.tag_of_asAdtHeader
-#print axioms BorrowCheck.BC.HoleCompare.cmp_view_agree'
-#print axioms BorrowCheck.BC.HoleCompare.cmp_view_agree_shrLoan
-#print axioms BorrowCheck.BC.HoleCompare.uniform_cons'
-#print axioms BorrowCheck.BC.HoleCompare.uniform_cons_shrLoan
 end Audit
 
 end HoleCompare
