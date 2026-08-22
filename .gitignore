@@ -1,2 +1,7 @@
 *~
 lean/.lake
+reports/
+subtype-trans/target/
+subtype-trans/.xcheck/
+subtype-trans/.*.txt
+subtype-trans/.cov.txt

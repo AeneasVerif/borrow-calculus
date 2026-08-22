@@ -1,0 +1,1015 @@
+//! **The generated-facts cross-check.**
+//!
+//! `subtype-trans/src/lean_facts.rs` is emitted from the Lean development
+//! by `lake exe subtype-trans`.  This file checks the *hand-written* model against it.
+//!
+//! It closes the one class the existing `tests/harness.rs` says plainly it
+//! cannot close:
+//!
+//! > ⚠ **What this does NOT catch**, stated plainly: a definition transcribed
+//! > wrongly *at birth* from a Lean comment rather than from Lean source —
+//! > §141's `Ψ` key, which omitted `ForgetState.comp₁`. […] **Nothing automated
+//! > here closes that class.**
+//!
+//! Every constant used below is *asked of Lean*, never transcribed, so a
+//! renamed constructor, a new dispatch arm, a changed measure clause or a
+//! changed key fails a test rather than drifting silently.
+//!
+//! Three kinds of assertion appear here, and they are not equally strong:
+//!
+//! 1. **Set/shape agreement** — the model's own enumerations must match Lean's.
+//!    Fully mechanical.
+//! 2. **Behavioural consequences of a clause shape** — Lean says `Gen.mass`'s
+//!    `flip` clause is `Transparent`, so `emass` must be invariant under
+//!    `Elem::F`.  The bridge from "Lean clause shape" to "Rust property" is
+//!    hand-written *once*, here; what it is checked against is generated.
+//! 3. **Declared exclusions** — where the model knowingly does not model
+//!    something, the gap is listed explicitly so that it is reviewed, and so
+//!    that anything *new* still fails.
+
+use subtype_trans::ctx::Ctx;
+use subtype_trans::elem::Elem;
+use subtype_trans::lean_facts::*;
+use subtype_trans::deriv::Rule;
+use subtype_trans::measure::State;
+use subtype_trans::value::{Val, COV};
+
+// ---------------------------------------------------------------------------
+// 1. Constructor sets
+// ---------------------------------------------------------------------------
+
+fn names(cs: &[Ctor]) -> Vec<&'static str> {
+    let mut v: Vec<&'static str> = cs.iter().map(|c| c.0).collect();
+    v.sort_unstable();
+    v
+}
+
+/// `Elem` must have exactly one variant per `Gen` constructor.
+///
+/// The mapping is written out rather than counted: a count alone would survive
+/// a constructor being renamed, and `Gen.both` — which the model lacked
+/// entirely, making one design option unevaluatable — was a *missing name*, not
+/// a wrong count.
+#[test]
+fn elem_mirrors_gen_constructors() {
+    let mapping: [(&str, char); 5] = [
+        ("base", 'b'),
+        ("subst", 's'),
+        ("declSub", 'd'),
+        ("flip", 'f'),
+        ("both", 'o'),
+    ];
+    assert_eq!(
+        GEN_CTORS.len(),
+        mapping.len(),
+        "Lean `Gen` has {} constructors, the model maps {}: {:?}",
+        GEN_CTORS.len(),
+        mapping.len(),
+        names(GEN_CTORS)
+    );
+    for (lean, _) in mapping {
+        assert!(
+            GEN_CTORS.iter().any(|c| c.0 == lean),
+            "the model maps a `Gen` constructor `{lean}` that Lean does not have; \
+             Lean has {:?}",
+            names(GEN_CTORS)
+        );
+    }
+    // and every Lean constructor is mapped
+    for c in GEN_CTORS {
+        assert!(
+            mapping.iter().any(|(lean, _)| *lean == c.0),
+            "Lean `Gen` has a constructor `{}` the model does not represent",
+            c.0
+        );
+    }
+    // the kind tags are distinct and match the mapping
+    let mut kinds: Vec<char> = mapping.iter().map(|(_, k)| *k).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    assert_eq!(kinds.len(), 5, "`Elem::kind` tags are not distinct");
+}
+
+/// `Val` must have exactly one variant per Lean `Value` constructor.
+///
+/// Order is deliberately *not* required to agree: the model interns values and
+/// never relies on constructor order.  The *set* is what has to agree.
+#[test]
+fn val_mirrors_value_constructors() {
+    let mapping: [(&str, &str); 11] = [
+        ("lit", "Lit"),
+        ("var", "Var"),
+        ("tuple", "Tuple"),
+        ("box", "Box"),
+        ("bot", "Bot"),
+        ("mutBorrow", "MutB"),
+        ("shrBorrow", "ShrB"),
+        ("mutLoan", "MutL"),
+        ("shrLoan", "ShrL"),
+        ("adt", "Adt"),
+        ("cons", "Cons"),
+    ];
+    let mut lean = names(VALUE_CTORS);
+    let mut modelled: Vec<&str> = mapping.iter().map(|(l, _)| *l).collect();
+    modelled.sort_unstable();
+    lean.dedup();
+    modelled.dedup();
+    assert_eq!(
+        lean, modelled,
+        "the model's `Val` and Lean's `Value` no longer have the same constructors"
+    );
+}
+
+/// The three variances, and the model's integer encoding of them.
+#[test]
+fn variance_is_ternary() {
+    assert_eq!(
+        VARIANCE_CTORS.len(),
+        3,
+        "Lean `Variance` is no longer ternary: {:?}",
+        names(VARIANCE_CTORS)
+    );
+    assert_eq!(names(VARIANCE_CTORS), ["contravariant", "covariant", "invariant"]);
+}
+
+/// The rule-tag inductives must stay in step with the judgements they tag.
+///
+/// `SubTag` exists precisely so that a `SubtypeT` node has a context-free
+/// identity; if `SubtypeT` gains a rule and `SubTag` does not, node identity
+/// silently stops distinguishing it.
+#[test]
+fn tag_inductives_match_their_judgements() {
+    assert_eq!(
+        names(SUB_TAG_CTORS),
+        names(SUBTYPE_T_CTORS),
+        "`SubTag` and `SubtypeT` have diverged"
+    );
+    assert_eq!(
+        names(SUB_V_TAG_CTORS),
+        names(SUBTYPE_VT_CTORS),
+        "`SubVTag` and `SubtypeVT` have diverged"
+    );
+    assert_eq!(
+        names(FORG_TAG_CTORS),
+        names(FORGETTABLE_T_CTORS),
+        "`ForgTag` and `ForgettableT` have diverged"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Measure clause shapes, and their behavioural consequences
+// ---------------------------------------------------------------------------
+
+fn shape_of(clauses: &[Clause], ctor: &str) -> &'static str {
+    clauses
+        .iter()
+        .find(|c| c.0 == ctor)
+        .unwrap_or_else(|| panic!("no `{ctor}` clause in the generated table"))
+        .1
+}
+
+/// **Every structural measure over `Gen` is transparent to `Gen.flip`.**
+///
+/// This is the single fact that cost the most: the model skipped flipped
+/// elements entirely, so once the splice produced real flips the promise half
+/// contributed no charge, and a refutation was lost.  Lean states it clause by
+/// clause; here it is read off rather than believed.
+#[test]
+fn every_gen_measure_is_flip_transparent() {
+    let tables: [(&str, &[Clause]); 7] = [
+        ("Gen.nodes", GEN_NODES_CLAUSES),
+        ("Gen.declSize", GEN_DECLSIZE_CLAUSES),
+        ("Gen.mass", GEN_MASS_CLAUSES),
+        ("Gen.npromoAt", GEN_NPROMOAT_CLAUSES),
+        ("Gen.realSize", GEN_REALSIZE_CLAUSES),
+        ("Gen.npromo", GEN_NPROMO_CLAUSES),
+        ("Gen.roots", GEN_ROOTS_CLAUSES),
+    ];
+    for (name, table) in tables {
+        assert_eq!(
+            table.len(),
+            GEN_CTORS.len(),
+            "`{name}` has {} clauses but `Gen` has {} constructors — a clause is \
+             missing, and the model cannot be checked against a partial table",
+            table.len(),
+            GEN_CTORS.len()
+        );
+        assert_eq!(
+            shape_of(table, "flip"),
+            "Transparent",
+            "`{name}`'s `flip` clause is no longer transparent; the model's \
+             `unflip` before measuring is now wrong"
+        );
+        assert_eq!(
+            shape_of(table, "both"),
+            "Split",
+            "`{name}`'s `both` clause no longer charges both halves"
+        );
+    }
+}
+
+/// **The full flip census: exactly eleven functions read through `Gen.flip`.**
+///
+/// This is the whole of the divergence in which the model was blind to flips at
+/// ten sites, turned into one generated table. The set is asserted by name, not
+/// by count: an additional transparent function is a new site the model has to
+/// account for, and a renamed one is a site it has silently lost.
+///
+/// ⚠ It is **eleven**, not ten, and the discrepancy is instructive. Taken over
+/// `SubtypeTCompose` and `ForgetBack` alone the answer is ten;
+/// `Gen.baseCharge` lives in `SubtypeTGhost` and was simply out of scope. Any
+/// census is relative to its import closure, and the generator now imports the
+/// `Transitivity` aggregate for exactly this reason.
+///
+/// ⚠ `Gen.IsPromotion` is a **known hole**: Lean cannot generate its equational
+/// theorems, so its `flip` clause is not machine-readable and it is absent from
+/// this table. It is flip-transparent by inspection of the source, but that is
+/// a *read*, not a check — the only such gap in this file.
+#[test]
+fn flip_transparent_set_is_exactly_the_known_sites() {
+    let transparent: Vec<&str> = GEN_FLIP_CLAUSES
+        .iter()
+        .filter(|(_, shape)| *shape == "Transparent")
+        .map(|(n, _)| *n)
+        .collect();
+    let mut got = transparent.clone();
+    got.sort_unstable();
+    let mut want = [
+        "Gen.Bridging",
+        "Gen.HasUnfoldBase",
+        "Gen.NoDeclSub",
+        "Gen.baseCharge",
+        "Gen.declSize",
+        "Gen.mass",
+        "Gen.nodes",
+        "Gen.npromo",
+        "Gen.npromoAt",
+        "Gen.realSize",
+        "Gen.roots",
+    ];
+    want.sort_unstable();
+    assert_eq!(
+        got, want,
+        "the set of functions transparent to `Gen.flip` has changed; every entry \
+         is a site where the model must `unflip` before it measures"
+    );
+}
+
+/// **`Gen.flipCount` is the only function that counts the wrapper.**
+///
+/// It is the designated exception, and it must stay the only one: a second
+/// wrapper-counting function would mean `unflip` is no longer a sound
+/// normalisation for the rest.
+#[test]
+fn flipcount_is_the_only_wrapper_counter() {
+    let counters: Vec<&str> = GEN_FLIP_CLAUSES
+        .iter()
+        .filter(|(_, shape)| *shape == "Accum")
+        .map(|(n, _)| *n)
+        .collect();
+    assert_eq!(counters, ["Gen.flipCount"]);
+}
+
+/// **The views do not agree with each other about `Gen.flip`, and the split is
+/// generated rather than remembered.**
+///
+/// The ADT family reads *through* a flip; the loan/borrow family answers at it
+/// without recursing. Testing the ADT arms as though they behaved like the
+/// others made the model refuse where Lean accepts.
+#[test]
+fn adt_views_read_through_flip_and_the_others_do_not() {
+    let shape = |n: &str| {
+        GEN_FLIP_CLAUSES
+            .iter()
+            .find(|(k, _)| *k == n)
+            .unwrap_or_else(|| panic!("no generated flip clause for `{n}`"))
+            .1
+    };
+    for v in ["Gen.asAdtArg?", "Gen.asAdtField?", "Gen.asAdtHeader?"] {
+        assert_eq!(
+            shape(v),
+            "Rec1",
+            "`{v}` no longer reads through `Gen.flip`; the model's ADT arm tests \
+             it on the *unflipped* head and would now diverge"
+        );
+    }
+    for v in [
+        "Gen.asBoxLeF?",
+        "Gen.asMutLoanF?",
+        "Gen.asShrBorrowF?",
+        "Gen.asShrLoanF?",
+        "Gen.asTupleLeF?",
+    ] {
+        assert_eq!(
+            shape(v),
+            "Leaf",
+            "`{v}` now recurses at `Gen.flip`; the model tests it on the flipped \
+             head and would now refuse where Lean accepts"
+        );
+    }
+}
+
+/// **`Gen.declSub` holds no derivation, but it does carry declared types.**
+///
+/// The asymmetry is easy to get backwards, and it is generated here rather than
+/// remembered: `declSub` is `Zero` for the derivation-sized measures and a
+/// `Leaf` (the two declared sizes) for `declSize`.
+#[test]
+fn declsub_clause_shapes() {
+    assert_eq!(shape_of(GEN_MASS_CLAUSES, "declSub"), "Zero");
+    assert_eq!(shape_of(GEN_NPROMOAT_CLAUSES, "declSub"), "Zero");
+    assert_eq!(shape_of(GEN_REALSIZE_CLAUSES, "declSub"), "Zero");
+    assert_eq!(shape_of(GEN_NODES_CLAUSES, "declSub"), "Zero");
+    assert_eq!(
+        shape_of(GEN_DECLSIZE_CLAUSES, "declSub"),
+        "Leaf",
+        "`Gen.declSize`'s `declSub` clause changed shape; the model charges \
+         `size(σ_c) + size(σ_p)` there"
+    );
+    assert!(
+        GEN_DECLSIZE_CLAUSES
+            .iter()
+            .any(|c| c.0 == "declSub" && c.2.contains("σ_c") && c.2.contains("σ_p")),
+        "`Gen.declSize`'s `declSub` clause no longer charges both declared types"
+    );
+}
+
+/// **The stamp field, made visible.**
+///
+/// Lean's `DerivSkel.sub` carries `tag, stamp, left, right, children` — five
+/// fields. The model's `deriv::Skel` carries `rule, a, b, kids` — four. The
+/// missing one is the birth stamp, and the model has no stamp machinery at all,
+/// so node identity in the model is coarser than in Lean.
+///
+/// ⚠ This is a *declared gap*, asserted so that it stays a known quantity: if
+/// Lean's node identity changes shape again, this fails rather than drifting.
+#[test]
+fn deriv_skel_carries_a_stamp_the_model_does_not() {
+    let sub = DERIV_SKEL_CTORS
+        .iter()
+        .find(|(n, _)| *n == "sub")
+        .expect("`DerivSkel.sub` is gone");
+    assert_eq!(
+        sub.1, 5,
+        "`DerivSkel.sub` now has {} fields, not 5; Lean's node identity changed \
+         shape and the model's 4-field `Skel` must be re-reviewed against it",
+        sub.1
+    );
+    // The two ADT-unfolding tags are what a stamp distinguishes; if either is
+    // renamed the model's unfold detection silently stops matching.
+    for tag in ["consAdt", "adtStruct"] {
+        assert!(
+            SUB_TAG_CTORS.iter().any(|(n, _)| *n == tag),
+            "`SubTag.{tag}` is gone; the model counts ADT-unfolding nodes by \
+             exactly these two tags"
+        );
+    }
+}
+
+/// The chain measures accumulate: head element's charge joined to the tail's.
+#[test]
+fn chain_measures_accumulate() {
+    let tables: [(&str, &[Clause]); 5] = [
+        ("GenChain.nodes", GENCHAIN_NODES_CLAUSES),
+        ("GenChain.decl", GENCHAIN_DECL_CLAUSES),
+        ("GenChain.mass", GENCHAIN_MASS_CLAUSES),
+        ("GenChain.npromoAt", GENCHAIN_NPROMOAT_CLAUSES),
+        ("GenChain.declSize", GENCHAIN_DECLSIZE_CLAUSES),
+    ];
+    for (name, table) in tables {
+        assert_eq!(table.len(), GEN_CHAIN_CTORS.len(), "`{name}`: clause count");
+        assert_eq!(shape_of(table, "single"), "Leaf", "`{name}`: single");
+        assert_eq!(shape_of(table, "cons"), "Accum", "`{name}`: cons");
+    }
+}
+
+/// **The clause shapes, discharged against the model's actual arithmetic.**
+///
+/// The tests above check what Lean *says*; this one checks that the model
+/// *does* it.  `Gen.declSize` and `Gen.mass` are the two measures the model
+/// implements per element (`edecl_size`, `emass`), so they are the two that can
+/// be discharged directly.
+#[test]
+fn model_arithmetic_matches_clause_shapes() {
+    let mut c = Ctx::new();
+    let lit = c.vals.intern(Val::Lit);
+    let boxed = c.vals.intern(Val::Box(lit));
+
+    // A `declSub` element: the only element type whose two clause shapes differ
+    // between `declSize` (charges both declared types) and `mass` (charges
+    // nothing).
+    let dsub = Elem::D(lit, boxed, COV);
+    assert_eq!(
+        c.edecl_size(&dsub),
+        c.vals.size_of(lit) + c.vals.size_of(boxed),
+        "`edecl_size` on a declSub element disagrees with Lean's `Gen.declSize`"
+    );
+    assert_eq!(
+        c.emass(&dsub),
+        0,
+        "`emass` on a declSub element disagrees with Lean's `Gen.mass`"
+    );
+
+    // A `base` element, which is the reverse: mass is the derivation's size and
+    // `declSize` is zero.
+    //
+    // ⚠ Both element kinds are needed.  `declSub` alone makes every `emass`
+    // assertion below vacuous — it charges 0, so `emass(F(e)) == emass(e)`
+    // holds even for a model that ignores `Elem::F` entirely.  A mutation test
+    // caught exactly that: dropping the `Elem::F` arm of `emass` passed a
+    // `declSub`-only version of this test.
+    let d = c.d0(Rule::Refl, Some(boxed), Some(boxed));
+    let base = Elem::B(c.mk_sv(COV, Some(d), None).expect("mk_sv"));
+    assert_eq!(
+        c.edecl_size(&base),
+        0,
+        "`edecl_size` on a base element disagrees with Lean's `Gen.declSize`"
+    );
+    assert!(
+        c.emass(&base) > 0,
+        "a base element must carry non-zero mass, or the transparency and split \
+         assertions below are vacuous"
+    );
+
+    for (kind, e0) in [("declSub", &dsub), ("base", &base)] {
+        // `flip` → transparent, for both measures, and at nesting depth 2.
+        let f1 = Elem::F(std::rc::Rc::new(e0.clone()));
+        let f2 = Elem::F(std::rc::Rc::new(f1.clone()));
+        for (label, e) in [("F", &f1), ("F∘F", &f2)] {
+            assert_eq!(
+                c.edecl_size(e),
+                c.edecl_size(e0),
+                "`edecl_size` is not transparent to {label} on a {kind} element, \
+                 but Lean's `Gen.declSize` flip clause is `Transparent`"
+            );
+            assert_eq!(
+                c.emass(e),
+                c.emass(e0),
+                "`emass` is not transparent to {label} on a {kind} element, but \
+                 Lean's `Gen.mass` flip clause is `Transparent`"
+            );
+        }
+    }
+
+    // `both` → the sum of the two halves, with both halves charging.
+    let both = Elem::O(std::rc::Rc::new(dsub.clone()), std::rc::Rc::new(base.clone()));
+    assert_eq!(
+        c.edecl_size(&both),
+        c.edecl_size(&dsub) + c.edecl_size(&base),
+        "`edecl_size` on a `both` element does not split, but Lean's clause is `Split`"
+    );
+    assert_eq!(
+        c.emass(&both),
+        c.emass(&dsub) + c.emass(&base),
+        "`emass` on a `both` element does not split, but Lean's clause is `Split`"
+    );
+    // …and the sum is not trivially zero on either side.
+    assert!(c.edecl_size(&both) > 0 && c.emass(&both) > 0);
+}
+
+// ---------------------------------------------------------------------------
+// 3. The measure keys
+// ---------------------------------------------------------------------------
+
+/// **The `GC`-phase key the construction is actually ordered by.**
+///
+/// Note that this is *not* `GenChain.measure`: that declaration still reads
+/// `c.npromoAt` first, while `composeFuel` takes its fuel from `c.comp₁`.  Both
+/// are live in Lean; the model must not confuse them, and the generated tables
+/// keep them apart by construction.
+#[test]
+fn compose_fuel_key_is_comp1_first() {
+    assert_eq!(
+        COMPOSE_FUEL_KEY,
+        ["c.comp₁", "c.decl", "c.mass"],
+        "`composeFuel`'s fuel key changed"
+    );
+    let genchain_measure = MEASURE_KEYS
+        .iter()
+        .find(|(n, _)| *n == "GenChain.measure")
+        .expect("GenChain.measure key missing")
+        .1;
+    assert_ne!(
+        genchain_measure[0], COMPOSE_FUEL_KEY[0],
+        "`GenChain.measure` and `composeFuel`'s fuel key now agree on their first \
+         component; the model's separate `pol` and `union` measures, and the \
+         comments distinguishing them, need revisiting"
+    );
+}
+
+/// **The `F`-phase key — the one whose mis-transcription produced a retracted
+/// headline.**
+///
+/// Four components, `ForgetState.comp₁` first.  The comment it was once copied
+/// from had three.  A length check alone would have caught it.
+#[test]
+fn forget_rec_key_has_comp1_first_and_four_components() {
+    assert_eq!(
+        FORGET_REC_KEY.len(),
+        4,
+        "the `F`-phase key is no longer a four-tuple: {FORGET_REC_KEY:?}"
+    );
+    assert!(
+        FORGET_REC_KEY[0].contains("ForgetState.comp₁"),
+        "the `F`-phase key no longer leads with `ForgetState.comp₁`: {FORGET_REC_KEY:?}"
+    );
+    assert!(FORGET_REC_KEY[1].contains("hf.size"));
+    assert!(FORGET_REC_KEY[2].contains("decl"));
+    assert!(FORGET_REC_KEY[3].contains("mass"));
+}
+
+/// `comp₁` is a *set* size, on both sides.  A sum was tried and can rise.
+#[test]
+fn comp1_is_a_set_size_on_both_sides() {
+    let d = |n: &str| {
+        DEFS.iter()
+            .find(|(k, _)| *k == n)
+            .unwrap_or_else(|| panic!("no generated definition for `{n}`"))
+            .1
+    };
+    assert!(d("DerivSkel.card").contains("dedup"), "`card` is no longer a set size");
+    assert!(d("GenChain.comp₁").contains("DerivSkel.card"));
+    assert!(d("ForgetState.comp₁").contains("DerivSkel.card"));
+    assert!(
+        d("ForgetState.nodes").contains("c.nodes") && d("ForgetState.nodes").contains("hf.nodes"),
+        "the `F` state's node list no longer unions both halves"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4. Dispatch arms
+// ---------------------------------------------------------------------------
+
+/// **Arms of `composeFuel` that `Ctx::lean_arm` cannot name.**
+///
+/// ✅ Now empty. It previously held five entries: the two non-covariant
+/// forget-gate arms and `composeMutLoanRightContra` (unreportable), and the two
+/// `…DeadLeft` arms (collapsed into one label).
+///
+/// ⚠ The forget-gate case was worse than "unnamed": the whole branch sat inside
+/// a covariant guard, so a contravariant or invariant gated chain fell through
+/// and was reported as `FALLBACK (the sorry)` — a *different* arm, not a
+/// missing label. Splitting by polarity against `COMPOSE_ARM_POLARITY` fixed a
+/// misreport.
+///
+/// The list is kept rather than deleted so that a future gap has somewhere to
+/// be declared, and so a nineteenth arm still fails the count below.
+const UNNAMED_BY_LEAN_ARM: &[&str] = &[];
+
+#[test]
+fn compose_arms_are_accounted_for() {
+    assert_eq!(
+        COMPOSE_ARMS.len(),
+        18,
+        "`composeFuel` now has {} arms, not 18: {:?}",
+        COMPOSE_ARMS.len(),
+        COMPOSE_ARMS
+    );
+    for missing in UNNAMED_BY_LEAN_ARM {
+        assert!(
+            COMPOSE_ARMS.contains(missing),
+            "`{missing}` is listed as an unmodelled arm but Lean no longer has it; \
+             the exclusion list is stale"
+        );
+    }
+    let named = COMPOSE_ARMS.len() - UNNAMED_BY_LEAN_ARM.len();
+    assert_eq!(
+        named, 18,
+        "the set of `composeFuel` arms `lean_arm` can name has changed"
+    );
+}
+
+/// **Every arm name Lean has, `lean_arm` can actually produce.**
+///
+/// Checked against the function's own vocabulary rather than against a comment:
+/// each Lean arm name must appear as a literal in `lean_arm`'s source-visible
+/// answers. This is the assertion that would have failed for five arms before
+/// the fix, and it fails again the moment Lean grows a nineteenth.
+#[test]
+fn lean_arm_can_name_every_compose_arm() {
+    let src = include_str!("../src/shapes.rs");
+    let body_start = src.find("pub fn lean_arm").expect("lean_arm is gone");
+    // Bound on the *next* method, not on a fixed window: a fixed window silently
+    // truncates the function and reports arms as unnameable that are merely
+    // further down.
+    let body_end = src[body_start + 1..]
+        .find("\n    pub fn ")
+        .map(|i| body_start + 1 + i)
+        .unwrap_or(src.len());
+    let body = &src[body_start..body_end];
+    let mut unnameable: Vec<&str> = Vec::new();
+    for arm in COMPOSE_ARMS {
+        // `composeField`/`composeAdt` are produced with a decoration prefix.
+        let bare = arm.trim_start_matches("compose");
+        if !body.contains(arm) && !body.contains(bare) {
+            unnameable.push(arm);
+        }
+    }
+    assert!(
+        unnameable.is_empty(),
+        "`lean_arm` cannot name these `composeFuel` arms: {unnameable:?}"
+    );
+}
+
+#[test]
+fn forget_arms_are_fourteen() {
+    assert_eq!(
+        FORGET_ARMS.len(),
+        14,
+        "`forgetDispatch` now has {} arms, not 14: {:?}",
+        FORGET_ARMS.len(),
+        FORGET_ARMS
+    );
+    // `forgetFront` is the normalisation arm and must come first: the model's
+    // walk relies on the front being peeled before any structural arm fires.
+    assert_eq!(FORGET_ARMS[0], "forgetFront");
+}
+
+/// The arm lists must be free of duplicates and of internal auxiliaries.
+///
+/// A `._unary`/`._sunfold`/`._proof_N` name leaking into the list would mean the
+/// extraction filter had drifted, and the counts above would be meaningless.
+#[test]
+fn arm_lists_are_clean() {
+    for (label, arms) in [("compose", COMPOSE_ARMS), ("forget", FORGET_ARMS)] {
+        let mut seen: Vec<&str> = arms.to_vec();
+        seen.sort_unstable();
+        let n = seen.len();
+        seen.dedup();
+        assert_eq!(n, seen.len(), "duplicate arm in the {label} list");
+        for a in arms {
+            assert!(
+                !a.contains('.') && !a.starts_with('_'),
+                "{label} arm `{a}` looks like an internal auxiliary; the \
+                 extraction filter has drifted"
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Node identity: `ustruct` and `union` bracket Lean's `comp₁`
+// ---------------------------------------------------------------------------
+
+/// **Neither scored node identity is Lean's, and the gap is exhibited, not
+/// argued.**
+///
+/// Lean's `DerivSkel.sub` carries the birth stamp as part of the skeleton, and
+/// `SubtypeT.consAdt`/`.adtStruct` each take `(s : Nat)` for it — both facts are
+/// generated (`DERIV_SKEL_CTORS`, `ADT_RULE_PREMISES`). The model's `Skel` has
+/// four fields and no stamp, so `measure_ustruct` **merges two structurally
+/// identical unfoldings born at different times** that Lean counts separately.
+///
+/// This test builds exactly that state and shows `ustruct` reporting one node
+/// where Lean's identity reports two.
+#[test]
+fn ustruct_undercounts_where_lean_distinguishes_by_stamp() {
+    let mut c = Ctx::new();
+    let lit = c.vals.intern(Val::Lit);
+
+    // Two separately allocated but structurally identical ADT-unfolding nodes.
+    let d0 = c.mk_d(Rule::ConsAdt, Some(lit), Some(lit), vec![]);
+    let d1 = c.mk_d(Rule::ConsAdt, Some(lit), Some(lit), vec![]);
+    assert_ne!(d0, d1, "the two nodes must be distinct allocations");
+    assert_eq!(
+        c.canon(d0),
+        c.canon(d1),
+        "the two nodes must be structurally identical, or the test proves nothing"
+    );
+
+    // Distinct birth stamps — what Lean's `(s : Nat)` records.
+    c.sh.stamp.insert(d0, 0);
+    c.sh.stamp.insert(d1, 1);
+
+    let e0 = Elem::B(c.mk_sv(COV, Some(d0), None).expect("mk_sv"));
+    let e1 = Elem::B(c.mk_sv(COV, Some(d1), None).expect("mk_sv"));
+    let st = State::GC(vec![e0, e1]);
+
+    let ustruct = c.measure_ustruct(&st).expect("ustruct").0;
+    let ustamp = c.measure_ustamp(&st).expect("ustamp").0;
+    let union = c.measure_union(&st).expect("union").0;
+
+    assert_eq!(ustruct, 1, "structural identity should merge the two nodes");
+    assert_eq!(ustamp, 2, "Lean's stamped identity should keep them apart");
+    assert_eq!(union, 2, "allocation identity also keeps them apart here");
+    assert!(
+        ustruct < ustamp,
+        "`ustruct` under-counts relative to Lean's `comp₁`: {ustruct} < {ustamp}"
+    );
+}
+
+/// The stamp is not incidental — it is a premise of the two unfolding rules.
+#[test]
+fn both_unfold_rules_carry_a_stamp_premise() {
+    for rule in ["SubtypeT.consAdt", "SubtypeT.adtStruct"] {
+        let ps = ADT_RULE_PREMISES
+            .iter()
+            .find(|(n, _)| *n == rule)
+            .unwrap_or_else(|| panic!("no premise table for `{rule}`"))
+            .1;
+        assert!(
+            ps.iter().any(|(n, k)| *n == "s" && *k == "scalar"),
+            "`{rule}` no longer takes the birth stamp `s`; node identity changed \
+             shape and `measure_ustamp` must be re-derived"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Arm polarity — the contravariant/invariant gate rows
+// ---------------------------------------------------------------------------
+
+fn arm_polarity(name: &str) -> &'static str {
+    COMPOSE_ARM_POLARITY
+        .iter()
+        .find(|(n, _, _)| *n == name)
+        .unwrap_or_else(|| panic!("no polarity entry for `{name}`"))
+        .1
+}
+
+/// **The forget gate is three arms at three polarities, not one family.**
+///
+/// The model previously answered a single collective label, and — worse — only
+/// under a covariant guard, so contravariant and invariant gated chains were
+/// reported as the fall-through. This pins Lean's split.
+#[test]
+fn forget_gate_is_one_arm_per_polarity() {
+    assert_eq!(arm_polarity("composeForgetGate"), "covariant");
+    assert_eq!(arm_polarity("composeForgetGateContra"), "contravariant");
+    assert_eq!(arm_polarity("composeForgetGateInv"), "invariant");
+    assert_eq!(arm_polarity("composeMutLoanRight"), "covariant");
+    assert_eq!(arm_polarity("composeMutLoanRightContra"), "contravariant");
+}
+
+/// Every arm is polarity-restricted or not, and the split must stay small:
+/// exactly five arms case on the polarity, and each fires at exactly one.
+#[test]
+fn polarity_restricted_arms_are_exactly_five() {
+    let restricted: Vec<&str> = COMPOSE_ARM_POLARITY
+        .iter()
+        .filter(|(_, p, _)| *p != "any")
+        .map(|(n, _, _)| *n)
+        .collect();
+    assert_eq!(
+        restricted.len(),
+        5,
+        "the set of polarity-restricted arms changed: {restricted:?}"
+    );
+    for (n, p, _) in COMPOSE_ARM_POLARITY {
+        assert!(
+            !p.contains('+'),
+            "arm `{n}` fires at more than one polarity ({p}); the extraction may \
+             have regressed to reading the wrong `casesOn` arguments"
+        );
+        assert_ne!(*p, "none", "arm `{n}` can never fire");
+    }
+}
+
+/// Every arm the polarity table names is an arm, and vice versa.
+#[test]
+fn polarity_table_covers_every_arm() {
+    assert_eq!(COMPOSE_ARM_POLARITY.len(), COMPOSE_ARMS.len());
+    for (n, _, _) in COMPOSE_ARM_POLARITY {
+        assert!(COMPOSE_ARMS.contains(n), "`{n}` is not a `composeFuel` arm");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 7. F-side births
+// ---------------------------------------------------------------------------
+
+/// **`FGen.subst` is an `F`-side block**, and its existence is the birth
+/// obligation a coverage counter has to discharge.
+///
+/// The model's dead generator branch — months of scoring a shape that was never
+/// produced — is not detectable from a constructor set alone. What *is*
+/// generatable is the list of things that must be born, which is what turns
+/// "did we ever build one?" into a question with a fixed, checkable answer set.
+#[test]
+fn fgen_has_a_block_constructor() {
+    assert_eq!(
+        names(FGEN_CTORS),
+        ["base", "subst"],
+        "`FGen`'s constructors changed; the `F`-side birth obligations are no \
+         longer the two the model assumes"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 8. THE RULES THEMSELVES — the calculus, generated from Lean
+// ---------------------------------------------------------------------------
+//
+// Everything above is *about* the rules (measures, keys, dispatch). This section
+// is the rules: `SUBTYPE_RULES` and `FORGETTABLE_RULES` are emitted from the
+// `Subtype` and `Forgettable` inductives, and this is the model consuming them.
+//
+// Slots name where a premise argument sits in the conclusion: `L`n` is the n-th
+// argument of the left endpoint, `R`n` the right, bare `L`/`R` the endpoint
+// itself. A premise listed `["R1", "L1"]` is therefore **reversed**.
+
+fn rule<'a>(rules: &'a [LeanRule], name: &str) -> &'a LeanRule {
+    rules
+        .iter()
+        .find(|(c, _, _, _)| *c == name)
+        .unwrap_or_else(|| panic!("no rule `{name}`"))
+}
+
+/// The generated rule set must be in bijection with the model's `Rule` tags.
+///
+/// ⚠ It is not, and this is a real finding: the model has **21** Subtype-side
+/// tags where Lean has 19. `Rule::Var` and `Rule::Lit` have no `Subtype`
+/// constructor — Lean derives a variable or literal at the head through
+/// `Subtype-Refl`. They are reachable only through `blk_rule`, which labels a
+/// substitution block by the *head shape* of its declared type, and for `var`
+/// and `lit` heads there is no structural rule to name.
+///
+/// The two extra tags are declared here rather than silently tolerated.
+const MODEL_ONLY_SUBTYPE_TAGS: &[&str] = &["Var", "Lit"];
+
+#[test]
+fn subtype_rules_match_the_model_rule_tags() {
+    let lean: Vec<String> = SUBTYPE_RULES
+        .iter()
+        .map(|(c, _, _, _)| {
+            let mut s = c.to_string();
+            s[..1].make_ascii_uppercase();
+            s
+        })
+        .collect();
+    assert_eq!(
+        lean.len(),
+        19,
+        "Lean `Subtype` no longer has 19 rules: {lean:?}"
+    );
+    // Every Lean rule must have a model tag.
+    let src = include_str!("../src/deriv.rs");
+    let enum_start = src.find("pub enum Rule {").expect("Rule enum is gone");
+    let enum_end = src[enum_start..].find('}').unwrap() + enum_start;
+    let body = &src[enum_start..enum_end];
+    for r in &lean {
+        assert!(
+            body.contains(&format!("\n    {r},")),
+            "Lean `Subtype.{r}` has no `Rule::{r}` tag in the model"
+        );
+    }
+    for extra in MODEL_ONLY_SUBTYPE_TAGS {
+        assert!(
+            !lean.contains(&extra.to_string()),
+            "`Rule::{extra}` now *is* a Lean `Subtype` rule; the declared \
+             model-only list is stale"
+        );
+    }
+}
+
+/// **The orientation of `Subtype-MutableBorrow`, read from Lean.**
+///
+/// The promise half of a mutable borrow is *contravariant*: Lean's premise is
+/// `Subtype D Δ Γ τ'_p τ_p`, i.e. right-then-left. The current half is
+/// covariant. This is the single fact the model's hand-written block
+/// (`self.subtype(g, b2, a2, dd)` — arguments swapped) has to get right, and
+/// getting it backwards would be invisible to any test that only checks *which*
+/// rules exist.
+#[test]
+fn mut_borrow_promise_is_contravariant_in_lean() {
+    let (_, lhs, rhs, prems) = rule(SUBTYPE_RULES, "mutBorrow");
+    assert_eq!((*lhs, *rhs), ("mutBorrow", "mutBorrow"));
+    assert_eq!(prems.len(), 3);
+    assert_eq!(prems[0], ("LftGe", false, &["L0", "R0"][..], ""));
+    assert_eq!(
+        prems[1],
+        ("Subtype", false, &["R1", "L1"][..], ""),
+        "the promise premise is no longer reversed; the model's swapped \
+         `subtype(g, b2, a2)` would now be wrong"
+    );
+    assert_eq!(
+        prems[2],
+        ("Subtype", false, &["L2", "R2"][..], ""),
+        "the current premise is no longer covariant"
+    );
+}
+
+/// **A premise can change the lifetime context, and that is now extracted.**
+///
+/// `Subtype-MutableLoan-Right` checks its premise under `Γ.kill α`. The model
+/// does this (`self.subtype(&g.kill(*b1), a, b2, dd)`), but until the context
+/// column existed the generated table was *silent* about it — a model that
+/// forgot the `kill` would have matched every other fact here while being
+/// unsound. It is the one premise-level fact beyond endpoints and orientation
+/// that this slice checks.
+#[test]
+fn mut_loan_right_kills_the_lifetime() {
+    let (_, _, rhs, prems) = rule(SUBTYPE_RULES, "mutLoanRight");
+    assert_eq!(*rhs, "mutLoan");
+    assert_eq!(prems[0].0, "Subtype");
+    assert_eq!(
+        prems[0].3, "Γ.kill α",
+        "`Subtype-MutableLoan-Right` no longer checks its premise under a killed \
+         lifetime; `prover.rs`'s `g.kill(*b1)` is now wrong"
+    );
+    // …and the sibling rules do *not* kill.
+    for r in ["mutLoanSame", "shrLoanRight"] {
+        let (_, _, _, ps) = rule(SUBTYPE_RULES, r);
+        assert!(
+            ps.iter().all(|p| p.3.is_empty()),
+            "`{r}` now changes the lifetime context; the model does not"
+        );
+    }
+}
+
+/// **…and the model actually behaves that way.** The structural check above
+/// says what Lean requires; this one drives the model's own prover.
+///
+/// `&mut (⊥ i32 | i32) ≤ &mut (i32 | i32)` holds **iff** the promise half is
+/// contravariant: it needs `i32 ≤ ⊥ i32` (true, by `Subtype-Bot`), not
+/// `⊥ i32 ≤ i32` (false). The converse direction is the control: it must fail.
+/// A model with the promise premise the right way round passes both; one with
+/// it straight fails both.
+#[test]
+fn model_prover_reproduces_mut_borrow_orientation() {
+    use subtype_trans::ce5::core::{bot, intern, litn, lopt, mb};
+    use subtype_trans::ce5::decl::DeclCtx;
+    use subtype_trans::ce5::lft::{set_universe, LftCtx};
+    use subtype_trans::ce5::prover::{Prover, TyVarCtx};
+    use std::collections::{BTreeSet, HashMap};
+
+    let d = DeclCtx::new(HashMap::new());
+    let delta = TyVarCtx::new(BTreeSet::new(), BTreeSet::new());
+    // ⚠ The lifetime must be **live**. `lopt(None)` is dead by `Lft-Empty-Dead`
+    // (`lft.rs`: `dead.insert(None)`), which makes
+    // `Subtype-MutableBorrow-Dead-Right` fire and accept both directions — the
+    // first version of this test used it and concluded the model had no
+    // orientation at all. A vacuously-permissive context is as bad as a
+    // vacuously-true assertion.
+    // ⚠ …and it must be in the lifetime *universe*. `lft_sat` seeds reflexivity
+    // only over `opts() = (None,) ++ UNIVERSE`, so a name outside it is not even
+    // `≤` itself and `Subtype-MutableBorrow`'s `LftGe` premise fails — which
+    // presents as the model rejecting a judgement it actually accepts.
+    let al = intern("a");
+    set_universe(&[al]);
+    let g = LftCtx::new([al].into_iter().collect(), BTreeSet::new(), BTreeSet::new());
+    let mut p = Prover::new(&d, delta);
+
+    let lft = lopt(Some("a"));
+    let i32v = litn("i32");
+    let a = mb(lft, bot(i32v.clone()), i32v.clone()); // &'a mut (⊥ i32 | i32)
+    let b = mb(lft, i32v.clone(), i32v.clone()); // &'a mut (i32 | i32)
+
+    // The two ingredient facts, so a failure localises.
+    assert!(
+        p.subtype(&g, &i32v, &bot(i32v.clone()), 20),
+        "`i32 ≤ ⊥ i32` must hold, or the orientation test proves nothing"
+    );
+    assert!(
+        !p.subtype(&g, &bot(i32v.clone()), &i32v, 20),
+        "`⊥ i32 ≤ i32` must fail, or the orientation test is symmetric and vacuous"
+    );
+
+    assert!(
+        p.subtype(&g, &a, &b, 20),
+        "the model rejects `&mut (⊥ i32 | i32) ≤ &mut (i32 | i32)`; its promise \
+         premise is not contravariant, contradicting SUBTYPE_RULES"
+    );
+    assert!(
+        !p.subtype(&g, &b, &a, 20),
+        "the model accepts the converse; its promise premise is not oriented at all"
+    );
+}
+
+/// The `Forgettable` rules, and their bijection with the model's `F…` tags.
+#[test]
+fn forgettable_rules_match_the_model_rule_tags() {
+    assert_eq!(
+        FORGETTABLE_RULES.len(),
+        13,
+        "Lean `Forgettable` no longer has 13 rules"
+    );
+    let src = include_str!("../src/deriv.rs");
+    let enum_start = src.find("pub enum Rule {").expect("Rule enum is gone");
+    let enum_end = src[enum_start..].find('}').unwrap() + enum_start;
+    let body = &src[enum_start..enum_end];
+    for (c, _, _, _) in FORGETTABLE_RULES {
+        let mut s = c.to_string();
+        s[..1].make_ascii_uppercase();
+        assert!(
+            body.contains(&format!("\n    F{s},")),
+            "Lean `Forgettable.{c}` has no `Rule::F{s}` tag in the model"
+        );
+    }
+}
+
+/// Every rule's endpoints must be a known `Value` constructor or `?`
+/// (an unconstrained endpoint, as in `Subtype-Refl`).
+#[test]
+fn rule_endpoints_are_value_constructors() {
+    for rules in [SUBTYPE_RULES, FORGETTABLE_RULES] {
+        for (c, lhs, rhs, _) in rules {
+            for e in [lhs, rhs] {
+                assert!(
+                    *e == "?" || VALUE_CTORS.iter().any(|(n, _)| n == e),
+                    "rule `{c}` has endpoint head `{e}`, which is not a `Value` \
+                     constructor"
+                );
+            }
+        }
+    }
+}

@@ -48,3 +48,11 @@ loads the small proof modules containing canonical presentation theorems. -/
 @[default_target]
 lean_exe «bcdoc» where
   root := `BorrowCheck.DocGen.Main
+
+/-- `lake exe subtype-trans` generates `subtype-trans/src/lean_facts.rs`: the constructor
+sets, structural-measure clauses, measure keys and dispatch arm orders that the
+hand-written Rust model must agree with. Not a default target, so a bare `lake build`
+does not pull the transitivity proof modules into the executable's build; run it via
+the repository `Makefile`'s `lean-rust` target. -/
+lean_exe «subtype-trans» where
+  root := `BorrowCheck.RustGen.Main

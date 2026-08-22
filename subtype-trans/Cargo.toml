@@ -1,0 +1,15 @@
+[package]
+name = "subtype-trans"
+version = "0.1.0"
+edition = "2021"
+description = "An executable model of the Subtype.trans construction and its candidate termination measures."
+
+[dependencies]
+# Deliberately empty.  The task forbids external dependencies; the RNG in
+# src/rng.rs is a 64-bit xorshift written here so runs are reproducible across
+# machines.
+
+[profile.release]
+opt-level = 3
+debug = false
+panic = "unwind"
