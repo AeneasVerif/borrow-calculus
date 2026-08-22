@@ -15,6 +15,8 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetDispatchR2
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FreshAppend
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FrontWalk
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleCompare
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvMirrorDispatch
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvSplitReachDeclSub
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanGap
