@@ -22,6 +22,22 @@ Not a default target, so a bare `lake build` still builds everything. -/
 lean_lib «LLBCA» where
   roots := #[`BorrowCheck.LLBCA]
 
+/-- Convenience target: `lake build Scratch` builds the transitivity `Scratch/` modules —
+standing tests, counterexamples and prototypes that are deliberately **outside** the shipped
+`BC` closure.
+
+Because `lake build BC` does not reach them, a broken `Scratch/` module used to be a standing
+test that *could not fail*: promoting a module out of `Scratch/` silently broke every
+`Scratch/` consumer, and nothing reported it. That hid a `sorryAx` dependency in two theorems
+whose own docstrings claimed them proved.
+
+Acceptance for a change to a shipped module is `lake build BC` **and** `lake build Scratch`;
+the repository `Makefile`'s `lean-check` target runs both. This is especially important for
+any change to `GenChain.Reachable`, since adding a constructor can falsify the negative
+reachability facts that only `Scratch/` states. -/
+lean_lib «Scratch» where
+  roots := #[`BorrowCheck.BC.Proofs.Transitivity.Scratch]
+
 @[default_target]
 lean_exe «borrowcheck» where
   root := `Main

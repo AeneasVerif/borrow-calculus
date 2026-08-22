@@ -1,0 +1,46 @@
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Alternation
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockAdjacency
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockComparison
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockCtorScope
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChainCombination
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChosenPhase
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Coverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetCoverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetDispatchR2
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FreshAppend
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FrontWalk
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvMirrorDispatch
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvSplitReachDeclSub
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanGap
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PostSplitResidue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SizeIndexedHeader
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceGuard
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceInSitu
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceMeasure
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceVsTransport
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SpliceWellFormed
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SplitCheck
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampCollision
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampedFreshness
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StructArmNodes
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch
+
+/-!
+  # `Scratch/` aggregator
+
+  `Scratch/` holds standing tests, counterexamples and prototypes.  They are
+  deliberately **outside** the shipped `BC` closure, so `lake build BC` never
+  builds them — which historically meant a broken `Scratch/` module was a
+  standing test that *could not fail*: promoting a module out of `Scratch/`
+  silently broke every `Scratch/` consumer and nothing reported it.  That hid a
+  `sorryAx` dependency in two theorems whose own docstrings claimed them proved.
+
+  This module exists so the `Scratch` library target builds all of them.
+  Acceptance for a change to a shipped module is `lake build BC` **and**
+  `lake build Scratch` (`make lean-check`).  This matters most for changes to
+  `GenChain.Reachable`: adding a constructor can falsify the **negative**
+  reachability facts that only `Scratch/` states.
+-/
