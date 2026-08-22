@@ -2004,4 +2004,152 @@ noncomputable def forgetBlockBaseArm (n₁ n₂ n₃ n₄ n₅ : Nat) {D : DeclC
               rec c' (FGen.base hf') (childWf c' hf')
                 (FGLt.of_base_FLt hlt h₁ h₃ h₄ h₅))
 
+/-! ## ⚠⚠ The wall's entry point — routing the contravariant gate into `forgetBlock`
+
+`subtype-trans`'s `cgate` search builds §36.2's wall and reports **65/65 refused
+by the `F` dispatch**, every one `cons → adt`, length 2, all-flipped. The model
+states the claim condition exactly (`shapes.rs:897`):
+
+* `asUnfoldFront?` and `asAdtStructFront?` are
+  `match c with | .single g => … | .cons _ _ => none` — and that `.cons` is the
+  **`GenChain` constructor**, so they refuse **every chain of length ≥ 2**,
+  whatever the values;
+* the only chain-level ADT guard, `GenChain.asAdtArg?`, carries
+  `PLift (a = .adt …) ×' PLift (b = .adt …)` — so it claims a length-≥2 chain
+  **only if both endpoints are folded ADTs**.
+
+⚠ **`forgetBlockField` has neither restriction.** It reads the chain with
+`GenChain.asAdtField?`, which recurses over `.cons g t` (no length limit), and its
+left endpoint through `Value.HasAdtFields`, whose second disjunct is
+`∃ υs, v = .cons T n αs τs υs` — a **constructor** left endpoint, where
+`ForgettableT.ofUnfoldFields?` builds `Forgettable-Cons`.
+
+So the guard that claims the wall already exists and is merged; nothing routes
+into it. ⚠ **And the wall arrives at the *entry*, not at a nested `.base`**: it is
+the reversed tail of a contravariant gate, handed to `forgetBack` whole by
+`GenChain.forgetGateFront?` (`ForgetBack.lean:1737`). That is why the
+well-formedness thread through `ForgetRec` — which buys *nested* states — does not
+buy this residue, and why an additive entry point does.
+
+⚠ The two inputs `forgetBlock` needs and `ForgetRec` lacks are **already
+parameters of the gate**: `hD` and `b.WellFormed D Δ`. The reversed tail's own
+right endpoint follows by `GenChain.wellFormed_iff`. -/
+
+/-- **`GenChain.forgetGateFront?` with the block dispatch.**  Additive twin, in
+    the house `…Walk?`/`…Or?` pattern: identical except that the reversed tail
+    goes to `forgetBlock` — which tries the trivial shapes, the `var` handout,
+    the ADT block and **the field arm** before falling back to `forgetBack`.
+
+    ⚠ `ForgetBack.lean` is untouched; declining is indistinguishable from the
+    old behaviour, so the step is monotone. -/
+noncomputable def GenChain.forgetGateFrontBlock? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} (hD : D.WellFormed) (gc : FrozenGC D Δ) :
+    {a b : Value} → (c : GenChain D Δ Γ .contravariant a b) → b.WellFormed D Δ →
+    Option ((({x : Value} → ForgettableT D Δ Γ false x → Compat D x b →
+        SubtypeVT D Δ Γ .contravariant a x)) ×' ForgettableT D Δ Γ false b)
+  | _, _, .single g, _ => g.asForgetGateFirst?
+  | _, _, .cons g t, hwb =>
+      match g.asForgetGateFirst? with
+      | none => none
+      | some v =>
+          match forgetBlock t.reverse (FGen.base v.2) gc hD
+              ((GenChain.wellFormed_iff hD t.reverse).mp hwb) with
+          | none => none
+          | some hfb =>
+              some ⟨fun {_} hfx hcx =>
+                v.1 hfx (Compat.trans hcx (GenChain.compat hD t.reverse hwb)),
+                hfb⟩
+
+/-- **The dispatched form.**  Try the block route, fall back to the original —
+    so the arm can only turn a `none` into a `some`, never the reverse. -/
+noncomputable def GenChain.forgetGateFrontBlockOr? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} (hD : D.WellFormed) (gc : FrozenGC D Δ) {a b : Value}
+    (c : GenChain D Δ Γ .contravariant a b) (hwb : b.WellFormed D Δ) :
+    Option ((({x : Value} → ForgettableT D Δ Γ false x → Compat D x b →
+        SubtypeVT D Δ Γ .contravariant a x)) ×' ForgettableT D Δ Γ false b) :=
+  match GenChain.forgetGateFrontBlock? hD gc c hwb with
+  | some r => some r
+  | none => GenChain.forgetGateFront? hD gc c hwb
+
+/-- **Monotone**: whatever the original serves, the dispatched form serves. -/
+theorem GenChain.forgetGateFrontBlockOr?_isSome_of_orig {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) (gc : FrozenGC D Δ)
+    {a b : Value} (c : GenChain D Δ Γ .contravariant a b)
+    (hwb : b.WellFormed D Δ)
+    (h : (GenChain.forgetGateFront? hD gc c hwb).isSome = true) :
+    (GenChain.forgetGateFrontBlockOr? hD gc c hwb).isSome = true := by
+  simp only [GenChain.forgetGateFrontBlockOr?]
+  cases hb : GenChain.forgetGateFrontBlock? hD gc c hwb with
+  | none => simpa using h
+  | some _ => simp
+
+/-- **The contrast that makes the field arm claim the wall.**  A *constructor*
+    value has a field view of itself.
+
+    ⚠ This is the property the two front guards and `asAdtArg?` lack, stated so
+    the mechanism is machine-checked rather than argued:
+
+    * `GenChain.asUnfoldFront?` / `asAdtStructFront?` are
+      `| .cons _ _ => none` on the **`GenChain`** constructor, so they refuse
+      every chain of length ≥ 2 whatever the values
+      (`Scratch/ForgetCoverage.lean:422`, `:427`);
+    * `GenChain.asAdtArg?` carries `PLift (a = .adt …) ×' PLift (b = .adt …)`, so
+      it needs **both** endpoints folded;
+    * `Value.HasAdtFields` — which `GenChain.asAdtField?` and hence
+      `forgetBlockField` read the left endpoint through — admits a `.cons`,
+      below.
+
+    §36.2's wall is a length-2 chain whose left endpoint is a constructor, so it
+    escapes the first two by length and the third by foldedness, and is caught by
+    the fourth. -/
+theorem Value.HasAdtFields.cons_self {D : DeclCtx} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs υs : List Value} :
+    (Value.cons T n αs τs υs).HasAdtFields D T αs τs n υs :=
+  Or.inr ⟨υs, rfl, rfl⟩
+
+/-! ## ⚠ Proving the dispatch declines, rather than trusting the model
+
+The standing rule, after six model divergences that all **inflated** apparent
+residue: *before treating any residue row as a Lean gap, prove the dispatch
+declines it — by `rfl` on the actual guards.*
+
+⚠ This is doubly warranted for §36.2's wall, because the model's own test is
+weaker than its label. `subtype-trans/src/shapes.rs:2709` computes
+
+```rust
+let claimed = self.as_adt_arg(&chain).is_some();
+```
+
+and prints **"UNCLAIMED by every F-side guard"** — it tests **one** guard, and
+`as_adt_arg` is the only chain-level ADT guard the model has.
+
+So the three ADT guards are discharged here in Lean instead. Two were already
+proved; the third is below, and it is the one the model actually tested.
+
+* `GenChain.asUnfoldFront?` — `| .cons _ _ => none` on the **`GenChain`**
+  constructor, so `none` on every chain of length ≥ 2
+  (`Scratch/ForgetCoverage.lean:427`).
+* `GenChain.asAdtStructFront?` — same (`:422`).
+* `GenChain.asAdtArg?` — `none` whenever the **left endpoint is a constructor
+  value**, below.
+
+Together these are exactly the wall's two escape routes — **length** for the
+first two, **foldedness** for the third — and they are now facts about shipped
+Lean rather than about the model. -/
+
+/-- **The type-argument view declines a constructor left endpoint.**  It carries
+    `PLift (a = .adt T αs τs)`, so a `.cons` on the left refutes any `some`.
+
+    ⚠ This is the guard the model's `claimed` test actually evaluates, so this
+    lemma is what its `UNCLAIMED` figure was reporting — now established on the
+    Lean side, where the label's stronger claim ("every F-side guard") does not
+    have to be taken on trust. -/
+theorem GenChain.asAdtArg?_eq_none_of_cons_left {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs υs : List Value} {b : Value}
+    (c : GenChain D Δ Γ p (.cons T n αs τs υs) b) : c.asAdtArg? = none := by
+  cases h : c.asAdtArg? with
+  | none => rfl
+  | some w => exact absurd w.2.2.2.2.2.1.down (by simp)
+
 end BorrowCheck.BC
