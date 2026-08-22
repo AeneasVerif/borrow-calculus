@@ -42,6 +42,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ModelResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowFlipProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PromiseReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PostSplitResidue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PairMovesBridge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Row3
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SizeIndexedHeader

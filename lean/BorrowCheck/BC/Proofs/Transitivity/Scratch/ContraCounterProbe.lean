@@ -131,5 +131,47 @@ are opaque by construction.
 covariant arm list is *not* a guide.
 -/
 
+
+/-! ## ⚠⚠⚠ THE ALARM IS RETIRED — and `ViewFires` did NOT need a sixteenth disjunct
+
+The diagnosis handed to me was: *"`ViewFires` enumerates views that fire on the
+chain AS GIVEN and has no disjunct for `an adjacent pair REWRITES`; a SCAN
+cannot be mirrored by a per-chain view enumeration; `Gen.PairMoves` is the
+missing sixteenth disjunct."*
+
+⛔ **That is wrong, and the theorem below is the proof.**  ⚠ `ViewFires` **already
+has** the scan disjunct: number **14**, `c.asLoanCancel?.isSome`.
+`GenChain.asLoanCancel?` *is* the segment scan — it is not a per-chain view — and
+`GlobalCoverage.loanCancel_of_headMoves` (`HOLE 9`, proved) is exactly the bridge
+from a moving adjacent pair to it.
+
+✅ **So the very fact used to declare the theorem false — that `PairMoves` holds
+on this pair — is what makes disjunct 14 fire.**  Taking `PairMoves` as a
+hypothesis (it is the opaque step, settled by reading
+`SubtypeT.pairRewrite?`'s productive `mutLoanSame × mutLoan` arm at
+`Step/Loans.lean:2668-2683`, plus the argument **swap** in the contravariant arm
+at `:2819`): -/
+
+/-- ✅✅ **THE COUNTEREXAMPLE CHAIN IS CLAIMED BY `ViewFires` — disjunct 14.**
+
+    ⚠ No new disjunct, no new machinery, no change to the statement.  `HOLE 9`
+    was already the bridge; it had simply never been pointed at this chain. -/
+theorem counterexample_is_claimed {a m b : Value} {α β : Option Lifetime}
+    {τ τ' : Value} {γ : Option Lifetime} {σ σ' : Value}
+    (hv : m = .mutLoan α τ) (hv' : a = .mutLoan β τ')
+    (hl : LftLe Γ α β) (h : SubtypeT D Δ Γ τ τ')
+    (hw : b = σ) (hw' : m = .mutLoan γ σ') (hin : SubtypeT D Δ Γ σ σ')
+    (hD : D.WellFormed) (ctor : Nat)
+    (hnr : (GenChain.cons (e₁ hv hv' hl h)
+      (GenChain.single (e₂ hw hw' hin))).NoRefl)
+    -- ⚠ the one opaque fact, established by reading rather than reduction
+    (hpm : Gen.PairMoves (e₁ hv hv' hl h) (e₂ hw hw' hin)) :
+    (GenChain.cons (e₁ hv hv' hl h)
+      (GenChain.single (e₂ hw hw' hin))).ViewFires hnr hD ctor :=
+  Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inl
+      (GlobalCoverage.loanCancel_of_headMoves _ _ hpm)
+
+
 end ContraCounterProbe
 end BorrowCheck.BC
