@@ -13,6 +13,7 @@
   `SubtypeTTrans` needs `Reachable` — so both must precede `SubtypeTTrans`.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
+import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
@@ -181,6 +182,28 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
   | loanCancel {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asLoanCancel?) :
+      GenChain.Reachable v.1
+  /-- **The same local-rewrite descent, reading blocks**
+      (`GenChain.asLoanCancelBlk?`, `Step/BlockCancel.lean`).
+
+      `Gen.pairContract?` returns `none` the moment either side is a `subst` or
+      `declSub` **block**, so the shipped scan cannot contract a borrow-mirror
+      gate against a block even when the contraction is sound.
+      `GenChain.asLoanCancelBlk?` is the same scan with `Gen.pairContractBlk?`
+      in place of `Gen.pairContract?`, and it is **never weaker**
+      (`GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel?`).
+
+      ⚠ This constructor **enlarges** `Reachable`, so every *negative*
+      reachability fact is at risk.  What makes each of them survive is that
+      the only new behaviour, `Gen.contractShrBlk?`, replaces the contracted
+      pair by a **`Gen.base`** — it carries `∀ S : GenKinds, r.elem.Uses S` as
+      a field.  So a child chain's elements are each either an element of the
+      parent or a `base`, and hence `GenChain.AllUses S` is preserved for
+      **every** `S` (`chain_asLoanCancelBlk?_uses`).  The contraction can only
+      *remove* generalised constructors, never introduce one. -/
+  | loanCancelBlk {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asLoanCancelBlk?) :
       GenChain.Reachable v.1
   /-- **The mutable-borrow splice** (`forgetMutBorrow`, via
       `GenChain.asMutBorrowBlkF?`).  The only constructor whose conclusion is a

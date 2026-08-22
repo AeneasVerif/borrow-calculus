@@ -2706,9 +2706,12 @@ theorem composeLoanCancel_isSome (hwa : a.WellFormed D Δ)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
     (h : (GenChain.asLoanCancel? w.1).isSome = true) :
     (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
+  -- `composeLoanCancel` now scans with `asLoanCancelBlk?`, which is **never
+  -- weaker** — so the hypothesis transfers and the statement is unchanged.
+  have h' := GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? w.1 h
   simp only [composeLoanCancel]
   split
-  next heq => rw [heq] at h; exact absurd h (by simp)
+  next heq => rw [heq] at h'; exact absurd h' (by simp)
   next v heq => rfl
 
 /-! ### §76.1 — the five that `And.rec` blocked, now unblocked

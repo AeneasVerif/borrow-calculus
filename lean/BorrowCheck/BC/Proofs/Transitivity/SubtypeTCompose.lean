@@ -1773,11 +1773,11 @@ noncomputable def composeLoanCancel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hf : c.Fresh) (w : Normalised c)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
     Option (SubtypeVT D Δ Γ p a b) :=
-  match hlc : GenChain.asLoanCancel? w.1 with
+  match hlc : GenChain.asLoanCancelBlk? w.1 with
   | none => none
   | some v =>
       some (rec v.1
-        (GenChain.Reachable.loanCancel w.1 (.normalise c hr w) v
+        (GenChain.Reachable.loanCancelBlk w.1 (.normalise c hr w) v
           (Option.mem_def.mpr hlc))
         (GenChain.Fresh.of_sublist v.2.2 (Normalised.fresh w hf)) hwa hwb
         (MLt.of_card_le_of_descends_normalised

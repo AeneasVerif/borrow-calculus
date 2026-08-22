@@ -4,6 +4,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockComparison
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockCtorScope
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChainCombination
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChosenPhase
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraRow
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Coverage
@@ -30,6 +31,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampCollision
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StampedFreshness
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StructArmNodes
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch
+import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
 
 /-!
   # `Scratch/` aggregator

@@ -3430,6 +3430,79 @@ theorem chain_asLoanCancel?_uses {p : Variance} : {a b : Value} →
                   exact ⟨hd.1, chain_asLoanCancel?_uses (.cons h t) hd.2 u
                     (Option.mem_def.mpr hu)⟩
 
+/-- **The block-reading contraction preserves the invariant, for every `S`.**
+    See `NoDeclSub.pairContractBlk?_uses`; the new `Gen.contractShrBlk?` branch
+    builds a **`Gen.base`** and carries `∀ S : GenKinds, r.elem.Uses S` as a
+    field, so it can only *remove* generalised constructors. -/
+theorem pairContractBlk?_uses {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b) {S : GenKinds} :
+    ∀ r ∈ g.pairContractBlk? h, r.elem.Uses S := by
+  intro r hr
+  simp only [Gen.pairContractBlk?] at hr
+  split at hr
+  case _ u hu =>
+      rw [Option.mem_def] at hr
+      injection hr with hr'
+      subst hr'
+      exact pairContract?_uses g h u (Option.mem_def.mpr hu)
+  case _ hn =>
+      split at hr
+      case _ hw =>
+          obtain ⟨v, _, hr'⟩ := Option.mem_map.mp hr
+          subst hr'
+          exact v.2 S
+      case _ => exact absurd hr (by simp)
+
+/-- **The block-reading chain descent preserves the invariant.** -/
+theorem chain_asLoanCancelBlk?_uses {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ c.asLoanCancelBlk?, v.1.AllUses NDS
+  | _, _, .single _, _, v, hv => by
+      rw [show GenChain.asLoanCancelBlk? _ = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+  | _, _, .cons g (.single h), hd, v, hv => by
+      simp only [GenChain.asLoanCancelBlk?] at hv
+      split at hv
+      case _ hn =>
+          split at hv
+          case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+          case _ u hu =>
+              rw [Option.mem_def] at hv
+              injection hv with hv'
+              subst hv'
+              exact pairContractBlk?_uses g h u (Option.mem_def.mpr hu)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          have hr := pairStep?_uses g h hd.1 hd.2 u (Option.mem_def.mpr hu)
+          exact ⟨hr.1, hr.2⟩
+  | _, _, .cons g (.cons h t), hd, v, hv => by
+      simp only [GenChain.asLoanCancelBlk?] at hv
+      split at hv
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          have hr := pairStep?_uses g h hd.1 hd.2.1 u (Option.mem_def.mpr hu)
+          exact ⟨hr.1, hr.2, hd.2.2⟩
+      case _ hn =>
+          split at hv
+          case _ u hu =>
+              rw [Option.mem_def] at hv
+              injection hv with hv'
+              subst hv'
+              exact ⟨pairContractBlk?_uses g h u (Option.mem_def.mpr hu), hd.2.2⟩
+          case _ hn2 =>
+              split at hv
+              case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+              case _ u hu =>
+                  rw [Option.mem_def] at hv
+                  injection hv with hv'
+                  subst hv'
+                  exact ⟨hd.1, chain_asLoanCancelBlk?_uses (.cons h t) hd.2 u
+                    (Option.mem_def.mpr hu)⟩
+
 
 
 /-! ### The ADT header family -/
@@ -3960,6 +4033,7 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
   | mutLoanRightFront ch hr v hv ih =>
       exact chain_asMutLoanRightFirst?_uses ch ih v hv
   | loanCancel ch hr v hv ih => exact chain_asLoanCancel?_uses ch ih v hv
+  | loanCancelBlk ch hr v hv ih => exact chain_asLoanCancelBlk?_uses ch ih v hv
   | mutBorrowSplice ch hr v hv hk h ih =>
       exact allUses_append _ _
         (chain_mono_allUses hk _ (chain_asMutBorrowBlkF?_uses_current ch ih v hv))

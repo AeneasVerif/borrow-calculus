@@ -502,7 +502,7 @@ theorem introBlock_reaches_fallthrough
     rfl, rfl, rfl, ?_⟩
   have hb : Gen.IsBlock (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
       T_d (.mutLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps) := trivial
-  have hlc : GenChain.asLoanCancel?
+  have hlc : GenChain.asLoanCancelBlk?
       (GenChain.cons
         (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
           (.covariant (SubtypeT.mutLoanSame (v₀ := x) rfl
@@ -510,8 +510,14 @@ theorem introBlock_reaches_fallthrough
         (GenChain.single (Gen.subst (D := D) (Δ := Δ) (Γ := Γ)
           (p := .covariant) T_d (.mutLoan α₀ σ₀) αs αs' τs τs'
           hv hwf har hα hτsh hok ps))) = none := by
-    simp only [GenChain.asLoanCancel?, pairStep_none_of_blockR _ _ hb,
-      pairContract_none_of_blockR _ _ hb]
+    -- ⚠ after the block-reading repoint the guard is `asLoanCancelBlk?`; it is
+    -- still `none` because the block is over a **`mutLoan`**, which
+    -- `Gen.asShrBorrowBlk?` cannot match, so `Gen.contractShrBlk?` never fires.
+    simp only [GenChain.asLoanCancelBlk?, pairStep_none_of_blockR _ _ hb,
+      Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+        (pairContract_none_of_blockR _ _ hb)
+        (Gen.asShrBorrowBlk?_eq_none_of_src_ne _
+          (by intro α τ; rw [Value.substDecl]; simp))]
   simp only [composeLoanCancel]
   split
   case h_1 => rfl
@@ -833,12 +839,18 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       case h_1 => rfl
       case h_2 hs => exact absurd ((hv _ _).symm.trans hs) (by simp)
   case refine_5 =>
-      have hv : GenChain.asLoanCancel? (GenChain.cons
+      have hv : GenChain.asLoanCancelBlk? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
           (GenChain.single blk)) = none := by
-        simp only [GenChain.asLoanCancel?,
-          pairStep_none_of_blockR _ _ hbb, pairContract_none_of_blockR _ _ hbb]
+        -- the block starts at `m`, which `hv'` pins to a loan, not a shared
+        -- borrow — so the new `Gen.contractShrBlk?` arm cannot fire either.
+        simp only [GenChain.asLoanCancelBlk?,
+          pairStep_none_of_blockR _ _ hbb,
+          Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+            (pairContract_none_of_blockR _ _ hbb)
+            (Gen.asShrBorrowBlk?_eq_none_of_src_ne blk
+              (by intro α τ; rw [hv']; simp))]
       simp only [composeLoanCancel]
       split
       case h_1 => rfl
@@ -941,12 +953,18 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       case h_1 => rfl
       case h_2 hs => exact absurd ((hv _ _).symm.trans hs) (by simp)
   case refine_5 =>
-      have hv : GenChain.asLoanCancel? (GenChain.cons
+      have hv : GenChain.asLoanCancelBlk? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.shrLoanRight (v₀ := τ) rfl hv' hin)))
           (GenChain.single blk)) = none := by
-        simp only [GenChain.asLoanCancel?,
-          pairStep_none_of_blockR _ _ hbb, pairContract_none_of_blockR _ _ hbb]
+        -- the block starts at `m`, which `hv'` pins to a loan, not a shared
+        -- borrow — so the new `Gen.contractShrBlk?` arm cannot fire either.
+        simp only [GenChain.asLoanCancelBlk?,
+          pairStep_none_of_blockR _ _ hbb,
+          Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+            (pairContract_none_of_blockR _ _ hbb)
+            (Gen.asShrBorrowBlk?_eq_none_of_src_ne blk
+              (by intro α τ; rw [hv']; simp))]
       simp only [composeLoanCancel]
       split
       case h_1 => rfl
