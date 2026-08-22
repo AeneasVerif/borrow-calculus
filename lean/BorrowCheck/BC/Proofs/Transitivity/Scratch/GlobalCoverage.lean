@@ -1021,6 +1021,14 @@ theorem witnessShape_normalisationStable {τ τ' : Value} {α : Option Lifetime}
   exact ⟨⟨rfl, h1⟩, ⟨rfl, h2⟩, ⟨rfl, h3⟩⟩
 
 
+/-- `PSum`'s two constructors are disjoint.  ⚠ Factored out because
+    `PSum.noConfusion` applied *in situ* leaves its two implicit `Sort`
+    arguments as metavariables ("expected `?m = ?m`"); stating it standalone
+    fixes them from the binders. -/
+theorem psum_inr_ne_inl {α : Sort u} {β : Sort v} (a : β) (b : α) :
+    (PSum.inr a : PSum α β) = PSum.inl b → False := by
+  intro h; cases h
+
 /-- **HOLE 19a — `GenChain.handOut` certifies rather than fires on a `Normal`
     chain.**  Sub-fact 1 of `HOLE 19`, isolated because I got it to within one
     step and the residue is worth handing over precisely.
@@ -1059,8 +1067,41 @@ theorem witnessShape_normalisationStable {τ τ' : Value} {α : Option Lifetime}
     **Difficulty: very low, but fiddly.**  It is the only thing between this
     module and a machine-checked `HOLE 19`. -/
 theorem handOut_inr_of_normal : {a b : Value} → (c : GenChain D Δ Γ p a b) →
-    c.Normal → ∃ w, GenChain.handOut c = .inr w :=
-  sorry
+    c.Normal → ∃ w, GenChain.handOut c = .inr w
+  | _, _, .single g, hn => by
+      simp only [GenChain.handOut]
+      split
+      · exact ⟨_, rfl⟩
+      · next h => exact absurd (hn.symm.trans h) (by simp)
+  | _, _, .cons g t, hn => by
+      have hn' : g.handOut? = none ∧ t.Normal := hn
+      obtain ⟨w, hw⟩ := handOut_inr_of_normal t hn'.2
+      simp only [GenChain.handOut, hw]
+      split
+      · exact ⟨_, rfl⟩
+      · next h1 h2 => exact (psum_inr_ne_inl _ _ h2).elim
+      · next h1 h2 => exact absurd (hn'.1.symm.trans h1) (by simp)
+      · next h1 h2 => exact (psum_inr_ne_inl _ _ h2).elim
+
+/-- ✅ **HOLE 19, sub-fact 3.**  `GenChain.pushFlipStep` certifies rather than
+    fires on a `FlipFree` chain.  Same shape as `handOut_inr_of_normal`. -/
+theorem pushFlipStep_inr_of_flipFree : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (hn : c.Normal) → (hr : c.NoRefl) → c.FlipFree →
+    ∃ w, GenChain.pushFlipStep c hn hr = .inr w
+  | _, _, .single g, hn, hr, hf => by
+      simp only [GenChain.pushFlipStep]
+      split
+      · exact ⟨_, rfl⟩
+      · next h => exact absurd (hf.symm.trans h) (by simp)
+  | _, _, .cons g t, hn, hr, hf => by
+      have hf' : g.pushFlip? = none ∧ t.FlipFree := hf
+      obtain ⟨w, hw⟩ := pushFlipStep_inr_of_flipFree t hn.2 hr.2 hf'.2
+      simp only [GenChain.pushFlipStep, hw]
+      split
+      · exact ⟨_, rfl⟩
+      · next h1 h2 => exact (psum_inr_ne_inl _ _ h2).elim
+      · next h1 h2 => exact absurd (hf'.1.symm.trans h1) (by simp)
+      · next h1 h2 => exact (psum_inr_ne_inl _ _ h2).elim
 
 /-- **HOLE 19 — normalisation is the identity on an already-normal chain.**
 
@@ -1096,6 +1137,112 @@ theorem normaliseFullFlip_eq_self (n : Nat) (c : GenChain D Δ Γ p a b)
     ∃ w : Normalised c, GenChain.normaliseFullFlip n c h = .inr w ∧ w.1 = c :=
   sorry
 
+/-! # §12 — ⚠⚠ HOLE 8's SURVIVING ROUTE, MACHINE-CHECKED
+
+§7.3 of `reports/report-global-coverage.md` argued that the `pairRewriteStep?`
+repair is dead — `PairStep` carries a `Descends` field, denoting a block charges
+`comp₃`, and `Descends` forbids that — but that a different route survives: keep
+the block **in the chain** and let the *end-read* view `GenChain.asMutLoanSame?`
+read past a trailing block.  That argument was marked **inferred**.  It is now
+**machine-checked**, and it is better than claimed: *both* `comp₂` and `comp₃`
+strictly drop, where `Descends` needs only one of them.
+
+The arithmetic, from the definitions:
+
+* `Gen.declSize (.base _) = 0` (`SubtypeTMeasure.lean:779`) — a `base` costs
+  `comp₂` nothing, so the whole `comp₂` movement is the block's.
+* `Gen.mass (.base h) = h.size`, `SubtypeVT.size (.covariant h) = 1 + h.size`,
+  `SubtypeT.size (.mutLoanSame _ _ h) = 1 + h.size` (`:966`, `:100`, `:87`) —
+  so peeling the rule application drops `comp₃` by exactly **1**.
+* `Gen.npromoAt (.base h) = h.npromo` and
+  `SubtypeT.npromo (.mutLoanSame _ _ h) = h.npromo` (`:729`, `:168`) — the rule
+  promotes nothing, so `comp₁` is **exactly equal**, not merely `≤`.  ⚠ This is
+  why no side hypothesis about `npromoAt` is needed.
+
+The block half is supplied by `Gen.asMutLoanBlk?` itself, which already returns
+a `Descends` for the content block (`Step/Loans.lean:628–635`). -/
+
+/-- ✅✅ **HOLE 8's measure obligation, discharged.**
+
+    Replacing `[intro, block]` by `[intro's premise, content block]` — the
+    end-read route — satisfies `Descends`.  The only hypothesis is the block's
+    own `Descends`, which `Gen.asMutLoanBlk?` hands back.
+
+    ⚠ This does **not** by itself close `HOLE 8`: what remains is to *write* the
+    extended `GenChain.asMutLoanSame?` arm and check its other components (the
+    `Sublist` on nodes, and the `{x} → SubtypeVT x τ' → SubtypeVT x b` function).
+    But the measure was the part everyone believed was fatal, and it is not.
+
+    ✅ **Non-vacuity checked**, because this project has been burned by vacuous
+    measurements: deleting `hd` makes `omega` fail with
+    `c - d ≥ 1 where c := content.npromoAt, d := blk.npromoAt` — the block's own
+    `Descends` is genuinely load-bearing, not decoration. -/
+theorem introBlock_endRead_descends {τ τ' τ'' : Value} {α : Option Lifetime}
+    (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .mutLoan α τ')
+    (blk : Gen D Δ Γ .covariant m b) (content : Gen D Δ Γ .covariant τ' τ'')
+    (hd : Descends content.measure blk.measure) :
+    Descends
+      (GenChain.cons (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+        (.covariant hin)) (GenChain.single content)).measure
+      (GenChain.cons (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+        (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
+        (GenChain.single blk)).measure := by
+  simp only [Descends, Gen.measure, GenChain.measure, GenChain.npromoAt,
+    GenChain.decl, GenChain.mass, Gen.npromoAt, Gen.declSize, Gen.mass,
+    SubtypeVT.size, SubtypeVT.npromo, SubtypeT.size, SubtypeT.npromo] at hd ⊢
+  omega
+
+/-! # §13 — ⚠⚠ THE 30 SURVIVORS ARE **ONE** MISSING CASE, not thirty problems
+
+`reports/genchain-rs`, `consume 400 4 1,2,3,5,7,11,13,17` (85017 chains, 3.3 s,
+129 MB): after the three hypotheses of §3–§4, **30** dispatch fall-throughs
+survive.  Their shape breakdown is:
+
+```
+mutLoanRight       + {box, mutBorrow, mutLoan, shrLoan, tuple} : 21
+mutBorrowDeadRight + {adt, shrLoan}                            :  3
+shrBorrowDeadRight + {cons, mutLoan}                           :  3
+bot                + {mutBorrow, tuple}                        :  3
+```
+
+and the decisive counter is:
+
+```
+H. survivor: GATED AT HEAD ONLY (front-read gap) : 30      ← 30 of 30
+H. survivor: gated at tail only                  :  0
+H. survivor: gated at both ends                  :  0
+H. survivor: NOT gated at either end             :  0
+```
+
+**Every survivor is a gated rule at the chain's FIRST position followed by a
+comparison.**  (`Subtype-Bot`, `-MutableBorrow-Dead-Right` and
+`-SharedBorrow-Dead-Right` are the forget-right rules — `bot_isGated` above, and
+`Rule::is_forget_right` in the model — so all four families are `Gen.IsGated`.)
+
+**Why they fall through, and why it is one case.**  The gated arms are
+*end-read*: `composeMutLoanRight` guards on `GenChain.asMutLoanRight?`, which
+reads `asMutLoanRightLast?`, and `composeForgetGate` walks back from the last
+element.  A gated element at the **front** is therefore read by nothing, while
+the comparison at the back stops any uniform walk (the head is not a
+comparison).  Lean *does* have the front-reading views —
+`Gen.asForgetGateFirst?` and `GenChain.asMutLoanRightFirst?` — but they are
+wired only to the `contravariant`/`invariant` arms.
+
+⚠ **So `HOLE 11` and `HOLE 16` are not two open-ended residues: they are the
+single obligation "a gated rule at the FRONT of a covariant chain fires".**  One
+arm, using views that already exist.  That is worth more than the rest of this
+hole list combined.
+
+⚠⚠ **Honest caveat on the contravariant half.**  Of the 30, **13** are covariant
+and **17** contravariant.  The covariant 13 are a genuine Lean gap as described.
+The contravariant 17 are **partly a fourth model divergence (M4)**: the model's
+`lean_arm` tests `composeMutLoanRightContra` against the chain's *last* element
+(the whole branch sits inside `if let Elem::B(_) = last`), whereas Lean's
+contravariant arm reads `asMutLoanRightFirst?` — the *first*.  So some of the 17
+would be claimed by Lean and are model artefacts.  **The `30/30` head-position
+signature is robust; the covariant/contravariant split is not.**  I did not fix
+M4 — doing so is the first step for whoever takes this hole. -/
+
 end GlobalCoverage
 
 /-! # §11 — axiom audit
@@ -1112,6 +1259,9 @@ extra hypothesis are proofs, not assertions. -/
 #print axioms BorrowCheck.BC.GlobalCoverage.bot_isGated
 #print axioms BorrowCheck.BC.GlobalCoverage.mutLoanSubst_normalisation_stable
 #print axioms BorrowCheck.BC.GlobalCoverage.witnessShape_normalisationStable
+#print axioms BorrowCheck.BC.GlobalCoverage.handOut_inr_of_normal
+#print axioms BorrowCheck.BC.GlobalCoverage.pushFlipStep_inr_of_flipFree
+#print axioms BorrowCheck.BC.GlobalCoverage.introBlock_endRead_descends
 #print axioms BorrowCheck.BC.GlobalCoverage.witnessHead_isIntro
 #print axioms BorrowCheck.BC.GlobalCoverage.witnessShape_not_noStrandedIntro
 
