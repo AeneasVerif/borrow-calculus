@@ -268,7 +268,7 @@ The two things this arm establishes, and that later arms rely on:
 /-! ## Arm 3 — the ADT header, part 1: the descent
 
 The block's declared type is a folded ADT `U⟨β̄; σ̄⟩`.  `children_fg`
-(`reports/genchain-rs/src/step.rs:841`) descends every chain element to its ADT
+(`subtype-trans/src/step.rs:841`) descends every chain element to its ADT
 header and recurses on σ's `i`-th **type argument**, carrying the clause premise
 family `qs` unchanged — so `FGen.nodes` and `FGen.npromo` are literally
 unmoved and, as in arm 2, `declSize` alone pays for the step.
@@ -721,7 +721,7 @@ theorem FGLt.of_field_consume {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 ⚠ **It is not a `.subst`-over-ADT arm.**  The row the two declined restrictions
 name (`ForgetBack.lean:29–31`, `:809–816`) is `children_F`'s ADT arm emitting an
 `FG` state — the `F → FG` edge — not `children_FG`'s.  The model says so
-directly (`reports/genchain-rs/src/step.rs:688`): at a folded target whose rule
+directly (`subtype-trans/src/step.rs:688`): at a folded target whose rule
 is neither `FCons` nor `FStruct` it pushes `State::FG(c, td.ctors[n][k], qbar,
 td)`, whose declared type is the *declaration's own* field type and whose premise
 family is the `Forgettable-Adt` node's clause premises.  That is `FGen.fieldBlock`
@@ -1621,13 +1621,13 @@ and it reports **no `realSize` clause at all**, so nothing bounds the third
 component across the step.  Only the second is paid, and it is paid outright:
 `sizeOf (.var x) > 0 = (FGen.base _).declSize`.  This is exactly why
 `FGState.measure` was given five components rather than four — with `declSize`
-folded into `c.decl`, as `reports/genchain-rs/src/measure.rs:49` folds it, the
+folded into `c.decl`, as `subtype-trans/src/measure.rs:49` folds it, the
 step is still ordered, but `FGState.measure_base`'s exact degeneration to the
 `F` measure is lost.
 
 The handout runs **before** the constructor is read.  ⚠ This is not a free
 choice, and the model settles it: `children_fg`
-(`reports/genchain-rs/src/step.rs:715`) tests `Tag::Var` — and `Lit`/`Bot` —
+(`subtype-trans/src/step.rs:715`) tests `Tag::Var` — and `Lit`/`Bot` —
 **first**, ahead of `normalise` and ahead of every chain-element case.  Putting
 it first is what lets later arms assume the block's declared type is neither a
 variable nor a literal nor `⊥`. -/

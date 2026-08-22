@@ -367,6 +367,76 @@ theorem GenChain.reverse_comp₁_eq {p : Variance} {a b : Value}
     (DerivSkel.card_le_card_of_subset (GenChain.reverse_nodes_perm c).subset)
     (DerivSkel.card_le_card_of_subset (GenChain.reverse_nodes_perm c).symm.subset)
 
+/-! ### The `Uses` family — constructor-set invariants across the split
+
+`Gen.Uses`/`GenChain.AllUses` is the project's own constructor-set invariant, and
+the split preserves **every** such invariant that permits `flip` — which
+`GenKinds.noBlock` and `GenKinds.noDeclSub` both do.  So the split cannot
+manufacture a residue shape: whatever the covariant enumeration says about a
+constructor-restricted covariant chain applies verbatim to the image of the
+split. -/
+
+theorem Gen.halvesS_uses {S : GenKinds} (hS : S.flip) :
+    {p : Variance} → {a b : Value} → (g : Gen D Δ Γ p a b) → (hp : p = .invariant) →
+      g.Uses S →
+      (Gen.halvesS g hp).1.Uses S ∧ (Gen.halvesS g hp).2.Uses S
+  | _, _, _, .base _, hp, _ => by subst hp; exact ⟨trivial, trivial⟩
+  | _, _, _, .subst _ _ _ _ _ _ _ _ _ _ _ _ _, hp, h => by
+      subst hp; exact ⟨h, hS, h⟩
+  | _, _, _, .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, hp, h => by
+      subst hp; exact ⟨h, hS, h⟩
+  | _, _, _, .flip g, hp, h => by
+      have ih := Gen.halvesS_uses hS g (Variance.eq_inv_of_reverse hp) h.2
+      exact ⟨ih.2, ih.1⟩
+  | _, _, _, .both g g', _, h => ⟨h.2.1, h.2.2⟩
+
+theorem GenChain.covHalfS_uses {S : GenKinds} (hS : S.flip) :
+    {a b : Value} → (c : GenChain D Δ Γ .invariant a b) → c.AllUses S →
+      (GenChain.covHalfS c).AllUses S
+  | _, _, .single g, h => (Gen.halvesS_uses hS g rfl h).1
+  | _, _, .cons g t, h =>
+      ⟨(Gen.halvesS_uses hS g rfl h.1).1, GenChain.covHalfS_uses hS t h.2⟩
+
+theorem GenChain.reverseAux_uses {S : GenKinds} (hS : S.flip) {p : Variance}
+    {d : Value} : {m b : Value} → (t : GenChain D Δ Γ p m b) →
+    (acc : GenChain D Δ Γ p.reverse m d) → t.AllUses S → acc.AllUses S →
+    (GenChain.reverseAux t acc).AllUses S
+  | _, _, .single _, _, h, hacc => ⟨⟨hS, h⟩, hacc⟩
+  | _, _, .cons g t, acc, h, hacc =>
+      GenChain.reverseAux_uses hS t (.cons g.flip acc) h.2 ⟨⟨hS, h.1⟩, hacc⟩
+
+theorem GenChain.reverse_uses {S : GenKinds} (hS : S.flip) {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllUses S →
+      c.reverse.AllUses S
+  | _, _, .single _, h => ⟨hS, h⟩
+  | _, _, .cons g t, h =>
+      GenChain.reverseAux_uses hS t (.single g.flip) h.2 ⟨hS, h.1⟩
+
+theorem GenChain.conHalfS_uses {S : GenKinds} (hS : S.flip) {a b : Value}
+    (c : GenChain D Δ Γ .invariant a b) (h : c.AllUses S) :
+    (GenChain.conHalfS c).AllUses S :=
+  GenChain.covHalfS_uses hS c.reverse (GenChain.reverse_uses hS c h)
+
+/-- ✅ **A block-free invariant chain splits into block-free covariant chains.** -/
+theorem covHalfS_noBlock {a b : Value} (c : GenChain D Δ Γ .invariant a b)
+    (h : c.AllUses GenKinds.noBlock) :
+    (GenChain.covHalfS c).AllUses GenKinds.noBlock ∧
+      (GenChain.conHalfS c).AllUses GenKinds.noBlock :=
+  ⟨GenChain.covHalfS_uses trivial c h, GenChain.conHalfS_uses trivial c h⟩
+
+/-- ✅ …and a `declSub`-free chain splits into `declSub`-free chains. -/
+theorem covHalfS_noDeclSub {a b : Value} (c : GenChain D Δ Γ .invariant a b)
+    (h : c.AllUses GenKinds.noDeclSub) :
+    (GenChain.covHalfS c).AllUses GenKinds.noDeclSub ∧
+      (GenChain.conHalfS c).AllUses GenKinds.noDeclSub :=
+  ⟨GenChain.covHalfS_uses trivial c h, GenChain.conHalfS_uses trivial c h⟩
+
+/-- ✅ …and the contravariant reduction likewise. -/
+theorem reverse_noDeclSub {p : Variance} {a b : Value}
+    (c : GenChain D Δ Γ p a b) (h : c.AllUses GenKinds.noDeclSub) :
+    c.reverse.AllUses GenKinds.noDeclSub :=
+  GenChain.reverse_uses trivial c h
+
 
 end InvSplit
 end BorrowCheck.BC
