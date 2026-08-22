@@ -1832,4 +1832,176 @@ theorem FSizeNonIncreasing.covers_all_F_routes {k k' fs gs : Nat}
   simp only [FSizeNonIncreasing]
   rcases h with h | h <;> omega
 
+/-! ## ⚠ Do the two orders' slices actually line up?
+
+The endgame's premise is that `F` is the `FG` recursion at `declSize = 0`.
+`FGState.measure_base` says that of the *measure*.  It does **not** say it of the
+*order*, and the two are different claims: `FGLt` compares five components and
+`FLt` four, so "insert a `0`" could in principle change which steps are
+accepted.
+
+It does not — proved below, as an `↔`, so the endgame can rely on it rather than
+assume it. -/
+
+/-- **`F`'s order is `FG`'s order at a `.base` target**, exactly — not merely
+    implied by it.  Inserting the constant `0` that `FGen.base` contributes in
+    second place leaves the accepted steps unchanged, because `FLt`'s own first
+    disjunct `0 < 0` is unsatisfiable and its second collapses to `MLt`. -/
+theorem FGLt_base_iff {k k' s s' d d' m m' : Nat} :
+    FGLt (k, 0, s, d, m) (k', 0, s', d', m')
+      ↔ FLt (k, s, d, m) (k', s', d', m') := by
+  simp only [FGLt, FLt]
+  constructor
+  · rintro (h | ⟨he, hf⟩)
+    · exact Or.inl h
+    · rcases hf with h0 | ⟨_, hm⟩
+      · exact absurd h0 (by omega)
+      · exact Or.inr ⟨he, hm⟩
+  · rintro (h | ⟨he, hm⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨he, Or.inr ⟨trivial, hm⟩⟩
+
+/-- The same, on actual states: a step between two `.base` targets is accepted by
+    the `FG` order exactly when `forgetBackFuel`'s own order accepts it. -/
+theorem FGLt_measure_base_iff {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {ins ins' : Bool} {a b a' b' : Value}
+    (c : GenChain D Δ Γ .covariant a b) (h : ForgettableT D Δ Γ ins b)
+    (c' : GenChain D Δ Γ .covariant a' b') (h' : ForgettableT D Δ Γ ins' b') :
+    FGLt (FGState.measure c' (FGen.base h')) (FGState.measure c (FGen.base h))
+      ↔ FLt (ForgetState.comp₁ c' h', h'.size, c'.decl, c'.mass)
+          (ForgetState.comp₁ c h, h.size, c.decl, c.mass) := by
+  rw [FGState.measure_base, FGState.measure_base]
+  exact FGLt_base_iff
+
+/-! ## ⚠ Closing the acceptance test's gap: `comp₃`
+
+The survey above constrains the component that will sit **above** `mass`.  It
+says nothing about `mass` itself, and therefore could not have failed on a step
+that charges `comp₃` — the "compared but not run" shape.  The three statements
+below close that, and together they *are* the law, in a form that can fail.
+
+⚠ **The law is not "no step may raise `comp₃`".**  `SubtypeTMeasure.lean:1113`
+already records that normalisation raises it — materialising a premise over a
+type variable, a literal or `⊥` creates a real derivation where the block charged
+`declOccW` of `0`.  The law is the pair below: **`Descends` forbids a rise
+outright, and `MLt` permits one only against a strictly earlier drop.** -/
+
+/-- **`Descends` forbids a `comp₃` rise outright.**  This is the half that makes
+    the law bite: a wrapper, rewrite, contraction or transport that must exhibit
+    `Descends` may not charge `mass` at all — not even against a `comp₂` drop,
+    because `Descends` asks `≤` of all three. -/
+theorem Descends.mass_not_rise {m m' : Nat × Nat × Nat} (h : Descends m m') :
+    m.2.2 ≤ m'.2.2 := h.2.2.1
+
+/-- **`MLt` permits a `comp₃` rise only against a strictly earlier drop.**  A
+    step whose `mass` grows must pay in `comp₁`, or tie there and pay in `comp₂`.
+    ⚠ This is the statement the acceptance test was missing: it *fails* on a step
+    that raises `mass` while tying on both earlier components. -/
+theorem MLt.mass_rise_requires_earlier_drop {m m' : Nat × Nat × Nat}
+    (h : MLt m m') (hmass : m'.2.2 < m.2.2) :
+    m.1 < m'.1 ∨ (m.1 = m'.1 ∧ m.2.1 < m'.2.1) := by
+  rcases h with h | ⟨he, h⟩
+  · exact Or.inl h
+  · rcases h with h | ⟨_, h⟩
+    · exact Or.inr ⟨he, h⟩
+    · omega
+
+/-- **…and a strict `comp₁` drop discharges the splice guard outright.**  The
+    guard `FrozenGC.splice?` tests is `MLt (k.comp₁, k.decl, k.mass) gc.X`, and
+    `MLt` is lexicographic with `comp₁` first — so a step that pays strictly
+    there leaves `decl` and `mass` entirely free.
+
+    ⚠ This is why a `mass`-charging *transport* is not by itself a defect: it is
+    a defect only in a step that ties on `comp₁`.  The field descent
+    (`forgetBlockField`) pays strictly in `comp₁` by construction — its
+    `FGState.comp₁_lt_of_fresh` obligation is gated, so the arm cannot fire
+    without the drop. -/
+theorem MLt.of_comp₁_lt_splice {k₁ k₂ k₃ : Nat} {X : Nat × Nat × Nat}
+    (h : k₁ < X.1) : MLt (k₁, k₂, k₃) X := Or.inl h
+
+/-! ## The re-type, as an adaptor rather than a rewrite
+
+⚠ `forgetBlock` **already is** `forgetBackFuel` re-typed to carry an `FGen`: same
+variance, same endpoints, and `F` is its `declSize = 0` slice both in the measure
+(`FGState.measure_base`) and in the order (`FGLt_base_iff`).  What it lacks is the
+eleven `F` arms, which it delegates to `forgetBack` at a `.base` target.
+
+So the re-type is **not** a rewrite of `ForgetBack.lean`.  It is: hand
+`forgetDispatch` a `ForgetRec` that routes back into `forgetBlockFuel` instead of
+into `forgetBackFuel`.  Then an `F` arm's recursive call re-enters the `FG`
+function — and the field arm becomes reachable at every nested `.base` state,
+which is exactly the difference between the partial and the full lift.
+
+`ForgetBack.lean` is untouched; everything below is additive.
+
+⚠ **Which obligation does this step exhibit?**  None of `Descends`, `MLt` or
+`MLe`: it is not a descent at all, it is a *change of recursion*.  The obligation
+is only that the `F` order's decrease implies the `FG` order's — which is what
+the adaptor below discharges, and why it needs no margin argument. -/
+
+/-- **The fuel adaptor.**  An `F`-side decrease, read as an `FG`-side decrease at
+    a `.base` target.
+
+    ⚠ Note the second component is *not* required to be `0` on the right: when
+    the ambient `FG` fuel still has `declSize` to spend the step is ordered by
+    that alone, and when it does not (`n₂ = 0`, the `F` slice proper) the `F`
+    order's own tail carries it.  Both cases are needed, because the dispatch
+    sees `0 ≤ n₂`, not `n₂ = 0`. -/
+theorem FGLt.of_base_FLt {k' s' d' m' m₁ m₂ m₃ m₄ n₁ n₂ n₃ n₄ n₅ : Nat}
+    (hlt : FLt (k', s', d', m') (m₁, m₂, m₃, m₄))
+    (h₁ : m₁ ≤ n₁) (h₃ : m₂ ≤ n₃) (h₄ : m₃ ≤ n₄) (h₅ : m₄ ≤ n₅) :
+    FGLt (k', 0, s', d', m') (n₁, n₂, n₃, n₄, n₅) := by
+  simp only [FGLt, FLt, MLt] at hlt ⊢
+  omega
+
+/-- **The `F` arms, re-entering the `FG` recursion.**  `forgetBackFuel`'s body
+    with the recursion redirected: instead of calling `forgetBackFuel` on the
+    child, it calls the ambient `FGRec` at a `.base` target, so the field arm is
+    reachable at every nested state — the difference between the partial and the
+    full lift.
+
+    ⚠⚠ **This is a gap record, not a finished arm.**  `childWf` as stated is
+    *not provable* — it claims every value is well formed.  It is explicit
+    because `ForgetRec` (`ForgetBack.lean:325`) does not carry well-formedness of
+    a child's right endpoint, while `FGRec` requires it (`FGen.fieldBlock` needs
+    `SubstWfOk`, whose `args` field is `∀ v ∈ τs, v.WellFormed D Δ`).
+
+    ⚠ **That this definition otherwise elaborates is the result**: written
+    hypothesis-first, with every unknown explicit, `childWf` is the **only** gap.
+    The adaptor, `forgetDispatch`'s interface, the normalise/reflexivity
+    structure and the measure all line up untouched.  So the re-type's real
+    content is *not* re-typing a derivation slot — `forgetBlock` already carries
+    the `FGen` — it is **threading well-formedness through `ForgetRec` and the
+    eleven arms**.  Each arm can supply it from its parent's (`forgetBox`'s child
+    is the `τ` of a well-formed `.box τ`, and so on); none of them currently
+    does. -/
+noncomputable def forgetBlockBaseArm (n₁ n₂ n₃ n₄ n₅ : Nat) {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {ins : Bool} {a b : Value}
+    (c : GenChain D Δ Γ .covariant a b) (hf : ForgettableT D Δ Γ ins b)
+    (gc : FrozenGC D Δ)
+    (h₁ : ForgetState.comp₁ c hf ≤ n₁) (h₃ : hf.size ≤ n₃)
+    (h₄ : c.decl ≤ n₄) (h₅ : c.mass ≤ n₅)
+    (rec : FGRec D Δ (n₁, n₂, n₃, n₄, n₅))
+    (childWf : ∀ {Γ' : LftCtx} {ins' : Bool} {a' b' : Value},
+      (c' : GenChain D Δ Γ' .covariant a' b') →
+      (hf' : ForgettableT D Δ Γ' ins' b') → b'.WellFormed D Δ) :
+    Option (ForgettableT D Δ Γ ins a) :=
+  match forgetShape? (D := D) (Δ := Δ) (Γ := Γ) (ins := ins) a with
+  | some r => some r
+  | none =>
+      match GenChain.normaliseFull (c.decl + 1) c (Nat.lt_succ_self _) with
+      | .inl g =>
+          match hg : g.1.isRefl? with
+          | some hab => some (hab.down ▸ hf)
+          | none =>
+              forgetDispatch c (GenChain.single g.1) hg hf g.2.1 g.2.2 gc
+                (fun c' hf' hlt =>
+                  rec c' (FGen.base hf') (childWf c' hf')
+                    (FGLt.of_base_FLt hlt h₁ h₃ h₄ h₅))
+      | .inr w =>
+          forgetDispatch c w.1 w.2.2.2.1 hf w.2.1 w.2.2.2.2.2.1 gc
+            (fun c' hf' hlt =>
+              rec c' (FGen.base hf') (childWf c' hf')
+                (FGLt.of_base_FLt hlt h₁ h₃ h₄ h₅))
+
 end BorrowCheck.BC
