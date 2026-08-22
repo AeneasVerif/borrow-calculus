@@ -805,7 +805,7 @@ comparison carries; what follows descends *that* chain into one chain per type
 argument, at `Variance.compose p (tyVarVariance j)`.
 
 **The postcondition is not a `Descends` on `npromoAt`, and cannot be.**
-`BC.Proofs.SubtypeTWitness.comp₁_rises` is a machine-checked proof that
+`BC.Proofs.SubtypeTWitness.npromoAt_rises` is a machine-checked proof that
 `npromoAt` *rises* when a substitution block is descended into an ADT argument
 (§48 of `reports/report-main-subtype-trans-height-bound.md`), so §46.3's
 "`comp₁ ≤`" for the header case is stale — it predates the roots encoding.  What

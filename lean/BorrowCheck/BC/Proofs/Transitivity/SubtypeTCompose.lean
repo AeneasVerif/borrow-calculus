@@ -34,6 +34,7 @@ import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRooted
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTTrans
 import BorrowCheck.BC.Proofs.Transitivity.ForgetBack
 import BorrowCheck.BC.Proofs.Transitivity.GenNodes
+import BorrowCheck.BC.Proofs.Transitivity.FrontWalk
 
 namespace BorrowCheck.BC
 
@@ -577,7 +578,12 @@ the field case, disjoint in mechanism from §52's.
 
 The two predicates below are stated exactly as `GenChain.HasPromotion` /
 `GenChain.ConsumesUnfold` are, and the two theorems are the element-level and
-chain-level halves of that bound. -/
+chain-level halves of that bound.
+
+⚠ `GenChain.ConsumesUnfold` and the rest of the split family now live in
+`Step/Fields.lean`, beside `GenChain.asAdtField?` itself; they were moved down
+so that the forgettability side, which sits *below* this module, can reach
+them. -/
 
 /-- **An element that is a real derivation** — the complement of a *block*.
     `.subst`/`.declSub` are the blocks; `.flip`/`.both` are excluded here
@@ -591,7 +597,7 @@ def Gen.IsBase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
   | _ => False
 
 /-- **Every element of the chain is a real derivation.**  Mirrors
-    `GenChain.ConsumesUnfold`'s shape. -/
+    `GenChain.ConsumesUnfold`'s shape (`Step/Fields.lean`). -/
 def GenChain.AllBase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
     {a b : Value} → GenChain D Δ Γ p a b → Prop
   | _, _, .single g => g.IsBase
@@ -1139,7 +1145,8 @@ theorem GenChain.asAdtField?_decl_le_of_allDeclNonRaising {D : DeclCtx}
 
 /-- **The chain-level lift, strict half.**  One cons-shaped block anywhere in an
     otherwise non-raising chain makes `comp₂` strictly drop — the analogue of
-    `GenChain.asAdtField?_split` for the tail rather than for `comp₁`. -/
+    `GenChain.asAdtField?_split` (`Step/Fields.lean`) for the tail rather than
+    for `comp₁`. -/
 theorem GenChain.asAdtField?_decl_lt_of_hasConsBlock {D : DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} (hD : D.WellFormed)
     (ctor : Nat) :
@@ -1569,7 +1576,7 @@ noncomputable def composeMutLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant =>
-      exact match GenChain.mutLoanRightForget?
+      exact match GenChain.mutLoanRightForgetOr?
           ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
         | none => none
         | some hfa =>
@@ -1621,7 +1628,7 @@ noncomputable def composeMutLoanRightContra {D : DeclCtx} {Δ : TyVarCtx}
   cases p with
   | covariant => exact none
   | contravariant =>
-      exact match GenChain.mutLoanRightForgetFront?
+      exact match GenChain.mutLoanRightForgetFrontWalk?
           ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
         | none => none
         | some hfb =>
@@ -1665,7 +1672,7 @@ noncomputable def composeForgetGate {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     Option (SubtypeVT D Δ Γ p a b) := by
   cases p with
   | covariant =>
-      exact match GenChain.forgetGateBack? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+      exact match GenChain.forgetGateBackOr? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
           w.1 hwa with
         | none => none
         | some v => some (v.1 v.2 (Compat.refl rfl))
@@ -1691,7 +1698,7 @@ noncomputable def composeForgetGateContra {D : DeclCtx} {Δ : TyVarCtx}
   cases p with
   | covariant => exact none
   | contravariant =>
-      exact match GenChain.forgetGateFront? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+      exact match GenChain.forgetGateFrontWalk? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
           w.1 hwb with
         | none => none
         | some v => some (v.1 v.2 (Compat.refl rfl))
@@ -2019,264 +2026,6 @@ theorem Subtype.transOfCompose {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a b c : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h₀ : Subtype D Δ Γ a b) (h₁ : Subtype D Δ Γ b c) : Subtype D Δ Γ a c :=
   Subtype.trans_of_compose composeChain hD hwa h₀ h₁
-
-/-! ### The split, at a single derivation
-
-The two ADT-*unfolding* rules put their own node first
-(`DerivSkel.nodes_unfold`), and state their fields as premises, so their field
-view consumes exactly that head occurrence: `l₁ = []`.  `Subtype-Cons` does not —
-it is not an unfolding rule and holds no node of its own — which is why the split
-is a property of the rule and not of `SubtypeT.adtFields?`. -/
-
-/-- **A derivation whose field view consumes one of its node occurrences.** -/
-def SubtypeT.ConsumesUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a b : Value} (h : SubtypeT D Δ Γ a b) : Prop :=
-  ∀ w ∈ h.adtFields?,
-    ∃ l₁ x l₂, h.nodes = l₁ ++ x :: l₂ ∧
-      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
-        (w.fs k hk hk').nodes.Subperm (l₁ ++ l₂)
-
-/-- The same, at a variance. -/
-def SubtypeVT.ConsumesUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) : Prop :=
-  ∀ w ∈ h.adtFields?,
-    ∃ l₁ x l₂, h.nodes = l₁ ++ x :: l₂ ∧
-      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
-        (w.fs k hk hk').nodes.Subperm (l₁ ++ l₂)
-
-/-- **`Subtype-Cons-Adt` consumes its own node.**  Its `nodes` is
-    `x :: (premises' nodes)` and its field view hands back exactly those
-    premises, so the split is `l₁ = []`. -/
-theorem SubtypeT.consumesUnfold_consAdt {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} {T : String} {n : Nat}
-    {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value} (s : Nat)
-    (hv : v₀ = .cons T n αs τs υs) (hv' : v₁ = .adt T αs' τs')
-    (hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs'))
-    (hn : n < (D.lookup T).constructors.length)
-    (hft : (D.lookup T).fieldTypes n αs' τs' = τf)
-    (hlenυ : υs.length = τf.length)
-    (hf : ∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k]) :
-    (SubtypeT.consAdt s hv hv' hadt hn hft hlenυ hf).ConsumesUnfold := by
-  intro w hw
-  simp only [SubtypeT.adtFields?] at hw
-  rw [Option.mem_def] at hw
-  injection hw with hw'
-  subst hw'
-  refine ⟨[], DerivSkel.sub .consAdt s v₀ v₁
-      (hadt.skel :: listUpTo υs.length fun k hk => (hf k hk).skel),
-    ((hadt.skel :: listUpTo υs.length fun k hk => (hf k hk).skel).map
-      DerivSkel.nodes).flatten, ?_, ?_⟩
-  · simp only [SubtypeT.nodes, SubtypeT.skel,
-      DerivSkel.nodes_unfold .consAdt rfl, List.nil_append]
-  · intro k hk _
-    show ((hf k hk).nodes).Subperm _
-    simp only [List.nil_append, SubtypeT.nodes]
-    exact (sublist_flatten_map_nodes_of_mem
-      (List.mem_cons_of_mem _
-        (mem_listUpTo (fun k hk => (hf k hk).skel) k hk))).subperm
-
-/-- **`Subtype-Adt-Struct` consumes its own node** — the mirror. -/
-theorem SubtypeT.consumesUnfold_adtStruct {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} {T : String}
-    {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value} (s : Nat)
-    (hv : v₀ = .adt T αs τs) (hv' : v₁ = .cons T 0 αs' τs' υs)
-    (hone : (D.lookup T).constructors.length = 1)
-    (hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs'))
-    (hft : (D.lookup T).fieldTypes 0 αs τs = τf)
-    (hlenυ : τf.length = υs.length)
-    (hf : ∀ k (hk : k < τf.length), SubtypeT D Δ Γ τf[k] υs[k]) :
-    (SubtypeT.adtStruct s hv hv' hone hadt hft hlenυ hf).ConsumesUnfold := by
-  intro w hw
-  simp only [SubtypeT.adtFields?] at hw
-  rw [Option.mem_def] at hw
-  injection hw with hw'
-  subst hw'
-  refine ⟨[], DerivSkel.sub .adtStruct s v₀ v₁
-      (hadt.skel :: listUpTo τf.length fun k hk => (hf k hk).skel),
-    ((hadt.skel :: listUpTo τf.length fun k hk => (hf k hk).skel).map
-      DerivSkel.nodes).flatten, ?_, ?_⟩
-  · simp only [SubtypeT.nodes, SubtypeT.skel,
-      DerivSkel.nodes_unfold .adtStruct rfl, List.nil_append]
-  · intro k hk _
-    show ((hf k hk).nodes).Subperm _
-    simp only [List.nil_append, SubtypeT.nodes]
-    exact (sublist_flatten_map_nodes_of_mem
-      (List.mem_cons_of_mem _
-        (mem_listUpTo (fun k hk => (hf k hk).skel) k hk))).subperm
-
-/-- Reading a consuming derivation covariantly still consumes. -/
-theorem SubtypeVT.consumesUnfold_covariant {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {a b : Value} (h₀ : SubtypeT D Δ Γ a b)
-    (hc : h₀.ConsumesUnfold) :
-    (SubtypeVT.covariant h₀).ConsumesUnfold := by
-  intro w hw
-  simp only [SubtypeVT.adtFields?] at hw
-  cases hh : h₀.adtFields? with
-  | none => rw [hh] at hw; simp at hw
-  | some v =>
-      rw [hh] at hw
-      rw [Option.mem_def] at hw
-      injection hw with hw'
-      subst hw'
-      obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hc v (Option.mem_def.mpr hh)
-      refine ⟨l₁, x, l₂, ?_, ?_⟩
-      · rw [SubtypeVT.nodes_covariant]
-        exact hsplit
-      · intro k hk hk'
-        show (SubtypeVT.covariant (v.fs k hk hk')).nodes.Subperm _
-        rw [SubtypeVT.nodes_covariant]
-        exact hsub k hk hk'
-
-/-- …and so does reading it contravariantly: `SubtypeVT.contravariant` keeps the
-    node list and only swaps the two field lists. -/
-theorem SubtypeVT.consumesUnfold_contravariant {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {a b : Value} (h₀ : SubtypeT D Δ Γ b a)
-    (hc : h₀.ConsumesUnfold) :
-    (SubtypeVT.contravariant h₀).ConsumesUnfold := by
-  intro w hw
-  simp only [SubtypeVT.adtFields?] at hw
-  cases hh : h₀.adtFields? with
-  | none => rw [hh] at hw; simp at hw
-  | some v =>
-      rw [hh] at hw
-      rw [Option.mem_def] at hw
-      injection hw with hw'
-      subst hw'
-      obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hc v (Option.mem_def.mpr hh)
-      refine ⟨l₁, x, l₂, ?_, ?_⟩
-      · rw [SubtypeVT.nodes_contravariant]
-        exact hsplit
-      · intro k hk hk'
-        show (SubtypeVT.contravariant (v.fs k hk' hk)).nodes.Subperm _
-        rw [SubtypeVT.nodes_contravariant]
-        exact hsub k hk' hk
-
-/-! ### The split, lifted from one element to the chain
-
-`GenChain.field_descent` needs the parent's node occurrences split around the one
-the descent **consumes**.  §51.3 records why this cannot be a field of
-`AdtFieldsG`: it is *false* at the two block branches (`Gen.consAdtFields` /
-`Gen.adtAdtFields` return a node list equal to the parent's).  It is instead a
-property of the *particular* element, and the theorem below lifts it: **one**
-element of the chain that really applies `Subtype-Cons-Adt` / `Subtype-Adt-Struct`
-suffices, because every other element contributes a plain `Sublist` and
-`List.Subperm` composes over `++`.
-
-`GenChain.asAdtField?_split` is exactly the hypothesis `composeField`'s guard
-tests, so proving `GenChain.ConsumesUnfold` for a chain proves the guard. -/
-
-/-- **An element whose field view consumes one of its own node occurrences.** -/
-def Gen.ConsumesUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
-    {a b : Value} (hD : D.WellFormed) (ctor : Nat) (g : Gen D Δ Γ p a b) : Prop :=
-  ∀ w ∈ g.asAdtField? hD ctor,
-    ∃ l₁ x l₂, g.nodes = l₁ ++ x :: l₂ ∧
-      ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
-        (w.fs k hk hk').nodes.Subperm (l₁ ++ l₂)
-
-/-- **Some element of the chain consumes an occurrence.**  Mirrors
-    `GenChain.HasPromotion`'s shape. -/
-def GenChain.ConsumesUnfold {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
-    {a b : Value} → GenChain D Δ Γ p a b → Prop
-  | _, _, .single g => g.ConsumesUnfold hD ctor
-  | _, _, .cons g c => g.ConsumesUnfold hD ctor ∨ GenChain.ConsumesUnfold hD ctor c
-
-/-- **The split, at the chain level.**  One consuming element anywhere in the
-    chain gives the whole chain's occurrences a split around the consumed one,
-    with every field child a `Subperm` of what is left — precisely
-    `GenChain.field_descent`'s two hypotheses, and precisely the guard
-    `composeField` tests. -/
-theorem GenChain.asAdtField?_split {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
-    {a b : Value} → (c : GenChain D Δ Γ p a b) →
-    GenChain.ConsumesUnfold hD ctor c →
-    ∀ w ∈ c.asAdtField? hD ctor,
-      ∃ l₁ x l₂, c.nodes = l₁ ++ x :: l₂ ∧
-        ∀ k (hk : k < w.left.length) (hk' : k < w.right.length),
-          (w.fs k hk hk').nodes.Subperm (l₁ ++ l₂)
-  | _, _, .single g, hcu, w, hw => by
-      simp only [GenChain.asAdtField?] at hw
-      cases hg : g.asAdtField? hD ctor with
-      | none => rw [hg] at hw; simp at hw
-      | some v =>
-          rw [hg] at hw
-          rw [Option.mem_def] at hw
-          injection hw with hw'
-          subst hw'
-          obtain ⟨l₁, x, l₂, hsplit, hsub⟩ :=
-            hcu v (Option.mem_def.mpr hg)
-          refine ⟨l₁, x, l₂, ?_, ?_⟩
-          · simpa only [GenChain.nodes] using hsplit
-          · intro k hk hk'
-            show (GenChain.single (v.fs k hk hk')).nodes.Subperm _
-            simpa only [GenChain.nodes] using hsub k hk hk'
-  | _, _, .cons g c, hcu, w, hw => by
-      simp only [GenChain.asAdtField?] at hw
-      cases hg : g.asAdtField? hD ctor with
-      | none => rw [hg] at hw; simp at hw
-      | some wg =>
-          cases hc : GenChain.asAdtField? hD ctor c with
-          | none => rw [hg, hc] at hw; simp at hw
-          | some v =>
-              rw [hg, hc] at hw
-              rw [Option.mem_def] at hw
-              injection hw with hw'
-              subst hw'
-              rcases hcu with hcg | hcc
-              · obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hcg wg (Option.mem_def.mpr hg)
-                refine ⟨l₁, x, l₂ ++ c.nodes, ?_, ?_⟩
-                · simp only [GenChain.nodes, hsplit, List.append_assoc,
-                    List.cons_append]
-                · intro k hk hk'
-                  show ((wg.fs k hk _).nodes ++
-                    (GenChain.castEnds _ _ (v.fs k _ hk')).1.nodes).Subperm _
-                  rw [GenChain.castEnds_nodes, ← List.append_assoc]
-                  exact append_subperm_append (hsub k hk _)
-                    (v.hnodes k _ hk').subperm
-              · obtain ⟨l₁, x, l₂, hsplit, hsub⟩ :=
-                  GenChain.asAdtField?_split hD ctor c hcc v
-                    (Option.mem_def.mpr hc)
-                refine ⟨g.nodes ++ l₁, x, l₂, ?_, ?_⟩
-                · simp only [GenChain.nodes, hsplit, List.append_assoc]
-                · intro k hk hk'
-                  show ((wg.fs k hk _).nodes ++
-                    (GenChain.castEnds _ _ (v.fs k _ hk')).1.nodes).Subperm _
-                  rw [GenChain.castEnds_nodes, List.append_assoc]
-                  exact append_subperm_append (wg.hnodes k hk _).subperm
-                    (hsub k _ hk')
-
-/-- **A `base` element consumes exactly when its derivation does.**  ⚠ The
-    element-level `Gen.asAdtField?` has no equation lemmas, but at the `.base`
-    head it reduces definitionally (`rfl`) — the blanket opacity claim of §30 is
-    false, and this is where it matters. -/
-theorem Gen.consumesUnfold_base {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {a b : Value} (hD : D.WellFormed) (ctor : Nat)
-    (h : SubtypeVT D Δ Γ p a b) (hs : (h.adtFields?).isSome = true)
-    (hc : h.ConsumesUnfold) :
-    (Gen.base h).ConsumesUnfold hD ctor := by
-  intro w hw
-  have hbase : Gen.asAdtField? hD ctor (Gen.base h) = Gen.baseAdtFields? ctor h :=
-    rfl
-  rw [hbase] at hw
-  simp only [Gen.baseAdtFields?] at hw
-  split at hw
-  · rename_i hh
-    rw [hh] at hs
-    exact absurd hs (by simp)
-  · rename_i v hh
-    split at hw
-    · rename_i hcc
-      subst hcc
-      rw [Option.mem_def] at hw
-      injection hw with hw'
-      subst hw'
-      obtain ⟨l₁, x, l₂, hsplit, hsub⟩ := hc v (Option.mem_def.mpr hh)
-      refine ⟨l₁, x, l₂, ?_, ?_⟩
-      · simpa only [Gen.nodes] using hsplit
-      · intro k hk hk'
-        show (Gen.base (v.fs k hk hk')).nodes.Subperm _
-        simpa only [Gen.nodes] using hsub k hk hk'
-    · simp at hw
 
 /-! ## The three facts §6 of `reports/report-fieldblock-assessment.md` left argued
 

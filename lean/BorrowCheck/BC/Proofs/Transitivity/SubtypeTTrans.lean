@@ -45,7 +45,7 @@ forgettability transport that the same recursion provides. -/
     chain runs over, all of which come from `D.WellFormed`; and `SubstWfOk`,
     which needs the two argument lists well-formed.  `Subtype.trans` itself
     carries exactly `hD` and well-formedness of its left value
-    (`BC/Proofs/Transitivity.lean:37`), so nothing new is being assumed.  See §43
+    (`BC/Proofs/Transitivity.lean:67`), so nothing new is being assumed.  See §43
     of `reports/report-main-subtype-trans-height-bound.md`. -/
 abbrev ComposeChain : Type :=
   ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value},
@@ -67,7 +67,9 @@ Both directions of the bridge are already in place — `Subtype.nonemptyT` turns
 data — so the contract transfers with no further work. -/
 
 /-- **Transitivity of subtyping**, from the contract.  Discharging
-    `ComposeChain` removes the `sorry` at `BC/Proofs/Transitivity.lean:37`.
+    `ComposeChain` is what removed the `sorry` `Subtype.trans`
+    (`BC/Proofs/Transitivity.lean:67`) used to carry; that statement is now
+    proved outright, through `Subtype.transOfCompose`.
 
     The hypotheses are `Subtype.trans`'s own. -/
 theorem Subtype.trans_of_compose (compose : ComposeChain)
@@ -100,7 +102,7 @@ theorem Forgettable.of_subtype_of_forgetBack (forgetBack : ForgetBackChain)
 
 /-! ## The fuel form
 
-`Subtype.trans` (`BC/Proofs/Transitivity.lean:37`) and `SharedSubtype.trans`
+`Subtype.trans` (`BC/Proofs/Transitivity.lean:67`) and `SharedSubtype.trans`
 (`BC/Proofs/SharedTransitivity.lean:108`) are both proved by **fuel induction**:
 `have key : ∀ n, … → measure < n → …`, then `induction n`.  The construction
 should follow suit rather than use `termination_by`, for two reasons: it matches

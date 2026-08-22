@@ -5,7 +5,7 @@
   `reports/report-main-subtype-trans-height-bound.md`).  Each charged the state
   *element by element* and each failed somewhere: charging a substitution block
   at its own polarity rises when the block is descended into an ADT argument
-  (proved in Lean, `BC.Proofs.SubtypeTWitness.comp₁_rises`); charging at the
+  (proved in Lean, `BC.Proofs.SubtypeTWitness.npromoAt_rises`); charging at the
   occurrence-polarity join rises at the `fmutBorrow` sandwich; charging per
   premise family rises when the family's last block is handed out; and keeping
   the family charged while anything descends from it merely *ties* at block
@@ -577,7 +577,7 @@ theorem Roots.Covers.refl {D : DeclCtx} {Δ : TyVarCtx} {rs : List (Root D Δ)}
     nothing: the chain's new content is made of premises of its old content, so
     the *same* root list still covers it and `comp₁` does not move.  The
     ADT-argument descent that refutes the polarity charge
-    (`BC.Proofs.SubtypeTWitness.comp₁_rises`) is an instance. -/
+    (`BC.Proofs.SubtypeTWitness.npromoAt_rises`) is an instance. -/
 theorem Roots.Covers.child {D : DeclCtx} {Δ : TyVarCtx} {rs : List (Root D Δ)}
     {s c : Root D Δ} (h : Roots.Covers rs s) (hc : c ∈ s.children) :
     Roots.Covers rs c := by
@@ -1266,9 +1266,11 @@ ADT-unfolding nodes, through the subtyping derivations at its mutable borrows
 is.
 
 `comp₁` reads the roots, as for `RootedChain`; `comp₂` is the chain's alone (a
-`ForgettableT` carries no declared type); `comp₃` is the sum, exactly as
-`ForgetState.measure` had it.  The two measures have the same type so that the
-mutual recursion can be ordered by one relation. -/
+`ForgettableT` carries no declared type); `comp₃` is the sum, as the pre-§75
+`ForgetState.measure` had it.  ⚠ Both are historical: the `F` phase is ordered by
+the four-tuple `(ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)`
+(`ForgetRec`, `ForgetBack.lean`), and §78's grading means the two phases are not
+ordered by one shared relation and need no `mutual` block. -/
 
 /-- **The state of `forgetBack`.** -/
 structure RootedForget (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ins : Bool)

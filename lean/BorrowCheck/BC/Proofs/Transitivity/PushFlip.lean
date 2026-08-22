@@ -30,10 +30,10 @@
   the same node occurrences in the opposite order.  `GenNodesBase`'s header
   anticipated exactly this ("the invariant must then be phrased over
   `List.Subperm` rather than `List.Sublist`"), and `GenChain.Fresh` is
-  `Subperm`-stable (`GenChain.Fresh.of_subperm`), so `Normalised`'s last node
-  field is weakened from `Sublist` to `Subperm` — the only two consumers,
-  `Normalised.fresh` and `GenChain.comp₁_le_of_nodes_subset`, need nothing more
-  than `⊆`.
+  `Subperm`-stable (`GenChain.Fresh.of_subperm`), so `Normalised`'s node field —
+  the **fifth** of its seven, not the last — is weakened from `Sublist` to
+  `Subperm`; the only two consumers, `Normalised.fresh` and
+  `GenChain.comp₁_le_of_nodes_subperm`, need nothing more than `⊆`.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.GenNodes
 
@@ -225,7 +225,17 @@ no element holds a `flip`/`both` redex — and returning it as a certificate rat
 than as `none` is what lets the dispatch read it. -/
 
 /-- **No element of the chain holds a `flip`/`both` redex.**  The fourth
-    normalisation certificate, alongside `Normal` and `NoRefl`. -/
+    normalisation certificate, alongside `Normal` and `NoRefl`.
+
+    ⚠ **It does not mean "the chain holds no `flip`".**  `Gen.pushFlip?` only
+    rewrites `.flip (.base …)` and `.both (.base (.covariant …))
+    (.base (.covariant …))`; a `flip` over a **block** is not a redex, because
+    pushing it would need `WfVariance D false p.reverse T_d σ` and the block
+    carries it only at `p` (§70, `Step/Shapes.lean`).  So
+    `(GenChain.single (Gen.flip (Gen.declSub …))).FlipFree` holds by `rfl`, and
+    `Gen.fieldBlockContra` builds exactly that shape inside every contravariant
+    field chain.  A consumer that needs "no `declSub`" must get it from
+    `GenChain.AllUses`/`Reachable`, not from this. -/
 def GenChain.FlipFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} :
     {a b : Value} → GenChain D Δ Γ p a b → Prop
   | _, _, .single g => g.pushFlip? = none

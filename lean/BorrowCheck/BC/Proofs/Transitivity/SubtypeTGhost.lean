@@ -4,7 +4,7 @@
   `Gen.npromoAt` charges a substitution block at **its own polarity**, taking one
   half of each type-argument premise.  `BC.Proofs.SubtypeTWitness` proves that
   charge **rises** when a block is descended into an ADT argument at a
-  contravariant parameter (`comp₁_rises`), because `WfVariance-Adt` checks that
+  contravariant parameter (`npromoAt_rises`), because `WfVariance-Adt` checks that
   argument at `p.compose (tyVarVariance j)` and the descendant then reads the
   *other* half.  Since `comp₁` is the first component of a lexicographic measure,
   that is fatal.
@@ -27,10 +27,9 @@
 
   ⚠ **IT IS NOT VALIDATED.**  A review of the model found that the suppression
   has a hole: a transition that moves a sub-derivation out of the chain into the
-  *forgettability* slot (`ForgetState.measure`'s `hf.npromo`, and the
-  `Subtype-Bot` / `…-Dead-Right` / `Subtype-MutableLoan-Right` cases that produce
-  it) charges that derivation again while its family is still charged, and
-  `comp₁` rises.  The model's drivers cannot generate it because their premise
+  *forgettability* slot (the carried `ForgettableT`, and the `Subtype-Bot` /
+  `…-Dead-Right` / `Subtype-MutableLoan-Right` cases that produce it) charges
+  that derivation again while its family is still charged, and `comp₁` rises.  The model's drivers cannot generate it because their premise
   families are built only from `Subtype-Cons-Adt` / `Subtype-Adt-Struct` / `refl`
   nodes, so no family ever contains one of those rules.  See §52 of
   `reports/report-main-subtype-trans-height-bound.md`.
@@ -189,7 +188,7 @@ theorem GenState.comp₁_of_symbolic {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ## Why the descent that broke `Gen.npromoAt` is free
 
-`SubtypeTWitness.comp₁_rises` exhibits a block over `σ = adt Tc ⟨a0⟩` at
+`SubtypeTWitness.npromoAt_rises` exhibits a block over `σ = adt Tc ⟨a0⟩` at
 `covariant` whose ADT-argument descendant sits at `contravariant`, with the
 parent charged `0` and the child `1`.  Both blocks are `Gen.subst … ps` over the
 *same* family, and `Gen.baseCharge` gives a `subst` element `0` regardless — so

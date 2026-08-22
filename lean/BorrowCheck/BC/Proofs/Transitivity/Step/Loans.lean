@@ -1739,14 +1739,25 @@ obligation: a shared borrow's content recurses in `SharedSubtype.trans`, not in
 condition from `WfVariance-SharedBorrow`, and `WfVariance.substDeclShared` for
 the content.
 
-⚠ **The *mutable*-borrow block is a different matter and is NOT closed here.**
+⚠ **The *mutable*-borrow block was recorded here as NOT closed.**  ⚠⚠ **That note
+is superseded by §85, ~250 lines below in this file**, and is kept only as the
+record of the obstruction's shape.  What §70.3 established is real and unchanged:
 `Gen.asMutBorrow?` hands back a promise element at `p.reverse`, and a block's
-`comp₁` charge is *polarity-split*: `Gen.npromoAt (.subst … ps) =
+`GenChain.npromoAt` charge is *polarity-split* — `Gen.npromoAt (.subst … ps) =
 sumUpTo (ps i).npromoAt p`, and `SubtypeVT.npromoAt_add_reverse` says the two
-polarities charge **disjoint halves** of each premise.  So the promise child's
-charge is not bounded by the parent's — `Descends`'s first component fails — and
-the obstruction is the *measure*, not the view.  See §70 of
-`reports/report-nodes-gate-agent.md`. -/
+polarities charge **disjoint halves** of each premise — so the promise child's
+charge is not bounded by the parent's and `Descends`'s first component fails.
+(⚠ `npromoAt`, not `GenChain.comp₁`: since the `DerivSkel.card` migration those
+are different functions, and the obstruction is about the former.)
+
+⚠ **But that binds only a consumer that *reads* the `Descends`.**  §85 shows
+there is one such consumer (`composeMutBorrow`) and one that is not
+(`forgetMutBorrow`, which orders through `MLt.forget_step_card` and leaves
+`_hd`/`_hn` unused), and builds `Gen.asMutBorrowBlkF?` — which **does** carry the
+`subst` arm — by dropping the obligation the `F` side never reads.  So the
+obstruction is the *measure* rather than the view, as recorded; what does not
+follow, and what this note used to imply, is that no view can be built.
+See §70 and §85 of `reports/report-nodes-gate-agent.md`. -/
 
 /-- **A chain element that descends into a shared borrow, blocks included.** -/
 noncomputable def Gen.asShrBorrowBlk? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

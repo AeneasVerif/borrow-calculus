@@ -74,10 +74,12 @@ instantiations of that parameter, and the element simply *is* the corresponding
 type-argument premise, read at the element's own polarity.
 
 Replacing it by that premise is the `"var"` case of `_drop_trivial` in
-`reports/genchain_model.py`.  It is `comp₁`-neutral — `Gen.npromoAt` charges a
+`reports/genchain_model.py`.  It is **`npromoAt`-neutral** — `Gen.npromoAt` charges a
 `subst` element the sum over its premises of exactly the half `SubtypeVT.of_le`
 hands out — and strictly decreases `comp₂`, since the declared type disappears.
-That is the whole reason `comp₂` exists.
+That is the whole reason `comp₂` exists.  (⚠ This used to read "`comp₁`-neutral";
+since the migration `GenChain.comp₁` is `DerivSkel.card nodes`, not `npromoAt`,
+and neutrality of the one is not neutrality of the other.)
 
 The literal and `⊥` cases below are the same replacement for declared types whose
 derivation is premise-free.  Note that `_drop_trivial` *removes* a `⊥`-headed

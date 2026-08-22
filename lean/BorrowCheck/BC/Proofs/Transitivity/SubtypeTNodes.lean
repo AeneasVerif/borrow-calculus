@@ -991,7 +991,7 @@ through the subtyping premises at its mutable borrows.  `ForgetState.nodes` is
 the two together, and `ForgetState.comp₁` is the size of the *set* they make.
 
 Until this migration the `F` measure's first component was
-`c.npromoAt + hf.npromo` — a **sum**, which `SubtypeTWitness.comp₁_rises` proves
+`c.npromoAt + hf.npromo` — a **sum**, which `SubtypeTWitness.npromoAt_rises` proves
 in Lean can rise across an ADT-argument descent, and which is exactly why the
 `GC` side moved to `DerivSkel.card` in the first place.  A set does not rise: a
 descent's nodes are a `Sublist` (or, where variance reversal swaps the halves of
@@ -1011,14 +1011,22 @@ noncomputable def ForgetState.comp₁ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hf : ForgettableT D Δ Γ ins b) : Nat :=
   DerivSkel.card (ForgetState.nodes c hf)
 
-/-- **The measure of a forgettability state.**  The node set the state can still
-    reach, then the declared types its symbolic elements carry (a `ForgettableT`
-    carries none), then the chain's mass plus the derivation's size.
+/-- **The pre-§75 measure of a forgettability state** — the node set the state
+    can still reach, then the declared types its symbolic elements carry (a
+    `ForgettableT` carries none), then the chain's mass plus the derivation's
+    size.  It is the `F` case of `measure_pol` in `reports/genchain_model.py`.
 
-    Mutually recursive functions have to be ordered by *one* measure, so this has
-    the same type as `GenChain.measure` and the two are compared directly; since
-    the migration the first two components are read the same way on both sides.
-    It is the `F` case of `measure_pol` in `reports/genchain_model.py`. -/
+    ⚠ **Dead, and no longer the `F` key.**  §75 gave `ForgettableT.size` a
+    component of its own *ahead of* `GenChain.decl`, so `forgetBack` is ordered
+    by the four-tuple `(ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)`
+    (`ForgetRec`, `ForgetBack.lean`; pinned by `forgetRec_key_eq`, `rfl`).
+    Nothing reads this definition — the only reference in the tree is this
+    declaration itself.  Kept as the historical record of what the `F` phase used
+    to be scored on; do **not** transcribe an `F` key from here.
+
+    ⚠ Its type agrees with `GenChain.measure`'s, but the two phases are *not*
+    ordered by one shared measure: §78's grading gives them disjoint slots and
+    needs no `mutual` block at all. -/
 noncomputable def ForgetState.measure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {a b : Value} (c : GenChain D Δ Γ .covariant a b)
     (hf : ForgettableT D Δ Γ ins b) : Nat × Nat × Nat :=

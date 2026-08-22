@@ -27,7 +27,7 @@
   subtrees**, so their sizes sum to less than the node they came from
   (`SubtypeT.size_mutBorrow_split`).  Measured by size the chain *shrinks*.
 
-  ## ⚠ `comp₁` is a set, and is not yet encoded
+  ## ⚠ `comp₁` is a set, and it is **not defined in this module**
 
   `comp₁` is the size of the **union** of the node sets, not a sum: a state can
   hold a derivation together with one of its own sub-derivations — handing out a
@@ -36,13 +36,24 @@
   over (premise charge, own charge) can work, whichever way the premise charge is
   defined; §22 and §28.2 explain why the set does.
 
+  ⚠ **That set is encoded, and it lives elsewhere.**  `GenChain.comp₁`
+  (`SubtypeTNodes.lean`) is `DerivSkel.card c.nodes`, the number of *distinct*
+  ADT-unfolding nodes a chain holds, and it — not anything defined here — is the
+  first component of the key the recursion is ordered by (`ComposeRec`,
+  `ForgetBack.lean`).  The pairwise-disjoint-roots representation §30 of the
+  report proposed was **abandoned**: see "Refuted candidates" at the end of this
+  file, and `SubtypeTRoots.lean` for what was built of it.
+
   What this module provides is everything below that: `size` and `npromo` with
   their `mono` lemmas, the splitting lemmas, the strict decreases at the two ADT
-  rules, and the per-element counts `Gen.npromo` / `FGen.npromo`.  The state
-  representation that makes `comp₁` a sum again — pairwise-disjoint roots plus a
-  tag on every derivation held under one — is still to be written; see §30 of the
-  report.  `MeasureState` at the end of this file is the older, refuted
-  charge-transfer measure and is retained only for its arithmetic.
+  rules, the per-element counts `Gen.npromo` / `FGen.npromo`, and the orders
+  `MLt` / `MLe` / `Descends` that every step is stated in.
+
+  ⚠ `GenChain.measure` **is not the recursion key** — see its own docstring.
+
+  ⚠ `MeasureState`, the older refuted charge-transfer measure, has been
+  **removed** (see "Refuted candidates" below); no declaration of that name
+  survives.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGen
 
@@ -974,15 +985,29 @@ noncomputable def GenChain.mass {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | .single g => g.mass
   | .cons g c => g.mass + c.mass
 
-/-- **The measure.**  Lexicographic: the ADT-unfolding nodes the chain can still
-    reach, then the declared types its symbolic elements carry, then the mass.
+/-- **The measure.**  Lexicographic: `GenChain.npromoAt`, then the declared types
+    the chain's symbolic elements carry, then the mass.
 
-    `comp₁` never increases — every derivation of a recursive call is a
-    sub-derivation of one the caller held, blocks are charged by polarity so a
-    shared family is charged once (§36, §37), and `declSub` holds nothing.  It
-    strictly decreases at the only two transitions that inflate `comp₂` and
-    `comp₃`: entering a substitution block and promoting one, each of which
-    consumes an ADT-unfolding node. -/
+    ⚠ **This is not the recursion key, and its first component is not `comp₁`.**
+    Two orderings coexist deliberately:
+
+    * the key the construction actually recurses on is
+      `(c.comp₁, c.decl, c.mass)` (`ComposeRec`, `ForgetBack.lean`), whose first
+      component is `GenChain.comp₁ = DerivSkel.card c.nodes` — the *card of the
+      node set*, `SubtypeTNodes.lean`;
+    * `GenChain.measure`'s first component is `GenChain.npromoAt`, the older
+      polarity-split **sum**, which `SubtypeTWitness.npromoAt_rises` proves can rise
+      across an ADT-argument descent.
+
+    Both survive because the bridge that joins them,
+    `MLt.of_card_le_of_descends_normalised`, takes the card bound separately and
+    **discards the first component of the `Descends`/`MLe` it is handed**.  So
+    `measure` is only ever read on its last two components, where `npromoAt` is
+    harmless; it is what `Descends`, `MLe` and `Normalised` are stated in.
+
+    On those last two components: `comp₂`/`comp₃` are inflated only by entering a
+    substitution block and by promoting one, and each of those consumes an
+    ADT-unfolding node — which is what the *key*'s `comp₁` pays for. -/
 noncomputable def GenChain.measure {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) : Nat × Nat × Nat :=
   (c.npromoAt, c.decl, c.mass)

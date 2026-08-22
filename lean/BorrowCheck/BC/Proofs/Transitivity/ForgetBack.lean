@@ -25,10 +25,16 @@
   mutable/shared loans.  Mutable **borrows** are   not: `Forgettable-MutableBorrow`
   carries a subtyping derivation between the borrow's promise and current, so it
   needs the `F → GC` half of the mutual recursion (§25.4).  Folded ADTs are
-  handled **through `Forgettable-Adt` only** (`forgetAdt`, §43.2/§55.9 route 1),
-  at covariantly-declared selected type arguments; `Forgettable-Struct` is
-  declined, because concluding forgettability of a folded ADT through its
-  *fields* needs the field machinery and the third, `FG` function.
+  handled through `Forgettable-Adt` (`forgetAdt`, §43.2/§55.9 route 1), at
+  covariantly-declared selected type arguments.
+
+  ⚠ **This paragraph used to add "`Forgettable-Struct` is declined"; that is
+  stale and has been corrected.**  §75.5's `forgetStructFront` serves the
+  `Forgettable-Struct` reading on a one-element chain, and §75.7's
+  `ForgettableT.unfoldFields?` serves it again at its `.struct` case; both are
+  reached from `forgetDispatch`.  What remains declined is the **`.adt` case of
+  `ForgettableT.unfoldFields?`** — see §75.7 below — and that is one restriction,
+  not two.
 -/
 import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Transitivity.Step.Normalise
@@ -52,7 +58,7 @@ second is the chain's alone (a `ForgettableT` carries no declared type).
 The migration is what §110.2 of
 `reports/report-main-subtype-trans-height-bound.md` identified as `forgetAdt`'s
 ceiling: the old first component was `npromoAt + hf.npromo`, a **sum**, and
-`BC.Proofs.SubtypeTWitness.comp₁_rises` proves in Lean that the ADT-argument
+`BC.Proofs.SubtypeTWitness.npromoAt_rises` proves in Lean that the ADT-argument
 descent can raise it.  A *set* does not rise, because every descent reports its
 nodes as a `Sublist` (or, at the ADT type arguments, a `Subperm`) of the
 parent's. -/
@@ -538,7 +544,7 @@ theorem GenChain.castCovArg_nodes_subperm {D : DeclCtx} {Δ : TyVarCtx}
 
     §110.2's **second** guard is gone.  It asked the argument chain not to raise
     `npromoAt`, because the `F` measure's first component *was* `npromoAt` and
-    `BC.Proofs.SubtypeTWitness.comp₁_rises` proves in Lean that the descent into
+    `BC.Proofs.SubtypeTWitness.npromoAt_rises` proves in Lean that the descent into
     a *substitution block* raises it.  With the first component migrated to
     `ForgetState.comp₁` — a node **set** — the descent pays nothing:
     `AdtArgsChain.hnodes` reports the argument chain's nodes as a `Subperm` of
@@ -1763,7 +1769,7 @@ noncomputable def GenChain.mutLoanRightForgetFront? {D : DeclCtx} {Δ : TyVarCtx
       | some w => some w.2.2.2.2.1
   | _, _, .cons g t =>
       match g.asMutLoanRightFirst? with
-      | none => none
+      | none => GenChain.mutLoanRightForgetFront? gc t
       | some w => forgetBack t.reverse w.2.2.2.2.1 gc
 
 /-! ## §64 — Row 2, part two: **a `Subtype-Bot` contributes no obstruction**

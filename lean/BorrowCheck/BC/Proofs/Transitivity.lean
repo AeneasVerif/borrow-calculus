@@ -51,10 +51,13 @@ import BorrowCheck.BC.Proofs.Transitivity.Step.Loans
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRooted
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTReachable
+import BorrowCheck.BC.Proofs.Transitivity.NoDeclSub
+import BorrowCheck.BC.Proofs.Transitivity.InvSplit
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTTrans
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTCompose
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTWitness
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGhost
+import BorrowCheck.BC.Proofs.Transitivity.ForgetBlock
 
 namespace BorrowCheck.BC
 

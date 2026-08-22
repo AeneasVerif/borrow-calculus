@@ -390,6 +390,170 @@ theorem GenChain.reverseAux_nodes_perm {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       rw [← List.append_assoc]
       exact List.Perm.append_right _ List.perm_append_comm
 
+/-! ### §76 — ROUTE-INDEPENDENT CHAIN ALGEBRA
+
+⚠ **Everything in this section is independent of how the contravariant and
+invariant polarities are eventually covered.**  It was written while building a
+`Subtype-MutableLoan-Right` mirror arm at `contravariant` (§75); that arm has
+been **retired**, because reversing a contravariant chain to `covariant` and
+flip-pushing it lands on §64's covariant row-3 shape, which is already claimed.
+These eleven declarations are the part of that work that survives the retirement,
+and they close two gaps the development had on its own merits.
+
+**Gap 1 — there is no `snoc`.**  `SubtypeTGen.lean:427` records it: "there is
+none, and a `GenChain` has no empty case for one to recurse into".
+`GenChain.append` (`SubtypeTGen.lean:440`) is the only concatenation.
+
+⚠ `GenChain.append_nodes`, `append_decl` and `append_mass` **do exist** — in
+`Transitivity/ForgetCoverage.lean:3566–3596`, i.e. in the *main* tree, not in
+`Scratch/`.  They are nevertheless unusable here: `ForgetCoverage` is strictly
+**downstream** of this module (`ForgetCoverage → CovBaseResidue → … →
+ComposeArms → ForgetBack → SubtypeTReachable → MutLoanRight`).  `append_npromoAt`
+exists **nowhere**.  So the situation is *"exists but out of scope"*, not *"does
+not exist"*.  The four `snoc_*` facts below are exact equalities.
+
+**Gap 2 — `GenChain.reverse` had no measure lemmas**, only `reverseAux` did
+(§69, above).  ⚠ That matters: a design that covers `composeFuel`'s body at
+`covariant` only, by reversing contravariant chains, needs a **fourth**
+(polarity-rank) measure component *precisely because reversal is exactly
+measure-flat* — all three components equal, and the node list only permuted.
+`reverse_measure_flat` and `reverse_comp₁_flat` are that justification, and they
+were not previously available in the form the argument needs.
+
+**Proper long-term home** for both families: beside `GenChain.append` and
+`GenChain.reverse` in `SubtypeTGen.lean`, with `ForgetCoverage`'s three
+`append_*` copies deleted.  They are here because that is where `reverseAux`'s
+own measure lemmas already live (§69), and because moving them would touch
+modules other workstreams hold. -/
+
+/-- **Extending a chain on the right by one element.**  The `snoc` §41's module
+    header records the development as lacking; `GenChain.append` supplies it. -/
+def GenChain.snoc {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b d : Value} (c : GenChain D Δ Γ p a b) (g : Gen D Δ Γ p b d) :
+    GenChain D Δ Γ p a d :=
+  c.append (.single g)
+
+/-- `snoc` does not move `comp₁`; it adds the new element's charge. -/
+theorem GenChain.snoc_npromoAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {d : Value} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (g : Gen D Δ Γ p b d) → (c.snoc g).npromoAt = c.npromoAt + g.npromoAt
+  | _, _, .single e, g => by
+      simp only [GenChain.snoc, GenChain.append, GenChain.npromoAt]
+  | _, _, .cons e s, g => by
+      have ih := GenChain.snoc_npromoAt s g
+      simp only [GenChain.snoc, GenChain.append, GenChain.npromoAt] at ih ⊢
+      omega
+
+/-- …nor `comp₂`. -/
+theorem GenChain.snoc_decl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {d : Value} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (g : Gen D Δ Γ p b d) → (c.snoc g).decl = c.decl + g.declSize
+  | _, _, .single e, g => by
+      simp only [GenChain.snoc, GenChain.append, GenChain.decl]
+  | _, _, .cons e s, g => by
+      have ih := GenChain.snoc_decl s g
+      simp only [GenChain.snoc, GenChain.append, GenChain.decl] at ih ⊢
+      omega
+
+/-- …nor `comp₃`. -/
+theorem GenChain.snoc_mass {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {d : Value} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (g : Gen D Δ Γ p b d) → (c.snoc g).mass = c.mass + g.mass
+  | _, _, .single e, g => by
+      simp only [GenChain.snoc, GenChain.append, GenChain.mass]
+  | _, _, .cons e s, g => by
+      have ih := GenChain.snoc_mass s g
+      simp only [GenChain.snoc, GenChain.append, GenChain.mass] at ih ⊢
+      omega
+
+/-- **`snoc` appends the new element's nodes**, exactly — no permutation is
+    needed, unlike `reverseAux`. -/
+theorem GenChain.snoc_nodes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {d : Value} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (g : Gen D Δ Γ p b d) → (c.snoc g).nodes = c.nodes ++ g.nodes
+  | _, _, .single e, g => by
+      simp only [GenChain.snoc, GenChain.append, GenChain.nodes]
+  | _, _, .cons e s, g => by
+      have ih := GenChain.snoc_nodes s g
+      simp only [GenChain.snoc, GenChain.append, GenChain.nodes] at ih ⊢
+      rw [ih, List.append_assoc]
+
+/-! #### §76 — `GenChain.reverse` is exactly measure-flat
+
+The four `reverseAux_*` lemmas above (§69) are stated for the *accumulator*.
+`GenChain.reverse` itself had none.  These four lift them, and the two
+corollaries are the ones a polarity-rank measure component needs. -/
+
+/-- Reversal does not move `comp₁`. -/
+theorem GenChain.reverse_npromoAt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} :
+    ∀ {a b : Value} (c : GenChain D Δ Γ p a b),
+      c.reverse.npromoAt = c.npromoAt
+  | _, _, .single g => by
+      simp only [GenChain.reverse, GenChain.npromoAt, Gen.npromoAt]
+  | _, _, .cons g t => by
+      simp only [GenChain.reverse, GenChain.reverseAux_npromoAt,
+        GenChain.npromoAt, Gen.npromoAt]
+      omega
+
+/-- …nor `comp₂`. -/
+theorem GenChain.reverse_decl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} :
+    ∀ {a b : Value} (c : GenChain D Δ Γ p a b), c.reverse.decl = c.decl
+  | _, _, .single g => by
+      simp only [GenChain.reverse, GenChain.decl, Gen.declSize]
+  | _, _, .cons g t => by
+      simp only [GenChain.reverse, GenChain.reverseAux_decl, GenChain.decl,
+        Gen.declSize]
+      omega
+
+/-- …nor `comp₃`. -/
+theorem GenChain.reverse_mass {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} :
+    ∀ {a b : Value} (c : GenChain D Δ Γ p a b), c.reverse.mass = c.mass
+  | _, _, .single g => by
+      simp only [GenChain.reverse, GenChain.mass, Gen.mass]
+  | _, _, .cons g t => by
+      simp only [GenChain.reverse, GenChain.reverseAux_mass, GenChain.mass,
+        Gen.mass]
+      omega
+
+/-- **Reversal permutes the node occurrences**, it does not lose or add any —
+    the top-level analogue of `GenChain.reverseAux_nodes_perm`. -/
+theorem GenChain.reverse_nodes_perm {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} :
+    ∀ {a b : Value} (c : GenChain D Δ Γ p a b), c.reverse.nodes.Perm c.nodes
+  | _, _, .single g => by
+      simp only [GenChain.reverse, GenChain.nodes, Gen.nodes]
+      exact List.Perm.refl _
+  | _, _, .cons g t => by
+      refine List.Perm.trans
+        (GenChain.reverseAux_nodes_perm t (.single g.flip)) ?_
+      simp only [GenChain.nodes, Gen.nodes]
+      exact List.perm_append_comm
+
+/-- **…so `comp₁` is flat too**, by antisymmetry over the permutation. -/
+theorem GenChain.reverse_comp₁_flat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
+    c.reverse.comp₁ = c.comp₁ :=
+  Nat.le_antisymm
+    (DerivSkel.card_le_card_of_subset (GenChain.reverse_nodes_perm c).subset)
+    (DerivSkel.card_le_card_of_subset
+      (GenChain.reverse_nodes_perm c).symm.subset)
+
+/-- ⚠⚠ **The whole measure is flat under reversal.**  Nothing is paid, so a
+    reversing step is **not** orderable by `MLt`: `MLt` demands a strict drop
+    somewhere and `MLe.rfl` is the strongest thing available here.  Any design
+    that reverses a chain inside `composeFuel` therefore needs an additional
+    measure component, and — because reversal leaves all three of
+    `(comp₁, comp₂, comp₃)` *equal* — that component can only be ordered
+    lexicographically **after** them. -/
+theorem GenChain.reverse_measure_flat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (c : GenChain D Δ Γ p a b) :
+    c.reverse.measure = c.measure := by
+  simp only [GenChain.measure, GenChain.reverse_npromoAt, GenChain.reverse_decl,
+    GenChain.reverse_mass]
+
 /-- **A single derivation, viewed as `Subtype-MutableLoan-Right` at the chain's
     FRONT.**  The mirror of `SubtypeVT.descMutLoanRight?`: `none` on every other
     rule, and at every variance but `contravariant`.

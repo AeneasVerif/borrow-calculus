@@ -2130,4 +2130,77 @@ theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
     SharedSubtype D Δ Γ v₀ v₁ :=
   h.toShared hD ((h.wellFormed_iff hD).mpr h₁)
 
+/-! ## The head constructor of a declared type, and what instantiation does to it
+
+`Value.shape` (`BC/Proofs/Subtyping.lean`) deliberately **erases** loans and `⊥`:
+`mut_loan α τ`, `shr_loan α τ` and `⊥ τ` all carry `τ`'s shape, because `Compat`
+cannot see them.  The transitivity construction needs the opposite reading.  A
+`Gen.subst` block over a declared type `σ` has, as its two endpoints, `σ`
+instantiated at the two argument lists; and the local-rewrite layer
+(`Step/Loans.lean`) keys its rows on whether the endpoint shared by an adjacent
+pair is a *loan* or a *borrow*.  So what is needed is one tag per `Value`
+constructor, loans and `⊥` included, with no recursion — a strictly coarser and
+strictly more constructor-faithful reading than `Value.shape`. -/
+
+/-- **The head constructor of a value**, one tag per `Value` constructor.
+
+    ⚠ Deliberately **not** `Value.shape`, which erases `mut_loan`, `shr_loan`
+    and `⊥` down to the value underneath.  Keeping those three apart is the
+    whole point of this tag. -/
+inductive Value.HeadTag where
+  | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box
+  | adt | cons | bot
+  deriving DecidableEq
+
+/-- The head constructor of a value (see `Value.HeadTag`). -/
+def Value.headTag : Value → Value.HeadTag
+  | .lit _ => .lit
+  | .var _ => .var
+  | .tuple _ => .tuple
+  | .mutBorrow _ _ _ => .mutBorrow
+  | .shrBorrow _ _ => .shrBorrow
+  | .mutLoan _ _ => .mutLoan
+  | .shrLoan _ _ => .shrLoan
+  | .box _ => .box
+  | .adt _ _ _ => .adt
+  | .cons _ _ _ _ _ => .cons
+  | .bot _ => .bot
+
+/-- **Instantiating a declared type preserves its head constructor** — unless the
+    declared type *is* a type variable, the one arm of `Value.substDecl` that
+    replaces a value outright instead of rebuilding it with the same head.
+
+    This is what bounds where a `Gen.subst` block can sit in a chain.  The
+    block's two endpoints are `σ` instantiated at the two argument lists, so both
+    present `σ`'s own head; and when `σ` is a variable the block carries no
+    structure of its own and normalisation replaces it by the corresponding
+    type-argument premise. -/
+theorem Value.headTag_substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
+    (τs : List Value) :
+    ∀ σ : Value, σ.headTag = .var ∨ (σ.substDecl T_d αs τs).headTag = σ.headTag
+  | .lit _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .var _ => Or.inl rfl
+  | .tuple _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .mutBorrow _ _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .shrBorrow _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .mutLoan _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .shrLoan _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .box _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .adt _ _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .cons _ _ _ _ _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+  | .bot _ => Or.inr (by simp only [Value.substDecl, Value.headTag])
+
+/-- **The inversion a consumer actually uses.**  If an instantiated declared type
+    presents a head other than a type variable's, then the declared type itself
+    presents either that head or a type variable.  Reading a `Gen.subst` block's
+    endpoint therefore identifies the block's declared type up to one extra,
+    normalisable case. -/
+theorem Value.headTag_of_substDecl_eq {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {τs : List Value} {σ : Value}
+    {tag : Value.HeadTag} (h : (σ.substDecl T_d αs τs).headTag = tag) :
+    σ.headTag = .var ∨ σ.headTag = tag := by
+  rcases Value.headTag_substDecl T_d αs τs σ with hvar | heq
+  · exact Or.inl hvar
+  · exact Or.inr (heq ▸ h)
+
 end BorrowCheck.BC

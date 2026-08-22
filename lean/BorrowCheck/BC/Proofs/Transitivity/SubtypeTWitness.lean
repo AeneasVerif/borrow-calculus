@@ -28,7 +28,7 @@
     argument checked at `contravariant`;
   * `charge_gap` — a type-argument premise exists whose `covariant` charge is `0`
     and whose `contravariant` charge is `1`;
-  * `comp₁_rises` — putting the two together: the descendant's charge exceeds
+  * `npromoAt_rises` — putting the two together: the descendant's charge exceeds
     the parent's.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTMeasure
@@ -203,10 +203,25 @@ theorem var_wfVariance : WfVariance D false .contravariant tbDecl (.var "a0") :=
     family, over the declared type `.var "a0"`, at `contravariant`
     (`polarity_flips`).  The parent is charged `0` and the child `1`.
 
-    `Gen.npromoAt` is `comp₁`'s per-element charge and `comp₁` is the first
-    component of `GenChain.measure`, so this single step makes the measure
-    increase.  The descent pays only `comp₂`: `sizeOf (.var "a0") < sizeOf σ`. -/
-theorem comp₁_rises {Δ : TyVarCtx} {Γ : LftCtx}
+    ⚠ **The old name `comp₁_rises` was misleading and was corrected (§258).**
+    What rises is `GenChain.npromoAt`, the polarity-split **sum** and the first
+    component of `GenChain.measure`.  It is **not** `GenChain.comp₁`, which since
+    the migration is `DerivSkel.card c.nodes` — a *set* — and which this witness
+    says nothing about; a set does not rise across a descent, and that is exactly
+    why the migration happened.
+
+    The superseded docstring said: "`Gen.npromoAt` is `comp₁`'s per-element
+    charge and `comp₁` is the first component of `GenChain.measure`, so this
+    single step makes the measure increase."  Both clauses were true before the
+    migration and are false after it — `comp₁` is no longer `npromoAt`'s
+    aggregate, and `comp₁` is not `GenChain.measure`'s first component.
+
+    The result itself is unaffected and remains load-bearing: it is the
+    refutation that forced the migration, and it is why
+    `MLt.of_card_le_of_descends_normalised` **discards** the first component of
+    the `Descends`/`MLe` it is handed.  The descent pays only `comp₂`:
+    `sizeOf (.var "a0") < sizeOf σ`. -/
+theorem npromoAt_rises {Δ : TyVarCtx} {Γ : LftCtx}
     (hτsh : ∀ j (hj : j < tbDecl.typeVars.length),
       SharedSubtypeV D Δ Γ (tbDecl.typeVars[j]).variance
         ((tbDecl.tyArg [adtT0] (tbDecl.typeVars[j]).name).getD
@@ -238,7 +253,7 @@ theorem decl_size_drops : sizeOf (Value.var "a0") < sizeOf σ := by
 
 /-! ## The replacement charge, on the same witness
 
-`comp₁_rises` refutes charging a block at *its own polarity*.  The candidate that
+`npromoAt_rises` refutes charging a block at *its own polarity*.  The candidate that
 replaces it charges a **premise family** as a whole — both halves of every
 premise — once, for as long as any element of the state refers to it *or descends
 from it*.  It is `measure_ghost` in `reports/genchain_model_v2.py`, where it
@@ -265,7 +280,7 @@ noncomputable def famCharge {Δ : TyVarCtx} {Γ : LftCtx} (T_d : TypeDecl)
 
 /-- **The family charge does not move at the step that breaks the old one.**
 
-    There is nothing to prove: `comp₁_rises` builds both blocks from the *same*
+    There is nothing to prove: `npromoAt_rises` builds both blocks from the *same*
     `ps`, and `famCharge` is a function of `T_d` and `ps` alone.  That is the
     whole design — the old charge could move because it re-read the family at the
     descendant's polarity, and a charge that never reads a polarity cannot.
@@ -291,7 +306,7 @@ theorem charges_disagree {Δ : TyVarCtx} {Γ : LftCtx}
         tb_wfVariance σ_wf σ_arity (by intro l hl; simp [tbDecl] at hl)
         hτsh hok ps).npromoAt <
       famCharge (Δ := Δ) (Γ := Γ) tbDecl (τs := [adtT0]) (τs' := [consT0]) ps := by
-  have h0 := (comp₁_rises (Δ := Δ) (Γ := Γ) hτsh hok).1
+  have h0 := (npromoAt_rises (Δ := Δ) (Γ := Γ) hτsh hok).1
   have h1 : famCharge (Δ := Δ) (Γ := Γ) tbDecl (τs := [adtT0])
       (τs' := [consT0]) ps = 1 := famCharge_value
   omega
