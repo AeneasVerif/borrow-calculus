@@ -7,6 +7,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChosenPhase
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CascadeDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraCounterProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraRow
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Coverage
