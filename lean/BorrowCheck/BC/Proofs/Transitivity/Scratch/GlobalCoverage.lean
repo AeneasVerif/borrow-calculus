@@ -71,6 +71,70 @@ only ever used to exclude `declSub`, which
 `AllUses` *is* elementwise.  The result is **strictly more general**; a caller
 holding `Reachable` converts in one step.
 
+### D11. ⛔⛔⛔ `hev`/`hsi`/`hse` HAVE NO SUPPLIER — and what they actually are
+
+**Q: where did I intend them to come from?  A: `hev` — nowhere.  The defect is
+real and it is mine.**
+
+§1.3 of the report lists `hD … rec` as *"verbatim `composeFuel`'s own arguments,
+nothing added"*, then adds `hev` with only the note *"**necessary** for every
+uniform-walk view"* — **a justification for needing it, not a plan for getting
+it.**  `hsi`/`hse` I at least flagged, with a route (`HOLE 8`'s end-read
+repair).  `hev` never had one.  ⚠ A grep confirms it: **`AllElemView` occurs in
+no file but this one.**
+
+⚠⚠ **This is `ForgetBackTotalOn` one level up, and I should have caught it — I
+refused that exact move on `HOLE 16` two turns earlier.**
+
+### D11.1 ✅ The reframing that makes it tractable
+
+⚠⚠ **These three are not lemmas awaiting proof.  They are COMPLETENESS
+PROPERTIES OF THE DISPATCH**, and the model's residue is their *exact measure*:
+
+| hypothesis | fails exactly on | measured residue |
+|---|---|---|
+| `AllElemView` | a chain holding an element **no element view reads** | the 316 flip-over-`mutBorrow` chains (§A) |
+| `NoStrandedIntro` | `[introduction, block]` | the original `fallthrough_reachable_fresh_stamped` witness |
+| `NoStrandedElim` | its mirror | the surviving contravariant row |
+
+**So the residue is not noise the antecedent excludes — it is the list of
+counterexamples to the antecedent.**  ⛔ Excluding those chains makes the theorem
+*true* and *inapplicable*, which is the worst of both.
+
+### D11.2 ⚠⚠⚠ The bottom line, stated sharply
+
+> **If any chain is genuinely `Reachable ∧ Fresh ∧ Normal ∧ NoRefl ∧ FlipFree`
+> and all eighteen guards decline, then `composeFuel`'s `sorry` is REACHABLE and
+> NO coverage theorem can discharge it.**
+
+⛔ **No choice of hypothesis fixes that.**  Strengthening it makes the theorem
+true but unusable; weakening it makes the theorem false.  **The dispatch must be
+widened until no such chain exists.**  ⚠ That is why `Q3`'s *"weakest hypothesis
+that IS provable"* has no good answer: the work is not on the hypothesis, it is
+on the views.
+
+### D11.3 ✅ Q4 — `asMutBorrowF?` is NECESSARY, not optional
+
+⚠ In **D8** I predicted this edit would make `HasElemView` true on 316 chains and
+**"enlarge the theorem's domain"**, and I filed that as a *cost*.  ⛔ **It is the
+point.**  `AllElemView` is **false today** — the flip-over-`mutBorrow` chains
+refute it — and that edit is what makes it true on 316 of the 327.  ✅ **It moves
+from an approved-but-deferred nicety to a prerequisite.**
+
+### D11.4 ⚠ What the endgame actually is
+
+**Closing the ten holes is step (iii) of four, not the finish line:**
+
+1. **widen the element-view layer** until `AllElemView` holds on every reachable
+   normalised chain — `asMutBorrowF?` is the first instalment;
+2. **widen the pair-step layer** until `NoStrandedIntro`/`Elim` hold —
+   `HOLE 8`'s end-read repair is the first instalment;
+3. **close the holes**, which proves the theorem;
+4. **promote and wire** (D6, §17.2).
+
+⚠ Steps 1–2 are edits to shipped dispatch code; steps 3–4 are proof.  **I had
+been treating the whole endgame as step 3.**
+
 ### D10. ✅ DISJUNCT ↔ ARM VARIANCE AUDIT — no unsound gap, one under-claim, one correction
 
 ⚠ The concern: *if `ViewFires` can be satisfied by a disjunct whose arm then
