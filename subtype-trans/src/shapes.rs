@@ -1644,16 +1644,44 @@ impl Ctx {
         if sub(&fheads, &["shrLoan"]) {
             return Ok("composeShrLoan".into());
         }
-        // ⚠ raw `heads`: `asMutBorrowB?` is the one family with no `…F?` step.
-        // ⚠ …unless `--mbflip` asks what the residue would be if the approved
-        // `Gen.asMutBorrowF?` edit landed. Off by default; see
-        // `Ctx::simulate_mutborrow_flip`.
-        let mb_heads = if self.simulate_mutborrow_flip {
-            &fheads
-        } else {
-            &heads
-        };
-        if sub(mb_heads, &["mutBorrow", "mutBorrowDeadRight"]) {
+        // ⚠⚠ **`composeMutBorrow`, ported at the layer Lean actually reads.**
+        //
+        // Step 1 landed `Gen.asMutBorrowF?` in shipped `Step/Loans.lean`, so the
+        // routing is now `asMutBorrowB? → asMutBorrowF? → asMutBorrow?`
+        // (`GEN_B_DELEGATES`). Reading the stack at source:
+        //
+        //   asMutBorrowB? | .both g₀ g₁ => …        | g => g.asMutBorrowF?
+        //   asMutBorrowF? | .flip g₀ => g₀.asMutBorrow?  | g => g.asMutBorrow?
+        //   asMutBorrow?  | .base h => …   subst/declSub/flip/both => none
+        //
+        // ⚠⚠ **There is NO `Gen.asMutBorrowBlk?`** — `asMutLoanBlk?`,
+        // `asShrLoanBlk?` and `asShrBorrowBlk?` all exist, the mutable-borrow
+        // one does not. So the narrow view has **no block arm**, and therefore:
+        //
+        //   * `base`         mutBorrow ⇒ READ
+        //   * `flip(base)`   mutBorrow ⇒ READ  ← this is what step 1 added
+        //   * `subst` block            ⇒ NOT read, flipped or not
+        //
+        // ⚠ The model used `heads` (raw `ehead`), and `ehead` of a `Gen.subst`
+        // answers the rule of its DECLARED type — so a mutBorrow **block** was
+        // being treated as readable, which Lean never does. That over-claim
+        // HIDES residue, the one direction this model's known bias does not
+        // cover.
+        let mb_ok = chain.iter().all(|e| {
+            let e = e.clone();
+            let inner = match &e {
+                // step 1: one flip is now seen through …
+                // ⚠ `--pre-step1` suppresses exactly this, to measure the edit.
+                Elem::F(x) if !self.simulate_pre_step1_mutborrow => x.as_ref().clone(),
+                other => other.clone(),
+            };
+            // … but only down to a `base`; the narrow view has no block arm.
+            if !matches!(inner, Elem::B(_)) {
+                return false;
+            }
+            matches!(self.ehead(&inner).py(), "mutBorrow" | "mutBorrowDeadRight")
+        });
+        if mb_ok {
             return Ok("composeMutBorrow".into());
         }
         if sub(&fheads, &["shrBorrow"]) {
@@ -1763,10 +1791,13 @@ impl Ctx {
         if self.desc_fires(&first, Rule::ShrLoanDeadLeft, Rule::ShrLoanRight) {
             return Ok("composeShrLoanDeadLeft".into());
         }
-        // `GenChain.asLoanCancel?` is a PAIR view (`CHAIN_VIEW_READS`), keyed on
-        // neither end.
+        // `GenChain.asLoanCancelBlk?` is a PAIR view (`CHAIN_VIEW_WINDOW`:
+        // `WINDOW2`), keyed on neither end — and it consults `Gen.pairStep?`,
+        // which is `cancel?` ∪ **`pairRewriteStep?`**. The model had only the
+        // first half, so every commuting conversion (`shrLoanRight × shrLoan`,
+        // `mutLoanSame × mutLoan`, …) was reported as a fall-through.
         self.arm_ends = ENDS_HEAD | ENDS_TAIL;
-        if self.peel_middle_loan(chain)?.is_some() {
+        if self.peel_middle_loan(chain)?.is_some() || self.pair_step_fires(chain) {
             return Ok("composeLoanCancel".into());
         }
         Ok("FALLBACK (the `sorry`)".into())
@@ -1821,6 +1852,30 @@ impl Ctx {
         Ok(())
     }
 
+    /// **`Gen.pairStep?` at the DISPATCH layer** — `cancel?` ∪
+    /// `pairRewriteStep?`, over adjacent pairs.
+    ///
+    /// ⚠⚠ Separate from `peel_middle_loan` on purpose. That function is a
+    /// **state transition** used by `children_gc` to build the walk, and
+    /// widening it would move the state space and every historic number with
+    /// it. This is a **read-only guard** for `composeLoanCancel`, which is what
+    /// `GenChain.asLoanCancelBlk?` actually consults.
+    ///
+    /// ⚠ Keeping the two in step matters: `gc_pair_moves` scores
+    /// `NoStranded*`, and while only *it* knew about `pairRewrite?` the probe
+    /// reported 80 spurious "genuine counterexamples" — chains whose pair Lean
+    /// both MOVES and CLAIMS, scored as moved by one predicate and unclaimed by
+    /// the other.
+    pub fn pair_step_fires(&mut self, chain: &[Elem]) -> bool {
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if self.gc_pair_moves(&g, &h) {
+                return true;
+            }
+        }
+        false
+    }
+
     /// **GLOBAL COVERAGE — the element classes of the coverage skeleton.**
     ///
     /// Mirrors `Scratch/GlobalCoverage.lean`: `Gen.IsIntro` (`:187`) is
@@ -1852,7 +1907,45 @@ impl Ctx {
     /// `Gen.PairMoves` (`:195`): `peel_middle_loan` on the two-element chain,
     /// which is exactly `Gen.pairStep?`/`pairContract?`'s guard.
     pub fn gc_pair_moves(&mut self, g: &Elem, h: &Elem) -> bool {
-        matches!(self.peel_middle_loan(&[g.clone(), h.clone()]), Ok(Some(_)))
+        // (i) the cancellation / contraction half, incl. `Gen.pairContractBlk?`
+        if matches!(self.peel_middle_loan(&[g.clone(), h.clone()]), Ok(Some(_))) {
+            return true;
+        }
+        // (ii) ⚠⚠ **the COMMUTING-CONVERSION half — `SubtypeT.pairRewrite?`.**
+        //
+        // `Gen.pairStep?` is `cancel? ∪ pairRewriteStep?`, and the model only
+        // had the first. So pairs Lean *moves* — `shrLoanRight × shrLoan`,
+        // `mutLoanSame × mutLoan` — were counted as **stranded**, inflating the
+        // pair-step work queue. Rows come from the generated
+        // `PAIR_REWRITE_ROWS`, never transcribed.
+        //
+        // ⚠ `pairRewriteStep?` is **base × base** only (`subst`, `declSub`,
+        // `flip`, `both` all `exact none`).
+        if !(matches!(g, Elem::B(_)) && matches!(h, Elem::B(_))) {
+            return false;
+        }
+        let (pg, ph) = (self.epol(g), self.epol(h));
+        if pg != ph {
+            return false;
+        }
+        let (rg, rh) = match (self.ehead(g), self.ehead(h)) {
+            (Head::R(a), Head::R(b)) => (a.py(), b.py()),
+            _ => return false,
+        };
+        // ⚠⚠ **The contravariant swap governs the ROW LOOKUP.**
+        // `SubtypeVT.pairRewrite?`'s contravariant branch is literally
+        // `h₀.pairRewrite? g₀` (`Step/Loans.lean:2869`) — arguments reversed.
+        let (l, r) = match pg {
+            p if p == COV => (rg, rh),
+            p if p == CON => (rh, rg),
+            // ⚠ invariant needs BOTH halves to rewrite; not modelled, so
+            // answered `false`. Under-claiming a *move* OVER-reports stranding,
+            // so this is the conservative direction for a work queue.
+            _ => return false,
+        };
+        crate::lean_facts::PAIR_REWRITE_ROWS
+            .iter()
+            .any(|(a, b)| *a == l && *b == r)
     }
 
     /// `GenChain.NoStrandedIntro` (`:228`).
@@ -1937,10 +2030,25 @@ impl Ctx {
         if matches!(one, "box" | "tuple" | "mutLoan" | "shrLoan" | "shrBorrow") {
             return true;
         }
-        // 6: ⚠ `asMutBorrowB?` routes to the NARROW `Gen.asMutBorrow?`, whose
-        // `flip` arm is a bare `none`. Read RAW — this is the whole of §A.
-        if self.ehead(e).py() == "mutBorrow" {
-            return true;
+        // 6: ⚠⚠ `asMutBorrowB? → asMutBorrowF? → asMutBorrow?` since step 1.
+        // The narrow view reads `base` only and has **no block arm** — there is
+        // no `Gen.asMutBorrowBlk?`. So a mutable borrow is read exactly when it
+        // is a `base`, or (new in step 1) a `flip` of one. A `Gen.subst` block
+        // over a `.mutBorrow` declared type is read by NOTHING.
+        //
+        // ⚠ Kept in lockstep with `lean_arm`'s `mb_ok`: the two had to agree,
+        // and when only one was corrected the probe reported 11 spurious
+        // "genuine counterexamples" that were really this inconsistency.
+        {
+            let inner = match e {
+                Elem::F(x) => x.as_ref().clone(),
+                other => other.clone(),
+            };
+            if matches!(inner, Elem::B(_))
+                && matches!(self.ehead(&inner).py(), "mutBorrow" | "mutBorrowDeadRight")
+            {
+                return true;
+            }
         }
         // 3: `asAdtHeader?` is `Rec1` (`GEN_FLIP_CLAUSES`) — recursive in
         // `flip`, so every level is peeled.
@@ -2175,7 +2283,33 @@ impl Ctx {
         // must actually widen against.
         for i in 0..chain.len().saturating_sub(1) {
             let (g, h) = (chain[i].clone(), chain[i + 1].clone());
-            if self.gc_is_intro(&g) && !self.gc_is_intro(&h) && !self.gc_pair_moves(&g, &h) {
+            // ⚠⚠⚠ **G3 — COMPOSABILITY. Adjacency in the model is not
+            // adjacency in Lean.** `GenChain.cons` requires the left element's
+            // RIGHT endpoint to BE the right element's LEFT endpoint, as a type
+            // index. The census counted adjacency without checking it, and the
+            // walk's own `check_composable` (`driver.rs:13`) *skips* the test
+            // when either endpoint is unknown — so untypeable pairs were being
+            // reported as strandings.
+            //
+            // ⚠ `[mutLoanSame, shrLoan]` is the case that exposed this:
+            // `mutLoanSame` ends at a `.mutLoan`, a `shrLoan` comparison begins
+            // at a `.shrLoan`, so the pair **cannot exist**.
+            let composable = match (self.right_end(&g), self.left_end(&h)) {
+                (Some(x), Some(y)) => x == y,
+                // endpoint unknown: the model cannot tell, so it is not counted
+                // as a stranding — but it IS counted, separately, so the size
+                // of the blind spot stays visible.
+                _ => {
+                    bump(
+                        &mut self.sh.residue,
+                        "P5. pair with an UNKNOWN endpoint (composability untested)",
+                    );
+                    false
+                }
+            };
+            if composable && self.gc_is_intro(&g) && !self.gc_is_intro(&h)
+                && !self.gc_pair_moves(&g, &h)
+            {
                 let r = self.ehead(unflip(&h)).py();
                 let k = elem_kind(&h);
                 bump(
@@ -2183,7 +2317,9 @@ impl Ctx {
                     format!("P3. STRANDED INTRO: right neighbour = {r} ({k})"),
                 );
             }
-            if self.gc_is_elim(&h) && !self.gc_is_elim(&g) && !self.gc_pair_moves(&g, &h) {
+            if composable && self.gc_is_elim(&h) && !self.gc_is_elim(&g)
+                && !self.gc_pair_moves(&g, &h)
+            {
                 let r = self.ehead(unflip(&g)).py();
                 let k = elem_kind(&g);
                 bump(

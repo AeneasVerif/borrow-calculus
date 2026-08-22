@@ -3,11 +3,26 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockAdjacency
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockComparison
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockCtorScope
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChainCombination
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BackReadGateArm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ComposeTableElim
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAUniformity
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.W3Adjudicate
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ReachAllElemView
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvArgVariance
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraScan
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PolarityComplete
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.FlipReadability
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ChosenPhase
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowBlkChain
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowBMiddleStep
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowFlipRepoint
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StrandedTarget
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowBlkMeasure
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MeasureFirstComp
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ConsumerReroute
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CascadeDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraReach
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraCounterProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ComposeTable
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraRow
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CovBaseResidue
@@ -16,8 +31,6 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecidableCoverageProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DecideScaling
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DropReflsCons
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhChain
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhVerdict
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhViewsDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FlipFrontGap
@@ -34,7 +47,6 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatePairs
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HeadGatedReachable
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleCompare
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGated
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleSegment
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleUniform
@@ -48,6 +60,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.PromiseReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PostSplitResidue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.PairMovesBridge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionBAdjudication
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Row3
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SizeIndexedHeader
@@ -66,6 +79,14 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallLoanCancel
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallReach
 import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraCounterProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhVerdict
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhViewsDecline
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BotHole
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BotReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvPolarityProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGated
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvForwardRead
 
 /-!
   # `Scratch/` aggregator

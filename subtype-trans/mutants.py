@@ -155,8 +155,8 @@ MUTANTS = [
      "                if self.ehead(&chain[i]) == Head::R(Rule::Refl) {"),
     # The narrow/wide/F triple: pretend mutBorrow reaches an `…F?` step.
     ("the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow", FACTS,
-     '("Gen.asMutBorrowB?", &["Gen.asMutBorrow?"])',
-     '("Gen.asMutBorrowB?", &["Gen.asMutBorrowBlkF?"])'),
+     '("Gen.asMutBorrowB?", &["Gen.asMutBorrow?", "Gen.asMutBorrowF?"])',
+     '("Gen.asMutBorrowB?", &["Gen.asMutBorrow?"])'),
     # …and that the chain view still reaches the WIDE view, not the narrow one.
     ("the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow", FACTS,
      '("GenChain.asBox?", &[("Gen.asBoxB?", "no-flip-clause")])',
@@ -172,8 +172,8 @@ MUTANTS = [
     # step. 316 of the 327 survivors are declined ONLY because it is absent, so
     # this must be caught — it is a ~97% change in the headline number.
     ("the_measured_residue_reduces_to_exactly_two_lean_facts", FACTS,
-     '("Gen.asMutBorrowB?", &["Gen.asMutBorrow?"])',
-     '("Gen.asMutBorrowB?", &["Gen.asMutBorrowBlkF?"])'),
+     '("Gen.asMutBorrowB?", &["Gen.asMutBorrow?", "Gen.asMutBorrowF?"])',
+     '("Gen.asMutBorrowB?", &["Gen.asMutBorrowBlk?"])'),
     # ⚠⚠ §B: make a `desc…?` view read at contravariant the very rule the
     # residue shape carries. Those 11 survivors would become claimed.
     ("the_measured_residue_reduces_to_exactly_two_lean_facts", FACTS,
@@ -182,8 +182,8 @@ MUTANTS = [
     # ⚠⚠ The simulation flag must track shipped Lean. Turning it on by default
     # would make the model anticipate an unmerged edit — defect M11.
     ("the_mutborrow_flip_simulation_matches_shipped_lean", "src/ctx.rs",
-     "            simulate_mutborrow_flip: false,",
-     "            simulate_mutborrow_flip: true,"),
+     "            simulate_pre_step1_mutborrow: false,",
+     "            simulate_pre_step1_mutborrow: true,"),
     # ⚠⚠ The contravariant swap, removed from the coverage predicates — the
     # exact defect that mis-scored AllElemView/NoStrandedElim on 327 chains and
     # turned antecedent-violations into apparent counterexamples.
@@ -195,9 +195,24 @@ MUTANTS = [
      "            || self.desc_fires(e, Rule::ShrLoanRight, Rule::ShrLoanRight)\n"
      "    }"),
     # ⚠⚠ `HasElemView`: make mutBorrow flip-transparent like the other five.
+    # ⚠ Suppress step 1 inside `gc_has_elem_view` only: a flipped mutBorrow
+    # BASE stops being readable, which is exactly what the test pins.
     ("has_elem_view_is_flip_transparent_per_family", SHAPES,
-     '        if self.ehead(e).py() == "mutBorrow" {',
-     '        if self.ehead(unflip1(e)).py() == "mutBorrow" {'),
+     "        {\n            let inner = match e {\n                Elem::F(x) => x.as_ref().clone(),",
+     "        {\n            let inner = match e {\n                Elem::F(_) => e.clone(),"),
+    # ⚠⚠ The ABSENCE that explains §A after step 1: invent a mutable-borrow
+    # `…Blk?` view. If one ever exists and is routed in, `flip(subst at
+    # mutBorrow)` becomes readable and the 523 `W1` chains must be re-measured.
+    ("the_measured_residue_reduces_to_exactly_two_lean_facts", FACTS,
+     'pub const GEN_BLK_VIEWS: &[&\'static str] = &["Gen.asMutLoanBlk?"',
+     'pub const GEN_BLK_VIEWS: &[&\'static str] = &["Gen.asMutBorrowBlk?", "Gen.asMutLoanBlk?"'),
+    # ⚠⚠ G3(b): drop the commuting-conversion row the 24-cell turned on.
+    ("pair_rewrite_rows_include_the_commuting_conversions", FACTS,
+     '("shrLoanRight", "shrLoan"),', '("shrLoanRight", "shrLoanX"),'),
+    # ⚠⚠ G3: remove the contravariant swap from the ROW LOOKUP.
+    ("pair_moves_applies_the_contravariant_swap", SHAPES,
+     "            p if p == CON => (rh, rg),",
+     "            p if p == CON => (rg, rh),"),
     # M9: stop peeling the one `Gen.flip` that `Gen.asBoxF?` sees through.
     ("exactly_mutborrow_lacks_a_flip_transparent_step", FACTS,
      '("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?"])',

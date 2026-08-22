@@ -10,6 +10,7 @@ fn usage() -> ! {
   cgate [trials] [depth] [seeds]                  §33 contravariant gates
   consume [trials] [depth] [seeds]                §39 field-case consumption
   residue [trials] [depth] [seeds]   the composeFuel fall-through enumeration
+  (any subcommand) --pre-step1       counterfactual: model as it was before step 1
   shapes [trials] [depth] [seeds] [stress]         §77 measure-shape scorer
   main [trials] [depth] [seeds] [stress]     default 300 4 1,2,3,5,7,11,13
   blocks [trials] [seeds] [depth]            default 600 1..20 2
@@ -43,9 +44,9 @@ fn run(args: Vec<String>) {
     let mut c = Ctx::new();
     // ⚠ `--mbflip`: simulate the approved `Gen.asMutBorrowF?` edit. Off by
     // default so the model keeps mirroring the Lean that actually ships.
-    if std::env::args().any(|a| a == "--mbflip") {
-        c.simulate_mutborrow_flip = true;
-        eprintln!("[--mbflip] simulating Gen.asMutBorrowF?: mutBorrow reads through one Gen.flip");
+    if std::env::args().any(|a| a == "--pre-step1") {
+        c.simulate_pre_step1_mutborrow = true;
+        eprintln!("[--pre-step1] COUNTERFACTUAL: suppressing Gen.asMutBorrowF? (pre-step-1 model)");
     }
     // A trailing `pyrng` argument switches the generators to the bit-exact
     // CPython Mersenne Twister, so a run can be diffed against the Python model.

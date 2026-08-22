@@ -317,7 +317,7 @@ pub const CHAIN_VIEW_WINDOW: &[(&'static str, &'static str)] = &[
 /// been false. The routing is what decides.
 pub const GEN_B_DELEGATES: &[(&'static str, &'static [&'static str])] = &[
     ("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?"]),
-    ("Gen.asMutBorrowB?", &["Gen.asMutBorrow?"]),
+    ("Gen.asMutBorrowB?", &["Gen.asMutBorrow?", "Gen.asMutBorrowF?"]),
     ("Gen.asMutLoanB?", &["Gen.asMutLoanF?"]),
     ("Gen.asShrBorrowB?", &["Gen.asShrBorrowF?"]),
     ("Gen.asShrLoanB?", &["Gen.asShrLoanF?"]),
@@ -374,6 +374,37 @@ pub const VT_PREDICATE_POLARITY: &[(&'static str, &'static [&'static str])] = &[
     ("IsMutLoanRule", &["covariant"]),
     ("IsShrLoanRule", &["covariant"]),
     ("IsUnfold", &["covariant", "contravariant", "invariant"])];
+
+/// **Every `Gen.as…Blk?` view that exists**, enumerated from the Lean
+/// environment — not curated.
+///
+/// ⚠⚠ The point is an **absence**. `asMutLoanBlk?`, `asShrLoanBlk?` and
+/// `asShrBorrowBlk?` exist; there is **no mutable-borrow one**.
+///
+/// Since step 1 landed `Gen.asMutBorrowF?`, flip-transparency no longer
+/// distinguishes mutable borrows — all six families reach a `…F?` step.
+/// What distinguishes them is that `asMutBorrowF?`'s flip arm lands on
+/// `Gen.asMutBorrow?`, which has **no block arm**. That is why the
+/// widening claims ZERO on `flip(subst at mutBorrow)` chains.
+pub const GEN_BLK_VIEWS: &[&'static str] = &["Gen.asMutLoanBlk?", "Gen.asShrBorrowBlk?", "Gen.asShrLoanBlk?", "Gen.asUnfoldFieldsBlk?"];
+
+/// **The `(left, right)` rule pairs `SubtypeT.pairRewrite?` claims.**
+///
+/// `Gen.pairStep?` = `cancel?` ∪ `pairRewriteStep?`, and the latter is
+/// base×base only, delegating here. A pair in this table is **already
+/// moved**, so it can never witness a `NoStranded*` failure.
+///
+/// ⚠⚠ A model reproducing only the CANCELLATION rows counts commuting
+/// conversions — `shrLoanRight × shrLoan` among them — as *stranded*
+/// where Lean claims them, inflating the pair-step work queue.
+pub const PAIR_REWRITE_ROWS: &[(&'static str, &'static str)] = &[
+    ("mutLoan", "mutLoanDeadLeft"),
+    ("shrLoan", "shrLoanDeadLeft"),
+    ("mutLoanRight", "mutLoanDeadLeft"),
+    ("mutLoanSame", "mutLoan"),
+    ("mutLoanSame", "mutLoanDeadLeft"),
+    ("shrLoanRight", "shrLoan"),
+    ("shrLoanRight", "shrLoanDeadLeft")];
 
 /// **Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
 ///

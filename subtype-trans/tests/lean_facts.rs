@@ -1184,13 +1184,30 @@ fn exactly_mutborrow_lacks_a_flip_transparent_step() {
              `lean_arm`'s `fheads` must stop peeling a flip for this family"
         );
     }
+    // ⚠⚠ RESTATED AFTER STEP 1. `Gen.asMutBorrowF?` landed, so mutBorrow now
+    // reaches a `…F?` step like the other five and THAT asymmetry is gone.
     assert!(
-        !delegates("Gen.asMutBorrowB?")
+        delegates("Gen.asMutBorrowB?")
             .iter()
             .any(|d| d.ends_with("F?")),
-        "`Gen.asMutBorrowB?` now delegates to an `…F?` view — mutable borrows \
-         have become flip-transparent, and `lean_arm` must move `mutBorrow` \
-         from the raw `heads` to `fheads`"
+        "`Gen.asMutBorrowB?` no longer reaches a `…F?` view — step 1 appears \
+         to have been reverted"
+    );
+    // ⚠⚠ The asymmetry that REMAINS, and it is an ABSENCE: there is no
+    // `Gen.asMutBorrowBlk?`, so `asMutBorrowF?` reads through the flip and
+    // lands on a view with no block arm. That is why step 1's widening claims
+    // ZERO — measured, identical residue with and without it.
+    assert!(
+        GEN_BLK_VIEWS.iter().any(|v| *v == "Gen.asMutLoanBlk?"),
+        "`Gen.asMutLoanBlk?` has vanished; the contrast is meaningless"
+    );
+    assert!(
+        !GEN_BLK_VIEWS.iter().any(|v| v.contains("MutBorrow")),
+        "⚠⚠ A mutable-borrow `…Blk?` view now EXISTS ({GEN_BLK_VIEWS:?}). If it \
+         is routed in, `flip(subst at mutBorrow)` becomes readable, \
+         `AllElemView` starts HOLDING on §A's chains, and the `W1` \
+         fall-throughs must be re-measured — step 1 would finally claim \
+         something."
     );
 }
 
@@ -1442,8 +1459,9 @@ fn the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow() {
         ("GenChain.asMutLoan?", true),
         ("GenChain.asShrLoan?", true),
         ("GenChain.asShrBorrow?", true),
-        // ⚠⚠ the exception, and the two biggest residue shapes ride on it
-        ("GenChain.asMutBorrow?", false),
+        // ⚠ Step 1 landed `Gen.asMutBorrowF?`, so this is now `true` like the
+        // other five. The asymmetry moved down: there is no `asMutBorrowBlk?`.
+        ("GenChain.asMutBorrow?", true),
     ] {
         let wide = chain_delegate(chain_view);
         assert!(
@@ -1627,14 +1645,18 @@ fn the_measured_residue_reduces_to_exactly_two_lean_facts() {
         .find(|(n, _)| *n == "Gen.asMutBorrowB?")
         .expect("no `GEN_B_DELEGATES` row for `Gen.asMutBorrowB?`")
         .1;
+    // ⚠⚠ RESTATED AFTER STEP 1: the `…F?` step exists now, and it changed
+    // nothing measurable — §A's elements are `flip(SUBST)` and the flip arm
+    // lands on `Gen.asMutBorrow?`, which has no block arm.
     assert!(
-        !mb.iter().any(|d| d.ends_with("F?")),
-        "§A HAS CHANGED: `Gen.asMutBorrowB?` now routes to {mb:?}, which \
-         includes a flip-transparent `…F?` step. 316 of the 327 measured \
-         survivors are flip-wrapped `mutBorrow` blocks and are declined ONLY \
-         because this step is absent — they are now CLAIMED, the residue drops \
-         by ~97%, and `lean_arm` must move `mutBorrow` from the raw `heads` to \
-         `fheads`. Re-run `consume 400 4 1,2,3,5,7,11,13,17`."
+        mb.iter().any(|d| d.ends_with("F?")),
+        "§A HAS CHANGED: `Gen.asMutBorrowB?` no longer reaches a `…F?` step \
+         ({mb:?}) — step 1 appears reverted."
+    );
+    assert!(
+        !GEN_BLK_VIEWS.iter().any(|v| v.contains("MutBorrow")),
+        "§A HAS CHANGED: a mutable-borrow `…Blk?` view now exists, so the `W1` \
+         fall-throughs must be re-measured."
     );
     // and the contrast that makes §A a fact about mutable borrows, not flips
     for other in [
@@ -1711,6 +1733,10 @@ fn the_measured_residue_reduces_to_exactly_two_lean_facts() {
 #[test]
 fn the_mutborrow_flip_simulation_matches_shipped_lean() {
     let c = Ctx::new();
+    assert!(
+        !c.simulate_pre_step1_mutborrow,
+        "the `--pre-step1` counterfactual must default OFF"
+    );
     let lean_has_it = GEN_B_DELEGATES
         .iter()
         .find(|(n, _)| *n == "Gen.asMutBorrowB?")
@@ -1719,12 +1745,11 @@ fn the_mutborrow_flip_simulation_matches_shipped_lean() {
         .iter()
         .any(|d| d.ends_with("F?"));
     assert_eq!(
-        c.simulate_mutborrow_flip, lean_has_it,
+        !c.simulate_pre_step1_mutborrow, lean_has_it,
         "the model's default mutBorrow flip-transparency ({}) disagrees with \
          shipped Lean ({lean_has_it}). If `Gen.asMutBorrowF?` has landed, drop \
-         the simulation flag and move `mutBorrow` to `fheads` permanently; \
-         until then the default must stay OFF.",
-        c.simulate_mutborrow_flip
+         the counterfactual default and the shipped routing have diverged.",
+        !c.simulate_pre_step1_mutborrow
     );
 }
 
@@ -1797,17 +1822,93 @@ fn has_elem_view_is_flip_transparent_per_family() {
 
     let mb_f = subtype_trans::shapes::flipw(mb);
     let bx_f = subtype_trans::shapes::flipw(bx);
+    // ⚠ Step 1: a flipped mutBorrow BASE is now read. A flipped mutBorrow
+    // BLOCK still is not — no `asMutBorrowBlk?` exists — and that is what keeps
+    // §A's chains failing `AllElemView`.
     assert!(
-        !c.gc_has_elem_view(&mb_f),
-        "a FLIPPED mutBorrow must be read by NO view — `asMutBorrowB?` routes \
-         to the narrow `Gen.asMutBorrow?`, whose `flip` arm is `none`. Scoring \
-         it readable makes `AllElemView` hold where Lean says it fails, and \
-         turns antecedent-violations into apparent counterexamples."
+        c.gc_has_elem_view(&mb_f),
+        "since step 1 a flipped mutBorrow BASE must be read, via \
+         `asMutBorrowB? -> asMutBorrowF? -> asMutBorrow?`"
     );
     assert!(
         c.gc_has_elem_view(&bx_f),
         "a FLIPPED box must still be read: `asBoxB?` falls through to the \
          flip-transparent `asBoxF?`. If this fails, the per-family split in \
          `gc_has_elem_view` has collapsed to a uniform rule."
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 12. ⚠⚠ G3 — composability, and the commuting-conversion rows
+// ---------------------------------------------------------------------------
+
+/// **⚠⚠ `Gen.pairStep?` is `cancel?` ∪ `pairRewriteStep?` — the model had one half.**
+///
+/// The rows are generated (`PAIR_REWRITE_ROWS`), never transcribed. A pair in
+/// that table is **already moved**, so it can neither witness a `NoStranded*`
+/// failure nor reach the fall-through.
+///
+/// ⛔ **The two rows that mattered**, both of which the model was reporting as
+/// stranded: `shrLoanRight × shrLoan` and `mutLoanSame × mutLoan`. Between
+/// them they accounted for 58 of the 120 measured strandings.
+#[test]
+fn pair_rewrite_rows_include_the_commuting_conversions() {
+    let has = |l: &str, r: &str| PAIR_REWRITE_ROWS.iter().any(|(a, b)| *a == l && *b == r);
+    assert!(
+        has("shrLoanRight", "shrLoan"),
+        "`shrLoanRight × shrLoan` is no longer a rewrite row; the 24-cell \
+         census result depended on it being MOVED, not stranded"
+    );
+    assert!(
+        has("mutLoanSame", "mutLoan"),
+        "`mutLoanSame × mutLoan` is no longer a rewrite row"
+    );
+    // the cancellations must still be there — the contrast that keeps the
+    // rewrite half from being the whole table
+    assert!(has("mutLoanSame", "mutLoanDeadLeft"));
+    assert!(has("mutLoan", "mutLoanDeadLeft"));
+    // ⚠ and a NON-row, so the table is not vacuously "everything moves"
+    assert!(
+        !has("mutLoanSame", "bot"),
+        "`mutLoanSame × bot` is now a rewrite row — the dominant stranding cell \
+         (`bot`, 18) would be claimed and the step-2 queue must be re-measured"
+    );
+}
+
+/// **⚠⚠ The contravariant swap governs the ROW LOOKUP, not just the scorer.**
+///
+/// `SubtypeVT.pairRewrite?`'s contravariant branch is literally
+/// `h₀.pairRewrite? g₀` (`Step/Loans.lean:2869`) — **arguments reversed**. So a
+/// contravariant `[R₀, R₁]` is moved when the table holds `R₁ × R₀`.
+///
+/// ⚠ This is the fifth distinct place the swap changes an answer, and the first
+/// where it decides whether a pair MOVES rather than whether a view fires.
+#[test]
+fn pair_moves_applies_the_contravariant_swap() {
+    let mut c = Ctx::new();
+    // covariant [mutLoanSame, mutLoan] is a rewrite row → moves
+    let a = base_at(&mut c, Rule::MutLoanSame, COV);
+    let b = base_at(&mut c, Rule::MutLoan, COV);
+    assert!(
+        c.gc_pair_moves(&a, &b),
+        "covariant [mutLoanSame, mutLoan] is `PAIR_REWRITE_ROWS`' row and must move"
+    );
+    // …and the REVERSED pair at covariant is not a row, so it must not move
+    assert!(
+        !c.gc_pair_moves(&b, &a),
+        "covariant [mutLoan, mutLoanSame] is not a row; if it moves, the lookup \
+         has lost its direction"
+    );
+    // ⚠ at CONTRAVARIANT the lookup reverses: [mutLoan, mutLoanSame] moves.
+    let ac = base_at(&mut c, Rule::MutLoanSame, CON);
+    let bc = base_at(&mut c, Rule::MutLoan, CON);
+    assert!(
+        c.gc_pair_moves(&bc, &ac),
+        "contravariant [mutLoan, mutLoanSame] must move — the row is looked up \
+         REVERSED, per `SubtypeVT.pairRewrite?`'s contravariant branch"
+    );
+    assert!(
+        !c.gc_pair_moves(&ac, &bc),
+        "contravariant [mutLoanSame, mutLoan] must NOT move; the swap is missing"
     );
 }

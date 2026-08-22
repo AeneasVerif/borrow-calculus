@@ -240,17 +240,16 @@ pub struct Ctx {
     /// the model never said which end it had looked at.
     pub arm_ends: u8,
 
-    /// **⚠ Simulate the approved `Gen.asMutBorrowF?` edit** — give mutable
-    /// borrows the one-level `flip` transparency the other five
-    /// shape/loan/borrow families already have.
+    /// **⚠ COUNTERFACTUAL: suppress step 1's `Gen.asMutBorrowF?`.**
     ///
-    /// ⚠⚠ **Default `false`, and it must stay that way**: the shipped Lean has
-    /// no such step (`GEN_B_DELEGATES`: `Gen.asMutBorrowB? -> Gen.asMutBorrow?`),
-    /// and a model that silently anticipated an unmerged edit would be exactly
-    /// the "mirrors a Lean that does not exist" defect (M11). Set only by the
-    /// `--mbflip` flag, to answer "what would the residue be if the edit
-    /// landed?" without changing what the model claims about today's Lean.
-    pub simulate_mutborrow_flip: bool,
+    /// Step 1 has **landed** in shipped `Step/Loans.lean`, so the model now
+    /// mirrors it **unconditionally** — `asMutBorrowB? → asMutBorrowF? →
+    /// asMutBorrow?` reads through one `Gen.flip` down to a `base`.
+    ///
+    /// ⚠⚠ This flag runs the model as it was **before** step 1, purely to
+    /// measure what the edit actually bought. Default `false` = shipped
+    /// behaviour; `--pre-step1` turns the counterfactual on.
+    pub simulate_pre_step1_mutborrow: bool,
 
     // cached name ids
     pub n_a0: NameId,
@@ -319,7 +318,7 @@ impl Ctx {
             norm_step: false,
             last_handout_fam: None,
             arm_ends: 0,
-            simulate_mutborrow_flip: false,
+            simulate_pre_step1_mutborrow: false,
             n_a0,
             n_a1,
             n_b0,

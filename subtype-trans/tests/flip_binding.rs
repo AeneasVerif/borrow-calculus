@@ -268,13 +268,18 @@ const UNCLASSIFIED_GEN_CITATIONS: &[&str] = &[
     // classify**. What the model actually relies on — which view each routes
     // to — IS generated, as `GEN_B_DELEGATES`, and is asserted by
     // `the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow`.
-    // ⚠⚠ A **forward reference**, and deliberately listed as one.
-    // `Gen.asMutBorrowF?` does NOT exist in shipped `BC/` — it exists only in
-    // `Scratch/MutBorrowFlipProbe.lean`, where the approved edit was built and
-    // shown `sorryAx`-free. The model cites it to explain the `--mbflip`
-    // simulation (residue 327 -> 11). When the edit lands in `BC/`, this entry
-    // must be DELETED and the name added to `flipFns` instead.
+    // ✅ `Gen.asMutBorrowF?` has LANDED in shipped `Step/Loans.lean` (step 1).
+    // It is cited by `lean_arm`'s `mb_ok` and by `gc_has_elem_view`. Still
+    // unclassified only because it is not in `flipFns`.
     "Gen.asMutBorrowF?",
+    // ⛔⛔ **Cited BECAUSE IT DOES NOT EXIST.** `asMutLoanBlk?`,
+    // `asShrLoanBlk?` and `asShrBorrowBlk?` all exist; there is no
+    // mutable-borrow one. That absence is why step 1's widening claims **zero**
+    // — `asMutBorrowF?` reads through the flip and lands on `asMutBorrow?`,
+    // which has no block arm, so a `flip(subst at mutBorrow)` is still unread.
+    // ⚠ Listing it here makes the ABSENCE tracked: if anyone creates it, this
+    // test flips to "now classified" and the model must be re-derived.
+    "Gen.asMutBorrowBlk?",
     "Gen.asBoxB?",
     "Gen.asMutBorrow?",
     // ⚠ The pair views all take **two** `Gen`s, so "its `flip` clause" is not

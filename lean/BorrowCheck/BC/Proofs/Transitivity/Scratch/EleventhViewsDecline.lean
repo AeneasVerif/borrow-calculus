@@ -158,6 +158,61 @@ theorem not_isGated_head : ¬ Gen.IsGated (e0 (Γ := Γ) hle hinL) := by
   intro h
   rcases h with h | h | h | h <;> exact Bool.noConfusion h
 
+
+/-! ## ⛔⛔ Disjunct 14, closed — and the full refutation
+
+**[D]** `GenChain.asLoanCancel?` on a two-element chain (`Step/Loans.lean:3170-3186`):
+
+```lean
+  | _, _, .cons g (.single h) =>
+      match g.pairStep? h with
+      | none => match g.pairContract? h with
+                | none => none
+                | some r => some …
+      | some r => some …
+```
+
+so it is `none` exactly when **both** pair views are.  ⚠ Stated as an
+**equation**, not a `match`, so `split` reaches the *function's* match and not
+the statement's.
+
+⚠ `Classical.propDecidable` is opaque to `rfl`: `Gen.pairContract?` wraps its
+payload in a `dite` over it (`:3012`), so that one needs `split`, both branches.
+`Gen.pairStep?` has no such guard and closes by `rfl`. -/
+
+/-- ✅ The pair-step route declines, by `rfl`. -/
+theorem pairStep?_none :
+    (e0 (Γ := Γ) hle hinL).pairStep? (e1 (Γ := Γ) hinR hfR) = none := rfl
+
+/-- ✅ The contraction route declines — `split` on the classical `dite`, both
+    branches. -/
+theorem pairContract?_none :
+    (e0 (Γ := Γ) hle hinL).pairContract? (e1 (Γ := Γ) hinR hfR) = none := by
+  simp only [Gen.pairContract?]
+  split
+  · rfl
+  · rfl
+
+/-- ⛔ **Disjunct 14 — `asLoanCancel?` declines.**  The scan has one pair and
+    both routes are closed. -/
+theorem d14_asLoanCancel :
+    (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancel? = none := by
+  simp only [GenChain.asLoanCancel?, pairStep?_none hle hinL hinR hfR,
+    pairContract?_none hle hinL hinR hfR]
+
+/-- ⛔⛔⛔ **NO VIEW FIRES — all fifteen disjuncts, machine-checked.**
+
+    With `EleventhChain` (`Reachable ∧ Fresh`) and `EleventhVerdict`
+    (`AllElemView`, `NoStrandedIntro`, `NoStrandedElim`), this completes a
+    mechanised refutation of `GlobalCoverage.GenChain.viewFires`. -/
+theorem not_viewFires (hD : D.WellFormed) (ctor : Nat)
+    (hnr : (ch (Γ := Γ) hle hinL hinR hfR).NoRefl) :
+    ¬ (ch (Γ := Γ) hle hinL hinR hfR).ViewFires hnr hD ctor := by
+  intro h
+  rcases viewFires_narrows hle hinL hinR hfR hD ctor hnr h with h' | h'
+  · rw [d14_asLoanCancel hle hinL hinR hfR] at h'; exact Bool.noConfusion h'
+  · exact not_isGated_head hle hinL h'
+
 end Chain
 end EleventhViews
 end BorrowCheck.BC
@@ -178,4 +233,8 @@ section Audit
 #print axioms BorrowCheck.BC.EleventhViews.d13_asMutLoanRight
 #print axioms BorrowCheck.BC.EleventhViews.viewFires_narrows
 #print axioms BorrowCheck.BC.EleventhViews.not_isGated_head
+#print axioms BorrowCheck.BC.EleventhViews.pairStep?_none
+#print axioms BorrowCheck.BC.EleventhViews.pairContract?_none
+#print axioms BorrowCheck.BC.EleventhViews.d14_asLoanCancel
+#print axioms BorrowCheck.BC.EleventhViews.not_viewFires
 end Audit

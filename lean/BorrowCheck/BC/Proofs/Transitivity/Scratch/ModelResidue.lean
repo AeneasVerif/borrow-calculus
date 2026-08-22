@@ -44,37 +44,70 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ## §1 — the flipped-`mutBorrow` rows (316 of 327)
 
-`GenChain.asMutBorrow?` descends through `Gen.asMutBorrowB?`, whose catch-all is
-`Gen.asMutBorrow?` — **not** an `…F?` view.  So a `Gen.flip` stops it dead,
-while the other five shape/loan/borrow families see through one level. -/
+⚠⚠ **REWRITTEN after step 1 landed `Gen.asMutBorrowF?` in shipped
+`Step/Loans.lean`.**  The previous version of this section asserted
 
-/-- ✅ **A flipped element is never a mutable borrow to the narrow view.**
-    `Gen.asMutBorrow?`'s `flip` arm is a bare `| flip _ => exact none`. -/
+```lean
+(Gen.flip g).asMutBorrowB? = none := rfl
+```
+
+and that is now **FALSE**: `asMutBorrowB?`'s catch-all was repointed from the
+narrow `Gen.asMutBorrow?` to the new `Gen.asMutBorrowF?`, whose `flip` arm reads
+*through* the flip.  The build broke here, which is exactly what this file was
+written to do — a dispatch change could not pass silently.
+
+⚠⚠ **But the residue is unchanged, and §1 now says WHY at one level deeper.**
+`asMutBorrowF?`'s flip arm calls `g₀.asMutBorrow?` — the **narrow** view — and
+there is **no `Gen.asMutBorrowBlk?`** (`asMutLoanBlk?`, `asShrLoanBlk?` and
+`asShrBorrowBlk?` all exist; the mutable-borrow one does not).  The narrow view
+is `none` on a `Gen.subst`, and §A's chains are `flip(subst at mutBorrow)`.
+**So the gap moved down one layer rather than closing.** -/
+
+/-- ✅ **Unchanged by step 1: the NARROW view still refuses a flip outright.**
+    `Gen.asMutBorrow?`'s `flip` arm is still a bare `| flip _ => exact none`. -/
 theorem asMutBorrow?_flip_eq_none {p : Variance} {a b : Value}
-    (g : Gen D Δ Γ p.reverse b a) :
-    (Gen.flip g).asMutBorrow? = none := rfl
+    (g : Gen D Δ Γ p a b) : (Gen.flip g).asMutBorrow? = none := rfl
 
-/-- ✅ **…and the wide view inherits it**, because `Gen.asMutBorrowB?` matches
-    only `.both` and otherwise falls through to `Gen.asMutBorrow?`. -/
-theorem asMutBorrowB?_flip_eq_none {p : Variance} {a b : Value}
-    (g : Gen D Δ Γ p.reverse b a) :
-    (Gen.flip g).asMutBorrowB? = none := rfl
-
-/-- ✅✅ **THE RESULT for §1: a flip-wrapped element is declined by the chain
-    view**, whatever it wraps and at every variance.
-
-    This is the exact shape of 316 of the 327 reported survivors: their second
-    element is a `Gen.flip` over a `subst` block whose declared type is a
-    `.mutBorrow`. -/
-theorem asMutBorrow?_single_flip_eq_none {p : Variance} {a b : Value}
+/-- ⚠⚠ **CHANGED BY STEP 1.**  The wide view no longer routes to the narrow one;
+    it routes to `Gen.asMutBorrowF?`.  This is the line that broke, restated as
+    the new truth. -/
+theorem asMutBorrowB?_routes_to_the_F_view {p : Variance} {a b : Value}
     (g : Gen D Δ Γ p a b) :
-    (GenChain.single (Gen.flip g)).asMutBorrow? = none := rfl
+    (Gen.flip g).asMutBorrowB? = (Gen.flip g).asMutBorrowF? := rfl
 
-/-- ⚠⚠ **And here is WHY, stated as the routing itself.**  The wide view hands a
-    flipped element straight to the **narrow** view, which refuses it. -/
-theorem asMutBorrowB?_routes_to_the_narrow_view {p : Variance} {a b : Value}
+/-- ✅✅ **THE NEW §1, and it is an `iff` so it fires in BOTH directions.**
+
+    A flipped element is read by the wide view **exactly when the narrow view
+    reads what it wraps**.  If step 1 is ever reverted, the `←` direction
+    fails; if an `asMutBorrowBlk?` is added and routed in, the `→` direction
+    fails.  Either way this file breaks rather than rotting. -/
+theorem asMutBorrowB?_flip_eq_none_iff {p : Variance} {a b : Value}
     (g : Gen D Δ Γ p a b) :
-    (Gen.flip g).asMutBorrowB? = (Gen.flip g).asMutBorrow? := rfl
+    (Gen.flip g).asMutBorrowB? = none ↔ g.asMutBorrow? = none := by
+  -- ⚠ `<;> simp` rather than `; simp`: the two branches leave different goals
+  -- and the linter's suggested `(tac1; tac2)` does not discharge both.
+  cases h : g.asMutBorrow? <;>
+    simp only [Gen.asMutBorrowB?, Gen.asMutBorrowF?, h] <;> simp
+
+/-- ⛔⛔ **WHY THE §A RESIDUE SURVIVES STEP 1.**  Whenever the narrow view
+    refuses what the flip wraps — and it refuses **every `Gen.subst`**, which is
+    precisely §A's shape — the element is still read by nothing.
+
+    ⚠ The widening reads through the flip but then lands on a view that has no
+    block arm, and no `Gen.asMutBorrowBlk?` exists to give it one. -/
+theorem asMutBorrowB?_flip_still_none_of_narrow_none {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (h : g.asMutBorrow? = none) :
+    (Gen.flip g).asMutBorrowB? = none :=
+  (asMutBorrowB?_flip_eq_none_iff g).mpr h
+
+/-- ✅ **NON-VACUITY, and it is the proof that step 1 is NOT a no-op.**
+    Where the narrow view *does* read, the wide view now reads through the flip
+    — which it did not before step 1.  ⚠ Revert the edit and this fails. -/
+theorem asMutBorrowB?_flip_now_fires {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (w) (h : g.asMutBorrow? = some w) :
+    ((Gen.flip g).asMutBorrowB?).isSome = true := by
+  simp only [Gen.asMutBorrowB?, Gen.asMutBorrowF?, h]
+  rfl
 
 /-! ## §2 — the eleven contravariant rows
 
@@ -123,12 +156,16 @@ theorem descMutLoanRight?_contra_eq_none {a b : Value}
 Without these the §1/§2 declines could be about the statements being
 unsatisfiable rather than about the rules. -/
 
-/-- ✅ **The contrast for §1, and it is the whole point.**  `Gen.asBoxB?` — the
-    *same* position in the *same* stack — routes a flipped element to
-    `Gen.asBoxF?`, the **flip-transparent** view, where `asMutBorrowB?` routes to
-    the narrow one.  So §1 is a fact about mutable borrows, not about flips in
-    general, and the model is right to peel one flip for five families and not
-    for the sixth. -/
+/-- ✅ **The contrast for §1.**  `Gen.asBoxB?` routes a flipped element to
+    `Gen.asBoxF?`.
+
+    ⚠⚠ **Since step 1, `asMutBorrowB?` routes to `asMutBorrowF?` too — so the
+    ROUTING is now symmetric and the asymmetry has moved one level down**:
+    `asBoxF?`'s flip arm calls `g₀.asBox?`, which **does** have a block arm via
+    `asBoxLeF?`/the `.both` case, whereas `asMutBorrowF?`'s flip arm calls
+    `g₀.asMutBorrow?`, which has **no block arm at all** and no
+    `Gen.asMutBorrowBlk?` to supply one.  That, not flip-transparency, is now
+    what keeps §A's chains unread. -/
 theorem asBoxB?_routes_to_the_F_view {p : Variance} {a b : Value}
     (g : Gen D Δ Γ p a b) (hnr : (Gen.flip g).isRefl? = none) :
     (Gen.flip g).asBoxB? hnr = (Gen.flip g).asBoxF? hnr := rfl
@@ -149,9 +186,10 @@ Every result above must be `rfl`-grade or close to it, and none may depend on
 `sorryAx`. -/
 
 #print axioms asMutBorrow?_flip_eq_none
-#print axioms asMutBorrowB?_flip_eq_none
-#print axioms asMutBorrow?_single_flip_eq_none
-#print axioms asMutBorrowB?_routes_to_the_narrow_view
+#print axioms asMutBorrowB?_routes_to_the_F_view
+#print axioms asMutBorrowB?_flip_eq_none_iff
+#print axioms asMutBorrowB?_flip_still_none_of_narrow_none
+#print axioms asMutBorrowB?_flip_now_fires
 #print axioms descMutLoanSame?_contra_mutLoanSame_eq_none
 #print axioms descShrLoanRight?_contra_shrLoanRight_eq_none
 #print axioms descShrLoanDeadLeft?_contra_shrLoanDeadLeft_eq_none

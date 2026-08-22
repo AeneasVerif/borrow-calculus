@@ -1549,20 +1549,58 @@ as a *measure* obstruction — its promise child comes back at the **reversed**
 polarity, `Descends`'s first component is `Gen.npromoAt`, and `SubtypeVT.npromoAt`
 charges disjoint halves by polarity, so `Descends` asks `h.npromo ≤ 0`.
 
-That is correct, and it binds only the consumers that **read** the `Descends`.
-There are two, and they differ:
+⚠⚠ **§70.3's diagnosis is STALE, and the paragraph that followed it here was
+wrong.  It is retained above only because the *mechanism* it describes is real;
+the *conclusion* drawn from it is not.**
 
-* `composeMutBorrow` (`SubtypeTCompose.lean:1377`) reads it — both descents end
-  in `MLt.of_card_le_of_descends_normalised`, whose `hd`/`hn` are consumed.
-* `forgetMutBorrow` (`ForgetBack.lean:1260`) does **not** — its ordering goes
-  through `MLt.forget_step_card`, whose `_hd`/`_hn` are unused, and its
-  `.inr hend` branch touches only the two chains.
+The premise of the old argument was that `composeMutBorrow` reads the `Descends`'
+first component.  **It does not.**  Read the bridge's signature
+(`MLt.of_card_le_of_descends_normalised`, `SubtypeTCompose.lean:111`):
+
+```
+(hc1 : c₁ ≤ n₁) (hd : Descends (x, dd, dm) (y, nd, nm))
+  (hn : MLe (y, nd, nm) (z, gd, gm)) : MLt (c₁, dd, dm) (n₁, gd, gm)
+```
+
+`x`, `y` and `z` — the first components of the `Descends` and the `MLe` — occur
+**only in the hypotheses and nowhere in the conclusion**.  The conclusion's first
+components are `c₁` and `n₁`, and they come from `hc1`, the **node-card** bound.
+`SubtypeTMeasure.lean:995-1006` records the same fact from the other side: the
+recursion key is `GenChain.comp₁ = DerivSkel.card c.nodes`, `npromoAt` is "the
+*older* polarity-split sum", and the bridge "**discards the first component** of
+the `Descends`/`MLe` it is handed", so `measure` "is only ever read on its last
+two components, where `npromoAt` is harmless".
+
+**So the `npromoAt` clause is dead weight for this consumer, and the measure does
+not obstruct a `subst` arm at all.**  Two independent probes confirm it, each
+with a control that is satisfiable exactly where the full `Descends` *fails*
+(first component rising), and each leaving `MLt`, the ordering and every
+`decreasing_by` goal untouched:
+
+* `Scratch/MeasureFirstComp.lean` + `Scratch/MutBorrowBlkMeasure.lean` — the
+  bridge re-proved with **no** relation between the first components, and a
+  promise child carrying only `comp₂`/`comp₃` plus `nodes.Subperm`.
+* `Scratch/ConsumerReroute.lean` — `Gen.mutBorrowPromiseNP`, the same arm via a
+  `Descends`-minus-`npromo` obligation, with `termination_unchanged`.
+
+Both keep the **full** `Descends` for the *current* child, where the polarity is
+unreversed and `npromoAt` is an equality, and weaken **only** the *promise*
+child.  ⚠ Note what does **not** work: weakening `Descends`' first component
+globally, since `Descends.toMLt`, `.trans_MLe`, `.weakens` and `.add` all read
+the first conjunct.
+
+What remains true of the two consumers is only that they order differently:
+
+* `composeMutBorrow` (`SubtypeTCompose.lean:1377`) goes through
+  `MLt.of_card_le_of_descends_normalised`, whose card bound comes from the nodes.
+* `forgetMutBorrow` (`ForgetBack.lean:1260`) goes through `MLt.forget_step_card`,
+  whose `_hd`/`_hn` are unused outright — it carries a **fourth** measure
+  component (the `ForgettableT` derivation's `size`) that lives outside the chain.
 
 So the `F` side needs the promise child **bare** and the current child with a
-**node bound**, and nothing else.  That is what the views below promise, and
-dropping the unread `Descends` is exactly what lets them carry the `subst` arm
-`Gen.asMutBorrowB?` cannot.  ⚠ `Gen.asMutBorrowB?` is deliberately left as it is;
-the `GC` side needs its full payload. -/
+**node bound**, and nothing else.  That is what the views below promise.  ⚠ But
+that is a statement about what the `F` side *needs*, **not** evidence that
+`Gen.asMutBorrowB?` could not carry a `subst` arm: the measure permits one. -/
 
 /-- The content of a `.mutBorrow` declared type is well-varianced at the **same**
     polarity.  The non-`∃` companion of `WfVariance.mutBorrow_inv`, in
@@ -1799,6 +1837,16 @@ polarities charge **disjoint halves** of each premise — so the promise child's
 charge is not bounded by the parent's and `Descends`'s first component fails.
 (⚠ `npromoAt`, not `GenChain.comp₁`: since the `DerivSkel.card` migration those
 are different functions, and the obstruction is about the former.)
+
+⚠⚠ **But the consequence once drawn from it does NOT follow, and §85 now records
+why.**  `Descends`'s first component failing is only an obstruction to a consumer
+that *reads* it, and **the compose-side bridge does not**:
+`MLt.of_card_le_of_descends_normalised` (`SubtypeTCompose.lean:111`) binds the
+first components of its `Descends`/`MLe` as `x`, `y`, `z` and **mentions none of
+them in its conclusion** — the conclusion's first components come from the
+separate node-card bound `hc1`.  `SubtypeTMeasure.lean:995-1006` says the same
+thing from the other side.  **So the measure permits a `subst` arm here; see §85
+and `Scratch/{MeasureFirstComp,MutBorrowBlkMeasure,ConsumerReroute}.lean`.**
 
 ⚠ **But that binds only a consumer that *reads* the `Descends`.**  §85 shows
 there is one such consumer (`composeMutBorrow`) and one that is not

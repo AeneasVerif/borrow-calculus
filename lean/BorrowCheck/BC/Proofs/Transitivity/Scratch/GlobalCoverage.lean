@@ -126,7 +126,7 @@ Two independent obstructions now both demand dispatch changes:
 
 | | obstruction | blocked by |
 |---|---|---|
-| **§A** | `AllElemView` unsuppliable for `flip(subst at mutBorrow)` | a **measure** obstruction — `Descends` asks `Σ h.npromo ≤ 0` at the reversed polarity (D12) |
+| **§A** | ⚠ **RETRACTED — see D14** | ~~a measure obstruction~~ — the bridge never reads that component; the measure permits the arm |
 | **§B-11** | no arm reads a **contravariant gate at the tail** | the contravariant arms are front-read only; the dual-rule shift does not exist |
 
 ⚠ **Neither is a proof problem and neither is a statement problem.**  ✅ **The
@@ -157,7 +157,19 @@ unbridgeable**, and that decides it.
 |---|---|
 | the F-side view's consumer | `forgetMutBorrow` (`ForgetBack.lean:1260`) — **not** a `composeFuel` arm |
 | the only compose arm for this family | `composeMutBorrow`, which guards on `GenChain.asMutBorrow?` → `asMutBorrowB?` and **feeds the payload to `rec`** (`SubtypeTCompose.lean:1382`) |
-| what `rec` needs | the full `Descends` — ⛔ **blocked at the reversed polarity**, `Descends` asks `Σ h.npromo ≤ 0` |
+| what `rec` needs | ⚠ **RETRACTED (D14)**: ~~the full `Descends`~~ — the bridge `MLt.of_card_le_of_descends_normalised` (`SubtypeTCompose.lean:111`) never mentions the `Descends`' first component in its conclusion, so the `npromoAt` clause is dead weight and the measure permits the arm |
+
+⚠⚠ **D14 — the table's last row above is RETRACTED.**  The conclusion drawn from
+it (that `AllElemView` is unsuppliable for `flip(subst at mutBorrow)`, and that
+step 1 therefore cannot close §A) does **not** follow.  Two independent probes —
+`Scratch/{MeasureFirstComp,MutBorrowBlkMeasure}.lean` and
+`Scratch/ConsumerReroute.lean` — build the promise child with the `npromo` clause
+dropped, each with a control satisfiable exactly where the full `Descends`
+*fails*, and each leaving `MLt`, the ordering and every `decreasing_by` goal
+untouched.  ⚠ What remains open for §A is only the `flip` **wrapper**: peeling a
+`flip` reverses the polarity again and swaps which child is weakened, and that
+has not been checked.  The shipped note at `Step/Loans.lean` §85 has been
+corrected accordingly.
 
 **So a `HasElemView` disjunct for `asMutBorrowBlkF?` would have no `ViewFires`
 target.**  ⚠ That is exactly the *"unbridgeable disjunct, strictly worse than

@@ -267,12 +267,42 @@ theorem quadrichotomy_converse (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none)
     (h : Gen.IsCmp g hnr ∨ Gen.IsIntro g ∨ Gen.IsElim g ∨ Gen.IsGated g) :
     Gen.HasElemView g hnr := by
   unfold Gen.HasElemView
-  unfold Gen.IsCmp Gen.IsIntro Gen.IsElim Gen.IsGated at h
-  tauto
+  -- ⚠⚠ **Do not unfold all four classes at once.**  `tauto` then searches a
+  -- 4 × 15 space and blows past 1 000 000 heartbeats at `whnf` — the failure
+  -- this file's own §5.0 note describes.  Splitting first leaves `tauto` one
+  -- small hypothesis per branch (7-, 2-, 2- and 4-way), which is cheap.
+  -- ⚠ It also degrades gracefully: ADDING a disjunct to any class leaves this
+  -- valid; only REPLACING one breaks it.
+  rcases h with h | h | h | h
+  · unfold Gen.IsCmp at h; tauto
+  · unfold Gen.IsIntro at h; tauto
+  · unfold Gen.IsElim at h; tauto
+  · -- ⚠⚠ `tauto` times out at `isDefEq` on THIS branch alone: `IsGated`'s four
+    -- disjuncts are `HasElemView`'s **last four** (12-15), so `tauto` must drive
+    -- `isDefEq` against a right-nested `Or` fifteen deep, on large terms.  The
+    -- other three classes land on early disjuncts and close cheaply.
+    -- ✅ Replaced by a **linear** walk: at most fifteen cheap `exact` attempts,
+    -- no combinatorial search.
+    -- ✅ ⚠ And deliberately **position-independent** — it tries to land at every
+    -- depth rather than counting to a fixed one, so it survives disjuncts being
+    -- ADDED or REORDERED, and only a REPLACEMENT breaks it.  That keeps this
+    -- branch as robust as the other three; the file's one genuinely positional
+    -- statement remains the `Iff.rfl` tripwire at `hasElemView_iff`.
+    unfold Gen.IsGated at h
+    rcases h with h | h | h | h <;>
+      repeat (first | exact h | exact Or.inl h | apply Or.inr)
 
 /-- ✅ **…and `HasElemView` never mentions `asAdtField?`.**  Stated as the
-    implication it is: `HasElemView` is *equivalent* to the 14-fold disjunction
-    that omits it, so no amount of head information yields disjunct 4. -/
+    implication it is: `HasElemView` is *equivalent* to the **fifteen**-fold
+    disjunction that omits it, so no amount of head information yields
+    disjunct 4.
+
+    ⚠⚠ **MAINTENANCE: this statement genuinely needs the FULL list and cannot be
+    made arity-robust.**  It is an `Iff.rfl` against `Gen.HasElemView`'s literal
+    body, so **every widening of `HasElemView` must add its new disjunct here,
+    in the same order.**  ⚠ The fifteenth (`asMutLoanRightFirst?`) was added for
+    the contravariant front reader; a sixteenth will break this line and that is
+    intended — it is the file's tripwire for an unmirrored widening. -/
 theorem hasElemView_iff (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
     Gen.HasElemView g hnr ↔
       ((g.asBoxB? hnr).isSome = true ∨ (g.asTupleB? hnr).isSome = true ∨
@@ -284,7 +314,8 @@ theorem hasElemView_iff (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) :
         g.asMutLoanDeadLeftFirst?.isSome = true ∨
         g.asShrLoanDeadLeftFirst?.isSome = true ∨
         g.asMutLoanRightLast?.isSome = true ∨ g.asForgetGate?.isSome = true ∨
-        g.asForgetGateFirst?.isSome = true) := Iff.rfl
+        g.asForgetGateFirst?.isSome = true ∨
+        g.asMutLoanRightFirst?.isSome = true) := Iff.rfl
 
 /-! # §5 — HOLE 12 / HOLE 13, assembled; and the audit that priced them
 

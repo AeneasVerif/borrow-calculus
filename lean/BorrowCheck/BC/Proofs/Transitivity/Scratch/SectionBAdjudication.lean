@@ -120,7 +120,7 @@ end Claimed
 
 /-- ⛔ **The rewrite declines**, by `rfl`. -/
 theorem pairRewrite?_none_mutLoanRight_mutLoan
-    {a b τ τ' τ'' : Value} {α β : Option Lifetime}
+    {τ τ' τ'' : Value} {α β : Option Lifetime}
     (hin : SubtypeT D Δ (Γ.kill α) τ τ') (hf : ForgettableT D Δ Γ true τ)
     (hle : LftLe Γ α β) (hin' : SubtypeT D Δ Γ τ' τ'') :
     SubtypeT.pairRewrite?
@@ -129,31 +129,75 @@ theorem pairRewrite?_none_mutLoanRight_mutLoan
         rfl rfl hle hin') = none := rfl
 
 
-/-! ## 3. ⛔⛔ The survivor FAILS `AllElemView` — it is step-1 work, and step 1 does not cover it
+/-! ## 3. ⚠⚠ RETRACTED — `contra_mutLoanRight_not_hasElemView` is FALSE, by design
 
-**[D]** `Gen.HasElemView` (`GlobalCoverage.lean:414-423`) lists
-`asMutLoanRightLast?` but **not** `asMutLoanRightFirst?`.  And
-**[MC, already in the tree]** `ModelResidue.descMutLoanRight?_contra_eq_none`:
-`descMutLoanRight?` is covariant-only.
+**What this section used to say.**  A contravariant `Subtype-MutableLoan-Right`
+element satisfied **none** of `Gen.HasElemView`'s then-fourteen disjuncts.  That
+theorem is **withdrawn: it is now false.**
 
-So a **contravariant `Subtype-MutableLoan-Right` element** is read by no element
-view at all. -/
+**Why.**  The skeleton owner added `asMutLoanRightFirst?` to `Gen.HasElemView`
+(and to `Gen.IsGated`) **because of that theorem** — it named the missing
+reader.  The widening makes the fifteenth disjunct **fire** on exactly this
+element, so the old conclusion no longer holds.  ⚠ The tree briefly contained
+both it and `EleventhVerdict.allElemView_holds`, which proves `AllElemView`
+**holds** on the very chain; the `Scratch` target refused that, correctly.
 
-/-- ⛔⛔ **A contravariant `Subtype-MutableLoan-Right` element has NO element
-    view.**  All fourteen disjuncts of `Gen.HasElemView` decline. -/
-theorem contra_mutLoanRight_not_hasElemView
-    {τ τ' : Value} {α : Option Lifetime}
-    (hin : SubtypeT D Δ (Γ.kill α) τ τ') (hf : ForgettableT D Δ Γ true τ)
-    (hnr : (Gen.base (Γ := Γ) (p := .contravariant) (SubtypeVT.contravariant
-      (SubtypeT.mutLoanRight (v₀ := τ) (v₁ := .mutLoan α τ')
-        rfl rfl hin hf))).isRefl? = none) :
-    ¬ Gen.HasElemView (Gen.base (Γ := Γ) (p := .contravariant)
-      (SubtypeVT.contravariant (SubtypeT.mutLoanRight (v₀ := τ)
-        (v₁ := .mutLoan α τ') rfl rfl hin hf))) hnr := by
+⚠⚠ **Which died and which survived — stated explicitly, because this is the
+mirror of the usual case.**  Elsewhere today a machine-checked *fact* held while
+the *explanation* of it was wrong.  Here the reverse: **the theorem died and the
+underlying fact survived.**  The fact is that `descMutLoanRight?` is
+**covariant-only**, so the END-read view `asMutLoanRightLast?` cannot read this
+element — which is precisely why a FRONT-read view had to be added.
+
+⚠ **And the restatement is now definition-independent.**  The old statement was
+quantified over `Gen.HasElemView`, so widening that definition falsified it.
+`no_view_but_the_front_reader` below spells the fourteen views out, so no future
+widening can falsify it — only make it less interesting. -/
+
+section Retracted
+variable {τ τ' : Value} {α : Option Lifetime}
+variable (hin : SubtypeT D Δ (Γ.kill α) τ τ') (hfR : ForgettableT D Δ Γ true τ)
+
+/-- The element in question: a contravariant `Subtype-MutableLoan-Right`. -/
+noncomputable abbrev gateElem : Gen D Δ Γ .contravariant (.mutLoan α τ') τ :=
+  Gen.base (SubtypeVT.contravariant (SubtypeT.mutLoanRight rfl rfl hin hfR))
+
+/-- ✅ **THE SURVIVING FACT.**  The END-read view declines, because
+    `descMutLoanRight?` is covariant-only.  This is what motivated the widening
+    and it is unaffected by it. -/
+theorem asMutLoanRightLast?_none_contra :
+    (gateElem (Γ := Γ) hin hfR).asMutLoanRightLast? = none := rfl
+
+/-- ✅ **The widening works.**  The FRONT-read view — the fifteenth disjunct —
+    does read the element. -/
+theorem asMutLoanRightFirst?_isSome_contra :
+    (gateElem (Γ := Γ) hin hfR).asMutLoanRightFirst?.isSome = true := rfl
+
+/-- ✅ **The old theorem's surviving content, restated definition-independently.**
+    None of the **fourteen** views that predate the widening reads this element;
+    the fifteenth is the only reader.  ⚠ Spelled out rather than quantified over
+    `Gen.HasElemView`, so a future widening cannot falsify it. -/
+theorem no_view_but_the_front_reader
+    (hnr : (gateElem (Γ := Γ) hin hfR).isRefl? = none) :
+    ¬ (((gateElem (Γ := Γ) hin hfR).asBoxB? hnr).isSome = true ∨
+       ((gateElem (Γ := Γ) hin hfR).asTupleB? hnr).isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asAdtHeader?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asMutLoanB?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asShrLoanB?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asMutBorrowB?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asShrBorrowB?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asMutLoanSameLast?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asShrLoanRightLast?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asMutLoanDeadLeftFirst?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asShrLoanDeadLeftFirst?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asMutLoanRightLast?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asForgetGate?.isSome = true ∨
+       (gateElem (Γ := Γ) hin hfR).asForgetGateFirst?.isSome = true) := by
   intro h
-  simp only [Gen.HasElemView] at h
   rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h | h <;>
     exact Bool.noConfusion h
+
+end Retracted
 
 end SectionB
 end BorrowCheck.BC
@@ -164,5 +208,7 @@ section Audit
 #print axioms BorrowCheck.BC.SectionB.pairMoves_shrLoanDeadLeft_shrLoan
 #print axioms BorrowCheck.BC.SectionB.pairMoves_shrLoanDeadLeft_shrLoanRight
 #print axioms BorrowCheck.BC.SectionB.pairRewrite?_none_mutLoanRight_mutLoan
-#print axioms BorrowCheck.BC.SectionB.contra_mutLoanRight_not_hasElemView
+#print axioms BorrowCheck.BC.SectionB.asMutLoanRightLast?_none_contra
+#print axioms BorrowCheck.BC.SectionB.asMutLoanRightFirst?_isSome_contra
+#print axioms BorrowCheck.BC.SectionB.no_view_but_the_front_reader
 end Audit

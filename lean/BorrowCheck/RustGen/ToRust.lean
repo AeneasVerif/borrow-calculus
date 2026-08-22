@@ -838,6 +838,65 @@ def vtPredicatePolarity (n : Name) : MetaM (Array String) := do
     | some (c, dead) => if !dead then out := out.push c
   return out
 
+/-- **⚠⚠ Every `Gen.as…Blk?` view that EXISTS**, enumerated from the
+    environment.
+
+    The point of this table is an **absence**, and unlike a naming argument it
+    is checkable: `asMutLoanBlk?`, `asShrLoanBlk?` and `asShrBorrowBlk?` exist,
+    and there is **no mutable-borrow one**.
+
+    ⚠⚠ Since step 1 landed `Gen.asMutBorrowF?`, flip-transparency is no longer
+    what distinguishes mutable borrows — all six families now reach a `…F?`
+    step. What distinguishes them is that `asMutBorrowF?`'s flip arm lands on
+    `Gen.asMutBorrow?`, which has **no block arm**, and no `…Blk?` view exists
+    to supply one. That is why the widening claims **zero** on chains whose
+    elements are `flip(subst at mutBorrow)`. -/
+def genBlkViews : MetaM (Array String) := do
+  let env ← getEnv
+  let mut out : Array String := #[]
+  for (n, ci) in env.constants.toList do
+    let s := n.toString
+    if s.startsWith "BorrowCheck.BC.Gen.as" && s.endsWith "Blk?"
+        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
+        && (s.splitOn "_proof").length == 1
+        && (ci matches .defnInfo _ | .opaqueInfo _) then
+      out := out.push (s.replace "BorrowCheck.BC." "")
+  return out.qsort (· < ·)
+
+/-- **⚠⚠ The `(left, right)` rule pairs `SubtypeT.pairRewrite?` CLAIMS.**
+
+    `Gen.pairStep?` is `cancel? ∪ pairRewriteStep?`, and `pairRewriteStep?` is
+    base×base only, delegating to `SubtypeT.pairRewrite?` — a **nested**
+    `cases`: outer on the left rule, inner on the right. A pair in this table is
+    **already moved**, so it can never witness a `NoStranded*` failure.
+
+    ⚠⚠ A model that reproduces only the cancellation rows counts commuting
+    conversions such as `shrLoanRight × shrLoan` as *stranded* when Lean claims
+    them. Generated here so the row set cannot be transcribed wrongly. -/
+def pairRewriteRows : MetaM (Array (String × String)) := do
+  let env ← getEnv
+  let some v ← bodyOf ``BC.SubtypeT.pairRewrite? | return #[]
+  let some (.inductInfo iv) := env.find? ``BC.SubtypeT | return #[]
+  let nIdx ← forallTelescope iv.type fun xs _ => pure (xs.size - iv.numParams)
+  let off := iv.numParams + 1 + nIdx + 1
+  let ctors := (← ctorsOf ``BC.SubtypeT).map (·.name)
+  let some outer := findCasesApp ``BC.SubtypeT v | return #[]
+  let oargs := outer.getAppArgs
+  if oargs.size < off + ctors.size then return #[]
+  let mut out := #[]
+  for (lc, i) in ctors.zipIdx do
+    let branch := oargs[off + i]!
+    if isNoneBranch branch then continue
+    match findCasesApp ``BC.SubtypeT branch with
+    | none => continue
+    | some inner =>
+        let iargs := inner.getAppArgs
+        if iargs.size < off + ctors.size then continue
+        for (rc, j) in ctors.zipIdx do
+          if !isNoneBranch iargs[off + j]! then
+            out := out.push (lc, rc)
+  return out
+
 /-- **⚠⚠ Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
 
     `armPolarity` says *whether* an arm fires at a polarity. It does not say
@@ -1296,6 +1355,36 @@ def render : MetaM String := do
       /// it. That is the one direction this model's known bias does not cover.\n\
       pub const VT_PREDICATE_POLARITY: &[(&'static str, &'static [&'static str])] = &[\n    "
       ++ String.intercalate ",\n    " vpRows.toList ++ "];\n")
+  -- ⚠⚠ the ABSENCE that now explains the whole of §A
+  let blkv ← genBlkViews
+  o := o.push
+    ("/// **Every `Gen.as…Blk?` view that exists**, enumerated from the Lean\n\
+      /// environment — not curated.\n\
+      ///\n\
+      /// ⚠⚠ The point is an **absence**. `asMutLoanBlk?`, `asShrLoanBlk?` and\n\
+      /// `asShrBorrowBlk?` exist; there is **no mutable-borrow one**.\n\
+      ///\n\
+      /// Since step 1 landed `Gen.asMutBorrowF?`, flip-transparency no longer\n\
+      /// distinguishes mutable borrows — all six families reach a `…F?` step.\n\
+      /// What distinguishes them is that `asMutBorrowF?`'s flip arm lands on\n\
+      /// `Gen.asMutBorrow?`, which has **no block arm**. That is why the\n\
+      /// widening claims ZERO on `flip(subst at mutBorrow)` chains.\n\
+      pub const GEN_BLK_VIEWS: &[&'static str] = " ++ rustStrList blkv ++ ";\n")
+  -- ⚠⚠ the pair-rewrite rows: pairs that are ALREADY MOVED
+  let prr ← pairRewriteRows
+  let prrRows := prr.map fun (l, r) => "(\"" ++ l ++ "\", \"" ++ r ++ "\")"
+  o := o.push
+    ("/// **The `(left, right)` rule pairs `SubtypeT.pairRewrite?` claims.**\n\
+      ///\n\
+      /// `Gen.pairStep?` = `cancel?` ∪ `pairRewriteStep?`, and the latter is\n\
+      /// base×base only, delegating here. A pair in this table is **already\n\
+      /// moved**, so it can never witness a `NoStranded*` failure.\n\
+      ///\n\
+      /// ⚠⚠ A model reproducing only the CANCELLATION rows counts commuting\n\
+      /// conversions — `shrLoanRight × shrLoan` among them — as *stranded*\n\
+      /// where Lean claims them, inflating the pair-step work queue.\n\
+      pub const PAIR_REWRITE_ROWS: &[(&'static str, &'static str)] = &[\n    "
+      ++ String.intercalate ",\n    " prrRows.toList ++ "];\n")
   -- ⚠⚠ the polarity DUALITY that M10 turned on
   let descViews : List Name :=
     [ ``BC.SubtypeVT.descMutLoanSame?, ``BC.SubtypeVT.descShrLoanRight?,
