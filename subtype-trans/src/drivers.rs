@@ -187,12 +187,39 @@ impl Ctx {
     /// least two base elements of the new chain are wholly inside that family's
     /// node set.  With one such element the charge moves 1 → 1 and nothing
     /// happens; with two it moves 1 → 2, which is the §32.5 rise.
+    ///
+    /// ⚠⚠ Both scans must look **through** `Gen.flip` and `Gen.both`.  Lean
+    /// treats both wrappers as transparent to every structural query:
+    /// `Gen.nodes | .flip g => g.nodes | .both g g' => g.nodes ++ g'.nodes`
+    /// (`SubtypeTNodes.lean:950`), `Gen.npromo` likewise
+    /// (`SubtypeTMeasure.lean:638`), and `Gen.Uses | .flip g, S => S.flip ∧
+    /// g.Uses S` (`SubtypeTGen.lean:373`) — so a `.flip (.subst …)` *does*
+    /// still hold, and still refer to, its premise family.  Matching the raw
+    /// element made this probe report the family as unreferenced while a
+    /// mirrored flipped block from the `fmutBorrow` splice still held it: all
+    /// 5 038 "last reference" hits were false positives, and `inside` never
+    /// exceeded 1.
     pub fn note_handout_last(&mut self, chain: &[Elem], fam: crate::deriv::FamId) {
-        let still = chain.iter().any(|e| match e {
-            Elem::S(b) => b.pbar == fam,
-            _ => false,
-        });
-        if still {
+        fn refs_fam(e: &Elem, fam: crate::deriv::FamId) -> bool {
+            match e {
+                Elem::S(b) => b.pbar == fam,
+                Elem::F(x) => refs_fam(x, fam),
+                Elem::O(g, gp) => refs_fam(g, fam) || refs_fam(gp, fam),
+                _ => false,
+            }
+        }
+        fn bases(e: &Elem, out: &mut Vec<crate::deriv::SvId>) {
+            match e {
+                Elem::B(s) => out.push(*s),
+                Elem::F(x) => bases(x, out),
+                Elem::O(g, gp) => {
+                    bases(g, out);
+                    bases(gp, out);
+                }
+                _ => {}
+            }
+        }
+        if chain.iter().any(|e| refs_fam(e, fam)) {
             return;
         }
         self.cov_hit("hand-out of the last reference to a family");
@@ -200,14 +227,15 @@ impl Ctx {
             return;
         };
         let ns = ns.clone();
-        let inside = chain
-            .iter()
-            .filter(|e| match e {
-                Elem::B(s) => {
-                    let h = self.sv_halves(*s);
-                    !h.is_empty() && h.iter().all(|d| ns.contains(d))
-                }
-                _ => false,
+        let mut svs = Vec::new();
+        for e in chain {
+            bases(e, &mut svs);
+        }
+        let inside = svs
+            .into_iter()
+            .filter(|s| {
+                let h = self.sv_halves(*s);
+                !h.is_empty() && h.iter().all(|d| ns.contains(d))
             })
             .count();
         if inside >= 2 {

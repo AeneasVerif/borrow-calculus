@@ -628,6 +628,11 @@ impl Ctx {
         let mut has_blockbirth = false; // baseAdtFields?
         let mut has_cons = false; // consAdtFields
         for e in st.chain() {
+            // ⚠ Structural *presence* reads through a `Gen.flip` — `Gen.NoDeclSub`
+            // and `Gen.HasUnfoldBase` are both "Transparent" in `GEN_FLIP_CLAUSES`.
+            // The raw match attributed a flipped promotion / declSub / block
+            // birth to nothing at all, which since §40 is most of an `fg` chain.
+            let e = crate::shapes::unflip(e);
             match e {
                 crate::elem::Elem::S(b) => match self.vals.tag(b.sigma) {
                     Tag::Adt => has_promotion = true,
@@ -635,7 +640,7 @@ impl Ctx {
                     _ => {}
                 },
                 crate::elem::Elem::D(_, _, _) => has_declsub = true,
-                crate::elem::Elem::F(_) => {}
+                crate::elem::Elem::F(_) => unreachable!("unflip removes every Gen.flip"),
                 crate::elem::Elem::O(_, _) => {}
                 crate::elem::Elem::B(_) => {
                     if self.erule(e) == Some(Rule::Adt) {
@@ -901,21 +906,38 @@ impl Ctx {
     /// descent (`children_adt`'s field branch = Lean `asAdtField?`) fire on it:
     /// every head is ADT-ish, an endpoint is a `cons`, and the declaration /
     /// constructor index are valid.
+    ///
+    /// ⚠⚠ **Give this the RAW chain.**  It is a predicate about `children_adt`,
+    /// so it has to read the chain exactly as `children_adt` does, and
+    /// `children_adt` reads it two different ways:
+    /// * the ADT-head guard unflips (`step.rs:389` — `asAdtArg?`/`asAdtField?`
+    ///   are `Rec1`, they recurse under a `Gen.flip` and re-wrap);
+    /// * the `cons`-endpoint test does **not** (`step.rs:511` — raw `eshape`,
+    ///   whose `flip` arm *swaps* the two endpoints, because the endpoints are
+    ///   the visible `GenChain` indices `a`/`b`).
+    ///
+    /// This used to answer `false` on any flip-bearing chain (`Head::Flip =>
+    /// false`), a pre-§41 reading.  Unflipping the *whole* chain at the call
+    /// site fixes the head guard but silently drops `eshape`'s endpoint swap,
+    /// which inflated INV-D's violation count (fg 25 → 42, fgx 237 → 465) and
+    /// manufactured an INV-C′ population of 466 where there are none.
     pub(crate) fn field_descendable(&self, chain: &[crate::elem::Elem]) -> bool {
         use crate::deriv::{Head, Rule};
         use crate::value::Tag;
         if chain.is_empty() {
             return false;
         }
-        let heads_adt = chain.iter().all(|e| match self.ehead(e) {
-            Head::R(r) => matches!(
-                r,
-                Rule::Adt | Rule::Cons | Rule::AdtStruct | Rule::ConsAdt
-            ),
-            Head::Flip => false,
-            Head::Both => false,
-            Head::Mixed => false,
-        });
+        let heads_adt = chain
+            .iter()
+            .all(|e| match self.ehead(crate::shapes::unflip(e)) {
+                Head::R(r) => matches!(
+                    r,
+                    Rule::Adt | Rule::Cons | Rule::AdtStruct | Rule::ConsAdt
+                ),
+                Head::Flip => unreachable!("unflip removes every Gen.flip"),
+                Head::Both => false,
+                Head::Mixed => false,
+            });
         if !heads_adt {
             return false;
         }
@@ -933,13 +955,15 @@ impl Ctx {
     }
 
     /// INV-C — does the chain hold a **promotion** (`Elem::S` over an `adt` σ =
-    /// `adtAdtFields`)?
+    /// `adtAdtFields`)?  Structural presence, so it reads **through** a
+    /// `Gen.flip` — the same reading `Gen.NoDeclSub`/`Gen.HasUnfoldBase` get in
+    /// `GEN_FLIP_CLAUSES` ("Transparent").
     pub(crate) fn holds_promotion(&self, chain: &[crate::elem::Elem]) -> bool {
         use crate::elem::Elem;
         use crate::value::Tag;
-        chain
-            .iter()
-            .any(|e| matches!(e, Elem::S(b) if self.vals.tag(b.sigma) == Tag::Adt))
+        chain.iter().any(
+            |e| matches!(crate::shapes::unflip(e), Elem::S(b) if self.vals.tag(b.sigma) == Tag::Adt),
+        )
     }
 
     /// INV-C′ — does the chain hold a **tail-raising `declSub`**?  A `declSub`
@@ -1088,10 +1112,12 @@ impl Ctx {
     /// counts as an *introduction*, not a propagation).
     pub(crate) fn elem_reaches_adt(&self, e: &crate::elem::Elem) -> Option<(u32, String)> {
         use crate::elem::Elem;
-        match e {
+        // ⚠ A `Gen.flip` does not change the element's declared type; reading
+        // the raw element reported `None` for every flipped block.
+        match crate::shapes::unflip(e) {
             Elem::B(_) => None,
             Elem::S(b) => self.reaches_adt_path(b.sigma, 0),
-            Elem::F(_) => None,
+            Elem::F(_) => unreachable!("unflip removes every Gen.flip"),
             Elem::O(_, _) => None,
             Elem::D(sc, sp, _) => self
                 .reaches_adt_path(*sc, 0)
@@ -1567,8 +1593,20 @@ impl Ctx {
         use crate::deriv::SkelId;
         use crate::elem::Elem;
         use std::collections::HashSet;
-        let chain: Vec<Elem> = st
-            .chain()
+        // ⚠⚠ **Two readings of the same chain, and they are not interchangeable.**
+        //
+        // * `raw` is what the *views* see.  `ehead` answers `Head::Flip` at a
+        //   `Gen.flip` on purpose (eleven of the fourteen element views match on
+        //   the constructor — `elem.rs:125`), and `eshape` **swaps** the two
+        //   endpoints under one.  `field_descendable` / `endpoint_cons` /
+        //   `holds_promotion` are statements about the visible `GenChain`
+        //   indices, so they must read the raw chain or they report an invariant
+        //   about a chain that does not exist.
+        // * `chain` is what the *measures* see.  `Gen.nodes` / `Gen.roots` read
+        //   straight through the wrapper (`GEN_FLIP_CLAUSES`, "Transparent"), so
+        //   the head/premise skeleton scan below unflips first.
+        let raw: &[Elem] = st.chain();
+        let chain: Vec<Elem> = raw
             .iter()
             .map(|e| crate::shapes::unflip(e).clone())
             .collect();
@@ -1578,8 +1616,9 @@ impl Ctx {
             bump(&mut self.stats.hcheck, "R1_ROOT_CHECKED");
         }
         // ── §81 INV-C / INV-C′ (field-descendable reachable chains) ───────────
-        let fd = self.field_descendable(&chain);
-        let promo = self.holds_promotion(&chain);
+        let raw: Vec<Elem> = raw.to_vec();
+        let fd = self.field_descendable(&raw);
+        let promo = self.holds_promotion(&raw);
         let has_declsub = chain.iter().any(|e| matches!(e, Elem::D(_, _, _)));
         // ── INV-D — a `.cons`-endpoint reachable chain is promotion-free.  The
         // antecedent "an endpoint is `.cons`" is a VISIBLE `GenChain` index (a/b),
@@ -1588,11 +1627,11 @@ impl Ctx {
         // weaker antecedent admits more chains and so more room to fail.
         let endpoint_cons = {
             use crate::value::Tag;
-            if chain.is_empty() {
+            if raw.is_empty() {
                 false
             } else {
-                let l = self.eshape(&chain[0]).0 == Some(Tag::Cons);
-                let r = self.eshape(&chain[chain.len() - 1]).1 == Some(Tag::Cons);
+                let l = self.eshape(&raw[0]).0 == Some(Tag::Cons);
+                let r = self.eshape(&raw[raw.len() - 1]).1 == Some(Tag::Cons);
                 l || r
             }
         };
@@ -1609,7 +1648,9 @@ impl Ctx {
                 }
                 if self.invd_wit.len() < 8 {
                     use crate::deriv::Head;
-                    let heads: Vec<String> = chain
+                    // the RAW chain: the witness must print the shape the
+                    // antecedent was actually judged on, flips included
+                    let heads: Vec<String> = raw
                         .iter()
                         .map(|e| match self.ehead(e) {
                             Head::R(r) => format!("{r:?}"),
@@ -1618,7 +1659,7 @@ impl Ctx {
                             Head::Mixed => "Mixed".into(),
                         })
                         .collect();
-                    let kinds: String = chain
+                    let kinds: String = raw
                         .iter()
                         .map(|e| match e {
                             Elem::B(_) => 'B',
@@ -1642,8 +1683,8 @@ impl Ctx {
             //        — an inductive predicate on the chain (matchable, unlike asAdtField?).
             let both_adt = {
                 use crate::value::Tag;
-                let l = self.eshape(&chain[0]).0;
-                let r = self.eshape(&chain[chain.len() - 1]).1;
+                let l = self.eshape(&raw[0]).0;
+                let r = self.eshape(&raw[raw.len() - 1]).1;
                 matches!(l, Some(Tag::Adt) | Some(Tag::Cons))
                     && matches!(r, Some(Tag::Adt) | Some(Tag::Cons))
             };
@@ -1655,6 +1696,8 @@ impl Ctx {
             }
             let all_adt_heads = {
                 use crate::deriv::{Head, Rule};
+                // an inductive predicate on the chain would recurse under a
+                // `Gen.flip`, like `children_adt`'s own head guard (step.rs:389)
                 chain.iter().all(|e| matches!(self.ehead(e),
                     Head::R(r) if matches!(r, Rule::Adt | Rule::Cons | Rule::AdtStruct | Rule::ConsAdt)))
             };

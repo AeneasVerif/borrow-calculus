@@ -74,8 +74,45 @@ impl Ctx {
     }
 
     /// `_hand_out`: `Gen.handOut?` — Python lines 1187-1222.
+    ///
+    /// ⚠⚠ **`Gen.handOut?` recurses through `flip` and `both`**, read at source
+    /// (`Step/Normalise.lean:244`):
+    /// ```text
+    ///   | .flip g₀   => (Gen.handOut? g₀).map fun w => ⟨.flip w.1, …⟩
+    ///   | .both g₀ g₁ => ((Gen.handOut? g₀).map (.both · g₁)).orElse
+    ///                      (fun _ => (Gen.handOut? g₁).map (.both g₀ ·))
+    ///   | _ => none
+    /// ```
+    /// The model used to match the **raw** element (`let Elem::S(b) = e else
+    /// none`), so a `.flip (.subst …)` was a *permanent* premise-family
+    /// reference no normalisation could ever discharge.  §40 gave the
+    /// `fmutBorrow` splice real flips (`promise_chain_rev`), and from then on
+    /// every `fg` chain carried a mirrored flipped block: the family's last
+    /// reference could never be handed out, so §32.5's 1 → 2 rise on `comp₁`
+    /// was unreachable **by model defect**, not by the calculus.
+    ///
+    /// ⚠ Do not confuse this with `Gen.pushFlip?`, whose `.subst` arm really is
+    /// `none` under a flip (`push_flip` below) — that is a *different* view.
     pub fn hand_out(&mut self, e: &Elem) -> Res<Option<Elem>> {
         self.last_handout_fam = None;
+        match e {
+            Elem::F(inner) => {
+                let inner = inner.clone();
+                return Ok(self
+                    .hand_out(&inner)?
+                    .map(|w| Elem::F(std::rc::Rc::new(w))));
+            }
+            Elem::O(g0, g1) => {
+                let (g0, g1) = (g0.clone(), g1.clone());
+                if let Some(w) = self.hand_out(&g0)? {
+                    return Ok(Some(Elem::O(std::rc::Rc::new(w), g1)));
+                }
+                return Ok(self
+                    .hand_out(&g1)?
+                    .map(|v| Elem::O(g0, std::rc::Rc::new(v))));
+            }
+            _ => {}
+        }
         let Elem::S(b) = e else { return Ok(None) };
         let b = b.clone();
         match self.vals.get(b.sigma).clone() {

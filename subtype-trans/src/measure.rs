@@ -144,7 +144,14 @@ impl Ctx {
         let chain = st.chain();
         let mut fams: Vec<FamId> = Vec::new();
         for e in chain {
-            if let Elem::S(b) = e {
+            // ⚠⚠ **`Gen.flip` is transparent to every measure** (`GEN_FLIP_CLAUSES`,
+            // asserted by `every_gen_measure_is_flip_transparent`): Lean's
+            // `npromo | .flip g => g.npromo`.  These three family measures were
+            // the last raw matches left in this module — a flipped block
+            // contributed no family charge and a flipped base was never checked
+            // for liveness.  Inert at present budgets (fg/main/blocks violation
+            // counts are unchanged) but the same latent defect as §205's.
+            if let Elem::S(b) = crate::shapes::unflip(e) {
                 if !fams.contains(&b.pbar) {
                     fams.push(b.pbar);
                 }
@@ -162,7 +169,7 @@ impl Ctx {
             }
         }
         for e in chain {
-            if let Elem::B(s) = e {
+            if let Elem::B(s) = crate::shapes::unflip(e) {
                 if !self.sv_halves(*s).iter().all(|d| live.contains(d)) {
                     n += self.sv_npromo(*s);
                 }
@@ -177,7 +184,14 @@ impl Ctx {
         let chain = st.chain();
         let mut fams: Vec<FamId> = Vec::new();
         for e in chain {
-            if let Elem::S(b) = e {
+            // ⚠⚠ **`Gen.flip` is transparent to every measure** (`GEN_FLIP_CLAUSES`,
+            // asserted by `every_gen_measure_is_flip_transparent`): Lean's
+            // `npromo | .flip g => g.npromo`.  These three family measures were
+            // the last raw matches left in this module — a flipped block
+            // contributed no family charge and a flipped base was never checked
+            // for liveness.  Inert at present budgets (fg/main/blocks violation
+            // counts are unchanged) but the same latent defect as §205's.
+            if let Elem::S(b) = crate::shapes::unflip(e) {
                 if !fams.contains(&b.pbar) {
                     fams.push(b.pbar);
                 }
@@ -191,7 +205,7 @@ impl Ctx {
             }
         }
         for e in chain {
-            if let Elem::B(s) = e {
+            if let Elem::B(s) = crate::shapes::unflip(e) {
                 if !self
                     .sv_halves(*s)
                     .iter()
@@ -257,13 +271,20 @@ impl Ctx {
         let chain = st.chain();
         let mut held: Vec<DId> = Vec::new();
         for e in chain {
-            if let Elem::B(s) = e {
+            if let Elem::B(s) = crate::shapes::unflip(e) {
                 held.extend(self.sv_halves(*s));
             }
         }
         let mut charged: Vec<FamId> = Vec::new();
         for e in chain {
-            if let Elem::S(b) = e {
+            // ⚠⚠ **`Gen.flip` is transparent to every measure** (`GEN_FLIP_CLAUSES`,
+            // asserted by `every_gen_measure_is_flip_transparent`): Lean's
+            // `npromo | .flip g => g.npromo`.  These three family measures were
+            // the last raw matches left in this module — a flipped block
+            // contributed no family charge and a flipped base was never checked
+            // for liveness.  Inert at present budgets (fg/main/blocks violation
+            // counts are unchanged) but the same latent defect as §205's.
+            if let Elem::S(b) = crate::shapes::unflip(e) {
                 if !charged.contains(&b.pbar) {
                     charged.push(b.pbar);
                 }
@@ -290,7 +311,7 @@ impl Ctx {
             }
         }
         for e in chain {
-            if let Elem::B(s) = e {
+            if let Elem::B(s) = crate::shapes::unflip(e) {
                 if !self.sv_halves(*s).iter().all(|d| live.contains(d)) {
                     n += self.sv_npromo(*s);
                 }
