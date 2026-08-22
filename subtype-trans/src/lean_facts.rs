@@ -359,6 +359,22 @@ pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'stat
     ("GenChain.forgetGateFront?", &[("Gen.asForgetGateFirst?", "no-flip-clause")]),
     ("GenChain.forgetGateBack?", &[("Gen.asForgetGate?", "no-flip-clause")])];
 
+/// **⚠⚠ Which variances a `SubtypeVT.Is…` PREDICATE admits.**
+///
+/// *The skeleton's predicates assume covariant; the views do not.*
+/// `IsMutLoanRule` is `| .covariant h => … | _ => False`, while
+/// `descMutLoanDeadLeft?` fires at all three variances
+/// (`DESC_POLARITY_RULES`).
+///
+/// ⚠ A model predicate mirroring one of these but consulted where the
+/// *view* decides is wrong at two of three polarities — and in the
+/// **over**-claiming direction, which HIDES residue instead of inflating
+/// it. That is the one direction this model's known bias does not cover.
+pub const VT_PREDICATE_POLARITY: &[(&'static str, &'static [&'static str])] = &[
+    ("IsMutLoanRule", &["covariant"]),
+    ("IsShrLoanRule", &["covariant"]),
+    ("IsUnfold", &["covariant", "contravariant", "invariant"])];
+
 /// **Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
 ///
 /// ⚠⚠ `COMPOSE_ARM_POLARITY` says *whether* an arm fires at a polarity.

@@ -1645,7 +1645,15 @@ impl Ctx {
             return Ok("composeShrLoan".into());
         }
         // ⚠ raw `heads`: `asMutBorrowB?` is the one family with no `…F?` step.
-        if sub(&heads, &["mutBorrow", "mutBorrowDeadRight"]) {
+        // ⚠ …unless `--mbflip` asks what the residue would be if the approved
+        // `Gen.asMutBorrowF?` edit landed. Off by default; see
+        // `Ctx::simulate_mutborrow_flip`.
+        let mb_heads = if self.simulate_mutborrow_flip {
+            &fheads
+        } else {
+            &heads
+        };
+        if sub(mb_heads, &["mutBorrow", "mutBorrowDeadRight"]) {
             return Ok("composeMutBorrow".into());
         }
         if sub(&fheads, &["shrBorrow"]) {
@@ -2066,6 +2074,21 @@ impl Ctx {
             bump(
                 &mut self.sh.residue,
                 format!("G. survivor rules (all flips peeled): {}", hs.join("+")),
+            );
+            // ⚠ Shape ALONE is not enough to decide whether a row is a genuine
+            // Lean gap: the four intro/elim views read a different rule at each
+            // polarity (`DESC_POLARITY_RULES`), so `shrLoanDeadLeft+…` is
+            // claimed at covariant and declined at contravariant. Reporting the
+            // pair is what makes each row checkable against Lean by `rfl`.
+            let pol = self.epol(&chain[0]);
+            let polname = match pol {
+                p if p == COV => "cov",
+                p if p == CON => "con",
+                _ => "inv",
+            };
+            bump(
+                &mut self.sh.residue,
+                format!("G2. survivor rules @ polarity: {} @ {polname}", hs.join("+")),
             );
         }
         // ⚠ **Where is the gated element?** `Gen.IsGated` is `MutLoanRight` or a

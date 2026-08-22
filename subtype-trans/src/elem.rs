@@ -119,6 +119,19 @@ impl Ctx {
         }
     }
 
+    /// The rules of an element's two halves (`SvNode.fwd` / `.bwd`) — needed
+    /// because Lean's `invariant` branches read the two halves *separately* and
+    /// require **different** rules of each, a state `erule` collapses to
+    /// `Head::Mixed`.
+    pub fn ehalf_rules(&self, e: &Elem) -> (Option<Rule>, Option<Rule>) {
+        let Elem::B(s) = e else { return (None, None) };
+        let n = self.sv(*s);
+        (
+            n.fwd.map(|a| self.d(a).rule),
+            n.bwd.map(|b| self.d(b).rule),
+        )
+    }
+
     /// `ehead` — Python lines 500-512.
     pub fn ehead(&self, e: &Elem) -> Head {
         match e {

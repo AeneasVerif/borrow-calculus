@@ -268,6 +268,13 @@ const UNCLASSIFIED_GEN_CITATIONS: &[&str] = &[
     // classify**. What the model actually relies on — which view each routes
     // to — IS generated, as `GEN_B_DELEGATES`, and is asserted by
     // `the_dispatch_reaches_a_flip_transparent_step_for_all_but_mutborrow`.
+    // ⚠⚠ A **forward reference**, and deliberately listed as one.
+    // `Gen.asMutBorrowF?` does NOT exist in shipped `BC/` — it exists only in
+    // `Scratch/MutBorrowFlipProbe.lean`, where the approved edit was built and
+    // shown `sorryAx`-free. The model cites it to explain the `--mbflip`
+    // simulation (residue 327 -> 11). When the edit lands in `BC/`, this entry
+    // must be DELETED and the name added to `flipFns` instead.
+    "Gen.asMutBorrowF?",
     "Gen.asBoxB?",
     "Gen.asTupleB?",
     "Gen.asMutBorrow?",

@@ -229,6 +229,29 @@ pub struct Ctx {
     /// counter "hand-out of the LAST family element".
     pub last_handout_fam: Option<FamId>,
 
+    /// **Which chain ENDS the last `lean_arm` call actually consulted.**
+    /// Bit 0 = the head (`chain[0]`), bit 1 = the tail (`chain[len-1]`); a scan
+    /// over every element sets both.
+    ///
+    /// ⚠ Instrumentation for `arm_of_consults_the_ends_lean_reads`, which
+    /// compares this against the generated `CHAIN_VIEW_READS` tag. It exists
+    /// because defects M4, M5 and M8 were all "the model tests one end where
+    /// Lean reads the other (or both)", and no check could see that as long as
+    /// the model never said which end it had looked at.
+    pub arm_ends: u8,
+
+    /// **⚠ Simulate the approved `Gen.asMutBorrowF?` edit** — give mutable
+    /// borrows the one-level `flip` transparency the other five
+    /// shape/loan/borrow families already have.
+    ///
+    /// ⚠⚠ **Default `false`, and it must stay that way**: the shipped Lean has
+    /// no such step (`GEN_B_DELEGATES`: `Gen.asMutBorrowB? -> Gen.asMutBorrow?`),
+    /// and a model that silently anticipated an unmerged edit would be exactly
+    /// the "mirrors a Lean that does not exist" defect (M11). Set only by the
+    /// `--mbflip` flag, to answer "what would the residue be if the edit
+    /// landed?" without changing what the model claims about today's Lean.
+    pub simulate_mutborrow_flip: bool,
+
     // cached name ids
     pub n_a0: NameId,
     pub n_a1: NameId,
@@ -295,6 +318,8 @@ impl Ctx {
             use_pyrng: false,
             norm_step: false,
             last_handout_fam: None,
+            arm_ends: 0,
+            simulate_mutborrow_flip: false,
             n_a0,
             n_a1,
             n_b0,

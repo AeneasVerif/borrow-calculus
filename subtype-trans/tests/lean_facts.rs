@@ -1526,3 +1526,204 @@ fn normalisation_sees_through_flip_and_both() {
         );
     }
 }
+
+/// **⚠⚠ The sixth divergence class: the skeleton's predicates assume covariant;
+/// the views do not.**
+///
+/// `SubtypeVT.IsMutLoanRule` is `| .covariant h => h.IsMutLoanRule | _ => False`
+/// — covariant-only — while the corresponding *view* `descMutLoanSame?` fires at
+/// **all three** variances, reading a different rule at each.
+///
+/// ⚠ A model predicate that mirrors one of the `Is…` predicates but is
+/// consulted where the *view* decides is wrong at two of three polarities, and
+/// — unusually for this model — in the **over**-claiming direction, which
+/// *hides* residue rather than inflating it. Every one of the eleven defects
+/// found so far erred the other way, so this is the direction with no prior.
+///
+/// This pins the mismatch so that it stays a conscious asymmetry rather than
+/// something a future edit silently "harmonises".
+#[test]
+fn skeleton_predicates_are_covariant_only_while_their_views_are_not() {
+    let pred = |n: &str| -> &'static [&'static str] {
+        VT_PREDICATE_POLARITY
+            .iter()
+            .find(|(m, _)| *m == n)
+            .unwrap_or_else(|| panic!("no `VT_PREDICATE_POLARITY` row for `{n}`"))
+            .1
+    };
+    let view_pols = |v: &str| -> Vec<&'static str> {
+        DESC_POLARITY_RULES
+            .iter()
+            .filter(|(m, _, rules)| *m == v && !rules.is_empty())
+            .map(|(_, p, _)| *p)
+            .collect()
+    };
+    for (predicate, view) in [
+        ("IsMutLoanRule", "descMutLoanSame?"),
+        ("IsShrLoanRule", "descShrLoanRight?"),
+    ] {
+        assert_eq!(
+            pred(predicate),
+            &["covariant"],
+            "`SubtypeVT.{predicate}` is no longer covariant-only. If it became \
+             polymorphic, any model predicate mirroring it may now be \
+             UNDER-claiming instead."
+        );
+        let vp = view_pols(view);
+        assert_eq!(
+            vp.len(),
+            3,
+            "`{view}` no longer fires at all three variances ({vp:?}); the \
+             predicate/view asymmetry this test exists to pin has changed"
+        );
+        assert!(
+            vp.len() > pred(predicate).len(),
+            "`{view}` no longer admits strictly more variances than \
+             `SubtypeVT.{predicate}`"
+        );
+    }
+    // ⚠ The contrast that keeps this non-vacuous: not every skeleton predicate
+    // is covariant-only. `IsUnfold` is polymorphic, so "covariant-only" is a
+    // property of these two, not an artefact of how the table is computed.
+    assert_eq!(
+        pred("IsUnfold"),
+        &["covariant", "contravariant", "invariant"],
+        "`IsUnfold` changed polarity; the non-vacuity control for this test is gone"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 10. ⚠⚠ The measured residue, pinned to the two Lean facts that explain it
+// ---------------------------------------------------------------------------
+
+/// **⚠⚠ The whole 327-visit residue reduces to TWO Lean facts. Pin both.**
+///
+/// Measured by `subtype-trans consume 400 4 1,2,3,5,7,11,13,17`, the surviving
+/// fall-throughs are seven shapes, and every one is declined for one of two
+/// reasons — each proved by `rfl` in `Scratch/ModelResidue.lean`:
+///
+/// ```text
+/// §A  316/327 (97%)  mutBorrow+…  (flip-wrapped, all polarities)
+///     `Gen.asMutBorrowB?` routes to the NARROW `Gen.asMutBorrow?`, whose
+///     `flip` arm is a bare `none` — the one shape/loan/borrow family that
+///     does not read through a `Gen.flip`.
+///
+/// §B  11/327            all CONTRAVARIANT, each carrying the COVARIANT rule
+///     the four intro/elim views swap intro<->elim at contravariant, so the
+///     rule present is not the rule read, at either end.
+/// ```
+///
+/// ⚠⚠ **Why this test exists.** If a future Lean change makes `asMutBorrowB?`
+/// flip-transparent, or makes one of the `desc…?` views fire at contravariant
+/// on the covariant rule, **the residue changes and nothing else would notice**
+/// — the model would keep reporting a fall-through that Lean now claims. That
+/// is precisely the M1–M5 failure mode. These facts are now machine-checked, so
+/// pin them here rather than leaving them in a report.
+#[test]
+fn the_measured_residue_reduces_to_exactly_two_lean_facts() {
+    // ---- §A: 316 of 327 -----------------------------------------------
+    let mb = GEN_B_DELEGATES
+        .iter()
+        .find(|(n, _)| *n == "Gen.asMutBorrowB?")
+        .expect("no `GEN_B_DELEGATES` row for `Gen.asMutBorrowB?`")
+        .1;
+    assert!(
+        !mb.iter().any(|d| d.ends_with("F?")),
+        "§A HAS CHANGED: `Gen.asMutBorrowB?` now routes to {mb:?}, which \
+         includes a flip-transparent `…F?` step. 316 of the 327 measured \
+         survivors are flip-wrapped `mutBorrow` blocks and are declined ONLY \
+         because this step is absent — they are now CLAIMED, the residue drops \
+         by ~97%, and `lean_arm` must move `mutBorrow` from the raw `heads` to \
+         `fheads`. Re-run `consume 400 4 1,2,3,5,7,11,13,17`."
+    );
+    // and the contrast that makes §A a fact about mutable borrows, not flips
+    for other in [
+        "Gen.asBoxB?",
+        "Gen.asTupleB?",
+        "Gen.asMutLoanB?",
+        "Gen.asShrLoanB?",
+        "Gen.asShrBorrowB?",
+    ] {
+        let ds = GEN_B_DELEGATES
+            .iter()
+            .find(|(n, _)| *n == other)
+            .unwrap_or_else(|| panic!("no `GEN_B_DELEGATES` row for `{other}`"))
+            .1;
+        assert!(
+            ds.iter().any(|d| d.ends_with("F?")),
+            "§A's contrast has gone: `{other}` no longer reaches a `…F?` step, \
+             so `mutBorrow` is no longer the exception and `lean_arm`'s \
+             `fheads`/`heads` split is wrong for `{other}` too"
+        );
+    }
+
+    // ---- §B: the remaining 11, all contravariant ----------------------
+    // (view, the rule the residue shape carries, the rule Lean reads at con)
+    for (view, carried, read_at_con) in [
+        ("descMutLoanSame?", "mutLoanSame", "mutLoanDeadLeft"),
+        ("descShrLoanRight?", "shrLoanRight", "shrLoanDeadLeft"),
+        ("descShrLoanDeadLeft?", "shrLoanDeadLeft", "shrLoanRight"),
+    ] {
+        let con = DESC_POLARITY_RULES
+            .iter()
+            .find(|(v, p, _)| *v == view && *p == "contravariant")
+            .unwrap_or_else(|| panic!("no contravariant row for `{view}`"))
+            .2;
+        assert_eq!(
+            con,
+            &[read_at_con],
+            "§B HAS CHANGED for `{view}`: at contravariant it now reads \
+             {con:?}, not `{read_at_con}`."
+        );
+        assert!(
+            !con.contains(&carried),
+            "§B HAS CHANGED: `{view}` now reads `{carried}` at contravariant, \
+             the very rule the residue shape carries. Those survivors are now \
+             CLAIMED and the contravariant residue drops."
+        );
+    }
+    // the gate view is covariant-only, which is why `mutLoan+mutLoanRight @ con`
+    // is not read at the chain's end either
+    let mlr_con = DESC_POLARITY_RULES
+        .iter()
+        .find(|(v, p, _)| *v == "descMutLoanRight?" && *p == "contravariant")
+        .expect("no contravariant row for `descMutLoanRight?`")
+        .2;
+    assert!(
+        mlr_con.is_empty(),
+        "§B HAS CHANGED: `descMutLoanRight?` now fires at contravariant \
+         ({mlr_con:?}); the `mutLoan+mutLoanRight @ con` survivor is claimed."
+    );
+}
+
+/// **⚠⚠ The `--mbflip` simulation must default OFF.**
+///
+/// `Ctx::simulate_mutborrow_flip` answers "what would the residue be if the
+/// approved `Gen.asMutBorrowF?` edit landed" — **327 → 11**, measured. But the
+/// shipped Lean has no such step (`GEN_B_DELEGATES`:
+/// `Gen.asMutBorrowB? -> Gen.asMutBorrow?`), so a model that had it on by
+/// default would be mirroring a Lean that does not exist — defect M11, the one
+/// class no fact table can catch.
+///
+/// ⚠ This pins the default *and* ties it to the generated fact, so that when
+/// the edit really lands the two move together: the assertion below flips from
+/// "must be off" to "must be on" only when `GEN_B_DELEGATES` says so.
+#[test]
+fn the_mutborrow_flip_simulation_matches_shipped_lean() {
+    let c = Ctx::new();
+    let lean_has_it = GEN_B_DELEGATES
+        .iter()
+        .find(|(n, _)| *n == "Gen.asMutBorrowB?")
+        .expect("no row for `Gen.asMutBorrowB?`")
+        .1
+        .iter()
+        .any(|d| d.ends_with("F?"));
+    assert_eq!(
+        c.simulate_mutborrow_flip, lean_has_it,
+        "the model's default mutBorrow flip-transparency ({}) disagrees with \
+         shipped Lean ({lean_has_it}). If `Gen.asMutBorrowF?` has landed, drop \
+         the simulation flag and move `mutBorrow` to `fheads` permanently; \
+         until then the default must stay OFF.",
+        c.simulate_mutborrow_flip
+    );
+}

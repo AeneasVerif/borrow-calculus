@@ -797,6 +797,47 @@ partial def findCasesApp (C : Name) (e : Expr) : Option Expr :=
     | .proj _ _ b => findCasesApp C b
     | _ => none
 
+/-- **⚠⚠ Which variances a `SubtypeVT.Is…` PREDICATE admits.**
+
+    A live Lean finding, encoded: *the skeleton's predicates assume covariant;
+    the views do not.* `SubtypeVT.IsMutLoanRule` is
+    `| .covariant h => h.IsMutLoanRule | _ => False` — covariant-only — while
+    `SubtypeVT.descMutLoanDeadLeft?` fires at **all three** variances
+    (`DESC_POLARITY_RULES`).
+
+    ⚠ So a model predicate that mirrors one of these `Is…` predicates but is
+    consulted where the *view* decides is wrong at two of three polarities —
+    and, unusually for this model, in the **over**-claiming direction, which
+    hides residue rather than inflating it. That is the sixth divergence class.
+
+    An empty list means the predicate is `False` at every variance. -/
+def vtPredicatePolarity (n : Name) : MetaM (Array String) := do
+  let env ← getEnv
+  -- ⚠ NOT `findCasesApp`: these are *pattern-matching* definitions, so they
+  -- compile to a `.match_N` auxiliary rather than to `SubtypeVT.casesOn`, and
+  -- looking for the `casesOn` finds nothing — every row came out empty.
+  -- The equation lemmas name the scrutinee constructor directly.
+  let mut out := #[]
+  for e in ← eqnNames n do
+    let some ci := env.find? e | continue
+    let r ← forallTelescope ci.type fun _ body => do
+      let some (_, lhs, rhs) := body.eq? | return none
+      let isVTCtor (a : Expr) : Bool :=
+        match a.getAppFn.constName? with
+        | some c =>
+            match env.find? c with
+            | some (.ctorInfo ci') => ci'.induct == ``BC.SubtypeVT
+            | _ => false
+        | none => false
+      let some scrut := lhs.getAppArgs.find? isVTCtor | return none
+      let some ctor := scrut.getAppFn.constName? | return none
+      -- a dead branch is literally `False`
+      return some (ctor.getString!, countConst ``False rhs > 0 && rhs.isConstOf ``False)
+    match r with
+    | none => continue
+    | some (c, dead) => if !dead then out := out.push c
+  return out
+
 /-- **⚠⚠ Which RULE each polarity branch of a `SubtypeVT.desc…?` view reads.**
 
     `armPolarity` says *whether* an arm fires at a polarity. It does not say
@@ -903,6 +944,9 @@ elab "#forceEqns " id:ident : command => do
 #forceEqns BC.Gen.flipCount
 #forceEqns BC.Gen.isRefl?
 #forceEqns BC.Gen.mono
+#forceEqns BC.SubtypeVT.IsMutLoanRule
+#forceEqns BC.SubtypeVT.IsShrLoanRule
+#forceEqns BC.SubtypeVT.IsUnfold
 
 /-! ### The chain views the dispatch guards on
 
@@ -1228,6 +1272,30 @@ def render : MetaM String := do
       /// narrow / wide / `…F?` triple is it, and which does the dispatch reach?\n\
       pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'static str)])] = &[\n    "
       ++ String.intercalate ",\n    " cvdRows.toList ++ "];\n")
+  -- ⚠⚠ the skeleton predicates: covariant-only, where the views are not
+  let vtPreds : List Name :=
+    [ ``BC.SubtypeVT.IsMutLoanRule, ``BC.SubtypeVT.IsShrLoanRule,
+      ``BC.SubtypeVT.IsUnfold ]
+  let mut vpRows : Array String := #[]
+  for q in vtPreds do
+    let pols ← vtPredicatePolarity q
+    vpRows := vpRows.push
+      ("(\"" ++ (q.toString.replace "BorrowCheck.BC.SubtypeVT." "") ++ "\", "
+        ++ rustStrList pols ++ ")")
+  o := o.push
+    ("/// **⚠⚠ Which variances a `SubtypeVT.Is…` PREDICATE admits.**\n\
+      ///\n\
+      /// *The skeleton's predicates assume covariant; the views do not.*\n\
+      /// `IsMutLoanRule` is `| .covariant h => … | _ => False`, while\n\
+      /// `descMutLoanDeadLeft?` fires at all three variances\n\
+      /// (`DESC_POLARITY_RULES`).\n\
+      ///\n\
+      /// ⚠ A model predicate mirroring one of these but consulted where the\n\
+      /// *view* decides is wrong at two of three polarities — and in the\n\
+      /// **over**-claiming direction, which HIDES residue instead of inflating\n\
+      /// it. That is the one direction this model's known bias does not cover.\n\
+      pub const VT_PREDICATE_POLARITY: &[(&'static str, &'static [&'static str])] = &[\n    "
+      ++ String.intercalate ",\n    " vpRows.toList ++ "];\n")
   -- ⚠⚠ the polarity DUALITY that M10 turned on
   let descViews : List Name :=
     [ ``BC.SubtypeVT.descMutLoanSame?, ``BC.SubtypeVT.descShrLoanRight?,

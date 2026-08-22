@@ -18,6 +18,15 @@ pub const COV: i8 = 1;
 pub const CON: i8 = -1;
 pub const INV: i8 = 0;
 
+/// **The chain ends a dispatch guard consulted** (`Ctx::arm_ends`).
+///
+/// ⚠ These exist because every model defect found so far but one has been
+/// "the model tests one end where Lean reads the other, or both" (M1-M5, M8).
+/// Recording the end makes that class of defect *checkable* rather than
+/// discoverable only by someone re-reading the Lean source.
+pub const ENDS_HEAD: u8 = 1;
+pub const ENDS_TAIL: u8 = 2;
+
 /// `Variance.reverse`.
 #[inline]
 pub fn vrev(p: i8) -> i8 {

@@ -9,6 +9,7 @@ fn usage() -> ! {
   demo <48|sandwich|handout|promote|birth>
   cgate [trials] [depth] [seeds]                  §33 contravariant gates
   consume [trials] [depth] [seeds]                §39 field-case consumption
+  residue [trials] [depth] [seeds]   the composeFuel fall-through enumeration
   shapes [trials] [depth] [seeds] [stress]         §77 measure-shape scorer
   main [trials] [depth] [seeds] [stress]     default 300 4 1,2,3,5,7,11,13
   blocks [trials] [seeds] [depth]            default 600 1..20 2
@@ -40,6 +41,12 @@ fn main() {
 
 fn run(args: Vec<String>) {
     let mut c = Ctx::new();
+    // ⚠ `--mbflip`: simulate the approved `Gen.asMutBorrowF?` edit. Off by
+    // default so the model keeps mirroring the Lean that actually ships.
+    if std::env::args().any(|a| a == "--mbflip") {
+        c.simulate_mutborrow_flip = true;
+        eprintln!("[--mbflip] simulating Gen.asMutBorrowF?: mutBorrow reads through one Gen.flip");
+    }
     // A trailing `pyrng` argument switches the generators to the bit-exact
     // CPython Mersenne Twister, so a run can be diffed against the Python model.
     if args.iter().any(|a| a == "pyrng") {
@@ -89,6 +96,12 @@ fn run(args: Vec<String>) {
             let depth: i32 = args.get(2).map_or(3, |x| x.parse().unwrap());
             let seeds = seeds_arg(args.get(3), vec![1, 2, 3, 5, 7, 11, 13]);
             c.main_consume(trials, depth, &seeds, false);
+        }
+        "residue" => {
+            let trials: usize = args.get(1).map_or(200, |x| x.parse().unwrap());
+            let depth: i32 = args.get(2).map_or(3, |x| x.parse().unwrap());
+            let seeds = seeds_arg(args.get(3), vec![1, 2, 3, 5, 7, 11, 13]);
+            c.main_residue(trials, depth, &seeds);
         }
         "cgate" => {
             let trials: usize = args.get(1).map_or(200, |x| x.parse().unwrap());
