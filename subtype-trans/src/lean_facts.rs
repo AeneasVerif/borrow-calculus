@@ -223,11 +223,11 @@ pub const COMPOSE_ARM_POLARITY: &[(&'static str, &'static str, &'static [&'stati
     ("composeShrLoanRight", "any", &["GenChain.asShrLoanRight?"]),
     ("composeMutLoanDeadLeft", "any", &["GenChain.asMutLoanDeadLeft?"]),
     ("composeShrLoanDeadLeft", "any", &["GenChain.asShrLoanDeadLeft?"]),
-    ("composeMutLoanRight", "covariant", &["GenChain.asMutLoanRight?"]),
-    ("composeMutLoanRightContra", "contravariant", &["GenChain.asMutLoanRightFirst?"]),
-    ("composeForgetGate", "covariant", &[]),
-    ("composeForgetGateContra", "contravariant", &[]),
-    ("composeForgetGateInv", "invariant", &[]),
+    ("composeMutLoanRight", "covariant", &["GenChain.mutLoanRightForgetOr?", "GenChain.asMutLoanRight?"]),
+    ("composeMutLoanRightContra", "contravariant", &["GenChain.mutLoanRightForgetFrontWalk?", "GenChain.asMutLoanRightFirst?"]),
+    ("composeForgetGate", "covariant", &["GenChain.forgetGateBackOr?"]),
+    ("composeForgetGateContra", "contravariant", &["GenChain.forgetGateFrontWalk?"]),
+    ("composeForgetGateInv", "invariant", &["GenChain.forgetGateBack?"]),
     ("composeLoanCancel", "any", &["GenChain.asLoanCancelBlk?"])];
 
 /// **Which END of the chain each `GenChain` view constrains**, derived

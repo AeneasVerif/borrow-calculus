@@ -66,8 +66,14 @@ noncomputable def Gen.contractShrBlk? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       ∀ S : GenKinds, r.elem.Uses S } := by
   -- the right element must be a block: that is what makes `comp₂` strict
   refine dite (0 < h.declSize) (fun hpos => ?_) (fun _ => none)
-  -- read the block's shared-borrow shape with the shipped view
-  refine Option.bind h.asShrBorrowBlk? (fun w => ?_)
+  -- ⚠ read the block's shared-borrow shape with `asShrBorrowF?`, which sees
+  -- through one `Gen.flip` — so a `flip (subst …)` shared-borrow block (which
+  -- `asShrBorrowBlk?` misses, `:1861`, but `HasElemView`/`asShrBorrow?` admit)
+  -- is contracted rather than stranded.  The payload type is identical to
+  -- `asShrBorrowBlk?`'s, so the construction and the `comp₂`-strict measure
+  -- obligation below (which uses only `hpos : 0 < h.declSize`) are unchanged;
+  -- `Gen.declSize (.flip g) = g.declSize` keeps the guard true on a flipped block.
+  refine Option.bind h.asShrBorrowF? (fun w => ?_)
   cases g with
   | base hg =>
       cases hg with
@@ -144,15 +150,15 @@ theorem Gen.pairContractBlk?_isSome_of_pairContract? {D : DeclCtx}
   | some r => rfl
 
 /-- **`Gen.contractShrBlk?` fires only against a shared-borrow block.**  The
-    definition binds `h.asShrBorrowBlk?` before it looks at `g` at all, so a
+    definition binds `h.asShrBorrowF?` before it looks at `g` at all, so a
     block over any other value — a `mutLoan`, say — sends it to `none`
     irrespective of the left element.  This is what keeps the *negative*
-    residue facts true after the repoint: a chain whose block is not a shared
-    borrow still reaches the fall-through. -/
+    residue facts true after the flip-arm repoint: a chain whose block reads no
+    shared borrow (even through one `flip`) still reaches the fall-through. -/
 theorem Gen.contractShrBlk?_eq_none_of_noShrBorrow {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a m b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
-    (hs : h.asShrBorrowBlk? = none) :
+    (hs : h.asShrBorrowF? = none) :
     Gen.contractShrBlk? hD hwa g h = none := by
   simp only [Gen.contractShrBlk?]
   split
@@ -165,13 +171,25 @@ theorem Gen.contractShrBlk?_eq_none_of_noShrBorrow {D : DeclCtx} {Δ : TyVarCtx}
 theorem Gen.pairContractBlk?_eq_none_of_noShrBorrow {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
     (h : Gen D Δ Γ p m b) (hpc : g.pairContract? h = none)
-    (hs : h.asShrBorrowBlk? = none) :
+    (hs : h.asShrBorrowF? = none) :
     g.pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
   split
   · next hw =>
       rw [Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 g h hs]; rfl
   · rfl
+
+/-- **A source that is not a shared borrow is invisible to `Gen.asShrBorrowF?`.**
+    Read straight off the view's own payload, which carries
+    `PLift (a = .shrBorrow α τ_a)` (the flip arm re-derives it for the flipped
+    endpoint), so this needs no unfolding and holds of an *abstract* `g`. -/
+theorem Gen.asShrBorrowF?_eq_none_of_src_ne {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (h : ∀ (α : Option Lifetime) (τ : Value), a ≠ .shrBorrow α τ) :
+    g.asShrBorrowF? = none := by
+  cases hq : g.asShrBorrowF? with
+  | none => rfl
+  | some w => exact absurd w.2.2.2.2.1.down (h _ _)
 
 /-- **A block whose source is not a shared borrow is invisible to
     `Gen.asShrBorrowBlk?`.**  Read straight off the view's own payload, which
@@ -286,5 +304,28 @@ theorem GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? {D : DeclCtx}
                       | none => rw [hrb] at hb2; exact absurd hb2 (by simp)
                       | some _ =>
                           simp [GenChain.asLoanCancelBlk?, hps, hpb, hrb]
+
+/-- **The block-aware scan lifts over `cons`**, mirror of
+    `GenChain.asLoanCancel?_isSome_cons` (`Step/Loans.lean:3772`) with
+    `pairContract?` → `pairContractBlk?`. -/
+theorem GenChain.asLoanCancelBlk?_isSome_cons {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m : Value} (g : Gen D Δ Γ p a m) :
+    {b : Value} → (t : GenChain D Δ Γ p m b) →
+    t.asLoanCancelBlk?.isSome = true →
+    (GenChain.asLoanCancelBlk? (GenChain.cons g t)).isSome = true
+  | _, .single h, ht => by
+      simp only [GenChain.asLoanCancelBlk?] at ht
+      exact absurd ht (by simp)
+  | _, .cons h t', ht => by
+      simp only [GenChain.asLoanCancelBlk?]
+      cases hs : g.pairStep? h with
+      | some r => rfl
+      | none =>
+          cases hcn : g.pairContractBlk? h with
+          | some r => rfl
+          | none =>
+              cases hr : GenChain.asLoanCancelBlk? (GenChain.cons h t') with
+              | none => rw [hr] at ht; exact absurd ht (by simp)
+              | some v => rfl
 
 end BorrowCheck.BC

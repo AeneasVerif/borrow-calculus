@@ -333,14 +333,26 @@ def armPolarity (n : Name) : MetaM String := do
 
 /-- The chain/element views an arm guards on: the `as…?` and `…Front?`
     functions it calls. These are the conditions the model has to reproduce to
-    decide which arm claims a chain. -/
+    decide which arm claims a chain.
+
+    ⚠⚠ **The forget-gate views must be caught too, or the check goes SILENTLY
+    BLIND.**  The `composeForgetGate*` arms guard on `forgetGateBackOr?`,
+    `forgetGateFrontWalk?` and `forgetGateBack?`, and the two `mutLoanRight`
+    arms carry a forgettability precondition (`mutLoanRightForgetOr?`,
+    `mutLoanRightForgetFrontWalk?`).  None of those names contain `.as` or the
+    literal `Front?`, so the old `(.as | Front?)` filter dropped every one of
+    them and recorded `&[]` for the three forget arms — meaning
+    `tests/lean_facts.rs` had NOTHING to cross-check the model's forget-gate
+    dispatch against.  Any `…?` view whose name contains `orget` (both `forget`
+    and `Forget`) is a genuine guard and is kept. -/
 def armViews (n : Name) : MetaM (Array String) := do
   match ← bodyOf n with
   | none => return #[]
   | some v =>
       return (v.getUsedConstants.filter fun u =>
         let s := u.toString
-        ((s.splitOn ".as").length > 1 || (s.splitOn "Front?").length > 1)
+        ((s.splitOn ".as").length > 1 || (s.splitOn "Front?").length > 1
+            || (s.endsWith "?" && (s.splitOn "orget").length > 1))
           && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
           && (s.splitOn "_proof").length == 1).map fun u =>
             u.toString.replace "BorrowCheck.BC." ""

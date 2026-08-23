@@ -665,6 +665,122 @@ noncomputable def GenChain.asMutLoanRightFirst? {D : DeclCtx} {Δ : TyVarCtx}
                 (w.2.2.2.2.2.2.2.subperm)) ?_
             exact List.perm_append_comm.subperm
 
+
+/-! ### §69b — the SCANNING contravariant front view (promoted from
+    `Scratch/ContraScan.lean`, §75/§79).  Same return type as
+    `GenChain.asMutLoanRightFirst?`; extends it from HEAD-ONLY to SCANNING so a
+    contravariant `mutLoanRight` gate behind comparisons is still found.  Lives
+    here (upstream of `Scratch/GlobalCoverage`) so the coverage marker
+    `gatedAtClaimedEnd` can name it without a `Scratch/`→`Scratch/` edge. -/
+
+/-- **Re-applying the rule at the chain's own left end.**  `some` at
+    `contravariant` only.  Returns the context weakening supplied by
+    `Ctx.Le.kill_le` together with the builder. -/
+noncomputable def Gen.mutLoanRightFirstShift? {p : Variance} {a : Value}
+    (α β : Option Lifetime) (σ : Value) (ha : a = .mutLoan α σ)
+    (hlc : LftComp Γ p.reverse α β) :
+    Option (PLift (Ctx.Le (Γ.kill β) (Γ.kill α)) ×'
+      ({x : Value} → SubtypeVT D Δ (Γ.kill α) p.reverse x σ →
+        ForgettableT D Δ Γ true x → SubtypeVT D Δ Γ p a x)) := by
+  cases p with
+  | covariant => exact none
+  | contravariant =>
+      exact some ⟨⟨Ctx.Le.kill_le (show LftLe Γ β α from hlc)⟩, fun {_} hx hfx =>
+        (SubtypeVT.castEnds ha.symm rfl
+          (.contravariant (.mutLoanRight rfl rfl hx.out_cov hfx))).1⟩
+  | invariant => exact none
+
+/-- ⚠⚠ **THE PROPOSAL.**  `GenChain.asMutLoanRightFirst?` extended from
+    HEAD-ONLY to SCANNING.  Identical return type; identical behaviour wherever
+    the shipped view answers `some` (§5). -/
+noncomputable def GenChain.asMutLoanRightFirstScan? {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ (Γ.kill α) p.reverse x τ' →
+        ForgettableT D Δ Γ true x → SubtypeVT D Δ Γ p a x) ×'
+      PLift (a = .mutLoan α τ') ×'
+      { c' : GenChain D Δ (Γ.kill α) p.reverse b τ' //
+        Descends c'.measure c.measure ∧ c'.nodes.Subperm c.nodes })
+  | _, _, .single g =>
+      match g.asMutLoanRightFirst? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .single w.2.2.2.2.2.1,
+            w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.subperm⟩
+  | _, _, .cons g t =>
+      match g.asMutLoanRightFirst? with
+      | none =>
+          -- ⚠⚠ THE NEW ARM: the gate is deeper in the chain.
+          match g.asMutLoanB?, GenChain.asMutLoanRightFirstScan? t with
+          | some wg, some wt => by
+              have hmid : Value.mutLoan wg.2.2.1 wg.2.2.2.1
+                  = Value.mutLoan wt.1 wt.2.1 :=
+                wg.2.2.2.2.2.1.down.symm.trans wt.2.2.2.1.down
+              have hα : wg.2.2.1 = wt.1 := by injection hmid
+              have hτ : wg.2.2.2.1 = wt.2.1 := by injection hmid
+              exact match Gen.mutLoanRightFirstShift? (D := D) (Δ := Δ) (Γ := Γ)
+                  (p := p) (a := _) wg.1 wt.1 wg.2.1 wg.2.2.2.2.1.down
+                  (by rw [← hα]; exact wg.2.2.2.2.2.2.1.down) with
+                | none => none
+                | some hs =>
+                    some ⟨wg.1, wg.2.1, hs.2, wg.2.2.2.2.1,
+                      GenChain.snoc (wt.2.2.2.2.1.mono hs.1.down)
+                        (Gen.castEnds hτ rfl
+                          ((wg.2.2.2.2.2.2.2.1.flip).mono
+                            (Ctx.Le.kill_self Γ wg.1))).1,
+                      by
+                        have hdt := wt.2.2.2.2.2.1
+                        have hdg := wg.2.2.2.2.2.2.2.2.1
+                        simp only [Descends, GenChain.measure, Gen.measure,
+                          GenChain.snoc_npromoAt, GenChain.snoc_decl,
+                          GenChain.snoc_mass, GenChain.npromoAt_mono,
+                          GenChain.decl_mono, GenChain.mass_mono,
+                          GenChain.npromoAt, GenChain.decl, GenChain.mass,
+                          (Gen.castEnds hτ rfl
+                            ((wg.2.2.2.2.2.2.2.1.flip).mono
+                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.1,
+                          (Gen.castEnds hτ rfl
+                            ((wg.2.2.2.2.2.2.2.1.flip).mono
+                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.2.1,
+                          (Gen.castEnds hτ rfl
+                            ((wg.2.2.2.2.2.2.2.1.flip).mono
+                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.2.2,
+                          Gen.npromoAt_mono, Gen.declSize_mono, Gen.mass_mono,
+                          Gen.npromoAt, Gen.declSize, Gen.mass] at hdt hdg ⊢
+                        omega,
+                      by
+                        rw [GenChain.snoc_nodes]
+                        simp only [GenChain.nodes, GenChain.nodes_mono,
+                          (Gen.castEnds hτ rfl
+                            ((wg.2.2.2.2.2.2.2.1.flip).mono
+                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.1,
+                          Gen.nodes_mono, Gen.nodes]
+                        exact List.Subperm.trans
+                          (List.Subperm.append wt.2.2.2.2.2.2
+                            wg.2.2.2.2.2.2.2.2.2.subperm)
+                          List.perm_append_comm.subperm⟩
+          | _, _ => none
+      | some w => by
+          refine some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1,
+            GenChain.reverseAux (t.mono (Ctx.Le.kill_self Γ w.1))
+              (.single w.2.2.2.2.2.1), ?_, ?_⟩
+          · have hd := w.2.2.2.2.2.2.1
+            simp only [Descends, GenChain.measure,
+              Gen.measure, GenChain.reverseAux_npromoAt, GenChain.reverseAux_decl,
+              GenChain.reverseAux_mass, GenChain.npromoAt_mono,
+              GenChain.decl_mono, GenChain.mass_mono, GenChain.npromoAt,
+              GenChain.decl, GenChain.mass] at hd ⊢
+            omega
+          · refine List.Subperm.trans
+              (GenChain.reverseAux_nodes_perm
+                (t.mono (Ctx.Le.kill_self Γ w.1)) _).subperm ?_
+            simp only [GenChain.nodes, GenChain.nodes_mono]
+            refine List.Subperm.trans
+              (List.Subperm.append (List.Subperm.refl _)
+                (w.2.2.2.2.2.2.2.subperm)) ?_
+            exact List.perm_append_comm.subperm
+
+
 /-! ### §69 — the element facts for the front view
 
 The mirror of §64's, and the third **unconditional** chain lift in the

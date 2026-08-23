@@ -64,9 +64,13 @@
 -/
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
 import BorrowCheck.BC.Proofs.Transitivity.ForgetBack
+import BorrowCheck.BC.Proofs.Transitivity.NoDeclSub
 
 namespace BorrowCheck.BC
 namespace ContraScan
+
+open NoDeclSub (NDS castEnds_uses asMutLoanB?_uses mono_uses chain_mono_allUses
+  allUses_append reverseAux_allUses asMutLoanRightFirst?_uses)
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
@@ -174,112 +178,12 @@ flipped to `σ₂ → σ₁` because the child runs at `p.reverse`.  The two mee
 assembly is a **`snoc`** — which is the one structural difference from §64's
 covariant row-3 arm, and the reason `GenChain.snoc` had to exist. -/
 
-/-- **Re-applying the rule at the chain's own left end.**  `some` at
-    `contravariant` only.  Returns the context weakening supplied by
-    `Ctx.Le.kill_le` together with the builder. -/
-noncomputable def Gen.mutLoanRightFirstShift? {p : Variance} {a : Value}
-    (α β : Option Lifetime) (σ : Value) (ha : a = .mutLoan α σ)
-    (hlc : LftComp Γ p.reverse α β) :
-    Option (PLift (Ctx.Le (Γ.kill β) (Γ.kill α)) ×'
-      ({x : Value} → SubtypeVT D Δ (Γ.kill α) p.reverse x σ →
-        ForgettableT D Δ Γ true x → SubtypeVT D Δ Γ p a x)) := by
-  cases p with
-  | covariant => exact none
-  | contravariant =>
-      exact some ⟨⟨Ctx.Le.kill_le (show LftLe Γ β α from hlc)⟩, fun {_} hx hfx =>
-        (SubtypeVT.castEnds ha.symm rfl
-          (.contravariant (.mutLoanRight rfl rfl hx.out_cov hfx))).1⟩
-  | invariant => exact none
+/-! # §4 — the PROPOSED scanning view — PROMOTED
 
-/-- ⚠⚠ **THE PROPOSAL.**  `GenChain.asMutLoanRightFirst?` extended from
-    HEAD-ONLY to SCANNING.  Identical return type; identical behaviour wherever
-    the shipped view answers `some` (§5). -/
-noncomputable def GenChain.asMutLoanRightFirstScan? {p : Variance} :
-    {a b : Value} → (c : GenChain D Δ Γ p a b) →
-    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
-      ({x : Value} → SubtypeVT D Δ (Γ.kill α) p.reverse x τ' →
-        ForgettableT D Δ Γ true x → SubtypeVT D Δ Γ p a x) ×'
-      PLift (a = .mutLoan α τ') ×'
-      { c' : GenChain D Δ (Γ.kill α) p.reverse b τ' //
-        Descends c'.measure c.measure ∧ c'.nodes.Subperm c.nodes })
-  | _, _, .single g =>
-      match g.asMutLoanRightFirst? with
-      | none => none
-      | some w =>
-          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .single w.2.2.2.2.2.1,
-            w.2.2.2.2.2.2.1, w.2.2.2.2.2.2.2.subperm⟩
-  | _, _, .cons g t =>
-      match g.asMutLoanRightFirst? with
-      | none =>
-          -- ⚠⚠ THE NEW ARM: the gate is deeper in the chain.
-          match g.asMutLoanB?, GenChain.asMutLoanRightFirstScan? t with
-          | some wg, some wt => by
-              have hmid : Value.mutLoan wg.2.2.1 wg.2.2.2.1
-                  = Value.mutLoan wt.1 wt.2.1 :=
-                wg.2.2.2.2.2.1.down.symm.trans wt.2.2.2.1.down
-              have hα : wg.2.2.1 = wt.1 := by injection hmid
-              have hτ : wg.2.2.2.1 = wt.2.1 := by injection hmid
-              exact match Gen.mutLoanRightFirstShift? (D := D) (Δ := Δ) (Γ := Γ)
-                  (p := p) (a := _) wg.1 wt.1 wg.2.1 wg.2.2.2.2.1.down
-                  (by rw [← hα]; exact wg.2.2.2.2.2.2.1.down) with
-                | none => none
-                | some hs =>
-                    some ⟨wg.1, wg.2.1, hs.2, wg.2.2.2.2.1,
-                      GenChain.snoc (wt.2.2.2.2.1.mono hs.1.down)
-                        (Gen.castEnds hτ rfl
-                          ((wg.2.2.2.2.2.2.2.1.flip).mono
-                            (Ctx.Le.kill_self Γ wg.1))).1,
-                      by
-                        have hdt := wt.2.2.2.2.2.1
-                        have hdg := wg.2.2.2.2.2.2.2.2.1
-                        simp only [Descends, GenChain.measure, Gen.measure,
-                          GenChain.snoc_npromoAt, GenChain.snoc_decl,
-                          GenChain.snoc_mass, GenChain.npromoAt_mono,
-                          GenChain.decl_mono, GenChain.mass_mono,
-                          GenChain.npromoAt, GenChain.decl, GenChain.mass,
-                          (Gen.castEnds hτ rfl
-                            ((wg.2.2.2.2.2.2.2.1.flip).mono
-                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.1,
-                          (Gen.castEnds hτ rfl
-                            ((wg.2.2.2.2.2.2.2.1.flip).mono
-                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.2.1,
-                          (Gen.castEnds hτ rfl
-                            ((wg.2.2.2.2.2.2.2.1.flip).mono
-                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.2.2.2,
-                          Gen.npromoAt_mono, Gen.declSize_mono, Gen.mass_mono,
-                          Gen.npromoAt, Gen.declSize, Gen.mass] at hdt hdg ⊢
-                        omega,
-                      by
-                        rw [GenChain.snoc_nodes]
-                        simp only [GenChain.nodes, GenChain.nodes_mono,
-                          (Gen.castEnds hτ rfl
-                            ((wg.2.2.2.2.2.2.2.1.flip).mono
-                              (Ctx.Le.kill_self Γ wg.1))).2.2.2.1,
-                          Gen.nodes_mono, Gen.nodes]
-                        exact List.Subperm.trans
-                          (List.Subperm.append wt.2.2.2.2.2.2
-                            wg.2.2.2.2.2.2.2.2.2.subperm)
-                          List.perm_append_comm.subperm⟩
-          | _, _ => none
-      | some w => by
-          refine some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1,
-            GenChain.reverseAux (t.mono (Ctx.Le.kill_self Γ w.1))
-              (.single w.2.2.2.2.2.1), ?_, ?_⟩
-          · have hd := w.2.2.2.2.2.2.1
-            simp only [Descends, GenChain.measure,
-              Gen.measure, GenChain.reverseAux_npromoAt, GenChain.reverseAux_decl,
-              GenChain.reverseAux_mass, GenChain.npromoAt_mono,
-              GenChain.decl_mono, GenChain.mass_mono, GenChain.npromoAt,
-              GenChain.decl, GenChain.mass] at hd ⊢
-            omega
-          · refine List.Subperm.trans
-              (GenChain.reverseAux_nodes_perm
-                (t.mono (Ctx.Le.kill_self Γ w.1)) _).subperm ?_
-            simp only [GenChain.nodes, GenChain.nodes_mono]
-            refine List.Subperm.trans
-              (List.Subperm.append (List.Subperm.refl _)
-                (w.2.2.2.2.2.2.2.subperm)) ?_
-            exact List.perm_append_comm.subperm
+⚠⚠ **The scanning view `GenChain.asMutLoanRightFirstScan?` and its helper
+`Gen.mutLoanRightFirstShift?` now live in `MutLoanRight.lean` (§69b)** — moved
+upstream so `Scratch/GlobalCoverage`'s `gatedAtClaimedEnd` marker can name the
+view.  The theorems below reference the promoted definitions. -/
 
 /-! # §5 — ⚠ monotonicity: the proposal never loses a shipped claim
 
@@ -390,6 +294,144 @@ edit (same payload type), so no other constructor moves.
   and `mono`/`castEnds`/`flip` are exactly measure-preserving.
 -/
 
+/-! # §8b — ⚠⚠ THE MEASURE OBLIGATION, as standalone auditable theorems
+
+§4's `asMutLoanRightFirstScan?` proves the recursion's decrease *inline*, inside
+its own payload: its return type carries
+`Descends c'.measure c.measure ∧ c'.nodes.Subperm c.nodes`, and the `| none =>`
+scanning arm discharges both (the `omega` block and the `snoc_nodes`/`Subperm`
+block).  But a decrease buried in a `def`'s payload is not, by itself, the thing
+`composeFuel` consumes, and it is not independently auditable.  This section
+lifts it out.
+
+The precedent is `composeLoanCancel` (`SubtypeTCompose.lean:1770`), the one other
+handler that **scans** rather than reading an end.  It turns its view's
+`Descends`/`Subperm` payload into the `MLt` its `rec` demands via exactly
+
+```lean
+    MLt.of_card_le_of_descends_normalised
+      (Nat.le_trans (DerivSkel.card_le_card_of_subset v.2.2.subset)
+        (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+      v.2.1 w.2.1
+```
+
+and `composeMutLoanRightContra` (`SubtypeTCompose.lean:1622`) — the very handler
+this scanning view is meant to repoint — builds its `MLt` the *same* way, off the
+front view's `Descends`/`Subperm`.  The two theorems below are that construction,
+proved for the scanning view, with nothing named that its statement does not
+say. -/
+
+/-- ⚠ **The `MLt`-glue lemma, restated locally.**  Byte-identical body to
+    `MLt.of_card_le_of_descends_normalised` (`SubtypeTCompose.lean:111`), copied
+    here only so this scratch file need not import the `sorry`-bearing
+    `SubtypeTCompose`.  Discards `comp₁` of the `Descends`/`MLe` it is handed and
+    takes the card bound separately; one `omega`. -/
+theorem mlt_of_card_le_of_descends_normalised
+    {c₁ n₁ x dd dm y nd nm z gd gm : Nat} (hc1 : c₁ ≤ n₁)
+    (hd : Descends (x, dd, dm) (y, nd, nm))
+    (hn : MLe (y, nd, nm) (z, gd, gm)) :
+    MLt (c₁, dd, dm) (n₁, gd, gm) := by
+  simp only [Descends] at hd
+  simp only [MLe] at hn
+  simp only [MLt]
+  omega
+
+/-- ⚠ **The raw obligation.**  Whenever the scanning view fires on a chain `c`,
+    the child chain it returns is `Descends`-below `c` **and** its node multiset
+    is a `Subperm` of `c`'s — the two facts `MLt.of_card_le_of_descends_normalised`
+    and `GenChain.comp₁_le_of_nodes_subperm` consume.  (Every inhabitant of the
+    payload type carries this; the theorem exposes it as a first-class,
+    `#print axioms`-checkable statement about the view's output.) -/
+theorem scan_child_descends {p : Variance} {a b : Value}
+    {c : GenChain D Δ Γ p a b} {v}
+    (hv : GenChain.asMutLoanRightFirstScan? c = some v) :
+    Descends v.2.2.2.2.1.measure c.measure ∧
+      v.2.2.2.2.1.nodes.Subperm c.nodes :=
+  v.2.2.2.2.2
+
+/-- ⚠⚠ **THE MEASURE ARGUMENT.**  The exact `MLt` `composeFuel`'s `decreasing_by`
+    consumes for the scanning contravariant arm.  Given the state `c` and its
+    normalisation `w : Normalised c`, when the scanning view fires on the
+    normalised chain `w.1` the recursive call's triple
+    `(c'.comp₁, c'.decl, c'.mass)` is `MLt`-below the state's own
+    `(c.comp₁, c.decl, c.mass)`.
+
+    Built identically to `composeLoanCancel`'s and `composeMutLoanRightContra`'s
+    inline discharge: the `card` bound comes from the view's `Subperm` composed
+    (`Nat.le_trans`) with normalisation's `Subperm` through
+    `GenChain.comp₁_le_of_nodes_subperm`; the `comp₂`/`comp₃` strictness comes
+    from the view's `Descends` composed with normalisation's `MLe` (`w.2.1`).
+    No `+1` wrapper, no fresh measure component — the scan is measure-flat except
+    for the descent the gate element pays. -/
+theorem scan_recursion_mlt {p : Variance} {a b : Value}
+    {c : GenChain D Δ Γ p a b} (w : Normalised c) {v}
+    (hv : GenChain.asMutLoanRightFirstScan? w.1 = some v) :
+    MLt (v.2.2.2.2.1.comp₁, v.2.2.2.2.1.decl, v.2.2.2.2.1.mass)
+        (c.comp₁, c.decl, c.mass) :=
+  mlt_of_card_le_of_descends_normalised
+    (Nat.le_trans (m := (w.1).comp₁)
+      (DerivSkel.card_le_card_of_subset v.2.2.2.2.2.2.subset)
+      (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+    v.2.2.2.2.2.1 w.2.1
+
+/-! # §8c — ⚠⚠ THE NDS CONSUMER, extended to the scanning view
+
+The lesson the assembly taught: a proved theorem is worth nothing if its
+*consumer* cannot apply it.  The scan view has one consumer that does **not**
+survive type-identity: `chain_asMutLoanRightFirst?_uses` (`NoDeclSub.lean:1154`)
+`split`s on the view's definition and closes the head-declines branch with
+`absurd hv (by simp)` — sound only because the shipped `| none =>` arm *is*
+`none`.  The scan view's `| none =>` arm scans, so that branch can be `some` and
+the shipped proof **breaks**.  This section supplies the extended proof: same
+statement (`AllUses NDS` transports to the child), new scanning arm discharged
+from the ingredients ContraScan §8 named — `allUses_append`, `chain_mono_allUses`,
+`castEnds_uses`, `mono_uses`, `asMutLoanB?_uses`, and `NDS.flip = trivial`. -/
+
+/-- ⚠⚠ **The NDS coverage obligation the swap-in actually needs.**  Whenever the
+    scanning view fires, the child chain it returns keeps `AllUses NDS`.  Proved
+    by the same recursion the view performs; the `snoc`-shaped scanning child is
+    handled by `allUses_append` over the reversed tail child and the flipped,
+    monotoned, cast head content. -/
+theorem chain_asMutLoanRightFirstScan?_uses {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ GenChain.asMutLoanRightFirstScan? c, v.2.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutLoanRightFirstScan?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact NoDeclSub.asMutLoanRightFirst?_uses g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g t, hd, v, hv => by
+      simp only [GenChain.asMutLoanRightFirstScan?] at hv
+      split at hv
+      case _ =>
+          split at hv
+          case _ wg wt hwg hwt =>
+              split at hv
+              case _ => exact absurd hv (Option.not_mem_none v)
+              case _ hs =>
+                  rw [Option.mem_def] at hv
+                  injection hv with hv'
+                  subst hv'
+                  simp only [GenChain.snoc]
+                  refine NoDeclSub.allUses_append _ _ ?_ ?_
+                  · exact chain_mono_allUses _ _
+                      (chain_asMutLoanRightFirstScan?_uses t hd.2 wt
+                        (Option.mem_def.mpr hwt))
+                  · exact castEnds_uses _ _ _
+                      (mono_uses _ _ ⟨trivial,
+                        asMutLoanB?_uses g hd.1 wg (Option.mem_def.mpr hwg)⟩)
+          case _ => exact absurd hv (Option.not_mem_none v)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact NoDeclSub.reverseAux_allUses _ _ (chain_mono_allUses _ t hd.2)
+            (NoDeclSub.asMutLoanRightFirst?_uses g hd.1 u (Option.mem_def.mpr hu))
+
 /-! # §9 — axiom audit, in file -/
 
 #print axioms ContraScan.cmpElem
@@ -399,13 +441,17 @@ edit (same payload type), so no other constructor moves.
 #print axioms ContraScan.gate_left_is_v₁
 #print axioms ContraScan.shipped_head_declines
 #print axioms ContraScan.shipped_declines
-#print axioms ContraScan.Gen.mutLoanRightFirstShift?
-#print axioms ContraScan.GenChain.asMutLoanRightFirstScan?
+#print axioms BorrowCheck.BC.Gen.mutLoanRightFirstShift?
+#print axioms BorrowCheck.BC.GenChain.asMutLoanRightFirstScan?
 #print axioms ContraScan.scan_single_eq
 #print axioms ContraScan.scan_cons_head_gate_eq
 #print axioms ContraScan.scan_cons_head_not_gate
 #print axioms ContraScan.fire_decline_pair
 #print axioms ContraScan.fires_at_depth_two
+#print axioms ContraScan.mlt_of_card_le_of_descends_normalised
+#print axioms ContraScan.scan_child_descends
+#print axioms ContraScan.scan_recursion_mlt
+#print axioms ContraScan.chain_asMutLoanRightFirstScan?_uses
 #print axioms ContraScan.forget_half_fires
 
 end ContraScan

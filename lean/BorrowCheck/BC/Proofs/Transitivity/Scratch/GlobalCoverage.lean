@@ -764,8 +764,38 @@ def _root_.BorrowCheck.BC.GenChain.lastIsGated : {a b : Value} → GenChain D Δ
 def _root_.BorrowCheck.BC.GenChain.gatedAtClaimedEnd
     (c : GenChain D Δ Γ p a b) : Prop :=
   match p with
-  | .contravariant => c.headIsGated
-  | _ => c.lastIsGated
+  -- ⚠⚠ **D22 — SCAN-AWARE AT CONTRAVARIANT.**  The contravariant gate arms
+  -- (`composeMutLoanRightContra` → `mutLoanRightForgetFrontWalk?`,
+  -- `composeForgetGateContra` → `forgetGateFrontWalk?`) are **WALKS**, not
+  -- fixed-end reads — so `headIsGated` was never the right shape for them.
+  -- A gate at DEPTH ≥ 2 (behind a comparison) is missed by the head read but
+  -- FOUND by the scanning view `GenChain.asMutLoanRightFirstScan?`.
+  -- ⛔ The scan disjunct is **mutLoanRight-ONLY, deliberately**: a general
+  -- "any gate reachable by scanning" marker would OVER-CLAIM for forget gates
+  -- and make `HOLE 16` false, because `forgetGateFrontWalk?`
+  -- (`FrontWalk.lean:184`) is HEAD-ONLY.  Borrow forget gates behind a
+  -- comparison are covered by `asLoanCancel?` (the pair contracts); a `Bot`
+  -- gate cannot arise behind a comparison at all.
+  | .contravariant =>
+      c.headIsGated ∨ (GenChain.asMutLoanRightFirstScan? c).isSome = true
+  | .covariant => c.lastIsGated
+  -- ⛔⛔ **D21 — BOTH ENDS AT INVARIANT.**  `composeForgetGateInv`
+  -- (**[SRC] `SubtypeTCompose.lean:1728`**) runs `forgetGateBack?` on **both**
+  -- `w.1.covHalf` *and* `w.1.reverse.covHalf` and needs `| some v, some v'`.
+  -- `forgetGateBack?` is a **tail** view (**[SRC] `ForgetBack.lean:1613`**), and
+  -- `reverse.covHalf`'s tail is the original **head** — so the arm demands a
+  -- chain gated at BOTH ENDS while this marker asked only for the tail.
+  -- ⚠⚠ **The marker was WEAKER THAN ITS ARM at invariant: a pre-existing,
+  -- DORMANT mismatch.**  It cannot bite while `IsGated` is polarity-only
+  -- ⚠ **`inv_gatedAtClaimedEnd_false` DOES NOT EXIST** — it was a phantom I
+  -- carried over from the landing candidate.  The real theorem is
+  -- `HoleGateInv.inv_not_headIsGated` (`Scratch/HoleGateInv.lean`), which
+  -- proves all four gate views' invariant arms are `none`, hence
+  -- `headIsGated` — and so this marker — is unsatisfiable at invariant.
+  -- ⛔ Any widening of `IsGated` destroys that, and `Assembly.viewFiresA`
+  -- now DEPENDS on it.
+  -- ✅ This is a pure RESTRICTION: it only removes admissions.
+  | .invariant => c.headIsGated ∧ c.lastIsGated
 
 /-- **Some chain view fires.**  The `rec`-free, `hwa`/`hwb`-free core of dispatch
     completeness. -/
@@ -777,7 +807,7 @@ def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr :
   c.asMutBorrow?.isSome = true ∨ c.asShrBorrow?.isSome = true ∨
   c.asMutLoanSame?.isSome = true ∨ c.asShrLoanRight?.isSome = true ∨
   c.asMutLoanDeadLeft?.isSome = true ∨ c.asShrLoanDeadLeft?.isSome = true ∨
-  c.asMutLoanRight?.isSome = true ∨ c.asLoanCancel?.isSome = true ∨
+  c.asMutLoanRight?.isSome = true ∨ (GenChain.asLoanCancelBlk? c).isSome = true ∨
   -- ⚠⚠ **The forget-gate escape — added after `HOLE 3` turned out FALSE without
   -- it.**  The three `composeForgetGate*` arms have **no `rec`-free chain-level
   -- view**: they guard on `forgetGateBack?` / `forgetGateFrontWalk?`, which take
@@ -790,6 +820,29 @@ def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr :
   -- ⚠ `asMutLoanRight?` needs no escape — it *is* a `rec`-free chain view and is
   -- already disjunct 13.
   c.gatedAtClaimedEnd
+
+/-- ✅ **The marker on a SINGLETON, at every polarity.**
+
+    ⚠⚠ **The one repair every D21 breakage needs.**  `gatedAtClaimedEnd` now has
+    three arms instead of two, so a producer written as
+    `cases p <;> exact hg` no longer type-checks at `.invariant`, where the
+    goal became a CONJUNCTION.  On a singleton head = last, so both conjuncts
+    are the same fact and the fix is mechanical.
+
+    ⛔ **On a `cons` there is no such lemma, and that is the point**: an
+    invariant `cons` chain gated at only ONE end is exactly what
+    `composeForgetGateInv` cannot serve.  A producer that had only one end must
+    be RESTRICTED (to `p ≠ .invariant`) or given a second hypothesis — it may not
+    be patched. -/
+theorem gatedAtClaimedEnd_single {a b : Value} (g : Gen D Δ Γ p a b)
+    (hg : Gen.IsGated g) : (GenChain.single g).gatedAtClaimedEnd := by
+  unfold GenChain.gatedAtClaimedEnd
+  -- ⚠ D22: the contravariant arm is now a DISJUNCTION, so a head gate enters
+  -- as `Or.inl`.  Named cases, because the positional form silently mismatched.
+  cases p with
+  | covariant => exact hg
+  | contravariant => exact Or.inl hg
+  | invariant => exact ⟨hg, hg⟩
 
 /-! # §5 — the element quadrichotomy
 
@@ -877,8 +930,7 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
     -- reduces to `Gen.IsGated g`.  This is why the D7 change does **not**
     -- disturb `viewFires_single` — tested, not assumed.
     show GenChain.gatedAtClaimedEnd (GenChain.single g)
-    unfold GenChain.gatedAtClaimedEnd
-    cases p <;> exact (Or.inr h : Gen.IsGated g)
+    exact gatedAtClaimedEnd_single g (Or.inr h)
   rcases hv with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
   · refine Or.inl ?_
     cases hx : Gen.asBoxB? g hnr with
@@ -1266,7 +1318,7 @@ theorem gated_cons_contra (g : Gen D Δ Γ .contravariant a m)
     (hnr : (GenChain.cons g t).NoRefl) (hg : Gen.IsGated g) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
   Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| hg
+    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inl hg
 
 /-- **HOLE 18 — ⚠⚠ `Subtype-Bot`, the class this skeleton originally MISSED.**
 

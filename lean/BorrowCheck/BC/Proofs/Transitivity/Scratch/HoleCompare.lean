@@ -355,6 +355,11 @@ theorem vf_shrBorrow (h : c.asShrBorrow?.isSome = true) :
 theorem vf_mutLoanRight (h : c.asMutLoanRight?.isSome = true) :
     c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
 theorem vf_loanCancel (h : c.asLoanCancel?.isSome = true) :
+    c.ViewFires hnr hD ctor := by
+  have h' : c.asLoanCancelBlk?.isSome = true :=
+    GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? c h
+  unfold GenChain.ViewFires; tauto
+theorem vf_loanCancelBlk (h : c.asLoanCancelBlk?.isSome = true) :
     c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
 theorem vf_gatedEnd (h : c.gatedAtClaimedEnd) :
     c.ViewFires hnr hD ctor := by unfold GenChain.ViewFires; tauto
@@ -391,22 +396,43 @@ confined it to one polarity — it did not discharge it.  `hole12` below therefo
 carries its gate residual **only at `contravariant`**, which is strictly narrower
 than before. -/
 
-/-- ✅ **The marker propagates across `cons` — except at `contravariant`.**
-    Stated as an implication with the polarity side-condition explicit, not as a
-    `match`, so `cases p` selects the *definition's* match. -/
-theorem gatedAtClaimedEnd_cons (hp : p ≠ .contravariant)
+/-- ✅ **The marker propagates across `cons` — at `covariant` ONLY.**
+
+    ⛔⛔ **D21 RESTRICTION.**  This theorem previously read `hp : p ≠
+    .contravariant` and closed `| invariant => exact h`.  That was **producing
+    the marker from the TAIL ALONE**, and it only type-checked because
+    `gatedAtClaimedEnd`'s invariant arm was `lastIsGated`.  Since the arm
+    `composeForgetGateInv` (`SubtypeTCompose.lean:1728`) demands **both** ends,
+    the marker's invariant arm is now `headIsGated ∧ lastIsGated`, and the tail
+    supplies neither conjunct at the `cons` position: `(cons g t).headIsGated`
+    is `Gen.IsGated g`, a fact about the **head**.
+
+    ✅ **The repair is a RESTRICTION, not a patch** — see
+    `gatedAtClaimedEnd_cons_inv` for the invariant form, which takes the missing
+    head fact as an explicit hypothesis. -/
+theorem gatedAtClaimedEnd_cons (hp : p = .covariant)
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (h : t.gatedAtClaimedEnd) : (GenChain.cons g t).gatedAtClaimedEnd := by
-  cases p with
-  | contravariant => exact absurd rfl hp
-  | covariant => exact h
-  | invariant => exact h
+  subst hp; exact h
+
+/-- ⚠⚠ **The invariant form: the head fact is an EXTRA HYPOTHESIS, and that is
+    the point.**  At `invariant` the marker is `headIsGated ∧ lastIsGated`;
+    `(cons g t).headIsGated` is `Gen.IsGated g` and `(cons g t).lastIsGated`
+    recurses into `t`, so exactly `h.2` transports and `hg` must be supplied.
+
+    ⛔ An invariant `cons` chain gated at only ONE end is precisely what
+    `composeForgetGateInv` cannot serve — so there is no hypothesis-free
+    version of this and there must not be one. -/
+theorem gatedAtClaimedEnd_cons_inv
+    (g : Gen D Δ Γ .invariant a m) (t : GenChain D Δ Γ .invariant m b)
+    (hg : Gen.IsGated g) (h : t.gatedAtClaimedEnd) :
+    (GenChain.cons g t).gatedAtClaimedEnd := ⟨hg, h.2⟩
 
 /-- ⚠⚠ **…and at `contravariant` it provably does not**: the chain's marker is a
     fact about the **head** `g` alone, so no hypothesis about `t` can supply it. -/
-theorem gatedAtClaimedEnd_contra_cons_iff (g : Gen D Δ Γ .contravariant a m)
-    (t : GenChain D Δ Γ .contravariant m b) :
-    (GenChain.cons g t).gatedAtClaimedEnd ↔ Gen.IsGated g := Iff.rfl
+theorem gatedAtClaimedEnd_contra_cons_of_headGated (g : Gen D Δ Γ .contravariant a m)
+    (t : GenChain D Δ Γ .contravariant m b) (hg : Gen.IsGated g) :
+    (GenChain.cons g t).gatedAtClaimedEnd := Or.inl hg
 
 /-- ✅ **First-read inversion**: `GenChain.asMutLoanDeadLeft?` reads only the
     chain's *first* element (`Step/Loans.lean:2445, 2451`), so firing it makes
@@ -454,8 +480,9 @@ theorem hole12 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (Hfield : (t.asAdtField? hD ctor).isSome = true →
       (GenChain.cons g t).ViewFires hnr hD ctor)
     -- ⚠ defect 2, NARROWED by the polarity-aware marker: the gate residual
-    -- survives only at `contravariant`, where the marker reads the head.
-    (Hgated : p = .contravariant → t.gatedAtClaimedEnd →
+    -- survives at `contravariant` (marker reads the head) and, since D21, at
+    -- `invariant` (marker reads BOTH ends, so the tail alone cannot supply it).
+    (Hgated : p ≠ .covariant → t.gatedAtClaimedEnd →
       (GenChain.cons g t).ViewFires hnr hD ctor)
     -- ⚠ defect 3: the only `pairStep` producer is covariant-only (§5.3.3)
     (Hpair : t.headIsElim → GenChain.headMoves g t) :
@@ -486,12 +513,12 @@ theorem hole12 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     exact vf_loanCancel this
   · have := GenChain.asMutLoanRight?_isSome_cons g t h
     exact vf_mutLoanRight this
-  · have := GenChain.asLoanCancel?_isSome_cons g t h
-    exact vf_loanCancel this
+  · have := GenChain.asLoanCancelBlk?_isSome_cons g t h
+    exact vf_loanCancelBlk this
   · -- the fifteenth disjunct: the polarity-aware gate marker
-    by_cases hp : p = .contravariant
-    · exact Hgated hp h
+    by_cases hp : p = .covariant
     · exact vf_gatedEnd (gatedAtClaimedEnd_cons hp g t h)
+    · exact Hgated hp h
 
 /-! ## §5.3 — HOLE 13, assembled -/
 

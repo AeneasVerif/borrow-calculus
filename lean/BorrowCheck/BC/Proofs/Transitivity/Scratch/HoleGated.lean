@@ -126,10 +126,21 @@ Every introduction below goes through `tauto` after `unfold`, so it depends on
 the *presence* of a disjunct and not on its position.  Reordering `ViewFires`,
 or adding a sixteenth disjunct, cannot break them. -/
 
-/-- Introduce into `ViewFires` from `asLoanCancel?`, position-independently. -/
+/-- Introduce into `ViewFires` from `asLoanCancel?`, position-independently.
+    ⚠ Since D-block: disjunct 14 is `asLoanCancelBlk?` (widened), so the narrow
+    hypothesis is bridged up first (`asLoanCancelBlk?_isSome_of_asLoanCancel?`). -/
 theorem viewFires_of_loanCancel {a b : Value} {c : GenChain D Δ Γ p a b}
     (hnr : c.NoRefl) (hD : D.WellFormed) (ctor : Nat)
     (h : c.asLoanCancel?.isSome = true) : c.ViewFires hnr hD ctor := by
+  have h' : c.asLoanCancelBlk?.isSome = true :=
+    GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? c h
+  unfold GenChain.ViewFires; tauto
+
+/-- Introduce into `ViewFires` from the block-aware `asLoanCancelBlk?` (disjunct
+    14 since the D-block repoint), position-independently. -/
+theorem viewFires_of_loanCancelBlk {a b : Value} {c : GenChain D Δ Γ p a b}
+    (hnr : c.NoRefl) (hD : D.WellFormed) (ctor : Nat)
+    (h : c.asLoanCancelBlk?.isSome = true) : c.ViewFires hnr hD ctor := by
   unfold GenChain.ViewFires; tauto
 
 /-- Introduce into `ViewFires` from `asMutLoanRight?`, position-independently. -/
@@ -173,7 +184,8 @@ theorem gated_cons_contra {a m b : Value} (g : Gen D Δ Γ .contravariant a m)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
     (hg : Gen.IsGated g) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
+  -- ⚠ D22: contravariant marker is `headIsGated ∨ scan`; a head gate is `Or.inl`.
+  viewFires_of_gatedAtClaimedEnd hnr hD ctor (Or.inl hg)
 
 /-- ✅ **The covariant / invariant counterpart, from the END the arm claims.**
     This is the form the restated `HOLE 11` should take at those polarities: the
@@ -185,12 +197,25 @@ theorem gated_cons_lastGated_cov {a m b : Value} (g : Gen D Δ Γ .covariant a m
     (GenChain.cons g t).ViewFires hnr hD ctor :=
   viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
 
+/-- ⛔⛔ **D21 RESTRICTION — this theorem WAS UNSOUND AS PREVIOUSLY STATED.**
+
+    It used to take only `(cons g t).lastIsGated` and conclude `ViewFires`.  That
+    typechecked solely because `gatedAtClaimedEnd`'s invariant arm was
+    `lastIsGated`; the consuming arm `composeForgetGateInv`
+    (`SubtypeTCompose.lean:1728`) has always needed **both** ends
+    (`forgetGateBack?` on `w.1.covHalf` *and* on `w.1.reverse.covHalf`, whose
+    tail is the original head).  So the old statement was the DORMANT BUG
+    written down as a theorem — dormant only because invariant `IsGated` is
+    currently unsatisfiable.
+
+    ✅ **Restricted form: BOTH ends required**, matching the arm positionally. -/
 theorem gated_cons_lastGated_inv {a m b : Value} (g : Gen D Δ Γ .invariant a m)
     (t : GenChain D Δ Γ .invariant m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hhead : (GenChain.cons g t).headIsGated)
     (hg : (GenChain.cons g t).lastIsGated) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  viewFires_of_gatedAtClaimedEnd hnr hD ctor hg
+  viewFires_of_gatedAtClaimedEnd hnr hD ctor ⟨hhead, hg⟩
 
 /-! # §2 — ⚠⚠ HOLE 11, the `gate + elimination` slice, CLOSED
 

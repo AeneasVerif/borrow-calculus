@@ -174,7 +174,8 @@ theorem counterexample_is_claimed {a m b : Value} {α β : Option Lifetime}
       (GenChain.single (e₂ hw hw' hin))).ViewFires hnr hD ctor :=
   Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
     Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inl
-      (GlobalCoverage.loanCancel_of_headMoves _ _ hpm)
+      (GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? _
+        (GlobalCoverage.loanCancel_of_headMoves _ _ hpm))
 
 
 end ContraCounterProbe

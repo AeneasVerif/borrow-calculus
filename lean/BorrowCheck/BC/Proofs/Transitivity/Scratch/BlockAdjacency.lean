@@ -516,7 +516,7 @@ theorem introBlock_reaches_fallthrough
     simp only [GenChain.asLoanCancelBlk?, pairStep_none_of_blockR _ _ hb,
       Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
         (pairContract_none_of_blockR _ _ hb)
-        (Gen.asShrBorrowBlk?_eq_none_of_src_ne _
+        (Gen.asShrBorrowF?_eq_none_of_src_ne _
           (by intro α τ; rw [Value.substDecl]; simp))]
   simp only [composeLoanCancel]
   split
@@ -849,7 +849,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           pairStep_none_of_blockR _ _ hbb,
           Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
             (pairContract_none_of_blockR _ _ hbb)
-            (Gen.asShrBorrowBlk?_eq_none_of_src_ne blk
+            (Gen.asShrBorrowF?_eq_none_of_src_ne blk
               (by intro α τ; rw [hv']; simp))]
       simp only [composeLoanCancel]
       split
@@ -963,7 +963,7 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           pairStep_none_of_blockR _ _ hbb,
           Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
             (pairContract_none_of_blockR _ _ hbb)
-            (Gen.asShrBorrowBlk?_eq_none_of_src_ne blk
+            (Gen.asShrBorrowF?_eq_none_of_src_ne blk
               (by intro α τ; rw [hv']; simp))]
       simp only [composeLoanCancel]
       split

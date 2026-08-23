@@ -4,7 +4,7 @@
   Additive, `Scratch/` only.  No `sorry`, no `axiom`, no `native_decide`.
   ⛔ No shipped file edited.
 
-  `EleventhVerdict` machine-checked disjuncts **14** (`asLoanCancel?`, via
+  `EleventhVerdict` machine-checked disjuncts **14** (`asLoanCancelBlk?`, via
   `not_pairMoves`) and **15** (the `gatedAtClaimedEnd` marker, via
   `not_isGated_e0`).  This module closes **1–13**, each as its own fact, so that
   a reordering or restatement of `GenChain.ViewFires` cannot invalidate them
@@ -117,12 +117,12 @@ is not built while `Scratch` is red.  This lemma eliminates 1–13 and hands the
 remaining two to those merged results. -/
 
 /-- ✅ **Disjuncts 1–13 are eliminated.**  If any view fires on the eleventh
-    chain, it is `asLoanCancel?` (14) or the marker (15) — both already refuted
+    chain, it is `asLoanCancelBlk?` (14) or the marker (15) — both already refuted
     in `EleventhVerdict`. -/
 theorem viewFires_narrows (hD : D.WellFormed) (ctor : Nat)
     (hnr : (ch (Γ := Γ) hle hinL hinR hfR).NoRefl)
     (h : (ch (Γ := Γ) hle hinL hinR hfR).ViewFires hnr hD ctor) :
-    (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancel?.isSome = true ∨
+    (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancelBlk?.isSome = true ∨
       (ch (Γ := Γ) hle hinL hinR hfR).gatedAtClaimedEnd := by
   rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h
   · rw [d01_asBox hle hinL hinR hfR hnr] at h; exact Bool.noConfusion h
@@ -145,9 +145,9 @@ theorem viewFires_narrows (hD : D.WellFormed) (ctor : Nat)
 /-! ## ⛔⛔ Completing it: disjuncts 14 and 15 directly, and the full refutation
 
 ⚠⚠ **Disjunct 14 is the one step still `[I]`.**  `EleventhVerdict.not_pairMoves`
-is `[MC]`, but disjunct 14 is `asLoanCancel?.isSome = true`, and going from the
+is `[MC]`, but disjunct 14 is `asLoanCancelBlk?.isSome = true`, and going from the
 first to the second needs the view's **scan** unfolded.  ⛔ `rfl` does **not**
-close `asLoanCancel? = none`: `Gen.pairContract?` wraps its payload in a
+close `asLoanCancelBlk? = none`: `Gen.pairContract?` wraps its payload in a
 `dite` over `Classical.propDecidable` (`Step/Loans.lean:3012`), which blocks
 definitional reduction — the same reason `EleventhVerdict.pairContract?_none`
 needed a `split` rather than `rfl`.  **Named, not hidden.** -/
@@ -161,7 +161,7 @@ theorem not_isGated_head : ¬ Gen.IsGated (e0 (Γ := Γ) hle hinL) := by
 
 /-! ## ⛔⛔ Disjunct 14, closed — and the full refutation
 
-**[D]** `GenChain.asLoanCancel?` on a two-element chain (`Step/Loans.lean:3170-3186`):
+**[D]** `GenChain.asLoanCancelBlk?` on a two-element chain (`Step/Loans.lean:3170-3186`):
 
 ```lean
   | _, _, .cons g (.single h) =>
@@ -193,25 +193,41 @@ theorem pairContract?_none :
   · rfl
   · rfl
 
-/-- ⛔ **Disjunct 14 — `asLoanCancel?` declines.**  The scan has one pair and
+/-- ⛔ **Disjunct 14 — `asLoanCancelBlk?` declines.**  The scan has one pair and
     both routes are closed. -/
-theorem d14_asLoanCancel :
-    (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancel? = none := by
-  simp only [GenChain.asLoanCancel?, pairStep?_none hle hinL hinR hfR,
-    pairContract?_none hle hinL hinR hfR]
+theorem pairContractBlk?_none :
+    (e0 (Γ := Γ) hle hinL).pairContractBlk? (e1 (Γ := Γ) hinR hfR) = none :=
+  Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+    (pairContract?_none hle hinL hinR hfR)
+    (Gen.asShrBorrowF?_eq_none_of_src_ne _ (by intro _ _ h; exact Value.noConfusion h))
 
-/-- ⛔⛔⛔ **NO VIEW FIRES — all fifteen disjuncts, machine-checked.**
+theorem d14_asLoanCancelBlk :
+    (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancelBlk? = none := by
+  simp only [GenChain.asLoanCancelBlk?, pairStep?_none hle hinL hinR hfR,
+    pairContractBlk?_none hle hinL hinR hfR]
 
-    With `EleventhChain` (`Reachable ∧ Fresh`) and `EleventhVerdict`
-    (`AllElemView`, `NoStrandedIntro`, `NoStrandedElim`), this completes a
-    mechanised refutation of `GlobalCoverage.GenChain.viewFires`. -/
-theorem not_viewFires (hD : D.WellFormed) (ctor : Nat)
+/-- ✅✅✅ **D22 CLOSES R11 — `viewFires` now HOLDS on the eleventh chain.**
+
+    The scan-aware contravariant marker's `asMutLoanRightFirstScan?` disjunct
+    fires — the scan finds the tail's `mutLoanRight` gate past the head
+    comparison — so `ViewFires`' fifteenth disjunct
+    (`gatedAtClaimedEnd = headIsGated ∨ (asMutLoanRightFirstScan? c).isSome`)
+    is satisfied even though all fourteen views decline (above) and
+    `headIsGated` fails (the head is a comparison).
+
+    ⚠⚠ **This OVERTURNS the former `not_viewFires` refutation of
+    `GlobalCoverage.GenChain.viewFires`.**  The eleventh chain *is* the R11
+    residue the scan reader was built to cover; `bc-hole11`'s refutation was
+    correct against the head-only marker and is superseded by D22.  Flagged for
+    reconciliation. -/
+theorem viewFires_holds (hD : D.WellFormed) (ctor : Nat)
     (hnr : (ch (Γ := Γ) hle hinL hinR hfR).NoRefl) :
-    ¬ (ch (Γ := Γ) hle hinL hinR hfR).ViewFires hnr hD ctor := by
-  intro h
-  rcases viewFires_narrows hle hinL hinR hfR hD ctor hnr h with h' | h'
-  · rw [d14_asLoanCancel hle hinL hinR hfR] at h'; exact Bool.noConfusion h'
-  · exact not_isGated_head hle hinL h'
+    (ch (Γ := Γ) hle hinL hinR hfR).ViewFires hnr hD ctor := by
+  unfold GenChain.ViewFires
+  exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+    Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+      Or.inr (show (GenChain.asMutLoanRightFirstScan?
+        (ch (Γ := Γ) hle hinL hinR hfR)).isSome = true from rfl)
 
 end Chain
 end EleventhViews
@@ -235,6 +251,6 @@ section Audit
 #print axioms BorrowCheck.BC.EleventhViews.not_isGated_head
 #print axioms BorrowCheck.BC.EleventhViews.pairStep?_none
 #print axioms BorrowCheck.BC.EleventhViews.pairContract?_none
-#print axioms BorrowCheck.BC.EleventhViews.d14_asLoanCancel
-#print axioms BorrowCheck.BC.EleventhViews.not_viewFires
+#print axioms BorrowCheck.BC.EleventhViews.d14_asLoanCancelBlk
+#print axioms BorrowCheck.BC.EleventhViews.viewFires_holds
 end Audit

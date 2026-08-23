@@ -1758,12 +1758,33 @@ impl Ctx {
                 if pol != CON {
                     if let Head::R(r) = self.ehead(&last) {
                         if r.is_forget_right() {
-                            return Ok(if pol == COV {
-                                "composeForgetGate"
-                            } else {
-                                "composeForgetGateInv"
+                            if pol == COV {
+                                // `composeForgetGate` → `forgetGateBackOr?` reads
+                                // the chain's LAST element only.
+                                return Ok("composeForgetGate".into());
                             }
-                            .into());
+                            // ⚠⚠ **`composeForgetGateInv` reads BOTH ends.**
+                            // `SubtypeTCompose.lean:1719-1755` runs
+                            // `forgetGateBack?` on `w.1.covHalf` (the original
+                            // TAIL) *and* `w.1.reverse.covHalf` (the original
+                            // HEAD) and requires `| some v, some v'`, so it
+                            // serves an invariant chain only when BOTH ends are
+                            // forget-gated. The generated `CHAIN_VIEW_READS`
+                            // records `GenChain.forgetGateBack?` = `BOTH`.
+                            // Reading only the last element here over-claimed
+                            // every tail-only-gated invariant chain — a defect
+                            // that was invisible while `armViews` recorded the
+                            // arm's guard as `&[]` (RustGen/ToRust.lean:337).
+                            let first = self.head_elem(chain);
+                            if let Elem::B(_) = first {
+                                if self.epol(&first) != CON {
+                                    if let Head::R(rf) = self.ehead(&first) {
+                                        if rf.is_forget_right() {
+                                            return Ok("composeForgetGateInv".into());
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

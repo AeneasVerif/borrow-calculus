@@ -346,16 +346,29 @@ in the same moment.**
     mirrors its arm's `| some v, some v'` positionally: **both** ends. -/
 def gatedAtClaimedEndW (c : GenChain D Δ Γ p a b) : Prop :=
   match p with
-  | .contravariant => c.headIsGated
+  -- ⚠ D22: re-synced to shipped (this file's own docstring mandates it).
+  | .contravariant =>
+      c.headIsGated ∨ (GenChain.asMutLoanRightFirstScan? c).isSome = true
   | .invariant => c.headIsGated ∧ c.lastIsGated
   | .covariant => c.lastIsGated
 
-/-- ✅ **Strictly stronger at invariant** — it implies the shipped marker, so
-    every chain it admits the shipped one admitted too; the change only
-    *removes* admissions, which is the sound direction. -/
+/-- ✅✅ **D21 LANDED: the probe's marker and the shipped marker now COINCIDE at
+    invariant.**  `gatedAtClaimedEnd`'s invariant arm was changed from
+    `lastIsGated` to `headIsGated ∧ lastIsGated`, which is exactly
+    `gatedAtClaimedEndW`.  The proof used to be `h.2` (project out the tail
+    conjunct); it is now `h` itself, and the `Iff` below is `Iff.rfl`.
+
+    ⚠ **This theorem has therefore RETIRED ITSELF**: it is kept only as a
+    regression witness that the local copy has not drifted from shipped. -/
 theorem gatedAtClaimedEndW_imp_shipped_invariant
     (c : GenChain D Δ Γ .invariant a b) (h : gatedAtClaimedEndW c) :
-    c.gatedAtClaimedEnd := h.2
+    c.gatedAtClaimedEnd := h
+
+/-- ✅ **…and the converse, so the two are now definitionally the same at
+    invariant.**  ⚠ If this ever stops being `Iff.rfl`, the local copy has
+    DIVERGED from shipped — that is a report, not a thing to force. -/
+theorem gatedAtClaimedEndW_inv (c : GenChain D Δ Γ .invariant a b) :
+    gatedAtClaimedEndW c ↔ c.gatedAtClaimedEnd := Iff.rfl
 
 /-- ✅ **…and unchanged at the other two polarities.** -/
 theorem gatedAtClaimedEndW_cov (c : GenChain D Δ Γ .covariant a b) :
@@ -382,6 +395,7 @@ section Audit
 #print axioms BorrowCheck.BC.InvPolarityProbe.IsGatedW_iff_of_ne_invariant
 #print axioms BorrowCheck.BC.InvPolarityProbe.gatedAtClaimedEndW
 #print axioms BorrowCheck.BC.InvPolarityProbe.gatedAtClaimedEndW_imp_shipped_invariant
+#print axioms BorrowCheck.BC.InvPolarityProbe.gatedAtClaimedEndW_inv
 #print axioms BorrowCheck.BC.InvPolarityProbe.gatedAtClaimedEndW_cov
 #print axioms BorrowCheck.BC.InvPolarityProbe.gatedAtClaimedEndW_contra
 #print axioms BorrowCheck.BC.InvPolarityProbe.invShrBorrowDeadRight

@@ -57,8 +57,8 @@ theorem contractShrBlk?_eq_none_of_mid
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ) :
     Gen.contractShrBlk? hD hwa g h = none := by
-  have hb : h.asShrBorrowBlk? = none :=
-    Gen.asShrBorrowBlk?_eq_none_of_src_ne h hm
+  have hb : h.asShrBorrowF? = none :=
+    Gen.asShrBorrowF?_eq_none_of_src_ne h hm
   simp only [Gen.contractShrBlk?, hb, Option.bind_none]
   split <;> rfl
 
