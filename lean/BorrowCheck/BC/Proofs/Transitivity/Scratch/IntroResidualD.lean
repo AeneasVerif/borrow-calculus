@@ -44,56 +44,67 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b m : Val
 An introduction at the chain's front walks rightwards under `NoStrandedIntro`
 until either it reaches the last element (which then fires the end-read
 `asMutLoanSame?`/`asShrLoanRight?`) or a pair along the way *moves* (which fires
-`asLoanCancel?`).  All three targets are `ViewFires` disjuncts. -/
+`asLoanCancel?`), **or** it strands left of a block and fires the extended end
+read (`endReadFires`, Lane A's admit-and-serve disjunct). -/
 theorem introResidual_loanCancel :
     {a b : Value} → (t : GenChain D Δ Γ p a b) →
     t.NoStrandedIntro → t.headIsIntro →
     t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true ∨
-      t.asLoanCancel?.isSome = true
+      t.asLoanCancel?.isSome = true ∨ t.endReadFires
   | _, _, .single g, _, hi => by
       rcases (hi : Gen.IsIntro g) with h | h
       · exact Or.inl (GenChain.asMutLoanSame?_isSome_single g h)
       · exact Or.inr (Or.inl (GenChain.asShrLoanRight?_isSome_single g h))
   | _, _, .cons g t, hns, hi => by
       rcases (hns.1 (hi : Gen.IsIntro g) :
-          t.headIsIntro ∨ GenChain.headMoves g t) with hh | hm
-      · rcases introResidual_loanCancel t hns.2 hh with h | h | h
+          t.headIsIntro ∨ GenChain.headMoves g t ∨
+            (GenChain.cons g t).endReadFires) with hh | hm | her
+      · rcases introResidual_loanCancel t hns.2 hh with h | h | h | h
         · exact Or.inl (GenChain.asMutLoanSame?_isSome_cons g t h)
         · exact Or.inr (Or.inl (GenChain.asShrLoanRight?_isSome_cons g t h))
-        · exact Or.inr (Or.inr (HoleCompare.loanCancel_of_tail g t h))
-      · exact Or.inr (Or.inr (HoleCompare.loanCancel_of_headMoves g t hm))
+        · exact Or.inr (Or.inr (Or.inl (HoleCompare.loanCancel_of_tail g t h)))
+        · exact Or.inr (Or.inr (Or.inr (GenChain.endReadFires_cons g t h)))
+      · exact Or.inr (Or.inr (Or.inl (HoleCompare.loanCancel_of_headMoves g t hm)))
+      · exact Or.inr (Or.inr (Or.inr her))
 
-/-! ## §3 — the restated `hole13`, consuming the 3-way conclusion
+/-! ## §3 — the restated `hole13`, consuming the 4-way conclusion
 
 Identical to `HoleCompare.hole13` except its intro-residual argument carries the
-extra `asLoanCancel?` disjunct, discharged by the shipped `vf_loanCancel`
-`∘ loanCancel_of_tail`. -/
+extra `asLoanCancel?` and `endReadFires` disjuncts; the `asLoanCancel?` is
+discharged by the shipped `vf_loanCancel`, and `endReadFires` by the caller's
+`EndReadResidual` witness `Hendread` (Lane A's admit-and-serve residual). -/
 theorem hole13'
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (Hendread : EndReadResidual D Δ Γ p hD ctor)
     (hi : Gen.IsIntro g)
-    (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t)
+    (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+      (GenChain.cons g t).endReadFires)
     (hIntro : t.headIsIntro →
       t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true ∨
-        t.asLoanCancel?.isSome = true) :
+        t.asLoanCancel?.isSome = true ∨ t.endReadFires) :
     (GenChain.cons g t).ViewFires hnr hD ctor := by
-  rcases hsi hi with hh | hm
-  · rcases hIntro hh with h | h | h
+  rcases hsi hi with hh | hm | her
+  · rcases hIntro hh with h | h | h | h
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inl h)
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inr h)
     · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_tail g t h)
+    · exact Hendread (GenChain.cons g t) hnr (GenChain.endReadFires_cons g t h)
   · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_headMoves g t hm)
+  · exact Hendread (GenChain.cons g t) hnr her
 
 /-! ## §3b — the consumer check: `viewFiresA`'s intro branch closes with only
-`NoStrandedIntro` in scope, with NO `IntroResidual` hypothesis. -/
+`NoStrandedIntro` and the `EndReadResidual` in scope. -/
 theorem introBranch_discharged
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (Hendread : EndReadResidual D Δ Γ p hD ctor)
     (hi : Gen.IsIntro g)
-    (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t)
+    (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+      (GenChain.cons g t).endReadFires)
     (hns : t.NoStrandedIntro) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  hole13' g t hD ctor hnr hi hsi (fun h => introResidual_loanCancel t hns h)
+  hole13' g t hD ctor hnr Hendread hi hsi (fun h => introResidual_loanCancel t hns h)
 
 /-! ## §1 — the restricted residual (original 2-way conclusion) is FALSE
 
@@ -130,7 +141,7 @@ theorem irChain_headIsIntro : (irChain D Δ Γ t).headIsIntro := Or.inl rfl
 /-- The head pair moves (`mutLoanSame` then `mutLoan`), so `NoStrandedIntro`
     holds — via the `headMoves` disjunct, NOT the end-read. -/
 theorem irChain_noStrandedIntro : (irChain D Δ Γ t).NoStrandedIntro :=
-  ⟨fun _ => Or.inr (Or.inl rfl), trivial⟩
+  ⟨fun _ => Or.inr (Or.inl (Or.inl rfl)), trivial⟩
 
 /-- ✅ Both end-read views decline: the LAST element is a comparison. -/
 theorem irChain_asMutLoanSame_none :
@@ -148,14 +159,17 @@ theorem introResidual_restricted_false' :
   · rw [irChain_asMutLoanSame_none] at hms; exact absurd hms (by simp)
   · rw [irChain_asShrLoanRight_none] at hsr; exact absurd hsr (by simp)
 
-/-- ✅ …but the 3-way discharge handles it: the chain fires `asLoanCancel?`. -/
+/-- ✅ …but the discharge handles it: the chain fires `asLoanCancel?`.  (Its
+    `endReadFires` disjunct is vacuous here — the tail `irCmp` is a `base`, not a
+    block.) -/
 theorem irChain_asLoanCancel_isSome :
     (irChain D Δ Γ t).asLoanCancel?.isSome = true := by
   rcases introResidual_loanCancel (irChain D Δ Γ t)
-      (irChain_noStrandedIntro D Δ Γ t) (irChain_headIsIntro D Δ Γ t) with h | h | h
+      (irChain_noStrandedIntro D Δ Γ t) (irChain_headIsIntro D Δ Γ t) with h | h | h | h
   · rw [irChain_asMutLoanSame_none] at h; exact absurd h (by simp)
   · rw [irChain_asShrLoanRight_none] at h; exact absurd h (by simp)
   · exact h
+  · exact h.2.elim
 
 end Counterexample
 

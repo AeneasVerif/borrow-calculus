@@ -709,7 +709,14 @@ theorem blockThenElim_uncovered {a m : Value}
   case refine_5 => simp only [GenChain.asMutBorrow?, e4]
   case refine_6 => simp only [GenChain.asShrBorrow?, e5]
   case refine_7 => simp only [GenChain.asAdtHeader?, e6]
-  case refine_8 => rfl
+  case refine_8 =>
+      -- ⚠ No longer `rfl` after `lanefg2`'s R1 fold: the `cons`/`none` branch of
+      -- `GenChain.asMutLoanSame?` now whnf's `blk.asMutLoanSameLast?`, and `blk`
+      -- is symbolic here, so the reduction is stuck.  The claim is still TRUE —
+      -- the trailing element is a dead-left elimination whose right end is not a
+      -- loan, so `Gen.asMutLoanBlk?` declines on it and the arm answers `none`.
+      exact GenChain.asMutLoanSame?_cons_single_eq_none blk _ rfl
+        (GenChain.endReadArm?_eq_none_of_blk blk _ rfl)
   case refine_9 => rfl
   case refine_10 => simp only [GenChain.asMutLoanDeadLeft?, e7]
   case refine_11 => simp only [GenChain.asShrLoanDeadLeft?, e8]

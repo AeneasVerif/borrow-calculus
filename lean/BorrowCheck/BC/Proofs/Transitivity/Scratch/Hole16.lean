@@ -79,30 +79,34 @@ theorem gatedGuardResidual_inv (hD : D.WellFormed) :
   · rw [inv_asMutLoanRight_none w.1 rfl] at hg
     exact absurd hg (by simp)
 
-/-! ## §2 — `contravariant`: the residual is **FALSE**.
+/-! ## §2 — `contravariant`: the residual is now SERVED (D22-contra landing).
 
-The D22 marker admits a `mutLoanRight` gate at depth ≥ 2 through
-`asMutLoanRightFirstScan?`, but every contravariant gate arm is HEAD-only:
-`composeMutLoanRightContra` reads `asMutLoanRightFirst? w.1` (declines unless the
-FIRST element applies the rule) and `composeForgetGateContra` reads
-`forgetGateFrontWalk?` (the FIRST element).  `ContraScanGate`'s witness
-`cons cmp (single gate)` — a `mutLoan` comparison in front of a contravariant
-`mutLoanRight` gate — makes the marker fire (`ContraScanGate.scan_fires`) while
-every arm declines.
+⚠⚠ **OVERTURNED (§434 Option A / §425).**  This section formerly argued the
+contravariant residual is FALSE, because the D22 marker admits a `mutLoanRight`
+gate at depth ≥ 2 through `asMutLoanRightFirstScan?` while
+`composeMutLoanRightContra` read only the HEAD via `asMutLoanRightFirst?` /
+`mutLoanRightForgetFrontWalk?`.  Option A **repoints that arm at the SCANNING
+pair** (`asMutLoanRightFirstScan?` + `mutLoanRightForgetFrontScanWalk?`), so on
+`ContraScanGate`'s witness `cons cmp (single gate)` — a `mutLoan` comparison in
+front of a contravariant `mutLoanRight` gate — the arm now **FIRES**
+(`contra_arms_status_on_witness`, 2nd conjunct).  The other four gated arms still
+decline (three by polarity, `composeForgetGateContra` because its head is a
+comparison).
 
-⚠ The declensions are **independent of `rec` and of `hT`**: they are `rfl`
-facts about the head being a comparison, so no resolution of
-`Coverage.ForgetBackTotalOn` can rescue the contravariant residual. -/
+⚠ The arm now firing is **modulo `hT`** in general (the walk half's universal
+totality is `Coverage.ForgetBackTotalOn allBase`, D9), at PARITY with covariant —
+but on this concrete witness both guards reduce to `some` by `rfl`, so the firing
+here is unconditional. -/
 
 variable {b σ₁ σ₂ : Value} {α₁ α₂ : Option Lifetime}
 
-/-- All five gated arms decline on the witness, whatever `rec`, `hr`, `hf` and the
-    well-formedness proofs are.  `composeMutLoanRight`, `composeForgetGate`,
-    `composeForgetGateInv` are `none` at `contravariant` by polarity; the two
-    contravariant arms decline because the witness's HEAD is a `mutLoan`
-    comparison, so `asMutLoanRightFirst?` and `forgetGateFrontWalk?` — both
-    HEAD-reads — see nothing. -/
-theorem contra_arms_decline_on_witness
+/-- **Arm status on the §402 witness, after the D22-contra landing.**
+    `composeMutLoanRight`, `composeForgetGate`, `composeForgetGateInv` are `none`
+    at `contravariant` by polarity; `composeForgetGateContra` declines because the
+    witness's HEAD is a `mutLoan` comparison (`forgetGateFrontWalk?` is a
+    HEAD-read); and **`composeMutLoanRightContra` FIRES**, because the scanning
+    pair reaches the `mutLoanRight` gate at the tail. -/
+theorem contra_arms_status_on_witness
     (hle : LftLe Γ α₂ α₁) (hin : SubtypeT D Δ Γ σ₂ σ₁)
     (hsub : SubtypeT D Δ (Γ.kill α₂) b σ₂) (hfrg : ForgettableT D Δ Γ true b)
     (hD : D.WellFormed)
@@ -112,15 +116,13 @@ theorem contra_arms_decline_on_witness
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
     (hw : w.1 = ContraScan.witness hle hin hsub hfrg) :
     (composeMutLoanRight hwa hwb c hr hf w rec).isSome = false ∧
-    (composeMutLoanRightContra hwa hwb c hr hf w rec).isSome = false ∧
+    (composeMutLoanRightContra hwa hwb c hr hf w rec).isSome = true ∧
     (composeForgetGate hD hwa c w rec).isSome = false ∧
     (composeForgetGateContra hD hwb c w rec).isSome = false ∧
     (composeForgetGateInv hD hwa hwb c w rec).isSome = false := by
   refine ⟨rfl, ?_, rfl, ?_, rfl⟩
-  · have hmw : GenChain.mutLoanRightForgetFrontWalk?
-        ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 = none := by rw [hw]; rfl
-    simp only [composeMutLoanRightContra, hmw]
-    rfl
+  · exact GlobalCoverage.composeMutLoanRightContra_isSome_of_view_of_walk hwa hwb
+      c hr hf w rec (by rw [hw]; rfl) (by rw [hw]; rfl)
   · have hf2 : GenChain.forgetGateFrontWalk? hD
         ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 hwb = none := by rw [hw]; rfl
     simp only [composeForgetGateContra, hf2]
@@ -138,17 +140,19 @@ theorem contra_hypothesis_holds_on_witness
   rw [hw]
   exact Or.inr (ContraScanGate.scan_fires hle hin hsub hfrg)
 
-/-- ✅✅ **`GatedGuardResidual` at `contravariant` is UNSUPPLIABLE.**  Any proof
-    of the residual, applied to a witness-shaped normalised chain, produces a
-    five-way disjunction every member of which is refuted by
-    `contra_arms_decline_on_witness`, while the residual's own hypothesis is
-    supplied by `contra_hypothesis_holds_on_witness`.  Hence no such proof exists.
+/-- ✅✅ **`GatedGuardResidual` at `contravariant` is now SUPPLIABLE on the §402
+    witness (OVERTURNED, D22-contra landing §434 Option A / §425).**  Formerly
+    this was `..._unsuppliable`, deriving `False` from a proof of the residual by
+    showing all five gated arms decline on the witness.  Option A repoints arm 14
+    at the scanning pair, so `composeMutLoanRightContra` now **fires** on that
+    very witness — the §402 counterexample is SERVED.  Concretely, the arm-14
+    disjunct of the residual's five-way disjunction holds on the witness.
 
-    ⚠ Such a `w` is not hypothetical: `ContraScanGate` shows the witness is
-    `NoRefl` and is not a normalisation redex (`witness_asLoanCancel_none`), so a
-    normalised chain of this shape does occur, and `Assembly.viewFiresA` can hand
-    it to `Assembly.guardsOfViewFires` through the marker's scan disjunct. -/
-theorem gatedGuardResidual_contra_unsuppliable
+    ⚠ This does not close the *universal* contravariant residual outright (the
+    walk half's totality is `hT = Coverage.ForgetBackTotalOn allBase`, D9, still
+    open) — it establishes PARITY with the covariant side, whose residual depends
+    on the same `hT`. -/
+theorem gatedGuardResidual_contra_witness_served
     (hle : LftLe Γ α₂ α₁) (hin : SubtypeT D Δ Γ σ₂ σ₁)
     (hsub : SubtypeT D Δ (Γ.kill α₂) b σ₂) (hfrg : ForgettableT D Δ Γ true b)
     (hD : D.WellFormed)
@@ -156,18 +160,9 @@ theorem gatedGuardResidual_contra_unsuppliable
     (c : GenChain D Δ Γ .contravariant (.mutLoan α₁ σ₁) b)
     (hr : c.Reachable) (hf : c.Fresh) (w : Normalised c)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
-    (hw : w.1 = ContraScan.witness hle hin hsub hfrg)
-    (H : GatedGuardResidual D Δ Γ .contravariant hD) : False := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ :=
-    contra_arms_decline_on_witness hle hin hsub hfrg hD hwa hwb c hr hf w rec hw
-  rcases H hwa hwb c hr hf w rec
-      (contra_hypothesis_holds_on_witness hle hin hsub hfrg c w hw) with
-    h | h | h | h | h
-  · rw [h] at h1; exact absurd h1 (by simp)
-  · rw [h] at h2; exact absurd h2 (by simp)
-  · rw [h] at h3; exact absurd h3 (by simp)
-  · rw [h] at h4; exact absurd h4 (by simp)
-  · rw [h] at h5; exact absurd h5 (by simp)
+    (hw : w.1 = ContraScan.witness hle hin hsub hfrg) :
+    (composeMutLoanRightContra hwa hwb c hr hf w rec).isSome = true :=
+  (contra_arms_status_on_witness hle hin hsub hfrg hD hwa hwb c hr hf w rec hw).2.1
 
 /-! ## §3 — `covariant`: TRUE, but only modulo the open obligation
     `Coverage.ForgetBackTotalOn allBase` (D9).
@@ -248,9 +243,9 @@ theorem cov_composeForgetGate_of_endsInGate {a b : Value} (hD : D.WellFormed)
 section Audit
 #print axioms Hole16.inv_asMutLoanRight_none
 #print axioms Hole16.gatedGuardResidual_inv
-#print axioms Hole16.contra_arms_decline_on_witness
+#print axioms Hole16.contra_arms_status_on_witness
 #print axioms Hole16.contra_hypothesis_holds_on_witness
-#print axioms Hole16.gatedGuardResidual_contra_unsuppliable
+#print axioms Hole16.gatedGuardResidual_contra_witness_served
 #print axioms Hole16.cov_lastIsGated_cases
 #print axioms Hole16.cov_composeForgetGate_of_endsInGate
 end Audit

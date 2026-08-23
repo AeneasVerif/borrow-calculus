@@ -18,6 +18,7 @@ import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
 import BorrowCheck.BC.Proofs.Transitivity.PushFlip
+import BorrowCheck.BC.Proofs.Transitivity.InvSplit
 
 namespace BorrowCheck.BC
 
@@ -161,7 +162,8 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (v) (hv : v ∈ ch.asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
   /-- **The killed-context mutable-loan-introduction descent at `contravariant`**
-      (`composeMutLoanRightContra`, via `GenChain.asMutLoanRightFirst?`, §69.6).
+      (`composeMutLoanRightContra`, via `GenChain.asMutLoanRightFirstScan?`, §69.6,
+      repointed to the scanning view in the D22-contra landing, §434 Option A).
       A contravariant chain's conclusion is the rule its **first** element
       applies, so the child is the tail *read backwards* in front of the rule's
       own premise, at `Γ.kill α` — `GenChain.reverseAux`, the accumulator lift of
@@ -169,7 +171,7 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       true. -/
   | mutLoanRightFront {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
-      (v) (hv : v ∈ ch.asMutLoanRightFirst?) :
+      (v) (hv : v ∈ ch.asMutLoanRightFirstScan?) :
       GenChain.Reachable v.2.2.2.2.1
   /-- **The local-rewrite descent** (`composeLoanCancel`, via
       `GenChain.asLoanCancel?`, §61.4, generalised in §62).  The only descent that
@@ -242,6 +244,18 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
         (v.2.2.2.2.2.2.2.2.2.2.1.append
           (GenChain.cons (Gen.base (SubtypeVT.covariant h))
             v.2.2.2.2.2.2.2.2.2.1.reverse))
+  /-- **The invariant covariant-half mutable-loan-introduction descent**
+      (`composeMutLoanRightInv`, via `InvSplit.GenChain.covHalfS` then
+      `GenChain.asMutLoanRight?`).  The invariant `mutLoanRight` arm reads the
+      STRUCTURAL covariant projection of the whole chain (`covHalfS`, whose
+      `Gen.halvesS_{nodes,declSize,mass}` bound the measure — Lane C Q5) and
+      recurses into the loan child.  Sound against every `AllUses`-routed negative
+      fact: `covHalfS` is `flip`/declSub-preserving and the child is declSub-free
+      (`InvGatedProbe.q2_noDeclSub_case`, machine-proved). -/
+  | covHalfMutLoanRight {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutLoanRight?) :
+      GenChain.Reachable v.2.2.2.2.1
 
 /-! ## INV-C′ — the model-validated field-case invariant (rust-model §24)
 

@@ -295,15 +295,15 @@ theorem composeMutLoanRightContra_isSome_of_view_of_walk
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ .contravariant a b) (hr : c.Reachable) (hf : c.Fresh)
     (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
-    (hw : (GenChain.mutLoanRightForgetFrontWalk?
+    (hw : (GenChain.mutLoanRightForgetFrontScanWalk?
             ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1).isSome = true)
-    (hv : (GenChain.asMutLoanRightFirst? w.1).isSome = true) :
+    (hv : (GenChain.asMutLoanRightFirstScan? w.1).isSome = true) :
     (composeMutLoanRightContra hwa hwb c hr hf w rec).isSome = true := by
-  show (match GenChain.mutLoanRightForgetFrontWalk?
+  show (match GenChain.mutLoanRightForgetFrontScanWalk?
       ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
     | none => none
     | some hfb =>
-      match hmlr : GenChain.asMutLoanRightFirst? w.1 with
+      match hmlr : GenChain.asMutLoanRightFirstScan? w.1 with
       | none => none
       | some v => _).isSome = true
   split
@@ -407,59 +407,16 @@ theorem hole15_conclusion_false_of_composeHeader (hD : D.WellFormed)
   · rw [composeField_eq_none_of_composeHeader hD hwa hwb c hr hf w rec h] at hx
     exact absurd hx (by simp)
 
-/-- ⚠⚠ **The gate really does decline on the wall.**  `composeHeader` returns
-    `none` exactly when the header view fires, the header chain does **not**
-    collapse under `normaliseFull`, and `asAdtArg?` declines — which
-    `GenChain.asAdtArg?_eq_none_of_cons_left` shows it does on an unfolded left
-    endpoint.
+/-! ### ⚠ RETIRED (option 2, `son/adt4-measure`)
 
-    Together with `hole15_conclusion_false_of_composeHeader` this exhibits
-    HOLE 15's statement as **false**, not merely open, on that class. **[MC]** -/
-theorem composeHeader_eq_none_of_asAdtArg (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
-    (hf : c.Fresh) (w : Normalised c)
-    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) {hd} {wn}
-    (hhdr : GenChain.asAdtHeader? w.1 = some hd)
-    (hnf : GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr
-            (Nat.lt_succ_self _) = .inr wn)
-    (harg : GenChain.asAdtArg? hd.hdr = none) :
-    composeHeader hwa hwb c hr hf w rec = none := by
-  unfold composeHeader
-  split
-  · rfl
-  · rename_i hd' h
-    have he : hd' = hd := by rw [hhdr] at h; exact (Option.some.inj h).symm
-    subst he
-    split
-    · rename_i g hg; rw [hnf] at hg; exact absurd hg (by simp)
-    · split
-      · rfl
-      · rename_i ar h2; rw [harg] at h2; exact absurd h2 (by simp)
-
-/-- ⚠⚠ **HOLE 15 refuted on §36.2's wall.**  One citable statement: if the
-    header view fires, the header chain does not collapse, and `asAdtArg?`
-    declines, then **neither** disjunct of HOLE 15's conclusion holds.
-
-    ⚠ `GenChain.asAdtArg?_eq_none_of_cons_left` supplies the third hypothesis
-    from "the left endpoint is a `.cons`", and `Value.HasAdtArgs` — the header
-    view's own endpoint payload — **admits** exactly that
-    (`Step/Adt.lean:27-29`, *"folded or not"*).  So the hypotheses are jointly
-    satisfiable in principle by the shape the F1 workstream measured as
-    `BUILT 65 · refused 65`.
-
-    **The hole needs restating, not proving.** **[MC]** -/
-theorem hole15_false_on_wall (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
-    (hf : c.Fresh) (w : Normalised c)
-    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) {hd} {wn}
-    (hhdr : GenChain.asAdtHeader? w.1 = some hd)
-    (hnf : GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr
-            (Nat.lt_succ_self _) = .inr wn)
-    (harg : GenChain.asAdtArg? hd.hdr = none) :
-    ¬ ((composeAdt hwa hwb c hr hf w rec).isSome = true ∨
-        (composeField hD hwa hwb c hr hf w rec).isSome = true) :=
-  hole15_conclusion_false_of_composeHeader hD hwa hwb c hr hf w rec
-    (composeHeader_eq_none_of_asAdtArg hwa hwb c hr hf w rec hhdr hnf harg)
+`composeHeader_eq_none_of_asAdtArg` and `hole15_false_on_wall` are retired.
+`composeHeader` no longer reads `asAdtArg?` off the un-normalised `hd.hdr`; it
+reads the normalised `wn.1` (`normaliseFullFlip`), on which the refl-induced
+`cons → adt` wall does not arise.  So `asAdtArg? hd.hdr = none` no longer forces
+`composeHeader = none`, and the two lemmas — whose whole point was that wall's
+existence — no longer hold.  The `= none` direction of the gate now keys on
+`asAdtArg? wn.1`; see `composeHeader_isSome_of_asAdtArg_some` for the `some`
+direction on `wn.1`. -/
 
 /-! ### HOLE 15, restated
 
@@ -532,7 +489,7 @@ theorem composeHeader_isSome_of_collapse (hwa : a.WellFormed D Δ)
     (hf : c.Fresh) (w : Normalised c)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) {hd} {g}
     (hhdr : GenChain.asAdtHeader? w.1 = some hd)
-    (hnf : GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr
+    (hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
             (Nat.lt_succ_self _) = .inl g) :
     (composeHeader hwa hwb c hr hf w rec).isSome = true := by
   unfold composeHeader
@@ -545,15 +502,16 @@ theorem composeHeader_isSome_of_collapse (hwa : a.WellFormed D Δ)
     · rfl
     · rename_i wn hg; rw [hnf] at hg; exact absurd hg (by simp)
 
-/-- **And when `asAdtArg?` reads the non-collapsed header chain.** **[MC]** -/
+/-- **And when `asAdtArg?` reads the *normalised* header chain.** **[MC]**  Option 2:
+    the arg view reads `wn.1` (`normaliseFullFlip` output), not `hd.hdr`. -/
 theorem composeHeader_isSome_of_asAdtArg_some (hwa : a.WellFormed D Δ)
     (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
     (hf : c.Fresh) (w : Normalised c)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) {hd} {wn} {ar}
     (hhdr : GenChain.asAdtHeader? w.1 = some hd)
-    (hnf : GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr
+    (hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
             (Nat.lt_succ_self _) = .inr wn)
-    (harg : GenChain.asAdtArg? hd.hdr = some ar) :
+    (harg : GenChain.asAdtArg? wn.1 = some ar) :
     (composeHeader hwa hwb c hr hf w rec).isSome = true := by
   unfold composeHeader
   split
@@ -563,7 +521,10 @@ theorem composeHeader_isSome_of_asAdtArg_some (hwa : a.WellFormed D Δ)
     subst he
     split
     · rename_i g hg; rw [hnf] at hg; exact absurd hg (by simp)
-    · split
+    · rename_i wn' hg
+      have hwn : wn' = wn := by rw [hnf] at hg; injection hg with h'; exact h'.symm
+      subst hwn
+      split
       · rename_i h2; rw [harg] at h2; exact absurd h2 (by simp)
       · rename_i ar' h2
         obtain ⟨T, αs, τs, αs', τs', hLp, hRp, ac⟩ := ar'

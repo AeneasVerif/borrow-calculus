@@ -309,7 +309,7 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   match hhdr : GenChain.asAdtHeader? w.1 with
   | none => none
   | some hd =>
-  match GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr (Nat.lt_succ_self _) with
+  match GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr (Nat.lt_succ_self _) with
   | .inl g =>
       some
         { T := hd.T, αs := hd.αs, τs := hd.τs
@@ -317,8 +317,8 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           ha := hd.ha
           hb := hd.hb
           hdr := g.1.denote }
-  | .inr _ =>
-  match harg : GenChain.asAdtArg? hd.hdr with
+  | .inr wn =>
+  match harg : GenChain.asAdtArg? wn.1 with
   | none => none
   | some ar => by
       obtain ⟨T, αs, τs, αs', τs', hLp, hRp, ac⟩ := ar
@@ -335,16 +335,20 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             ac.hlenτ
             (fun j hj =>
               rec (ac.args j hj (ac.hlenτ ▸ hj))
-                (GenChain.Reachable.adtArg hd.hdr
-                  (.adtHeader w.1 (.normalise c hr w) hd
-                    (Option.mem_def.mpr hhdr))
+                (GenChain.Reachable.adtArg wn.1
+                  (GenChain.Reachable.normalise hd.hdr
+                    (.adtHeader w.1 (.normalise c hr w) hd
+                      (Option.mem_def.mpr hhdr))
+                    wn)
                   ⟨hd.T, hd.αs, hd.τs, hd.αs', hd.τs', hLp, hRp, ac⟩
                   (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
                 (GenChain.Fresh.of_subperm
                   (List.Subperm.trans
-                    (GenChain.asAdtArg?_nodes_subset hd.hdr
-                      ⟨hd.T, hd.αs, hd.τs, hd.αs', hd.τs', hLp, hRp, ac⟩
-                      (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
+                    (List.Subperm.trans
+                      (GenChain.asAdtArg?_nodes_subset wn.1
+                        ⟨hd.T, hd.αs, hd.τs, hd.αs', hd.τs', hLp, hRp, ac⟩
+                        (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
+                      wn.2.2.2.2.2.1)
                     (GenChain.asAdtHeader?_nodes_subset w.1 hd
                       (Option.mem_def.mpr hhdr)).subperm)
                   (Normalised.fresh w hf))
@@ -359,16 +363,21 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (MLt.of_card_le_of_descends_normalised
                   (Nat.le_trans
                     (Nat.le_trans
-                      (GenChain.asAdtArg?_comp₁_le hd.hdr
-                        ⟨hd.T, hd.αs, hd.τs, hd.αs', hd.τs', hLp, hRp, ac⟩
-                        (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
+                      (Nat.le_trans
+                        (GenChain.asAdtArg?_comp₁_le wn.1
+                          ⟨hd.T, hd.αs, hd.τs, hd.αs', hd.τs', hLp, hRp, ac⟩
+                          (Option.mem_def.mpr harg) j hj (ac.hlenτ ▸ hj))
+                        (GenChain.comp₁_le_of_nodes_subperm wn.2.2.2.2.2.1))
                       (GenChain.asAdtHeader?_comp₁_le w.1 hd
                         (Option.mem_def.mpr hhdr)))
                     (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
                   (descends_of_header
-                    (ac.hdesc j hj (ac.hlenτ ▸ hj))
-                    hd.hdecl hd.hmass)
-                  w.2.1)) }
+                    (ac.hdesc j hj (ac.hlenτ ▸ hj)) (le_refl _) (le_refl _))
+                  (MLe.trans
+                    (MLe.trans wn.2.1
+                      (MLe.of_le (m := hd.hdr.measure) (m' := w.1.measure)
+                        hd.hnpromo hd.hdecl hd.hmass))
+                    w.2.1))) }
 
 /-- **The ADT header case**: both endpoints are *folded* ADTs, so `Subtype-Adt`
     is rebuilt from one recursive call per type argument.
@@ -1600,6 +1609,32 @@ noncomputable def composeMutLoanRight {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | contravariant => exact none
   | invariant => exact none
 
+/-- **The SCANNING transport for `Subtype-MutableLoan-Right` at `contravariant`**
+    (D22-contra landing, Option A §434).  Identical to
+    `GenChain.mutLoanRightForgetFrontWalk?` (`FrontWalk.lean`) except the `cons`
+    `none` branch **recurses into the tail** instead of declining, so a
+    `mutLoanRight` gate behind a comparison (depth ≥ 2 — the class the scanning
+    view `GenChain.asMutLoanRightFirstScan?` claims) is still reached.  ⚠ It keeps
+    `GenChain.forgetFrontWalkOr?` at the gate — **not** the raw `forgetBack
+    t.reverse` of `GenChain.mutLoanRightForgetFront?` — so it is total under
+    `Coverage.ForgetBackTotalOn allBase` on *every* chain (element-wise walk over
+    all-`base` singletons), which is what lets the contravariant residual close at
+    parity with the covariant side (same `hT`), rather than under a stronger
+    tail-all-`base` condition.  Lives here (owned) rather than in `FrontWalk.lean`
+    to respect lane ownership. -/
+noncomputable def GenChain.mutLoanRightForgetFrontScanWalk? {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} (gc : FrozenGC D Δ) :
+    {a b : Value} → (c : GenChain D Δ Γ .contravariant a b) →
+    Option (ForgettableT D Δ Γ true b)
+  | _, _, .single g =>
+      match g.asMutLoanRightFirst? with
+      | none => none
+      | some w => some w.2.2.2.2.1
+  | _, _, .cons g t =>
+      match g.asMutLoanRightFirst? with
+      | none => GenChain.mutLoanRightForgetFrontScanWalk? gc t
+      | some w => GenChain.forgetFrontWalkOr? gc t w.2.2.2.2.1
+
 /-- **`Subtype-MutableLoan-Right` at `contravariant`** (§69.6 — residue R1).
 
     A contravariant chain `a → b` denotes `b ≤ a`, so the rule that concludes the
@@ -1628,11 +1663,11 @@ noncomputable def composeMutLoanRightContra {D : DeclCtx} {Δ : TyVarCtx}
   cases p with
   | covariant => exact none
   | contravariant =>
-      exact match GenChain.mutLoanRightForgetFrontWalk?
+      exact match GenChain.mutLoanRightForgetFrontScanWalk?
           ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 with
         | none => none
         | some hfb =>
-          match hmlr : GenChain.asMutLoanRightFirst? w.1 with
+          match hmlr : GenChain.asMutLoanRightFirstScan? w.1 with
           | none => none
           | some v => by
               have hrc' : (v.2.2.2.2.1).Reachable :=
@@ -1735,6 +1770,71 @@ noncomputable def composeForgetGateInv {D : DeclCtx} {Δ : TyVarCtx}
             some (.invariant (v.1 v.2 (Compat.refl rfl)).out_cov
               (v'.1 v'.2 (Compat.refl rfl)).out_cov)
         | _, _ => none
+
+/-- **`Subtype-MutableLoan-Right` at `invariant` (Lane C, H4).**  The mixed
+    invariant shape `⊥ Y → &mut(⊥ Y)` (`mutLoanRight` half + forget-gate half) is
+    read by no covariant/contravariant gate arm.  This arm glues the two covariant
+    halves of the STRUCTURAL split `InvSplit.covHalfS`:
+
+    * the `a→b` half is read by `GenChain.asMutLoanRight?` /
+      `mutLoanRightForgetOr?` on `covHalfS w.1` and **recurses** into the loan
+      child (like `composeMutLoanRight`) — its `Reachable` obligation is the new
+      `GenChain.Reachable.covHalfMutLoanRight` constructor, and its `decreasing_by`
+      is discharged INLINE from `InvSplit.covHalfS_{nodes,decl,mass}` + the child's
+      `Descends` (`npromoAt`-free — see `InvGatedProbe.q5_decreasing`);
+    * the `b→a` half is the forget-gate reading of `w.1.reverse.covHalf`, exactly
+      as `composeForgetGateInv` (no recursion).
+
+    ⚠ The `a→b` half MUST read `InvSplit.covHalfS` (structural), NOT
+    `GenChain.covHalf` (denote): only the structural split has the measure bounds
+    the recursion needs.  `invariant` only. -/
+noncomputable def composeMutLoanRightInv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
+    (hf : c.Fresh) (w : Normalised c)
+    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    Option (SubtypeVT D Δ Γ p a b) := by
+  cases p with
+  | covariant => exact none
+  | contravariant => exact none
+  | invariant =>
+      exact match GenChain.forgetGateBack? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+          w.1.reverse.covHalf hwb with
+        | none => none
+        | some v' =>
+          match GenChain.mutLoanRightForgetOr? ⟨(c.comp₁, c.decl, c.mass), rec⟩
+              (InvSplit.GenChain.covHalfS w.1) with
+          | none => none
+          | some hfa =>
+            match hmlr : GenChain.asMutLoanRight? (InvSplit.GenChain.covHalfS w.1) with
+            | none => none
+            | some vmlr => by
+                have hrc' : (vmlr.2.2.2.2.1).Reachable :=
+                  GenChain.Reachable.covHalfMutLoanRight w.1 (.normalise c hr w) vmlr
+                    (Option.mem_def.mpr hmlr)
+                obtain ⟨α, τ', build, hb, c', hdesc, hnodes⟩ := vmlr
+                have hcard : c'.comp₁ ≤ c.comp₁ :=
+                  Nat.le_trans (DerivSkel.card_le_card_of_subset hnodes.subset)
+                    (Nat.le_trans (DerivSkel.card_le_card_of_subset
+                        (InvSplit.GenChain.covHalfS_nodes w.1).subset)
+                      (GenChain.comp₁_le_of_nodes_subperm w.2.2.2.2.2.1))
+                have hdecl := InvSplit.GenChain.covHalfS_decl w.1
+                have hmass := InvSplit.GenChain.covHalfS_mass w.1
+                have hmle := w.2.1
+                have hmlt : MLt (c'.comp₁, c'.decl, c'.mass) (c.comp₁, c.decl, c.mass) := by
+                  simp only [Descends, GenChain.measure] at hdesc
+                  simp only [MLe, GenChain.measure] at hmle
+                  simp only [MLt]
+                  omega
+                exact some (.invariant
+                  (build (rec c' hrc'
+                    (GenChain.Fresh.of_sublist
+                      (hnodes.trans (InvSplit.GenChain.covHalfS_nodes w.1))
+                      (Normalised.fresh w hf))
+                    hwa
+                    (Value.WellFormed.mutLoan_iff.mp (hb.down ▸ hwb))
+                    hmlt) hfa).out_cov
+                  (v'.1 v'.2 (Compat.refl rfl)).out_cov)
 
 /-- **The segment-scanning local-rewrite case (§61.4, generalised in §62).**
     Every other loan case reads an *end* of the chain; this one **scans** it, and
@@ -1985,6 +2085,13 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
               (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
       | some r => r
       | none =>
+      match composeMutLoanRightInv hD hwa hwb c hr hf w
+          (fun c' hr' hf' hwa' hwb' hlt =>
+            composeFuel c'.comp₁ c'.decl c'.mass
+              hD hwa' hwb' c' hr' hf'
+              (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)) with
+      | some r => r
+      | none =>
       match composeLoanCancel hwa hwb c hr hf w
           (fun c' hr' hf' hwa' hwb' hlt =>
             composeFuel c'.comp₁ c'.decl c'.mass
@@ -1994,6 +2101,7 @@ noncomputable def composeFuel (n₁ n₂ n₃ : Nat) {D : DeclCtx} {Δ : TyVarCt
       | none => sorry
 termination_by (n₁, n₂, n₃)
 decreasing_by
+  · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
   · exact fuelLt hlt h₁ h₂ h₃
@@ -2401,5 +2509,120 @@ theorem Gen.hasUnfoldBase_of_bridging_of_noDeclSub {D : DeclCtx} {Δ : TyVarCtx}
       rcases h with h | h
       · exact Or.inl (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g hnd.1 h)
       · exact Or.inr (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g' hnd.2 h)
+
+/-! ## §END-READ SERVE — the extended end-read view (Lane F / `Hendread`)
+
+  Additive support for `Hendread` (`EndReadResidual`): a **new-named** covariant
+  view `GenChain.asMutLoanSameEnd?` that reads a `mutLoanSame` introduction PAST a
+  trailing mutable-loan block, so `ViewFires`' 9th disjunct can be repointed to it
+  to serve `endReadFires`.  Placed here (upstream of `ViewFires` in `GlobalCoverage`,
+  which reaches this file via `BlockAdjacency`) because the shipped
+  `GenChain.asMutLoanSame?` reads only the LAST element and cannot see the intro
+  behind the block.  The certificate mirrors `Hole8.endRead_cert_of_introBlock`
+  (§392); it is duplicated here rather than imported because `Hole8` is downstream.
+  Shipped `asMutLoanSame?` is UNTOUCHED — every negative fact stays literally true. -/
+
+/-- The measure sum row of the end-read construction (`Descends.add`). -/
+theorem GenChain.measureTableSum_endRead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a τ' τ'' m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (g_prem : Gen D Δ Γ p a τ') (content_blk : Gen D Δ Γ p τ' τ'')
+    (hbase : Descends g_prem.measure g.measure)
+    (hcontent : Descends content_blk.measure blk.measure) :
+    Descends (GenChain.cons g_prem (GenChain.single content_blk)).measure
+             (GenChain.cons g (GenChain.single blk)).measure := by
+  simp only [GenChain.measure_cons, GenChain.measure_single]
+  exact Descends.add hbase hcontent
+
+/-- The end-read certificate on a covariant `[intro, block]` pair — the payload the
+    extended `GenChain.asMutLoanSameEnd?` returns.  Mirror of
+    `Hole8.endRead_cert_of_introBlock`. -/
+noncomputable def GenChain.endReadCert_introBlock {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} {α_g : Option Lifetime} {τg : Value}
+    (g : Gen D Δ Γ .covariant a m) (g_prem : Gen D Δ Γ .covariant a τg)
+    (hgm : m = .mutLoan α_g τg)
+    (hg_desc : Descends g_prem.measure g.measure)
+    (hg_nodes : g_prem.nodes.Sublist g.nodes)
+    {α_b β : Option Lifetime} {τ τ' : Value}
+    (blk : Gen D Δ Γ .covariant m b) (content : Gen D Δ Γ .covariant τ τ')
+    (hbm : m = .mutLoan α_b τ) (hbb : b = .mutLoan β τ')
+    (hb_desc : Descends content.measure blk.measure)
+    (hb_nodes : content.nodes.Sublist blk.nodes) :
+    ((β' : Option Lifetime) ×' (τ'' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .covariant x τ'' →
+        SubtypeVT D Δ Γ .covariant x b) ×'
+      PLift (b = .mutLoan β' τ'') ×'
+      { c' : GenChain D Δ Γ .covariant a τ'' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) := by
+  rw [hgm] at hbm
+  injection hbm with _ hτ
+  subst hτ
+  refine ⟨β, τ', fun {x} hh =>
+      (SubtypeVT.castEnds rfl hbb.symm
+        (.covariant (.mutLoanSame rfl rfl hh.out_cov))).1,
+    ⟨hbb⟩,
+    GenChain.cons g_prem (GenChain.single content), ?_, ?_⟩
+  · exact GenChain.measureTableSum_endRead g blk g_prem content hg_desc hb_desc
+  · simp only [GenChain.nodes]
+    exact append_sublist_append hg_nodes hb_nodes
+
+/-- The end-read certificate, derived from the two SHIPPED view `isSome` facts.
+    Mirror of `Hole8.endRead_of_views`. -/
+noncomputable def GenChain.endReadOfViews {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value}
+    (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asMutLoanSameLast?.isSome = true)
+    (hbk : blk.asMutLoanBlk?.isSome = true) :
+    ((β' : Option Lifetime) ×' (τ'' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .covariant x τ'' →
+        SubtypeVT D Δ Γ .covariant x b) ×'
+      PLift (b = .mutLoan β' τ'') ×'
+      { c' : GenChain D Δ Γ .covariant a τ'' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) := by
+  cases hgv : g.asMutLoanSameLast? with
+  | none => rw [hgv] at hg; exact absurd hg (by simp)
+  | some wg =>
+    cases hbv : blk.asMutLoanBlk? with
+    | none => rw [hbv] at hbk; exact absurd hbk (by simp)
+    | some wb =>
+      obtain ⟨_α_g, _τg, _fn_g, hgm, g_prem, hg_desc, hg_nodes⟩ := wg
+      obtain ⟨_α_b, _τ, _β, _τ', hbm, hbb, _hlc, content, hb_desc, hb_nodes⟩ := wb
+      exact GenChain.endReadCert_introBlock g g_prem hgm.down hg_desc hg_nodes
+        blk content hbm.down hbb.down hb_desc hb_nodes
+
+/-- **The extended covariant end-read view.**  Identical to `GenChain.asMutLoanSame?`
+    except its `cons` `none`-branch, on a `[intro, block]` tail, reads the intro past
+    the trailing mutable-loan block via `GenChain.endReadOfViews`.  Covariant-only:
+    the end-read certificate is `Subtype-MutableLoan-Same`, which is covariant. -/
+noncomputable def GenChain.asMutLoanSameEnd? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    {a b : Value} → (c : GenChain D Δ Γ .covariant a b) →
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .covariant x τ' → SubtypeVT D Δ Γ .covariant x b) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { c' : GenChain D Δ Γ .covariant a τ' //
+        Descends c'.measure c.measure ∧ c'.nodes.Sublist c.nodes })
+  | _, _, .single g =>
+      match g.asMutLoanSameLast? with
+      | none => none
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .single w.2.2.2.2.1,
+            w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
+  | _, _, .cons g t =>
+      match GenChain.asMutLoanSameEnd? t with
+      | some w =>
+          some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .cons g w.2.2.2.2.1,
+            Descends.consChain g w.2.2.2.2.2.1,
+            by simp only [GenChain.nodes]
+               exact append_sublist_append (List.Sublist.refl _) w.2.2.2.2.2.2⟩
+      | none =>
+          match t with
+          | .single blk =>
+              match hg : g.asMutLoanSameLast?, hb : blk.asMutLoanBlk? with
+              | some _, some _ =>
+                  some (GenChain.endReadOfViews g blk (by rw [hg]; rfl) (by rw [hb]; rfl))
+              | _, _ => none
+          | .cons _ _ => none
 
 end BorrowCheck.BC

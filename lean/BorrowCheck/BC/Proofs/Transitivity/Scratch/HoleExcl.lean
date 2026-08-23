@@ -148,7 +148,7 @@ theorem not_isElim_of_isCmp (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none)
 theorem pairMoves_of_isCmp_headElim (g : Gen D Δ Γ p a m) (hnr : g.isRefl? = none)
     (hc : Gen.IsCmp g hnr) (t : GenChain D Δ Γ p m b)
     (hns : (GenChain.cons g t).NoStrandedElim) (he : t.headIsElim) :
-    GenChain.headMoves g t :=
+    GenChain.headMoves g t ∨ (GenChain.cons g t).endElimFires :=
   (hns.1 he).resolve_left (not_isElim_of_isCmp g hnr hc)
 
 end HoleExcl

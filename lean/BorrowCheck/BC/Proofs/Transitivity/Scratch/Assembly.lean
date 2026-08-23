@@ -140,7 +140,9 @@ abbrev IntroResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance) 
     which are elementwise and restrict to the tail definitionally.  The
     docstring is stale on this point. -/
 theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
-    (Hgated : GateResidual D Δ Γ p hD ctor) :
+    (Hgated : GateResidual D Δ Γ p hD ctor)
+    (Hendread : EndReadResidual D Δ Γ p hD ctor)
+    (Hendelim : EndElimResidual D Δ Γ p hD ctor) :
     {a b : Value} → (c : GenChain D Δ Γ p a b) → (hnr : c.NoRefl) →
     a.WellFormed D Δ →
     c.Normal → c.FlipFree → c.AllUses NoDeclSub.NDS →
@@ -150,9 +152,11 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
       viewFires_single g hD ctor hnr hev
   | _, _, .cons g t, hnr, hwa, hn, hff, hr, hev, hsi, hse => by
       have hev' : Gen.HasElemView g hnr.1 ∧ t.AllElemView hnr.2 := hev
-      have hsi' : (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t) ∧
+      have hsi' : (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endReadFires) ∧
           t.NoStrandedIntro := hsi
-      have hse' : (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t) ∧
+      have hse' : (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endElimFires) ∧
           t.NoStrandedElim := hse
       have hn' : g.handOut? = none ∧ t.Normal := hn
       have hff' : g.pushFlip? = none ∧ t.FlipFree := hff
@@ -160,35 +164,43 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
       rcases elem_quadrichotomy g hnr.1 hev'.1 with hc | hi | he | hgt
       · -- ⚠ **HOLE 12 — the head is a COMPARISON.**  Now `hole12`, with the
         -- tail's answer supplied by the induction hypothesis.
-        exact hole12 g t hD ctor hnr hc
-          (viewFiresA hD ctor Hgated t hnr.2
-            (GenChain.wellFormed_mid hD g t hwa)
-            hn'.2 hff'.2 hr'.2 hev'.2 hsi'.2 hse'.2)
-          (fun h => HoleField.fieldResidual g t hD ctor hnr hc h)
-          -- ✅ **INVARIANT IS DISCHARGED OUTRIGHT** (`HoleGateInv.gateResidual_inv`):
-          -- all four gate views' invariant arms are `none`, so `headIsGated` —
-          -- and hence the marker — is UNSATISFIABLE at invariant.
-          -- ⛔ Only CONTRAVARIANT remains a residual, and it is PROVED FALSE
-          -- against the current `ViewFires` (`ContraScanGate.gateResidual_contra_false`).
-          -- ✅ **INVARIANT DISCHARGES OUTRIGHT** (`HoleGateInv.inv_not_headIsGated`):
-          -- all four gate views' invariant arms are `none`, so `headIsGated`
-          -- — and hence the marker — is UNSATISFIABLE there.
-          -- ⛔ Only CONTRAVARIANT remains a residual, and it is PROVED FALSE
-          -- against the current `ViewFires` (`ContraScanGate.gateResidual_contra_false`).
-          (fun hp h => by
-            by_cases hinv : p = .invariant
-            · subst hinv
-              exact absurd h.1 (HoleGateInv.inv_not_headIsGated t rfl)
-            · refine Hgated g t hnr ?_ h
-              cases p <;> first
-                | rfl
-                | exact absurd rfl hp
-                | exact absurd rfl hinv)
-          (fun h => Hole6And10.headMoves_of_isCmp_of_noStrandedElim g t hnr.1 hc
-            hse'.1 (exclResidual g hnr.1) h)
+        --
+        -- ⭐ **Lane B admit-and-serve.**  The `hse` witness's surviving non-mover
+        -- is a `flip(subst)` (`Gen.IsCmp`), so it is handled *here*, not in a
+        -- block branch.  If the pair fires the served `endElimFires` certificate
+        -- the coverage residual `Hendelim` discharges it directly; otherwise the
+        -- widened `hse'.1` still hands back `headMoves g t` (a comparison head is
+        -- never an elim, and `¬ endElimFires` kills the third disjunct), which is
+        -- exactly the `Hpair` the unchanged `hole12` wants.
+        by_cases hend : (GenChain.cons g t).endElimFires
+        · exact Hendelim (GenChain.cons g t) hnr hend
+        · exact hole12 g t hD ctor hnr hc
+            (viewFiresA hD ctor Hgated Hendread Hendelim t hnr.2
+              (GenChain.wellFormed_mid hD g t hwa)
+              hn'.2 hff'.2 hr'.2 hev'.2 hsi'.2 hse'.2)
+            (fun h => HoleField.fieldResidual g t hD ctor hnr hc h)
+            -- ✅ **INVARIANT IS DISCHARGED OUTRIGHT** (`HoleGateInv.gateResidual_inv`):
+            -- all four gate views' invariant arms are `none`, so `headIsGated` —
+            -- and hence the marker — is UNSATISFIABLE at invariant.
+            -- ⛔ Only CONTRAVARIANT remains a residual, and it is PROVED FALSE
+            -- against the current `ViewFires` (`ContraScanGate.gateResidual_contra_false`).
+            (fun hp h => by
+              by_cases hinv : p = .invariant
+              · subst hinv
+                exact absurd h.1 (HoleGateInv.inv_not_headIsGated t rfl)
+              · refine Hgated g t hnr ?_ h
+                cases p <;> first
+                  | rfl
+                  | exact absurd rfl hp
+                  | exact absurd rfl hinv)
+            (fun h => ((hse'.1 h).resolve_left
+              (fun he => exclResidual g hnr.1 he hc)).resolve_right hend)
       · -- **HOLE 13 — the head is an INTRODUCTION.**
-        -- ✅ Residual D is discharged from `NoStrandedIntro` alone.
-        exact IntroResidualD.introBranch_discharged g t hD ctor hnr hi hsi'.1 hsi'.2
+        -- ✅ Residual D is discharged from `NoStrandedIntro`, plus the
+        -- `EndReadResidual` (`Hendread`) that serves the new `endReadFires`
+        -- disjunct (Lane A admit-and-serve).
+        exact IntroResidualD.introBranch_discharged g t hD ctor hnr Hendread hi
+          hsi'.1 hsi'.2
       · exact firstRead_cons g t hD ctor hnr he
       · -- ✅✅ **THE LAST `sorryAx`, DISCHARGED.**  `GlobalCoverage.gated_cons` is
         -- FALSE as stated (`Hole11.not_viewFires`); `Hole11Fuse.gated_cons_ext`
@@ -196,10 +208,82 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
         -- scope here: the tail's answer from the induction, `t.FlipFree` from
         -- `hff'.2`, and chain-start well-formedness from `hwa`.
         exact Hole11Fuse.gated_cons_ext g t hD ctor hnr hgt
-          (viewFiresA hD ctor Hgated t hnr.2
+          (viewFiresA hD ctor Hgated Hendread Hendelim t hnr.2
             (GenChain.wellFormed_mid hD g t hwa)
             hn'.2 hff'.2 hr'.2 hev'.2 hsi'.2 hse'.2)
           hff'.2 hwa
+
+/-- ⭐⭐ **`viewFiresA`, WIDENED TO THE QUINTICHOTOMY (Lane C, H4).**
+
+    Identical induction; the hypothesis `AllElemView` is weakened to
+    `AllElemViewQ` (fifteen shipped views **or** the invariant-halves marker) and
+    the conclusion gains the escape disjunct `c.HoldsInvGated`.
+
+    ⚠⚠ **Why the marker is chain-level and not head-only.**  The two branches
+    that consume the induction hypothesis (comparison head, gated head) get back
+    `t.ViewFires ∨ t.HoldsInvGated`.  On the right they must hand the marker up
+    through the `cons`, which `holdsInvGated_cons_of_tail` does definitionally —
+    a *head*-keyed marker could not be re-derived there, which is exactly why the
+    earlier `headIsInvGated` design does not survive this step.
+
+    ⚠ `viewFiresA` is left byte-identical; this is a strictly additive sibling. -/
+theorem viewFiresAQ (hD : D.WellFormed) (ctor : Nat)
+    (Hgated : GateResidual D Δ Γ p hD ctor)
+    (Hendread : EndReadResidual D Δ Γ p hD ctor)
+    (Hendelim : EndElimResidual D Δ Γ p hD ctor) :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → (hnr : c.NoRefl) →
+    a.WellFormed D Δ →
+    c.Normal → c.FlipFree → c.AllUses NoDeclSub.NDS →
+    c.AllElemViewQ hnr → c.NoStrandedIntro → c.NoStrandedElim →
+    c.ViewFires hnr hD ctor ∨ c.HoldsInvGated
+  | _, _, .single g, hnr, _, _, _, _, hev, _, _ =>
+      viewFires_singleQ g hD ctor hnr hev
+  | _, _, .cons g t, hnr, hwa, hn, hff, hr, hev, hsi, hse => by
+      have hev' : Gen.HasElemViewQ g hnr.1 ∧ t.AllElemViewQ hnr.2 := hev
+      have hsi' : (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endReadFires) ∧
+          t.NoStrandedIntro := hsi
+      have hse' : (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endElimFires) ∧
+          t.NoStrandedElim := hse
+      have hn' : g.handOut? = none ∧ t.Normal := hn
+      have hff' : g.pushFlip? = none ∧ t.FlipFree := hff
+      have hr' : Gen.Uses g NoDeclSub.NDS ∧ t.AllUses NoDeclSub.NDS := hr
+      have htail : t.ViewFires hnr.2 hD ctor ∨ t.HoldsInvGated :=
+        viewFiresAQ hD ctor Hgated Hendread Hendelim t hnr.2
+          (GenChain.wellFormed_mid hD g t hwa)
+          hn'.2 hff'.2 hr'.2 hev'.2 hsi'.2 hse'.2
+      rcases elem_quintichotomy g hnr.1 hev'.1 with hc | hi | he | hgt | hig
+      · -- **The head is a COMPARISON** — `viewFiresA`'s `HOLE 12` branch, with
+        -- the invariant-gated tail routed out first.
+        rcases htail with hvt | hvt
+        · by_cases hend : (GenChain.cons g t).endElimFires
+          · exact Or.inl (Hendelim (GenChain.cons g t) hnr hend)
+          · exact Or.inl (hole12 g t hD ctor hnr hc hvt
+              (fun h => HoleField.fieldResidual g t hD ctor hnr hc h)
+              (fun hp h => by
+                by_cases hinv : p = .invariant
+                · subst hinv
+                  exact absurd h.1 (HoleGateInv.inv_not_headIsGated t rfl)
+                · refine Hgated g t hnr ?_ h
+                  cases p <;> first
+                    | rfl
+                    | exact absurd rfl hp
+                    | exact absurd rfl hinv)
+              (fun h => ((hse'.1 h).resolve_left
+                (fun he => exclResidual g hnr.1 he hc)).resolve_right hend))
+        · exact Or.inr (holdsInvGated_cons_of_tail g t hvt)
+      · -- **The head is an INTRODUCTION** — no induction hypothesis needed.
+        exact Or.inl (IntroResidualD.introBranch_discharged g t hD ctor hnr Hendread hi
+          hsi'.1 hsi'.2)
+      · -- **The head is an ELIMINATION** — no induction hypothesis needed.
+        exact Or.inl (firstRead_cons g t hD ctor hnr he)
+      · -- **The head is GATED** — `Hole11Fuse.gated_cons_ext`, tail routed as above.
+        rcases htail with hvt | hvt
+        · exact Or.inl (Hole11Fuse.gated_cons_ext g t hD ctor hnr hgt hvt hff'.2 hwa)
+        · exact Or.inr (holdsInvGated_cons_of_tail g t hvt)
+      · -- ⭐ **The head is INVARIANT-GATED** — the new escape, taken directly.
+        exact Or.inr (holdsInvGated_cons_of_head g t hig)
 
 end Assembly
 end BorrowCheck.BC
@@ -252,6 +336,35 @@ abbrev GatedGuardResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Varia
     (composeForgetGateContra hD hwb c w rec).isSome = true ∨
     (composeForgetGateInv hD hwa hwb c w rec).isSome = true
 
+/-- ⭐ **Residual H — `HOLE 16` at INVARIANT (Lane C, H4).**  The two claimant
+    arms of the invariant-halves marker `GenChain.HoldsInvGated`.
+
+    ⚠⚠ **Deliberately SEPARATE from `GatedGuardResidual`.**  `Gen.IsGated` is
+    *unsatisfiable* at invariant (`HoleGateInv.inv_not_headIsGated`), and three
+    landed proofs depend on that vacuity — including Lane F's invariant
+    discharge of `GatedGuardResidual` itself.  Folding the invariant marker into
+    `Hgate` would destroy all three; a separate residual costs one hypothesis
+    and preserves them byte-for-byte.
+
+    Two members, matching `Gen.IsInvGated`'s two clauses:
+
+    * both halves read a forget gate ⇒ the shipped `composeForgetGateInv`
+      (invariant `bot` / `mutBorrowDeadRight` / `shrBorrowDeadRight`);
+    * the `a→b` half reads `Subtype-MutableLoan-Right` and the `b→a` half a
+      forget gate ⇒ `composeMutLoanRightInv` (the MIXED shape).
+
+    ⚠ Takes `hr` and `hf`: unlike the four polarity-blind gate arms,
+    `composeMutLoanRightInv` **recurses** into the loan child, so it needs the
+    chain's reachability and freshness certificates. -/
+abbrev InvGatedResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
+    (hD : D.WellFormed) : Prop :=
+  ∀ {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+    (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)),
+    w.1.HoldsInvGated →
+    (composeForgetGateInv hD hwa hwb c w rec).isSome = true ∨
+    (composeMutLoanRightInv hD hwa hwb c hr hf w rec).isSome = true
+
 /-- **Residual G — the `asLoanCancel?` / `asLoanCancelBlk?` bridge.**
 
     ⚠⚠ **A one-member mismatch that only the assembly exposes.**
@@ -264,8 +377,10 @@ abbrev LoanCancelBridge (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Varianc
     c.asLoanCancel?.isSome = true → (GenChain.asLoanCancelBlk? c).isSome = true
 
 /-- ⚠ **Positional plumbing only.**  `Hgate`'s five members sit at positions
-    13–17 of the eighteen-way disjunction, in the same order, so both of its
-    call sites share this one re-association. -/
+    13–17 of the nineteen-way disjunction, in the same order, so both of its
+    call sites share this one re-association.  ⚠ Lane C H4 grew the disjunction
+    to nineteen by inserting `composeMutLoanRightInv` at position 18; positions
+    13–17 are unmoved, so this proof is unchanged. -/
 theorem gateInject (hD : D.WellFormed)
     (Hgate : GatedGuardResidual D Δ Γ p hD)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
@@ -289,6 +404,7 @@ theorem gateInject (hD : D.WellFormed)
     (composeForgetGate hD hwa c w rec).isSome = true ∨
     (composeForgetGateContra hD hwb c w rec).isSome = true ∨
     (composeForgetGateInv hD hwa hwb c w rec).isSome = true ∨
+    (composeMutLoanRightInv hD hwa hwb c hr hf w rec).isSome = true ∨
     (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
   rcases Hgate hwa hwb c hr hf w rec h with h'|h'|h'|h'|h'
   · exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
@@ -305,9 +421,11 @@ theorem gateInject (hD : D.WellFormed)
 
 /-- ✅✅ **`HOLE 17` — the view/guard crossing, ASSEMBLED.**
 
-    Given the fifteen-way `ViewFires` answer on `w.1`, produce the eighteen-way
+    Given the fifteen-way `ViewFires` answer on `w.1`, produce the nineteen-way
     guard disjunction `composeFuel`'s fall-through needs.  ⚠ Twelve members are
-    cited from `HoleGuards`; the other three are the residuals above. -/
+    cited from `HoleGuards`; the other three are the residuals above.  The
+    nineteenth (`composeMutLoanRightInv`) is unreachable from `ViewFires` alone —
+    it is served by `Hinvgate` in `globalCoverageA`. -/
 theorem guardsOfViewFires (hD : D.WellFormed) (ctor : Nat)
     (Hadt : AdtResidual D Δ Γ p hD)
     (Hgate : GatedGuardResidual D Δ Γ p hD)
@@ -333,6 +451,7 @@ theorem guardsOfViewFires (hD : D.WellFormed) (ctor : Nat)
     (composeForgetGate hD hwa c w rec).isSome = true ∨
     (composeForgetGateContra hD hwb c w rec).isSome = true ∨
     (composeForgetGateInv hD hwa hwb c w rec).isSome = true ∨
+    (composeMutLoanRightInv hD hwa hwb c hr hf w rec).isSome = true ∨
     (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
   rcases hvf with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h
   · exact Or.inl (guard_isSome_of_view hwa hwb c hr hf w rec h)
@@ -362,10 +481,13 @@ theorem guardsOfViewFires (hD : D.WellFormed) (ctor : Nat)
       (guard_isSome_of_view_shrLoanDeadLeft hwa hwb c hr hf w rec h)
   · exact gateInject hD Hgate hwa hwb c hr hf w rec (Or.inr h)
   · exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
-      Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr
+      Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+      Or.inr
       -- ⚠ D14 REPOINT: `ViewFires`' 14th disjunct is now `asLoanCancelBlk?`
       -- directly — exactly what `guard_isSome_of_view_loanCancel` reads — so the
       -- `asLoanCancel? → asLoanCancelBlk?` bridge is no longer needed here.
+      -- ⚠ Lane C H4: `composeLoanCancel` moved from position 18 to 19 when
+      -- `composeMutLoanRightInv` was inserted after `composeForgetGateInv`.
       (guard_isSome_of_view_loanCancel hwa hwb c hr hf w rec h)
   · exact gateInject hD Hgate hwa hwb c hr hf w rec (Or.inl h)
 
@@ -402,26 +524,40 @@ theorem loanCancelBridge : LoanCancelBridge D Δ Γ p :=
 ⚠ This is `GlobalCoverage.GenChain.globalCoverage`'s conclusion, reached from
 `viewFiresA` + `guardsOfViewFires`, with every remaining obligation NAMED. -/
 
-/-- ✅✅✅ **THE GLOBAL COVERAGE THEOREM, modulo seven named residuals.**
+/-- ✅✅✅ **THE GLOBAL COVERAGE THEOREM, modulo EIGHT named residuals.**
 
     ⚠⚠ **What this measures.**  `composeFuel`'s fall-through needs exactly this
     disjunction.  Everything between it and here — the fifteen-way chain
     induction, the twelve pure-view guard crossings, the positional plumbing — is
-    now DONE.  What is left is the seven hypotheses below, plus the single
+    now DONE.  What is left is the eight hypotheses below, plus the single
     `sorryAx` that `gated_cons` still contributes to `viewFiresA`.
 
     ⚠ `w.1.AllUses NoDeclSub.NDS` is NOT a hypothesis: it is derived, via
     `Normalised`'s last field, from `NoDeclSub.reachable_allUses_noDeclSub_uncond`
     on `c`.  That is the "`Reachable` weakening" `HOLE 12`'s docstring calls the
-    honest fix, already in force. -/
+    honest fix, already in force.
+
+    ⭐⭐ **Lane C, H4 — the conclusion is NINETEEN-way and `hev` is WEAKER.**
+    `composeMutLoanRightInv` is disjunct 18, inserted after `composeForgetGateInv`
+    and before `composeLoanCancel` to match `composeFuel`'s dispatch order.  The
+    element-view hypothesis is now `AllElemViewQ` — the fifteen shipped views
+    **or** the invariant-halves marker — which is a strictly WEAKER demand
+    (`GlobalCoverage.allElemViewQ_of_allElemView` converts any old supplier), and
+    it is what makes the theorem true on the invariant `mutLoanRight` shape that
+    all fifteen shipped element views decline
+    (`InvPolarityProbe.invMutLoanRight_not_hasElemView`).  The new escape is
+    served by the eighth hypothesis `Hinvgate`. -/
 theorem globalCoverageA (hD : D.WellFormed) (ctor : Nat)
     (Hgated : GateResidual D Δ Γ p hD ctor)
     (Hadt   : AdtResidual D Δ Γ p hD)
     (Hgate  : GatedGuardResidual D Δ Γ p hD)
+    (Hinvgate : InvGatedResidual D Δ Γ p hD)
+    (Hendread : EndReadResidual D Δ Γ p hD ctor)
+    (Hendelim : EndElimResidual D Δ Γ p hD ctor)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
     (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
-    (hev : w.1.AllElemView w.2.2.2.1)
+    (hev : w.1.AllElemViewQ w.2.2.2.1)
     (hsi : w.1.NoStrandedIntro) (hse : w.1.NoStrandedElim) :
     (composeBox hwa hwb c hr hf w rec).isSome = true ∨
     (composeTuple hwa hwb c hr hf w rec).isSome = true ∨
@@ -440,18 +576,28 @@ theorem globalCoverageA (hD : D.WellFormed) (ctor : Nat)
     (composeForgetGate hD hwa c w rec).isSome = true ∨
     (composeForgetGateContra hD hwb c w rec).isSome = true ∨
     (composeForgetGateInv hD hwa hwb c w rec).isSome = true ∨
-    (composeLoanCancel hwa hwb c hr hf w rec).isSome = true :=
-  guardsOfViewFires hD ctor Hadt Hgate loanCancelBridge hwa hwb c hr hf w rec
-    (viewFiresA hD ctor Hgated w.1 w.2.2.2.1 hwa
+    (composeMutLoanRightInv hD hwa hwb c hr hf w rec).isSome = true ∨
+    (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
+  rcases viewFiresAQ hD ctor Hgated Hendread Hendelim w.1 w.2.2.2.1 hwa
       w.2.2.1 w.2.2.2.2.2.2.1
       (w.2.2.2.2.2.2.2 NoDeclSub.NDS (NoDeclSub.reachable_allUses_noDeclSub_uncond hr))
-      hev hsi hse)
+      hev hsi hse with hvf | hig
+  · exact guardsOfViewFires hD ctor Hadt Hgate loanCancelBridge hwa hwb c hr hf w rec hvf
+  · -- ⭐ The invariant-halves escape, served by `Hinvgate`'s two arms at
+    -- positions 17 (`composeForgetGateInv`) and 18 (`composeMutLoanRightInv`).
+    rcases Hinvgate hwa hwb c hr hf w rec hig with h | h
+    · exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+        Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inl h
+    · exact Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+        Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <| Or.inr <|
+        Or.inr <| Or.inl h
 
 end Assembly
 end BorrowCheck.BC
 
 section Audit
 #print axioms BorrowCheck.BC.Assembly.viewFiresA
+#print axioms BorrowCheck.BC.Assembly.viewFiresAQ
 #print axioms BorrowCheck.BC.Assembly.guardsOfViewFires
 #print axioms BorrowCheck.BC.Assembly.loanCancelBridge
 #print axioms BorrowCheck.BC.Assembly.globalCoverageA

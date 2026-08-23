@@ -16,6 +16,7 @@
   Nothing here is imported by `BorrowCheck.BC`.  It contains **no `sorry`**.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 
 namespace BorrowCheck.BC
 namespace WallDispatch
@@ -111,51 +112,32 @@ theorem hdW_nf_inr :
 set_option maxHeartbeats 1000000 in
 theorem hdW_asAdtArg_isSome : (GenChain.asAdtArg? hdW.hdr).isSome = true := rfl
 
-/-- **`composeHeader` declines only when one of its two views declines.**
-
-    Stated and proved *structurally* — by `split` on `composeHeader`'s own three
-    matches — rather than by reduction.  Reduction is not available here:
-    `composeHeader`'s last branch destructures the `asAdtArg?` view and `subst`s
-    five equations, and whnf of that term does not terminate in any feasible
-    space (§2.1 of the report entry). -/
+/-- **`composeHeader` succeeds when the header view fires and, on the
+    *normalised* header chain `wn.1`, the arg view fires.** **[MC]**  Option 2:
+    the arg read is on `normaliseFullFlip`'s `wn.1`, not on `hd.hdr`.  A thin
+    wrapper over `composeHeader_isSome_of_collapse` / `_of_asAdtArg_some`. -/
 theorem composeHeader_isSome_of_views {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
     (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
     (hf : c.Fresh) (w : Normalised c)
     (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
     (hh : (GenChain.asAdtHeader? w.1).isSome = true)
-    (harg : ∀ hd ∈ GenChain.asAdtHeader? w.1,
-      (GenChain.asAdtArg? hd.hdr).isSome = true) :
+    (harg : ∀ hd ∈ GenChain.asAdtHeader? w.1, ∀ wn,
+      GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr (Nat.lt_succ_self _)
+          = .inr wn →
+      (GenChain.asAdtArg? wn.1).isSome = true) :
     (composeHeader hwa hwb c hr hf w rec).isSome = true := by
-  unfold composeHeader
-  split
-  next hh' =>
-    rw [hh'] at hh
-    simp at hh
-  next hd hh' =>
-    split
-    · rfl
-    · split
-      next hnone =>
-        have h := harg hd (Option.mem_def.mpr hh')
-        rw [hnone] at h
-        simp at h
-      next ar _ =>
-        obtain ⟨T, αs, τs, αs', τs', hLp, hRp, ac⟩ := ar
-        obtain ⟨hL⟩ := hLp
-        obtain ⟨hR⟩ := hRp
-        injection hL with hT hαs hτs
-        subst hT
-        subst hαs
-        subst hτs
-        injection hR with _ hαs' hτs'
-        subst hαs'
-        subst hτs'
-        have eL : hL = rfl := proof_irrel hL rfl
-        have eR : hR = rfl := proof_irrel hR rfl
-        subst eL
-        subst eR
-        rfl
+  obtain ⟨hd, hhd⟩ := Option.isSome_iff_exists.mp hh
+  cases hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
+      (Nat.lt_succ_self _) with
+  | inl g =>
+      exact GlobalCoverage.composeHeader_isSome_of_collapse
+        hwa hwb c hr hf w rec hhd hnf
+  | inr wn =>
+      obtain ⟨ar, har⟩ :=
+        Option.isSome_iff_exists.mp (harg hd (Option.mem_def.mpr hhd) wn hnf)
+      exact GlobalCoverage.composeHeader_isSome_of_asAdtArg_some
+        hwa hwb c hr hf w rec hhd hnf har
 
 /-! ## §3 — `composeAdt` claims the wall chain
 
@@ -202,30 +184,12 @@ theorem composeAdt_isSome_of_folded {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- `GenChain.asAdtHeader?` on the wall chain, with its value named. -/
 theorem asAdtHeader_cWEntry : GenChain.asAdtHeader? cWEntry = some hdW := rfl
 
-/-- **`composeHeader` succeeds on the wall chain**, from §2's structural lemma
-    and the two `rfl`-checked views. -/
-theorem composeHeader_cWEntry_isSome
-    (rec : ComposeRec D Δ (cWEntry.comp₁, cWEntry.decl, cWEntry.mass)) :
-    (composeHeader wf_a wf_m cWEntry cWEntry_reachable cWEntry_fresh wW
-      rec).isSome = true :=
-  composeHeader_isSome_of_views wf_a wf_m cWEntry cWEntry_reachable
-    cWEntry_fresh wW rec cWEntry_asAdtHeader_isSome
-    (fun hd hmem => by
-      have h : GenChain.asAdtHeader? cWEntry = some hd := hmem
-      rw [asAdtHeader_cWEntry] at h
-      injection h with h'
-      subst h'
-      exact hdW_asAdtArg_isSome)
-
-/-- **Arm 3 — `composeAdt` CLAIMS the wall chain.**  This is the answer to §64.6:
-    `the_wall` is not a fallback entry. -/
-theorem composeAdt_cWEntry_isSome
-    (rec : ComposeRec D Δ (cWEntry.comp₁, cWEntry.decl, cWEntry.mass)) :
-    (composeAdt wf_a wf_m cWEntry cWEntry_reachable cWEntry_fresh wW
-      rec).isSome = true :=
-  composeAdt_isSome_of_folded wf_a wf_m cWEntry cWEntry_reachable cWEntry_fresh
-    wW rec endpoints_folded.1 endpoints_folded.2
-    (composeHeader_cWEntry_isSome rec)
+/-! ⚠ **RETIRED (option 2, `son/adt4-measure`).**  `composeHeader_cWEntry_isSome`
+    and `composeAdt_cWEntry_isSome` demonstrated that the (now-vanished)
+    `cons → adt` wall witness `cWEntry` is served by `composeAdt`.  Under option 2
+    `composeHeader` reads `asAdtArg?` off the *normalised* header `wn.1`, so this
+    class no longer walls at all — the demonstration is moot.  The general
+    `composeHeader_isSome_of_views` above (re-proved for `wn.1`) subsumes it. -/
 
 /-! ## §4 — the verdict, as one statement
 
@@ -279,20 +243,12 @@ theorem dispatchPrefix_cWEntry
           wW rec :=
   rfl
 
-/-- **THE ANSWER.**  `the_wall`'s chain is claimed by **arm 3, `composeAdt`** —
-    it never reaches `composeField`, and a fortiori never reaches
-    `composeFuel`'s fallback. -/
-theorem wall_claimed_by_composeAdt
-    (rec : ComposeRec D Δ (cWEntry.comp₁, cWEntry.decl, cWEntry.mass)) :
-    dispatchPrefix wf_D wf_a wf_m cWEntry cWEntry_reachable cWEntry_fresh rec
-      = 3 := by
-  obtain ⟨r, hr3⟩ := Option.isSome_iff_exists.mp (composeAdt_cWEntry_isSome rec)
-  rw [dispatchPrefix_cWEntry rec]
-  unfold dispatchArms
-  rw [composeBox_cWEntry rec, composeTuple_cWEntry rec, hr3]
+/-! ⚠ **RETIRED (option 2, `son/adt4-measure`).**  `wall_claimed_by_composeAdt`
+    (dispatch prefix = 3 on `cWEntry`) depended on `composeAdt_cWEntry_isSome`,
+    retired above: the `cons → adt` wall witness no longer walls under option 2,
+    so this headline verdict is moot. `dispatchPrefix_cWEntry` (the reduction to
+    `dispatchArms`) is retained. -/
 
-#print axioms wall_claimed_by_composeAdt
-#print axioms composeAdt_cWEntry_isSome
 #print axioms composeHeader_isSome_of_views
 
 /-! ## §5 — the other §64.6 row: the **invariant borrow mirror**

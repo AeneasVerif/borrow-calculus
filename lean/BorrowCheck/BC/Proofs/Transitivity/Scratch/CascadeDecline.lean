@@ -185,7 +185,7 @@ theorem composeMutLoanRightContra_eq_none_of_view
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
     (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
-    (hv : (w.1).asMutLoanRightFirst? = none) :
+    (hv : (w.1).asMutLoanRightFirstScan? = none) :
     composeMutLoanRightContra hwa hwb c hr hf w rec = none := by
   cases p with
   | covariant => rfl

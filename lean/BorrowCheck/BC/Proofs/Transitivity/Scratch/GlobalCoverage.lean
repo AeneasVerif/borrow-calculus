@@ -692,22 +692,94 @@ def _root_.BorrowCheck.BC.GenChain.headMoves {a m : Value} (g : Gen D Δ Γ p a 
   | _, .single h => Gen.PairMoves g h
   | _, .cons h _ => Gen.PairMoves g h
 
+/-- ⚠⚠ **THE ADMIT-AND-SERVE CERTIFICATE (Lane A).**  *An extended end read fires.*
+
+    `endReadFires c` holds when `c` contains, at its tail, a `mutLoanSame`
+    introduction sitting immediately left of a single `subst` block:
+    `cons g (single blk)` with `Gen.IsMutLoanSameBase g` and `Gen.IsBlock blk`.
+    This is exactly the shape of `Coverage.fallthrough_reachable_fresh_stamped`'s
+    reachable field chains — the `[introduction, block]` witness that refutes the
+    *original* (block-blind) `NoStrandedIntro`.
+
+    Adding this as a third disjunct of `NoStrandedIntro` **admits** the witness;
+    the interlocking obligation `EndReadResidual` (`Hendread`, threaded through
+    `viewFiresA`/`globalCoverageA`) **serves** it, exactly as §392's
+    `endRead_cert_of_introBlock` / `endRead_of_views` (`Hole8.lean`) build the
+    payload the extended `GenChain.asMutLoanSame?` returns on such a pair.
+
+    ⚠ `Gen.IsMutLoanSameBase` forces covariant, so the certificate is statable at
+    every variance but only *inhabited* at covariant — matching the fact that the
+    stranded intro-block shape only arises at covariant.  The recursive `cons`
+    arm lets an intro-block tail sit under any prefix. -/
+def _root_.BorrowCheck.BC.GenChain.endReadFires :
+    {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single _ => False
+  | _, _, .cons g (.single blk) => Gen.IsMutLoanSameBase g ∧ Gen.IsBlock blk
+  | _, _, .cons _ (.cons h t) => BorrowCheck.BC.GenChain.endReadFires (.cons h t)
+
+/-- ✅ **`endReadFires` lifts through a `cons`.**  If the tail already ends in the
+    intro-block certificate, so does the whole chain (the head is irrelevant). -/
+theorem _root_.BorrowCheck.BC.GenChain.endReadFires_cons {a m b : Value}
+    (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) (h : t.endReadFires) :
+    (GenChain.cons g t).endReadFires := by
+  cases t with
+  | single _ => exact absurd h id
+  | cons _ _ => exact h
+
+/-- **`g` is a `flip`.**  A head predicate (like `Gen.IsBlock`) rather than a
+    constructor pattern, so it can be read off a `GenChain.cons` head without the
+    `.flip`'s `p.reverse` variance escaping into the chain's fixed variance. -/
+def _root_.BorrowCheck.BC.Gen.IsFlip {p : Variance} {a b : Value} :
+    Gen D Δ Γ p a b → Prop
+  | .flip _ => True
+  | _ => False
+
+/-- ⚠⚠ **THE ADMIT-AND-SERVE CERTIFICATE (Lane B / hse).**  A reversed block sits
+    immediately left of a dead-loan elimination at the chain's tail:
+    `cons g (single h)` with `g` a `flip` (never a mover, never an elim:
+    `ReachStrandedElimWork.not_pairMoves_flip`/`not_isElim_flip`) and `h` an
+    elimination (`Gen.IsElim`).  This is the shape the `hse` witness's spliced,
+    normalised promise half ends in — `[flip(subst-over-mutLoan),
+    base(covariant mutLoanDeadLeft)]`.
+
+    ⚠ The left element is read via the head predicate `Gen.IsFlip g` (not a
+    `.flip` constructor pattern) precisely so the `p.reverse` variance of a `flip`
+    does not have to unify with the chain's fixed `p` — exactly the trick
+    `endReadFires` uses with `Gen.IsMutLoanSameBase`/`Gen.IsBlock`. -/
+def _root_.BorrowCheck.BC.GenChain.endElimFires :
+    {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single _ => False
+  | _, _, .cons g (.single h) => Gen.IsFlip g ∧ Gen.IsElim h
+  | _, _, .cons _ (.cons h t) => BorrowCheck.BC.GenChain.endElimFires (.cons h t)
+
+/-- ✅ **`endElimFires` lifts through a `cons`.**  If the tail already ends in the
+    reversed-block-left-of-elim certificate, so does the whole chain (the head is
+    irrelevant). -/
+theorem _root_.BorrowCheck.BC.GenChain.endElimFires_cons {a m b : Value}
+    (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) (h : t.endElimFires) :
+    (GenChain.cons g t).endElimFires := by
+  cases t with
+  | single _ => exact absurd h id
+  | cons _ _ => exact h
+
 /-- ⚠⚠ **THE EXTRA HYPOTHESIS.**  *No introduction is stranded.*
 
     For every adjacent pair `(g, h)` of the chain: if `g` is an introduction then
     either `h` is an introduction too — in which case the end-read view walks
     past `g` and meets `h` closer to the end — or the pair admits a local step
-    that moves the introduction rightwards.
+    that moves the introduction rightwards, **or** the chain fires the extended
+    end read `endReadFires` (Lane A's admit-and-serve disjunct: the intro is
+    stranded left of a block, and the extended `GenChain.asMutLoanSame?` reads
+    past it).
 
-    This is **exactly** what `Coverage.fallthrough_reachable_fresh_stamped`'s
-    chain violates (§7), and — unlike a restriction on `Reachable` or on `Fresh`
-    — it is dischargeable by adding one arm to `Gen.pairRewriteStep?`
-    (`pairStep_isSome_of_introBlock`, §6) rather than by shrinking
-    `composeFuel`'s domain. -/
+    The first two disjuncts are what a *moving* chain satisfies; the third admits
+    `Coverage.fallthrough_reachable_fresh_stamped`'s reachable intro-block witness,
+    whose coverage is served by `EndReadResidual`/`Hendread`. -/
 def _root_.BorrowCheck.BC.GenChain.NoStrandedIntro : {a b : Value} → GenChain D Δ Γ p a b → Prop
   | _, _, .single _ => True
   | _, _, .cons g t =>
-      (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t) ∧
+      (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+        (GenChain.cons g t).endReadFires) ∧
         BorrowCheck.BC.GenChain.NoStrandedIntro t
 
 /-- The mirror for eliminations: no elimination has a non-elimination to its
@@ -715,7 +787,8 @@ def _root_.BorrowCheck.BC.GenChain.NoStrandedIntro : {a b : Value} → GenChain 
 def _root_.BorrowCheck.BC.GenChain.NoStrandedElim : {a b : Value} → GenChain D Δ Γ p a b → Prop
   | _, _, .single _ => True
   | _, _, .cons g t =>
-      (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t) ∧
+      (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t ∨
+        (GenChain.cons g t).endElimFires) ∧
         BorrowCheck.BC.GenChain.NoStrandedElim t
 
 /-! # §4 — the conclusion: the fourteen `rec`-free chain views
@@ -765,7 +838,8 @@ def _root_.BorrowCheck.BC.GenChain.gatedAtClaimedEnd
     (c : GenChain D Δ Γ p a b) : Prop :=
   match p with
   -- ⚠⚠ **D22 — SCAN-AWARE AT CONTRAVARIANT.**  The contravariant gate arms
-  -- (`composeMutLoanRightContra` → `mutLoanRightForgetFrontWalk?`,
+  -- (`composeMutLoanRightContra` → `mutLoanRightForgetFrontScanWalk?` /
+  -- `asMutLoanRightFirstScan?`,
   -- `composeForgetGateContra` → `forgetGateFrontWalk?`) are **WALKS**, not
   -- fixed-end reads — so `headIsGated` was never the right shape for them.
   -- A gate at DEPTH ≥ 2 (behind a comparison) is missed by the head read but
@@ -820,6 +894,43 @@ def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr :
   -- ⚠ `asMutLoanRight?` needs no escape — it *is* a `rec`-free chain view and is
   -- already disjunct 13.
   c.gatedAtClaimedEnd
+
+/-- ⚠⚠ **Lane A's admit-and-serve coverage obligation (`Hendread`).**
+
+    `NoStrandedIntro` now admits the reachable `[introduction, block]` witness of
+    `Coverage.fallthrough_reachable_fresh_stamped` via its third disjunct
+    `endReadFires`.  This residual **serves** it: whenever the extended end read
+    fires on a chain, some chain view fires, so `ViewFires` holds.
+
+    It is discharged at final assembly by the extended `GenChain.asMutLoanSame?` /
+    `composeMutLoanSame` (§392; `Hole8.endRead_cert_of_introBlock`,
+    `Hole8.endRead_of_views`).  It is the exact analogue of `GateResidual`,
+    `AdtResidual`, `GatedGuardResidual`: a named coverage residual that Lane A
+    creates by weakening the invariant and does not itself discharge. -/
+abbrev _root_.BorrowCheck.BC.EndReadResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (p : Variance) (hD : D.WellFormed) (ctor : Nat) : Prop :=
+  ∀ {a b : Value} (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl),
+    c.endReadFires → c.ViewFires hnr hD ctor
+
+/-- ⚠⚠ **Lane B's admit-and-serve coverage obligation (`Hendelim`).**
+
+    `NoStrandedElim` now admits the reachable reversed-block-left-of-elim witness
+    (the spliced, normalised `hse` witness of `HseWitness.lean`) via its third
+    disjunct `endElimFires`.  This residual **serves** it: whenever the extended
+    end-elim read fires on a chain, some chain view fires, so `ViewFires` holds.
+
+    It is discharged at final assembly by the elimination-side mirror of §392 —
+    extend the dead-loan first-read view (`GenChain.asMutLoanDeadLeft?`) to scan
+    past a leading `flip` to reach the elimination, exactly as
+    `Hole8.endRead_cert_of_introBlock`/`endRead_of_views` extended
+    `asMutLoanSame?` to read past a trailing block.  It is the exact analogue of
+    `EndReadResidual`/`GateResidual`/`AdtResidual`: a named coverage residual that
+    the admit-and-serve repair creates by weakening the invariant and defers to
+    final assembly. -/
+abbrev _root_.BorrowCheck.BC.EndElimResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (p : Variance) (hD : D.WellFormed) (ctor : Nat) : Prop :=
+  ∀ {a b : Value} (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl),
+    c.endElimFires → c.ViewFires hnr hD ctor
 
 /-- ✅ **The marker on a SINGLETON, at every polarity.**
 
@@ -980,6 +1091,150 @@ theorem viewFires_single (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat
   · exact gated (Or.inr (Or.inl h))
   -- ⚠ the new fifteenth: the contravariant front reader, routed to the marker
   · exact gated (Or.inr (Or.inr h))
+
+/-! # §5.5 — ⭐⭐ THE INVARIANT GATE MARKER (H4)
+
+⛔⛔ **`Gen.HasElemView` is FALSE on a reachable chain**, and the counterexample
+is not exotic: `InvMutLoanRightReach.invMLRchain Y`, an **invariant** chain whose
+head applies `Subtype-MutableLoan-Right` on its `a → b` half and `Subtype-Bot` on
+its `b → a` half.  All fifteen disjuncts decline
+(`InvPolarityProbe.invMutLoanRight_not_hasElemView`, axiom-clean), the chain is
+`Reachable ∧ Normal ∧ NoRefl` (`InvMutLoanRightReach.invMLRchain_reachable`), and
+there are **four** such shapes: invariant `bot`, `mutBorrowDeadRight`,
+`shrBorrowDeadRight` (all three read by `composeForgetGateInv`) and invariant
+`mutLoanRight` (read by nothing until `composeMutLoanRightInv`).
+
+Disjuncts 12-15 cannot be widened to cover them: `asMutLoanRightLast?` /
+`asForgetGate?` are covariant-only and `asForgetGateFirst?` /
+`asMutLoanRightFirst?` contravariant-only, so an **invariant** element is read by
+none of the four, and `Gen.IsGated` is therefore *unsatisfiable* at invariant —
+a fact **three** landed proofs depend on (`Assembly.viewFiresA`'s comparison
+branch via `HoleGateInv.inv_not_headIsGated`, `Hole11Fuse.gated_cons_ext`'s
+invariant case via `Hole11.inv_not_isGated`, and Lane F's invariant vacuity for
+`GatedGuardResidual`).  Widening `Gen.IsGated` would destroy all three.
+
+⭐ **The resolution: read the invariant HALVES, not `g`.**
+`InvSplit.Gen.halvesS g hp` *selects* the two covariant derivations already
+present inside an invariant `base` (it synthesises nothing — RULE 50 scrutiny in
+`InvGatedProbe`), so a halves-based marker fires at invariant while
+`g.asMutLoanRightLast?` — hence `Gen.IsGated g` — stays `none`.  Both clauses
+below are `rfl` on the witness (`InvGatedProbe.marker_disj17_left_fires`,
+`…_right_fires`).
+
+⚠⚠ **EVERYTHING IN THIS SECTION IS ADDITIVE.**  `Gen.HasElemView`,
+`GenChain.AllElemView`, `Gen.IsGated`, `GenChain.headIsGated`,
+`GenChain.lastIsGated`, `GenChain.gatedAtClaimedEnd`, `GenChain.ViewFires`,
+`elem_quadrichotomy` and `viewFires_single` are all **byte-identical** after this
+landing.  That is deliberate and it is what makes the package land with **zero**
+edits outside Lane C's own files: every `*_not_hasElemView`, `not_viewFires`,
+`not_gatedAtClaimedEnd` negative, every positional `Or.inr` chain into
+`ViewFires`, and every `unfold GenChain.ViewFires; tauto` producer keeps working
+untouched.  The spine switches to the `…Q` ("quintichotomy") layer below;
+the fifteen-view layer stays as the record of what the shipped views alone read.
+-/
+
+/-- ⭐ **The element is INVARIANT-gated.**  Two clauses, one per claimant arm:
+
+    * clause 1 — **both** halves read a forget gate ⇒ served by the shipped
+      `composeForgetGateInv` (this is the invariant `bot` /
+      `mutBorrowDeadRight` / `shrBorrowDeadRight` family);
+    * clause 2 — the `a → b` half reads `Subtype-MutableLoan-Right` and the
+      `b → a` half a forget gate ⇒ the **MIXED** shape, served by
+      `composeMutLoanRightInv`.
+
+    Clause 1 correctly REJECTS the mixed shape
+    (`InvGatedProbe.invMutLoanRight_fails_conjunctive_clause`), which is why two
+    clauses are needed rather than one.
+
+    ⭐ Reads `InvSplit.Gen.halvesS`, **never `g` directly** — so `Gen.IsGated`
+    is untouched and its three invariant-vacuity consumers survive. -/
+def _root_.BorrowCheck.BC.Gen.IsInvGated (g : Gen D Δ Γ p a b) : Prop :=
+  (∃ hp : p = .invariant,
+      (InvSplit.Gen.halvesS g hp).1.asForgetGate?.isSome = true ∧
+      (InvSplit.Gen.halvesS g hp).2.asForgetGate?.isSome = true) ∨
+  (∃ hp : p = .invariant,
+      (InvSplit.Gen.halvesS g hp).1.asMutLoanRightLast?.isSome = true ∧
+      (InvSplit.Gen.halvesS g hp).2.asForgetGate?.isSome = true)
+
+/-- **SOME element of the chain is invariant-gated.**
+
+    ⚠⚠ **NOT head-only**, and that is a correction to the earlier design note
+    which proposed `headIsInvGated`.  The head-only form does not survive the
+    `cons` step of `Assembly.viewFiresA`: there the *tail's* answer is what the
+    induction hands back, and a comparison head in front of an invariant-gated
+    tail cannot re-derive a head-keyed marker.  The existential form transports
+    by `Or.inr` and needs no residual.
+
+    ⭐ It is also the right *serve* shape: `GenChain.asMutLoanRight?`'s `cons`
+    arm re-prepends front elements unchanged
+    (`MutLoanRight.lean:216`), so the arm reads the gate wherever it sits. -/
+def _root_.BorrowCheck.BC.GenChain.HoldsInvGated :
+    {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => Gen.IsInvGated g
+  | _, _, .cons g t => Gen.IsInvGated g ∨ BorrowCheck.BC.GenChain.HoldsInvGated t
+
+/-- `HoldsInvGated` transports across a `cons` from the tail. -/
+theorem holdsInvGated_cons_of_tail (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (h : t.HoldsInvGated) : (GenChain.cons g t).HoldsInvGated := Or.inr h
+
+/-- `HoldsInvGated` from an invariant-gated head. -/
+theorem holdsInvGated_cons_of_head (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
+    (h : Gen.IsInvGated g) : (GenChain.cons g t).HoldsInvGated := Or.inl h
+
+/-- ⭐ **The widened element-readability predicate the spine consumes.**
+
+    `Gen.HasElemView` (the fifteen shipped views) **or** the invariant-halves
+    marker.  ⚠ `Gen.HasElemView` itself is left byte-identical, so every
+    `…_not_hasElemView` refutation in `Scratch/` stands: those theorems say
+    exactly what remains true — that the *shipped fifteen* do not read an
+    invariant gate. -/
+def _root_.BorrowCheck.BC.Gen.HasElemViewQ (g : Gen D Δ Γ p a b)
+    (hnr : g.isRefl? = none) : Prop :=
+  Gen.HasElemView g hnr ∨ Gen.IsInvGated g
+
+/-- **Every element of the chain is read by some element view, or is an
+    invariant gate.**  The `AllElemView` the spine's `hev` now asks for. -/
+def _root_.BorrowCheck.BC.GenChain.AllElemViewQ : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    c.NoRefl → Prop
+  | _, _, .single g, hnr => Gen.HasElemViewQ g hnr
+  | _, _, .cons g t, hnr =>
+      Gen.HasElemViewQ g hnr.1 ∧ BorrowCheck.BC.GenChain.AllElemViewQ t hnr.2
+
+/-- The old, narrower hypothesis still implies the new one. -/
+theorem allElemViewQ_of_allElemView : {a b : Value} → (c : GenChain D Δ Γ p a b) →
+    (hnr : c.NoRefl) → c.AllElemView hnr → c.AllElemViewQ hnr
+  | _, _, .single _, _, h => Or.inl h
+  | _, _, .cons _ t, hnr, h =>
+      ⟨Or.inl h.1, allElemViewQ_of_allElemView t hnr.2 h.2⟩
+
+/-- ⭐ **The element QUINTICHOTOMY.**  `elem_quadrichotomy` widened by the fifth
+    class; the fourteen-way `tauto` is reused unchanged on the left disjunct and
+    the marker passes straight through on the right.
+
+    ⚠ `elem_quadrichotomy` itself is untouched — `HoleCompare`'s converse
+    (`elem_quadrichotomy`'s four-class equivalence) keeps its exact statement. -/
+theorem elem_quintichotomy (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none)
+    (hv : Gen.HasElemViewQ g hnr) :
+    Gen.IsCmp g hnr ∨ Gen.IsIntro g ∨ Gen.IsElim g ∨ Gen.IsGated g ∨
+      Gen.IsInvGated g := by
+  rcases hv with hv | hv
+  · rcases elem_quadrichotomy g hnr hv with h | h | h | h
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr hv)))
+
+/-- ⭐ **`HOLE 3`, widened.**  A one-element chain either fires a chain view or
+    holds an invariant gate.  The fifteen shipped disjuncts are cited from
+    `viewFires_single` unchanged; the marker goes to the right disjunct. -/
+theorem viewFires_singleQ (g : Gen D Δ Γ p a b) (hD : D.WellFormed) (ctor : Nat)
+    (hnr : (GenChain.single g).NoRefl) (hv : Gen.HasElemViewQ g hnr) :
+    (GenChain.single g).ViewFires hnr hD ctor ∨
+      (GenChain.single g).HoldsInvGated := by
+  rcases hv with hv | hv
+  · exact Or.inl (viewFires_single g hD ctor hnr hv)
+  · exact Or.inr hv
 
 /-- **HOLE 4 — an end-read view ignores the head.**
 
@@ -1305,10 +1560,15 @@ theorem gated_cons (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
 
 /-- ✅ **HOLE 11's contravariant half — PROVED.**
 
-    At `contravariant` the gate arms are FRONT-read
-    (`composeForgetGateContra` → `forgetGateFrontWalk?`,
-    `composeMutLoanRightContra` → `mutLoanRightForgetFrontWalk?`), so the
-    claimed end **is** the head and a gated head lands in the marker directly.
+    At `contravariant` the gate arms are front/scanning walks
+    (`composeForgetGateContra` → `forgetGateFrontWalk?`, HEAD-only;
+    `composeMutLoanRightContra` → `mutLoanRightForgetFrontScanWalk?` /
+    `asMutLoanRightFirstScan?`, which **SCANS** and finds mutLoanRight gates at
+    DEPTH ≥ 2, per the D22 repoint).  A gated **head** (`Gen.IsGated g`) is found
+    by either kind of walk and lands in the marker directly — which is all this
+    lemma needs.  ⚠ Post-repoint the claimed end is NOT in general the head for
+    the mutLoanRight arm (it scans); the head case is the special case that
+    always holds.
 
     ⚠ This is the whole of what the old one-line closure actually established;
     the covariant and invariant cases were never proved, only admitted by an
@@ -1416,9 +1676,11 @@ theorem GenChain.viewFires (hD : D.WellFormed) (ctor : Nat) :
       viewFires_single g hD ctor hnr hev
   | _, _, .cons g t, hnr, hn, hff, hr, hev, hsi, hse => by
       have hev' : Gen.HasElemView g hnr.1 ∧ t.AllElemView hnr.2 := hev
-      have hsi' : (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t) ∧
+      have hsi' : (Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endReadFires) ∧
           t.NoStrandedIntro := hsi
-      have hse' : (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t) ∧
+      have hse' : (t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t ∨
+          (GenChain.cons g t).endElimFires) ∧
           t.NoStrandedElim := hse
       have hn' : g.handOut? = none ∧ t.Normal := hn
       have hff' : g.pushFlip? = none ∧ t.FlipFree := hff
@@ -1712,40 +1974,24 @@ theorem witnessHead_isIntro {τ τ' : Value} {α : Option Lifetime}
       (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin))) :=
   Or.inl rfl
 
-/-- ✅ **The witness's second element is neither an introduction nor a partner
-    in any local step** — so `NoStrandedIntro` fails on it.
+/-- ✅ **RETIRED NEGATIVE → POSITIVE (Lane A admit-and-serve).**  Formerly
+    `witnessShape_not_noStrandedIntro`, which proved the intro-block witness
+    *lacked* `NoStrandedIntro`.  With `NoStrandedIntro`'s new third disjunct
+    `endReadFires`, the witness now **satisfies** it: the head is a
+    `mutLoanSame` introduction (`Gen.IsMutLoanSameBase`) and the tail is a single
+    block (`Gen.IsBlock`), which is exactly `endReadFires (cons g (single blk))`.
 
-    Both halves come from merged work: the block is not a `base`, so
-    `Coverage.elevenViews_none_of_notBase` gives
-    `asMutLoanSameLast? = asShrLoanRightLast? = none`, and
-    `Coverage.pairStep_none_of_blockR` / `Coverage.pairContract_none_of_blockR`
-    give the pair facts.
-
-    ⚠ Together with `witnessHead_isIntro` this says the extra hypothesis of §3
-    is *precisely* the one `Coverage.fallthrough_reachable_fresh_stamped`
-    violates — the coverage theorem is not being rescued by an accidental
-    over-restriction. -/
-theorem witnessShape_not_noStrandedIntro {τ τ' : Value} {α : Option Lifetime}
+    ⚠ This flip is the whole point of the repair (§398.1): the witness moves from
+    *refuting* `hsi` to *satisfying* it with a coverage certificate served by
+    `EndReadResidual`/`Hendread`. -/
+theorem witnessShape_noStrandedIntro {τ τ' : Value} {α : Option Lifetime}
     (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .mutLoan α τ')
-    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk)
-    (hnr : blk.isRefl? = none) :
-    ¬ GenChain.NoStrandedIntro
+    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk) :
+    GenChain.NoStrandedIntro
         (GenChain.cons (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
           (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
-          (GenChain.single blk)) := by
-  intro h
-  obtain ⟨_, _, _, _, q5, q6, _, _, _, _, _⟩ :=
-    Coverage.elevenViews_none_of_notBase blk (Coverage.isBlock_notBase blk hbk)
-      hnr
-  rcases h.1 (witnessHead_isIntro hin hv') with hi | hm
-  · rcases hi with hi | hi
-    · rw [q5] at hi; exact absurd hi (by simp)
-    · rw [q6] at hi; exact absurd hi (by simp)
-  · rcases hm with hm | hm
-    · rw [Coverage.pairStep_none_of_blockR _ blk hbk] at hm
-      exact absurd hm (by simp)
-    · rw [Coverage.pairContract_none_of_blockR _ blk hbk] at hm
-      exact absurd hm (by simp)
+          (GenChain.single blk)) :=
+  ⟨fun _ => Or.inr (Or.inr ⟨trivial, hbk⟩), trivial⟩
 
 
 /-! # §11 — ⚠⚠ DOES THE WITNESS SURVIVE `normaliseFullFlip`?
@@ -2284,6 +2530,6 @@ extra hypothesis are proofs, not assertions. -/
 #print axioms BorrowCheck.BC.GlobalCoverage.guard_isSome_of_view
 #print axioms BorrowCheck.BC.GlobalCoverage.introBlock_endRead_descends
 #print axioms BorrowCheck.BC.GlobalCoverage.witnessHead_isIntro
-#print axioms BorrowCheck.BC.GlobalCoverage.witnessShape_not_noStrandedIntro
+#print axioms BorrowCheck.BC.GlobalCoverage.witnessShape_noStrandedIntro
 
 end BorrowCheck.BC

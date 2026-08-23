@@ -104,6 +104,14 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   | loanCancelBlk _ _ ih => exact fun _ => sorry
   | mutBorrowSplice _ _ ih => exact fun _ => sorry
   | mutBorrowSpliceEnd _ _ ih => exact fun _ => sorry
+  -- Lane C (H4): the invariant covariant-half `mutLoanRight` descent.  ⚠ MEASUREMENT
+  -- SCAFFOLD ONLY: this declaration is ENTIRELY `sorry` by design (every case
+  -- above is `sorry`), and its statement `reachable_allElemView` is PROVED FALSE
+  -- at `ReachableBlockScalar.lean:206` (`reachable_allElemView_is_false`).  Adding
+  -- this `sorry` case keeps the measurement exhaustive under the new `Reachable`
+  -- constructor; it introduces no unsoundness and changes no axiom profile.
+  -- (Supervisor-authorised, 2026-08-23, for this declaration only.)
+  | covHalfMutLoanRight _ _ ih => exact fun _ => sorry
 
 end ReachAllElemView
 end BorrowCheck.BC

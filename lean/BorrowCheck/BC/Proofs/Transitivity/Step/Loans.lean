@@ -2273,10 +2273,85 @@ noncomputable def Gen.asShrLoanRightLast? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   | flip _ => exact none
   | both _ _ => exact none
 
+/-- **The end-read certificate on a covariant `[intro, block]` pair** (§64-style, term-mode).
+    The child chain `cons g_prem (single content)` is a syntactic term, so it is `rfl`-projectable and
+    `Reachable.mutLoanSame` covers it once this is folded into `asMutLoanSame?`. -/
+noncomputable def GenChain.endReadCert2 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} {α_g : Option Lifetime} {τg : Value}
+    (g : Gen D Δ Γ .covariant a m) (g_prem : Gen D Δ Γ .covariant a τg)
+    (hgm : m = .mutLoan α_g τg)
+    (hg_desc : Descends g_prem.measure g.measure)
+    (hg_nodes : g_prem.nodes.Sublist g.nodes)
+    {α_b β : Option Lifetime} {τ τ' : Value}
+    (blk : Gen D Δ Γ .covariant m b) (content : Gen D Δ Γ .covariant τ τ')
+    (hbm : m = .mutLoan α_b τ) (hbb : b = .mutLoan β τ')
+    (hb_desc : Descends content.measure blk.measure)
+    (hb_nodes : content.nodes.Sublist blk.nodes) :
+    ((α : Option Lifetime) ×' (τ'' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .covariant x τ'' →
+        SubtypeVT D Δ Γ .covariant x b) ×'
+      PLift (b = .mutLoan α τ'') ×'
+      { c' : GenChain D Δ Γ .covariant a τ'' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  have hτ : τ = τg := by rw [hgm] at hbm; injection hbm with _ h; exact h.symm
+  ⟨β, τ',
+    fun {x} hh => (SubtypeVT.castEnds rfl hbb.symm
+      (.covariant (.mutLoanSame rfl rfl hh.out_cov))).1,
+    ⟨hbb⟩,
+    ⟨GenChain.cons g_prem (GenChain.single (hτ ▸ content)),
+      by simp only [GenChain.measure_cons, GenChain.measure_single]
+         exact Descends.add hg_desc (by cases hτ; exact hb_desc),
+      by simp only [GenChain.nodes]
+         exact append_sublist_append hg_nodes (by cases hτ; exact hb_nodes)⟩⟩
+
+/-- **The trailing-block end-read arm.**  Reads a `Subtype-MutableLoan-Same`
+    introduction that sits **one step behind a trailing mutable-loan block**: on
+    the two-element run `[g, blk]` with `g` an introduction and `blk` a block over
+    a `.mutLoan` declared type, the loan is read off the *block's* right end and
+    the content chain is `cons g_prem (single content)`.
+
+    Cases on the variance only, exactly as `Gen.mutLoanRightShift?` does —
+    `Subtype-MutableLoan-Same` is a covariant rule, and at the other two variances
+    `Gen.asMutLoanSameLast?` is `none` anyway, so declining there loses nothing.
+
+    ⚠ The return type is **literally** `GenChain.asMutLoanSame?`'s payload
+    instantiated at the chain `GenChain.cons g (GenChain.single blk)`; that is what
+    makes folding this into that view type-preserving, so
+    `GenChain.Reachable.mutLoanSame` and `composeMutLoanSame` need no edit at all. -/
+noncomputable def GenChain.endReadArm? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { c' : GenChain D Δ Γ p a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match p, g, blk with
+  | .covariant, g, blk =>
+      match g.asMutLoanSameLast?, blk.asMutLoanBlk? with
+      | some wg, some wb =>
+          some (GenChain.endReadCert2 g wg.2.2.2.2.1 wg.2.2.2.1.down
+            wg.2.2.2.2.2.1 wg.2.2.2.2.2.2
+            blk wb.2.2.2.2.2.2.2.1 wb.2.2.2.2.1.down wb.2.2.2.2.2.1.down
+            wb.2.2.2.2.2.2.2.2.1 wb.2.2.2.2.2.2.2.2.2)
+      | _, _ => none
+  | .contravariant, _, _ => none
+  | .invariant, _, _ => none
+
 /-- **The whole chain ends in a mutable-loan introduction.**  Reaches the last
     element via a `cons`-recursion, keeping the front unchanged; returns the
     content chain `a → τ'`, the covariance witness, `b = mutLoan α τ'`, and the
-    measure/nodes bounds that order the recursion. -/
+    measure/nodes bounds that order the recursion.
+
+    ⚠ The `cons` case has a **second alternative** (the §64 move, mirroring
+    `GenChain.asMutLoanRight?`): when the tail is not itself an introduction but is
+    a single mutable-loan *block* and the head *is* the introduction, the loan is
+    read off the block's right end by `GenChain.endReadArm?`.  This is the
+    `Hendread` serve — the stranded-intro fall-through shape `[…, intro, block]`.
+    The view's **type is unchanged**, so `GenChain.Reachable.mutLoanSame` and
+    `composeMutLoanSame` need no edit: the new child is reachable by the very same
+    constructor, read out of the very same view. -/
 noncomputable def GenChain.asMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
     Option ((α : Option Lifetime) ×' (τ' : Value) ×'
@@ -2292,13 +2367,110 @@ noncomputable def GenChain.asMutLoanSame? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
             w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
   | _, _, .cons g t =>
       match t.asMutLoanSame? with
-      | none => none
+      | none =>
+          match t with
+          | .single blk => GenChain.endReadArm? g blk
+          | .cons _ _ => none
       | some w =>
           some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .cons g w.2.2.2.2.1,
             Descends.consChain g w.2.2.2.2.2.1,
             by simp only [GenChain.nodes]
                exact append_sublist_append (List.Sublist.refl _)
                  w.2.2.2.2.2.2⟩
+
+/-! ### Reduction lemmas for the folded end-read arm
+
+The `cons`-`none` alternative above promoted the chain's **second-to-last** element from irrelevant to
+a scrutinee: before the fold, `asMutLoanSame? c = none` depended on the LAST element alone, so a site
+could carry a wholly symbolic front and still be `rfl`.  It cannot any more — `GenChain.endReadArm?`
+whnf's `p`, then `g.asMutLoanSameLast?`, then `blk.asMutLoanBlk?`, in that order.
+
+The five lemmas below are the intended way to state and repair a `= none` fact about a two-element
+run.  Prefer them to re-deriving the reduction at each site: they are stable under further changes to
+the arm, and they separate the two dispositions cleanly —
+
+* `endReadArm?_eq_none_of_head` / `_of_blk` / `_of_ne_cov` — the claim is **still true**, only the
+  reduction is stuck; discharge it from what the site knows about the head, the block, or the variance;
+* `asMutLoanSame?_cons_single_isSome_of_arm` + `endReadArm?_isSome` — the claim is **now false**,
+  because the run really is `[introduction, trailing mutable-loan block]` and the view fires on it.
+-/
+
+/-- The end-read arm declines when the head is not a mutable-loan introduction. -/
+theorem GenChain.endReadArm?_eq_none_of_head {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : g.asMutLoanSameLast? = none) : GenChain.endReadArm? g blk = none := by
+  cases p with
+  | covariant => simp only [GenChain.endReadArm?, h]
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- The end-read arm declines when the trailing element is not a mutable-loan block.
+    ⭐ This is the reason `LoanGap.cG` survives the fold and `LoanGap.cH` does not: `cG`'s trailing
+    element is a `Subtype-MutableLoan-Dead-Left` *elimination*, whose `asMutLoanBlk?` is `none`. -/
+theorem GenChain.endReadArm?_eq_none_of_blk {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : blk.asMutLoanBlk? = none) : GenChain.endReadArm? g blk = none := by
+  cases p with
+  | covariant =>
+      simp only [GenChain.endReadArm?, h]
+      cases g.asMutLoanSameLast? with
+      | none => rfl
+      | some wg => rfl
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- The end-read arm is covariant-only, exactly as `Gen.mutLoanRightShift?` is. -/
+theorem GenChain.endReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : p ≠ .covariant) : GenChain.endReadArm? g blk = none := by
+  cases p with
+  | covariant => exact absurd rfl h
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- **The two-element `= none` law.**  Both premises are now needed: the trailing element must not be
+    an introduction (as before the fold) *and* the end-read arm must decline (new). -/
+theorem GenChain.asMutLoanSame?_cons_single_eq_none {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (blk : Gen D Δ Γ p m b) (hlast : blk.asMutLoanSameLast? = none)
+    (harm : GenChain.endReadArm? g blk = none) :
+    (GenChain.cons g (GenChain.single blk)).asMutLoanSame? = none := by
+  simp only [GenChain.asMutLoanSame?, hlast, harm]
+
+/-- **Peeling a front element is unconditional.**  The end-read arm only ever fires on the chain's
+    last two elements, so a `= none` fact about a length-`≥ 2` tail lifts to the whole chain. -/
+theorem GenChain.asMutLoanSame?_cons_cons_eq_none {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m m' b : Value} (g : Gen D Δ Γ p a m)
+    (g' : Gen D Δ Γ p m m') (t : GenChain D Δ Γ p m' b)
+    (ht : (GenChain.cons g' t).asMutLoanSame? = none) :
+    (GenChain.cons g (GenChain.cons g' t)).asMutLoanSame? = none := by
+  conv_lhs => rw [GenChain.asMutLoanSame?]
+  rw [ht]
+
+/-- **The end-read arm fires** on a covariant `[introduction, mutable-loan block]` run. -/
+theorem GenChain.endReadArm?_isSome {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asMutLoanSameLast?.isSome = true) (hb : blk.asMutLoanBlk?.isSome = true) :
+    (GenChain.endReadArm? g blk).isSome = true := by
+  simp only [GenChain.endReadArm?]
+  cases hgv : g.asMutLoanSameLast? with
+  | none => rw [hgv] at hg; exact absurd hg (by simp)
+  | some wg =>
+      cases hbv : blk.asMutLoanBlk? with
+      | none => rw [hbv] at hb; exact absurd hb (by simp)
+      | some wb => simp
+
+/-- **The view fires whenever the arm does.**  Used to restate the `= none` facts that the fold made
+    false: a chain whose last two elements are an introduction and a trailing mutable-loan block is
+    now covered, whatever the trailing element's own introduction view says. -/
+theorem GenChain.asMutLoanSame?_cons_single_isSome_of_arm {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (blk : Gen D Δ Γ p m b) (harm : (GenChain.endReadArm? g blk).isSome = true) :
+    ((GenChain.cons g (GenChain.single blk)).asMutLoanSame?).isSome = true := by
+  simp only [GenChain.asMutLoanSame?]
+  split
+  · exact harm
+  · rfl
 
 /-- **The whole chain ends in a shared-loan introduction.**  Mirror of
     `asMutLoanSame?` over `Subtype-SharedLoan-Right`. -/

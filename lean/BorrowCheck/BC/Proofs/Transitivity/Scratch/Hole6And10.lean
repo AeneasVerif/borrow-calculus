@@ -207,16 +207,17 @@ theorem headMoves_of_isCmp_of_noStrandedElim
   · exact hmoves
 
 /-- ✅ **The discharge, taking the full `NoStrandedElim` of the head pair.**  The
-    projection `hns.1` is the disjunction consumed above; this is the exact form
-    `hole12` holds. -/
+    projection `hns.1` is the (now three-way) disjunction; with the comparison
+    head excluding `Gen.IsElim g`, either the pair moves or the chain fires the
+    admit-and-serve `endElimFires` certificate. -/
 theorem headMoves_of_isCmp_of_noStranded
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hnr : g.isRefl? = none) (hc : Gen.IsCmp g hnr)
     (hns : (GenChain.cons g t).NoStrandedElim)
     (hexcl : Gen.IsElim g → ¬ Gen.IsCmp g hnr)
     (hel : t.headIsElim) :
-    GenChain.headMoves g t :=
-  headMoves_of_isCmp_of_noStrandedElim g t hnr hc hns.1 hexcl hel
+    GenChain.headMoves g t ∨ (GenChain.cons g t).endElimFires :=
+  (hns.1 hel).resolve_left (fun he => hexcl he hc)
 
 /-- ⚠⚠ **Why the residual must be discharged *contextually* and not proved as a
     standalone lemma.**  The `PairResidual` abbrev quantifies over **all** heads

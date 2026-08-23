@@ -83,14 +83,16 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 
 /-! # §1 — the refutation, machine-checked and `sorry`-free -/
 
-/-- ✅ **BRIDGE (generalises `witnessShape_not_noStrandedIntro`).**  ANY chain
-    whose head is an introduction of `Subtype-MutableLoan-Same` shape and whose
-    tail is a single block lacks `NoStrandedIntro`: the intro is stranded to the
-    left of the block, which admits no local step. -/
-theorem introBlock_not_noStrandedIntro {Γ : LftCtx} {a m b : Value}
+/-- ✅ **RETIRED NEGATIVE → POSITIVE (Lane A admit-and-serve).**  Formerly
+    `introBlock_not_noStrandedIntro`.  ANY chain whose head is an introduction of
+    `Subtype-MutableLoan-Same` shape and whose tail is a single block now
+    **satisfies** `NoStrandedIntro`: it fires the extended end read
+    (`endReadFires`), the third disjunct added to `NoStrandedIntro`'s `cons`
+    clause. -/
+theorem introBlock_noStrandedIntro {Γ : LftCtx} {a m b : Value}
     (g : Gen D Δ Γ .covariant a m) (hg : Gen.IsMutLoanSameBase g)
     (t : GenChain D Δ Γ .covariant m b) (ht : t.IsSingleBlock) :
-    ¬ (GenChain.cons g t).NoStrandedIntro := by
+    (GenChain.cons g t).NoStrandedIntro := by
   obtain ⟨τ, τ', α, hv, hv', hin, hgeq⟩ := isMutLoanSameBase_inv_cov hg
   subst hv
   subst hgeq
@@ -98,7 +100,7 @@ theorem introBlock_not_noStrandedIntro {Γ : LftCtx} {a m b : Value}
   | cons _ _ => exact absurd ht id
   | single blk =>
       have hbk : Gen.IsBlock blk := ht
-      exact witnessShape_not_noStrandedIntro hin hv' blk hbk (isBlock_isRefl blk hbk)
+      exact witnessShape_noStrandedIntro hin hv' blk hbk
 
 /-- ⛔⛔ **THE REFUTATION NUCLEUS — `sorry`-free.**  For a loanDecl-family ADT
     entry, EVERY field chain of the `adtField` descent is simultaneously
@@ -123,7 +125,7 @@ theorem introBlock_not_noStrandedIntro {Γ : LftCtx} {a m b : Value}
     only purpose is to rescue THIS chain.  It is orthogonal to the question the
     task poses — whether the reachability is *constructed* (it is) or *assumed*
     (it is not). -/
-theorem reachable_field_not_noStrandedIntro {Γ : LftCtx}
+theorem reachable_field_noStrandedIntro {Γ : LftCtx}
     {T : String} {n : Nat}
     {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' υs τf : List Value}
     {a b c₂ : Value} (hD : D.WellFormed) (st : Nat)
@@ -154,14 +156,14 @@ theorem reachable_field_not_noStrandedIntro {Γ : LftCtx}
             (SubtypeT.consAdt st hv hv' hadt hn hft hlenυ
               hf).npromo))))).asAdtField? hD n,
       ∀ k hk hk',
-        (w.fs k hk hk').Reachable ∧ ¬ (w.fs k hk hk').NoStrandedIntro := by
+        (w.fs k hk hk').Reachable ∧ (w.fs k hk hk').NoStrandedIntro := by
   intro w hw k hk hk'
   obtain ⟨hreach, _hfresh, mid, gh, tl, heq, hghms, htlsb⟩ :=
     fallthrough_reachable_fresh_stamped hD st hv hv' hadt hn hft hlenυ hf hms
       hw' hlenα hα hlenτ hτ hbk w hw k hk hk'
   refine ⟨hreach, ?_⟩
   rw [heq]
-  exact introBlock_not_noStrandedIntro gh hghms tl htlsb
+  exact introBlock_noStrandedIntro gh hghms tl htlsb
 
 /-! # §1b — the `Elim` side: the intro-block witness does NOT refute `NoStrandedElim`
 
@@ -197,28 +199,41 @@ theorem tailBlock_noStrandedElim {Γ : LftCtx} {p : Variance} {a m b : Value}
   refine ⟨fun h => ?_, trivial⟩
   exact absurd h (not_isElim_of_isBlock blk hbk)
 
-/-! # §2 — measurement induction for `NoStrandedIntro` (KNOWN-FALSE at `adtField`)
+/-! # §2 — measurement induction for `NoStrandedIntro` (now a GENUINE open target)
 
-⛔ **This theorem is FALSE (see §1); it is stated only as the MEASUREMENT
-instrument.**  Every `sorry` is one constructor of `Reachable`, each actually
-inspected via `lean_goal`.  `entry` is the only base case; the other twenty are
-descent-transport obligations "does the child view preserve `NoStrandedIntro`?".
-`adtField` is the KNOWN-FALSE edge: its field chains are precisely §1's
-reachable intro-block counterexamples. -/
+⚠ **STATUS UPDATED (Lane A admit-and-serve).**  This theorem was previously
+recorded as FALSE, because the `adtField` field chains are intro-block chains
+that the *original* (block-blind) `NoStrandedIntro` rejected.  With
+`NoStrandedIntro`'s new third disjunct `endReadFires`, those field chains now
+**satisfy** `NoStrandedIntro` (`reachable_field_noStrandedIntro`, §1, positive
+and `sorry`-free), so `adtField` is no longer a refuting edge and the theorem is
+no longer false.  It is now a genuine (open) target.
+
+⛔ **REMAINING WORK — BLOCKED AT SCALE.**  `entry` is the only base case; the
+other twenty are descent-transport obligations "does the child view preserve
+`NoStrandedIntro`?".  The `ReachStrandedTransport.AllAdj` framework is in place
+(`noStrandedIntro_iff` now definitional against the 3-disjunct clause), but the
+twenty per-view calculus lemmas `chain_asV?_noStrandedIntro` do NOT exist — each
+is a genuine commuting-conversion/cancellation fact (see the descent table in
+`ReachStrandedTransport.lean`), and the `entry` base case additionally needs a
+base-base `pairRewrite?` fact.  This is the bulk of the remaining work and none
+closes for free.  Every `sorry` below is one such obligation. -/
 theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
     {c : GenChain D Δ Γ p a b} (hr : c.Reachable) : c.NoStrandedIntro := by
   induction hr with
-  -- ✅ BASE CASE (only one).  `cons (base h₀) (single (base h₁))`.  Reduces to
-  -- `IsIntro (base h₀) → IsIntro (base h₁) ∨ PairMoves (base h₀) (base h₁)`.
-  -- NOT automatic: needs a `pairRewrite?` fact between two loan bases.  UNMEASURED.
+  -- BASE CASE (only one).  `cons (base h₀) (single (base h₁))`.  Reduces to
+  -- `IsIntro (base h₀) → IsIntro (base h₁) ∨ PairMoves (base h₀) (base h₁) ∨
+  --   (cons ..).endReadFires`.  Needs a `pairRewrite?` fact between two loan
+  -- bases (endReadFires is vacuous here — the tail is a `base`, not a block).
   | entry h₀ h₁ => sorry
   -- ⚠ descent-transport obligations (child = view projection of parent `ch`).
   | normalise _ _ ih => sorry
   | box _ _ ih => sorry
   | mutLoan _ _ ih => sorry
-  -- ⛔⛔ KNOWN-FALSE.  Child = `w.fs k`, an intro-block field chain; §1's
-  -- `reachable_field_not_noStrandedIntro` gives `¬ NoStrandedIntro` for exactly
-  -- these.  This descent CANNOT be closed under the current definitions.
+  -- ✅ NO LONGER FALSE (Lane A admit).  Child = `w.fs k`, an intro-block field
+  -- chain; `reachable_field_noStrandedIntro` (§1) shows exactly these SATISFY
+  -- `NoStrandedIntro` via `endReadFires`.  The general `adtField` case still
+  -- needs the arbitrary-field-chain transport lemma.
   | adtField _ _ ih => sorry
   | tuple _ _ ih => sorry
   | adtHeader _ _ ih => sorry
@@ -236,6 +251,12 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   | loanCancelBlk _ _ ih => sorry
   | mutBorrowSplice _ _ _ _ ih => sorry
   | mutBorrowSpliceEnd _ _ _ ih => sorry
+  -- Lane C (H4): the invariant covariant-half `mutLoanRight` descent.  ⚠ MEASUREMENT
+  -- SCAFFOLD ONLY — this declaration is ENTIRELY `sorry` by design; adding this
+  -- `sorry` case keeps the measurement exhaustive under the new `Reachable`
+  -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
+  -- 2026-08-23, for this declaration only.)
+  | covHalfMutLoanRight _ _ ih => sorry
 
 /-! # §3 — measurement induction for `NoStrandedElim` (VERDICT: NOT REFUTED; proof blocked on missing pair-transport apparatus)
 
@@ -296,13 +317,19 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   | loanCancelBlk _ _ ih => sorry
   | mutBorrowSplice _ _ _ _ ih => sorry
   | mutBorrowSpliceEnd _ _ _ ih => sorry
+  -- Lane C (H4): the invariant covariant-half `mutLoanRight` descent.  ⚠ MEASUREMENT
+  -- SCAFFOLD ONLY — this declaration is ENTIRELY `sorry` by design; adding this
+  -- `sorry` case keeps the measurement exhaustive under the new `Reachable`
+  -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
+  -- 2026-08-23, for this declaration only.)
+  | covHalfMutLoanRight _ _ ih => sorry
 
 end ReachStranded
 end BorrowCheck.BC
 
 section Audit
-#print axioms BorrowCheck.BC.ReachStranded.introBlock_not_noStrandedIntro
-#print axioms BorrowCheck.BC.ReachStranded.reachable_field_not_noStrandedIntro
+#print axioms BorrowCheck.BC.ReachStranded.introBlock_noStrandedIntro
+#print axioms BorrowCheck.BC.ReachStranded.reachable_field_noStrandedIntro
 #print axioms BorrowCheck.BC.ReachStranded.not_isElim_of_isBlock
 #print axioms BorrowCheck.BC.ReachStranded.tailBlock_noStrandedElim
 end Audit

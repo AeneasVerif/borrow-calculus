@@ -83,23 +83,12 @@ theorem adtResidual_needs_composeHeader (hD : D.WellFormed)
   GlobalCoverage.hole15_conclusion_imp_composeHeader hD hwa hwb c hr hf w rec
     (Hadt hwa hwb c hr hf w rec ctor (Or.inl hv))
 
-/-- ⚠⚠ **E is FALSE on §36.2's wall.**  Whenever the normalised witness presents
-    a non-collapsing ADT-header chain whose `asAdtArg?` declines — the
-    `cons → adt` shape `Value.HasAdtArgs` admits but `asAdtArg?` refuses — E
-    fails.  Uses the shipped `GlobalCoverage.hole15_false_on_wall`. -/
-theorem adtResidual_false_of_wall (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
-    (hf : c.Fresh) (w : Normalised c)
-    (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) {hd} {wn}
-    (hhdr : GenChain.asAdtHeader? w.1 = some hd)
-    (hnf : GenChain.normaliseFull (hd.hdr.decl + 1) hd.hdr
-            (Nat.lt_succ_self _) = .inr wn)
-    (harg : GenChain.asAdtArg? hd.hdr = none) :
-    ¬ AdtResidual D Δ Γ p hD := by
-  intro Hadt
-  have hv : (GenChain.asAdtHeader? w.1).isSome = true := by rw [hhdr]; rfl
-  exact GlobalCoverage.hole15_false_on_wall hD hwa hwb c hr hf w rec hhdr hnf harg
-    (Hadt hwa hwb c hr hf w rec 0 (Or.inl hv))
+/-! ⚠ **RETIRED (option 2, `son/adt4-measure`).**  `adtResidual_false_of_wall`
+    depended on `GlobalCoverage.hole15_false_on_wall`, which is retired: option 2
+    makes `composeHeader` read `asAdtArg?` off the *normalised* `wn.1`, on which
+    the refl-induced `cons → adt` wall does not arise, so a non-collapsing header
+    whose `asAdtArg? hd.hdr` declines no longer forces the gate to decline. The
+    "E is FALSE on the wall" verdict is therefore superseded. -/
 
 /-! ## ⚠⚠ `Normal` does NOT exclude the wall — the wall element is a `.base` rule
 
@@ -127,7 +116,6 @@ theorem handOut?_base_none (h : SubtypeVT D Δ Γ p a b) :
 /-! ## Axiom audit -/
 
 #print axioms adtResidual_needs_composeHeader
-#print axioms adtResidual_false_of_wall
 #print axioms handOut?_base_none
 
 end AdtResidualE

@@ -23,6 +23,7 @@
 import BorrowCheck.BC.Proofs.Transitivity
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraPairContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanDecline
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 
 namespace BorrowCheck.BC
 namespace W3Adjudicate
@@ -210,15 +211,20 @@ end Probe
 | `Normal`, `NoRefl`, `FlipFree` | ✅ by `rfl` |
 | **`Reachable`** | ✅ `w3_reachable` — covariant parent by `entry`, then `mutBorrowPromise` |
 | **`Fresh`** | ✅ `w3_fresh` |
-| `asMutLoanRightFirst?` (the contra arm) | ✅ `none` by `rfl` — head is `mutLoan` |
+| `asMutLoanRightFirst?` (HEAD-ONLY view) | ✅ `none` by `rfl` — head is `mutLoan` |
 | `asMutLoan?`, `asMutLoanRight?`, +8 more views | ✅ `none` by `rfl` |
 | `pairStep?` — the reversed `(mutLoanRight, mutLoan)` lookup | ✅ `none` by `rfl` |
 | `pairContract?` | ✅ `w3_pairContract_none` |
 | `asLoanCancelBlk?` | ✅ `w3_asLoanCancelBlk_none` |
 
-⚠ **So the widening did manufacture a counterexample**: this chain is reachable
-and fresh, its element 2 is now *readable* by the fifteenth disjunct, and no arm
-serves it. -/
+⚠⚠ **UPDATE (D22-contra landing, §434 Option A).**  This chain WAS a counterexample
+under the head-only regime, but is **no longer**: arm 14
+(`composeMutLoanRightContra`) was repointed at the SCANNING pair
+(`asMutLoanRightFirstScan?` + `mutLoanRightForgetFrontScanWalk?`), which reaches
+the `mutLoanRight` gate at the tail.  `arm14_composeMutLoanRightContra_fires`
+proves the arm now returns `some` on `w3`.  ⇒ **`w3` is SERVED**; it no longer
+demonstrates an uncovered chain. (The head-only view still declines, hence the
+row above is retained.) -/
 
 
 
@@ -323,10 +329,19 @@ theorem arm13_composeMutLoanRight_none (w : Normalised (w3 D Δ Γ t))
     (hw : w.1 = w3 D Δ Γ t) : composeMutLoanRight hwa hwb (w3 D Δ Γ t) hr hf w rec = none := by
   obtain ⟨v, hv⟩ := w; subst hw; rfl
 
-/-- ✅ **Arm 14/18 — `composeMutLoanRightContra` declines.** -/
-theorem arm14_composeMutLoanRightContra_none (w : Normalised (w3 D Δ Γ t))
-    (hw : w.1 = w3 D Δ Γ t) : composeMutLoanRightContra hwa hwb (w3 D Δ Γ t) hr hf w rec = none := by
-  obtain ⟨v, hv⟩ := w; subst hw; rfl
+/-- ⚠⚠ **Arm 14/18 — `composeMutLoanRightContra` NOW FIRES (D22-contra landing,
+    §434 Option A).**  Previously this arm declined on `w3` because it read the
+    HEAD-ONLY view `asMutLoanRightFirst?` (and `w3`'s head is a `mutLoan`, not a
+    `mutLoanRight`).  Option A repoints the arm at the SCANNING pair
+    (`asMutLoanRightFirstScan?` + `mutLoanRightForgetFrontScanWalk?`), which
+    reaches the `mutLoanRight` gate at `w3`'s **tail**.  ⇒ `w3` — the `[mutLoan,
+    mutLoanRight]` depth-2 shape — is now **served**, so the old
+    `arm14_..._none` is intentionally overturned (§9 verdict updated). -/
+theorem arm14_composeMutLoanRightContra_fires (w : Normalised (w3 D Δ Γ t))
+    (hw : w.1 = w3 D Δ Γ t) :
+    (composeMutLoanRightContra hwa hwb (w3 D Δ Γ t) hr hf w rec).isSome = true :=
+  GlobalCoverage.composeMutLoanRightContra_isSome_of_view_of_walk hwa hwb
+    (w3 D Δ Γ t) hr hf w rec (by rw [hw]; rfl) (by rw [hw]; rfl)
 
 /-- ✅ **Arm 15/18 — `composeForgetGate` declines.** -/
 theorem arm15_composeForgetGate_none (w : Normalised (w3 D Δ Γ t))
@@ -367,11 +382,11 @@ end Eighteen
 
 /-! ## §9 — the consequence for `ViewFires`
 
-⚠⚠ **There are now TWO independent `Reachable ∧ Fresh` chains that no `composeFuel`
-arm serves, at TWO different polarities, reached by TWO different mechanisms** —
-the §B eleventh chain, and this one: contravariant, reached not by `entry` (which
-is covariant-literal) nor by `BotReach`'s `adtArg`/`invariant` route, but by
-`Reachable.mutBorrowPromise`, whose promise half is typed `p.reverse`. -/
+⚠⚠ **UPDATED (D22-contra landing).**  This section previously argued `w3` was a
+second uncovered `Reachable ∧ Fresh` chain.  With arm 14 repointed to the
+scanning pair (§434 Option A), **`w3` is now served** by
+`composeMutLoanRightContra` (`arm14_composeMutLoanRightContra_fires`).  The §B
+eleventh chain is a separate matter and unaffected by this landing. -/
 
 section Audit
 #print axioms BorrowCheck.BC.W3Adjudicate.w3
@@ -400,7 +415,7 @@ section Audit
 #print axioms BorrowCheck.BC.W3Adjudicate.arm11_composeMutLoanDeadLeft_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm12_composeShrLoanDeadLeft_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm13_composeMutLoanRight_none
-#print axioms BorrowCheck.BC.W3Adjudicate.arm14_composeMutLoanRightContra_none
+#print axioms BorrowCheck.BC.W3Adjudicate.arm14_composeMutLoanRightContra_fires
 #print axioms BorrowCheck.BC.W3Adjudicate.arm15_composeForgetGate_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm16_composeForgetGateContra_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm17_composeForgetGateInv_none

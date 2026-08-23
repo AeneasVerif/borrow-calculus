@@ -76,8 +76,8 @@ theorem not_pairMoves_flip {a m b : Value}
       Gen.pairRewriteStep?, Gen.asMutLoanSameLast?, Gen.asShrLoanRightLast?] at hs
   · simp [Gen.pairContract?] at hc
 
-/-! ## A `flip` immediately left of an elimination is a genuine `NoStrandedElim`
-    failure — so the whole question reduces to *reachability* of such a chain.
+/-! ## A `flip` immediately left of an elimination now SATISFIES `NoStrandedElim`
+    via its admit-and-serve third disjunct `endElimFires`.
 
     This is the exact shape `RevElimHole` reaches: `mutLoanRightFront`
     (reversal) then `normalise` (pushFlip) turn a reversed covariant introduction
@@ -85,19 +85,31 @@ theorem not_pairMoves_flip {a m b : Value}
     (mutLoanSame …))`, a dead-left ELIMINATION
     (`RevElimHole.contra_mutLoanSame_isElim`), sitting to the right of the
     reversed block `flip (subst …)`.  A `flip` is never an elim
-    (`not_isElim_flip`) and never moves (`not_pairMoves_flip`), so if such a
-    chain is reachable, `hse` is REFUTED. -/
-theorem flip_left_of_elim_not_noStrandedElim {a m b : Value}
-    (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p.reverse a b)
-    (ht : t.headIsElim) :
-    ¬ (GenChain.cons (Gen.flip g) t).NoStrandedElim := by
-  intro h
-  have hpair := h.1 ht
-  rcases hpair with he | hm
-  · exact not_isElim_flip g he
-  · cases t with
-    | single hd => exact not_pairMoves_flip g hd hm
-    | cons hd tl => exact not_pairMoves_flip g hd hm
+    (`not_isElim_flip`) and never moves (`not_pairMoves_flip`).
+
+    ✅ **RETIRED NEGATIVE → POSITIVE (Lane B admit-and-serve, §398.1).**  Formerly
+    `flip_left_of_elim_not_noStrandedElim`, which proved this chain *refuted*
+    `NoStrandedElim` and thus REFUTED `hse`.  With `NoStrandedElim`'s new third
+    disjunct `GenChain.endElimFires` (`GlobalCoverage.lean`), the chain now
+    **satisfies** the disjunct — the head is a `flip` (`Gen.IsFlip`) and the
+    tail's element is an elimination (`Gen.IsElim`), which is exactly
+    `endElimFires (cons (flip g) (single hd))`.  The witness moves from *refuting*
+    `hse` to *satisfying* it with a coverage certificate served by
+    `EndElimResidual`/`Hendelim`. -/
+theorem flip_left_of_elim_endElimFires {a m b : Value}
+    (g : Gen D Δ Γ p a m) (hd : Gen D Δ Γ p.reverse a b) (hel : Gen.IsElim hd) :
+    (GenChain.cons (Gen.flip g) (GenChain.single hd)).endElimFires :=
+  ⟨trivial, hel⟩
+
+/-- ⭐⭐ **THE REPAIR CONFIRMED (admit-and-serve sanity check).**  The very chain
+    that *refuted* the OLD `NoStrandedElim` — `[flip g, elim]` — now **satisfies**
+    the widened `NoStrandedElim` via its third disjunct `endElimFires`.  If this
+    failed, the widening would not have done its job.  (This is the exact positive
+    mirror of the retired `flip_left_of_elim_not_noStrandedElim`.) -/
+theorem flip_left_of_elim_noStrandedElim {a m b : Value}
+    (g : Gen D Δ Γ p a m) (hd : Gen D Δ Γ p.reverse a b) (hel : Gen.IsElim hd) :
+    (GenChain.cons (Gen.flip g) (GenChain.single hd)).NoStrandedElim :=
+  ⟨fun _ => Or.inr (Or.inr (flip_left_of_elim_endElimFires g hd hel)), trivial⟩
 
 /-! ## Which reversed source element becomes a dead-left elim after `pushFlip`
 
@@ -139,7 +151,8 @@ section Audit
 #print axioms BorrowCheck.BC.ReachStrandedElimWork.headMoves_append
 #print axioms BorrowCheck.BC.ReachStrandedElimWork.not_isBlock_base
 #print axioms BorrowCheck.BC.ReachStrandedElimWork.not_pairMoves_flip
-#print axioms BorrowCheck.BC.ReachStrandedElimWork.flip_left_of_elim_not_noStrandedElim
+#print axioms BorrowCheck.BC.ReachStrandedElimWork.flip_left_of_elim_endElimFires
+#print axioms BorrowCheck.BC.ReachStrandedElimWork.flip_left_of_elim_noStrandedElim
 #print axioms BorrowCheck.BC.ReachStrandedElimWork.cov_mutLoanDeadLeft_isElim
 #print axioms BorrowCheck.BC.ReachStrandedElimWork.cov_mutLoanSame_not_isElim
 end Audit

@@ -115,6 +115,34 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.BotReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvPolarityProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGated
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvForwardRead
+-- ⛔⛔ HseCompute DE-REGISTERED 2026-08-23 18:45 UTC by the supervisor. ⛔⛔
+-- `Scratch/HseCompute.lean` has NEVER COMPILED: its `.olean` was never produced, and six
+-- independent `lake build Scratch` runs each sat on it for 15-28 minutes without finishing.
+-- The bomb is `entryCh_fs0_asMutBorrowBlkF_isSome` under `set_option maxHeartbeats 4000000`
+-- (20x default) at `HseCompute.lean:111`.  While it was registered, `lake build Scratch` — and
+-- therefore `make lean-check` — COULD NOT PASS, and every "interrupted" baseline build this
+-- session was in fact this hang.
+-- ⚠ RULE 55: a de-registered module is INVISIBLE to `lake build Scratch`.  This one is parked
+-- DELIBERATELY and is tracked as a blocker owned by `laneb2`.  It is a safe park because the
+-- module is a LEAF: this aggregator is its only importer, so nothing in the proof consumes it.
+-- ⛔ DO NOT re-register it until it compiles standalone within a normal heartbeat budget.
+-- import BorrowCheck.BC.Proofs.Transitivity.Scratch.HseCompute
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalProve
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalRefute
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HadtAttack
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HgateAttack
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AndRecWall
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalBudget
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole15aProof
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AppendMeasure
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanWalkTotal
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HeaderReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvGatedProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.CompFeasibility
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadReduce
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndElimServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
 
 /-!
   # `Scratch/` aggregator

@@ -278,11 +278,14 @@ and verified elsewhere in this clone — no link is missing or false):
      `base (covariant mutLoanDeadLeft)` (a dead-left elim, `cov_mutLoanDeadLeft_isElim`)
      and keeps `flip (subst …)` (it is `FlipFree`: `pushFlip?` is `none` on a
      `flip` over a block).  `GenChain.Reachable.normalise` transports reachability.
-  3. **Discharge.**  The normalised chain ends `[…, flip (subst …), elim]`; a
-     `flip` neither is an elim (`ReachStrandedTransport.not_isElim_flip`) nor
-     moves (`ReachStrandedElimWork.not_pairMoves_flip`), so
-     `ReachStrandedElimWork.flip_left_of_elim_not_noStrandedElim` (lifted to the
-     whole chain by `AllAdj`) gives `¬ NoStrandedElim`.
+  3. **Discharge (admit-and-serve, §398.1).**  The normalised chain ends
+     `[…, flip (subst …), elim]`; a `flip` neither is an elim
+     (`ReachStrandedTransport.not_isElim_flip`) nor moves
+     (`ReachStrandedElimWork.not_pairMoves_flip`).  Formerly this *refuted*
+     `NoStrandedElim`; the repair **admits** the shape via the third disjunct
+     `GenChain.endElimFires` and **serves** it with the coverage residual
+     `EndElimResidual`/`Hendelim` — see
+     `ReachStrandedElimWork.flip_left_of_elim_endElimFires`.
 
 ⛔ THE SINGLE MISSING COMPUTATION LEMMA (precise statement).  Everything above
 routes through one abstract handle: the view `w ∈ entryCh.asAdtField? borrowCtx_wf 0`

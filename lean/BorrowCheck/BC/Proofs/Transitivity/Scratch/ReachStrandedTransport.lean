@@ -115,13 +115,17 @@ def AllAdj (R : ∀ {a m b : Value}, Gen D Δ Γ p a m → GenChain D Δ Γ p m 
   | _, _, .single _ => True
   | _, _, .cons g t => R g t ∧ AllAdj (fun {_ _ _} => R) t
 
-/-- The intro-side pair predicate: `NoStrandedIntro`'s `cons` clause. -/
+/-- The intro-side pair predicate: `NoStrandedIntro`'s `cons` clause.  ⚠ Updated
+    for Lane A's admit-and-serve: carries the third `endReadFires` disjunct so
+    that `noStrandedIntro_iff` stays definitional (`Iff.rfl` per constructor). -/
 def QIntro {a m b : Value} (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) : Prop :=
-  Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t
+  Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨ (GenChain.cons g t).endReadFires
 
-/-- The elim-side pair predicate: `NoStrandedElim`'s `cons` clause. -/
+/-- The elim-side pair predicate: `NoStrandedElim`'s `cons` clause.  ⚠ Updated
+    for Lane B's admit-and-serve: carries the third `endElimFires` disjunct so
+    that `noStrandedElim_iff` stays definitional (`Iff.rfl` per constructor). -/
 def QElim {a m b : Value} (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) : Prop :=
-  t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t
+  t.headIsElim → Gen.IsElim g ∨ GenChain.headMoves g t ∨ (GenChain.cons g t).endElimFires
 
 /-- ✅ **`NoStrandedIntro` IS `AllAdj QIntro`** — definitional per constructor. -/
 theorem noStrandedIntro_iff {a b : Value} (c : GenChain D Δ Γ p a b) :

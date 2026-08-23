@@ -3035,6 +3035,42 @@ theorem asShrLoanDeadLeftFirst?_uses {p : Variance} {a b : Value}
       rw [show Gen.asShrLoanDeadLeftFirst? _ = none from rfl] at hw
       exact absurd hw (Option.not_mem_none w)
 
+/-- The element left-endpoint transport keeps the element's constructors. -/
+theorem uses_castLeft {p : Variance} {x x' y : Value} (hx : x = x')
+    {g : Gen D Δ Γ p x y} (hgu : g.Uses NDS) :
+    (hx ▸ g : Gen D Δ Γ p x' y).Uses NDS := by
+  subst hx; exact hgu
+
+/-- **The trailing-block end-read arm preserves the invariant.**  The child chain
+    it produces is `cons g_prem (single content)`, where `g_prem` is the
+    introduction's premise (`asMutLoanSameLast?`) and `content` is the block's
+    content (`asMutLoanBlk?`); both `_uses` lemmas apply directly. -/
+theorem endReadArm?_uses {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : g.Uses NDS) (hb : blk.Uses NDS) :
+    ∀ v ∈ GenChain.endReadArm? g blk, v.2.2.2.2.1.AllUses NDS := by
+  intro v hv
+  cases p with
+  | covariant =>
+      simp only [GenChain.endReadArm?] at hv
+      split at hv
+      case _ wg wb hwg hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2, GenChain.AllUses]
+          exact ⟨asMutLoanSameLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asMutLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
+  | contravariant =>
+      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+  | invariant =>
+      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+
 theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
     ∀ v ∈ c.asMutLoanSame?, v.2.2.2.2.1.AllUses NDS
@@ -3047,7 +3083,18 @@ theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
           injection hv with hv'
           subst hv'
           exact asMutLoanSameLast?_uses g hd u (Option.mem_def.mpr hu)
-  | _, _, .cons g t, hd, v, hv => by
+  | _, _, .cons g (.single blk), hd, v, hv => by
+      simp only [GenChain.asMutLoanSame?] at hv
+      split at hv
+      case _ =>
+          exact endReadArm?_uses g blk hd.1 hd.2 v hv
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asMutLoanSame?_uses (.single blk) hd.2 u (Option.mem_def.mpr hu)⟩
+  | _, _, .cons g (.cons g' t), hd, v, hv => by
       simp only [GenChain.asMutLoanSame?] at hv
       split at hv
       case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
@@ -3055,7 +3102,8 @@ theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
           rw [Option.mem_def] at hv
           injection hv with hv'
           subst hv'
-          exact ⟨hd.1, chain_asMutLoanSame?_uses t hd.2 u (Option.mem_def.mpr hu)⟩
+          exact ⟨hd.1,
+            chain_asMutLoanSame?_uses (.cons g' t) hd.2 u (Option.mem_def.mpr hu)⟩
 
 theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
@@ -3222,6 +3270,51 @@ theorem chain_asMutLoanRightFirst?_uses {p : Variance} {a b : Value}
       simp only [GenChain.asMutLoanRightFirst?] at hv
       split at hv
       case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact reverseAux_allUses _ _ (chain_mono_allUses _ t hd.2)
+            (asMutLoanRightFirst?_uses g hd.1 u (Option.mem_def.mpr hu))
+
+/-- **The SCANNING front reading preserves the invariant** (D22-contra landing,
+    §434 Option A) — the scanning view `GenChain.asMutLoanRightFirstScan?`
+    descends into the tail on the `cons` `none` branch; its `snoc`-shaped child
+    keeps `AllUses NDS` via `allUses_append`.  Mirrors
+    `NoDeclSub.chain_asMutLoanRightFirstScan?_uses`. -/
+theorem chain_asMutLoanRightFirstScan?_uses {p : Variance} :
+    {a b : Value} → (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ GenChain.asMutLoanRightFirstScan? c, v.2.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutLoanRightFirstScan?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact asMutLoanRightFirst?_uses g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g t, hd, v, hv => by
+      simp only [GenChain.asMutLoanRightFirstScan?] at hv
+      split at hv
+      case _ =>
+          split at hv
+          case _ wg wt hwg hwt =>
+              split at hv
+              case _ => exact absurd hv (Option.not_mem_none v)
+              case _ hs =>
+                  rw [Option.mem_def] at hv
+                  injection hv with hv'
+                  subst hv'
+                  simp only [GenChain.snoc]
+                  refine allUses_append _ _ ?_ ?_
+                  · exact chain_mono_allUses _ _
+                      (chain_asMutLoanRightFirstScan?_uses t hd.2 wt
+                        (Option.mem_def.mpr hwt))
+                  · exact castEnds_uses _ _ _
+                      (mono_uses _ _ ⟨trivial,
+                        asMutLoanB?_uses g hd.1 wg (Option.mem_def.mpr hwg)⟩)
+          case _ => exact absurd hv (Option.not_mem_none v)
       case _ u hu =>
           rw [Option.mem_def] at hv
           injection hv with hv'
@@ -4049,7 +4142,7 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
   | shrLoanDeadLeft ch hr v hv ih => exact chain_asShrLoanDeadLeft?_uses ch ih v hv
   | mutLoanRight ch hr v hv ih => exact chain_asMutLoanRight?_uses ch ih v hv
   | mutLoanRightFront ch hr v hv ih =>
-      exact chain_asMutLoanRightFirst?_uses ch ih v hv
+      exact chain_asMutLoanRightFirstScan?_uses ch ih v hv
   | loanCancel ch hr v hv ih => exact chain_asLoanCancel?_uses ch ih v hv
   | loanCancelBlk ch hr v hv ih => exact chain_asLoanCancelBlk?_uses ch ih v hv
   | mutBorrowSplice ch hr v hv hk h ih =>
@@ -4062,6 +4155,10 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
         (chain_asMutBorrowBlkF?_uses_current ch ih v hv)
         ⟨trivial, reverse_allUses _
           (chain_asMutBorrowBlkF?_uses_promise ch ih v hv)⟩
+  | covHalfMutLoanRight ch hr v hv ih =>
+      -- Lane C (H4): the invariant covariant-half `mutLoanRight` descent.
+      exact chain_asMutLoanRight?_uses _
+        (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
 
 /-- ✅✅ **§71.4's `declSub` vacuity, UNCONDITIONALLY** — every reachable chain
     uses no `declSub` element, with **no** hypothesis.

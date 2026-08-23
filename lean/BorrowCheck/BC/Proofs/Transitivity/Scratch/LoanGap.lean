@@ -166,7 +166,12 @@ theorem cG_asMutBorrow : GenChain.asMutBorrow? cG = none := rfl
 theorem cG_asShrBorrow : GenChain.asShrBorrow? cG = none := rfl
 
 /-- **The loan-introduction view declines**: it reads the chain's *last*
-    element, and that element eliminates a loan rather than introducing one. -/
+    element, and that element eliminates a loan rather than introducing one.
+
+    ⭐ **Survives `lanefg2`'s R1 fold** (unlike `cH`, see `cH_asMutLoanSame_isSome`):
+    the new trailing-block arm needs `Gen.asMutLoanBlk?` to fire on the last
+    element, and `gElim : &mut^∅ i32 ≤ i32` has a non-loan right end, so it
+    declines and the arm still reduces to `none` by iota. -/
 theorem cG_asMutLoanSame : GenChain.asMutLoanSame? cG = none := rfl
 
 theorem cG_asShrLoanRight : GenChain.asShrLoanRight? cG = none := rfl
@@ -279,7 +284,11 @@ born in the middle and never dies — the chain's right endpoint is a loan, but 
 element that *introduces* it is not the last one — so:
 
 * `asMutLoanSame?` reads the **last** element and wants an introduction: it sees
-  a comparison, and declines;
+  a comparison, and declines — ⚠ **this bullet is HISTORICAL.**  `lanefg2`'s R1
+  fold added the trailing-block end-read arm `GenChain.endReadArm?`, and this
+  chain is exactly its intended shape, so `asMutLoanSame?` now **fires** on it
+  (`cH_asMutLoanSame_isSome`).  Everything else in this section still holds, and
+  the §62 route below is unchanged;
 * `asMutLoan?` wants **every** element to be a comparison: the first is an
   introduction, and it declines;
 * `asMutLoanDeadLeft?` head-matches the **first** element for an elimination, and
@@ -311,8 +320,25 @@ theorem cH_normal : cH.Normal := ⟨rfl, rfl⟩
 
 theorem cH_noRefl : cH.NoRefl := ⟨rfl, rfl⟩
 
-/-- The introduction is not the last element. -/
-theorem cH_asMutLoanSame : GenChain.asMutLoanSame? cH = none := rfl
+/-- ⚠ **THE R1 FOLD CHANGED THIS FACT'S TRUTH VALUE — it is now `some`.**
+
+    Before `lanefg2`'s R1 fold, `GenChain.asMutLoanSame?` read only the chain's
+    *last* element, so it declined `cH` (whose last element is a comparison).
+    The fold added the trailing-block arm `GenChain.endReadArm?`, and `cH` is
+    exactly the shape that arm was written to serve — `[intro, block]`:
+
+    * `gIntro`'s element answers `Gen.asMutLoanSameLast? = some` (it *is* a
+      `Subtype-MutableLoan-Same` introduction), and
+    * `gCong`'s element answers `Gen.asMutLoanBlk? = some` (it is a loan-to-loan
+      comparison `&mut^∅ i32 ≤ &mut^∅ i32`),
+
+    so `endReadArm?` fires and the view now returns the content chain.  Contrast
+    `cG` (`cG_asMutLoanSame`, still `rfl`): its second element is the *dead-left
+    elimination* `&mut^∅ i32 ≤ i32`, whose right end `i32` is not a loan, so
+    `Gen.asMutLoanBlk?` declines there and the new arm still reduces to `none`.
+    **That is the whole difference between the two shapes.** -/
+theorem cH_asMutLoanSame_isSome :
+    (GenChain.asMutLoanSame? cH).isSome = true := rfl
 
 /-- The first element is not a comparison. -/
 theorem cH_asMutLoan : GenChain.asMutLoan? cH = none := rfl
@@ -363,8 +389,21 @@ theorem cH_asLoanCancel_isSome : (GenChain.asLoanCancel? cH).isSome = true :=
           (SubtypeT.pairRewrite?_isSome_introLoan (.refl rfl) (.deadLe .empty)
             (.refl rfl)))))
 
-/-- **The second gap, and its closure.**  Every view of the pre-§62 dispatch
-    declines `cH`, the §61.4 cancellation included; the §62 scan does not. -/
+/-- **The second gap, and its closure — ⚠ RESTATED AFTER THE R1 FOLD.**
+
+    Originally this said that *every* view of the pre-§62 dispatch declines `cH`,
+    so that only the §62 scan covered it.  `lanefg2`'s R1 fold of
+    `GenChain.asMutLoanSame?` (the trailing-block end-read arm) **changed that**:
+    `cH` is precisely the `[introduction, mutable-loan block]` shape the new arm
+    serves, so the introduction view now fires on it too.
+
+    ⭐ **This is a substantive finding, not a bookkeeping change.**  The second
+    gap is now closed *twice over* — by the `asMutLoanSame?` end-read arm as well
+    as by the §62 scan — so `cH` is no longer a witness that the pre-§62 dispatch
+    was incomplete at the introduction view.  What survives unchanged is the
+    §61.4 statement: the *cancellation* still does not fire, and the §62 scan
+    does.  The first gap (`the_gap`, on `cG`) is untouched — see
+    `cH_asMutLoanSame_isSome` for why the two shapes differ. -/
 theorem the_second_gap (hD : D.WellFormed) :
     cH.Reachable ∧ cH.Normal ∧ cH.NoRefl ∧
       GenChain.asBox? cH cH_noRefl = none ∧
@@ -375,7 +414,7 @@ theorem the_second_gap (hD : D.WellFormed) :
       GenChain.asShrLoan? cH = none ∧
       GenChain.asMutBorrow? cH = none ∧
       GenChain.asShrBorrow? cH = none ∧
-      GenChain.asMutLoanSame? cH = none ∧
+      (GenChain.asMutLoanSame? cH).isSome = true ∧
       GenChain.asShrLoanRight? cH = none ∧
       GenChain.asMutLoanRight? cH = none ∧
       GenChain.asMutLoanDeadLeft? cH = none ∧
@@ -384,7 +423,7 @@ theorem the_second_gap (hD : D.WellFormed) :
   ⟨cH_reachable, cH_normal, cH_noRefl,
     cH_asBox, cH_asTuple, cH_asAdtHeader, cH_asAdtField hD,
     cH_asMutLoan, cH_asShrLoan, cH_asMutBorrow, cH_asShrBorrow,
-    cH_asMutLoanSame, cH_asShrLoanRight, cH_asMutLoanRight,
+    cH_asMutLoanSame_isSome, cH_asShrLoanRight, cH_asMutLoanRight,
     cH_asMutLoanDeadLeft, cH_asShrLoanDeadLeft,
     cH_asLoanCancel_isSome⟩
 
