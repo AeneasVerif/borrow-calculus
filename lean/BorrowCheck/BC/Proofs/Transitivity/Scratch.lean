@@ -131,6 +131,12 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalProve
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalRefute
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HadtAttack
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HgateAttack
+-- Registered by the supervisor 2026-08-23 21:05 UTC.  Both modules state the
+-- decline-set specification and the construct-to-arm matrix that resolved the
+-- H1/H3 fork; an unregistered module is INVISIBLE to `lake build Scratch`, and
+-- invisibility is indistinguishable from success (RULE 55).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclineSpec
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ArmMatrix
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.AndRecWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalBudget
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole15aProof

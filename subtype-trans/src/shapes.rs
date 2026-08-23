@@ -1466,6 +1466,120 @@ impl Ctx {
         }
     }
 
+    /// **`Gen.asMutLoanBlk?`** (`Step/Loans.lean:610`) — the WIDE mutable-loan
+    /// element view: `| base h => (Gen.base h).asMutLoan?` and a genuine
+    /// `| subst … | mutLoan α₀ σ₀ => some …` arm, so it reads a **block over a
+    /// `.mutLoan` declared type**.  (`flip`/`both`/`declSub` decline.)
+    fn as_mut_loan_blk_elem(&mut self, e: &Elem) -> bool {
+        match e {
+            Elem::B(_) => self.ehead(e) == Head::R(Rule::MutLoan),
+            Elem::S(b) => self.vals.tag(b.sigma) == Tag::MutL,
+            _ => false,
+        }
+    }
+
+    /// **`GenChain.endReadArm?`** (`Step/Loans.lean:2322`) — R1's folded arm.
+    ///
+    /// ```text
+    /// match p, g, blk with
+    /// | .covariant, g, blk =>
+    ///     match g.asMutLoanSameLast?, blk.asMutLoanBlk? with
+    ///     | some wg, some wb => some …
+    ///     | _, _ => none
+    /// | .contravariant, _, _ => none
+    /// | .invariant,     _, _ => none
+    /// ```
+    fn end_read_arm(&mut self, g: &Elem, blk: &Elem) -> bool {
+        self.epol(g) == COV
+            && self.desc_fires(g, Rule::MutLoanSame, Rule::MutLoanDeadLeft)
+            && self.as_mut_loan_blk_elem(blk)
+    }
+
+    /// **`GenChain.asMutLoanSame?`** (`Step/Loans.lean:2355`), ported **with the
+    /// R1 fold**.
+    ///
+    /// ⛔⛔ **DEFECT D7 — the model predated R1, and that produced a FALSE ZERO.**
+    /// The model tested `desc_fires(chain.last, …)`: a pure LAST-ELEMENT read,
+    /// which is what the view was *before* R1. Read at source it is now
+    ///
+    /// ```text
+    /// | .cons g t => match t.asMutLoanSame? with
+    ///     | none => match t with
+    ///               | .single blk => GenChain.endReadArm? g blk   -- ⭐ R1
+    ///               | .cons _ _   => none
+    ///     | some w => …
+    /// ```
+    ///
+    /// so `[introduction, trailing mutable-loan block]` — the `Hendread`
+    /// serve — now **fires**, and the last element is a *block*, which no
+    /// last-element rule test can ever see.
+    ///
+    /// ⚠⚠ `GenChain.asShrLoanRight?` (`:2486`) was **not** folded: its `.cons`
+    /// none-branch is the literal `| none => none`. That is the real
+    /// mutable/shared asymmetry, and PART IV §17.1's "0 asymmetric" was blind
+    /// to it twice over — see the lane report §20.
+    pub fn as_mut_loan_same(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        if chain.len() == 1 {
+            self.arm_ends |= ENDS_TAIL;
+            let g = chain[0].clone();
+            return self.desc_fires(&g, Rule::MutLoanSame, Rule::MutLoanDeadLeft);
+        }
+        if self.as_mut_loan_same(&chain[1..]) {
+            return true;
+        }
+        // ⭐ R1's second alternative: only when the tail is a SINGLE element.
+        if chain.len() != 2 {
+            return false;
+        }
+        self.arm_ends |= ENDS_HEAD;
+        let (g, blk) = (chain[0].clone(), chain[1].clone());
+        self.end_read_arm(&g, &blk)
+    }
+
+    /// **`GenChain.asShrLoanRight?`** (`Step/Loans.lean:2486`) — the shared
+    /// twin of `as_mut_loan_same`, written out **as a chain-level recursion**
+    /// even though it collapses to a last-element test.
+    ///
+    /// ⭐⭐ **This function exists to make an ABSENCE visible.** Read at source,
+    /// its `cons` arm is
+    ///
+    /// ```text
+    /// | .cons g t => match t.asShrLoanRight? with
+    ///                | none   => none        -- ⛔ NO FOLD.  `g` is never read.
+    ///                | some w => …
+    /// ```
+    ///
+    /// — the literal `| none => none`, where the **mutable** twin
+    /// (`as_mut_loan_same`) falls to `GenChain.endReadArm? g blk`.  That single
+    /// branch **is** the mutable/shared asymmetry (`lanerepair`'s
+    /// `asShrLoanRight_cons_head_irrelevant`).
+    ///
+    /// ⚠⚠ The model was **behaviourally correct** here before this function
+    /// existed — `desc_fires(chain.last, ShrLoanRight, ShrLoanDeadLeft)` is
+    /// extensionally equal to this recursion — but it was correct **by
+    /// accident of shape**, not by construction: nothing in the model
+    /// represented the `cons` branch, so if Lean ever folds `asShrLoanRight?`
+    /// the model would silently be stale in exactly the way **D7** was.
+    /// Writing the recursion out makes the fold a one-line change and makes the
+    /// asymmetry visible to `grep`, which is how `lanematrix3` located it.
+    pub fn as_shr_loan_right(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        if chain.len() == 1 {
+            self.arm_ends |= ENDS_TAIL;
+            let g = chain[0].clone();
+            return self.desc_fires(&g, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft);
+        }
+        // ⛔ `| none => none` — the head `g` is NOT a scrutinee.  If this ever
+        // gains an `endReadArm?`-style alternative, add it HERE and update
+        // `chain_view_fold_asymmetry` in `tests/instrument_audit.rs`.
+        self.as_shr_loan_right(&chain[1..])
+    }
+
     /// The chain's HEAD, recording that this call consulted it.
     fn head_elem(&mut self, chain: &[Elem]) -> Elem {
         self.arm_ends |= ENDS_HEAD;
@@ -1544,18 +1658,61 @@ impl Ctx {
         self.mlr_last_elem(&g) && self.mut_loan_chain(&chain[1..])
     }
 
-    /// **`GenChain.asMutLoanRightFirst?`** (`:631`) — a pure HEAD read, and
-    /// **not recursive**: `| .cons g t => match g.asMutLoanRightFirst? with
-    /// | none => none | some w => …`. Its own docstring says so ("Not
-    /// recursive, unlike `GenChain.asMutLoanRight?`").
+    /// **`GenChain.asMutLoanRightFirstScan?`** (`MutLoanRight.lean:696`) — the
+    /// guard `composeMutLoanRightContra` **actually** calls.
     ///
-    /// ⚠⚠ **This is defect M4.** The model tested it at `chain[len-1]`.
+    /// ⛔⛔ **DEFECT D6, and it is the most expensive one in this file's
+    /// history.** The model implemented `GenChain.asMutLoanRightFirst?`
+    /// (`:631`), a pure HEAD read that does not recurse — and that is what the
+    /// generated `COMPOSE_ARM_POLARITY` still records for arm 14
+    /// (`lean_facts.rs:227`: `mutLoanRightForgetFrontWalk?`,
+    /// `asMutLoanRightFirst?`). But `composeMutLoanRightContra`
+    /// (`SubtypeTCompose.lean:1665, 1670`) calls the **`…Scan…` variants**,
+    /// which are *different functions*:
+    ///
+    /// ```text
+    /// asMutLoanRightFirstScan?
+    ///   | .single g => g.asMutLoanRightFirst?
+    ///   | .cons g t => match g.asMutLoanRightFirst? with
+    ///       | some w => …
+    ///       | none   => match g.asMutLoanB?, asMutLoanRightFirstScan? t with
+    ///                   | some wg, some wt => mutLoanRightFirstShift? …
+    ///           -- ⚠⚠ "THE NEW ARM: the gate is deeper in the chain."
+    /// ```
+    ///
+    /// and `Gen.mutLoanRightFirstShift?` (`:679`) is **total at
+    /// contravariant** (`| contravariant => exact some ⟨…⟩`), so the scan
+    /// succeeds whenever the structural condition does.
+    ///
+    /// So arm 14 fires on a contravariant chain whose gate is at **any**
+    /// position, provided every element **before** it reads as a structural
+    /// `mutLoan`. This is the exact contravariant mirror of M5/§64-row-3, which
+    /// was fixed for the covariant twin and never for this one.
+    ///
+    /// ⚠ The forgettability half `GenChain.mutLoanRightForgetFrontScanWalk?`
+    /// (`SubtypeTCompose.lean:1625`) is modelled as satisfied: on `.cons g t`
+    /// with `g.asMutLoanRightFirst? = none` it simply recurses into `t`, so it
+    /// answers `some` whenever *any* element is `asMutLoanRightFirst?`-readable
+    /// — which the structural scan already requires. The residual
+    /// `forgetFrontWalkOr?` obligation in its `some w` branch is not modelled,
+    /// exactly as `mutLoanRightForgetOr?` is not modelled for arm 13.
     pub fn as_mut_loan_right_first(&mut self, chain: &[Elem]) -> bool {
         if chain.is_empty() {
             return false;
         }
         let g = self.head_elem(chain);
-        self.mlr_first_elem(&g)
+        if self.mlr_first_elem(&g) {
+            return true;
+        }
+        if chain.len() == 1 {
+            return false;
+        }
+        // `g.asMutLoanB?` — the flip-transparent structural mutLoan read.
+        if self.ehead(unflip1(&g)).py() != "mutLoan" {
+            return false;
+        }
+        self.arm_ends |= ENDS_TAIL;
+        self.as_mut_loan_right_first(&chain[1..])
     }
 
 
@@ -1629,7 +1786,15 @@ impl Ctx {
         if sub(&fheads, &["tuple"]) {
             return Ok("composeTuple".into());
         }
-        if sub(&aheads, &["adt", "cons", "adtStruct", "consAdt"]) {
+        let _ = &aheads;
+        // ⚠⚠ D4: per-half at `invariant`. See `adt_family_elem`.
+        let adt_ok = chain
+            .iter()
+            .map(|e| e.clone())
+            .collect::<Vec<_>>()
+            .into_iter()
+            .all(|e| self.adt_family_elem(&e));
+        if adt_ok {
             let lc = self.eshape(&chain[0]).0.map(|t| t.py()) == Some("cons");
             let rc = self.eshape(&chain[chain.len() - 1]).1.map(|t| t.py()) == Some("cons");
             return Ok(if lc || rc {
@@ -1679,6 +1844,11 @@ impl Ctx {
             if !matches!(inner, Elem::B(_)) {
                 return false;
             }
+            // ⚠⚠ D2: `descMutBorrow?` reads `| mutBorrow …` ONLY. See
+            // `Ctx::strict_mutborrow_dead_right`.
+            if self.strict_mutborrow_dead_right {
+                return self.ehead(&inner).py() == "mutBorrow";
+            }
             matches!(self.ehead(&inner).py(), "mutBorrow" | "mutBorrowDeadRight")
         });
         if mb_ok {
@@ -1698,10 +1868,15 @@ impl Ctx {
         // `composeMutLoanSame` / `composeShrLoanRight` are `"any"` polarity in
         // `COMPOSE_ARM_POLARITY`, and `desc_fires` explains why: the arm fires
         // at every variance, reading a *different rule* at each.
-        if self.desc_fires(last, Rule::MutLoanSame, Rule::MutLoanDeadLeft) {
+        // ⚠⚠ D7: `GenChain.asMutLoanSame?` is NOT a last-element test any more —
+        // R1 folded `GenChain.endReadArm?` into its `cons`/`none` branch.
+        if self.as_mut_loan_same(chain) {
             return Ok("composeMutLoanSame".into());
         }
-        if self.desc_fires(last, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft) {
+        // ⚠ Routed through the chain-level recursion so the ABSENCE of R1's
+        // fold on this side is represented in the model, not merely true of it.
+        let _ = last;
+        if self.as_shr_loan_right(chain) {
             return Ok("composeShrLoanRight".into());
         }
         self.arm_ends = 0;
@@ -1756,7 +1931,17 @@ impl Ctx {
             if let Elem::B(_) = last {
                 let pol = self.epol(&last);
                 if pol != CON {
-                    if let Head::R(r) = self.ehead(&last) {
+                    // ⚠ D5: at `invariant` the gate is read on the FORWARD half
+                    // (`w.1.covHalf`), so `ehalf_rules(.).0`, not `ehead`.
+                    let lf = if pol == COV {
+                        match self.ehead(&last) {
+                            Head::R(r) => Some(r),
+                            _ => None,
+                        }
+                    } else {
+                        self.ehalf_rules(&last).0
+                    };
+                    if let Some(r) = lf {
                         if r.is_forget_right() {
                             if pol == COV {
                                 // `composeForgetGate` → `forgetGateBackOr?` reads
@@ -1778,10 +1963,25 @@ impl Ctx {
                             let first = self.head_elem(chain);
                             if let Elem::B(_) = first {
                                 if self.epol(&first) != CON {
-                                    if let Head::R(rf) = self.ehead(&first) {
-                                        if rf.is_forget_right() {
-                                            return Ok("composeForgetGateInv".into());
-                                        }
+                                    // ⚠⚠ **D5 — the two ends are read on
+                                    // DIFFERENT HALVES.**  `composeForgetGateInv`
+                                    // runs `forgetGateBack?` on `w.1.covHalf`
+                                    // (the FORWARD halves, whose last element is
+                                    // the chain's last) and on
+                                    // `w.1.reverse.covHalf` (the BACKWARD halves
+                                    // reversed, whose last element is the chain's
+                                    // FIRST).  So it needs
+                                    //   last.fwd  is a gate  ∧  first.bwd is a gate
+                                    // and the two rules need NOT be equal.
+                                    // `ehead` answers `Head::Mixed` whenever they
+                                    // differ, so the old test silently required
+                                    // fwd = bwd on both ends — which is nearly
+                                    // never true of a real invariant element
+                                    // (its two halves run in opposite
+                                    // directions).  Same species as D4.
+                                    let (_, fb) = self.ehalf_rules(&first);
+                                    if fb.is_some_and(|r| r.is_forget_right()) {
+                                        return Ok("composeForgetGateInv".into());
                                     }
                                 }
                             }
@@ -1818,7 +2018,12 @@ impl Ctx {
         // first half, so every commuting conversion (`shrLoanRight × shrLoan`,
         // `mutLoanSame × mutLoan`, …) was reported as a fall-through.
         self.arm_ends = ENDS_HEAD | ENDS_TAIL;
-        if self.peel_middle_loan(chain)?.is_some() || self.pair_step_fires(chain) {
+        // ⚠⚠ D3: `pairContractBlk? = pairContract? ∪ contractShrBlk?`, and
+        // `pair_contract_fires` is the missing first half.
+        if self.peel_middle_loan(chain)?.is_some()
+            || self.pair_step_fires(chain)
+            || self.pair_contract_fires(chain)
+        {
             return Ok("composeLoanCancel".into());
         }
         Ok("FALLBACK (the `sorry`)".into())
@@ -1895,6 +2100,123 @@ impl Ctx {
             }
         }
         false
+    }
+
+    /// **⚠⚠ DEFECT D3 — `Gen.pairContract?`'s TWO BORROW-MIRROR ROWS.**
+    ///
+    /// `composeLoanCancel` guards on `GenChain.asLoanCancelBlk?`
+    /// (`COMPOSE_ARM_POLARITY`), and that view tries, at **every** adjacent pair,
+    ///
+    /// ```text
+    /// g.pairStep?  ∪  g.pairContractBlk?   where
+    /// pairContractBlk? = pairContract? ∪ contractShrBlk?
+    /// ```
+    ///
+    /// (`Step/BlockCancel.lean:209-258`).  The model had `contractShrBlk?`
+    /// (the *block* arm) and `cancel?`/`pairRewriteStep?`, but **not**
+    /// `SubtypeT.pairContract?` (`Step/Loans.lean:3188-3230`), whose two rows are
+    ///
+    /// ```text
+    /// [ shrBorrowDeadRight , shrBorrow ]  ⇝  shrBorrowDeadRight at the outer α
+    /// [ mutBorrowDeadRight , mutBorrow ]  ⇝  mutBorrowDeadRight at the outer α
+    /// ```
+    ///
+    /// rebuilt by `LftDead.leDead` from the congruence's own `LftGe`.  These are
+    /// *contractions*, not rewrites — the pair collapses to one element — which
+    /// is why they are not rows of `SubtypeT.pairRewrite?` and so are absent
+    /// from the generated `PAIR_REWRITE_ROWS`.  Reading only that table is how
+    /// the gap survived.
+    ///
+    /// ⚠ Polarity, from `SubtypeVT.pairContract?` (`:3242`): covariant reads the
+    /// pair **forwards**, contravariant reads it **swapped**
+    /// (`SubtypeT.pairContract? hD hwb h₀ g₀`), invariant answers `none`.
+    ///
+    /// ⚠ `base` × `base` only (`Gen.pairContract?`, `:3288`).
+    ///
+    /// ⚠⚠ Deliberately **not** folded into `peel_middle_loan`: that function is
+    /// a *state transition* driving `children_gc`, and widening it would move
+    /// the walk's state space and every historic number with it.  This is a
+    /// read-only dispatch guard, like `pair_step_fires`.
+    pub fn pair_contract_fires(&mut self, chain: &[Elem]) -> bool {
+        for i in 0..chain.len().saturating_sub(1) {
+            let (g, h) = (chain[i].clone(), chain[i + 1].clone());
+            if !(matches!(g, Elem::B(_)) && matches!(h, Elem::B(_))) {
+                continue;
+            }
+            let (pg, ph) = (self.epol(&g), self.epol(&h));
+            if pg != ph {
+                continue;
+            }
+            let (rg, rh) = match (self.ehead(&g), self.ehead(&h)) {
+                (Head::R(a), Head::R(b)) => (a, b),
+                _ => continue,
+            };
+            let (l, r) = match pg {
+                p if p == COV => (rg, rh),
+                p if p == CON => (rh, rg),
+                // `| invariant _ _ => exact none`
+                _ => continue,
+            };
+            if (l == Rule::ShrBorrowDeadRight && r == Rule::ShrBorrow)
+                || (l == Rule::MutBorrowDeadRight && r == Rule::MutBorrow)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// **⚠⚠ DEFECT D4 — the ADT family reads the two INVARIANT HALVES
+    /// SEPARATELY, and they may carry DIFFERENT rules.**
+    ///
+    /// `SubtypeVT.adtHeader?` (`Step/Adt.lean:157-224`) is
+    ///
+    /// ```text
+    /// | _, .covariant h₀     => h₀.adtHeader?
+    /// | _, .contravariant h₀ => h₀.adtHeader?
+    /// | _, .invariant h₀ h₁  => match h₀.adtHeader?, h₁.adtHeader? with
+    ///                           | some w, some v => …   | _, _ => none
+    /// ```
+    ///
+    /// and `SubtypeT.adtHeader?` (`:99-138`) accepts **all four** ADT-family
+    /// rules — `adt`, `cons`, `consAdt`, `adtStruct` — so at `invariant` the
+    /// forward half may be `adtStruct` (`adt ≤ cons`) while the backward half is
+    /// `consAdt` (`cons ≤ adt`).  That is not an exotic pairing: it is the
+    /// *only* way an invariant `adt`/`cons` element can exist, because the two
+    /// halves run in opposite directions between an `adt` and a `cons`.
+    ///
+    /// The model tested `ehead(unflip(e))`, and `ehead` collapses a two-rule
+    /// invariant element to `Head::Mixed` (`elem.rs:145`).  `"MIXED"` is in no
+    /// rule list, so **every** invariant `adtStruct`/`consAdt` element was
+    /// reported as the `sorry` fall-through although `composeAdt` claims it.
+    ///
+    /// ⚠⚠ This is the defect the generated `COMPOSE_ARM_POLARITY` **could not**
+    /// have caught: `composeAdt`'s row is `&[]` (`RustGen/ToRust.lean:334`
+    /// keeps only `.as…?`/`…Front?`/`…orget…?` constants, and `composeAdt`'s
+    /// body names `composeHeader`, not the views), so the cross-check on this
+    /// arm is vacuous.
+    ///
+    /// `Gen.asAdtHeader?` is `Rec1` in `flip` (`GEN_FLIP_CLAUSES`), hence the
+    /// full `unflip`.
+    pub fn adt_family_elem(&mut self, e: &Elem) -> bool {
+        let u = unflip(e).clone();
+        let is_adt = |r: Rule| {
+            matches!(r, Rule::Adt | Rule::Cons | Rule::AdtStruct | Rule::ConsAdt)
+        };
+        if let Elem::B(_) = u {
+            let (f, b) = self.ehalf_rules(&u);
+            return match self.epol(&u) {
+                p if p == COV => f.is_some_and(is_adt),
+                p if p == CON => b.is_some_and(is_adt),
+                _ => f.is_some_and(is_adt) && b.is_some_and(is_adt),
+            };
+        }
+        // `subst` reads through `σ.adtArgs?` (adt or cons declared type);
+        // `declSub`, `flip` (already peeled) and `both` keep the old test.
+        matches!(
+            self.ehead(&u).py(),
+            "adt" | "cons" | "adtStruct" | "consAdt"
+        )
     }
 
     /// **GLOBAL COVERAGE — the element classes of the coverage skeleton.**
@@ -2065,18 +2387,19 @@ impl Ctx {
                 Elem::F(x) => x.as_ref().clone(),
                 other => other.clone(),
             };
-            if matches!(inner, Elem::B(_))
-                && matches!(self.ehead(&inner).py(), "mutBorrow" | "mutBorrowDeadRight")
-            {
+            let mb_names: &[&str] = if self.strict_mutborrow_dead_right {
+                &["mutBorrow"]
+            } else {
+                &["mutBorrow", "mutBorrowDeadRight"]
+            };
+            if matches!(inner, Elem::B(_)) && mb_names.contains(&self.ehead(&inner).py()) {
                 return true;
             }
         }
         // 3: `asAdtHeader?` is `Rec1` (`GEN_FLIP_CLAUSES`) — recursive in
-        // `flip`, so every level is peeled.
-        if matches!(
-            self.ehead(unflip(e)).py(),
-            "adt" | "cons" | "adtStruct" | "consAdt"
-        ) {
+        // `flip`, so every level is peeled.  ⚠⚠ D4: and at `invariant` the two
+        // halves are read separately and may carry different rules.
+        if self.adt_family_elem(e) {
             return true;
         }
         // 8-11: the intro/elim views, WITH the contravariant swap.

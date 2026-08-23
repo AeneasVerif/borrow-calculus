@@ -17,6 +17,8 @@
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HeaderReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole15aProof
 
 namespace BorrowCheck.BC
 namespace WallDispatch
@@ -387,6 +389,148 @@ theorem pairContract_shrBorrow_left_none {D : DeclCtx} {Δ : TyVarCtx}
   rfl
 
 #print axioms pairContract_shrBorrow_left_none
+
+/-! ## §6 — ⭐⭐⭐ **HOLE 15b IS CLOSED** (H2's gate)
+
+`GlobalCoverage.Hole15b` says: whenever the header view fires on the normalised
+state, `composeHeader` succeeds.  It is `Hadt`'s gate — `Hole15a` is downstream
+of it (`HoleGuards.lean:471`).  Both of its branches are now discharged:
+
+* the header chain **collapses** — `composeHeader_isSome_of_collapse`, which was
+  already in the tree;
+* it does **not** collapse — then `asAdtArg?` fires on the normalised chain, by
+  `HeaderReach.asAdtArg?_isSome_of_asAdtHeader?_nds`, and
+  `composeHeader_isSome_of_asAdtArg_some` closes it.
+
+⭐ The only side condition is `hd.hdr.AllUses NDS`, and the tree already
+supplies the whole chain for it:
+`NoDeclSub.reachable_allUses_noDeclSub ⟨⟩ hr : c.AllUses NDS`
+(⚠ `RemainingDescents` is an **empty** structure — `NoDeclSub.lean:2029`
+documents that it is "kept, empty" so the statement would not change — so `⟨⟩`
+inhabits it and the hypothesis costs nothing, and there is **no circularity**:
+`Hadt` is not one of its fields, it has no fields)
+→ `w.2.2.2.2.2.2.2 NDS` (the constructor-set clause `Normalised` carries)
+→ `NoDeclSub.chain_asAdtHeader?_uses` (the extraction preserves it).
+
+⚠ Note the wall that started this whole line of work is **gone**, not excluded:
+the refl-carrying length-≥3 header chain is still perfectly reachable, and
+`composeHeader` now succeeds on it because it reads `asAdtArg?` off the
+*normalised* chain (option 2, landed in `SubtypeTCompose.composeHeader`). -/
+theorem hole15b_holds {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+    (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) :
+    GlobalCoverage.Hole15b hwa hwb c hr hf w rec := by
+  intro hs
+  obtain ⟨hd, hhdr⟩ := Option.isSome_iff_exists.mp hs
+  have hcu : c.AllUses NoDeclSub.NDS :=
+    NoDeclSub.reachable_allUses_noDeclSub ⟨⟩ hr
+  have hwu : w.1.AllUses NoDeclSub.NDS := w.2.2.2.2.2.2.2 NoDeclSub.NDS hcu
+  have hdu : hd.hdr.AllUses NoDeclSub.NDS :=
+    NoDeclSub.chain_asAdtHeader?_uses w.1 hwu hd (Option.mem_def.mpr hhdr)
+  cases hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
+      (Nat.lt_succ_self _) with
+  | inl g =>
+      exact GlobalCoverage.composeHeader_isSome_of_collapse hwa hwb c hr hf w rec
+        hhdr hnf
+  | inr wn =>
+      obtain ⟨ar, har⟩ := Option.isSome_iff_exists.mp
+        (HeaderReach.asAdtArg?_isSome_of_asAdtHeader?_nds w.1 hhdr hdu hnf)
+      exact GlobalCoverage.composeHeader_isSome_of_asAdtArg_some hwa hwb c hr hf
+        w rec hhdr hnf har
+
+#print axioms hole15b_holds
+
+/-! ## §7 — ⭐⭐⭐ **`Hadt` IS NOW EXACTLY `Hunf`** — the reduction, machine-checked
+
+With `hole15b_holds` the gate is gone, and the chain from `Hadt` down to the one
+remaining obligation is complete and consists of theorems that already exist:
+
+```
+Assembly.AdtResidual  (= Hadt, the hypothesis `globalCoverageA` binds)
+  ⟵ HadtAttack.adtResidual_of_header        (the `asAdtField?` disjunct is redundant:
+  │                                          the field view refines the header view)
+  ⟵ GlobalCoverage.Hole15a                  (header fires ∧ composeHeader fires
+  │                                          ⇒ composeAdt ∨ composeField)
+  │     ⟵ Hole15aProof.hole15a_reduce        (both-folded case discharged by
+  │                                          hole15a_bothFolded; residue is `Hunf`)
+  ⟵ WallDispatch.hole15b_holds  ✅ PROVED    (header fires ⇒ composeHeader fires)
+```
+
+⇒ **`Hunf` is the whole of what is left of H2.**  Nothing else. -/
+theorem hadt_of_hunf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+    (hD : D.WellFormed)
+    (Hunf : ∀ {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+      (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
+      (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)),
+      (GenChain.asAdtHeader? w.1).isSome = true →
+      (composeHeader hwa hwb c hr hf w rec).isSome = true →
+      (¬ ((∃ T αs τs, a = Value.adt T αs τs) ∧
+          (∃ T αs τs, b = Value.adt T αs τs))) →
+      (composeField hD hwa hwb c hr hf w rec).isSome = true) :
+    Assembly.AdtResidual D Δ Γ p hD := by
+  refine HadtAttack.adtResidual_of_header hD ?_
+  intro a b hwa hwb c hr hf w rec hhdr
+  exact Hole15aProof.hole15a_reduce hD hwa hwb c hr hf w rec
+    (Hunf hwa hwb c hr hf w rec) hhdr
+    (hole15b_holds hwa hwb c hr hf w rec hhdr)
+
+#print axioms hadt_of_hunf
+
+/-! ## §8 — ⚠ **THE CHEAP ROUTE TO `Hunf` FAILS**: gate 3's two structural
+       escapes do NOT cover the unfolded-endpoint case
+
+`composeField` has four gates; gate 3 is the §78 `hsp` `dite`, and it is a
+**three-way** disjunction (`SubtypeTCompose.lean:1299`):
+```lean
+(∃ l₁ x l₂, w.1.nodes = l₁ ++ x :: l₂ ∧ ∀ k …, (v.fs k …).nodes.Subperm (l₁ ++ l₂))
+  ∨ w.1.AllBaseUnfold
+  ∨ (w.1.AllDeclNonRaising ∧ w.1.HasConsBlock)
+```
+The supervisor asked, rightly, whether the two **structural escapes** already
+cover the case `Hunf` is about — a chain with an unfolded endpoint — since a
+disjunct one can discharge outright beats a wall one has to climb.
+
+⛔ **They do not, and here is the witness rather than the argument.**
+`HeaderReach.wallChain` is a length-3 chain `cons T n ⋯ → adt T ⋯` — so its left
+endpoint is **unfolded**, exactly `Hunf`'s hypothesis — and:
+
+* `AllBaseUnfold` **fails**, because its 2nd and 3rd elements are `Subtype-Adt`,
+  and `SubtypeT.adtFields?` is documented `none` for `Subtype-Adt` ("folded on
+  both sides and has none — there `Gen.fieldBlock` supplies a block instead",
+  `Step/Fields.lean:105`);
+* `HasConsBlock` **fails**, because `Gen.IsConsBlock` is `False` on every `base`
+  (`SubtypeTCompose.lean:937`) and all three elements are `base`s.
+
+⚠ And the failure is not delicate: `Gen.DeclNonRaising` on a `base` is *the same
+test* as `Gen.IsBaseUnfold` (`:945` vs `:679`), so `AllDeclNonRaising` fails for
+the same reason `AllBaseUnfold` does — the third disjunct is dead twice over.
+
+⇒ **On a `cons ⋯ → adt ⋯ → adt ⋯` chain — the most ordinary unfolded-endpoint
+shape there is — gate 3 reduces to the node-split condition alone.** The §78
+measure wall is therefore load-bearing for `Hunf`, and the cheap route is
+closed. -/
+theorem wallChain_escapes_fail
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs υs τf : List Value}
+    (s : Nat)
+    (hn : n < (D.lookup T).constructors.length)
+    (hft : (D.lookup T).fieldTypes n αs τs = τf)
+    (hlen : υs.length = τf.length)
+    (hf : ∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k])
+    (hα : ∀ i (hi : i < αs.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs[i])
+    (hτ : ∀ j (hj : j < τs.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j]) :
+    ¬ GenChain.AllBaseUnfold (HeaderReach.wallChain (D := D) (Δ := Δ) (Γ := Γ)
+        s hn hft hlen hf hα hτ)
+    ∧ ¬ GenChain.HasConsBlock (HeaderReach.wallChain (D := D) (Δ := Δ) (Γ := Γ)
+        s hn hft hlen hf hα hτ) := by
+  constructor
+  · rintro ⟨-, h₂, -⟩
+    exact absurd h₂ (by simp [Gen.IsBaseUnfold]; rfl)
+  · rintro (h | h | h) <;> exact h.elim
+
+#print axioms wallChain_escapes_fail
 
 end WallDispatch
 end BorrowCheck.BC

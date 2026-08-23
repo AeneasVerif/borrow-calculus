@@ -106,38 +106,181 @@ theorem asMutLoanSameEnd?_isSome_of_endReadFiresMLB :
       asMutLoanSameEnd?_isSome_cons g (.cons h2 t2)
         (asMutLoanSameEnd?_isSome_of_endReadFiresMLB (.cons h2 t2) h)
 
-/-- **PRODUCER WIDENING — the extended view extends the shipped one.**  Wherever the
-    shipped `GenChain.asMutLoanSame?` answers `some`, so does `asMutLoanSameEnd?` (they
-    agree on the `single`/last-element read; the `cons` recursion only ADDS the
-    trailing-block arm).  This wraps the producers (`viewFires_single`, `uniform_cons`)
-    that currently supply `asMutLoanSame?.isSome` so they feed a repointed
-    `ViewFires` disjunct 9. -/
-theorem asMutLoanSameEnd?_isSome_of_asMutLoanSame? :
-    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b),
-      (GenChain.asMutLoanSame? c).isSome = true →
-      (GenChain.asMutLoanSameEnd? c).isSome = true
-  | _, _, .single g, h => by
-      have hl : (g.asMutLoanSameLast?).isSome = true := by
-        cases hc : g.asMutLoanSameLast? with
-        | none => simp only [GenChain.asMutLoanSame?, hc] at h; exact absurd h (by simp)
-        | some _ => rfl
-      obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp hl
-      simp only [GenChain.asMutLoanSameEnd?, hw, Option.isSome_some]
-  | _, _, .cons g t, h => by
-      have ht : (GenChain.asMutLoanSame? t).isSome = true := by
-        cases hc : GenChain.asMutLoanSame? t with
-        | none => simp only [GenChain.asMutLoanSame?, hc] at h; exact absurd h (by simp)
-        | some _ => rfl
-      exact asMutLoanSameEnd?_isSome_cons g t
-        (asMutLoanSameEnd?_isSome_of_asMutLoanSame? t ht)
+/-! ### ⛔ RETIRED — `asMutLoanSameEnd?_isSome_of_asMutLoanSame?` (the ROUND-13 producer widening)
+
+It said: wherever the shipped `GenChain.asMutLoanSame?` answers `some`, so does
+`asMutLoanSameEnd?`.  Its **purpose** was to feed a repointed `ViewFires` disjunct 9
+(`asMutLoanSame?.isSome` → `asMutLoanSameEnd?.isSome`), so that the producers
+`viewFires_single` / `uniform_cons` kept working across the repoint.
+
+⭐ **R5 removed that purpose and R1 removed its proof.**  R1 folded the trailing-block end read
+into `GenChain.asMutLoanSame?` itself (`Step/Loans.lean`, `GenChain.endReadArm?`), so
+disjunct 9 already fires on the stranded-intro shape and **there is no repoint** — the separate
+`asMutLoanSameEnd?` is dead (report §90).  The proof below relied on the OLD `cons`-`none`
+branch being unconditionally `none`:
+
+```lean
+| _, _, .cons g t, h => by
+    have ht : (GenChain.asMutLoanSame? t).isSome = true := by
+      cases hc : GenChain.asMutLoanSame? t with
+      | none => simp only [GenChain.asMutLoanSame?, hc] at h; exact absurd h (by simp)  -- ⛔
+      | some _ => rfl
+    …
+```
+⛔ That `absurd` is exactly the R6 pattern: after the fold, `t.asMutLoanSame? = none` no longer
+makes `(cons g t).asMutLoanSame?.isSome = true` contradictory — the arm may have fired instead.
+
+⚠ **Correction (`lanefg3`, ROUND 21).**  An earlier version of this note claimed the lemma could not
+be re-proved "without converses of `Hole8.asMutLoanSameLast?_isSome_of_isMutLoanSameBase` /
+`asMutLoanBlk?_isSome_of_isMutLoanBlock` that do not exist".  **That was wrong**, and it was checked
+rather than assumed only after `lanerepair` published a repair route.  `GenChain.asMutLoanSameEnd?`'s
+own `cons`-`none` branch (`SubtypeTCompose.lean:2619-2625`) guards on **precisely the same two
+element views** as `GenChain.endReadArm?` — `g.asMutLoanSameLast?` and `blk.asMutLoanBlk?` — so the
+firing transfers directly, with no `Is*` bridge in either direction.  The repair is:
+split the clause into `.cons g (.single blk)` / `.cons g (.cons g' t)` (RULE 66); in the `single`
+arm the hypothesis yields `(GenChain.endReadArm? g blk).isSome`, hence both element views are `some`,
+hence `asMutLoanSameEnd?`'s arm fires — the inner half of `asMutLoanSameEnd?_isSome_intro_block`
+above is reusable verbatim from its `hgs`/`hbs` onwards.
+
+⭐ **It is retired anyway, and the two reasons that actually carry the decision are unchanged:**
+(1) it has **no consumer anywhere in the tree** (recursive grep), and (2) **R5 removed its purpose** —
+there is no `ViewFires` disjunct-9 repoint, because R1 made disjunct 9 fire directly, so the whole
+`asMutLoanSameEnd?` family it feeds is dead code (report §90).  Repairing it would be maintaining a
+dead path.  ⚠ This is a superseded *helper*, not a gap witness, so **RULE 68 does not apply**: nothing
+here was falsified by design and no coverage fact is being weakened.
+
+⚠ **`Scratch/EndElimServe.lean:54`** `asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` (`laneb3`'s)
+is the SAME lemma with the SAME proof at `:60`/`:64`.  If that one has live consumers, the repair
+recipe two paragraphs above applies to it verbatim. -/
 
 section Audit
 #print axioms BorrowCheck.BC.GenChain.asMutLoanSameEnd?
 #print axioms EndReadServe.asMutLoanSameEnd?_isSome_intro_block
 #print axioms EndReadServe.asMutLoanSameEnd?_isSome_cons
 #print axioms EndReadServe.asMutLoanSameEnd?_isSome_of_endReadFiresMLB
-#print axioms EndReadServe.asMutLoanSameEnd?_isSome_of_asMutLoanSame?
 end Audit
+
+/-! ## ⭐⭐ THE SHARED-LOAN MIRROR OF THE GAP R1 CLOSED — a guard-level witness
+
+R1 folded the trailing-block end read into `GenChain.asMutLoanSame?` only, i.e. into the **mutable**
+half.  The question this section answers, at the guards rather than by argument, is whether
+`GenChain.asShrLoanRight?` needs the same arm.
+
+The witness is `Scratch/LoanGap.cH` with `.mutLoan` replaced by `.shrLoan` throughout — the shape
+`[Subtype-SharedLoan-Right introduction, shared-loan comparison block]`.  On the *mutable* side that
+shape is now **served** (`LoanGap.cH`'s `asMutLoanSame? = none` became false, report §92.3); the
+`example`s below show its shared twin is still **declined**, while both element views that a shared
+end-read arm would guard on already fire.
+
+⚠ Per report §111 a one-element chain is never dispatched (`dropRefls` returns `.inl` on `.single`
+unconditionally, so `composeFuel` answers it by `denote`), which is why this witness has two
+elements. -/
+
+namespace ShrGapWitness
+
+def D₀ : DeclCtx := ⟨fun _ => none⟩
+abbrev Δ₀ : TyVarCtx := TyVarCtx.empty
+abbrev Γ₀ : LftCtx := LftCtx.empty
+
+/-- `u := i32`, `uS := &^∅ i32`. -/
+def u : Value := .lit .i32
+def uS : Value := .shrLoan none u
+
+/-- `Subtype-SharedLoan-Right` : `i32 ≤ &^∅ i32` — a shared-loan **introduction**.
+    The exact mirror of `LoanGap.gIntro`'s `Subtype-MutableLoan-Same`. -/
+def sIntro : SubtypeT D₀ Δ₀ Γ₀ u uS := .shrLoanRight rfl rfl (.refl rfl)
+
+/-- `Subtype-SharedLoan` : `&^∅ i32 ≤ &^∅ i32` — a loan-to-loan **comparison**, i.e. a block.
+    The exact mirror of `LoanGap.gCong`'s `Subtype-MutableLoan`. -/
+def sCong : SubtypeT D₀ Δ₀ Γ₀ uS uS := .shrLoan rfl rfl (.deadLe .empty) (.refl rfl)
+
+/-- **The shared mirror of `LoanGap.cH`**: `i32 ≤ &^∅ i32 ≤ &^∅ i32`. -/
+def cS : GenChain D₀ Δ₀ Γ₀ .covariant u uS :=
+  .cons (.base (.covariant sIntro)) (.single (.base (.covariant sCong)))
+
+/-! ### Both guards a shared end-read arm would read ALREADY FIRE -/
+
+/-- The head **is** a shared-loan introduction. -/
+example : ((Gen.base (D := D₀) (Δ := Δ₀) (Γ := Γ₀)
+    (.covariant sIntro)).asShrLoanRightLast?).isSome = true := rfl
+
+/-- The trailing element **is** a shared-loan block — `Gen.asShrLoanBlk?` already exists
+    (`Step/Loans.lean:964`), the exact mirror of `Gen.asMutLoanBlk?` (`:610`). -/
+example : ((Gen.base (D := D₀) (Δ := Δ₀) (Γ := Γ₀)
+    (.covariant sCong)).asShrLoanBlk?).isSome = true := rfl
+
+/-- …and the trailing element is **not** itself an introduction, which is why the shipped
+    last-element read declines. -/
+example : (Gen.base (D := D₀) (Δ := Δ₀) (Γ := Γ₀)
+    (.covariant sCong)).asShrLoanRightLast? = none := rfl
+
+/-! ### ⛔ …AND THE CHAIN VIEW STILL DECLINES -/
+
+/-- ⭐⭐ **The shared-side gap, at the guard.**  The mutable twin of this statement
+    (`LoanGap.cH_asMutLoanSame`) was **falsified** by R1; this one still elaborates. -/
+example : GenChain.asShrLoanRight? cS = none := rfl
+
+/-- For completeness: no other loan view picks it up either. -/
+example : GenChain.asMutLoanSame? cS = none := rfl
+example : GenChain.asShrLoan? cS = none := rfl
+example : GenChain.asShrLoanDeadLeft? cS = none := rfl
+
+/-! ### The witness satisfies the side conditions (RULE 59) -/
+
+theorem cS_normal : cS.Normal := ⟨rfl, rfl⟩
+theorem cS_noRefl : cS.NoRefl := ⟨rfl, rfl⟩
+
+/-- Reachable by `Reachable.entry` — this IS the chain `Subtype.trans_of_compose` builds
+    from `h₀ : i32 ≤ &^∅ i32` and `h₁ : &^∅ i32 ≤ &^∅ i32`. -/
+theorem cS_reachable : cS.Reachable :=
+  GenChain.Reachable.entry (.covariant sIntro) (.covariant sCong)
+
+/-- Neither derivation holds an ADT-unfolding node, so INV-F is vacuous. -/
+theorem cS_fresh : cS.Fresh := by
+  simp [GenChain.Fresh, GenChain.stamps, GenChain.nodes, Gen.nodes,
+    SubtypeVT.nodes, DerivSkel.stamps, SubtypeVT.skel, SubtypeT.skel,
+    DerivSkel.nodes, SubTag.isUnfold, cS, sIntro, sCong]
+
+/-- ⭐⭐ **…and it REACHES THE DISPATCH.**  Report §111: `composeFuel` answers any chain that
+    normalises to a *single* element by `denote`, without consulting a single arm, so a witness is
+    worthless unless normalisation leaves it with two elements.  It does — `normaliseFullFlip`
+    returns `.inr` on `cS` itself, by `rfl`.  (This is the conjunct §112 flagged as the one nobody
+    lists; `BlockAdjacency.introBlock_reaches_fallthrough` is the only other witness that carries
+    it.) -/
+theorem cS_reaches_dispatch :
+    ∃ h, GenChain.normaliseFullFlip (cS.decl + 1) cS (Nat.lt_succ_self _) = .inr ⟨cS, h⟩ :=
+  ⟨_, rfl⟩
+
+/-! ### ⛔⛔ THE DECIDING PROBE — is `cS` served by the §62 loan-cancel SCAN instead?
+
+`LoanGap.cH_asLoanCancel_isSome` proves the **mutable** twin of this shape IS served by
+`GenChain.asLoanCancel?`, via the *commuting conversion* `SubtypeT.pairRewrite?_isSome_introLoan`
+(`Step/Loans.lean:3494`) — an introduction commuted one place right past a comparison.  So the
+mutable `[intro, block]` shape had **two** readers even before R1.
+
+⚠ If the scan fires on `cS` too, then `cS` is **served**, the end-read asymmetry is harmless, and
+there is no gap here — the supervisor's category (c), "folded into another arm under a different
+name".  These probes decide it, at the guards. -/
+
+example : (SubtypeT.pairRewrite? sIntro sCong).isSome = true := rfl
+
+example : (Gen.pairStep? (Gen.base (D := D₀) (Δ := Δ₀) (Γ := Γ₀) (.covariant sIntro))
+    (Gen.base (.covariant sCong))).isSome = true := rfl
+
+theorem cS_asLoanCancel_isSome : (GenChain.asLoanCancel? cS).isSome = true :=
+  GenChain.asLoanCancel?_isSome_of_pairStep_single _ _
+    (Gen.pairStep?_isSome_of_rewrite _ _
+      (Gen.pairRewriteStep?_isSome_base _ _
+        (SubtypeVT.pairRewrite?_isSome_covariant _ _ rfl)))
+
+/-- ⭐⭐ **…so `cS` IS SERVED, and the shared-side "gap" is not a coverage hole.**
+    `GenChain.asLoanCancelBlk?` is `ViewFires`' **14th** disjunct, so this also discharges
+    `cS.ViewFires` — the shared trailing-block shape needs no new arm and no new residual. -/
+theorem cS_asLoanCancelBlk_isSome :
+    (GenChain.asLoanCancelBlk? cS).isSome = true :=
+  GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? _ cS_asLoanCancel_isSome
+
+end ShrGapWitness
 
 end EndReadServe
 end BorrowCheck.BC

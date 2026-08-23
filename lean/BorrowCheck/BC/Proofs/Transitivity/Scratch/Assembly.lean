@@ -6,6 +6,12 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleField
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.IntroResidualD
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGateInv
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole11Fuse
+-- ⭐ R9/H7: supplies `EndReadReduce.endReadResidual`, which INHABITS
+-- `EndReadResidual` outright, so `globalCoverageA` no longer carries `Hendread`
+-- as a hypothesis.  ⚠ Acyclic: nothing in this module's cone
+-- (`Route2Reach → BlockAdjacency/EndReadServe → Hole8 → GlobalCoverage`) imports
+-- `Assembly` — verified by transitive-closure computation, not by inspection.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadReduce
 
 /-! # The `viewFires` assembly, with `HOLE 12` and `HOLE 13` WIRED IN
 
@@ -182,8 +188,33 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
             -- ✅ **INVARIANT IS DISCHARGED OUTRIGHT** (`HoleGateInv.gateResidual_inv`):
             -- all four gate views' invariant arms are `none`, so `headIsGated` —
             -- and hence the marker — is UNSATISFIABLE at invariant.
-            -- ⛔ Only CONTRAVARIANT remains a residual, and it is PROVED FALSE
-            -- against the current `ViewFires` (`ContraScanGate.gateResidual_contra_false`).
+            --
+            -- ⚠⚠ **CONTRAVARIANT REMAINS A RESIDUAL, AND IT IS *OPEN* — NOT FALSE.**
+            -- ⛔ This comment previously read "PROVED FALSE … (`ContraScanGate.
+            -- gateResidual_contra_false`)".  **That theorem does not exist.**  A
+            -- recursive grep returns three hits and all three are COMMENTS
+            -- (`ContraScanGate.lean:122`, `:140` — the latter prefixes it `git:`,
+            -- i.e. it names a *deleted* declaration — and this line).  The ⛔
+            -- verdict outlived the evidence that justified it, and while it stood
+            -- it read as machine-checked and convinced readers H1 was dead.
+            --
+            -- ⭐ What `ContraScanGate` actually proves now is the **opposite sign,
+            -- on one instance**: `gateResidual_contra_holds_on_witness` (`:142`,
+            -- axiom-audited) shows that after D22's scan-aware marker the very
+            -- shape that used to be the counterexample — a mutLoan comparison in
+            -- front of a `mutLoanRight` gate, which is exactly what `hole12` hands
+            -- to `Hgated` — now **fires** `ViewFires`, via the fifteenth disjunct's
+            -- `asMutLoanRightFirstScan?` side (`witness_viewFires`).
+            --
+            -- ⚠ Be precise about what that does and does not settle: it is
+            -- `_holds_on_witness`, a POSITIVE on a SINGLE witness, not a general
+            -- proof of `GateResidual` at contravariant.  ⇒ **H1 is OPEN**: the
+            -- refutation is gone and the general statement is unproved.
+            -- `laneep3` has an endpoint-intersection route (`Gen.IsCmp` pins `g`'s
+            -- right endpoint `m`; the gate at `t`'s head pins the same `m`; `Bot`
+            -- is then vacuous and the two borrow rows are served) which would need
+            -- `hc : Gen.IsCmp g hnr.1` and `hwa` added to `GateResidual` — both
+            -- already in scope here, so RULE-57-sound.
             (fun hp h => by
               by_cases hinv : p = .invariant
               · subst hinv
@@ -199,7 +230,7 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
         -- ✅ Residual D is discharged from `NoStrandedIntro`, plus the
         -- `EndReadResidual` (`Hendread`) that serves the new `endReadFires`
         -- disjunct (Lane A admit-and-serve).
-        exact IntroResidualD.introBranch_discharged g t hD ctor hnr Hendread hi
+        exact IntroResidualD.introBranch_discharged g t hD ctor hnr hn Hendread hi
           hsi'.1 hsi'.2
       · exact firstRead_cons g t hD ctor hnr he
       · -- ✅✅ **THE LAST `sorryAx`, DISCHARGED.**  `GlobalCoverage.gated_cons` is
@@ -274,7 +305,7 @@ theorem viewFiresAQ (hD : D.WellFormed) (ctor : Nat)
                 (fun he => exclResidual g hnr.1 he hc)).resolve_right hend))
         · exact Or.inr (holdsInvGated_cons_of_tail g t hvt)
       · -- **The head is an INTRODUCTION** — no induction hypothesis needed.
-        exact Or.inl (IntroResidualD.introBranch_discharged g t hD ctor hnr Hendread hi
+        exact Or.inl (IntroResidualD.introBranch_discharged g t hD ctor hnr hn Hendread hi
           hsi'.1 hsi'.2)
       · -- **The head is an ELIMINATION** — no induction hypothesis needed.
         exact Or.inl (firstRead_cons g t hD ctor hnr he)
@@ -307,9 +338,23 @@ open GlobalCoverage
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
 
-/-- **Residual E — `HOLE 15`.**  The ADT pair.  ⚠ Carries `harg`, which a
-    machine-checked refutation (`hole15_false_on_wall`) showed is NECESSARY:
-    `asAdtHeader?` admits `cons` values that `asAdtArg?` refuses. -/
+/-- **Residual E — `HOLE 15`.**  The ADT pair.  ⚠ Carries `harg`.
+
+    ⛔ **RULE 71 — CITATION CORRECTED, WITHOUT OVERCORRECTING.**  This used to
+    say `harg` "is NECESSARY", citing a machine-checked refutation
+    `hole15_false_on_wall`.  ⛔ **That theorem is RETIRED**
+    (`HoleGuards.lean:410-419`): `composeHeader` now reads the *normalised*
+    `wn.1`, not the un-normalised `hd.hdr`, so the refl-induced `cons → adt` wall
+    it was about no longer arises.
+    ⚠ **This does NOT show `harg` is unnecessary** — only that the evidence named
+    here is gone.  The independent reason to keep it stands and is checkable at
+    source: `Value.HasAdtArgs` (`Step/Adt.lean:27-29`, "folded or not") lets
+    `asAdtHeader?` admit `cons` values that `asAdtArg?` refuses, so the header
+    view alone does not hand `composeHeader` what it needs.
+    ⇒ **`harg` is retained, and the obligation to re-establish its necessity
+    against the `wn.1` gate is OPEN.**  The live characterisations to argue it
+    from are `HoleGuards.composeHeader_isSome_of_asAdtArg_some` and
+    `HoleGuards.hole15_conclusion_imp_composeHeader` (`:473`). -/
 abbrev AdtResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     (hD : D.WellFormed) : Prop :=
   ∀ {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
@@ -425,11 +470,18 @@ theorem gateInject (hD : D.WellFormed)
     guard disjunction `composeFuel`'s fall-through needs.  ⚠ Twelve members are
     cited from `HoleGuards`; the other three are the residuals above.  The
     nineteenth (`composeMutLoanRightInv`) is unreachable from `ViewFires` alone —
-    it is served by `Hinvgate` in `globalCoverageA`. -/
+    it is served by `Hinvgate` in `globalCoverageA`.
+
+    ⚠ **`Hcancel : LoanCancelBridge` was REMOVED** (Lane C, supervisor-approved).
+    It had been dead since the D14 repoint pointed `ViewFires`' 14th disjunct at
+    `asLoanCancelBlk?` directly — the branch cites
+    `HoleGuards.guard_isSome_of_view_loanCancel`, which reads that view already.
+    `LoanCancelBridge` and its unconditional discharge `loanCancelBridge` are
+    KEPT below: they remain a true, axiom-clean record of a residual that was
+    never open, and §4's docstring is the lesson attached to it. -/
 theorem guardsOfViewFires (hD : D.WellFormed) (ctor : Nat)
     (Hadt : AdtResidual D Δ Γ p hD)
     (Hgate : GatedGuardResidual D Δ Γ p hD)
-    (Hcancel : LoanCancelBridge D Δ Γ p)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
     (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
@@ -524,12 +576,12 @@ theorem loanCancelBridge : LoanCancelBridge D Δ Γ p :=
 ⚠ This is `GlobalCoverage.GenChain.globalCoverage`'s conclusion, reached from
 `viewFiresA` + `guardsOfViewFires`, with every remaining obligation NAMED. -/
 
-/-- ✅✅✅ **THE GLOBAL COVERAGE THEOREM, modulo EIGHT named residuals.**
+/-- ✅✅✅ **THE GLOBAL COVERAGE THEOREM, modulo SEVEN named residuals.**
 
     ⚠⚠ **What this measures.**  `composeFuel`'s fall-through needs exactly this
     disjunction.  Everything between it and here — the fifteen-way chain
     induction, the twelve pure-view guard crossings, the positional plumbing — is
-    now DONE.  What is left is the eight hypotheses below, plus the single
+    now DONE.  What is left is the seven hypotheses below, plus the single
     `sorryAx` that `gated_cons` still contributes to `viewFiresA`.
 
     ⚠ `w.1.AllUses NoDeclSub.NDS` is NOT a hypothesis: it is derived, via
@@ -546,13 +598,24 @@ theorem loanCancelBridge : LoanCancelBridge D Δ Γ p :=
     it is what makes the theorem true on the invariant `mutLoanRight` shape that
     all fifteen shipped element views decline
     (`InvPolarityProbe.invMutLoanRight_not_hasElemView`).  The new escape is
-    served by the eighth hypothesis `Hinvgate`. -/
+    served by `Hinvgate`.
+
+    ⭐⭐ **R9/H7 — `Hendread` IS GONE, and this is a REDUCTION, not a deferral.**
+    `EndReadResidual` now carries `(hn : c.Normal)` (`GlobalCoverage.lean:923`),
+    and `EndReadReduce.endReadResidual hD ctor` **inhabits** it outright — proved,
+    axiom-clean, at arbitrary polarity, with no leftover obligation.  So the
+    hypothesis is supplied *here* rather than demanded of the caller: the residual
+    count drops **8 → 7**.  ⚠ Contrast every other `H…` below, each of which is
+    still an open obligation someone owes; `Hendread` is the first one CLOSED.
+
+    ⚠ `viewFiresAQ` still takes an `EndReadResidual` parameter — deliberately.  It
+    is the `rec`-free induction and is reused by lanes that want to instantiate it
+    differently; only the *assembly* commits to the shipped witness. -/
 theorem globalCoverageA (hD : D.WellFormed) (ctor : Nat)
     (Hgated : GateResidual D Δ Γ p hD ctor)
     (Hadt   : AdtResidual D Δ Γ p hD)
     (Hgate  : GatedGuardResidual D Δ Γ p hD)
     (Hinvgate : InvGatedResidual D Δ Γ p hD)
-    (Hendread : EndReadResidual D Δ Γ p hD ctor)
     (Hendelim : EndElimResidual D Δ Γ p hD ctor)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
@@ -578,11 +641,12 @@ theorem globalCoverageA (hD : D.WellFormed) (ctor : Nat)
     (composeForgetGateInv hD hwa hwb c w rec).isSome = true ∨
     (composeMutLoanRightInv hD hwa hwb c hr hf w rec).isSome = true ∨
     (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
-  rcases viewFiresAQ hD ctor Hgated Hendread Hendelim w.1 w.2.2.2.1 hwa
+  rcases viewFiresAQ hD ctor Hgated (EndReadReduce.endReadResidual hD ctor) Hendelim
+      w.1 w.2.2.2.1 hwa
       w.2.2.1 w.2.2.2.2.2.2.1
       (w.2.2.2.2.2.2.2 NoDeclSub.NDS (NoDeclSub.reachable_allUses_noDeclSub_uncond hr))
       hev hsi hse with hvf | hig
-  · exact guardsOfViewFires hD ctor Hadt Hgate loanCancelBridge hwa hwb c hr hf w rec hvf
+  · exact guardsOfViewFires hD ctor Hadt Hgate hwa hwb c hr hf w rec hvf
   · -- ⭐ The invariant-halves escape, served by `Hinvgate`'s two arms at
     -- positions 17 (`composeForgetGateInv`) and 18 (`composeMutLoanRightInv`).
     rcases Hinvgate hwa hwb c hr hf w rec hig with h | h

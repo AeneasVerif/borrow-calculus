@@ -251,6 +251,27 @@ pub struct Ctx {
     /// behaviour; `--pre-step1` turns the counterfactual on.
     pub simulate_pre_step1_mutborrow: bool,
 
+    /// **⚠⚠ DEFECT D2 — `composeMutBorrow` over-claims `mutBorrowDeadRight`.**
+    ///
+    /// `lean_arm`'s `mb_ok` and `gc_has_elem_view` both accept an element whose
+    /// rule is `Subtype-MutableBorrow-Dead-Right` as readable by the mutable-
+    /// borrow family.  Read at source, `SubtypeVT.descMutBorrow?`
+    /// (`Step/Loans.lean:1172-1256`) cases the derivation and has an arm for
+    /// `| mutBorrow …` at each of the three variances and `| _ => exact none`
+    /// otherwise — so a `mutBorrowDeadRight` element is **not** read by
+    /// `Gen.asMutBorrow?`, and `GenChain.asMutBorrow?` (a uniform walk) declines
+    /// any chain containing one.
+    ///
+    /// The mirror view `SubtypeVT.descShrBorrow?` (`:1780`) is the same shape
+    /// and the model does **not** accept `shrBorrowDeadRight` there, so the two
+    /// families were already inconsistent with each other.
+    ///
+    /// Over-claiming service **hides** decline-set members, which is the one
+    /// direction this model's documented bias does not cover — so the strict
+    /// reading is available, but **opt-in**: turning it on by default would move
+    /// every historic residue number in the reports.
+    pub strict_mutborrow_dead_right: bool,
+
     // cached name ids
     pub n_a0: NameId,
     pub n_a1: NameId,
@@ -319,6 +340,7 @@ impl Ctx {
             last_handout_fam: None,
             arm_ends: 0,
             simulate_pre_step1_mutborrow: false,
+            strict_mutborrow_dead_right: false,
             n_a0,
             n_a1,
             n_b0,

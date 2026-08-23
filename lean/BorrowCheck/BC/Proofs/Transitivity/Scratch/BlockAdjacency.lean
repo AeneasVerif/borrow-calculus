@@ -432,13 +432,26 @@ section FallThrough
 variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}
   {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {x : Value}
 
-/-- ⚠⚠ **THE ANSWER.**  On the reachable shape of §5 — an introduction
-    (`Subtype-MutableLoan-Same`) followed by a **mutable-loan block** —
-    normalisation is the identity, and **every one of `composeFuel`'s eighteen
-    guards declines**.  The chain therefore reaches the fall-through.
+/-- ⚠⚠ **THE ANSWER — ⭐ NOW SUPERSEDED IN ITS NINTH CONJUNCT BY `lanefg2`'s R1 FOLD.**
 
-    Seventeen guards are `rfl`; only `composeLoanCancel` needs the two
-    block-redex lemmas of `Scratch/BlockComparison.lean` §8, because
+    On the reachable shape of §5 — an introduction (`Subtype-MutableLoan-Same`)
+    followed by a **mutable-loan block** — normalisation is the identity, and
+    every one of `composeFuel`'s eighteen guards *used to* decline, so the chain
+    reached the fall-through.  **That is exactly the gap R1 was written to
+    close.**  `GenChain.asMutLoanSame?`'s new trailing-block arm
+    `GenChain.endReadArm?` fires on precisely this `[introduction, mutable-loan
+    block]` shape, so the introduction view no longer declines here.
+
+    The theorem is therefore restated: the ninth conjunct — which asserted
+    `composeMutLoanSame … = none` — is replaced by the positive fact
+    `(GenChain.asMutLoanSame? c).isSome = true`, i.e. **the introduction guard's
+    view now FIRES on the fall-through witness.**  Every other conjunct is
+    unchanged, so what the theorem now says is: *seventeen guards still decline
+    on this shape, and the eighteenth no longer does — the fall-through is
+    closed at exactly one place, the one R1 targeted.*
+
+    Sixteen of the remaining guards are `rfl`; only `composeLoanCancel` needs the
+    two block-redex lemmas of `Scratch/BlockComparison.lean` §8, because
     `Gen.pairContract?` hides its answer behind a classical `dite`. -/
 theorem introBlock_reaches_fallthrough
     {hv : WfVariance D false .covariant T_d (.mutLoan α₀ σ₀)}
@@ -486,7 +499,7 @@ theorem introBlock_reaches_fallthrough
       composeShrLoan hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutBorrow hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeShrBorrow hD hwa c ⟨c, hn⟩ = none ∧
-      composeMutLoanSame hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      (GenChain.asMutLoanSame? c).isSome = true ∧
       composeShrLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
@@ -498,8 +511,15 @@ theorem introBlock_reaches_fallthrough
       composeLoanCancel hwa hwb c hr hf ⟨c, hn⟩ rec = none := by
   refine ⟨⟨_, rfl⟩, ?_⟩
   intro hD hwa hwb hr hf hn rec
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, ?_⟩
+  · -- ⭐ R1's trailing-block arm fires on the `[introduction, mutable-loan
+    -- block]` witness: the head is a `Subtype-MutableLoan-Same` introduction and
+    -- the block is a `subst` over a `.mutLoan` declared type.
+    exact GenChain.asMutLoanSame?_cons_single_isSome_of_arm _ _
+      (GenChain.endReadArm?_isSome _ _
+        (Gen.asMutLoanSameLast?_isSome_mutLoanSame rfl
+          (by rw [Value.substDecl]) hin) rfl)
   have hb : Gen.IsBlock (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
       T_d (.mutLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps) := trivial
   have hlc : GenChain.asLoanCancelBlk?
@@ -524,6 +544,191 @@ theorem introBlock_reaches_fallthrough
   case h_2 hsome => rw [hlc] at hsome; exact absurd hsome (by simp)
 
 end FallThrough
+
+/-! ## §7b — ⭐⭐ THE SHARED MIRROR OF §7: R1 did **not** close it
+
+R1 folded the trailing-block end read into `GenChain.asMutLoanSame?` only.  The
+shared-loan half of the dispatch — `GenChain.asShrLoanRight?` / guard #10
+`composeShrLoanRight` — was left as it was.  The question this section settles is
+whether that asymmetry is **deliberate** (the shared half is never in this
+position) or an **oversight** (the same fall-through exists on the shared side).
+
+The answer is the second, and it is proved the same way §7 proves its mutable
+twin: on the concrete `[Subtype-SharedLoan-Right introduction, shared-loan
+block]` chain, normalisation is the identity and **all eighteen guards still
+decline** — including the ninth, whose mutable twin now fires.
+
+⚠ The two theorems are deliberately stated side by side so the asymmetry is
+readable off the conclusions alone:
+
+| | `introBlock_reaches_fallthrough` (§7) | `shrIntroBlock_reaches_fallthrough` (here) |
+|---|---|---|
+| head | `Subtype-MutableLoan-Same` | `Subtype-SharedLoan-Right` |
+| block declared type | `.mutLoan α₀ σ₀` | `.shrLoan α₀ σ₀` |
+| guard #9 `asMutLoanSame?` | **`isSome = true`** (R1's arm fires) | `= none` |
+| guard #10 `composeShrLoanRight` | `= none` | **`= none`** ← still open |
+| verdict | closed by R1 | ⛔ **still reaches the fall-through** |
+
+⚠ Reachability is not re-derived here: §5's `block_intro_adjacency_reachable`
+constrains its head only by `(hf k hk).cls? = some Cls.intro`, and
+`shrLoanRight_cls_intro` below discharges that for the shared rule exactly as
+`mutLoanSame_cls_intro` does for the mutable one.  So the shared adjacency is
+reachable by the *identical* one-descent-from-entry route. -/
+
+section FallThroughShared
+variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}
+  {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {x : Value}
+
+/-- ✅ **Non-vacuity of §5's head hypothesis on the shared side.**  The mirror of
+    `mutLoanSame_cls_intro`: `Subtype-SharedLoan-Right` is an introduction too,
+    so `block_intro_adjacency_reachable` admits it as a field premise. -/
+theorem shrLoanRight_cls_intro {y τ τ' : Value} {α : Option Lifetime}
+    (hv : x = τ) (hv' : y = .shrLoan α τ') (hin : SubtypeT D Δ Γ τ τ') :
+    (SubtypeT.shrLoanRight hv hv' hin).cls? = some Cls.intro := rfl
+
+/-- ⚠⚠ **THE SHARED FALL-THROUGH IS STILL OPEN.**  The exact mirror of
+    `introBlock_reaches_fallthrough`, with `.mutLoan` replaced by `.shrLoan`
+    throughout: an introduction (`Subtype-SharedLoan-Right`) followed by a
+    **shared-loan block**.  Normalisation is the identity, and **every one of
+    `composeFuel`'s eighteen guards declines** — the ninth included, because
+    R1's arm reads `Gen.asMutLoanSameLast?` of the head and a shared-loan
+    introduction answers `none` there.
+
+    ⭐ **This is the evidence that R1's mutable/shared asymmetry is an oversight,
+    not a semantic distinction.**  Both ingredients of the arm already exist on
+    the shared side (`Gen.asShrLoanRightLast?`, `Gen.asShrLoanBlk?`), the
+    coercion rebuild is the mirror rule, and `GenChain.Reachable.shrLoanRight`
+    already covers the child a shared arm would return — so the arm is
+    constructible and type-preserving, and this chain shows it is needed.
+
+    Seventeen guards are `rfl`; only `composeLoanCancel` needs the block-redex
+    lemmas, because `Gen.pairContract?` hides its answer behind a classical
+    `dite`. -/
+theorem shrIntroBlock_reaches_fallthrough
+    {hv : WfVariance D false .covariant T_d (.shrLoan α₀ σ₀)}
+    {hwf : (Value.shrLoan α₀ σ₀).WellFormed D T_d.boundTyVarCtx}
+    {har : (Value.shrLoan α₀ σ₀).ArityOk D}
+    {hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name)}
+    {hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))}
+    {hok : SubstWfOk D T_d Δ τs τs'}
+    {ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))}
+    (hin : SubtypeT D Δ Γ x (σ₀.substDecl T_d αs τs)) :
+    letI blk : Gen D Δ Γ .covariant
+        ((Value.shrLoan α₀ σ₀).substDecl T_d αs τs)
+        ((Value.shrLoan α₀ σ₀).substDecl T_d αs' τs') :=
+      Gen.subst T_d (.shrLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps
+    letI gIntro : Gen D Δ Γ .covariant x
+        ((Value.shrLoan α₀ σ₀).substDecl T_d αs τs) :=
+      Gen.base (.covariant (SubtypeT.shrLoanRight (v₀ := x) rfl
+        (by rw [Value.substDecl]) hin))
+    letI c : GenChain D Δ Γ .covariant x
+        ((Value.shrLoan α₀ σ₀).substDecl T_d αs' τs') :=
+      GenChain.cons gIntro (GenChain.single blk)
+    (∃ h, GenChain.normaliseFullFlip (c.decl + 1) c (Nat.lt_succ_self _)
+        = .inr ⟨c, h⟩) ∧
+    ∀ (hD : D.WellFormed) (hwa : x.WellFormed D Δ)
+      (hwb : ((Value.shrLoan α₀ σ₀).substDecl T_d αs' τs').WellFormed D Δ)
+      (hr : c.Reachable) (hf : c.Fresh)
+      (hn : MLe c.measure c.measure ∧ c.Normal ∧ c.NoRefl ∧
+        (∀ s ∈ c.roots, Roots.Covers c.roots s) ∧ c.nodes.Subperm c.nodes ∧
+        c.FlipFree ∧ ∀ S : GenKinds, c.AllUses S → c.AllUses S)
+      (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)),
+      composeBox hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeTuple hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeAdt hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeField hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoan hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeShrLoan hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutBorrow hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeShrBorrow hD hwa c ⟨c, hn⟩ = none ∧
+      composeMutLoanSame hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeShrLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
+      composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
+      composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
+      composeLoanCancel hwa hwb c hr hf ⟨c, hn⟩ rec = none := by
+  refine ⟨⟨_, rfl⟩, ?_⟩
+  intro hD hwa hwb hr hf hn rec
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, rfl, rfl, ?_⟩
+  have hb : Gen.IsBlock (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      T_d (.shrLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps) := trivial
+  have hlc : GenChain.asLoanCancelBlk?
+      (GenChain.cons
+        (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+          (.covariant (SubtypeT.shrLoanRight (v₀ := x) rfl
+            (by rw [Value.substDecl]) hin)))
+        (GenChain.single (Gen.subst (D := D) (Δ := Δ) (Γ := Γ)
+          (p := .covariant) T_d (.shrLoan α₀ σ₀) αs αs' τs τs'
+          hv hwf har hα hτsh hok ps))) = none := by
+    -- the block is over a **`shrLoan`**, which `Gen.asShrBorrowBlk?` cannot
+    -- match (it wants a `shrBorrow`), so `Gen.contractShrBlk?` never fires.
+    simp only [GenChain.asLoanCancelBlk?, pairStep_none_of_blockR _ _ hb,
+      Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+        (pairContract_none_of_blockR _ _ hb)
+        (Gen.asShrBorrowF?_eq_none_of_src_ne _
+          (by intro α τ; rw [Value.substDecl]; simp))]
+  simp only [composeLoanCancel]
+  split
+  case h_1 => rfl
+  case h_2 hsome => rw [hlc] at hsome; exact absurd hsome (by simp)
+
+/-- ⭐⭐ **The shared fall-through witness lives in the `decl > 0` region.**
+
+    `laneguard3` localised §458: `MLt` is lexicographic and tests `decl` first,
+    and `rec`'s output provably cannot move `decl` (`spliceChain_decl_eq` — the
+    gate output enters only under `Gen.base`, and `Gen.declSize (.base _) = 0`).
+    So **every `rec`-driven decline has `decl = 0`**, and the `decl > 0` region is
+    immune to that mechanism.
+
+    This chain contains a `Gen.subst` block, and
+    `Gen.declSize (.subst _ σ …) = sizeOf σ > 0`, so its `decl` is strictly
+    positive.  ⇒ ⭐ **The shared-loan gap is NOT of H3's kind and the gate-walk
+    redesign will not reach it**; it is a shape-driven decline in precisely the
+    region where `rec` cannot operate.  Together with §7's mutable twin — same
+    region, already fixed by R1 — this shows the region was never empty and was
+    repaired on one half only. -/
+theorem shrIntroBlock_decl_pos
+    {hv : WfVariance D false .covariant T_d (.shrLoan α₀ σ₀)}
+    {hwf : (Value.shrLoan α₀ σ₀).WellFormed D T_d.boundTyVarCtx}
+    {har : (Value.shrLoan α₀ σ₀).ArityOk D}
+    {hα : ∀ l (hl : l < T_d.lifetimes.length),
+      LftComp Γ (T_d.lifetimes[l]).variance
+        (T_d.lftArg αs (T_d.lifetimes[l]).name)
+        (T_d.lftArg αs' (T_d.lifetimes[l]).name)}
+    {hτsh : ∀ j (hj : j < T_d.typeVars.length),
+      SharedSubtypeV D Δ Γ (T_d.typeVars[j]).variance
+        ((T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))
+        ((T_d.tyArg τs' (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name))}
+    {hok : SubstWfOk D T_d Δ τs τs'}
+    {ps : ∀ i, i < T_d.typeVars.length →
+      SubtypeVT D Δ Γ (T_d.tyVarVariance i)
+        ((T_d.tyArg τs (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))
+        ((T_d.tyArg τs' (T_d.tyVarName i)).getD (.var (T_d.tyVarName i)))}
+    (hin : SubtypeT D Δ Γ x (σ₀.substDecl T_d αs τs)) :
+    0 < (GenChain.cons
+      (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+        (.covariant (SubtypeT.shrLoanRight (v₀ := x) rfl
+          (by rw [Value.substDecl]) hin)))
+      (GenChain.single (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+        T_d (.shrLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps))).decl := by
+  simp only [GenChain.decl, Gen.declSize, Value.shrLoan.sizeOf_spec]
+  omega
+
+end FallThroughShared
 
 /-! ## §8 — ⚠⚠ ROW 2, re-examined: it fails for the **same** reason as row 3
 
@@ -620,6 +825,15 @@ elimination, because `Gen.flip` concludes at `p.reverse` and
 def _root_.BorrowCheck.BC.Gen.IsMutLoanSameBase {p : Variance} {a b : Value} :
     Gen D Δ Γ p a b → Prop
   | .base (.covariant (.mutLoanSame _ _ _)) => True
+  | _ => False
+
+/-- ⭐ **The shared mirror**: a `base` element applying `Subtype-SharedLoan-Right`
+    — the introduction the *shared* fall-through's reachable field chain puts at
+    its head.  Used by `shrFallthrough_reachable_fresh` (§19b) to discharge the
+    reachability obligation for the shared-loan `[intro, block]` shape. -/
+def _root_.BorrowCheck.BC.Gen.IsShrLoanRightBase {p : Variance} {a b : Value} :
+    Gen D Δ Γ p a b → Prop
+  | .base (.covariant (.shrLoanRight _ _ _)) => True
   | _ => False
 
 /-- ✅ **The introduction's element profile**, at general `p`.  Eleven views,
@@ -749,12 +963,21 @@ theorem isMutLoanSameBase_inv {p : Variance} {a b : Value} {g : Gen D Δ Γ p a 
     obstacles diagnosed: `composeMutLoanRight` matches on
     `GenChain.mutLoanRightForget?` **before** `asMutLoanRight?`, so it needs a
     *nested* `split`; and `GenChain.forgetGateBack?` reduces under `split` on its
-    own recursion, where `simp only` could not rewrite. -/
+    own recursion, where `simp only` could not rewrite.
+
+    ⚠⚠ **NARROWED BY `lanefg2`'s R1 FOLD (`lanefg2` §88 [R7] predicted this).**
+    `GenChain.asMutLoanSame?` now also reads a trailing **mutable-loan** block
+    (`GenChain.endReadArm?`), and this shape's head *is* a
+    `Subtype-MutableLoan-Same` introduction — so the ninth guard no longer
+    declines when `blk` is a mutable-loan block.  The hypothesis `hnb` records
+    exactly that exclusion; on a mutable-loan block the shape is now **served**,
+    which is what `introBlock_reaches_fallthrough` above now states positively. -/
 
 theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
     {α : Option Lifetime} (hD : D.WellFormed)
     (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .mutLoan α τ')
-    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk) :
+    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk)
+    (hnb : blk.asMutLoanBlk? = none) :
     letI gI : Gen D Δ Γ .covariant τ m :=
       Gen.base (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin))
     letI c : GenChain D Δ Γ .covariant τ b :=
@@ -794,8 +1017,9 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       have hv : GenChain.asMutLoanSame? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
-          (GenChain.single blk)) = none := by
-        simp only [GenChain.asMutLoanSame?, q5]
+          (GenChain.single blk)) = none :=
+        GenChain.asMutLoanSame?_cons_single_eq_none _ blk q5
+          (GenChain.endReadArm?_eq_none_of_blk _ blk hnb)
       simp only [composeMutLoanSame]
       split
       case h_1 => rfl
@@ -908,8 +1132,11 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       have hv : GenChain.asMutLoanSame? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.shrLoanRight (v₀ := τ) rfl hv' hin)))
-          (GenChain.single blk)) = none := by
-        simp only [GenChain.asMutLoanSame?, q5]
+          (GenChain.single blk)) = none :=
+        -- ⚠ Survives R1 unchanged: the head is a *shared*-loan introduction, so
+        -- `Gen.asMutLoanSameLast?` declines on it and the new arm never fires.
+        GenChain.asMutLoanSame?_cons_single_eq_none _ blk q5
+          (GenChain.endReadArm?_eq_none_of_head _ blk rfl)
       simp only [composeMutLoanSame]
       split
       case h_1 => rfl
@@ -1037,6 +1264,16 @@ be matched under the cast — that is the form link 2 consumes. -/
 def _root_.BorrowCheck.BC.GenChain.IsSingleBlock {p : Variance} :
     {a b : Value} → GenChain D Δ Γ p a b → Prop
   | _, _, .single g => Gen.IsBlock g
+  | _, _, .cons _ _ => False
+
+/-- ⚠ **Introduced by `lanefg2`'s R1 fold.**  A single-element chain whose
+    element is invisible to `Gen.asMutLoanBlk?` — i.e. a block that is *not* a
+    mutable-loan block.  `GenChain.asMutLoanSame?`'s new trailing-block arm reads
+    exactly that view, so this is the hypothesis a `[introduction, block]`
+    fall-through claim now needs. -/
+def _root_.BorrowCheck.BC.GenChain.SingleNotMutLoanBlock {p : Variance} :
+    {a b : Value} → GenChain D Δ Γ p a b → Prop
+  | _, _, .single g => g.asMutLoanBlk? = none
   | _, _, .cons _ _ => False
 
 theorem Gen.castParts_isBlock {p : Variance} {x x' y y' : Value}
@@ -1187,11 +1424,13 @@ theorem cons_castEnds_transport {p : Variance} {a m m' b b' : Value}
 delivers `GenChain.IsSingleBlock`, never a literal `GenChain.single`.  Writing
 the target statement first is what surfaced the mismatch. -/
 
-/-- ✅ §10's walk with the tail given by its **property** rather than its shape. -/
+/-- ✅ §10's walk with the tail given by its **property** rather than its shape.
+    ⚠ `hnb` is the R1-era hypothesis (see `introBlockShape_reaches_fallthrough`). -/
 theorem introBlockShape_reaches_fallthrough_isb {m b : Value} {τ τ' : Value}
     {α : Option Lifetime} (hD : D.WellFormed)
     (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .mutLoan α τ')
-    (t : GenChain D Δ Γ .covariant m b) (ht : t.IsSingleBlock) :
+    (t : GenChain D Δ Γ .covariant m b) (ht : t.IsSingleBlock)
+    (hnb : t.SingleNotMutLoanBlock) :
     letI gI : Gen D Δ Γ .covariant τ m :=
       Gen.base (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin))
     letI c : GenChain D Δ Γ .covariant τ b := GenChain.cons gI t
@@ -1222,7 +1461,7 @@ theorem introBlockShape_reaches_fallthrough_isb {m b : Value} {τ τ' : Value}
   cases t with
   | cons _ _ => exact absurd ht id
   | single blk =>
-      exact introBlockShape_reaches_fallthrough hD hin hv' blk ht
+      exact introBlockShape_reaches_fallthrough hD hin hv' blk ht hnb
 
 /-! ## §18 — the head requirement, converted to a PROPERTY
 
@@ -1254,7 +1493,8 @@ theorem isMutLoanSameBase_inv_cov {a b : Value}
 theorem introBlockShape_reaches_fallthrough_prop {a m b : Value}
     (hD : D.WellFormed) (g : Gen D Δ Γ .covariant a m)
     (hg : Gen.IsMutLoanSameBase g)
-    (t : GenChain D Δ Γ .covariant m b) (ht : t.IsSingleBlock) :
+    (t : GenChain D Δ Γ .covariant m b) (ht : t.IsSingleBlock)
+    (hnb : t.SingleNotMutLoanBlock) :
     letI c : GenChain D Δ Γ .covariant a b := GenChain.cons g t
     ∀ (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
       (hr : c.Reachable) (hf : c.Fresh)
@@ -1281,7 +1521,7 @@ theorem introBlockShape_reaches_fallthrough_prop {a m b : Value}
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
       composeLoanCancel hwa hwb c hr hf ⟨c, hn⟩ rec = none := by
   obtain ⟨τ, τ', α, rfl, hv', hin, rfl⟩ := isMutLoanSameBase_inv_cov hg
-  exact introBlockShape_reaches_fallthrough_isb hD hin hv' t ht
+  exact introBlockShape_reaches_fallthrough_isb hD hin hv' t ht hnb
 
 /-- ✅ **The head side of the assembly**: if the `Subtype-Cons-Adt` element's
     field premises are `Subtype-MutableLoan-Same`, then every field element
@@ -1309,6 +1549,30 @@ theorem consAdt_field_isMutLoanSameBase
   simp only [dite_true, Option.mem_def, Option.some.injEq] at hw
   subst hw
   exact hms k hk
+
+/-- ⭐ **The shared mirror of `consAdt_field_isMutLoanSameBase`.**  Identical
+    proof: the field element *is* the field premise under `Gen.base`, so the head
+    property passes through the `adtFields?` read unchanged. -/
+theorem consAdt_field_isShrLoanRightBase
+    {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+    {τs τs' υs τf : List Value} {a b : Value}
+    (s : Nat) (hv : a = .cons T n αs τs υs) (hv' : b = .adt T αs' τs')
+    (hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs'))
+    (hn : n < (D.lookup T).constructors.length)
+    (hft : (D.lookup T).fieldTypes n αs' τs' = τf)
+    (hlenυ : υs.length = τf.length)
+    (hf : ∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k])
+    (hsr : ∀ k (hk : k < υs.length),
+      Gen.IsShrLoanRightBase (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+        (p := .covariant) (.covariant (hf k hk)))) :
+    ∀ w ∈ Gen.baseAdtFields? (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant) n
+      (SubtypeVT.covariant (SubtypeT.consAdt s hv hv' hadt hn hft hlenυ hf)),
+      ∀ k hk hk', Gen.IsShrLoanRightBase (w.fs k hk hk') := by
+  intro w hw k hk hk'
+  simp only [Gen.baseAdtFields?, SubtypeVT.adtFields?, SubtypeT.adtFields?] at hw
+  simp only [dite_true, Option.mem_def, Option.some.injEq] at hw
+  subst hw
+  exact hsr k hk
 
 /-! ## §20 — ⚠⚠ `htail` PROVED: the conjunction loses its hypothesis
 
@@ -1476,6 +1740,120 @@ theorem fallthrough_reachable_fresh
       case refine_1 =>
           exact consAdt_field_isMutLoanSameBase st hv hv' hadt hn hft hlenυ hf
             hms w₀ hw₀ k hk1 hk1'
+      case refine_2 =>
+          exact single_adt_fieldChain_isSingleBlock hD hv' hw' hlenα hα hlenτ hτ
+            hbk v hv0 k hk2 hk2'
+
+/-! ## §19b — ⭐⭐ THE SHARED CONJUNCTION: the reachability obligation, DISCHARGED
+
+⚠ The supervisor's crux: a `decl > 0` chain is **not** an entry chain, so
+`GenChain.Reachable.entry` does not hand it over and its `Reachable`ness is a
+real obligation.  ⭐ It is discharged here exactly as the mutable side discharges
+it — and note **why it transfers for free**: `fallthrough_reachable_fresh`'s
+reachability and freshness halves (`Reachable.adtField (Reachable.entry _ _)`,
+`fieldChain_fresh`) mention **neither the head rule nor the block's declared
+type**.  The descent makes the field chain reachable whatever sits in it.  Only
+the head-shape half is rule-specific, and `consAdt_field_isShrLoanRightBase`
+mirrors it.
+
+⇒ The shared-loan `[introduction, block]` chain is **`Reachable`**, **`Fresh`**,
+and of the shape `cons gh tl` with `gh` a `Subtype-SharedLoan-Right` base and
+`tl` a single block — at *exactly* the evidential level at which the mutable
+shape was certified when R1 was authorised. -/
+
+/-- Link 2 for the shared head: the `cons` shape with the head property
+    transported.  Same proof as `fieldChain_cons_shape''` — the head component of
+    the field chain *is* the head element's own field, so the property passes by
+    `id`. -/
+theorem fieldChain_cons_shape_shr {p : Variance} {a m b : Value}
+    (hD : D.WellFormed) (ctor : Nat)
+    (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b) :
+    ∀ w ∈ (GenChain.cons g t).asAdtField? hD ctor, ∀ k hk hk',
+      ∃ (mid : Value) (gh : Gen D Δ Γ p (w.left[k]'hk) mid)
+        (tl : GenChain D Δ Γ p mid (w.right[k]'hk')),
+        w.fs k hk hk' = GenChain.cons gh tl ∧
+        (∃ w₀, Gen.asAdtField? hD ctor g = some w₀ ∧ ∃ hk1 hk1',
+          (Gen.IsShrLoanRightBase (w₀.fs k hk1 hk1') →
+            Gen.IsShrLoanRightBase gh)) ∧
+        (∃ v, GenChain.asAdtField? hD ctor t = some v ∧ ∃ hk2 hk2',
+          ((v.fs k hk2 hk2').IsSingleBlock → tl.IsSingleBlock)) := by
+  intro w hw k hk hk'
+  simp only [GenChain.asAdtField?] at hw
+  cases hgf : Gen.asAdtField? hD ctor g with
+  | none => rw [hgf] at hw; exact absurd hw (by simp)
+  | some w₀ =>
+      cases hvf : GenChain.asAdtField? hD ctor t with
+      | none => rw [hgf, hvf] at hw; exact absurd hw (by simp)
+      | some v =>
+          rw [hgf, hvf, Option.mem_def, Option.some.injEq] at hw
+          subst hw
+          exact ⟨_, _, _, rfl, ⟨w₀, rfl, _, _, id⟩,
+            ⟨v, rfl, _, hk', (GenChain.castEnds_isSingleBlock _ _ _).mpr⟩⟩
+
+/-- ⭐⭐ **THE SHARED CONJUNCTION.**  For a `Subtype-Cons-Adt` element whose field
+    premises are `Subtype-SharedLoan-Right`, followed by a `Subtype-Adt` element,
+    every field chain of the `adtField` descent is **reachable**, **`Fresh`**,
+    and has the shared `[introduction, block]` shape.
+
+    ⭐ This discharges the load-bearing obligation for the shared fall-through:
+    the shape is **in the domain**, not an out-of-domain witness (RULE 59).
+    Combined with `shrIntroBlock_reaches_fallthrough` (§7b — all eighteen guards
+    decline, for every `rec`), the shared-loan gap is established on the same
+    footing as the mutable one was. -/
+theorem shrFallthrough_reachable_fresh
+    {T : String} {n : Nat}
+    {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' υs τf : List Value}
+    {a b c₂ : Value} (hD : D.WellFormed) (st : Nat)
+    (hv : a = .cons T n αs τs υs) (hv' : b = .adt T αs' τs')
+    (hadt : SubtypeT D Δ Γ (.adt T αs τs) (.adt T αs' τs'))
+    (hn : n < (D.lookup T).constructors.length)
+    (hft : (D.lookup T).fieldTypes n αs' τs' = τf)
+    (hlenυ : υs.length = τf.length)
+    (hf : ∀ k (hk : k < υs.length), SubtypeT D Δ Γ υs[k] τf[k])
+    (hsr : ∀ k (hk : k < υs.length),
+      Gen.IsShrLoanRightBase (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+        (p := .covariant) (.covariant (hf k hk))))
+    (hw' : c₂ = .adt T αs'' τs'')
+    (hlenα : αs'.length = αs''.length)
+    (hα : ∀ i (hi : i < αs'.length),
+      LftComp Γ ((D.lookup T).lftVariance i) αs'[i] (αs''[i]'(by omega)))
+    (hlenτ : τs'.length = τs''.length)
+    (hτ : ∀ j (hj : j < τs'.length),
+      SubtypeVT D Δ Γ ((D.lookup T).tyVarVariance j) τs'[j] (τs''[j]'(by omega)))
+    (hentryFresh : (GenChain.cons
+        (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+          (.covariant (SubtypeT.consAdt st hv hv' hadt hn hft hlenυ hf)))
+        (GenChain.single (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+          (p := .covariant)
+          (.covariant (SubtypeT.adt hv' hw' hlenα hα hlenτ hτ))))).Fresh)
+    (hbk : AdtBlockOk D Δ T αs' αs'' τs' τs'' n) :
+    ∀ w ∈ (GenChain.cons
+        (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+          (.covariant (SubtypeT.consAdt st hv hv' hadt hn hft hlenυ hf)))
+        (GenChain.single (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+          (p := .covariant)
+          (.covariant (SubtypeT.adt hv' hw' hlenα hα hlenτ hτ))))).asAdtField?
+        hD n,
+      ∀ k hk hk',
+        (w.fs k hk hk').Reachable ∧ (w.fs k hk hk').Fresh ∧
+        ∃ (mid : Value) (gh : Gen D Δ Γ .covariant (w.left[k]'hk) mid)
+          (tl : GenChain D Δ Γ .covariant mid (w.right[k]'hk')),
+          w.fs k hk hk' = GenChain.cons gh tl ∧
+          Gen.IsShrLoanRightBase gh ∧ tl.IsSingleBlock := by
+  intro w hw k hk hk'
+  refine ⟨?_, ?_, ?_⟩
+  case refine_1 =>
+      exact GenChain.Reachable.adtField _ (GenChain.Reachable.entry _ _) hD n w
+        hw k hk hk'
+  case refine_2 => exact fieldChain_fresh hD n _ hentryFresh w hw k hk hk'
+  case refine_3 =>
+      obtain ⟨mid, gh, tl, heq, ⟨w₀, hw₀, hk1, hk1', hhd⟩,
+        ⟨v, hv0, hk2, hk2', htl⟩⟩ :=
+        fieldChain_cons_shape_shr hD n _ _ w hw k hk hk'
+      refine ⟨mid, gh, tl, heq, hhd ?_, htl ?_⟩
+      case refine_1 =>
+          exact consAdt_field_isShrLoanRightBase st hv hv' hadt hn hft hlenυ hf
+            hsr w₀ hw₀ k hk1 hk1'
       case refine_2 =>
           exact single_adt_fieldChain_isSingleBlock hD hv' hw' hlenα hα hlenτ hτ
             hbk v hv0 k hk2 hk2'
@@ -1703,6 +2081,11 @@ end Coverage
 #print axioms BorrowCheck.BC.Coverage.block_intro_adjacency_head_is_intro
 #print axioms BorrowCheck.BC.Coverage.mutLoanSame_cls_intro
 #print axioms BorrowCheck.BC.Coverage.introBlock_reaches_fallthrough
+#print axioms BorrowCheck.BC.Coverage.shrLoanRight_cls_intro
+#print axioms BorrowCheck.BC.Coverage.shrIntroBlock_reaches_fallthrough
+#print axioms BorrowCheck.BC.Coverage.shrFallthrough_reachable_fresh
+#print axioms BorrowCheck.BC.Coverage.shrIntroBlock_decl_pos
+#print axioms BorrowCheck.BC.Coverage.consAdt_field_isShrLoanRightBase
 #print axioms BorrowCheck.BC.Coverage.mutLoanBlock_content_isBlock
 #print axioms BorrowCheck.BC.Coverage.Gen.castParts_isMutLoanBlock
 #print axioms BorrowCheck.BC.Coverage.GenChain.castEnds_isSingleMutLoanBlock

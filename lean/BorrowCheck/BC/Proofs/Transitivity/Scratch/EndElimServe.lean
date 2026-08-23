@@ -51,22 +51,34 @@ It holds because `asMutLoanSameEnd?` (`SubtypeTCompose.lean`) is **identical to
 `asMutLoanSame?` on `single`, and on `cons` tries the same recursive read first** (only
 adding an intro-block fallback in its `none` branch), so it fires **whenever
 `asMutLoanSame?` fires** — the extended view is genuinely *wider*, not merely different. -/
-theorem asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome :
-    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b),
-      (GenChain.asMutLoanSame? c).isSome = true →
-      (GenChain.asMutLoanSameEnd? c).isSome = true
-  | _, _, .single g, h => by
-      cases hg : g.asMutLoanSameLast? with
-      | none => simp [GenChain.asMutLoanSame?, hg] at h
-      | some w => simp [GenChain.asMutLoanSameEnd?, hg]
-  | _, _, .cons g t, h => by
-      cases ht : GenChain.asMutLoanSame? t with
-      | none => simp [GenChain.asMutLoanSame?, ht] at h
-      | some w =>
-          have ih := asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome t
-            (by rw [ht]; rfl)
-          obtain ⟨w', hw'⟩ := Option.isSome_iff_exists.mp ih
-          simp [GenChain.asMutLoanSameEnd?, hw']
+/-! ### ⛔ RETIRED — `asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` (§T10's producer widening)
+
+⛔ **Retired by `laneb3`, mirroring `Scratch/EndReadServe.lean:105-140`, which diagnosed this
+exact declaration by name.**  The lemma said: wherever the shipped `GenChain.asMutLoanSame?`
+answers `some`, so does `GenChain.asMutLoanSameEnd?`.  Its purpose (§T10(a), §T12 EDIT H7.1) was
+to keep the producers `viewFires_single` / `uniform_cons` working across a **`ViewFires`
+disjunct-9 repoint**.
+
+⭐ **R5 removed that purpose and R1 removed the proof.**  `lanefg2`'s R1 fold moved the
+trailing-block end read *into* `GenChain.asMutLoanSame?` itself (`Step/Loans.lean:2368-2373`, via
+`GenChain.endReadArm?`), so disjunct 9 already fires on the stranded-intro shape and **there is no
+repoint to support**.  And the fold falsified the proof's load-bearing step: the `cons` arm's
+`none` branch is no longer unconditionally `none`, so
+`simp [GenChain.asMutLoanSame?, ht] at h` is no longer a contradiction — the **R6 pattern** of
+main report §457.
+
+⚠ **This was a FOURTEENTH R1-fold breakage site, and §457's recursive grep did not find it.**
+That grep was for `asMutLoanSame?.*= none`; this site is a `simp … at h` *discharging* a `none`
+branch, which that pattern cannot match.  ⇒ RULE 63 again: an enumeration carries the weight of
+the search that produced it, and "sites that *assume* the branch is `none`" is a different search
+from "sites that *state* it is `none`".
+
+**Disposition: retired, not re-proved.**  The statement is still *true* (both views now cover the
+trailing-block case through the same pair of element views `g.asMutLoanSameLast?` /
+`blk.asMutLoanBlk?`), but it has **no consumer anywhere in the tree** — verified by recursive grep,
+whose only hit outside this module is `EndReadServe`'s own retirement note — and the goal it served
+is met more directly by `EndReadReduce.endReadView_of_normal`.  Re-proving a consumer-free lemma
+whose purpose has been removed is not worth a line of proof. -/
 
 /-! # `Normal`-rescue check (lanefg2's cross-lane suggestion) — VERDICT: MOOT here
 
@@ -298,7 +310,8 @@ prove; the guard crossings I state exactly, mirroring the shipped base lemmas
 
 ## (b) READ SIDE (H7) — the missing consumer crossing (core, `SubtypeTCompose.lean`)
 Producer widening `asMutLoanSame?.isSome → asMutLoanSameEnd?.isSome` is PROVED above
-(`asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome`).  The remaining piece is the
+(`asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` — ⛔ since RETIRED, see above: R5
+removed its purpose and R1 its proof).  The remaining piece is the
 guard crossing, which whoever holds `SubtypeTCompose.lean`/`HoleGuards.lean` can
 `exact` once available:
 ```
@@ -727,6 +740,367 @@ theorem not_declines_of_walkTotal {a b : Value} (hD : D.WellFormed)
   rw [hnone] at hs
   exact absurd hs (by simp)
 
+/-! ## (6) ⭐ THE ENDPOINT-VS-INTERIOR SEPARATION, AND WHAT IT COSTS BOTH PRONGS
+
+⚠ `GenChain.Reachable.entry` admits **arbitrary** covariant derivations.  That is
+an obstruction for any *invariant*, but it is a **refutation engine** for any
+claim of the form "an interior shape forces an endpoint shape": `entry` realises
+every composable pair of covariant derivations, so a two-line witness family
+settles such claims outright.  The family below is that engine, used twice —
+once against a serving arm, once against the shape exclusion. -/
+
+/-- `Subtype-MutableLoan-Dead-Left` at the always-dead lifetime `none`. -/
+def peel (m : Value) : SubtypeVT D Δ Γ .covariant (.mutLoan none m) m :=
+  .covariant (.mutLoanDeadLeft rfl rfl LftDead.empty (.refl rfl))
+
+/-- `Subtype-MutableLoan-Same`, re-wrapping.  **Not** one of the three
+    forget-gated rules. -/
+def wrap (m : Value) : SubtypeVT D Δ Γ .covariant m (.mutLoan none m) :=
+  .covariant (.mutLoanSame rfl rfl (.refl rfl))
+
+/-- **The witness family.**  One `Reachable` chain per interior value `m`, whose
+    interior junction is `m` and whose two endpoints are mutable loans. -/
+def interiorFree (m : Value) :
+    GenChain D Δ Γ .covariant (.mutLoan none m) (.mutLoan none m) :=
+  .cons (.base (peel m)) (.single (.base (wrap m)))
+
+/-- ⭐ **RULE 59 — the family is IN DOMAIN at every `m`, and for free.** -/
+theorem interiorFree_reachable (m : Value) :
+    (interiorFree (D := D) (Δ := Δ) (Γ := Γ) m).Reachable :=
+  GenChain.Reachable.entry _ _
+
+/-- ⛔ **THE ENDPOINT ARGUMENT AGAINST AN INTERIOR-KEYED *RULE* ARM.**  The
+    interior value `m` is completely free while both endpoints are pinned to
+    `mutLoan`.  Instantiating `m := .mutBorrow α τ_p τ_c` gives a `Reachable`
+    chain with an interior mutable-borrow crossing whose endpoints are **not**
+    mutable borrows — refuting the implication an interior-keyed borrow arm
+    would need, since `SubtypeT.mutBorrow` opens `v₀ = .mutBorrow … → v₁ =
+    .mutBorrow … → …`.  Instantiating `m := .adt T αs τs` does the same for
+    `composeField`, whose `asAdtField?` returns `a.HasAdtFields` *and*
+    `b.HasAdtFields`. -/
+theorem interiorFree_endpoints (m : Value) :
+    ∀ (T : String) (αs : List (Option Lifetime)) (τs : List Value)
+      (β : Option Lifetime) (σ_p σ_c τ : Value),
+      (.mutLoan none m : Value) ≠ .adt T αs τs ∧
+      (.mutLoan none m : Value) ≠ .mutBorrow β σ_p σ_c ∧
+      (.mutLoan none m : Value) ≠ .shrBorrow β σ_p ∧
+      (.mutLoan none m : Value) ≠ .bot τ := by
+  intro T αs τs β σ_p σ_c τ
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro h; exact Value.noConfusion h
+  · intro h; exact Value.noConfusion h
+  · intro h; exact Value.noConfusion h
+  · intro h; exact Value.noConfusion h
+
+/-- **The interior ADT crossing is `Reachable`.**  ⇒ a *shape* exclusion
+    ("no reachable chain crosses an ADT at an interior position") is **FALSE**,
+    and `Reachable.entry` is what kills it.  ⚠ But it is also not a coverage
+    problem: this chain's top-level rule is `Subtype-MutableLoan-Dead-Left`, so
+    dispatch arm 11 is the one keyed to it and the interior crossing is a
+    *recursion* obligation, never a top-level one. -/
+theorem interior_adt_crossing_reachable
+    (T : String) (αs : List (Option Lifetime)) (τs : List Value) :
+    (interiorFree (D := D) (Δ := Δ) (Γ := Γ) (.adt T αs τs)).Reachable :=
+  GenChain.Reachable.entry _ _
+
+/-- **The interior mutable-borrow crossing is `Reachable`.** -/
+theorem interior_mutBorrow_crossing_reachable
+    (α : Option Lifetime) (τ_p τ_c : Value) :
+    (interiorFree (D := D) (Δ := Δ) (Γ := Γ) (.mutBorrow α τ_p τ_c)).Reachable :=
+  GenChain.Reachable.entry _ _
+
+/-! ### The same family refutes the UNCONDITIONAL chain-only exclusion -/
+
+/-- `Subtype-MutableLoan-Same` is not a forget gate: `SubtypeVT.asForgetGate?`
+    reads only `bot` / `mutBorrowDeadRight` / `shrBorrowDeadRight`. -/
+theorem wrap_asForgetGate?_none (m : Value) :
+    (wrap (D := D) (Δ := Δ) (Γ := Γ) m).asForgetGate? = none := rfl
+
+/-- Both gate readers bottom out at the chain's **last** element
+    (`ForgetBack.lean:1618`, `FrontWalk.lean:265`), so a non-gate last element
+    makes the shipped view `none`. -/
+theorem forgetGateBack?_interiorFree_none (hD : D.WellFormed) (gc : FrozenGC D Δ)
+    (m : Value) (hwa : (Value.mutLoan none m).WellFormed D Δ) :
+    GenChain.forgetGateBack? hD gc (interiorFree (Γ := Γ) m) hwa = none := by
+  simp only [interiorFree, GenChain.forgetGateBack?, Gen.asForgetGate?,
+    wrap_asForgetGate?_none]
+
+/-- …and the walk `none` likewise. -/
+theorem forgetGateBackWalk?_interiorFree_none (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) (m : Value)
+    (hwa : (Value.mutLoan none m).WellFormed D Δ) :
+    GenChain.forgetGateBackWalk? hD gc (interiorFree (Γ := Γ) m) hwa = none := by
+  simp only [interiorFree, GenChain.forgetGateBackWalk?, Gen.asForgetGate?,
+    wrap_asForgetGate?_none]
+
+/-- ⛔⛔ **`WalkTotal` IS FALSE ON `Reachable` CHAINS** — for every interior value
+    `m` and every budget `X`.  ⇒ "`WalkTotal` on every reachable chain" is not an
+    open statement to be proved by a `Reachable` induction; it is **refuted**.
+    The exclusion must be stated **conditionally**, on the other eighteen arms
+    having declined.
+
+    ⭐ And the reason is an **endpoint** reason, not a budget reason: the three
+    forget-gated rules pin their right endpoint to `.bot` / `.mutBorrow` /
+    `.shrBorrow` (`SubtypeT.lean:85,92,101`), and this chain's right endpoint is
+    a `mutLoan`.  No chain with such a right endpoint can *ever* fire
+    `composeForgetGate`, normalised or not, at any budget. -/
+theorem walkTotal_false (hD : D.WellFormed) (X : Nat × Nat × Nat) (m : Value)
+    (hwa : (Value.mutLoan none m).WellFormed D Δ) (rec : ComposeRec D Δ X) :
+    ¬ WalkTotal (D := D) (Δ := Δ) (Γ := Γ) hD X (interiorFree m) hwa := by
+  intro h
+  have hor : GenChain.forgetGateBackOr? hD ⟨X, rec⟩ (interiorFree (Γ := Γ) m) hwa
+      = none := by
+    simp only [GenChain.forgetGateBackOr?,
+      forgetGateBack?_interiorFree_none hD ⟨X, rec⟩ m hwa,
+      forgetGateBackWalk?_interiorFree_none hD ⟨X, rec⟩ m hwa]
+  have hs := h rec
+  rw [hor] at hs
+  exact Bool.noConfusion hs
+
+/-! ### The two measure facts that close the remaining arm cells -/
+
+/-- ⛔ **`MLt` is irreflexive.**  Closes the "hand `c` itself back to `rec`"
+    escape: no arm may re-enter the recursion at its own chain. -/
+theorem mlt_irrefl (m : Nat × Nat × Nat) : ¬ MLt m m := by
+  rintro (h | ⟨_, h | ⟨_, h⟩⟩)
+  · omega
+  · omega
+  · omega
+
+/-- ⛔⛔ **THE RE-GLUE CELL IS `hT`.**  An arm that splits `c` at an interior
+    blocker, recurses on the two halves and re-glues the two outputs into a new
+    chain gets a chain whose `mass` is **literally the sum of two `rec` output
+    sizes**.  Bounding that below `c.mass` *is* `ComposeRecBounded` — refuted on
+    its own `Fresh` domain (`17 > 14`, main report §453.1). -/
+theorem reglue_mass {a m b : Value}
+    (r₁ : SubtypeVT D Δ Γ .covariant a m) (r₂ : SubtypeVT D Δ Γ .covariant m b) :
+    (GenChain.cons (Gen.base r₁) (GenChain.single (Gen.base r₂))).mass
+      = r₁.size + r₂.size := rfl
+
+/-- **The entry chain's mass is chain-internal**: at the compose entry, `c.mass`
+    is exactly the two derivations' sizes, so a bound stated against it is a
+    bound against `h₀.size + h₁.size`. -/
+theorem entry_mass {a b c : Value}
+    (h₀ : SubtypeVT D Δ Γ .covariant a b) (h₁ : SubtypeVT D Δ Γ .covariant b c) :
+    (GenChain.cons (Gen.base h₀) (GenChain.single (Gen.base h₁))).mass
+      = h₀.size + h₁.size := rfl
+
+/-! ## (7) ⭐⭐ THE GATE FAMILY'S **STRUCTURAL** DECLINE CRITERION — and what it
+       says about the "missing arm" hypothesis (supervisory bulletin 20:53)
+
+The bulletin proposed that `SubtypeT.bot`, `SubtypeT.mutBorrowDeadRight` and
+`SubtypeT.shrBorrowDeadRight` may have **no serving arm**, there being no
+`composeBot`.  ⛔ **They are served** — by `composeForgetGate` /
+`composeForgetGateContra` / `composeForgetGateInv` (dispatch arms 15/16/17), the
+full three-polarity family.  `SubtypeVT.asForgetGate?` (`ForgetBack.lean:217-239`)
+reads exactly those three constructors and nothing else — its own docstring calls
+them *"the same case"* — so this is case **(c)** of the bulletin's taxonomy,
+*folded into another arm under a different name*, not case (d).  Independently
+machine-checked by `laneep3` (`Scratch/ForgetTotalProve.lean` §6) and in
+`Scratch/DeclineSpec.lean` §5b; not duplicated here.
+
+⭐ **What IS this lane's business is the converse, and it is not a duplicate.**
+The arm exists; the question is *when it declines*.  The lemmas below split that
+into two disjoint causes, which is what the decline-set hunt needs:
+
+* **STRUCTURAL decline** — the chain's last element is not a gated rule at all.
+  Then both readers are `none` *by computation*, at every budget, on every
+  recursion.  Nothing can be done about it and nothing needs to be: the composite
+  is concluded by some other rule, served by another arm.
+* **BUDGET decline** — the last element *is* a gated rule, so the readers are
+  applicable, and they still answer `none`.  That is the `hT` territory of §U4
+  cell (D), and §U4 says no arm can serve it.
+
+⇒ ⭐ **the bulletin's suggestion "design the missing rule's arm" resolves, for
+this lane, into §U4 cell (D): the `bot` arm is not MISSING, it is PARTIAL, and
+re-implementing it is precisely the move `no_sibling_arm_budget` forbids.** -/
+
+/-- **The chain's LAST element is not a forget-gated rule.**  Both gate readers
+    bottom out there (`ForgetBack.lean:1618`, `FrontWalk.lean:266`), so this is
+    the exact hypothesis under which they decline structurally. -/
+def LastNotGate : {a b : Value} → GenChain D Δ Γ .covariant a b → Prop
+  | _, _, .single g => g.asForgetGate? = none
+  | _, _, .cons _ t => LastNotGate t
+
+/-- The walk declines structurally. -/
+theorem forgetGateBackWalk?_eq_none_of_lastNotGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) :
+    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b) (hwa : a.WellFormed D Δ),
+      LastNotGate c → GenChain.forgetGateBackWalk? hD gc c hwa = none
+  | _, _, .single g, _, h => by
+      simp only [GenChain.forgetGateBackWalk?]
+      exact h
+  | _, _, .cons g t, hwa, h => by
+      simp only [GenChain.forgetGateBackWalk?,
+        forgetGateBackWalk?_eq_none_of_lastNotGate hD gc t
+          ((Subtype.wellFormed_compat hD g.denote.out_cov.toProp).1.mp hwa) h]
+
+/-- The shipped view declines structurally. -/
+theorem forgetGateBack?_eq_none_of_lastNotGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) :
+    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b) (hwa : a.WellFormed D Δ),
+      LastNotGate c → GenChain.forgetGateBack? hD gc c hwa = none
+  | _, _, .single g, _, h => by
+      simp only [GenChain.forgetGateBack?]
+      exact h
+  | _, _, .cons g t, hwa, h => by
+      simp only [GenChain.forgetGateBack?,
+        forgetGateBack?_eq_none_of_lastNotGate hD gc t
+          ((Subtype.wellFormed_compat hD g.denote.out_cov.toProp).1.mp hwa) h]
+
+/-- …hence so does their dispatch. -/
+theorem forgetGateBackOr?_eq_none_of_lastNotGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) {a b : Value} (c : GenChain D Δ Γ .covariant a b)
+    (hwa : a.WellFormed D Δ) (h : LastNotGate c) :
+    GenChain.forgetGateBackOr? hD gc c hwa = none := by
+  simp only [GenChain.forgetGateBackOr?,
+    forgetGateBack?_eq_none_of_lastNotGate hD gc c hwa h,
+    forgetGateBackWalk?_eq_none_of_lastNotGate hD gc c hwa h]
+
+/-- ⭐⭐ **THE STRUCTURAL DECLINE CRITERION.**  If the normalised chain's last
+    element is not a gated rule, `composeForgetGate` returns `none` **for a
+    computational reason** — independently of `rec`, of the budget `X`, and of
+    everything `hT` is about.
+
+    ⇒ **the decline set splits in two**, and only one half is the hard one:
+    a decline-set chain whose last element is *not* a gated rule declines here
+    structurally and must be served by one of arms 1-14/18/19; a decline-set
+    chain whose last element *is* a gated rule declines on the **budget**, which
+    is §U4 cell (D). -/
+theorem composeForgetGate_eq_none_of_lastNotGate (hD : D.WellFormed)
+    {a b : Value} (hwa : a.WellFormed D Δ) (c : GenChain D Δ Γ .covariant a b)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
+    (h : LastNotGate w.1) :
+    composeForgetGate hD hwa c w rec = none := by
+  show (match GenChain.forgetGateBackOr? hD ⟨(c.comp₁, c.decl, c.mass), rec⟩
+      w.1 hwa with
+    | none => none
+    | some v => some (v.1 v.2 (Compat.refl rfl))) = none
+  rw [forgetGateBackOr?_eq_none_of_lastNotGate hD _ w.1 hwa h]
+
+/-- **A non-gated `base` rule is not a gate** — the `mutLoanSame` instance, by
+    `rfl`.  (The general statement is `laneep3`'s / `lanematrix3`'s; this is the
+    instance the §U5 witness family needs.) -/
+theorem base_mutLoanSame_not_gate {α : Option Lifetime} {τ τ' : Value}
+    (h : SubtypeT D Δ Γ τ τ') :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.mutLoanSame (α := α) rfl rfl h))).asForgetGate? = none :=
+  rfl
+
+/-- ⭐ **A chain ending in a BLOCK declines the gate family structurally.**
+    `Gen.asForgetGate?` is `none` on `subst`/`declSub`/`flip`/`both`
+    (`ForgetBack.lean:250-256`) — only a `base` can be a gate.  Recorded for the
+    decline-set hunt: *every* chain whose last element is symbolic is in the
+    structural half, never the budget half. -/
+theorem flip_not_gate {x y : Value} (g : Gen D Δ Γ p.reverse y x) :
+    (Gen.flip g).asForgetGate? = none := rfl
+
+/-! ## (8) ⭐⭐ AUDIT OF THE PROPOSED GATE REDESIGN — *splice once per walk, not
+       once per element* (supervisory bulletin 21:01)
+
+⛔ Soundness before construction.  The two facts below are the ones the audit
+turns on; the full argument is in `reports/report-laneb-hse.md` §U14-§U20.
+
+**The splice chain today** (`forgetMutBorrow`, `ForgetBack.lean:1366-1412`) is
+`hcr.append (.cons (Gen.base (.covariant hsub_in)) hpr)` — a **three-piece**
+chain whose **middle is a single `Gen.base`**.  `GenChain.Reachable.mutBorrowSplice`
+(`SubtypeTReachable.lean:224-232`) legitimises **exactly** that shape, taking the
+middle derivation `h : SubtypeT …` as an *arbitrary* argument.
+
+⇒ The redesign wants the middle to be the *accumulated inner chain* instead of a
+single element.  `splice_middle_singleton` below shows the current constructor is
+**precisely the `|m| = 1` case** of that generalisation — so the redesign is a
+strict **enlargement of `GenChain.Reachable`**, not a re-derivation, and must be
+audited against every `c.Reachable → P c` theorem in the tree.  ⭐ The criterion
+already exists and is green: `GatedSurvivors.floorShape_not_reachable_of_extension`
++ `newArm_preserves_NDS` reduce that audit to the single obligation
+`∀ S, ch.AllUses S → K.AllUses S`. -/
+
+/-- ⭐ **Today's splice shape is the one-element case of the redesign's.**
+    `GenChain.append` on a `single` is `cons` definitionally, so
+    `mutBorrowSplice`'s `.cons (Gen.base h) B` *is* `(GenChain.single (Gen.base h)).append B`.
+    ⇒ "splice once per walk" = "let the middle be a chain, not an element", and
+    that is a strict enlargement of `Reachable`. -/
+theorem splice_middle_singleton {x y z : Value}
+    (h : SubtypeVT D Δ Γ .covariant x y) (B : GenChain D Δ Γ .covariant y z) :
+    (GenChain.single (Gen.base h)).append B = GenChain.cons (Gen.base h) B := rfl
+
+/-- ⛔ **THE FEEDBACK HAS TWO PATHS, NOT ONE.**  `mutBorrow_size` (above) is
+    `(ForgettableT.mutBorrow hv hsub hcur).size = 1 + hsub.size + hcur.size`:
+    the transported forgettability carries **both** the splice output `hsub`
+    **and** the nested transport `hcur`, and `ForgettableT.descMutBorrow`
+    (`Step/Forget.lean:171`) bounds each only by `< h.size`.
+
+    `hcur` is produced by `forgetMutBorrow`'s `rec ccw.1 hmb.2.1` — a `ForgetRec`
+    call that re-enters `forgetBackFuel` **with the same `gc`**
+    (`ForgetBack.lean:1500`, `:1600-1605`), so it may splice again.
+    ⇒ **deferring the spine splice removes only the `hsub` path; the `hcur` path
+    still feeds `gcRec` output back into the next step's `ForgettableT`.**
+    A redesign that defers only the spine is therefore *incomplete*, and this
+    lemma is the statement of why. -/
+theorem feedback_two_paths {ins : Bool} {v : Value} {β : Option Lifetime}
+    {τ_p τ_c : Value} (hv : v = .mutBorrow β τ_p τ_c)
+    (hsub : SubtypeT D Δ (Γ.kill β) τ_c τ_p)
+    (hcur : ForgettableT D Δ Γ true τ_c) :
+    hsub.size < (ForgettableT.mutBorrow (inside := ins) hv hsub hcur).size ∧
+      hcur.size < (ForgettableT.mutBorrow (inside := ins) hv hsub hcur).size := by
+  constructor
+  · simp only [ForgettableT.size]; omega
+  · simp only [ForgettableT.size]; omega
+
+/-! ## (9) ⭐⭐ THE MUTABLE/SHARED ASYMMETRY IN THE `F` PHASE IS **SEMANTIC**, NOT AN
+       OVERSIGHT — and it localises the whole decline to ONE rule
+       (supervisory bulletin 21:11)
+
+⛔ The bulletin warns: do not assume symmetry and "fix" it — prove which it is, at the guards.
+Here is the proof, and it goes the other way from the `asMutLoanSame?` fold.
+
+**The forget-arm inventory is mirrored everywhere EXCEPT the borrows** (recursive grep of
+`^noncomputable def forget…` in `ForgetBack.lean`):
+`forgetMutLoan` / `forgetShrLoan` · `forgetMutLoanSame` / `forgetShrLoanRight` ·
+`forgetMutLoanDeadLeft` / `forgetShrLoanDeadLeft` · … and then **`forgetMutBorrow` with NO
+`forgetShrBorrow` mirror.**
+
+⭐ **The reason is in the rule, not the plumbing.** `ForgettableT.shrBorrow`
+(`SubtypeT.lean:259-264`) is
+`v = .shrBorrow β τ → ForgettableT D Δ Γ inside v` — **premise-free**. A shared borrow is
+forgettable *outright*, so `forgetShape?` (`ForgetBack.lean:1341-1346`) answers it immediately and
+there is nothing to descend, nothing to transport, and — decisively — **nothing to splice**.
+`ForgettableT.mutBorrow` / `mutBorrowEndable` (`:244-258`) each carry a **`SubtypeT` premise**, and
+that premise is the *entire* reason `forgetMutBorrow` needs the `F → GC` edge.
+
+⭐⭐ **AND THAT LOCALISES THE DECLINE TO ONE INFERENCE RULE.**  A recursive grep for every
+`gc.splice?` *call* (not mentions) across the tree returns **exactly two sites — `ForgetBack.lean:1386`
+and `:1399` — and both are inside `forgetMutBorrow`**, one per branch of
+`ForgettableT.descMutBorrow`.  Everything else is the definition (`:1344`), its two lemmas
+(`:1432`, `:1441`), or prose.
+⇒ **the `F → GC` splice — §77.5/§78's "the only place the grading is not free", and the object
+`laneep3` proved causes the decline — exists SOLELY because `Forgettable-MutableBorrow` has a
+subtyping premise.** There is no shared-side edge to mirror, so the asymmetry is **by design**, and
+⛔ adding a `forgetShrBorrow` would be adding an arm for a rule that has no premise to transport. -/
+
+/-- **`Forgettable-SharedBorrow` is premise-free**: a shared borrow is forgettable at *any*
+    `inside`, with no subtyping, no lifetime side condition, and no sub-derivation. -/
+def shrBorrow_forgettable_outright (β : Option Lifetime) (τ : Value) {ins : Bool} :
+    ForgettableT D Δ Γ ins (.shrBorrow β τ) :=
+  ForgettableT.shrBorrow rfl
+
+/-- …so the shape reader discharges it **without descending**, and `forgetMutBorrow` is never
+    reached for a shared borrow. -/
+theorem forgetShape?_shrBorrow (β : Option Lifetime) (τ : Value) {ins : Bool} :
+    forgetShape? (D := D) (Δ := Δ) (Γ := Γ) (ins := ins) (.shrBorrow β τ)
+      = some (ForgettableT.shrBorrow rfl) := rfl
+
+/-- ⭐ **…and it is a LEAF, so it can never carry a `gcRec` output.**  Contrast
+    `mutBorrow_size` above (`1 + hsub.size + hcur.size`): the shared-borrow
+    forgettability has no summand at all in which a splice result could hide.
+    ⇒ the feedback loop `laneep3` diagnosed is **structurally impossible on the
+    shared side**. -/
+theorem shrBorrow_size (β : Option Lifetime) (τ : Value) {ins : Bool} :
+    (ForgettableT.shrBorrow (D := D) (Δ := Δ) (Γ := Γ) (inside := ins)
+      (β := β) (τ := τ) rfl).size = 1 := by
+  simp only [ForgettableT.size]
+
 end DeclineArm
 
 section Audit
@@ -743,7 +1117,6 @@ section Audit
 #print axioms EndElimServe.composeForgetGate_isSome_of_walkTotal
 #print axioms EndElimServe.forgetGateBackWalk?_single
 #print axioms EndElimServe.not_declines_of_walkTotal
-#print axioms EndElimServe.asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome
 #print axioms EndElimServe.isElim_serve_split
 #print axioms EndElimServe.isBlock_not_isFlip
 #print axioms EndElimServe.block_head_not_endElimFires
@@ -752,6 +1125,28 @@ section Audit
 #print axioms EndElimServe.endElimFires_tailReadable
 #print axioms EndElimServe.asMutLoanDeadLeftFirst?_none_of_isFlip
 #print axioms EndElimServe.asMutLoanDeadLeft?_none_of_head_isFlip
+#print axioms EndElimServe.interiorFree_reachable
+#print axioms EndElimServe.interiorFree_endpoints
+#print axioms EndElimServe.interior_adt_crossing_reachable
+#print axioms EndElimServe.interior_mutBorrow_crossing_reachable
+#print axioms EndElimServe.wrap_asForgetGate?_none
+#print axioms EndElimServe.forgetGateBack?_interiorFree_none
+#print axioms EndElimServe.forgetGateBackWalk?_interiorFree_none
+#print axioms EndElimServe.walkTotal_false
+#print axioms EndElimServe.mlt_irrefl
+#print axioms EndElimServe.reglue_mass
+#print axioms EndElimServe.entry_mass
+#print axioms EndElimServe.forgetGateBackWalk?_eq_none_of_lastNotGate
+#print axioms EndElimServe.forgetGateBack?_eq_none_of_lastNotGate
+#print axioms EndElimServe.forgetGateBackOr?_eq_none_of_lastNotGate
+#print axioms EndElimServe.composeForgetGate_eq_none_of_lastNotGate
+#print axioms EndElimServe.base_mutLoanSame_not_gate
+#print axioms EndElimServe.flip_not_gate
+#print axioms EndElimServe.splice_middle_singleton
+#print axioms EndElimServe.feedback_two_paths
+#print axioms EndElimServe.shrBorrow_forgettable_outright
+#print axioms EndElimServe.forgetShape?_shrBorrow
+#print axioms EndElimServe.shrBorrow_size
 end Audit
 
 end EndElimServe

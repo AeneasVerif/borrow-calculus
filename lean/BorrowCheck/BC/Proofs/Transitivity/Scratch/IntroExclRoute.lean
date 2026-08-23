@@ -40,6 +40,13 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     both end-read targets decline.  So `headIsIntro ∧ ViewFires` does not imply
     the target, and the route cannot produce residual D.
 
+    ⚠⚠ **`hhblk` is NEW, forced by `lanefg2`'s R1 fold.**  `GenChain.asMutLoanSame?`
+    now also reads the trailing element as a *mutable-loan block*
+    (`GenChain.endReadArm?`), so "`h` is not an introduction" no longer suffices
+    to make the view decline: `h` must additionally not be a mutable-loan block.
+    Without `hhblk` the statement is **false**.  The instantiation below supplies
+    it by `rfl` (a covariant dead-left elimination has a non-loan right end).
+
     ⚠ The hypotheses are jointly SATISFIABLE: `g = base (covariant (mutLoanSame …))`
     (an introduction) and `h = base (covariant (mutLoanDeadLeft …))` (a
     covariant dead-left elimination) cancel — this is exactly `pairStep`'s row 1
@@ -50,6 +57,7 @@ theorem route_refuted_by_loanCancel {a m b : Value}
     (hg : g.asMutLoanSameLast?.isSome = true)
     (hcancel : (GenChain.cons g (GenChain.single h)).asLoanCancel?.isSome = true)
     (hhm : h.asMutLoanSameLast? = none)
+    (hhblk : h.asMutLoanBlk? = none)
     (hhs : h.asShrLoanRightLast? = none) :
     (GenChain.cons g (GenChain.single h)).headIsIntro
       ∧ (GenChain.cons g (GenChain.single h)).asLoanCancel?.isSome = true
@@ -58,7 +66,8 @@ theorem route_refuted_by_loanCancel {a m b : Value}
   refine ⟨?_, hcancel, ?_, ?_⟩
   · simp only [GenChain.headIsIntro, Gen.IsIntro]
     exact Or.inl hg
-  · simp only [GenChain.asMutLoanSame?, hhm, Option.isSome_none]
+  · simp only [GenChain.asMutLoanSame?_cons_single_eq_none g h hhm
+      (GenChain.endReadArm?_eq_none_of_blk g h hhblk), Option.isSome_none]
   · simp only [GenChain.asShrLoanRight?, hhs, Option.isSome_none]
 
 /-- **The counterexample is genuinely inhabited.**  Given only the minimal
@@ -79,7 +88,7 @@ theorem loanCancel_tail_realized {α : Option Lifetime} {τ τ' τ₃ : Value}
       ∧ (GenChain.cons g (GenChain.single h)).asMutLoanSame?.isSome = false
       ∧ (GenChain.cons g (GenChain.single h)).asShrLoanRight?.isSome = false := by
   intro g h
-  refine route_refuted_by_loanCancel g h ?_ ?_ ?_ ?_
+  refine route_refuted_by_loanCancel g h ?_ ?_ ?_ ?_ ?_
   · exact Gen.asMutLoanSameLast?_isSome_mutLoanSame rfl rfl hin
   · have hps := Gen.pairStep?_isSome_row1 (Γ := Γ) rfl rfl hin rfl rfl hd hin'
     simp only [GenChain.asLoanCancel?]
@@ -87,6 +96,7 @@ theorem loanCancel_tail_realized {α : Option Lifetime} {τ τ' τ₃ : Value}
     | none => rw [hc] at hps; exact absurd hps (by simp)
     | some _ => rfl
   · exact Gen.asMutLoanSameLast?_none_mutLoanDeadLeft rfl rfl hd hin'
+  · rfl
   · rfl
 
 end HoleExcl

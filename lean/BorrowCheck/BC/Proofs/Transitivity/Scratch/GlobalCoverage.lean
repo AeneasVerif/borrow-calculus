@@ -554,9 +554,19 @@ def _root_.BorrowCheck.BC.Gen.HasElemView (g : Gen D Δ Γ p a b) (hnr : g.isRef
   -- ⚠⚠ **The contravariant front reader for `Subtype-MutableLoan-Right`.**
   -- `descMutLoanRight?` is covariant-only, so `asMutLoanRightLast?` above is
   -- `none` off covariant; `composeMutLoanRightContra` guards on **this** view
-  -- instead.  Its absence made a contravariant `mutLoanRight` element satisfy
-  -- **none** of the fourteen — machine-checked as
-  -- `SectionBAdjudication.contra_mutLoanRight_not_hasElemView`.
+  -- instead.
+  -- ⛔ **RULE 71 — CITATION CORRECTED.**  This used to read "machine-checked as
+  -- `SectionBAdjudication.contra_mutLoanRight_not_hasElemView`".  ⛔ That theorem
+  -- is **RETRACTED AND FALSE** (`SectionBAdjudication.lean:132`), and — the sting —
+  -- it was falsified **by this very disjunct**: it said a contravariant
+  -- `mutLoanRight` element satisfies *none* of the then-fourteen views, the
+  -- skeleton owner added the fifteenth **because of it**, and the fifteenth now
+  -- fires on exactly that element.  A citation that its own consequence killed.
+  -- ⭐ The FACT survives and is what justifies the disjunct; the live,
+  -- definition-independent statement is `SectionB.no_view_but_the_front_reader`
+  -- (`SectionBAdjudication.lean:180`, axiom-audited), which spells the fourteen
+  -- views out instead of quantifying over `Gen.HasElemView`, so no future
+  -- widening can falsify it.
   g.asMutLoanRightFirst?.isSome = true
 
 /-- **Every element of the chain is read by some element view.** -/
@@ -906,11 +916,24 @@ def _root_.BorrowCheck.BC.GenChain.ViewFires (c : GenChain D Δ Γ p a b) (hnr :
     `composeMutLoanSame` (§392; `Hole8.endRead_cert_of_introBlock`,
     `Hole8.endRead_of_views`).  It is the exact analogue of `GateResidual`,
     `AdtResidual`, `GatedGuardResidual`: a named coverage residual that Lane A
-    creates by weakening the invariant and does not itself discharge. -/
+    creates by weakening the invariant and does not itself discharge.
+
+    ⭐⭐ **R9 (`lanefg3`, H7) — this residual now carries `(hn : c.Normal)`, and
+    with it the residual is DISCHARGED OUTRIGHT** by
+    `EndReadReduce.endReadResidualNormal hD ctor`.  So the paragraph above is
+    historical: `Hendread` is no longer an open obligation.
+
+    ⚠ **RULE 57 — this ADDS a hypothesis the witness already satisfies; it does
+    NOT narrow the admitted set.**  No chain is removed from `endReadFires`;
+    `Normal` is a side condition the *consumer* supplies, and `composeFuel`'s
+    fall-through witness `w.1` has it from `Normalised`, which threads to tails
+    through the `cons` recursion.  ⛔ This is deliberately **not** the §54
+    `IsBlock` → `IsMutLoanBlock` tightening, which was unsound precisely because
+    it restricted what the *producer* admits. -/
 abbrev _root_.BorrowCheck.BC.EndReadResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (p : Variance) (hD : D.WellFormed) (ctor : Nat) : Prop :=
   ∀ {a b : Value} (c : GenChain D Δ Γ p a b) (hnr : c.NoRefl),
-    c.endReadFires → c.ViewFires hnr hD ctor
+    c.Normal → c.endReadFires → c.ViewFires hnr hD ctor
 
 /-- ⚠⚠ **Lane B's admit-and-serve coverage obligation (`Hendelim`).**
 
@@ -1793,8 +1816,20 @@ theorem guard_isSome_of_view (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     §63.10.3 records this as unblocked-but-not-attempted; finding what does say
     it is part of this hole.
 
-    ⚠⚠⚠ **RESTATED — the original was FALSE, machine-checked
-    (`hole15_false_on_wall`).**  Three facts, each read at source:
+    ⚠⚠⚠ **RESTATED — the original was FALSE.**
+    ⛔ **RULE 71 — CITATION CORRECTED.**  The refutation cited here was
+    `hole15_false_on_wall`; ⛔ it is **RETIRED** (`HoleGuards.lean:410-419`),
+    together with `composeHeader_eq_none_of_asAdtArg` used in point 2 below.
+    Reason: `composeHeader` no longer reads `asAdtArg?` off the *un-normalised*
+    `hd.hdr` — it reads the normalised `wn.1` (`normaliseFullFlip`), on which the
+    refl-induced `cons → adt` wall does not arise, so `asAdtArg? hd.hdr = none`
+    no longer forces `composeHeader = none`.  ⚠ **The original statement is still
+    false** — points 1 and 3 below stand on their own and neither mentions the
+    wall — but the *evidence named here no longer exists*, and points 2's
+    mechanism is superseded by `HoleGuards.composeHeader_isSome_of_asAdtArg_some`
+    (the `some` direction, on `wn.1`) and
+    `HoleGuards.hole15_conclusion_imp_composeHeader` (`:473`), both live.
+    Three facts, each read at source:
 
     1. **The disjunction was decoration.**  `composeAdt` (`:399`) and
        `composeField` (`:1284`) *both* open with the same
@@ -1929,8 +1964,16 @@ in order:
 
     ⚠ Stated with the two extra hypotheses of §3.
     `Coverage.fallthrough_reachable_fresh_stamped` shows that **without** them
-    the statement is false; §10's `witnessShape_not_noStrandedIntro` shows they
-    are *exactly* what that witness lacks.
+    the statement is false.
+    ⛔ **RULE 71 — CITATION CORRECTED, AND ITS SIGN HAD FLIPPED.**  This used to
+    add "§10's `witnessShape_not_noStrandedIntro` shows they are *exactly* what
+    that witness lacks".  ⛔ That theorem no longer exists, and its replacement
+    proves the **opposite**: `witnessShape_noStrandedIntro` (`:2010`) shows the
+    witness now **SATISFIES** `NoStrandedIntro`, via the third disjunct
+    `endReadFires` added by Lane A's admit-and-serve.  §10's own docstring
+    already records the flip, so this sentence had been contradicting its own
+    file.  ⇒ the witness is no longer excluded by `hsi`; it is **admitted and
+    served**, which is the whole point of the repair.
 
     **HOLE 17 — the assembly.**  `GenChain.viewFires` on `w.1` (its `Reachable`
     from `GenChain.Reachable.normalise c hr w`, its `Normal`/`NoRefl`/`FlipFree`

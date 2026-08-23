@@ -2472,8 +2472,82 @@ theorem GenChain.asMutLoanSame?_cons_single_isSome_of_arm {D : DeclCtx} {Δ : Ty
   · exact harm
   · rfl
 
+/-- **Firing is inherited by every front extension.**  The `cons` arm keeps the tail's answer
+    whenever the tail has one, so a chain that fires anywhere in its suffix fires. -/
+theorem GenChain.asMutLoanSame?_cons_isSome_of_tail {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (t : GenChain D Δ Γ p m b) (ht : (t.asMutLoanSame?).isSome = true) :
+    ((GenChain.cons g t).asMutLoanSame?).isSome = true := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp ht
+  simp only [GenChain.asMutLoanSame?, hw, Option.isSome_some]
+
+/-- **The end-read certificate on a covariant `[intro, shared-loan block]` pair** — the exact
+    mirror of `GenChain.endReadCert2` over `Subtype-SharedLoan-Right`.
+
+    ⚠ It cannot reuse `endReadCert2`: that one's return type pins `b = .mutLoan α τ''`, so the
+    shared payload is a genuinely different type and the certificate must be mirrored, not shared. -/
+noncomputable def GenChain.shrEndReadCert2 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} {α_g : Option Lifetime} {τg : Value}
+    (g : Gen D Δ Γ .covariant a m) (g_prem : Gen D Δ Γ .covariant a τg)
+    (hgm : m = .shrLoan α_g τg)
+    (hg_desc : Descends g_prem.measure g.measure)
+    (hg_nodes : g_prem.nodes.Sublist g.nodes)
+    {α_b β : Option Lifetime} {τ τ' : Value}
+    (blk : Gen D Δ Γ .covariant m b) (content : Gen D Δ Γ .covariant τ τ')
+    (hbm : m = .shrLoan α_b τ) (hbb : b = .shrLoan β τ')
+    (hb_desc : Descends content.measure blk.measure)
+    (hb_nodes : content.nodes.Sublist blk.nodes) :
+    ((α : Option Lifetime) ×' (τ'' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .covariant x τ'' →
+        SubtypeVT D Δ Γ .covariant x b) ×'
+      PLift (b = .shrLoan α τ'') ×'
+      { c' : GenChain D Δ Γ .covariant a τ'' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  have hτ : τ = τg := by rw [hgm] at hbm; injection hbm with _ h; exact h.symm
+  ⟨β, τ',
+    fun {x} hh => (SubtypeVT.castEnds rfl hbb.symm
+      (.covariant (.shrLoanRight rfl rfl hh.out_cov))).1,
+    ⟨hbb⟩,
+    ⟨GenChain.cons g_prem (GenChain.single (hτ ▸ content)),
+      by simp only [GenChain.measure_cons, GenChain.measure_single]
+         exact Descends.add hg_desc (by cases hτ; exact hb_desc),
+      by simp only [GenChain.nodes]
+         exact append_sublist_append hg_nodes (by cases hτ; exact hb_nodes)⟩⟩
+
+/-- **The trailing-block end-read arm, shared half.**  Mirror of `GenChain.endReadArm?` over
+    `Subtype-SharedLoan-Right` and `Gen.asShrLoanBlk?`.
+
+    ⚠ The return type is **literally** `GenChain.asShrLoanRight?`'s payload instantiated at
+    `GenChain.cons g (GenChain.single blk)`, so folding it into that view is type-preserving and
+    `GenChain.Reachable.shrLoanRight`, `composeShrLoanRight` and `ViewFires` disjunct 10 need no
+    edit — the same argument that made R1 safe on the mutable half. -/
+noncomputable def GenChain.shrEndReadArm? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ p x τ' → SubtypeVT D Δ Γ p x b) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { c' : GenChain D Δ Γ p a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match p, g, blk with
+  | .covariant, g, blk =>
+      match g.asShrLoanRightLast?, blk.asShrLoanBlk? with
+      | some wg, some wb =>
+          some (GenChain.shrEndReadCert2 g wg.2.2.2.2.1 wg.2.2.2.1.down
+            wg.2.2.2.2.2.1 wg.2.2.2.2.2.2
+            blk wb.2.2.2.2.2.2.2.1 wb.2.2.2.2.1.down wb.2.2.2.2.2.1.down
+            wb.2.2.2.2.2.2.2.2.1 wb.2.2.2.2.2.2.2.2.2)
+      | _, _ => none
+  | .contravariant, _, _ => none
+  | .invariant, _, _ => none
+
 /-- **The whole chain ends in a shared-loan introduction.**  Mirror of
-    `asMutLoanSame?` over `Subtype-SharedLoan-Right`. -/
+    `asMutLoanSame?` over `Subtype-SharedLoan-Right`.
+
+    ⚠ The `cons` case carries the **same second alternative** as `asMutLoanSame?` (R1): when the
+    tail is not itself an introduction but is a single shared-loan *block* and the head *is* the
+    introduction, the loan is read off the block's right end by `GenChain.shrEndReadArm?`. -/
 noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} : {a b : Value} → (c : GenChain D Δ Γ p a b) →
     Option ((α : Option Lifetime) ×' (τ' : Value) ×'
@@ -2489,13 +2563,106 @@ noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
             w.2.2.2.2.2.1, w.2.2.2.2.2.2⟩
   | _, _, .cons g t =>
       match t.asShrLoanRight? with
-      | none => none
+      | none =>
+          match t with
+          | .single blk => GenChain.shrEndReadArm? g blk
+          | .cons _ _ => none
       | some w =>
           some ⟨w.1, w.2.1, w.2.2.1, w.2.2.2.1, .cons g w.2.2.2.2.1,
             Descends.consChain g w.2.2.2.2.2.1,
             by simp only [GenChain.nodes]
                exact append_sublist_append (List.Sublist.refl _)
                  w.2.2.2.2.2.2⟩
+
+/-! ### Reduction lemmas for the folded shared end-read arm
+
+The exact mirrors of the `asMutLoanSame?` family.  ⭐ Landed **with** the arm, not after it: when R1
+folded the mutable half these did not exist, and the resulting downstream repair had to re-derive the
+reduction at every site (report §92–§99).  Here the repair is a one-liner from minute one.
+
+Same reduction law as the mutable half (report §92.1): the fold promotes the chain's **second-to-last**
+element from irrelevant to a scrutinee, so
+`(cons g (single blk)).asShrLoanRight? = none` now needs `blk.asShrLoanRightLast? = none` **and**
+`¬(p = .covariant ∧ g.asShrLoanRightLast?.isSome ∧ blk.asShrLoanBlk?.isSome)`. -/
+
+/-- The shared end-read arm declines when the head is not a shared-loan introduction. -/
+theorem GenChain.shrEndReadArm?_eq_none_of_head {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : g.asShrLoanRightLast? = none) : GenChain.shrEndReadArm? g blk = none := by
+  cases p with
+  | covariant => simp only [GenChain.shrEndReadArm?, h]
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- The shared end-read arm declines when the trailing element is not a shared-loan block. -/
+theorem GenChain.shrEndReadArm?_eq_none_of_blk {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : blk.asShrLoanBlk? = none) : GenChain.shrEndReadArm? g blk = none := by
+  cases p with
+  | covariant =>
+      simp only [GenChain.shrEndReadArm?, h]
+      cases g.asShrLoanRightLast? with
+      | none => rfl
+      | some wg => rfl
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- The shared end-read arm is covariant-only, exactly as its mutable twin is. -/
+theorem GenChain.shrEndReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (h : p ≠ .covariant) : GenChain.shrEndReadArm? g blk = none := by
+  cases p with
+  | covariant => exact absurd rfl h
+  | contravariant => rfl
+  | invariant => rfl
+
+/-- **The two-element `= none` law**, shared half. -/
+theorem GenChain.asShrLoanRight?_cons_single_eq_none {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (blk : Gen D Δ Γ p m b) (hlast : blk.asShrLoanRightLast? = none)
+    (harm : GenChain.shrEndReadArm? g blk = none) :
+    (GenChain.cons g (GenChain.single blk)).asShrLoanRight? = none := by
+  simp only [GenChain.asShrLoanRight?, hlast, harm]
+
+/-- **Peeling a front element is unconditional**, shared half. -/
+theorem GenChain.asShrLoanRight?_cons_cons_eq_none {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m m' b : Value} (g : Gen D Δ Γ p a m)
+    (g' : Gen D Δ Γ p m m') (t : GenChain D Δ Γ p m' b)
+    (ht : (GenChain.cons g' t).asShrLoanRight? = none) :
+    (GenChain.cons g (GenChain.cons g' t)).asShrLoanRight? = none := by
+  conv_lhs => rw [GenChain.asShrLoanRight?]
+  rw [ht]
+
+/-- **The shared end-read arm fires** on a covariant `[introduction, shared-loan block]` run. -/
+theorem GenChain.shrEndReadArm?_isSome {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asShrLoanRightLast?.isSome = true) (hb : blk.asShrLoanBlk?.isSome = true) :
+    (GenChain.shrEndReadArm? g blk).isSome = true := by
+  simp only [GenChain.shrEndReadArm?]
+  cases hgv : g.asShrLoanRightLast? with
+  | none => rw [hgv] at hg; exact absurd hg (by simp)
+  | some wg =>
+      cases hbv : blk.asShrLoanBlk? with
+      | none => rw [hbv] at hb; exact absurd hb (by simp)
+      | some wb => simp
+
+/-- **The shared view fires whenever the shared arm does.** -/
+theorem GenChain.asShrLoanRight?_cons_single_isSome_of_arm {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (blk : Gen D Δ Γ p m b) (harm : (GenChain.shrEndReadArm? g blk).isSome = true) :
+    ((GenChain.cons g (GenChain.single blk)).asShrLoanRight?).isSome = true := by
+  simp only [GenChain.asShrLoanRight?]
+  split
+  · exact harm
+  · rfl
+
+/-- **Firing is inherited by every front extension**, shared half. -/
+theorem GenChain.asShrLoanRight?_cons_isSome_of_tail {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
+    (t : GenChain D Δ Γ p m b) (ht : (t.asShrLoanRight?).isSome = true) :
+    ((GenChain.cons g t).asShrLoanRight?).isSome = true := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp ht
+  simp only [GenChain.asShrLoanRight?, hw, Option.isSome_some]
 
 
 /-! ## The first-element loan-elimination cases — `Subtype-MutableLoan-Dead-Left`

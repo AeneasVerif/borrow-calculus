@@ -339,29 +339,47 @@ theorem introLast?_none_of_isBlock {a b : Value}
 
 /-- **§5 — the stranded shape refutes `IntroResidual`'s body.**  [MC]
     `t = cons g (single blk)` has `t.headIsIntro` yet neither shipped end read
-    fires. -/
+    fires.
+
+    ⚠⚠ **NARROWED BY `lanefg2`'s R1 FOLD.**  The fold added the trailing-block
+    arm `GenChain.endReadArm?` to `GenChain.asMutLoanSame?`, which is *exactly*
+    the extension this section asked for.  So the mutable-loan half of the
+    refutation no longer holds for an arbitrary `Gen.IsBlock blk`: when `blk` is
+    a **mutable-loan** block (`Gen.asMutLoanBlk?` fires on it), the end read now
+    *does* fire and the shape is covered.  The refutation therefore now carries
+    the extra hypothesis `hnb` — it survives only over a block that is **not** a
+    mutable-loan block (a box, tuple, borrow or shared-loan `subst`).
+    ⇒ The open half of residual D is now the **shared-loan mirror**
+    `asShrLoanRight?`, which R1 did not fold. -/
 theorem introResidual_body_false_on_stranded {a m b : Value}
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
-    (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk) :
+    (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk)
+    (hnb : blk.asMutLoanBlk? = none) :
     (GenChain.cons g (GenChain.single blk)).headIsIntro ∧
     (GenChain.cons g (GenChain.single blk)).asMutLoanSame?.isSome = false ∧
     (GenChain.cons g (GenChain.single blk)).asShrLoanRight?.isSome = false := by
   obtain ⟨hm, hs⟩ := introLast?_none_of_isBlock blk hblk
   refine ⟨hg, ?_, ?_⟩
-  · simp only [GenChain.asMutLoanSame?, hm, Option.isSome_none]
+  · simp only [GenChain.asMutLoanSame?_cons_single_eq_none g blk hm
+      (GenChain.endReadArm?_eq_none_of_blk g blk hnb), Option.isSome_none]
   · simp only [GenChain.asShrLoanRight?, hs, Option.isSome_none]
 
 /-- **§5 — therefore `IntroResidual` (shipped views) is contradictory** on any
     inhabited stranded shape.  [MC]  The fall-through witness supplies such a
     `(g, blk)`, so residual D is genuinely FALSE until the end read is extended
-    per §3. -/
+    per §3.
+
+    ⚠⚠ See the note on `introResidual_body_false_on_stranded`: after R1 this
+    holds only for a **non-mutable-loan** block. -/
 theorem introResidual_refuted {a m b : Value}
     (claim : ∀ {m b : Value} (t : GenChain D Δ Γ p m b),
       t.headIsIntro →
       t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true)
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
-    (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk) : False := by
-  obtain ⟨hhead, hms, hsr⟩ := introResidual_body_false_on_stranded g blk hg hblk
+    (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk)
+    (hnb : blk.asMutLoanBlk? = none) : False := by
+  obtain ⟨hhead, hms, hsr⟩ :=
+    introResidual_body_false_on_stranded g blk hg hblk hnb
   rcases claim (GenChain.cons g (GenChain.single blk)) hhead with h | h
   · rw [hms] at h; exact absurd h (by simp)
   · rw [hsr] at h; exact absurd h (by simp)

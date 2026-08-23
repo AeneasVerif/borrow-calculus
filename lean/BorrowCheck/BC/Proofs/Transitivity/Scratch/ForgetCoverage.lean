@@ -1456,28 +1456,9 @@ theorem Gen.asShrLoanDeadLeftFirst?_uses_bos {p : Variance} {a b : Value} (g : G
   | flip _ => exact hd.1.elim
   | both _ _ => exact hd.1.elim
 
-/-- …and along a chain (last-element view). -/
-theorem chain_asMutLoanSame?_uses_bos {p : Variance} : {a b : Value} →
-    (c : GenChain D Δ Γ p a b) → c.AllUses GenKinds.baseOrSubst →
-    ∀ v ∈ c.asMutLoanSame?, v.2.2.2.2.1.AllUses GenKinds.baseOrSubst
-  | _, _, .single g, hd, v, hv => by
-      simp only [GenChain.asMutLoanSame?] at hv
-      split at hv
-      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
-      case _ u hu =>
-          rw [Option.mem_def] at hv
-          injection hv with hv'
-          subst hv'
-          exact Gen.asMutLoanSameLast?_uses_bos g hd u (Option.mem_def.mpr hu)
-  | _, _, .cons g t, hd, v, hv => by
-      simp only [GenChain.asMutLoanSame?] at hv
-      split at hv
-      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
-      case _ u hu =>
-          rw [Option.mem_def] at hv
-          injection hv with hv'
-          subst hv'
-          exact ⟨hd.1, chain_asMutLoanSame?_uses_bos t hd.2 u (Option.mem_def.mpr hu)⟩
+/-! ⚠ `chain_asMutLoanSame?_uses_bos` used to sit here, next to its shared-loan sibling.
+    `lanefg2`'s R1 fold of `GenChain.asMutLoanSame?` made it depend on the *block* element view,
+    so it now lives just below `Gen.asMutLoanBlk?_uses_bos`.  Its only consumer is far below both. -/
 
 /-- …and along a chain (last-element view). -/
 theorem chain_asShrLoanRight?_uses_bos {p : Variance} : {a b : Value} →
@@ -1617,6 +1598,81 @@ theorem Gen.asMutLoanBlk?_uses_bos {p : Variance} {a b : Value} (g : Gen D Δ Γ
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact hd.elim
   | flip _ => exact hd.1.elim
   | both _ _ => exact hd.1.elim
+
+/-- The element left-endpoint transport keeps `baseOrSubst` — needed because R1's
+    `GenChain.endReadCert2` returns the block's content transported along the two loans'
+    content equality. -/
+theorem uses_castLeft_bos {p : Variance} {x x' y : Value} (hx : x = x')
+    {g : Gen D Δ Γ p x y} (hgu : g.Uses GenKinds.baseOrSubst) :
+    (hx ▸ g : Gen D Δ Γ p x' y).Uses GenKinds.baseOrSubst := by
+  subst hx; exact hgu
+
+/-- **The trailing-block end-read arm preserves `baseOrSubst`** — `lanefg2`'s R1 arm.  The child
+    chain is `cons g_prem (single content)`: the premise comes from `Gen.asMutLoanSameLast?` and
+    the content from `Gen.asMutLoanBlk?`, so both element lemmas apply directly. -/
+theorem endReadArm?_uses_bos {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : g.Uses GenKinds.baseOrSubst) (hb : blk.Uses GenKinds.baseOrSubst) :
+    ∀ v ∈ GenChain.endReadArm? g blk,
+      v.2.2.2.2.1.AllUses GenKinds.baseOrSubst := by
+  intro v hv
+  cases p with
+  | covariant =>
+      simp only [GenChain.endReadArm?] at hv
+      split at hv
+      case _ wg wb hwg hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2, GenChain.AllUses]
+          exact ⟨Gen.asMutLoanSameLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asMutLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
+  | contravariant =>
+      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+  | invariant =>
+      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+
+/-- …and along a chain (last-element view).  ⚠ Moved down from beside
+    `chain_asShrLoanRight?_uses_bos`: after R1 its `cons` case needs the *block* element view. -/
+theorem chain_asMutLoanSame?_uses_bos {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses GenKinds.baseOrSubst →
+    ∀ v ∈ c.asMutLoanSame?, v.2.2.2.2.1.AllUses GenKinds.baseOrSubst
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutLoanSame?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact Gen.asMutLoanSameLast?_uses_bos g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g (.single blk), hd, v, hv => by
+      simp only [GenChain.asMutLoanSame?] at hv
+      split at hv
+      case _ =>
+          exact endReadArm?_uses_bos g blk hd.1 hd.2 v hv
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asMutLoanSame?_uses_bos (.single blk) hd.2 u (Option.mem_def.mpr hu)⟩
+  | _, _, .cons g (.cons g' t), hd, v, hv => by
+      simp only [GenChain.asMutLoanSame?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asMutLoanSame?_uses_bos (.cons g' t) hd.2 u (Option.mem_def.mpr hu)⟩
 
 /-- ⚠ …through one `flip` — the `flip` arm is **vacuous** here, where
     `Coverage.asMutLoanF?_uses` needs nine lines. -/

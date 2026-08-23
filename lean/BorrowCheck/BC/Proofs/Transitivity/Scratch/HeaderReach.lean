@@ -836,6 +836,566 @@ theorem chain_asAdtHeader?_normal {q : Variance} :
           exact ⟨he, castEnds_normal _ _ _ ih⟩
       · trivial
 
+/-! ## (P) — ⭐ the fourth pass `pushFlips` **PRESERVES** `AllArgable`
+
+This is what removes the `FlipFree` hypothesis from the (C)+(D) assembly, and
+with it the whole flip half of the old step (B).  `normaliseFullFlip` runs
+`dropRefls` — which yields `NoRefl`, hence `AllArgable` by (D) — and then
+`pushFlips`.  Rather than *avoiding* the fourth pass by demanding the extracted
+header be `FlipFree` (which would need the extracted element's head constructor
+tracked through `Gen.castParts`, and is anyway not forced), we show the pass
+**keeps** argability.  `Gen.pushFlip?` only ever
+
+* replaces `flip (base h)` by `base h.reverseVariance` — same, still folded-ADT,
+  endpoints, and the arm's **own guard** is `isRefl? = none`, which is exactly
+  `base_adt_asAdtArg?_isSome`'s hypothesis;
+* replaces `both (base (covariant h₀)) (base (covariant h₁))` by
+  `base (invariant h₀ h₁)` — and `SubtypeVT.asAdt?` on `invariant h₀ _` reads
+  `h₀` **alone**, which is the left half's own view;
+* rebuilds a `flip` / `both` around a pushed child, and both wrappers commute
+  with `asAdtArg?`. -/
+
+/-- `asAdtArg?` on a `both` forces both halves. -/
+theorem asAdtArg?_of_both {x y : Value} (g : Gen D Δ Γ .covariant x y)
+    (g' : Gen D Δ Γ .covariant y x) (h : (Gen.both g g').asAdtArg?.isSome = true) :
+    g.asAdtArg?.isSome = true ∧ g'.asAdtArg?.isSome = true := by
+  revert h
+  show (Gen.asAdtArg? (Gen.both g g')).isSome = true → _
+  rw [Gen.asAdtArg?]
+  cases hg : g.asAdtArg? with
+  | none => intro hb; exact absurd hb (by simp)
+  | some w =>
+      cases hg' : g'.asAdtArg? with
+      | none => intro hb; exact absurd hb (by simp)
+      | some v => intro _; exact ⟨rfl, rfl⟩
+
+/-- Reading a `base` element at the reverse variance keeps it argable, given the
+    reverse's own non-reflexivity — the guard of `pushFlip?`'s `flip (base _)`
+    arm. -/
+theorem base_reverseVariance_asAdtArg?_isSome {q : Variance} {x y : Value}
+    (h : SubtypeVT D Δ Γ q x y) (harg : (Gen.base h).asAdtArg?.isSome = true)
+    (hnr : (Gen.base h.reverseVariance).isRefl? = none) :
+    (Gen.base h.reverseVariance).asAdtArg?.isSome = true := by
+  obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp harg
+  obtain ⟨T, αs, τs, αs', τs', hL, hR, ac⟩ := w
+  have hx : x = .adt T αs τs := hL.down
+  have hy : y = .adt T αs' τs' := hR.down
+  subst hx; subst hy
+  exact base_adt_asAdtArg?_isSome h.reverseVariance hnr
+
+/-- Merging two covariant halves into one invariant `base` keeps it argable:
+    `SubtypeVT.asAdt?` on `invariant h₀ _` reads `h₀` alone. -/
+theorem base_invariant_asAdtArg?_isSome {x y : Value}
+    (h₀ : SubtypeT D Δ Γ x y) (h₁ : SubtypeT D Δ Γ y x)
+    (h : (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+      (SubtypeVT.covariant h₀)).asAdtArg?.isSome = true) :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ)
+      (SubtypeVT.invariant h₀ h₁)).asAdtArg?.isSome = true := by
+  revert h
+  show (Gen.asAdtArg? (Gen.base (SubtypeVT.covariant h₀))).isSome = true → _
+  rw [Gen.asAdtArg?, SubtypeVT.asAdt?]
+  cases hh : h₀.asAdt? with
+  | none => intro hb; exact absurd hb (by simp)
+  | some w =>
+      intro _
+      show (Gen.asAdtArg? (Gen.base (SubtypeVT.invariant h₀ h₁))).isSome = true
+      rw [Gen.asAdtArg?, SubtypeVT.asAdt?, hh]
+      rfl
+
+/-- The same as `base_adt_asAdtArg?_isSome` but with **independent heads** — the
+    shape the chain-level lift actually presents, since the value between two
+    elements is only known to be *some* folded ADT.  Two different heads are
+    impossible for a non-`refl` element, and the `contradiction` arms say so. -/
+theorem base_adt_asAdtArg?_isSome' {q : Variance}
+    {T T' : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
+    (h : SubtypeVT D Δ Γ q (.adt T αs τs) (.adt T' αs' τs'))
+    (hnr : (Gen.base h).isRefl? = none) :
+    (Gen.base h).asAdtArg?.isSome = true := by
+  cases h with
+  | covariant h₀ => cases h₀ <;> first | rfl | contradiction
+  | contravariant h₀ => cases h₀ <;> first | rfl | contradiction
+  | invariant h₀ h₁ => cases h₀ <;> first | rfl | contradiction
+
+/-! ## ⭐⭐ (P′) — closing the `FlipFree` residual by CARRIED invariants
+
+⚠ **Superseded route.**  The direct attack — "prove `pushFlips` preserves
+`AllArgable`" — is blocked twice over; the measurement is kept at the foot of
+this section as **RULE 64** because the tactic table is reusable.  The route
+taken here instead follows **RULE 49**: rather than proving a pass preserves a
+shape, ask what the pass's own result type **already pins**.
+
+`GenChain.normaliseFullFlip`'s `.inr` payload carries, for free:
+`Normal`, `NoRefl`, and `∀ S : GenKinds, c.AllUses S → c'.AllUses S`.
+Only one fact is missing, and it is the cheap one:
+
+* `AdtEnds` — "every element's **source** is a folded ADT".  It holds on
+  `hd.hdr` **by construction** (`GenChain.asAdtHeader?`'s `.cons` arm glues at
+  `.adt w.T w.αs' w.τs'`), and both `dropReflCons` and `pushFlipStep` preserve
+  it **without ever computing `Gen.pushFlip?`** — they have equation lemmas, and
+  a pushed element has the *same endpoints by typing*.
+
+Argability is then recovered structurally, by induction at a **variable**
+variance (so the `Variance.reverse` inversion wall never arises). -/
+
+/-- `Value.substDecl` preserves the top constructor on every branch except
+    `.var` (`BC/Declarations.lean:206`).  So an `.adt` *result* forces an `.adt`
+    or a `.var` *source*.  ⚠ RULE 57-shaped: this ADDS a fact the witness
+    already satisfies; it narrows nothing. -/
+theorem substDecl_eq_adt {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    {τs : List Value} {σ : Value} {U : String} {βs : List (Option Lifetime)}
+    {σs : List Value} (h : σ.substDecl T_d αs τs = .adt U βs σs) :
+    (∃ U' βs' σs', σ = .adt U' βs' σs') ∨ ∃ a, σ = .var a := by
+  cases σ with
+  | lit _ => exact absurd h (by simp [Value.substDecl])
+  | var a => exact Or.inr ⟨a, rfl⟩
+  | tuple _ => exact absurd h (by simp [Value.substDecl])
+  | mutBorrow _ _ _ => exact absurd h (by simp [Value.substDecl])
+  | shrBorrow _ _ => exact absurd h (by simp [Value.substDecl])
+  | mutLoan _ _ => exact absurd h (by simp [Value.substDecl])
+  | shrLoan _ _ => exact absurd h (by simp [Value.substDecl])
+  | box _ => exact absurd h (by simp [Value.substDecl])
+  | adt U' βs' σs' => exact Or.inl ⟨U', βs', σs', rfl⟩
+  | cons _ _ _ _ _ => exact absurd h (by simp [Value.substDecl])
+  | bot _ => exact absurd h (by simp [Value.substDecl])
+
+/-- ⭐⭐ **THE STRUCTURAL ELEMENT THEOREM.**  An element that is not handoutable,
+    not a reflexivity, carries no `declSub`, and runs between two folded ADTs,
+    **fires `asAdtArg?`** — with no reference whatsoever to `Gen.pushFlip?`.
+
+    * `base` — `base_adt_asAdtArg?_isSome'`;
+    * `subst` — the endpoint is `.adt`, so the block type is `.adt` or `.var`
+      (`substDecl_eq_adt`); `handOut? = none` kills `.var`;
+    * `declSub` — ⛔ **killed by `NDS` and by nothing else.**  `Gen.handOut?` has
+      **no `declSub` arm**, so a `declSub` over a `.var` that substitutes to an
+      `.adt` is `Normal`, `NoRefl`, has ADT endpoints, and is **not** argable.
+      That is the one genuine counterexample to the naive
+      "endpoints + `NoRefl` ⇒ argable" claim, and it is why the constructor-set
+      invariant is load-bearing here;
+    * `flip` / `both` — recurse; every hypothesis descends. -/
+theorem elem_asAdtArg?_isSome {q : Variance} :
+    {x y : Value} → (g : Gen D Δ Γ q x y) →
+    g.handOut? = none → g.isRefl? = none → g.Uses GenKinds.noDeclSub →
+    (∃ T αs τs, x = Value.adt T αs τs) → (∃ T αs τs, y = Value.adt T αs τs) →
+    g.asAdtArg?.isSome = true
+  | _, _, .base h, _, hnr, _, hx, hy => by
+      obtain ⟨T, αs, τs, hx⟩ := hx
+      obtain ⟨T', αs', τs', hy⟩ := hy
+      subst hx; subst hy
+      exact base_adt_asAdtArg?_isSome' h hnr
+  | _, _, .subst T_d σ αs₀ αs₀' τs₀ τs₀' hv hwf har hα hτsh hok ps,
+      hho, _, _, hx, _ => by
+      obtain ⟨T, αs, τs, hx⟩ := hx
+      rcases substDecl_eq_adt hx with ⟨U, βs, σs, hσ⟩ | ⟨a, hσ⟩
+      · subst hσ; rfl
+      · subst hσ
+        exact absurd hho (Option.some_ne_none _)
+  | _, _, .declSub _ _ _ _ _ _ _ _ _ _ _ _ _, _, _, hu, _, _ => hu.elim
+  | _, _, .flip g₀, hho, hnr, hu, hx, hy => by
+      have h₁ : g₀.handOut? = none := Gen.handOut?_of_flip_eq_none hho
+      have h₂ : g₀.isRefl? = none := Gen.isRefl?_of_flip_eq_none hnr
+      rw [flip_asAdtArg?_isSome]
+      exact elem_asAdtArg?_isSome g₀ h₁ h₂ (Gen.Uses.of_flip hu) hy hx
+  | _, _, .both g₀ g₁, hho, hnr, hu, hx, hy => by
+      have hh := Gen.handOut?_of_both_eq_none hho
+      have h₁ : g₀.isRefl? = none := Gen.isRefl?_of_both_eq_none hnr
+      have h₂ : g₁.isRefl? = none := Gen.isRefl?_of_both_eq_none_right hnr
+      exact both_asAdtArg?_isSome _ _
+        (elem_asAdtArg?_isSome g₀ hh.1 h₁ (Gen.Uses.of_both hu).1 hx hy)
+        (elem_asAdtArg?_isSome g₁ hh.2 h₂ (Gen.Uses.of_both hu).2 hy hx)
+
+/-- **Every element's source is a folded ADT.**  The one fact the passes do not
+    carry — and the cheap one, since it survives both `dropReflCons` and
+    `pushFlipStep` by *typing*, with no computation. -/
+def AdtEnds {q : Variance} : {x y : Value} → GenChain D Δ Γ q x y → Prop
+  | x, _, .single _ => ∃ T αs τs, x = Value.adt T αs τs
+  | x, _, .cons _ c => (∃ T αs τs, x = Value.adt T αs τs) ∧ AdtEnds c
+
+/-- ⭐ **The chain lift of the structural element theorem.** -/
+theorem allArgable_of_struct {q : Variance} :
+    {x y : Value} → (c : GenChain D Δ Γ q x y) →
+    c.Normal → c.NoRefl → c.AllUses GenKinds.noDeclSub → AdtEnds c →
+    (∃ T αs τs, y = Value.adt T αs τs) → AllArgable c
+  | _, _, .single g, hn, hr, hu, he, hy =>
+      elem_asAdtArg?_isSome g hn hr hu he hy
+  | _, _, .cons g c, hn, hr, hu, he, hy => by
+      refine ⟨elem_asAdtArg?_isSome g hn.1 hr.1 hu.1 he.1 ?_, ?_⟩
+      · cases c with
+        | single _ => exact he.2
+        | cons _ _ => exact he.2.1
+      · exact allArgable_of_struct c hn.2 hr.2 hu.2 he.2 hy
+
+/-- `AdtEnds` across the chain cast. -/
+theorem castEnds_adtEnds {q : Variance} {x x' y y' : Value}
+    (hx : x = x') (hy : y = y') (c : GenChain D Δ Γ q x y) (h : AdtEnds c) :
+    AdtEnds (GenChain.castEnds hx hy c).1 := by
+  subst hx; subst hy; exact h
+
+/-- ⭐ **The extracted header satisfies `AdtEnds` BY CONSTRUCTION** — RULE 49
+    again: `GenChain.asAdtHeader?`'s `.cons` arm glues the two halves at
+    `.adt w.T w.αs' w.τs'`, so every element's source is a folded ADT with no
+    hypothesis whatsoever. -/
+theorem chain_asAdtHeader?_adtEnds {q : Variance} :
+    {x y : Value} → (c : GenChain D Δ Γ q x y) →
+    OnSome (fun hd => AdtEnds hd.hdr) c.asAdtHeader?
+  | _, _, .single g => by
+      simp only [GenChain.asAdtHeader?]
+      split
+      · trivial
+      · exact ⟨_, _, _, rfl⟩
+  | _, _, .cons g c => by
+      have ih := chain_asAdtHeader?_adtEnds c
+      simp only [GenChain.asAdtHeader?]
+      split
+      · next w v hw hv =>
+          rw [hv] at ih
+          exact ⟨⟨_, _, _, rfl⟩, castEnds_adtEnds _ _ _ ih⟩
+      · trivial
+
+/-- `dropReflCons` keeps `AdtEnds`: it only ever drops an element, and the
+    dropped element's `isRefl?` equates the two endpoints it sat between. -/
+theorem dropReflCons_adtEnds {q : Variance} :
+    {x m y : Value} → (g : Gen D Δ Γ q x m) → (c : GenChain D Δ Γ q m y) →
+    (hnorm : (GenChain.cons g c).Normal) → AdtEnds (GenChain.cons g c) →
+    OnInl (fun w => AdtEnds w.1) (GenChain.dropReflCons g c hnorm)
+  | _, _, _, g, .single g', hnorm, he => by
+      rw [GenChain.dropReflCons]
+      split
+      · next h _ =>
+          have hd := h.down
+          subst hd
+          exact he.2
+      · dsimp only
+        split
+        · next h _ =>
+            have hd := h.down
+            subst hd
+            exact he.1
+        · trivial
+  | _, _, _, g, .cons g' c', hnorm, he => by
+      rw [GenChain.dropReflCons]
+      split
+      · next h _ =>
+          have hd := h.down
+          subst hd
+          exact he.2
+      · have ih := dropReflCons_adtEnds g' c' hnorm.2 he.2
+        dsimp only
+        split
+        · trivial
+        · next w heq =>
+            rw [heq] at ih
+            exact ⟨he.1, ih⟩
+
+/-- …and so does `dropRefls`. -/
+theorem dropRefls_adtEnds {q : Variance} :
+    (n : Nat) → {x y : Value} → (c : GenChain D Δ Γ q x y) → (hnorm : c.Normal) →
+    (h : c.decl + c.mass < n) → AdtEnds c →
+    OnInr (fun w => AdtEnds w.1) (GenChain.dropRefls n c hnorm h)
+  | 0, _, _, _, _, h, _ => absurd h (by omega)
+  | n + 1, _, _, .single g, hnorm, h, he => by
+      rw [GenChain.dropRefls]
+      trivial
+  | n + 1, _, _, .cons g c', hnorm, h, he => by
+      have hd := dropReflCons_adtEnds g c' hnorm he
+      rw [GenChain.dropRefls]
+      dsimp only
+      split
+      · exact he
+      · next w heq =>
+          rw [heq] at hd
+          have he' : AdtEnds w.1 := hd
+          have hb : w.1.decl + w.1.mass < n := by
+            have hlt := w.2.2.2.2.1
+            omega
+          have ih := dropRefls_adtEnds n w.1 w.2.2.2.2.2.1 hb he'
+          split
+          · trivial
+          · next r heq2 =>
+              rw [show GenChain.dropRefls n w.1 w.2.2.2.2.2.1 hb = PSum.inr r from heq2] at ih
+              exact ih
+
+/-- ⭐ **`pushFlipStep` keeps `AdtEnds` — and this is the step that needed no
+    `Gen.pushFlip?` computation at all.**  Each arm either leaves the head alone
+    or replaces it by an element of the **same type**, so every source value is
+    literally unchanged. -/
+theorem pushFlipStep_adtEnds {q : Variance} :
+    {x y : Value} → (c : GenChain D Δ Γ q x y) → (hn : c.Normal) → (hr : c.NoRefl) →
+    AdtEnds c → OnInl (fun w => AdtEnds w.1) (GenChain.pushFlipStep c hn hr)
+  | _, _, .single g, hn, hr, he => by
+      rw [GenChain.pushFlipStep]
+      split
+      · trivial
+      · exact he
+  | _, _, .cons g t, hn, hr, he => by
+      have ih := pushFlipStep_adtEnds t hn.2 hr.2 he.2
+      rw [GenChain.pushFlipStep]
+      split
+      · trivial
+      · next v heq =>
+          rw [heq] at ih
+          exact ⟨he.1, ih⟩
+      · exact he
+      · next w v heq =>
+          rw [heq] at ih
+          exact ⟨he.1, ih⟩
+
+/-- …and so does `pushFlips`. -/
+theorem pushFlips_adtEnds {q : Variance} :
+    (n : Nat) → {x y : Value} → (c : GenChain D Δ Γ q x y) → (hn : c.Normal) →
+    (hr : c.NoRefl) → (h : c.flipCount < n) → AdtEnds c →
+    AdtEnds (GenChain.pushFlips n c hn hr h).1
+  | 0, _, _, _, _, _, h, _ => absurd h (by omega)
+  | n + 1, _, _, c, hn, hr, h, he => by
+      have hs := pushFlipStep_adtEnds c hn hr he
+      rw [GenChain.pushFlips]
+      split
+      · exact he
+      · next w heq =>
+          rw [heq] at hs
+          have he' : AdtEnds w.1 := hs
+          exact pushFlips_adtEnds n w.1 w.2.2.2.2.2.2.2.1
+            w.2.2.2.2.2.2.2.2.1 (by have := w.2.2.2.2.1; omega) he'
+
+/-- `pushFlips`' output is `AllArgable`, assembled entirely from **carried**
+    fields (`Normal`, `NoRefl`, `AllUses`) plus `AdtEnds`. -/
+theorem pushFlips_allArgable_of_struct {q : Variance} (n : Nat) {x y : Value}
+    (c : GenChain D Δ Γ q x y) (hn : c.Normal) (hr : c.NoRefl) (h : c.flipCount < n)
+    (hu : c.AllUses GenKinds.noDeclSub) (he : AdtEnds c)
+    (hy : ∃ T αs τs, y = Value.adt T αs τs) :
+    AllArgable (GenChain.pushFlips n c hn hr h).1 :=
+  allArgable_of_struct _ (GenChain.pushFlips n c hn hr h).2.2.1
+    (GenChain.pushFlips n c hn hr h).2.2.2.1
+    ((GenChain.pushFlips n c hn hr h).2.2.2.2.2.2.2 _ hu)
+    (pushFlips_adtEnds n c hn hr h he) hy
+
+/-- ⭐⭐ **The `FlipFree`-FREE replacement for `normaliseFullFlip_allArgable`.**
+    No `FlipFree` hypothesis, and no `AllArgableOrRefl` either: the whole of the
+    fourth pass is absorbed by `allArgable_of_struct`. -/
+theorem normaliseFullFlip_allArgable_of_struct {q : Variance} (m₀ : Nat)
+    {x y : Value} (c : GenChain D Δ Γ q x y) (hnorm : c.Normal)
+    (hu : c.AllUses GenKinds.noDeclSub) (he : AdtEnds c)
+    (hy : ∃ T αs τs, y = Value.adt T αs τs) (h : c.decl < m₀ + 1) :
+    OnInr (fun wn => AllArgable wn.1) (GenChain.normaliseFullFlip (m₀ + 1) c h) := by
+  have hA := dropRefls_adtEnds (c.decl + c.mass + 1) c hnorm (Nat.lt_succ_self _) he
+  show OnInr (fun wn => AllArgable wn.1) (GenChain.normaliseFullFlip (m₀ + 1) c h)
+  unfold GenChain.normaliseFullFlip
+  dsimp only
+  rw [normaliseFull_eq_dropRefls_of_normal m₀ c h hnorm]
+  split
+  · trivial
+  · next w heq =>
+      rw [heq] at hA
+      have he' : AdtEnds w.1 := hA
+      exact pushFlips_allArgable_of_struct (w.1.flipCount + 1) w.1 w.2.2.1
+        w.2.2.2.1 (Nat.lt_succ_self _) (w.2.2.2.2.2.2 _ hu) he' hy
+
+/-- ⭐⭐⭐ **H2's CRUX, CLOSED.**  `asAdtArg?` fires on the normalised extracted
+    header — `composeHeader`'s redirected read succeeds — from the extraction
+    alone plus **one constructor-set fact**, `hd.hdr.AllUses NDS`, which
+    `NoDeclSub.chain_asAdtHeader?_uses` supplies from `c.AllUses NDS`, which in
+    turn `NoDeclSub.reachable_allUses_noDeclSub` supplies from `c.Reachable` —
+    a hypothesis `Hole15b` already has.
+
+    ⚠ Everything else is discharged **unconditionally**: `hd.hdr.Normal` by (B)
+    (`chain_asAdtHeader?_normal`) and `AdtEnds hd.hdr` by construction
+    (`chain_asAdtHeader?_adtEnds`).  ⭐ **No `FlipFree`, and `Gen.pushFlip?` is
+    never computed.**  The fuel `hd.hdr.decl + 1` is exactly what `composeHeader`
+    passes (`SubtypeTCompose.lean:311`). -/
+theorem asAdtArg?_isSome_of_asAdtHeader?_nds {q : Variance} {x y : Value}
+    (c : GenChain D Δ Γ q x y) {hd} (hh : c.asAdtHeader? = some hd)
+    (hu : hd.hdr.AllUses GenKinds.noDeclSub) {wn}
+    (hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
+            (Nat.lt_succ_self _) = .inr wn) :
+    wn.1.asAdtArg?.isSome = true := by
+  have hnm := chain_asAdtHeader?_normal c
+  have hae := chain_asAdtHeader?_adtEnds c
+  rw [hh] at hnm hae
+  have hg := normaliseFullFlip_allArgable_of_struct hd.hdr.decl hd.hdr hnm hu hae
+    ⟨_, _, _, rfl⟩ (Nat.lt_succ_self _)
+  rw [hnf] at hg
+  exact asAdtArg?_isSome_of_allArgable wn.1 hg
+
+/-! ### 🗃 RULE 64 — the measured tactic table for the SUPERSEDED direct attack
+
+⚠ **Historical.**  Everything below records the *abandoned* attack, kept only
+because the tactic table is reusable for the next tactic-mode definition with
+no equation lemma.  The obligation it describes is **no longer needed**: (P′)
+above closes the crux without ever computing `Gen.pushFlip?`.
+
+The (abandoned) obligation was
+`Gen.pushFlip? g = some w → g.asAdtArg?.isSome → w.1.asAdtArg?.isSome`,
+and it is blocked **twice over** by Lean mechanics, not by mathematics:
+
+1. ⭐ **RULE 64.** `Gen.pushFlip?` admits **no equational theorem at all**
+   (`failed to generate equational theorem`) — its `flip (base _)` arm matches
+   with an `hres :` binder, which is not motive-correct.  Measured, not guessed:
+   `rw [Gen.pushFlip?]`, `Gen.pushFlip?.eq_def`, `simp only [Gen.pushFlip?]`,
+   `split`, `conv … whnf`, `delta` (exposes only `Gen.brecOn`), `Option.rec`-
+   and `Option.casesOn`-shaped `show`s, and carrier-level `rfl` equations
+   (`(pushFlip? _).map (·.1) = …`) **all fail**.  ✅ What *does* work:
+   `show OnSome _ (Gen.pushFlip?.match_3 _ _ _ _ (motive := fun _ _ => Option _)
+   _ _ _ _ _)` — the matcher application with **every argument a metavariable**,
+   solved by unification against the target — after which `split` applies; and
+   for the plain `flip` arm, `show OnSome _ (Option.map _ (Gen.pushFlip? …))`.
+   Both were verified in this tree.
+2. ⛔ **The real wall: `Gen`'s `flip` constructor cannot be case-analysed at a
+   FIXED variance index.**  `Gen.both`'s halves sit at `.covariant`, and
+   `cases g₀` must then solve `Variance.covariant = Variance.reverse p✝`, which
+   dependent elimination cannot do (`Variance.reverse` is a `match`, not a
+   constructor).  Explicit `@Gen.flip _ _ _ .contravariant _ _ _` patterns, the
+   equation compiler, a tactic `match`, and
+   `change Gen D Δ Γ (Variance.reverse .contravariant) _ _ at g₀` all fail the
+   same way.  Since (1)'s workaround needs the constructor of `g₀` to reduce
+   `pushFlip?`'s outer dispatch, the two blockers compose.
+
+⭐ **THE ROUTE ACTUALLY TAKEN (see (P′) above — now PROVED).**
+Do not track `AllArgable` through `pushFlips`.  Track instead four facts that
+are *already carried* by the passes' own payloads, and recover argability
+structurally at the end:
+
+* `Normal`      — carried by `dropRefls` / `pushFlips` / `normaliseFullFlip`;
+* `NoRefl`      — carried;
+* `AllUses NDS` — carried (`∀ S, c.AllUses S → c'.AllUses S`);
+* `AllAdtElems` — a new elementwise predicate "every intermediate value of the
+  chain is a folded ADT".  ⭐ It holds **by construction** on `hd.hdr` (the
+  `.cons` arm of `GenChain.asAdtHeader?` glues at `.adt w.T w.αs' w.τs'`), and
+  it is preserved by `dropReflCons` / `pushFlipStep` **without computing
+  `Gen.pushFlip?`**, because those two definitions **do** have equation lemmas
+  and because a pushed element has the *same endpoints* by typing.
+
+Then prove the purely structural element theorem — by induction at a **variable**
+variance `q`, so the blocker (2) never arises:
+
+> `g.handOut? = none → g.isRefl? = none → g.Uses NDS →`
+> `g : Gen _ _ _ q (.adt …) (.adt …) → g.asAdtArg?.isSome = true`
+
+whose five cases are: `base` (`base_adt_asAdtArg?_isSome`, proved above);
+`subst` (`handOut? = none` excludes `.var`/`.lit`/`.bot`, so the block type is
+`.adt` — the `Value.substDecl`-preserves-the-top-constructor lemma, RULE 57);
+`declSub` (**excluded by `NDS`** — this is the case that has no other defence);
+`flip` / `both` (recurse via `Gen.isRefl?_of_flip_eq_none`,
+`Gen.handOut?_of_flip_eq_none` and their `both` counterparts, then
+`flip_asAdtArg?_isSome` / `both_asAdtArg?_isSome`, both proved above).
+
+✅ Both entry costs were already in the tree:
+`NoDeclSub.reachable_allUses_noDeclSub` (`Reachable → AllUses NDS`, whose
+`RemainingDescents` hypothesis is an **empty structure**, so `⟨⟩` inhabits it)
+and `NoDeclSub.chain_asAdtHeader?_uses` (the extraction preserves `AllUses`).
+Neither is imported here — `asAdtArg?_isSome_of_asAdtHeader?_nds` takes
+`hd.hdr.AllUses NDS` as a hypothesis so that this module stays a three-import
+leaf; `Scratch/WallDispatch.hole15b_holds` discharges it. -/
+
+/-- ⭐⭐ **THE CRUX, ASSEMBLED.**  `asAdtArg?` fires on the normalised extracted
+    header — i.e. `composeHeader`'s redirected read succeeds — with
+    **`hd.hdr.FlipFree` as the sole remaining hypothesis**.
+
+    Everything else is discharged unconditionally by the extraction itself:
+    `AllArgableOrRefl hd.hdr` by (A) (`chain_asAdtHeader?_allArgableOrRefl`) and
+    `hd.hdr.Normal` by (B) (`chain_asAdtHeader?_normal`, RULE 49 — no
+    hypothesis at all).  The measure fuel is `hd.hdr.decl + 1`, exactly the
+    value `composeHeader` passes (`SubtypeTCompose.lean:311`). -/
+theorem asAdtArg?_isSome_of_asAdtHeader? {q : Variance} {x y : Value}
+    (c : GenChain D Δ Γ q x y) {hd} (hh : c.asAdtHeader? = some hd)
+    (hff : hd.hdr.FlipFree) {wn}
+    (hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
+            (Nat.lt_succ_self _) = .inr wn) :
+    wn.1.asAdtArg?.isSome = true := by
+  have hor := chain_asAdtHeader?_allArgableOrRefl c
+  have hnm := chain_asAdtHeader?_normal c
+  rw [hh] at hor hnm
+  exact asAdtArg?_isSome_of_normaliseFullFlip hd.hdr.decl hd.hdr hnm hff hor
+    (Nat.lt_succ_self _) hnf
+
+/-! ## ⭐ (E) — testing MILESTONE 11's own flagged suspicion about `Hunf`
+
+MILESTONE 11 flagged that `Hole15a`'s residue `Hunf` might be **false**, because
+`Hole15aProof.consAdtCov_none_contra` shows by `rfl` that `SubtypeVT.consAdtCov`
+answers `none` at every non-covariant polarity, and `SubtypeVT.mkAdtFields`
+(`SubtypeTCompose.lean:508`) routes a `cons`/`adt` endpoint pair at a
+**multi-constructor** ADT through exactly that.  Per RULE 59 a flagged suspicion
+is a claim, so it is tested here — **at the guard**, not by argument.
+
+### ⛔ First attempt, REFUTED BY THE COMPILER — and worth recording
+I first claimed: *"at a multi-constructor `T`, the only rule concluding
+`_ ≤ cons T n …` is `Subtype-Refl`, so `X = cons T n …`."*  That is **false**.
+`cases` on the derivation names the counterexamples immediately — **four** other
+rules conclude `_ ≤ cons`:
+
+* `Subtype-Cons` (`SubtypeT.cons`) — `cons ≤ cons` with *different* arguments,
+  so `X` is a `cons` but need not be the **same** `cons`;
+* `Subtype-Adt-Struct` — excluded, it carries `constructors.length = 1`;
+* ⭐ `Subtype-MutableLoan-Dead-Left` and `Subtype-SharedLoan-Dead-Left` — these
+  have `v₁ = τ'` **completely unconstrained**, so a dead loan sits below
+  *anything*, `cons` included.
+
+⇒ the true shape of "what is below a multi-constructor `cons`" is *a `cons`, or
+a stack of dead loans over one* — not "the value itself".  ⚠ This is the same
+error class as RULE 65 (a rule↔shape correspondence must come from the rules'
+own **conclusions**, never from the ones you happen to have in mind).
+
+### ✅ What IS true, and it is the guard fact `mkAdtFields` needs -/
+
+/-- The `SubtypeT` a `Gen` denotes, read in the `y ≤ x` direction — available at
+    every polarity **except** `covariant`.  (A `def`, not a `theorem`:
+    `SubtypeT` is `Type`-valued.) -/
+noncomputable def gen_denote_right {q : Variance} {x y : Value} (g : Gen D Δ Γ q x y)
+    (hq : q ≠ .covariant) : SubtypeT D Δ Γ y x := by
+  cases hd : g.denote with
+  | covariant h₀ => exact absurd rfl hq
+  | contravariant h₀ => exact h₀
+  | invariant h₀ h₁ => exact h₁
+
+/-- ⭐ **A folded ADT is never below a multi-constructor `cons`.**  The one rule
+    that could do it, `Subtype-Adt-Struct`, carries
+    `(D.lookup T).constructors.length = 1`; every other rule concluding
+    `_ ≤ cons T n …` pins the left endpoint to a `cons` or to a dead loan, never
+    to an `adt`.
+
+    ⇒ the **one-step** version of the `Hunf` question is settled: an element
+    whose endpoints are `(cons T n …, adt …)` at a non-covariant polarity — the
+    pair `SubtypeVT.mkAdtFields` answers `none` on — **does not exist** at a
+    multi-constructor `T`. -/
+theorem adt_not_below_multi_cons {X : Value} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {τs υs : List Value}
+    {U : String} {βs : List (Option Lifetime)} {σs : List Value}
+    (h : SubtypeT D Δ Γ X (Value.cons T n αs τs υs))
+    (hm : (D.lookup T).constructors.length ≠ 1)
+    (hX : X = Value.adt U βs σs) : False := by
+  subst hX
+  cases h
+  case adtStruct T₀ αs₀ αs₀' τs₀ τs₀' υs₀ τf s hone hft hlenυ hadt hfs hv hv' =>
+      injection hv' with hT _ _ _ _
+      subst hT
+      exact absurd hone hm
+  all_goals contradiction
+
+/-- The element-level consequence, in the form the dispatch presents it: no
+    **single** non-covariant element runs from a multi-constructor `cons` to a
+    folded ADT. -/
+theorem no_elem_cons_to_adt {q : Variance} {T U : String} {n : Nat}
+    {αs βs : List (Option Lifetime)} {τs σs υs : List Value}
+    (g : Gen D Δ Γ q (Value.cons T n αs τs υs) (Value.adt U βs σs))
+    (hq : q ≠ .covariant) (hm : (D.lookup T).constructors.length ≠ 1) : False :=
+  adt_not_below_multi_cons (gen_denote_right g hq) hm rfl
+
+/-! ### ⏸ What is still owed to decide `Hunf` — stated precisely
+
+`no_elem_cons_to_adt` kills the **length-1** case.  A chain of length ≥ 2 can in
+principle pass through the dead-loan escape the refutation above exposed:
+`cons T n …` could sit above `mutLoan α τ` with `α` dead, and the question is
+whether such a stack can reach a folded `adt` at the far end.  The obligation is
+
+> for a non-covariant `c : GenChain D Δ Γ q (.cons T n …) (.adt U βs σs)` with
+> `(D.lookup T).constructors.length ≠ 1`, derive `False`
+
+and the induction that should do it is on **"what is below a multi-constructor
+`cons`"**: a `cons`, or a dead-loan stack over one — never an `adt`, because
+peeling `Subtype-*Loan-Dead-Left` recurses on `τ ≤ cons T n …` with the *same*
+`cons`, so the multi-constructor hypothesis is preserved all the way down.
+⚠ Until that is proved, `Hunf` is **undecided** — MILESTENE 11's suspicion is
+neither confirmed nor refuted, and the one-step evidence points **against** it,
+i.e. towards `Hunf` being true and `Hole15a` still being reachable. -/
+
 end HeaderReach
 end BorrowCheck.BC
 
@@ -849,5 +1409,24 @@ namespace HeaderReach
 #print axioms normaliseFull_eq_dropRefls_of_normal
 #print axioms pushFlips_eq_self_of_flipFree
 #print axioms normaliseFullFlip_cons_self
+#print axioms dropRefls_allArgableOrRefl
+#print axioms normaliseFullFlip_allArgable
+#print axioms asAdtHeader?_argableOrRefl
+#print axioms chain_asAdtHeader?_allArgableOrRefl
+#print axioms asAdtHeader?_handOut?_none
+#print axioms chain_asAdtHeader?_normal
+#print axioms asAdtArg?_isSome_of_asAdtHeader?
+#print axioms base_adt_asAdtArg?_isSome'
+#print axioms substDecl_eq_adt
+#print axioms elem_asAdtArg?_isSome
+#print axioms allArgable_of_struct
+#print axioms chain_asAdtHeader?_adtEnds
+#print axioms dropRefls_adtEnds
+#print axioms pushFlipStep_adtEnds
+#print axioms pushFlips_adtEnds
+#print axioms normaliseFullFlip_allArgable_of_struct
+#print axioms asAdtArg?_isSome_of_asAdtHeader?_nds
+#print axioms adt_not_below_multi_cons
+#print axioms no_elem_cons_to_adt
 end HeaderReach
 end BorrowCheck.BC

@@ -175,6 +175,160 @@ theorem forgetFront_none_of_mutBorrow_single {ins : Bool} {Γ : LftCtx}
         (Gen.base (.covariant (SubtypeT.mutBorrow rfl rfl hge hp hc)))) = none := by
   simp only [forgetFront, Gen.asForgetGate?, SubtypeVT.asForgetGate?]
 
+/-! ## §6 (`laneep3`, TASK 19) — ⭐⭐ THE THREE "UNSERVED" CONSTRUCTORS **ARE** SERVED
+
+`Subtype-Bot`, `Subtype-MutableBorrow-Dead-Right` and `Subtype-SharedBorrow-Dead-Right` have no
+`composeBot`/`composeMutBorrowDeadRight`/`composeShrBorrowDeadRight` **by name** — a recursive
+grep of `^noncomputable def compose` returns no such declaration.  But they are **not missing
+arms**: all three are read by the single view `SubtypeVT.asForgetGate?`
+(`ForgetBack.lean:217-238`), whose own docstring calls them *"the same case"*, and that view is
+what `composeForgetGate` / `composeForgetGateContra` / `composeForgetGateInv` dispatch on — the
+full three-polarity family.
+
+The three theorems below check that at the guard, by `simp only` on the view's own equations:
+each of the three constructors makes `Gen.asForgetGate?` answer `some`.  They are the positive
+counterparts of `asForgetGate?_none_of_mutBorrow` above.  ⇒ this is case **(c)** of the
+supervisor's taxonomy — *folded into another arm under a different name* — **not** case (d), a
+genuine gap.  See `reports/report-laneep-forget-total-prove.md` §19. -/
+
+/-- ⭐ **`Subtype-Bot` IS served** — `asForgetGate?` answers `some` on it. -/
+theorem asForgetGate?_isSome_bot {Γ : LftCtx} {τ τ_b : Value}
+    (hfb : ForgettableT D Δ Γ false τ) (hc : Compat D τ_b τ) :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.bot (v₀ := τ) (τ := τ) (τ_b := τ_b)
+        rfl rfl hfb hc))).asForgetGate?.isSome = true := by
+  simp only [Gen.asForgetGate?, SubtypeVT.asForgetGate?]
+  rfl
+
+/-- ⭐ **`Subtype-MutableBorrow-Dead-Right` IS served.** -/
+theorem asForgetGate?_isSome_mutBorrowDeadRight {Γ : LftCtx} {v₀ : Value}
+    {α : Option Lifetime} {τ_p τ_c : Value} (hdead : LftDead Γ α)
+    (hfb : ForgettableT D Δ Γ false v₀) (hpc : Compat D τ_p τ_c)
+    (hc : Compat D v₀ (.mutBorrow α τ_p τ_c)) :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.mutBorrowDeadRight rfl hdead hfb hpc
+        hc))).asForgetGate?.isSome = true := by
+  simp only [Gen.asForgetGate?, SubtypeVT.asForgetGate?]
+  rfl
+
+/-- ⭐ **`Subtype-SharedBorrow-Dead-Right` IS served.** -/
+theorem asForgetGate?_isSome_shrBorrowDeadRight {Γ : LftCtx} {v₀ : Value}
+    {α : Option Lifetime} {τ : Value} (hdead : LftDead Γ α)
+    (hfb : ForgettableT D Δ Γ false v₀) (hc : Compat D v₀ (.shrBorrow α τ)) :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.shrBorrowDeadRight rfl hdead hfb
+        hc))).asForgetGate?.isSome = true := by
+  simp only [Gen.asForgetGate?, SubtypeVT.asForgetGate?]
+  rfl
+
+/-- ⭐⭐ **…and therefore a one-element chain ending in any of the three satisfies
+    `GenChain.EndsInGate`** — the exact hypothesis `composeForgetGate`'s totality theorem
+    (`FrontWalk.composeForgetGate_isSome_of_walk`) consumes.  So the arm is *engaged* on these
+    constructors, never shape-declining: whatever decline remains is the **walk's**, i.e. H3. -/
+theorem endsInGate_of_asForgetGate?_isSome {Γ : LftCtx} {a b : Value}
+    (g : Gen D Δ Γ .covariant a b) (h : g.asForgetGate?.isSome = true) :
+    GenChain.EndsInGate (GenChain.single g) := h
+
+/-- ⭐⭐ **…and `Subtype-refl` needs no arm — PROVED, not assumed.**  `Gen.isRefl?`
+    (`Step/Normalise.lean:486-494`) answers `some` on a `base` element whose derivation is
+    `SubtypeT.refl`, at every polarity; and `GenChain.NoRefl` (`:561-564`) — a **field of the
+    `Normalised` certificate every dispatch arm receives** (`SubtypeTReachable.lean:47-52`,
+    third conjunct) — says every element's `isRefl?` is `none`.  ⇒ a `refl` element cannot
+    occur in `w.1`, the chain the arms actually read.  RULE 49: this is pinned by the *type*
+    the arms already take, so it costs no hypothesis. -/
+theorem isRefl?_isSome_of_refl {Γ : LftCtx} {a b : Value} (h : a = b) :
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.refl h))).isRefl?.isSome = true := by
+  simp only [Gen.isRefl?]
+  rfl
+
+/-- …hence a `Normalised` chain cannot be a single `Subtype-refl` element. -/
+theorem noRefl_excludes_refl {Γ : LftCtx} {a b : Value} (h : a = b)
+    (hn : GenChain.NoRefl (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (GenChain.single (Gen.base (.covariant (SubtypeT.refl h))))) : False := by
+  have hs := isRefl?_isSome_of_refl (D := D) (Δ := Δ) (Γ := Γ) h
+  rw [show GenChain.NoRefl (GenChain.single
+    (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+      (.covariant (SubtypeT.refl h)))) =
+      ((Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
+        (.covariant (SubtypeT.refl h))).isRefl? = none) from rfl] at hn
+  rw [hn] at hs
+  exact absurd hs (by simp)
+
+/-! ## §7 (`laneep3`, TASK 20) — ⭐⭐ THE MUTABLE/SHARED ASYMMETRY IN THE FORGET LAYER IS **DELIBERATE AND SEMANTIC**
+
+Read from the `ForgettableT` inductive itself (`SubtypeT.lean`, constructor list):
+
+* `ForgettableT.mutBorrow` — premises `SubtypeT D Δ (Γ.kill β) τ_c τ_p` **and**
+  `ForgettableT D Δ Γ true τ_c`;
+* `ForgettableT.mutBorrowEndable` — premise `SubtypeT D Δ Γ τ_c τ_p`;
+* ⭐ **`ForgettableT.shrBorrow` — NO premise at all.**  Just the two shape equations, a `LftGe`
+  and a `SharedSubtype` side condition; **no `ForgettableT` and no `SubtypeT` sub-derivation.**
+
+`mutBorrow`/`mutBorrowEndable` are the **only** forgettability rules with a `SubtypeT` premise —
+which is precisely what `ForgetBack.lean` §78 says the `F → GC` splice exists for
+(*"`Subtype-MutableBorrow` is the one forgettability rule whose premise is a **subtyping**
+derivation … so carrying it backwards needs the `GC` recursion"*).  A shared borrow is
+forgettable **outright**, so it needs no recursion, no composition and no budget — and
+accordingly `forgetShape?` (`ForgetBack.lean:335-340`) answers `some (.shrBorrow rfl)` for it
+**before `forgetBack` normalises or dispatches at all**.
+
+⇒ **there is no shared-borrow arm in `forgetDispatch` because none is needed, and no shared-side
+splice because there is nothing to splice.**  The asymmetry is a property of the *rules*, not an
+oversight in the *arms*.  This also explains the observation in §19.5 that `shrBorrowDeadRight`
+seeds a shared `ForgettableT` that `forgetMutBorrow` never reads. -/
+
+/-- ⭐ **A shared borrow is forget-immediate** — `forgetShape?` serves it with a premise-free
+    derivation, before any dispatch. -/
+theorem forgetShape?_shrBorrow {Γ : LftCtx} {ins : Bool} {α : Option Lifetime} {τ : Value} :
+    forgetShape? (D := D) (Δ := Δ) (Γ := Γ) (ins := ins) (.shrBorrow α τ)
+      = some (.shrBorrow rfl) := rfl
+
+/-- ⭐⭐ **…hence `forgetBack` is TOTAL on a shared-borrow left endpoint, for EVERY budget.**
+    Contrast `forgetMutBorrow`, whose only exit is `gc.splice?`
+    (`forgetMutBorrow_eq_none_of_splice_none` above).  This is the exact statement of the
+    mutable/shared asymmetry at the guards: the shared side never consults `gc`. -/
+theorem forgetBack_isSome_shrBorrow {Γ : LftCtx} {ins : Bool}
+    {α : Option Lifetime} {τ b : Value}
+    (c : GenChain D Δ Γ .covariant (.shrBorrow α τ) b)
+    (hf : ForgettableT D Δ Γ ins b) (gc : FrozenGC D Δ) :
+    (forgetBack c hf gc).isSome = true :=
+  forgetBack_isSome_of_forgetShape c hf gc forgetShape?_shrBorrow
+
+/-! ## §8 (`laneep3`, TASK 21) — H1 (`GateResidual`) — the contravariant gate pruning
+
+`GateResidual` (`Scratch/Assembly.lean:66-71`) is `rec`-free and budget-free, so unlike H3 its
+decline set **is** a set of chains. Its hypothesis is `t.gatedAtClaimedEnd` at
+`p = .contravariant`, i.e. `t.headIsGated ∨ (asMutLoanRightFirstScan? t).isSome`
+(`Scratch/GlobalCoverage.lean:837-857`), and `Gen.IsGated` (`:806-814`) is a **four**-way
+disjunction. The first pruning step is that one of the four is unsatisfiable at contravariant:
+`SubtypeVT.asForgetGate?` (`ForgetBack.lean:217-238`) answers `none` on `contravariant` and
+`invariant` outright, and every non-`base` `Gen` constructor answers `none` too.
+See `reports/report-laneep-forget-total-prove.md` §21. -/
+
+/-- ⭐ **`Gen.asForgetGate?` is `none` at every polarity but `covariant`, for EVERY element.**
+    So `Gen.IsGated` loses its `asForgetGate?` disjunct off covariant and reduces there to
+    `asMutLoanRightLast? ∨ asForgetGateFirst? ∨ asMutLoanRightFirst?`.  (The contravariant gate
+    reader is `asForgetGateFirst?`, `ForgetBack.lean:1696-1702`, which is the `none` one at
+    covariant — the two are mirrors, not duplicates.)
+
+    ⚠ Stated **polymorphically in `p`** with `p ≠ .covariant` as a hypothesis, not at
+    `p := .contravariant`: `cases` on a `Gen` at a *fixed* variance fails on the `flip`
+    constructor, because dependent elimination cannot solve `Variance.contravariant = p.reverse`.
+    That is the same trap `Gen.asForgetGate?`'s own definition documents. -/
+theorem asForgetGate?_none_of_ne_covariant {Γ : LftCtx} {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hp : p ≠ .covariant) : g.asForgetGate? = none := by
+  cases g with
+  | base h =>
+      cases h with
+      | covariant _ => exact absurd rfl hp
+      | contravariant _ => rfl
+      | invariant _ _ => rfl
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | flip _ => rfl
+  | both _ _ => rfl
+
 end ForgetTotalProve
 end BorrowCheck.BC
 
@@ -184,4 +338,13 @@ section Audit
 #print axioms BorrowCheck.BC.ForgetTotalProve.forgetBack_isSome_of_forgetShape
 #print axioms BorrowCheck.BC.ForgetTotalProve.forgetMutBorrow_eq_none_of_splice_none
 #print axioms BorrowCheck.BC.ForgetTotalProve.forgetFront_none_of_mutBorrow_single
+#print axioms BorrowCheck.BC.ForgetTotalProve.asForgetGate?_isSome_bot
+#print axioms BorrowCheck.BC.ForgetTotalProve.asForgetGate?_isSome_mutBorrowDeadRight
+#print axioms BorrowCheck.BC.ForgetTotalProve.asForgetGate?_isSome_shrBorrowDeadRight
+#print axioms BorrowCheck.BC.ForgetTotalProve.endsInGate_of_asForgetGate?_isSome
+#print axioms BorrowCheck.BC.ForgetTotalProve.isRefl?_isSome_of_refl
+#print axioms BorrowCheck.BC.ForgetTotalProve.noRefl_excludes_refl
+#print axioms BorrowCheck.BC.ForgetTotalProve.forgetShape?_shrBorrow
+#print axioms BorrowCheck.BC.ForgetTotalProve.forgetBack_isSome_shrBorrow
+#print axioms BorrowCheck.BC.ForgetTotalProve.asForgetGate?_none_of_ne_covariant
 end Audit

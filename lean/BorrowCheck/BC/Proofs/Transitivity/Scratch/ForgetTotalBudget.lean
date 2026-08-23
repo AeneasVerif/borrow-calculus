@@ -1,6 +1,7 @@
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalRefute
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FrontWalk
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.CompFeasibility
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 
 /-!
   BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalBudget —
@@ -993,6 +994,51 @@ theorem servingArm_reduces {a b : Value} (hD : D.WellFormed) (hwa : a.WellFormed
   simp only [composeForgetGate, hvv]
   rfl
 
+/-! ## §46 (`laneep3`, TASK 22) — ⭐⭐ H1's `Bot` ROW, MACHINE-CHECKED
+
+`lanec3` asked, correctly, that the load-bearing row of my H1 endpoint-intersection table be
+machine-checked rather than read off the seven views: it is a **negative** about `Gen.IsCmp`, and
+negatives are exactly what has decayed repeatedly in this development (RULE 59).
+
+The claim: **a comparison element's RIGHT endpoint is never `⊥`.**  `Gen.IsCmp`
+(`Scratch/GlobalCoverage.lean:980-984`) is precisely the seven *congruence* views, and each of
+them carries a `PLift (b = <its own value shape>)` — `asAdtHeader?` carries the weaker
+`Value.HasAdtArgs b T αs' τs'` (`Step/Adt.lean:27-29`), which is `b = .adt … ∨ ∃ n υs, b = .cons …`
+and so still excludes `⊥`.
+
+⚠ **Why the `refl` exclusion is NOT enough on its own**, and why `laneer2` §46's phrasing ("no
+non-`refl` comparison has right end `.bot`") needed sharpening: `Subtype-MutableLoan-Dead-Left`
+and `-SharedLoan-Dead-Left` have an **unconstrained** right end (`v₁ = τ'`, `SubtypeT.lean:108+`)
+and *can* conclude at `⊥`.  They are excluded not by `NoRefl` but because they are
+**eliminations**, which `Gen.IsCmp` does not contain (and `HoleExcl.isElim_excl` separates).
+So the row rests on `hc`, not on `hnr`. -/
+
+/-- ⭐⭐ **A comparison element never ends at `⊥`.**  This is the `Subtype-Bot` row of H1's
+    endpoint-intersection table: a `Subtype-Bot` gate at `t`'s head forces the shared endpoint
+    `m = .bot τ_b`, and this theorem says no `Gen.IsCmp` head `g` can meet it — so that branch of
+    `GateResidual`'s decline set is **VACUOUS**. -/
+theorem isCmp_right_ne_bot {Γ : LftCtx} {p : Variance} {a b τ_b : Value}
+    (g : Gen D Δ Γ p a b) (hnr : g.isRefl? = none) (hc : Gen.IsCmp g hnr) :
+    b ≠ .bot τ_b := by
+  intro hb
+  rcases hc with h | h | h | h | h | h | h
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.1.down.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.1.down.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    rcases w.hb with hbb | ⟨n, υs, hbb⟩
+    · exact absurd (hbb.symm.trans hb) (by simp)
+    · exact absurd (hbb.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.2.2.1.down.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.2.2.1.down.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.2.2.2.2.1.down.symm.trans hb) (by simp)
+  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h
+    exact absurd (w.2.2.2.2.2.1.down.symm.trans hb) (by simp)
+
 end ForgetTotalBudget
 end BorrowCheck.BC
 
@@ -1027,4 +1073,5 @@ section Audit
 #print axioms BorrowCheck.BC.ForgetTotalBudget.splice_fires_of_allBase_of_decl_pos
 #print axioms BorrowCheck.BC.ForgetTotalBudget.decl_eq_zero_of_splice_none
 #print axioms BorrowCheck.BC.ForgetTotalBudget.servingArm_reduces
+#print axioms BorrowCheck.BC.ForgetTotalBudget.isCmp_right_ne_bot
 end Audit

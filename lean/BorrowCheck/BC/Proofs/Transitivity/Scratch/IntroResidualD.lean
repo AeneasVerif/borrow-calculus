@@ -15,8 +15,11 @@
 
   * §1 — the residual **restricted to `t.NoStrandedIntro`** (the hypothesis the
     consumer actually has) is STILL FALSE, by a *different* counterexample
-    `t = [mutLoanSame, mutLoan]` that DOES satisfy `NoStrandedIntro` (its head
-    pair *moves*, satisfying the `headMoves` disjunct);
+    `t = [mutLoanSame, mutLoanDeadLeft]` that DOES satisfy `NoStrandedIntro` (its
+    head pair *moves*, satisfying the `headMoves` disjunct).  ⚠ The witness was
+    `[mutLoanSame, mutLoan]` until `lanefg2`'s R1 fold extended
+    `GenChain.asMutLoanSame?` past a trailing mutable-loan block — which serves
+    that shape.  See §1's note;
   * §2 — but the residual with a **third disjunct `asLoanCancel?`** — which is
     already one of `ViewFires`' fifteen disjuncts — is TRUE from
     `NoStrandedIntro` **alone** (no exclusivity, no shipped-view change);
@@ -76,6 +79,7 @@ discharged by the shipped `vf_loanCancel`, and `endReadFires` by the caller's
 theorem hole13'
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hn : (GenChain.cons g t).Normal)
     (Hendread : EndReadResidual D Δ Γ p hD ctor)
     (hi : Gen.IsIntro g)
     (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
@@ -89,29 +93,43 @@ theorem hole13'
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inl h)
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inr h)
     · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_tail g t h)
-    · exact Hendread (GenChain.cons g t) hnr (GenChain.endReadFires_cons g t h)
+    · exact Hendread (GenChain.cons g t) hnr hn (GenChain.endReadFires_cons g t h)
   · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_headMoves g t hm)
-  · exact Hendread (GenChain.cons g t) hnr her
+  · exact Hendread (GenChain.cons g t) hnr hn her
 
 /-! ## §3b — the consumer check: `viewFiresA`'s intro branch closes with only
 `NoStrandedIntro` and the `EndReadResidual` in scope. -/
 theorem introBranch_discharged
     (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hD : D.WellFormed) (ctor : Nat) (hnr : (GenChain.cons g t).NoRefl)
+    (hn : (GenChain.cons g t).Normal)
     (Hendread : EndReadResidual D Δ Γ p hD ctor)
     (hi : Gen.IsIntro g)
     (hsi : Gen.IsIntro g → t.headIsIntro ∨ GenChain.headMoves g t ∨
       (GenChain.cons g t).endReadFires)
     (hns : t.NoStrandedIntro) :
     (GenChain.cons g t).ViewFires hnr hD ctor :=
-  hole13' g t hD ctor hnr Hendread hi hsi (fun h => introResidual_loanCancel t hns h)
+  hole13' g t hD ctor hnr hn Hendread hi hsi (fun h => introResidual_loanCancel t hns h)
 
 /-! ## §1 — the restricted residual (original 2-way conclusion) is FALSE
 
   Even with `t.NoStrandedIntro` in hand, the shipped conclusion fails:
-  `t = [mutLoanSame, mutLoan]` — a loan introduction followed by a loan
-  comparison.  `NoStrandedIntro` holds because the pair *moves*; but the chain's
-  LAST element is the `mutLoan` comparison, so both end-read views decline. -/
+  `t = [mutLoanSame, mutLoanDeadLeft]` — a loan introduction followed by a
+  dead-left **elimination**.  `NoStrandedIntro` holds because the pair *moves*
+  (it is `pairStep`'s row 1, the cancellation); but the chain's LAST element is
+  the elimination, so both end-read views decline.
+
+  ⚠⚠ **THE WITNESS CHANGED, AND WHY.**  This section originally used
+  `t = [mutLoanSame, mutLoan]` — an introduction followed by a loan-to-loan
+  *comparison*.  `lanefg2`'s R1 fold added the trailing-block arm
+  `GenChain.endReadArm?` to `GenChain.asMutLoanSame?`, and that arm fires on
+  exactly `[introduction, mutable-loan block]` — of which the old witness is an
+  instance (`Gen.asMutLoanBlk?` fires on a loan-to-loan comparison).  So the old
+  witness is **served** by the extended view and no longer refutes anything: with
+  it, `asMutLoanSame?.isSome = true`.  The refutation itself survives, because
+  the arm needs the *trailing* element's `Gen.asMutLoanBlk?` to fire, and a
+  dead-left elimination `&mutᵒ τ ≤ τ` has a non-loan right end, so it declines.
+  (This is exactly the `LoanGap.cG` / `LoanGap.cH` split.) -/
 
 section Counterexample
 variable (D Δ Γ) (t : Literal.Ty)
@@ -122,28 +140,32 @@ noncomputable def irHead : Gen D Δ Γ .covariant (.lit t) (.mutLoan none (.lit 
     (SubtypeT.mutLoanSame (α := none) (τ := .lit t) (τ' := .lit t)
       rfl rfl (SubtypeT.refl rfl)))
 
-/-- Tail element: a covariant loan **comparison** `&mutᵒ (lit t) ≤ &mutᵒ (lit t)`
-    — NOT an introduction. -/
-noncomputable def irCmp : Gen D Δ Γ .covariant
-    (.mutLoan none (.lit t)) (.mutLoan none (.lit t)) :=
+/-- Tail element: a covariant dead-left **elimination** `&mutᵒ (lit t) ≤ lit t`
+    — NOT an introduction, and NOT a mutable-loan block either (its right end is
+    not a loan), so R1's trailing-block arm declines on it. -/
+noncomputable def irElim : Gen D Δ Γ .covariant
+    (.mutLoan none (.lit t)) (.lit t) :=
   Gen.base (SubtypeVT.covariant
-    (SubtypeT.mutLoan (α := none) (β := none) (τ := .lit t) (τ' := .lit t)
-      rfl rfl (LftLe.refl rfl) (SubtypeT.refl rfl)))
+    (SubtypeT.mutLoanDeadLeft (α := none) (τ := .lit t) (τ' := .lit t)
+      rfl rfl LftDead.empty (SubtypeT.refl rfl)))
 
-/-- `t = [irHead, irCmp]`. -/
-noncomputable def irChain : GenChain D Δ Γ .covariant (.lit t)
-    (.mutLoan none (.lit t)) :=
-  GenChain.cons (irHead D Δ Γ t) (GenChain.single (irCmp D Δ Γ t))
+/-- `t = [irHead, irElim]`. -/
+noncomputable def irChain : GenChain D Δ Γ .covariant (.lit t) (.lit t) :=
+  GenChain.cons (irHead D Δ Γ t) (GenChain.single (irElim D Δ Γ t))
 
 /-- The head is an introduction, so the chain's `headIsIntro` holds. -/
 theorem irChain_headIsIntro : (irChain D Δ Γ t).headIsIntro := Or.inl rfl
 
-/-- The head pair moves (`mutLoanSame` then `mutLoan`), so `NoStrandedIntro`
-    holds — via the `headMoves` disjunct, NOT the end-read. -/
+/-- The head pair moves (`mutLoanSame` then `mutLoanDeadLeft` — `pairStep`'s row
+    1), so `NoStrandedIntro` holds via the `headMoves` disjunct, NOT the
+    end-read. -/
 theorem irChain_noStrandedIntro : (irChain D Δ Γ t).NoStrandedIntro :=
-  ⟨fun _ => Or.inr (Or.inl (Or.inl rfl)), trivial⟩
+  ⟨fun _ => Or.inr (Or.inl (Or.inl
+    (Gen.pairStep?_isSome_row1 (Γ := Γ) rfl rfl (SubtypeT.refl rfl) rfl rfl
+      LftDead.empty (SubtypeT.refl rfl)))), trivial⟩
 
-/-- ✅ Both end-read views decline: the LAST element is a comparison. -/
+/-- ✅ Both end-read views decline: the LAST element is an elimination, and R1's
+    trailing-block arm declines on it too. -/
 theorem irChain_asMutLoanSame_none :
     (irChain D Δ Γ t).asMutLoanSame?.isSome = false := rfl
 
@@ -160,7 +182,7 @@ theorem introResidual_restricted_false' :
   · rw [irChain_asShrLoanRight_none] at hsr; exact absurd hsr (by simp)
 
 /-- ✅ …but the discharge handles it: the chain fires `asLoanCancel?`.  (Its
-    `endReadFires` disjunct is vacuous here — the tail `irCmp` is a `base`, not a
+    `endReadFires` disjunct is vacuous here — the tail `irElim` is a `base`, not a
     block.) -/
 theorem irChain_asLoanCancel_isSome :
     (irChain D Δ Γ t).asLoanCancel?.isSome = true := by

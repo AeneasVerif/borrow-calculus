@@ -220,6 +220,81 @@ theorem forgetState_comp₁_le_comp₁_of_nodes_subset {Γ ΓC : LftCtx}
   rw [List.append_subset]
   exact ⟨hc, hhf⟩
 
+/-! ## §7 — ⭐⭐ THE BUDGET TEST READS THE **PREVIOUS** GC OUTPUT (`laneep3`, TASK 18)
+
+The gate walk (`GenChain.forgetGateBack?`, `ForgetBack.lean:1613`) threads the result of
+`forgetBack (GenChain.single g) hf gc` as the **next** element's `hf`.  At a mutable-borrow
+element that result is `ForgettableT.mutBorrowEndable ha hsub` with
+`hsub = (gc.gcRec k …).out_cov` (`forgetMutBorrow`, `:1386-1391`; `FrozenGC.splice?`, `:1348`),
+and `ForgettableT.descMutBorrow` hands **that same `hsub`** back at the next step
+(`Step/Forget.lean:203-210`).  So the chain the next splice tests,
+`k = s.append (.cons (Gen.base (.covariant hsub)) t)`, literally embeds the previous
+recursion's output as an element — while the budget `gc.X` is frozen once at gate entry
+(RULE 48) and is independent of the recursion.
+
+The three lemmas below are the machine-checked core of that observation: **once the previous
+output's `size` reaches the frozen budget's mass component, the next splice declines** — no
+matter what the chain looks like.  Since `ComposeRec`'s codomain is a bare `SubtypeVT`
+(`ForgetBack.lean:302-307`) and `GatedGuardResidual` quantifies over `rec` universally
+(`Scratch/Assembly.lean:327-338`), it follows that `composeForgetGate … rec |>.isSome` is
+**not a function of the chain**, and no exclusion lemma phrased on the chain alone can prove
+H3.  See `reports/report-laneep-forget-total-prove.md` §18.5. -/
+
+/-- **`MLt` fails as soon as no component strictly drops.**  `MLt`
+    (`SubtypeTMeasure.lean:1063`) is lexicographic, so a triple that is
+    componentwise `≥` the budget is not below it. -/
+theorem mlt_false_of_ge {n₁ n₂ n₃ : Nat} {X : Nat × Nat × Nat}
+    (h₁ : X.1 ≤ n₁) (h₂ : X.2.1 ≤ n₂) (h₃ : X.2.2 ≤ n₃) :
+    ¬ MLt (n₁, n₂, n₃) X := by
+  simp only [MLt]
+  omega
+
+/-- **…and then the splice declines**, whatever the chain is. -/
+theorem splice_none_of_measure_ge {Γ' : LftCtx} {x y : Value}
+    (gc : FrozenGC D Δ) (k : GenChain D Δ Γ' .covariant x y)
+    (h₁ : gc.X.1 ≤ k.comp₁) (h₂ : gc.X.2.1 ≤ k.decl) (h₃ : gc.X.2.2 ≤ k.mass) :
+    gc.splice? k = none :=
+  FrozenGC.splice?_eq_none gc k (fun hok => mlt_false_of_ge h₁ h₂ h₃ hok.2.2.2.2)
+
+/-- ⭐ **The spliced chain's mass strictly dominates the gate derivation it embeds.**
+    `mass` is additive over `append`/`cons` and `Gen.mass (.base h) = h.size`, and the
+    covariant wrapper costs one more. -/
+theorem gate_size_lt_spliced_mass {Γ' : LftCtx} {x m₁ m₂ y : Value}
+    (s : GenChain D Δ Γ' .covariant x m₁) (hsub : SubtypeT D Δ Γ' m₁ m₂)
+    (t : GenChain D Δ Γ' .covariant m₂ y) :
+    hsub.size < (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).mass := by
+  have hw : (SubtypeVT.covariant hsub : SubtypeVT D Δ Γ' .covariant m₁ m₂).size
+      = 1 + hsub.size := rfl
+  rw [spliced_mass_eq, hw]
+  omega
+
+/-- ⭐⭐ **THE HEADLINE.**  If the derivation spliced in as the gate — which, in the gate
+    walk, *is* the previous `gc.gcRec` output — has `size` at least the frozen budget's mass
+    component, the splice **declines**, and hence so does `forgetMutBorrow` and the whole
+    walk.  The chain `s`/`t` is arbitrary: the decline is caused by the recursion's output,
+    not by any property of the chain. -/
+theorem splice_none_of_gate_size_ge_budget {Γ' : LftCtx} {x m₁ m₂ y : Value}
+    (gc : FrozenGC D Δ) (s : GenChain D Δ Γ' .covariant x m₁)
+    (hsub : SubtypeT D Δ Γ' m₁ m₂) (t : GenChain D Δ Γ' .covariant m₂ y)
+    (h₁ : gc.X.1 ≤ (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).comp₁)
+    (h₂ : gc.X.2.1 ≤ (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).decl)
+    (h₃ : gc.X.2.2 ≤ hsub.size) :
+    gc.splice? (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)) = none :=
+  splice_none_of_measure_ge gc _ h₁ h₂
+    (Nat.le_of_lt (Nat.lt_of_le_of_lt h₃ (gate_size_lt_spliced_mass s hsub t)))
+
+/-- ⭐ **The all-`base`, ADT-free instance — the shape a witness should use.**  On a chain
+    with no ADT-unfold occurrence, `comp₁ = DerivSkel.card [] = 0` and `decl = 0` on both
+    sides, so the whole lexicographic `MLt` collapses to the single `Nat` comparison
+    `k.mass < gc.X.2.2` and the two side hypotheses above are `Nat.le_refl`-trivial. -/
+theorem splice_none_of_gate_size_ge_budget_of_zero {Γ' : LftCtx} {x m₁ m₂ y : Value}
+    (gc : FrozenGC D Δ) (s : GenChain D Δ Γ' .covariant x m₁)
+    (hsub : SubtypeT D Δ Γ' m₁ m₂) (t : GenChain D Δ Γ' .covariant m₂ y)
+    (h₁ : gc.X.1 = 0) (h₂ : gc.X.2.1 = 0) (h₃ : gc.X.2.2 ≤ hsub.size) :
+    gc.splice? (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)) = none :=
+  splice_none_of_gate_size_ge_budget gc s hsub t (h₁ ▸ Nat.zero_le _)
+    (h₂ ▸ Nat.zero_le _) h₃
+
 end AppendMeasure
 end BorrowCheck.BC
 
@@ -233,4 +308,9 @@ section Audit
 #print axioms BorrowCheck.BC.AppendMeasure.spliced_comp₁_le_forgetState
 #print axioms BorrowCheck.BC.AppendMeasure.spliced_mass_eq
 #print axioms BorrowCheck.BC.AppendMeasure.forgetState_comp₁_le_comp₁_of_nodes_subset
+#print axioms BorrowCheck.BC.AppendMeasure.mlt_false_of_ge
+#print axioms BorrowCheck.BC.AppendMeasure.splice_none_of_measure_ge
+#print axioms BorrowCheck.BC.AppendMeasure.gate_size_lt_spliced_mass
+#print axioms BorrowCheck.BC.AppendMeasure.splice_none_of_gate_size_ge_budget
+#print axioms BorrowCheck.BC.AppendMeasure.splice_none_of_gate_size_ge_budget_of_zero
 end Audit
