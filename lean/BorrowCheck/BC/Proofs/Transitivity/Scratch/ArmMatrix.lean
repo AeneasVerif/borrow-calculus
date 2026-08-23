@@ -643,19 +643,32 @@ theorem forgetGateBackOr_isSome_of_endsInGate_of_shaped {a b : Value}
 end GateT2
 
 
-/-! ## §J  ⭐ THE MUTABLE/SHARED ASYMMETRY AFTER R1, STATED AT THE GUARDS
+/-! ## §J  ⭐⭐ THE MUTABLE/SHARED ASYMMETRY — **IT NO LONGER EXISTS.**  An
+    obituary, stated at the guards
 
 R1 folded an end-read arm into `GenChain.asMutLoanSame?`'s `cons`/`none` branch
-(`Step/Loans.lean:2368-2372`) and did **not** fold the mirror into
-`GenChain.asShrLoanRight?` (`:2500-2501`).  §J states that difference as two
-theorems on the same chain shape, so that the question
-*"should `asShrLoanRight?` get the same arm?"* rests on a machine-checked
-statement of what the difference **is** rather than on a reading.
+and, for a while, no mirror existed on `GenChain.asShrLoanRight?`.  §J used to
+state that difference as three theorems whose common content was *"the shared
+view never looks at its head"*, so that the question *"should
+`asShrLoanRight?` get the same arm?"* rested on machine-checked statements
+rather than on a reading.
 
-⛔ These theorems say **nothing** about whether the shared side *needs* the arm.
-That requires a witness — a `[shrLoanRight introduction, shared-loan block]`
-chain that reaches the fall-through — and I have not built one.  See report
-§21.4 for what is missing. -/
+⭐ **Those three theorems are now FALSE — and that is a success, not a
+regression.**  A sister lane landed the mirrored `GenChain.shrEndReadArm?` fold
+into `asShrLoanRight?`'s `cons`/`none` branch (`Step/Loans.lean`, with its
+reduction helpers alongside it), so on the shared side too the head **is** a
+scrutinee, and the `[shrLoanRight introduction, shared-loan block]` shape that
+used to reach the fall-through now fires.  The theorems below are the
+restatements: each says what the guard now does, and each names the claim it
+replaces.  ⛔ Nothing was deleted and nothing is `sorry`ed — the coverage gap
+these theorems witnessed was closed by a fix, not papered over.
+
+⚠ Honest residue.  Head-*irrelevance* survives at length ≥ 3
+(`asShrLoanRight_cons_cons_head_irrelevant`): the fold promoted only the
+chain's **second-to-last** element from irrelevant to scrutinee.  Accordingly
+the old "a declining tail is fatal at any length" law survives only as the
+`cons`-tail law below; the length-2 case it loses is not hidden — it is stated
+positively, right above it, as the case that now *fires*. -/
 
 section MutShrAsymmetry
 
@@ -672,32 +685,90 @@ theorem asMutLoanSame_cons_single_eq_endReadArm (g : Gen D Δ Γ p a m)
       = GenChain.endReadArm? g blk := by
   simp only [GenChain.asMutLoanSame?, hb]
 
-/-- ⭐ **The shared mirror: the HEAD IS NEVER LOOKED AT.**  Same chain shape,
-    same hypothesis — but the answer is `none` outright, for **every** `g`. -/
-theorem asShrLoanRight_cons_single_eq_none (g : Gen D Δ Γ p a m)
+/-- ⭐ **The shared mirror, post-fold: the HEAD IS a scrutinee here too.**  Same
+    chain shape and same hypothesis as the mutable twin above — and now the same
+    answer: `GenChain.shrEndReadArm? g blk`, which reads `g`.
+    (`GenChain.shrEndReadArm?_isSome`, `Step/Loans.lean`, shows it can be
+    `some`.)
+
+    ⚠ **Replaces `asShrLoanRight_cons_single_eq_none`**, which asserted the value
+    was `none` outright, *for every* `g`.  That statement documented the coverage
+    gap and became false the moment the shared fold landed. -/
+theorem asShrLoanRight_cons_single_eq_shrEndReadArm (g : Gen D Δ Γ p a m)
     (blk : Gen D Δ Γ p m b) (hb : blk.asShrLoanRightLast? = none) :
-    (GenChain.cons g (GenChain.single blk)).asShrLoanRight? = none := by
+    (GenChain.cons g (GenChain.single blk)).asShrLoanRight?
+      = GenChain.shrEndReadArm? g blk := by
   simp only [GenChain.asShrLoanRight?, hb]
 
-/-- …and the general form: on the shared side a declining tail is fatal at any
-    length, so no front extension can ever rescue it. -/
-theorem asShrLoanRight_cons_eq_none_of_tail (g : Gen D Δ Γ p a m)
-    (t : GenChain D Δ Γ p m b) (h : t.asShrLoanRight? = none) :
-    (GenChain.cons g t).asShrLoanRight? = none := by
-  simp only [GenChain.asShrLoanRight?, h]
+/-- ⭐⭐ **The gap, closed positively.**  Exactly the shape the old §J theorems
+    said could never fire — a covariant `[shrLoanRight introduction,
+    shared-loan block]` run — makes the shared view fire.  This is the shared
+    twin of what R1 bought on the mutable side. -/
+theorem asShrLoanRight_cons_single_isSome_of_intro
+    (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asShrLoanRightLast?.isSome = true)
+    (hblk : blk.asShrLoanBlk?.isSome = true) :
+    (GenChain.cons g (GenChain.single blk)).asShrLoanRight?.isSome = true :=
+  GenChain.asShrLoanRight?_cons_single_isSome_of_arm _ _
+    (GenChain.shrEndReadArm?_isSome _ _ hg hblk)
 
-/-- ⭐⭐ **Head-irrelevance, the sharpest form of the asymmetry.**  Whether
-    `asShrLoanRight?` fires on a `cons` chain does not depend on the head element
-    at all — swap it for any other element with the same endpoints and the answer
-    is unchanged.  ⚠ The post-R1 mutable view does **not** have this property:
-    that is exactly what R1 removed. -/
-theorem asShrLoanRight_cons_head_irrelevant (g g' : Gen D Δ Γ p a m)
-    (t : GenChain D Δ Γ p m b) :
-    (GenChain.cons g t).asShrLoanRight?.isSome
-      = (GenChain.cons g' t).asShrLoanRight?.isSome := by
-  cases h : t.asShrLoanRight? with
-  | none => simp only [GenChain.asShrLoanRight?, h, Option.isSome_none]
-  | some w => simp only [GenChain.asShrLoanRight?, h, Option.isSome_some]
+/-- **A declining tail is fatal from length 3 on — and only from there.**  ⚠
+    **Replaces `asShrLoanRight_cons_eq_none_of_tail`** ("fatal at any length, so
+    no front extension can ever rescue it"), which the fold falsified at length
+    2 precisely.  Peeling a front element off a `cons` tail is still
+    unconditional, because the fold scrutinises the head only when the tail is a
+    `single`; the length-2 case this drops is the one stated positively
+    immediately above, not a case quietly excluded. -/
+theorem asShrLoanRight_cons_cons_eq_none_of_tail {m' : Value}
+    (g : Gen D Δ Γ p a m) (g' : Gen D Δ Γ p m m') (t : GenChain D Δ Γ p m' b)
+    (h : (GenChain.cons g' t).asShrLoanRight? = none) :
+    (GenChain.cons g (GenChain.cons g' t)).asShrLoanRight? = none :=
+  GenChain.asShrLoanRight?_cons_cons_eq_none g g' t h
+
+/-- ⭐⭐ **Head-RELEVANCE, the sharpest form of the closure.**  Two heads with the
+    same endpoints, over the same trailing shared-loan block, give **different**
+    answers: the shared-loan introduction makes the view fire, the
+    non-introduction leaves it `none`.
+
+    ⚠ **Replaces `asShrLoanRight_cons_head_irrelevant`**, which asserted the
+    exact opposite and closed with *"the post-R1 mutable view does not have this
+    property: that is exactly what R1 removed"*.  The shared view does not have
+    it either any more — the mutable/shared asymmetry §J was written to document
+    was closed by the `shrEndReadArm?` fold. -/
+theorem asShrLoanRight_cons_head_relevant
+    (g g' : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asShrLoanRightLast?.isSome = true)
+    (hg' : g'.asShrLoanRightLast? = none)
+    (hblk : blk.asShrLoanBlk?.isSome = true)
+    (hlast : blk.asShrLoanRightLast? = none) :
+    (GenChain.cons g (GenChain.single blk)).asShrLoanRight?.isSome
+      ≠ (GenChain.cons g' (GenChain.single blk)).asShrLoanRight?.isSome := by
+  have h₁ : (GenChain.cons g (GenChain.single blk)).asShrLoanRight?.isSome = true :=
+    asShrLoanRight_cons_single_isSome_of_intro g blk hg hblk
+  have h₂ : (GenChain.cons g' (GenChain.single blk)).asShrLoanRight? = none :=
+    GenChain.asShrLoanRight?_cons_single_eq_none g' blk hlast
+      (GenChain.shrEndReadArm?_eq_none_of_head g' blk hg')
+  rw [h₁, h₂]
+  simp
+
+/-- **What survives of head-irrelevance: length ≥ 3.**  The fold promoted only
+    the chain's second-to-last element to a scrutinee, so when the tail is
+    itself a `cons` the head still cannot change whether the view fires. -/
+theorem asShrLoanRight_cons_cons_head_irrelevant {m' : Value}
+    (g g' : Gen D Δ Γ p a m) (g'' : Gen D Δ Γ p m m')
+    (t : GenChain D Δ Γ p m' b) :
+    (GenChain.cons g (GenChain.cons g'' t)).asShrLoanRight?.isSome
+      = (GenChain.cons g' (GenChain.cons g'' t)).asShrLoanRight?.isSome := by
+  cases h : (GenChain.cons g'' t).asShrLoanRight? with
+  | none =>
+      rw [GenChain.asShrLoanRight?_cons_cons_eq_none g g'' t h,
+        GenChain.asShrLoanRight?_cons_cons_eq_none g' g'' t h]
+      rfl
+  | some w =>
+      have ht : ((GenChain.cons g'' t).asShrLoanRight?).isSome = true := by
+        rw [h]; rfl
+      rw [GenChain.asShrLoanRight?_cons_isSome_of_tail g _ ht,
+        GenChain.asShrLoanRight?_cons_isSome_of_tail g' _ ht]
 
 end MutShrAsymmetry
 

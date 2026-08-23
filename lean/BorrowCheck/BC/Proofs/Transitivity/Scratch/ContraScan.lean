@@ -9,33 +9,56 @@
 
   ## Answer to the design question: **SCAN, not mirror.**
 
-  Not a preference — four facts, all machine-checked, three of them already in
-  the tree (`Scratch/ReverseSubsumptionCheck.lean`, merged §76):
+  ⛔⛔ **WARRANT CORRECTION — read before using the four facts below.**  This block
+  used to open *"Not a preference — four facts, all machine-checked, three of them
+  already in the tree (`Scratch/ReverseSubsumptionCheck.lean`, merged §76)."*
+  ⛔ RETIRED — **`Scratch/ReverseSubsumptionCheck.lean` has never existed in any
+  commit on any branch** (`git log --all` on the path is empty), and neither has
+  `reverse_witness_all_views_none`.  ⭐ **What died is the WARRANT, not the claims.**
+  The conclusion "scan, not mirror" may well still be right; it is simply **not
+  machine-checked** in the way this header asserted.  Per-fact status is now marked
+  inline.  ⚠ Do not quote fact 1 as an established all-views-decline result — an
+  all-views-decline claim is the shape that decides whether new arms are needed, and
+  this one currently has no proof behind it.
 
-  1. ⛔⛔ **The mirror is "head-only in disguise" — in fact it is
-     *all-views-decline* in disguise.**  `reverse_witness_all_views_none` (§76)
-     reverses **this exact witness** and finds **all six** views answer `none`,
-     `asMutLoanRight?` among them.  Reason: `GenChain.reverse (cons g t)` is
-     `reverseAux t (.single g.flip)`, so **every element of the reversed chain
-     is a `Gen.flip`**, and every base-only element view ends
+  1. ⚠ **UNWARRANTED, PENDING RE-DERIVATION.**  The claim: the mirror is
+     "head-only in disguise" — in fact *all-views-decline* in disguise, because
+     reversing **this exact witness** makes **all six** views answer `none`,
+     `asMutLoanRight?` among them.  ⛔ Its cited support,
+     `reverse_witness_all_views_none` (§76), **does not exist**.
+     ⭐ What *is* independently checkable, at source and today, is the structural
+     reason offered: `GenChain.reverse (cons g t)` reduces to
+     `GenChain.reverseAux t (.single g.flip)` (`SubtypeTGen.lean`), and
+     `GenChain.reverseAux` prepends `g.flip` at every step, so **every element of
+     the reversed chain is a `Gen.flip`**, while every base-only element view ends
      `| flip _ => exact none`.  The tail `mutLoanRight` *does* become the head —
-     wrapped in a `flip` that no view reads.
+     wrapped in a `flip` that no view reads.  ⚠ That argues the *mechanism*; it does
+     **not** by itself establish "all six views, on this witness".  Someone must
+     re-derive the enumeration at the guards before it is quoted as a result.
   2. The mirror therefore needs a **flip-push between reverse and dispatch**.
      `Normalised` does demand `FlipFree`, so the push exists — but that turns a
      coverage question into an **ordering requirement**: `composeFuel` must
      normalise `c.reverse`, **not** `c`.  Unstated anywhere.
-  3. ⚠⚠ **Reversal is EXACTLY measure-flat.**  `GenChain.reverse_measure_flat`
-     and `reverse_comp₁_flat` (§76, merged into `MutLoanRight.lean`): all three
-     components **equal**, nodes only permuted.  So a reversing step **cannot be
-     ordered by `MLt`** and needs a fourth (polarity-rank) measure component.
-  4. And that rank **cannot be shown to fall monotonically**:
-     `mutBorrowPromise`'s child sits at `p.reverse` (`Step/Loans.lean:1452`) and
-     `adtArg`'s at `p.compose (tyVarVariance j)` (`Step/Adt.lean:1495`) — both
-     *raise* it at a covariant parent.  It must be the **last** lex component,
-     with a per-constructor obligation across every `Reachable` constructor.
+  3. ⚠⚠ **Reversal is EXACTLY measure-flat.**  ✅ This one *is* in the tree, in
+     `MutLoanRight.lean`: `GenChain.reverse_npromoAt`, `GenChain.reverse_decl`,
+     `GenChain.reverse_mass` (all three components **equal**) and
+     `GenChain.reverse_nodes_perm` (nodes only permuted).  ⛔ RETIRED — the names
+     `reverse_measure_flat` / `reverse_comp₁_flat` used here and in
+     `MutLoanRight.lean`'s §41 header are **collective prose labels, not
+     declarations**; cite the four real lemmas above instead.  So a reversing step
+     **cannot be ordered by `MLt`** and needs a fourth (polarity-rank) measure
+     component.
+  4. ⚠ **ARGUED, not machine-checked.**  That rank cannot be shown to fall
+     monotonically: `GenChain.Reachable.mutBorrowPromise`'s child sits at
+     `p.reverse` and `GenChain.Reachable.adtArg`'s at
+     `p.compose ((D.lookup T).tyVarVariance j)` (both in `SubtypeTReachable.lean`) —
+     both *raise* it at a covariant parent.  It would have to be the **last** lex
+     component, with a per-constructor obligation across every `Reachable`
+     constructor.  No such obligation has been discharged anywhere.
 
   Against that, the scan costs: **one `cons` arm**, plus `GenChain.snoc` and its
-  four exact lemmas — which are **already shipped** (`MutLoanRight.lean:431–471`,
+  four exact lemmas — which are **already shipped** (`GenChain.snoc_npromoAt`,
+  `snoc_decl`, `snoc_mass` and `GenChain.snoc` itself, in `MutLoanRight.lean`,
   merged §76) — plus the fact that the **`F` half already scans** since §78
   (`GenChain.mutLoanRightForgetFront?`'s `| none => …ForgetFront? gc t`).
 

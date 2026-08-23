@@ -2576,13 +2576,13 @@ noncomputable def GenChain.asShrLoanRight? {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
 
 /-! ### Reduction lemmas for the folded shared end-read arm
 
-The exact mirrors of the `asMutLoanSame?` family.  ⭐ Landed **with** the arm, not after it: when R1
-folded the mutable half these did not exist, and the resulting downstream repair had to re-derive the
-reduction at every site (report §92–§99).  Here the repair is a one-liner from minute one.
+⭐ **Landed WITH the arm.**  When R1 folded the mutable half these did not exist and every downstream
+site re-derived the reduction across three rounds (report §92–§99); here the repair is a one-liner
+from the start.
 
-Same reduction law as the mutable half (report §92.1): the fold promotes the chain's **second-to-last**
-element from irrelevant to a scrutinee, so
-`(cons g (single blk)).asShrLoanRight? = none` now needs `blk.asShrLoanRightLast? = none` **and**
+The §92.1 law transfers verbatim with `.mutLoan → .shrLoan`: the fold promotes the chain's
+**second-to-last** element from irrelevant to a scrutinee, so
+`(cons g (single blk)).asShrLoanRight? = none` now requires `blk.asShrLoanRightLast? = none` **and**
 `¬(p = .covariant ∧ g.asShrLoanRightLast?.isSome ∧ blk.asShrLoanBlk?.isSome)`. -/
 
 /-- The shared end-read arm declines when the head is not a shared-loan introduction. -/
@@ -2616,6 +2616,21 @@ theorem GenChain.shrEndReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} 
   | contravariant => rfl
   | invariant => rfl
 
+/-- **The shared end-read arm fires** on a covariant `[introduction, shared-loan block]` run.
+    ⚠ Kept because it is the load-bearing fact for the reachability question: it says the arm *would*
+    serve the shape, which is only worth anything if the shape is reachable. -/
+theorem GenChain.shrEndReadArm?_isSome {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
+    (hg : g.asShrLoanRightLast?.isSome = true) (hb : blk.asShrLoanBlk?.isSome = true) :
+    (GenChain.shrEndReadArm? g blk).isSome = true := by
+  simp only [GenChain.shrEndReadArm?]
+  cases hgv : g.asShrLoanRightLast? with
+  | none => rw [hgv] at hg; exact absurd hg (by simp)
+  | some wg =>
+      cases hbv : blk.asShrLoanBlk? with
+      | none => rw [hbv] at hb; exact absurd hb (by simp)
+      | some wb => simp
+
 /-- **The two-element `= none` law**, shared half. -/
 theorem GenChain.asShrLoanRight?_cons_single_eq_none {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
@@ -2633,20 +2648,8 @@ theorem GenChain.asShrLoanRight?_cons_cons_eq_none {D : DeclCtx} {Δ : TyVarCtx}
   conv_lhs => rw [GenChain.asShrLoanRight?]
   rw [ht]
 
-/-- **The shared end-read arm fires** on a covariant `[introduction, shared-loan block]` run. -/
-theorem GenChain.shrEndReadArm?_isSome {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a m b : Value} (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
-    (hg : g.asShrLoanRightLast?.isSome = true) (hb : blk.asShrLoanBlk?.isSome = true) :
-    (GenChain.shrEndReadArm? g blk).isSome = true := by
-  simp only [GenChain.shrEndReadArm?]
-  cases hgv : g.asShrLoanRightLast? with
-  | none => rw [hgv] at hg; exact absurd hg (by simp)
-  | some wg =>
-      cases hbv : blk.asShrLoanBlk? with
-      | none => rw [hbv] at hb; exact absurd hb (by simp)
-      | some wb => simp
-
-/-- **The shared view fires whenever the shared arm does.** -/
+/-- **The shared view fires whenever the shared arm does.**  Used to restate the `= none` facts the
+    fold makes false — the mirror of `asMutLoanSame?_cons_single_isSome_of_arm`. -/
 theorem GenChain.asShrLoanRight?_cons_single_isSome_of_arm {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
     (blk : Gen D Δ Γ p m b) (harm : (GenChain.shrEndReadArm? g blk).isSome = true) :

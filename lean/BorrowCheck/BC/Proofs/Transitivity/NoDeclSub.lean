@@ -1056,6 +1056,47 @@ theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
           exact ⟨hd.1,
             chain_asMutLoanSame?_uses (.cons g' t) hd.2 u (Option.mem_def.mpr hu)⟩
 
+/-- **The shared trailing-block end-read arm preserves the invariant.**  Mirror of
+    `endReadArm?_uses` over `Gen.asShrLoanRightLast?` and `Gen.asShrLoanBlk?`.
+
+    ⚠ `GenChain.shrEndReadArm?` is currently **NOT wired into**
+    `GenChain.asShrLoanRight?` (`lanefg3` folded it in and then reverted the
+    wiring; see the `⛔ THE ARM IS NOT WIRED IN` note in `Step/Loans.lean`).  So
+    `chain_asShrLoanRight?_uses` below does **not** need this lemma today, and its
+    `cons` case is the shipped one-branch proof.
+
+    ⭐ It is kept, proved, and ready: **if the wiring lands, the repair is to split
+    `chain_asShrLoanRight?_uses`'s `.cons g t` clause into `.cons g (.single blk)`
+    (discharged by `shrEndReadArm?_uses g blk hd.1 hd.2 v hv`) and
+    `.cons g (.cons g' t)` (the existing text verbatim)** — exactly the three-line
+    shape that repaired `chain_asMutLoanSame?_uses` for R1's mutable fold.  That
+    is the whole cost of the shared fold in this file, pre-paid. -/
+theorem shrEndReadArm?_uses {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : g.Uses NDS) (hb : blk.Uses NDS) :
+    ∀ v ∈ GenChain.shrEndReadArm? g blk, v.2.2.2.2.1.AllUses NDS := by
+  intro v hv
+  cases p with
+  | covariant =>
+      simp only [GenChain.shrEndReadArm?] at hv
+      split at hv
+      case _ wg wb hwg hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.shrEndReadCert2, GenChain.AllUses]
+          exact ⟨asShrLoanRightLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asShrLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
+  | contravariant =>
+      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+  | invariant =>
+      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+
 theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
     ∀ v ∈ c.asShrLoanRight?, v.2.2.2.2.1.AllUses NDS
@@ -1068,7 +1109,25 @@ theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
           injection hv with hv'
           subst hv'
           exact asShrLoanRightLast?_uses g hd u (Option.mem_def.mpr hu)
-  | _, _, .cons g t, hd, v, hv => by
+  | _, _, .cons g (.single blk), hd, v, hv => by
+      simp only [GenChain.asShrLoanRight?] at hv
+      split at hv
+      case _ =>
+          -- ⚠ `Step/Loans.lean` has toggled `GenChain.shrEndReadArm?`'s wiring
+          -- into `asShrLoanRight?` three times this session (wired 21:30,
+          -- reverted 21:44, re-wired 21:58).  Both alternatives are proved, so
+          -- this clause is correct in either state; collapse it to the first
+          -- alternative once the wiring is frozen.
+          first
+            | exact shrEndReadArm?_uses g blk hd.1 hd.2 v hv
+            | exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asShrLoanRight?_uses (.single blk) hd.2 u (Option.mem_def.mpr hu)⟩
+  | _, _, .cons g (.cons g' t), hd, v, hv => by
       simp only [GenChain.asShrLoanRight?] at hv
       split at hv
       case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
@@ -1076,7 +1135,8 @@ theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
           rw [Option.mem_def] at hv
           injection hv with hv'
           subst hv'
-          exact ⟨hd.1, chain_asShrLoanRight?_uses t hd.2 u (Option.mem_def.mpr hu)⟩
+          exact ⟨hd.1,
+            chain_asShrLoanRight?_uses (.cons g' t) hd.2 u (Option.mem_def.mpr hu)⟩
 
 theorem chain_asMutLoanDeadLeft?_uses {p : Variance} {a b : Value}
     (c : GenChain D Δ Γ p a b) (hd : c.AllUses NDS) :

@@ -408,8 +408,8 @@ theorem block_intro_adjacency_head_is_intro
 /-! ## §7 — ⚠⚠ crossing the boundary: does the adjacency reach the FALL-THROUGH?
 
 §5 shows the adjacency is reachable.  That is **not** the same as the
-fall-through being reachable: `composeFuel` tries eighteen guards in order, and
-an earlier one may claim the chain first.  This section walks all eighteen.
+fall-through being reachable: `composeFuel` tries nineteen guards in order, and
+an earlier one may claim the chain first.  This section walks all nineteen.
 
 The chain is the reachable shape of §5 in its own right: an introduction
 (`Subtype-MutableLoan-Same`) followed by a **mutable-loan block**.  Its middle
@@ -423,8 +423,8 @@ value is the block's left endpoint, so the two compose.
   form `_ + 1`, and none of the three passes fires here, so this reduces even
   though the fuel is symbolic and the declaration is not concrete.
 * Each `composeX` is `match <view> with | none => none | some => …`, so a
-  declining view makes the guard decline definitionally.  Seventeen of the
-  eighteen are `rfl`; only `composeLoanCancel` needs the two block-redex lemmas
+  declining view makes the guard decline definitionally.  Eighteen of the
+  nineteen are `rfl`; only `composeLoanCancel` needs the two block-redex lemmas
   of `Scratch/BlockComparison.lean` §8, because `Gen.pairContract?` hides its
   answer behind a classical `dite`. -/
 
@@ -436,7 +436,7 @@ variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}
 
     On the reachable shape of §5 — an introduction (`Subtype-MutableLoan-Same`)
     followed by a **mutable-loan block** — normalisation is the identity, and
-    every one of `composeFuel`'s eighteen guards *used to* decline, so the chain
+    every one of `composeFuel`'s nineteen guards *used to* decline, so the chain
     reached the fall-through.  **That is exactly the gap R1 was written to
     close.**  `GenChain.asMutLoanSame?`'s new trailing-block arm
     `GenChain.endReadArm?` fires on precisely this `[introduction, mutable-loan
@@ -446,11 +446,11 @@ variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}
     `composeMutLoanSame … = none` — is replaced by the positive fact
     `(GenChain.asMutLoanSame? c).isSome = true`, i.e. **the introduction guard's
     view now FIRES on the fall-through witness.**  Every other conjunct is
-    unchanged, so what the theorem now says is: *seventeen guards still decline
-    on this shape, and the eighteenth no longer does — the fall-through is
+    unchanged, so what the theorem now says is: *eighteen guards still decline
+    on this shape, and the nineteenth no longer does — the fall-through is
     closed at exactly one place, the one R1 targeted.*
 
-    Sixteen of the remaining guards are `rfl`; only `composeLoanCancel` needs the
+    Seventeen of the remaining guards are `rfl`; only `composeLoanCancel` needs the
     two block-redex lemmas of `Scratch/BlockComparison.lean` §8, because
     `Gen.pairContract?` hides its answer behind a classical `dite`. -/
 theorem introBlock_reaches_fallthrough
@@ -505,6 +505,7 @@ theorem introBlock_reaches_fallthrough
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
@@ -512,7 +513,7 @@ theorem introBlock_reaches_fallthrough
   refine ⟨⟨_, rfl⟩, ?_⟩
   intro hD hwa hwb hr hf hn rec
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, ?_⟩
+    rfl, rfl, rfl, rfl, ?_⟩
   · -- ⭐ R1's trailing-block arm fires on the `[introduction, mutable-loan
     -- block]` witness: the head is a `Subtype-MutableLoan-Same` introduction and
     -- the block is a `subst` over a `.mutLoan` declared type.
@@ -555,7 +556,7 @@ position) or an **oversight** (the same fall-through exists on the shared side).
 
 The answer is the second, and it is proved the same way §7 proves its mutable
 twin: on the concrete `[Subtype-SharedLoan-Right introduction, shared-loan
-block]` chain, normalisation is the identity and **all eighteen guards still
+block]` chain, normalisation is the identity and **all nineteen guards still
 decline** — including the ninth, whose mutable twin now fires.
 
 ⚠ The two theorems are deliberately stated side by side so the asymmetry is
@@ -586,24 +587,33 @@ theorem shrLoanRight_cls_intro {y τ τ' : Value} {α : Option Lifetime}
     (hv : x = τ) (hv' : y = .shrLoan α τ') (hin : SubtypeT D Δ Γ τ τ') :
     (SubtypeT.shrLoanRight hv hv' hin).cls? = some Cls.intro := rfl
 
-/-- ⚠⚠ **THE SHARED FALL-THROUGH IS STILL OPEN.**  The exact mirror of
-    `introBlock_reaches_fallthrough`, with `.mutLoan` replaced by `.shrLoan`
-    throughout: an introduction (`Subtype-SharedLoan-Right`) followed by a
-    **shared-loan block**.  Normalisation is the identity, and **every one of
-    `composeFuel`'s eighteen guards declines** — the ninth included, because
-    R1's arm reads `Gen.asMutLoanSameLast?` of the head and a shared-loan
-    introduction answers `none` there.
+/-- ✅⭐⭐ **THE SHARED FALL-THROUGH — ESTABLISHED HERE, THEN CLOSED BY THE SHARED FOLD.**
+    The exact mirror of `introBlock_reaches_fallthrough`, with `.mutLoan` replaced by
+    `.shrLoan` throughout: an introduction (`Subtype-SharedLoan-Right`) followed by a
+    **shared-loan block**.  Normalisation is the identity.
 
-    ⭐ **This is the evidence that R1's mutable/shared asymmetry is an oversight,
-    not a semantic distinction.**  Both ingredients of the arm already exist on
-    the shared side (`Gen.asShrLoanRightLast?`, `Gen.asShrLoanBlk?`), the
-    coercion rebuild is the mirror rule, and `GenChain.Reachable.shrLoanRight`
-    already covers the child a shared arm would return — so the arm is
-    constructible and type-preserving, and this chain shows it is needed.
+    ⛔ RETIRED — this docstring used to open *"⚠⚠ **THE SHARED FALL-THROUGH IS STILL
+    OPEN** … **every one of `composeFuel`'s nineteen guards declines** — the ninth
+    included, because R1's arm reads `Gen.asMutLoanSameLast?` of the head and a
+    shared-loan introduction answers `none` there."*  ⭐ **That was true when it was
+    written and is FALSE now**, and the theorem below has been restated accordingly: its
+    **tenth** conjunct is the positive fact `(GenChain.asShrLoanRight? c).isSome = true`.
+    ⚠ Do not quote this theorem as an all-guards-decline result.
 
-    Seventeen guards are `rfl`; only `composeLoanCancel` needs the block-redex
-    lemmas, because `Gen.pairContract?` hides its answer behind a classical
-    `dite`. -/
+    ⭐⭐ **The evidence did its job — this is the R1 pattern repeating.**  This chain was
+    the evidence that R1's mutable/shared asymmetry was an *oversight*, not a semantic
+    distinction: both ingredients already existed on the shared side
+    (`Gen.asShrLoanRightLast?`, `Gen.asShrLoanBlk?`), the coercion rebuild is the mirror
+    rule, and `GenChain.Reachable.shrLoanRight` already covered the child a shared arm
+    would return.  `GenChain.shrEndReadArm?` was subsequently folded into
+    `GenChain.asShrLoanRight?` (`Step/Loans.lean`) on the strength of exactly that
+    argument, and **the guard now claims this chain**.  So what the theorem says today is:
+    *the other eighteen guards still decline on this shape, and the tenth no longer does —
+    the fall-through is closed at exactly one place, the one the shared fold targeted.*
+
+    Seventeen of the remaining guards are `rfl`; only `composeLoanCancel` needs the
+    block-redex lemmas of `Scratch/BlockComparison.lean` §8, because `Gen.pairContract?`
+    hides its answer behind a classical `dite`. -/
 theorem shrIntroBlock_reaches_fallthrough
     {hv : WfVariance D false .covariant T_d (.shrLoan α₀ σ₀)}
     {hwf : (Value.shrLoan α₀ σ₀).WellFormed D T_d.boundTyVarCtx}
@@ -651,19 +661,30 @@ theorem shrIntroBlock_reaches_fallthrough
       composeMutBorrow hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeShrBorrow hD hwa c ⟨c, hn⟩ = none ∧
       composeMutLoanSame hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
-      composeShrLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      (GenChain.asShrLoanRight? c).isSome = true ∧
       composeMutLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
       composeLoanCancel hwa hwb c hr hf ⟨c, hn⟩ rec = none := by
   refine ⟨⟨_, rfl⟩, ?_⟩
   intro hD hwa hwb hr hf hn rec
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, ?_⟩
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl,
+    rfl, rfl, rfl, rfl, ?_⟩
+  · -- ⭐⭐ THE SHARED ARM FIRES ON THIS WITNESS.  When §7b was written the tenth
+    -- guard declined here and the shape reached the fall-through; `lanefg3` then
+    -- folded `GenChain.shrEndReadArm?` into `asShrLoanRight?` on the strength of
+    -- exactly that evidence, and the guard now claims the chain.  This conjunct
+    -- is the machine-checked confirmation that the shared fold closes the gap
+    -- this theorem established — the exact mirror of §7's ninth conjunct.
+    exact GenChain.asShrLoanRight?_cons_single_isSome_of_arm _ _
+      (GenChain.shrEndReadArm?_isSome _ _
+        (Gen.asShrLoanRightLast?_isSome_shrLoanRight rfl
+          (by rw [Value.substDecl]) hin) rfl)
   have hb : Gen.IsBlock (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
       T_d (.shrLoan α₀ σ₀) αs αs' τs τs' hv hwf har hα hτsh hok ps) := trivial
   have hlc : GenChain.asLoanCancelBlk?
@@ -950,7 +971,7 @@ theorem isMutLoanSameBase_inv {p : Variance} {a b : Value} {g : Gen D Δ Γ p a 
           | shrBorrowDeadRight _ _ _ _ => exact absurd hg id
 
 /-- ⚠⚠ **THE WELD.**  Head concrete (re-concretised), tail an **abstract**
-    mutable-loan block: every one of `composeFuel`'s eighteen guards declines.
+    mutable-loan block: every one of `composeFuel`'s nineteen guards declines.
 
     ✅ The re-concretisation route works and is cheaper than predicted:
     **thirteen guards are `rfl` with only the HEAD concrete**, because each reads
@@ -959,7 +980,7 @@ theorem isMutLoanSameBase_inv {p : Variance} {a b : Value} {g : Gen D Δ Γ p a 
     of the remaining guards read the tail, and those take the block's views from
     the tree's own `elevenViews_none_of_notBase` through the `split` pattern.
 
-    ⚠⚠ **Eighteen of eighteen.**  The two that resisted at first were not the
+    ⚠⚠ **Nineteen of nineteen.**  The two that resisted at first were not the
     obstacles diagnosed: `composeMutLoanRight` matches on
     `GenChain.mutLoanRightForget?` **before** `asMutLoanRight?`, so it needs a
     *nested* `split`; and `GenChain.forgetGateBack?` reduces under `split` on its
@@ -1002,6 +1023,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
@@ -1012,7 +1034,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
     elevenViews_none_of_notBase blk (isBlock_notBase blk hbk) d3
   have hbb : Gen.IsBlock blk := hbk
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, rfl, rfl, ?_, rfl,
-    ?_, rfl, rfl, ?_⟩
+    rfl, ?_, rfl, rfl, ?_⟩
   case refine_1 =>
       have hv : GenChain.asMutLoanSame? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
@@ -1029,7 +1051,13 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
           (GenChain.single blk)) = none := by
-        simp only [GenChain.asShrLoanRight?, q6]
+        -- ⚠ survives the SHARED fold too: the head is a *mutable*-loan
+        -- introduction, so `Gen.asShrLoanRightLast?` declines on it and the
+        -- shared arm never fires.  Robust to the wiring toggling.
+        first
+          | exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
+              (GenChain.shrEndReadArm?_eq_none_of_head _ blk rfl)
+          | simp only [GenChain.asShrLoanRight?, q6]
       simp only [composeShrLoanRight]
       split
       case h_1 => rfl
@@ -1080,7 +1108,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       case h_1 => rfl
       case h_2 hs => exact absurd (hv.symm.trans hs) (by simp)
 
-/-- ⚠⚠ **THE MIRROR.**  The same eighteen guards, with the head applying
+/-- ⚠⚠ **THE MIRROR.**  The same nineteen guards, with the head applying
     `Subtype-SharedLoan-Right` instead of `Subtype-MutableLoan-Same`.
 
     ✅ The two rules are structurally identical apart from `.mutLoan` / `.shrLoan`
@@ -1088,11 +1116,20 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
     mentions the block's declared type**: it uses only `NotBase` and `isRefl?`,
     both of which hold of *any* `Gen.subst`.  So the hypothesis was generalised
     from `IsMutLoanBlock` to `Gen.IsBlock`, and the mirror is a pure head
-    swap. -/
+    swap.
+
+    ⛔ **NARROWED BY THE SHARED FOLD (the mirror of `introBlockShape`'s `hnb`).**
+    `GenChain.asShrLoanRight?` now also reads a trailing **shared-loan** block via
+    `GenChain.shrEndReadArm?`, and this shape's head *is* a
+    `Subtype-SharedLoan-Right` introduction — so the tenth guard no longer
+    declines when `blk` is a shared-loan block.  `hnsb` records exactly that
+    exclusion.  ⭐ The mutable and shared welds are now **symmetric** in the
+    source: each carries the exclusion its own fold created. -/
 theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
     {α : Option Lifetime} (hD : D.WellFormed)
     (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .shrLoan α τ')
-    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk) :
+    (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsBlock blk)
+    (hnsb : blk.asShrLoanBlk? = none) :
     letI gI : Gen D Δ Γ .covariant τ m :=
       Gen.base (.covariant (SubtypeT.shrLoanRight (v₀ := τ) rfl hv' hin))
     letI c : GenChain D Δ Γ .covariant τ b :=
@@ -1117,6 +1154,7 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
@@ -1127,7 +1165,7 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
     elevenViews_none_of_notBase blk (isBlock_notBase blk hbk) d3
   have hbb : Gen.IsBlock blk := hbk
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, rfl, rfl, ?_, rfl,
-    ?_, rfl, rfl, ?_⟩
+    rfl, ?_, rfl, rfl, ?_⟩
   case refine_1 =>
       have hv : GenChain.asMutLoanSame? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
@@ -1146,7 +1184,13 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.shrLoanRight (v₀ := τ) rfl hv' hin)))
           (GenChain.single blk)) = none := by
-        simp only [GenChain.asShrLoanRight?, q6]
+        -- ⛔ NARROWED BY THE SHARED FOLD, exactly as its mutable twin was by R1:
+        -- the head IS a shared-loan introduction, so the arm fires whenever the
+        -- trailing element is a shared-loan block.  `hnsb` records the exclusion.
+        first
+          | exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
+              (GenChain.shrEndReadArm?_eq_none_of_blk _ blk hnsb)
+          | simp only [GenChain.asShrLoanRight?, q6]
       simp only [composeShrLoanRight]
       split
       case h_1 => rfl
@@ -1210,7 +1254,7 @@ rules; the *child* it returns has one element per parent element, and those
 elements are the parent rules' **own premises**, which are arbitrary
 derivations (`consAdt_field_cls`, §3).  Nothing requires the child to be
 acceptable to `asAdtField?` again — indeed §10 proves it is not
-(`composeField` is one of the eighteen guards that decline). -/
+(`composeField` is one of the nineteen guards that decline). -/
 
 /-- ✅ **The INPUT half: the field route rejects an introduction.**  A chain
     whose head is a `Subtype-MutableLoan-Same` is declined by
@@ -1454,6 +1498,7 @@ theorem introBlockShape_reaches_fallthrough_isb {m b : Value} {τ τ' : Value}
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
@@ -1465,7 +1510,7 @@ theorem introBlockShape_reaches_fallthrough_isb {m b : Value} {τ τ' : Value}
 
 /-! ## §18 — the head requirement, converted to a PROPERTY
 
-⚠ Checked before building, as with link 4: **do the eighteen guards read the
+⚠ Checked before building, as with link 4: **do the nineteen guards read the
 `mutLoanSame` premises, or only the outer constructors?**  They read the *rule* —
 `composeBox` fires on a `box` `base`, so `Gen.base` alone is not enough — but
 they read it **only through the eleven element views**, which
@@ -1473,7 +1518,7 @@ they read it **only through the eleven element views**, which
 
 So the head requirement converts to `Gen.IsMutLoanSameBase`, by the same
 currency conversion that worked for link 2's tail, link 4, and §17's walk.  The
-concrete term is recovered inside the proof by inversion, so §7's seventeen
+concrete term is recovered inside the proof by inversion, so §7's eighteen
 `rfl`s are reused rather than re-proved. -/
 
 /-- At `.covariant` the head inversion is an `Eq`, not an `HEq`: both sides
@@ -1516,6 +1561,7 @@ theorem introBlockShape_reaches_fallthrough_prop {a m b : Value}
       composeShrLoanDeadLeft hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRight hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeMutLoanRightContra hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
+      composeMutLoanRightInv hD hwa hwb c hr hf ⟨c, hn⟩ rec = none ∧
       composeForgetGate hD hwa c ⟨c, hn⟩ rec = none ∧
       composeForgetGateContra hD hwb c ⟨c, hn⟩ rec = none ∧
       composeForgetGateInv hD hwa hwb c ⟨c, hn⟩ rec = none ∧
@@ -1652,7 +1698,7 @@ theorem single_adt_fieldChain_isSingleBlock
 /-! ## §19 — ⚠⚠ THE CONJUNCTION
 
 Every input is a Lean fact.  This is the single statement that composes them:
-a chain that is **reachable**, **`Fresh`**, and on which **all eighteen of
+a chain that is **reachable**, **`Fresh`**, and on which **all nineteen of
 `composeFuel`'s guards decline**. -/
 
 /-- Link 2 with BOTH transport clauses: head property and tail property. -/
@@ -1685,7 +1731,7 @@ theorem fieldChain_cons_shape'' {p : Variance} {a m b : Value}
 /-- ⚠⚠ **THE CONJUNCTION.**  For a `Subtype-Cons-Adt` element whose field
     premises are `Subtype-MutableLoan-Same`, followed by a `Subtype-Adt` element,
     every field chain of the `adtField` descent is **reachable**, **`Fresh`**,
-    and **declines all eighteen guards**. -/
+    and **declines all nineteen guards**. -/
 theorem fallthrough_reachable_fresh
     {T : String} {n : Nat}
     {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' υs τf : List Value}
@@ -1797,7 +1843,7 @@ theorem fieldChain_cons_shape_shr {p : Variance} {a m b : Value}
 
     ⭐ This discharges the load-bearing obligation for the shared fall-through:
     the shape is **in the domain**, not an out-of-domain witness (RULE 59).
-    Combined with `shrIntroBlock_reaches_fallthrough` (§7b — all eighteen guards
+    Combined with `shrIntroBlock_reaches_fallthrough` (§7b — all nineteen guards
     decline, for every `rec`), the shared-loan gap is established on the same
     footing as the mutable one was. -/
 theorem shrFallthrough_reachable_fresh
@@ -1915,7 +1961,7 @@ confirming checks 2–4 by instantiation rather than by reading. -/
 /-- ⚠⚠ **THE CONJUNCTION, UNCONDITIONAL.**  Every field chain of the `adtField`
     descent from a stamped two-element entry is **reachable**, **`Fresh`**, and
     carries the two properties `introBlockShape_reaches_fallthrough_prop`
-    consumes — hence declines all eighteen of `composeFuel`'s guards. -/
+    consumes — hence declines all nineteen of `composeFuel`'s guards. -/
 theorem fallthrough_reachable_fresh_stamped
     {T : String} {n : Nat}
     {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' υs τf : List Value}

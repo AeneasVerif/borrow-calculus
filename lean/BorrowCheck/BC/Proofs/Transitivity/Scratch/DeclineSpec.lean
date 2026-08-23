@@ -49,8 +49,8 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value
   `c` alone (`FrozenGC.splice?`'s `dite` mentions `gc.X` and never `gc.gcRec`,
   `ForgetBack.lean:1341-1350`);
 * `ComposeRec D Δ m` is **inhabited at every `m`**, by `composeFuel` itself,
-  because `composeFuel` accepts `le_rfl` for all three fuel bounds and ignores
-  the caller's `MLt`.  So "produce a `rec`" is never an obstruction to
+  because `composeFuel` accepts `Nat.le_refl _` for all three fuel bounds and
+  ignores the caller's `MLt`.  So "produce a `rec`" is never an obstruction to
   instantiating the decline set.
 -/
 

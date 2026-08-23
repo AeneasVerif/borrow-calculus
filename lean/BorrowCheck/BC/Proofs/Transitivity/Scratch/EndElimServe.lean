@@ -8,7 +8,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
   arm gained a third disjunct `(cons g t).endElimFires`, and `globalCoverageA` gained
   `Hendelim : EndElimResidual D Δ Γ p hD ctor` as its **eighth** named hypothesis.
 
-  ⭐ **It is the exact mirror of `Hendread` (H7), and the technique is already built.**
+  ⭐ **It is the structural mirror of `Hendread` (H7), and the technique is already built.**
 
   | | read side (H7) | elim side (H8) |
   |---|---|---|
@@ -17,16 +17,27 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
   | must scan past | a **trailing block** | a **leading `flip`** |
   | extended view | `GenChain.asMutLoanSameEnd?` (built, green) | *this module* |
 
-  So `Scratch/EndReadServe.lean` is a working template: it builds the extended view and its
-  `_isSome_intro_block` / `_isSome_cons` / `_isSome_of_endReadFiresMLB` firing lemmas, all
-  axiom-clean.
+  ⛔⛔ **STATUS CORRECTION — H7 IS CLOSED, AND IT DID NOT CLOSE THIS WAY.**  The table's
+  read-side column describes a route that was **superseded**.  `GenChain.asMutLoanSameEnd?`
+  is real and green, but `ViewFires`' disjunct 9 was **never repointed** to it: R1 folded
+  `GenChain.endReadArm?` into the *shipped* `GenChain.asMutLoanSame?` instead, and R9 gave
+  `EndReadResidual` a `Normal` hypothesis, after which `EndReadReduce.endReadResidual`
+  **inhabits the residual outright**.  `Assembly.globalCoverageA` no longer takes `Hendread`
+  at all.  ⇒ Read the table as an analogy of *shape*, not as a live description of H7.
+
+  So `Scratch/EndReadServe.lean` is a working template for the *view construction*: it builds
+  the extended view and its `_isSome_intro_block` / `_isSome_cons` /
+  `_isSome_of_endReadFiresMLB` firing lemmas, all axiom-clean.
 
   ⚠ **Carry over the hard-won lesson from the read side.** There, tightening the admit condition
   to make the serve easier turned out **UNSOUND** — it would have re-refuted `hsi` and undone the
   landing it was meant to complete.  ⇒ **Do not narrow `endElimFires` to fit the view.  Widen the
-  view to meet `endElimFires`.**  And check `ADMIT ⊆ SERVE` explicitly: the read side has an open
-  gap precisely because the end-read needs the block's *target* to be a `mutLoan`, which the admit
-  condition does not require.
+  view to meet `endElimFires`.**  And check `ADMIT ⊆ SERVE` explicitly.
+  ⛔ RETIRED — this paragraph used to close *"the read side has an open gap precisely because the
+  end-read needs the block's *target* to be a `mutLoan`, which the admit condition does not
+  require."*  ⭐ **That gap is CLOSED**, and by exactly the move recommended here: `Normal` was
+  *added* rather than the admit set narrowed, and on a `Normal` chain the block is forced to be
+  `Gen.IsMutLoanBlock` (`Route2Reach.isMutLoanBlock_of_isBlock_normal`).
 
   Created by the supervisor and pre-registered in the `Scratch` aggregator.
 
@@ -40,17 +51,23 @@ open BorrowCheck.BC
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
 
-/-! # Read-side (H7) producer widening — removes half the disjunct-9 ripple
+/-! # ⛔ Read-side (H7) producer widening — RETIRED PROGRAMME (kept for the record)
 
-⭐ The `ViewFires` disjunct-9 repoint (`asMutLoanSame? → asMutLoanSameEnd?`) breaks its
-producers (`viewFires_single`, `uniform_cons`) because they supply the *old* view.  This
-lemma lets them keep supplying the old form and be wrapped through, so only the *consumer*
-crossing (`guard_isSome_of_view_mutLoanSameEnd`, core) remains.
+⛔ **There is no disjunct-9 repoint, so there is no ripple to remove.**  What follows describes
+a plan that was abandoned: repointing `ViewFires` disjunct 9 from `asMutLoanSame?` to
+`asMutLoanSameEnd?` would have broken its producers (`viewFires_single`, `uniform_cons`), which
+supply the *old* view, and a widening lemma was to let them keep supplying the old form and be
+wrapped through, leaving only the *consumer* crossing
+(`guard_isSome_of_view_mutLoanSameEnd`, core).  ⭐ R1 folded the arm into the shipped
+`GenChain.asMutLoanSame?` instead, so **no producer ever needed wrapping** and H7 discharged
+through `EndReadReduce.endReadResidual`.
 
-It holds because `asMutLoanSameEnd?` (`SubtypeTCompose.lean`) is **identical to
-`asMutLoanSame?` on `single`, and on `cons` tries the same recursive read first** (only
-adding an intro-block fallback in its `none` branch), so it fires **whenever
-`asMutLoanSame?` fires** — the extended view is genuinely *wider*, not merely different. -/
+The justification offered at the time — that `GenChain.asMutLoanSameEnd?` (`SubtypeTCompose.lean`)
+is identical to `asMutLoanSame?` on `single` and on `cons` tries the same recursive read first,
+so it fires whenever `asMutLoanSame?` fires — ⚠ **was itself falsified by R1**: the shipped
+`asMutLoanSame?` now has its own `cons`/`none` fallback, so the two views' `cons` arms are no
+longer in that containment relation by construction.  See the retirement note immediately
+below. -/
 /-! ### ⛔ RETIRED — `asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` (§T10's producer widening)
 
 ⛔ **Retired by `laneb3`, mirroring `Scratch/EndReadServe.lean:105-140`, which diagnosed this
@@ -298,22 +315,29 @@ theorem asMutLoanDeadLeft?_none_of_head_isFlip {a m b : Value}
     GenChain.asMutLoanDeadLeft? (GenChain.cons g t) = none := by
   simp only [GenChain.asMutLoanDeadLeft?, asMutLoanDeadLeftFirst?_none_of_isFlip g hg]
 
-/-! # PINNED STATEMENTS for the deferred spine/core repoint (H7 read + H8 elim)
+/-! # PINNED STATEMENTS for the deferred spine/core repoint (⛔ H7 half SUPERSEDED; H8 half live)
 
-Both `Hendread` (H7) and `Hendelim` (H8) close by the same two-part move: a core
-last-read extended view (upstream of `ViewFires`) plus a `ViewFires` disjunct
-repoint whose *producer* half is a widening (in `Scratch/`) and whose *consumer*
-half is a guard crossing (against a core `compose*`).  The producer widenings I can
-prove; the guard crossings I state exactly, mirroring the shipped base lemmas
-(`HoleGuards.guard_isSome_of_view_mutLoanSame` `:203`,
-`…_mutLoanDeadLeft` `:227`, `…_shrLoanDeadLeft` `:239`).
+⛔ **The H7 half of this section is dead.**  It was written on the premise that *both*
+`Hendread` (H7) and `Hendelim` (H8) close by the same two-part move: a core last-read extended
+view (upstream of `ViewFires`) plus a `ViewFires` disjunct repoint whose *producer* half is a
+widening (in `Scratch/`) and whose *consumer* half is a guard crossing (against a core
+`compose*`).  ⭐ **H7 did not close that way.**  R1 folded `GenChain.endReadArm?` into the shipped
+`GenChain.asMutLoanSame?`, so no repoint, no producer widening and no guard crossing were needed;
+R9 then gave `EndReadResidual` its `Normal` hypothesis and `EndReadReduce.endReadResidual`
+inhabits it outright.  ⚠ **Whether the H8 half still needs the two-part move is untested** — the
+symmetric option (fold the elim arm into the shipped `asMutLoanDeadLeft?`/`asShrLoanDeadLeft?`
+views) was never evaluated here and is now the obvious first thing to try.
+The producer widenings I can prove; the guard crossings I state exactly, mirroring the shipped
+base lemmas (`HoleGuards.guard_isSome_of_view_mutLoanSame`,
+`HoleGuards.guard_isSome_of_view_mutLoanDeadLeft`,
+`HoleGuards.guard_isSome_of_view_shrLoanDeadLeft`).
 
-## (b) READ SIDE (H7) — the missing consumer crossing (core, `SubtypeTCompose.lean`)
-Producer widening `asMutLoanSame?.isSome → asMutLoanSameEnd?.isSome` is PROVED above
-(`asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` — ⛔ since RETIRED, see above: R5
-removed its purpose and R1 its proof).  The remaining piece is the
-guard crossing, which whoever holds `SubtypeTCompose.lean`/`HoleGuards.lean` can
-`exact` once available:
+## (b) ⛔ READ SIDE (H7) — RETIRED: there is no missing consumer crossing
+⛔ **This subsection is superseded in full.**  It recorded that the producer widening
+`asMutLoanSame?.isSome → asMutLoanSameEnd?.isSome` was proved above
+(`asMutLoanSame?_isSome_imp_asMutLoanSameEnd?_isSome` — itself since RETIRED: R5 removed its
+purpose and R1 its proof), leaving only a guard crossing for whoever holds
+`SubtypeTCompose.lean`/`HoleGuards.lean` to supply:
 ```
 theorem guard_isSome_of_view_mutLoanSameEnd
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
@@ -322,10 +346,12 @@ theorem guard_isSome_of_view_mutLoanSameEnd
     (hv : (GenChain.asMutLoanSameEnd? w.1).isSome = true) :
     (composeMutLoanSame hwa hwb c hr hf w rec).isSome = true
 ```
-⚠ `.covariant`-specialised: `asMutLoanSameEnd?` is covariant-only (its end-read
-certificate `Subtype-MutableLoan-Same` is covariant).  This crossing is *clean* —
-`composeMutLoanSame` is ALREADY a last-read guard, matching the last-read
-`asMutLoanSameEnd?`.
+⛔ **Nobody needs to write it.**  `guard_isSome_of_view_mutLoanSameEnd` does not exist and is not
+wanted: disjunct 9 was never repointed, so `HoleGuards.guard_isSome_of_view_mutLoanSame` — which
+already exists — is still the crossing the assembly uses, and it now covers the trailing-block
+shape for free because the *view* was widened underneath it rather than replaced.
+(The `.covariant` remark that followed is still accurate about `asMutLoanSameEnd?` itself:
+it is covariant-only, because its end-read certificate `Subtype-MutableLoan-Same` is.)
 
 ## (c) ELIM SIDE (H8) — the missing core views + widenings + crossings
 The core views do not exist and must be added upstream of `ViewFires`

@@ -10,27 +10,46 @@
     (composeAdt …).isSome ∨ (composeField …).isSome
   ```
 
-  ⚠⚠ **Verdict: FALSE as stated, and — unlike residuals C and D — the missing
-  hypothesis (`harg : (asAdtArg? w.1).isSome`) is NOT suppliable at the caller.**
-  This is a real coverage gap, to be NAMED not patched.
+  ⚠⚠ **VERDICT SUPERSEDED — read the RETIRED note below before quoting anything
+  from this header.**  The module was written to conclude: *"FALSE as stated, and
+  — unlike residuals C and D — the missing hypothesis
+  (`harg : (asAdtArg? w.1).isSome`) is NOT suppliable at the caller; a real
+  coverage gap, to be NAMED not patched."*
+  ⛔ That verdict rested on `GlobalCoverage.hole15_false_on_wall`, **which is
+  retired** (`HoleGuards`, §RETIRED), and on `composeHeader` running
+  `GenChain.asAdtArg?` against `hd.hdr`.  On `son/adt4-measure` it runs it against
+  the **normalised** chain — `GenChain.normaliseFullFlip`'s `.inr` payload — on
+  which the refl-induced `cons → adt` wall does not arise.
+  ⭐ **What died is the WARRANT, not the claim.**  E has *not* been proved and
+  `harg` has *not* been shown suppliable; the wall counterexample simply no longer
+  demonstrates falsity.  Treat E as **open and unwarranted**, ⛔ and do not cite
+  this file for "E is FALSE".
 
   Fixed at source:
-  * `composeAdt` (`SubtypeTCompose.lean:393`) and `composeField` (`:1278`) BOTH
+  * `composeAdt` and `composeField` (both `SubtypeTCompose.lean`) BOTH
     open with the same `match composeHeader … | none => none`, so when the
     `composeHeader` gate declines, both conclusion disjuncts are `none`
-    simultaneously (`GlobalCoverage.hole15_conclusion_false_of_composeHeader`).
+    simultaneously (`GlobalCoverage.hole15_conclusion_false_of_composeHeader`,
+    in `HoleGuards`).
   * `GlobalCoverage.hole15_conclusion_imp_composeHeader`: the conclusion of E
     **implies** `(composeHeader …).isSome`.  So E is no weaker than the gate.
-  * The gate `composeHeader.isSome` holds **iff** the header chain COLLAPSES
-    under `normaliseFull` OR `asAdtArg?` fires (`composeHeader_isSome_of_collapse`
-    / `_of_asAdtArg_some` / `_eq_none_of_asAdtArg`).  A one-element header chain
-    always collapses (`GenChain.dropRefls` on `.single`), so the residue is
-    length ≥ 2 by construction.
-  * `asAdtHeader?` carries `Value.HasAdtArgs` (folded **or not**,
-    `Step/Adt.lean:27`), while `asAdtArg?` carries `PLift (a = .adt …)`
-    (`:1523`) — folded only.  So a **`cons → adt`** chain (§36.2's wall) fires
-    the header view, does NOT collapse, and fails `asAdtArg?`.  At such a `w.1`
-    the gate declines and E is FALSE (`GlobalCoverage.hole15_false_on_wall`).
+  * The gate `composeHeader.isSome` holds when the header chain COLLAPSES
+    under `normaliseFull` or when `asAdtArg?` fires
+    (`GlobalCoverage.composeHeader_isSome_of_collapse` /
+    `composeHeader_isSome_of_asAdtArg_some`).  ⛔ RETIRED — the converse half was
+    cited here as `_eq_none_of_asAdtArg`; `composeHeader_eq_none_of_asAdtArg` is
+    **retired** and no longer states an "iff".  A one-element header chain always
+    collapses (`GenChain.dropRefls` on `.single`), so the residue is length ≥ 2 by
+    construction.
+  * `asAdtHeader?` carries `Value.HasAdtArgs` (folded **or not**, via
+    `SubtypeT.adtHeader?` in `Step/Adt.lean`), while `asAdtArg?` carries
+    `PLift (a = .adt …)` — folded only.  So a **`cons → adt`** chain (§36.2's
+    wall) fires the header view, does NOT collapse, and fails `asAdtArg? hd.hdr`.
+    ⛔ RETIRED — *"At such a `w.1` the gate declines and E is FALSE
+    (`GlobalCoverage.hole15_false_on_wall`)."*  That inference is dead twice over:
+    `hole15_false_on_wall` is retired, and `composeHeader` tests `asAdtArg?` on
+    the normalised chain rather than on `hd.hdr`, so failing it at `hd.hdr` does
+    not make the gate decline.
 
   The caller `guardsOfViewFires` supplies only the `ViewFires` disjunct
   (`asAdtHeader?` at position 3, `asAdtField?` at 4) — **not** `harg`.  ⚠ **Both**

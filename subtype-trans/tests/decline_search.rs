@@ -1780,3 +1780,147 @@ fn the_shared_intro_block_mirror_declines() {
          covariant-only); got {asym}"
     );
 }
+
+// ===========================================================================
+// SEARCH 7 — ⭐ W-A: REACHABILITY FIRST.  The descent path, recovered.
+// ===========================================================================
+//
+// Supervisor: *push W-A to the same standard the shared-loan gap reached —
+// reachability first, then guards.  If it fails either, say so plainly.*
+//
+// "Reachability first" means: exhibit the DESCENT PATH from a compose entry, so
+// that each step can be matched against a `GenChain.Reachable` constructor.  A
+// witness the model merely *visited* is not a witness Lean's inductive
+// predicate admits.
+
+fn state_tag(c: &mut Ctx, st: &State) -> String {
+    let (kind, chain) = match st {
+        State::GC(ch) => ("GC", ch.clone()),
+        State::F(ch, _) => ("F ", ch.clone()),
+        State::FG(ch, _, _, _) => ("FG", ch.clone()),
+    };
+    let parts: Vec<String> = chain
+        .iter()
+        .map(|e| {
+            let k = match e {
+                Elem::B(_) => "B",
+                Elem::S(_) => "S",
+                Elem::F(_) => "F",
+                Elem::O(_, _) => "O",
+                Elem::D(..) => "D",
+            };
+            let h = match c.ehead(e) {
+                subtype_trans::deriv::Head::R(r) => r.py().to_string(),
+                subtype_trans::deriv::Head::Mixed => {
+                    let (f, b) = c.ehalf_rules(e);
+                    format!("MIX({}/{})", f.map(|r| r.py()).unwrap_or("-"), b.map(|r| r.py()).unwrap_or("-"))
+                }
+                o => o.py().to_string(),
+            };
+            format!("{k}:{h}")
+        })
+        .collect();
+    format!("{kind} len={} [{}]", chain.len(), parts.join(" "))
+}
+
+/// Is this state the W-A shape — a covariant/contravariant/invariant chain
+/// holding a `Gen.subst` block over a `.mutBorrow` declared type, next to a
+/// mutable-borrow base, and declining every arm?
+fn is_wa(c: &mut Ctx, st: &State) -> bool {
+    let State::GC(chain) = st else { return false };
+    let chain = chain.clone();
+    if chain.len() != 2 {
+        return false;
+    }
+    let has_mb_block = chain.iter().any(|e| match e {
+        Elem::S(b) => c.vals.tag(b.sigma) == Tag::MutB,
+        _ => false,
+    });
+    if !has_mb_block {
+        return false;
+    }
+    if !matches!(normalised(c, &chain), Ok(true)) {
+        return false;
+    }
+    matches!(try_verdict(c, &chain), Ok(None))
+}
+
+fn walk_paths(
+    c: &mut Ctx,
+    st: &State,
+    depth: u32,
+    cap: u32,
+    path: &mut Vec<String>,
+    found: &mut Vec<Vec<String>>,
+) {
+    if depth > cap || found.len() >= 3 {
+        return;
+    }
+    let tag = state_tag(c, st);
+    path.push(format!("  d{depth:<2} {tag}"));
+    if depth > 0 && is_wa(c, st) {
+        let mut p = path.clone();
+        p.push("      ⭐ ^^^ W-A WITNESS".into());
+        found.push(p);
+    }
+    if c.check_composable(st).is_ok() {
+        if let Ok(kids) = c.children(st) {
+            for k in kids {
+                if c.check_composable(&k).is_ok() {
+                    walk_paths(c, &k, depth + 1, cap, path, found);
+                }
+            }
+        }
+    }
+    path.pop();
+}
+
+#[test]
+fn wa_reachability_the_descent_path() {
+    subtype_trans::with_big_stack(|| {
+        let mut c = Ctx::new();
+        c.strict_mutborrow_dead_right = true;
+        c.depth_cap = 40;
+        let mut found: Vec<Vec<String>> = Vec::new();
+        let seeds: Vec<u64> = (1..=40).collect();
+        'outer: for &seed in &seeds {
+            let mut rng = Rng::new(seed);
+            for _ in 0..400 {
+                let built = (|| -> Result<State, ()> {
+                    c.make_decls(&mut rng, 4, 2, true).map_err(|_| ())?;
+                    let b = c.random_type(&mut rng, 5).map_err(|_| ())?;
+                    let (h0, _) = c.shrink(&mut rng, b, 5).map_err(|_| ())?;
+                    let (h1, _) = c.grow(&mut rng, b, 5).map_err(|_| ())?;
+                    let s0 = c.mk_sv(COV, Some(h0), None).map_err(|_| ())?;
+                    let s1 = c.mk_sv(COV, Some(h1), None).map_err(|_| ())?;
+                    Ok(State::GC(vec![Elem::B(s0), Elem::B(s1)]))
+                })();
+                if let Ok(entry) = built {
+                    c.assign_stamps(&entry);
+                    let mut path = Vec::new();
+                    walk_paths(&mut c, &entry, 0, 8, &mut path, &mut found);
+                    if found.len() >= 3 {
+                        break 'outer;
+                    }
+                }
+            }
+        }
+        eprintln!("========== W-A REACHABILITY — DESCENT PATHS FROM A COMPOSE ENTRY ==========");
+        eprintln!("⭐ d0 is the compose entry `.cons (.base h₀) (.single (.base h₁))`,");
+        eprintln!("   i.e. `GenChain.Reachable.entry` (SubtypeTReachable.lean:74).");
+        eprintln!("   Each subsequent line is one `Ctx::children` transition.");
+        for (i, p) in found.iter().enumerate() {
+            eprintln!("--- path {} ---", i + 1);
+            for l in p {
+                eprintln!("{l}");
+            }
+        }
+        eprintln!("paths found : {}", found.len());
+        eprintln!("===========================================================================");
+        assert!(
+            !found.is_empty(),
+            "no W-A witness reached within depth 8 — the class may be deeper than \
+             this search, or may not be reachable at all"
+        );
+    })
+}

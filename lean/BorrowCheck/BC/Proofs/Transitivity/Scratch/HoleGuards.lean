@@ -559,10 +559,11 @@ not a matter of missing glue:
 collapse.  The **shape class coincides**; the **repair does not**.
 
 ⚠⚠ What *does* carry over is the **design**, not the code: the fix for HOLE 15b
-has the shape of an additive `composeHeaderOr?` in the house `…Or?` pattern —
-try a field-view-based header route, fall back to `composeHeader`, monotone by
-construction, with `GenChain.asAdtField?` (which has **neither** the length nor
-the foldedness restriction) supplying the endpoints.
+has the shape of an additive `composeHeaderOr?` — ⚠ **a proposed name that does
+not exist and never has** — in the house `…Or?` pattern: try a field-view-based
+header route, fall back to `composeHeader`, monotone by construction, with
+`GenChain.asAdtField?` (which has **neither** the length nor the foldedness
+restriction) supplying the endpoints.
 
 ⛔ **That would add a definition to `SubtypeTCompose.lean`**, which is the
 compose cascade another agent is wiring.  **Not started, and flagged rather than
@@ -1301,22 +1302,61 @@ Collecting the above with `GenChain.asAdtArg?_eq_none_of_cons_left`
   `composeMutLoanRight` and `composeMutLoanRightContra`, both refuted on the
   chain's **right** endpoint being `.adt`;
 * `composeAdt` / `composeField` are the *target* of the wall, not a refutation of
-  it — `hole15_false_on_wall` shows they decline too, which is what makes the
-  wall a wall.
+  it.  ⛔ **THEIR DECLINE IS NOW AN OPEN QUESTION, NOT A FACT.**  This bullet used
+  to read *"`hole15_false_on_wall` shows they decline too, which is what makes the
+  wall a wall"*.  ⚠ **`hole15_false_on_wall` is RETIRED** — by this very file, at
+  the `⚠ RETIRED (option 2, son/adt4-measure)` note ~890 lines above — so the
+  citation was a phantom and this file contradicted itself.  The evidence is gone;
+  ⚠ **that is not the same as the conclusion being false**, and I have not
+  asserted its negation.
 
-> ⚠⚠ **Therefore: on the wall shape, nothing in `composeFuel`'s cascade claims
-> the chain except possibly `composeLoanCancel` or a forget-gate transport.**
+  ⚠ Re-derivation was attempted and is **not** available from anything live:
+  - **not** via `asAdtHeader?`: `composeHeader`'s first gate is
+    `GenChain.asAdtHeader? w.1`, and `CascadeDecline.composeAdt_eq_none_of_view` /
+    `…composeField_eq_none_of_view` **[MC]** would close both arms from
+    `asAdtHeader? w.1 = none` — but `asAdtHeader?` pins its endpoint only to
+    `.adt` **or** `.cons` (via `Value.HasAdtArgs`; see the `[SRC]` table above and
+    `Step/Adt.lean:378`), so it does **not** decline on the wall's `.cons` left
+    endpoint.  Indeed this file already records that `composeHeader` *can* decline
+    while `asAdtHeader?` fires;
+  - **not** via `GenChain.asAdtArg?_eq_none_of_cons_left` (`ForgetBlock.lean`,
+    live): `composeHeader`'s second gate now reads `GenChain.asAdtArg? wn.1`,
+    where `wn.1` is the **normalised header** `hd.hdr`, whose endpoints are
+    `.adt → .adt` — the wall's `cons → adt` shape does not arise there.  That is
+    exactly the retirement's reason.
 
-⚠ Those two residues are named, not counted, and they are structural:
+  ⇒ Closing this needs a decline for `composeAdt`/`composeField` on the wall shape
+  keyed on the **`wn.1` gate**, or a demonstration that they legitimately fire.
+  `composeHeader_isSome_of_asAdtArg_some` (`:507`) and
+  `hole15_conclusion_imp_composeHeader` are the live `some`-direction lemmas to
+  build from.
+
+> ⚠⚠ **Therefore: on the wall shape, nothing in `composeFuel`'s cascade is known
+> to claim the chain except possibly `composeLoanCancel`, a forget-gate
+> transport, or — ⛔ newly, since the evidence above was retracted —
+> `composeAdt` / `composeField` themselves.**
+>
+> ⚠ The first formulation of this box said "nothing … except possibly
+> `composeLoanCancel` or a forget-gate transport", counting `composeAdt` /
+> `composeField` as settled.  They are not.  **Sixteen of the eighteen guards are
+> `[MC]`-declined here; two are open.**
+
+⚠ Those residues are named, not counted, and they are structural:
 
 1. **`composeLoanCancel`** — `asLoanCancelBlk?` is a *scan* over adjacent pairs
    and constrains neither endpoint, so no endpoint argument reaches it.
 2. **`composeForgetGate*`** — gated on transport, which **is HOLE 16**, and
    HOLE 16 is the skeleton owner's. ⛔ Untouched here by instruction.
+3. ⛔ **`composeAdt` / `composeField`** — reinstated as a residue by the
+   retirement of `hole15_false_on_wall`; see the third bullet above for why
+   neither live route re-derives their decline.
 
-⚠⚠ **Consequence worth stating plainly: the eighteen-guard condition blocking
-`composeHeaderOr?` and the hole the owner is already closing are the SAME
-obstruction.** -/
+⚠⚠ **Consequence worth stating plainly: the all-guards-decline condition blocking
+`composeHeaderOr?` — ⚠ a proposed name that does not exist — and the hole the
+owner is already closing are the SAME obstruction.**
+⛔ RETIRED — this sentence said *"the eighteen-guard condition"*.  **The dispatch
+is 19-way**; count against `Assembly.globalCoverageA`'s disjunct list, not against
+the historical 18. -/
 
 end GlobalCoverage
 end BorrowCheck.BC

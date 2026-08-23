@@ -216,11 +216,26 @@ example : (Gen.base (D := D₀) (Δ := Δ₀) (Γ := Γ₀)
 
 /-! ### ⛔ …AND THE CHAIN VIEW STILL DECLINES -/
 
-/-- ⭐⭐ **The shared-side gap, at the guard.**  The mutable twin of this statement
-    (`LoanGap.cH_asMutLoanSame`) was **falsified** by R1; this one still elaborates. -/
-example : GenChain.asShrLoanRight? cS = none := rfl
+/-! ### ⭐ …AND AS OF THE SHARED FOLD, THE CHAIN VIEW NOW FIRES
 
-/-- For completeness: no other loan view picks it up either. -/
+⚠ **Restated, not patched (RULE 68).**  This read `GenChain.asShrLoanRight? cS = none := rfl` and was
+the control case showing the shared view declined where its mutable twin had been folded.  The shared
+end-read arm now serves exactly this shape, so the decline is **falsified by design** — the mirror of
+what R1 did to `LoanGap.cH`.
+
+⚠ **But note what this witness does and does not show.**  `cS`'s trailing element is a **`.base`**
+loan-to-loan comparison, and `cS_asLoanCancelBlk_isSome` below proves `cS` was **already served** by
+the §62 loan-cancel scan (`ViewFires` disjunct 14).  So `cS` firing is a *redundancy* gain, **not** a
+gap closure.  The genuine gap is `BlockAdjacency`'s witness, whose trailing element is a **`.subst`**
+block — which `SubtypeT.pairRewrite?` cannot reach, because it commutes *rules* and a `subst` is not
+a rule.  Report §126/§133. -/
+
+/-- ⭐⭐ **The shared fold's payoff on this witness.** -/
+theorem cS_asShrLoanRight_isSome : (GenChain.asShrLoanRight? cS).isSome = true :=
+  GenChain.asShrLoanRight?_cons_single_isSome_of_arm _ _
+    (GenChain.shrEndReadArm?_isSome _ _ rfl rfl)
+
+/-- The neighbouring views still decline — the fold is narrow. -/
 example : GenChain.asMutLoanSame? cS = none := rfl
 example : GenChain.asShrLoan? cS = none := rfl
 example : GenChain.asShrLoanDeadLeft? cS = none := rfl
@@ -279,6 +294,100 @@ theorem cS_asLoanCancel_isSome : (GenChain.asLoanCancel? cS).isSome = true :=
 theorem cS_asLoanCancelBlk_isSome :
     (GenChain.asLoanCancelBlk? cS).isSome = true :=
   GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? _ cS_asLoanCancel_isSome
+
+
+/-! ### ⭐⭐ THE REACHABILITY PRECONDITION — a well-formed declaration with a SHARED-loan field
+
+`BlockAdjacency.block_intro_adjacency_reachable` is the only route to `Reachable` for a
+`[intro, block]` chain (such a chain has `decl > 0`, so it is **not** an entry chain and
+`Reachable.entry` gives nothing).  Its concrete instantiation runs through
+`Coverage.loanDecl`, whose single constructor field is `.mutLoan (some ⟨"a"⟩) (.tuple [])` —
+**mutable**.  A reachable *shared* witness needs the declaration below.
+
+⭐ The step that could genuinely have failed is `WfVarianceCond`: `loanDecl`'s proof uses
+`WfVariance.mutLoan`, and shared loans need not admit the same lifetime-variance condition.  They do —
+`WfVariance.shrLoanRegular` (`BC/DeclWellFormed.lean:157`) is the exact mirror of `WfVariance.mutLoan`
+(`:149`), same lifetime index, same `p.reverse ≤ variance` premise, at `shared = false`. -/
+
+def shrLoanDecl : TypeDecl where
+  lifetimes := [⟨⟨"a"⟩, .invariant⟩]
+  typeVars := []
+  constructors := [⟨[.shrLoan (some ⟨"a"⟩) (.tuple [])]⟩]
+  move := none
+  forget := none
+  «end» := []
+  lifetimeConstraints := ∅
+
+def shrLoanCtx : DeclCtx := ⟨fun T => if T = "T" then some shrLoanDecl else none⟩
+
+theorem shrLoanDecl_consistent : shrLoanDecl.Consistent := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  case refine_1 =>
+      intro C hC τ hτ
+      simp only [shrLoanDecl, List.mem_singleton] at hC
+      subst hC
+      simp only [List.mem_singleton] at hτ
+      subst hτ
+      simp [shrLoanDecl, Value.allLifetimes, Value.typeVars,
+        TypeDecl.boundLifetimes, TypeDecl.boundTypeVars]
+  case refine_2 =>
+      intro C hC τ hτ
+      simp only [shrLoanDecl, List.mem_singleton] at hC
+      subst hC
+      simp only [List.mem_singleton] at hτ
+      subst hτ
+      simp [Value.noEmptyLifetime]
+  case refine_3 => intro c hc; exact absurd hc (by simp [shrLoanDecl])
+  case refine_4 => simp [shrLoanDecl]
+  case refine_5 => simp [shrLoanDecl]
+  case refine_6 => intro C hC; simp [shrLoanDecl] at hC
+  case refine_7 => intro C hC; simp [shrLoanDecl] at hC
+  case refine_8 => simp [shrLoanDecl]
+
+theorem shrLoanDecl_ctors : shrLoanDecl.WellFormedCtors shrLoanCtx := by
+  intro C hC i hi
+  simp only [shrLoanDecl, List.mem_singleton] at hC
+  subst hC
+  have h0 : i = 0 := by simp only [List.length_singleton] at hi; omega
+  subst h0
+  simp [shrLoanDecl, Value.WellFormed]
+
+/-- ⭐ **The mirror step.**  `WfVariance.shrLoanRegular` in place of `WfVariance.mutLoan`. -/
+theorem shrLoanDecl_variance : shrLoanDecl.WfVarianceCond shrLoanCtx := by
+  intro C hC τ hτ
+  simp only [shrLoanDecl, List.mem_singleton] at hC
+  subst hC
+  simp only [List.mem_singleton] at hτ
+  subst hτ
+  exact WfVariance.shrLoanRegular (i := 0) (by simp [shrLoanDecl]) rfl rfl
+    (by simp [shrLoanDecl, LE.le, Variance.Le])
+    (WfVariance.tuple rfl (fun i hi => absurd hi (by simp)))
+
+theorem shrLoanDecl_lft : shrLoanDecl.WfLftConstraints shrLoanCtx := by
+  intro C hC τ hτ
+  simp only [shrLoanDecl, List.mem_singleton] at hC
+  subst hC
+  simp only [List.mem_singleton] at hτ
+  subst hτ
+  simp only [WfEndable, WfEndables]
+
+/-- ⭐⭐ **A well-formed declaration carrying a SHARED-loan constructor field** — the exact
+    analogue of `Coverage.loanDecl_wf`, and the missing precondition for a reachable shared
+    `[intro, block]` witness. -/
+theorem shrLoanDecl_wf : shrLoanDecl.WellFormed shrLoanCtx :=
+  ⟨shrLoanDecl_consistent, shrLoanDecl_ctors, shrLoanDecl_variance,
+    (by intro C hC; simp [shrLoanDecl] at hC),
+    ⟨by intro C hC; simp [shrLoanDecl] at hC,
+      by intro C hC; simp [shrLoanDecl] at hC⟩,
+    shrLoanDecl_lft⟩
+
+theorem shrLoanCtx_wf : shrLoanCtx.WellFormed := by
+  intro T hT
+  simp only [DeclCtx.lookup, shrLoanCtx]
+  split
+  case isTrue => exact shrLoanDecl_wf
+  case isFalse h =>
+      exact absurd hT (by simp [DeclCtx.Mem, shrLoanCtx, h])
 
 end ShrGapWitness
 

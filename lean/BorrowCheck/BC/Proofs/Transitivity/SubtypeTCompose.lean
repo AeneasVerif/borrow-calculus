@@ -295,11 +295,24 @@ structure AdtHeaderOut (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance
     `GenChain.normaliseFull` drops.  When dropping them leaves a **single**
     element the header is that element's own denotation (`Gen.denote`) — no
     recursive call, hence no measure obligation at all.  Only when a genuinely
-    multi-element chain survives does the type-argument descent run, and it then
-    runs on `hd.hdr` exactly as before, so the measure plumbing is untouched.
-    (Running it on the *normalised* chain instead would need componentwise
-    `decl`/`mass` bounds, which `normaliseFull` deliberately does not report —
-    §56.1.) -/
+    multi-element chain survives does the type-argument descent run, and it runs
+    on the **normalised** chain — `GenChain.normaliseFullFlip`'s `.inr` payload
+    `wn.1`, which is what `GenChain.asAdtArg?` is applied to — *not* on `hd.hdr`.
+
+    ⛔ RETIRED — the parenthetical that used to close this docstring said that
+    running the descent on the normalised chain "would need componentwise
+    `decl`/`mass` bounds, which `normaliseFull` deliberately does not report
+    (§56.1)", and on that ground asserted the descent had to stay on `hd.hdr`.
+    ⭐ **Option 2 is exactly what landed, so the objection is answered, and the
+    docstring argued against its own implementation until this was corrected.**
+    `GenChain.normaliseFullFlip` reports `MLe c'.measure c.measure` — the
+    lexicographic `≤` on the whole `(comp₁, decl, mass)` triple — together with
+    `c'.nodes.Subperm c.nodes`, and those two clauses are precisely what the
+    `rec` call below consumes: the node clause becomes the `comp₁` bound through
+    `GenChain.comp₁_le_of_nodes_subperm`, and the `MLe` composes by `MLe.trans`
+    with the header view's own `hnpromo`/`hdecl`/`hmass` into
+    `MLt.of_card_le_of_descends_normalised`.  A *componentwise* report is not
+    needed, so its absence is not an obstruction. -/
 noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value} (hwa : a.WellFormed D Δ)
     (hwb : b.WellFormed D Δ) (c : GenChain D Δ Γ p a b) (hr : c.Reachable)
@@ -2510,17 +2523,35 @@ theorem Gen.hasUnfoldBase_of_bridging_of_noDeclSub {D : DeclCtx} {Δ : TyVarCtx}
       · exact Or.inl (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g hnd.1 h)
       · exact Or.inr (Gen.hasUnfoldBase_of_bridging_of_noDeclSub g' hnd.2 h)
 
-/-! ## §END-READ SERVE — the extended end-read view (Lane F / `Hendread`)
+/-! ## §END-READ SERVE — ⛔ SUPERSEDED BY R1 (an alternative route that was NOT taken)
 
-  Additive support for `Hendread` (`EndReadResidual`): a **new-named** covariant
-  view `GenChain.asMutLoanSameEnd?` that reads a `mutLoanSame` introduction PAST a
-  trailing mutable-loan block, so `ViewFires`' 9th disjunct can be repointed to it
-  to serve `endReadFires`.  Placed here (upstream of `ViewFires` in `GlobalCoverage`,
-  which reaches this file via `BlockAdjacency`) because the shipped
-  `GenChain.asMutLoanSame?` reads only the LAST element and cannot see the intro
-  behind the block.  The certificate mirrors `Hole8.endRead_cert_of_introBlock`
-  (§392); it is duplicated here rather than imported because `Hole8` is downstream.
-  Shipped `asMutLoanSame?` is UNTOUCHED — every negative fact stays literally true. -/
+  ⛔ **The programme this section was built for is dead.**  It was additive support for
+  `Hendread` (`EndReadResidual`): a **new-named** covariant view
+  `GenChain.asMutLoanSameEnd?` that reads a `mutLoanSame` introduction PAST a
+  trailing mutable-loan block, so that `ViewFires`' 9th disjunct could be **repointed**
+  to it to serve `endReadFires`.
+  ⭐ **That repoint never happened and is no longer wanted.**  R1 took the other route
+  and folded `GenChain.endReadArm?` into the *shipped* `GenChain.asMutLoanSame?`
+  (`Step/Loans.lean`), so disjunct 9 serves the `[…, intro, block]` shape with no
+  repoint at all, and `Hendread`/H7 is discharged by `EndReadReduce.endReadResidual`
+  (with `EndReadReduce.endReadResidualNormal` behind it) — **not** by anything below.
+  `Assembly.globalCoverageA` supplies that witness directly and no longer takes
+  `Hendread` as a hypothesis.
+
+  ⚠ Read what follows as *a construction that was superseded*, not as live support for
+  H7.  It is kept because it still elaborates and because `Scratch/Route2Reach.lean`
+  and `Scratch/EndElimServe.lean` still cite it; **nothing on the mainline path does.**
+
+  Placed here (upstream of `ViewFires` in `GlobalCoverage`, which reaches this file via
+  `BlockAdjacency`) because at the time the shipped `GenChain.asMutLoanSame?` read only
+  the LAST element and could not see the intro behind the block.  The certificate
+  mirrors `Hole8.endRead_cert_of_introBlock` (§392); it is duplicated here rather than
+  imported because `Hole8` is downstream.
+
+  ⛔ RETIRED — "Shipped `asMutLoanSame?` is UNTOUCHED — every negative fact stays
+  literally true."  R1 **did** touch it: the `cons` case gained a second alternative, so
+  a `= none` fact about a two-element run now needs both premises of
+  `GenChain.asMutLoanSame?_cons_single_eq_none`.  Do not rely on that sentence. -/
 
 /-- The measure sum row of the end-read construction (`Descends.add`). -/
 theorem GenChain.measureTableSum_endRead {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

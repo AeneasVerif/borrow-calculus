@@ -1,4 +1,4 @@
-.PHONY: main lean-doc lean-check lean-rust lean-rust-check lean-rust-mutate
+.PHONY: main lean-doc lean-check lean-rust lean-rust-check lean-rust-mutate lean-citations lean-citations-refresh
 main: BC.pdf BC-rules.pdf Proofs.pdf
 
 %.pdf:
@@ -38,6 +38,42 @@ lean-rust:
 lean-rust-check:
 	cd lean && lake exe subtype-trans --check
 	cd subtype-trans && cargo test --test lean_facts
+
+# Phantom-citation audit (RULE 71, citing-side form).
+#
+# A backticked declaration name in a comment reads as machine-checked. When a
+# theorem is deleted, retracted, retired or renamed, the verdicts citing it are
+# routinely NOT swept -- author-side "grep on delete" has failed here four times,
+# across five files and four authors, and misdirected three lanes for hours.
+# This checks from the CITING side instead, mechanically and without a build.
+#
+# It reports names that exist nowhere, skipping *obituaries* (lines that
+# announce the name's own retirement -- correct usage), and flags the ones
+# supporting a NEGATIVE or blocking verdict: those stop work, and both negative
+# results this project has seen decay were of that kind.
+#
+# For a zero-false-positive run, first regenerate the authoritative declaration
+# set from the Lean environment -- see the script's docstring.
+lean-citations:
+	python3 scripts/phantom_citations.py lean/BorrowCheck
+
+# Regenerate `scripts/external-decls.txt.gz`, the committed declaration set.
+#
+# ⭐ The dump imports **Mathlib only** and no BorrowCheck module, so it can be
+# refreshed even while the project tree is red, and it never goes stale against
+# project edits -- project names come from the live sources on every run. It
+# goes stale only when the Mathlib pin moves, which the script detects by
+# comparing the revision recorded in the file against `lake-manifest.json` and
+# then REFUSES TO RUN.
+#
+# ⚠ Run this when no other `lake` build is in flight (RULE 69): `lake env lean`
+# shares `.lake/build` with concurrent builds and has been observed to leave a
+# shared `.olean` deleted.
+lean-citations-refresh:
+	cd lean && lake env lean ../scripts/decl_dump.lean
+	python3 scripts/phantom_citations.py \
+	  --compact scripts/external-decls.txt scripts/external-decls.txt.gz
+	rm -f scripts/external-decls.txt
 
 # Mutation-test the cross-check itself.
 #

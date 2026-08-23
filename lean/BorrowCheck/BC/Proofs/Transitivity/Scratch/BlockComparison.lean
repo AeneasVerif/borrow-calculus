@@ -717,7 +717,16 @@ theorem blockThenElim_uncovered {a m : Value}
       -- loan, so `Gen.asMutLoanBlk?` declines on it and the arm answers `none`.
       exact GenChain.asMutLoanSame?_cons_single_eq_none blk _ rfl
         (GenChain.endReadArm?_eq_none_of_blk blk _ rfl)
-  case refine_9 => rfl
+  case refine_9 =>
+      -- ⚠ The shared mirror of `refine_8`: once `GenChain.shrEndReadArm?` is wired
+      -- into `asShrLoanRight?`, this too whnf's `blk.asShrLoanRightLast?` on a
+      -- symbolic `blk` and `rfl` is stuck.  The claim is still TRUE — the
+      -- trailing element's right end is not a shared loan, so `Gen.asShrLoanBlk?`
+      -- declines and the arm answers `none`.  Robust to the wiring toggling.
+      first
+        | exact GenChain.asShrLoanRight?_cons_single_eq_none blk _ rfl
+            (GenChain.shrEndReadArm?_eq_none_of_blk blk _ rfl)
+        | rfl
   case refine_10 => simp only [GenChain.asMutLoanDeadLeft?, e7]
   case refine_11 => simp only [GenChain.asShrLoanDeadLeft?, e8]
   case refine_12 =>

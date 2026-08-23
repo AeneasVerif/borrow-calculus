@@ -215,9 +215,9 @@ theorem Roots.split_consAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 The construction descends *every* rule, so rather than one lemma per rule there
 is one `children` function and one inequality.  `Root.children` names the
-premises of a root as roots, and `Roots.npromo_children` says the split never
-raises `comp₁` — strictly lowering it exactly at the two ADT-unfolding rules,
-which is `Root.isUnfold`.
+premises of a root as roots, `Roots.npromo_children_le` says the split never
+raises `comp₁`, and `Roots.npromo_children_lt` says it strictly lowers it exactly
+at the two ADT-unfolding rules, which is `Root.isUnfold`.
 
 Only the leaves return `[]`.  **Every rule with premises is split, including
 `Forgettable-Adt`**, whose premises are selected by a dependent match on the

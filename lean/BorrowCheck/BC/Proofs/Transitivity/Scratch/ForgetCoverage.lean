@@ -1460,28 +1460,9 @@ theorem Gen.asShrLoanDeadLeftFirst?_uses_bos {p : Variance} {a b : Value} (g : G
     `lanefg2`'s R1 fold of `GenChain.asMutLoanSame?` made it depend on the *block* element view,
     so it now lives just below `Gen.asMutLoanBlk?_uses_bos`.  Its only consumer is far below both. -/
 
-/-- …and along a chain (last-element view). -/
-theorem chain_asShrLoanRight?_uses_bos {p : Variance} : {a b : Value} →
-    (c : GenChain D Δ Γ p a b) → c.AllUses GenKinds.baseOrSubst →
-    ∀ v ∈ c.asShrLoanRight?, v.2.2.2.2.1.AllUses GenKinds.baseOrSubst
-  | _, _, .single g, hd, v, hv => by
-      simp only [GenChain.asShrLoanRight?] at hv
-      split at hv
-      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
-      case _ u hu =>
-          rw [Option.mem_def] at hv
-          injection hv with hv'
-          subst hv'
-          exact Gen.asShrLoanRightLast?_uses_bos g hd u (Option.mem_def.mpr hu)
-  | _, _, .cons g t, hd, v, hv => by
-      simp only [GenChain.asShrLoanRight?] at hv
-      split at hv
-      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
-      case _ u hu =>
-          rw [Option.mem_def] at hv
-          injection hv with hv'
-          subst hv'
-          exact ⟨hd.1, chain_asShrLoanRight?_uses_bos t hd.2 u (Option.mem_def.mpr hu)⟩
+/-! ⚠ `chain_asShrLoanRight?_uses_bos` used to sit here.  `lanefg3`'s shared fold of
+    `GenChain.asShrLoanRight?` made it depend on the *block* element view, so — exactly as with its
+    mutable twin — it now lives just below `Gen.asShrLoanBlk?_uses_bos`. -/
 
 /-- …and along a chain (first-element view). -/
 theorem chain_asMutLoanDeadLeft?_uses_bos {p : Variance} {a b : Value}
@@ -1760,6 +1741,75 @@ theorem Gen.asShrLoanBlk?_uses_bos {p : Variance} {a b : Value} (g : Gen D Δ Γ
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact hd.elim
   | flip _ => exact hd.1.elim
   | both _ _ => exact hd.1.elim
+
+/-- **The shared trailing-block end-read arm preserves `baseOrSubst`** — `lanefg3`'s shared fold. -/
+theorem shrEndReadArm?_uses_bos {p : Variance} {a m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : g.Uses GenKinds.baseOrSubst) (hb : blk.Uses GenKinds.baseOrSubst) :
+    ∀ v ∈ GenChain.shrEndReadArm? g blk,
+      v.2.2.2.2.1.AllUses GenKinds.baseOrSubst := by
+  intro v hv
+  cases p with
+  | covariant =>
+      simp only [GenChain.shrEndReadArm?] at hv
+      split at hv
+      case _ wg wb hwg hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.shrEndReadCert2, GenChain.AllUses]
+          exact ⟨Gen.asShrLoanRightLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asShrLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
+  | contravariant =>
+      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+  | invariant =>
+      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
+      exact absurd hv (Option.not_mem_none v)
+
+/-- …and along a chain (last-element view).  ⚠ Moved down: after the shared fold its `cons` case
+    needs the *block* element view. -/
+theorem chain_asShrLoanRight?_uses_bos {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses GenKinds.baseOrSubst →
+    ∀ v ∈ c.asShrLoanRight?, v.2.2.2.2.1.AllUses GenKinds.baseOrSubst
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asShrLoanRight?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact Gen.asShrLoanRightLast?_uses_bos g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g (.single blk), hd, v, hv => by
+      simp only [GenChain.asShrLoanRight?] at hv
+      split at hv
+      case _ =>
+          -- ⚠ robust to `Step/Loans.lean`'s toggling `shrEndReadArm?` wiring; see
+          -- `NoDeclSub.chain_asShrLoanRight?_uses`.
+          first
+            | exact shrEndReadArm?_uses_bos g blk hd.1 hd.2 v hv
+            | exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asShrLoanRight?_uses_bos (.single blk) hd.2 u (Option.mem_def.mpr hu)⟩
+  | _, _, .cons g (.cons g' t), hd, v, hv => by
+      simp only [GenChain.asShrLoanRight?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨hd.1,
+            chain_asShrLoanRight?_uses_bos (.cons g' t) hd.2 u (Option.mem_def.mpr hu)⟩
 
 /-- ⚠ …through one `flip` — the `flip` arm is **vacuous** here, where
     `Coverage.asShrLoanF?_uses` needs nine lines. -/

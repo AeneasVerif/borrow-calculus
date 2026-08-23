@@ -532,5 +532,30 @@ theorem wallChain_escapes_fail
 
 #print axioms wallChain_escapes_fail
 
+/-! ## §9 — ⭐ THE NAMED EXPERIMENT: gates 2/3 on a **concrete, reachable**
+       unfolded-endpoint chain
+
+`Scratch/FieldCounterexample.lean` (`FieldCE`, already in scope here) supplies
+exactly the witness the experiment needs, and it is **not** an abstract-leaf
+chain:
+* `FieldCE.c : GenChain D Δ Γ .covariant a b` with `a = adt "T" [] [A]` and
+  ⭐ `b = cons "T" 0 [] [L] [box L]` — the **right endpoint is unfolded**, which
+  is exactly `Hunf`'s `¬both-folded` hypothesis;
+* ⭐ `FieldCE.c_reachable` — `Reachable` **by `Reachable.entry`, not by
+  assumption**, which is RULE 59's hardest requirement, already discharged;
+* `FieldCE.nodes_c : c.nodes = [uq, u₂, u₂]` — a **concrete** node list, so the
+  node-split disjunct has content to evaluate, which is precisely what
+  `wallChain`'s abstract leaves lacked (MILESTONE 14 §2).
+
+⛔ **The experiment is SET UP BUT NOT RUN**: at 21:30 another lane landed an arm
+in `Step/Loans.lean` and `chain_asShrLoanRight?_uses` now fails at
+`NoDeclSub.lean:1074` and `Coverage.lean:3123` — the **R6 fallout pattern
+repeating on the shared half** — so every module in this file's import cone is
+red and nothing here can be verified. ⚠ No unverified `rfl` claim has been
+landed; the three probes (`Value.fieldCtor a b = 0`,
+`(GenChain.asAdtHeader? c).isSome`, `(GenChain.asAdtField? wf_D … c).isSome`)
+are held in `reports/report-lanefa-hadt.md` MILESTONE 15 and go in the moment
+the cone is green. -/
+
 end WallDispatch
 end BorrowCheck.BC

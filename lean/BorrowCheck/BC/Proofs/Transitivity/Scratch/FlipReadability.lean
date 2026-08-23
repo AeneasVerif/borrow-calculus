@@ -147,14 +147,22 @@ theorem halvesS_base_second_half_readable {a b : Value}
 
 /-! # §4 — ⛔ the contrast, on the mirror side
 
-`GenChain.reverse` flips **every** element.  §76's
-`reverse_witness_all_views_none` (merged, `Scratch/ReverseSubsumptionCheck.lean`)
-shows the consequence on the contravariant residue witness: all six chain views
-decline the reversed chain.
+`GenChain.reverse` flips **every** element.
 
-The element-level root cause is §1: the reversed chain's gate is
-`Gen.flip (Gen.base (mutLoanRight …))`, and `asMutLoanRightLast?` answers `none`
-on it. -/
+⛔ RETIRED — this paragraph used to cite §76's `reverse_witness_all_views_none`
+(*"merged, `Scratch/ReverseSubsumptionCheck.lean`"*) for the consequence on the
+contravariant residue witness: **all six** chain views decline the reversed chain.
+⚠ **Neither the declaration nor that file has ever existed in any commit on any
+branch.**  ⭐ The claim is therefore **unwarranted, pending re-derivation** — not
+refuted; nobody has shown a view that *does* fire.  Do not quote "all six views
+decline" as an established result.
+
+✅ What this file does establish, machine-checked, is the **element-level** root
+cause from §1, which is strictly weaker but sound: the reversed chain's gate is
+`Gen.flip (Gen.base (mutLoanRight …))`, and `asMutLoanRightLast?` /
+`asMutLoanRightFirst?` answer `none` on it — see `flip_destroys_a_gate` directly
+below.  Lifting that from one element to "all six chain views on the whole
+reversed witness" is the step that is missing. -/
 
 /-- ⛔ **The mirror's fatal step, isolated.**  A gate element that *is* read
     becomes unread the moment it is flipped. -/

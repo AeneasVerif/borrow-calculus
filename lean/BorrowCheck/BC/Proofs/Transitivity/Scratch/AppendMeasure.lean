@@ -295,6 +295,46 @@ theorem splice_none_of_gate_size_ge_budget_of_zero {Γ' : LftCtx} {x m₁ m₂ y
   splice_none_of_gate_size_ge_budget gc s hsub t (h₁ ▸ Nat.zero_le _)
     (h₂ ▸ Nat.zero_le _) h₃
 
+/-! ## §8 — ⭐ THE POSITIVE COUNTERPART: WHAT MAKES THE SPLICE **FIRE** (`laneep3`, TASK 23)
+
+§7 gives the negative (*big previous output ⇒ decline*).  This is its dual, and it is the tool
+the "≤1 mutable-borrow front element ⇒ `k.mass < c.mass`" conjecture actually needs: it reduces
+*"the splice fires"* to **three bounds on the three spliced pieces**, so whoever proves those
+bounds gets the firing for free — for **every** `rec`.
+
+⚠ `MLt` is lexicographic, so `≤` on the first two components plus a **strict** drop in the third
+suffices; that is `mlt_of_le_le_lt`.  See `reports/report-laneep-forget-total-prove.md` §23 for
+why the third bound is currently unavailable: `MutBorrowChainBlkF` (`Step/Loans.lean:1693-1700`)
+carries **no mass bound at all** on either chain half. -/
+
+/-- **`MLt` from `≤`, `≤`, `<`.**  The lexicographic order only needs the strict drop in the last
+    component once the earlier two do not rise. -/
+theorem mlt_of_le_le_lt {n₁ n₂ n₃ : Nat} {X : Nat × Nat × Nat}
+    (h₁ : n₁ ≤ X.1) (h₂ : n₂ ≤ X.2.1) (h₃ : n₃ < X.2.2) : MLt (n₁, n₂, n₃) X := by
+  simp only [MLt]
+  omega
+
+/-- ⭐⭐ **The splice FIRES as soon as the three pieces are bounded** — independently of `rec`.
+    The mass hypothesis is stated on the *pieces* (`s.mass`, `hsub.size`, `t.mass`) rather than on
+    the assembled chain, because that is the form in which the missing bounds would be supplied:
+    `s`/`t` are the `asMutBorrowBlkF?` halves and `hsub` is the gate derivation. -/
+theorem splice_isSome_of_pieces {Γ' : LftCtx} {x m₁ m₂ y : Value}
+    (gc : FrozenGC D Δ) (s : GenChain D Δ Γ' .covariant x m₁)
+    (hsub : SubtypeT D Δ Γ' m₁ m₂) (t : GenChain D Δ Γ' .covariant m₂ y)
+    (hR : (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).Reachable)
+    (hF : (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).Fresh)
+    (hx : x.WellFormed D Δ) (hy : y.WellFormed D Δ)
+    (h₁ : (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).comp₁ ≤ gc.X.1)
+    (h₂ : (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t)).decl ≤ gc.X.2.1)
+    (h₃ : s.mass + (1 + hsub.size + t.mass) < gc.X.2.2) :
+    (gc.splice? (s.append (.cons (Gen.base (SubtypeVT.covariant hsub)) t))).isSome = true := by
+  refine FrozenGC.splice?_isSome gc _ ⟨hR, hF, hx, hy, ?_⟩
+  refine mlt_of_le_le_lt h₁ h₂ ?_
+  have hw : (SubtypeVT.covariant hsub : SubtypeVT D Δ Γ' .covariant m₁ m₂).size
+      = 1 + hsub.size := rfl
+  rw [spliced_mass_eq, hw]
+  omega
+
 end AppendMeasure
 end BorrowCheck.BC
 
@@ -313,4 +353,6 @@ section Audit
 #print axioms BorrowCheck.BC.AppendMeasure.gate_size_lt_spliced_mass
 #print axioms BorrowCheck.BC.AppendMeasure.splice_none_of_gate_size_ge_budget
 #print axioms BorrowCheck.BC.AppendMeasure.splice_none_of_gate_size_ge_budget_of_zero
+#print axioms BorrowCheck.BC.AppendMeasure.mlt_of_le_le_lt
+#print axioms BorrowCheck.BC.AppendMeasure.splice_isSome_of_pieces
 end Audit

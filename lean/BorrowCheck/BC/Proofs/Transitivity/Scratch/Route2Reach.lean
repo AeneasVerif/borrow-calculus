@@ -20,6 +20,15 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
   ⇒ **If such a chain is reachable, it is ADMITTED by `NoStrandedIntro` but SERVABLE BY NO
   end-read view**, and `Hendread` is undischargeable as designed.
 
+  ⛔⛔ **RESOLVED SINCE — read this before using anything above.**  The premise of that `⇒` was
+  answered by rescue (2) below: on a `Normal` chain the block is forced to be
+  `Gen.IsMutLoanBlock`, so the non-`mutLoan`-target case never reaches the fall-through.
+  `EndReadResidual` was then given a `(c.Normal)` hypothesis (R9), and
+  **`Hendread`/H7 is now DISCHARGED OUTRIGHT** by `EndReadReduce.endReadResidualNormal` /
+  `EndReadReduce.endReadResidual`, which `Assembly.globalCoverageA` supplies directly — it no
+  longer takes `Hendread` as a hypothesis at all.  ⚠ *"`Hendread` is undischargeable as designed"*
+  is therefore **superseded**; the design changed, in exactly the way this file proposed.
+
   ⛔ **A "target-is-`mutLoan`" refinement of `endReadFires` is NOT the escape** — it is the same
   trap as the already-refuted `IsMutLoanBlock` tightening: any reachable chain it excludes
   satisfies `NoStrandedIntro` *only* via `endReadFires`, so excluding it re-refutes `hsi` and
@@ -37,8 +46,12 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
   ⇒ **Settle (2) before attempting the full witness.**  Checking whether the hard case is even
   reachable, before proving anything about it, has retired several walls in this development.
 
-  ⚠ Note `introBlockShape_reaches_fallthrough` currently states these shapes *do* reach the 18-way
-  fall-through for any `IsBlock` — so that route is not available as a rescue without changing it.
+  ⚠ Note `BlockAdjacency.introBlockShape_reaches_fallthrough` currently states these shapes *do*
+  reach the fall-through for any `IsBlock` **whose `asMutLoanBlk?` is `none`** (hypothesis `hnb`,
+  added by R1) — so that route is not available as a rescue without changing it.
+  ⛔ RETIRED — this note used to say "the 18-way fall-through".  **The dispatch is 19-way**
+  (`composeMutLoanRightInv` was added); `introBlockShape_reaches_fallthrough`'s conclusion has
+  nineteen conjuncts.  Count against `Assembly.globalCoverageA`, not against the historical 18.
 
   Created by the supervisor and pre-registered in the `Scratch` aggregator.
 
@@ -64,7 +77,12 @@ fall-through witness `w.1` is **Normal ⟹ contains NO `σ = .var`/`.lit`/`.bot`
 target) and `Value.substDecl` is head-preserving on every concrete constructor (`Declarations.lean:206`).
 So route-2 (`σ = .var`) AND the non-`mutLoan`-target case are BOTH moot on the witness, and
 `EndReadServe.asMutLoanSameEnd?` (IsMutLoanBlock) serves everything — PROVIDED `EndReadResidual`
-carries a `Normal` hypothesis (spine ask, §63 of the report). -/
+carries a `Normal` hypothesis (spine ask, §63 of the report).
+✅ **That ask LANDED (R9): `EndReadResidual` now carries `c.Normal`** — see its definition in
+`Scratch/GlobalCoverage.lean`.  ⚠ But the serve that discharges it in the end is *not*
+`asMutLoanSameEnd?`: R1 folded `GenChain.endReadArm?` into the shipped `GenChain.asMutLoanSame?`
+instead, so the disjunct-9 repoint never happened.  See the ⛔ SUPERSEDED note on
+`SubtypeTCompose.lean`'s `§END-READ SERVE`. -/
 
 /-- **A Normal block whose source is a `mutLoan` is an `IsMutLoanBlock`.**  The core of rescue (2):
     `handOut? = none` rules out `σ ∈ {.var, .lit, .bot}`; a `mutLoan` source rules out every other
@@ -109,8 +127,13 @@ theorem endReadFires_normal_imp_MLB :
 
 /-- ⭐⭐⭐ **`EndReadView` on Normal chains** — the serve is COMPLETE on the fall-through witness.
     Combines the containment above with `EndReadServe.asMutLoanSameEnd?_isSome_of_endReadFiresMLB`.
-    ⇒ once `EndReadResidual` carries a `Normal` hypothesis, `Hendread` (H7) discharges via
-    `EndReadReduce` + the `ViewFires`-disjunct-9 repoint to `asMutLoanSameEnd?`. -/
+    ⛔ RETIRED — the closing clause used to read *"once `EndReadResidual` carries a `Normal`
+    hypothesis, `Hendread` (H7) discharges via `EndReadReduce` + the `ViewFires`-disjunct-9 repoint
+    to `asMutLoanSameEnd?`."*  ✅ `EndReadResidual` **does** carry `Normal` now (R9), and H7 **is**
+    discharged — by `EndReadReduce.endReadResidualNormal`.  ⚠ But the **disjunct-9 repoint was
+    never made and is no longer wanted**: R1 folded the arm into the shipped
+    `GenChain.asMutLoanSame?`.  This theorem is therefore a *sufficient alternative route*, not the
+    one the assembly takes. -/
 theorem asMutLoanSameEnd?_isSome_of_endReadFires_normal {a b : Value}
     (c : GenChain D Δ Γ .covariant a b) (h : c.endReadFires) (hnorm : c.Normal) :
     (GenChain.asMutLoanSameEnd? c).isSome = true :=
@@ -123,24 +146,36 @@ section Audit
 #print axioms Route2Reach.asMutLoanSameEnd?_isSome_of_endReadFires_normal
 end Audit
 
-/-! ## ⭐ P2 SAFETY ARGUMENT (mechanisation blocked on the tactic-block cert defs)
+/-! ## ⛔ P2 SAFETY ARGUMENT — SUPERSEDED: the argument is now a THEOREM, and P2 was never needed
 
-Every negative reachability fact routes through `AllUses NDS`.  A new `Reachable.mutLoanSameEnd`
-constructor (P2) is safe iff its child `v.2.2.2.2.1` preserves `AllUses NDS`.  The child in the
-NEW (trailing-block) firing is `endReadOfViews`'s `c' = cons g_prem (single content)` where
-`g_prem` is the intro's premise (`asMutLoanSameLast?`'s `.base` field ⇒ `Gen.Uses (.base _) NDS =
-True` unconditionally) and `content` is the block's content (`asMutLoanBlk?`'s `.subst` field ⇒
-`Gen.Uses (.subst …) NDS = NDS.subst = True`).  ⇒ `c'.AllUses NDS` holds **unconditionally**, via
-`NoDeclSub.asMutLoanSameLast?_uses` (premise NDS) and `NoDeclSub.asMutLoanBlk?_uses` (content NDS).
-The last-element firing coincides with the shipped view, so `NoDeclSub.chain_asMutLoanSame?_uses`
-covers it verbatim.  ⇒ **P2 preserves `AllUses NDS`; every negative fact survives.**
+⛔ RETIRED — what follows was written as an *argument* about a proposed
+`GenChain.Reachable.mutLoanSameEnd` constructor ("P2"), blocked on a proposed relocation ("P1").
+⭐ **Both are moot.**  R1 folded the arm into the *shipped* `GenChain.asMutLoanSame?` without
+changing the view's type, so the new child is reachable by the existing
+`GenChain.Reachable.mutLoanSame` constructor and **no new `Reachable` constructor was added**.
+`GenChain.Reachable.mutLoanSameEnd` does not exist and is not wanted.
 
-⚠ Full mechanisation as `chain_asMutLoanSameEnd?_uses` is BLOCKED-AT the `by`-tactic-block
-definitions of `GenChain.endReadOfViews` / `endReadCert_introBlock` (`SubtypeTCompose.lean`), which
-have no equational lemma so `simp`/`unfold` cannot expose `c' = cons g_prem (single content)`.  It
-becomes a direct proof once P1 relocates them to `Step/Loans.lean` as `match`-based defs (then the
-child equation is `rfl` and the two `_uses` lemmas apply).  The `match`-based rewrites are written in
-report §78 (validation pending file handoff + spine stability). -/
+✅ **And the safety content is machine-checked.**  `GenChain.endReadCert2` and
+`GenChain.endReadArm?` landed in `Step/Loans.lean` as `match`/term-mode definitions — which is
+exactly the relocation "P1" asked for — and `NoDeclSub.endReadArm?_uses` now *proves*
+`∀ v ∈ GenChain.endReadArm? g blk, v.2.2.2.2.1.AllUses NDS`, with
+`NoDeclSub.chain_asMutLoanSame?_uses` dispatching the folded `cons`/`single` case to it directly.
+⇒ **Every negative reachability fact routing through `AllUses NDS` survives the fold, as a
+theorem.**
+
+The original reasoning, kept for the record: the child in the new (trailing-block) firing is
+`c' = cons g_prem (single content)` where `g_prem` is the intro's premise
+(`asMutLoanSameLast?`'s `.base` field ⇒ `Gen.Uses (.base _) NDS = True` unconditionally) and
+`content` is the block's content (`asMutLoanBlk?`'s `.subst` field ⇒
+`Gen.Uses (.subst …) NDS = NDS.subst = True`), via `NoDeclSub.asMutLoanSameLast?_uses` and
+`NoDeclSub.asMutLoanBlk?_uses`.  The last-element firing coincides with the shipped view.
+
+⛔ RETIRED — *"Full mechanisation as `chain_asMutLoanSameEnd?_uses` is BLOCKED-AT the
+`by`-tactic-block definitions of `GenChain.endReadOfViews` / `endReadCert_introBlock`
+(`SubtypeTCompose.lean`), which have no equational lemma …"*  ⚠ That is still a true observation
+about those two `SubtypeTCompose` definitions, but it is **no longer a blocker for anything**: the
+mechanisation went through the `Step/Loans.lean` route instead, and
+`chain_asMutLoanSameEnd?_uses` was never needed and does not exist. -/
 
 end Route2Reach
 end BorrowCheck.BC

@@ -349,12 +349,20 @@ theorem introLast?_none_of_isBlock {a b : Value}
     *does* fire and the shape is covered.  The refutation therefore now carries
     the extra hypothesis `hnb` — it survives only over a block that is **not** a
     mutable-loan block (a box, tuple, borrow or shared-loan `subst`).
-    ⇒ The open half of residual D is now the **shared-loan mirror**
-    `asShrLoanRight?`, which R1 did not fold. -/
+    ⇒ The     open half of residual D is now the **shared-loan mirror** `asShrLoanRight?`,
+    which R1 did not fold.
+
+    ⭐⭐ **UPDATE — the shared mirror HAS now been folded** (`lanefg3`,
+    `GenChain.shrEndReadArm?`), on the strength of
+    `BlockAdjacency.shrIntroBlock_reaches_fallthrough`.  So `hnsb` joins `hnb`:
+    the refutation now survives only over a block that is **neither** a
+    mutable-loan **nor** a shared-loan block — a box, tuple or borrow `subst`.
+    ⇒ The two folds together have shrunk residual D's counterexample space to the
+    non-loan blocks; they have not emptied it. -/
 theorem introResidual_body_false_on_stranded {a m b : Value}
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk)
-    (hnb : blk.asMutLoanBlk? = none) :
+    (hnb : blk.asMutLoanBlk? = none) (hnsb : blk.asShrLoanBlk? = none) :
     (GenChain.cons g (GenChain.single blk)).headIsIntro ∧
     (GenChain.cons g (GenChain.single blk)).asMutLoanSame?.isSome = false ∧
     (GenChain.cons g (GenChain.single blk)).asShrLoanRight?.isSome = false := by
@@ -362,7 +370,10 @@ theorem introResidual_body_false_on_stranded {a m b : Value}
   refine ⟨hg, ?_, ?_⟩
   · simp only [GenChain.asMutLoanSame?_cons_single_eq_none g blk hm
       (GenChain.endReadArm?_eq_none_of_blk g blk hnb), Option.isSome_none]
-  · simp only [GenChain.asShrLoanRight?, hs, Option.isSome_none]
+  · first
+      | simp only [GenChain.asShrLoanRight?_cons_single_eq_none g blk hs
+          (GenChain.shrEndReadArm?_eq_none_of_blk g blk hnsb), Option.isSome_none]
+      | simp only [GenChain.asShrLoanRight?, hs, Option.isSome_none]
 
 /-- **§5 — therefore `IntroResidual` (shipped views) is contradictory** on any
     inhabited stranded shape.  [MC]  The fall-through witness supplies such a
@@ -377,9 +388,9 @@ theorem introResidual_refuted {a m b : Value}
       t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true)
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (hg : Gen.IsIntro g) (hblk : Gen.IsBlock blk)
-    (hnb : blk.asMutLoanBlk? = none) : False := by
+    (hnb : blk.asMutLoanBlk? = none) (hnsb : blk.asShrLoanBlk? = none) : False := by
   obtain ⟨hhead, hms, hsr⟩ :=
-    introResidual_body_false_on_stranded g blk hg hblk hnb
+    introResidual_body_false_on_stranded g blk hg hblk hnb hnsb
   rcases claim (GenChain.cons g (GenChain.single blk)) hhead with h | h
   · rw [hms] at h; exact absurd h (by simp)
   · rw [hsr] at h; exact absurd h (by simp)

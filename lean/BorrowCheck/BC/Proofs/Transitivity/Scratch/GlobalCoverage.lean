@@ -2,11 +2,27 @@
   BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage —
   **the global coverage theorem: statement and skeleton.**
 
-  `composeFuel` (`SubtypeTCompose.lean:1863`) ends in an eighteen-way dispatch
+  `composeFuel` (`SubtypeTCompose.lean`) ends in a **nineteen-way** dispatch
   cascade whose fall-through is the last `sorry` in the `BC` build.  That
   `sorry` is a **totality obligation on a `match`**: only a theorem saying "on
-  every chain in `composeFuel`'s domain, at least one of the eighteen views
+  every chain in `composeFuel`'s domain, at least one of the nineteen arms
   answers `some`" can discharge it.  Per-view lemmas cannot.
+
+  ⛔⛔ **ARM-COUNT ERRATUM — READ BEFORE TRUSTING ANY "EIGHTEEN" IN THIS FILE.**
+  This paragraph said *eighteen* in both places above, and the word survives at
+  many points below.  **The cascade is nineteen-way**: `composeMutLoanRightInv`
+  was added, and `Assembly.globalCoverageA`'s conclusion is the authoritative
+  list.  ⚠ **Every inference of the form "all eighteen guards decline ⇒ the
+  `sorry` is reached" is INVALID AS STATED** and must be re-counted against
+  `composeFuel`'s current arms before it is used.  ⛔ Two further arms now *fire*
+  rather than decline on the classic fall-through witnesses — see
+  `BlockAdjacency.introBlock_reaches_fallthrough` (ninth conjunct, after R1) and
+  `BlockAdjacency.shrIntroBlock_reaches_fallthrough` (tenth, after the shared
+  fold) — so even a corrected count is not automatically a fall-through proof.
+  ⚠ Where "eighteen" survives below in **historical** prose — recording what was
+  true when a result was obtained — it has deliberately been left as written.
+  ⛔ **Do not mass-rewrite those: turning history into the present tense is
+  exactly how stale claims get re-asserted as live ones.**
 
   This module writes that theorem down — statement first, every unknown an
   explicit named hypothesis, every remaining gap an explicit `sorry` with a
@@ -36,8 +52,11 @@ here first.
 
 ### D1. `ViewFires` carries a fifteenth disjunct, the marker `(headIsGated ∨ lastIsGated)`
 
-⚠ **`composeFuel` has EIGHTEEN arms; the first fourteen disjuncts cover only
-fourteen.**  The three `composeForgetGate*` arms have **no `rec`-free chain-level
+⚠ **`composeFuel` has NINETEEN arms; the first fourteen disjuncts cover only
+fourteen.**  ⚠ (This paragraph's accounting was written when the dispatch had
+**eighteen** arms and has **not** been re-audited at nineteen — the *reason* below
+is unaffected, but do not read "the remaining arms" as a closed count.)
+The three `composeForgetGate*` arms have **no `rec`-free chain-level
 view** — they guard on `forgetGateBack?`/`forgetGateFrontWalk?`, which need `hD`
 and the recursive call.  A `Subtype-Bot` singleton therefore satisfies
 `HasElemView` (via `asForgetGate?`) while all fourteen original disjuncts are
@@ -76,9 +95,14 @@ holding `Reachable` converts in one step.
 **Q1, in one paragraph.**  A repair of `ViewFires` would need a disjunct that
 (a) holds on `[base_contra(mutLoan), base_contra(mutLoanRight)]` and (b) is
 bridgeable to an arm that fires on it.  ⚠ (a) is trivial — I could write the
-disjunct in a line.  ⛔ **(b) is impossible: every one of the eighteen arms
+disjunct in a line.  ⛔ **(b) is impossible: every one of the arms
 declines on that chain**, disjuncts 14 and 15 machine-checked and the rest
-inferred.  So any disjunct I added would be my **third** unbridgeable disjunct,
+inferred.  ⛔ RETIRED — this said *"every one of the **eighteen** arms"*; the
+dispatch is **nineteen**-way, and ⚠ **the added arm `composeMutLoanRightInv` was
+not part of the enumeration that produced this verdict.**  Treat "(b) is
+impossible" as **unwarranted, pending re-derivation at nineteen** — not as
+refuted; nothing has been shown to fire on that chain either.
+So any disjunct I added would be my **third** unbridgeable disjunct,
 and I refuse it on exactly the grounds I refused the other two — *a disjunct no
 arm serves is strictly worse than the gap, because it converts a visible
 obstruction into an unprovable bridge.*  ⚠⚠ **`GenChain.viewFires` is a faithful
@@ -130,7 +154,7 @@ Two independent obstructions now both demand dispatch changes:
 | **§B-11** | no arm reads a **contravariant gate at the tail** | the contravariant arms are front-read only; the dual-rule shift does not exist |
 
 ⚠ **Neither is a proof problem and neither is a statement problem.**  ✅ **The
-honest framing for the decision is: the eighteen-arm dispatch does not cover its
+honest framing for the decision is: the nineteen-arm dispatch does not cover its
 own domain, and closing the `sorry` requires extending it — the coverage theorem
 is what makes that precise, and it has now done so twice.**
 
@@ -234,8 +258,12 @@ counterexamples to the antecedent.**  ⛔ Excluding those chains makes the theor
 ### D11.2 ⚠⚠⚠ The bottom line, stated sharply
 
 > **If any chain is genuinely `Reachable ∧ Fresh ∧ Normal ∧ NoRefl ∧ FlipFree`
-> and all eighteen guards decline, then `composeFuel`'s `sorry` is REACHABLE and
+> and all nineteen guards decline, then `composeFuel`'s `sorry` is REACHABLE and
 > NO coverage theorem can discharge it.**
+
+⚠ (⛔ RETIRED — this read "all eighteen".  The count is **nineteen**; see the
+ARM-COUNT ERRATUM in the module header.  The *principle* is unaffected — only the
+number of guards that must be shown to decline before it applies.)
 
 ⛔ **No choice of hypothesis fixes that.**  Strengthening it makes the theorem
 true but unusable; weakening it makes the theorem false.  **The dispatch must be
@@ -504,7 +532,7 @@ variable {p : Variance} {a b m : Value}
 
 /-! # §1 — What the dispatch actually reads
 
-Read off the definitions, not off the residue tables.  `composeFuel`'s eighteen
+Read off the definitions, not off the residue tables.  `composeFuel`'s nineteen
 guards answer `none` for exactly one reason each: a **view of `w.1`** answered
 `none` (§63.10.1 of `reports/report-nodes-gate-agent.md`; no guard depends on
 the result of the recursive call, `rec` being total).
@@ -633,12 +661,18 @@ theorem asMutLoanB?_isSome_of_mutLoanSubst (g : Gen D Δ Γ p a b)
 /-! # §3 — The real diagnosis of the fall-through witness
 
 `Coverage.introBlockShape_reaches_fallthrough`
-(`Scratch/BlockAdjacency.lean:748`) proves all eighteen guards decline on
+(`Scratch/BlockAdjacency.lean`) proves all **nineteen** guards decline on
 
 ```
 c = cons (base (covariant (Subtype-MutableLoan-Same : τ → mutLoan α τ')))
          (single blk)          -- blk : Gen … (mutLoan α τ') b, a Gen.subst
 ```
+⛔ RETIRED — this said *"all eighteen guards"*, and — more importantly — it omitted
+a hypothesis.  ⚠⚠ **Since R1 the theorem also requires `hnb : blk.asMutLoanBlk? = none`.**
+On a *mutable-loan* block the ninth guard now **fires** (`GenChain.endReadArm?` folded
+into `GenChain.asMutLoanSame?`), and the positive statement of that is
+`Coverage.introBlock_reaches_fallthrough`.  So this diagnosis holds only for the
+`asMutLoanBlk? = none` blocks, not for the whole `IsBlock` class it originally covered.
 
 §2 shows the block is *not* the unreadable half.  Reading that proof's own case
 list against the table in §1 gives the actual reason, one row per view shape:
@@ -803,8 +837,10 @@ def _root_.BorrowCheck.BC.GenChain.NoStrandedElim : {a b : Value} → GenChain D
 
 /-! # §4 — the conclusion: the fourteen `rec`-free chain views
 
-`composeFuel`'s eighteen guards reduce to fourteen distinct chain views plus
-some extra side conditions (§8): `composeAdt` and `composeField` add
+`composeFuel`'s guards reduce to fourteen distinct chain views plus
+some extra side conditions (§8).  ⚠ ⛔ RETIRED — this said "eighteen guards";
+the dispatch is **nineteen**-way and this reduction was **not** re-audited when
+`composeMutLoanRightInv` was added.  Do not treat the list below as exhaustive: `composeAdt` and `composeField` add
 `composeHeader`'s success and a classical `dite`; the three `composeForgetGate*`
 add `hD` and a `rec`-carrying walk; `composeMutLoanRight` tries
 `mutLoanRightForget?` before `asMutLoanRight?`.
@@ -1750,10 +1786,13 @@ theorem GenChain.viewFires (hD : D.WellFormed) (ctor : Nat) :
       · exact firstRead_cons g t hD ctor hnr he
       · exact gated_cons g t hD ctor hnr hgt
 
-/-! # §8 — the bridge to the eighteen guards
+/-! # §8 — the bridge to the dispatch guards
 
-The view-level theorem is not yet the `sorry`'s goal: five of the eighteen
-guards ask for more than their view. -/
+The view-level theorem is not yet the `sorry`'s goal: five guards ask for more
+than their view.  ⚠ ⛔ RETIRED — this section said "the eighteen guards" and
+"five of the eighteen"; the dispatch is **nineteen**-way, and the "five" was
+counted before `composeMutLoanRightInv` was added.  Re-count against
+`composeFuel` before relying on it. -/
 
 /-- **HOLE 14 — view ⇒ guard, for the twelve guards that are pure views.**
 
@@ -1950,7 +1989,7 @@ in order:
    citations and import nothing from `Scratch/`;
 3. placement.  The statement mentions `composeBox` and friends, so it cannot go
    upstream of `SubtypeTCompose.lean`.  It must sit *inside* that file, below
-   the eighteen guards and above `composeFuel`, or in a new module between them.
+   the dispatch guards and above `composeFuel`, or in a new module between them.
    ⚠ `composeFuel` must then **consume** it in the fall-through arm, which means
    the `match` cascade has to be restructured so the coverage fact is in scope
    at the final `none` — most cheaply by replacing the cascade with a single
@@ -2120,9 +2159,19 @@ theorem mutLoanSubst_normalisation_stable (g : Gen D Δ Γ p a b)
     Together with half 1 of §11 this says the assumption
     `Coverage.introBlockShape_reaches_fallthrough` makes is **satisfied**, not
     merely assumed: `normaliseFullFlip` hands `composeFuel` this very chain, all
-    eighteen guards then decline, and the fall-through is reached.
+    nineteen guards then decline, and the fall-through is reached.
 
-    ⚠ **So the refutation stands and the extra hypothesis of §3 is necessary.** -/
+    ⛔ RETIRED — *"all eighteen guards"*, and — load-bearing — this paragraph
+    predates R1.  ⚠⚠ `introBlockShape_reaches_fallthrough` now carries
+    `hnb : blk.asMutLoanBlk? = none`, and `Gen.IsMutLoanSubst blk` (the hypothesis
+    of the theorem below) is precisely the case where that **fails**: on a
+    mutable-loan `subst` block the ninth guard FIRES.  ⇒ **The conclusion drawn
+    here — "the fall-through is reached" — no longer follows for this witness.**
+    The witness is still normalisation-stable (that is what is proved below and it
+    is unaffected); what is superseded is the inference from stability to
+    fall-through.  ⚠ Treat *"the refutation stands and the extra hypothesis of §3
+    is necessary"* as **unwarranted, pending re-derivation** on a block outside
+    `asMutLoanBlk?`'s domain — not as refuted. -/
 theorem witnessShape_normalisationStable {τ τ' : Value} {α : Option Lifetime}
     (hin : SubtypeT D Δ Γ τ τ') (hv' : m = .mutLoan α τ')
     (blk : Gen D Δ Γ .covariant m b) (hbk : Gen.IsMutLoanSubst blk) :
@@ -2472,27 +2521,38 @@ work inside one hole, which is what a difficulty rating is for.
 
 /-! # §17 — ⚠⚠ PROMOTION PLAN, and a RULING on `composeHeaderOr?`
 
-## 17.1 ⛔ Ruling: `composeHeaderOr?` is APPROVED IN PRINCIPLE but BLOCKED on a proof
+⚠ **`composeHeaderOr?` DOES NOT EXIST — it is a PROPOSED name, and no such
+declaration has ever been written.**  Every mention of it in this section and in
+`Scratch/HoleGuards.lean` is a reference to a *design*, never to evidence.
+Flagged in these words so the citation audit (`scripts/phantom_citations.py`)
+reads the mentions as obituaries rather than as phantom citations.
+
+## 17.1 ⛔ Ruling: `composeHeaderOr?` (which does not exist) is APPROVED IN PRINCIPLE but BLOCKED on a proof
 
 F1's proposal is *purely additive* and *monotone by construction*, so the
 reversibility principle bites only weakly, and I accept that widening the
 dispatch may be genuinely necessary: **if the wall population is truly claimed by
-none of the eighteen arms, no amount of proof will help and the dispatch must
+none of the existing arms, no amount of proof will help and the dispatch must
 widen.**
 
 ⚠⚠ **But it has not been shown to be unclaimed, and the standing rule is
-six-for-six.**  Verified at source here: `composeAdt` (`:399`) and `composeField`
-(`:1284`) *both* open with `match composeHeader … | none => none`.  So the wall
-refutation establishes that **2 of the 18 arms decline** — and the `sorry` is
-reached only when **all eighteen** do.  The wall shape may well be claimed by
-`composeLoanCancel`, by a uniform walk, or by an end-read arm.
+six-for-six.**  Verified at source here: `composeAdt` and `composeField` (both
+`SubtypeTCompose.lean`) *both* open with `match composeHeader … | none => none`.
+So the wall refutation establishes that **2 of the dispatch's arms decline**.
+⛔ RETIRED — this passage used to add *"and the `sorry` is reached only when **all
+eighteen** do"*.  ⚠ **The dispatch is 19-way**, not 18-way (`composeMutLoanRightInv`
+was added), so any inference of the form "all eighteen decline ⇒ the `sorry` is
+reached" is **invalid as stated** and must be re-counted against the current arm
+list in `Assembly.globalCoverageA` before it is used.  The wall shape may well be
+claimed by `composeLoanCancel`, by a uniform walk, or by an end-read arm.
 
 ⚠ `cgate`'s `refused 65 · UNCLAIMED 65` is a **model** figure, and the model has
 been wrong six times — M1, M2, M3, M4, M5 and the `hand_out` defect — **every
 single one inflating apparent residue.**  That is precisely the evidence class
 the standing rule exists to distrust.
 
-**Condition for approval:** an eighteen-guard decline proof for the wall shape,
+**Condition for approval:** an all-guards-decline proof for the wall shape (⚠ that
+is **nineteen** guards, not the eighteen this line originally named),
 by `rfl` on the actual guards — the standard
 `Coverage.introBlockShape_reaches_fallthrough` and `Scratch/Row3.lean` have both
 already met.  It is bounded, mechanical work of a kind done twice before.
@@ -2518,9 +2578,9 @@ complete and `composeFuel`'s `sorry` would still be there.**  Order:
    declarations, and diff the declaration set before/after.
 3. **Placement.**  The statement mentions `composeBox` and friends, so it cannot
    sit upstream of `SubtypeTCompose.lean`.  It goes *inside* that file below the
-   eighteen guards, or in a new module between them.
+   dispatch guards, or in a new module between them.
 4. ⚠ **`composeFuel` must then CONSUME it**, which means restructuring the
-   eighteen-way cascade so the coverage fact is in scope at the final `none` —
+   nineteen-way cascade so the coverage fact is in scope at the final `none` —
    most cheaply as a single `Option.orElse` fold plus one `Option.get`.  All
    seventeen `decreasing_by` goals must survive.  ⚠ **This is the one step that
    genuinely edits shipped code, and by §17.1's own principle it should be done
