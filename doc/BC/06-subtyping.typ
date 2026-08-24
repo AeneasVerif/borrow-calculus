@@ -297,16 +297,12 @@ p1 = &**p0;
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
+    grid.cell(colspan: 2,
     $ #nrule(
-      name: [Subtype-Literal],
+      name: [Subtype-Refl],
       $$,
-      $cal(D), Delta, Gamma tack.r tau_"lit" <= tau_"lit"$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Var],
-      $$,
-      $cal(D), Delta, Gamma tack.r a <= a$,
-    ) $,
+      $cal(D), Delta, Gamma tack.r tau <= tau$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Trans],

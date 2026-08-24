@@ -511,9 +511,9 @@ local syntax "substDeclCases" : tactic
 set_option hygiene false in
 macro_rules
   | `(tactic| substDeclCases) => `(tactic| (
-      case subLit | subVar =>
-          intros; rename_i he₀ he₁ _ _ _ _
-          exact .refl (by rw [he₀, he₁])
+      case refl =>
+          intros; rename_i he₀ _ _ _ _
+          exact .refl (by rw [he₀])
       case transRule =>
           /- The middle value's arity invariant comes from the first premise. -/
           intros; rename_i hs₀ _ ih₀ ih₁ Γ hΓ h₀ h₂
@@ -771,7 +771,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     (motive_3 := fun Γ_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
@@ -799,7 +799,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     (motive_3 := fun Γ_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant

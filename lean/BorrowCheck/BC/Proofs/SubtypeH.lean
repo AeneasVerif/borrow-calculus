@@ -246,8 +246,8 @@ mutual
 theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : SubtypeH D Δ n Γ v₀ v₁) : Subtype D Δ Γ v₀ v₁ := by
   cases h with
-  | lit he₀ he₁ => exact .lit he₀ he₁
-  | var he₀ he₁ => exact .var he₀ he₁
+  | lit he₀ he₁ => exact .refl (he₀.trans he₁.symm)
+  | var he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | transRule h₀ h₁ => exact .transRule h₀.toSubtype h₁.toSubtype
   | mutBorrow he₀ he₁ hlft hp hc =>
       exact .mutBorrow he₀ he₁ hlft hp.toSubtype hc.toSubtype
@@ -408,6 +408,87 @@ theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
         rw [hget]
         exact hn
 
+/-- A reflexive sized derivation is reflexive at any variance. -/
+theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {τ : Value} {n : Nat} (h : SubtypeH D Δ n Γ τ τ) :
+    ∃ m, SubtypeVH D Δ m Γ p τ τ := by
+  cases p with
+  | covariant => exact ⟨1 + n, .covariant h⟩
+  | contravariant => exact ⟨1 + n, .contravariant h⟩
+  | invariant => exact ⟨1 + n + n, .invariant h h⟩
+
+/-- **Reflexivity, expanded to the leaves.**
+
+`Subtype-Refl` is a rule of the judgement, but the sized normal form has no such
+axiom: only `Subtype-Literal` and `Subtype-Var` are reflexive, and every other
+reflexive instance is built from the congruence rules, with `⊥` reached through
+`Subtype-Bot`.  This is the translation, and the only place where reflexivity
+costs an induction on the type.
+
+Confining reflexivity to the leaves is what makes the index meaningful: as an
+axiom, `τ ≤ τ` would cost one node however large `τ` is, so two derivations
+differing only in the types stored inside a `⊥` could have wildly different
+sizes — and `SubtypeH.killRel`, which has to swap exactly those, could not
+preserve the index. -/
+theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+    ∀ v : Value, ∃ n, SubtypeH D Δ n Γ v v := by
+  intro v
+  induction v using Value.induct with
+  | lit _ => exact ⟨1, .lit rfl rfl⟩
+  | var _ => exact ⟨1, .var rfl rfl⟩
+  | tuple τs ih =>
+      obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
+        (fun i n => ∀ (hi : i < τs.length), SubtypeH D Δ n Γ τs[i] τs[i])
+        (fun i hi => (ih τs[i] (List.getElem_mem hi)).imp (fun _ h _ => h))
+      exact ⟨1 + ns.sum, .tuple rfl rfl rfl hlen (fun i hi => hs i hi hi)⟩
+  | mutBorrow _ _ _ ihp ihc =>
+      obtain ⟨np, hp⟩ := ihp
+      obtain ⟨nc, hc⟩ := ihc
+      exact ⟨1 + np + nc, .mutBorrow rfl rfl (LftLe.refl rfl) hp hc⟩
+  | shrBorrow _ _ _ =>
+      exact ⟨1, .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)⟩
+  | mutLoan _ _ ih =>
+      obtain ⟨n, h⟩ := ih
+      exact ⟨1 + n, .mutLoan rfl rfl (LftLe.refl rfl) h⟩
+  | shrLoan _ _ ih =>
+      obtain ⟨n, h⟩ := ih
+      exact ⟨1 + n, .shrLoan rfl rfl (LftLe.refl rfl) h⟩
+  | box _ ih =>
+      obtain ⟨n, h⟩ := ih
+      exact ⟨1 + n, .box rfl rfl h⟩
+  | adt T αs τs ih =>
+      obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
+        (fun j n => ∀ (hj : j < τs.length),
+          SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
+        (fun j hj => by
+          obtain ⟨n, hn⟩ := ih τs[j] (List.getElem_mem hj)
+          obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
+          exact ⟨m, fun _ => hm⟩)
+      exact ⟨1 + ns.sum, .adt rfl rfl rfl
+        (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlen (fun j hj => hs j hj hj)⟩
+  | cons T _ αs τs υs ihτ ihυ =>
+      /- The ADT header premise is built inline: `.adt T αs τs` is not a subterm
+         of the constructor application. -/
+      obtain ⟨ms, hlenm, hms⟩ := Values.exists_natList τs.length
+        (fun j n => ∀ (hj : j < τs.length),
+          SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
+        (fun j hj => by
+          obtain ⟨n, hn⟩ := ihτ τs[j] (List.getElem_mem hj)
+          obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
+          exact ⟨m, fun _ => hm⟩)
+      obtain ⟨ns, hlen, hs⟩ := Values.exists_natList υs.length
+        (fun k n => ∀ (hk : k < υs.length), SubtypeH D Δ n Γ υs[k] υs[k])
+        (fun k hk => (ihυ υs[k] (List.getElem_mem hk)).imp (fun _ h _ => h))
+      exact ⟨1 + (1 + ms.sum) + ns.sum, .cons rfl rfl
+        (.adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlenm
+          (fun j hj => hms j hj hj))
+        rfl hlen (fun k hk => hs k hk hk)⟩
+  | bot _ _ =>
+      /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
+         `Compat`, so this step is independent of it. -/
+      exact ⟨1, .bot rfl rfl (.bot rfl)
+        (Compat.symm (Compat.bot rfl (Compat.refl rfl)))⟩
+
 /-- **Every derivation has a size.**  Together with `SubtypeH.toSubtype` this
     makes `SubtypeH` an exact stand-in for `Subtype` in proofs that need to
     recurse on a measured derivation. -/
@@ -418,14 +499,16 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_1 := fun Γ v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit => intro _ _ _ _ he₀ he₁; exact ⟨1, .lit he₀ he₁⟩
-  case var => intro _ _ _ _ he₀ he₁; exact ⟨1, .var he₀ he₁⟩
+  case refl =>
+      intro _ _ _ he₀
+      subst he₀
+      exact SubtypeH.reflH _
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁
       obtain ⟨n₀, h₀⟩ := ih₀

@@ -605,7 +605,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.WellFormed D Δ →
         τ.EndLifetimes D Alpha σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' inside σ₁)
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?covariant ?contravariant ?invariant ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   case transRule =>
       /- The middle value of a `Subtype-Trans` step needs an ending of its own:
          `Value.EndLifetimes` is total, so one can simply be picked. -/
@@ -613,10 +613,10 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       obtain ⟨σ₁, h₁⟩ := Value.exists_endLifetimes (D := D) Alpha _
       exact .transRule (ih₀ hctx hw h₀ h₁)
         (ih₁ hctx ((hs₀.wellFormed_iff hD).mp hw) h₁ h₂)
-  case subLit | subVar =>
+  case refl =>
       intros
-      rename_i he₀ he₁ _ _ _ _ hw h₀ h₁
-      subst he₀; subst he₁
+      rename_i he₀ _ _ _ _ hw h₀ h₁
+      subst he₀
       -- `End-Bottom` is non-deterministic, so the two endings need not be
       -- equal; they are however related by subtyping
       exact (h₀.related hD hw h₁).1
@@ -1039,13 +1039,13 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Alpha → τ.WellFormed D Δ →
         τ.EndLifetimes D Alpha τ' → Forgettable D Δ Γ' inside τ')
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
-  case lit | var | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
+  case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
     | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons

@@ -78,15 +78,15 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Forgettable D Δ Γ' ins b → Forgettable D Δ Γ' ins a)
     (motive_2 := fun Γ q a b _ => SubtypeV.ForgetComp D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hb
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁ _ _ _ _ hb
-      subst he₀; subst he₁
+  case refl =>
+      intro _ _ _ he₀ _ _ _ _ hb
+      subst he₀
       exact hb
   case transRule =>
       intro _ _ _ _ hs₀ _ ih₀ ih₁ hwa _ _ hΓ hc

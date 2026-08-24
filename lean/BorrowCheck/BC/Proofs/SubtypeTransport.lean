@@ -769,7 +769,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
         (.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
@@ -789,9 +789,9 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
           .transRule ((ih₀ hΓ hf).1.2.2.1 hp he₀) ((ih₁ hΓ hf₂).1.2.1 hp₂ he₁),
         fun hp hp₂ he₀ he₁ =>
           .transRule ((ih₀ hΓ hf).1.2.2.2 hp he₀) ((ih₁ hΓ hf₂).1.1 hp₂ he₁)⟩
-  case lit | var =>
-      intro Γ' v w _ he₀ he₁ hΓ p f hf
-      subst he₀; subst he₁
+  case refl =>
+      intro Γ' v w he₀ hΓ p f hf
+      subst he₀
       refine ⟨?_, ?_⟩
       exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
         fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra,
@@ -2562,15 +2562,14 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
-  case lit => intros; trivial
-  case var => intros; trivial
+  case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case shrBorrow => intros; trivial

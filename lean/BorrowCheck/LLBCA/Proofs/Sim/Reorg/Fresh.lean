@@ -932,20 +932,12 @@ local syntax "addLiveCases" : tactic
 set_option hygiene false in
 macro_rules
   | `(tactic| addLiveCases) => `(tactic| (
-      case subLit =>
-          intro _ _ _ _ he₀ he₁ _ a' b' _ _ _ _ hra hrb
-          subst he₀; subst he₁
-          match a', b' with
-          | .lit _, .lit _ =>
-              simp only [BC.KillRel] at hra hrb
-              subst hra; subst hrb; exact .lit rfl rfl
-      case subVar =>
-          intro _ _ _ _ he₀ he₁ _ a' b' _ _ _ _ hra hrb
-          subst he₀; subst he₁
-          match a', b' with
-          | .var _, .var _ =>
-              simp only [BC.KillRel] at hra hrb
-              subst hra; subst hrb; exact .var rfl rfl
+      case refl =>
+          /- The erased images of the *same* value need not be equal: a bottom
+             payload may be erased independently on each side. -/
+          intro _ _ _ he₀ _ a' b' _ _ hwa' hwb' hra hrb
+          subst he₀
+          exact BC.KillRel.subtypeDiag _ hwa' hwb' hra hrb
       case transRule =>
           intro _ _ _ _ h₀ _ ih₀ ih₁ hfresh a' b' hwa hwb hwa' hwb' hra hrb
           have hwm : _ := (BC.Subtype.wellFormed_compat hD h₀).1.mp hwa
@@ -1414,7 +1406,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
         τ.WellFormed D Δ.toBC → σ.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.Forgettable D Δ.toBC (Γ.addLive α) inside σ)
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?covariant ?contravariant ?invariant
@@ -1453,7 +1445,7 @@ private theorem BC.forgettableAddLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         τ.WellFormed D Δ.toBC → σ.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.Forgettable D Δ.toBC (Γ.addLive α) inside σ)
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?covariant ?contravariant ?invariant

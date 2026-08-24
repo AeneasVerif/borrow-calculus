@@ -116,45 +116,12 @@ theorem LftComp.refl' (Γ : LftCtx) (q : Variance) (a : Option Lifetime) :
   | contravariant => exact LftLe.refl rfl
   | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
 
-/-- **Subtyping is reflexive.**  Admissible rather than primitive; see the note
-    above. -/
+/-- **Subtyping is reflexive.**  `Subtype-Refl` is a rule of the judgement, so
+    there is nothing to prove; the leaf-by-leaf expansion lives in
+    `SubtypeH.reflH`, where the derivation's *size* matters. -/
 theorem Subtype.refl' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ v : Value, Subtype D Δ Γ v v := by
-  intro v
-  induction v using Value.induct with
-  | lit _ => exact .lit rfl rfl
-  | var _ => exact .var rfl rfl
-  | tuple τs ih =>
-      exact .tuple rfl rfl rfl (fun i hi => ih τs[i] (List.getElem_mem hi))
-  | mutBorrow _ _ _ ihp ihc =>
-      exact .mutBorrow rfl rfl (LftLe.refl rfl) ihp ihc
-  | shrBorrow _ _ _ => exact .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)
-  | mutLoan _ _ ih => exact .mutLoan rfl rfl (LftLe.refl rfl) ih
-  | shrLoan _ _ ih => exact .shrLoan rfl rfl (LftLe.refl rfl) ih
-  | box _ ih => exact .box rfl rfl ih
-  | adt _ αs τs ih =>
-      exact .adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl
-        (fun j hj => SubtypeV.of_refl (ih τs[j] (List.getElem_mem hj)))
-  | cons _ _ αs τs υs ihτ ihυ =>
-      /- The ADT header premise is built inline rather than by recursing on
-         `.adt T αs τs`, which is not a subterm of the constructor
-         application. -/
-      exact .cons rfl rfl
-        (.adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl
-          (fun j hj => SubtypeV.of_refl (ihτ τs[j] (List.getElem_mem hj))))
-        rfl (fun k hk => ihυ υs[k] (List.getElem_mem hk))
-  | bot _ _ =>
-      /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
-         `Compat`, so this step is independent of it. -/
-      exact .bot rfl rfl (.bot rfl)
-        (Compat.symm (Compat.bot rfl (Compat.refl rfl)))
-
-/-- The 'refl' spelling used throughout the development: it was a constructor
-    before reflexivity was confined to the leaves, and is kept as a theorem so
-    that call sites are unaffected. -/
-theorem Subtype.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value}
-    (h : v₀ = τ) : Subtype D Δ Γ v₀ τ :=
-  h ▸ Subtype.refl' v₀
+    ∀ v : Value, Subtype D Δ Γ v v :=
+  fun _ => .refl rfl
 
 /-- Every element of a value list is structurally smaller than the list itself. -/
 theorem Values.getElem_sizeOf_lt (τs : List Value) (i : Nat)
@@ -332,15 +299,15 @@ theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ x, v₁.adtArity = some x → v₀.adtArity = some x)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h x hx
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁
-      subst he₀; subst he₁
+  case refl =>
+      intro _ _ _ he₀
+      subst he₀
       exact fun _ hx => hx
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁ x hx
@@ -782,14 +749,14 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
     (motive_1 := fun _ v₀ v₁ _ => v₀.shape = v₁.shape)
     (motive_2 := fun _ _ τ τ' _ => τ.shape = τ'.shape)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit | var =>
-      intros; rename_i he₀ he₁; subst he₀; subst he₁; rfl
+  case refl =>
+      intros; rename_i he₀; subst he₀; rfl
   case transRule =>
       intros; rename_i ih₀ ih₁
       exact ih₀.trans ih₁
@@ -1167,14 +1134,13 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
     (motive_2 := fun Γ p τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeV D Δ Γ' p τ τ')
     (motive_3 := fun Γ inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' inside v)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
-  case lit => intros; rename_i he₀ he₁ _ _; exact .lit he₀ he₁
-  case var => intros; rename_i he₀ he₁ _ _; exact .var he₀ he₁
+  case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case transRule =>
       intros; rename_i ih₀ ih₁ _ hΓ
       exact .transRule (ih₀ _ hΓ) (ih₁ _ hΓ)
@@ -1280,14 +1246,13 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ inside v _ =>
       ∀ Γ', Ctx.Le Γ Γ' → Forgettable D Δ Γ' inside v)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
-  case lit => intros; trivial
-  case var => intros; trivial
+  case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
   case shrBorrow => intros; trivial
@@ -1374,13 +1339,13 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ inside v _ =>
       inside = false → Forgettable D Δ Γ true v)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot rfl
-  case lit | var | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
+  case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
     | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
     | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight | adt | cons
@@ -1877,15 +1842,15 @@ theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' σ τ)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁ _ _ _ hpeel
-      subst he₀; subst he₁
+  case refl =>
+      intro _ _ _ he₀ _ _ _ hpeel
+      subst he₀
       exact ⟨_, hpeel, .refl rfl⟩
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁ _ hΓ _ hpeel

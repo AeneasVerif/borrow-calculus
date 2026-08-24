@@ -247,18 +247,10 @@ mutual
 
 @[rules "Subtyping rules", "Subtype", typst "jsubtype" [true, true, true, true, true]]
 inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop where
-  /-- Subtype-Literal -/
-  | lit : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {τ_lit : Literal.Ty},
-      v₀ = .lit τ_lit →
-      v₁ = .lit τ_lit →
-      Subtype D Δ Γ v₀ v₁
-  /-- Subtype-Var -/
-  | var : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {a : String},
-      v₀ = .var a →
-      v₁ = .var a →
-      Subtype D Δ Γ v₀ v₁
+  /-- Subtype-Refl -/
+  | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value},
+      v₀ = τ →
+      Subtype D Δ Γ v₀ τ
   /-- Subtype-Trans -/
   | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value},
       Subtype D Δ Γ v₀ v₁ →
@@ -598,8 +590,7 @@ attribute [docRule "Adt-Struct"] SharedSubtype.adtStruct
 attribute [docRule "Covariant"] SharedSubtypeV.covariant
 attribute [docRule "Contravariant"] SharedSubtypeV.contravariant
 attribute [docRule "Invariant"] SharedSubtypeV.invariant
-attribute [docRule "Literal"] Subtype.lit
-attribute [docRule "Var"] Subtype.var
+attribute [docRule "Refl"] Subtype.refl
 attribute [docRule "Trans"] Subtype.transRule
 attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "SharedBorrow"] Subtype.shrBorrow

@@ -266,14 +266,9 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Subtype-Literal],
+      name: [Subtype-Refl],
       $$,
-      $#jsubtype($D$, $Delta$, $Gamma$, $#tlit($tau_("lit")$)$, $#tlit($tau_("lit")$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Subtype-Var],
-      $$,
-      $#jsubtype($D$, $Delta$, $Gamma$, $#tvar($a$)$, $#tvar($a$)$)$,
+      $#jsubtype($D$, $Delta$, $Gamma$, $tau$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Trans],

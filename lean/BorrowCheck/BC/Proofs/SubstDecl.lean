@@ -1199,14 +1199,14 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     (motive_1 := fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
     (motive_2 := fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁; subst he₀; subst he₁; exact Iff.rfl
+  case refl =>
+      intro _ _ _ he₀; subst he₀; exact Iff.rfl
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁
       exact ih₀.trans ih₁
@@ -1698,14 +1698,14 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
         (τ.WellFormed D Δ → Compat D τ τ'))
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁; subst he₀; subst he₁
+  case refl =>
+      intro _ _ _ he₀; subst he₀
       exact ⟨Iff.rfl, fun _ => .refl rfl⟩
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁

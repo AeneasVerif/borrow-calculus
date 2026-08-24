@@ -1112,6 +1112,177 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
           exact .bot rfl rfl
             (Compat.bot rfl (Compat.ofShape hwa hwb (hra.symm.trans hrb)))
 
+/-! ### The diagonal, for `Subtype-Refl`
+
+`Subtype-Refl` is the one rule whose two sides are literally the same value.
+Their `KillRel Γ'` images need not be: a bottom payload may be replaced
+independently on each side.  `Subtype-Bot` puts the two back in relation, and
+every other head is a congruence.
+
+This mirrors `KillRel.sharedSubtypeDiag`; the type-argument premises of an ADT
+need both directions, which is what `SubtypeV.ofDiag` packages. -/
+
+/-- A two-sided subtyping is a variance-indexed subtyping at *any* variance. -/
+theorem SubtypeV.ofDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value}
+    (hab : Subtype D Δ Γ a b) (hba : Subtype D Δ Γ b a) :
+    SubtypeV D Δ Γ p a b := by
+  cases p with
+  | covariant => exact .covariant hab
+  | contravariant => exact .contravariant hba
+  | invariant => exact .invariant hab hba
+
+theorem KillRel.subtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
+    ∀ a : Value, ∀ {a' b' : Value},
+      a'.WellFormed D Δ → b'.WellFormed D Δ →
+      KillRel Γ' a a' → KillRel Γ' a b' → Subtype D Δ Γ a' b' := by
+  intro a
+  induction a using Value.induct with
+  | lit _ =>
+      intro a' b' _ _ hra hrb
+      match a', b' with
+      | .lit _, .lit _ =>
+          simp only [KillRel] at hra hrb
+          subst hra; subst hrb; exact .refl rfl
+  | var _ =>
+      intro a' b' _ _ hra hrb
+      match a', b' with
+      | .var _, .var _ =>
+          simp only [KillRel] at hra hrb
+          subst hra; subst hrb; exact .refl rfl
+  | tuple τs ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .tuple σs, .tuple σs' =>
+          simp only [KillRel] at hra hrb
+          rw [Value.WellFormed.tuple_iff] at hwa hwb
+          have hl₁ := hra.length
+          have hl₂ := hrb.length
+          refine .tuple rfl rfl (by omega) ?_
+          intro i hi
+          have hi₀ : i < τs.length := by omega
+          have hi' : i < σs'.length := by omega
+          exact ih τs[i] (List.getElem_mem hi₀)
+            (hwa _ (List.getElem_mem hi)) (hwb _ (List.getElem_mem hi'))
+            (hra.get i hi₀ hi) (hrb.get i hi₀ hi')
+  | mutBorrow _ _ _ ihp ihc =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .mutBorrow _ _ _, .mutBorrow _ _ _ =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hl₁, hp₁, hc₁⟩ := hra
+          obtain ⟨hl₂, hp₂, hc₂⟩ := hrb
+          subst hl₁; subst hl₂
+          rw [Value.WellFormed.mutBorrow_iff] at hwa hwb
+          exact .mutBorrow rfl rfl (LftLe.refl rfl)
+            (ihp hwb.2.1 hwa.2.1 hp₂ hp₁)
+            (ihc hwa.2.2 hwb.2.2 hc₁ hc₂)
+  | shrBorrow _ _ ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .shrBorrow _ _, .shrBorrow _ _ =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hl₁, h₁⟩ := hra
+          obtain ⟨hl₂, h₂⟩ := hrb
+          subst hl₁; subst hl₂
+          rw [Value.WellFormed.shrBorrow_iff] at hwa hwb
+          exact .shrBorrow rfl rfl (LftLe.refl rfl)
+            (KillRel.sharedSubtypeDiag _ hwa hwb h₁ h₂)
+  | mutLoan _ _ ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .mutLoan _ _, .mutLoan _ _ =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hl₁, h₁⟩ := hra
+          obtain ⟨hl₂, h₂⟩ := hrb
+          subst hl₁; subst hl₂
+          rw [Value.WellFormed.mutLoan_iff] at hwa hwb
+          exact .mutLoan rfl rfl (LftLe.refl rfl) (ih hwa hwb h₁ h₂)
+  | shrLoan _ _ ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .shrLoan _ _, .shrLoan _ _ =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hl₁, h₁⟩ := hra
+          obtain ⟨hl₂, h₂⟩ := hrb
+          subst hl₁; subst hl₂
+          rw [Value.WellFormed.shrLoan_iff] at hwa hwb
+          exact .shrLoan rfl rfl (LftLe.refl rfl) (ih hwa hwb h₁ h₂)
+  | box _ ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .box _, .box _ =>
+          simp only [KillRel] at hra hrb
+          rw [Value.WellFormed.box_iff] at hwa hwb
+          exact .box rfl rfl (ih hwa hwb hra hrb)
+  | adt T _ τs ih =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .adt _ _ σs, .adt _ _ σs' =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hT₁, hα₁, hs₁⟩ := hra
+          obtain ⟨hT₂, hα₂, hs₂⟩ := hrb
+          subst hT₁; subst hT₂; subst hα₁; subst hα₂
+          rw [Value.WellFormed.adt_iff] at hwa hwb
+          have hl₁ := hs₁.length
+          have hl₂ := hs₂.length
+          refine .adt rfl rfl rfl (fun _ _ => LftComp.rfl') (by omega) ?_
+          intro j hj
+          have hj₀ : j < τs.length := by omega
+          have hj' : j < σs'.length := by omega
+          exact SubtypeV.ofDiag
+            (ih τs[j] (List.getElem_mem hj₀)
+              (hwa.2 _ (List.getElem_mem hj)) (hwb.2 _ (List.getElem_mem hj'))
+              (hs₁.get j hj₀ hj) (hs₂.get j hj₀ hj'))
+            (ih τs[j] (List.getElem_mem hj₀)
+              (hwb.2 _ (List.getElem_mem hj')) (hwa.2 _ (List.getElem_mem hj))
+              (hs₂.get j hj₀ hj') (hs₁.get j hj₀ hj))
+  | cons T _ _ τs υs ihτ ihυ =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .cons _ _ _ σs ωs, .cons _ _ _ σs' ωs' =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hT₁, hn₁, hα₁, hs₁, hu₁⟩ := hra
+          obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
+          subst hT₁; subst hT₂; subst hn₁; subst hn₂; subst hα₁; subst hα₂
+          rw [Value.WellFormed.cons_iff] at hwa hwb
+          have hwadt := hwa.1
+          have hwbdt := hwb.1
+          rw [Value.WellFormed.adt_iff] at hwadt hwbdt
+          have hl₁ := hs₁.length
+          have hl₂ := hs₂.length
+          have hm₁ := hu₁.length
+          have hm₂ := hu₂.length
+          refine .cons rfl rfl ?_ (by omega) ?_
+          · refine .adt rfl rfl rfl (fun _ _ => LftComp.rfl') (by omega) ?_
+            intro j hj
+            have hj₀ : j < τs.length := by omega
+            have hj' : j < σs'.length := by omega
+            exact SubtypeV.ofDiag
+              (ihτ τs[j] (List.getElem_mem hj₀)
+                (hwadt.2 _ (List.getElem_mem hj))
+                (hwbdt.2 _ (List.getElem_mem hj'))
+                (hs₁.get j hj₀ hj) (hs₂.get j hj₀ hj'))
+              (ihτ τs[j] (List.getElem_mem hj₀)
+                (hwbdt.2 _ (List.getElem_mem hj'))
+                (hwadt.2 _ (List.getElem_mem hj))
+                (hs₂.get j hj₀ hj') (hs₁.get j hj₀ hj))
+          · intro k hk
+            have hk₀ : k < υs.length := by omega
+            have hk' : k < ωs'.length := by omega
+            exact ihυ υs[k] (List.getElem_mem hk₀)
+              (hwa.2.2 _ (List.getElem_mem hk)) (hwb.2.2 _ (List.getElem_mem hk'))
+              (hu₁.get k hk₀ hk) (hu₂.get k hk₀ hk')
+  | bot _ _ =>
+      intro a' b' hwa hwb hra hrb
+      match a', b' with
+      | .bot _, .bot _ =>
+          simp only [KillRel] at hra hrb
+          rw [Value.WellFormed.bot_iff] at hwa hwb
+          exact .bot rfl rfl (.bot rfl)
+            (Compat.symm (Compat.bot rfl
+              (Compat.ofShape hwa hwb (hra.symm.trans hrb))))
+
 /-- Building a `KillRel` between two folded ADTs out of one between their type
     arguments; used by every rule with an ADT-header premise. -/
 theorem KillRel.adtHeader {Γ' : LftCtx} {T : String} {αs : List (Option Lifetime)}
@@ -1454,20 +1625,6 @@ local syntax "killRelCases" : tactic
 set_option hygiene false in
 macro_rules
   | `(tactic| killRelCases) => `(tactic| (
-      case subLit =>
-          intro _ _ _ _ he₀ he₁ _ _ a' b' _ _ _ _ hra hrb
-          subst he₀; subst he₁
-          match a', b' with
-          | .lit _, .lit _ =>
-              simp only [KillRel] at hra hrb
-              subst hra; subst hrb; exact .lit rfl rfl
-      case subVar =>
-          intro _ _ _ _ he₀ he₁ _ _ a' b' _ _ _ _ hra hrb
-          subst he₀; subst he₁
-          match a', b' with
-          | .var _, .var _ =>
-              simp only [KillRel] at hra hrb
-              subst hra; subst hrb; exact .var rfl rfl
       case transRule =>
           intro _ _ _ _ h₀ _ ih₀ ih₁ hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
           have hwm : _ := (Subtype.wellFormed_compat hD h₀).1.mp hwa
@@ -1931,12 +2088,20 @@ theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
       ∀ {σ : Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
         KillRel Γ' τ σ → Forgettable D Δ Γ inside σ)
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
+
+  /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need
+     not be equal — a bottom payload may be replaced independently on each
+     side — so this is the diagonal, not a reflexivity step. -/
+  case refl =>
+      intro _ _ _ he₀ _ _ a' b' _ _ hwa' hwb' hra hrb
+      subst he₀
+      exact KillRel.subtypeDiag _ hwa' hwb' hra hrb
 
   killRelCases
 
@@ -1964,12 +2129,20 @@ theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
       ∀ {σ : Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
         KillRel Γ' τ σ → Forgettable D Δ Γ inside σ)
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
+
+  /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need
+     not be equal — a bottom payload may be replaced independently on each
+     side — so this is the diagonal, not a reflexivity step. -/
+  case refl =>
+      intro _ _ _ he₀ _ _ a' b' _ _ hwa' hwb' hra hrb
+      subst he₀
+      exact KillRel.subtypeDiag _ hwa' hwb' hra hrb
 
   killRelCases
 

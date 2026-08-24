@@ -673,25 +673,18 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         inside (τ.substLifetimes σ))
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
-  case subLit =>
+  case refl =>
       intros
-      rename_i h₀ h₁
-      subst h₀; subst h₁
-      simp only [BC.Value.substLifetimes]
-      exact .lit rfl rfl
-  case subVar =>
-      intros
-      rename_i h₀ h₁
-      subst h₀; subst h₁
-      simp only [BC.Value.substLifetimes]
-      exact .var rfl rfl
+      rename_i h₀
+      subst h₀
+      exact .refl rfl
   case transRule =>
       intros
       rename_i ih₀ ih₁
@@ -972,14 +965,14 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     (motive_3 := fun Γ inside τ _ =>
       BC.Forgettable D Δ.toBC (BC.LftCtx.substLifetimes σ Γ)
         inside (τ.substLifetimes σ))
-    ?subLit ?subVar ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
-  case subLit | subVar | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
+  case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
   | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
   | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight

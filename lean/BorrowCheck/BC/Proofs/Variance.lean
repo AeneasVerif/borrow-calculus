@@ -1003,15 +1003,15 @@ theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           ∃ αs τs, AdtHdr Γ' T αs τs v₀ ∧ AdtRel D Δ Γ' T αs αs' τs τs')
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
-  case lit | var =>
-      intro _ _ _ _ he₀ he₁ _ _ _ _ _ hhdr
-      subst he₀; subst he₁
+  case refl =>
+      intro _ _ _ he₀ _ _ _ _ _ hhdr
+      subst he₀
       exact ⟨_, _, hhdr, AdtRel.refl⟩
   case transRule =>
       intro _ _ _ _ _ _ ih₀ ih₁ _ hΓ _ _ _ hhdr

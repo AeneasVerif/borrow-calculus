@@ -927,7 +927,7 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       BCValueDeepSources D Δ Γ Alpha source)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun _ _ _ _ => True)
-  case lit | var =>
+  case refl =>
       intros
       subst_vars
       trivial
@@ -1293,8 +1293,15 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
         ihForget hctx hd
       subst Γ₀; subst source
       exact BCValueDeadBorrow_of_forgettable hΓ' hforget
-  /- Every remaining source head carries no dead-borrow information. -/
-  case lit | var | shrBorrow | box | tuple | adt | cons | consAdt =>
+  /- Every remaining source head carries no dead-borrow information.
+     `Subtype-Refl` included: a reflexive step relates a mutable borrow to
+     itself, and its clause is an implication whose conclusion is its own
+     hypothesis. -/
+  case refl =>
+      intro Γ₀ source target heq hctx hd
+      subst Γ₀; subst heq
+      exact hd
+  case shrBorrow | box | tuple | adt | cons | consAdt =>
       intros
       subst_vars
       trivial

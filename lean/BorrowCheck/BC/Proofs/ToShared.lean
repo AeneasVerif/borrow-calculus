@@ -31,14 +31,15 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     (motive_2 := fun Γ p τ τ' _ =>
       τ.WellFormed D Δ → τ'.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ => True)
-    ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
-  case lit | var => intros; rename_i he₀ he₁ _ _; subst he₀; subst he₁
-                    exact .refl rfl
+  case refl =>
+      intros; rename_i he₀ _ _; subst he₀
+      exact .refl rfl
   case transRule =>
       /- The intermediate value is well formed by `Subtype.wellFormed_iff`, so
          both halves become shared derivations and compose. -/
