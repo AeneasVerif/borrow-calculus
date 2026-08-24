@@ -241,6 +241,8 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   | shrLoan _ _ ih => sorry
   | mutBorrowPromise _ _ ih => sorry
   | mutBorrowCurrent _ _ ih => sorry
+  | mutBorrowPromiseBlkF _ _ ih => sorry
+  | mutBorrowCurrentBlkF _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry
@@ -307,6 +309,8 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   | shrLoan _ _ ih => sorry
   | mutBorrowPromise _ _ ih => sorry
   | mutBorrowCurrent _ _ ih => sorry
+  | mutBorrowPromiseBlkF _ _ ih => sorry
+  | mutBorrowCurrentBlkF _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry

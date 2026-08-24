@@ -175,6 +175,18 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantProvider
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Empty
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Residue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Both
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasure
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ViewFiresBridge
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Dispatch
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Residue2
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Reach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Cover
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Arm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ConsCover
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Lift
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1MutBorrowBlkArm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ViewBridge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRecProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureStranded
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclPosMutBorrowBlk
@@ -191,6 +203,26 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBlockServe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBlockRepair
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.WireToTrans
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Residual
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block4Serve
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block2Seam
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBlockContraFix
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block4Residue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block4Adt
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ResidualCurrent
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HcontraServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HinvReduce
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdmittedWitness
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GapInvConsReduce
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RReduce
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RRoute
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PinParametric
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateFreeSucc
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ElimStrand
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RElimFallback
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.WChainGFCovered
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RBorrowPeel
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RRecFloor
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.StrandedIntroRefuted
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanBlockRead
 /-!
   # `Scratch/` aggregator

@@ -78,7 +78,11 @@ theorem ceChain_holdsInvGated (Y : Value) :
 
 theorem ceChain_head_not_invGated (Y : Value) :
     ¬ Gen.IsInvGated (Gen.base (headVt (Δ := Δ) (Γ := Γ) Y)) := by
-  rintro (⟨hp, h1, h2⟩ | ⟨hp, h1, h2⟩) <;> exact Bool.noConfusion h2
+  rintro (⟨hp, h1, h2⟩ | ⟨hp, h1, h2⟩ | ⟨hp, h1, h2⟩ | ⟨hp, h1, h2⟩)
+  · exact Bool.noConfusion h2
+  · exact Bool.noConfusion h2
+  · rcases h1 with h | h | h | h <;> exact Bool.noConfusion h
+  · rcases h1 with h | h | h <;> exact Bool.noConfusion h
 
 /-- ⛔ The `b→a` half of the whole chain does NOT end in a forget gate: the last
     element of `(ceChain Y).reverse.covHalf` is the head's `b→a` half, which is

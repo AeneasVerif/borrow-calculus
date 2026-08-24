@@ -32,6 +32,7 @@
   re-derived at the new strength.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ViewFiresBridge
 
 namespace BorrowCheck.BC
 namespace QuantRemeasure
@@ -57,10 +58,20 @@ theorem normal_noRefl_hasElemViewQ : {p : Variance} → {a b : Value} →
   induction g with
   | base h =>
       intro hno hnr
-      -- ⚠ MEASUREMENT 1 (`base`): `handOut?` gives NOTHING here (its `base` arm is
-      -- the catch-all `none`), so this case is decided entirely by whether every
-      -- non-`refl` `SubtypeVT` rule is read by one of the fifteen views.
-      sorry
+      -- ⚠ MEASUREMENT 1 (`base`): covariant/contravariant DISCHARGED (laneWire) via
+      -- `Coverage.viewFires15_base_{co,contra}variant` bridged to `HasElemViewQ` by
+      -- `ViewFiresBridge.hasElemViewQ_of_viewFires15`.  `invariant` is the TWIN of `both`
+      -- (both split by `InvSplit.halvesS`); box/tuple delegate to the first half but the
+      -- loan/borrow/adt/gate constructors need the shared halvesS DISPATCHER.  One hole below.
+      cases h with
+      | covariant h₀ =>
+          exact ViewFiresBridge.hasElemViewQ_of_viewFires15 _ hnr
+            (Coverage.viewFires15_base_covariant h₀ hnr)
+      | contravariant h₀ =>
+          exact ViewFiresBridge.hasElemViewQ_of_viewFires15 _ hnr
+            (Coverage.viewFires15_base_contravariant h₀ hnr)
+      | invariant h₀ h₁ =>
+          sorry
   | subst T_d σ =>
       intro hno hnr
       cases σ <;>

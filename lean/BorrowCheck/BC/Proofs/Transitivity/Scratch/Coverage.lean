@@ -4225,6 +4225,10 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
   | shrLoan ch hr v hv ih => exact chain_asShrLoan?_uses ch ih v hv
   | mutBorrowPromise ch hr v hv ih => exact chain_asMutBorrow?_uses_promise ch ih v hv
   | mutBorrowCurrent ch hr v hv ih => exact chain_asMutBorrow?_uses_current ch ih v hv
+  | mutBorrowPromiseBlkF ch hr v hv ih =>
+      exact chain_asMutBorrowBlkF?_uses_promise ch ih v hv
+  | mutBorrowCurrentBlkF ch hr v hv ih =>
+      exact chain_asMutBorrowBlkF?_uses_current ch ih v hv
   | mutLoanSame ch hr v hv ih => exact chain_asMutLoanSame?_uses ch ih v hv
   | shrLoanRight ch hr v hv ih => exact chain_asShrLoanRight?_uses ch ih v hv
   | mutLoanDeadLeft ch hr v hv ih => exact chain_asMutLoanDeadLeft?_uses ch ih v hv

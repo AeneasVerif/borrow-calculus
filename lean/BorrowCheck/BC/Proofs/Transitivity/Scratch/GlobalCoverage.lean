@@ -1231,7 +1231,23 @@ def _root_.BorrowCheck.BC.Gen.IsInvGated (g : Gen D Δ Γ p a b) : Prop :=
       (InvSplit.Gen.halvesS g hp).2.asForgetGate?.isSome = true) ∨
   (∃ hp : p = .invariant,
       (InvSplit.Gen.halvesS g hp).1.asMutLoanRightLast?.isSome = true ∧
-      (InvSplit.Gen.halvesS g hp).2.asForgetGate?.isSome = true)
+      (InvSplit.Gen.halvesS g hp).2.asForgetGate?.isSome = true) ∨
+  (∃ hp : p = .invariant,
+      ((InvSplit.Gen.halvesS g hp).1.asMutLoanF?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).1.asMutLoanSameLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).1.asMutLoanRightLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).1.asMutLoanDeadLeftFirst?.isSome = true) ∧
+      ((InvSplit.Gen.halvesS g hp).2.asMutLoanF?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).2.asMutLoanSameLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).2.asMutLoanRightLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).2.asMutLoanDeadLeftFirst?.isSome = true)) ∨
+  (∃ hp : p = .invariant,
+      ((InvSplit.Gen.halvesS g hp).1.asShrLoanF?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).1.asShrLoanRightLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).1.asShrLoanDeadLeftFirst?.isSome = true) ∧
+      ((InvSplit.Gen.halvesS g hp).2.asShrLoanF?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).2.asShrLoanRightLast?.isSome = true ∨
+        (InvSplit.Gen.halvesS g hp).2.asShrLoanDeadLeftFirst?.isSome = true))
 
 /-- **SOME element of the chain is invariant-gated.**
 

@@ -37,6 +37,11 @@
   The text below is byte-identical to what was removed, docstrings included.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
+-- laneBlock4: HOLE 15 closes by composing two already-proved WallDispatch lemmas
+-- (`hole15b_holds` : header ⇒ composeHeader; `composeAdt_isSome_of_folded` : folded
+-- endpoints + composeHeader ⇒ composeAdt).  Only `Scratch.lean` imports this module,
+-- so importing `WallDispatch` (whose closure does not reach here) introduces no cycle.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.WallDispatch
 
 namespace BorrowCheck.BC
 namespace GlobalCoverage
@@ -490,8 +495,16 @@ theorem composeAdt_isSome_of_view (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     -- statement is **FALSE**; see the docstring.
     (harg : (GenChain.asAdtArg? w.1).isSome = true) :
     (composeAdt hwa hwb c hr hf w rec).isSome = true ∨
-      (composeField hD hwa hwb c hr hf w rec).isSome = true :=
-  sorry
+      (composeField hD hwa hwb c hr hf w rec).isSome = true := by
+  -- `composeHeader` succeeds from the header view alone (`hole15b_holds`, proved).
+  have hcH : (composeHeader hwa hwb c hr hf w rec).isSome = true :=
+    WallDispatch.hole15b_holds hwa hwb c hr hf w rec hv
+  -- `harg` pins BOTH endpoints as *folded* ADTs, which is exactly `composeAdt`'s
+  -- endpoint `dite`.  Then `composeAdt_isSome_of_folded` (proved) fires.
+  obtain ⟨ar, har⟩ := Option.isSome_iff_exists.mp harg
+  obtain ⟨T, αs, τs, αs', τs', hLp, hRp, ac⟩ := ar
+  exact Or.inl (WallDispatch.composeAdt_isSome_of_folded hwa hwb c hr hf w rec
+    hLp.down hRp.down hcH)
 
 
 /-! ## `gatedGuard_isSome` — HOLE 16  (was `Scratch/GlobalCoverage.lean:1920-1978`) -/

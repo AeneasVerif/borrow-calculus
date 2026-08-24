@@ -133,6 +133,21 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asMutBorrow?) :
       GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
+  /-- **The mutable-borrow-BLOCK promise-chain descent** (`composeMutBorrowBlk`,
+      via the core F-side block view `GenChain.asMutBorrowBlkF?`).  Mirrors
+      `mutBorrowPromise` but keyed to the block-accepting view, so it reaches the
+      promise child of a `subst`-block `mutBorrow` element that `asMutBorrow?`
+      declines.  laneBlock1's `Block1ViewBridge.chain_agree` transfers this to the
+      compose-side `asMutBorrowBlk?` children the arm actually recurses on. -/
+  | mutBorrowPromiseBlkF {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkF?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.1
+  /-- **The mutable-borrow-BLOCK current-chain descent** (`composeMutBorrowBlk`). -/
+  | mutBorrowCurrentBlkF {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkF?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
   /-- **The mutable-loan-introduction descent** (`composeMutLoanSame`). -/
   | mutLoanSame {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)

@@ -94,6 +94,8 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowPromise _ _ ih => exact fun _ => sorry
   -- ⚠ polarity-PRESERVING descents (continued).
   | mutBorrowCurrent _ _ ih => exact fun _ => sorry
+  | mutBorrowPromiseBlkF _ _ ih => exact fun _ => sorry
+  | mutBorrowCurrentBlkF _ _ ih => exact fun _ => sorry
   | mutLoanSame _ _ ih => exact fun _ => sorry
   | shrLoanRight _ _ ih => exact fun _ => sorry
   | mutLoanDeadLeft _ _ ih => exact fun _ => sorry
